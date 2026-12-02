@@ -117,7 +117,7 @@ export function MaintenanceSection() {
       type: "REPAIR",
       art: RepairArt,
       title: L("إصلاح عطل", "Breakdown repair"),
-      when: L("واقف، بيصدر صوت أو بيرعش", "Stopped, noisy or shaking"),
+      when: L("متوقف، أو يصدر صوتًا أو يهتز", "Stopped, noisy or shaking"),
       points: [
         L("مهندس يحدد العطل", "An engineer finds the fault"),
         L("التكلفة قبل الإصلاح", "The cost before the fix"),
@@ -127,7 +127,7 @@ export function MaintenanceSection() {
       type: "MAINTENANCE_CONTRACT",
       art: ContractArt,
       title: L("عقد صيانة دورية", "Maintenance contract"),
-      when: L("عشان ميعطلش فجأة", "So it never stops by surprise"),
+      when: L("لكي لا يتعطّل فجأة", "So it never stops by surprise"),
       points: [
         L("زيارة كل شهر", "A visit every month"),
         L("أمان أعلى وأعطال أقل", "Safer, with fewer breakdowns"),
@@ -138,7 +138,7 @@ export function MaintenanceSection() {
       art: ModernizeArt,
       title: L("تحديث وتجديد", "Modernization"),
       when: L(
-        "أسانسير قديم؟ جدّده بدل ما تغيّره",
+        "أسانسير قديم؟ جدّده بدلًا من استبداله",
         "Old lift? Renew it, don't replace it",
       ),
       points: [
@@ -164,7 +164,7 @@ export function MaintenanceSection() {
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground md:mt-3 md:text-base">
               {L(
-                "اختار اللي محتاجه — مهندس بيعاين وبتعرف التكلفة قبل أي تنفيذ.",
+                "اختر ما تحتاجه — مهندس يعاين وبتعرف التكلفة قبل أي تنفيذ.",
                 "Pick what you need — an engineer inspects and you know the cost before any work.",
               )}
             </p>

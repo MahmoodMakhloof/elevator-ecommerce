@@ -68,7 +68,7 @@ export function InstallationSection() {
     {
       icon: BadgePercent,
       text: L(
-        "رسوم المعاينة بتتخصم من التنفيذ",
+        "رسوم المعاينة تُخصم من التنفيذ",
         "Survey fee comes off the job",
       ),
     },
@@ -94,7 +94,7 @@ export function InstallationSection() {
           </h2>
           <p className="mt-3 text-base leading-relaxed text-muted-foreground">
             {L(
-              "من أول معاينة لحد ما تركب أول رحلة.",
+              "من أول معاينة حتى تركب أول رحلة.",
               "From the first survey to your first ride.",
             )}
           </p>

@@ -88,7 +88,7 @@ export function CommandPalette({ onSave }: { onSave: () => void }) {
       add(`view:${v.id}`, 1, `${t(v.label)} ${v.id} view عرض`, { kind: "view", label: t(v.label), sub: t("studio.views"), run: () => ui().setView(v.id) });
     }
     for (const theme of THEMES) {
-      add(`style:${theme.id}`, 1, `${theme.name.ar} ${theme.name.en} ${theme.blurb.ar} ${theme.blurb.en} style ستايل`, {
+      add(`style:${theme.id}`, 1, `${theme.name.ar} ${theme.name.en} ${theme.blurb.ar} ${theme.blurb.en} style نمط`, {
         kind: "style",
         label: theme.name[locale],
         sub: t("themes.title"),

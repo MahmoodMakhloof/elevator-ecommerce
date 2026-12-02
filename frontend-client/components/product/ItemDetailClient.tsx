@@ -151,7 +151,7 @@ export function ItemDetailClient({
     if (isUnpriced(item)) {
       // No supplier price: it rides in the cart and the cart becomes a quote request.
       addItem(item, quantity, undefined, 0);
-      toast.success(locale === 'ar' ? 'اتضاف للسلة — هنسعّره لك في عرض سعر' : 'Added — we will price it in a quote');
+      toast.success(locale === 'ar' ? 'أُضيف للسلة — سنسعّره لك في عرض سعر' : 'Added — we will price it in a quote');
       return;
     }
     const price = item.finalPrice || 0;

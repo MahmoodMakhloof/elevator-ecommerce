@@ -112,7 +112,7 @@ export function wallChain(wall: WallId, doors: DoorPlacement[], cop: CopPlacemen
   return out.filter((s) => s.to - s.from > 0).map((s) => ({ ...s, from: Math.round(s.from), to: Math.round(s.to) }));
 }
 
-const W_AR: Record<WallId, string> = { FRONT: "الأمامي", BACK: "الخلفي", LEFT: "الشمال", RIGHT: "اليمين" };
+const W_AR: Record<WallId, string> = { FRONT: "الأمامي", BACK: "الخلفي", LEFT: "الأيسر", RIGHT: "الأيمن" };
 const W_EN: Record<WallId, string> = { FRONT: "front", BACK: "back", LEFT: "left", RIGHT: "right" };
 
 /** What a screen reader hears for an item ("Door 1 on the front wall, 150 mm from the corner"). */
@@ -122,34 +122,34 @@ export function planItemLabel(
 ): { ar: string; en: string } {
   switch (item.kind) {
     case "wall":
-      return { ar: `الحيطة ال${W_AR[item.wall]}`, en: `The ${W_EN[item.wall]} wall` };
+      return { ar: `الجدار ${W_AR[item.wall]}`, en: `The ${W_EN[item.wall]} wall` };
     case "door": {
       const i = ctx.doors.findIndex((d) => d.id === item.id);
       const d = ctx.doors[i];
       if (!d) return { ar: "باب", en: "Door" };
       return {
-        ar: `باب ${i + 1} على الحيطة ال${W_AR[d.wall]}، عرضه ${d.widthMm} مم، على بعد ${d.offsetMm} مم من الركن`,
+        ar: `باب ${i + 1} على الجدار ${W_AR[d.wall]}، عرضه ${d.widthMm} مم، على بعد ${d.offsetMm} مم من الركن`,
         en: `Door ${i + 1} on the ${W_EN[d.wall]} wall, ${d.widthMm} mm wide, ${d.offsetMm} mm from the corner`,
       };
     }
     case "cop":
       return {
-        ar: `لوحة التحكم على الحيطة ال${W_AR[item.wall]}، على بعد ${ctx.cop?.offsetMm ?? 0} مم من الركن`,
+        ar: `لوحة التحكم على الجدار ${W_AR[item.wall]}، على بعد ${ctx.cop?.offsetMm ?? 0} مم من الركن`,
         en: `Control panel on the ${W_EN[item.wall]} wall, ${ctx.cop?.offsetMm ?? 0} mm from the corner`,
       };
     case "mirror":
       return {
-        ar: `المراية على الحيطة ال${W_AR[item.wall]}، على بعد ${ctx.layout?.mirror?.offsetMm ?? 0} مم من الركن`,
+        ar: `المرآة على الجدار ${W_AR[item.wall]}، على بعد ${ctx.layout?.mirror?.offsetMm ?? 0} مم من الركن`,
         en: `Mirror on the ${W_EN[item.wall]} wall, ${ctx.layout?.mirror?.offsetMm ?? 0} mm from the corner`,
       };
     case "featurePanel":
       return {
-        ar: `البانوه الديكوري على الحيطة ال${W_AR[item.wall]}، على بعد ${ctx.layout?.featurePanel?.offsetMm ?? 0} مم من الركن`,
+        ar: `لوحة الديكور على الجدار ${W_AR[item.wall]}، على بعد ${ctx.layout?.featurePanel?.offsetMm ?? 0} مم من الركن`,
         en: `Feature panel on the ${W_EN[item.wall]} wall, ${ctx.layout?.featurePanel?.offsetMm ?? 0} mm from the corner`,
       };
     case "handrail":
       return {
-        ar: `درابزين على الحيطة ال${W_AR[item.wall]} على ارتفاع ${ctx.layout?.handrail.heightMm ?? 0} مم`,
+        ar: `درابزين على الجدار ${W_AR[item.wall]} على ارتفاع ${ctx.layout?.handrail.heightMm ?? 0} مم`,
         en: `Handrail on the ${W_EN[item.wall]} wall at ${ctx.layout?.handrail.heightMm ?? 0} mm`,
       };
   }

@@ -299,7 +299,7 @@ export function MobileDrawer({
               {salesPhone ? (
                 <a
                   href={`tel:${salesPhone.replace(/[^\d+]/g, "")}`}
-                  aria-label={L("كلّم المبيعات", "Call sales")}
+                  aria-label={L("تواصل مع المبيعات", "Call sales")}
                   className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg bg-success-soft px-3 text-success transition-colors hover:bg-success-soft/70"
                 >
                   <Phone className="size-4 shrink-0" />

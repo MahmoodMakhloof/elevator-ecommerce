@@ -70,7 +70,7 @@ interface Props {
   /** True once the customer has tried "التالي" on this step while it was invalid — reveals required-field errors instead of shouting at a fresh form. */
   showErrors: boolean;
   /**
-   * Whether "مش عارف" is the active capacity choice. Lifted to the parent
+   * Whether "غير متأكد" is the active capacity choice. Lifted to the parent
    * (persisted in the draft as `_capacityUnknown`) instead of local state so
    * it survives this component unmounting when the wizard navigates away
    * from step 2 and back.
@@ -140,7 +140,7 @@ export function StepElevator({
           // covers the "nothing at all got uploaded" case.
           setUploadError(
             L(
-              "تعذر رفع الصورة. لازم تسجّل دخولك عشان ترفع صور.",
+              "تعذر رفع الصورة. يجب تسجيل الدخول لرفع الصور.",
               "Couldn't upload the photo. You need to sign in to upload photos.",
             ),
           );
@@ -167,7 +167,7 @@ export function StepElevator({
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           {L(
-            "أي معلومة تديها دلوقتي بتساعد المهندس يجهّز نفسه قبل الزيارة.",
+            "أي معلومة تقدّمها الآن تساعد المهندس على الاستعداد قبل الزيارة.",
             "Anything you tell us now helps the engineer prepare before the visit.",
           )}
         </p>
@@ -192,7 +192,7 @@ export function StepElevator({
         </div>
         {buildingTypeInvalid && (
           <p className="text-xs text-destructive" data-invalid="true">
-            {L("اختار نوع المبنى", "Choose the building type")}
+            {L("اختر نوع المبنى", "Choose the building type")}
           </p>
         )}
       </div>
@@ -240,7 +240,7 @@ export function StepElevator({
               onChange({ stops: n });
             }}
             aria-invalid={stopsInvalid}
-            placeholder={L("لو مختلف عن عدد الأدوار", "If different from the floor count")}
+            placeholder={L("إن كان مختلفًا عن عدد الأدوار", "If different from the floor count")}
           />
           {stopsInvalid && (
             <p className="text-xs text-destructive" data-invalid="true">
@@ -273,7 +273,7 @@ export function StepElevator({
               onChange({ capacityKg: undefined });
             }}
           >
-            {L("مش عارف", "Not sure")}
+            {L("غير متأكد", "Not sure")}
           </Chip>
         </div>
       </div>
@@ -323,7 +323,7 @@ export function StepElevator({
           rows={4}
           aria-invalid={problemInvalid}
           placeholder={L(
-            "إيه اللي حاصل بالظبط؟ صوت، رعشة، وقوف مفاجئ...",
+            "ماذا يحدث بالضبط؟ صوت، رعشة، وقوف مفاجئ...",
             "What's happening exactly? Noise, shaking, sudden stops...",
           )}
         />
@@ -380,7 +380,7 @@ export function StepElevator({
         {!isLoggedIn && (
           <p className="text-xs text-muted-foreground">
             {L(
-              "تقدر تضيف الصور بعد تسجيل الدخول.",
+              "يمكنك إضافة الصور بعد تسجيل الدخول.",
               "You can add photos after signing in.",
             )}
           </p>
@@ -391,7 +391,7 @@ export function StepElevator({
       <Card className="border-dashed">
         <CardContent className="p-4 text-xs leading-relaxed text-muted-foreground">
           {L(
-            "كل البيانات دي هتساعد المهندس بس، ومفيش حاجة إجبارية غير عدد الأدوار (ووصف المشكلة لو الخدمة إصلاح عطل).",
+            "كل هذه البيانات تساعد المهندس فقط، ولا شيء إجباري سوى عدد الأدوار (ووصف المشكلة إن كانت الخدمة إصلاح عطل).",
             "All of this only helps the engineer — nothing here is required except the floor count (and the problem description for a repair).",
           )}
         </CardContent>

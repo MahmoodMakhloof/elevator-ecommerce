@@ -64,21 +64,21 @@ function friendlyError(error: any, locale: string): string {
     return ar("انتهت مهلة الإرجاع المسموح بها لهذا الطلب.", "The return window for this order has expired.");
   if (/exceeds remaining returnable quantity/i.test(message))
     return ar(
-      "الكمية اللي اخترتها أكبر من الكمية المتاحة للإرجاع (يمكن يكون فيه طلب إرجاع سابق على نفس الصنف).",
+      "الكمية التي اخترتها أكبر من الكمية المتاحة للإرجاع (ربما يوجد طلب إرجاع سابق على نفس الصنف).",
       "The quantity you chose is more than what is still returnable (an earlier request may already cover it)."
     );
   if (/does not belong to you/i.test(message))
-    return ar("الطلب ده مش مسجّل باسمك.", "This order is not yours.");
+    return ar("هذا الطلب غير مسجّل باسمك.", "This order is not yours.");
   if (/Exchange quantity is required/i.test(message))
     return ar("لازم تحدد كمية الصنف البديل.", "A replacement quantity is required.");
   if (/no subOrders|not associated with any SubOrder/i.test(message))
     return ar(
-      "مش قادرين نكمّل طلب الإرجاع للمنتج ده دلوقتي — كلّمنا وهنحلّها معاك.",
+      "لا نستطيع إكمال طلب الإرجاع لهذا المنتج الآن — تواصل معنا وسنحلّها معك.",
       "We can't process this item right now — contact us and we'll sort it out."
     );
   if (/Replacement item .* not found|not available/i.test(message))
-    return ar("الصنف البديل اللي اخترته مش متاح دلوقتي.", "The replacement you picked is not available.");
-  return ar("حصلت مشكلة أثناء إرسال الطلب. حاول تاني من فضلك.", "Something went wrong while submitting. Please try again.");
+    return ar("الصنف البديل الذي اخترته غير متاح الآن.", "The replacement you picked is not available.");
+  return ar("حدثت مشكلة أثناء إرسال الطلب. حاول مرة أخرى من فضلك.", "Something went wrong while submitting. Please try again.");
 }
 
 export default function CreateReturnPage() {
@@ -178,7 +178,7 @@ export default function CreateReturnPage() {
 
   const handleSubmit = async () => {
     if (!returnKind) {
-      toast.error(L("اختار نوع الطلب الأول: استرداد فلوسك ولا استبدال.", "Pick a request type first: refund or exchange."));
+      toast.error(L("اختر نوع الطلب أولًا: استرداد المبلغ أو استبدال.", "Pick a request type first: refund or exchange."));
       return;
     }
     if (!reason.trim()) {
@@ -190,7 +190,7 @@ export default function CreateReturnPage() {
       return;
     }
     if (selectedCount === 0) {
-      toast.error(L("اختار صنف واحد على الأقل.", "Please select at least one item."));
+      toast.error(L("اختر صنفًا واحدًا على الأقل.", "Please select at least one item."));
       return;
     }
     if (missingReplacement) {
@@ -224,7 +224,7 @@ export default function CreateReturnPage() {
       });
       toast.success(
         returnKind === "REFUND_ONLY"
-          ? L("تم إرسال طلب استرداد فلوسك.", "Refund request submitted.")
+          ? L("تم إرسال طلب استرداد المبلغ.", "Refund request submitted.")
           : L("تم إرسال طلب الاستبدال.", "Exchange request submitted.")
       );
       router.push("/returns");
@@ -316,7 +316,7 @@ export default function CreateReturnPage() {
               </h1>
               <p className="mt-1 text-sm text-muted-foreground">
                 {L(
-                  "اختار تسترد فلوسك ولا تستبدل الصنف، وحدد الأصناف والسبب.",
+                  "اختر بين استرداد المبلغ أو استبدال الصنف، وحدد الأصناف والسبب.",
                   "Choose your money back or a replacement, then pick the items and tell us why."
                 )}
               </p>
@@ -334,11 +334,11 @@ export default function CreateReturnPage() {
                   <span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground tabular-nums">
                     1
                   </span>
-                  <CardTitle>{L("عايز إيه بالظبط؟", "What would you like?")}</CardTitle>
+                  <CardTitle>{L("ماذا تريد بالضبط؟", "What would you like?")}</CardTitle>
                 </div>
                 <p className="ps-8 text-sm text-muted-foreground">
                   {L(
-                    "اختار واحد من الاتنين — تقدر تغيّر اختيارك قبل الإرسال.",
+                    "اختر أحد الخيارين — يمكنك تغيير اختيارك قبل الإرسال.",
                     "Pick one — you can change it before you submit."
                   )}
                 </p>
@@ -348,9 +348,9 @@ export default function CreateReturnPage() {
                   selected={returnKind === "REFUND_ONLY"}
                   onSelect={() => setReturnKind("REFUND_ONLY")}
                   icon={<Wallet className="size-5" />}
-                  title={L("استرداد فلوسي", "Get my money back")}
+                  title={L("استرداد المبلغ", "Get my money back")}
                   body={L(
-                    "ترجّع الصنف وتاخد قيمته. بعد ما نستلم المرتجع وتعتمده الإدارة، بيتقيد المبلغ رصيد في محفظتك على المنصة على طول وتقدر تستخدمه في أي طلب. لو حبيت تحويل بنكي أو إنستاباي بدل الرصيد، الإدارة تقدر تعمله ويظهر رقم التحويل في صفحة المرتجع.",
+                    "ترجع الصنف وتستردّ قيمته. بعد أن نستلم المرتجع وتعتمده الإدارة، يُقيَّد المبلغ رصيدًا في محفظتك على المنصة مباشرة ويمكنك استخدامه في أي طلب. وإن فضّلت تحويلًا بنكيًا أو إنستاباي بدل الرصيد، يمكن للإدارة تنفيذه ويظهر رقم التحويل في صفحة المرتجع.",
                     "You send the item back and get its value. Once we receive it and an admin approves, the amount is credited to your Montra wallet straight away and you can spend it on any order. If you'd rather have a bank or InstaPay transfer, an admin can do that instead and the transfer reference shows on the return page."
                   )}
                   testId="return-kind-refund"
@@ -359,9 +359,9 @@ export default function CreateReturnPage() {
                   selected={returnKind === "EXCHANGE"}
                   onSelect={() => setReturnKind("EXCHANGE")}
                   icon={<Repeat className="size-5" />}
-                  title={L("استبدال بصنف تاني", "Exchange for another item")}
+                  title={L("استبدال بصنف آخر", "Exchange for another item")}
                   body={L(
-                    "ترجّع الصنف ويوصلك البديل اللي تختاره. مفيش فلوس بترجع في الحالة دي — الطلب بيفضل زي ما هو والبديل بيتشحن لك.",
+                    "ترجع الصنف ويصلك البديل الذي تختاره. لا يُرد أي مبلغ في هذه الحالة — يبقى الطلب كما هو ويُشحن لك البديل.",
                     "You send the item back and the replacement you choose is shipped to you. No money is returned here — the order stands and the replacement is delivered."
                   )}
                   testId="return-kind-exchange"
@@ -379,18 +379,18 @@ export default function CreateReturnPage() {
                   <CardTitle className="flex items-center gap-2">
                     <Package className="size-5 text-muted-foreground" />
                     {isExchange
-                      ? L("اختار الأصناف اللي عايز تستبدلها", "Select the items to exchange")
-                      : L("اختار الأصناف اللي عايز ترجّعها", "Select the items to return")}
+                      ? L("اختر الأصناف التي تريد استبدالها", "Select the items to exchange")
+                      : L("اختر الأصناف التي تريد إرجاعها", "Select the items to return")}
                   </CardTitle>
                 </div>
                 <p className="ps-8 text-sm text-muted-foreground">
                   {isExchange
                     ? L(
-                        "لكل صنف، حدد هتاخد نفس الصنف جديد ولا صنف تاني من الكتالوج.",
+                        "لكل صنف، حدد هل تريد نفس الصنف جديدًا أم صنفًا آخر من الكتالوج.",
                         "For each item, say whether you want the same product again or a different one from the catalogue."
                       )
                     : L(
-                        "المبلغ اللي هيترد هو قيمة الأصناف اللي هتختارها في الطلب.",
+                        "المبلغ الذي سيُرَدّ هو قيمة الأصناف التي ستختارها في الطلب.",
                         "The refund equals the value of the items you pick, as charged on the order."
                       )}
                 </p>
@@ -513,7 +513,7 @@ export default function CreateReturnPage() {
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder={L(
-                    "اكتب السبب (مثلاً: الصنف وصل تالف، أو مش مطابق للمواصفات)...",
+                    "اكتب السبب (مثلاً: الصنف وصل تالف، أو غير مطابق للمواصفات)...",
                     "Describe the reason (e.g. arrived damaged, or doesn't match the spec)..."
                   )}
                   rows={4}
@@ -549,7 +549,7 @@ export default function CreateReturnPage() {
                   <span className="text-muted-foreground">{L("نوع الطلب", "Request type")}</span>
                   <span className="font-medium">
                     {returnKind === "REFUND_ONLY"
-                      ? L("استرداد فلوسي", "Refund")
+                      ? L("استرداد المبلغ", "Refund")
                       : returnKind === "EXCHANGE"
                         ? L("استبدال", "Exchange")
                         : L("لم يُحدد بعد", "Not chosen yet")}
@@ -589,11 +589,11 @@ export default function CreateReturnPage() {
               <span>
                 {returnKind === "REFUND_ONLY"
                   ? L(
-                      "بنراجع الطلب ونستلم المرتجع، وبعدها الإدارة بتعتمد رد المبلغ. هتلاقي المبلغ وطريقة الرد في صفحة المرتجع.",
+                      "نراجع الطلب ونستلم المرتجع، وبعدها الإدارة تعتمد رد المبلغ. ستجد المبلغ وطريقة الرد في صفحة المرتجع.",
                       "We review the request and receive the item, then an admin approves the refund. The amount and method appear on the return page."
                     )
                   : L(
-                      "بنراجع طلبك ونبعتلك البديل، وهيتم إعلامك بكل خطوة.",
+                      "نراجع طلبك ونرسل لك البديل، وسيتم إعلامك بكل خطوة.",
                       "We review your request and send you the replacement; you'll be notified at every step."
                     )}
               </span>
@@ -604,7 +604,7 @@ export default function CreateReturnPage() {
                 <AlertCircle className="mt-0.5 size-4 shrink-0" />
                 <span>
                   {L(
-                    "لسه محتاج تختار الصنف البديل لكل صنف اخترته.",
+                    "ما زال عليك اختيار الصنف البديل لكل صنف اخترته.",
                     "You still need to pick a replacement for every selected item."
                   )}
                 </span>
@@ -782,7 +782,7 @@ function ReplacementPicker({
               : "border-border hover:border-border-strong hover:bg-surface/50"
           )}
         >
-          {L("صنف تاني من الكتالوج", "A different item from the catalogue")}
+          {L("صنف آخر من الكتالوج", "A different item from the catalogue")}
         </button>
       </div>
 
@@ -818,7 +818,7 @@ function ReplacementPicker({
               )}
               {!searching && search.trim().length >= 2 && results.length === 0 && (
                 <p className="text-xs text-muted-foreground">
-                  {L("مفيش نتائج مطابقة.", "No matching items.")}
+                  {L("لا توجد نتائج مطابقة.", "No matching items.")}
                 </p>
               )}
               <div className="max-h-44 space-y-1 overflow-y-auto">

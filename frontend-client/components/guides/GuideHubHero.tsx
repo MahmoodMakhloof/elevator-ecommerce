@@ -42,7 +42,7 @@ export function GuideHeroSearch() {
         id="hero-guide-search"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="الباب مش بيقفل، فرامل، انفرتر…"
+        placeholder="الباب لا يُغلق، فرامل، انفرتر…"
         className="h-11 min-w-0 flex-1 bg-transparent text-base text-scrim-foreground outline-none placeholder:text-scrim-foreground/45"
       />
       <button

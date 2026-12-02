@@ -79,7 +79,7 @@ export default function HowItWorksPage() {
     {
       icon: UserRound,
       title: L("أنت", "You"),
-      sub: L("قُل لنا اللي محتاجه", "Tell us what you need"),
+      sub: L("قُل لنا ما تحتاجه", "Tell us what you need"),
     },
     {
       icon: Building2,
@@ -90,7 +90,7 @@ export default function HowItWorksPage() {
     {
       icon: BadgeCheck,
       title: L("شبكة مونترا المعتمدة", "Montra's vetted network"),
-      sub: L("مونترا بتختار مين ينفّذ طلبك", "Montra picks who fulfils your order"),
+      sub: L("تختار مونترا من ينفّذ طلبك", "Montra picks who fulfils your order"),
     },
     {
       icon: PackageCheck,
@@ -114,7 +114,7 @@ export default function HowItWorksPage() {
     },
     {
       icon: Cpu,
-      title: L("مونترا بتختار أفضل مصدر", "Montra picks the best source"),
+      title: L("مونترا تختار أفضل مصدر", "Montra picks the best source"),
       sub: L("تلقائياً لكل قطعة", "Automatically, per item"),
       highlight: true,
     },
@@ -322,11 +322,11 @@ export default function HowItWorksPage() {
           <ExplainerHeader
             eyebrow={L("كيف تعمل المنصة", "How Montra Works")}
             title={L(
-              "مونترا بتوفّر لك اللي محتاجه — أنت تطلب وتدفع وتتابع، ونحن نتولّى الباقي",
+              "مونترا توفّر لك ما تحتاجه — أنت تطلب وتدفع وتتابع، ونحن نتولّى الباقي",
               "Montra sources what you need — you order, pay and track; we handle the rest"
             )}
             description={L(
-              "مونترا بتوفّر قطع غيار وكبائن المصاعد في مكان واحد، وهي الطرف الوحيد اللي بتتعامل معاه. مهما كانت طريقتك في الطلب، الرحلة دايماً واضحة من أول طلبك لحد ما يوصلك.",
+              "مونترا توفّر قطع غيار وكبائن المصاعد في مكان واحد، وهي الطرف الوحيد الذي تتعامل معه. مهما كانت طريقتك في الطلب، الرحلة دائمًا واضحة من أول طلبك حتى يصلك.",
               "Montra brings elevator parts and cabins into one place, and is the only party you deal with. Whichever way you order, the journey is always the same clear path — from your request to your door."
             )}
           />
@@ -379,7 +379,7 @@ export default function HowItWorksPage() {
               </div>
               <p className="leading-relaxed text-muted-foreground">
                 {L(
-                  "تصفّح كتالوج شامل فيه آلاف قطع غيار المصاعد والأسانسيرات من مصادر بتعتمدها مونترا. دوّر على القطعة اللي محتاجها بالاسم أو الكود، شوف سعرها النهائي، واطلبها على طول بضغطة زرار.",
+                  "تصفّح كتالوج شامل يضم آلاف قطع غيار المصاعد من مصادر تعتمدها مونترا. ابحث عن القطعة التي تحتاجها بالاسم أو الكود، شاهد سعرها النهائي، واطلبها مباشرة بضغطة زر.",
                   "Browse a comprehensive catalog of thousands of elevator and lift spare parts from sources Montra approves. Search for parts by name or code, see the final price, and order directly with one click."
                 )}
               </p>
@@ -419,7 +419,7 @@ export default function HowItWorksPage() {
                 {
                   icon: Users,
                   title: L("أكثر من مصدر لكل قطعة", "Several sources per part"),
-                  desc: L("مونترا بتختار الأنسب سعرًا وتوافرًا", "Montra picks the best price and stock"),
+                  desc: L("مونترا تختار الأنسب سعرًا وتوافرًا", "Montra picks the best price and stock"),
                 },
                 {
                   icon: ListChecks,
@@ -593,7 +593,7 @@ export default function HowItWorksPage() {
               </h3>
               <p className="leading-relaxed text-muted-foreground">
                 {L(
-                  "اختر المقاسات والخامات والأبواب والإضاءة، وشوف التقدير بيتحدّث مع كل اختيار. بعد ما تأكّد، بتدفع مقدّم بسيط لبدء التصنيع، ويتولّى المصنّع المعتمد التنفيذ.",
+                  "اختر المقاسات والخامات والأبواب والإضاءة، وشاهد التقدير يتحدّث مع كل اختيار. بعد التأكيد تدفع مقدّمًا بسيطًا لبدء التصنيع، ويتولّى المصنّع المعتمد التنفيذ.",
                   "Pick the dimensions, materials, doors and lighting, and watch the estimate update with every choice. Once you confirm, a small deposit starts manufacturing and a vetted maker builds it."
                 )}
               </p>
@@ -889,7 +889,7 @@ export default function HowItWorksPage() {
               "Complete Platform for Elevator Spare Parts Supply"
             )}
             description={L(
-              "مونترا بتوفّر لك القطع والخدمة من شبكة معتمدة، لأفضل خدمة في مجال صيانة وتركيب المصاعد والأسانسيرات في مصر. جودة مضمونة، أسعار تنافسية، وخدمة عملاء متميزة.",
+              "مونترا توفّر لك القطع والخدمة من شبكة معتمدة، لأفضل خدمة في مجال صيانة وتركيب المصاعد والأسانسيرات في مصر. جودة مضمونة، أسعار تنافسية، وخدمة عملاء متميزة.",
               "Montra brings you parts and service from a vetted network, for the best elevator maintenance and installation service in Egypt. Guaranteed quality, competitive prices, and excellent customer service."
             )}
           />

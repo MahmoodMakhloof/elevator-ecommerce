@@ -184,8 +184,8 @@ async function main() {
     if (await opt.count()) await click(page, opt);
     else await page.keyboard.press("Escape");
   }
-  await click(page, page.getByRole("button", { name: "احفظ التغييرات" }).first());
-  await page.getByText("بيانات الشركة اتحفظت").first().waitFor({ timeout: 15_000 }).catch(() => undefined);
+  await click(page, page.getByRole("button", { name: "حفظ التغييرات" }).first());
+  await page.getByText("تم حفظ بيانات الشركة").first().waitFor({ timeout: 15_000 }).catch(() => undefined);
   await say(page, "اتحفظت. وفي تبويب «الأمان» تقدر تغيّر الباسورد في أي وقت.", { step: "٣" });
 
   // ─── 4. WhatsApp ─────────────────────────────────────────────────────────
@@ -219,7 +219,7 @@ async function main() {
   await page.goto(`${TRADER}/dashboard/listings`);
   await pause(page, 1500);
   await say(page, "«منتجاتي» فاضية لسه. هنبدأ بمنتج واحد من زرار «ضيف منتج».", { step: "٥" });
-  await click(page, page.getByRole("link", { name: "ضيف منتج" }).or(page.getByRole("button", { name: "ضيف منتج" })).first());
+  await click(page, page.getByRole("link", { name: "إضافة منتج" }).or(page.getByRole("button", { name: "إضافة منتج" })).first());
   await page.waitForURL(/listings\/new/);
   await pause(page, 1200);
   await say(page, "دوّر على الصنف في كتالوج مونترا واختاره.", { step: "٥" });
@@ -232,8 +232,8 @@ async function main() {
   await type(page, page.getByLabel(/سعرك/).first(), "720");
   await type(page, page.getByLabel(/المخزون/).first(), "40");
   await type(page, page.getByLabel(/مدة التجهيز/).first(), "1");
-  await click(page, page.getByRole("button", { name: "ضيف المنتج" }));
-  await page.getByText("المنتج اتضاف").first().waitFor({ timeout: 20_000 }).catch(() => undefined);
+  await click(page, page.getByRole("button", { name: "إضافة المنتج" }));
+  await page.getByText("تمت إضافة المنتج").first().waitFor({ timeout: 20_000 }).catch(() => undefined);
   await page.goto(`${TRADER}/dashboard/listings`);
   await pause(page, 1200);
   await say(page, "المنتج اتضاف وبقى ظاهر للعملاء. بس سعرك ومورّدك مش بيظهروا للعميل: العميل بيتعامل مع مونترا بس.", { step: "٥" });
@@ -245,8 +245,8 @@ async function main() {
   await click(page, page.getByRole("button", { name: "اطلب إضافة صنف" }).first());
   await pause(page, 800);
   await say(page, "اكتب اسم الصنف وماركته ووصف بسيط، ولو معاك صور ضيفها.", { step: "٦" });
-  await type(page, page.getByLabel("اسم الصنف بالعربي"), "كارتة تحكم باب أوتوماتيك فيرمتور VF5+");
-  await type(page, page.getByLabel("اسم الصنف بالإنجليزي"), "Fermator VF5+ door controller");
+  await type(page, page.getByLabel("اسم الصنف بالعربية"), "كارتة تحكم باب أوتوماتيك فيرمتور VF5+");
+  await type(page, page.getByLabel("اسم الصنف بالإنجليزية"), "Fermator VF5+ door controller");
   const cat = page.getByLabel("القسم").first();
   if (await cat.count()) {
     await click(page, cat);
@@ -259,7 +259,7 @@ async function main() {
   if (await brand.count()) await type(page, brand.first(), "Fermator");
   const desc = page.getByLabel("الوصف");
   if (await desc.count()) await type(page, desc.first(), "كارتة أصلية لموتور باب فيرمتور، متوافقة مع VF5 و VF5+.");
-  await click(page, page.getByRole("button", { name: "ابعت الطلب" }));
+  await click(page, page.getByRole("button", { name: "أرسل الطلب" }));
   await waitToast(page, "طلبك اتبعت وفريق المنصة هيراجعه").catch(() => undefined);
   await say(page, "الطلب اتبعت. أول ما الفريق يضيف الصنف هيوصلك إشعار وتقدر تضيف سعرك عليه.", { step: "٦" });
 
@@ -270,7 +270,7 @@ async function main() {
   await say(page, "بدل ما تضيف منتج منتج: اضغط «نزّل كل الأصناف». هينزلك شيت فيه كل أصناف الكتالوج.", { step: "٧" });
   const [catalogDl] = await Promise.all([
     page.waitForEvent("download"),
-    click(page, page.getByRole("button", { name: "نزّل كل الأصناف" })),
+    click(page, page.getByRole("button", { name: "تنزيل كل الأصناف" })),
   ]);
   const catalogFile = path.join(files, "all-items.xlsx");
   await catalogDl.saveAs(catalogFile);
@@ -303,16 +303,16 @@ async function main() {
   writeSheet(firstUpload, cat0.wb, firstRows);
 
   await say(page, "احفظ الشيت وارجع لـ«منتجاتي» واضغط «استورد Excel».", { step: "٧" });
-  await pointAt(page, page.getByRole("button", { name: "استورد Excel" }));
+  await pointAt(page, page.getByRole("button", { name: "استيراد Excel" }));
   await page.locator('input[type="file"]').first().setInputFiles(firstUpload);
   const dialog = page.getByRole("dialog");
-  await dialog.getByText("راجع الملف قبل ما تعتمده").waitFor({ timeout: 30_000 });
+  await dialog.getByText("راجع الملف قبل اعتماده").waitFor({ timeout: 30_000 });
   await pause(page, 1200);
   await say(page, "قبل ما يتحفظ أي حاجة، المنصة بتعرضلك مراجعة: كل صف، هل هو منتج جديد ولا تحديث، وهل السعر منطقي.", { step: "٧" });
   await spotlight(page, dialog.getByText("منتج جديد").first(), 1800);
   await say(page, "لو فيه رقم غلط تقدر تعدّله هنا على طول. كله تمام؟ اضغط «اعتمد».", { step: "٧" });
-  await click(page, dialog.getByRole("button", { name: /^اعتمد \S+ صف/ }));
-  await page.getByText(/الملف اتطبّق/).first().waitFor({ timeout: 30_000 });
+  await click(page, dialog.getByRole("button", { name: /^اعتماد \S+ صف/ }));
+  await page.getByText(/تم تطبيق الملف/).first().waitFor({ timeout: 30_000 });
   await say(page, "خلاص، كل المنتجات دي اتضافت بأسعارها في خطوة واحدة.", { step: "٧" });
   await pause(page, 800);
   await scrollBy(page, 420);
@@ -324,7 +324,7 @@ async function main() {
   await say(page, "اضغط «صدّر Excel»: هينزلك شيت بمنتجاتك انت بس، بأسعارك الحالية.", { step: "٨" });
   const [mineDl] = await Promise.all([
     page.waitForEvent("download"),
-    click(page, page.getByRole("button", { name: "صدّر Excel" })),
+    click(page, page.getByRole("button", { name: "تصدير Excel" })),
   ]);
   const mineFile = path.join(files, "my-listings.xlsx");
   await mineDl.saveAs(mineFile);
@@ -362,16 +362,16 @@ async function main() {
   writeSheet(secondUpload, mine.wb, secondRows);
 
   await say(page, "ارفع نفس الشيت تاني من «استورد Excel».", { step: "٨" });
-  await pointAt(page, page.getByRole("button", { name: "استورد Excel" }));
+  await pointAt(page, page.getByRole("button", { name: "استيراد Excel" }));
   await page.locator('input[type="file"]').first().setInputFiles(secondUpload);
-  await dialog.getByText("راجع الملف قبل ما تعتمده").waitFor({ timeout: 30_000 });
+  await dialog.getByText("راجع الملف قبل اعتماده").waitFor({ timeout: 30_000 });
   await pause(page, 1000);
   await say(page, "المراجعة بتوضحلك كل تغيير: السعر الجديد وجنبه «دلوقتي» يعني السعر القديم. مفيش حاجة بتتغير من غير ما تشوفها.", { step: "٨" });
   const updateFilter = dialog.getByRole("tab", { name: /تحديث/ }).or(dialog.getByRole("button", { name: /^تحديث/ })).first();
   if (await updateFilter.count()) await click(page, updateFilter);
-  await spotlight(page, dialog.getByText("دلوقتي").first(), 2200);
-  await click(page, dialog.getByRole("button", { name: /^اعتمد \S+ صف/ }));
-  await page.getByText(/الملف اتطبّق/).first().waitFor({ timeout: 30_000 });
+  await spotlight(page, dialog.getByText("الآن:").first(), 2200);
+  await click(page, dialog.getByRole("button", { name: /^اعتماد \S+ صف/ }));
+  await page.getByText(/تم تطبيق الملف/).first().waitFor({ timeout: 30_000 });
   await say(page, "الأسعار الجديدة اشتغلت فورًا. احتفظ بالشيت ده عندك: كل ما الأسعار تتغير عدّله وارفعه تاني.", { step: "٨", hold: 5200 });
 
   // ─── 9. An order arrives on WhatsApp ─────────────────────────────────────
@@ -406,12 +406,12 @@ async function main() {
   await click(page, shipDialog.getByRole("button", { name: "أكّد الشحن" }));
   await shipDialog.waitFor({ state: "hidden", timeout: 20_000 });
   await say(page, "تقدر تطبع «إذن التسليم» يمضي عليه المستلم.", { step: "١٠" });
-  const note = page.getByRole("button", { name: /اطبع إذن التسليم/ }).or(page.getByRole("link", { name: /اطبع إذن التسليم/ })).first();
+  const note = page.getByRole("button", { name: /طباعة إذن التسليم/ }).or(page.getByRole("link", { name: /طباعة إذن التسليم/ })).first();
   if (await note.count()) await spotlight(page, note, 2000);
-  await say(page, "وبعد ما العميل يستلم اضغط «اتسلّم للعميل».", { step: "١٠" });
-  await click(page, page.getByRole("button", { name: "اتسلّم للعميل" }).filter({ visible: true }).first());
-  await click(page, page.getByRole("button", { name: "أيوه، اتسلّم" }));
-  await page.getByRole("button", { name: "اتسلّم للعميل" }).filter({ visible: true }).waitFor({ state: "detached", timeout: 20_000 }).catch(() => undefined);
+  await say(page, "وبعد ما العميل يستلم اضغط «سُلِّم للعميل».", { step: "١٠" });
+  await click(page, page.getByRole("button", { name: "تم التسليم للعميل" }).filter({ visible: true }).first());
+  await click(page, page.getByRole("button", { name: "نعم، تم التسليم" }));
+  await page.getByRole("button", { name: "تم التسليم للعميل" }).filter({ visible: true }).waitFor({ state: "detached", timeout: 20_000 }).catch(() => undefined);
   await say(page, "الطلب اتقفل كـ«اتسلّم». والعميل بيتابع كل خطوة من ناحيته.", { step: "١٠" });
 
   // ─── 11. Settlement ──────────────────────────────────────────────────────

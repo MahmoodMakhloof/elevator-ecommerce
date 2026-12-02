@@ -58,7 +58,7 @@ export function DemoFrame({
         <p className="min-w-0 flex-1 basis-40 truncate text-sm font-semibold">{title}</p>
         <span className="inline-flex items-center gap-1.5 rounded-md bg-warning-soft px-2.5 py-1 text-[11px] font-semibold text-warning">
           <FlaskConical className="size-3.5 shrink-0" aria-hidden />
-          {L("ديمو تجريبي — مفيش أي حاجة بتتحفظ", "Demo — nothing is saved")}
+          {L("ديمو تجريبي — لا يوجد أي شيء تُحفظ", "Demo — nothing is saved")}
         </span>
       </div>
 
@@ -130,7 +130,7 @@ export function DemoFrame({
               key={s.id}
               type="button"
               onClick={() => go(i)}
-              aria-label={`${L("روح للخطوة", "Go to step")} ${num(i + 1)}: ${s.label}`}
+              aria-label={`${L("اذهب للخطوة", "Go to step")} ${num(i + 1)}: ${s.label}`}
               aria-current={i === step ? "step" : undefined}
               className="grid size-6 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >

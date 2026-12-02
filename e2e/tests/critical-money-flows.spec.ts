@@ -341,9 +341,9 @@ test("full transfer: checkout, receipt, admin confirmation, supplier delivery, r
       await dialog.getByRole("button", { name: "أكّد الشحن" }).click();
       await expect(dialog).toBeHidden({ timeout: 20_000 });
 
-      await tpage.getByRole("button", { name: "اتسلّم للعميل" }).filter({ visible: true }).first().click();
-      await tpage.getByRole("button", { name: "أيوه، اتسلّم" }).click();
-      await expect(tpage.getByRole("button", { name: "اتسلّم للعميل" }).filter({ visible: true })).toHaveCount(0, {
+      await tpage.getByRole("button", { name: "تم التسليم للعميل" }).filter({ visible: true }).first().click();
+      await tpage.getByRole("button", { name: "نعم، تم التسليم" }).click();
+      await expect(tpage.getByRole("button", { name: "تم التسليم للعميل" }).filter({ visible: true })).toHaveCount(0, {
         timeout: 20_000,
       });
       text = await visibleText(tpage);
@@ -629,7 +629,7 @@ test("service quote: a revision made while it is on screen is caught, then the n
   const conflict = await refused;
   expect(conflict.status()).toBe(409);
   expect((await conflict.json()).code).toBe("QUOTE_CHANGED");
-  await expect(page.getByText("عرض السعر اتعدّل — راجع العرض الجديد قبل الموافقة")).toBeVisible();
+  await expect(page.getByText("تم تعديل عرض السعر — راجع العرض الجديد قبل الموافقة")).toBeVisible();
   await expect(page.getByRole("cell", { name: "ضبط الفرامل" })).toBeVisible({ timeout: 15_000 });
 
   let after = await ok(customer.api.get(`service-requests/${id}`), "request after conflict");

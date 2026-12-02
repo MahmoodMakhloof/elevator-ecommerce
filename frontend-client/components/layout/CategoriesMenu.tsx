@@ -239,7 +239,7 @@ export function CategoriesMenu() {
               <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
             </Link>
             <Link href="/support" className="text-muted-foreground hover:text-foreground" onClick={close}>
-              {ar ? "مش لاقي القطعة؟ كلّمنا ونوفّرها لك" : "Can't find a part? Ask us and we'll source it"}
+              {ar ? "لم تجد القطعة؟ تواصل معنا ونوفّرها لك" : "Can't find a part? Ask us and we'll source it"}
             </Link>
           </div>
         </div>

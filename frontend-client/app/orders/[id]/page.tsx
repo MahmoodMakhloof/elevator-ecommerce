@@ -307,7 +307,7 @@ export default function OrderDetailsPage() {
   const handleCancel = async () => {
     const ok = window.confirm(
       isAr
-        ? "هتلغي الطلب ده؟ الخطوة دي مالهاش رجوع."
+        ? "هل تريد إلغاء هذا الطلب؟ هذه الخطوة لا رجعة فيها."
         : "Cancel this order? This cannot be undone.",
     );
     if (!ok) return;
@@ -673,11 +673,11 @@ export default function OrderDetailsPage() {
                 ) : (
                   <CardContent className="py-8 text-center">
                     <p className="font-medium text-foreground">
-                      {isAr ? "بنجهّز الشحنة" : "Preparing your shipment"}
+                      {isAr ? "نجهّز الشحنة" : "Preparing your shipment"}
                     </p>
                     <p className="mt-1 text-sm text-muted-foreground">
                       {isAr
-                        ? "هتظهر تفاصيل الشحن هنا أول ما الطلب يتأكد."
+                        ? "ستظهر تفاصيل الشحن هنا فور تأكيد الطلب."
                         : "Shipping details appear here once the order is confirmed."}
                     </p>
                   </CardContent>
@@ -905,7 +905,7 @@ export default function OrderDetailsPage() {
               {/* Help */}
               <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-border px-4 py-3 text-sm">
                 <span className="text-muted-foreground">
-                  {isAr ? "محتاج مساعدة في الطلب ده؟" : "Need help with this order?"}
+                  {isAr ? "محتاج مساعدة في هذا الطلب؟" : "Need help with this order?"}
                 </span>
                 <Button variant="ghost" size="sm" asChild>
                   <Link href="/support">
