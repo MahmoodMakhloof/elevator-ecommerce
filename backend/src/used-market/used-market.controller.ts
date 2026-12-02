@@ -20,6 +20,7 @@ import {
   AdminWantedDto,
   BrowseListingsDto,
   BrowseWantedDto,
+  UsedAlternativesDto,
   CategoryDto,
   CreateListingDto,
   CreateUsedReportDto,
@@ -39,6 +40,7 @@ import { PRICE_MODES, USED_CONDITIONS } from './used-policy';
 import { UsedMarketService } from './used-market.service';
 import { UsedWantedService } from './used-wanted.service';
 import { UsedAdminService } from './used-admin.service';
+import { UsedStoreLinkService } from './used-store-link.service';
 
 const READ = { limit: 120, ttl: 60_000, name: 'used-read' };
 const WRITE = { limit: 30, ttl: 60_000, name: 'used-write' };
@@ -53,7 +55,10 @@ type Me = { id: string; role: string } | undefined;
 @Public()
 @UseGuards(OptionalJwtAuthGuard)
 export class UsedPublicController {
-  constructor(private readonly market: UsedMarketService) {}
+  constructor(
+    private readonly market: UsedMarketService,
+    private readonly storeLink: UsedStoreLinkService,
+  ) {}
 
   @Get('meta')
   @ApiOperation({ summary: 'Categories, conditions, price modes and the public settings' })
@@ -82,6 +87,18 @@ export class UsedPublicController {
   @ApiOperation({ summary: 'Search listings (q, categoryId, brand, condition, minPrice, maxPrice, countryCode, regionId, sellerId, sort)' })
   browse(@Query() q: BrowseListingsDto, @CurrentUser() me: Me) {
     return this.market.browse(q, me);
+  }
+
+  @Get('alternatives')
+  @ApiOperation({ summary: 'Store ↔ used link: approved used listings standing in for a store product — only when the product is unavailable' })
+  alternatives(@Query() q: UsedAlternativesDto, @CurrentUser() me: Me) {
+    return this.storeLink.alternativesForItem(q.itemId, q.countryCode?.toUpperCase(), me);
+  }
+
+  @Get('listings/:id/new-equivalent')
+  @ApiOperation({ summary: 'Store ↔ used link: the in-stock new store product matching a used listing (customer price, no supplier data)' })
+  newEquivalent(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() me: Me) {
+    return this.storeLink.newEquivalentForListing(id, me);
   }
 
   @Get('listings/:id')

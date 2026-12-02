@@ -42,6 +42,8 @@ export type UsageEventName =
   | 'tenders.viewed'
   | 'used.listing_viewed'
   | 'used.listing_form_opened'
+  | 'store.used_alternative_clicked'
+  | 'used.new_equivalent_clicked'
   | 'deal.prompt_shown';
 
 export type UsageProps = Record<string, string | number | boolean | undefined>;

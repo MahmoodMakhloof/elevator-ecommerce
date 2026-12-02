@@ -64,6 +64,7 @@ Client (apps + web): `app_opened {coldStart}`, `screen_view {screen}`, `search_p
 `market.request_viewed {requestId}` (trader), `store.product_viewed {itemId}`, `store.cart_added {itemId, quantity}`,
 `store.checkout_started {itemCount}`, `services.job_form_opened`, `services.provider_viewed {providerId}`,
 `tenders.form_opened`, `tenders.viewed {tenderId}`, `used.listing_viewed {listingId}`, `used.listing_form_opened`,
+`store.used_alternative_clicked {itemId, listingId}`, `used.new_equivalent_clicked {listingId, itemId}`,
 `deal.prompt_shown {market}`.
 
 Server (emitted by domain code after the write succeeds):

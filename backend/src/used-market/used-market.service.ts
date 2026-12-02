@@ -139,7 +139,7 @@ export class UsedMarketService {
     return out;
   }
 
-  private async mutedSellerIds(now = new Date()): Promise<string[]> {
+  async mutedSellerIds(now = new Date()): Promise<string[]> {
     const rows = await this.prisma.usedSeller.findMany({
       where: { mutedAt: { not: null }, OR: [{ mutedUntil: null }, { mutedUntil: { gt: now } }] },
       select: { userId: true },

@@ -51,6 +51,7 @@ import { StoreUnavailableBanner } from '../../../src/features/store/availability
 import { FavoriteButton } from '../../../src/features/store/favorites/FavoriteButton';
 import { ProDiscountBadge } from '../../../src/features/store/components/ProDiscountBadge';
 import { usePriceScope } from '../../../src/features/store/hooks/usePriceScope';
+import { UsedAlternatives } from '../../../src/features/used/StoreLink';
 import { QuoteFromTradersButton } from '../../../src/features/market/QuoteFromTradersButton';
 
 export default function ShopItemIdScreen() {
@@ -204,6 +205,8 @@ export default function ShopItemIdScreen() {
         <QuoteFromTradersButton name={name} brand={item.brand} />
 
         {priced && !inStock ? <RequestPartCta compact /> : null}
+        {/* Store <-> used link: «بدائل مستعملة» while the product is unavailable. */}
+        <UsedAlternatives itemId={item.id} unavailable={!inStock} />
 
         {rows.length > 0 ? (
           <View style={styles.section}>

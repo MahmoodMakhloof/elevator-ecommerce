@@ -269,6 +269,39 @@ export const meta = (signal?: AbortSignal) => http.get<Meta>('/used/meta', undef
 export const categories = (signal?: AbortSignal) => http.get<UsedCategory[]>('/used/categories', undefined, { signal, auth: false });
 export const browse = (q: BrowseQuery = {}, signal?: AbortSignal) => http.get<Page<Listing>>('/used/listings', { ...q }, { signal });
 export const listing = (id: string, signal?: AbortSignal) => http.get<Listing>(`/used/listings/${id}`, undefined, { signal });
+/** Store <-> used link: a used listing standing in for an unavailable store product (no seller data). */
+export interface UsedAlternative {
+  id: string;
+  reference: string;
+  title: string;
+  brand: string | null;
+  model: string | null;
+  image: string | null;
+  price: number | null;
+  priceMode: PriceMode;
+  currency: string;
+  currencyDecimals: number;
+  condition: UsedCondition | null;
+  safetyCritical: boolean;
+  city: string | null;
+}
+/** The in-stock new store product matching a used listing (customer price). */
+export interface NewEquivalent {
+  id: string;
+  slug: string | null;
+  name: string;
+  nameAr: string | null;
+  brand: string | null;
+  image: string | null;
+  price: number;
+  currency: string;
+  inStock: true;
+}
+/** GET /used/alternatives: items are empty while the product is available. */
+export const alternatives = (itemId: string, countryCode?: string | null, signal?: AbortSignal) =>
+  http.get<{ itemId: string; unavailable: boolean; items: UsedAlternative[] }>('/used/alternatives', { itemId, ...(countryCode ? { countryCode } : {}) }, { signal, auth: false });
+export const newEquivalent = (listingId: string, signal?: AbortSignal) =>
+  http.get<{ listingId: string; item: NewEquivalent | null }>(`/used/listings/${listingId}/new-equivalent`, undefined, { signal, auth: false });
 export const sellerPage = (userId: string, signal?: AbortSignal) => http.get<SellerPage>(`/used/sellers/${userId}`, undefined, { signal });
 
 export const eligibility = (signal?: AbortSignal) => http.get<Eligibility>('/used/me/eligibility', undefined, { signal });

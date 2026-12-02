@@ -247,5 +247,11 @@ export const used = {
     answered: 'إجابتك: {answer}',
     confirmedBuyers: 'أكّد {count} مشترٍ الشراء',
   },
+  storeLink: {
+    alternativesTitle: 'بدائل مستعملة',
+    alternativesHint: 'هذا المنتج غير متوفر حاليًا. هذه إعلانات مستعملة معتمدة قد تناسبك.',
+    usedTag: 'مستعمل',
+    newTitle: 'متوفر جديد في المتجر',
+  },
   errors: { load: 'تعذّر التحميل' },
 };
