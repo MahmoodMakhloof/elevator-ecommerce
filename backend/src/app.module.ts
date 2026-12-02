@@ -12,6 +12,7 @@ import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
 import { AuthModule } from "./auth/auth.module";
 import { UsersModule } from "./users/users.module";
 import { TradersModule } from "./traders/traders.module";
+import { BusinessModule } from "./business/business.module";
 import { CategoriesModule } from "./categories/categories.module";
 import { BrandsModule } from "./brands/brands.module";
 import { OrdersModule } from "./orders/orders.module";
@@ -89,6 +90,7 @@ import { AnalyticsModule } from "./analytics/analytics.module";
     AuthModule,
     UsersModule,
     TradersModule,
+    BusinessModule,
     CategoriesModule,
     BrandsModule,
     OrdersModule,

@@ -209,6 +209,7 @@ export class AuthService {
               governorate: dto.governorate,
               countryCode: dto.countryCode ?? 'EG',
               isCabinManufacturer: true,
+              isSupplier: false,
             },
           },
         },
