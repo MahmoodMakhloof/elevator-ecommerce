@@ -77,21 +77,4 @@ export function chatIdFor(...phones: Array<string | null | undefined>): string |
   return e164 ? chatIdFromE164(e164) : null;
 }
 
-/** WhatsApp messages wait for daytime in the recipient's country (push is the user's own setting). */
-export const QUIET_START_HOUR = 22;
-export const QUIET_END_HOUR = 8;
-
-/** The hour (0–23) it is now in a time zone; UTC if the zone is unknown. */
-export function localHour(timezone: string | null | undefined, now: Date): number {
-  try {
-    const h = new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: timezone || 'UTC' }).format(now);
-    return Number(h) % 24;
-  } catch {
-    return now.getUTCHours();
-  }
-}
-
-export function isQuietHours(timezone: string | null | undefined, now: Date): boolean {
-  const h = localHour(timezone, now);
-  return h >= QUIET_START_HOUR || h < QUIET_END_HOUR;
-}
+// Quiet hours live in common/quiet-hours.ts (registry settings notifications.quiet*Hour).
