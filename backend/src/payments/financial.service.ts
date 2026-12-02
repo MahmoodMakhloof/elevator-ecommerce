@@ -635,9 +635,11 @@ export class FinancialService {
     const returnedBySub = new Map<string, any>();
     for (const cr of records) {
       if (!cr.subOrderId) continue;
+      // A waived record owes nothing (same rule as getTraderBalanceBreakdownUnified).
+      const owed = cr.status === "WAIVED" ? toDecimal(0) : netDues(cr);
       netBySub.set(
         cr.subOrderId,
-        netDues(cr).plus(netBySub.get(cr.subOrderId) ?? 0),
+        owed.plus(netBySub.get(cr.subOrderId) ?? 0),
       );
       returnedBySub.set(
         cr.subOrderId,

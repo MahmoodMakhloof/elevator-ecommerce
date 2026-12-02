@@ -236,6 +236,16 @@ describe('FinancialService', () => {
       expect(res.byTrader[0].totalOwed).toBe(120);
       expect(res.byPeriod[0].commissionOwed).toBe(120);
     });
+
+    it('a waived record owes nothing (no fallback to adminMargin)', async () => {
+      prisma.subOrder.findMany.mockResolvedValue([so('s1', 100)]);
+      prisma.commissionRecord.findMany.mockResolvedValue([
+        { subOrderId: 's1', margin: 100, reversedAmount: 0, status: 'WAIVED' },
+      ]);
+      const res = await service.getPlatformCommissionSummary();
+      expect(res.totalCommission).toBe(0);
+      expect(res.totalReturned).toBe(0);
+    });
   });
 
   describe('cash-collected orders include bank-transfer DEPOSIT orders', () => {
