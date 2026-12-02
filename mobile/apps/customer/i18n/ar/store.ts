@@ -189,7 +189,7 @@ export const store = {
     selectGovernorate: 'اختر المحافظة',
     city: 'المدينة أو المنطقة',
     street: 'العنوان بالتفصيل',
-    streetHint: 'الشارع ورقم العمارة والدور',
+    streetHint: 'الشارع ورقم المبنى والطابق',
     landmark: 'علامة مميزة',
     saveAddress: 'احفظ هذا العنوان',
     defaultLabel: 'عنواني',
