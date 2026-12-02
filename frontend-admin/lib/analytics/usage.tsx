@@ -43,7 +43,10 @@ export type UsageEventName =
   | "tenders.viewed"
   | "used.listing_viewed"
   | "used.listing_form_opened"
-  | "deal.prompt_shown";
+  | "deal.prompt_shown"
+  | "needs.opened"
+  | "needs.answered"
+  | "needs.routed";
 
 type Props = Record<string, string | number | boolean | undefined>;
 interface QueuedEvent { name: UsageEventName; occurredAt: string; props?: Props }

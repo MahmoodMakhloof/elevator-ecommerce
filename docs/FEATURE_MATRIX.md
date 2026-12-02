@@ -88,6 +88,12 @@ F cabin factory, P provider (verified technician / company), A admin.
 | Used deal confirmation «هل اشتريت هذا الإعلان؟» + seller «مباع» (confirmed buyers) | C, T, F, P, A | ✓ contacts / mine | ✓ contacts / mine | ✓ `/used/contacts`, `/used/mine` | ✓ same components | ✓ listing page, `/market-deals` |
 | Used duplicate photos (block own, flag others) and report reason «بِيع بالفعل» | C, T, F, P, A | ✓ error + reason | ✓ | ✓ | ✓ | ✓ «صور مكررة» filter, listing badge |
 
+## Entry points (reorg phase 3)
+
+| Feature | Roles | CA | BA | WS | TP | AD |
+|---|---|---|---|---|---|---|
+| «محتاج إيه؟» (two questions → quote request / «اطلب فني» / tender; docs/WHAT_DO_YOU_NEED.md) | C | ✚ `/need` from a Home-tab row (no bottom-tab slot yet: phase 3b) | — | ✚ `/need`: home banner, header nav, mobile drawer | — | ✓ funnel «مدخل محتاج إيه؟» on `/dashboard/metrics` |
+
 ## Removed systems (reorg phase 1, data archived — docs/ARCHIVE.md)
 
 No surface keeps these; old app builds get 410 for one release.
