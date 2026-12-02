@@ -43,6 +43,8 @@ export * as contractsApi from './api/contracts';
 export * as tendersApi from './api/tenders';
 // USED-MARKET: سوق المستعمل (both apps: browse, list, «تواصل», wanted ads)
 export * as usedApi from './api/used';
+// BUSINESS ACCOUNT: unified inbox + team (business app)
+export * as businessApi from './api/business';
 
 // Domain types, re-exported flat for convenience
 export type { User, UserRole, ProType, TraderProfile, AuthSession, OtpRequestResult, VerifyOtpInput } from './api/auth';
