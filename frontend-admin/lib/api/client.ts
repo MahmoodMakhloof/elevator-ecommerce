@@ -516,6 +516,12 @@ class ApiClient {
     return response.data;
   }
 
+  /** Capabilities + members of one business (read-only, admin). */
+  async getBusinessTeam(businessId: string) {
+    const response = await this.client.get(`/admin/business/${businessId}/team`);
+    return response.data;
+  }
+
   async registerTrader(data: {
     name: string;
     email: string;

@@ -245,6 +245,19 @@ describe('Business account & team (e2e)', () => {
     });
   });
 
+  describe('admin view', () => {
+    it('admin reads capabilities + members (removed ones included); nobody else may', async () => {
+      const res = await http().get(`${P}/admin/business/${bizId()}/team`).set(auth(admin)).expect(200);
+      expect(res.body.capabilities).toEqual({ supplier: true, cabinManufacturer: false });
+      const roles = res.body.members.map((m: any) => `${m.role}:${m.status}`);
+      expect(roles).toEqual(expect.arrayContaining(['OWNER:ACTIVE', 'SALES:ACTIVE', 'ACCOUNTS:REMOVED']));
+      await http().get(`${P}/admin/business/${bizId()}/team`).set(auth(owner)).expect(403);
+      await http().get(`${P}/admin/business/${bizId()}/team`).set(asBusiness(salesUser, bizId())).expect(403);
+      await http().get(`${P}/admin/business/${bizId()}/team`).expect(401);
+      await http().get(`${P}/admin/business/${NIL}/team`).set(auth(admin)).expect(404);
+    });
+  });
+
   // ---------------- 4. unified inbox ----------------
 
   describe('unified inbox', () => {

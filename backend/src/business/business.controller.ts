@@ -1,6 +1,8 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, NotFoundException, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../common/guards/roles.guard';
+import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { parsePageQuery } from '../common/pagination.util';
 import { CommissionInvoiceService } from '../commissions/commission-invoice.service';
@@ -103,6 +105,31 @@ export class BusinessController {
   @ApiOperation({ summary: 'Remove a member (access ends on their next request)' })
   remove(@Req() req: any, @Param('memberId', ParseUUIDPipe) memberId: string) {
     return this.team.remove(biz(req).businessId, memberId);
+  }
+}
+
+/** Admin: read-only view of a business's capabilities and team (the business detail page). */
+@ApiTags('admin')
+@ApiBearerAuth()
+@Controller('admin/business')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('ADMIN')
+export class BusinessAdminController {
+  constructor(
+    private readonly team: BusinessTeamService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  @Get(':id/team')
+  @ApiOperation({ summary: 'Capabilities and members (including removed) of one business' })
+  async teamOf(@Param('id', ParseUUIDPipe) id: string) {
+    const business = await this.prisma.traderProfile.findUnique({
+      where: { id },
+      select: { id: true, companyName: true, isSupplier: true, isCabinManufacturer: true },
+    });
+    if (!business) throw new NotFoundException('Business not found');
+    const members = await this.team.list(id, { includeRemoved: true });
+    return { business, capabilities: capabilitiesOf(business), members };
   }
 }
 
