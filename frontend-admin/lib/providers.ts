@@ -27,6 +27,8 @@ export interface ProviderSettings {
   /** Profit switch (default off): maintenance contracts billed in-app. */
   contractBilling: boolean;
   contractCommissionPercent: number;
+  /** Newest stored row, ISO; send back as `expectedVersion` on save (lost-update guard). */
+  version?: string | null;
 }
 
 export type CategoryGroup = "ELEVATOR" | "SITE_WORKS" | "ENGINEERING" | "LOGISTICS";
@@ -71,7 +73,7 @@ export const providersAdmin = {
   reports: (q: Q) => d(http.get("/admin/services/reports", { params: q })),
   resolveReport: (id: string, body: { action: string; note?: string; muteUntil?: string; reviewId?: string }) => d(http.post(`/admin/services/reports/${id}/resolve`, body)),
   settings: () => d<ProviderSettings>(http.get("/admin/services/settings")),
-  saveSettings: (body: Partial<ProviderSettings>) => d<ProviderSettings>(http.put("/admin/services/settings", body)),
+  saveSettings: (body: Partial<Omit<ProviderSettings, "version">> & { expectedVersion?: string }) => d<ProviderSettings>(http.put("/admin/services/settings", body)),
   kpis: (q: Q) => d(http.get("/admin/services/kpis", { params: q })),
   subscriptions: (q: Q) => d(http.get("/admin/services/subscriptions", { params: q })),
   approveSubscription: (id: string) => d(http.post(`/admin/services/subscriptions/${id}/approve`)),

@@ -1,9 +1,23 @@
 import { PrismaService } from '../prisma/prisma.service';
+import { registerSettingsCacheReset, resetSettingsCaches } from '../settings/settings-cache-registry';
+import { guardOwnedSettingsWrite, readOwnedSettingsVersion } from '../settings/settings-write-guard';
 import { cleanPrices } from '../providers/provider-policy';
 import { MARKET_SETTING_KEYS, MarketSettings, parseMarketSettings } from './market-phase';
 
 const CACHE_MS = 30_000;
 let cache: { at: number; value: MarketSettings } | null = null;
+
+/** Drop the 30 s cache (after any settings write). */
+export function resetMarketSettingsCache(): void {
+  cache = null;
+}
+registerSettingsCacheReset(resetMarketSettingsCache);
+
+/** What GET /admin/market/settings returns: the values plus `version` (send back as `expectedVersion`). */
+export async function readMarketSettingsForAdmin(prisma: PrismaService): Promise<MarketSettings & { version: string | null }> {
+  const value = await readMarketSettings(prisma, true);
+  return { ...value, version: await readOwnedSettingsVersion(prisma, Object.values(MARKET_SETTING_KEYS)) };
+}
 
 /** The open-market profit switch and rescue settings (SystemSetting rows, category "market"). */
 export async function readMarketSettings(prisma: PrismaService, fresh = false): Promise<MarketSettings> {
@@ -17,7 +31,11 @@ export async function readMarketSettings(prisma: PrismaService, fresh = false): 
   return value;
 }
 
-export async function writeMarketSettings(prisma: PrismaService, patch: Partial<MarketSettings>, adminId: string): Promise<MarketSettings> {
+export async function writeMarketSettings(
+  prisma: PrismaService,
+  patch: Partial<MarketSettings> & { expectedVersion?: string },
+  adminId: string,
+): Promise<MarketSettings & { version: string | null }> {
   const entries: Array<[string, string, string]> = [];
   if (patch.phase !== undefined) entries.push([MARKET_SETTING_KEYS.phase, patch.phase, 'Open market phase: OPEN | QUOTA | SUBSCRIPTION']);
   if (patch.freeOffersPerMonth !== undefined)
@@ -25,6 +43,12 @@ export async function writeMarketSettings(prisma: PrismaService, patch: Partial<
   if (patch.subscriptionPrices !== undefined)
     entries.push([MARKET_SETTING_KEYS.subscriptionPrices, JSON.stringify(cleanPrices(patch.subscriptionPrices)), 'Monthly trader market subscription price per country']);
   if (patch.rescueHours !== undefined) entries.push([MARKET_SETTING_KEYS.rescueHours, String(patch.rescueHours), 'Awake hours without offers before the rescue']);
+  await guardOwnedSettingsWrite(
+    prisma,
+    entries.map(([key, value]) => ({ key, value })),
+    patch.expectedVersion,
+    'PATCH /admin/market/settings',
+  );
   for (const [key, value, description] of entries) {
     await prisma.systemSetting.upsert({
       where: { key },
@@ -33,5 +57,6 @@ export async function writeMarketSettings(prisma: PrismaService, patch: Partial<
     });
   }
   cache = null;
-  return readMarketSettings(prisma, true);
+  resetSettingsCaches();
+  return readMarketSettingsForAdmin(prisma);
 }

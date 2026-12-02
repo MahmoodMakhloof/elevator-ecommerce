@@ -4,6 +4,7 @@
  * admin settings (`notifications.quietStartHour` / `quietEndHour`, registry
  * default 22 → 8) evaluated in the recipient country's time zone.
  */
+import { registerSettingsCacheReset } from '../settings/settings-cache-registry';
 import { registryNumberDefault, readRegistryNumbers, type SystemSettingReader } from '../settings/settings-reader';
 
 export const QUIET_START_KEY = 'notifications.quietStartHour';
@@ -59,6 +60,7 @@ export async function getQuietWindow(prisma: SystemSettingReader): Promise<Quiet
 export function resetQuietWindowCache(): void {
   cache = null;
 }
+registerSettingsCacheReset(resetQuietWindowCache);
 
 /** Is it quiet now in `timezone`, per the configured window? */
 export async function isQuietNow(prisma: SystemSettingReader, timezone: string | null | undefined, now: Date): Promise<boolean> {
