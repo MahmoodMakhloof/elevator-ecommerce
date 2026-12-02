@@ -55,7 +55,6 @@ const OWNED_ELSEWHERE = new Set([
   "commission_max_cap_egp",
   "commission_bands",
   "minimum_margin_rate",
-  "platform_commission_rate",
   "cabin_commission_rate",
   "credit_limit_default_egp",
   "cabin_deposit_percent",
