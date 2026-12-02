@@ -768,7 +768,7 @@ export class AdminService {
       orderDepositPercent,
       currency: "EGP",
       examples,
-      updatedAt: rateConfig?.updatedAt || capConfig?.updatedAt || marginConfig?.updatedAt || platformCommissionConfig?.updatedAt,
+      updatedAt: rateConfig?.updatedAt || capConfig?.updatedAt || marginConfig?.updatedAt,
     };
   }
 
