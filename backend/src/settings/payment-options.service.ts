@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Optional } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import {
   PlatformBankDetails,
@@ -8,6 +8,7 @@ import {
 import { readFlag } from "../orders/priced-supplier";
 import { WALLET_CHECKOUT_KEY } from "../orders/order-wallet";
 import { PAYMENT_PROVIDERS } from "../payments/payment-provider";
+import { GeoService } from "../geo/geo.service";
 
 /** How a customer can pay a marketplace order. There is no cash on delivery. */
 export interface PaymentOptions {
@@ -21,6 +22,8 @@ export interface PaymentOptions {
   walletEnabled?: boolean;
   /** Methods checkout accepts (payments/payment-provider.ts); BANK_TRANSFER only today. */
   methods?: string[];
+  /** Country the options were asked for (geo commercial config), when given. */
+  country?: { code: string; currency: string; currencyDecimals: number; vatRate: number; storeEnabled: boolean } | null;
 }
 
 /**
@@ -30,20 +33,39 @@ export interface PaymentOptions {
  */
 @Injectable()
 export class PaymentOptionsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly geo?: GeoService,
+  ) {}
 
-  async getPaymentOptions(): Promise<PaymentOptions> {
+  /**
+   * `countryCode` narrows the methods to the ones enabled for that country
+   * (geo_countries.paymentMethods, docs/GEOGRAPHY.md) and adds its currency/VAT.
+   */
+  async getPaymentOptions(countryCode?: string | null): Promise<PaymentOptions> {
     const [policy, bank, wallet] = await Promise.all([
       getOrderDepositPolicy(this.prisma),
       getPlatformBankDetails(this.prisma),
       readFlag(this.prisma as any, WALLET_CHECKOUT_KEY, true),
     ]);
-    return {
+    const base: PaymentOptions = {
       depositEnabled: policy.enabled,
       depositPercent: policy.percent,
       bank,
       walletEnabled: wallet,
       methods: Object.keys(PAYMENT_PROVIDERS),
     };
+    if (countryCode && this.geo) {
+      const c = await this.geo.country(countryCode);
+      if (c) {
+        const live = new Set(Object.keys(PAYMENT_PROVIDERS));
+        return {
+          ...base,
+          methods: c.storeEnabled ? c.paymentMethods.filter((m) => live.has(m)) : [],
+          country: { code: c.code, currency: c.currency, currencyDecimals: c.currencyDecimals, vatRate: c.vatRate, storeEnabled: c.storeEnabled },
+        };
+      }
+    }
+    return base;
   }
 }

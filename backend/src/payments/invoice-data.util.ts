@@ -62,11 +62,13 @@ function formatAddress(address: any): string | null {
  */
 export function buildClientInvoiceData(
   order: OrderForInvoice,
-  invoiceNumber: string
+  invoiceNumber: string,
+  /** The store country's VAT % (geo_countries.vatRate); defaults to Egypt's 14. */
+  vatPercentage: number = VAT_PERCENTAGE
 ): ClientInvoiceData {
   const { subtotal, vatAmount, total } = splitVatInclusive(
     order.total,
-    VAT_PERCENTAGE
+    vatPercentage
   );
 
   const items: InvoiceLineItem[] = order.orderItems.map((oi) => ({
@@ -90,7 +92,7 @@ export function buildClientInvoiceData(
     subtotal: subtotal.toNumber(),
     platformFee: 0,
     vatAmount: vatAmount.toNumber(),
-    vatPercentage: VAT_PERCENTAGE,
+    vatPercentage,
     total: total.toNumber(),
     items,
     clientName: order.user?.name ?? null,

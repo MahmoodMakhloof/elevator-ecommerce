@@ -298,11 +298,11 @@ export function renderCompanyInfo(topic: CompanyInfoTopic, raw: CompanyFacts): s
       ]);
     case 'projects':
       return join([
-        `مشروعات التركيب وقوائم الكميات مع ${f.name} — ابدأ من ${site}/projects/new`,
-        '- لو عندك مشروع (عمارة أو أكتر من مصعد أو تجهيز كامل)، املأ مواصفات المشروع في النموذج.',
-        `- ${f.name} بتجهّز الأسعار وبتبعتلك عرض سعر واحد للمشروع كله.`,
-        '- لما توافق على العرض بيتحول لطلب مشروع وبتتابعه من حسابك.',
-        `- متابعة مشروعاتك: ${site}/projects — وطلبات المشروعات: ${site}/project-orders`,
+        `أداة قوائم الكميات (مجانية) من ${f.name} — جرّبها من ${site}/projects/tool أو احفظ مشروع من ${site}/projects/new`,
+        '- لو عندك مشروع (عمارة أو أكتر من مصعد أو تجهيز كامل)، املأ المواصفات وتطلعلك قائمة مواد (BOM) تقدر تعدّلها.',
+        '- القائمة تتصدّر Excel، أو تشتري المتوفر من المتجر، أو تطلب عروض أسعار من التجار في السوق المفتوح، أو تحوّلها لمناقصة.',
+        `- ${f.name} مش بتسعّر المشروع بنفسها ولا بتعمل ترسية: انت اللي بتختار.`,
+        `- مشروعاتك المحفوظة: ${site}/projects`,
         f.phone && { opt: `- للاستفسار: ${f.phone}` },
       ]);
     case 'platform':
@@ -313,7 +313,7 @@ export function renderCompanyInfo(topic: CompanyInfoTopic, raw: CompanyFacts): s
         `- الخدمات (تركيب، إصلاح، عقد صيانة، تحديث) ${site}/services — الحجز ${site}/services/book — متابعة طلبات الخدمة ${site}/service-requests`,
         `- حاسبة سعر الأسانسير (تركيب جديد وصيانة شهرية) ${site}/elevator-price-calculator`,
         `- استوديو تصميم الكبائن ${site}/studio — طلبات الكبائن ${site}/cabin-orders`,
-        `- المشروعات وقوائم الكميات ${site}/projects — طلبات المشروعات ${site}/project-orders`,
+        `- المشروعات وقوائم الكميات ${site}/projects`,
         `- طلباتك ${site}/orders — الإرجاع ${site}/returns — الضمان ${site}/warranty`,
         `- المحفظة (رصيدك وشحنه بتحويل) ${site}/wallet — مكافآت ${f.name} (خصم تلقائي حسب مشترياتك) ${site}/rewards`,
         `- الدعم والشكاوى ${site}/support — إزاي المنصة بتشتغل ${site}/how-it-works`,

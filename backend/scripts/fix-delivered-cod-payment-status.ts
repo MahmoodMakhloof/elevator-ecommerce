@@ -76,52 +76,15 @@ async function fixDeliveredCODPaymentStatus() {
       console.log('✅ All orders have correct payment status\n');
     }
 
-    // Fix ProjectOrders
-    console.log('2. Checking ProjectOrders...');
-    const deliveredCODProjectOrders = await prisma.projectOrder.findMany({
-      where: {
-        status: 'DELIVERED',
-        paymentMethod: 'CASH_ON_DELIVERY',
-        paymentStatus: { not: 'PAID' },
-      },
-      select: {
-        id: true,
-        orderNumber: true,
-        total: true,
-        paymentStatus: true,
-        deliveredAt: true,
-      },
-    });
-
-    console.log(`Found ${deliveredCODProjectOrders.length} delivered COD project orders with incorrect payment status\n`);
-
-    if (deliveredCODProjectOrders.length > 0) {
-      console.log('Updating ProjectOrders...');
-      for (const projectOrder of deliveredCODProjectOrders) {
-        await prisma.projectOrder.update({
-          where: { id: projectOrder.id },
-          data: {
-            paymentStatus: 'PAID',
-          },
-        });
-        console.log(`✅ ProjectOrder ${projectOrder.orderNumber}: ${projectOrder.total} EGP - paymentStatus → PAID`);
-      }
-      console.log(`\n✅ Updated ${deliveredCODProjectOrders.length} project orders\n`);
-    } else {
-      console.log('✅ All project orders have correct payment status\n');
-    }
-
     // Summary
-    const totalFixed = uniqueOrders.size + deliveredCODProjectOrders.length;
+    const totalFixed = uniqueOrders.size;
     console.log('=== Summary ===');
     console.log(`Total orders fixed: ${totalFixed}`);
     console.log(`- Regular orders: ${uniqueOrders.size}`);
-    console.log(`- Project orders: ${deliveredCODProjectOrders.length}`);
     
     if (totalFixed > 0) {
       const totalRevenue =
-        Array.from(uniqueOrders.values()).reduce((sum, o) => sum.plus(toDecimal(o.total)), toDecimal(0))
-          .plus(deliveredCODProjectOrders.reduce((sum, o) => sum.plus(toDecimal(o.total)), toDecimal(0)));
+        Array.from(uniqueOrders.values()).reduce((sum, o) => sum.plus(toDecimal(o.total)), toDecimal(0));
       console.log(`\n💰 Total revenue now properly tracked: ${totalRevenue.toFixed(2)} EGP`);
     }
 

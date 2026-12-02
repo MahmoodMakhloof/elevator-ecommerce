@@ -36,7 +36,7 @@ import { layoutProblem, type LayoutInput } from './layout-check';
 import { firstNonWallFinish, notAWallFinish } from './layout-finishes';
 
 /**
- * Cabin order status state machine — mirrors ProjectOrders.
+ * Cabin order status state machine.
  * PENDING → CONFIRMED → SHIPPED → DELIVERED (terminal)
  *        ↓          ↓         ↓
  *        └──────────┴─────────┴→ CANCELLED (terminal)

@@ -9,12 +9,14 @@ import {
 import { PrismaService } from "../prisma/prisma.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { OrderStatus } from "@prisma/client";
+import { GeoService } from "../geo/geo.service";
 import { UpdateTraderDto } from "./dto/update-trader.dto";
 import {
   recheckCreditLimit,
   resolveEffectiveCreditLimit,
 } from "../commissions/credit-limit.util";
 import { Decimal, round2, sum, toDecimal, toNumber } from "../common/money.util";
+import { track } from "../analytics/track";
 
 @Injectable()
 export class TradersService {
@@ -22,8 +24,21 @@ export class TradersService {
 
   constructor(
     private prisma: PrismaService,
-    @Optional() private notificationsService?: NotificationsService
+    @Optional() private notificationsService?: NotificationsService,
+    @Optional() private geo?: GeoService
   ) {}
+
+  /**
+   * The trader's geo region (docs/GEOGRAPHY.md): the one picked (checked to be
+   * in the trader's country), else the one the governorate text names.
+   */
+  private async regionFor(countryCode: string | null | undefined, governorate?: string, regionId?: string | null) {
+    if (!this.geo) return undefined;
+    const cc = (countryCode || "EG").toUpperCase();
+    if (regionId) return (await this.geo.assertRegion(cc, regionId))?.id ?? null;
+    if (governorate === undefined) return undefined;
+    return this.geo.resolveRegionId(cc, governorate);
+  }
 
   /** Notification side effects must never fail the profile update itself. */
   private async notifySafely(data: Parameters<NotificationsService["create"]>[0]) {
@@ -204,6 +219,10 @@ export class TradersService {
     if (data.city !== undefined) updateData.city = data.city;
     if (data.governorate !== undefined)
       updateData.governorate = data.governorate;
+    {
+      const regionId = await this.regionFor((trader as any).countryCode, data.governorate, (data as any).regionId);
+      if (regionId !== undefined) updateData.regionId = regionId;
+    }
     if (data.phone !== undefined) updateData.phone = data.phone;
     if (data.logo !== undefined) updateData.logo = data.logo;
     if (data.pickupSectionId !== undefined) {
@@ -344,44 +363,6 @@ export class TradersService {
     });
 
     // ============================================
-    // 2. GET PROJECT ORDERS (RFQ/BOM)
-    // ============================================
-    const projectOrders = await this.prisma.projectOrder.findMany({
-      where: {
-        traderId: trader.id,
-        createdAt: { gte: since },
-      },
-      include: {
-        items: {
-          include: {
-            item: {
-              include: {
-                category: true,
-              },
-            },
-          },
-        },
-        user: {
-          select: { id: true, name: true },
-        },
-        project: {
-          select: { id: true, name: true },
-        },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    // Previous period project orders
-    const previousProjectOrders = await this.prisma.projectOrder.findMany({
-      where: {
-        traderId: trader.id,
-        createdAt: { gte: previousPeriodStart, lt: since },
-        status: OrderStatus.DELIVERED,
-      },
-      include: { items: { select: { unitPrice: true, quantity: true } } },
-    });
-
-    // ============================================
     // 3. GET COMMISSION RECORDS
     // ============================================
     const commissionRecords = await this.prisma.commissionRecord.findMany({
@@ -426,38 +407,26 @@ export class TradersService {
     // 6. CALCULATE FINANCIAL SUMMARY
     // ============================================
     const deliveredSubOrders = subOrders.filter((so) => so.status === OrderStatus.DELIVERED);
-    const deliveredProjectOrders = projectOrders.filter((po) => po.status === OrderStatus.DELIVERED);
 
     // Suppliers see their own sales — what they are owed (supplier prices) —
     // never the customer price, the platform margin or its commission.
     const subOrderSupplierAmount = (so: { internalPrice?: any }) => toDecimal(so.internalPrice ?? 0);
-    const projectOrderSupplierAmount = (po: { items?: Array<{ unitPrice: any; quantity: number }> }) =>
-      sum((po.items ?? []).map((item) => toDecimal(item.unitPrice).mul(item.quantity)));
-    const orderSupplierAmount = (order: any) =>
-      'internalPrice' in order ? subOrderSupplierAmount(order) : projectOrderSupplierAmount(order);
+    const orderSupplierAmount = subOrderSupplierAmount;
 
     const subOrdersRevenue = toNumber(round2(sum(deliveredSubOrders.map(subOrderSupplierAmount))));
-    const projectOrdersRevenue = toNumber(
-      round2(sum(deliveredProjectOrders.map(projectOrderSupplierAmount))),
-    );
-    const supplierSales = toNumber(round2(sum([subOrdersRevenue, projectOrdersRevenue])));
+    const supplierSales = subOrdersRevenue;
 
     // Previous period revenue
     const previousSubOrdersRevenue = toNumber(
       round2(sum(previousSubOrders.map(subOrderSupplierAmount))),
     );
-    const previousProjectOrdersRevenue = toNumber(
-      round2(sum(previousProjectOrders.map(projectOrderSupplierAmount))),
-    );
-    const previousRevenue = toNumber(
-      round2(sum([previousSubOrdersRevenue, previousProjectOrdersRevenue])),
-    );
+    const previousRevenue = previousSubOrdersRevenue;
 
     const revenueGrowth = previousRevenue > 0
       ? ((supplierSales - previousRevenue) / previousRevenue) * 100
       : 0;
 
-    const totalOrders = deliveredSubOrders.length + deliveredProjectOrders.length;
+    const totalOrders = deliveredSubOrders.length;
     const averageOrderValue = totalOrders > 0 ? supplierSales / totalOrders : 0;
 
     // Dues owed to the platform, net of refund reversals
@@ -492,10 +461,10 @@ export class TradersService {
     // ============================================
     // 7. CALCULATE SALES PERFORMANCE
     // ============================================
-    const allOrders = [...subOrders, ...projectOrders];
-    const allDeliveredOrders = [...deliveredSubOrders, ...deliveredProjectOrders];
+    const allOrders = subOrders;
+    const allDeliveredOrders = deliveredSubOrders;
 
-    const previousTotalOrders = previousSubOrders.length + previousProjectOrders.length;
+    const previousTotalOrders = previousSubOrders.length;
     const ordersGrowth = previousTotalOrders > 0
       ? ((allDeliveredOrders.length - previousTotalOrders) / previousTotalOrders) * 100
       : 0;
@@ -606,60 +575,6 @@ export class TradersService {
         });
       });
 
-    // Process ProjectOrder items
-    projectOrders
-      .filter((po) => po.status === OrderStatus.DELIVERED)
-      .forEach((projectOrder) => {
-        projectOrder.items.forEach((item) => {
-          if (item.item) {
-            const itemId = item.itemId;
-            const categoryId = item.item.category?.id;
-            const categoryName = item.item.category?.name || 'Uncategorized';
-
-            // Item stats
-            if (!itemStats[itemId]) {
-              itemStats[itemId] = {
-                name: item.item.name,
-                category: categoryName,
-                revenue: 0,
-                quantity: 0,
-                orders: 0,
-              };
-            }
-            itemStats[itemId].revenue = toNumber(
-              round2(
-                sum([
-                  itemStats[itemId].revenue,
-                  toDecimal(item.unitPrice).mul(item.quantity),
-                ]),
-              ),
-            );
-            itemStats[itemId].quantity += item.quantity;
-            itemStats[itemId].orders += 1;
-
-            // Category stats
-            if (categoryId) {
-              if (!categoryStats[categoryId]) {
-                categoryStats[categoryId] = {
-                  name: categoryName,
-                  revenue: 0,
-                  quantity: 0,
-                };
-              }
-              categoryStats[categoryId].revenue = toNumber(
-                round2(
-                  sum([
-                    categoryStats[categoryId].revenue,
-                    toDecimal(item.unitPrice).mul(item.quantity),
-                  ]),
-                ),
-              );
-              categoryStats[categoryId].quantity += item.quantity;
-            }
-          }
-        });
-      });
-
     const topItems = Object.entries(itemStats)
       .map(([itemId, data]) => ({
         itemId,
@@ -686,24 +601,6 @@ export class TradersService {
         minStock: l.item.minStock,
       }))
       .slice(0, 10);
-
-    // ============================================
-    // 9. PROJECT ORDERS ANALYTICS
-    // ============================================
-    const projectOrdersByStatus: Record<string, number> = {};
-    projectOrders.forEach((po) => {
-      projectOrdersByStatus[po.status] = (projectOrdersByStatus[po.status] || 0) + 1;
-    });
-
-    const projectOrdersAnalytics = {
-      total: projectOrders.length,
-      delivered: deliveredProjectOrders.length,
-      revenue: projectOrdersRevenue,
-      averageValue: deliveredProjectOrders.length > 0
-        ? projectOrdersRevenue / deliveredProjectOrders.length
-        : 0,
-      byStatus: projectOrdersByStatus,
-    };
 
     // ============================================
     // 10. CUSTOMER INSIGHTS
@@ -736,25 +633,6 @@ export class TradersService {
           );
         }
       });
-
-    // Process ProjectOrders
-    deliveredProjectOrders.forEach((projectOrder) => {
-      if (projectOrder.user) {
-        const userId = projectOrder.user.id;
-        if (!customerOrders[userId]) {
-          customerOrders[userId] = {
-            userId,
-            name: projectOrder.user.name || 'Unknown',
-            ordersCount: 0,
-            totalSpent: 0,
-          };
-        }
-        customerOrders[userId].ordersCount += 1;
-        customerOrders[userId].totalSpent = toNumber(
-          round2(sum([customerOrders[userId].totalSpent, projectOrderSupplierAmount(projectOrder)])),
-        );
-      }
-    });
 
     const topCustomers = Object.values(customerOrders)
       .sort((a, b) => b.totalSpent - a.totalSpent)
@@ -790,17 +668,6 @@ export class TradersService {
           supplierAmount: toNumber(round2(subOrderSupplierAmount(so))),
           status: so.status,
           createdAt: so.createdAt,
-        })),
-      ...projectOrders
-        .filter((po) => po.status === OrderStatus.DELIVERED)
-        .slice(0, 5)
-        .map((po) => ({
-          id: po.id,
-          type: 'PROJECT_ORDER' as const,
-          orderNumber: po.orderNumber || po.id.slice(0, 8),
-          supplierAmount: toNumber(round2(projectOrderSupplierAmount(po))),
-          status: po.status,
-          createdAt: po.createdAt,
         })),
     ]
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
@@ -841,7 +708,6 @@ export class TradersService {
         topCategories,
         lowStockItems,
       },
-      projectOrders: projectOrdersAnalytics,
       customers: {
         totalCustomers,
         repeatCustomers,
@@ -909,6 +775,7 @@ export class TradersService {
       address?: string;
       city?: string;
       governorate?: string;
+      regionId?: string | null;
       phone?: string;
       logo?: string;
       isActive?: boolean;
@@ -941,6 +808,10 @@ export class TradersService {
     if (data.city !== undefined) updateData.city = data.city;
     if (data.governorate !== undefined)
       updateData.governorate = data.governorate;
+    {
+      const regionId = await this.regionFor((trader as any).countryCode, data.governorate, (data as any).regionId);
+      if (regionId !== undefined) updateData.regionId = regionId;
+    }
     if (data.phone !== undefined) updateData.phone = data.phone;
     if (data.logo !== undefined) updateData.logo = data.logo;
     if (data.isActive !== undefined) updateData.isActive = data.isActive;
@@ -995,6 +866,7 @@ export class TradersService {
     }
 
     // Tell the supplier when the admin changes their standing.
+    if (data.isVerified === true && !trader.isVerified) track("provider.verified", { userId: trader.userId, props: { kind: "TRADER" } });
     if (data.isVerified !== undefined && data.isVerified !== trader.isVerified) {
       await this.notifySafely({
         traderId: id,

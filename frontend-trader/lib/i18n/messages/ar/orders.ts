@@ -182,13 +182,4 @@ export const orders = {
   printOrderDetails: "اطبع تفاصيل الطلب",
   printFailed: "معرفناش نفتح الطباعة. حاول تاني.",
   documentLoadFailed: "معرفناش نجهّز الورقة دي. حاول تاني.",
-
-  // Legacy — still read by app/dashboard/project-orders/[id]. Delete when that page is rebuilt.
-  clickToCall: "اضغط للاتصال",
-  clickToEmail: "اضغط لإرسال إيميل",
-  customerUnreachable: "العميل مش بيرد",
-  customerRefused: "العميل رفض يستلم",
-  wrongAddress: "العنوان غلط",
-  damagedItems: "الأصناف فيها تلف",
-  otherReason: "سبب آخر",
 };

@@ -13,8 +13,6 @@ import type { Tone } from "./tone";
  *
  *   subOrder     SubOrderStatus          supplier's order
  *   cabinOrder   OrderStatus (CabinOrder)
- *   projectOrder OrderStatus (ProjectOrder)
- *   project      ProjectStatus
  *   return       ReturnStatus
  *   returnType   ReturnType
  *   listing      ListingStatus
@@ -52,22 +50,6 @@ export const STATUS_TONES: { [K in StatusKind]: Record<keyof Messages["status"][
     DELIVERED: "success",
     CANCELLED: "neutral",
     DELIVERY_FAILED: "danger",
-  },
-  projectOrder: {
-    PENDING: "warning",
-    CONFIRMED: "info",
-    PROCESSING: "primary",
-    SHIPPED: "info",
-    DELIVERED: "success",
-    CANCELLED: "neutral",
-    DELIVERY_FAILED: "danger",
-  },
-  project: {
-    DRAFT: "neutral",
-    PENDING_QUOTES: "warning",
-    QUOTED: "info",
-    ORDERED: "success",
-    CANCELLED: "neutral",
   },
   return: {
     REQUESTED: "warning",

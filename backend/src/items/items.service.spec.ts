@@ -19,13 +19,11 @@ describe('ItemsService', () => {
       'supplierListing',
       'orderItem',
       'subOrderItem',
-      'projectOrderItem',
       'returnRequestItem',
       'billOfMaterialItem',
     ]);
     prisma.orderItem.count.mockResolvedValue(0);
     prisma.subOrderItem.count.mockResolvedValue(0);
-    prisma.projectOrderItem.count.mockResolvedValue(0);
     prisma.returnRequestItem.count.mockResolvedValue(0);
     prisma.billOfMaterialItem.count.mockResolvedValue(0);
     activityLogs = { create: jest.fn().mockResolvedValue(undefined) };
@@ -228,8 +226,7 @@ describe('ItemsService', () => {
       prisma.supplierListing.count.mockResolvedValue(0);
       prisma.orderItem.count.mockResolvedValue(0);
       prisma.subOrderItem.count.mockResolvedValue(0);
-      prisma.projectOrderItem.count.mockResolvedValue(0);
-      prisma.returnRequestItem.count.mockResolvedValue(0);
+        prisma.returnRequestItem.count.mockResolvedValue(0);
       prisma.billOfMaterialItem.count.mockResolvedValue(0);
       prisma.item.delete.mockResolvedValue({ id: 'i1' });
 

@@ -10,18 +10,15 @@ describe('AccrualReconciliationCronService', () => {
   let prisma: MockPrisma;
   let commissionService: {
     accrueCommission: jest.Mock;
-    accrueProjectOrderCommission: jest.Mock;
     accrueCabinOrderCommission: jest.Mock;
   };
 
   beforeEach(async () => {
-    prisma = createMockPrisma(['subOrder', 'projectOrder', 'cabinOrder']);
+    prisma = createMockPrisma(['subOrder', 'cabinOrder']);
     prisma.subOrder.findMany.mockResolvedValue([]);
-    prisma.projectOrder.findMany.mockResolvedValue([]);
     prisma.cabinOrder.findMany.mockResolvedValue([]);
     commissionService = {
       accrueCommission: jest.fn(),
-      accrueProjectOrderCommission: jest.fn(),
       accrueCabinOrderCommission: jest.fn(),
     };
 
@@ -38,18 +35,15 @@ describe('AccrualReconciliationCronService', () => {
 
   it('re-accrues delivered rows that are missing commission, per entity type', async () => {
     prisma.subOrder.findMany.mockResolvedValue([{ id: 'so-1' }, { id: 'so-2' }]);
-    prisma.projectOrder.findMany.mockResolvedValue([{ id: 'po-1' }]);
     prisma.cabinOrder.findMany.mockResolvedValue([{ id: 'co-1' }]);
 
     const res = await service.reconcileMissingAccruals();
 
     expect(commissionService.accrueCommission).toHaveBeenCalledWith('so-1');
     expect(commissionService.accrueCommission).toHaveBeenCalledWith('so-2');
-    expect(commissionService.accrueProjectOrderCommission).toHaveBeenCalledWith('po-1');
     expect(commissionService.accrueCabinOrderCommission).toHaveBeenCalledWith('co-1');
     expect(res).toEqual({
       subOrders: { found: 2, recovered: 2, failed: 0 },
-      projectOrders: { found: 1, recovered: 1, failed: 0 },
       cabinOrders: { found: 1, recovered: 1, failed: 0 },
     });
   });

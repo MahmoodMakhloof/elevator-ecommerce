@@ -8,9 +8,6 @@ interface CommissionOrderReferenceProps {
     subOrder?: {
       orderId?: string | null;
     } | null;
-    projectOrder?: {
-      orderNumber?: string | null;
-    } | null;
   };
   showFullDetails?: boolean;
   className?: string;
@@ -18,7 +15,8 @@ interface CommissionOrderReferenceProps {
 
 /**
  * Component to display commission order reference
- * Handles both SubOrder and ProjectOrder commissions
+ * SubOrder commissions; projectOrderId marks a commission of an archived
+ * project order (docs/ARCHIVE.md)
  */
 export function CommissionOrderReference({
   commissionRecord,
@@ -46,18 +44,13 @@ export function CommissionOrderReference({
     );
   }
 
-  // ProjectOrder commission
+  // Archived project-order commission
   if (commissionRecord.projectOrderId) {
     return (
       <div className={`space-y-1 ${className}`}>
         <p className="font-medium">
-          المشروع: <bdi dir="ltr">{commissionRecord.projectOrderId.slice(0, 8)}...</bdi>
+          طلب مشروع (مؤرشف): <bdi dir="ltr">{commissionRecord.projectOrderId.slice(0, 8)}...</bdi>
         </p>
-        {showFullDetails && commissionRecord.projectOrder?.orderNumber && (
-          <p className="text-xs text-muted-foreground">
-            <bdi dir="ltr">{commissionRecord.projectOrder.orderNumber}</bdi>
-          </p>
-        )}
       </div>
     );
   }
@@ -90,10 +83,7 @@ export function CommissionOrderReferenceInline({
   if (commissionRecord.projectOrderId) {
     return (
       <span>
-        المشروع: <bdi dir="ltr">{commissionRecord.projectOrderId.slice(0, 8)}...</bdi>
-        {commissionRecord.projectOrder?.orderNumber && (
-          <> | <bdi dir="ltr">{commissionRecord.projectOrder.orderNumber}</bdi></>
-        )}
+        طلب مشروع (مؤرشف): <bdi dir="ltr">{commissionRecord.projectOrderId.slice(0, 8)}...</bdi>
       </span>
     );
   }

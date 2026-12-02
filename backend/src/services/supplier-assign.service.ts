@@ -1,5 +1,4 @@
-import { Injectable, HttpException, HttpStatus } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { Decimal, toDecimal } from "../common/money.util";
 
@@ -83,104 +82,6 @@ export class SupplierAssignService {
         computedScore: Math.round(score * 100) / 100,
       };
     });
-  }
-
-  /**
-   * Assign the best supplier for an item and required quantity.
-   * Creates OrderAssignment record with timeout for supplier to accept/reject.
-   * Returns assigned supplier listing (supplierId, internalPrice, listingId, assignmentId).
-   */
-  async assignSupplier(
-    itemId: string,
-    quantity = 1,
-    orderId?: string,
-    opts?: { excludeSupplierIds?: string[]; attemptOrder?: number },
-    tx?: Prisma.TransactionClient
-  ): Promise<{
-    supplierId: string;
-    internalSupplierPrice: number;
-    listingId: string;
-    supplierScore: number;
-    assignmentId?: string;
-  }> {
-    const prisma = tx ?? this.prisma;
-
-    // Never assign listings owned by deactivated or unverified traders
-    // (mirrors PricingEngineService.getItemPrice and the order planner).
-    const listings = await prisma.supplierListing.findMany({
-      where: {
-        itemId,
-        status: "ACTIVE",
-        supplier: { isActive: true, isVerified: true },
-      },
-    });
-
-    if (!listings || listings.length === 0) {
-      throw new HttpException(
-        "No available supplier",
-        HttpStatus.SERVICE_UNAVAILABLE
-      );
-    }
-
-    const exclude = opts?.excludeSupplierIds || [];
-    const available = (listings as any[]).filter(
-      (l) => !exclude.includes(l.supplierId)
-    );
-
-    const scored = this.computeScores(available as any[]);
-
-    // Sort by computed score desc
-    scored.sort((a, b) => b.computedScore - a.computedScore);
-
-    for (const s of scored) {
-      // Check effective availability (physical stock minus reservations) and
-      // active status. Using stock - reservedStock prevents over-reserving the
-      // same inventory across concurrent assignments.
-      const available = (s.stock || 0) - (s.reservedStock || 0);
-      if (available >= quantity && s.status === "ACTIVE") {
-        // Get timeout setting (default 30 minutes)
-        const timeoutSetting = await prisma.systemSetting.findUnique({
-          where: { key: "supplier_accept_timeout_minutes" },
-        });
-        const timeoutMinutes = timeoutSetting
-          ? parseInt(timeoutSetting.value, 10)
-          : 30;
-
-        const timeoutAt = new Date();
-        timeoutAt.setMinutes(timeoutAt.getMinutes() + timeoutMinutes);
-
-        // Create OrderAssignment if orderId provided
-        let assignmentId: string | undefined;
-        if (orderId) {
-          const assignment = await prisma.orderAssignment.create({
-            data: {
-              orderId,
-              itemId,
-              supplierId: s.supplierId,
-              supplierScore: s.computedScore,
-              attemptOrder: opts?.attemptOrder ?? 1,
-              status: "PENDING",
-              timeoutAt,
-            },
-          });
-          assignmentId = assignment.id;
-        }
-
-        return {
-          supplierId: s.supplierId,
-          internalSupplierPrice: toDecimal(s.supplierPrice).toNumber(),
-          listingId: s.id,
-          supplierScore: s.computedScore,
-          assignmentId,
-        };
-      }
-    }
-
-    // No suitable supplier found
-    throw new HttpException(
-      "No available supplier",
-      HttpStatus.SERVICE_UNAVAILABLE
-    );
   }
 
   /**

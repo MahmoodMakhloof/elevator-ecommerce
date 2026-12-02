@@ -18,8 +18,8 @@ export function hideTargetFor(r: {
   return null;
 }
 
-/** Reports one account may file per rolling day (stops report-bombing). */
-export const MAX_REPORTS_PER_DAY = 20;
+/** Reports one account may file per rolling day (stops report-bombing): admin setting moderation.reportsPerDay (default 20). */
+export const REPORTS_PER_DAY_KEY = 'moderation.reportsPerDay';
 
 /** Moderation reason recorded when content is hidden from a report. */
 export function moderationReason(reason: string, note?: string | null): string {

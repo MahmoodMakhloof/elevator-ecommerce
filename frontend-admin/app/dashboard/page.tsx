@@ -60,7 +60,6 @@ type AdminStats = {
   orders: number;
   paidOrders: number;
   deliveredOrders: number;
-  projectOrders: number;
   totalRevenue: number;
   commission: {
     total: number;
@@ -292,13 +291,6 @@ function KpiGrid({ stats }: { stats: AdminStats }) {
         hint={`من ${formatNumber(stats.paidOrders ?? 0)} طلبات مدفوعة`}
         icon={<TrendingUp />}
         tone="success"
-      />
-      <StatCard
-        label="طلبات المشاريع"
-        value={formatNumber(stats.projectOrders ?? 0)}
-        hint="طلبات عروض الأسعار وقوائم المواد"
-        icon={<FolderTree />}
-        href="/dashboard/projects"
       />
     </div>
   );

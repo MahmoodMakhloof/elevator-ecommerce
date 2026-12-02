@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { INestApplication } from '@nestjs/common';
 import * as request from 'supertest';
 import { createTestApp, getPrisma } from '../helpers/app.factory';
@@ -7,7 +8,6 @@ import {
   createItem,
   createOrder,
   createSubOrder,
-  createProjectOrder,
 } from '../helpers/fixtures';
 import { toNumber } from '../../src/common/money.util';
 
@@ -34,36 +34,25 @@ describe('DeliveryNotes (e2e)', () => {
 
   let itemXId: string;
 
-  let noteId: string; // ProjectOrder-backed PENDING note delivered by traderA
+  let noteId: string; // SubOrder-backed PENDING note delivered by traderA, ordered by `customer`
   let traderCompanyName: string; // traderA's TraderProfile.companyName
   let traderEmail: string; // traderA's user email
 
-  /** Seeds a ProjectOrder + a PENDING delivery note delivered by `trader`. */
-  const seedProjectNote = async (
-    trader: TestActor,
-    overrides: Record<string, any> = {},
-  ) => {
-    const po = await createProjectOrder(prisma, {
-      userId: customer.id,
-      traderId: trader.traderProfileId!,
-      status: 'SHIPPED',
-    });
+  /**
+   * Seeds a note of an ARCHIVED project order (docs/ARCHIVE.md): it keeps a
+   * projectOrderId (no foreign key any more) and has no sub-order.
+   */
+  const seedArchivedProjectNote = async (trader: TestActor) => {
     const n = Date.now() + Math.floor(Math.random() * 100000);
     return prisma.deliveryNote.create({
       data: {
         deliveryNoteNumber: `DN-TEST-${n}`,
-        projectOrderId: po.id,
+        projectOrderId: randomUUID(),
         deliveredBy: trader.traderProfileId!,
         deliveredAt: new Date(),
         status: 'PENDING',
         items: [{ itemId: itemXId, itemName: 'Test Item', quantity: 1, unit: 'PCS' }],
-        customerDetails: {
-          name: 'Site Contact',
-          address: '12 Test St',
-          city: 'Cairo',
-          phone: '01000000000',
-        },
-        ...overrides,
+        customerDetails: { name: 'Site Contact', address: '12 Test St', city: 'Cairo', phone: '01000000000' },
       },
     });
   };
@@ -126,7 +115,7 @@ describe('DeliveryNotes (e2e)', () => {
     });
     traderCompanyName = traderProfile!.companyName;
 
-    const note = await seedProjectNote(traderA);
+    const { note } = await seedSubOrderNote(traderA, customer);
     noteId = note.id;
   });
 
@@ -269,43 +258,15 @@ describe('DeliveryNotes (e2e)', () => {
       expect(res.body.updatedNote.status).toBe('CONFIRMED');
     });
 
-    it('201: confirming a ProjectOrder-backed note with no prior commission accrues from the project margin', async () => {
-      const po = await createProjectOrder(
-        prisma,
-        {
-          userId: customer.id,
-          traderId: traderA.traderProfileId!,
-          status: 'SHIPPED',
-          total: 500,
-        },
-        [{ itemId: itemXId, quantity: 2, unitPrice: 100 }], // supplier value 200 -> margin 300
-      );
-      const n = Date.now() + Math.floor(Math.random() * 100000);
-      const note = await prisma.deliveryNote.create({
-        data: {
-          deliveryNoteNumber: `DN-TEST-${n}`,
-          projectOrderId: po.id,
-          deliveredBy: traderA.traderProfileId!,
-          deliveredAt: new Date(),
-          status: 'PENDING',
-          items: [{ itemId: itemXId, itemName: 'Test Item', quantity: 2, unit: 'PCS' }],
-          customerDetails: { name: 'Site', address: 'x', city: 'Cairo', phone: '0100' },
-        },
-      });
-
+    it('400: a note of an archived project order cannot be confirmed (read-only history)', async () => {
+      const note = await seedArchivedProjectNote(traderA);
       const res = await http()
         .post(`${P}/delivery-notes/${note.id}/confirm`)
         .set(auth(traderA))
         .send({})
-        .expect(201);
-      expect(res.body.updatedNote.status).toBe('CONFIRMED');
-
-      const commission = await prisma.commissionRecord.findFirst({
-        where: { projectOrderId: po.id },
-      });
-      expect(commission).not.toBeNull();
-      // Single margin: total - sum(items) = 500 - 200 = 300, nothing on top
-      expect(toNumber(commission!.margin)).toBeCloseTo(300, 6);
+        .expect(400);
+      expect(JSON.stringify(res.body)).toMatch(/archived project order/);
+      expect((await prisma.deliveryNote.findUnique({ where: { id: note.id } }))?.status).toBe('PENDING');
     });
   });
 
@@ -452,31 +413,7 @@ describe('DeliveryNotes (e2e)', () => {
         .expect(403);
     });
 
-    it('does not print the supplier name or email on the customer copy (ProjectOrder-backed note)', async () => {
-      const res = await http()
-        .get(`${P}/delivery-notes/${noteId}/html`)
-        .set(auth(customer))
-        .expect(200);
-
-      const html = typeof res.body === 'string' ? res.body : res.body.html;
-      expect(html).not.toContain(traderCompanyName);
-      expect(html).not.toContain(traderEmail);
-      expect(html).toContain('معلومات المورد');
-    });
-
-    it('still prints the supplier on the trader copy (ProjectOrder-backed note)', async () => {
-      const res = await http()
-        .get(`${P}/delivery-notes/${noteId}/html`)
-        .set(auth(traderA))
-        .expect(200);
-
-      const html = typeof res.body === 'string' ? res.body : res.body.html;
-      expect(html).toContain(traderCompanyName);
-    });
-
-    // The SubOrder path (generateDeliveryNoteHTML's own supplier block,
-    // not the ProjectOrder delegate above) is the more common order flow —
-    // it needs its own, separate proof of the same redaction.
+    // Redaction of the supplier block (SubOrder-backed notes).
     it('does not print the supplier name or email on the customer copy (SubOrder-backed note)', async () => {
       const { note } = await seedSubOrderNote(traderA, customer);
       const res = await http()
@@ -552,8 +489,8 @@ describe('DeliveryNotes (e2e)', () => {
   describe('GET /delivery-notes (admin list)', () => {
     beforeAll(async () => {
       // Ensure at least two notes exist for the listing.
-      await seedProjectNote(traderA);
-      await seedProjectNote(traderA);
+      await seedSubOrderNote(traderA, customer);
+      await seedArchivedProjectNote(traderA);
     });
 
     it('401: no token', async () => {

@@ -82,7 +82,6 @@ export class AccountDeletionService {
     const wallet = await db.customerWallet.findUnique({ where: { userId }, select: { id: true, balance: true } });
     const [
       ordersInFlight,
-      projectOrdersInFlight,
       cabinOrdersInFlight,
       returnsOpen,
       serviceRequestsActive,
@@ -92,7 +91,6 @@ export class AccountDeletionService {
       invoices,
     ] = await Promise.all([
       db.order.count({ where: { userId, status: OPEN_ORDER } }),
-      db.projectOrder.count({ where: { userId, status: OPEN_ORDER } }),
       db.cabinOrder.count({ where: { userId, status: OPEN_ORDER } }),
       db.returnRequest.count({ where: { userId, status: OPEN_RETURN } }),
       db.serviceRequest.count({ where: { customerId: userId, status: { in: ACTIVE_SERVICE } } }),
@@ -104,18 +102,16 @@ export class AccountDeletionService {
 
     let trader: DeletionFacts['trader'] = null;
     if (traderId) {
-      const [subOrdersInFlight, traderReturns, factoryOrders, traderProjectOrders, activeOffers] = await Promise.all([
+      const [subOrdersInFlight, traderReturns, factoryOrders, activeOffers] = await Promise.all([
         db.subOrder.count({ where: { traderId, status: { in: ACTIVE_SUB_ORDER } } }),
         db.returnRequest.count({ where: { traderId, status: OPEN_RETURN } }),
         db.cabinOrder.count({ where: { manufacturerId: traderId, status: OPEN_ORDER } }),
-        db.projectOrder.count({ where: { traderId, status: OPEN_ORDER } }),
         db.partOffer.count({ where: { traderId, status: 'ACTIVE' } }),
       ]);
       trader = {
         subOrdersInFlight,
         returnsOpen: traderReturns,
         cabinOrdersInFlight: factoryOrders,
-        projectOrdersInFlight: traderProjectOrders,
         commissionBalance,
         activeOffers,
       };
@@ -123,7 +119,6 @@ export class AccountDeletionService {
 
     return {
       ordersInFlight,
-      projectOrdersInFlight,
       cabinOrdersInFlight,
       returnsOpen,
       serviceRequestsActive,

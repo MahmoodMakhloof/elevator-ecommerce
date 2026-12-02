@@ -48,7 +48,6 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
     { label: locale === "ar" ? "المناقصات" : "Tenders", href: "/tenders" },
     { label: locale === "ar" ? "أداة قائمة المواد (مجانًا)" : "Free bill-of-materials tool", href: "/projects/tool" },
     { label: locale === "ar" ? "سوق المستعمل" : "Used market", href: "/used" },
-    { label: locale === "ar" ? "برنامج Montra ERP لشركات الصيانة" : "Montra ERP for maintenance companies", href: "/montra-erp" },
   ];
 
   const companyLinks = [

@@ -1,8 +1,7 @@
 /**
  * OWNER: agent "customer-projects".
- * Customer projects (BOM, Montra quotation / awarding = ترسية), quote requests
- * (طلبات عرض السعر), Cabin Studio designs and cabin orders, service /
- * maintenance requests, and the chat assistant.
+ * Customer projects (free BOM tool), Cabin Studio designs and cabin orders,
+ * service / maintenance requests, and the chat assistant.
  *
  * Exported from @montra/core as the `projectsApi` namespace. Every type mirrors
  * the backend controller + DTO named in its section header. Prisma Decimals are
@@ -10,19 +9,18 @@
  * so money fields are typed `Money` (number | string) and always rendered via
  * formatMoney / <Price/>.
  *
- * Privacy note (backend/src/projects/project-privacy.ts): a customer never sees
- * supplier offers or supplier identity. "Supplier offers" for a project reach
- * the customer as ONE Montra quotation (GET /projects/:id/quote); awarding the
- * project (ترسية) = accepting that quotation, which creates the project orders.
+ * Privacy note (backend/src/projects/project-privacy.ts): BOM lines carry
+ * catalog names but opaque item tokens; a supplier is never named. Montra-managed
+ * awarding (quotations, project orders) and manual quote requests are removed
+ * and their data archived (docs/ARCHIVE.md).
  */
 
 import { http, upload, type UploadFile } from './http';
 import type { IsoDate, Money, Paged } from './types';
 
 /**
- * Projects, quote requests, services and maintenance contracts are Egypt-only
- * services today (their tables carry no currency), so EGP is their real
- * currency. A row that carries `currency` (project orders) must use it.
+ * Projects, services and maintenance contracts are Egypt-only services today
+ * (their tables carry no currency), so EGP is their real currency.
  */
 export const DEFAULT_CURRENCY = 'EGP';
 
@@ -46,7 +44,7 @@ export type BomCategory =
   | 'SAFETY'
   | 'ELECTRICAL'
   | 'CABIN_FIXTURES';
-/** Shared OrderStatus enum (project orders and cabin orders). */
+/** Shared OrderStatus enum (cabin orders). */
 export type OrderStatus = 'PENDING' | 'CONFIRMED' | 'PROCESSING' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED' | 'DELIVERY_FAILED';
 export type PaymentStatus = 'PENDING' | 'PENDING_CONFIRMATION' | 'PAID' | 'FAILED' | 'REFUNDED';
 
@@ -151,57 +149,9 @@ export interface BomItem {
   updatedAt: IsoDate;
 }
 
-export interface ProjectOrderLine {
-  id: string;
-  itemId?: string;
-  bomItemId?: string | null;
-  quantity: number;
-  /** What the customer pays (re-priced server-side; lines add up to the order total). */
-  unitPrice: Money;
-  totalPrice: Money;
-  item?: { id: string; name: string; nameAr?: string | null; images?: string[] | null } | null;
-}
-
-/** One supply order per awarded supplier (supplier identity is never sent). */
-export interface ProjectOrder {
-  id: string;
-  orderNumber: string;
-  projectId: string;
-  status: OrderStatus;
-  paymentStatus: PaymentStatus;
-  total: Money;
-  currency: string;
-  shippingCost?: Money;
-  tax?: Money;
-  notes?: string | null;
-  shippedAt?: IsoDate | null;
-  deliveredAt?: IsoDate | null;
-  createdAt: IsoDate;
-  items: ProjectOrderLine[];
-}
-
 export interface ProjectDetail extends ProjectSummary {
   specifications: ProjectSpecification[];
   bomItems: BomItem[];
-  projectOrders: ProjectOrder[];
-}
-
-export type ProjectQuoteStatus = 'PUBLISHED' | 'ACCEPTED' | 'REJECTED' | 'SUPERSEDED';
-
-/** The one Montra quotation: a price and a delivery estimate. Nothing about suppliers. */
-export interface ProjectQuote {
-  id: string;
-  customerPrice: Money;
-  deliveryDays: number;
-  status: ProjectQuoteStatus;
-  publishedAt: IsoDate;
-}
-
-export interface AcceptProjectQuoteResult {
-  success: boolean;
-  message: string;
-  orders: Array<Pick<ProjectOrder, 'id' | 'orderNumber' | 'total' | 'currency' | 'status' | 'items'>>;
-  project: { id: string; status: ProjectStatus };
 }
 
 export interface BomPattern {
@@ -254,15 +204,8 @@ export function activePatterns(signal?: AbortSignal): Promise<BomPattern[]> {
   return http.get('/projects/patterns/active', undefined, { signal });
 }
 
-/** The Montra quotation, or null while it is being prepared (the API answers `{}`). */
-export async function getProjectQuote(id: string, signal?: AbortSignal): Promise<ProjectQuote | null> {
-  const res = await http.get<Partial<ProjectQuote>>(`/projects/${encodeURIComponent(id)}/quote`, undefined, { signal });
-  return res && typeof res === 'object' && 'id' in res && res.id ? (res as ProjectQuote) : null;
-}
-
-// Montra-managed awarding is retired (backend/src/projects/managed-awarding.ts):
-// POST /projects/:id/quote/accept|reject answer 410 PROJECT_AWARDING_RETIRED.
-// getProjectQuote above stays for history.
+// Montra-managed awarding is removed (docs/ARCHIVE.md): its old routes answer
+// 410 PROJECT_AWARDING_RETIRED for one release.
 export const PROJECT_AWARDING_RETIRED_CODE = 'PROJECT_AWARDING_RETIRED';
 
 // ----------------------------------------------------- free BOM tool (docs/BOM_TOOL.md)
@@ -384,19 +327,13 @@ export function confirmBom(projectId: string): Promise<ProjectSummary> {
   return http.post(`/projects/${encodeURIComponent(projectId)}/confirm-bom`);
 }
 
-/** Back to editing; supersedes any published quotation. */
+/** Back to editing. */
 export function unconfirmBom(projectId: string): Promise<ProjectSummary> {
   return http.post(`/projects/${encodeURIComponent(projectId)}/unconfirm-bom`);
 }
 
-/** Supply orders created by the award. 404 until the project is awarded. */
-export function projectOrders(projectId: string, signal?: AbortSignal): Promise<ProjectOrder[]> {
-  return http.get(`/projects/${encodeURIComponent(projectId)}/orders`, undefined, { signal });
-}
-
 // ----------------------------------------------------- catalog picker (read-only)
-// backend/src/client-items/client-items.controller.ts — used to add BOM lines and
-// to build a quote request without depending on the store agent's cart.
+// backend/src/client-items/client-items.controller.ts — used to add BOM lines.
 
 export interface CatalogItem {
   id: string;
@@ -418,112 +355,12 @@ export function searchCatalogItems(
   return http.get('/client/items', { limit: 20, ...query }, { signal });
 }
 
-// =============================================================== quote requests
-// backend/src/quote-requests/quote-requests.controller.ts, dto/quote-request.dto.ts
-
-export type QuoteRequestStatus = 'NEW' | 'QUOTED' | 'ACCEPTED' | 'DECLINED' | 'PREPARING' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
-export type QuotePaymentPreference = 'BANK_TRANSFER' | 'INSTAPAY' | 'DEPOSIT';
-
-export const MAX_QUOTE_LINES = 100;
-export const MAX_QUOTE_LINE_QUANTITY = 9999;
-/** The backend only accepts Egyptian mobiles (01xxxxxxxxx) for quote requests. */
-export const EGYPTIAN_MOBILE = /^01[0125]\d{8}$/;
-
-export interface CreateQuoteRequestInput {
-  items: Array<{ itemId: string; quantity: number }>;
-  contactName: string;
-  phone: string;
-  email?: string;
-  governorate: string;
-  city?: string;
-  address: string;
-  /** https only. */
-  locationUrl?: string;
-  notes?: string;
-  paymentPreference: QuotePaymentPreference;
-}
-
-export interface QuoteRequestCreated {
-  reference: string;
-  /** Private access token (also usable to open the request later). */
-  token: string;
-}
-
-/** Link token, reference + mobile, or id (signed in, own request). */
-export type QuoteAccess = { token: string } | { reference: string; phone: string } | { id: string };
-
-export interface QuoteRequestLine {
-  id: string;
-  itemId: string | null;
-  name: string;
-  nameAr: string | null;
-  image: string | null;
-  quantity: number;
-  unitPrice: number | null;
-  lineTotal: number | null;
-}
-
-export interface QuoteRequestView {
-  id: string;
-  reference: string;
-  status: QuoteRequestStatus;
-  createdAt: IsoDate;
-  contactName: string;
-  phone: string;
-  governorate: string;
-  city: string | null;
-  address: string;
-  paymentPreference: QuotePaymentPreference;
-  notes: string | null;
-  items: QuoteRequestLine[];
-  subtotal: number | null;
-  shippingFee: number | null;
-  total: number | null;
-  deliveryDays: number | null;
-  validUntil: IsoDate | null;
-  customerNote: string | null;
-  quotedAt: IsoDate | null;
-  respondedAt: IsoDate | null;
-  paid: boolean;
-  expired: boolean;
-  canAccept: boolean;
-  canDecline: boolean;
-}
-
-export interface MyQuoteRequest {
-  id: string;
-  reference: string;
-  status: QuoteRequestStatus;
-  createdAt: IsoDate;
-  lineCount: number;
-  total: number | null;
-  expired: boolean;
-}
+// ============================================================ payment options
 
 export interface PaymentOptions {
   depositEnabled: boolean;
   /** Fraction (0.25). */
   depositPercent: number;
-}
-
-// POST /quote-requests is retired (410 QUOTE_REQUESTS_RETIRED): unpriced cart
-// items go to the open market through store.cartToMarket. History stays readable.
-
-export function viewQuoteRequest(access: QuoteAccess, signal?: AbortSignal): Promise<QuoteRequestView> {
-  return http.post('/quote-requests/access', access, { signal });
-}
-
-export function acceptQuoteRequest(access: QuoteAccess): Promise<QuoteRequestView> {
-  return http.post('/quote-requests/access/accept', access);
-}
-
-/** Declines a quote, or withdraws a request not priced yet. */
-export function declineQuoteRequest(access: QuoteAccess, reason?: string): Promise<QuoteRequestView> {
-  return http.post('/quote-requests/access/decline', { ...access, reason: reason || undefined });
-}
-
-export function myQuoteRequests(signal?: AbortSignal): Promise<MyQuoteRequest[]> {
-  return http.get('/quote-requests/mine', undefined, { signal });
 }
 
 /** Whether the deposit payment choice is offered right now. */

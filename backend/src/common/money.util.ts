@@ -96,35 +96,3 @@ export function min(a: DecimalLike, b: DecimalLike): Decimal {
   return Decimal.min(toDecimal(a), toDecimal(b));
 }
 
-/**
- * Scale a list of line amounts proportionally so they sum to exactly
- * `target`, preserving input order. Each line is independently rounded to
- * 2dp; the last line absorbs whatever remainder that per-line rounding
- * leaves, so `sum(result)` always equals `round2(target)` exactly — never
- * off by a cent from compounding per-line rounding.
- *
- * Used to bill an admin-published quote price that differs from the sum of
- * an offer's own per-line prices (e.g. ProjectQuote.customerPrice vs a
- * SupplierOffer's totalPrice): the lines still need individual totals (to
- * split a composite award across suppliers) that add up to what was
- * actually published, not what the offer originally computed.
- *
- * Throws if `amounts` is empty or does not sum to a positive value — there
- * is no proportional split of a zero/negative base.
- */
-export function scaleToTarget(amounts: DecimalLike[], target: DecimalLike): Decimal[] {
-  if (amounts.length === 0) {
-    throw new Error("scaleToTarget: amounts must not be empty");
-  }
-  const decimals = amounts.map(toDecimal);
-  const originalSum = sum(decimals);
-  if (!gt(originalSum, 0)) {
-    throw new Error("scaleToTarget: amounts must sum to a positive value");
-  }
-  const targetTotal = round2(target);
-  const ratio = targetTotal.div(originalSum);
-  const scaled = decimals.map((amount) => round2(amount.mul(ratio)));
-  const allButLast = scaled.slice(0, -1);
-  const lastValue = round2(targetTotal.minus(sum(allButLast)));
-  return [...allButLast, lastValue];
-}

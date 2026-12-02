@@ -172,13 +172,4 @@ export const orders: typeof Ar = {
   printOrderDetails: "Print order details",
   printFailed: "Couldn't open printing. Try again.",
   documentLoadFailed: "Couldn't prepare this document. Try again.",
-
-  // Legacy — still read by app/dashboard/project-orders/[id]. Delete when that page is rebuilt.
-  clickToCall: "Click to call",
-  clickToEmail: "Click to email",
-  customerUnreachable: "Customer Unreachable",
-  customerRefused: "Customer Refused",
-  wrongAddress: "Wrong Address",
-  damagedItems: "Damaged Items",
-  otherReason: "Other Reason",
 };

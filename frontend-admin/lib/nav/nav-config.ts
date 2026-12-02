@@ -1,12 +1,12 @@
 import type { LucideIcon } from "lucide-react";
 import {
   LayoutDashboard, BarChart3, History, ShoppingCart, Receipt, RotateCcw, Wrench, CalendarCheck,
-  LifeBuoy, Box, Wallet, BookOpen, Factory, FolderKanban, AlertTriangle, ListTree, ShieldCheck,
+  LifeBuoy, Box, Wallet, BookOpen, Factory, FolderKanban, ListTree, ShieldCheck,
   Package, FilePlus2, BadgeCheck, Warehouse, FolderTree, Tags, Percent, BookText, FileText,
   HandCoins, Landmark, PiggyBank, Store, Users, UserCog, Image, Newspaper, Star, Building,
   MapPinned, MessageCircle, Bell, Map as MapIcon, Settings, Skull, Plus, Building2, MessageSquare, TrendingUp,
   MapPin, Cog, LineChart, Scale, Handshake,
-  FileQuestion, Zap, Globe2, Flag, Gavel, Recycle, Layers, Truck,
+  Zap, Globe2, Flag, Gavel, Recycle, Layers, Truck,
 } from "lucide-react";
 
 export type NavGroupKey =
@@ -55,6 +55,8 @@ export const NAV_ITEMS: NavItem[] = [
   // الرئيسية
   page("overview", "لوحة التحكم", "", LayoutDashboard, "home", { keywords: ["الرئيسية", "home"] }),
   page("analytics", "التحليلات", "/analytics", BarChart3, "home", { keywords: ["إحصائيات", "تقارير"] }),
+  page("metrics", "المؤشرات", "/metrics", TrendingUp, "home", { keywords: ["النجم الشمالي", "صفقات مؤكدة", "مستخدمون نشطون", "تتبع", "north star"] }),
+  hidden("settings-analytics", "إعدادات تتبّع الاستخدام", "/settings?tab=analytics", Settings, "system", { keywords: ["إعدادات", "تتبع", "احتفاظ"] }),
   page("activity", "سجل النشاط", "/activity", History, "home", { keywords: ["لوج", "سجل"] }),
   // العمليات
   page("orders", "الطلبات", "/orders", ShoppingCart, "operations", { keywords: ["أوردر", "orders"] }),
@@ -80,7 +82,6 @@ export const NAV_ITEMS: NavItem[] = [
   page("tenders", "المناقصات", "/tenders", Gavel, "operations", { keywords: ["مناقصة", "عطاءات", "ترسية", "شركات"] }),
   // USED-MARKET: سوق المستعمل (safety approvals, moderation, reports, KPIs)
   page("used-market", "سوق المستعمل", "/used-market", Recycle, "operations", { keywords: ["مستعمل", "فائض", "إعلانات", "قطع أمان", "مطلوب"] }),
-  page("quote-requests", "طلبات عرض السعر", "/quote-requests", FileQuestion, "operations", { keywords: ["تسعير", "عرض سعر", "منتجات غير متاحة"] }),
   page("service-requests", "طلبات الخدمة", "/service-requests", Wrench, "operations", { keywords: ["تركيب", "معاينة"], badge: "serviceActions" }),
   page("maintenance", "عقود الصيانة", "/maintenance", CalendarCheck, "operations", { keywords: ["اشتراك", "زيارات"] }),
   page("support", "الدعم", "/support", LifeBuoy, "operations", { keywords: ["تذاكر", "شكاوى"] }),
@@ -91,8 +92,7 @@ export const NAV_ITEMS: NavItem[] = [
   page("cabin-catalog", "كتالوج الكبائن", "/cabin-catalog", BookOpen, "cabins", { keywords: ["تشطيبات", "خامات"] }),
   page("cabin-manufacturers", "مصانع الكبائن", "/cabin-manufacturers", Factory, "cabins", { keywords: ["مصنع"] }),
   // المشاريع
-  page("projects", "المشاريع", "/projects", FolderKanban, "projects", { keywords: ["عروض أسعار"] }),
-  page("project-signals", "مؤشرات المخاطر", "/projects/signals", AlertTriangle, "projects"),
+  page("projects", "المشاريع", "/projects", FolderKanban, "projects", { keywords: ["قوائم المواد", "BOM"] }),
   page("bom-patterns", "قوالب قوائم المواد", "/bom-patterns", ListTree, "projects", { keywords: ["BOM", "بوم"] }),
   page("bom-coverage", "تغطية قوائم المواد", "/bom-patterns/coverage", ShieldCheck, "projects", { keywords: ["BOM"] }),
   // الكتالوج
@@ -145,6 +145,8 @@ export const NAV_ITEMS: NavItem[] = [
   hidden("settings-tenders", "إعدادات المناقصات", "/settings?tab=tenders", Gavel, "system", { keywords: ["إعدادات", "رسوم", "مناقصة"] }),
   hidden("settings-used-market", "إعدادات سوق المستعمل", "/settings?tab=usedMarket", Recycle, "system", { keywords: ["إعدادات", "مستعمل", "قطع أمان"] }),
   hidden("settings-system", "إعدادات النظام", "/settings?tab=system", Cog, "system", { keywords: ["إعدادات"] }),
+  hidden("settings-all", "كل الإعدادات (حسب المجال)", "/settings?tab=all", Settings, "system", { keywords: ["إعدادات", "مفاتيح الربح", "نسب", "حدود", "رسوم", "مدد", "settings"] }),
+  hidden("geo-egypt", "محافظات مصر والإعدادات التجارية", "/countries/EG", MapPinned, "system", { keywords: ["محافظة", "منطقة", "عملة", "ضريبة", "طرق الدفع", "الهاتف"] }),
   // Quick actions (palette only)
   action("new-item", "صنف جديد", "/items/new", "catalog"),
   action("new-trader", "تاجر جديد", "/traders/new", "accounts", ["مورد"]),

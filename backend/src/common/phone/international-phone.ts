@@ -21,6 +21,27 @@ const BY_DIAL = [...ARAB_COUNTRIES].sort((a, b) => b.dialCode.length - a.dialCod
 const BY_CODE = new Map(ARAB_COUNTRIES.map((c) => [c.code, c]));
 const PATTERNS = new Map(ARAB_COUNTRIES.map((c) => [c.code, new RegExp(c.mobilePattern)]));
 
+/**
+ * Applies the admin's per-country mobile pattern (geo_countries.mobilePattern,
+ * see geo/commerce.ts). GeoService calls this whenever it reloads countries,
+ * so every parsePhone() — DTO validators included — follows the country
+ * config. A null/invalid pattern restores the code default.
+ */
+export function setCountryMobilePattern(code: string, pattern: string | null | undefined): void {
+  const upper = code.toUpperCase();
+  const seed = BY_CODE.get(upper);
+  if (!seed) return;
+  let re: RegExp | null = null;
+  if (pattern) {
+    try {
+      re = new RegExp(pattern);
+    } catch {
+      re = null;
+    }
+  }
+  PATTERNS.set(upper, re ?? new RegExp(seed.mobilePattern));
+}
+
 /** Arabic-Indic and Persian digits → ASCII. */
 export function toAsciiDigits(s: string): string {
   return s

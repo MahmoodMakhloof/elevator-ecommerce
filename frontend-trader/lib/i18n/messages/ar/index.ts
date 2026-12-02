@@ -13,7 +13,6 @@ import { market } from "./market";
 import { nav } from "./nav";
 import { notifications } from "./notifications";
 import { orders } from "./orders";
-import { projects } from "./projects";
 import { returns } from "./returns";
 import { settings } from "./settings";
 import { shell } from "./shell";
@@ -36,7 +35,6 @@ export const ar = {
   nav,
   notifications,
   orders,
-  projects,
   returns,
   settings,
   shell,

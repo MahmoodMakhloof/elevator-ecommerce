@@ -120,4 +120,18 @@ describe('PriceGuardService', () => {
       expect(result.verdict).toBe('REVIEW');
     });
   });
+
+  describe('admin thresholds (settings registry)', () => {
+    it('uses the registry defaults when nothing is stored', async () => {
+      expect(await service.thresholds()).toEqual({ reviewPct: 50, warnPct: 25, ownChangePct: 60 });
+    });
+
+    it('applies thresholds passed by the caller', () => {
+      const strict = { reviewPct: 20, warnPct: 5, ownChangePct: 10 };
+      expect(service.evaluate(110, [100, 100, 100], null, strict).verdict).toBe('WARN');
+      expect(service.evaluate(130, [100, 100, 100], null, strict).verdict).toBe('REVIEW');
+      expect(service.evaluate(115, [], 100, strict).verdict).toBe('REVIEW');
+    });
+  });
 });
+

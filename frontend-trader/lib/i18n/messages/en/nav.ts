@@ -5,8 +5,6 @@ export const nav: typeof Ar = {
   analytics: "Analytics",
   listings: "My listings",
   itemRequests: "Item requests",
-  projects: "Projects",
-  projectOrders: "Project Orders",
   orders: "My orders",
   subOrders: "My orders",
   supplierOrders: "My orders",

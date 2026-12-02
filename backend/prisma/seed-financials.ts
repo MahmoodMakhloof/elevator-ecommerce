@@ -56,7 +56,6 @@ async function clean(prisma: PrismaClient) {
   await prisma.subOrderAssignment.deleteMany({});
   await prisma.subOrderItem.deleteMany({});
   await prisma.subOrder.deleteMany({});
-  await prisma.orderAssignment.deleteMany({});
   await prisma.orderItem.deleteMany({});
   await prisma.order.deleteMany({});
   await prisma.traderProfile.updateMany({ data: { commissionBalance: 0, totalOrders: 0, totalSales: 0 } });

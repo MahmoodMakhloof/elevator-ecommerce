@@ -14,7 +14,6 @@ import {
   Target,
   ArrowUp,
   ArrowDown,
-  FileText,
   Star,
   MapPin,
   AlertTriangle,
@@ -70,13 +69,6 @@ interface AnalyticsData {
     total: number;
     paid: number;
     delivered: number;
-  };
-  projectOrders: {
-    total: number;
-    paid: number;
-    delivered: number;
-    revenue: number;
-    byStatus: Record<string, number>;
   };
   commission: {
     totalAccrued: number;
@@ -351,22 +343,6 @@ export default function AnalyticsPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-2 shadow-lg hover:shadow-xl transition-all">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <FileText className="h-4 w-4 text-indigo-600" />
-              طلبات المشاريع
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-indigo-600">
-              {analytics.projectOrders?.total || 0}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              الإيرادات: {formatCurrency(analytics.projectOrders?.revenue || 0)}
-            </p>
-          </CardContent>
-        </Card>
       </div>
 
       {/* Revenue & Commission Trends */}
@@ -756,46 +732,6 @@ export default function AnalyticsPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-2 shadow-lg">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <FileText className="h-5 w-5 text-indigo-600" />
-              حالة طلبات المشاريع
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 gap-4 mb-6">
-              <div className="text-center p-4 rounded-lg bg-indigo-50 dark:bg-indigo-950/20">
-                <div className="text-3xl font-bold text-indigo-600">
-                  {analytics.projectOrders?.total || 0}
-                </div>
-                <p className="text-sm text-muted-foreground mt-1">الإجمالي</p>
-              </div>
-              <div className="text-center p-4 rounded-lg bg-green-50 dark:bg-green-950/20">
-                <div className="text-3xl font-bold text-green-600">
-                  {analytics.projectOrders?.delivered || 0}
-                </div>
-                <p className="text-sm text-muted-foreground mt-1">تم التسليم</p>
-              </div>
-            </div>
-            <ResponsiveContainer width="100%" height={200}>
-              <BarChart
-                data={Object.entries(analytics.projectOrders?.byStatus || {}).map(([status, count]) => ({
-                  status,
-                  count,
-                }))}
-              >
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="status" angle={-45} textAnchor="end" height={80} />
-                <YAxis />
-                <Tooltip
-                  contentStyle={{ backgroundColor: "rgba(255, 255, 255, 0.95)", borderRadius: "8px" }}
-                />
-                <Bar dataKey="count" fill={COLORS.indigo} name="الطلبات" />
-              </BarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
       </div>
 
       <OperationsAnalytics />

@@ -181,7 +181,6 @@ const wipeTransactionalData = async (prisma: PrismaClient): Promise<void> => {
 
   // Payments / deposits (leaf tables; cascade from order/cabinOrder anyway, deleted
   // explicitly for a deterministic, auditable order)
-  await wipe('payment transactions', () => prisma.paymentTransaction.deleteMany())
   await wipe('deposit transactions', () => prisma.depositTransaction.deleteMany())
 
   // Financial documents
@@ -197,19 +196,14 @@ const wipeTransactionalData = async (prisma: PrismaClient): Promise<void> => {
   await wipe('sub-orders', () => prisma.subOrder.deleteMany())
 
   // Orders & assignments
-  await wipe('order assignments', () => prisma.orderAssignment.deleteMany())
   await wipe('order items', () => prisma.orderItem.deleteMany())
   await wipe('orders', () => prisma.order.deleteMany())
 
   // RFQ / projects & BOM
-  await wipe('supplier offer items', () => prisma.supplierOfferItem.deleteMany())
-  await wipe('supplier offers', () => prisma.supplierOffer.deleteMany())
   await wipe('bill-of-material items', () => prisma.billOfMaterialItem.deleteMany())
   await wipe('project specifications', () => prisma.projectSpecification.deleteMany())
   // project_orders.projectId is ON DELETE RESTRICT (not cascade) — must be gone
   // before `project` is deleted, unlike the older seed-clean.ts ordering.
-  await wipe('project order items', () => prisma.projectOrderItem.deleteMany())
-  await wipe('project orders', () => prisma.projectOrder.deleteMany())
   // cabin_orders.cabinDesignId / manufacturerId / userId are all RESTRICT —
   // must be gone before cabin designs, trader profiles and users.
   await wipe('cabin orders', () => prisma.cabinOrder.deleteMany())
@@ -243,7 +237,6 @@ const wipeTransactionalData = async (prisma: PrismaClient): Promise<void> => {
 
   // Banners & pricing rules
   await wipe('banners', () => prisma.banner.deleteMany())
-  await wipe('pricing rules', () => prisma.pricingRule.deleteMany())
 
   // Categories — children first, then parents (self-referencing parentId).
   // Verified live: categories.parentId is ON DELETE SET NULL, so this

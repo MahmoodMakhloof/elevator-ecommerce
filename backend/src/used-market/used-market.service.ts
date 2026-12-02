@@ -9,7 +9,8 @@ import { bestPhone } from '../open-market/open-market.util';
 import { aggregateRatings, marketLimits, rateableAt, ratingDecision } from '../open-market/market-policy';
 import { waLink } from '../common/phone/international-phone';
 import { t } from '../i18n/i18n';
-import { MAX_REPORTS_PER_DAY } from '../market-reports/reports.util';
+import { REPORTS_PER_DAY_KEY } from '../market-reports/reports.util';
+import { readRegistryNumber } from '../settings/settings-reader';
 import { duplicateDecision, uploadFilename } from './used-duplicates';
 import {
   BrowseListingsDto,
@@ -42,6 +43,7 @@ import {
   sellerTransitionAllowed,
 } from './used-policy';
 import { isUniqueViolation, notifyAdmins, notifyUsed, readUsedSettings, toNum, usedError } from './used-market.util';
+import { track } from '../analytics/track';
 
 export interface SellerInfo {
   userId: string;
@@ -561,6 +563,7 @@ export class UsedMarketService {
         if (!isUniqueViolation(err) || i === 4) throw err;
       }
     }
+    track('used.listing_posted', { userId, countryCode: country.code, props: { listingId: row!.id } });
     if (status === 'PENDING_REVIEW') await this.alertPending(row!);
     await this.recordPhotos(row!, hashes, duplicateOf).catch((err) => this.logger.warn(`Photo hashes for ${row!.id} failed: ${(err as Error).message}`));
     return (await this.views([row!], { id: userId }))[0];
@@ -658,6 +661,7 @@ export class UsedMarketService {
         ...(dto.status === 'ACTIVE' ? { reservedAt: null } : {}),
       },
     });
+    if (dto.status === 'SOLD') track('used.listing_sold', { userId, countryCode: l.countryCode, props: { listingId: id } });
     return (await this.views([row], { id: userId }))[0];
   }
 
@@ -779,6 +783,7 @@ export class UsedMarketService {
       await this.assertRevealBudget(userId, settings, locale, now);
       try {
         reveal = await this.prisma.usedContactReveal.create({ data: { buyerUserId: userId, sellerUserId: l.sellerUserId, listingId: id } });
+        track('used.contact_revealed', { userId, countryCode: l.countryCode, props: { listingId: id } });
         await this.prisma.usedListing.update({ where: { id }, data: { revealsCount: { increment: 1 } } });
         await notifyUsed(this.prisma, l.sellerUserId, 'contacted', { title: l.title, reference: l.reference }, { listingId: l.id });
       } catch (err) {
@@ -936,7 +941,7 @@ export class UsedMarketService {
       target = { listingId: dto.listingId ?? null, wantedId: null, sellerUserId, countryCode: has.countryCode };
     }
     const recent = await this.prisma.usedReport.count({ where: { reporterUserId: userId, createdAt: { gte: new Date(now.getTime() - DAY_MS) } } });
-    if (recent >= MAX_REPORTS_PER_DAY) throw new HttpException('Too many reports today; Montra support will follow up', HttpStatus.TOO_MANY_REQUESTS);
+    if (recent >= (await readRegistryNumber(this.prisma, REPORTS_PER_DAY_KEY))) throw new HttpException('Too many reports today; Montra support will follow up', HttpStatus.TOO_MANY_REQUESTS);
     const existing = await this.prisma.usedReport.findFirst({
       where: { reporterUserId: userId, targetType: dto.targetType, status: 'OPEN', listingId: target.listingId, wantedId: target.wantedId, sellerUserId: target.sellerUserId },
       select: { id: true, status: true, createdAt: true },

@@ -17,14 +17,12 @@ export class AdminProjectsController {
   @ApiOperation({ summary: 'Get all projects (admin)' })
   @ApiQuery({ name: 'status', required: false })
   @ApiQuery({ name: 'customerId', required: false })
-  @ApiQuery({ name: 'traderId', required: false })
   @ApiQuery({ name: 'search', required: false })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   getAllProjects(
     @Query('status') status?: string,
     @Query('customerId') customerId?: string,
-    @Query('traderId') traderId?: string,
     @Query('search') search?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
@@ -32,7 +30,6 @@ export class AdminProjectsController {
     return this.adminProjectsService.getAllProjects({
       status,
       customerId,
-      traderId,
       search,
       page: Math.max(1, parseInt(page || '1') || 1),
       // The include block per project is heavy — cap the page size so a
@@ -45,23 +42,6 @@ export class AdminProjectsController {
   @ApiOperation({ summary: 'Get project statistics (admin)' })
   getProjectStats() {
     return this.adminProjectsService.getProjectStats();
-  }
-
-  @Get('disintermediation-signals')
-  @ApiOperation({
-    summary:
-      'Circumvention signals: clients abandoning after offers, suppliers with high post-award cancellation rates (admin)',
-  })
-  @ApiQuery({ name: 'staleDays', required: false, type: Number })
-  @ApiQuery({ name: 'minOrders', required: false, type: Number })
-  getDisintermediationSignals(
-    @Query('staleDays') staleDays?: string,
-    @Query('minOrders') minOrders?: string,
-  ) {
-    return this.adminProjectsService.getDisintermediationSignals({
-      staleDays: staleDays !== undefined ? parseInt(staleDays) : undefined,
-      minOrders: minOrders !== undefined ? parseInt(minOrders) : undefined,
-    });
   }
 
   @Get(':id')

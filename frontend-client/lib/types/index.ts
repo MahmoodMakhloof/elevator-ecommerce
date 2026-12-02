@@ -455,67 +455,6 @@ export interface BillOfMaterialItem {
   updatedAt: string;
 }
 
-export interface OfferItemSupplier {
-  id?: string;
-  companyName?: string;
-  city?: string | null;
-  governorate?: string | null;
-  isVerified?: boolean | null;
-  rating?: number | null;
-}
-
-export interface SupplierOfferItem {
-  id: string;
-  offerId: string;
-  bomItemId: string;
-  /** null until the project is awarded (item identity masked pre-award) */
-  itemId: string | null;
-  /** Supplier fulfilling this line (set post-award on composite offers; null pre-award) */
-  supplierId?: string | null;
-  /** Anonymous per-offer supplier index, shown pre-award instead of identity */
-  supplierNumber?: number | null;
-  leadTimeDays?: number | null;
-  matchedScore: number;
-  quantity: number;
-  /** undefined pre-award — per-line prices are hidden until an offer is accepted */
-  unitPrice?: number;
-  totalPrice?: number;
-  item?: Item | null;
-  bomItem?: BillOfMaterialItem;
-  supplier?: OfferItemSupplier | null;
-}
-
-export interface SupplierOffer {
-  id: string;
-  projectId: string;
-  /** null for COMPOSITE offers, and null pre-award on every offer (anonymized) */
-  supplierId: string | null;
-  type?: "SINGLE" | "COMPOSITE";
-  supplierCount?: number;
-  totalPrice: number;
-  currency: string;
-  availabilityScore: number;
-  coverageRatio: number;
-  deliveryEstimateDays: number;
-  rank: number;
-  createdAt: string;
-  /** "A", "B", … — anonymous label shown pre-award in place of the supplier name */
-  supplierAlias?: string | null;
-  supplier?: TraderProfile | null;
-  items?: SupplierOfferItem[];
-}
-
-export interface UnfulfillableBomItem {
-  bomItemId: string;
-  itemName: string | null;
-  quantity: number;
-}
-
-export interface GenerateOffersResult {
-  offers: SupplierOffer[];
-  unfulfillableItems: UnfulfillableBomItem[];
-}
-
 export interface CreateProjectPayload {
   name: string;
   description?: string;

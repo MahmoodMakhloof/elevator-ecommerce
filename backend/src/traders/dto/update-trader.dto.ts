@@ -43,6 +43,12 @@ export class UpdateTraderDto {
   @IsString()
   governorate?: string;
 
+  /** Geo region (GET /geo/countries/:code/regions); replaces the governorate text. */
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  regionId?: string;
+
   @ApiProperty({ required: false })
   @IsOptional()
   @IsString()

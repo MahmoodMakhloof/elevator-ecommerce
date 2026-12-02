@@ -64,6 +64,7 @@ import {
 } from "./priced-supplier";
 import { WALLET_CHECKOUT_KEY, clientPayKey, orderWalletKeys, transferDue, walletSplit } from "./order-wallet";
 import { auditRefund, refundOrderHeldMoneyTx } from "./wallet-refund";
+import { track } from "../analytics/track";
 
 /** The assignment outcome, or why releasing fulfillment failed outright. */
 type FulfillmentSettleOutcome =
@@ -785,7 +786,10 @@ export class OrdersService {
       if (walletCovered) {
         order.status = "CONFIRMED";
         order.depositStatus = DepositStatus.CONFIRMED;
-        if (deposit.depositPercent >= 1) order.paymentStatus = "PAID";
+        if (deposit.depositPercent >= 1) {
+          order.paymentStatus = "PAID";
+          track("store.order_paid", { userId, props: { orderId: order.id } });
+        }
       }
     }
 
@@ -867,6 +871,10 @@ export class OrdersService {
     // (Order/OrderItem.internalSupplierPrice/adminMargin) were never stripped
     // here — the same category of leak fixed on findAll/findOne, just caught
     // later, on the create path.
+    track("store.order_placed", {
+      userId,
+      props: { orderId: order.id, itemCount: (order as any).orderItems?.length ?? 0, paymentMethod: walletPaid > 0 && transferDue(deposit.depositAmount, walletPaid) === 0 ? "WALLET" : String(paymentMethod) },
+    });
     const payment = await paymentProvider.startPayment({
       orderId: order.id,
       orderNumber: order.orderNumber,
@@ -1639,6 +1647,7 @@ export class OrdersService {
     if (order.paymentStatus !== "PAID") {
       throw new BadRequestException("Order is not paid");
     }
+    track("store.order_paid", { userId: order.userId, props: { orderId } });
 
     // createSubOrdersForOrder is idempotent (no-ops if sub-orders already exist).
     let fulfillment: FulfillmentSettleOutcome;
@@ -2748,241 +2757,6 @@ export class OrdersService {
       this.logger.error(`Failed to create/confirm SubOrders for order ${orderId}:`, err);
       throw err;
     }
-  }
-
-  /**
-   * Get all assignments for an order
-   */
-  async getOrderAssignments(orderId: string) {
-    const assignments = await this.prisma.orderAssignment.findMany({
-      where: { orderId },
-      include: {
-        supplier: {
-          include: {
-            user: {
-              select: { id: true, name: true, email: true },
-            },
-          },
-        },
-        item: true,
-      },
-      orderBy: { createdAt: "desc" },
-    });
-
-    return assignments;
-  }
-
-  /**
-   * Manually assign a trader to an order item (admin only).
-   * The unreserve-old / create-assignment / reserve-new sequence runs inside a
-   * single transaction with row locking so concurrent assignments cannot double-
-   * reserve or oversell the same inventory.
-   */
-  async manuallyAssignTrader(
-    orderId: string,
-    itemId: string,
-    traderId: string,
-    adminId: string
-  ) {
-    // Verify order exists
-    const order = await this.prisma.order.findUnique({
-      where: { id: orderId },
-      include: { orderItems: true },
-    });
-
-    if (!order) {
-      throw new NotFoundException("Order not found");
-    }
-
-    // Find the order item
-    const orderItem = order.orderItems.find((oi) => oi.itemId === itemId);
-    if (!orderItem) {
-      throw new NotFoundException(
-        `Order item with itemId ${itemId} not found in order ${orderId}`
-      );
-    }
-
-    // Verify trader exists and has a listing for this item
-    const trader = await this.prisma.traderProfile.findUnique({
-      where: { id: traderId },
-      include: {
-        user: {
-          select: { id: true, name: true, email: true },
-        },
-        supplierListings: {
-          where: { itemId, status: "ACTIVE" },
-        },
-      },
-    });
-
-    if (!trader) {
-      throw new NotFoundException("Trader not found");
-    }
-
-    if (trader.supplierListings.length === 0) {
-      throw new BadRequestException(
-        `Trader does not have an active listing for item ${itemId}`
-      );
-    }
-
-    const listing = trader.supplierListings[0];
-
-    // Run the mutation atomically with row locking.
-    const result = await this.prisma.$transaction(async (tx) => {
-      // Lock the order row to prevent concurrent cancellation/status changes.
-      await tx.$queryRaw`SELECT id FROM orders WHERE id = ${orderId} FOR UPDATE`;
-
-      // Re-fetch the order item inside the transaction.
-      const orderItemTx = await tx.orderItem.findFirst({
-        where: { orderId, itemId },
-      });
-      if (!orderItemTx) {
-        throw new NotFoundException(
-          `Order item with itemId ${itemId} not found in order ${orderId}`
-        );
-      }
-
-      // Check if assignment already exists for this order item
-      const existingAssignment = await tx.orderAssignment.findFirst({
-        where: {
-          orderId,
-          itemId,
-          status: { in: ["PENDING", "ACCEPTED"] },
-        },
-        include: {
-          supplier: {
-            include: {
-              user: {
-                select: { id: true, name: true, email: true },
-              },
-            },
-          },
-        },
-      });
-
-      // If assignment exists and is ACCEPTED, cannot change
-      if (existingAssignment?.status === "ACCEPTED") {
-        throw new BadRequestException(
-          "Cannot change assignment after trader has accepted it"
-        );
-      }
-
-      // Lock the target and (if different) the old supplier listing rows in a
-      // consistent order to avoid deadlocks between concurrent assignments.
-      const supplierIdsToLock = [traderId];
-      if (
-        existingAssignment?.supplierId &&
-        existingAssignment.supplierId !== traderId
-      ) {
-        supplierIdsToLock.push(existingAssignment.supplierId);
-      }
-      supplierIdsToLock.sort();
-      for (const supplierId of supplierIdsToLock) {
-        await tx.$queryRaw`SELECT id FROM supplier_listings WHERE itemId = ${itemId} AND supplierId = ${supplierId} FOR UPDATE`;
-      }
-
-      // If assignment exists and is PENDING, reject old assignment and unreserve stock
-      let wasChanged = false;
-      if (existingAssignment && existingAssignment.status === "PENDING") {
-        wasChanged = true;
-
-        // Guarded decrement: never drive reservedStock below zero.
-        await tx.supplierListing.updateMany({
-          where: {
-            itemId: itemId,
-            supplierId: existingAssignment.supplierId,
-            reservedStock: { gte: orderItemTx.quantity },
-          },
-          data: {
-            reservedStock: { decrement: orderItemTx.quantity },
-          },
-        });
-
-        // Mark old assignment as REJECTED
-        await tx.orderAssignment.update({
-          where: { id: existingAssignment.id },
-          data: {
-            status: "REJECTED",
-            respondedAt: new Date(),
-          },
-        });
-      }
-
-      // Check effective stock availability (gross stock minus existing reservations).
-      const listingTx = await tx.supplierListing.findUnique({
-        where: { id: listing.id },
-        select: { stock: true, reservedStock: true },
-      });
-      const availableStock =
-        (listingTx?.stock || 0) - (listingTx?.reservedStock || 0);
-      if (availableStock < orderItemTx.quantity) {
-        throw new BadRequestException(
-          `Insufficient stock. Available: ${availableStock}, Required: ${orderItemTx.quantity}`
-        );
-      }
-
-      // Get timeout setting
-      const timeoutSetting = await tx.systemSetting.findUnique({
-        where: { key: "supplier_accept_timeout_minutes" },
-      });
-      const timeoutMinutes = timeoutSetting
-        ? parseInt(timeoutSetting.value, 10)
-        : 60; // default 60 minutes
-
-      const timeoutAt = new Date();
-      timeoutAt.setMinutes(timeoutAt.getMinutes() + timeoutMinutes);
-
-      // Create assignment
-      const assignment = await tx.orderAssignment.create({
-        data: {
-          orderId,
-          itemId,
-          supplierId: traderId,
-          supplierScore: listing.supplierScore || 0,
-          attemptOrder: 1,
-          status: "PENDING",
-          timeoutAt,
-        },
-        include: {
-          supplier: {
-            include: {
-              user: {
-                select: { id: true, name: true, email: true },
-              },
-            },
-          },
-          item: true,
-        },
-      });
-
-      // Reserve stock for the new assignment.
-      await tx.supplierListing.update({
-        where: { id: listing.id },
-        data: {
-          reservedStock: { increment: orderItemTx.quantity },
-        },
-      });
-
-      return { assignment, wasChanged };
-    });
-
-    if (result.wasChanged) {
-      this.logger.log(
-        `Admin ${adminId} changed assignment for order ${orderId}, item ${itemId} to trader ${traderId}`
-      );
-    }
-
-    this.logger.log(
-      `Manually assigned trader ${traderId} to order ${orderId}, item ${itemId} by admin ${adminId}`
-    );
-
-    return {
-      assignment: result.assignment,
-      wasChanged: result.wasChanged,
-      warning: result.wasChanged
-        ? "Previous assignment was replaced. The previous trader has been notified."
-        : undefined,
-    };
   }
 
   /**

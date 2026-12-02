@@ -50,7 +50,7 @@ Uses `marketApi` (customer half), `verificationApi`, `notificationsApi`, `geoApi
 | Area | Files |
 | --- | --- |
 | Projects tab | `apps/customer/app/(tabs)/projects.tsx` |
-| Projects/BOM/awarding (ترسية), quotes, Cabin Studio, cabin orders, services, assistant | folder `apps/customer/app/project/` |
+| Projects (free BOM tool), Cabin Studio, cabin orders, services, assistant | folder `apps/customer/app/project/` |
 | Components / logic | folder `apps/customer/src/features/projects/` |
 | API | `packages/core/src/api/projects.ts` (exported as `projectsApi`) |
 | i18n | `apps/customer/i18n/{ar,en}/projects.ts` |
@@ -67,7 +67,7 @@ needs a change to accept it, write a change request.
 | Area | Files |
 | --- | --- |
 | Tabs: market, orders, products | `apps/business/app/(trader)/market.tsx`, `orders.tsx`, `products.tsx` |
-| Request + offer, market settings, orders, sub-orders, products, item requests, project RFQs, returns | folder `apps/business/app/trader/` |
+| Request + offer, market settings, orders, sub-orders, products, item requests, returns | folder `apps/business/app/trader/` |
 | Components / logic | folder `apps/business/src/features/trader/` |
 | API | `packages/core/src/api/trader.ts` (exported as `traderApi`); open-market trader calls already exist in `marketApi` |
 | i18n | `apps/business/i18n/{ar,en}/trader.ts` |
@@ -133,9 +133,9 @@ request/new  request/[id]?rate=<offerId>  request/offer/[offerId]?requestId=    
 notifications   settings/{verification,language,country,profile,delete-account}
 shop/{search,brands,cart,checkout,quote,wallet,loyalty}  shop/category/[id]  shop/item/[id] (id or slug)  shop/brand/[id]
 shop/orders/{index,[id]}  shop/returns/{index,new,[id]}
-project/new  project/list  project/[id]/{index,offers}  project/quotes/{index,new,[id]}  project/studio
+project/new  project/list  project/tool  project/[id]  project/studio
                      project/[id] = free BOM tool (edit, Excel export, «حوّلها لمناقصة» → /tender/new?fromProject=<id>,
-                     or ?fromDraft=<token> from src/features/projects/project/tenderHandoff.ts); [id]/offers = earlier quotation, read-only
+                     or ?fromDraft=<token> from src/features/projects/project/tenderHandoff.ts); awarding/quotes archived (docs/ARCHIVE.md)
 project/cabin-orders/{index,[id]}  project/services/{index,new,[id]}  project/maintenance/[id]  project/assistant
 project/calculator  project/gallery/{index,[id]}           price calculator; projects gallery (completed projects)
 shop/favorites  shop/cart-share/[token]                    saved items; import a ready cart link
@@ -155,7 +155,7 @@ CABIN_MANUFACTURER → `/(factory)/cabin-orders`, verified technician/company (C
 (trader)/market | orders | products | finance | more     More carries the unread badge in both modes
 (factory)/cabin-orders | catalog | finance | more
 trader/request/[id]  trader/market-settings  trader/orders/[id]  trader/sub-orders/[id] (→ orders/[id])
-trader/products/{new,[id]}  trader/item-requests/{index,new}  trader/projects/{index,[id]}  trader/returns/{index,[id]}
+trader/products/{new,[id]}  trader/item-requests/{index,new}  trader/returns/{index,[id]}
 factory/cabin-orders/[id]  factory/catalog/[id]  factory/catalog/pricing
 account/{notifications,settings,settlements,whatsapp,link-phone,delete}  account/support/{index,new,[id]}  account/invoices/[id]
 trader/products/bulk (bulk pricing)  trader/coverage (store coverage governorates)
@@ -179,8 +179,8 @@ Push taps are routed by `apps/*/src/lib/notificationRoutes.ts` from the backend'
 
 | App | `data.screen` → route |
 | --- | --- |
-| customer | `request` → `/request/[id]`, `rate-offer` → `/request/[id]?rate=<offerId>` (`requestId`), `verification` → `/settings/verification`, `store-order` → `/shop/orders/[id]`, `store-return` → `/shop/returns/[id]`, `wallet` → `/shop/wallet`, `project` → `/project/[id]`, `project-quote` (legacy; backend now sends `project`) → `/project/[id]`, `quote-request` → `/project/quotes/[id]`, `service-request` → `/project/services/[id]`, `maintenance` → `/project/maintenance/[id]`, `cabin-order` → `/project/cabin-orders/[id]`, `tender` → `/tender/[id]`, `service-job` → `/technicians/jobs/[id]`, `rate-provider` → `/technicians/jobs/[id]?rate=<offerId>` (`jobId`), `provider-profile` → `/technicians/[id]`, `support-ticket` → `/notifications` (`provider-job` / `provider-subscription` → inbox) |
-| business (trader) | `trader-request` → `/trader/request/[id]`, `trader-order` → `/trader/orders/[id]` (sub-order id), `trader-return` → `/trader/returns/[id]`, `trader-project-order` → `/trader/projects/[id]` (`projectId`; list when only `projectOrderId`) |
+| customer | `request` → `/request/[id]`, `rate-offer` → `/request/[id]?rate=<offerId>` (`requestId`), `verification` → `/settings/verification`, `store-order` → `/shop/orders/[id]`, `store-return` → `/shop/returns/[id]`, `wallet` → `/shop/wallet`, `project` → `/project/[id]`, `project-quote` (legacy) → `/project/[id]`, `service-request` → `/project/services/[id]`, `maintenance` → `/project/maintenance/[id]`, `cabin-order` → `/project/cabin-orders/[id]`, `tender` → `/tender/[id]`, `service-job` → `/technicians/jobs/[id]`, `rate-provider` → `/technicians/jobs/[id]?rate=<offerId>` (`jobId`), `provider-profile` → `/technicians/[id]`, `support-ticket` → `/notifications` (`provider-job` / `provider-subscription` → inbox) |
+| business (trader) | `trader-request` → `/trader/request/[id]`, `trader-order` → `/trader/orders/[id]` (sub-order id), `trader-return` → `/trader/returns/[id]`, `trader-project-order` (legacy, archived) → `/(trader)/orders` |
 | business (factory) | `cabin-offer` / `cabin-order` → `/factory/cabin-orders/[id]` |
 | business (both) | `support-ticket` → `/account/support/[id]`; a push for the other mode → `/account/notifications` |
 | business (provider) | `provider-job` → `/provider/job/[id]`, `provider-subscription` → `/provider/subscription` |

@@ -240,7 +240,7 @@ export class OperationsAnalyticsService {
       returns, returnsPrev, deliveredOrders,
       designs, cabinOrders, cabinOrdersPrev,
       services, servicesPrev,
-      projects, projectsPrev, projectOrderValue,
+      projects, projectsPrev,
     ] = await Promise.all([
       this.prisma.returnRequest.findMany({
         where: { requestedAt: inWindow },
@@ -289,14 +289,9 @@ export class OperationsAnalyticsService {
         where: { createdAt: inWindow },
         select: {
           status: true, bomConfirmedAt: true, elevatorsCount: true, createdAt: true,
-          _count: { select: { quotes: true } },
         },
       }),
       this.prisma.project.count({ where: { createdAt: inPrev } }),
-      this.prisma.projectOrder.aggregate({
-        where: { project: { createdAt: inWindow }, status: { not: "CANCELLED" } },
-        _sum: { total: true },
-      }),
     ]);
 
     return {
@@ -304,7 +299,7 @@ export class OperationsAnalyticsService {
       returns: summarizeReturns(returns as ReturnRow[], deliveredOrders, returnsPrev),
       cabins: summarizeCabins(designs, cabinOrders, cabinOrdersPrev),
       services: summarizeServices(services, servicesPrev),
-      projects: summarizeProjects(projects, projectsPrev, num(projectOrderValue._sum.total)),
+      projects: summarizeProjects(projects, projectsPrev, 0 /* project orders archived (docs/ARCHIVE.md) */),
     };
   }
 }

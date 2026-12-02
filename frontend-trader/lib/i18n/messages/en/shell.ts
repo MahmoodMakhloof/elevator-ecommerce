@@ -11,7 +11,6 @@ export const shell: typeof Ar = {
   tenders: "Tenders",
   listings: "My listings",
   itemRequests: "Item requests",
-  projects: "Projects",
   returns: "Returns",
   cabinOrders: "Cabin offers & orders",
   cabinPrices: "Cabin prices",

@@ -163,7 +163,7 @@ export async function fetchCategoryBySlug(
  */
 export async function fetchOrderGovernorateCount(): Promise<number | null> {
   try {
-    const sections = await fetchFromApi<unknown[]>(`/sections?ordersEnabled=true`, undefined, {
+    const sections = await fetchFromApi<unknown[]>(`/geo/delivery-zones?country=EG&ordersEnabled=true`, undefined, {
       revalidate: 3600,
     });
     return Array.isArray(sections) && sections.length > 0 ? sections.length : null;

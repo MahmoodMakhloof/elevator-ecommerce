@@ -6,7 +6,6 @@ import { truncateAll } from '../helpers/db.helper';
 import { uploadReceipt } from '../helpers/receipt.helper';
 import { createCategory, createSubCategory, createItem, createListing, createSection, createTrader } from '../helpers/fixtures';
 import { postOrder } from '../helpers/orders.helper';
-import { legacyAcceptQuote, withLegacyAwarding } from '../helpers/legacy-awarding';
 
 import { InvoiceService } from '../../src/payments/invoice.service';
 
@@ -168,13 +167,6 @@ describe('Supplier anonymity (e2e)', () => {
       const CABIN_MFG_PRICE = 512347.66; // also chainSnapshot[0].cost — the accepted attempt
       const CABIN_MARKUP = 98771.83;
       const CABIN_CHAIN_COST_REJECTED = 534567.29; // chainSnapshot[1].cost — the attempt that never won
-      // Planted directly on the awarded project's ProjectOrder after
-      // accept-offer (the real accept flow computes its own commission from
-      // the offer/quote prices, which won't land on a marker-shaped number)
-      // — see ProjectOrder.commissionRate/commissionAmount below.
-      const PROJECT_COMMISSION_RATE = 71834.29;
-      const PROJECT_COMMISSION_AMOUNT = 219456.87;
-
       // ---------------------------------------------------------------
       // Fixture journey: everything a customer could plausibly generate.
       // ---------------------------------------------------------------
@@ -236,11 +228,9 @@ describe('Supplier anonymity (e2e)', () => {
         },
       });
 
-      // ---- 2. An awarded project (BOM -> offers -> accept), 2 competing suppliers ----
-      // Montra-managed awarding is retired (410 since 2026-11-30, docs/BOM_TOOL.md),
-      // but projects awarded before that are still served to the customer —
-      // so the award is built through the retired service code (test hook),
-      // and every read the customer can still make is swept below.
+      // ---- 2. A project awarded before Montra-managed awarding was removed ----
+      // (docs/ARCHIVE.md): status ORDERED with a legacy assignedTraderId. The
+      // customer still reads the project; its supplier must never show.
       await prisma.systemSetting.create({
         data: { key: 'platform_commission_rate', value: '0.25', category: 'pricing' },
       });
@@ -299,41 +289,9 @@ describe('Supplier anonymity (e2e)', () => {
         .set(auth(customer))
         .send({ itemId: itemMachine.id, quantity: 1, unit: 'PCS', productRole: 'Traction Machine' })
         .expect(201);
-      // Legacy: confirming the BOM generated offers internally; admin
-      // published a Montra quote; the customer accepted it.
-      const acceptBody = await withLegacyAwarding(async () => {
-        await http().post(`${P}/projects/${projectId}/confirm-bom`).set(auth(customer)).expect(201);
-        const adminOffers = await http()
-          .get(`${P}/admin/projects/${projectId}/offers`)
-          .set(auth(admin))
-          .expect(200);
-        const adminOffer = adminOffers.body[0];
-        expect(adminOffer).toBeDefined();
-        await http()
-          .post(`${P}/admin/projects/${projectId}/quote`)
-          .set(auth(admin))
-          .send({
-            offerId: adminOffer.id,
-            customerPrice: Math.round(Number(adminOffer.supplierTotalPrice) * 1.3),
-            deliveryDays: 10,
-          })
-          .expect(201);
-        return legacyAcceptQuote(app, projectId, customer.id, await publishedQuoteId(prisma, projectId));
-      });
-      expect(await prisma.projectOrder.count({ where: { projectId } })).toBeGreaterThan(0);
-
-      // The accept flow computes its own commissionRate/commissionAmount
-      // from the offer and published-quote prices, so it won't naturally
-      // land on a marker-shaped number. Overwrite the awarded ProjectOrder
-      // row directly so the sweep can actually detect a leak of Montra's
-      // margin on top of the supplier's price (the finding this round of
-      // fixes closes: stripAwardedSupplier used to drop only trader/
-      // traderId, leaving commissionRate/commissionAmount/commissionAccrued
-      // — all in INTERNAL_COST_FIELDS — untouched on GET /projects/:id and
-      // GET /projects/:id/orders).
-      await prisma.projectOrder.updateMany({
-        where: { projectId },
-        data: { commissionRate: PROJECT_COMMISSION_RATE, commissionAmount: PROJECT_COMMISSION_AMOUNT },
+      await prisma.project.update({
+        where: { id: projectId },
+        data: { status: 'ORDERED', assignedTraderId: projectTrader1.id },
       });
 
       // ---- 3. A cabin order, assigned, with a 2-manufacturer assignment chain ----
@@ -423,14 +381,10 @@ describe('Supplier anonymity (e2e)', () => {
 
       await visit(`${P}/projects`);
       await visit(`${P}/projects/${projectId}`);
-      await visit(`${P}/projects/${projectId}/orders`);
-      await visit(`${P}/projects/${projectId}/quote`);
-      await visit(`${P}/projects/${projectId}/matching-items`);
-
-      // Correction from the reviewer: this endpoint is customer-reachable
-      // and (before this task) still returned offer.supplier.companyName
-      // post-award. It must now be locked to admin.
-      await visit(`${P}/projects/${projectId}/offers`, 403);
+      // Retired awarding reads (docs/ARCHIVE.md): 410, nothing to leak.
+      await visit(`${P}/projects/${projectId}/orders`, 410);
+      await visit(`${P}/projects/${projectId}/quote`, 410);
+      await visit(`${P}/projects/${projectId}/offers`, 410);
 
       await visit(`${P}/cabin/orders`);
       await visit(`${P}/cabin/orders/${cabinOrder.id}`);
@@ -468,15 +422,13 @@ describe('Supplier anonymity (e2e)', () => {
 
       // Write endpoints answer with a body too — the audit found each of
       // these echoing the raw row back. The accept route is retired (410)
-      // and its body is scanned as such; the payload the award produced
-      // back then (the same service result) is scanned as well.
+      // and its body is scanned as such.
       const acceptRes = await http()
         .post(`${P}/projects/${projectId}/accept-offer`)
         .set(auth(customer))
-        .send({ quoteId: await publishedQuoteId(prisma, projectId) });
+        .send({});
       expect({ route: 'accept-offer', status: acceptRes.status }).toEqual({ route: 'accept-offer', status: 410 });
       captured.push({ url: `POST ${P}/projects/:id/accept-offer`, body: JSON.stringify(acceptRes.body) });
-      captured.push({ url: `legacy acceptOffer result`, body: JSON.stringify(acceptBody) });
 
       const heldOrder = await prisma.order.create({
         data: {
@@ -515,20 +467,13 @@ describe('Supplier anonymity (e2e)', () => {
       expect({ route: 'acknowledge', status: ackRes.status < 300 }).toEqual({ route: 'acknowledge', status: true });
       captured.push({ url: `POST ${P}/delivery-notes/:id/acknowledge`, body: JSON.stringify(ackRes.body) });
 
-      // Exact, not a loose floor: 13 calls above expect 200/201 (POST /orders,
-      // GET /orders, /orders/:id, /projects, /projects/:id, /projects/:id/orders,
-      // /projects/:id/matching-items, /cabin/orders, /cabin/orders/:id,
+      // Exact, not a loose floor: 10 reads expecting 200 (GET /orders,
+      // /orders/:id, /projects, /projects/:id, /cabin/orders, /cabin/orders/:id,
       // /reviews/reviewable-orders, /delivery-notes/:id, /delivery-notes/:id/html,
-      // /delivery-notes/sub-orders/:id) and the 4 admin-only routes (offers,
-      // manufacturers x2, manufacturer catalog) assert 403 without adding to
-      // `captured`. Each
-      // route's status is now asserted individually by `visit`, so this is a
-      // belt-and-suspenders check that nobody silently removed a call above
-      // rather than the sweep's only defense — but it should be exact, not a
-      // floor that a dropped route could still clear.
-      // 13 original routes + GET /projects/:id/quote (history) + 5 audit reads
-      // (2 sub-order, 3 invoice) + 4 write responses + the legacy accept result.
-      expect(captured.length).toBe(24);
+      // /delivery-notes/sub-orders/:id) + 5 audit reads (2 sub-order, 3 invoice)
+      // + POST /orders + 4 write responses (accept-offer 410 included). Routes
+      // asserted 403/410 add nothing to `captured`.
+      expect(captured.length).toBe(20);
 
       // ---------------------------------------------------------------
       // Scan every captured body for every seeded supplier/manufacturer
@@ -551,8 +496,6 @@ describe('Supplier anonymity (e2e)', () => {
         String(CABIN_MFG_PRICE),
         String(CABIN_MARKUP),
         String(CABIN_CHAIN_COST_REJECTED),
-        String(PROJECT_COMMISSION_RATE),
-        String(PROJECT_COMMISSION_AMOUNT),
       ];
 
       const leaks: string[] = [];
@@ -572,13 +515,3 @@ describe('Supplier anonymity (e2e)', () => {
     });
   });
 });
-
-/** The quotation currently published for a project (what the customer sees), or a nil id. */
-async function publishedQuoteId(prisma: any, projectId: string): Promise<string> {
-  const q = await prisma.projectQuote.findFirst({
-    where: { projectId, status: 'PUBLISHED' },
-    orderBy: { publishedAt: 'desc' },
-    select: { id: true },
-  });
-  return q?.id ?? '00000000-0000-0000-0000-000000000000';
-}

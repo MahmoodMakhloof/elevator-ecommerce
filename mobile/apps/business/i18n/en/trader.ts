@@ -1,4 +1,4 @@
-/** OWNER: agent "business-trader". Market inbox/offers, orders, products, item requests, projects RFQ, returns. Keys mirror ar/trader.ts. */
+/** OWNER: agent "business-trader". Market inbox/offers, orders, products, item requests and returns. Keys mirror ar/trader.ts. */
 import type { Messages } from '@montra/core';
 
 export const trader = {
@@ -12,8 +12,6 @@ export const trader = {
     newProduct: 'Add product',
     itemRequests: 'Item requests',
     newItemRequest: 'Request a new item',
-    projects: 'Project orders',
-    project: 'Project details',
     returns: 'Returns',
     return: 'Return details',
   },
@@ -65,21 +63,6 @@ export const trader = {
       ACTIVE: 'Live',
       INACTIVE: 'Paused',
       PENDING_REVIEW: 'Price under review',
-    },
-    projectOrder: {
-      PENDING: 'New order',
-      CONFIRMED: 'Confirmed',
-      PROCESSING: 'Confirmed',
-      SHIPPED: 'Shipped',
-      DELIVERED: 'Delivered',
-      CANCELLED: 'Cancelled',
-    },
-    project: {
-      DRAFT: 'Draft',
-      PENDING_QUOTES: 'Awaiting quotes',
-      QUOTED: 'Quoted',
-      ORDERED: 'Awarded',
-      CANCELLED: 'Cancelled',
     },
     return: {
       REQUESTED: 'New request',
@@ -293,7 +276,6 @@ export const trader = {
     noMatchHint: 'Try another number or name, or open the “All” tab.',
     shortcuts: {
       title: 'More',
-      projects: 'Project orders',
       returns: 'Returns',
       returnsNeedReply: { zero: 'Nothing waiting', one: '1 return needs your reply', two: '2 returns need your reply', few: '{count} returns need your reply', many: '{count} returns need your reply', other: '{count} returns need your reply' },
     },
@@ -470,66 +452,6 @@ export const trader = {
     uploadingPhotos: 'Uploading photos…',
   },
 
-  projects: {
-    title: 'Project orders',
-    explainer: 'History of project orders awarded to you. Montra no longer awards projects: new projects are posted as supply tenders. Orders already here can still be fulfilled.',
-    keepListingsFresh: 'Update your prices and stock',
-    filters: { all: 'All', active: 'In progress', done: 'Completed', cancelled: 'Cancelled' },
-    emptyTitle: 'No project orders yet',
-    emptyHint: 'When a customer accepts an offer with your products, the project order appears here.',
-    awarded: 'Awarded to you',
-    noOrder: 'You have no order in this project right now.',
-    yourTotal: 'Your total',
-    city: 'City',
-    specsTitle: 'Project specifications',
-    buildingsCount: 'Buildings',
-    floorsPerBuilding: 'Floors per building',
-    elevatorsCount: 'Elevators',
-    elevatorN: 'Elevator {n}',
-    capacityValue: '{value} kg',
-    speedValue: '{value} m/s',
-    stopsValue: { one: '1 stop', two: '2 stops', few: '{count} stops', many: '{count} stops', other: '{count} stops' },
-    orderTitle: 'Your order in this project',
-    itemsTitle: 'Items assigned to you',
-    actions: {
-      CONFIRMED: 'Confirm order',
-      SHIPPED: 'Mark shipped',
-      DELIVERED: 'Delivered to customer',
-      CANCELLED: 'Cancel order',
-      reportFailure: 'Delivery failed',
-    },
-    confirmTitle: {
-      CONFIRMED: 'Confirm the order?',
-      SHIPPED: 'Was the order shipped?',
-      DELIVERED: 'Did the customer receive the order?',
-      CANCELLED: 'Cancel the order?',
-    },
-    confirmBody: {
-      CONFIRMED: 'The quantity is deducted from your stock and the customer is told the order is confirmed.',
-      SHIPPED: 'A delivery note is created and the customer is told the order is on the way.',
-      DELIVERED: 'The order is closed as delivered. This cannot be undone.',
-      CANCELLED: 'The quantity returns to your stock and the customer is notified. This cannot be undone.',
-    },
-    updated: {
-      CONFIRMED: 'Order confirmed.',
-      SHIPPED: 'Marked as shipped.',
-      DELIVERED: 'Marked as delivered.',
-      CANCELLED: 'Order cancelled.',
-    },
-    cancelReason: 'Cancellation reason',
-    cancelReasonPlaceholder: 'e.g. Item out of stock',
-    failureHint: 'The order is cancelled, the quantity returns to your stock and the customer is notified.',
-    failureReasons: {
-      CUSTOMER_UNREACHABLE: 'Customer not answering',
-      CUSTOMER_REFUSED: 'Customer refused delivery',
-      WRONG_ADDRESS: 'Wrong address',
-      DAMAGED_ITEMS: 'Items arrived damaged',
-      OTHER: 'Other',
-    },
-    owed: 'You get',
-    collect: 'Collect from the customer on delivery',
-    paymentMethod: 'Payment method',
-  },
 
   returns: {
     title: 'Returns',

@@ -244,7 +244,6 @@ export function apiErrorText(error: unknown): string {
 }
 
 const settings: Record<string, { label: string; description: string }> = {
-  project_commission_rate: { label: "نسبة عمولة المشاريع", description: "هامش يضاف إلى عروض المشاريع دون سقف (0.03 تعني 3%)." },
   cabin_commission_rate: { label: "نسبة عمولة الكبائن (%)", description: "هامش يضاف إلى طلبات الكبائن المخصصة دون سقف (4 تعني 4%)." },
   credit_limit_default_egp: { label: "الحد الائتماني الافتراضي للتاجر (ج.م)", description: "أقصى رصيد عمولات مستحقة قبل إيقاف إسناد طلبات جديدة للتاجر. 0 يلغي الحد." },
   cabin_deposit_percent: { label: "نسبة عربون الكبائن", description: "العربون المطلوب قبل بدء التصنيع (0.4 تعني 40%). 0 يلغي العربون." },
@@ -277,7 +276,6 @@ const settings: Record<string, { label: string; description: string }> = {
   shipping_max_cost: { label: "الحد الأقصى للشحن (ج.م)", description: "سقف تكلفة الشحن لمنع الرسوم المفرطة." },
   platform_bank_details: { label: "حساب المنصة البنكي / إنستاباي", description: "بيانات الحساب بصيغة JSON ‏{bankName, accountName, accountNumber, iban, instapay, notes}. يجب ملؤه قبل التشغيل: إليه تُحوَّل عرابين العملاء وشحن المحافظ وسداد فواتير عمولات الموردين." },
   support_email: { label: "بريد الدعم", description: "بريد دعم العملاء المستخدم في الفواتير والتواصل." },
-  supplier_accept_timeout_minutes: { label: "مهلة قبول المورد (دقائق)", description: "مهلة قبول الطلب قبل انتقال النظام إلى المورد التالي تلقائيًا." },
   shipping_class_rates: { label: "أسعار فئات الشحن", description: "أسعار الشحن حسب فئة الصنف والمحافظة." },
 };
 

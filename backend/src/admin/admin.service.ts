@@ -11,6 +11,7 @@ import {
   validateCommissionBands,
 } from "../pricing-engine/commission-bands";
 import { ELEVATOR_RATES_KEY, validateElevatorRatesValue } from "../calculator/elevator-rates";
+import { getSettingDefinition } from "../settings/settings-registry";
 import { round2, sum, toDecimal, toNumber } from "../common/money.util";
 import {
   POLICY_DEFAULTS,
@@ -34,7 +35,6 @@ export class AdminService {
       orders,
       paidOrders,
       deliveredOrders,
-      projectOrders,
       commissionRecords,
     ] = await Promise.all([
       this.prisma.user.count(),
@@ -44,7 +44,6 @@ export class AdminService {
       this.prisma.order.count(),
       this.prisma.order.count({ where: { paymentStatus: "PAID" } }),
       this.prisma.order.count({ where: { status: "DELIVERED" } }),
-      this.prisma.projectOrder.count(),
       this.prisma.commissionRecord.findMany({
         select: {
           margin: true,
@@ -81,7 +80,6 @@ export class AdminService {
       orders,
       paidOrders,
       deliveredOrders,
-      projectOrders,
       totalRevenue: toNumber(revenueData._sum.total ?? 0),
       commission: {
         total: totalCommission,
@@ -143,53 +141,6 @@ export class AdminService {
       acc[o.status] = (acc[o.status] || 0) + 1;
       return acc;
     }, {} as Record<string, number>);
-
-    // ============================================
-    // 2. PROJECT ORDERS ANALYTICS
-    // ============================================
-    const projectOrders = await this.prisma.projectOrder.findMany({
-      where: { createdAt: { gte: since } },
-      include: {
-        project: { select: { id: true, name: true, status: true } },
-        trader: {
-          select: {
-            id: true,
-            companyName: true,
-            user: { select: { name: true, email: true } },
-          },
-        },
-        items: {
-          include: {
-            item: {
-              include: {
-                category: true,
-              },
-            },
-          },
-        },
-        user: { select: { id: true, name: true, email: true } },
-      },
-    });
-
-    const paidProjectOrders = projectOrders.filter((po) => po.paymentStatus === "PAID");
-    const deliveredProjectOrders = projectOrders.filter((po) => po.status === "DELIVERED");
-
-    const projectOrdersByStatus = projectOrders.reduce((acc, po) => {
-      acc[po.status] = (acc[po.status] || 0) + 1;
-      return acc;
-    }, {} as Record<string, number>);
-
-    // Revenue from delivered project orders
-    const projectOrdersRevenue = toNumber(
-      round2(sum(deliveredProjectOrders.map((po) => po.total || 0))),
-    );
-
-    // Add project order revenue to daily trends
-    deliveredProjectOrders.forEach((po) => {
-      const day = po.createdAt.toISOString().slice(0, 10);
-      salesByDay[day] = toNumber(round2(sum([salesByDay[day] || 0, po.total || 0])));
-      ordersByDay[day] = (ordersByDay[day] || 0) + 1;
-    });
 
     // ============================================
     // 3. COMMISSION ANALYTICS
@@ -267,7 +218,7 @@ export class AdminService {
     const allTraders = await this.prisma.traderProfile.count({ where: { isActive: true } });
 
     // ============================================
-    // 5. PRODUCT/ITEM ANALYTICS (Including Project Orders)
+    // 5. PRODUCT/ITEM ANALYTICS 
     // ============================================
     // Get regular order items
     const itemStats = await this.prisma.orderItem.groupBy({
@@ -279,16 +230,7 @@ export class AdminService {
       _sum: { subtotal: true, quantity: true },
     });
 
-    // Get project order items
-    const projectOrderItems = deliveredProjectOrders.flatMap((po) =>
-      po.items.map((item) => ({
-        itemId: item.itemId,
-        revenue: toNumber(round2(toDecimal(item.unitPrice).mul(item.quantity))),
-        quantity: item.quantity,
-      }))
-    );
-
-    // Combine regular and project order items
+    // Revenue / quantity per item
     const combinedItemStats = new Map<string, { revenue: number; quantity: number }>();
     
     // Add regular order items
@@ -297,17 +239,6 @@ export class AdminService {
         combinedItemStats.set(stat.itemId, {
           revenue: toNumber(stat._sum?.subtotal ?? 0),
           quantity: stat._sum?.quantity || 0,
-        });
-      }
-    });
-
-    // Add project order items
-    projectOrderItems.forEach((item) => {
-      if (item.itemId) {
-        const existing = combinedItemStats.get(item.itemId) || { revenue: 0, quantity: 0 };
-        combinedItemStats.set(item.itemId, {
-          revenue: existing.revenue + item.revenue,
-          quantity: existing.quantity + item.quantity,
         });
       }
     });
@@ -358,31 +289,6 @@ export class AdminService {
       }
     }
 
-    // Add from project orders
-    for (const po of deliveredProjectOrders) {
-      for (const poItem of po.items) {
-        if (poItem.item?.category) {
-          const catId = poItem.item.category.id;
-          if (!categoryRevenue[catId]) {
-            categoryRevenue[catId] = {
-              revenue: 0,
-              quantity: 0,
-              name: poItem.item.category.name,
-            };
-          }
-          categoryRevenue[catId].revenue = toNumber(
-            round2(
-              sum([
-                categoryRevenue[catId].revenue,
-                toDecimal(poItem.unitPrice).mul(poItem.quantity),
-              ]),
-            ),
-          );
-          categoryRevenue[catId].quantity += poItem.quantity;
-        }
-      }
-    }
-
     const topCategories = Object.entries(categoryRevenue)
       .map(([id, data]) => ({ categoryId: id, ...data }))
       .sort((a, b) => b.revenue - a.revenue)
@@ -401,32 +307,13 @@ export class AdminService {
       _sum: { total: true },
     });
 
-    // Get project order spending per customer
-    const projectOrderSpending = deliveredProjectOrders.reduce((acc, po) => {
-      if (!acc[po.userId]) {
-        acc[po.userId] = { total: 0, count: 0 };
-      }
-      acc[po.userId].total = toNumber(round2(sum([acc[po.userId].total, po.total])));
-      acc[po.userId].count += 1;
-      return acc;
-    }, {} as Record<string, { total: number; count: number }>);
-
-    // Combine regular and project order spending
+    // Spending per customer
     const combinedCustomerSpending = new Map<string, { ordersCount: number; totalSpent: number }>();
 
     topCustomers.forEach((c) => {
       combinedCustomerSpending.set(c.userId, {
         ordersCount: c._count.id,
         totalSpent: toNumber(c._sum.total ?? 0),
-      });
-    });
-
-    // Add project order spending
-    Object.entries(projectOrderSpending).forEach(([userId, data]) => {
-      const existing = combinedCustomerSpending.get(userId) || { ordersCount: 0, totalSpent: 0 };
-      combinedCustomerSpending.set(userId, {
-        ordersCount: existing.ordersCount + data.count,
-        totalSpent: toNumber(round2(sum([existing.totalSpent, data.total]))),
       });
     });
 
@@ -537,7 +424,7 @@ export class AdminService {
     // ============================================
     // Revenue = Total from DELIVERED orders (both regular and project orders)
     const totalRevenue = toNumber(
-      round2(sum([sum(deliveredOrders.map((o) => o.total || 0)), projectOrdersRevenue])),
+      round2(sum(deliveredOrders.map((o) => o.total || 0))),
     );
 
     const ordersGrowth =
@@ -589,15 +476,6 @@ export class AdminService {
         total: allOrders.length,
         paid: paidOrders.length,
         delivered: deliveredOrders.length,
-      },
-
-      // Project Orders
-      projectOrders: {
-        total: projectOrders.length,
-        paid: paidProjectOrders.length,
-        delivered: deliveredProjectOrders.length,
-        revenue: projectOrdersRevenue,
-        byStatus: projectOrdersByStatus,
       },
 
       // Commission
@@ -771,7 +649,6 @@ export class AdminService {
       "commission_max_cap_egp",
       "minimum_margin_rate",
       "platform_commission_rate",
-      "project_commission_rate",
       "cabin_commission_rate",
       "credit_limit_default_egp",
       "cabin_deposit_percent",
@@ -809,7 +686,6 @@ export class AdminService {
     const minimumMarginRate = num("minimum_margin_rate", 0.01);
     const platformCommissionRate = num("platform_commission_rate", 0.025);
     // Trust & economics policies
-    const projectCommissionRate = num("project_commission_rate", 0.03);
     const cabinCommissionRate = num("cabin_commission_rate", 4); // percent points
     const creditLimitDefault = num("credit_limit_default_egp", 30000);
     const cabinDepositPercent = num("cabin_deposit_percent", 0.4);
@@ -869,9 +745,7 @@ export class AdminService {
       minimumMarginRatePercent: minimumMarginRate * 100,
       platformCommissionRate,
       platformCommissionRatePercent: platformCommissionRate * 100,
-      // Tiered commission (projects/cabins — uncapped percentages)
-      projectCommissionRate,
-      projectCommissionRatePercent: projectCommissionRate * 100,
+      // Tiered commission (cabins — uncapped percentage)
       cabinCommissionRatePercent: cabinCommissionRate,
       // Credit control + policies
       creditLimitDefault,
@@ -999,17 +873,6 @@ export class AdminService {
         update: { value: value.toString(), updatedBy: adminUserId, updatedAt: new Date() },
         create: { key, value: value.toString(), category, label, description, updatedBy: adminUserId },
       });
-
-    if (dto.projectCommissionRate !== undefined) {
-      if (dto.projectCommissionRate < 0 || dto.projectCommissionRate > 1) {
-        throw new BadRequestException("Project commission rate must be between 0 and 1 (fraction)");
-      }
-      updates.push(upsertSetting(
-        "project_commission_rate", dto.projectCommissionRate, "pricing",
-        "Project (RFQ) Commission Rate",
-        "Uncapped fractional markup applied to project offers (e.g. 0.03 = 3%)"
-      ));
-    }
 
     if (dto.cabinCommissionRate !== undefined) {
       if (dto.cabinCommissionRate < 0 || dto.cabinCommissionRate > 100) {
@@ -1228,6 +1091,9 @@ export class AdminService {
         label: setting.label,
         description: setting.description,
         updatedAt: setting.updatedAt,
+        // Declared in the settings registry: edited on the unified «الإعدادات»
+        // screen (or its specialised page), so raw editors must skip it.
+        managedByRegistry: Boolean(getSettingDefinition(setting.key)),
       });
     });
 

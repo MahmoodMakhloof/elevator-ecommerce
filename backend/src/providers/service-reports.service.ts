@@ -2,7 +2,8 @@ import { ForbiddenException, HttpException, HttpStatus, Injectable, Logger, NotF
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { MAX_REPORTS_PER_DAY, moderationReason } from '../market-reports/reports.util';
+import { REPORTS_PER_DAY_KEY, moderationReason } from '../market-reports/reports.util';
+import { readRegistryNumber } from '../settings/settings-reader';
 import { AdminReportsQueryDto, CreateServiceReportDto, ResolveServiceReportDto } from './dto/providers.dto';
 import { ProvidersAdminService } from './providers-admin.service';
 
@@ -42,7 +43,7 @@ export class ServiceReportsService {
     const side = serviceReporterSide(dto.targetType);
     const target = side === 'CUSTOMER' ? await this.customerTarget(userId, dto) : await this.providerTarget(userId, dto);
     const recent = await this.prisma.serviceReport.count({ where: { reporterUserId: userId, createdAt: { gte: new Date(now.getTime() - 86_400_000) } } });
-    if (recent >= MAX_REPORTS_PER_DAY) throw new HttpException('Too many reports today; Montra support will follow up', HttpStatus.TOO_MANY_REQUESTS);
+    if (recent >= (await readRegistryNumber(this.prisma, REPORTS_PER_DAY_KEY))) throw new HttpException('Too many reports today; Montra support will follow up', HttpStatus.TOO_MANY_REQUESTS);
     const existing = await this.prisma.serviceReport.findFirst({
       where: { reporterUserId: userId, targetType: dto.targetType, status: 'OPEN', jobId: target.jobId, offerId: target.offerId, providerId: target.providerId },
       select: { id: true, status: true, createdAt: true },

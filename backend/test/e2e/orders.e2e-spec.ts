@@ -94,8 +94,6 @@ describe('Orders (e2e)', () => {
       ['get', `${P}/orders`],
       ['get', `${P}/orders/${NIL}`],
       ['patch', `${P}/orders/${NIL}/status`],
-      ['get', `${P}/orders/${NIL}/assignments`],
-      ['post', `${P}/orders/${NIL}/assignments/manual`],
       ['get', `${P}/orders/items/${NIL}/available-traders`],
     ];
 
@@ -104,8 +102,6 @@ describe('Orders (e2e)', () => {
     });
 
     it.each([
-      ['get', `${P}/orders/${NIL}/assignments`],
-      ['post', `${P}/orders/${NIL}/assignments/manual`],
       ['get', `${P}/orders/items/${NIL}/available-traders`],
       // Cancelling the parent order cancels every supplier's sub-order and
       // releases their stock; DELIVERED marks it paid and accrues commission.
@@ -555,100 +551,6 @@ describe('Orders (e2e)', () => {
         .patch(`${P}/orders/${order.id}/status`)
         .set(auth(admin))
         .send({ status: 'SHIPPED' })
-        .expect(400);
-    });
-  });
-
-  // ---------------- Manual assignment (admin) ----------------
-
-  describe('POST /orders/:id/assignments/manual + GET assignments', () => {
-    it('404: unknown order', async () => {
-      await http()
-        .post(`${P}/orders/${NIL}/assignments/manual`)
-        .set(auth(admin))
-        .send({ itemId: NIL, traderId: NIL })
-        .expect(404);
-    });
-
-    it('happy: creates a PENDING assignment and reserves stock', async () => {
-      const { item, listing } = await listedItem(traderA.traderProfileId!, {
-        stock: 10,
-      });
-      const order = await createOrder(prisma, {
-        userId: customerA.id,
-        status: 'CONFIRMED',
-        orderItems: {
-          create: [{ itemId: item.id, quantity: 3, price: 103, subtotal: 309 }],
-        },
-      });
-
-      const res = await http()
-        .post(`${P}/orders/${order.id}/assignments/manual`)
-        .set(auth(admin))
-        .send({ itemId: item.id, traderId: traderA.traderProfileId })
-        .expect(201);
-      expect(res.body.assignment.status).toBe('PENDING');
-      expect(res.body.wasChanged).toBe(false);
-
-      const dbListing = await prisma.supplierListing.findUniqueOrThrow({
-        where: { id: listing.id },
-      });
-      expect(dbListing.reservedStock).toBe(3);
-      expect(dbListing.stock).toBe(10); // reserved, not yet decremented
-
-      // Admin can read the assignment back
-      const list = await http()
-        .get(`${P}/orders/${order.id}/assignments`)
-        .set(auth(admin))
-        .expect(200);
-      expect(list.body).toHaveLength(1);
-      expect(list.body[0].supplierId).toBe(traderA.traderProfileId);
-    });
-
-    it('404: itemId not part of the order', async () => {
-      const { item } = await listedItem(traderA.traderProfileId!);
-      const stranger = await createItem(prisma);
-      const order = await createOrder(prisma, {
-        userId: customerA.id,
-        orderItems: {
-          create: [{ itemId: item.id, quantity: 1, price: 103, subtotal: 103 }],
-        },
-      });
-      await http()
-        .post(`${P}/orders/${order.id}/assignments/manual`)
-        .set(auth(admin))
-        .send({ itemId: stranger.id, traderId: traderA.traderProfileId })
-        .expect(404);
-    });
-
-    it('400: trader has no active listing for the item', async () => {
-      const otherTrader = await createTrader(prisma);
-      const { item } = await listedItem(traderA.traderProfileId!);
-      const order = await createOrder(prisma, {
-        userId: customerA.id,
-        orderItems: {
-          create: [{ itemId: item.id, quantity: 1, price: 103, subtotal: 103 }],
-        },
-      });
-      await http()
-        .post(`${P}/orders/${order.id}/assignments/manual`)
-        .set(auth(admin))
-        .send({ itemId: item.id, traderId: otherTrader.id })
-        .expect(400);
-    });
-
-    it('400: insufficient stock for the requested quantity', async () => {
-      const { item } = await listedItem(traderA.traderProfileId!, { stock: 1 });
-      const order = await createOrder(prisma, {
-        userId: customerA.id,
-        orderItems: {
-          create: [{ itemId: item.id, quantity: 5, price: 103, subtotal: 515 }],
-        },
-      });
-      await http()
-        .post(`${P}/orders/${order.id}/assignments/manual`)
-        .set(auth(admin))
-        .send({ itemId: item.id, traderId: traderA.traderProfileId })
         .expect(400);
     });
   });

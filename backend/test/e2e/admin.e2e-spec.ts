@@ -170,7 +170,6 @@ describe('Admin (e2e)', () => {
         orders: 2,
         paidOrders: 1,
         deliveredOrders: 1,
-        projectOrders: 0,
         totalRevenue: 1000, // revenue = DELIVERED orders only
         commission: { total: 50, paid: 30, pending: 20 },
       });
@@ -197,7 +196,7 @@ describe('Admin (e2e)', () => {
       });
 
       expect(res.body.orders.byStatus).toMatchObject({ PENDING: 1, DELIVERED: 1 });
-      expect(res.body.projectOrders.total).toBe(0);
+      expect(res.body.projectOrders).toBeUndefined();
       expect(res.body.commission.recordsCount).toBe(2);
       expect(res.body.traders.total).toBe(1);
 
@@ -465,7 +464,6 @@ describe('Admin (e2e)', () => {
         netBalance: -20,
         totalCommission: 20,
         subOrdersCount: 1,
-        projectOrdersCount: 0,
       });
       expect(res.body[0].trader.user.email).toBe(trader.email);
     });
@@ -537,13 +535,11 @@ describe('Admin (e2e)', () => {
         commission: 100,
         status: 'DELIVERED',
       });
-      expect(res.body.projectOrders).toEqual([]);
+      expect(res.body.projectOrders).toBeUndefined();
       expect(res.body.summary).toEqual({
         totalSubOrders: 1,
-        totalProjectOrders: 0,
         totalCommission: 100,
         subOrdersCommission: 100,
-        projectOrdersCommission: 0,
       });
     });
   });

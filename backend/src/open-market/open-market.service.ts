@@ -17,6 +17,7 @@ import { GeoService } from '../geo/geo.service';
 import { formatMoney, localizedName, t } from '../i18n/i18n';
 import type { MessageKey } from '../i18n/messages/ar';
 import { waLink } from '../common/phone/international-phone';
+import { track } from '../analytics/track';
 import {
   AdminPartRequestQueryDto,
   CreatePartRequestDto,
@@ -329,6 +330,11 @@ export class OpenMarketService {
       }
     }
     if (!request) throw new ConflictException('Could not create the request, please retry');
+    track('market.request_posted', {
+      userId,
+      countryCode: country.code,
+      props: { requestId: request.id, lineCount: lines?.length ?? 1, hasPhotos: !!dto.images?.length, hasVoice: !!dto.voiceNoteUrl, source: dto.source ?? 'APP', repost: !!opts.repostOfId },
+    });
 
     // Next time the country is pre-selected.
     await this.prisma.user
@@ -666,7 +672,7 @@ export class OpenMarketService {
     const offer = await this.prisma.partOffer.findUnique({
       where: { id: offerId },
       include: {
-        request: { select: { userId: true } },
+        request: { select: { userId: true, countryCode: true } },
         trader: {
           select: {
             ...TRADER_PUBLIC,
@@ -682,6 +688,7 @@ export class OpenMarketService {
 
     await this.prisma.partOfferContactReveal
       .create({ data: { offerId, userId } })
+      .then(() => track('market.contact_revealed', { userId, countryCode: offer.request.countryCode, props: { requestId: offer.requestId, offerId } }))
       .catch((err) => {
         if (!isUniqueViolation(err)) throw err;
       });
@@ -1124,6 +1131,7 @@ export class OpenMarketService {
             quantity: true,
             brand: true,
             categoryId: true,
+            countryCode: true,
             country: { select: { currency: true, currencyDecimals: true } },
           },
         },
@@ -1248,6 +1256,7 @@ export class OpenMarketService {
 
     // The customer hears right away on the app (free); WhatsApp is batched by the scheduler.
     if (!existing || existing.status !== 'ACTIVE') {
+      track('market.offer_sent', { countryCode: req.countryCode, props: { requestId, offerId: offer.id, optionCount: options.length } });
       await this.announceOffer(req, offer.id, options, currency, currencyDecimals, now, coverage(lineItems, req.lineCount));
     } else if (priceChanged) {
       // Prices of an offer the customer already saw (and maybe contacted) changed.

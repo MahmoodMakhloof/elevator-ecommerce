@@ -1,5 +1,7 @@
 # Item Management System - Implementation Summary
 
+> **Reorg phase 1 (2026-12):** Montra-managed project awarding (supplier offers, Montra quotations, project orders), manual quote requests, the per-item supplier assignment (`OrderAssignment`), pricing rules and the Paymob card gateway were removed; their tables are archived as `archive_*` (see [ARCHIVE.md](ARCHIVE.md)). Passages below about those systems are historical.
+
 ## Overview
 This document describes the new Item Management System that separates item creation (Admin-only) from supplier listings (Supplier-only), with a dynamic pricing engine that calculates final prices for clients.
 

@@ -199,20 +199,21 @@ purchase (`replayed: true`, one debit); after that it is refused (409
   tender draft in service category `cabin-manufacturing` (seeded by the migration).
 - Admin conversion funnel: `/dashboard/cabin-orders/conversion` (`GET /admin/cabin/conversion`).
 
-## Unpriced items (manual quote requests retired)
+## Unpriced items (manual quote requests removed)
 
-`POST /quote-requests` answers **410** `QUOTE_REQUESTS_RETIRED`. The cart sends
-its unpriced items as one open-market multi-line request:
+The cart sends its unpriced items as one open-market multi-line request:
 `POST /quote-requests/to-market { items, countryCode, notes? }` (sign-in) →
-`OpenMarketService.createRequest`. Priced items stay in the cart. Existing quote
-requests stay readable: `/quote-requests/access`, accept/decline, `/mine`, admin.
+`OpenMarketService.createRequest`. Priced items stay in the cart. The manual
+quote requests (Montra priced a cart by hand) are removed; their rows are in
+`archive_quote_requests` / `archive_quote_request_items` (docs/ARCHIVE.md). Every
+other `/quote-requests` route answers **410** `QUOTE_REQUESTS_RETIRED` for one
+release (old app builds).
 
-## Not removed (still reachable)
+## Kept for history
 
-- `PricingRule` model / `pricing_rules` table: no code reads it; dropping the
-  table needs a destructive migration, left for a cleanup release.
 - `CARD` / `MOBILE_WALLET` / `CASH_ON_DELIVERY` labels: shown on historical orders.
-- `QuoteRequestsService.submit` and the quote-request tables: history and specs.
+  The Paymob gateway rows and the unused pricing rules are archived
+  (`archive_payment_transactions`, `archive_pricing_rules`, docs/ARCHIVE.md).
 
 
 ## Price lock rule (owner decision 2026-12-01)

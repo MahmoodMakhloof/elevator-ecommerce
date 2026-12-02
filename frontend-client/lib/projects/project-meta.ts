@@ -42,47 +42,21 @@ export const projectStatusPrintTone: Record<Project["status"], { fg: string; bg:
 };
 
 /**
- * Four milestones every project walks through. Returns the index of the last
- * one reached (0-based), or -1 for a cancelled project.
+ * The milestones of a project in the free BOM tool. Returns the index of the
+ * last one reached (0-based), or -1 for a cancelled project. A project awarded
+ * through the removed Montra-managed flow (ORDERED, docs/ARCHIVE.md) counts as
+ * confirmed.
  */
 export function lifecycleStep(project: Pick<Project, "status" | "bomConfirmedAt">): number {
-  switch (project.status) {
-    case "CANCELLED":
-      return -1;
-    case "ORDERED":
-      return 3;
-    case "QUOTED":
-      return 2;
-    case "PENDING_QUOTES":
-      return 1;
-    default:
-      return project.bomConfirmedAt ? 1 : 0;
-  }
+  if (project.status === "CANCELLED") return -1;
+  return project.bomConfirmedAt || project.status === "ORDERED" ? 1 : 0;
 }
 
 export function lifecycleLabels(locale: Locale): string[] {
   return [
     pick(locale, "إنشاء المشروع", "Project created"),
     pick(locale, "اعتماد قائمة المواد", "BOM confirmed"),
-    pick(locale, "عرض سعر مونترا", "Montra quotation"),
-    pick(locale, "تم الطلب", "Ordered"),
   ];
-}
-
-const ORDER_STATUS: Record<string, [string, string]> = {
-  PENDING: ["قيد الانتظار", "Pending"],
-  CONFIRMED: ["مؤكد", "Confirmed"],
-  PROCESSING: ["قيد التجهيز", "Processing"],
-  SHIPPED: ["تم الشحن", "Shipped"],
-  DELIVERED: ["تم التسليم", "Delivered"],
-  CANCELLED: ["ملغي", "Cancelled"],
-  DELIVERY_FAILED: ["تعذّر التسليم", "Delivery failed"],
-};
-
-export function orderStatusLabel(status: string | undefined, locale: Locale): string {
-  const pair = status ? ORDER_STATUS[status.toUpperCase()] : undefined;
-  if (!pair) return status || "—";
-  return locale === "ar" ? pair[0] : pair[1];
 }
 
 export function formatDate(
@@ -138,14 +112,14 @@ export function projectCopy(locale: Locale) {
     totalElevators: pick(locale, "إجمالي المصاعد", "Total elevators"),
     subtitle: pick(
       locale,
-      "تابع مشاريع المصاعد من تحديد المواصفات وقائمة المواد حتى عرض سعر مونترا والتوريد.",
-      "Track every elevator project from specification and BOM to the Montra quotation and delivery.",
+      "حدّد مواصفات المصعد واحصل على قائمة المواد مجانًا، ثم صدّرها أو اطلب عليها عروض أسعار أو حوّلها إلى مناقصة.",
+      "Specify the elevator and get a free bill of materials, then export it, ask traders for quotes or turn it into a tender.",
     ),
     supportTitle: pick(locale, "تحتاج مساعدة في مشروعك؟", "Need help with your project?"),
     supportBody: pick(
       locale,
-      "مهندسو مونترا يراجعون قائمة المواد والمواصفات معك قبل إصدار عرض السعر.",
-      "Montra engineers can review your BOM and specifications with you before the quotation is issued.",
+      "فريق مونترا يساعدك في مراجعة قائمة المواد والمواصفات.",
+      "The Montra team can help you review your BOM and specifications.",
     ),
     back: pick(locale, "مشاريعي", "My projects"),
     progress: pick(locale, "مراحل المشروع", "Project progress"),
@@ -177,23 +151,14 @@ export function projectCopy(locale: Locale) {
     description: pick(locale, "الوصف", "Description"),
     image: pick(locale, "الصورة", "Image"),
     totalQty: pick(locale, "إجمالي الكميات", "Total quantity"),
-    quotation: pick(locale, "عرض سعر مونترا", "Montra quotation"),
-    quotePrice: pick(locale, "السعر الإجمالي", "Total price"),
-    quoteDelivery: pick(locale, "مدة التوريد", "Delivery"),
-    days: pick(locale, "يوم", "days"),
-    quotePublished: pick(locale, "تاريخ العرض", "Quoted on"),
-    quoteAccepted: pick(locale, "مقبول", "Accepted"),
-    quoteOpen: pick(locale, "بانتظار ردك", "Awaiting your decision"),
-    orders: pick(locale, "أوامر التوريد", "Supply orders"),
-    orderNo: pick(locale, "رقم الطلب", "Order no."),
     subtotal: pick(locale, "الإجمالي", "Total"),
     signClient: pick(locale, "توقيع العميل", "Client signature"),
     signMontra: pick(locale, "اعتماد مونترا", "Montra approval"),
     date: pick(locale, "التاريخ", "Date"),
     disclaimer: pick(
       locale,
-      "هذا المستند صادر إلكترونياً من منصة مونترا. الأسعار ومدد التوريد وفق عرض السعر المعتمد فقط.",
-      "This document was generated electronically by the Montra platform. Prices and lead times are binding only as stated in the accepted quotation.",
+      "هذا المستند صادر إلكترونيًا من منصة مونترا. قائمة المواد استرشادية، والأسعار يحددها المورّد الذي تتعامل معه.",
+      "This document was generated electronically by the Montra platform. The bill of materials is indicative; prices are set by the supplier you deal with.",
     ),
     tagline: pick(locale, "منصة مونترا لقطع ومشاريع المصاعد", "Montra — elevator parts & projects platform"),
     page: pick(locale, "صفحة", "Page"),

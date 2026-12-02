@@ -4,7 +4,9 @@ import {
   Logger,
   NotFoundException,
   ForbiddenException,
+  Optional,
 } from "@nestjs/common";
+import { GeoService } from "../geo/geo.service";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { ConfigService } from "@nestjs/config";
@@ -39,7 +41,8 @@ export class InvoiceService {
     private prisma: PrismaService,
     private configService: ConfigService,
     private settingsService: SettingsService,
-    private mail: MailService
+    private mail: MailService,
+    @Optional() private geo?: GeoService
   ) {}
 
   // Only non-sensitive user fields may ever leave the API. Never include the
@@ -104,7 +107,9 @@ export class InvoiceService {
       const invoiceNumber = await this.generateInvoiceNumber();
       const data = buildClientInvoiceData(
         order as unknown as OrderForInvoice,
-        invoiceNumber
+        invoiceNumber,
+        // VAT of the store country (only Egypt today); geo config, not a constant.
+        this.geo ? await this.geo.vatRate("EG") : undefined
       );
       try {
         const invoice = await this.prisma.invoice.create({

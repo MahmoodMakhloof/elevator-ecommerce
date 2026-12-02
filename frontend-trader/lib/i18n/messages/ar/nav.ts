@@ -3,8 +3,6 @@ export const nav = {
   analytics: "التحليلات",
   listings: "منتجاتي",
   itemRequests: "طلبات إضافة صنف",
-  projects: "المشاريع",
-  projectOrders: "طلبات المشاريع",
   orders: "طلباتي",
   subOrders: "طلباتي",
   supplierOrders: "طلباتي",

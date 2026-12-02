@@ -2,11 +2,14 @@ import { BadRequestException, Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import {
   SETTINGS_REGISTRY,
+  SETTING_DOMAINS,
   SETTING_TABS,
   SettingDefinition,
+  effectiveDefault,
   getPublicSettingKeys,
   getSettingDefinition,
   getSettingsForStore,
+  settingDomain,
   validateSettingValue,
 } from "./settings-registry";
 
@@ -31,15 +34,25 @@ export class SettingsFacadeService {
 
     return {
       tabs: SETTING_TABS,
+      /** The ten business domains, in display order (unified «الإعدادات» screen). */
+      domains: SETTING_DOMAINS,
       definitions: SETTINGS_REGISTRY.map((d) => ({
         key: d.key,
-        tab: d.tab,
+        tab: d.tab ?? null,
+        domain: settingDomain(d),
         type: d.type,
         label: d.label,
         description: d.description ?? null,
+        labelEn: d.labelEn ?? null,
+        descriptionEn: d.descriptionEn ?? null,
         placeholder: d.placeholder ?? null,
         min: d.min ?? null,
         max: d.max ?? null,
+        defaultValue: effectiveDefault(d),
+        options: d.options ?? null,
+        profitSwitch: d.profitSwitch === true,
+        profitOffValue: d.profitSwitch ? (d.profitOffValue ?? "0") : null,
+        adminHref: d.adminHref ?? null,
       })),
       values,
     };
@@ -56,7 +69,7 @@ export class SettingsFacadeService {
   ) {
     const entries = Object.entries(values ?? {});
     if (entries.length === 0) {
-      throw new BadRequestException("مفيش إعدادات للحفظ");
+      throw new BadRequestException("لا توجد إعدادات للحفظ");
     }
 
     const unknown = entries
@@ -65,6 +78,17 @@ export class SettingsFacadeService {
     if (unknown.length > 0) {
       throw new BadRequestException(
         `إعدادات غير معروفة: ${unknown.join(", ")}`,
+      );
+    }
+
+    // Structured values (commission bands, bank account, rate cards…) have
+    // their own editor that normalises them; a raw write here would bypass it.
+    const readOnly = entries
+      .map(([key]) => getSettingDefinition(key) as SettingDefinition)
+      .filter((d) => d.adminHref);
+    if (readOnly.length > 0) {
+      throw new BadRequestException(
+        `تُعدَّل هذه الإعدادات من صفحتها المخصّصة: ${readOnly.map((d) => d.label).join("، ")}`,
       );
     }
 
@@ -104,7 +128,7 @@ export class SettingsFacadeService {
           create: {
             key: definition.key,
             value,
-            category: definition.tab,
+            category: definition.tab ?? settingDomain(definition),
             label: definition.label,
             description: definition.description,
             updatedBy: adminUserId,
@@ -181,7 +205,7 @@ export class SettingsFacadeService {
     const values: Record<string, string> = {};
     for (const definition of definitions) {
       values[definition.key] =
-        stored.get(definition.key) ?? definition.defaultValue ?? "";
+        stored.get(definition.key) ?? effectiveDefault(definition);
     }
     return values;
   }

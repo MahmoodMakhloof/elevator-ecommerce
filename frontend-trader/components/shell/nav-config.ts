@@ -3,7 +3,6 @@ import {
   Boxes,
   ClipboardList,
   FilePlus2,
-  FolderKanban,
   Gavel,
   LayoutDashboard,
   LifeBuoy,
@@ -68,13 +67,6 @@ export function getNavigation(role: UserRole | undefined, t: Messages): NavItem[
     },
     { key: "listings", href: "/dashboard/listings", label: t.shell.listings, icon: Package },
     { key: "item-requests", href: "/dashboard/item-requests", label: t.shell.itemRequests, icon: FilePlus2 },
-    {
-      key: "projects",
-      href: "/dashboard/projects",
-      label: t.shell.projects,
-      icon: FolderKanban,
-      alsoMatches: ["/dashboard/project-orders"],
-    },
     { key: "returns", href: "/dashboard/returns", label: t.shell.returns, icon: RotateCcw },
     ...shared,
   ];

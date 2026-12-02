@@ -4,7 +4,6 @@ import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
 import { createCategory, createItem, createListing } from '../helpers/fixtures';
-import { legacyAcceptQuote, withLegacyAwarding } from '../helpers/legacy-awarding';
 
 const P = '/api/v1';
 
@@ -197,47 +196,6 @@ describe('BOM alternatives (e2e)', () => {
     expect(swapped.customerPinned).toBe(true);
   });
 
-  // Montra-managed awarding is retired (410, docs/BOM_TOOL.md): offers are no
-  // longer generated, so the per-supplier alternative resolution at offer time
-  // is no longer exercised here. Projects awarded before the retirement are
-  // still shown to their supplier, which must never see BOM internals.
-  describe('legacy history: an alternative awarded before the retirement', () => {
-    it('the awarded alternative is on the BOM line; the supplier never sees BOM internals', async () => {
-      await prisma.supplierListing.deleteMany({});
-      // Nobody stocks anything at generation → the line keeps italian10.
-      const created = await http().post(`${P}/projects`).set(auth(customer)).send(projectPayload()).expect(201);
-      const projectId = created.body.id;
-      const line = await prisma.billOfMaterialItem.findFirstOrThrow({ where: { projectId } });
-      expect(line.itemId).toBe(italian10.id);
-
-      // Only the alternative is stocked by offer time.
-      await createListing(prisma, { itemId: turkish10.id, supplierId: await traderProfileId(trader2), stock: 5, supplierPrice: 90000 });
-      await withLegacyAwarding(async () => {
-        await http().post(`${P}/projects/${projectId}/confirm-bom`).set(auth(customer)).expect(201);
-        const offers = (await http().get(`${P}/projects/${projectId}/offers`).set(auth(admin)).expect(200)).body as any[];
-        expect(offers[0].items[0].itemId).toBe(turkish10.id);
-        await http()
-          .post(`${P}/admin/projects/${projectId}/quote`)
-          .set(auth(admin))
-          .send({ offerId: offers[0].id, customerPrice: Math.round(Number(offers[0].supplierTotalPrice) * 1.3), deliveryDays: 10 })
-          .expect(201);
-        await legacyAcceptQuote(app, projectId, customer.id, await publishedQuoteId(prisma, projectId));
-      });
-
-      const after = await prisma.billOfMaterialItem.findUniqueOrThrow({ where: { id: line.id } });
-      expect(after.itemId).toBe(turkish10.id);
-
-      const traderView = await http()
-        .get(`${P}/traders/projects/my-projects/${projectId}`)
-        .set(auth(trader2))
-        .expect(200);
-      expect(traderView.body.acceptedOffer.items[0].bomItem.itemId).toBe(turkish10.id);
-      const json = JSON.stringify(traderView.body);
-      expect(json).not.toContain('candidateItemIds');
-      expect(json).not.toContain('customerPinned');
-    });
-  });
-
   describe('coverage', () => {
     // Coverage reads a 30 s catalogue cache (R14), so every product these
     // tests expect must exist before the first coverage call fills it.
@@ -348,13 +306,3 @@ describe('BOM alternatives (e2e)', () => {
     expect(after.items.map((i: any) => i.bomCategory).sort()).toEqual(['CABIN_FIXTURES', 'ELECTRICAL', 'SAFETY']);
   });
 });
-
-/** The quotation currently published for a project (what the customer sees), or a nil id. */
-async function publishedQuoteId(prisma: any, projectId: string): Promise<string> {
-  const q = await prisma.projectQuote.findFirst({
-    where: { projectId, status: 'PUBLISHED' },
-    orderBy: { publishedAt: 'desc' },
-    select: { id: true },
-  });
-  return q?.id ?? '00000000-0000-0000-0000-000000000000';
-}

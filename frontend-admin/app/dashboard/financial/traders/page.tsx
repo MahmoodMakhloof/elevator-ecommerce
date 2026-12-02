@@ -36,7 +36,6 @@ interface TraderBalance {
   receivable: number;
   netBalance: number;
   subOrdersCount: number;
-  projectOrdersCount: number;
   totalCommission: number;
 }
 
@@ -188,11 +187,6 @@ export default function TradersBalancesPage() {
                   key: "subOrders",
                   header: "عدد الطلبات الفرعية",
                   cell: (t) => <span className="numeric">{formatNumber(t.subOrdersCount)}</span>,
-                },
-                {
-                  key: "projectOrders",
-                  header: "عدد طلبات المشاريع",
-                  cell: (t) => <span className="numeric">{formatNumber(t.projectOrdersCount)}</span>,
                 },
                 {
                   key: "commission",

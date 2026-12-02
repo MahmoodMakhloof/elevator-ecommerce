@@ -216,13 +216,27 @@ export class SectionsService {
       }
     }
 
-    return this.prisma.section.update({
+    const updated = await this.prisma.section.update({
       where: { id },
       data: dto,
       include: {
         country: true,
       },
     });
+    // DEPRECATED path (docs/GEOGRAPHY.md): the Region is the source of truth;
+    // mirror what the legacy page edits so the two never disagree.
+    const regionId = (updated as any)?.regionId as string | null | undefined;
+    if (regionId && this.prisma.region?.update) {
+      await this.prisma.region.update({
+        where: { id: regionId },
+        data: {
+          ...(dto.ordersEnabled !== undefined ? { ordersEnabled: dto.ordersEnabled } : {}),
+          ...(dto.latitude !== undefined ? { latitude: dto.latitude } : {}),
+          ...(dto.longitude !== undefined ? { longitude: dto.longitude } : {}),
+        },
+      });
+    }
+    return updated;
   }
 
   async remove(id: string) {

@@ -8,6 +8,7 @@ import { roundMoney } from '../providers/providers.common';
 import { DEAL_MAX_ASKS, ServiceDealAnswer, dealAnswerProblem, dealKpis, hiredProvider, keptPrice, nextAskAt } from './deal-policy';
 import type { AnswerDealDto } from './dto/contracts.dto';
 import { quietCountryCodes } from '../common/quiet-countries.util';
+import { track } from '../analytics/track';
 
 const DEAL_SELECT = {
   id: true,
@@ -22,6 +23,7 @@ const DEAL_SELECT = {
   asks: true,
   askedAt: true,
   answeredAt: true,
+  countryCode: true,
 } satisfies Prisma.ServiceDealSelect;
 
 type DealRow = Prisma.ServiceDealGetPayload<{ select: typeof DEAL_SELECT }>;
@@ -164,6 +166,9 @@ export class ServiceDealsService {
         nextAskAt: nextAskAt(answer, Math.max(d.asks, 1), now),
       },
     });
+    const refId = d.jobId ?? d.revealId;
+    track('deal.answered', { userId: d.userId, countryCode: d.countryCode, props: { market: 'SERVICES', outcome: answer, hasAmount: price != null, refId } });
+    if (answer === 'HIRED' && d.jobId) track('services.provider_hired', { userId: d.userId, countryCode: d.countryCode, props: { jobId: d.jobId, refId: hired ?? undefined } });
     const touched = new Set([before, d.revealId ? before : hired].filter(Boolean) as string[]);
     for (const id of touched) await this.providers.refreshBadges(id, now).catch(() => undefined);
   }

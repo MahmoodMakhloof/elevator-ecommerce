@@ -48,12 +48,6 @@ export class UpdatePricingSettingsDto {
   @IsOptional()
   @IsNumber()
   @Min(0)
-  @Max(1)
-  projectCommissionRate?: number;
-
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
   @Max(100)
   cabinCommissionRate?: number;
 

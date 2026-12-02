@@ -7,8 +7,6 @@ import { PrismaService } from "../prisma/prisma.service";
 export const POLICY_KEYS = {
   /** Default max outstanding commission balance (EGP) before a trader stops receiving new assignments. 0 = disabled. */
   CREDIT_LIMIT_DEFAULT: "credit_limit_default_egp",
-  /** Commission rate applied to project (RFQ) offers, e.g. 0.03 = 3%. Falls back to platform_commission_rate. */
-  PROJECT_COMMISSION_RATE: "project_commission_rate",
   /** Commission rate (percent points, e.g. 4 = 4%) for Design-Your-Cabin orders. */
   CABIN_COMMISSION_RATE: "cabin_commission_rate",
   /** Mandatory deposit fraction for cabin orders, e.g. 0.4 = 40%. 0 = deposits disabled. */
@@ -66,7 +64,6 @@ export const POLICY_KEYS = {
 
 export const POLICY_DEFAULTS: Record<string, number> = {
   [POLICY_KEYS.CREDIT_LIMIT_DEFAULT]: 30000,
-  [POLICY_KEYS.PROJECT_COMMISSION_RATE]: 0.03,
   [POLICY_KEYS.CABIN_COMMISSION_RATE]: 4, // percent points (cabin pricing uses rate/100)
   [POLICY_KEYS.CABIN_DEPOSIT_PERCENT]: 0.4,
   [POLICY_KEYS.CABIN_CHAIN_SIZE]: 4,

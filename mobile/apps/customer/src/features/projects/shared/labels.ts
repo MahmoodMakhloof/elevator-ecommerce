@@ -8,8 +8,6 @@ import type { BadgeTone } from '@montra/core';
 export type StatusKind =
   | 'project'
   | 'order'
-  | 'quote'
-  | 'projectQuote'
   | 'service'
   | 'deposit'
   | 'maintenance'

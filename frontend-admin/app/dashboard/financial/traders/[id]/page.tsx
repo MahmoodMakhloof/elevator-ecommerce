@@ -1,22 +1,20 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { FileText, Package, Percent, Scale, TrendingDown, TrendingUp, UserRound } from "lucide-react";
+import { Package, Percent, Scale, TrendingDown, TrendingUp, UserRound } from "lucide-react";
 
 import { toast } from "react-hot-toast";
 
 import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
 import { formatNumber } from "@/lib/format/format";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DateText,
   EmptyState,
   ErrorState,
-  FilterTabs,
   InfoList,
   InfoRow,
   LoadingState,
@@ -40,27 +38,14 @@ interface SubOrderItem {
   deliveredAt: Date | null;
 }
 
-interface ProjectOrderItem {
-  id: string;
-  type: "PROJECT_ORDER";
-  orderNumber: string;
-  total: number;
-  commission: number;
-  status: string;
-  deliveredAt: Date | null;
-}
-
-type BreakdownItem = SubOrderItem | ProjectOrderItem;
+type BreakdownItem = SubOrderItem;
 
 interface BreakdownData {
   subOrders: SubOrderItem[];
-  projectOrders: ProjectOrderItem[];
   summary: {
     totalSubOrders: number;
-    totalProjectOrders: number;
     totalCommission: number;
     subOrdersCommission: number;
-    projectOrdersCommission: number;
   };
 }
 
@@ -75,19 +60,16 @@ interface TraderInfo {
   user?: { name?: string; email?: string } | null;
 }
 
-type View = "all" | "suborders" | "projectorders";
-
 const TITLE = "تفاصيل الرصيد المالي";
 const BACK_HREF = "/dashboard/financial/traders";
 
 function orderHref(item: BreakdownItem) {
-  return item.type === "SUBORDER" ? `/dashboard/orders/${item.orderId}` : `/dashboard/projects/orders/${item.id}`;
+  return `/dashboard/orders/${item.orderId}`;
 }
 
 export default function TraderBalanceDetailsPage() {
   const params = useParams();
   const traderId = params.id as string;
-  const [view, setView] = useState<View>("all");
 
   const { data, error, loading, reload } = useAsync(async () => {
     if (!traderId) return null;
@@ -141,32 +123,9 @@ export default function TraderBalanceDetailsPage() {
   const { summary } = breakdown;
   const traderName = trader ? trader.companyName || trader.user?.name || "غير محدد" : undefined;
 
-  // "All" is sorted by delivery date (newest first); the per-type views keep the server order.
-  const rows: BreakdownItem[] =
-    view === "suborders"
-      ? breakdown.subOrders
-      : view === "projectorders"
-        ? breakdown.projectOrders
-        : [...breakdown.subOrders, ...breakdown.projectOrders].sort((a, b) => {
-            const dateA = a.deliveredAt ? new Date(a.deliveredAt).getTime() : 0;
-            const dateB = b.deliveredAt ? new Date(b.deliveredAt).getTime() : 0;
-            return dateB - dateA;
-          });
-
-  const emptyTitle =
-    view === "suborders" ? "لا توجد طلبات فرعية مكتملة" : view === "projectorders" ? "لا توجد طلبات مشاريع مكتملة" : "لا توجد طلبات مكتملة";
+  const rows: BreakdownItem[] = breakdown.subOrders;
 
   const columns: ResponsiveColumn<BreakdownItem>[] = [
-    ...(view === "all"
-      ? [
-          {
-            key: "type",
-            header: "النوع",
-            cell: (item: BreakdownItem) =>
-              item.type === "SUBORDER" ? <Badge variant="info">الطلب الفرعي</Badge> : <Badge variant="primary">طلب مشروع</Badge>,
-          } satisfies ResponsiveColumn<BreakdownItem>,
-        ]
-      : []),
     {
       key: "number",
       header: "رقم الطلب",
@@ -240,7 +199,7 @@ export default function TraderBalanceDetailsPage() {
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <StatCard
           label="عدد الطلبات الفرعية"
           value={formatNumber(summary.totalSubOrders)}
@@ -250,17 +209,6 @@ export default function TraderBalanceDetailsPage() {
             </>
           }
           icon={<Package />}
-          tone="info"
-        />
-        <StatCard
-          label="عدد طلبات المشاريع"
-          value={formatNumber(summary.totalProjectOrders)}
-          hint={
-            <>
-              عمولة: <Money amount={summary.projectOrdersCommission} />
-            </>
-          }
-          icon={<FileText />}
           tone="info"
         />
         <StatCard
@@ -274,21 +222,11 @@ export default function TraderBalanceDetailsPage() {
       </div>
 
       <Section title="تفاصيل الطلبات والعمولات" contentClassName="flex flex-col gap-4">
-        <FilterTabs
-          value={view}
-          onChange={(v) => setView(v as View)}
-          ariaLabel="تصفية الطلبات حسب النوع"
-          options={[
-            { value: "all", label: "الكل", count: summary.totalSubOrders + summary.totalProjectOrders },
-            { value: "suborders", label: "الطلبات الفرعية", count: summary.totalSubOrders },
-            { value: "projectorders", label: "طلبات المشاريع", count: summary.totalProjectOrders },
-          ]}
-        />
         <ResponsiveTable
           data={rows}
           getRowKey={(item) => `${item.type}-${item.id}`}
           rowHref={orderHref}
-          empty={<EmptyState compact icon={<Package />} title={emptyTitle} description="تظهر هنا الطلبات بعد تسليمها." />}
+          empty={<EmptyState compact icon={<Package />} title="لا توجد طلبات فرعية مكتملة" description="تظهر هنا الطلبات بعد تسليمها." />}
           columns={columns}
         />
       </Section>

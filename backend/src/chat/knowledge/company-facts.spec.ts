@@ -216,7 +216,7 @@ describe('get_company_info topics', () => {
 
   it('platform: one line per customer area, every page linked', () => {
     const text = renderCompanyInfo('platform', FACTS);
-    for (const route of ['/categories', '/items', '/prices', '/guides', '/blog', '/services', '/services/book', '/service-requests', '/studio', '/cabin-orders', '/projects', '/project-orders', '/orders', '/returns', '/warranty', '/wallet', '/rewards', '/support', '/how-it-works']) {
+    for (const route of ['/categories', '/items', '/prices', '/guides', '/blog', '/services', '/services/book', '/service-requests', '/studio', '/cabin-orders', '/projects', '/orders', '/returns', '/warranty', '/wallet', '/rewards', '/support', '/how-it-works']) {
       expect(text).toContain(`https://montralift.com${route}`);
     }
   });

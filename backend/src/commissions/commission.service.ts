@@ -232,161 +232,9 @@ export class CommissionService {
   }
 
   /**
-   * Accrue commission for a delivered ProjectOrder
-   * Called when ProjectOrder status → DELIVERED
-   * Idempotent: Can be called multiple times safely
-   */
-  async accrueProjectOrderCommission(projectOrderId: string) {
-    this.logger.log(`Accruing commission for ProjectOrder ${projectOrderId}`);
-
-    // 1. Get ProjectOrder with trader info
-    const projectOrder = await this.prisma.projectOrder.findUnique({
-      where: { id: projectOrderId },
-      include: {
-        trader: true,
-        items: true,
-      },
-    });
-
-    if (!projectOrder) {
-      throw new NotFoundException(`ProjectOrder ${projectOrderId} not found`);
-    }
-
-    if (!projectOrder.trader) {
-      throw new BadRequestException(`ProjectOrder ${projectOrderId} has no trader assigned`);
-    }
-
-    // Check if ProjectOrder is delivered
-    if (projectOrder.status !== 'DELIVERED') {
-      throw new BadRequestException(
-        `Cannot accrue commission for ProjectOrder ${projectOrderId} with status ${projectOrder.status}. Must be DELIVERED.`
-      );
-    }
-
-    // 2. Single margin: dues = total - sum(item.unitPrice * item.quantity).
-    // See computePlatformDues for why nothing is charged on top.
-    const supplierPrice = round2(
-      projectOrder.items.reduce(
-        (acc, item) => acc.plus(toDecimal(item.unitPrice).mul(item.quantity)),
-        toDecimal(0)
-      )
-    );
-    const sellingPrice = toDecimal(projectOrder.total);
-    const { priceMargin, supplierCommission, margin } = computePlatformDues(
-      sellingPrice.minus(supplierPrice)
-    );
-
-    // Validate price margin is not negative
-    if (lt(priceMargin, 0)) {
-      throw new BadRequestException(
-        `Cannot accrue commission for ProjectOrder ${projectOrderId}. Negative margin detected: ${toNumber(priceMargin)} EGP. Selling price (${toNumber(sellingPrice)}) is less than supplier price (${toNumber(supplierPrice)}).`
-      );
-    }
-
-    this.logger.log(
-      `Creating commission record: supplierPrice=${toNumber(supplierPrice)} EGP, sellingPrice=${toNumber(sellingPrice)} EGP, priceMargin=${toNumber(priceMargin)} + supplierCommission=${toNumber(supplierCommission)} → dues=${toNumber(margin)} EGP`
-    );
-
-    // 3-5. Create CommissionRecord, update ProjectOrder, update TraderProfile, and create LedgerEntry in a transaction.
-    // Lock the ProjectOrder row so concurrent deliveries cannot double-accrue.
-    const result = await this.prisma.$transaction(async (tx) => {
-      // Lock row and re-read commissionAccrued inside the transaction.
-      await tx.$queryRaw`SELECT id FROM project_orders WHERE id = ${projectOrderId} FOR UPDATE`;
-      const freshProjectOrder = await tx.projectOrder.findUnique({
-        where: { id: projectOrderId },
-        select: { commissionAccrued: true },
-      });
-      if (freshProjectOrder?.commissionAccrued) {
-        this.logger.warn(`Commission already accrued for ProjectOrder ${projectOrderId} (concurrent accrual)`);
-        return tx.commissionRecord.findFirst({
-          where: { projectOrderId },
-        });
-      }
-
-      // Serialize ledger writers for this trader before chaining off the last entry.
-      await lockTraderLedger(tx, projectOrder.traderId);
-      const balanceBefore = await latestLedgerBalance(tx, projectOrder.traderId);
-
-      // Create CommissionRecord
-      const commissionRecord = await tx.commissionRecord.create({
-        data: {
-          projectOrderId,
-          traderId: projectOrder.traderId,
-          supplierPrice: toNumber(supplierPrice),
-          sellingPrice: toNumber(sellingPrice),
-          margin: toNumber(margin),
-          priceMargin: toNumber(priceMargin),
-          supplierCommission: toNumber(supplierCommission),
-          status: CommissionStatus.ACCRUED,
-          accruedAt: new Date(),
-        },
-      });
-
-      // Use margin from CommissionRecord to ensure consistency
-      const commissionMargin = toDecimal(commissionRecord.margin);
-      const balanceAfter = round2(balanceBefore.plus(commissionMargin));
-
-      // Update ProjectOrder
-      await tx.projectOrder.update({
-        where: { id: projectOrderId },
-        data: {
-          commissionAccrued: true,
-          commissionAmount: toNumber(commissionMargin),
-        },
-      });
-
-      // Update TraderProfile balance
-      await tx.traderProfile.update({
-        where: { id: projectOrder.traderId },
-        data: {
-          commissionBalance: {
-            increment: toNumber(commissionMargin),
-          },
-        },
-      });
-
-      // Create Ledger Entry for ACCRUED commission
-      await tx.commissionLedgerEntry.create({
-        data: {
-          traderId: projectOrder.traderId,
-          entryType: 'ACCRUED',
-          amount: toNumber(commissionMargin),
-          balanceBefore: toNumber(balanceBefore),
-          balanceAfter: toNumber(balanceAfter),
-          commissionRecordId: commissionRecord.id,
-          description: `Commission accrued for ProjectOrder ${projectOrder.orderNumber}`,
-          createdAt: await nextLedgerTimestamp(tx, projectOrder.traderId),
-        },
-      });
-
-      // Link commission to delivery note if exists
-      const deliveryNote = await tx.deliveryNote.findFirst({
-        where: { projectOrderId },
-      });
-
-      if (deliveryNote) {
-        await tx.deliveryNote.update({
-          where: { id: deliveryNote.id },
-          data: { commissionRecordId: commissionRecord.id },
-        });
-      }
-
-      return commissionRecord;
-    });
-
-    this.logger.log(
-      `Commission accrued: ${toNumber(result.margin)} EGP for ProjectOrder ${projectOrderId} (Trader: ${projectOrder.trader.companyName})`
-    );
-
-    await this.checkCreditLimit(projectOrder.traderId);
-
-    return result;
-  }
-
-  /**
    * Accrue commission for a delivered CabinOrder (Design-Your-Cabin).
    * Called when CabinOrder status → DELIVERED.
-   * Mirrors accrueProjectOrderCommission: margin = sellingPrice - supplierPrice,
+   * margin = sellingPrice - supplierPrice,
    * where supplierPrice = manufacturerPrice and sellingPrice = total.
    * Idempotent: safe to call multiple times.
    */
@@ -574,7 +422,7 @@ export class CommissionService {
    */
   async calculateCommissionRateForType(
     traderId: string,
-    orderType: 'CABIN' | 'PROJECT' | 'STANDARD'
+    orderType: 'CABIN' | 'STANDARD'
   ): Promise<number> {
     const trader = await this.prisma.traderProfile.findUnique({
       where: { id: traderId },
@@ -591,10 +439,6 @@ export class CommissionService {
     if (orderType === 'CABIN') {
       const cabinRate = await getNumericSetting(this.prisma, POLICY_KEYS.CABIN_COMMISSION_RATE);
       if (cabinRate > 0) return cabinRate;
-    } else if (orderType === 'PROJECT') {
-      const projectRate = await getNumericSetting(this.prisma, POLICY_KEYS.PROJECT_COMMISSION_RATE);
-      // project rate is stored as a fraction (0.03); convert to percent points
-      if (projectRate > 0) return projectRate * 100;
     }
 
     return trader.defaultCommissionRate ?? 2.5;
@@ -1023,14 +867,6 @@ export class CommissionService {
             select: {
               id: true,
               orderId: true,
-              total: true,
-              deliveredAt: true,
-            },
-          },
-          projectOrder: {
-            select: {
-              id: true,
-              orderNumber: true,
               total: true,
               deliveredAt: true,
             },

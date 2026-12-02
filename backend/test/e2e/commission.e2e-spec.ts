@@ -3,7 +3,8 @@ import * as request from 'supertest';
 import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
-import { createItem, createProjectOrder } from '../helpers/fixtures';
+import { createDeliveredSubOrder } from '../helpers/fixtures';
+import { CommissionService } from '../../src/commissions/commission.service';
 import { toNumber } from '../../src/common/money.util';
 
 // Real Chromium rendering is verified out-of-band; launching a browser inside
@@ -20,7 +21,7 @@ const NIL = '00000000-0000-0000-0000-000000000000';
  * Admin commission + ledger controller (src/commissions/commission.controller.ts,
  * @Controller('admin/commissions'), all routes @Roles('ADMIN')).
  *
- * EXTRA-DEPTH — ledger-balance invariant. After driving a project-order to
+ * EXTRA-DEPTH — ledger-balance invariant. After driving a sub-order to
  * DELIVERED (which accrues a CommissionRecord and writes a `+margin` ACCRUED
  * CommissionLedgerEntry), and after marking the resulting invoice PAID (which
  * writes a `-totalCommission` PAID entry), the ledger must BALANCE. The
@@ -38,41 +39,17 @@ describe('Admin commissions + ledger (e2e)', () => {
   let traderA: TestActor;
   let traderB: TestActor;
   let customer: TestActor;
-  let itemXId: string;
-  let itemYId: string;
 
-  /** ProjectOrder for traderA, total 500 over supplier-priced items worth 400.
-   *  Single-margin dues = the spread alone → margin 100. Mirrors the
-   *  project-orders exemplar. */
-  const makeOrder = (trader: TestActor, overrides: Record<string, any> = {}) =>
-    createProjectOrder(
-      prisma,
-      {
-        userId: customer.id,
-        traderId: trader.traderProfileId!,
-        total: 500,
-        paymentMethod: 'CASH_ON_DELIVERY',
-        shippingAddress: { name: 'C', street: 'S', city: 'Cairo', phone: '0100' },
-        ...overrides,
-      },
-      [
-        { itemId: itemXId, quantity: 2, unitPrice: 100 },
-        { itemId: itemYId, quantity: 1, unitPrice: 200 },
-      ],
-    );
-
-  /** Drives a fresh order for `trader` to DELIVERED via the trader HTTP flow,
-   *  accruing the commission (+120 total dues) and its ACCRUED ledger entry. */
+  /** A delivered sub-order for `trader` (total 500 over a supplier price of
+   *  400 → single-margin dues 100), accrued like the DELIVERED status change
+   *  does: a CommissionRecord and its ACCRUED ledger entry. */
   const driveDelivered = async (trader: TestActor) => {
-    const po = await makeOrder(trader);
-    for (const status of ['CONFIRMED', 'SHIPPED', 'DELIVERED']) {
-      await http()
-        .patch(`${P}/trader/project-orders/${po.id}/status`)
-        .set(auth(trader))
-        .send({ status })
-        .expect(200);
-    }
-    return po;
+    const { subOrder } = await createDeliveredSubOrder(prisma, {
+      userId: customer.id,
+      traderId: trader.traderProfileId!,
+    });
+    await app.get(CommissionService).accrueCommission(subOrder.id);
+    return subOrder;
   };
 
   beforeAll(async () => {
@@ -92,8 +69,6 @@ describe('Admin commissions + ledger (e2e)', () => {
       data: { defaultCommissionRate: 2.5, customCommissionRate: 7.5 }, // VIP override
     });
     customer = await createActor(app, 'CUSTOMER');
-    itemXId = (await createItem(prisma)).id;
-    itemYId = (await createItem(prisma)).id;
   });
 
   afterAll(async () => {
@@ -164,11 +139,11 @@ describe('Admin commissions + ledger (e2e)', () => {
 
   describe('ledger-balance invariant after accrual', () => {
     it('accruing a delivered order writes a +margin ACCRUED ledger entry and keeps the ledger balanced', async () => {
-      const po = await driveDelivered(traderA);
+      const so = await driveDelivered(traderA);
 
       // Single margin: dues are the spread (100); nothing is charged on top.
       const record = await prisma.commissionRecord.findFirst({
-        where: { projectOrderId: po.id },
+        where: { subOrderId: so.id },
       });
       expect(record).not.toBeNull();
       expect(toNumber(record!.priceMargin)).toBeCloseTo(100, 6);

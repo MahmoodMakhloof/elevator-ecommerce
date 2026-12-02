@@ -2,7 +2,6 @@ import { DeletionFacts, deletionIssues, hasBlockers } from './account-deletion.r
 
 const none: DeletionFacts = {
   ordersInFlight: 0,
-  projectOrdersInFlight: 0,
   cabinOrdersInFlight: 0,
   returnsOpen: 0,
   serviceRequestsActive: 0,
@@ -36,7 +35,7 @@ describe('deletionIssues', () => {
   it('blocks a trader with assigned orders or commission due and warns about offers', () => {
     const issues = deletionIssues({
       ...none,
-      trader: { subOrdersInFlight: 1, returnsOpen: 0, cabinOrdersInFlight: 0, projectOrdersInFlight: 0, commissionBalance: 12.5, activeOffers: 4 },
+      trader: { subOrdersInFlight: 1, returnsOpen: 0, cabinOrdersInFlight: 0, commissionBalance: 12.5, activeOffers: 4 },
     });
     expect(issues.map((i) => `${i.code}:${i.severity}`)).toEqual([
       'TRADER_ORDERS_IN_FLIGHT:BLOCK',

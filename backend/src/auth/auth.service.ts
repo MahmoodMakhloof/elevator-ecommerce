@@ -23,6 +23,7 @@ import { MailService } from '../common/mail/mail.service';
 import { emailChangedEmail, passwordResetEmail } from './password-reset.email';
 import { LoginLockoutService } from './login-lockout.service';
 import { SAFE_USER_SELECT } from '../common/safe-user.select';
+import { track } from '../analytics/track';
 
 @Injectable()
 export class AuthService {
@@ -48,6 +49,7 @@ export class AuthService {
           role: 'CUSTOMER',
         },
       });
+      track('auth.signed_up', { userId: user.id, props: { role: 'CUSTOMER', method: 'EMAIL' } });
 
       const { password, ...userResult } = user;
       return {
@@ -133,6 +135,7 @@ export class AuthService {
           traderProfile: true,
         },
       });
+      track('auth.signed_up', { userId: user.id, countryCode: dto.countryCode ?? 'EG', props: { role: 'TRADER', method: 'EMAIL' } });
 
       const { password, ...userResult } = user;
       return {
@@ -213,6 +216,7 @@ export class AuthService {
           traderProfile: true,
         },
       });
+      track('auth.signed_up', { userId: user.id, countryCode: dto.countryCode ?? 'EG', props: { role: 'CABIN_MANUFACTURER', method: 'EMAIL' } });
 
       const { password, ...userResult } = user;
       return {

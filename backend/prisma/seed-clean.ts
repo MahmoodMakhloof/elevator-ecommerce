@@ -69,9 +69,7 @@ async function main() {
     await prisma.subOrder.deleteMany();
     console.log("   ✅ Deleted sub-orders");
 
-    // Orders & Assignments
-    await prisma.orderAssignment.deleteMany();
-    console.log("   ✅ Deleted order assignments");
+    // Orders
 
     await prisma.orderItem.deleteMany();
     console.log("   ✅ Deleted order items");
@@ -80,12 +78,6 @@ async function main() {
     console.log("   ✅ Deleted orders");
 
     // Projects & BOM
-    await prisma.supplierOfferItem.deleteMany();
-    console.log("   ✅ Deleted supplier offer items");
-
-    await prisma.supplierOffer.deleteMany();
-    console.log("   ✅ Deleted supplier offers");
-
     await prisma.billOfMaterialItem.deleteMany();
     console.log("   ✅ Deleted BOM items");
 
@@ -136,9 +128,6 @@ async function main() {
     // Banners & Pricing Rules
     await prisma.banner.deleteMany();
     console.log("   ✅ Deleted banners");
-
-    await prisma.pricingRule.deleteMany();
-    console.log("   ✅ Deleted pricing rules");
 
     await prisma.companySetting.deleteMany();
     console.log("   ✅ Deleted company settings");

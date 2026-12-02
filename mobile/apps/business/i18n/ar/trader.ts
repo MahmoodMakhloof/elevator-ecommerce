@@ -1,5 +1,5 @@
 /**
- * OWNER: agent "business-trader". Market inbox/offers, orders, products, item requests, projects RFQ, returns.
+ * OWNER: agent "business-trader". Market inbox/offers, orders, products, item requests and returns.
  * Wording follows the trader portal (frontend-trader/lib/i18n/messages/ar) rewritten in plain Modern Standard Arabic.
  * A supplier's share of a customer order is «طلب» (never «طلب فرعي») in the UI.
  */
@@ -16,8 +16,6 @@ export const trader = {
     newProduct: 'إضافة منتج',
     itemRequests: 'طلبات إضافة الأصناف',
     newItemRequest: 'طلب إضافة صنف',
-    projects: 'طلبات المشاريع',
-    project: 'تفاصيل المشروع',
     returns: 'المرتجعات',
     return: 'تفاصيل المرتجع',
   },
@@ -69,21 +67,6 @@ export const trader = {
       ACTIVE: 'ظاهر للعملاء',
       INACTIVE: 'موقوف',
       PENDING_REVIEW: 'قيد مراجعة السعر',
-    },
-    projectOrder: {
-      PENDING: 'طلب جديد',
-      CONFIRMED: 'مؤكد',
-      PROCESSING: 'مؤكد',
-      SHIPPED: 'تم الشحن',
-      DELIVERED: 'تم التسليم',
-      CANCELLED: 'ملغي',
-    },
-    project: {
-      DRAFT: 'مسودة',
-      PENDING_QUOTES: 'بانتظار العروض',
-      QUOTED: 'تم التسعير',
-      ORDERED: 'تمت الترسية',
-      CANCELLED: 'ملغي',
     },
     return: {
       REQUESTED: 'طلب جديد',
@@ -299,7 +282,6 @@ export const trader = {
     noMatchHint: 'جرّب رقماً أو اسماً آخر، أو افتح تبويب «الكل».',
     shortcuts: {
       title: 'أقسام أخرى',
-      projects: 'طلبات المشاريع',
       returns: 'المرتجعات',
       returnsNeedReply: { zero: 'لا شيء بانتظارك', one: 'مرتجع ينتظر ردك', two: 'مرتجعان بانتظار ردك', few: '{count} مرتجعات بانتظار ردك', many: '{count} مرتجعاً بانتظار ردك', other: '{count} مرتجع بانتظار ردك' },
     },
@@ -480,67 +462,6 @@ export const trader = {
     uploadingPhotos: 'جارٍ رفع الصور…',
   },
 
-  // ---------------------------------------------------------------- projects
-  projects: {
-    title: 'طلبات المشاريع',
-    explainer: 'سجل طلبات المشاريع التي أُسندت إليك سابقًا. أوقفت مونترا ترسية المشاريع، وتُطرح المشاريع الجديدة الآن مناقصات توريد. يمكنك إكمال تنفيذ الطلبات الموجودة هنا.',
-    keepListingsFresh: 'حدّث أسعارك ومخزونك',
-    filters: { all: 'الكل', active: 'قيد التنفيذ', done: 'مكتملة', cancelled: 'ملغية' },
-    emptyTitle: 'لا توجد طلبات مشاريع بعد',
-    emptyHint: 'عندما يقبل عميل عرضاً فيه منتجاتك يظهر طلب المشروع هنا.',
-    awarded: 'تمت الترسية عليك',
-    noOrder: 'لا يوجد لك طلب في هذا المشروع الآن.',
-    yourTotal: 'إجماليك',
-    city: 'المدينة',
-    specsTitle: 'مواصفات المشروع',
-    buildingsCount: 'عدد المباني',
-    floorsPerBuilding: 'الأدوار في كل مبنى',
-    elevatorsCount: 'عدد المصاعد',
-    elevatorN: 'مصعد {n}',
-    capacityValue: '{value} كجم',
-    speedValue: '{value} م/ث',
-    stopsValue: { one: 'وقفة واحدة', two: 'وقفتان', few: '{count} وقفات', many: '{count} وقفة', other: '{count} وقفة' },
-    orderTitle: 'طلبك في المشروع',
-    itemsTitle: 'الأصناف المسندة إليك',
-    actions: {
-      CONFIRMED: 'تأكيد الطلب',
-      SHIPPED: 'تم الشحن',
-      DELIVERED: 'تم التسليم للعميل',
-      CANCELLED: 'إلغاء الطلب',
-      reportFailure: 'تعذّر التوصيل',
-    },
-    confirmTitle: {
-      CONFIRMED: 'تأكيد الطلب؟',
-      SHIPPED: 'هل شُحن الطلب؟',
-      DELIVERED: 'هل استلم العميل الطلب؟',
-      CANCELLED: 'إلغاء الطلب؟',
-    },
-    confirmBody: {
-      CONFIRMED: 'ستُخصم الكمية من مخزونك ويُبلّغ العميل بتأكيد طلبه.',
-      SHIPPED: 'سيُنشأ إذن تسليم للطلب ويُبلّغ العميل بأن الطلب في الطريق.',
-      DELIVERED: 'سيُغلق الطلب على أنه مُسلّم، ولا يمكن التراجع.',
-      CANCELLED: 'تعود الكمية إلى مخزونك ويُبلّغ العميل بالإلغاء. لا يمكن التراجع.',
-    },
-    updated: {
-      CONFIRMED: 'تم تأكيد الطلب.',
-      SHIPPED: 'تم تسجيل الشحن.',
-      DELIVERED: 'تم تسجيل التسليم.',
-      CANCELLED: 'تم إلغاء الطلب.',
-    },
-    cancelReason: 'سبب الإلغاء',
-    cancelReasonPlaceholder: 'مثال: نفد الصنف من المخزن',
-    failureHint: 'سيُلغى الطلب وتعود الكمية إلى مخزونك ويُبلّغ العميل.',
-    failureReasons: {
-      CUSTOMER_UNREACHABLE: 'العميل لا يرد',
-      CUSTOMER_REFUSED: 'العميل رفض الاستلام',
-      WRONG_ADDRESS: 'العنوان غير صحيح',
-      DAMAGED_ITEMS: 'وصلت البضاعة تالفة',
-      OTHER: 'سبب آخر',
-    },
-    owed: 'مستحقك',
-    collect: 'تحصّل من العميل عند التسليم',
-    paymentMethod: 'طريقة الدفع',
-  },
 
   // ----------------------------------------------------------------- returns
   returns: {

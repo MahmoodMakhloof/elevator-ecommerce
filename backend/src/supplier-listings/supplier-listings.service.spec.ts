@@ -27,14 +27,10 @@ describe('SupplierListingsService', () => {
       'supplierListing',
       'listingPriceHistory',
       'subOrderItem',
-      'orderAssignment',
-      'projectOrderItem',
     ]);
     prisma.supplierListing.findMany.mockResolvedValue([]); // default: no market for the item
     prisma.supplierListing.updateMany.mockResolvedValue({ count: 1 }); // guarded writes succeed by default
     prisma.subOrderItem.count.mockResolvedValue(0);
-    prisma.orderAssignment.count.mockResolvedValue(0);
-    prisma.projectOrderItem.count.mockResolvedValue(0);
     excel = {
       exportListingsToExcel: jest.fn().mockReturnValue(Buffer.from('xlsx')),
       parseListingsFromExcel: jest.fn(),

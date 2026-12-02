@@ -18,7 +18,6 @@ export const LEGACY_PAGES: readonly string[] = [
   "bom-patterns/[id]/page.tsx",
   "bom-patterns/[id]/edit/page.tsx",
   "projects/[id]/page.tsx",
-  "projects/[id]/offers/page.tsx",
   "traders/[id]/page.tsx",
 ];
 

@@ -1,5 +1,7 @@
 # حالات كسر النظام — مراجعة بتاريخ 2026-06-12
 
+> **Reorg phase 1 (2026-12):** Montra-managed project awarding (supplier offers, Montra quotations, project orders), manual quote requests, the per-item supplier assignment (`OrderAssignment`), pricing rules and the Paymob card gateway were removed; their tables are archived as `archive_*` (see [ARCHIVE.md](ARCHIVE.md)). Passages below about those systems are historical.
+
 سبع حالات تم فحصها **على الكود الفعلي** (مش تخمين). كل حالة فيها: السؤال، إجابة السيستم الحالي مع مراجع الكود، المشكلة، والحل المقترح.
 
 **الخلاصة السريعة:**

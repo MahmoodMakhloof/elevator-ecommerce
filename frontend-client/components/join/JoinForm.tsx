@@ -35,6 +35,18 @@ export function JoinForm({
   const [result, setResult] = useState<{ reference: string; phone: string } | null>(null);
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
   const successRef = useRef<HTMLHeadingElement>(null);
+  // Governorates come from the geo API (docs/GEOGRAPHY.md); free text only if it is unreachable.
+  const [regions, setRegions] = useState<Array<{ id: string; nameAr: string; nameEn: string }> | null>(null);
+  useEffect(() => {
+    let off = false;
+    apiClient
+      .getRegions("EG")
+      .then((list) => !off && setRegions(Array.isArray(list) ? list : []))
+      .catch(() => !off && setRegions([]));
+    return () => {
+      off = true;
+    };
+  }, []);
 
   const {
     register,
@@ -70,6 +82,8 @@ export function JoinForm({
   const onSubmit = async (values: PartnerApplicationForm) => {
     setSubmitError(null);
     const payload = toPartnerApplicationPayload({ ...values, kind });
+    const region = regions?.find((r) => r.nameAr === payload.governorate || r.nameEn === payload.governorate);
+    if (region) payload.regionId = region.id;
     try {
       const res = await apiClient.submitPartnerApplication(payload);
       setResult({ reference: res.reference, phone: payload.phone });
@@ -259,7 +273,22 @@ export function JoinForm({
         </div>
         <div className="space-y-2">
           <Label htmlFor="join-governorate">{L("المحافظة", "Governorate")}</Label>
-          <Input autoComplete="address-level1" placeholder={L("مثلاً: القاهرة", "e.g. Cairo")} {...field("governorate")} />
+          {regions && regions.length > 0 ? (
+            <select
+              autoComplete="address-level1"
+              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              {...field("governorate")}
+            >
+              <option value="">{L("اختر المحافظة", "Choose the governorate")}</option>
+              {regions.map((r) => (
+                <option key={r.id} value={r.nameAr}>
+                  {L(r.nameAr, r.nameEn)}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <Input autoComplete="address-level1" placeholder={L("مثلاً: القاهرة", "e.g. Cairo")} {...field("governorate")} />
+          )}
           {fieldError("governorate")}
         </div>
         <div className="space-y-2">

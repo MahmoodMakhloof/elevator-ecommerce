@@ -1,10 +1,9 @@
 /**
  * OWNER: agent "customer-projects" — Projects tab: a hub for everything beyond a
- * single spare part: elevator projects (BOM → Montra quotation → awarding),
- * quote requests, Cabin Studio + cabin orders, installation / maintenance
- * services, and the assistant.
+ * single spare part: elevator projects (the free BOM tool), Cabin Studio +
+ * cabin orders, installation / maintenance services, and the assistant.
  *
- * Guests see every entry point (the studio, the assistant and quote requests
+ * Guests see every entry point (the studio, the assistant and the BOM tool
  * work without an account); previews of "my" items appear once signed in.
  */
 
@@ -69,27 +68,6 @@ export default function TabsProjectsScreen() {
           />
         ))}
       </HubSection>
-
-      {/* Manual quote requests are retired (docs/STORE.md): only earlier ones stay readable. */}
-      {data?.quotes?.length ? (
-        <HubSection
-          icon="document-text-outline"
-          title={t('projects.hub.quotes')}
-          subtitle={t('projects.hub.quotesHint')}
-          action={{ label: t('projects.hub.quotesHistory'), icon: 'time-outline', onPress: () => go('/project/quotes') }}
-        >
-          {data?.quotes?.slice(0, PREVIEW).map((q) => (
-            <HubPreviewRow
-              key={q.id}
-              title={q.reference}
-              subtitle={t('projects.quotes.lines', { count: q.lineCount })}
-              kind="quote"
-              status={q.status}
-              onPress={() => go({ pathname: '/project/quotes/[id]', params: { id: q.id } })}
-            />
-          ))}
-        </HubSection>
-      ) : null}
 
       <HubSection
         icon="cube-outline"

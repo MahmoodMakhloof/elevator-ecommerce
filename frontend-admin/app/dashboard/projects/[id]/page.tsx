@@ -3,7 +3,6 @@
 import { arabicLabel, arabicName } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -13,7 +12,6 @@ import {
   ArrowLeft,
   Package,
   User,
-  DollarSign,
   FileText,
   Building,
   Building2,
@@ -23,16 +21,8 @@ import {
   Phone,
   MapPin,
   CheckCircle2,
-  Clock,
-  TrendingUp,
-  ShoppingCart,
-  Truck,
-  CreditCard,
-  AlertCircle,
   RefreshCw,
   Download,
-  Eye,
-  FileSpreadsheet,
 } from "lucide-react";
 
 export default function AdminProjectDetailsPage() {
@@ -130,10 +120,10 @@ export default function AdminProjectDetailsPage() {
               <Badge className={getStatusColor(project.status)}>
                 {getStatusLabel(project.status)}
               </Badge>
-              {project.order?.commissionAccrued && (
+              {project.bomConfirmedAt && (
                 <Badge variant="outline" className="bg-green-50 text-green-700 border-green-300">
                   <CheckCircle2 className="h-3 w-3 me-1" />
-                  عمولة مستحقة
+                  قائمة مواد مؤكدة
                 </Badge>
               )}
             </div>
@@ -143,12 +133,6 @@ export default function AdminProjectDetailsPage() {
           </div>
         </div>
         <div className="flex gap-2">
-          <Link href={`/dashboard/projects/${params.id}/offers`}>
-            <Button size="sm">
-              <FileSpreadsheet className="h-4 w-4 me-2" />
-              سجل العروض (للاطلاع)
-            </Button>
-          </Link>
           <Button
             variant="outline"
             size="sm"
@@ -207,12 +191,12 @@ export default function AdminProjectDetailsPage() {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm flex items-center gap-2 text-orange-700 dark:text-orange-300">
               <FileText className="h-4 w-4" />
-              العروض
+              البنود
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold text-orange-900 dark:text-orange-100">{project.offers?.length || 0}</p>
-            <p className="text-xs text-orange-600 dark:text-orange-400 mt-1">عروض مقدمة</p>
+            <p className="text-3xl font-bold text-orange-900 dark:text-orange-100">{project.bomItems?.length || 0}</p>
+            <p className="text-xs text-orange-600 dark:text-orange-400 mt-1">بنود قائمة المواد</p>
           </CardContent>
         </Card>
       </div>
@@ -273,7 +257,7 @@ export default function AdminProjectDetailsPage() {
           </CardContent>
         </Card>
 
-        {/* Assigned Trader */}
+        {/* Supplier of a legacy award (Montra-managed awarding is archived, docs/ARCHIVE.md) */}
         {project.assignedTrader ? (
           <Card className="border-purple-200 dark:border-purple-800">
             <CardHeader className="bg-gradient-to-r from-purple-50 to-purple-100/50 dark:from-purple-950 dark:to-purple-900/50">
@@ -281,7 +265,7 @@ export default function AdminProjectDetailsPage() {
                 <div className="p-2 bg-purple-100 dark:bg-purple-900 rounded-full">
                   <Package className="h-5 w-5 text-purple-600 dark:text-purple-400" />
                 </div>
-                المورد المعين
+                المورد المُرسّى عليه (النظام القديم)
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4 pt-6">
@@ -332,292 +316,8 @@ export default function AdminProjectDetailsPage() {
               )}
             </CardContent>
           </Card>
-        ) : (
-          <Card className="border-dashed">
-            <CardContent className="py-12 text-center">
-              <Package className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-              <p className="text-lg font-medium mb-2">لم يتم تعيين مورد بعد</p>
-              <p className="text-sm text-muted-foreground">
-                سيتم تعيين المورد بعد اختيار العرض المناسب
-              </p>
-            </CardContent>
-          </Card>
-        )}
+        ) : null}
       </div>
-
-      {/* Order Info */}
-      {(project.orders ?? (project.order ? [project.order] : [])).filter(Boolean).map((order: any) => (
-        <Card key={order.id} className="border-green-200 dark:border-green-800">
-          <CardHeader className="bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-950 dark:to-emerald-900">
-            <div className="flex items-center justify-between">
-              <CardTitle className="flex items-center gap-2 text-green-900 dark:text-green-100">
-                <div className="p-2 bg-green-100 dark:bg-green-900 rounded-full">
-                  <ShoppingCart className="h-5 w-5 text-green-600 dark:text-green-400" />
-                </div>
-                معلومات الطلب
-              </CardTitle>
-              <div className="flex items-center gap-2">
-                {order.trader?.companyName && (
-                  <Badge variant="secondary">{order.trader.companyName}</Badge>
-                )}
-                <Badge variant="outline" className="bg-white dark:bg-gray-900">
-                  {order.orderNumber}
-                </Badge>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="pt-6">
-            <div className="grid md:grid-cols-3 gap-4 mb-6">
-              <div className="p-4 bg-gradient-to-br from-green-50 to-green-100/50 dark:from-green-950 dark:to-green-900/50 rounded-lg border border-green-200 dark:border-green-800">
-                <div className="flex items-center gap-2 mb-2">
-                  <DollarSign className="h-4 w-4 text-green-600" />
-                  <p className="text-xs text-green-700 dark:text-green-300 font-medium">الإجمالي</p>
-                </div>
-                <p className="text-2xl font-bold text-green-900 dark:text-green-100">
-                  {order.total.toLocaleString("ar-EG")} <span className="text-sm">{arabicLabel(order.currency)}</span>
-                </p>
-              </div>
-              <div className="p-4 bg-muted/50 rounded-lg border">
-                <div className="flex items-center gap-2 mb-2">
-                  <Package className="h-4 w-4 text-muted-foreground" />
-                  <p className="text-xs text-muted-foreground font-medium">حالة الطلب</p>
-                </div>
-                <Badge variant="outline" className="text-sm">{arabicLabel(order.status)}</Badge>
-              </div>
-              <div className="p-4 bg-muted/50 rounded-lg border">
-                <div className="flex items-center gap-2 mb-2">
-                  <FileText className="h-4 w-4 text-muted-foreground" />
-                  <p className="text-xs text-muted-foreground font-medium">عدد المنتجات</p>
-                </div>
-                <p className="text-2xl font-bold">{order.items.length}</p>
-              </div>
-            </div>
-
-            {/* Commission Info */}
-            {order.commissionAmount && (
-              <div className="mb-6 p-4 bg-gradient-to-r from-amber-50 to-yellow-50 dark:from-amber-950 dark:to-yellow-950 rounded-lg border border-amber-200 dark:border-amber-800">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-amber-100 dark:bg-amber-900 rounded-full">
-                      <TrendingUp className="h-5 w-5 text-amber-600 dark:text-amber-400" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-amber-900 dark:text-amber-100">عمولة المنصة</p>
-                      <p className="text-xs text-amber-700 dark:text-amber-300">
-                        نسبة العمولة: {order.commissionRate.toFixed(2)}%
-                      </p>
-                    </div>
-                  </div>
-                  <div className="text-end">
-                    <p className="text-2xl font-bold text-amber-900 dark:text-amber-100">
-                      {order.commissionAmount.toLocaleString("ar-EG")} ج.م
-                    </p>
-                    {order.commissionAccrued && (
-                      <Badge variant="outline" className="mt-1 bg-green-50 text-green-700 border-green-300">
-                        <CheckCircle2 className="h-3 w-3 me-1" />
-                        مستحقة
-                      </Badge>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Delivery Status */}
-            {(order.shippedAt || order.deliveredAt || order.deliveryFailedAt) && (
-              <div className="mb-6 space-y-2">
-                <h4 className="font-semibold flex items-center gap-2 mb-3">
-                  <Truck className="h-4 w-4" />
-                  حالة التوصيل
-                </h4>
-                <div className="space-y-2">
-                  {order.shippedAt && (
-                    <div className="flex items-center gap-3 p-3 bg-blue-50 dark:bg-blue-950 rounded-lg">
-                      <CheckCircle2 className="h-5 w-5 text-blue-600" />
-                      <div>
-                        <p className="text-sm font-medium">تم الشحن</p>
-                        <p className="text-xs text-muted-foreground">
-                          {new Date(order.shippedAt).toLocaleDateString("ar-EG", {
-                            year: "numeric",
-                            month: "long",
-                            day: "numeric",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                  {order.deliveredAt && (
-                    <div className="flex items-center gap-3 p-3 bg-green-50 dark:bg-green-950 rounded-lg">
-                      <CheckCircle2 className="h-5 w-5 text-green-600" />
-                      <div>
-                        <p className="text-sm font-medium">تم التوصيل</p>
-                        <p className="text-xs text-muted-foreground">
-                          {new Date(order.deliveredAt).toLocaleDateString("ar-EG", {
-                            year: "numeric",
-                            month: "long",
-                            day: "numeric",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                  {order.deliveryFailedAt && (
-                    <div className="flex items-center gap-3 p-3 bg-red-50 dark:bg-red-950 rounded-lg">
-                      <AlertCircle className="h-5 w-5 text-red-600" />
-                      <div className="flex-1">
-                        <p className="text-sm font-medium">فشل التوصيل</p>
-                        <p className="text-xs text-muted-foreground">
-                          {new Date(order.deliveryFailedAt).toLocaleDateString("ar-EG", {
-                            year: "numeric",
-                            month: "long",
-                            day: "numeric",
-                          })}
-                        </p>
-                        {order.deliveryFailureReason && (
-                          <p className="text-xs text-red-700 dark:text-red-300 mt-1">
-                            السبب: {order.deliveryFailureReason}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Order Items */}
-            <div>
-              <h4 className="font-semibold mb-3 flex items-center gap-2">
-                <Package className="h-4 w-4" />
-                المنتجات ({order.items.length})
-              </h4>
-              <div className="space-y-2">
-                {order.items.map((item: any) => (
-                  <div
-                    key={item.id}
-                    className="flex items-center justify-between p-4 bg-muted/50 rounded-lg border hover:border-primary/50 transition-colors"
-                  >
-                    <div className="flex-1">
-                      <p className="font-semibold">{item.item.name}</p>
-                      <div className="flex items-center gap-3 mt-1">
-                        <p className="text-sm text-muted-foreground">
-                          {arabicName(item.item.category)}
-                        </p>
-                        <span className="text-muted-foreground">•</span>
-                        <p className="text-sm font-medium">
-                          الكمية: {item.quantity}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="text-end">
-                      <p className="font-bold text-lg">
-                        {item.totalPrice.toLocaleString("ar-EG")} {arabicLabel(order.currency)}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        {item.unitPrice.toLocaleString("ar-EG")} / وحدة
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      ))}
-
-      {/* Offers */}
-      {project.offers && project.offers.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <FileText className="h-5 w-5" />
-              العروض المقدمة ({project.offers.length})
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {project.offers.map((offer: any, index: number) => (
-                <div
-                  key={offer.id}
-                  className={`p-4 border-2 rounded-lg transition-all ${
-                    offer.rank === 1
-                      ? "border-green-300 bg-green-50 dark:bg-green-950"
-                      : "border-gray-200 dark:border-gray-800 hover:border-primary/50"
-                  }`}
-                >
-                  <div className="flex items-start justify-between mb-3">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-2">
-                        <p className="font-semibold text-lg">
-                          {offer.supplier?.companyName ||
-                            `عرض مركّب (${offer.supplierCount ?? '-'} موردين)`}
-                        </p>
-                        {offer.rank === 1 && (
-                          <Badge className="bg-green-500">
-                            <CheckCircle2 className="h-3 w-3 me-1" />
-                            الأفضل
-                          </Badge>
-                        )}
-                        <Badge variant="outline" className="text-xs">
-                          الترتيب #{offer.rank}
-                        </Badge>
-                      </div>
-                      <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                        <div className="flex items-center gap-1">
-                          <Clock className="h-4 w-4" />
-                          <span>التوصيل: {offer.deliveryEstimateDays} يوم</span>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <Package className="h-4 w-4" />
-                          <span>التغطية: {(offer.coverageRatio * 100).toFixed(0)}%</span>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <FileText className="h-4 w-4" />
-                          <span>{offer.items.length} منتج</span>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="text-end">
-                      <p className="text-2xl font-bold text-green-600">
-                        {offer.totalPrice.toLocaleString("ar-EG")} {arabicLabel(offer.currency)}
-                      </p>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        السعر الإجمالي
-                      </p>
-                    </div>
-                  </div>
-                  
-                  {/* Offer Items Preview */}
-                  {offer.items.length > 0 && (
-                    <div className="mt-3 pt-3 border-t">
-                      <p className="text-xs text-muted-foreground mb-2">المنتجات المقدمة:</p>
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                        {offer.items.slice(0, 4).map((item: any) => (
-                          <div key={item.id} className="text-xs p-2 bg-muted/50 rounded">
-                            <p className="font-medium truncate">{item.item?.name || item.bomItem?.productRole}</p>
-                            <p className="text-muted-foreground">
-                              {item.quantity} × {item.unitPrice.toLocaleString("ar-EG")}
-                            </p>
-                          </div>
-                        ))}
-                        {offer.items.length > 4 && (
-                          <div className="text-xs p-2 bg-muted/50 rounded flex items-center justify-center">
-                            <p className="text-muted-foreground">+{offer.items.length - 4} أخرى</p>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
 
       {/* BOM Items */}
       <Card>

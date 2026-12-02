@@ -10,6 +10,7 @@ import { requestHeadline } from './market-text';
 import { notifyMarket } from './market-notify';
 import { quietCountryCodes } from '../common/quiet-countries.util';
 import { DealOutcome, cleanDealAnswer, dealKpis, dealPromptDue, isFinalOutcome, usedDealPromptDue } from './market-deals';
+import { track } from '../analytics/track';
 
 const BATCH = 50;
 
@@ -74,6 +75,7 @@ export class MarketDealsService {
       create: { market: 'OPEN', userId, requestId, countryCode: r.countryCode, ...data },
       update: data,
     });
+    track('deal.answered', { userId, countryCode: r.countryCode, props: { market: 'OPEN', outcome: clean.outcome, hasAmount: clean.amount != null, refId: requestId } });
     if (clean.outcome === 'BOUGHT' && clean.traderId) {
       // The trader sees «صفقة مؤكدة» on their history (in-app; a push routes to the request).
       await notifyMarket(this.prisma, { traderId: clean.traderId }, 'market.dealConfirmed', {}, `/dashboard/market/${requestId}`, { partRequestId: requestId });
@@ -96,6 +98,7 @@ export class MarketDealsService {
       create: { market: 'USED', userId, listingId: l.id, sellerUserId: reveal.sellerUserId, countryCode: l.countryCode, ...data },
       update: data,
     });
+    track('deal.answered', { userId, countryCode: l.countryCode, props: { market: 'USED', outcome: clean.outcome, hasAmount: clean.amount != null, refId: l.id } });
     return { ...deal, amount: deal.amount === null ? null : Number(deal.amount) };
   }
 

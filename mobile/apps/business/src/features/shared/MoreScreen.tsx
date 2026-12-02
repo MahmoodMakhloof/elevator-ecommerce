@@ -45,7 +45,6 @@ interface Shortcut {
 /** Screens of each mode that have no tab of their own (the portal lists them in its sidebar). */
 const MODE_SHORTCUTS: Record<BusinessMode, Shortcut[]> = {
   trader: [
-    { href: '/trader/projects', icon: 'business-outline', label: 'trader.screens.projects' },
     { href: '/trader/returns', icon: 'return-down-back-outline', label: 'trader.screens.returns' },
     { href: '/trader/item-requests', icon: 'add-circle-outline', label: 'trader.screens.itemRequests' },
     { href: '/trader/market-settings', icon: 'options-outline', label: 'trader.screens.marketSettings' },

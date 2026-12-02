@@ -50,6 +50,7 @@ import {
   variancePct,
 } from "../shipping/shipping-estimate";
 import { PREFER_PRICED_SUPPLIER_KEY, groupByPreferredSupplier, lockedUnitCost, readFlag } from "../orders/priced-supplier";
+import { track } from '../analytics/track';
 
 /** Whether an order's items have traders (see getFulfillmentSummary). */
 export interface FulfillmentSummary {
@@ -3395,6 +3396,7 @@ export class SubOrdersService {
       this.logger.log(
         `Order ${subOrder.orderId} paymentStatus updated to PAID (balance collected on delivery)`
       );
+      track('store.order_paid', { props: { orderId: subOrder.orderId } });
 
       // Keep the customer invoice in sync with the order's payment status.
       try {

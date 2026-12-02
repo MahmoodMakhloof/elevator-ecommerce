@@ -23,22 +23,6 @@ export const status: typeof Ar = {
     CANCELLED: "Cancelled",
     DELIVERY_FAILED: "Delivery failed",
   },
-  projectOrder: {
-    PENDING: "Pending",
-    CONFIRMED: "Confirmed",
-    PROCESSING: "Preparing",
-    SHIPPED: "Shipped",
-    DELIVERED: "Delivered",
-    CANCELLED: "Cancelled",
-    DELIVERY_FAILED: "Delivery failed",
-  },
-  project: {
-    DRAFT: "Draft",
-    PENDING_QUOTES: "Waiting for quotes",
-    QUOTED: "Quoted",
-    ORDERED: "Ordered",
-    CANCELLED: "Cancelled",
-  },
   return: {
     REQUESTED: "New request",
     UNDER_REVIEW: "Under review",

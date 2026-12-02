@@ -1,4 +1,5 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { GeoService } from '../geo/geo.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SaveAddressDto } from './dto/save-address.dto';
 import { UserRole } from '@prisma/client';
@@ -9,6 +10,7 @@ export class UsersService {
   constructor(
     private prisma: PrismaService,
     private activityLogsService: ActivityLogsService,
+    @Optional() private geo?: GeoService,
   ) {}
 
   async getAddresses(userId: string) {
@@ -16,6 +18,16 @@ export class UsersService {
   }
 
   async saveAddress(userId: string, dto: SaveAddressDto) {
+    // Addresses carry a geo region (docs/GEOGRAPHY.md): the one picked, else
+    // the one the governorate text names. Store addresses are Egyptian today.
+    if (this.geo) {
+      if (dto.regionId) {
+        await this.geo.assertRegion('EG', dto.regionId);
+      } else {
+        const regionId = await this.geo.resolveRegionId('EG', dto.governorate);
+        if (regionId) dto = { ...dto, regionId };
+      }
+    }
     return this.prisma.$transaction(async (tx) => {
       if (dto.isDefault) await tx.address.updateMany({ where: { userId }, data: { isDefault: false } });
       return tx.address.create({ data: { ...dto, userId } });

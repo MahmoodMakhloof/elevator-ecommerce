@@ -1,4 +1,4 @@
-import { Controller, Get } from "@nestjs/common";
+import { Controller, Get, Query } from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import { Public } from "../common/decorators/public.decorator";
 import { PaymentOptions, PaymentOptionsService } from "./payment-options.service";
@@ -16,7 +16,8 @@ export class PublicPaymentOptionsController {
   @Public()
   @Get()
   @ApiOperation({ summary: "How customers pay: full transfer, optional deposit percent, platform bank/InstaPay details" })
-  getPaymentOptions(): Promise<PaymentOptions> {
-    return this.paymentOptions.getPaymentOptions();
+  getPaymentOptions(@Query("country") country?: string): Promise<PaymentOptions> {
+    const code = typeof country === "string" && /^[A-Za-z]{2}$/.test(country) ? country : undefined;
+    return this.paymentOptions.getPaymentOptions(code);
   }
 }

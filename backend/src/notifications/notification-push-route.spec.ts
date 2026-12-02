@@ -12,10 +12,10 @@ describe('pushRouteFor — customer', () => {
     [
       'published project quote',
       c('QUOTE_REQUEST_ANSWERED', { projectId: 'p1', quoteId: 'pq1' }, '/projects/p1'),
-      { screen: 'project', id: 'p1', extra: { projectId: 'p1', quoteId: 'pq1' } },
+      { screen: 'project', id: 'p1' },
     ],
     ['project quote without its project falls through', c('QUOTE_REQUEST_ANSWERED', { quoteId: 'pq1' }), null],
-    ['quote request', c('QUOTE_REQUEST_ANSWERED', { quoteRequestId: 'q1' }), { screen: 'quote-request', id: 'q1' }],
+    ['archived quote request falls through', c('QUOTE_REQUEST_ANSWERED', { quoteRequestId: 'q1' }), null],
     ['service request', c('SERVICE_REQUEST_UPDATED', { serviceRequestId: 'sr1' }), { screen: 'service-request', id: 'sr1' }],
     ['maintenance', c('SERVICE_REQUEST_UPDATED', { maintenanceSubscriptionId: 'm1' }), { screen: 'maintenance', id: 'm1' }],
     ['cabin order', c('ORDER_STATUS_CHANGED', { cabinOrderId: 'cab1' }), { screen: 'cabin-order', id: 'cab1' }],
@@ -50,9 +50,9 @@ describe('pushRouteFor — trader / factory', () => {
     ['cancelled sub-order', t('ORDER_STATUS_CHANGED', { orderId: 'o1', subOrderId: 's1' }), { screen: 'trader-order', id: 's1' }],
     ['new return', t('RETURN_REQUESTED', { returnId: 'r1', orderId: 'o1' }), { screen: 'trader-return', id: 'r1' }],
     [
-      'project award',
+      'archived project order opens nothing',
       t('ORDER_CREATED', { projectOrderId: 'po1', projectId: 'p1' }),
-      { screen: 'trader-project-order', id: 'p1', extra: { projectOrderId: 'po1', projectId: 'p1' } },
+      null,
     ],
     ['cabin offer (flag)', t('ORDER_STATUS_CHANGED', { cabinOrderId: 'c1', offer: true }), { screen: 'cabin-offer', id: 'c1' }],
     ['cabin offer (timeout)', t('ORDER_STATUS_CHANGED', { cabinOrderId: 'c1', timeoutAt: '2026-12-01T00:00:00Z' }), { screen: 'cabin-offer', id: 'c1' }],
@@ -74,10 +74,10 @@ describe('pushRouteFor — trader / factory', () => {
 });
 
 describe('pushDataFor', () => {
-  it('opens the offers screen for a published project quote (keyed by project id)', () => {
+  it('opens the project for an archived project-quote notice', () => {
     expect(
       pushDataFor({ id: 'n9', type: 'QUOTE_REQUEST_ANSWERED', metadata: { projectId: 'p1', quoteId: 'pq1' } }, 'customer'),
-    ).toEqual({ screen: 'project', id: 'p1', projectId: 'p1', quoteId: 'pq1', notificationId: 'n9' });
+    ).toEqual({ screen: 'project', id: 'p1', notificationId: 'n9' });
   });
 
   it('flattens route + notification id into string data', () => {

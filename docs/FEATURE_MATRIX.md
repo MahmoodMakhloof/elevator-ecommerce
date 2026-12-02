@@ -88,6 +88,18 @@ F cabin factory, P provider (verified technician / company), A admin.
 | Used deal confirmation «هل اشتريت هذا الإعلان؟» + seller «مباع» (confirmed buyers) | C, T, F, P, A | ✓ contacts / mine | ✓ contacts / mine | ✓ `/used/contacts`, `/used/mine` | ✓ same components | ✓ listing page, `/market-deals` |
 | Used duplicate photos (block own, flag others) and report reason «بِيع بالفعل» | C, T, F, P, A | ✓ error + reason | ✓ | ✓ | ✓ | ✓ «صور مكررة» filter, listing badge |
 
+## Removed systems (reorg phase 1, data archived — docs/ARCHIVE.md)
+
+No surface keeps these; old app builds get 410 for one release.
+
+| System | Was on | Now |
+|---|---|---|
+| Montra-managed project awarding (offers → Montra quotation → project orders) | CA, BA, WS, TP, AD | Free BOM tool only (row above); 410 `PROJECT_AWARDING_RETIRED` |
+| Manual quote requests (Montra prices the cart) | CA, WS, AD | Unpriced items → open market (`/quote-requests/to-market`); 410 `QUOTE_REQUESTS_RETIRED` |
+| Per-item supplier assignment (`order_assignments`, `/supplier/orders`) | backend only | Sub-orders only |
+| Pricing rules, card gateway (Paymob) rows | backend only | Archived tables |
+| «مونترا ERP» page | WS | Removed (header, drawer, footer, sitemap, maintenance page) |
+
 ## Counts
 
 40 features × 5 surfaces = 200 cells: **118 present** (✓; 6 of them got a new entry point ✚ in this sweep),

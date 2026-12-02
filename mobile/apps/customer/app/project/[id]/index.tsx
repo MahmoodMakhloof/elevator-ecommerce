@@ -3,10 +3,9 @@
  * (docs/BOM_TOOL.md): specs, the editable BOM, Excel export (share sheet) and
  * «حوّلها لمناقصة». Params: `id` project id
  *
- * Montra-managed awarding is retired (no confirm-for-pricing, no quotation to
- * accept). Projects awarded before that keep their lifecycle, earlier
- * quotation (read-only, /project/[id]/offers) and supply orders as history;
- * their BOM stays locked.
+ * Montra-managed awarding is removed and its quotations / supply orders are
+ * archived (docs/ARCHIVE.md). A project awarded back then (status ORDERED)
+ * keeps its BOM locked.
  *
  * Convert to tender opens the tenders module's form with
  * `/tender/new?fromProject=<id>`; that screen calls
@@ -19,12 +18,10 @@ import { Alert, Pressable, View } from 'react-native';
 import {
   Badge,
   Button,
-  Card,
   ErrorState,
   Icon,
   Loading,
   Screen,
-  SectionHeader,
   Text,
   apiErrorMessage,
   localizedName,
@@ -36,11 +33,8 @@ import {
 } from '@montra/core';
 import { StatusBadge } from '../../../src/features/projects/shared/StatusBadge';
 import { projectRef } from '../../../src/features/projects/shared/labels';
-import { ProjectLifecycle } from '../../../src/features/projects/project/ProjectLifecycle';
-import { QuotationCard } from '../../../src/features/projects/project/QuotationCard';
 import { shareStudioFile } from '../../../src/features/projects/cabin/studioFiles';
 import { tenderFromProjectHref } from '../../../src/features/projects/project/tenderHandoff';
-import { ProjectOrdersList } from '../../../src/features/projects/project/ProjectOrdersList';
 import { SpecSummary } from '../../../src/features/projects/project/SpecSummary';
 import { BomList } from '../../../src/features/projects/project/BomList';
 import { shareProject } from '../../../src/features/projects/project/projectShare';
@@ -54,14 +48,7 @@ export default function ProjectIdScreen() {
   const [busy, setBusy] = useState<'export' | 'delete' | null>(null);
 
   const { data, error, loading, refreshing, refresh, reload } = useApi(
-    async (signal) => {
-      // The quotation failing must not hide the project: it degrades to "preparing".
-      const [project, quote] = await Promise.all([
-        projectsApi.getProject(id, signal),
-        projectsApi.getProjectQuote(id, signal).catch(() => null),
-      ]);
-      return { project, quote };
-    },
+    async (signal) => ({ project: await projectsApi.getProject(id, signal) }),
     [id],
     { enabled: !!id },
   );
@@ -92,11 +79,11 @@ export default function ProjectIdScreen() {
   if (loading) return <Screen>{title}<Loading /></Screen>;
   if (error || !data) return <Screen>{title}<ErrorState error={error} onRetry={reload} /></Screen>;
 
-  const { project, quote } = data;
-  const awarded = project.status === 'ORDERED' || project.projectOrders.length > 0;
+  const { project } = data;
+  // Awarded through the removed Montra-managed flow: read-only (docs/ARCHIVE.md).
+  const awarded = project.status === 'ORDERED';
   const editable = !awarded;
   const hasLines = project.bomItems.length > 0;
-  const legacyQuoting = !awarded && (project.status === 'PENDING_QUOTES' || project.status === 'QUOTED');
 
   const exportExcel = async () => {
     setBusy('export');
@@ -133,8 +120,6 @@ export default function ProjectIdScreen() {
       },
     ]);
 
-  const openOffers = () => router.push({ pathname: '/project/[id]/offers', params: { id } });
-
   return (
     <Screen scroll refreshing={refreshing} onRefresh={refresh}>
       <Stack.Screen
@@ -142,7 +127,7 @@ export default function ProjectIdScreen() {
           title: t('projects.screens.project'),
           headerRight: () => (
             <Pressable
-              onPress={() => void shareProject(project, quote, t, locale)}
+              onPress={() => void shareProject(project, t, locale)}
               accessibilityRole="button"
               accessibilityLabel={t('projects.detail.share')}
               hitSlop={12}
@@ -166,26 +151,6 @@ export default function ProjectIdScreen() {
         </View>
         {project.description ? <Text variant="body">{project.description}</Text> : null}
       </View>
-
-      {awarded ? <ProjectLifecycle project={project} hasQuote={!!quote} /> : null}
-
-      {legacyQuoting ? (
-        <Card>
-          <View style={{ gap: theme.spacing.xs }}>
-            <Text variant="subheading">{t('projects.bomTool.retiredTitle')}</Text>
-            <Text variant="caption">{t('projects.bomTool.retiredBody')}</Text>
-          </View>
-        </Card>
-      ) : null}
-
-      {awarded && quote ? <QuotationCard quote={quote} compact onOpen={openOffers} /> : null}
-
-      {awarded && project.projectOrders.length > 0 ? (
-        <View style={{ gap: theme.spacing.sm }}>
-          <SectionHeader title={t('projects.bomTool.historyTitle')} />
-          <ProjectOrdersList orders={project.projectOrders} />
-        </View>
-      ) : null}
 
       <SpecSummary project={project} />
 

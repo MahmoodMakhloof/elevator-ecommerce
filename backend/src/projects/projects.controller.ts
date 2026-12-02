@@ -15,12 +15,8 @@ import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { CreateBomItemDto, UpdateBomItemDto } from './dto/bom-item.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../common/guards/roles.guard';
-import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
-import { OffersService } from './offers.service';
 import { BomPatternsService } from './bom-patterns.service';
-import { ProjectQuotesService } from './project-quotes.service';
 import { managedAwardingGone } from './managed-awarding';
 
 @ApiTags('projects')
@@ -30,9 +26,7 @@ import { managedAwardingGone } from './managed-awarding';
 export class ProjectsController {
   constructor(
     private readonly projectsService: ProjectsService,
-    private readonly offersService: OffersService,
     private readonly bomPatternsService: BomPatternsService,
-    private readonly projectQuotesService: ProjectQuotesService,
   ) {}
 
   @Post()
@@ -55,34 +49,33 @@ export class ProjectsController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Get project with specs, BOM, and offers' })
+  @ApiOperation({ summary: 'Get project with specs and BOM' })
   findOne(@Param('id') id: string, @CurrentUser() user: any) {
     return this.projectsService.findOne(id, user.id);
   }
 
+  // Montra-managed awarding is removed (managed-awarding.ts, docs/ARCHIVE.md).
+  // These stubs answer 410 for old app builds; delete them after one release.
   @Get(':id/orders')
-  @ApiOperation({ summary: 'Get project orders (one per supplier) for customer' })
-  async getProjectOrders(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.projectsService.getProjectOrders(id, user.id);
+  @ApiOperation({ summary: 'Retired (410): project orders were archived' })
+  getProjectOrders(): never {
+    throw managedAwardingGone();
   }
 
   @Get(':id/quote')
-  @ApiOperation({ summary: 'The Montra quotation for this project, or null' })
-  async getQuote(@Param('id') id: string, @CurrentUser() user: any) {
-    return (await this.projectQuotesService.getActiveQuote(id, user.id)) ?? {};
+  @ApiOperation({ summary: 'Retired (410): Montra quotations were archived' })
+  getQuote(): never {
+    throw managedAwardingGone();
   }
 
-  // Retired 2026-11-30 (managed-awarding.ts): Montra no longer awards
-  // projects. 410 before any body validation or lookup; GET :id/quote above
-  // stays for history.
   @Post(':id/quote/accept')
-  @ApiOperation({ summary: 'Retired (410): Montra-managed awarding was removed — convert the BOM to a tender' })
+  @ApiOperation({ summary: 'Retired (410): convert the BOM to a tender instead' })
   acceptQuote(): never {
     throw managedAwardingGone();
   }
 
   @Post(':id/quote/reject')
-  @ApiOperation({ summary: 'Retired (410): Montra-managed awarding was removed' })
+  @ApiOperation({ summary: 'Retired (410)' })
   rejectQuote(): never {
     throw managedAwardingGone();
   }
@@ -103,32 +96,16 @@ export class ProjectsController {
     return this.projectsService.remove(id, user.id);
   }
 
-  // Admin-only (2026-09-21): offers are Montra's internal working material,
-  // generated automatically when the customer confirms the BOM
-  // (ProjectsService.confirmBom). This route is now only the manual retry
-  // path for admin — e.g. to regenerate after supplier listings changed.
   @Post(':id/generate-offers')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
-  @ApiOperation({ summary: 'Retired (410): supplier offers are no longer generated for projects' })
+  @ApiOperation({ summary: 'Retired (410)' })
   generateOffers(): never {
     throw managedAwardingGone();
   }
 
-  // Admin-only (2026-09-21): this returned the awarded/ranked offers with the
-  // full supplier identity and internal cost trail attached
-  // (offers.service.ts::getOffers -> stripInternalOfferCosts, which keeps
-  // `offer.supplier`). It has no customer-safe use — a customer's view of a
-  // project's pricing is the one published ProjectQuote (GET
-  // /projects/:id/quote), and GET /projects/:id returns no offers at all —
-  // so getOffers now refuses any non-admin caller outright rather than
-  // carrying a customer branch nobody reaches.
   @Get(':id/offers')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
-  @ApiOperation({ summary: 'Get ranked supplier offers for a project (admin only)' })
-  getOffers(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.offersService.getOffers(id, user.id, user.role);
+  @ApiOperation({ summary: 'Retired (410): supplier offers were archived' })
+  getOffers(): never {
+    throw managedAwardingGone();
   }
 
   @Post(':id/bom-items')
@@ -163,7 +140,7 @@ export class ProjectsController {
   }
 
   @Post(':id/confirm-bom')
-  @ApiOperation({ summary: 'Confirm the BOM (required before generating offers)' })
+  @ApiOperation({ summary: 'Mark the BOM as final (stamps bomConfirmedAt)' })
   confirmBom(@Param('id') id: string, @CurrentUser() user: any) {
     return this.projectsService.confirmBom(id, user.id);
   }
@@ -174,14 +151,8 @@ export class ProjectsController {
     return this.projectsService.unconfirmBom(id, user.id);
   }
 
-  @Get(':id/matching-items')
-  @ApiOperation({ summary: 'Get items that match the project BOM requirements' })
-  getMatchingItems(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.projectsService.getMatchingItems(id, user.id);
-  }
-
   @Post(':id/accept-offer')
-  @ApiOperation({ summary: 'Retired (410): Montra-managed awarding was removed — convert the BOM to a tender' })
+  @ApiOperation({ summary: 'Retired (410): convert the BOM to a tender instead' })
   acceptOffer(): never {
     throw managedAwardingGone();
   }

@@ -7,7 +7,7 @@ import { CronLockService } from '../common/cron-lock.service';
 /**
  * Durable safety net for the deferred commission accruals.
  *
- * Status updates (SubOrder/ProjectOrder/CabinOrder → DELIVERED) commit first
+ * Status updates (SubOrder/CabinOrder → DELIVERED) commit first
  * and accrual runs afterwards in its own transaction; a crash or error between
  * the two leaves a delivered record with commissionAccrued = false and no
  * CommissionRecord. The accrual methods themselves are idempotent (row lock +
@@ -59,19 +59,6 @@ export class AccrualReconciliationCronService {
           take: AccrualReconciliationCronService.BATCH_SIZE,
         }),
         (id) => this.commissionService.accrueCommission(id),
-      ),
-      projectOrders: await this.sweep(
-        'ProjectOrder',
-        await this.prisma.projectOrder.findMany({
-          where: {
-            status: 'DELIVERED',
-            commissionAccrued: false,
-            updatedAt: { lt: cutoff },
-          },
-          select: { id: true },
-          take: AccrualReconciliationCronService.BATCH_SIZE,
-        }),
-        (id) => this.commissionService.accrueProjectOrderCommission(id),
       ),
       cabinOrders: await this.sweep(
         'CabinOrder',
