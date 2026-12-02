@@ -383,6 +383,54 @@ export class ReviewsService {
     return { orderId, isPublic };
   }
 
+  /**
+   * Open-market reviews (rating a trader after contacting them), newest first,
+   * with the request and trader they belong to. `hidden`: only hidden / only visible.
+   */
+  async adminListMarketReviews(q: { page?: number; limit?: number; hidden?: boolean; countryCode?: string }) {
+    const take = Math.min(Math.max(Math.trunc(q.limit ?? 20) || 20, 1), 100);
+    const page = Math.max(Math.trunc(q.page ?? 1) || 1, 1);
+    const where = {
+      partOfferId: { not: null },
+      ...(q.hidden === undefined ? {} : { isPublic: !q.hidden }),
+      ...(q.countryCode ? { partOffer: { request: { countryCode: q.countryCode } } } : {}),
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.review.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * take,
+        take,
+        select: {
+          id: true,
+          rating: true,
+          comment: true,
+          isPublic: true,
+          createdAt: true,
+          user: { select: { id: true, name: true, loginPhone: true } },
+          trader: { select: { id: true, companyName: true, rating: true, countryCode: true } },
+          partOffer: {
+            select: {
+              id: true,
+              request: { select: { id: true, reference: true, title: true, countryCode: true } },
+            },
+          },
+        },
+      }),
+      this.prisma.review.count({ where }),
+    ]);
+    // «صفقة مؤكدة» (COMPLETE-MARKET): the customer confirmed buying from this trader (market_deals).
+    const pairs = rows.filter((r) => r.user && r.trader);
+    const deals = pairs.length
+      ? await this.prisma.marketDeal.findMany({
+          where: { outcome: "BOUGHT", OR: pairs.map((r) => ({ userId: r.user!.id, traderId: r.trader!.id })) },
+          select: { userId: true, traderId: true },
+        })
+      : [];
+    const confirmed = new Set(deals.map((d) => `${d.userId}:${d.traderId}`));
+    return { items: rows.map((r) => ({ ...r, confirmedDeal: !!r.user && !!r.trader && confirmed.has(`${r.user.id}:${r.trader.id}`) })), total, page, limit: take };
+  }
+
   private async updateItemRating(itemId: string) {
     const reviews = await this.prisma.review.findMany({
       where: { itemId },

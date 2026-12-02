@@ -1,0 +1,79 @@
+/** Turns a ready draft into POST /market/requests (photos already uploaded; voice uploaded here). */
+
+import { marketApi, uploadVoice, type CreatePartRequestInput, type PartRequestSpecs, type RequestLineInput } from '@montra/core';
+import type { RequestDraft } from './draft';
+
+export class VoiceUploadError extends Error {}
+
+export function effectiveTitle(d: RequestDraft, autoTitle: string): string {
+  const title = d.title.trim();
+  if (title.length >= 2) return title;
+  // Camera-first: a photo or a voice note says more than a typed name, so do not force typing.
+  return d.photos.length || d.voiceUri ? autoTitle : title;
+}
+
+function specsOf(d: RequestDraft): PartRequestSpecs | undefined {
+  const hp = Number(d.horsepower);
+  const specs: PartRequestSpecs = {
+    ...(Number.isFinite(hp) && hp > 0 && hp <= 1000 ? { horsepower: hp } : {}),
+    ...(d.speed.trim() ? { speed: d.speed.trim().slice(0, 40) } : {}),
+    ...(d.agentOnly ? { agentOnly: true } : {}),
+    ...(d.withInstallation ? { withInstallation: true } : {}),
+  };
+  return Object.keys(specs).length ? specs : undefined;
+}
+
+/**
+ * With extra items the request goes out as lines: the main item (title,
+ * brand, quantity, category) first, then the named extra items. Without
+ * them it stays a single-part request, as before.
+ */
+export function requestLinesOf(d: RequestDraft, autoTitle: string): RequestLineInput[] | undefined {
+  const extra = (d.lines ?? []).filter((l) => l.name.trim());
+  if (!extra.length) return undefined;
+  return [
+    {
+      kind: 'PART',
+      name: effectiveTitle(d, autoTitle) || autoTitle,
+      quantity: d.quantity > 0 ? d.quantity : 1,
+      ...(d.brand.trim() ? { brand: d.brand.trim() } : {}),
+      ...(d.categoryId ? { categoryId: d.categoryId } : {}),
+    },
+    ...extra.map((l) => ({
+      kind: l.kind,
+      name: l.name.trim().slice(0, 200),
+      quantity: Math.max(1, Math.min(100000, Math.round(l.quantity) || 1)),
+      ...(l.notes.trim() ? { notes: l.notes.trim().slice(0, 1000) } : {}),
+    })),
+  ];
+}
+
+export async function submitRequest(d: RequestDraft, autoTitle: string) {
+  let voiceNoteUrl: string | undefined;
+  if (d.voiceUri) {
+    try {
+      voiceNoteUrl = await uploadVoice(d.voiceUri);
+    } catch {
+      throw new VoiceUploadError('voice');
+    }
+  }
+  const images = d.photos.map((p) => p.url).filter((u): u is string => !!u);
+  const lines = requestLinesOf(d, autoTitle);
+  const input: CreatePartRequestInput = {
+    ...(lines ? { lines } : {}),
+    ...(d.files?.length ? { attachments: d.files.map((f) => f.url) } : {}),
+    title: effectiveTitle(d, autoTitle),
+    description: d.description.trim() || undefined,
+    images: images.length ? images : undefined,
+    voiceNoteUrl,
+    categoryId: d.categoryId || undefined,
+    brand: d.brand.trim() || undefined,
+    specs: specsOf(d),
+    quantity: d.quantity > 0 ? d.quantity : 1,
+    countryCode: d.countryCode,
+    regionId: d.regionId || undefined,
+    city: d.city.trim() || undefined,
+    ...(d.acceptUsed ? { acceptUsed: true } : {}),
+  };
+  return marketApi.createRequest(input);
+}

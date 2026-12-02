@@ -1,0 +1,46 @@
+import { StyleSheet, View } from 'react-native';
+import { useI18n } from '../i18n/I18nProvider';
+import { Button, type ButtonVariant } from './Button';
+import { Icon, type IconName } from './Icon';
+import { Text } from './Text';
+import { useTheme } from './theme';
+
+export interface EmptyStateProps {
+  icon?: IconName;
+  title?: string;
+  message?: string;
+  action?: { label: string; onPress: () => void; variant?: ButtonVariant; icon?: IconName };
+}
+
+export function EmptyState({ icon = 'file-tray-outline', title, message, action }: EmptyStateProps) {
+  const theme = useTheme();
+  const { t } = useI18n();
+  return (
+    <View style={styles.wrap}>
+      <View style={[styles.iconWrap, { backgroundColor: theme.colors.accent }]}>
+        <Icon name={icon} size={36} color={theme.colors.accentText} />
+      </View>
+      <Text variant="heading" center accessibilityRole="header">
+        {title ?? t('common.empty.title')}
+      </Text>
+      <Text variant="caption" center>
+        {message ?? t('common.empty.hint')}
+      </Text>
+      {action ? (
+        <Button label={action.label} onPress={action.onPress} variant={action.variant ?? 'electric'} icon={action.icon} style={styles.action} />
+      ) : null}
+    </View>
+  );
+}
+
+/** Placeholder for screens a feature agent has not built yet. */
+export function ComingSoon({ title }: { title?: string }) {
+  const { t } = useI18n();
+  return <EmptyState icon="construct-outline" title={title ?? t('common.comingSoon')} message={t('common.comingSoonHint')} />;
+}
+
+const styles = StyleSheet.create({
+  wrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 10 },
+  iconWrap: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+  action: { marginTop: 12, minWidth: 180 },
+});

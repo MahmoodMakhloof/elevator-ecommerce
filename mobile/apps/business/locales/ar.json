@@ -1,0 +1,6 @@
+{
+  "CFBundleDisplayName": "مونترا للأعمال",
+  "NSCameraUsageDescription": "تحتاج مونترا للأعمال إلى الكاميرا لتصوير منتجاتك.",
+  "NSPhotoLibraryUsageDescription": "تحتاج مونترا للأعمال إلى الوصول إلى صورك لإضافة صور منتجاتك وعروضك.",
+  "NSMicrophoneUsageDescription": "تحتاج مونترا للأعمال إلى الميكروفون لتسجيل رسالة صوتية."
+}

@@ -641,9 +641,23 @@ describe('Deposit escrow (e2e)', () => {
       expect(await received(order.id)).toBe(1);
     });
 
-    it('confirm after a waive is refused instead of reporting money nobody received', async () => {
+    it('the waive endpoint is retired (410 CABIN_DEPOSIT_WAIVER_DISABLED) and leaves the deposit untouched', async () => {
+      // Owner decision 2026-12-01: every cabin order pays its deposit.
       const order = await makeOrder();
-      await http().patch(`${P}/admin/cabin/orders/${order.id}/waive-deposit`).set(auth(admin)).expect(200);
+      const res = await http().patch(`${P}/admin/cabin/orders/${order.id}/waive-deposit`).set(auth(admin)).expect(410);
+      expect(res.body.code).toBe('CABIN_DEPOSIT_WAIVER_DISABLED');
+      const after = await prisma.cabinOrder.findUniqueOrThrow({ where: { id: order.id } });
+      expect(after.depositStatus).toBe('PENDING');
+      expect(await prisma.cabinOrderAssignment.count({ where: { cabinOrderId: order.id } })).toBe(0);
+    });
+
+    it('confirm on a (historical) WAIVED deposit is refused instead of reporting money nobody received', async () => {
+      // WAIVED stays readable on orders waived before the retirement.
+      const order = await makeOrder();
+      await prisma.cabinOrder.update({
+        where: { id: order.id },
+        data: { depositStatus: 'WAIVED', depositConfirmedAt: new Date(), depositConfirmedBy: admin.id },
+      });
       await adminConfirm(order.id).expect(400);
       expect(await received(order.id)).toBe(0);
     });

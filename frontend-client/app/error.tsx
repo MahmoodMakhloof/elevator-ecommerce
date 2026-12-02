@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { captureException } from "@/lib/monitoring";
 
 /**
  * Route-level error boundary. Prevents a thrown server/client component from
@@ -15,6 +16,7 @@ export default function Error({
 }) {
   useEffect(() => {
     console.error("[route error]", error);
+    captureException(error, { mechanism: "next.error-boundary", tags: { digest: error.digest } });
   }, [error]);
 
   return (

@@ -102,6 +102,13 @@ const statusVariant: Record<string, "default" | "secondary" | "destructive" | "o
   SUPERSEDED: "secondary",
 };
 
+/**
+ * Montra-managed awarding is retired (backend/src/projects/managed-awarding.ts,
+ * docs/BOM_TOOL.md): regenerating offers and publishing a quotation answer
+ * 410. This page stays as a read-only history view of earlier offers/quotes.
+ */
+const MANAGED_AWARDING_RETIRED = true;
+
 export default function AdminProjectOffersPage() {
   const params = useParams();
   const router = useRouter();
@@ -311,12 +318,15 @@ export default function AdminProjectOffersPage() {
             رجوع للمشروع
           </Button>
           <div>
-            <h1 className="text-2xl font-bold">مراجعة العروض ونشر عرض السعر</h1>
+            <h1 className="text-2xl font-bold">
+              {MANAGED_AWARDING_RETIRED ? "سجل العروض (للاطلاع فقط)" : "مراجعة العروض ونشر عرض السعر"}
+            </h1>
             {projectName && (
               <p className="text-sm text-muted-foreground">{projectName}</p>
             )}
           </div>
         </div>
+        {!MANAGED_AWARDING_RETIRED && (
         <Button
           variant="outline"
           size="sm"
@@ -326,7 +336,18 @@ export default function AdminProjectOffersPage() {
           {regenerating ? <ButtonLoading /> : <Sparkles className="h-4 w-4 me-2" />}
           إعادة توليد العروض
         </Button>
+        )}
       </div>
+
+      {MANAGED_AWARDING_RETIRED && (
+        <Card className="border-muted-foreground/20 bg-muted/40">
+          <CardContent className="py-4 text-sm text-muted-foreground">
+            أُوقفت ترسية المشاريع عبر مونترا: لم تعد العروض تُولَّد ولا تُنشر عروض الأسعار. أصبحت المشاريع
+            أداة مجانية لقوائم المواد يحوّلها العميل إلى مناقصة. تبقى العروض والعروض المنشورة السابقة هنا
+            للاطلاع فقط.
+          </CardContent>
+        </Card>
+      )}
 
       {projectStatus === "ORDERED" && (
         <Card className="border-muted-foreground/20 bg-muted/40">
@@ -355,13 +376,17 @@ export default function AdminProjectOffersPage() {
             <div>
               <p className="text-lg font-medium mb-1">لا توجد عروض حالية لهذا المشروع</p>
               <p className="text-sm text-muted-foreground">
-                تأكد من تأكيد قائمة المكونات، ثم أعد توليد العروض.
+                {MANAGED_AWARDING_RETIRED
+                  ? "لم تُولَّد عروض لهذا المشروع قبل إيقاف الترسية عبر مونترا."
+                  : "تأكد من تأكيد قائمة المكونات، ثم أعد توليد العروض."}
               </p>
             </div>
+            {!MANAGED_AWARDING_RETIRED && (
             <Button onClick={handleRegenerate} disabled={regenerating}>
               {regenerating ? <ButtonLoading /> : <Sparkles className="h-4 w-4 me-2" />}
               إعادة توليد العروض
             </Button>
+            )}
           </CardContent>
         </Card>
       )}
@@ -523,7 +548,7 @@ export default function AdminProjectOffersPage() {
         </Card>
       )}
 
-      {selectedOffer && projectStatus !== "ORDERED" && (
+      {!MANAGED_AWARDING_RETIRED && selectedOffer && projectStatus !== "ORDERED" && (
         <Card className="border-primary/30">
           <CardHeader>
             <CardTitle>نشر عرض السعر</CardTitle>

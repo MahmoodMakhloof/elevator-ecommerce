@@ -273,7 +273,7 @@ describe('WhatsAppLinkService', () => {
 
     it('is unavailable when the session is not WORKING or the channel is off', async () => {
       prisma.traderProfile.findUnique.mockResolvedValue({ ...linked, whatsappChatId: null, whatsappNotify: false });
-      session.status.mockResolvedValue({ status: 'SCAN_QR_CODE', me: null });
+      session.status.mockResolvedValue({ status: 'FAILED', me: null });
       expect(await service.getStatus('t1')).toMatchObject({ available: false, montraNumber: null, linked: false });
 
       const off = new WhatsAppLinkService(prisma as any, session as any, readWhatsAppEnv({}));

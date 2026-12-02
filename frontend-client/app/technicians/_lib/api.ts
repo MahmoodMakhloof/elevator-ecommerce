@@ -1,0 +1,363 @@
+/**
+ * OWNER: agent "PROVIDERS". Services API for the storefront: the technicians
+ * directory, «اطلب فني» jobs (customer) and the provider dashboard (/provider).
+ * Its own axios instance with the storefront's session (same headers as
+ * lib/api/client.ts) so the shared client stays untouched.
+ * Backend: backend/src/providers/providers.controller.ts, service-jobs/.
+ */
+
+import axios from "axios";
+import type { DealView, TrustView } from "./contracts";
+
+const API_URL =
+  (typeof window === "undefined" ? process.env.API_URL : null) || process.env.NEXT_PUBLIC_API_URL || "http://localhost:4422/api/v1";
+
+const http = axios.create({
+  baseURL: API_URL,
+  timeout: 30_000,
+  withCredentials: true,
+  headers: { "Content-Type": "application/json", "X-Montra-App": "client" },
+});
+
+const data = <T,>(p: Promise<{ data: T }>) => p.then((r) => r.data);
+
+/** Admin-managed service categories (elevator work and related trades), grouped. */
+export type CategoryGroup = "ELEVATOR" | "SITE_WORKS" | "ENGINEERING" | "LOGISTICS";
+export const CATEGORY_GROUPS: CategoryGroup[] = ["ELEVATOR", "SITE_WORKS", "ENGINEERING", "LOGISTICS"];
+export interface ServiceCategory {
+  id: string;
+  slug: string;
+  nameAr: string;
+  nameEn: string;
+  icon: string | null;
+  group: CategoryGroup;
+}
+export type ProKind = "TECHNICIAN" | "COMPANY";
+export type JobStatus = "OPEN" | "CLOSED" | "EXPIRED" | "CANCELLED";
+export type Phase = "OPEN" | "SUBSCRIPTION" | "BOOKING";
+
+export interface Named {
+  id: string;
+  nameAr: string;
+  nameEn: string;
+}
+export interface Place {
+  countryCode: string;
+  city: string | null;
+  region: Named | null;
+  country: { code: string; nameAr: string; nameEn: string; currency: string; currencyDecimals: number };
+}
+export interface Paged<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface ProviderCard {
+  id: string;
+  kind: ProKind;
+  displayName: string;
+  logo: string | null;
+  bio: string | null;
+  countryCode: string;
+  country: { code: string; nameAr: string; nameEn: string };
+  coversWholeCountry: boolean;
+  yearsExperience: number | null;
+  portfolio: string[];
+  rating: number;
+  ratingCount: number;
+  responseRate: number | null;
+  responseMinutes: number | null;
+  acceptingJobs: boolean;
+  categories: ServiceCategory[];
+  regions: Named[];
+  brands: string[];
+  featured: boolean;
+  /** Trust badges (COMPLETE-SERVICES): confirmed deals, member since, response time, «صفقة مؤكدة» share, contracts. */
+  trust?: TrustView;
+}
+export interface Review {
+  id: string;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+  authorName?: string | null;
+  isPublic?: boolean;
+  /** «صفقة مؤكدة»: the customer confirmed hiring this provider. */
+  confirmedDeal?: boolean;
+}
+export interface MyReview {
+  rating: number;
+  comment: string | null;
+  excludedReason: string | null;
+}
+export interface ProviderProfile extends ProviderCard {
+  reviews: Paged<Review>;
+  me: { isOwner: boolean; contactedAt: string | null; revealId: string | null; rateableAt: string | null; myReview: MyReview | null; deal?: DealView | null } | null;
+}
+export interface Contact {
+  provider: { id: string; displayName: string; logo: string | null };
+  phone: string | null;
+  whatsapp: string | null;
+  whatsappUrl: string | null;
+  revealId: string;
+  rateableAt: string;
+  note?: string | null;
+  availability?: string | null;
+}
+
+export interface JobSummary extends Place {
+  id: string;
+  reference: string;
+  category: ServiceCategory;
+  title: string;
+  images: string[] | null;
+  status: JobStatus;
+  urgent: boolean;
+  expiresAt: string;
+  createdAt: string;
+  offersCount: number;
+}
+export interface JobOffer {
+  id: string;
+  visitFee: string | number | null;
+  estimateMin: string | number | null;
+  estimateMax: string | number | null;
+  currency: string;
+  availability: string | null;
+  note: string | null;
+  status: "ACTIVE" | "WITHDRAWN" | "EXPIRED";
+  provider: { id: string; kind: ProKind; displayName: string; logo: string | null; rating: number; ratingCount: number; responseRate: number | null };
+  contacted: boolean;
+  revealId: string | null;
+  rateableAt: string | null;
+  myReview: MyReview | null;
+  contactMasked: boolean;
+  bookingAvailable: boolean;
+}
+export interface JobDetail extends Place {
+  id: string;
+  reference: string;
+  category: ServiceCategory;
+  title: string;
+  description: string | null;
+  brand: string | null;
+  images: string[] | null;
+  voiceNoteUrl: string | null;
+  preferredTime: string | null;
+  urgent: boolean;
+  status: JobStatus;
+  expiresAt: string;
+  createdAt: string;
+  hiddenAt: string | null;
+  canClose: boolean;
+  phase: Phase;
+  offers: JobOffer[];
+  /** «اتفقت مع مين؟ بكام؟» (null until I contacted a provider). */
+  deal?: DealView | null;
+}
+export interface CreateJobInput {
+  categoryId: string;
+  title: string;
+  description?: string;
+  elevator?: { type?: string; floors?: number };
+  brand?: string;
+  images?: string[];
+  voiceNoteUrl?: string;
+  countryCode: string;
+  regionId?: string;
+  city?: string;
+  preferredTime?: string;
+  urgent?: boolean;
+  source: "WEB";
+}
+
+export interface QuotaView {
+  phase: Phase;
+  tier: "FREE" | "SUBSCRIBED" | "EXEMPT";
+  limited: boolean;
+  used: number;
+  limit: number | null;
+  remaining: number | null;
+  resetsAt: string | null;
+}
+export interface MyProvider {
+  eligible: boolean;
+  proType: ProKind | null;
+  phase: Phase;
+  profile:
+    | (ProviderCard & {
+        jobsReceived: number;
+        offersSent: number;
+        subscribedUntil: string | null;
+        moderation: { muted: boolean; mutedUntil: string | null; muteReason: string | null; hidden: boolean; hiddenReason: string | null };
+      })
+    | null;
+  plan: QuotaView | null;
+  suggested?: { displayName: string; countryCode: string };
+}
+export interface ProfileInput {
+  displayName: string;
+  logo?: string;
+  bio?: string;
+  countryCode: string;
+  coversWholeCountry?: boolean;
+  regionIds?: string[];
+  categoryIds: string[];
+  brands?: string[];
+  yearsExperience?: number;
+  portfolio?: string[];
+  acceptingJobs?: boolean;
+}
+export type InboxTab = "new" | "offered" | "closed" | "history";
+export interface Requester {
+  proType: ProKind | null;
+  companyName: string | null;
+  jobsCount: number;
+}
+export interface InboxItem extends Place {
+  id: string;
+  reference: string;
+  category: ServiceCategory;
+  title: string;
+  urgent: boolean;
+  status: JobStatus;
+  createdAt: string;
+  expiresAt: string;
+  requester: Requester;
+  seen: boolean;
+  myOffer: { id: string; status: string; contacted: boolean; hidden: boolean } | null;
+}
+export interface MyOffer {
+  id: string;
+  visitFee: string | number | null;
+  estimateMin: string | number | null;
+  estimateMax: string | number | null;
+  currency: string;
+  availability: string | null;
+  note: string | null;
+  status: "ACTIVE" | "WITHDRAWN" | "EXPIRED";
+  hiddenAt?: string | null;
+  hiddenReason?: string | null;
+  contacted?: boolean;
+}
+export interface ProviderJob extends Place {
+  id: string;
+  reference: string;
+  category: ServiceCategory;
+  title: string;
+  description: string | null;
+  elevator: { type?: string; floors?: number } | null;
+  brand: string | null;
+  images: string[] | null;
+  voiceNoteUrl: string | null;
+  preferredTime: string | null;
+  urgent: boolean;
+  status: JobStatus;
+  expiresAt: string;
+  createdAt: string;
+  requester: Requester;
+  myOffer: MyOffer | null;
+  canOffer: boolean;
+  quota: { remaining: number | null; limit?: number; resetsAt?: string };
+}
+export interface OfferInput {
+  visitFee?: number;
+  estimateMin?: number;
+  estimateMax?: number;
+  availability?: string;
+  note?: string;
+}
+export interface ProviderStats {
+  jobsReceived: number;
+  offersSent: number;
+  contacted: number;
+  responseRate: number | null;
+  rating: number;
+  ratingCount: number;
+}
+export interface Subscription {
+  id: string;
+  months: number;
+  amount: string | number;
+  currency: string;
+  method: "WALLET" | "BANK_TRANSFER";
+  status: "PENDING" | "RECEIPT_SUBMITTED" | "ACTIVE" | "REJECTED" | "CANCELLED";
+  referenceCode: string;
+  endsAt: string | null;
+  rejectionReason: string | null;
+  createdAt: string;
+}
+export interface Plan {
+  phase: Phase;
+  available: boolean;
+  monthlyPrice: number | null;
+  currency: string | null;
+  currencyDecimals: number;
+  tier: "FREE" | "SUBSCRIBED" | "EXEMPT";
+  subscribedUntil: string | null;
+  freeJobsPerMonth: number;
+  methods: { wallet: boolean; bankTransfer: boolean };
+  walletBalance: number;
+  walletCurrency: string;
+  bankDetails: Record<string, string | null> | null;
+  history: Subscription[];
+}
+/** A review of my profile (GET /provider/reviews): hidden/excluded ones too. */
+/** A review on my own provider profile (GET /provider/reviews). Not MyReview: same-name interfaces would merge. */
+export interface ProviderOwnReview {
+  id: string;
+  rating: number;
+  comment: string | null;
+  isPublic: boolean;
+  excludedReason: string | null;
+  createdAt: string;
+  jobId: string | null;
+}
+export type ReportReason = "SPAM" | "MISLEADING" | "ABUSIVE" | "FRAUD" | "NO_RESPONSE" | "PROHIBITED" | "OTHER";
+
+export const servicesApi = {
+  categories: (countryCode?: string) => data<ServiceCategory[]>(http.get("/service-categories", { params: countryCode ? { countryCode } : {} })),
+  // directory
+  directory: (q: Record<string, string | number | undefined>) => data<Paged<ProviderCard>>(http.get("/providers", { params: q })),
+  provider: (id: string) => data<ProviderProfile>(http.get(`/providers/${id}`)),
+  contactProvider: (id: string) => data<Contact>(http.post(`/providers/${id}/contact`)),
+  rateProvider: (id: string, body: { rating: number; comment?: string }) => data<{ counted: boolean }>(http.post(`/providers/${id}/review`, body)),
+  reviews: (id: string, page = 1) => data<Paged<Review>>(http.get(`/providers/${id}/reviews`, { params: { page, limit: 20 } })),
+  // jobs (customer)
+  createJob: (body: CreateJobInput) => data<JobDetail & { providersNotified: number }>(http.post("/service-jobs", body)),
+  myJobs: (page = 1) => data<Paged<JobSummary>>(http.get("/service-jobs", { params: { page, limit: 20 } })),
+  myJob: (id: string) => data<JobDetail>(http.get(`/service-jobs/${id}`)),
+  closeJob: (id: string, kind: "close" | "cancel") => data<{ status: JobStatus }>(http.post(`/service-jobs/${id}/${kind}`)),
+  contactOffer: (offerId: string) => data<Contact>(http.post(`/service-jobs/offers/${offerId}/contact`)),
+  rateOffer: (offerId: string, body: { rating: number; comment?: string }) => data<{ counted: boolean }>(http.post(`/service-jobs/offers/${offerId}/review`, body)),
+  report: (body: { targetType: "OFFER" | "PROVIDER" | "JOB"; reason: ReportReason; note?: string; offerId?: string; providerId?: string; jobId?: string }) =>
+    data<{ id: string }>(http.post("/service-reports", body)),
+  // provider
+  me: () => data<MyProvider>(http.get("/provider/me")),
+  saveProfile: (body: ProfileInput) => data<MyProvider>(http.put("/provider/profile", body)),
+  stats: () => data<ProviderStats>(http.get("/provider/stats")),
+  myReviews: (page = 1) => data<Paged<ProviderOwnReview>>(http.get("/provider/reviews", { params: { page, limit: 20 } })),
+  inbox: (tab: InboxTab, page = 1) => data<Paged<InboxItem>>(http.get("/provider/jobs", { params: { tab, page, limit: 20 } })),
+  job: (id: string) => data<ProviderJob>(http.get(`/provider/jobs/${id}`)),
+  submitOffer: (id: string, body: OfferInput) => data<MyOffer>(http.put(`/provider/jobs/${id}/offer`, body)),
+  withdrawOffer: (id: string) => data(http.delete(`/provider/jobs/${id}/offer`)),
+  declineJob: (id: string) => data(http.post(`/provider/jobs/${id}/decline`)),
+  plan: () => data<Plan>(http.get("/provider/subscription")),
+  subscribe: (body: { months: number; method: "WALLET" | "BANK_TRANSFER" }) => data<{ subscription: Subscription }>(http.post("/provider/subscription", body)),
+  attachReceipt: (id: string, proofImageUrl: string) => data<Subscription>(http.post(`/provider/subscription/${id}/receipt`, { proofImageUrl })),
+  cancelSubscription: (id: string) => data<Subscription>(http.post(`/provider/subscription/${id}/cancel`)),
+};
+
+/** The API's code, if any (e.g. NO_PROVIDER_PROFILE, PROVIDER_QUOTA_EXCEEDED). */
+export function apiCode(err: unknown): string | null {
+  if (axios.isAxiosError(err)) {
+    const c = (err.response?.data as { code?: unknown } | undefined)?.code;
+    return typeof c === "string" ? c : null;
+  }
+  return null;
+}
+export function apiStatus(err: unknown): number | null {
+  return axios.isAxiosError(err) ? err.response?.status ?? null : null;
+}

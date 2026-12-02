@@ -20,10 +20,13 @@ import {
   ApiOperation,
   ApiBearerAuth,
   ApiConsumes,
+  ApiQuery,
 } from "@nestjs/swagger";
 import { Response } from "express";
 import {
   ImportOptions,
+  LISTING_LOW_STOCK,
+  LISTING_STATUSES,
   SupplierListingsService,
 } from "./supplier-listings.service";
 import { CreateSupplierListingDto } from "./dto/create-supplier-listing.dto";
@@ -33,6 +36,16 @@ import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/decorators/roles.decorator";
 import { CurrentUser } from "../common/decorators/current-user.decorator";
+import {
+  parseBooleanFlag,
+  parseOptionalLimit,
+  parsePageQuery,
+  parseSearchWords,
+  parseStatusList,
+} from "../common/pagination.util";
+
+/** Cap for `GET available-items?limit=` (the app renders at most 200 catalog rows). */
+export const AVAILABLE_ITEMS_MAX_LIMIT = 200;
 
 /** 5 MB is far above any real listings sheet and bounds the parser's work. */
 export const LISTINGS_IMPORT_MAX_BYTES = 5 * 1024 * 1024;
@@ -143,15 +156,45 @@ export class SupplierListingsController {
   @Get()
   @Roles("TRADER")
   @ApiOperation({ summary: "Get all listings for current supplier" })
-  findAll(@CurrentUser("id") userId: string) {
-    return this.listingsService.findAll(userId);
+  @ApiQuery({ name: "status", required: false, description: "ACTIVE, INACTIVE, PENDING_REVIEW or a comma-separated list" })
+  @ApiQuery({ name: "lowStock", required: false, description: `true: only listings with stock ≤ ${LISTING_LOW_STOCK}` })
+  @ApiQuery({ name: "search", required: false, description: "Every word (max 5, 100 chars) must match the item name, Arabic name, brand or category" })
+  @ApiQuery({ name: "page", required: false, description: "1-based; when given the response is { items, total, page, limit, counts } (counts per status + all + lowStock, ignoring the status/lowStock filter)" })
+  @ApiQuery({ name: "limit", required: false, description: "Page size (default 20, max 100); used with page" })
+  findAll(
+    @CurrentUser("id") userId: string,
+    @Query("status") status?: string,
+    @Query("lowStock") lowStock?: string,
+    @Query("search") search?: string,
+    @Query("page") page?: string,
+    @Query("limit") limit?: string
+  ) {
+    const paging = parsePageQuery(page, limit);
+    const opts = {
+      status: parseStatusList(status, LISTING_STATUSES),
+      lowStock: parseBooleanFlag("lowStock", lowStock),
+      search: parseSearchWords(search),
+    };
+    // Without `page` the plain array is returned (the web trader portal reads it).
+    return this.listingsService.findAll(userId, paging, opts);
   }
 
   @Get("available-items")
   @Roles("TRADER")
   @ApiOperation({ summary: "Get items not yet listed by current supplier" })
-  findAvailable(@CurrentUser("id") userId: string) {
-    return this.listingsService.findAvailableItems(userId);
+  @ApiQuery({ name: "search", required: false, description: "Every word must match the name, Arabic name or brand" })
+  @ApiQuery({ name: "limit", required: false, description: `At most this many items (max ${AVAILABLE_ITEMS_MAX_LIMIT}); all when absent` })
+  findAvailable(
+    @CurrentUser("id") userId: string,
+    @Query("search") search?: string,
+    @Query("q") q?: string,
+    @Query("limit") limit?: string
+  ) {
+    return this.listingsService.findAvailableItems(userId, {
+      // `q` is accepted as an alias of `search`.
+      search: typeof search === "string" && search.trim() ? search : typeof q === "string" ? q : undefined,
+      limit: parseOptionalLimit(limit, AVAILABLE_ITEMS_MAX_LIMIT),
+    });
   }
 
   @Get(":id")

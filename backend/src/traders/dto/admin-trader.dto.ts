@@ -1,0 +1,132 @@
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { Transform } from "class-transformer";
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsEmail,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  MaxLength,
+  MinLength,
+} from "class-validator";
+import { UpdateTraderDto } from "./update-trader.dto";
+
+const upper = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim().toUpperCase() : value);
+const upperList = ({ value }: { value: unknown }) =>
+  Array.isArray(value) ? value.map((v) => (typeof v === "string" ? v.trim().toUpperCase() : v)) : value;
+const optionalText = ({ value }: { value: unknown }) => {
+  if (typeof value !== "string") return value;
+  const v = value.trim();
+  return v === "" ? undefined : v;
+};
+
+/** Open-market matching: where the trader works, what it sells, where it exports. */
+export class TraderMarketFieldsDto {
+  /** Where the trader works (ISO2); requests of this country reach it. */
+  @ApiPropertyOptional({ example: "SA" })
+  @IsOptional()
+  @Transform(upper)
+  @Matches(/^[A-Z]{2}$/)
+  countryCode?: string;
+
+  /** Categories the trader receives requests for (TraderCategory). Replaces the list. */
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsUUID("all", { each: true })
+  interestCategoryIds?: string[];
+
+  /** Countries the trader exports to, besides its own (TraderServedCountry). Replaces the list. */
+  @ApiPropertyOptional({ type: [String], example: ["AE", "KW"] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(30)
+  @Transform(upperList)
+  @Matches(/^[A-Z]{2}$/, { each: true })
+  servedCountries?: string[];
+}
+
+/** PATCH /traders/admin/:id — the profile fields plus open-market matching. */
+export class AdminUpdateTraderDto extends UpdateTraderDto {
+  @ApiPropertyOptional({ example: "SA" })
+  @IsOptional()
+  @Transform(upper)
+  @Matches(/^[A-Z]{2}$/)
+  countryCode?: string;
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsUUID("all", { each: true })
+  interestCategoryIds?: string[];
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(30)
+  @Transform(upperList)
+  @Matches(/^[A-Z]{2}$/, { each: true })
+  servedCountries?: string[];
+}
+
+/**
+ * POST /traders/admin — creates a trader account that signs in to the business
+ * app with its phone (WhatsApp code). Email and password are optional (needed
+ * only for the web portal's email sign-in).
+ */
+export class AdminCreateTraderDto extends TraderMarketFieldsDto {
+  @ApiProperty({ example: "Ahmed Mohamed" })
+  @Transform(({ value }) => (typeof value === "string" ? value.trim() : value))
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  name!: string;
+
+  @ApiProperty({ example: "Elevator Parts Co." })
+  @Transform(({ value }) => (typeof value === "string" ? value.trim() : value))
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(150)
+  companyName!: string;
+
+  /** Mobile, local to countryCode ("0512345678") or international ("+966512345678"). Becomes the sign-in phone. */
+  @ApiProperty({ example: "+966512345678" })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(25)
+  phone!: string;
+
+  @ApiPropertyOptional() @Transform(optionalText) @IsOptional() @IsEmail() @MaxLength(191)
+  email?: string;
+
+  @ApiPropertyOptional({ minLength: 8 }) @Transform(optionalText) @IsOptional() @IsString() @MinLength(8) @MaxLength(100)
+  password?: string;
+
+  @ApiPropertyOptional() @Transform(optionalText) @IsOptional() @IsString() @MaxLength(2000)
+  description?: string;
+
+  @ApiPropertyOptional() @Transform(optionalText) @IsOptional() @IsString() @MaxLength(50)
+  commercialRecord?: string;
+
+  @ApiPropertyOptional() @Transform(optionalText) @IsOptional() @IsString() @MaxLength(50)
+  taxId?: string;
+
+  @ApiPropertyOptional() @Transform(optionalText) @IsOptional() @IsString() @MaxLength(300)
+  address?: string;
+
+  @ApiPropertyOptional() @Transform(optionalText) @IsOptional() @IsString() @MaxLength(80)
+  city?: string;
+
+  /** Region / governorate name (free text, as on the legacy profile). */
+  @ApiPropertyOptional() @Transform(optionalText) @IsOptional() @IsString() @MaxLength(80)
+  governorate?: string;
+
+  /** Join application this account comes from (marked APPROVED and linked). */
+  @ApiPropertyOptional() @IsOptional() @IsUUID()
+  partnerApplicationId?: string;
+}

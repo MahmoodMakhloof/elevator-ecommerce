@@ -1,0 +1,131 @@
+"use client";
+
+/**
+ * OWNER: agent "COMPLETE-SERVICES". «عقود الصيانة» (provider): my contracts and
+ * a proposal form — to a customer who contacted me (job or profile) or by the
+ * customer's Montra phone. `?jobId=` pre-selects that job.
+ */
+
+import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Loader2, Plus } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { apiError, useMarket } from "@/components/market/shared";
+import { contractsApi, type Candidate, type Contract } from "../../technicians/_lib/contracts";
+import { ContractRow } from "../../technicians/contracts/ContractsClient";
+import { ProviderGate, useMyProvider } from "../_guard";
+
+export function ProviderContractsClient() {
+  const { me, error, reload } = useMyProvider("/provider/contracts");
+  return (
+    <ProviderGate me={me} error={error}>
+      <Inner onReload={reload} />
+    </ProviderGate>
+  );
+}
+
+function Inner({ onReload: _ }: { onReload: () => void }) {
+  const { L, name } = useMarket();
+  const params = useSearchParams();
+  const router = useRouter();
+  const [items, setItems] = useState<Contract[] | null>(null);
+  const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [open, setOpen] = useState(!!params.get("jobId"));
+  const [target, setTarget] = useState<string>(params.get("jobId") ? `job:${params.get("jobId")}` : "phone");
+  const [f, setF] = useState({ customerPhone: "", elevatorsCount: "1", buildingAddress: "", brand: "", monthlyPrice: "", visitsPerMonth: "1", months: "12", startDate: new Date().toISOString().slice(0, 10), terms: "" });
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    contractsApi.providerList().then((r) => setItems(r.items)).catch(() => setItems([]));
+    contractsApi.candidates().then((r) => setCandidates(r.items)).catch(() => undefined);
+  }, []);
+
+  const submit = async () => {
+    setBusy(true);
+    try {
+      const [kind, id] = target.split(":");
+      const c = await contractsApi.propose({
+        ...(kind === "job" ? { jobId: id } : kind === "reveal" ? { revealId: id } : { customerPhone: f.customerPhone.trim() }),
+        elevatorsCount: Number(f.elevatorsCount),
+        buildingAddress: f.buildingAddress.trim(),
+        brand: f.brand.trim() || undefined,
+        monthlyPrice: Number(f.monthlyPrice),
+        visitsPerMonth: Number(f.visitsPerMonth),
+        months: Number(f.months),
+        startDate: new Date(`${f.startDate}T00:00:00Z`).toISOString(),
+        terms: f.terms.trim() || undefined,
+      });
+      toast.success(L("أُرسل العرض للعميل ليقبله من حسابه", "Offer sent; the customer accepts it in their account"));
+      router.push(`/provider/contracts/${c.id}`);
+    } catch (err) {
+      toast.error(apiError(err, L("تعذّر إرسال العرض", "Could not send the offer")));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const valid = f.buildingAddress.trim().length >= 5 && Number(f.monthlyPrice) >= 0 && f.monthlyPrice !== "" && (target !== "phone" || f.customerPhone.trim().length >= 8);
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-4 px-4 py-8">
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold">{L("عقود الصيانة", "Maintenance contracts")}</h1>
+        <Button variant="electric" onClick={() => setOpen((o) => !o)}><Plus />{L("عرض عقد جديد", "New contract offer")}</Button>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        {L(
+          "اعرض على عملائك عقد صيانة شهريًا: يقبله العميل من حسابه، وتُجدول الزيارات تلقائيًا، وتسجّل كل زيارة ليؤكدها. الدفع مباشرةً بينكما ومونترا تسجّل السعر فقط.",
+          "Offer your customers a monthly maintenance contract: they accept in their account, visits are scheduled, you log each visit for them to confirm. Payment stays between you; Montra records the price only.",
+        )}
+      </p>
+
+      {open && (
+        <Card className="space-y-3 p-4">
+          <label className="block space-y-1 text-sm">
+            <span>{L("العميل", "Customer")}</span>
+            <select className="h-10 w-full rounded-md border bg-background px-3" value={target} onChange={(e) => setTarget(e.target.value)}>
+              <option value="phone">{L("برقم هاتفه المسجّل في مونترا", "By their Montra phone number")}</option>
+              {candidates.map((c) =>
+                c.kind === "JOB" ? (
+                  <option key={`job:${c.jobId}`} value={`job:${c.jobId}`}>
+                    {L("طلب", "Job")} {c.reference} — {c.title} {c.category ? `(${name(c.category)})` : ""}
+                  </option>
+                ) : (
+                  <option key={`reveal:${c.revealId}`} value={`reveal:${c.revealId}`}>
+                    {L("عميل تواصل معك من ملفك في", "A customer who contacted you on")} {new Date(c.contactedAt).toLocaleDateString()}
+                  </option>
+                ),
+              )}
+            </select>
+          </label>
+          {target === "phone" && <Input dir="ltr" inputMode="tel" placeholder="01xxxxxxxxx" value={f.customerPhone} onChange={set("customerPhone")} />}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1 text-sm"><span>{L("عدد المصاعد", "Elevators")}</span><Input type="number" min={1} max={200} value={f.elevatorsCount} onChange={set("elevatorsCount")} /></label>
+            <label className="space-y-1 text-sm"><span>{L("الماركة (اختياري)", "Brand (optional)")}</span><Input value={f.brand} onChange={set("brand")} /></label>
+            <label className="space-y-1 text-sm sm:col-span-2"><span>{L("عنوان المبنى", "Building address")}</span><Input value={f.buildingAddress} onChange={set("buildingAddress")} /></label>
+            <label className="space-y-1 text-sm"><span>{L("السعر الشهري", "Monthly price")}</span><Input dir="ltr" inputMode="decimal" value={f.monthlyPrice} onChange={set("monthlyPrice")} /></label>
+            <label className="space-y-1 text-sm"><span>{L("زيارات شهريًا", "Visits per month")}</span><Input type="number" min={1} max={8} value={f.visitsPerMonth} onChange={set("visitsPerMonth")} /></label>
+            <label className="space-y-1 text-sm"><span>{L("المدة (شهور)", "Term (months)")}</span><Input type="number" min={1} max={36} value={f.months} onChange={set("months")} /></label>
+            <label className="space-y-1 text-sm"><span>{L("تاريخ البدء", "Start date")}</span><Input type="date" value={f.startDate} onChange={set("startDate")} /></label>
+          </div>
+          <Textarea placeholder={L("الشروط (ما يشمله العقد، قطع الغيار، الطوارئ…)", "Terms (what is included, spare parts, emergencies…)")} value={f.terms} onChange={set("terms")} />
+          <Button onClick={submit} disabled={busy || !valid}>{busy && <Loader2 className="animate-spin" />}{L("إرسال العرض", "Send the offer")}</Button>
+        </Card>
+      )}
+
+      {!items && <Loader2 className="mx-auto size-6 animate-spin text-muted-foreground" />}
+      {items?.length === 0 && <Card className="p-8 text-center text-muted-foreground">{L("لا توجد عقود بعد.", "No contracts yet.")}</Card>}
+      <ul className="space-y-3">
+        {items?.map((c) => (
+          <li key={c.id}>
+            <ContractRow c={c} href={`/provider/contracts/${c.id}`} party={c.buildingAddress} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

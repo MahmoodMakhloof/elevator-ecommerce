@@ -94,6 +94,30 @@ const labels: Record<string, string> = {
   NOTIFICATION: "إشعار", SYSTEM: "النظام", QUEUED: "في الانتظار", SENT: "تم الإرسال",
   // Partner (supplier / cabin-factory) join applications
   NEW: "جديد", CONTACTED: "تم التواصل", SUPPLIER: "مورد", CABIN_FACTORY: "مصنع كبائن",
+  // Open market (part requests, offers, reports, deal answers)
+  VERIFICATION_DOC: "مستند توثيق", AUDIO: "تسجيل صوتي", HELD_BALANCE: "من المبالغ المحتجزة",
+  PART_REQUEST_NEW: "طلب قطعة جديد", PART_OFFER_RECEIVED: "عرض سعر جديد على طلب قطعة",
+  PRO_VERIFICATION_SUBMITTED: "طلب توثيق مهني جديد", PRO_VERIFICATION_REVIEWED: "مراجعة طلب التوثيق المهني",
+  APP: "التطبيق", WEB: "الموقع الإلكتروني", WHATSAPP: "واتساب",
+  WITHDRAWN: "مسحوب", DISMISSED: "مرفوض", OFFER: "عرض سعر", REQUEST: "طلب قطعة",
+  SPAM: "إزعاج أو محتوى غير متعلق", MISLEADING: "معلومات مضللة", ABUSIVE: "إساءة", FRAUD: "احتيال",
+  NO_RESPONSE: "لا يرد أو لم يلتزم", PROHIBITED: "محتوى ممنوع", ALREADY_SOLD: "بِيع بالفعل",
+  HIDE_CONTENT: "إخفاء المحتوى", MUTE_TRADER: "إيقاف التاجر", HIDE_REVIEW: "إخفاء التقييم",
+  BOUGHT: "اشترى عبر مونترا", NOT_YET: "ليس بعد", BOUGHT_ELSEWHERE: "اشترى من مكان آخر", GAVE_UP: "لم يعد يحتاجها",
+  // Services (providers, contracts, visits)
+  TECHNICIAN: "فني", COMPANY: "شركة", PROVIDER: "مقدّم خدمة", JOB: "طلب خدمة",
+  ELEVATOR: "أعمال المصاعد", SITE_WORKS: "أعمال الموقع", ENGINEERING: "هندسة وتصميم", LOGISTICS: "نقل ومعدات",
+  FREE: "مجاني", SUBSCRIBED: "مشترك", EXEMPT: "شريك (بلا حدود)",
+  MUTE_PROVIDER: "إيقاف مقدّم الخدمة", HIDE_PROVIDER: "إخفاء مقدّم الخدمة",
+  PROPOSED: "عرض بانتظار العميل", LOGGED: "بانتظار تأكيد العميل", DISPUTED: "معترض عليها",
+  HIRED: "تعاقد عبر مونترا", HIRED_ELSEWHERE: "تعاقد مع جهة أخرى", NO_DEAL: "لم يتم الاتفاق",
+  // Tenders
+  AWARDED: "تمت الترسية", EXPIRED_NO_BIDS: "انتهت دون عروض", JOINED: "منضم",
+  CREATION: "رسوم إنشاء", ENTRY: "رسوم دخول",
+  // Used market
+  WORKING_TESTED: "تعمل ومجرّبة", NEEDS_SERVICE: "تحتاج صيانة", FOR_PARTS: "للتفكيك", NEW_SURPLUS: "جديدة (فائض)",
+  FIXED: "سعر ثابت", NEGOTIABLE: "قابل للتفاوض", RESERVED: "محجوز", SOLD: "مباع",
+  LISTING: "إعلان", SELLER: "بائع", WANTED: "إعلان مطلوب", MUTE_SELLER: "إيقاف البائع", MARK_FRAUD: "تصنيف كاحتيال",
 };
 
 export function arabicLabel(value?: string | null): string {
@@ -137,6 +161,30 @@ const errorMessages: Record<string, string> = {
   "Return status was changed by another process — reload and try again": "تم تغيير حالة المرتجع من مستخدم آخر. حدّث الصفحة وحاول مرة أخرى",
   "This ticket is closed. Open a new ticket to continue.": "هذه التذكرة مغلقة. غيّر حالتها أولًا للرد عليها",
   "body must not be empty": "اكتب نص الرد أولًا",
+  // Open market admin operations
+  "This request no longer accepts offers": "الطلب لم يعد يستقبل عروضًا",
+  "The request is hidden by moderation; unhide it first": "الطلب مخفي بقرار الإشراف؛ أظهره أولًا",
+  "Open request not found": "لا يوجد طلب مفتوح بهذا الرقم",
+  "Request not found": "الطلب غير موجود", "Offer not found": "العرض غير موجود",
+  "The end date must be in the future": "يجب أن يكون تاريخ الانتهاء في المستقبل",
+  "This report is already closed": "تم إغلاق هذا البلاغ بالفعل",
+  "Nothing to hide for this report": "لا يوجد محتوى يمكن إخفاؤه لهذا البلاغ",
+  "This report is not about a trader": "هذا البلاغ لا يخص تاجرًا",
+  "The review does not belong to this report": "التقييم لا يخص هذا البلاغ",
+  "reviewId is required": "اختر التقييم أولًا",
+  "Review not found": "التقييم غير موجود",
+  "Invalid mobile number for the selected country": "رقم الجوال غير صحيح للدولة المختارة",
+  "countryCode is required": "اختر الدولة",
+  "Unknown category": "تصنيف غير معروف",
+  "This number already signs in as a customer account": "هذا الرقم مسجل بالفعل كحساب عميل",
+  "Another account already uses this number": "هذا الرقم مستخدم في حساب آخر",
+  "A company with a similar name already exists": "توجد شركة باسم مشابه. عدّل اسم الشركة",
+  "This application was already approved": "تم قبول هذا الطلب من قبل",
+  "Create cabin factories from the cabin manufacturers page": "أنشئ مصانع الكبائن من صفحة مصانع الكبائن",
+  "Requests use this region: deactivate it instead": "توجد طلبات مرتبطة بهذه المنطقة؛ أوقفها بدلًا من حذفها",
+  "This region already exists": "هذه المنطقة موجودة بالفعل",
+  "Region not found": "المنطقة غير موجودة",
+  "Unknown country": "دولة غير معروفة",
 };
 
 /**

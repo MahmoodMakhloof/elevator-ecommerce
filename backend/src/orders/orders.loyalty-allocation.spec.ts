@@ -62,8 +62,10 @@ describe("OrdersService.create — loyalty discount allocation", () => {
         updateMany: jest.fn(),
       },
       section: {
-        findUnique: jest.fn().mockResolvedValue({ ordersEnabled: true }),
+        findUnique: jest.fn().mockResolvedValue({ ordersEnabled: true, country: { code: "EG" } }),
       },
+      // Store country gate (geo/store-countries.ts): Egypt ships.
+      country: { findUnique: jest.fn().mockResolvedValue({ code: "EG", storeEnabled: true }) },
       $transaction: jest.fn(async (cb: any) => cb(prisma)),
       $queryRaw: jest.fn(),
     };

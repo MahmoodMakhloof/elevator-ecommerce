@@ -1,0 +1,31 @@
+{
+  "name": "@montra/core",
+  "version": "0.1.0",
+  "private": true,
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "description": "Shared API client, session, i18n, formatting, media, push and UI kit for the Montra apps",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "peerDependencies": {
+    "@expo/vector-icons": "*",
+    "expo-audio": "*",
+    "expo-clipboard": "*",
+    "expo-constants": "*",
+    "expo-device": "*",
+    "expo-document-picker": "*",
+    "expo-image": "*",
+    "expo-image-manipulator": "*",
+    "expo-image-picker": "*",
+    "expo-localization": "*",
+    "expo-notifications": "*",
+    "expo-router": "*",
+    "expo-secure-store": "*",
+    "expo-updates": "*",
+    "react": "*",
+    "react-native": "*",
+    "react-native-safe-area-context": "*",
+    "zustand": "*"
+  }
+}

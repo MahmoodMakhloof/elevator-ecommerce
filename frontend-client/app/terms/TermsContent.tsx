@@ -11,13 +11,17 @@ import {
   UserCircle2,
   Users,
   ShoppingCart,
-  Wallet,
   Store,
   RotateCcw,
   Scale,
   Landmark,
   Info,
   CalendarDays,
+  Handshake,
+  Star,
+  Ban,
+  ShieldAlert,
+  Trash2,
   type LucideIcon,
 } from "lucide-react";
 
@@ -47,12 +51,8 @@ export function TermsContent() {
       title: L("١. الحسابات", "1. Accounts"),
       paragraphs: [
         L(
-          "لاستخدام خدمات المنصّة لازم تنشئ حساب ببيانات صحيحة ومحدّثة (الاسم، رقم الهاتف، البريد الإلكتروني). أنت المسؤول الوحيد عن سرية بيانات الدخول الخاصة بك وعن أي نشاط يتم من خلال حسابك.",
-          "To use the platform's services you must create an account with accurate, up-to-date information (name, phone number, email). You are solely responsible for keeping your login credentials confidential and for any activity carried out through your account."
-        ),
-        L(
-          "يحق لمونترا تعليق أو إغلاق أي حساب يخالف هذه الشروط أو يُستخدم بشكل احتيالي أو مسيء.",
-          "Montra reserves the right to suspend or close any account that violates these terms or is used fraudulently or abusively."
+          "تدخل إلى مونترا برقم هاتفك ورمز يصلك على واتساب (أو برسالة SMS)، أو بالبريد الإلكتروني وكلمة المرور لبعض حسابات الأعمال. يجب أن تكون قد بلغت 18 عاماً، وأن تكون بياناتك صحيحة، وأن يكون الرقم رقمك. أنت مسؤول عن كل ما يتم من خلال حسابك، فلا تشارك رمز الدخول مع أحد.",
+          "You sign in with your phone number and a code sent on WhatsApp (or by SMS), or with email and password for some business accounts. You must be 18 or older, your details must be accurate, and the number must be yours. You are responsible for everything done through your account, so never share a sign-in code.",
         ),
       ],
     },
@@ -61,89 +61,126 @@ export function TermsContent() {
       title: L("٢. أدوار المستخدمين", "2. User roles"),
       paragraphs: [
         L(
-          "المنصّة بتخدم ثلاث فئات: العميل (المشتري) اللي بيطلب قطع الغيار والمنتجات، المورّد اللي بيعرض المنتجات وينفّذ الطلبات، والمصنّع اللي بيوفّر منتجاته من خلال الموردين المعتمدين. كل فئة ليها صلاحيات والتزامات مختلفة موضّحة في هذه الشروط.",
-          "The platform serves three roles: the customer (buyer) who orders spare parts and products, the supplier who lists products and fulfils orders, and the manufacturer who provides products through certified suppliers. Each role has different permissions and obligations described in these terms."
+          "تخدم المنصة: العميل (فني أو شركة أو مالك مبنى) الذي يطلب القطع ويشتري، والتاجر الذي يرسل عروض الأسعار ويبيع في المتجر، ومصنع الكبائن الذي يصنّع الكبائن حسب الطلب. تُنشأ حسابات التجار والمصانع بعد مراجعة طلب انضمام.",
+          "The platform serves the customer (a technician, company or building owner) who requests and buys parts, the trader who sends price offers and sells in the store, and the cabin factory that builds cabins to order. Trader and factory accounts are created after a join application is reviewed.",
+        ),
+      ],
+    },
+    {
+      icon: Handshake,
+      title: L("٣. السوق المفتوح: مونترا منصة وسيطة فقط", "3. The open market: Montra is a venue only"),
+      paragraphs: [
+        L(
+          "في السوق المفتوح ينشر العميل طلب قطعة، ويرسل التجار عروضهم، ثم يتواصل العميل مع التاجر الذي يختاره ويتفقان مباشرة. مونترا ليست طرفاً في هذه الصفقة: لا تبيع ولا تشتري ولا تستلم ثمناً ولا تشحن، ولا تضمن تنفيذ الاتفاق. الدفع والتسليم والضمان والإرجاع يتفق عليها الطرفان بينهما.",
+          "In the open market a customer posts a part request, traders send offers, and the customer contacts the trader they choose and agrees with them directly. Montra is not a party to that deal: it does not sell, buy, collect payment or ship, and does not guarantee that the agreement is honoured. Payment, delivery, warranty and returns are agreed between the two parties.",
+        ),
+        L(
+          "لا نضمن أن يصل عرض على كل طلب، ولا نضمن الأسعار أو توافر القطعة أو جودتها أو أصالتها أو صحة ما يذكره التاجر عنها. افحص القطعة وتحقق من التاجر قبل الدفع. استخدام السوق المفتوح مجاني للعملاء.",
+          "We do not guarantee that every request receives an offer, and we do not guarantee prices, availability, quality, authenticity or the accuracy of what a trader says about a part. Inspect the part and check the trader before paying. The open market is free for customers.",
+        ),
+        L(
+          "ضمان مونترا وسياسة الإرجاع أدناه تخص طلبات المتجر المدفوعة عبر المنصة فقط، ولا تشمل صفقات السوق المفتوح.",
+          "The Montra Guarantee and the returns policy below cover store orders paid through the platform only, not open-market deals.",
         ),
       ],
     },
     {
       icon: ShoppingCart,
-      title: L("٣. الطلبات والدفع", "3. Ordering & payment"),
+      title: L("٤. طلبات المتجر والدفع", "4. Store orders and payment"),
       paragraphs: [
         L(
-          "الدفع على المنصّة بيكون بتحويل بنكي أو إنستاباي على حساب مونترا. تقدر تحوّل كامل قيمة الطلب، أو — لو المنصّة مفعّلة الدفع بعربون — تحوّل عربون بالنسبة المعروضة وقت الطلب وتدفع الباقي كاش عند الاستلام.",
-          "Payment is by bank transfer or InstaPay to Montra's account. You can transfer the full order value or — when the platform offers deposits — a deposit at the percentage shown at checkout, paying the balance in cash on delivery."
+          "في الدول التي يتوفر فيها المتجر، يكون الدفع بتحويل بنكي أو إنستاباي إلى حساب مونترا، كاملاً أو بعربون بالنسبة المعروضة عند الطلب مع دفع الباقي عند الاستلام. يبقى الطلب محجوزاً حتى نتحقق من وصول التحويل، ويُلغى تلقائياً إن لم يصل خلال المدة المحددة.",
+          "Where the store is available, payment is by bank transfer or InstaPay to Montra's account, in full or as a deposit at the percentage shown at checkout with the balance paid on delivery. An order stays on hold until we confirm the transfer, and is cancelled automatically if it does not arrive in time.",
         ),
         L(
-          "الطلب بيفضل محجوز لحد ما نراجع إيصال التحويل ونتأكد إن المبلغ وصل، وبعدها بيتأكد ويبدأ التنفيذ. لو التحويل موصلش خلال المدة المحددة، الطلب بيتلغى تلقائياً.",
-          "An order stays on hold until we verify the transfer receipt and confirm the money arrived; it is then confirmed and fulfilment starts. If the transfer doesn't arrive within the stated window, the order is cancelled automatically."
-        ),
-        L(
-          "بمجرد تأكيد الطلب، تلتزم باستلامه ودفع أي مبلغ متبقي عند الوصول، ما لم تقم بإلغائه وفقاً لسياسة الإلغاء قبل الشحن.",
-          "Once an order is confirmed, you commit to receiving it and paying any remaining balance on arrival, unless you cancel it in accordance with the cancellation policy before shipping."
-        ),
-      ],
-    },
-    {
-      icon: Wallet,
-      title: L("٤. الأسعار ورسوم المنصّة", "4. Prices & platform fee"),
-      paragraphs: [
-        L(
-          "الأسعار المعروضة على المنصّة شاملة رسوم خدمة المنصّة. السعر اللي بتشوفه هو السعر اللي بتدفعه (ما عدا مصاريف الشحن والضرائب لو موضّح أنها غير مشمولة).",
-          "Prices displayed on the platform include the platform service fee. The price you see is the price you pay (excluding shipping costs and taxes where indicated as not included)."
-        ),
-        L(
-          "يحق للمنصّة تعديل الأسعار والرسوم في أي وقت، على ألا يؤثر التعديل على الطلبات المؤكدة مسبقاً.",
-          "The platform may adjust prices and fees at any time, provided changes do not affect previously confirmed orders."
+          "الأسعار المعروضة في المتجر تشمل رسوم خدمة المنصة، ولا تشمل الشحن والضرائب إلا إذا ذُكر ذلك. قد نعدّل الأسعار والرسوم دون أن يمس ذلك الطلبات المؤكدة.",
+          "Store prices include the platform service fee and exclude shipping and taxes unless stated. We may change prices and fees without affecting confirmed orders.",
         ),
       ],
     },
     {
       icon: Store,
-      title: L("٥. التزامات الموردين", "5. Supplier obligations"),
+      title: L("٥. التزامات التجار والمصانع", "5. Trader and factory obligations"),
       paragraphs: [
         L(
-          "يلتزم المورّد بعرض منتجات أصلية مطابقة للوصف والمواصفات المعلنة، وبتنفيذ الطلبات في المواعيد المتفق عليها، وبالتعاون الكامل مع المنصّة في معالجة طلبات الإرجاع والنزاعات.",
-          "Suppliers commit to listing genuine products matching the published description and specifications, fulfilling orders within agreed timelines, and cooperating fully with the platform in handling returns and disputes."
+          "يلتزم التاجر بأن تكون عروضه صادقة: السعر بعملة دولة التسليم، والحالة (جديد أو مستعمل، وكالة أو بديل) والمنشأ والضمان ومدة التوريد كما هي فعلاً، وأن يلتزم بالسعر خلال مدة صلاحية العرض. ويلتزم في طلبات المتجر بالمواعيد وبالتعاون في الإرجاع، ولا يجوز له إتمام طلبات المتجر خارج المنصة.",
+          "A trader's offers must be truthful: the price in the delivery country's currency, and the condition (new or used, genuine or alternative), origin, warranty and lead time as they really are; and the trader must honour the price while the offer is valid. For store orders the trader must meet deadlines and cooperate on returns, and may not complete store orders off the platform.",
         ),
         L(
-          "أي محاولة من المورّد لإتمام صفقات خارج المنصّة مع عملاء المنصّة تُعد مخالفة جسيمة قد تؤدي إلى إيقاف حسابه نهائياً.",
-          "Any attempt by a supplier to complete deals off-platform with platform customers is a serious violation that may lead to permanent account suspension."
+          "يستخدم التاجر بيانات العميل التي تصله عند التواصل لمتابعة ذلك الطلب فقط، ولا يجوز له إضافتها إلى قوائم تسويقية أو مشاركتها.",
+          "A trader may use the customer details received on contact only to follow up on that request, and may not add them to marketing lists or share them.",
+        ),
+      ],
+    },
+    {
+      icon: Star,
+      title: L("٦. قواعد التقييم", "6. Rating rules"),
+      paragraphs: [
+        L(
+          "يستطيع العميل تقييم التاجر بعد أن يتواصل معه بشأن عرض. يجب أن يعبّر التقييم عن تجربتك الحقيقية مع ذلك التاجر. يُمنع التقييم مقابل مال أو خصم، والتقييمات المزيفة أو المكررة، وتقييم التاجر لنفسه أو لمنافسه، والضغط على العميل لتغيير تقييمه. التقييمات آراء أصحابها وليست شهادة من مونترا، ويحق لنا حذف ما يخالف هذه القواعد.",
+          "A customer can rate a trader after contacting them about an offer. A rating must reflect your real experience with that trader. Ratings in exchange for money or discounts, fake or duplicate ratings, traders rating themselves or competitors, and pressuring a customer to change a rating are prohibited. Ratings are their authors' opinions, not a certification by Montra, and we may remove any that break these rules.",
+        ),
+      ],
+    },
+    {
+      icon: Ban,
+      title: L("٧. المحتوى الممنوع", "7. Prohibited content"),
+      paragraphs: [
+        L(
+          "يجب أن تتعلق الصور والرسائل الصوتية والأوصاف والعروض بقطع المصاعد وخدماتها. يُمنع: المحتوى المخالف للقانون، وعرض قطع مقلدة على أنها أصلية أو قطع غير آمنة، ونشر بيانات شخص آخر، والمحتوى المسيء أو الذي يحض على الكراهية، والإعلانات والروابط والرسائل المزعجة، وانتحال صفة شخص أو جهة، وانتهاك حقوق الملكية الفكرية.",
+          "Photos, voice notes, descriptions and offers must relate to elevator parts and services. Prohibited: unlawful content, counterfeit parts presented as genuine or unsafe parts, other people's personal data, offensive or hateful content, ads, links and spam, impersonating a person or organisation, and infringing intellectual property.",
+        ),
+      ],
+    },
+    {
+      icon: ShieldAlert,
+      title: L("٨. الإشراف وإيقاف الحسابات", "8. Moderation and suspension"),
+      paragraphs: [
+        L(
+          "يحق لمونترا مراجعة الطلبات والعروض والتقييمات وإخفاء أو حذف ما يخالف هذه الشروط، وتعليق أي حساب أو إغلاقه عند المخالفة أو الاحتيال أو إساءة الاستخدام، دون إشعار مسبق عند الضرورة. يمكنك الاعتراض على أي قرار عبر الدعم.",
+          "Montra may review requests, offers and ratings, hide or remove anything that breaks these terms, and suspend or close an account for violations, fraud or abuse, without prior notice where necessary. You can contest any decision through support.",
         ),
       ],
     },
     {
       icon: RotateCcw,
-      title: L("٦. سياسة الإرجاع", "6. Returns policy"),
+      title: L("٩. الإرجاع في طلبات المتجر", "9. Returns on store orders"),
       paragraphs: [
         L(
-          "تخضع كل الطلبات اللي بتتم من خلال المنصّة لضمان مونترا: إرجاع واستبدال خلال ١٤ يوم من الاستلام، ضمان الأصالة، ووساطة المنصّة في النزاعات. الضمان ساري على الطلبات اللي بتتم من خلال المنصّة بس — أي تعامل خارجها لا تتحمل المنصّة أي مسؤولية عنه.",
-          "All orders placed through the platform are covered by the Montra Guarantee: returns and exchanges within 14 days of delivery, an authenticity guarantee, and platform mediation in disputes. The guarantee applies only to orders placed through the platform — the platform bears no responsibility for any off-platform dealings."
+          "تخضع طلبات المتجر لضمان مونترا: الإرجاع أو الاستبدال خلال 14 يوماً من الاستلام، وضمان الأصالة، ووساطة المنصة في النزاعات.",
+          "Store orders are covered by the Montra Guarantee: returns or exchanges within 14 days of delivery, an authenticity guarantee, and platform mediation in disputes.",
         ),
       ],
-      link: { href: "/warranty", label: L("اقرأ تفاصيل ضمان مونترا", "Read the Montra Guarantee details") },
+      link: { href: "/warranty", label: L("تفاصيل ضمان مونترا", "Montra Guarantee details") },
     },
     {
       icon: Scale,
-      title: L("٧. حدود المسؤولية", "7. Liability limits"),
+      title: L("١٠. حدود المسؤولية", "10. Limitation of liability"),
       paragraphs: [
         L(
-          "مونترا منصّة وسيطة بتربط بين العملاء والموردين. مسؤوليتنا تجاهك محدودة بقيمة الطلب محل النزاع، ولا نتحمل أي مسؤولية عن أضرار غير مباشرة أو تبعية، أو عن أي تعاملات تمت خارج المنصّة.",
-          "Montra is an intermediary platform connecting customers and suppliers. Our liability towards you is limited to the value of the disputed order, and we accept no liability for indirect or consequential damages, or for any dealings made outside the platform."
-        ),
-        L(
-          "لا تضمن المنصّة توافر منتج معين أو استمرارية الخدمة بدون انقطاع، مع التزامنا ببذل أقصى جهد لتقديم خدمة مستقرة وآمنة.",
-          "The platform does not guarantee the availability of a specific product or uninterrupted service, while we commit to making every effort to provide a stable, secure service."
+          "لا تتحمل مونترا أي مسؤولية عن صفقات السوق المفتوح أو عن أفعال التجار والعملاء أو أقوالهم. وتقتصر مسؤوليتنا في طلبات المتجر على قيمة الطلب محل النزاع، ولا نتحمل الأضرار غير المباشرة. لا نضمن عمل الخدمة دون انقطاع، مع بذلنا أقصى جهد لتكون مستقرة وآمنة. لا يمس ذلك أي حق لا يجوز التنازل عنه بموجب قوانين حماية المستهلك في دولتك.",
+          "Montra bears no liability for open-market deals or for what traders and customers do or say. For store orders our liability is limited to the value of the disputed order, excluding indirect damages. We do not guarantee uninterrupted service, though we make every effort to keep it stable and secure. Nothing here limits rights you cannot waive under the consumer-protection laws of your country.",
         ),
       ],
     },
     {
-      icon: Landmark,
-      title: L("٨. القانون الواجب التطبيق", "8. Governing law"),
+      icon: Trash2,
+      title: L("١١. حذف الحساب", "11. Deleting your account"),
       paragraphs: [
         L(
-          "تخضع هذه الشروط وتُفسَّر وفقاً لقوانين جمهورية مصر العربية، وتختص المحاكم المصرية بالفصل في أي نزاع ينشأ عنها.",
-          "These terms are governed by and construed in accordance with the laws of the Arab Republic of Egypt, and Egyptian courts have exclusive jurisdiction over any dispute arising from them."
+          "يمكنك حذف حسابك في أي وقت من التطبيق أو الموقع. نحذف بياناتك الشخصية ونحتفظ بالسجلات المالية بعد إزالة هويتك منها كما توضح سياسة الخصوصية. قد يتأخر الحذف حتى تُنهى الطلبات المفتوحة أو يُسوّى رصيد المحفظة أو العمولة المستحقة.",
+          "You can delete your account at any time from the app or the website. We delete your personal data and keep financial records with your identity removed, as the privacy policy explains. Deletion may have to wait until open orders are finished or a wallet balance or commission due is settled.",
+        ),
+      ],
+      link: { href: "/account/delete", label: L("كيف تحذف حسابك", "How to delete your account") },
+    },
+    {
+      icon: Landmark,
+      title: L("١٢. القانون الواجب التطبيق", "12. Governing law"),
+      paragraphs: [
+        L(
+          "تخضع هذه الشروط لقوانين جمهورية مصر العربية، وتختص المحاكم المصرية بالفصل في أي نزاع ينشأ عنها، مع مراعاة القواعد الآمرة في دولة إقامتك.",
+          "These terms are governed by the laws of the Arab Republic of Egypt, and Egyptian courts have jurisdiction over any dispute arising from them, subject to the mandatory rules of your country of residence.",
         ),
       ],
     },
@@ -165,14 +202,14 @@ export function TermsContent() {
             </h1>
             <p className="mx-auto max-w-2xl text-lg leading-relaxed text-ink-foreground/75">
               {L(
-                "القواعد اللي بتنظّم استخدامك لمنصّة مونترا ماركت بليس — اقراها كويس قبل ما تستخدم المنصّة.",
-                "The rules governing your use of Montra Marketplace — please read them carefully before using the platform."
+                "القواعد التي تنظّم استخدامك لمنصة مونترا. اقرأها بعناية قبل استخدام المنصة.",
+                "The rules governing your use of Montra. Please read them carefully before using the platform."
               )}
             </p>
             <div className="flex justify-center">
               <Badge variant="outline" className="border-ink-foreground/25 px-3 py-1.5 text-ink-foreground/80">
                 <CalendarDays className="size-3.5" />
-                {L("آخر تحديث: يونيو ٢٠٢٦", "Last updated: June 2026")}
+                {L("آخر تحديث: 30 نوفمبر 2026", "Last updated: 30 November 2026")}
               </Badge>
             </div>
           </div>

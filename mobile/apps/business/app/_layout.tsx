@@ -1,0 +1,84 @@
+/**
+ * OWNER: foundation — feature agents must not edit (use mobile/CHANGE_REQUESTS.md).
+ * Root providers: safe area, i18n, session hydration, push registration +
+ * routing, toasts. Mode selection happens in app/index.tsx.
+ */
+
+import { useEffect } from 'react';
+import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import {
+  AppErrorBoundary,
+  configureApi,
+  I18nProvider,
+  installMobileMonitoring,
+  ToastHost,
+  useNotificationRouting,
+  usePushRegistration,
+  useSession,
+  useTheme,
+  useUnreadNotificationsSync,
+} from '@montra/core';
+import { catalogs } from '../i18n';
+import { resolveNotification } from '../src/lib/notificationRoutes';
+
+SplashScreen.preventAutoHideAsync().catch(() => undefined);
+configureApi({ clientName: 'business-app' });
+// Crash/error reporting; a no-op unless EXPO_PUBLIC_SENTRY_DSN is set (docs/MONITORING.md).
+installMobileMonitoring({ app: 'business' });
+
+export default function RootLayout() {
+  useEffect(() => {
+    void useSession.getState().hydrate();
+  }, []);
+
+  return (
+    <SafeAreaProvider>
+      <I18nProvider catalogs={catalogs}>
+        <AppErrorBoundary>
+          <AppShell />
+        </AppErrorBoundary>
+      </I18nProvider>
+    </SafeAreaProvider>
+  );
+}
+
+function AppShell() {
+  const theme = useTheme();
+  const status = useSession((s) => s.status);
+
+  useEffect(() => {
+    if (status !== 'loading') SplashScreen.hideAsync().catch(() => undefined);
+  }, [status]);
+
+  useNotificationRouting(resolveNotification);
+  usePushRegistration();
+  // Unread count for the More tab badge and row (both modes).
+  useUnreadNotificationsSync();
+
+  return (
+    <>
+      <StatusBar style={theme.dark ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: theme.colors.card },
+          headerTintColor: theme.colors.text,
+          headerTitleStyle: { fontWeight: '700' },
+          headerShadowVisible: false,
+          headerBackButtonDisplayMode: 'minimal',
+          contentStyle: { backgroundColor: theme.colors.background },
+        }}
+      >
+        <Stack.Screen name="index" options={{ headerShown: false }} />
+        <Stack.Screen name="(auth)" options={{ headerShown: false, gestureEnabled: false }} />
+        <Stack.Screen name="(trader)" options={{ headerShown: false }} />
+        <Stack.Screen name="(factory)" options={{ headerShown: false }} />
+        <Stack.Screen name="(provider)" options={{ headerShown: false }} />
+        <Stack.Screen name="unsupported" options={{ headerShown: false, gestureEnabled: false }} />
+      </Stack>
+      <ToastHost />
+    </>
+  );
+}

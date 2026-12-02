@@ -2,7 +2,6 @@ import { INestApplication } from '@nestjs/common';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
 import * as request from 'supertest';
-import { createHmac } from 'crypto';
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/common/configure-app';
 import { PrismaService } from '../../src/prisma/prisma.service';
@@ -13,15 +12,16 @@ import { WhatsAppInboundService } from '../../src/whatsapp/whatsapp-inbound.serv
 import { FakeWhatsAppProvider } from '../../src/whatsapp/testing/fake-provider';
 import { createActor, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
+import { META_WA_ENV_KEYS, metaSignature, metaWebhookBody } from '../helpers/meta-webhook.helper';
 
 const P = '/api/v1';
-const WA_KEYS = ['WHATSAPP_ENABLED', 'WHATSAPP_WEBHOOK_SECRET', 'WAHA_API_KEY'];
+const WA_KEYS = META_WA_ENV_KEYS;
 
 async function boot(overrides: (b: ReturnType<typeof Test.createTestingModule>) => void = () => undefined) {
   const builder = Test.createTestingModule({ imports: [AppModule] });
   overrides(builder);
   const moduleRef = await builder.compile();
-  // Same as main.ts: the webhook verifies an HMAC over the raw body.
+  // Same as main.ts: the webhook verifies Meta's signature over the raw body.
   const app = moduleRef.createNestApplication({ rawBody: true });
   configureApp(app);
   await app.init();
@@ -135,7 +135,7 @@ describe('WhatsApp (e2e) — enabled with a fake provider', () => {
   beforeAll(async () => {
     for (const k of WA_KEYS) saved[k] = process.env[k];
     process.env.WHATSAPP_ENABLED = 'true';
-    process.env.WHATSAPP_WEBHOOK_SECRET = SECRET;
+    process.env.META_WA_APP_SECRET = SECRET;
     provider = new FakeWhatsAppProvider();
     app = await boot((b) => {
       b.overrideProvider(WhatsAppProvider).useValue(provider);
@@ -158,19 +158,16 @@ describe('WhatsApp (e2e) — enabled with a fake provider', () => {
   const http = () => request(app.getHttpServer());
   const drain = () => app.get(WhatsAppInboundService).drain();
 
-  function signedMessage(from: string, body: string) {
-    const payload = JSON.stringify({
-      id: `evt-${++seq}`,
-      event: 'message',
-      session: 'default',
-      payload: { id: `false_${from}_${seq}`, timestamp: 1, from, fromMe: false, body, hasMedia: false, _data: {} },
-    });
-    const sig = createHmac('sha512', SECRET).update(payload).digest('hex');
+  function postSigned(payload: string) {
     return http()
       .post(`${P}/whatsapp/webhook`)
       .set('Content-Type', 'application/json')
-      .set('X-Webhook-Hmac', sig)
+      .set('X-Hub-Signature-256', metaSignature(payload, SECRET))
       .send(payload);
+  }
+
+  function signedMessage(from: string, body: string) {
+    return postSigned(metaWebhookBody({ id: `wamid.e2e-${++seq}`, from, text: body }));
   }
 
   it('rejects an unsigned webhook', async () => {
@@ -192,31 +189,14 @@ describe('WhatsApp (e2e) — enabled with a fake provider', () => {
 
   it('a photo of a part reaches the assistant as an image, and the inbox shows [صورة]', async () => {
     const PHOTO_CHAT = '201444444444@c.us';
-    const fileUrl = 'http://localhost:3000/api/files/default/part.jpeg';
+    // Inbound media is referenced by its Meta media id; the provider downloads it.
+    const fileUrl = 'meta-media:9001';
     const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64, 7)]);
     provider.media[fileUrl] = jpeg;
     llmGenerate.mockClear();
-    const payload = JSON.stringify({
-      event: 'message',
-      session: 'default',
-      payload: {
-        id: `false_${PHOTO_CHAT}_photo`,
-        timestamp: 1,
-        from: PHOTO_CHAT,
-        fromMe: false,
-        body: '',
-        hasMedia: true,
-        media: { url: fileUrl, mimetype: 'image/jpeg', filename: null },
-        _data: {},
-      },
-    });
-    const sig = createHmac('sha512', SECRET).update(payload).digest('hex');
-    await http()
-      .post(`${P}/whatsapp/webhook`)
-      .set('Content-Type', 'application/json')
-      .set('X-Webhook-Hmac', sig)
-      .send(payload)
-      .expect(200);
+    await postSigned(
+      metaWebhookBody({ id: 'wamid.e2e-photo', from: PHOTO_CHAT, image: { mediaId: '9001', mimeType: 'image/jpeg' } }),
+    ).expect(200);
     await drain();
 
     expect(provider.calls).toContainEqual(['downloadMedia', fileUrl]);
@@ -242,14 +222,9 @@ describe('WhatsApp (e2e) — enabled with a fake provider', () => {
 
   it('a redelivered webhook is ignored', async () => {
     const before = await prisma.whatsAppMessage.count();
-    const payload = JSON.stringify({
-      event: 'message',
-      session: 'default',
-      payload: { id: 'dup-1', from: CUSTOMER_CHAT, fromMe: false, body: 'تاني', hasMedia: false },
-    });
-    const sig = createHmac('sha512', SECRET).update(payload).digest('hex');
+    const payload = metaWebhookBody({ id: 'wamid.dup-1', from: CUSTOMER_CHAT, text: 'تاني' });
     for (let i = 0; i < 2; i++) {
-      await http().post(`${P}/whatsapp/webhook`).set('Content-Type', 'application/json').set('X-Webhook-Hmac', sig).send(payload).expect(200);
+      await postSigned(payload).expect(200);
       await drain();
     }
     // one IN + one AI reply, not two of each
@@ -329,7 +304,7 @@ describe('WhatsApp (e2e) — enabled with a fake provider', () => {
     expect(back.body).toMatchObject({ id: cust.id, mode: 'BOT', humanUntil: null });
   });
 
-  it('the QR endpoint 409s unless the session is waiting for a scan', async () => {
+  it('the QR endpoint 409s (the Cloud API number has no QR code)', async () => {
     await http().get(`${P}/admin/whatsapp/qr`).set(bearer(admin)).expect(409);
   });
 

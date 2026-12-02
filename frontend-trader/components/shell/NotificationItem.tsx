@@ -22,7 +22,7 @@ export function NotificationItem({
 }) {
   const router = useRouter();
   const markRead = useNotificationsStore((s) => s.markRead);
-  const href = resolveNotificationHref(notification.link);
+  const href = resolveNotificationHref(notification.link, notification.metadata);
 
   const handleClick = () => {
     if (!notification.read) void markRead(notification.id).catch(() => undefined);

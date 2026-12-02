@@ -4,6 +4,7 @@ import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
 import { createCategory, createItem, createListing } from '../helpers/fixtures';
+import { legacyAcceptQuote, withLegacyAwarding } from '../helpers/legacy-awarding';
 
 const P = '/api/v1';
 
@@ -18,6 +19,12 @@ const P = '/api/v1';
  * awarded supplier's identity (2026-09-20 — customers only ever see Montra).
  * Admin endpoints are never masked, and the admin gets a
  * circumvention-signals report.
+ *
+ * Montra-managed awarding (offers → quote → accept) is retired since
+ * 2026-11-30 (410, docs/BOM_TOOL.md), but projects offered/awarded before
+ * then are still read through these routes. The offers and awards here are
+ * built through the retired service code (../helpers/legacy-awarding.ts) so
+ * the guard keeps covering that history.
  */
 describe('BOM privacy / disintermediation guard (e2e)', () => {
   let app: INestApplication;
@@ -50,10 +57,9 @@ describe('BOM privacy / disintermediation guard (e2e)', () => {
   const http = () => request(app.getHttpServer());
 
   /**
-   * Create project + BOM (generic roles) + confirm. Confirming the BOM
-   * generates offers internally (Task 12), so this is the whole setup;
-   * offers are fetched back via the admin-only offers route since the
-   * confirm-bom response carries no offer data.
+   * Create project + BOM (generic roles) + confirm. Before the retirement,
+   * confirming the BOM generated offers internally (legacy hook on for that
+   * call); offers are fetched back via the admin-only offers route.
    */
   const setupQuotedProject = async () => {
     const created = await http()
@@ -82,10 +88,13 @@ describe('BOM privacy / disintermediation guard (e2e)', () => {
         productRole: 'Traction Machine 6.3kW',
       })
       .expect(201);
-    await http()
-      .post(`${P}/projects/${projectId}/confirm-bom`)
-      .set(auth(customer))
-      .expect(201);
+    await withLegacyAwarding(() =>
+      http()
+        .post(`${P}/projects/${projectId}/confirm-bom`)
+        .set(auth(customer))
+        .expect(201)
+        .then(() => undefined),
+    );
     const adminOffers = await http()
       .get(`${P}/projects/${projectId}/offers`)
       .set(auth(admin))
@@ -244,21 +253,20 @@ describe('BOM privacy / disintermediation guard (e2e)', () => {
         .set(auth(admin))
         .expect(200);
       const adminOffer = adminOffers.body.find((o: any) => o.id === offerId);
-      await http()
-        .post(`${P}/admin/projects/${projectId}/quote`)
-        .set(auth(admin))
-        .send({
-          offerId,
-          customerPrice: Number(adminOffer.supplierTotalPrice) * 1.3,
-          deliveryDays: 10,
-        })
-        .expect(201);
+      await withLegacyAwarding(async () => {
+        await http()
+          .post(`${P}/admin/projects/${projectId}/quote`)
+          .set(auth(admin))
+          .send({
+            offerId,
+            customerPrice: Number(adminOffer.supplierTotalPrice) * 1.3,
+            deliveryDays: 10,
+          })
+          .expect(201);
+      });
 
-      await http()
-        .post(`${P}/projects/${projectId}/accept-offer`)
-        .set(auth(customer))
-        .send({ quoteId: await publishedQuoteId(prisma, projectId) })
-        .expect(201);
+      // The accept route is 410 now; the award is built the legacy way.
+      await legacyAcceptQuote(app, projectId, customer.id, await publishedQuoteId(prisma, projectId));
 
       const res = await http()
         .get(`${P}/projects/${projectId}`)

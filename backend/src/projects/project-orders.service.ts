@@ -1,6 +1,7 @@
 import { SAFE_USER_SELECT } from "../common/safe-user.select";
 import { Injectable, BadRequestException, NotFoundException, ForbiddenException, ConflictException, Logger, Optional } from '@nestjs/common';
 import { NotificationsService } from '../notifications/notifications.service';
+import { labelParam, msg, notificationI18n } from '../notifications/notification-i18n';
 import { PrismaService } from '../prisma/prisma.service';
 import { OrderStatus, ProjectQuoteStatus } from '@prisma/client';
 import { CommissionService } from '../commissions/commission.service';
@@ -102,7 +103,19 @@ export class ProjectOrdersService {
         title: titles[status] ?? 'تحديث حالة طلب المشروع',
         message: `تم تحديث حالة طلب المشروع ${projectOrder.orderNumber} إلى ${status}${reason ? ` — ${reason}` : ''}`,
         link: `/projects/${projectOrder.projectId}`,
-        metadata: { projectOrderId: projectOrder.id, projectId: projectOrder.projectId, status },
+        metadata: {
+          projectOrderId: projectOrder.id,
+          projectId: projectOrder.projectId,
+          status,
+          // Arabic shows the raw status code (as stored); other languages a label.
+          ...notificationI18n('projectOrder.title', 'projectOrder.body', {
+            title: msg(titles[status] ? `projectOrder.status.${status}` : 'projectOrder.status.UPDATED'),
+            orderNumber: projectOrder.orderNumber,
+            statusCode: status,
+            status: labelParam('orderStatus', status),
+            reasonSuffix: reason ? ` — ${reason}` : '',
+          }),
+        },
       });
     } catch (error) {
       this.logger.error(`Failed to notify customer about project order ${projectOrder.orderNumber}: ${(error as Error).message}`);
@@ -496,13 +509,10 @@ export class ProjectOrdersService {
         if (remainingActive === 0) {
           const reverted = await tx.project.updateMany({
             where: { id: projectOrder.projectId, status: "ORDERED" },
-            // PENDING_QUOTES, not QUOTED: under the quotation model QUOTED
-            // means "a live ProjectQuote is waiting for the customer", and
-            // the quote this award came from is superseded just below.
-            // Landing on QUOTED left the project invisible in admin's queue
-            // while the customer stared at an empty quote card — exactly the
-            // state 20260921130000_backfill_pending_quotes migrates away.
-            data: { status: "PENDING_QUOTES", assignedTraderId: null },
+            // DRAFT: Montra-managed awarding is retired (docs/BOM_TOOL.md), so
+            // there is no admin quoting queue to return to. The customer gets
+            // the BOM tool back and can export it or turn it into a tender.
+            data: { status: "DRAFT", assignedTraderId: null, bomConfirmedAt: null },
           });
           if (reverted.count > 0) {
             // The accepted quote is what the award was built on. Leaving it

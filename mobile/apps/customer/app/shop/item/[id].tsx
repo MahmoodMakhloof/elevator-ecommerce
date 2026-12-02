@@ -1,0 +1,245 @@
+/**
+ * OWNER: agent "customer-store" — Item detail: images, price, stock, specs,
+ * description, quantity, add to cart, WhatsApp share.
+ * Params: `id` item id or slug (share links use the slug).
+ *
+ * Customers never see supplier listings (the API hides them): one Montra
+ * price and the aggregated stock, as on the web. Rules mirrored from the web
+ * product page:
+ *  - priced + in stock → add to cart (quantity capped at the stock);
+ *  - priced + out of stock → button disabled, "request it" offered instead;
+ *  - unpriced (finalPrice 0) → "add to quote request": the cart is then sent
+ *    to the Montra team, who call back with a price.
+ *  - lead time 999 is the backend's "no listing" sentinel, never shown.
+ *  - outside store countries (useStoreAvailability) the purchase footer is
+ *    replaced by the open-market banner; browsing stays open.
+ *  - verified technicians/companies may get Montra's pro discount:
+ *    `proDiscountType` → «سعر الفنيين»/«سعر الشركات» badge with the regular
+ *    price struck through.
+ */
+
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import {
+  Badge,
+  Button,
+  Card,
+  ErrorState,
+  Icon,
+  Loading,
+  Screen,
+  SectionHeader,
+  storeApi,
+  Text,
+  toast,
+  useApi,
+  useI18n,
+  useTheme,
+} from '@montra/core';
+import { MAX_LINE_QUANTITY, useCart } from '../../../src/features/store/cart/cartStore';
+import { CartButton } from '../../../src/features/store/components/CartButton';
+import { ImageGallery } from '../../../src/features/store/components/ImageGallery';
+import { QuantityStepper } from '../../../src/features/store/components/QuantityStepper';
+import { RequestPartCta } from '../../../src/features/store/components/RequestPartCta';
+import { SpecsTable } from '../../../src/features/store/components/SpecsTable';
+import { productDescription, productName, useMoney } from '../../../src/features/store/lib/format';
+import { itemWebUrl, shareViaWhatsApp } from '../../../src/features/store/lib/share';
+import { specRows } from '../../../src/features/store/lib/specs';
+import { useStoreAvailability } from '../../../src/features/store/availability/useStoreAvailability';
+import { StoreUnavailableBanner } from '../../../src/features/store/availability/StoreUnavailableBanner';
+import { FavoriteButton } from '../../../src/features/store/favorites/FavoriteButton';
+import { ProDiscountBadge } from '../../../src/features/store/components/ProDiscountBadge';
+import { usePriceScope } from '../../../src/features/store/hooks/usePriceScope';
+import { QuoteFromTradersButton } from '../../../src/features/market/QuoteFromTradersButton';
+
+export default function ShopItemIdScreen() {
+  const { t, locale } = useI18n();
+  const theme = useTheme();
+  const money = useMoney();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const key = String(id ?? '');
+  // Price scope in the deps: signing in as a verified pro reloads the pro price.
+  const priceScope = usePriceScope();
+  const { data: item, error, loading, refreshing, refresh, reload } = useApi((signal) => storeApi.getItem(key, signal), [key, priceScope], {
+    enabled: !!key,
+  });
+  const [qty, setQty] = useState(1);
+  const inCart = useCart((s) => (item ? s.lines.find((l) => l.itemId === item.id)?.quantity ?? 0 : 0));
+  const store = useStoreAvailability();
+
+  if (loading) {
+    return (
+      <Screen padded={false}>
+        <Stack.Screen options={{ title: t('store.screens.item') }} />
+        <Loading />
+      </Screen>
+    );
+  }
+  if (error || !item) {
+    return (
+      <Screen padded={false}>
+        <Stack.Screen options={{ title: t('store.screens.item') }} />
+        <ErrorState error={error} onRetry={reload} />
+      </Screen>
+    );
+  }
+
+  const name = productName(item, locale);
+  const description = productDescription(item, locale);
+  const priced = item.finalPrice > 0;
+  const stock = item.stockAvailability ?? { totalStock: 0, lowestLeadTime: 999, isAvailable: false };
+  const inStock = stock.isAvailable && stock.totalStock > 0;
+  const leadTime = stock.lowestLeadTime;
+  const hasLeadTime = priced && leadTime > 0 && leadTime < 999;
+  // Room left for this item given what is already in the cart.
+  const maxQty = priced ? Math.max(1, Math.min(MAX_LINE_QUANTITY, stock.totalStock - inCart)) : MAX_LINE_QUANTITY;
+  const canAdd = !priced || (inStock && stock.totalStock - inCart > 0);
+  const rows = specRows(item.specifications ?? null, item, t);
+  const brandName = item.brandRef ? productName(item.brandRef, locale) : null;
+
+  const add = () => {
+    const result = useCart.getState().add(item, Math.min(qty, maxQty));
+    if (result === 'full') {
+      toast.error(t('store.cart.full'));
+      return;
+    }
+    toast.success(priced ? t('store.item.added') : t('store.item.addedToQuote'));
+    setQty(1);
+  };
+
+  const share = () => {
+    const priceText = priced ? money(item.finalPrice) : t('store.item.priceOnRequest');
+    void shareViaWhatsApp(t('store.item.shareText', { name, price: priceText, url: itemWebUrl(item) }));
+  };
+
+  const footer = !store.available ? (
+    <StoreUnavailableBanner />
+  ) : (
+    <View style={styles.footer}>
+      <QuantityStepper value={Math.min(qty, maxQty)} onChange={setQty} max={maxQty} />
+      <View style={styles.flex}>
+        <Button
+          label={priced ? (canAdd ? t('store.item.addToCart') : t('store.item.outOfStock')) : t('store.item.addToQuote')}
+          variant="electric"
+          size="lg"
+          icon={priced ? 'cart-outline' : 'document-text-outline'}
+          disabled={!canAdd}
+          onPress={add}
+          fullWidth
+        />
+      </View>
+    </View>
+  );
+
+  return (
+    <Screen scroll padded={false} refreshing={refreshing} onRefresh={refresh} footer={footer}>
+      <Stack.Screen
+        options={{
+          title: t('store.screens.item'),
+          headerRight: () => (
+            <View style={styles.headerActions}>
+              <FavoriteButton itemId={item.id} returnTo={`/shop/item/${item.slug || item.id}`} />
+              <CartButton />
+            </View>
+          ),
+        }}
+      />
+      <ImageGallery images={item.images ?? []} name={name} />
+
+      <View style={styles.body}>
+        <View style={styles.titleBlock}>
+          <Text variant="title" accessibilityRole="header">
+            {name}
+          </Text>
+          <View style={styles.metaRow}>
+            {brandName && item.brandRef ? (
+              <Button
+                label={brandName}
+                variant="ghost"
+                size="sm"
+                icon="pricetag-outline"
+                onPress={() => router.push({ pathname: '/shop/brand/[id]', params: { id: item.brandRef?.slug ?? '' } })}
+              />
+            ) : null}
+            <Button
+              label={productName(item.category, locale)}
+              variant="ghost"
+              size="sm"
+              icon="grid-outline"
+              onPress={() => router.push({ pathname: '/shop/category/[id]', params: { id: item.category.id } })}
+            />
+          </View>
+        </View>
+
+        <Card style={styles.priceCard}>
+          {priced ? (
+            <>
+              {item.proDiscountType && item.regularPrice && item.regularPrice > item.finalPrice ? (
+                <ProDiscountBadge regularPrice={item.regularPrice} type={item.proDiscountType} />
+              ) : null}
+              <Text variant="title" tone="primary">
+                {money(item.finalPrice)}
+              </Text>
+              <View style={styles.metaRow}>
+                <Badge
+                  label={inStock ? t('store.item.inStockCount', { count: stock.totalStock }) : t('store.item.outOfStock')}
+                  tone={inStock ? 'success' : 'neutral'}
+                  icon={inStock ? 'checkmark-circle' : 'close-circle'}
+                />
+                {hasLeadTime ? <Badge label={t('store.item.shipsIn', { count: leadTime })} tone="primary" icon="time-outline" /> : null}
+              </View>
+              {inCart > 0 ? <Text variant="caption">{t('store.item.inCart', { count: inCart })}</Text> : null}
+            </>
+          ) : (
+            <>
+              <Badge label={t('store.item.quoteBadge')} tone="primary" icon="document-text-outline" />
+              <Text variant="caption">{t('store.item.quoteHint')}</Text>
+            </>
+          )}
+        </Card>
+
+        <Button label={t('store.item.shareWhatsapp')} variant="whatsapp" icon="logo-whatsapp" onPress={share} fullWidth />
+        {/* COMPLETE-MARKET: compare traders' prices in the open market (prefilled request). */}
+        <QuoteFromTradersButton name={name} brand={item.brand} />
+
+        {priced && !inStock ? <RequestPartCta compact /> : null}
+
+        {rows.length > 0 ? (
+          <View style={styles.section}>
+            <SectionHeader title={t('store.item.specs')} />
+            <SpecsTable rows={rows} />
+          </View>
+        ) : null}
+
+        {description ? (
+          <View style={styles.section}>
+            <SectionHeader title={t('store.item.description')} />
+            <Text variant="body" selectable>
+              {description}
+            </Text>
+          </View>
+        ) : null}
+
+        <View style={[styles.guarantee, { borderColor: theme.colors.border, borderRadius: theme.radius.md }]}>
+          <Icon name="shield-checkmark-outline" size={22} color={theme.colors.success} />
+          <Text variant="caption" style={styles.flex}>
+            {t('store.item.guarantee')}
+          </Text>
+        </View>
+      </View>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  body: { padding: 16, gap: 16 },
+  titleBlock: { gap: 4 },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
+  priceCard: { gap: 8 },
+  section: { gap: 8 },
+  footer: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  flex: { flex: 1 },
+  headerActions: { flexDirection: 'row', alignItems: 'center' },
+  guarantee: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderWidth: 1 },
+});

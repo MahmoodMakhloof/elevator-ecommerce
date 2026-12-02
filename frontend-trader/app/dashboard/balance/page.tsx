@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 
 import { CreditStatusBanner } from "@/components/dashboard/CreditStatusBanner";
+import { PayDuesPanel } from "@/components/dashboard/PayDuesPanel";
 import {
   DateText,
   EmptyState,
@@ -881,6 +882,9 @@ function InvoiceDialog({
                 empty={<EmptyState compact icon={<ReceiptText />} title={t.balance.invoiceNoLines} />}
               />
             </div>
+            {invoice.status === "ISSUED" || invoice.status === "OVERDUE" ? (
+              <PayDuesPanel invoiceId={invoice.id} onPaid={() => setAttempt((n) => n + 1)} />
+            ) : null}
           </div>
         )}
 

@@ -52,9 +52,20 @@ import { CabinModule } from "./cabin/cabin.module";
 import { ChatModule } from "./chat/chat.module";
 import { WalletModule } from "./wallet/wallet.module";
 import { WhatsAppModule } from "./whatsapp/whatsapp.module";
+import { OpenMarketModule } from "./open-market/open-market.module";
+import { OpenMarketAdminModule } from "./open-market/open-market-admin.module";
+import { MarketReportsModule } from "./market-reports/reports.module";
+import { GeoModule } from "./geo/geo.module";
+import { StorageModule } from "./storage/storage.module";
+import { VerificationModule } from "./verification/verification.module";
 import { ServiceRequestsModule } from "./service-requests/service-requests.module";
 import { FinancialDispositionsModule } from "./financial-dispositions/financial-dispositions.module";
 import { CalculatorModule } from "./calculator/calculator.module";
+import { GrowthModule } from "./growth/growth.module";
+import { ProvidersModule } from "./providers/providers.module";
+import { TendersModule } from "./tenders/tenders.module";
+import { UsedMarketModule } from "./used-market/used-market.module";
+import { MarketCompleteModule } from "./open-market/market-complete.module";
 
 @Module({
   imports: [
@@ -117,9 +128,20 @@ import { CalculatorModule } from "./calculator/calculator.module";
     ChatModule,
     WalletModule,
     WhatsAppModule,
+    StorageModule,
+    GeoModule,
+    OpenMarketModule,
+    OpenMarketAdminModule,
+    MarketReportsModule,
+    VerificationModule,
     ServiceRequestsModule,
     FinancialDispositionsModule,
     CalculatorModule,
+    GrowthModule,
+    ProvidersModule,
+    TendersModule,
+    UsedMarketModule,
+    MarketCompleteModule,
   ],
   providers: [
     {

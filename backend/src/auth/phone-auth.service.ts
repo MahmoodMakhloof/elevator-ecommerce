@@ -1,0 +1,312 @@
+import {
+  ConflictException,
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Inject,
+  Injectable,
+  Logger,
+  Optional,
+  NotFoundException,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import * as bcrypt from 'bcrypt';
+import { randomBytes } from 'crypto';
+import { PrismaService } from '../prisma/prisma.service';
+import { WhatsAppProvider } from '../whatsapp/providers/whatsapp.provider';
+import { WHATSAPP_ENV, WhatsAppEnv } from '../whatsapp/whatsapp.env';
+import { AuthService } from './auth.service';
+import { normalizeLocale, t } from '../i18n/i18n';
+import { otpCapHit, otpCaps } from '../common/throttle/otp-caps';
+import { OtpChannel, OtpChannelName, SmsOtpChannel, WhatsAppOtpChannel } from './otp/otp-channel';
+import { ReviewLogin, isReviewPhone, maskPhone, readReviewLogin } from './otp/review-login';
+import {
+  OTP_MAX_ATTEMPTS,
+  OTP_MAX_PER_HOUR,
+  OTP_RESEND_MS,
+  OTP_TTL_MS,
+  generateOtp,
+  hashOtp,
+  otpMatches,
+} from './phone-otp.util';
+
+/** Approved authentication template (copy-code button). */
+export { OTP_TEMPLATE } from './otp/otp-channel';
+
+export interface OtpRequestResult {
+  sent: true;
+  expiresInSeconds: number;
+  resendInSeconds: number;
+  /** Where the code actually went (WhatsApp, or SMS when asked for or as the fallback). */
+  channel: OtpChannelName;
+  /** The client may offer "send by SMS" (after the resend cooldown). */
+  smsAvailable: boolean;
+}
+
+const DEFAULT_NAME = 'عميل مونترا';
+
+/**
+ * Phone sign-in (any country, E.164): a 6-digit code sent over WhatsApp. Verifying it signs in the
+ * account that owns the phone (User.loginPhone), creating a CUSTOMER account
+ * the first time. A phone is only ever attached to an account by proving it:
+ * legacy `User.phone` values were typed by hand and are never matched.
+ */
+@Injectable()
+export class PhoneAuthService {
+  private readonly logger = new Logger(PhoneAuthService.name);
+  private readonly whatsappChannel: OtpChannel;
+  /** Read once at boot: REVIEW_LOGIN_PHONES + REVIEW_LOGIN_CODE (store review accounts). */
+  private readonly reviewLogin: ReviewLogin | null = readReviewLogin();
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly auth: AuthService,
+    whatsapp: WhatsAppProvider,
+    @Inject(WHATSAPP_ENV) env: WhatsAppEnv,
+    @Optional() private readonly sms?: SmsOtpChannel,
+  ) {
+    this.whatsappChannel = new WhatsAppOtpChannel(whatsapp, env);
+    if (this.reviewLogin) {
+      this.logger.warn(`Store review sign-in is ON for ${this.reviewLogin.phones.size} number(s) (REVIEW_LOGIN_PHONES).`);
+    }
+  }
+
+  /** SMS fallback configured (SMS_PROVIDER…). */
+  get smsAvailable(): boolean {
+    return !!this.sms?.isEnabled();
+  }
+
+  /**
+   * `phone` is E.164 (the DTO normalises it); `locale` picks the template language.
+   * `channel: 'sms'` (the user tapped "send by SMS") skips WhatsApp; otherwise a
+   * WhatsApp failure falls back to SMS when it is configured. Same cooldown and
+   * hourly cap whichever channel delivers.
+   */
+  async requestCode(
+    phone: string,
+    now = new Date(),
+    locale?: string | null,
+    channel: OtpChannelName = 'whatsapp',
+  ): Promise<OtpRequestResult> {
+    const recent = await this.prisma.phoneOtp.findMany({
+      where: { phone, createdAt: { gte: new Date(now.getTime() - 3_600_000) } },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true },
+    });
+    if (recent[0] && now.getTime() - recent[0].createdAt.getTime() < OTP_RESEND_MS) {
+      throw new HttpException('Please wait before requesting another code', HttpStatus.TOO_MANY_REQUESTS);
+    }
+    if (recent.length >= OTP_MAX_PER_HOUR) {
+      throw new HttpException('Too many codes requested for this number. Try again later.', HttpStatus.TOO_MANY_REQUESTS);
+    }
+    await this.assertOtpDailyCaps(phone, now, locale);
+
+    if (channel === 'sms' && !this.smsAvailable) {
+      throw new ServiceUnavailableException('Sending the code by SMS is not available. Use WhatsApp.');
+    }
+    const review = isReviewPhone(this.reviewLogin, phone);
+    const code = review ? this.reviewLogin!.code : generateOtp();
+    await this.prisma.phoneOtp.create({
+      data: { phone, codeHash: hashOtp(phone, code), expiresAt: new Date(now.getTime() + OTP_TTL_MS) },
+    });
+
+    const result = (sentBy: OtpChannelName): OtpRequestResult => ({
+      sent: true,
+      expiresInSeconds: OTP_TTL_MS / 1000,
+      resendInSeconds: OTP_RESEND_MS / 1000,
+      channel: sentBy,
+      smsAvailable: this.smsAvailable,
+    });
+
+    if (review) {
+      // Store review account: nothing is sent, the fixed code is what was stored.
+      this.logger.warn(`[review-login] code requested for review number ${maskPhone(phone)}`);
+      return result(channel);
+    }
+    return result(await this.deliver(phone, code, locale, channel));
+  }
+
+  /** Sends through the asked channel, falling back WhatsApp → SMS. Returns the channel that delivered. */
+  private async deliver(phone: string, code: string, locale: string | null | undefined, channel: OtpChannelName): Promise<OtpChannelName> {
+    const sms = this.sms;
+    if (channel === 'sms' && sms) {
+      try {
+        await sms.send(phone, code, locale);
+        return 'sms';
+      } catch (err) {
+        this.logger.error(`Could not send the OTP by SMS: ${(err as Error).message}`);
+        throw new ServiceUnavailableException('Could not send the code by SMS. Try WhatsApp or try again later.');
+      }
+    }
+
+    if (!this.whatsappChannel.isEnabled()) {
+      if (sms?.isEnabled()) {
+        await sms.send(phone, code, locale).catch((err) => {
+          this.logger.error(`Could not send the OTP by SMS: ${(err as Error).message}`);
+          throw new ServiceUnavailableException('Could not send the code. Check the number and try again.');
+        });
+        return 'sms';
+      }
+      if (process.env.NODE_ENV === 'production') {
+        throw new ServiceUnavailableException('Phone sign-in is not available right now');
+      }
+      // Local development: no WhatsApp number, read the code from the log.
+      this.logger.warn(`[dev] OTP for ${phone}: ${code}`);
+      return 'whatsapp';
+    }
+
+    try {
+      await this.whatsappChannel.send(phone, code, locale);
+      return 'whatsapp';
+    } catch (err) {
+      this.logger.error(`Could not send the OTP over WhatsApp: ${(err as Error).message}`);
+      if (sms?.isEnabled()) {
+        try {
+          await sms.send(phone, code, locale);
+          this.logger.log('OTP delivered by SMS after the WhatsApp failure');
+          return 'sms';
+        } catch (smsErr) {
+          this.logger.error(`SMS fallback failed too: ${(smsErr as Error).message}`);
+        }
+      }
+      throw new ServiceUnavailableException('Could not send the code on WhatsApp. Check the number and try again.');
+    }
+  }
+
+  /** Consumes a valid code for `phone`, or throws 401. */
+  private async consume(phone: string, code: string, now: Date): Promise<void> {
+    const otp = await this.prisma.phoneOtp.findFirst({
+      where: { phone, consumedAt: null, expiresAt: { gt: now } },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!otp || otp.attempts >= OTP_MAX_ATTEMPTS) {
+      throw new UnauthorizedException('The code is wrong or expired. Request a new one.');
+    }
+    // Take one attempt atomically before comparing: parallel guesses that all
+    // read the same `attempts` cannot get past the cap (a check-then-increment
+    // let a burst of concurrent requests try far more than five codes).
+    const slot = await this.prisma.phoneOtp.updateMany({
+      where: { id: otp.id, consumedAt: null, attempts: { lt: OTP_MAX_ATTEMPTS } },
+      data: { attempts: { increment: 1 } },
+    });
+    if (slot.count !== 1 || !otpMatches(phone, code, otp.codeHash)) {
+      throw new UnauthorizedException('The code is wrong or expired. Request a new one.');
+    }
+    // Conditional update: two concurrent verifies of one code cannot both win.
+    const claimed = await this.prisma.phoneOtp.updateMany({
+      where: { id: otp.id, consumedAt: null },
+      data: { consumedAt: now },
+    });
+    if (claimed.count !== 1) throw new UnauthorizedException('The code is wrong or expired. Request a new one.');
+  }
+
+  async verify(
+    phone: string,
+    code: string,
+    name: string | undefined,
+    now = new Date(),
+    locale?: string,
+    audience: 'customer' | 'business' = 'customer',
+  ) {
+    await this.consume(phone, code, now);
+    if (isReviewPhone(this.reviewLogin, phone)) {
+      this.logger.warn(`[review-login] signed in with the review code: ${maskPhone(phone)} (audience=${audience})`);
+    }
+
+    let user = await this.prisma.user.findUnique({ where: { loginPhone: phone }, include: { traderProfile: true, serviceProviderProfile: { select: { id: true } } } });
+    let created = false;
+    if (!user && audience === 'business') {
+      // The code is spent either way; a business account is created on the trader portal.
+      throw new NotFoundException('No business account uses this number. Register on the trader portal, or sign in with your email.');
+    }
+    if (!user) {
+      try {
+        user = await this.prisma.user.create({
+          data: {
+            name: name?.trim() || DEFAULT_NAME,
+            phone,
+            loginPhone: phone,
+            loginPhoneVerifiedAt: now,
+            locale: normalizeLocale(locale),
+            password: await bcrypt.hash(randomBytes(32).toString('hex'), 10),
+            role: 'CUSTOMER',
+          },
+          include: { traderProfile: true, serviceProviderProfile: { select: { id: true } } },
+        });
+        created = true;
+      } catch (err: any) {
+        if (err?.code !== 'P2002') throw err;
+        // Created by a concurrent verify of the same phone.
+        user = await this.prisma.user.findUnique({ where: { loginPhone: phone }, include: { traderProfile: true, serviceProviderProfile: { select: { id: true } } } });
+      }
+    }
+    if (!user || !user.isActive || user.traderProfile?.isActive === false || user.anonymizedAt) {
+      throw new ForbiddenException('This account is disabled');
+    }
+    return { ...this.auth.sessionFor(user), isNewUser: created };
+  }
+
+  /**
+   * Spends a valid code for `phone` without signing anybody in: re-confirming
+   * a sensitive action (account deletion) or proving a number before a
+   * partner application. Throws 401 like verify.
+   */
+  async confirmCode(phone: string, code: string, now = new Date()): Promise<void> {
+    await this.consume(phone, code, now);
+    if (isReviewPhone(this.reviewLogin, phone)) {
+      this.logger.warn(`[review-login] review code used to confirm an action: ${maskPhone(phone)}`);
+    }
+  }
+
+  /** A signed-in user (e.g. a trader with an email account) proves a phone to sign in with it from the app. */
+  async link(userId: string, phone: string, code: string, now = new Date()) {
+    const owner = await this.prisma.user.findUnique({ where: { loginPhone: phone }, select: { id: true } });
+    if (owner && owner.id !== userId) {
+      throw new ConflictException('This number is already used by another account');
+    }
+    await this.consume(phone, code, now);
+    try {
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: { loginPhone: phone, loginPhoneVerifiedAt: now },
+      });
+    } catch (err: any) {
+      if (err?.code === 'P2002') throw new ConflictException('This number is already used by another account');
+      throw err;
+    }
+    return { linked: true, phone };
+  }
+
+  /**
+   * MARKET-CORE: daily per-phone and global caps (WhatsApp cost protection,
+   * env OTP_MAX_PER_PHONE_PER_DAY / OTP_MAX_GLOBAL_PER_DAY; see common/throttle/otp-caps.ts).
+   * Throws 429 with a message in the caller's language.
+   */
+  private async assertOtpDailyCaps(phone: string, now: Date, locale?: string | null): Promise<void> {
+    const caps = otpCaps();
+    if (!caps.perPhonePerDay && !caps.globalPerDay) return;
+    const since = new Date(now.getTime() - 86_400_000);
+    const [phoneCount, globalCount] = await Promise.all([
+      caps.perPhonePerDay ? this.prisma.phoneOtp.count({ where: { phone, createdAt: { gte: since } } }) : 0,
+      caps.globalPerDay ? this.prisma.phoneOtp.count({ where: { createdAt: { gte: since } } }) : 0,
+    ]);
+    const hit = otpCapHit({ phone: phoneCount, global: globalCount }, caps);
+    if (!hit) return;
+    if (hit === 'GLOBAL') this.logger.error(`Global OTP daily cap reached (${globalCount}/${caps.globalPerDay}); phone sign-in paused`);
+    throw new HttpException(
+      {
+        statusCode: HttpStatus.TOO_MANY_REQUESTS,
+        code: hit === 'PHONE' ? 'OTP_PHONE_DAILY_CAP' : 'OTP_GLOBAL_DAILY_CAP',
+        message: t(locale, hit === 'PHONE' ? 'auth.otp.phoneDailyCap' : 'auth.otp.globalDailyCap'),
+      },
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
+  }
+
+  async setLocale(userId: string, locale: string) {
+    const value = normalizeLocale(locale);
+    await this.prisma.user.update({ where: { id: userId }, data: { locale: value } });
+    return { locale: value };
+  }
+}

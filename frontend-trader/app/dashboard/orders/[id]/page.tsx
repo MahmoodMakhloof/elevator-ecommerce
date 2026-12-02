@@ -555,7 +555,12 @@ function ItemsSection({ order }: { order: TraderSubOrder }) {
       key: "unit",
       header: t.orders.yourUnitPrice,
       className: "text-end",
-      cell: (row) => <Money amount={row.orderItem?.unitSupplierPrice ?? row.orderItem?.internalSupplierPrice} />,
+      cell: (row) => (
+        <span className="flex flex-col items-end">
+          <Money amount={row.orderItem?.unitSupplierPrice ?? row.orderItem?.internalSupplierPrice} />
+          {row.orderItem?.priceLocked ? <span className="text-xs text-muted-foreground">{t.orders.agreedPrice}</span> : null}
+        </span>
+      ),
     },
     {
       key: "total",

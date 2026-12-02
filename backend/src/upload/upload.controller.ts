@@ -107,6 +107,52 @@ export class UploadController {
     return { url };
   }
 
+  @Post('voice-note')
+  @Throttle(UPLOAD_THROTTLE)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_SIZE_BYTES, files: 1 } }))
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Upload a voice note for a part request (WebM, Ogg, M4A or MP3)' })
+  async uploadVoiceNote(
+    @UploadedFile() file: Express.Multer.File,
+    @CurrentUser() user: { id: string; role: string },
+  ) {
+    if (!file) {
+      throw new BadRequestException('No file uploaded');
+    }
+    const url = await this.uploadService.uploadVoiceNote(file, user);
+    return { url };
+  }
+
+  @Post('verification-doc')
+  @Throttle(UPLOAD_THROTTLE)
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: MAX_UPLOAD_SIZE_BYTES, files: 1 },
+      fileFilter: (_req, file, cb) => {
+        if (ALLOWED_UPLOAD_MIMES.includes(file.mimetype)) {
+          cb(null, true);
+        } else {
+          cb(new BadRequestException(`Only ${ALLOWED_UPLOAD_MIMES.join(', ')} images are allowed`), false);
+        }
+      },
+    }),
+  )
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({
+    summary:
+      'Upload a verification document photo (ID, commercial register…). Private: only you and admins can open it.',
+  })
+  async uploadVerificationDoc(
+    @UploadedFile() file: Express.Multer.File,
+    @CurrentUser() user: { id: string; role: string },
+  ) {
+    if (!file) {
+      throw new BadRequestException('No file uploaded');
+    }
+    const url = await this.uploadService.uploadVerificationDoc(file, user);
+    return { url };
+  }
+
   @Get('storage-stats')
   @UseGuards(RolesGuard)
   @Roles('ADMIN')

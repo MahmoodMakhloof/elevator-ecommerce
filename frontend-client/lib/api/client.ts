@@ -23,6 +23,7 @@ import type {
   SharedCabinDesign,
 } from "@/lib/cabin/types";
 import type { EstimateResponse } from "@/lib/calculator/types";
+import type { BomEstimate, BomPreviewLine, GuestBomLine, TenderPrefill } from "@/lib/projects/bom-tool";
 import type { ChatTurn, ChatResponse, RecentProduct } from "@/lib/chat/types";
 import type { MaintenanceSubscription } from "@/lib/maintenance/types";
 import type {
@@ -36,10 +37,21 @@ import type { PartnerApplicationInput, PartnerApplicationResult } from "@/lib/jo
 import type {
   MyQuoteRequest,
   QuoteAccess,
-  QuoteRequestCreated,
-  QuoteRequestInput,
   QuoteView,
 } from "@/lib/quotes/quote-request";
+import type {
+  Country,
+  CreatePartRequestInput,
+  MarketFileRef,
+  MyVerification,
+  Paged,
+  PartRequestDetail,
+  PartRequestSummary,
+  UpdatePartRequestInput,
+  ProType,
+  Region,
+  TraderContact,
+} from "@/lib/market/types";
 
 /**
  * Requests used to have no timeout at all (axios default 0 = wait forever), so
@@ -57,6 +69,30 @@ const API_URL =
   (typeof window === "undefined" ? process.env.API_URL : null) ||
   process.env.NEXT_PUBLIC_API_URL ||
   "http://localhost:4422/api/v1";
+
+export interface OtpRequestResult {
+  sent: true;
+  expiresInSeconds: number;
+  resendInSeconds: number;
+  /** Where the code went (older APIs omit it: WhatsApp). */
+  channel?: "whatsapp" | "sms";
+  /** SMS can be offered after the cooldown. */
+  smsAvailable?: boolean;
+}
+
+export interface AccountDeletionIssue {
+  code: string;
+  severity: "BLOCK" | "WARN";
+  count: number;
+  message: string;
+}
+
+export interface AccountDeletionPreview {
+  canDelete: boolean;
+  confirmWith: "otp" | "password";
+  phone: string | null;
+  issues: AccountDeletionIssue[];
+}
 
 class ApiClient {
   private client: AxiosInstance;
@@ -135,6 +171,9 @@ class ApiClient {
   async markNotificationAsRead(id: string) {
     return (await this.client.patch(`/notifications/${id}/read`)).data;
   }
+  async markAllNotificationsAsRead() {
+    return (await this.client.patch('/notifications/mark-all-read')).data;
+  }
   async getSavedAddresses(): Promise<Array<{ id: string; label: string; street: string; city: string; governorate: string; phone?: string; zipCode?: string; isDefault: boolean }>> {
     return (await this.client.get('/users/addresses')).data;
   }
@@ -210,7 +249,12 @@ class ApiClient {
     inStock?: boolean;
     /** Omit for the recommended (buyable + selling first) order. */
     sort?: "recommended" | "newest";
+    /** Exactly these ids (comma-separated, ≤ 50): re-price a server-rendered
+     *  grid for the signed-in account (lib/catalog/use-pro-prices.ts). */
+    ids?: string;
   }) {
+    // Sent with the session cookie: a verified pro gets pro prices
+    // (optional auth server-side; the response is then Cache-Control private).
     const response = await this.client.get("/client/items", { params });
     return response.data;
   }
@@ -293,6 +337,8 @@ class ApiClient {
     bankTransferAmount: "FULL" | "DEPOSIT";
     /** Same value on every retry of one checkout attempt (see lib/checkout/checkout-key). */
     idempotencyKey?: string;
+    /** Pay the hold from the wallet first; the rest is the transfer (docs/STORE.md). */
+    useWallet?: boolean;
   }) {
     const response = await this.client.post("/orders", data);
     return response.data;
@@ -302,6 +348,22 @@ class ApiClient {
   async getPaymentOptions(): Promise<PaymentOptions> {
     const response = await this.client.get("/public/payment-options");
     return response.data;
+  }
+
+  /** Estimated delivery fee per supplier shipment — an estimate («تقديري، يتأكد بعد الشحن»). Anonymous. */
+  async getShippingEstimate(items: Array<{ itemId: string; quantity: number }>, destinationSectionId: string): Promise<ShippingEstimate> {
+    return (await this.client.post("/shipping/estimate", { items, destinationSectionId })).data;
+  }
+
+  /** Pay (the rest of) a held order from the wallet balance. */
+  /** `idempotencyKey`: one per pay intent — a retried tap with it never debits twice. */
+  async payOrderFromWallet(orderId: string, amount?: number, idempotencyKey?: string): Promise<{ walletDebited: number; walletPaid: number; transferDue: number; paidInFull: boolean; replayed?: boolean }> {
+    return (await this.client.post(`/orders/${orderId}/pay-from-wallet`, { ...(amount ? { amount } : {}), ...(idempotencyKey ? { idempotencyKey } : {}) })).data;
+  }
+
+  /** Unpriced cart items → one open-market multi-line request (sign-in required). */
+  async cartToMarket(input: { items: Array<{ itemId: string; quantity: number }>; countryCode: string; notes?: string; source?: "WEB" }): Promise<{ requestId: string | null; reference: string | null; lines: number; skippedItemIds?: string[] }> {
+    return (await this.client.post("/quote-requests/to-market", input)).data;
   }
 
   async getOrders() {
@@ -404,16 +466,46 @@ class ApiClient {
     return response.data;
   }
 
-  /** quoteId: the quotation on screen; a newer one makes this a 409 QUOTE_CHANGED. */
-  async acceptProjectQuote(projectId: string, quoteId: string) {
-    const response = await this.client.post(`/projects/${projectId}/quote/accept`, { quoteId });
+  // Montra-managed awarding (accept/reject a Montra quotation) is retired:
+  // those routes answer 410. GET /projects/:id/quote above stays for history.
+
+  // ── Free BOM tool (docs/BOM_TOOL.md) ──
+  /** Guest preview: specs → BOM lines, nothing saved. */
+  async previewBom(data: CreateProjectPayload): Promise<{ lines: BomPreviewLine[] }> {
+    const response = await this.client.post("/projects/bom/preview", data);
     return response.data;
   }
 
-  async rejectProjectQuote(projectId: string, reason: string) {
-    const response = await this.client.post(`/projects/${projectId}/quote/reject`, {
-      reason,
+  /** Guest export: lines from local state → .xlsx. */
+  async exportGuestBom(body: { name?: string; lang?: string; lines: GuestBomLine[] }): Promise<Blob> {
+    const response = await this.client.post("/projects/bom/export-excel", body, { responseType: "blob" });
+    return response.data as Blob;
+  }
+
+  /** «تقديري» cost of guest BOM lines (public catalog prices). */
+  async estimateGuestBom(lines: Array<{ key: string; itemId?: string | null; quantity: number }>): Promise<BomEstimate> {
+    const response = await this.client.post("/projects/bom/estimate", { lines });
+    return response.data;
+  }
+
+  /** «تقديري» cost of my saved project's BOM (lines keyed by bom item id, raw catalog ids). */
+  async getProjectBomEstimate(projectId: string): Promise<BomEstimate> {
+    const response = await this.client.get(`/projects/${projectId}/bom-estimate`);
+    return response.data;
+  }
+
+  /** My saved project's BOM → .xlsx. */
+  async exportProjectBom(projectId: string, lang?: string): Promise<Blob> {
+    const response = await this.client.get(`/projects/${projectId}/bom.xlsx`, {
+      params: lang ? { lang } : undefined,
+      responseType: "blob",
     });
+    return response.data as Blob;
+  }
+
+  /** «حوّلها لمناقصة»: pre-fill for the tender form (title, description, services, lines, BOM sheet attachment). */
+  async getTenderPrefill(projectId: string, body: { includeLines?: boolean; lang?: string } = {}): Promise<TenderPrefill> {
+    const response = await this.client.post(`/projects/${projectId}/tender-prefill`, body);
     return response.data;
   }
 
@@ -853,6 +945,29 @@ class ApiClient {
     return res.data;
   }
 
+  /** Pay (the rest of) the cabin deposit from the wallet. */
+  async payCabinDepositFromWallet(orderId: string, idempotencyKey?: string): Promise<{ walletDebited: number; walletPaid: number; transferDue: number; depositConfirmed: boolean; replayed?: boolean }> {
+    return (await this.client.post(`/cabin/orders/${orderId}/pay-from-wallet`, idempotencyKey ? { idempotencyKey } : {})).data;
+  }
+
+  async getCabinDelivery(orderId: string): Promise<CabinDeliveryState> {
+    return (await this.client.get(`/cabin/orders/${orderId}/delivery`)).data;
+  }
+
+  /** «استلمت الكابينة». */
+  async confirmCabinReceived(orderId: string): Promise<CabinDeliveryState> {
+    return (await this.client.post(`/cabin/orders/${orderId}/confirm-received`)).data;
+  }
+
+  async disputeCabinOrder(orderId: string, reason: string): Promise<CabinDeliveryState> {
+    return (await this.client.post(`/cabin/orders/${orderId}/dispute`, { reason })).data;
+  }
+
+  /** «اطلب عروض من مصانع»: tender draft (category cabin-manufacturing) from a design. */
+  async requestCabinFactoryOffers(designId: string): Promise<{ tenderId: string }> {
+    return (await this.client.post(`/cabin/designs/${designId}/factory-offers`, {})).data;
+  }
+
   // Wallet methods
   async getWallet() {
     return (await this.client.get("/wallet")).data;
@@ -908,11 +1023,8 @@ class ApiClient {
     return response.data;
   }
 
-  // Quote requests: a cart with unpriced items goes to the Montra team — public, guests welcome.
-  /** 201 { reference, token }. 400 when an item is gone; 429 when rate-limited. */
-  async submitQuoteRequest(input: QuoteRequestInput): Promise<QuoteRequestCreated> {
-    return (await this.client.post("/quote-requests", input)).data;
-  }
+  // Quote requests (history only): POST /quote-requests is retired (410
+  // QUOTE_REQUESTS_RETIRED); unpriced cart items go through cartToMarket.
 
   /** 404 for any wrong token / reference + mobile / id. */
   async getQuoteRequest(access: QuoteAccess): Promise<QuoteView> {
@@ -930,6 +1042,159 @@ class ApiClient {
 
   async getMyQuoteRequests(): Promise<MyQuoteRequest[]> {
     return (await this.client.get("/quote-requests/mine")).data;
+  }
+
+  // ── Phone sign-in (WhatsApp code) ─────────────────────────────────────────
+
+  /** `channel: "sms"` = the user tapped «أرسل برسالة SMS». The answer says where the code went. */
+  async requestPhoneOtp(phone: string, countryCode: string, channel?: "whatsapp" | "sms"): Promise<OtpRequestResult> {
+    return (await this.client.post("/auth/otp/request", { phone, countryCode, ...(channel ? { channel } : {}) })).data;
+  }
+
+  // ── Account deletion (self-service) ───────────────────────────────────────
+
+  async getAccountDeletionPreview(): Promise<AccountDeletionPreview> {
+    return (await this.client.get("/auth/me/deletion")).data;
+  }
+
+  async sendAccountDeletionCode(channel?: "whatsapp" | "sms"): Promise<OtpRequestResult> {
+    return (await this.client.post("/auth/me/deletion/code", channel ? { channel } : {})).data;
+  }
+
+  /** Phone accounts confirm with `code`, email-only accounts with `password`. Clears the session cookie. */
+  async deleteMyAccount(input: { code?: string; password?: string }): Promise<{ deleted: true }> {
+    return (await this.client.post("/auth/me/delete", input)).data;
+  }
+
+  async verifyPhoneOtp(input: { phone: string; countryCode: string; code: string; name?: string; locale?: string }) {
+    return (await this.client.post("/auth/otp/verify", { ...input, client: "web" })).data;
+  }
+
+  async setMyLocale(locale: string) {
+    return (await this.client.patch("/auth/me/locale", { locale })).data;
+  }
+
+  // ── Countries ─────────────────────────────────────────────────────────────
+
+  async getCountries(all = false): Promise<Country[]> {
+    return (await this.client.get("/geo/countries", { params: all ? { all: "true" } : {} })).data;
+  }
+
+  async getRegions(countryCode: string): Promise<Region[]> {
+    return (await this.client.get(`/geo/countries/${encodeURIComponent(countryCode)}/regions`)).data;
+  }
+
+  async detectCountry(): Promise<{ detected: string | null; suggested: string | null }> {
+    return (await this.client.get("/geo/detect")).data;
+  }
+
+  // ── Open market (السوق المفتوح) ───────────────────────────────────────────
+
+  /** A private file for a quote request (Excel/CSV/PDF/Word/images, 10 MB). */
+  async uploadMarketFile(file: File): Promise<MarketFileRef> {
+    const formData = new FormData();
+    formData.append("file", file, file.name);
+    return (await this.client.post("/market/files", formData, { headers: { "Content-Type": undefined } })).data;
+  }
+
+  /** Opens a private market file: a 5-minute plain link (the browser cannot send the token). */
+  async openMarketFile(url: string): Promise<void> {
+    const name = url.slice(url.lastIndexOf("/") + 1);
+    // Opened before the await so pop-up blockers see the click; detached from this page.
+    const w = typeof window !== "undefined" ? window.open("", "_blank") : null;
+    if (w) w.opener = null;
+    let link: { path: string };
+    try {
+      link = (await this.client.post(`/market/files/${encodeURIComponent(name)}/link`)).data;
+    } catch (err) {
+      w?.close();
+      throw err;
+    }
+    const href = `${API_URL.replace(/\/+$/, "")}${link.path}`;
+    if (w) w.location.href = href;
+    else if (typeof window !== "undefined") window.location.assign(href);
+  }
+
+  async uploadVoiceNote(file: Blob, filename = "voice.webm"): Promise<{ url: string }> {
+    const formData = new FormData();
+    formData.append("file", file, filename);
+    return (await this.client.post("/upload/voice-note", formData, { headers: { "Content-Type": undefined } })).data;
+  }
+
+  async createPartRequest(input: CreatePartRequestInput): Promise<{ id: string; reference: string; tradersNotified: number }> {
+    return (await this.client.post("/market/requests", { source: "WEB", ...input })).data;
+  }
+
+  /** Report an offer or its trader to Montra's moderation (POST /market/reports). */
+  async reportMarket(input: MarketReportInput): Promise<{ id: string; status: string }> {
+    return (await this.client.post("/market/reports", input)).data;
+  }
+
+  async getMyPartRequests(page = 1): Promise<Paged<PartRequestSummary>> {
+    return (await this.client.get("/market/requests", { params: { page } })).data;
+  }
+
+  async getMyPartRequest(id: string): Promise<PartRequestDetail> {
+    return (await this.client.get(`/market/requests/${encodeURIComponent(id)}`)).data;
+  }
+
+  /** Before the first offer only. */
+  async updatePartRequest(id: string, input: UpdatePartRequestInput): Promise<PartRequestDetail> {
+    return (await this.client.patch(`/market/requests/${encodeURIComponent(id)}`, input)).data;
+  }
+
+  /** Once per request (open, or expired in the last 7 days). */
+  async extendPartRequest(id: string): Promise<{ id: string; status: "OPEN"; expiresAt: string }> {
+    return (await this.client.post(`/market/requests/${encodeURIComponent(id)}/extend`)).data;
+  }
+
+  /** An ended request posted again as a new one. */
+  async repostPartRequest(id: string): Promise<{ id: string; reference: string; tradersNotified: number }> {
+    return (await this.client.post(`/market/requests/${encodeURIComponent(id)}/repost`)).data;
+  }
+
+  async closePartRequest(id: string, how: "close" | "cancel") {
+    return (await this.client.post(`/market/requests/${encodeURIComponent(id)}/${how}`)).data;
+  }
+
+  /** «هل اشتريت؟ ممّن؟ وبكم تقريبًا؟» (deal confirmation, COMPLETE-MARKET). */
+  async answerMarketDeal(requestId: string, input: { outcome: string; traderId?: string; amount?: number }) {
+    return (await this.client.post(`/market/requests/${encodeURIComponent(requestId)}/deal`, input)).data;
+  }
+
+  /** Store items and used listings matching my request (store link, no-response rescue). */
+  async getRequestAlternatives(requestId: string): Promise<import("@/lib/market/types").RequestAlternatives> {
+    return (await this.client.get(`/market/requests/${encodeURIComponent(requestId)}/alternatives`)).data;
+  }
+
+  async revealOfferContact(offerId: string): Promise<TraderContact> {
+    return (await this.client.post(`/market/offers/${encodeURIComponent(offerId)}/contact`)).data;
+  }
+
+  async rateOffer(offerId: string, rating: number, comment?: string) {
+    return (await this.client.post(`/market/offers/${encodeURIComponent(offerId)}/review`, { rating, comment })).data;
+  }
+
+  // ── Verified technicians & companies ──────────────────────────────────────
+
+  async getMyVerification(): Promise<MyVerification> {
+    return (await this.client.get("/verification/me")).data;
+  }
+
+  async uploadVerificationDoc(file: File): Promise<{ url: string }> {
+    const formData = new FormData();
+    formData.append("file", file);
+    return (await this.client.post("/upload/verification-doc", formData, { headers: { "Content-Type": undefined } })).data;
+  }
+
+  async submitVerification(input: {
+    type: ProType;
+    companyName?: string;
+    countryCode: string;
+    documents: Array<{ kind: string; url: string }>;
+    note?: string;
+  }) {
+    return (await this.client.post("/verification", input)).data;
   }
 }
 
@@ -960,3 +1225,37 @@ export interface CustomerWhatsAppStatus {
 }
 
 export const apiClient = new ApiClient();
+
+/** POST /market/reports body (customer side: OFFER or TRADER, anchored on an offer). */
+export interface MarketReportInput {
+  targetType: "OFFER" | "TRADER" | "REQUEST" | "CUSTOMER";
+  reason: "SPAM" | "MISLEADING" | "ABUSIVE" | "FRAUD" | "NO_RESPONSE" | "PROHIBITED" | "OTHER";
+  note?: string;
+  offerId?: string;
+  requestId?: string;
+  traderId?: string;
+}
+
+
+/** POST /shipping/estimate — an estimate only; the real fee is set per shipment after shipping. */
+export interface ShippingEstimate {
+  shipments: Array<{ index: number; itemIds: string[]; shippingClass: string | null; estimate: number; minCost: number | null; maxCost: number | null }>;
+  total: number;
+  currency: "EGP";
+  isEstimate: true;
+  label: { ar: string; en: string };
+}
+
+export interface CabinDeliveryState {
+  id: string;
+  status: string;
+  depositStatus: string;
+  customerConfirmedAt: string | null;
+  disputeOpenedAt: string | null;
+  disputeReason: string | null;
+  walletPaidAmount: number;
+  depositAmount: number;
+  transferDue: number;
+  disputeWindowDays: number;
+  releaseAt: string | null;
+}

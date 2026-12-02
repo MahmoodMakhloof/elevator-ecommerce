@@ -1,0 +1,6 @@
+{
+  "CFBundleDisplayName": "مونترا",
+  "NSCameraUsageDescription": "تحتاج مونترا إلى الكاميرا لتصوير القطعة التي تبحث عنها.",
+  "NSPhotoLibraryUsageDescription": "تحتاج مونترا إلى الوصول إلى صورك لإرفاق صور القطع بطلبك.",
+  "NSMicrophoneUsageDescription": "تحتاج مونترا إلى الميكروفون لتسجيل رسالة صوتية تصف القطعة."
+}

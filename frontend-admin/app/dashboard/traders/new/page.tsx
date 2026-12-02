@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
@@ -17,6 +17,9 @@ import { ButtonLoading } from "@/components/ui/loading";
 import { apiClient } from "@/lib/api/client";
 import { apiErrorText } from "@/lib/i18n";
 import { LoadingState, PageHeader, Section } from "@/components/admin";
+import { CategoryChips, CountryChips, CountrySelect, useCountries, useFlatCategories } from "@/components/market/pickers";
+import { TRADER_WARNING } from "@/lib/market";
+import { splitList } from "@/lib/partner-applications";
 import {
   PartnerPrefillNotice,
   markPartnerApplicationApproved,
@@ -25,9 +28,10 @@ import {
 
 const registerTraderSchema = z.object({
   name: z.string().min(2, "يجب ألا يقل الاسم عن حرفين"),
-  email: z.string().email("البريد الإلكتروني غير صالح"),
-  password: z.string().min(6, "يجب ألا تقل كلمة المرور عن 6 أحرف"),
-  phone: z.string().min(10, "يجب ألا يقل رقم الهاتف عن 10 أرقام"),
+  // Optional: the owner signs in to the business app with the phone (WhatsApp code).
+  email: z.union([z.literal(""), z.string().email("البريد الإلكتروني غير صالح")]).optional(),
+  password: z.union([z.literal(""), z.string().min(8, "يجب ألا تقل كلمة المرور عن 8 أحرف")]).optional(),
+  phone: z.string().min(8, "رقم الجوال غير صحيح"),
   companyName: z.string().min(2, "يجب ألا يقل اسم الشركة عن حرفين"),
   description: z.string().optional(),
   commercialRecord: z.string().optional(),
@@ -41,7 +45,7 @@ type RegisterTraderFormData = z.infer<typeof registerTraderSchema>;
 
 const HEADER = {
   title: "تاجر جديد",
-  description: "إنشاء حساب مورد يدخل به المالك إلى بوابة الموردين",
+  description: "إنشاء حساب مورد يدخل به المالك إلى تطبيق الأعمال برقم جواله (رمز واتساب) أو إلى بوابة الموردين بالبريد",
   backHref: "/dashboard/traders",
   backLabel: "التجار",
 };
@@ -67,6 +71,13 @@ function NewTraderForm() {
   const prefill = usePartnerPrefill();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const countries = useCountries();
+  const categories = useFlatCategories();
+  const [countryCode, setCountryCode] = useState(prefill.defaults.countryCode ?? "EG");
+  const [categoryIds, setCategoryIds] = useState<string[]>(() => splitList(prefill.defaults.categoryIds));
+  const [served, setServed] = useState<string[]>(() => splitList(prefill.defaults.servedCountries));
+  // The home country is never also an export country.
+  useEffect(() => setServed((s) => s.filter((c) => c !== countryCode)), [countryCode]);
   // Guards a second Enter press before the disabled state renders.
   const submittingRef = useRef(false);
 
@@ -85,10 +96,19 @@ function NewTraderForm() {
     setError(null);
     setLoading(true);
     try {
-      await apiClient.registerTrader(data);
+      const res = await apiClient.createTraderAdmin({
+        ...data,
+        email: data.email || undefined,
+        password: data.password || undefined,
+        countryCode,
+        interestCategoryIds: categoryIds,
+        servedCountries: served,
+        partnerApplicationId: prefill.applicationId ?? undefined,
+      });
       toast.success("تم إنشاء التاجر بنجاح");
+      for (const w of res.warnings ?? []) toast(TRADER_WARNING[w] ?? w, { icon: "⚠️", duration: 8000 });
       await markPartnerApplicationApproved(prefill.applicationId);
-      router.push("/dashboard/traders");
+      router.push(res.traderProfile ? `/dashboard/traders/${res.traderProfile.id}` : "/dashboard/traders");
     } catch (e) {
       const message = `تعذّر إنشاء التاجر: ${apiErrorText(e)}`;
       toast.error(message);
@@ -125,19 +145,20 @@ function NewTraderForm() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="email">البريد الإلكتروني *</Label>
+              <Label htmlFor="email">البريد الإلكتروني (اختياري)</Label>
               <Input id="email" type="email" dir="ltr" placeholder="you@example.com" {...register("email")} />
               {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="phone">رقم الهاتف *</Label>
-              <Input id="phone" type="tel" dir="ltr" placeholder="+201234567890" {...register("phone")} />
+              <Label htmlFor="phone">رقم الجوال (للدخول) *</Label>
+              <Input id="phone" type="tel" dir="ltr" placeholder="+966512345678" {...register("phone")} />
+              <p className="text-xs text-muted-foreground">رقم محلي لدولة التاجر أو رقم دولي يبدأ بـ +.</p>
               {errors.phone && <p className="text-sm text-destructive">{errors.phone.message}</p>}
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="password">كلمة المرور *</Label>
+              <Label htmlFor="password">كلمة المرور (اختياري، للدخول بالبريد)</Label>
               <Input
                 id="password"
                 type="password"
@@ -193,6 +214,26 @@ function NewTraderForm() {
             <div className="space-y-2">
               <Label htmlFor="governorate">المحافظة</Label>
               <Input id="governorate" type="text" placeholder="القاهرة" {...register("governorate")} />
+            </div>
+          </div>
+
+          <div className="space-y-4 rounded-md border p-4">
+            <p className="font-semibold">السوق المفتوح</p>
+            <div className="space-y-2">
+              <Label htmlFor="countryCode">دولة التاجر *</Label>
+              <CountrySelect id="countryCode" value={countryCode} onChange={setCountryCode} countries={countries} />
+              {countries.find((c) => c.code === countryCode)?.isEnabled === false && (
+                <p className="text-xs text-warning-text">{TRADER_WARNING.COUNTRY_DISABLED}</p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label>الأقسام التي يستقبل طلباتها</Label>
+              <CategoryChips value={categoryIds} onChange={setCategoryIds} categories={categories} />
+              {!categoryIds.length && <p className="text-xs text-warning-text">{TRADER_WARNING.NO_CATEGORIES}</p>}
+            </div>
+            <div className="space-y-2">
+              <Label>يصدّر أيضًا إلى (اختياري)</Label>
+              <CountryChips value={served} onChange={setServed} countries={countries} exclude={countryCode} />
             </div>
           </div>
 

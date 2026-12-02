@@ -1,0 +1,80 @@
+/**
+ * OWNER: foundation — feature agents must not edit (use mobile/CHANGE_REQUESTS.md).
+ * Root providers: safe area, i18n (keeps the splash up until the saved
+ * language is applied), session hydration, push registration + routing, toasts.
+ */
+
+import { useEffect } from 'react';
+import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import {
+  AppErrorBoundary,
+  configureApi,
+  I18nProvider,
+  installMobileMonitoring,
+  ToastHost,
+  useNotificationRouting,
+  usePushRegistration,
+  useSession,
+  useTheme,
+} from '@montra/core';
+import { catalogs } from '../i18n';
+import { resolveNotification } from '../src/lib/notificationRoutes';
+import { useTrackCurrentPath } from '../src/lib/auth';
+
+SplashScreen.preventAutoHideAsync().catch(() => undefined);
+configureApi({ clientName: 'customer-app' });
+// Crash/error reporting; a no-op unless EXPO_PUBLIC_SENTRY_DSN is set (docs/MONITORING.md).
+installMobileMonitoring({ app: 'customer' });
+
+export default function RootLayout() {
+  // Start reading the stored session while the language loads.
+  useEffect(() => {
+    void useSession.getState().hydrate();
+  }, []);
+
+  return (
+    <SafeAreaProvider>
+      <I18nProvider catalogs={catalogs}>
+        <AppErrorBoundary>
+          <AppShell />
+        </AppErrorBoundary>
+      </I18nProvider>
+    </SafeAreaProvider>
+  );
+}
+
+function AppShell() {
+  const theme = useTheme();
+  const status = useSession((s) => s.status);
+
+  useEffect(() => {
+    if (status !== 'loading') SplashScreen.hideAsync().catch(() => undefined);
+  }, [status]);
+
+  useNotificationRouting(resolveNotification);
+  usePushRegistration();
+  useTrackCurrentPath();
+
+  return (
+    <>
+      <StatusBar style={theme.dark ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: theme.colors.card },
+          headerTintColor: theme.colors.text,
+          headerTitleStyle: { fontWeight: '700' },
+          headerShadowVisible: false,
+          headerBackButtonDisplayMode: 'minimal',
+          contentStyle: { backgroundColor: theme.colors.background },
+        }}
+      >
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="(auth)" options={{ headerShown: false, presentation: 'modal' }} />
+      </Stack>
+      <ToastHost />
+    </>
+  );
+}

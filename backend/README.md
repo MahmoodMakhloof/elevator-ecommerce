@@ -169,6 +169,16 @@ POST /api/v1/auth/login
 - `POST /api/v1/orders` - Create order
 - `PATCH /api/v1/orders/:id/status` - Update order status
 
+### Trader lists (sub-orders, listings, returns)
+
+- `GET /api/v1/sub-orders/trader`, `GET /api/v1/supplier/listings`, `GET /api/v1/returns/trader` (Trader only)
+- Optional `status` (one value or a comma-separated list; listings also `lowStock=true` = stock ≤ 5) and `search`
+  (every word must match; max 100 chars, first 5 words used): sub-orders → order number, customer name/phone, item name;
+  listings → item name, Arabic name, brand, category; returns → return number, order number, customer name/phone, item name.
+- Without `page`: the plain array (web trader portal). With `page` (+ `limit`, default 20, max 100):
+  `{ items, total, page, limit, counts }` where `counts` = `{ [status]: n, all }` (listings also `lowStock`) for the
+  current search, ignoring the status filter (tab totals). Bad `page`/`limit`/`status`/`search`/`lowStock` → 400.
+
 ### Reviews
 
 - `POST /api/v1/reviews` - Create review

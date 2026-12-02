@@ -21,6 +21,8 @@ import {
   Truck,
   Calculator,
   LayoutDashboard,
+  Gavel,
+  ListChecks,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -88,6 +90,9 @@ export function Header() {
       label: ar ? "حاسبة سعر الأسانسير" : "Elevator price calculator",
       icon: Calculator,
     },
+    // BOM tool (free, guests too) and tenders (any signed-in customer creates one).
+    { href: "/projects/tool", label: ar ? "أداة قائمة المواد (مجانًا)" : "Free bill-of-materials tool", icon: ListChecks },
+    { href: "/tenders", label: ar ? "المناقصات" : "Tenders", icon: Gavel },
     {
       href: "/studio",
       label: ar ? "استوديو الكبائن" : "Cabin Studio",
@@ -101,7 +106,10 @@ export function Header() {
   ];
 
   const navLinks = [
+    { href: "/market", label: ar ? "اطلب قطعة" : "Request a part" },
     { href: "/items", label: t.nav.items },
+    { href: "/used", label: ar ? "سوق المستعمل" : "Used market" },
+    { href: "/technicians", label: ar ? "اطلب فني" : "Find a technician" },
     { href: "/studio", label: ar ? "استوديو الكبائن" : "Cabin Studio" },
     { href: "/guides", label: ar ? "دليل الصيانة" : "Maintenance guides" },
     { href: "/blog", label: t.nav.blog },
@@ -211,7 +219,7 @@ export function Header() {
         <div className="px-2 py-2">
           <p className="text-sm font-semibold">{user.name}</p>
           <p className="truncate text-xs text-muted-foreground" dir="ltr">
-            {user.email}
+            {user.email ?? user.loginPhone}
           </p>
         </div>
         <DropdownMenuSeparator />
@@ -219,16 +227,37 @@ export function Header() {
           <Link href="/orders">{t.nav.orders}</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link href="/quotes">{ar ? "طلبات عرض السعر" : "Quote requests"}</Link>
+          <Link href="/market/requests">{ar ? "طلبات القطع وعروضها" : "Part requests & offers"}</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href="/projects">{t.nav.projects}</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/notifications">{ar ? "الإشعارات" : "Notifications"}</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/tenders">{ar ? "مناقصاتي" : "My tenders"}</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/technicians/jobs">{ar ? "طلبات الفنيين" : "Technician requests"}</Link>
+        </DropdownMenuItem>
+        {(user.serviceProviderId || (user.proType && user.proVerifiedAt)) && (
+          <DropdownMenuItem asChild>
+            <Link href="/provider">{ar ? "لوحة مقدّم الخدمة" : "Provider dashboard"}</Link>
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem asChild>
+          <Link href="/used/mine">{ar ? "إعلاناتي في سوق المستعمل" : "My used-market ads"}</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href="/service-requests">{ar ? "طلبات الخدمة" : "Service requests"}</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href="/maintenance">{ar ? "عقود الصيانة" : "Maintenance contracts"}</Link>
+        </DropdownMenuItem>
+        {/* COMPLETE-SERVICES: contracts with technicians/companies («عقودي») */}
+        <DropdownMenuItem asChild>
+          <Link href="/technicians/contracts">{ar ? "عقودي مع الفنيين والشركات" : "My contracts with providers"}</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href="/wallet">{t.nav.wallet}</Link>

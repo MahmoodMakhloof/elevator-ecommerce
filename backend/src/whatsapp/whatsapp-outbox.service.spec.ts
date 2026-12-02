@@ -135,11 +135,13 @@ describe('WhatsAppOutboxService', () => {
       expect(provider.calls).toEqual([]);
     });
 
-    it('sends a reply with seen → typing → pause → text → stop typing, then marks it SENT', async () => {
-      prisma.whatsAppMessage.findFirst.mockResolvedValue(queued());
+    it('sends a reply with typing (on the last inbound message) → pause → text, then marks it SENT', async () => {
+      prisma.whatsAppMessage.findFirst
+        .mockResolvedValueOnce(queued())
+        .mockResolvedValueOnce({ waMessageId: 'wamid.IN' });
       expect(await service.tick(DAY)).toBe('sent');
-      expect(provider.calls.map((c) => c[0])).toEqual(['sendSeen', 'startTyping', 'sendText', 'stopTyping']);
-      expect(provider.calls[2]).toEqual(['sendText', '201000000001@c.us', 'أهلاً بيك']);
+      expect(provider.calls.map((c) => c[0])).toEqual(['startTyping', 'sendText', 'stopTyping']);
+      expect(provider.calls[1]).toEqual(['sendText', '201000000001@c.us', 'أهلاً بيك']);
       expect(service.sleep).toHaveBeenCalledWith(1500); // 9 chars → clamped to 1.5s, jitter 0
       expect(prisma.whatsAppMessage.update).toHaveBeenCalledWith({
         where: { id: 'm1' },
@@ -147,10 +149,21 @@ describe('WhatsAppOutboxService', () => {
       });
     });
 
-    it('does not mark a proactive notification as seen', async () => {
+    it('shows no typing for a proactive notification', async () => {
       prisma.whatsAppMessage.findFirst.mockResolvedValue(queued({ proactive: true, kind: 'NOTIFICATION' }));
       expect(await service.tick(DAY)).toBe('sent');
-      expect(provider.calls.map((c) => c[0])).not.toContain('sendSeen');
+      expect(provider.calls.map((c) => c[0])).not.toContain('startTyping');
+    });
+
+    it('parks free text Meta refuses outside the 24h window instead of retrying', async () => {
+      const { OutsideCustomerWindowError } = await import('./providers/whatsapp.provider');
+      provider.failSendText = new OutsideCustomerWindowError();
+      prisma.whatsAppMessage.findFirst.mockResolvedValue(queued({ proactive: true, kind: 'NOTIFICATION' }));
+      expect(await service.tick(DAY)).toBe('failed');
+      expect(prisma.whatsAppMessage.update).toHaveBeenCalledWith({
+        where: { id: 'm1' },
+        data: expect.objectContaining({ status: 'FAILED', attempts: 1 }),
+      });
     });
 
     it('keeps messages QUEUED while the session is not WORKING', async () => {

@@ -9,7 +9,7 @@ import {
   Req,
   Query,
 } from "@nestjs/common";
-import { ApiTags, ApiBearerAuth, ApiOperation } from "@nestjs/swagger";
+import { ApiTags, ApiBearerAuth, ApiOperation, ApiQuery } from "@nestjs/swagger";
 import { ReturnsService } from "./returns.service";
 import { CreateReturnDto } from "./dto/create-return.dto";
 import { UpdateReturnStatusDto } from "./dto/update-return-status.dto";
@@ -21,6 +21,8 @@ import { Roles } from "../common/decorators/roles.decorator";
 import { ReturnStatus } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { NotFoundException } from "@nestjs/common";
+import { parsePageQuery, parseSearchWords, parseStatusList } from "../common/pagination.util";
+import { TRADER_RETURN_STATUSES } from "./trader-returns-list.util";
 
 @ApiTags("returns")
 @Controller("returns")
@@ -53,10 +55,20 @@ export class ReturnsController {
   @Roles("TRADER")
   @ApiBearerAuth()
   @ApiOperation({ summary: "Get trader returns (TRADER)" })
+  @ApiQuery({ name: "status", required: false, description: "One ReturnStatus or a comma-separated list (REQUESTED,UNDER_REVIEW)" })
+  @ApiQuery({ name: "search", required: false, description: "Every word (max 5, 100 chars) must match the return number, order number, customer name/phone or an item name" })
+  @ApiQuery({ name: "page", required: false, description: "1-based; when given the response is { items, total, page, limit, counts } (counts per status + all, ignoring the status filter)" })
+  @ApiQuery({ name: "limit", required: false, description: "Page size (default 20, max 100); used with page" })
   async getTraderReturns(
     @Req() req: any,
-    @Query("status") status?: ReturnStatus
+    @Query("status") status?: string,
+    @Query("search") search?: string,
+    @Query("page") page?: string,
+    @Query("limit") limit?: string
   ) {
+    const paging = parsePageQuery(page, limit);
+    const statuses = parseStatusList(status, TRADER_RETURN_STATUSES);
+    const words = parseSearchWords(search);
     const trader = await this.prisma.traderProfile.findUnique({
       where: { userId: req.user?.id },
       select: { id: true },
@@ -66,7 +78,8 @@ export class ReturnsController {
       throw new NotFoundException("Trader profile not found");
     }
 
-    return this.returnsService.getTraderReturns(trader.id, { status });
+    // Without `page` the plain array is returned (the web trader portal reads it).
+    return this.returnsService.getTraderReturns(trader.id, { status: statuses, search: words }, paging);
   }
 
   @Get("admin")

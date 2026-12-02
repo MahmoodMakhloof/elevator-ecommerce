@@ -9,6 +9,7 @@ import { dashboard } from "./dashboard";
 import { errors } from "./errors";
 import { itemRequests } from "./itemRequests";
 import { listings } from "./listings";
+import { market } from "./market";
 import { nav } from "./nav";
 import { notifications } from "./notifications";
 import { orders } from "./orders";
@@ -33,6 +34,7 @@ export const en: Messages = {
   errors,
   itemRequests,
   listings,
+  market,
   nav,
   notifications,
   orders,

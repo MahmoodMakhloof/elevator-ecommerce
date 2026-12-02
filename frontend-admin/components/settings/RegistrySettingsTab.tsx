@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 import { apiClient } from "@/lib/api/client";
 import { isAxiosError } from "axios";
 import { toast } from "react-hot-toast";
@@ -25,6 +26,9 @@ export interface SettingDefinition {
   label: string;
   description: string | null;
   placeholder: string | null;
+  /** Inclusive bounds for type "number" (the backend enforces them on save). */
+  min?: number | null;
+  max?: number | null;
 }
 
 interface RegistrySettingsTabProps {
@@ -127,7 +131,21 @@ export function RegistrySettingsTab({
             >
               <Label htmlFor={definition.key}>{definition.label}</Label>
 
-              {definition.type === "textarea" ? (
+              {definition.type === "boolean" ? (
+                <div className="flex items-center gap-3">
+                  <Switch
+                    id={definition.key}
+                    checked={value === "1"}
+                    onCheckedChange={(checked) =>
+                      onChange(definition.key, checked ? "1" : "0")
+                    }
+                    aria-label={definition.label}
+                  />
+                  <span className="text-sm text-muted-foreground">
+                    {value === "1" ? "مفعّل" : "غير مفعّل"}
+                  </span>
+                </div>
+              ) : definition.type === "textarea" ? (
                 <Textarea
                   id={definition.key}
                   value={value}
@@ -190,6 +208,10 @@ export function RegistrySettingsTab({
                   id={definition.key}
                   value={value}
                   placeholder={definition.placeholder ?? ""}
+                  inputMode={definition.type === "number" ? "decimal" : undefined}
+                  aria-describedby={
+                    definition.description ? `${definition.key}-help` : undefined
+                  }
                   // Phones, emails and links are Latin-script even on an RTL
                   // page; forcing LTR keeps a leading + or https:// readable.
                   dir={definition.type === "text" ? undefined : "ltr"}
@@ -198,8 +220,16 @@ export function RegistrySettingsTab({
               )}
 
               {definition.description ? (
-                <p className="text-xs text-muted-foreground">
+                <p
+                  id={`${definition.key}-help`}
+                  className="text-xs text-muted-foreground"
+                >
                   {definition.description}
+                  {definition.type === "number" &&
+                  definition.min != null &&
+                  definition.max != null
+                    ? ` (من ${definition.min} إلى ${definition.max})`
+                    : ""}
                 </p>
               ) : null}
             </div>

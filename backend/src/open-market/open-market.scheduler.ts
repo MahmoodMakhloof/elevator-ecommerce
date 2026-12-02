@@ -1,0 +1,415 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { VISIBLE_REQUEST, notMutedTrader } from './open-market-admin.filters';
+import { Interval } from '@nestjs/schedule';
+import { PrismaService } from '../prisma/prisma.service';
+import { CronLockService } from '../common/cron-lock.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { WhatsAppProvider } from '../whatsapp/providers/whatsapp.provider';
+import { WHATSAPP_ENV, WhatsAppEnv } from '../whatsapp/whatsapp.env';
+import { PushService } from './push.service';
+import { GeoService } from '../geo/geo.service';
+import { placeLabel } from './open-market.service';
+import { t, whatsappLang } from '../i18n/i18n';
+import { requestHeadline, traderHeadline } from './market-text';
+import { readMarketSettings } from './market-settings';
+import { rescueDue } from './market-match';
+import { notificationI18n } from '../notifications/notification-i18n';
+import {
+  CUSTOMER_WHATSAPP_BATCH_MS,
+  REVIEW_REQUEST_DELAY_MS,
+  STALE_REQUEST_MS,
+  TRADER_REMINDER_MS,
+  WHATSAPP_FALLBACK_MS,
+  chatIdFor,
+  isQuietHours,
+} from './open-market.util';
+
+const PLACE = {
+  city: true,
+  region: { select: { nameAr: true, nameEn: true } },
+  country: { select: { nameAr: true, nameEn: true, timezone: true } },
+} as const;
+
+/** Approved utility templates (see backend/.env.example). */
+export const TEMPLATES = {
+  partRequest: 'montra_part_request',
+  offersReceived: 'montra_offers_received',
+  rateTrader: 'montra_rate_trader',
+} as const;
+
+const TICK_MS = 60_000;
+const BATCH = 50;
+
+/**
+ * Background work of the open market, once a minute:
+ *  1. WhatsApp fallback for traders who did not open a pushed request (or have no app);
+ *  2. one push reminder for traders who opened a request but did nothing;
+ *  3. batched WhatsApp "you got N offers" for customers without the app;
+ *  4. expiry of requests and offers, and "expired without offers — repost?" to the customer;
+ *  5. "rate the trader" a few days after a contact was revealed;
+ *  6. an admin alert for requests still without offers.
+ * Each step is idempotent (timestamps on the rows), so a crash only delays it.
+ */
+@Injectable()
+export class OpenMarketScheduler {
+  private readonly logger = new Logger(OpenMarketScheduler.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cronLock: CronLockService,
+    private readonly notifications: NotificationsService,
+    private readonly push: PushService,
+    private readonly whatsapp: WhatsAppProvider,
+    @Inject(WHATSAPP_ENV) private readonly env: WhatsAppEnv,
+    private readonly geo: GeoService,
+  ) {}
+
+  /**
+   * Countries where it is night now. Rows of those countries are left out of
+   * the WhatsApp queries: skipping them after a `take` let one night-time
+   * country fill every batch and starve the others until morning.
+   */
+  private async quietCountries(now: Date): Promise<string[]> {
+    const all = await this.geo.countries(true);
+    return all.filter((c) => isQuietHours(c.timezone, now)).map((c) => c.code);
+  }
+
+  @Interval('open-market', TICK_MS)
+  async tick(): Promise<void> {
+    await this.cronLock.withLock('open-market', 5 * 60_000, () => this.runOnce());
+  }
+
+  async runOnce(now = new Date()): Promise<void> {
+    const steps: Array<[string, () => Promise<unknown>]> = [
+      ['expire', () => this.expire(now)],
+      ['expiry-notice', () => this.expiryNotice(now)],
+      ['trader-whatsapp', () => this.traderWhatsAppFallback(now)],
+      ['trader-reminder', () => this.traderReminder(now)],
+      ['customer-whatsapp', () => this.customerWhatsApp(now)],
+      ['review-requests', () => this.reviewRequests(now)],
+      ['stale-alert', () => this.staleAlert(now)],
+    ];
+    for (const [name, step] of steps) {
+      try {
+        await step();
+      } catch (err) {
+        this.logger.error(`open-market ${name} failed: ${(err as Error).message}`);
+      }
+    }
+  }
+
+  private async template(
+    chatId: string | null,
+    name: string,
+    params: string[],
+    buttonParam: string | undefined,
+    locale: string | null | undefined,
+  ): Promise<boolean> {
+    if (!this.env.enabled || !chatId) return false;
+    try {
+      await this.whatsapp.sendTemplate(chatId, { name, params, buttonParam, lang: whatsappLang(locale) });
+      return true;
+    } catch (err) {
+      this.logger.warn(`WhatsApp template ${name} failed: ${(err as Error).message}`);
+      return false;
+    }
+  }
+
+  async expire(now: Date) {
+    await this.prisma.partRequest.updateMany({
+      where: { status: 'OPEN', expiresAt: { lte: now } },
+      data: { status: 'EXPIRED', closedAt: now },
+    });
+    const stale = await this.prisma.partOffer.findMany({
+      where: { status: 'ACTIVE', validUntil: { lte: now } },
+      select: { id: true, requestId: true },
+      take: 500,
+    });
+    if (!stale.length) return;
+    await this.prisma.partOffer.updateMany({
+      where: { id: { in: stale.map((o) => o.id) }, status: 'ACTIVE' },
+      data: { status: 'EXPIRED' },
+    });
+    // offersCount tracks active offers.
+    for (const requestId of new Set(stale.map((o) => o.requestId))) {
+      const active = await this.prisma.partOffer.count({ where: { requestId, status: 'ACTIVE' } });
+      const r = await this.prisma.partRequest.findUnique({ where: { id: requestId }, select: { offersNotified: true } });
+      await this.prisma.partRequest.update({
+        where: { id: requestId },
+        // Keep "announced" ≤ active, so the next new offer is announced again.
+        data: { offersCount: active, offersNotified: Math.min(r?.offersNotified ?? 0, active) },
+      });
+    }
+  }
+
+  /**
+   * A request that expired without a single offer: tell the customer (in-app +
+   * push) and offer a one-tap repost. No WhatsApp: there is no approved
+   * template for it yet (see docs/OPEN_MARKET.md).
+   */
+  async expiryNotice(now: Date) {
+    const due = await this.prisma.partRequest.findMany({
+      where: { status: 'EXPIRED', expiryNoticeAt: null, offers: { none: {} } },
+      take: BATCH,
+      orderBy: { expiresAt: 'asc' },
+      select: { id: true, reference: true, title: true, lineCount: true, userId: true, user: { select: { locale: true } } },
+    });
+    for (const r of due) {
+      const texts = (locale: string) => ({
+        title: t(locale, 'market.expired.title'),
+        body: t(locale, 'market.expired.body', { title: requestHeadline(r.title, r.lineCount, locale) }),
+      });
+      const inApp = texts(r.user?.locale ?? 'ar');
+      await this.notifications
+        .create({
+          userId: r.userId,
+          // No dedicated type (enum change avoided); `metadata.kind` tells them apart.
+          type: 'PART_OFFER_RECEIVED',
+          title: inApp.title,
+          message: inApp.body,
+          link: `/market/requests/${r.id}`,
+          metadata: { partRequestId: r.id, reference: r.reference, kind: 'REQUEST_EXPIRED', action: 'repost' },
+        })
+        .catch(() => undefined);
+      await this.push.sendToUsers([r.userId], (locale) => ({
+        ...texts(locale),
+        data: { screen: 'request', id: r.id, action: 'repost' },
+      }));
+      await this.prisma.partRequest.update({ where: { id: r.id }, data: { expiryNoticeAt: now } });
+    }
+  }
+
+  async traderWhatsAppFallback(now: Date) {
+    const quiet = await this.quietCountries(now);
+    const due = await this.prisma.partRequestDispatch.findMany({
+      where: {
+        seenAt: null,
+        whatsappAt: null,
+        declinedAt: null,
+        // Rows still queued for the dispatcher have not had their push yet.
+        notifyPending: false,
+        request: { status: 'OPEN', expiresAt: { gt: now }, ...VISIBLE_REQUEST },
+        trader: { ...notMutedTrader(now), ...(quiet.length ? { countryCode: { notIn: quiet } } : {}) },
+        // No app: right away. App: after the push had its chance.
+        OR: [{ pushSentAt: null }, { createdAt: { lte: new Date(now.getTime() - WHATSAPP_FALLBACK_MS) } }],
+      },
+      take: BATCH,
+      orderBy: { createdAt: 'asc' },
+      select: {
+        id: true,
+        request: { select: { id: true, title: true, lineCount: true, ...PLACE } },
+        trader: {
+          select: {
+            whatsappPhone: true,
+            phone: true,
+            countryRef: { select: { timezone: true } },
+            user: { select: { loginPhone: true, phone: true, locale: true } },
+          },
+        },
+      },
+    });
+    for (const d of due) {
+      const tr = d.trader;
+      // Night where the trader is: leave it for the morning (not stamped, retried next tick).
+      if (isQuietHours(tr.countryRef?.timezone, now)) continue;
+      const locale = tr.user?.locale ?? 'ar';
+      await this.template(
+        chatIdFor(tr.whatsappPhone, tr.user?.loginPhone, tr.phone, tr.user?.phone),
+        TEMPLATES.partRequest,
+        [traderHeadline(d.request.title, d.request.lineCount, locale), placeLabel(d.request, locale)],
+        d.request.id,
+        locale,
+      );
+      // Stamped even when there is no number: one attempt per dispatch.
+      await this.prisma.partRequestDispatch.update({ where: { id: d.id }, data: { whatsappAt: now } });
+    }
+  }
+
+  async traderReminder(now: Date) {
+    const due = await this.prisma.partRequestDispatch.findMany({
+      where: {
+        seenAt: { lte: new Date(now.getTime() - TRADER_REMINDER_MS) },
+        remindedAt: null,
+        declinedAt: null,
+        request: { status: 'OPEN', expiresAt: { gt: now }, ...VISIBLE_REQUEST },
+        trader: notMutedTrader(now),
+      },
+      take: BATCH,
+      select: {
+        id: true,
+        traderId: true,
+        trader: { select: { userId: true } },
+        request: { select: { id: true, title: true, lineCount: true, offers: { select: { traderId: true } } } },
+      },
+    });
+    for (const d of due) {
+      const offered = d.request.offers.some((o) => o.traderId === d.traderId);
+      if (!offered) {
+        await this.push.sendToUsers([d.trader.userId], (locale) => ({
+          title: t(locale, 'market.traderReminder.title'),
+          body: traderHeadline(d.request.title, d.request.lineCount, locale),
+          data: { screen: 'trader-request', id: d.request.id },
+        }));
+      }
+      await this.prisma.partRequestDispatch.update({ where: { id: d.id }, data: { remindedAt: now } });
+    }
+  }
+
+  /** Customers who were not reached by push hear about new offers on WhatsApp, batched. */
+  async customerWhatsApp(now: Date) {
+    const quiet = await this.quietCountries(now);
+    const candidates = await this.prisma.partRequest.findMany({
+      where: {
+        status: 'OPEN',
+        // Only requests with offers not yet announced. Filtering this in code
+        // after the `take` let already-announced requests (re-eligible every
+        // 30 minutes) fill the batch and starve the ones with new offers.
+        offersCount: { gt: this.prisma.partRequest.fields.offersNotified },
+        ...(quiet.length ? { countryCode: { notIn: quiet } } : {}),
+        OR: [{ lastCustomerNoticeAt: null }, { lastCustomerNoticeAt: { lte: new Date(now.getTime() - CUSTOMER_WHATSAPP_BATCH_MS) } }],
+      },
+      take: BATCH * 4,
+      orderBy: { updatedAt: 'asc' },
+      select: {
+        id: true,
+        title: true,
+        lineCount: true,
+        offersCount: true,
+        offersNotified: true,
+        country: { select: { timezone: true } },
+        user: { select: { loginPhone: true, phone: true, locale: true } },
+      },
+    });
+    let sent = 0;
+    for (const r of candidates) {
+      if (sent >= BATCH) break;
+      if (r.offersCount <= r.offersNotified) continue;
+      if (isQuietHours(r.country.timezone, now)) continue;
+      sent++;
+      await this.template(
+        chatIdFor(r.user.loginPhone, r.user.phone),
+        TEMPLATES.offersReceived,
+        [String(r.offersCount), requestHeadline(r.title, r.lineCount, r.user.locale ?? 'ar')],
+        r.id,
+        r.user.locale,
+      );
+      await this.prisma.partRequest.update({
+        where: { id: r.id },
+        data: { offersNotified: r.offersCount, lastCustomerNoticeAt: now },
+      });
+    }
+  }
+
+  async reviewRequests(now: Date) {
+    const quiet = await this.quietCountries(now);
+    const due = await this.prisma.partOfferContactReveal.findMany({
+      where: {
+        reviewRequestedAt: null,
+        createdAt: { lte: new Date(now.getTime() - REVIEW_REQUEST_DELAY_MS) },
+        ...(quiet.length ? { offer: { request: { countryCode: { notIn: quiet } } } } : {}),
+      },
+      orderBy: { createdAt: 'asc' },
+      take: BATCH,
+      select: {
+        id: true,
+        userId: true,
+        offerId: true,
+        user: { select: { loginPhone: true, phone: true, locale: true } },
+        offer: {
+          select: {
+            requestId: true,
+            reviews: { select: { userId: true } },
+            trader: { select: { companyName: true } },
+            request: { select: { country: { select: { timezone: true } } } },
+          },
+        },
+      },
+    });
+    for (const r of due) {
+      const alreadyRated = r.offer.reviews.some((v) => v.userId === r.userId);
+      // A "rate the trader" message is never urgent: wait for daytime.
+      if (!alreadyRated && isQuietHours(r.offer.request.country.timezone, now)) continue;
+      if (!alreadyRated) {
+        const name = r.offer.trader.companyName;
+        const pushed = await this.push.sendToUsers([r.userId], (locale) => ({
+          title: t(locale, 'market.rate.title', { name }),
+          body: t(locale, 'market.rate.body'),
+          data: { screen: 'rate-offer', id: r.offerId, requestId: r.offer.requestId },
+        }));
+        if (!pushed.has(r.userId)) {
+          await this.template(chatIdFor(r.user.loginPhone, r.user.phone), TEMPLATES.rateTrader, [name], r.offerId, r.user.locale);
+        }
+      }
+      await this.prisma.partOfferContactReveal.update({ where: { id: r.id }, data: { reviewRequestedAt: now } });
+    }
+  }
+
+  /**
+   * No-response rescue: an open request still without offers after
+   * `market.rescueHours` (default 6) awake hours in its country
+   * (market-match.rescueDue) → an admin alert whose link opens the invite
+   * dialog («دعوة تجار» in one click), and the customer is told to look at the
+   * alternatives on the request page (store items, used listings). Once per
+   * request (staleAlertedAt / rescueAt).
+   */
+  async staleAlert(now: Date) {
+    const settings = await readMarketSettings(this.prisma);
+    const quiet = await this.quietCountries(now);
+    const candidates = await this.prisma.partRequest.findMany({
+      where: {
+        status: 'OPEN',
+        offersCount: 0,
+        staleAlertedAt: null,
+        hiddenAt: null,
+        expiresAt: { gt: now },
+        // The customer notice is a push: night-time countries wait for the morning.
+        ...(quiet.length ? { countryCode: { notIn: quiet } } : {}),
+        createdAt: { lte: new Date(now.getTime() - Math.max(STALE_REQUEST_MS, settings.rescueHours * 3_600_000)) },
+      },
+      orderBy: { createdAt: 'asc' },
+      take: BATCH,
+      select: {
+        id: true,
+        userId: true,
+        reference: true,
+        title: true,
+        lineCount: true,
+        status: true,
+        offersCount: true,
+        hiddenAt: true,
+        expiresAt: true,
+        createdAt: true,
+        staleAlertedAt: true,
+        country: { select: { timezone: true } },
+        _count: { select: { dispatches: true } },
+      },
+    });
+    for (const r of candidates) {
+      if (!rescueDue(r, r.country.timezone, settings.rescueHours, now)) continue;
+      await this.notifications
+        .create({
+          type: 'SYSTEM_ALERT',
+          title: t('ar', 'market.stale.title'),
+          message: t('ar', 'market.stale.body', { reference: r.reference, title: requestHeadline(r.title, r.lineCount, 'ar'), count: r._count.dispatches }),
+          // ?invite=1 opens the invite dialog on the admin request page.
+          link: `/dashboard/part-requests/${r.id}?invite=1`,
+          metadata: { partRequestId: r.id, kind: 'MARKET_RESCUE', action: 'invite' },
+        })
+        .catch(() => undefined);
+      // The customer: «لم تصل عروض بعد — شوف البدائل» (in-app, mirrored as a push to the request screen).
+      const params = { title: requestHeadline(r.title, r.lineCount, 'ar') };
+      await this.notifications
+        .create({
+          userId: r.userId,
+          // SYSTEM_ALERT is mirrored as a push (PART_OFFER_RECEIVED is self-pushed); metadata.partRequestId → "request".
+          type: 'SYSTEM_ALERT',
+          title: t('ar', 'market.rescue.title'),
+          message: t('ar', 'market.rescue.body', params),
+          link: `/market/requests/${r.id}#alternatives`,
+          metadata: { partRequestId: r.id, reference: r.reference, kind: 'REQUEST_RESCUE', ...notificationI18n('market.rescue.title', 'market.rescue.body', params) } as any,
+        })
+        .catch(() => undefined);
+      await this.prisma.partRequest.update({ where: { id: r.id }, data: { staleAlertedAt: now, rescueAt: now } });
+    }
+  }
+}

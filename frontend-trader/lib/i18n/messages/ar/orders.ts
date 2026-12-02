@@ -152,6 +152,7 @@ export const orders = {
   item: "الصنف",
   quantity: "الكمية",
   yourUnitPrice: "سعرك للوحدة",
+  agreedPrice: "السعر المتفق عليه وقت الطلب",
   lineTotal: "الإجمالي",
 
   moneySection: "الفلوس",

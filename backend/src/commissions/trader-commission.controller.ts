@@ -1,6 +1,8 @@
 import {
   Controller,
   Get,
+  Post,
+  Body,
   Param,
   Query,
   Res,
@@ -20,6 +22,8 @@ import { CommissionInvoiceService } from './commission-invoice.service';
 import { TraderLedgerService } from './trader-ledger.service';
 import { CommissionInvoiceStatus } from '@prisma/client';
 import { clampQueryInt } from './query-limit.util';
+import { CommissionPaymentsService } from './commission-payments.service';
+import { SubmitCommissionTransferDto } from './dto/commission-payment.dto';
 
 @Controller('trader/commissions')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -28,8 +32,37 @@ export class TraderCommissionController {
   constructor(
     private prisma: PrismaService,
     private commissionInvoiceService: CommissionInvoiceService,
-    private traderLedgerService: TraderLedgerService
+    private traderLedgerService: TraderLedgerService,
+    private payments: CommissionPaymentsService
   ) {}
+
+  // ── «سدّد المستحقات» (docs/STORE.md "Trader dues") ──
+
+  @Get('invoices/:id/pay-options')
+  async payOptions(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string) {
+    return this.payments.payOptions(await this.getTraderIdFromUser(user.id), id);
+  }
+
+  /** Bank-transfer receipt for one invoice; finance confirms it in admin. */
+  @Post('invoices/:id/pay')
+  async payByTransfer(
+    @CurrentUser() user: any,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SubmitCommissionTransferDto
+  ) {
+    return this.payments.submitTransfer(await this.getTraderIdFromUser(user.id), user.id, id, dto);
+  }
+
+  /** Close one invoice against money the platform holds for this trader. */
+  @Post('invoices/:id/pay-from-held')
+  async payFromHeld(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string) {
+    return this.payments.payFromHeld(await this.getTraderIdFromUser(user.id), user.id, id);
+  }
+
+  @Get('payments')
+  async myPayments(@CurrentUser() user: any) {
+    return this.payments.listForTrader(await this.getTraderIdFromUser(user.id));
+  }
 
   /**
    * Helper method to get trader ID from user

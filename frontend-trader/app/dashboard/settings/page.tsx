@@ -23,6 +23,8 @@ import {
 import { useLoad, type LoadState } from "@/components/dashboard/use-load";
 import { ErrorState, LoadingState, PageHeader, Section, SegmentedControl } from "@/components/portal";
 import { WhatsAppNotificationsCard } from "@/components/settings/WhatsAppNotificationsCard";
+import { MobilePhoneCard } from "@/components/settings/MobilePhoneCard";
+import { DeleteAccountCard } from "@/components/settings/DeleteAccountCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -907,8 +909,9 @@ export default function SettingsPage() {
         <TabsContent value="account">
           <ProfileGate profile={profile}>{(data) => <AccountForm profile={data} />}</ProfileGate>
         </TabsContent>
-        <TabsContent value="security">
+        <TabsContent value="security" className="space-y-6">
           <PasswordForm />
+          <DeleteAccountCard />
         </TabsContent>
         <TabsContent value="preferences">
           <Preferences />
@@ -917,6 +920,7 @@ export default function SettingsPage() {
         {/* Notifications Tab — WhatsApp link for suppliers and cabin factories alike */}
         {showNotifications && (
           <TabsContent value="notifications" className="space-y-6">
+            <MobilePhoneCard />
             <WhatsAppNotificationsCard />
           </TabsContent>
         )}

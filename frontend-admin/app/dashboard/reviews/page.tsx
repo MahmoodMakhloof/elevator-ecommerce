@@ -13,7 +13,9 @@ import { formatNumber } from "@/lib/format/format";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
+import { MarketReviewsPanel } from "@/components/market/market-reviews";
 import {
+  FilterTabs,
   DateText,
   EmptyState,
   ErrorState,
@@ -47,7 +49,7 @@ function Stars({ rating }: { rating: number }) {
  * Order reviews moderation. Hiding a review removes its comment and rating
  * from the public "تقييمات عملاء مونترا" block and the site rating.
  */
-export default function ReviewsPage() {
+function OrderReviewsPanel() {
   const [page, setPage] = useState(1);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -179,6 +181,24 @@ export default function ReviewsPage() {
           />
         </>
       )}
+    </div>
+  );
+}
+
+/** Store order reviews and open-market trader reviews, one tab each. */
+export default function ReviewsPage() {
+  const [tab, setTab] = useState<"ORDERS" | "MARKET">("ORDERS");
+  return (
+    <div className="space-y-4">
+      <FilterTabs
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: "ORDERS", label: "طلبات المتجر" },
+          { value: "MARKET", label: "السوق المفتوح (تقييم التجار)" },
+        ]}
+      />
+      {tab === "ORDERS" ? <OrderReviewsPanel /> : <MarketReviewsPanel />}
     </div>
   );
 }

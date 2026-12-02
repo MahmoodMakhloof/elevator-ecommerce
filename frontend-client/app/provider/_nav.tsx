@@ -1,0 +1,46 @@
+"use client";
+
+/**
+ * OWNER: agent "PROVIDERS". Navigation of the provider web dashboard
+ * (/provider/*): jobs inbox, profile, subscription, reviews, tenders (built by
+ * TENDERS at /provider/tenders) and the used market (/used). Rendered by
+ * app/provider/layout.tsx so every /provider page, tenders included, shows it.
+ */
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useMarket } from "@/components/market/shared";
+
+const LINKS: Array<{ href: string; ar: string; en: string; exact?: boolean }> = [
+  { href: "/provider", ar: "الطلبات", en: "Jobs", exact: true },
+  { href: "/provider/profile", ar: "ملفي", en: "My profile" },
+  { href: "/provider/reviews", ar: "التقييمات", en: "Reviews" },
+  { href: "/provider/contracts", ar: "عقود الصيانة", en: "Contracts" },
+  { href: "/provider/subscription", ar: "الاشتراك", en: "Subscription" },
+  { href: "/provider/tenders", ar: "المناقصات", en: "Tenders" },
+  { href: "/used", ar: "سوق المستعمل", en: "Used market" },
+];
+
+export function ProviderNav() {
+  const { L } = useMarket();
+  const path = usePathname() ?? "";
+  return (
+    <nav aria-label={L("لوحة مقدّم الخدمة", "Provider dashboard")} className="border-b bg-card">
+      <div className="mx-auto flex max-w-4xl gap-1 overflow-x-auto px-4 py-2">
+        {LINKS.map((l) => {
+          const active = l.exact ? path === l.href || path.startsWith("/provider/jobs") : path.startsWith(l.href);
+          return (
+            <Link
+              key={l.href}
+              href={l.href}
+              aria-current={active ? "page" : undefined}
+              className={`whitespace-nowrap rounded-md px-3 py-1.5 text-sm ${active ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+            >
+              {L(l.ar, l.en)}
+            </Link>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}

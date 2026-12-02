@@ -14,7 +14,8 @@ import {
 import { ApiTags, ApiOperation, ApiBearerAuth } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
 import { OrdersService } from "./orders.service";
-import { CreateOrderDto } from "./dto/create-order.dto";
+import { CreateOrderDto, PayFromWalletDto } from "./dto/create-order.dto";
+import { clientIdempotencyKey } from "./order-wallet";
 import { UpdateOrderStatusDto } from "./dto/update-order-status.dto";
 import { SettleOrderDepositDto } from "./dto/settle-order-deposit.dto";
 import { SubmitPaymentReceiptDto } from "./dto/submit-payment-receipt.dto";
@@ -68,6 +69,26 @@ export class OrdersController {
     return this.ordersService.findAll(user.id, user.role);
   }
 
+  /** Admin: displayed (priced supplier) vs actual (assigned) margin per order. */
+  @Get("admin/margin-report")
+  @Roles("ADMIN", "FINANCE")
+  @ApiOperation({ summary: "Displayed vs actual margin per order (admin)" })
+  marginReport(
+    @Query("from") from?: string,
+    @Query("to") to?: string,
+    @Query("take") take?: string,
+    @Query("onlyChanged") onlyChanged?: string,
+    @Query("onlyNegative") onlyNegative?: string,
+  ) {
+    return this.ordersService.marginReport({
+      from,
+      to,
+      take: take ? parseInt(take, 10) || undefined : undefined,
+      onlyChanged: onlyChanged === "true",
+      onlyNegative: onlyNegative === "true",
+    });
+  }
+
   @Get("pending-deposit")
   @ApiOperation({ summary: "Orders held awaiting a large-order deposit (admin only)" })
   async findPendingDeposit(@CurrentUser() user: any) {
@@ -116,6 +137,22 @@ export class OrdersController {
       dto.receiptUrl,
       dto.reference
     );
+  }
+
+  /** Pay (the rest of) a held order from the wallet balance (docs/STORE.md "Wallet"). */
+  @Post(":id/pay-from-wallet")
+  @ApiOperation({ summary: "Pay a held order (fully or partly) from the wallet" })
+  payFromWallet(
+    @Param("id") id: string,
+    @Body() dto: PayFromWalletDto,
+    @CurrentUser() user: any,
+    @Headers("idempotency-key") idemHeader?: string,
+  ) {
+    const key = clientIdempotencyKey(dto?.idempotencyKey, idemHeader);
+    if (key === null) {
+      throw new BadRequestException({ statusCode: 400, code: "INVALID_IDEMPOTENCY_KEY", message: "Invalid idempotency key" });
+    }
+    return this.ordersService.payOrderFromWallet(user.id, id, dto?.amount, key);
   }
 
   @Get(":id/timeline")

@@ -800,6 +800,28 @@ class ApiClient {
     return (await this.client.get(`/trader/commissions/invoices/${id}`)).data;
   }
 
+  /** «سدّد المستحقات»: amount, held money, pending payment for one invoice. */
+  async getDuesPayOptions(id: string): Promise<DuesPayOptions> {
+    return (await this.client.get(`/trader/commissions/invoices/${id}/pay-options`)).data;
+  }
+
+  /** Private receipt upload (served to the owner and finance only). */
+  async uploadReceipt(file: File): Promise<{ url: string }> {
+    const formData = new FormData();
+    formData.append("file", file);
+    return (await this.client.post("/upload/receipt", formData, { headers: { "Content-Type": undefined } })).data;
+  }
+
+  /** Transfer receipt for one invoice; finance confirms it in admin. */
+  async payDuesByTransfer(id: string, input: { receiptUrl: string; reference?: string }) {
+    return (await this.client.post(`/trader/commissions/invoices/${id}/pay`, input)).data;
+  }
+
+  /** Close one invoice against money the platform holds for this account. */
+  async payDuesFromHeld(id: string) {
+    return (await this.client.post(`/trader/commissions/invoices/${id}/pay-from-held`)).data;
+  }
+
   async downloadMyCommissionInvoicePdf(id: string): Promise<Blob> {
     return (await this.client.get(`/trader/commissions/invoices/${id}/pdf`, { responseType: "blob" })).data;
   }
@@ -893,6 +915,172 @@ class ApiClient {
   async updateCabinOrderStatus(id: string, status: CabinOrderStatus, cancellationReason?: string): Promise<CabinOrder> {
     return (await this.client.patch(`/cabin/manufacturer/orders/${id}/status`, { status, cancellationReason })).data;
   }
+
+  // ── Open market (part requests answered with offers) ──────────────────────
+
+  async getMarketInbox(tab: "new" | "offered" | "closed" | "history", page = 1) {
+    return (await this.client.get("/trader/market/requests", { params: { tab, page } })).data;
+  }
+
+  async getMarketStats(): Promise<import("@/lib/market").MarketStats> {
+    return (await this.client.get("/trader/market/stats")).data;
+  }
+
+  /** Profit switch: phase, usage meter (shown when phase ≠ OPEN), subscription price and history. */
+  async getMarketPlan(): Promise<import("@/lib/market").TraderMarketPlan> {
+    return (await this.client.get("/trader/market/plan")).data;
+  }
+
+  async subscribeMarket(months: number, method: "WALLET" | "BANK_TRANSFER") {
+    return (await this.client.post("/trader/market/subscription", { months, method })).data;
+  }
+
+  async submitMarketReceipt(subscriptionId: string, proofImageUrl: string) {
+    return (await this.client.post(`/trader/market/subscription/${encodeURIComponent(subscriptionId)}/receipt`, { proofImageUrl })).data;
+  }
+
+  async cancelMarketSubscription(subscriptionId: string) {
+    return (await this.client.post(`/trader/market/subscription/${encodeURIComponent(subscriptionId)}/cancel`)).data;
+  }
+
+  async getMarketRequest(id: string) {
+    return (await this.client.get(`/trader/market/requests/${encodeURIComponent(id)}`)).data;
+  }
+
+  async submitMarketOffer(
+    id: string,
+    data: {
+      /** @deprecated Legacy several prices per part: no longer sent (a single-part request is one line). */
+      options?: Array<{ label?: string; price: number }>;
+      /** Per-line prices for any subset of lines (a single-part request is one line). */
+      lines?: Array<{ line: number; unitPrice: number; alternative?: boolean; note?: string; leadTimeDays?: number }>;
+      /** Defaults to the sum of priced lines; may be lower, never higher. */
+      total?: number;
+      attachments?: string[];
+      isAgent?: boolean;
+      origin?: string;
+      warrantyMonths?: number;
+      deliveryDays?: number;
+      note?: string;
+      validUntil?: string;
+    },
+  ) {
+    return (await this.client.put(`/trader/market/requests/${encodeURIComponent(id)}/offer`, data)).data;
+  }
+
+  /** A private file for an offer (Excel/CSV/PDF/Word/images, 10 MB). */
+  async uploadMarketFile(file: File): Promise<import("@/lib/market").MarketFileRef> {
+    const formData = new FormData();
+    formData.append("file", file, file.name);
+    return (await this.client.post("/market/files", formData, { headers: { "Content-Type": undefined } })).data;
+  }
+
+  /** Opens a private market file through a 5-minute plain link (the browser cannot send the token). */
+  async openMarketFile(url: string): Promise<void> {
+    const name = url.slice(url.lastIndexOf("/") + 1);
+    const w = typeof window !== "undefined" ? window.open("", "_blank") : null;
+    if (w) w.opener = null;
+    let link: { path: string };
+    try {
+      link = (await this.client.post(`/market/files/${encodeURIComponent(name)}/link`)).data;
+    } catch (err) {
+      w?.close();
+      throw err;
+    }
+    const base = String(this.client.defaults.baseURL ?? "").replace(/\/+$/, "");
+    if (w) w.location.href = `${base}${link.path}`;
+    else window.location.assign(`${base}${link.path}`);
+  }
+
+  async withdrawMarketOffer(id: string) {
+    return (await this.client.delete(`/trader/market/requests/${encodeURIComponent(id)}/offer`)).data;
+  }
+
+  /** Report a request sent to me, or its customer (POST /market/reports). */
+  async reportMarket(input: MarketReportInput): Promise<{ id: string; status: string }> {
+    return (await this.client.post("/market/reports", input)).data;
+  }
+
+  async declineMarketRequest(id: string) {
+    return (await this.client.post(`/trader/market/requests/${encodeURIComponent(id)}/decline`)).data;
+  }
+
+  async getMarketCategories(): Promise<Array<{ id: string; name: string; nameAr: string | null; parentId: string | null }>> {
+    return (await this.client.get("/trader/market/categories")).data;
+  }
+
+  async setMarketCategories(categoryIds: string[]) {
+    return (await this.client.put("/trader/market/categories", { categoryIds })).data;
+  }
+
+  async getMarketCountries(): Promise<{ home: string | null; exportsTo: string[] }> {
+    return (await this.client.get("/trader/market/countries")).data;
+  }
+
+  async setMarketCountries(countryCodes: string[]) {
+    return (await this.client.put("/trader/market/countries", { countryCodes })).data;
+  }
+
+  async requestPhoneOtp(phone: string, countryCode: string) {
+    return (await this.client.post("/auth/otp/request", { phone, countryCode })).data as { sent: true; resendInSeconds: number };
+  }
+
+  // ── Account deletion (self-service; backend: auth.controller me/deletion) ──
+
+  async getAccountDeletionPreview() {
+    return (await this.client.get("/auth/me/deletion")).data as {
+      canDelete: boolean;
+      confirmWith: "otp" | "password";
+      phone: string | null;
+      issues: Array<{ code: string; severity: "BLOCK" | "WARN"; count: number; message: string }>;
+    };
+  }
+
+  async sendAccountDeletionCode(channel?: "whatsapp" | "sms") {
+    return (await this.client.post("/auth/me/deletion/code", channel ? { channel } : {})).data as {
+      sent: true;
+      resendInSeconds: number;
+      channel?: "whatsapp" | "sms";
+      smsAvailable?: boolean;
+    };
+  }
+
+  /** Phone accounts confirm with `code`, email-only accounts with `password`. Clears the session cookie. */
+  async deleteMyAccount(input: { code?: string; password?: string }) {
+    return (await this.client.post("/auth/me/delete", input)).data as { deleted: true };
+  }
+
+  async linkLoginPhone(phone: string, countryCode: string, code: string) {
+    return (await this.client.post("/auth/otp/link", { phone, countryCode, code })).data as { linked: true; phone: string };
+  }
+
+  async getGeoCountries(all = true): Promise<Array<{ code: string; nameAr: string; nameEn: string; dialCode: string; currency: string; currencyDecimals: number; isEnabled: boolean }>> {
+    return (await this.client.get("/geo/countries", { params: all ? { all: "true" } : {} })).data;
+  }
 }
 
 export const apiClient = new ApiClient();
+
+/** POST /market/reports body (trader side: REQUEST or CUSTOMER, anchored on a request). */
+export interface MarketReportInput {
+  targetType: "OFFER" | "TRADER" | "REQUEST" | "CUSTOMER";
+  reason: "SPAM" | "MISLEADING" | "ABUSIVE" | "FRAUD" | "NO_RESPONSE" | "PROHIBITED" | "OTHER";
+  note?: string;
+  offerId?: string;
+  requestId?: string;
+  traderId?: string;
+}
+
+
+/** GET /trader/commissions/invoices/:id/pay-options */
+export interface DuesPayOptions {
+  invoiceId: string;
+  invoiceNumber: string;
+  status: string;
+  amount: number;
+  payable: boolean;
+  heldForYou: number;
+  canPayFromHeld: boolean;
+  pendingPayment: { id: string; status: string; amount: number; createdAt: string } | null;
+  lastRejection: { reason: string | null; at: string | null } | null;
+}

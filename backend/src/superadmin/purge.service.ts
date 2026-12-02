@@ -239,11 +239,11 @@ export class PurgeService {
         },
         orderBy: { createdAt: 'desc' },
         take: limit,
-        select: { id: true, email: true, name: true, role: true, isActive: true },
+        select: { id: true, email: true, loginPhone: true, name: true, role: true, isActive: true },
       });
       return users.map((u) => ({
         id: u.id,
-        label: u.email,
+        label: u.email ?? u.loginPhone ?? u.id,
         detail: u.name,
         tag: u.role,
         inactive: !u.isActive,

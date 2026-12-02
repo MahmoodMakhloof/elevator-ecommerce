@@ -7,7 +7,7 @@ import { WhatsAppAdminService } from './whatsapp-admin.service';
 import { WhatsAppNotifierService } from './whatsapp-notifier.service';
 import { WhatsAppOrderNotifierService } from './whatsapp-order-notifier.service';
 import { WhatsAppProvider } from './providers/whatsapp.provider';
-import { WahaProvider } from './providers/waha.provider';
+import { MetaCloudProvider } from './providers/meta-cloud.provider';
 import { LlmService } from '../chat/llm/llm.service';
 
 /** The module must build and stay dormant with none of its env vars set. */
@@ -16,8 +16,8 @@ describe('WhatsAppModule (dormant boot)', () => {
   beforeAll(() => {
     for (const k of [
       'WHATSAPP_ENABLED',
-      'WAHA_URL',
-      'WAHA_API_KEY',
+      'META_WA_ACCESS_TOKEN',
+      'META_WA_PHONE_NUMBER_ID',
       'WHATSAPP_WEBHOOK_SECRET',
       'WHATSAPP_WEBHOOK_URL',
       'FRONTEND_CLIENT_URL',
@@ -30,7 +30,7 @@ describe('WhatsAppModule (dormant boot)', () => {
     process.env = saved;
   });
 
-  it('resolves every provider and never touches the database or WAHA', async () => {
+  it('resolves every provider and never touches the database or Meta', async () => {
     const prisma = new Proxy(
       {},
       {
@@ -52,7 +52,7 @@ describe('WhatsAppModule (dormant boot)', () => {
       .compile();
     await moduleRef.init();
 
-    expect(moduleRef.get(WhatsAppProvider)).toBeInstanceOf(WahaProvider);
+    expect(moduleRef.get(WhatsAppProvider)).toBeInstanceOf(MetaCloudProvider);
     expect(moduleRef.get(WhatsAppAdminService)).toBeDefined();
     expect(moduleRef.get(WhatsAppNotifierService)).toBeDefined();
     const outbox = moduleRef.get(WhatsAppOutboxService);

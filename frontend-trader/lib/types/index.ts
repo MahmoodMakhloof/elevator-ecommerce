@@ -5,6 +5,8 @@ export interface User {
   id: string;
   email: string;
   name: string;
+  /** E.164 mobile verified by a WhatsApp code: the sign-in number for the mobile app. */
+  loginPhone?: string | null;
   phone?: string;
   role: UserRole;
   createdAt?: string;
@@ -565,6 +567,8 @@ export interface TraderSubOrderItem {
     unitSupplierPrice: MoneyValue | null;
     /** Same value as unitSupplierPrice (legacy name). */
     internalSupplierPrice?: MoneyValue | null;
+    /** You are paid the price locked at checkout («السعر المتفق عليه وقت الطلب»). */
+    priceLocked?: boolean;
     item: {
       id: string;
       name: string;

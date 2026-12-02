@@ -45,6 +45,10 @@ export interface CartLineAvailability {
   /** Current customer unit price — the one the order endpoint will charge.
    *  Null when the product is gone or has no active listing to price it. */
   price: number | null;
+  /** Verified pro discount (pricing-engine/pro-discount.ts): set only when
+   *  `price` is a pro price; then this is what everyone else pays. */
+  regularPrice?: number;
+  proDiscountType?: "TECHNICIAN" | "COMPANY";
   /** The product still exists and is listed for sale. */
   exists: boolean;
   /** Any stock at all — drives the "out of stock" badge. */

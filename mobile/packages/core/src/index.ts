@@ -1,0 +1,139 @@
+/**
+ * @montra/core — everything shared by the customer and business apps.
+ * Import only from '@montra/core' (not deep paths) so files can move freely.
+ */
+
+export { config, assetUrl } from './config';
+
+// HTTP client
+export {
+  http,
+  request,
+  upload,
+  buildQuery,
+  configureApi,
+  ApiError,
+  isApiError,
+  apiErrorMessage,
+  type Query,
+  type QueryValue,
+  type RequestOptions,
+  type UploadFile,
+} from './api/http';
+export * from './api/types';
+
+// Domain APIs (namespaced so names like `list` never collide)
+export * as authApi from './api/auth';
+export * as geoApi from './api/geo';
+export * as marketApi from './api/market';
+export * as verificationApi from './api/verification';
+export * as uploadsApi from './api/uploads';
+export * as notificationsApi from './api/notifications';
+export * as devicesApi from './api/devices';
+// Owned and filled by feature agents (see mobile/AGENTS.md)
+export * as storeApi from './api/store';
+export * as projectsApi from './api/projects';
+export * as traderApi from './api/trader';
+export * as cabinApi from './api/cabin';
+// PROVIDERS: technicians directory, «اطلب فني» jobs, provider mode (business app «خدمات»)
+export * as servicesApi from './api/services';
+// COMPLETE-SERVICES: maintenance contracts, «اتفقت مع مين؟» deal confirmation, trust badges
+export * as contractsApi from './api/contracts';
+// TENDERS: مناقصات (customer app create/manage/award; business app bidders)
+export * as tendersApi from './api/tenders';
+// USED-MARKET: سوق المستعمل (both apps: browse, list, «تواصل», wanted ads)
+export * as usedApi from './api/used';
+
+// Domain types, re-exported flat for convenience
+export type { User, UserRole, ProType, TraderProfile, AuthSession, OtpRequestResult, VerifyOtpInput } from './api/auth';
+export type { OtpChannel, AccountDeletionIssue, AccountDeletionPreview } from './api/auth';
+export type { Country, Region, GeoDetection } from './api/geo';
+export type {
+  PartRequestStatus,
+  PartOfferStatus,
+  PartRequestSpecs,
+  PlaceInfo,
+  CategoryRef,
+  CreatePartRequestInput,
+  PartRequestSummary,
+  PartRequestDetail,
+  PartOffer,
+  OfferOption,
+  OfferTrader,
+  TraderContact,
+  Requester,
+  MyOffer,
+  InboxItem,
+  InboxTab,
+  TraderMarketRequest,
+  SubmitOfferInput,
+  TraderCategory,
+  ServedCountries,
+  MarketCategory,
+  UpdatePartRequestInput,
+  TraderMarketStats,
+  LineKind,
+  RequestLine,
+  RequestLineInput,
+  OfferLine,
+  OfferLineInput,
+  LineCoverage,
+  MarketFileRef,
+  // COMPLETE-MARKET
+  DealOutcome,
+  MarketDeal,
+  MarketHint,
+  RequestAlternatives,
+  StoreMatch,
+  UsedMatch,
+  MarketPhase,
+  TraderMarketPlan,
+} from './api/market';
+export { MAX_REQUEST_IMAGES, MAX_OFFER_OPTIONS, MAX_REQUEST_LINES, MAX_LINE_IMAGES, MAX_REQUEST_FILES, MAX_OFFER_FILES, MARKET_FILE_MAX_MB } from './api/market';
+export type { MyVerification, SubmitVerificationInput, ProDocKind, VerificationStatus } from './api/verification';
+export type { AppNotification, NotificationType } from './api/notifications';
+export type { DevicePlatform } from './api/devices';
+
+// Session & roles
+export { useSession, getSession, isSignedIn, onBeforeSignOut, type SessionState, type SessionStatus } from './auth/session';
+export * from './auth/roles';
+export { PhoneOtpForm, type PhoneOtpFormProps } from './auth/PhoneOtpForm';
+export { DeleteAccountForm, type DeleteAccountFormProps } from './auth/DeleteAccountForm';
+
+// i18n
+export * from './i18n';
+
+// Formatting
+export * from './format';
+
+// Device features
+export * from './push';
+export * from './media';
+export { pickDocuments, uploadDocument, guessMime, type PickedDocument, type PickDocumentsOptions, type PickDocumentsResult } from './media/documents';
+export { StorageKeys, getItem, setItem, getJson, setJson } from './storage';
+
+// Hooks
+export { useApi, type UseApiResult, type UseApiOptions } from './hooks/useApi';
+export { usePolling } from './hooks/usePolling';
+export { usePagedList, type PagedList, type PagedListOptions } from './hooks/usePagedList';
+export {
+  useServerPagedList,
+  type ServerPagedList,
+  type ServerPagedListOptions,
+  type ServerPage,
+  type ServerPageQuery,
+  type ListCounts,
+} from './hooks/useServerPagedList';
+export {
+  useUnreadNotifications,
+  useUnreadNotificationsSync,
+  unreadBadgeLabel,
+  type UnreadNotificationsState,
+} from './hooks/useUnreadNotifications';
+export { useCountries, useRegions, getCountries, getRegions, detectCountry } from './hooks/useGeo';
+
+// Error reporting (agent QUALITY; off unless EXPO_PUBLIC_SENTRY_DSN is set)
+export { installMobileMonitoring, captureError, AppErrorBoundary, getMonitoringReporter } from './monitoring';
+
+// UI kit
+export * from './ui';

@@ -1,0 +1,172 @@
+"use client";
+
+/**
+ * OWNER: agent "PROVIDERS". «اطلب فني» on the web (POST /service-jobs):
+ * service, problem, photos/voice, elevator facts, place and time. Sign-in is
+ * asked for at submit (the draft stays in the page).
+ */
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { ImagePlus, Loader2, X } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { apiClient } from "@/lib/api/client";
+import { compressImage } from "@/lib/market/compress";
+import { useAuthStore } from "@/lib/store/auth.store";
+import { apiError, useMarket } from "@/components/market/shared";
+import { CountryRegionPicker, type PlaceValue } from "@/components/market/CountryRegionPicker";
+import { VoiceNoteRecorder } from "@/components/market/VoiceNoteRecorder";
+import { servicesApi } from "../_lib/api";
+import { ELEVATOR_LABEL } from "../_lib/labels";
+import { CategoryButtons, useCategories } from "../_ui/bits";
+
+const MAX_IMAGES = 6;
+
+export function RequestJobClient() {
+  const { L } = useMarket();
+  const router = useRouter();
+  const { user } = useAuthStore();
+  const [categoryId, setCategoryId] = useState<string | null>(null);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [images, setImages] = useState<string[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [voice, setVoice] = useState<Blob | null>(null);
+  const [kind, setKind] = useState("");
+  const [floors, setFloors] = useState("");
+  const [brand, setBrand] = useState("");
+  const [place, setPlace] = useState<PlaceValue>({ countryCode: "", regionId: "", city: "" });
+  const [preferredTime, setPreferredTime] = useState("");
+  const [urgent, setUrgent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const categories = useCategories(place.countryCode);
+
+  const addFiles = async (files: FileList | null) => {
+    if (!files) return;
+    setUploading(true);
+    try {
+      for (const f of Array.from(files).slice(0, MAX_IMAGES - images.length)) {
+        const { url } = await apiClient.uploadImage(await compressImage(f));
+        setImages((prev) => [...prev, url].slice(0, MAX_IMAGES));
+      }
+    } catch (err) {
+      toast.error(apiError(err, L("تعذّر رفع الصورة", "Could not upload the image")));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const submit = async () => {
+    if (!categoryId) return toast.error(L("اختر الخدمة.", "Choose the service."));
+    if (title.trim().length < 2) return toast.error(L("اكتب المشكلة في سطر.", "Describe the problem in one line."));
+    if (!place.countryCode || !place.regionId) return toast.error(L("اختر الدولة والمنطقة.", "Choose the country and region."));
+    if (!user) {
+      router.push(`/login?redirect=${encodeURIComponent("/technicians/request")}`);
+      return;
+    }
+    setBusy(true);
+    try {
+      let voiceNoteUrl: string | undefined;
+      if (voice) {
+        const ext = voice.type.includes("mp4") ? "m4a" : voice.type.includes("ogg") ? "ogg" : "webm";
+        voiceNoteUrl = (await apiClient.uploadVoiceNote(voice, `voice.${ext}`)).url;
+      }
+      const n = parseInt(floors, 10);
+      const elevator = { ...(kind ? { type: kind } : {}), ...(n > 0 ? { floors: n } : {}) };
+      const job = await servicesApi.createJob({
+        categoryId,
+        title: title.trim(),
+        description: description.trim() || undefined,
+        elevator: Object.keys(elevator).length ? elevator : undefined,
+        brand: brand.trim() || undefined,
+        images: images.length ? images : undefined,
+        voiceNoteUrl,
+        countryCode: place.countryCode,
+        regionId: place.regionId,
+        city: place.city.trim() || undefined,
+        preferredTime: preferredTime.trim() || undefined,
+        urgent,
+        source: "WEB",
+      });
+      toast.success(
+        job.providersNotified
+          ? L(`أُرسل طلبك إلى ${job.providersNotified} مقدّم خدمة.`, `Your request was sent to ${job.providersNotified} providers.`)
+          : L("استلمنا طلبك، وسنرسله إلى الفنيين المناسبين فور توفرهم.", "We got your request and will send it to suitable technicians."),
+      );
+      router.push(`/technicians/jobs/${job.id}`);
+    } catch (err) {
+      toast.error(apiError(err, L("تعذّر إرسال الطلب", "Could not send the request")));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-5 px-4 py-8">
+      <h1 className="text-2xl font-bold">{L("اطلب فني", "Request a technician")}</h1>
+      <Card className="space-y-5 p-5">
+        <div className="space-y-2">
+          <p className="text-sm font-semibold">{L("ما الخدمة التي تحتاجها؟", "What service do you need?")}</p>
+          <CategoryButtons list={categories} selected={categoryId ? [categoryId] : []} onToggle={setCategoryId} />
+        </div>
+        <div className="space-y-1">
+          <label className="text-sm font-semibold" htmlFor="job-title">{L("اكتب المشكلة في سطر", "Describe the problem in one line")}</label>
+          <Input id="job-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder={L("مثال: المصعد متوقف بين الدورين", "e.g. The elevator is stuck between floors")} />
+          <p className="text-xs text-muted-foreground">{L("لا تكتب رقم هاتفك: سيصلك التواصل عبر العروض.", "Do not type your phone number: providers reach you through their offers.")}</p>
+        </div>
+        <Textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={4000} placeholder={L("تفاصيل إضافية (اختياري)", "More details (optional)")} />
+        <div className="space-y-2">
+          <p className="text-sm font-semibold">{L("صور (اختياري)", "Photos (optional)")}</p>
+          <div className="flex flex-wrap gap-2">
+            {images.map((u, i) => (
+              <div key={u} className="relative">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={u} alt="" className="size-20 rounded-md object-cover" />
+                <button type="button" className="absolute -end-2 -top-2 rounded-full bg-card p-1 shadow" onClick={() => setImages((p) => p.filter((_, j) => j !== i))} aria-label={L("حذف", "Remove")}>
+                  <X className="size-3" />
+                </button>
+              </div>
+            ))}
+            {images.length < MAX_IMAGES && (
+              <label className="flex size-20 cursor-pointer items-center justify-center rounded-md border border-dashed">
+                {uploading ? <Loader2 className="animate-spin" /> : <ImagePlus />}
+                <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => void addFiles(e.target.files)} />
+              </label>
+            )}
+          </div>
+        </div>
+        <div className="space-y-2">
+          <p className="text-sm font-semibold">{L("رسالة صوتية (اختياري)", "Voice note (optional)")}</p>
+          <VoiceNoteRecorder value={voice} onChange={setVoice} />
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <select className="h-10 rounded border bg-card px-3 text-sm" value={kind} onChange={(e) => setKind(e.target.value)} aria-label={L("نوع المصعد", "Elevator type")}>
+            <option value="">{L("نوع المصعد", "Elevator type")}</option>
+            {Object.entries(ELEVATOR_LABEL).map(([k, v]) => (
+              <option key={k} value={k}>{L(...v)}</option>
+            ))}
+          </select>
+          <Input value={floors} onChange={(e) => setFloors(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder={L("عدد الأدوار", "Floors")} dir="ltr" />
+          <Input value={brand} onChange={(e) => setBrand(e.target.value)} maxLength={100} placeholder={L("الماركة (اختياري)", "Brand (optional)")} />
+        </div>
+        <div className="space-y-2">
+          <p className="text-sm font-semibold">{L("مكان العمل", "Where is the job?")}</p>
+          <CountryRegionPicker value={place} onChange={setPlace} defaultCountry={user?.countryCode ?? null} />
+        </div>
+        <Input value={preferredTime} onChange={(e) => setPreferredTime(e.target.value)} maxLength={200} placeholder={L("الموعد المناسب (مثال: هذا الأسبوع صباحًا)", "Preferred time (e.g. this week, mornings)")} />
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={urgent} onChange={(e) => setUrgent(e.target.checked)} />
+          {L("عاجل", "Urgent")}
+        </label>
+        <Button variant="electric" className="w-full" onClick={submit} disabled={busy || uploading}>
+          {busy && <Loader2 className="animate-spin" />}
+          {L("أرسل الطلب", "Send request")}
+        </Button>
+      </Card>
+    </div>
+  );
+}

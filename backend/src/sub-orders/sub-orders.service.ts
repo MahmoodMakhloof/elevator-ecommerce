@@ -14,6 +14,13 @@ import { PrismaService } from "../prisma/prisma.service";
 import { Prisma, SubOrderStatus, OrderStatus, ActivityType, NotificationType } from "@prisma/client";
 import { NotificationsService } from "../notifications/notifications.service";
 import { emitNotificationCreated } from "../notifications/notification-events";
+import {
+  PageRequest,
+  PagedWithCounts,
+  pagedWithCounts,
+  statusCounts,
+  totalFromCounts,
+} from "../common/pagination.util";
 import { ActivityLogsService } from "../activity-logs/activity-logs.service";
 import { CommissionService } from "../commissions/commission.service";
 import { ShippingCostService } from "../shipping/shipping-cost.service";
@@ -28,8 +35,21 @@ import {
 import { WalletService } from "../wallet/wallet.service";
 import { Decimal, DecimalLike, round2, toDecimal } from "../common/money.util";
 import { TRADER_SUB_ORDER_INCLUDE, toTraderSubOrderView } from "./supplier-view.util";
+import {
+  TRADER_VISIBLE_SUB_ORDER_STATUSES,
+  TraderSubOrderListOptions,
+  traderSubOrderSearchWhere,
+} from "./trader-list.util";
 import { settlesOnDelivery } from "../orders/order-payment.util";
 import { toCustomerSubOrderView } from "./customer-view.util";
+import {
+  SHIPPING_ESTIMATE_WARN_DEFAULT,
+  SHIPPING_ESTIMATE_WARN_KEY,
+  estimateForShipment,
+  exceedsWarn,
+  variancePct,
+} from "../shipping/shipping-estimate";
+import { PREFER_PRICED_SUPPLIER_KEY, groupByPreferredSupplier, lockedUnitCost, readFlag } from "../orders/priced-supplier";
 
 /** Whether an order's items have traders (see getFulfillmentSummary). */
 export interface FulfillmentSummary {
@@ -106,8 +126,9 @@ export class SubOrdersService {
       return this.getFulfillmentSummary(orderId);
     }
 
-    // Get optimal groupings (minimize suborder count)
-    const groupings = await this.createOptimalSubOrdersGrouping(allItems);
+    // Priced supplier first (orders/priced-supplier.ts), then the regular
+    // grouping (minimize suborder count) for whatever it cannot take.
+    const groupings = await this.groupWithPreferredSuppliers(order.orderItems as any[], allItems);
 
     if (groupings.length === 0) {
       // Nobody can take these items right now — typically stock sold out while
@@ -186,6 +207,11 @@ export class SubOrdersService {
         total: round2(total).toNumber(),
         internalPrice: round2(internalPrice).toNumber(),
         adminMargin: round2(adminMargin).toNumber(),
+        // Checkout estimate for this shipment (shown until the real fee is set).
+        deliveryFeeEstimate: estimateForShipment((order as any).shippingEstimateDetail, {
+          traderId: grouping.traderId,
+          itemIds: grouping.itemIds ?? [],
+        }),
         subOrderItems: {
           create: grouping.orderItemIds.map((orderItemId) => ({
             orderItemId,
@@ -223,6 +249,52 @@ export class SubOrdersService {
     }
 
     return this.getFulfillmentSummary(orderId);
+  }
+
+  /**
+   * One supplier choice (docs/STORE.md): each order item goes to the supplier
+   * it was reserved on at checkout (planned priced-supplier first), or the
+   * supplier its price was computed on, while that supplier still passes the
+   * usual gates (active, verified, credit limit, reliability) with stock.
+   * Everything else falls back to createOptimalSubOrdersGrouping. Off when
+   * assignment_prefer_priced_supplier is false.
+   */
+  private async groupWithPreferredSuppliers(
+    orderItems: Array<{ id: string; itemId: string | null; quantity: number; reservedSupplierId?: string | null; pricedSupplierId?: string | null }>,
+    allItems: Array<{ id: string; itemId: string | null; quantity: number; price: DecimalLike; subtotal: DecimalLike }>
+  ) {
+    if (!(await readFlag(this.prisma, PREFER_PRICED_SUPPLIER_KEY, true))) {
+      return this.createOptimalSubOrdersGrouping(allItems);
+    }
+    const candidates = orderItems.map((oi) => ({
+      id: oi.id,
+      itemId: oi.itemId,
+      quantity: oi.quantity,
+      preferredSupplierId: oi.reservedSupplierId ?? oi.pricedSupplierId ?? null,
+    }));
+    const pairs = candidates.filter((c) => c.itemId && c.preferredSupplierId);
+    if (pairs.length === 0) return this.createOptimalSubOrdersGrouping(allItems);
+    const raw = await this.prisma.supplierListing.findMany({
+      where: {
+        status: "ACTIVE",
+        OR: pairs.map((p) => ({ itemId: p.itemId!, supplierId: p.preferredSupplierId! })),
+        supplier: { isActive: true, isVerified: true },
+      },
+      include: { supplier: true },
+    });
+    const eligible = this.filterAndScoreListings(raw, await this.getSupplierGatingContext());
+    const { groups, rest } = groupByPreferredSupplier(candidates, eligible);
+    const restIds = new Set(rest.map((r) => r.id));
+    const restGroupings = rest.length
+      ? await this.createOptimalSubOrdersGrouping(allItems.filter((i) => restIds.has(i.id)))
+      : [];
+    if (rest.length) {
+      this.logger.log(`Priced supplier unavailable for ${rest.length} item(s); regular grouping used for them`);
+    }
+    return [
+      ...groups.map((g) => ({ ...g, itemCount: g.itemIds.length, totalPrice: toDecimal(0), avgScore: 0 })),
+      ...restGroupings,
+    ];
   }
 
   /**
@@ -1788,6 +1860,7 @@ export class SubOrdersService {
     // Check stock availability for all items, and price the sub-order from
     // THIS trader's listings.
     let traderCost = toDecimal(0);
+    const listingPriceByItem = new Map<string, unknown>();
     for (const [itemId, quantity] of itemQuantities.entries()) {
       const listing = await prisma.supplierListing.findFirst({
         where: {
@@ -1803,7 +1876,24 @@ export class SubOrdersService {
           `Trader ${traderId} does not have sufficient stock for item ${itemId} (required: ${quantity})`
         );
       }
-      traderCost = traderCost.plus(toDecimal(listing.supplierPrice).times(quantity));
+      listingPriceByItem.set(itemId, listing.supplierPrice);
+    }
+    // Per line: the priced supplier is paid the price locked at checkout
+    // (lockedUnitCost), anyone else its current listing price.
+    const relocked: string[] = [];
+    // What this trader is actually paid per line, written back to the order
+    // items on commit so the supplier view and reports show the real price.
+    const paidUnitByOrderItem = new Map<string, number>();
+    for (const soi of subOrder.subOrderItems) {
+      const oi: any = soi.orderItem;
+      if (!oi?.itemId) continue;
+      const c = lockedUnitCost(oi, traderId, listingPriceByItem.get(oi.itemId));
+      if (oi.id) paidUnitByOrderItem.set(oi.id, c.unit);
+      traderCost = traderCost.plus(toDecimal(c.unit).times(oi.quantity));
+      if (c.locked && c.listingPrice !== c.unit) relocked.push(`${oi.itemId}: listing ${c.listingPrice} → locked ${c.unit}`);
+    }
+    if (relocked.length) {
+      this.logger.warn(`SubOrder ${subOrderId}: priced supplier ${traderId} paid the checkout price, not its current listing (${relocked.join("; ")})`);
     }
 
     // The trader is owed their own price, and the platform keeps the rest. The
@@ -1889,6 +1979,9 @@ export class SubOrdersService {
           adminMargin: platformMargin.toNumber(),
         },
       });
+      for (const [orderItemId, unit] of paidUnitByOrderItem) {
+        await client.orderItem.update({ where: { id: orderItemId }, data: { internalSupplierPrice: unit } });
+      }
 
       // Decrement stock for all items immediately (forced acceptance) and
       // convert any checkout reservation on this supplier's listing.
@@ -2593,10 +2686,13 @@ export class SubOrdersService {
 
         // What this trader would be paid, and what that leaves the platform —
         // assignSubOrderToTrader refuses a trader whose margin is negative.
-        const traderCost = listings.reduce(
-          (sum, l) => sum + Number(l.supplierPrice) * (itemQuantities.get(l.itemId) || 0),
-          0
-        );
+        // Priced supplier: the checkout-locked price (lockedUnitCost), as assignment pays.
+        const priceOf = new Map(listings.map((l) => [l.itemId, l.supplierPrice]));
+        const traderCost = subOrder.subOrderItems.reduce((sum: number, soi: any) => {
+          const oi = soi.orderItem;
+          if (!oi?.itemId) return sum;
+          return sum + lockedUnitCost(oi, traderId, priceOf.get(oi.itemId)).unit * oi.quantity;
+        }, 0);
         const round2 = (n: number) => Math.round(n * 100) / 100;
 
         eligibleTraders.push({
@@ -3175,6 +3271,52 @@ export class SubOrdersService {
       this.logger.error(`Shipping invoice failed for SubOrder ${subOrderId}: ${(error as Error).message}`);
     }
     if (opts.notify) await this.notifyDeliveryFee(subOrderId, invoiceId);
+    await this.compareDeliveryFeeWithEstimate(subOrderId);
+  }
+
+  /**
+   * Final fee vs the checkout estimate (docs/STORE.md "Shipping estimate"):
+   * stores the estimate and the variance on the sub-order and alerts admins
+   * above shipping_estimate_warn_pct. Best-effort; never fails the fee change.
+   */
+  async compareDeliveryFeeWithEstimate(subOrderId: string): Promise<void> {
+    try {
+      const so = await this.prisma.subOrder.findUnique({
+        where: { id: subOrderId },
+        select: {
+          traderId: true,
+          deliveryFee: true,
+          deliveryFeeEstimate: true,
+          order: { select: { orderNumber: true, shippingEstimateDetail: true } },
+          subOrderItems: { select: { orderItem: { select: { itemId: true } } } },
+        },
+      });
+      if (!so || so.deliveryFee === null) return;
+      const estimate =
+        so.deliveryFeeEstimate !== null
+          ? Number(so.deliveryFeeEstimate)
+          : estimateForShipment(so.order?.shippingEstimateDetail, {
+              traderId: so.traderId,
+              itemIds: so.subOrderItems.map((l) => l.orderItem.itemId).filter(Boolean) as string[],
+            });
+      if (estimate === null) return; // placed before estimates existed
+      const pct = variancePct(estimate, so.deliveryFee);
+      await this.prisma.subOrder.update({
+        where: { id: subOrderId },
+        data: { deliveryFeeEstimate: estimate, deliveryFeeVariancePct: pct },
+      });
+      const threshold = await getNumericSetting(this.prisma, SHIPPING_ESTIMATE_WARN_KEY, SHIPPING_ESTIMATE_WARN_DEFAULT);
+      if (exceedsWarn(pct, threshold)) {
+        await this.notificationsService.create({
+          type: NotificationType.SYSTEM_ALERT,
+          title: "رسوم شحن تختلف عن التقدير",
+          message: `رسوم شحن شحنة من الطلب ${so.order?.orderNumber ?? ""} (${Number(so.deliveryFee)} ج) تختلف عن التقدير وقت الطلب (${estimate} ج) بنسبة ${pct}%.`,
+          metadata: { subOrderId, estimate, final: Number(so.deliveryFee), variancePct: pct },
+        });
+      }
+    } catch (error) {
+      this.logger.warn(`Estimate comparison failed for SubOrder ${subOrderId}: ${(error as Error).message}`);
+    }
   }
 
   /**
@@ -3839,33 +3981,73 @@ export class SubOrdersService {
   /**
    * Get all SubOrders for a trader with optional status filter
    */
-  async getSubOrdersForTrader(traderId: string, status?: SubOrderStatus): Promise<any[]> {
-    const where: any = {
-      traderId,
-    };
-
-    // If status is provided, filter by it; otherwise get all suborders assigned to this trader
-    // (excluding PENDING and CONFIRMED as they're not yet assigned)
-    if (status) {
-      if (!Object.values(SubOrderStatus).includes(status)) {
-        throw new BadRequestException(`Unknown sub-order status: ${status}`);
+  /**
+   * A trader's sub-orders. `status` narrows to one status or a list (an
+   * order-tab like "to ship" spans ASSIGNED, ACCEPTED, RE_SCHEDULED); without
+   * it every status the trader can see. `search` words must ALL match, each
+   * against the order number, customer name/phone or an item name.
+   *
+   * Without `paging` the plain array (web trader portal). With it the page
+   * plus `counts` per visible status: those respect `search` but not the
+   * status filter, so the app's tabs show their totals.
+   */
+  async getSubOrdersForTrader(traderId: string, status?: SubOrderStatus | SubOrderStatus[]): Promise<any[]>;
+  async getSubOrdersForTrader(
+    traderId: string,
+    status: SubOrderStatus | SubOrderStatus[] | undefined,
+    paging: PageRequest,
+    opts?: TraderSubOrderListOptions,
+  ): Promise<PagedWithCounts<any>>;
+  async getSubOrdersForTrader(
+    traderId: string,
+    status?: SubOrderStatus | SubOrderStatus[],
+    paging?: PageRequest | null,
+    opts?: TraderSubOrderListOptions,
+  ): Promise<any[] | PagedWithCounts<any>>;
+  async getSubOrdersForTrader(
+    traderId: string,
+    status?: SubOrderStatus | SubOrderStatus[],
+    paging?: PageRequest | null,
+    opts: TraderSubOrderListOptions = {},
+  ): Promise<any[] | PagedWithCounts<any>> {
+    const statuses = status === undefined ? [] : Array.isArray(status) ? status : [status];
+    for (const s of statuses) {
+      if (!Object.values(SubOrderStatus).includes(s)) {
+        throw new BadRequestException(`Unknown sub-order status: ${s}`);
       }
-      where.status = status;
-    } else {
-      // Get all suborders that have been assigned to the trader (not just accepted)
-      where.status = {
-        in: [
-          SubOrderStatus.ASSIGNED,
-          SubOrderStatus.ACCEPTED,
-          SubOrderStatus.SHIPPED,
-          SubOrderStatus.DELIVERED,
-          SubOrderStatus.CASH_RECEIVED,
-          SubOrderStatus.REJECTED,
-          SubOrderStatus.DELIVERY_FAILED,
-          SubOrderStatus.RE_SCHEDULED,
-          SubOrderStatus.CANCELLED,
-        ],
-      };
+    }
+
+    const search = traderSubOrderSearchWhere(opts.search ?? []);
+    // Without a status filter: every sub-order assigned to the trader
+    // (PENDING / CONFIRMED are not assigned yet).
+    const visibleWhere: Prisma.SubOrderWhereInput = {
+      traderId,
+      status: { in: [...TRADER_VISIBLE_SUB_ORDER_STATUSES] },
+      ...search,
+    };
+    const where: Prisma.SubOrderWhereInput = statuses.length
+      ? { traderId, status: statuses.length === 1 ? statuses[0] : { in: statuses }, ...search }
+      : visibleWhere;
+
+    if (paging) {
+      // The filter is inside the visible set (the app's tabs): the total is
+      // read off the per-status counts, so one groupBy replaces a COUNT.
+      const derivable = statuses.every((s) => TRADER_VISIBLE_SUB_ORDER_STATUSES.includes(s));
+      const [rows, groups, filteredTotal] = await Promise.all([
+        this.prisma.subOrder.findMany({
+          where,
+          include: TRADER_SUB_ORDER_INCLUDE,
+          // id breaks createdAt ties so pages never overlap or skip rows.
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          skip: paging.skip,
+          take: paging.limit,
+        }),
+        this.prisma.subOrder.groupBy({ by: ["status"], where: visibleWhere, _count: { _all: true } }),
+        derivable ? Promise.resolve(null) : this.prisma.subOrder.count({ where }),
+      ]);
+      const counts = statusCounts(groups as any, TRADER_VISIBLE_SUB_ORDER_STATUSES);
+      const total = filteredTotal ?? totalFromCounts(counts, statuses);
+      return pagedWithCounts(rows.map(toTraderSubOrderView), total, paging, counts);
     }
 
     const subOrders = await this.prisma.subOrder.findMany({
@@ -5581,7 +5763,13 @@ export class SubOrdersService {
       if (newOrderStatus !== order.status) {
         await this.prisma.order.update({
           where: { id: orderId },
-          data: { status: newOrderStatus },
+          data: {
+            status: newOrderStatus,
+            // Money held for an order nobody can fulfil goes back to the
+            // wallet: the retry cron (orders/wallet-refund.ts) credits it
+            // exactly once, or just clears the flag when nothing is held.
+            ...(newOrderStatus === OrderStatus.CANCELLED ? { walletRefundPending: true } : {}),
+          },
         });
 
         this.logger.log(

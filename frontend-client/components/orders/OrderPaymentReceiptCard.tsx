@@ -111,7 +111,8 @@ export function OrderPaymentReceiptCard({ order, onDone }: Props) {
                 : ar ? "قيمة العربون" : "Deposit amount"}
             </p>
             <p className="text-2xl font-bold tabular-nums text-foreground" dir="ltr">
-              {formatCurrency(order.depositAmount ?? 0)}
+              {/* The wallet may have paid part of the hold: transfer the rest. */}
+              {formatCurrency(Math.max(0, Number(order.depositAmount ?? 0) - Number(order.walletPaidAmount ?? 0)))}
             </p>
           </div>
           {!isFullPrepayment && order.depositPercent ? (

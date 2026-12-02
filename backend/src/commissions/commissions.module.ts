@@ -8,16 +8,20 @@ import { CommissionController } from './commission.controller';
 import { TraderCommissionController } from './trader-commission.controller';
 import { PrismaModule } from '../prisma/prisma.module';
 import { SettingsModule } from '../settings/settings.module';
+import { UploadModule } from '../upload/upload.module';
+import { CommissionPaymentsService } from './commission-payments.service';
+import { CommissionPaymentsAdminController } from './commission-payments.controller';
 
 @Module({
-  imports: [PrismaModule, SettingsModule],
-  controllers: [CommissionController, TraderCommissionController],
+  imports: [PrismaModule, SettingsModule, UploadModule],
+  controllers: [CommissionController, TraderCommissionController, CommissionPaymentsAdminController],
   providers: [
     CommissionService,
     CommissionInvoiceService,
     TraderLedgerService,
     CommissionCronService,
     AccrualReconciliationCronService,
+    CommissionPaymentsService,
   ],
   exports: [CommissionService, CommissionInvoiceService, TraderLedgerService],
 })

@@ -10,8 +10,8 @@ import { useI18n } from "@/lib/i18n";
 
 /**
  * "Know your elevator price": the two ways to a number, side by side. The
- * calculator gives an instant estimate; creating a project gets one exact
- * quote from Montra for the whole job. Both are strong calls to action that
+ * calculator gives an instant estimate; the free BOM tool (/projects/tool)
+ * builds the bill of materials to export or turn into a tender. Both are strong calls to action that
  * would crowd the hero, so they get their own section right after the
  * categories.
  */
@@ -23,27 +23,29 @@ export function PriceToolsSection() {
     {
       art: CalculatorArt,
       title: L("حاسبة الأسعار", "Price calculator"),
-      lead: L("تقدير فوري في دقيقة", "An instant estimate in a minute"),
+      lead: L("تقدير فوري خلال دقيقة", "An instant estimate in a minute"),
       points: [
-        L("اختار نوع الأسانسير وعدد الأدوار", "Pick the elevator type and floors"),
-        L("اختار التشطيب", "Choose the finish"),
-        L("تشوف سعر تقريبي على طول", "See a ballpark price right away"),
+        L("اختر نوع المصعد وعدد الطوابق", "Pick the elevator type and floors"),
+        L("اختر التشطيب", "Choose the finish"),
+        L("اطّلع على سعر تقريبي فورًا", "See a ballpark price right away"),
       ],
       href: "/elevator-price-calculator",
-      cta: L("احسب دلوقتي", "Calculate now"),
+      cta: L("احسب الآن", "Calculate now"),
       variant: "electric" as const,
     },
     {
+      // The free BOM tool (Montra no longer collects offers for projects): specs →
+      // bill of materials → Excel, or «حوّلها لمناقصة» to get bids from companies.
       art: ProjectQuoteArt,
-      title: L("أنشئ مشروع", "Create a project"),
-      lead: L("عرض سعر واحد ودقيق لمشروعك كله", "One exact quote for your whole project"),
+      title: L("أداة قائمة المواد", "Bill-of-materials tool"),
+      lead: L("مجانية، ودون تسجيل دخول", "Free, no sign-in needed"),
       points: [
-        L("قائمة المواد بتتولّد تلقائياً", "The bill of materials is generated for you"),
-        L("مونترا بتجمع لك أفضل الأسعار", "Montra sources the best prices"),
-        L("عرض سعر واحد في خلال ٢٤ ساعة", "One quote within 24 hours"),
+        L("أدخل مواصفات المبنى والمصعد", "Enter the building and elevator specs"),
+        L("تتولّد قائمة المواد تلقائيًا، وعدّلها كما تريد", "The bill of materials is generated; edit it freely"),
+        L("صدّرها إلى Excel أو حوّلها إلى مناقصة", "Export it to Excel or turn it into a tender"),
       ],
-      href: "/projects/new",
-      cta: L("ابدأ مشروعك", "Start your project"),
+      href: "/projects/tool",
+      cta: L("افتح الأداة", "Open the tool"),
       variant: "default" as const,
     },
   ];
@@ -57,10 +59,10 @@ export function PriceToolsSection() {
           align="center"
           eyebrow={L("الأسعار", "Prices")}
           eyebrowVariant="electric"
-          title={L("اعرف سعر أسانسيرك", "Know your elevator price")}
+          title={L("اعرف سعر مصعدك", "Know your elevator price")}
           description={L(
-            "تقدير فوري دلوقتي، أو عرض سعر دقيق من مونترا لمشروعك كله.",
-            "An instant estimate now, or one exact quote from Montra for your whole project.",
+            "تقدير فوري الآن، أو قائمة مواد كاملة لمشروعك تصدّرها أو تطرحها مناقصة.",
+            "An instant estimate now, or a full bill of materials to export or put out to tender.",
           )}
           className="mx-auto mb-5 max-w-2xl md:mb-7"
         />

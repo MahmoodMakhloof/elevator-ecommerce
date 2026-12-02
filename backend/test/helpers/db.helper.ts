@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import { assertDisposableDatabaseName } from './test-db-guard';
+import { seedGeoCountries } from './geo.fixtures';
 
 /**
  * WARNING for suite authors: truncateAll runs in beforeAll (once per suite),
@@ -44,4 +45,6 @@ export async function truncateAll(prisma: PrismaClient): Promise<void> {
     // Clearing ~100 tables comfortably exceeds the 5s interactive default.
     { timeout: 60_000, maxWait: 15_000 },
   );
+  // Countries are reference data (trader_profiles.countryCode → geo_countries).
+  await seedGeoCountries(prisma);
 }

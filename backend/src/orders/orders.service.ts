@@ -1,3 +1,5 @@
+import { assertStoreShipsTo } from "../geo/store-countries";
+import { verifiedProType } from "../pricing-engine/pro-discount";
 import {
   Injectable,
   NotFoundException,
@@ -6,6 +8,7 @@ import {
   ForbiddenException,
   InternalServerErrorException,
   Logger,
+  Optional,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import {
@@ -30,8 +33,10 @@ import {
   getPlatformBankDetails,
 } from "../common/platform-settings.util";
 import { NotificationsService } from "../notifications/notifications.service";
+import { money, notificationI18n } from "../notifications/notification-i18n";
 import { ActivityLogsService } from "../activity-logs/activity-logs.service";
 import { PricingEngineService } from "../pricing-engine/pricing-engine.service";
+import { capLoyaltyForPro } from "../pricing-engine/pro-discount";
 import { SupplierAssignService } from "../services/supplier-assign.service";
 import { FulfillmentSummary, SubOrdersService } from "../sub-orders/sub-orders.service";
 import { buildOrderTimeline } from "./order-timeline.util";
@@ -48,6 +53,17 @@ import {
 } from "./stock-error.util";
 import { stripSupplierIdentity, stripInternalCostFields } from "../common/supplier-privacy";
 import { UploadedAssetService } from "../upload/uploaded-asset.service";
+import { ShippingEstimateService } from "../shipping/shipping-estimate.service";
+import { resolvePaymentProvider } from "../payments/payment-provider";
+import {
+  PREFER_PRICED_SUPPLIER_KEY,
+  displayedMarginOf,
+  marginRow,
+  pickPricedSuppliers,
+  readFlag,
+} from "./priced-supplier";
+import { WALLET_CHECKOUT_KEY, clientPayKey, orderWalletKeys, transferDue, walletSplit } from "./order-wallet";
+import { auditRefund, refundOrderHeldMoneyTx } from "./wallet-refund";
 
 /** The assignment outcome, or why releasing fulfillment failed outright. */
 type FulfillmentSettleOutcome =
@@ -87,7 +103,8 @@ export class OrdersService {
     private invoiceService: InvoiceService,
     private loyaltyService: LoyaltyService,
     private walletService: WalletService,
-    private uploadedAssets: UploadedAssetService
+    private uploadedAssets: UploadedAssetService,
+    @Optional() private shippingEstimates?: ShippingEstimateService
   ) {}
 
   /**
@@ -128,8 +145,13 @@ export class OrdersService {
     // front so no pricing, planning or supplier work is wasted on the attempt.
     const customer = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, name: true, trustStatus: true },
+      select: { id: true, name: true, trustStatus: true, proVerifiedAt: true, proType: true },
     });
+    // Verified technician/company: Montra waives part of its commission on
+    // each line (pricing-engine/pro-discount.ts). Read uncached here, so a
+    // revoked verification never keeps the discount at checkout. Suppliers
+    // are always paid their normal price.
+    const proType = verifiedProType(customer);
     if (customer?.trustStatus === "BLOCKED") {
       throw new ForbiddenException(
         "حسابك موقوف مؤقتاً عن إنشاء طلبات جديدة بسبب تكرار فشل التوصيل بسببك. تواصل مع خدمة العملاء لإعادة التفعيل."
@@ -138,9 +160,9 @@ export class OrdersService {
 
     // No cash on delivery for new orders. The DTO already refuses anything but
     // BANK_TRANSFER; this also guards direct service callers.
-    if (dto.paymentMethod && dto.paymentMethod !== PaymentMethod.BANK_TRANSFER) {
-      throw new BadRequestException(COD_CLOSED_MESSAGE);
-    }
+    // Methods are pluggable (payments/payment-provider.ts); BANK_TRANSFER is
+    // the only one registered until a gateway is chosen.
+    const paymentProvider = resolvePaymentProvider(dto.paymentMethod, COD_CLOSED_MESSAGE);
 
     await this.assertWalletNotInDebt(userId);
 
@@ -165,6 +187,8 @@ export class OrdersService {
     let selectedSupplierId: string | null = null;
     let totalInternalSupplierPrice = toDecimal(0);
     const orderItemsData: any[] = [];
+    // Σ (regular − pro price) × qty over pro-discounted lines (Order.proDiscount).
+    let proDiscountTotal = toDecimal(0);
 
     // Build a grouped supplier plan to minimize number of suppliers and cost
     const itemsForPlan = itemBasedOrders.map((i) => ({
@@ -190,7 +214,8 @@ export class OrdersService {
       // Get pricing from pricing engine
       const pricing = await this.pricingEngine.getItemPrice(
         item.itemId,
-        userId
+        userId,
+        { proType }
       );
       pricingByItem.set(item.itemId, pricing);
 
@@ -233,10 +258,25 @@ export class OrdersService {
     // the planner prefers one supplier for the whole cart, and without the
     // ceiling it would pick a listing the pricing engine ignored as an
     // outlier (e.g. mis-keyed at 50×), selling that line below cost.
+    // A pro-discounted line uses the engine's tighter ceiling, so the planned
+    // supplier still leaves Montra its minimum margin at the lower price.
     const priceCeilings = new Map<string, Decimal>(
-      [...pricingByItem.entries()].map(([itemId, p]) => [itemId, toDecimal(p.finalPrice)])
+      [...pricingByItem.entries()].map(([itemId, p]) => [
+        itemId,
+        toDecimal(p.proSupplierCeiling ?? p.finalPrice),
+      ])
     );
-    const groupedPlan = await this.planSuppliersForOrder(itemsForPlan, priceCeilings);
+    // One supplier choice (priced-supplier.ts): the supplier each price was
+    // computed on is planned first; the regular planner covers the rest.
+    const pricedSupplierByItem = new Map<string, string | undefined>(
+      [...pricingByItem.entries()].map(([itemId, p]) => [itemId, p.selectedSupplierId])
+    );
+    const preferPriced = await readFlag(this.prisma as any, PREFER_PRICED_SUPPLIER_KEY, true);
+    const groupedPlan = await this.planSuppliersForOrder(
+      itemsForPlan,
+      priceCeilings,
+      preferPriced ? pricedSupplierByItem : undefined
+    );
 
     // Process new item-based orders
     for (const item of itemBasedOrders) {
@@ -278,6 +318,17 @@ export class OrdersService {
         );
       }
 
+      // Verified pro discount audit (pro-discount.ts): the regular price, the
+      // % of commission waived and Montra's per-unit margin before it, against
+      // the supplier actually planned. adminMargin is the margin after.
+      const proLine =
+        pricing.regularPrice !== undefined && toDecimal(pricing.regularPrice).gt(finalPrice);
+      if (proLine) {
+        proDiscountTotal = proDiscountTotal.plus(
+          round2(toDecimal(pricing.regularPrice).minus(finalPrice).times(item.quantity))
+        );
+      }
+
       orderItemsData.push({
         itemId: item.itemId,
         quantity: item.quantity,
@@ -286,6 +337,18 @@ export class OrdersService {
         internalSupplierPrice: internalPrice,
         adminMargin: calculatedAdminMargin,
         reservedSupplierId: chosen.supplierId,
+        pricedSupplierId: pricing.selectedSupplierId ?? null,
+        pricedSupplierPrice:
+          pricing.internalSupplierPrice !== undefined && pricing.internalSupplierPrice !== null
+            ? toDecimal(pricing.internalSupplierPrice)
+            : null,
+        ...(proLine
+          ? {
+              regularPrice: toDecimal(pricing.regularPrice),
+              proDiscountPct: toDecimal(pricing.proDiscountPct ?? 0),
+              commissionBefore: toDecimal(pricing.regularPrice).minus(internalPrice),
+            }
+          : {}),
       });
     }
 
@@ -305,7 +368,32 @@ export class OrdersService {
         total,
         orderMarginForLoyalty
       );
-    const loyaltyDiscount = toDecimal(loyaltyDiscountNumber);
+    let loyaltyDiscount = toDecimal(loyaltyDiscountNumber);
+
+    // A verified pro keeps both discounts (pro price + loyalty points), within
+    // the admin's combined cap and minimum margin (pro-discount.ts).
+    if (proDiscountTotal.gt(0) && loyaltyDiscount.gt(0)) {
+      const proSettings = await this.pricingEngine.getProDiscountSettings();
+      const supplierCost = orderItemsData.reduce(
+        (acc, oi) => acc.plus(toDecimal(oi.internalSupplierPrice ?? 0).times(oi.quantity)),
+        toDecimal(0)
+      );
+      const capped = capLoyaltyForPro({
+        loyaltyDiscount: loyaltyDiscount.toNumber(),
+        proDiscount: proDiscountTotal.toNumber(),
+        regularTotal: total.plus(proDiscountTotal).toNumber(),
+        marginAfterPro: orderMarginForLoyalty.toNumber(),
+        supplierCost: supplierCost.toNumber(),
+        maxCombinedPct: proSettings.maxCombinedPct,
+        minMarginPct: proSettings.minMarginPct,
+      });
+      if (toDecimal(capped).lt(loyaltyDiscount)) {
+        this.logger.log(
+          `Loyalty discount ${loyaltyDiscount} capped to ${capped} for pro order (pro discount ${proDiscountTotal})`
+        );
+        loyaltyDiscount = toDecimal(capped);
+      }
+    }
 
     if (loyaltyDiscount.gt(0) && orderMarginForLoyalty.gt(0)) {
       let allocated = toDecimal(0);
@@ -338,6 +426,17 @@ export class OrdersService {
         `Applied loyalty discount ${loyaltyDiscount} EGP (tier ${loyaltyTier}) for user ${userId}`
       );
     }
+
+    // What the price on screen implied for Montra (vs the priced supplier),
+    // kept next to adminMargin (planned) and the sub-orders' (actual).
+    const displayedMargin = displayedMarginOf(
+      orderItemsData.map((oi) => ({
+        price: oi.price,
+        quantity: oi.quantity,
+        pricedSupplierPrice: oi.pricedSupplierPrice,
+        internalSupplierPrice: oi.internalSupplierPrice,
+      }))
+    );
 
     // Extract destination section from dto or shipping address
     let destinationSectionId = dto.destinationSectionId;
@@ -373,9 +472,28 @@ export class OrdersService {
     // here as a defense-in-depth server-side gate.
     await this.assertOrdersEnabled(destinationSectionId);
 
+    // The store only ships inside store countries (geo_countries.storeEnabled,
+    // Egypt for now); elsewhere customers use the open market.
+    await assertStoreShipsTo(this.prisma as any, destinationSectionId, dto.shippingAddress?.countryCode);
+
     // Shipping is not charged at checkout. The supplier picks a shipment size
     // when shipping, the platform rate table prices it, and the customer pays
     // it to the courier on a separate shipping invoice (SubOrder.deliveryFee).
+    // The ESTIMATE shown at checkout (same rate table, planned suppliers) is
+    // kept on the order so admins can compare it with the final fee.
+    let shippingEstimate: { total: number; detail: unknown } | null = null;
+    try {
+      if (this.shippingEstimates) {
+        const est = await this.shippingEstimates.estimateCart(
+          itemsForPlan,
+          destinationSectionId,
+          new Map([...groupedPlan.entries()].map(([itemId, c]) => [itemId, c.supplierId]))
+        );
+        shippingEstimate = { total: est.view.total, detail: est.detail };
+      }
+    } catch (err) {
+      this.logger.warn(`Shipping estimate failed at checkout: ${(err as Error).message}`);
+    }
 
     // Round total to integer
     total = round2(total);
@@ -393,7 +511,11 @@ export class OrdersService {
     const adminMargin = round2(total.minus(totalInternalSupplierPrice));
 
     const deposit = await this.resolvePaymentHold(total, dto.bankTransferAmount);
-    const depositRequired = deposit.depositStatus === DepositStatus.PENDING;
+    let depositRequired = deposit.depositStatus === DepositStatus.PENDING;
+    const useWallet =
+      !!dto.useWallet && depositRequired && (await readFlag(this.prisma as any, WALLET_CHECKOUT_KEY, true));
+    let walletPaid = 0;
+    let walletCovered = false;
     // What the courier collects at the door once the deposit is in. Always 0
     // for a FULL hold — depositAmount there is `total` rounded to whole EGP,
     // which can round *up* past a fractional total (e.g. 1234.56 → 1235) and
@@ -516,6 +638,13 @@ export class OrdersService {
           status: initialOrderStatus,
           paymentStatus: initialPaymentStatus,
           stockReservedAtCheckout: true,
+          displayedMargin,
+          ...(shippingEstimate
+            ? {
+                shippingEstimate: shippingEstimate.total,
+                shippingEstimateDetail: shippingEstimate.detail as Prisma.InputJsonValue,
+              }
+            : {}),
           total: total.toNumber(),
           internalSupplierPrice:
             totalInternalSupplierPrice.gt(0)
@@ -527,6 +656,9 @@ export class OrdersService {
           depositAmount: deposit.depositAmount,
           loyaltyTier,
           loyaltyDiscount: loyaltyDiscount.toNumber(),
+          ...(proDiscountTotal.gt(0)
+            ? { proPricing: true, proType, proDiscount: proDiscountTotal.toNumber() }
+            : {}),
           orderItems: {
             create: orderItemsData.map((oi) => ({
               ...oi,
@@ -534,6 +666,14 @@ export class OrdersService {
               subtotal: oi.subtotal.toNumber(),
               internalSupplierPrice: oi.internalSupplierPrice.toNumber(),
               adminMargin: oi.adminMargin?.toNumber() ?? null,
+              pricedSupplierPrice: oi.pricedSupplierPrice ? oi.pricedSupplierPrice.toNumber() : null,
+              ...(oi.regularPrice !== undefined
+                ? {
+                    regularPrice: oi.regularPrice.toNumber(),
+                    proDiscountPct: oi.proDiscountPct.toNumber(),
+                    commissionBefore: oi.commissionBefore.toNumber(),
+                  }
+                : {}),
             })),
           },
         },
@@ -584,6 +724,22 @@ export class OrdersService {
         });
       }
 
+      // Wallet pays first (order-wallet.ts), atomically with the order: a
+      // rolled-back checkout never debits, a retried one replays the key.
+      if (useWallet) {
+        const paid = await this.applyWalletToOrderTx(tx, {
+          orderId: createdOrder.id,
+          orderNumber: createdOrder.orderNumber,
+          userId,
+          hold: deposit.depositAmount,
+          alreadyPaid: 0,
+          cap: dto.walletAmount,
+          depositPercent: deposit.depositPercent,
+        });
+        walletPaid = paid.debit;
+        walletCovered = paid.coversAll;
+      }
+
       return createdOrder;
         });
         break; // success
@@ -620,6 +776,19 @@ export class OrdersService {
       );
     }
 
+    // Fully paid from the wallet: nothing to wait for (applyWalletToOrderTx
+    // already confirmed the hold inside the checkout transaction).
+    if (walletCovered) depositRequired = false;
+    if (walletPaid > 0) {
+      await this.logOrderEvent(order.id, userId, "paid_from_wallet", { amount: walletPaid, coversAll: walletCovered });
+      order.walletPaidAmount = walletPaid;
+      if (walletCovered) {
+        order.status = "CONFIRMED";
+        order.depositStatus = DepositStatus.CONFIRMED;
+        if (deposit.depositPercent >= 1) order.paymentStatus = "PAID";
+      }
+    }
+
     // Deposit-held orders DON'T create sub-orders or notify suppliers yet — no
     // supplier is committed until the money is confirmed. OrdersService.settleDeposit
     // releases this same fulfillment once an admin confirms the receipt.
@@ -640,6 +809,7 @@ export class OrdersService {
     // on invoice generation — it can be regenerated later from the order.
     try {
       await this.invoiceService.createInvoiceForOrder(order.id);
+      if (walletCovered) await this.invoiceService.updateInvoiceStatusByOrder(order.id);
     } catch (err) {
       this.logger.error(`Failed to create invoice for order ${order.id}:`, err);
     }
@@ -651,6 +821,8 @@ export class OrdersService {
       if (depositRequired) {
         await this.notifyDepositRequired(order.id, order.orderNumber, userId, {
           ...deposit,
+          // The transfer still due after the wallet part.
+          depositAmount: transferDue(deposit.depositAmount, walletPaid),
           balance: balanceOnDelivery,
         });
       } else {
@@ -695,14 +867,26 @@ export class OrdersService {
     // (Order/OrderItem.internalSupplierPrice/adminMargin) were never stripped
     // here — the same category of leak fixed on findAll/findOne, just caught
     // later, on the create path.
+    const payment = await paymentProvider.startPayment({
+      orderId: order.id,
+      orderNumber: order.orderNumber,
+      amount: transferDue(deposit.depositAmount, walletPaid),
+      currency: "EGP",
+    });
     return {
       order: stripInternalCostFields(stripSupplierIdentity(order)),
       paymentMethod: paymentMethod,
+      payment,
       depositRequired,
+      walletPaid,
+      transferDue: depositRequired ? transferDue(deposit.depositAmount, walletPaid) : 0,
+      shippingEstimate: shippingEstimate?.total ?? null,
       deposit: depositRequired
         ? {
             percent: deposit.depositPercent,
             amount: deposit.depositAmount,
+            walletPaid,
+            transferDue: transferDue(deposit.depositAmount, walletPaid),
             balance: balanceOnDelivery,
             message: paymentHoldMessageAr(deposit, balanceOnDelivery),
           }
@@ -773,6 +957,8 @@ export class OrdersService {
           }
         : null,
       companyAccount: depositRequired ? await getPlatformBankDetails(this.prisma) : null,
+      walletPaid: toNumber((order as any).walletPaidAmount ?? 0),
+      transferDue: depositRequired ? transferDue(deposit.depositAmount, (order as any).walletPaidAmount ?? 0) : 0,
       replayed: true,
     };
   }
@@ -785,6 +971,261 @@ export class OrdersService {
         "Your wallet has an outstanding balance. Please settle it before placing new orders.",
       );
     }
+  }
+
+  // ─────────────────────────── Wallet pays orders (order-wallet.ts) ───────────────────────────
+
+  /**
+   * Debits the wallet for (part of) an order's payment hold inside the
+   * caller's transaction, which must hold the order row (or have just created
+   * it). Overdraft-proof (wallet row FOR UPDATE), idempotent (key per order and
+   * amount already paid). When the wallet completes the hold the order is
+   * confirmed right here: CONFIRMED, deposit CONFIRMED, PAID for a FULL hold.
+   * Post-commit work (sub-orders, invoice, notices) is the caller's.
+   */
+  async applyWalletToOrderTx(
+    tx: Prisma.TransactionClient,
+    p: {
+      orderId: string;
+      orderNumber: string;
+      userId: string;
+      hold: DecimalLike;
+      alreadyPaid: DecimalLike;
+      cap?: number | null;
+      depositPercent: number;
+      /** Client idempotency key's ledger key (clientPayKey); default: derived from alreadyPaid. */
+      idempotencyKey?: string;
+    }
+  ): Promise<{ debit: number; coversAll: boolean; transactionId: string | null; balanceAfter: number | null }> {
+    const wallet = await tx.customerWallet.upsert({
+      where: { userId: p.userId },
+      create: { userId: p.userId },
+      update: {},
+    });
+    if (String((wallet as any).currency ?? "EGP") !== "EGP") {
+      return { debit: 0, coversAll: false, transactionId: null, balanceAfter: null };
+    }
+    const rows = (await (tx as any).$queryRaw(
+      Prisma.sql`SELECT balance FROM customer_wallets WHERE id = ${wallet.id} FOR UPDATE`
+    )) as { balance: unknown }[];
+    const split = walletSplit(p.hold, p.alreadyPaid, rows[0]?.balance ?? 0, p.cap);
+    if (split.walletDebit <= 0) {
+      return { debit: 0, coversAll: false, transactionId: null, balanceAfter: null };
+    }
+    const entry = await this.walletService.applyEntryTx(tx, wallet.id, {
+      type: "DEBIT",
+      reason: "ADJUSTMENT",
+      amount: split.walletDebit,
+      reference: `order:${p.orderNumber}`,
+      idempotencyKey: p.idempotencyKey ?? orderWalletKeys.pay("order", p.orderId, p.alreadyPaid),
+      description: `دفع من المحفظة للطلب ${p.orderNumber}`,
+      createdById: p.userId,
+    });
+    if (!entry.replayed) {
+      await tx.order.update({
+        where: { id: p.orderId },
+        data: {
+          walletPaidAmount: { increment: split.walletDebit },
+          ...(split.coversAll
+            ? {
+                depositStatus: DepositStatus.CONFIRMED,
+                depositConfirmedAt: new Date(),
+                depositConfirmedBy: "WALLET",
+                status: "CONFIRMED" as const,
+                ...(p.depositPercent >= 1 ? { paymentStatus: "PAID" as const } : {}),
+                paymentReceiptRejectedReason: null,
+              }
+            : {}),
+        },
+      });
+    }
+    return {
+      debit: entry.replayed ? 0 : split.walletDebit,
+      coversAll: !entry.replayed && split.coversAll,
+      transactionId: entry.transactionId,
+      balanceAfter: entry.balanceAfter,
+    };
+  }
+
+  /**
+   * POST /orders/:id/pay-from-wallet — the customer pays (the rest of) a held
+   * order from the wallet after checkout. A full cover releases fulfillment
+   * exactly like a confirmed transfer.
+   */
+  async payOrderFromWallet(userId: string, orderId: string, amount?: number, clientKey?: string) {
+    if (!(await readFlag(this.prisma as any, WALLET_CHECKOUT_KEY, true))) {
+      throw new BadRequestException({ statusCode: 400, code: "WALLET_PAY_DISABLED", message: "الدفع من المحفظة غير متاح حالياً." });
+    }
+    const result = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM orders WHERE id = ${orderId} FOR UPDATE`;
+      const order = await tx.order.findUnique({
+        where: { id: orderId },
+        select: {
+          id: true, userId: true, orderNumber: true, status: true, depositStatus: true,
+          depositAmount: true, depositPercent: true, walletPaidAmount: true,
+        },
+      });
+      if (!order || order.userId !== userId) throw new NotFoundException("Order not found");
+      // A retried tap with the same client key replays: nothing more is debited.
+      const payKey = clientKey ? clientPayKey("order", orderId, clientKey) : undefined;
+      if (payKey && (await tx.walletTransaction.findUnique({ where: { idempotencyKey: payKey } }))) {
+        return { order, paid: null, replayed: true as const };
+      }
+      if (order.status === "CANCELLED" || order.status === "DELIVERED") {
+        throw new BadRequestException("Cannot change payment for a terminal order");
+      }
+      if (order.depositStatus !== DepositStatus.PENDING) {
+        // RECEIPT_SUBMITTED: a transfer is already claimed for this hold;
+        // paying it again from the wallet would collect it twice.
+        throw new BadRequestException({
+          statusCode: 400,
+          code: order.depositStatus === DepositStatus.RECEIPT_SUBMITTED ? "RECEIPT_PENDING_REVIEW" : "NOTHING_TO_PAY",
+          message: `Nothing to pay: the order payment is ${order.depositStatus}`,
+        });
+      }
+      const paid = await this.applyWalletToOrderTx(tx, {
+        orderId,
+        orderNumber: order.orderNumber,
+        userId,
+        hold: order.depositAmount,
+        alreadyPaid: order.walletPaidAmount,
+        cap: amount,
+        depositPercent: Number(order.depositPercent ?? 0),
+        idempotencyKey: payKey,
+      });
+      if (paid.debit <= 0) {
+        throw new BadRequestException({ statusCode: 400, code: "INSUFFICIENT_BALANCE", message: "رصيد المحفظة لا يكفي." });
+      }
+      return { order, paid, replayed: false as const };
+    });
+
+    if (result.replayed || !result.paid) {
+      const walletPaid = toNumber(round2(toDecimal(result.order.walletPaidAmount)));
+      return {
+        orderId,
+        walletDebited: 0,
+        walletPaid,
+        transferDue: transferDue(result.order.depositAmount, walletPaid),
+        paidInFull: result.order.depositStatus === DepositStatus.CONFIRMED,
+        fulfillment: null,
+        replayed: true,
+      };
+    }
+    const { order, paid } = result;
+    await this.walletService.recordWalletAudit({
+      userId, actorId: userId, type: "DEBIT", reason: "ADJUSTMENT", amount: paid.debit,
+      transactionId: paid.transactionId!, balanceAfter: paid.balanceAfter ?? 0,
+      description: `دفع من المحفظة للطلب ${order.orderNumber}`,
+    });
+    await this.logOrderEvent(orderId, userId, "paid_from_wallet", { amount: paid.debit, coversAll: paid.coversAll });
+    let fulfillment: FulfillmentSettleOutcome | null = null;
+    if (paid.coversAll) {
+      fulfillment = await this.releaseAfterWalletCover(orderId, order.orderNumber, Number(order.depositPercent ?? 0) >= 1);
+    }
+    const walletPaid = toNumber(round2(toDecimal(order.walletPaidAmount).plus(paid.debit)));
+    return {
+      orderId,
+      walletDebited: paid.debit,
+      walletPaid,
+      transferDue: transferDue(order.depositAmount, walletPaid),
+      paidInFull: paid.coversAll,
+      fulfillment,
+    };
+  }
+
+  /** The wallet completed a hold after checkout: same release as a confirmed transfer. */
+  private async releaseAfterWalletCover(orderId: string, orderNumber: string, paidInFull: boolean) {
+    let fulfillment: FulfillmentSettleOutcome;
+    try {
+      if (paidInFull) {
+        fulfillment = (await this.releasePaidOrder(orderId)).fulfillment;
+      } else {
+        fulfillment = await this.subOrdersService.createSubOrdersForOrder(orderId);
+        await this.alertIfAwaitingAssignment(orderId, orderNumber, fulfillment);
+      }
+    } catch (err) {
+      this.logger.error(`Failed to release fulfillment for order ${orderId} after wallet payment:`, err);
+      fulfillment = failedFulfillment(err);
+      await this.alertIfAwaitingAssignment(orderId, orderNumber, fulfillment);
+    }
+    return fulfillment;
+  }
+
+  /**
+   * Durable refunds (orders/wallet-refund.ts): orders cancelled where the
+   * wallet ledger was not at hand (the sub-order roll-up) carry
+   * walletRefundPending; this finishes them, one transaction per order,
+   * exactly once (keyed per order). Run by a locked cron.
+   */
+  async retryPendingWalletRefunds(take = 50): Promise<{ refunded: number; failed: number }> {
+    const pending = await this.prisma.order.findMany({
+      where: { walletRefundPending: true },
+      select: { id: true },
+      orderBy: { updatedAt: "asc" },
+      take,
+    });
+    let refunded = 0;
+    let failed = 0;
+    for (const { id } of pending) {
+      try {
+        const r = await this.prisma.$transaction((tx) => refundOrderHeldMoneyTx(tx, this.walletService, id));
+        if (r.amount > 0) refunded++;
+        await auditRefund(this.walletService, r, "SYSTEM");
+      } catch (err) {
+        failed++;
+        this.logger.error(`Pending wallet refund failed for order ${id}: ${(err as Error).message}`);
+      }
+    }
+    return { refunded, failed };
+  }
+
+  /**
+   * Admin margin report (priced-supplier.ts): displayed vs actual margin per
+   * order, newest first, with totals. supplierChanged = assignment left the
+   * supplier the price was computed on.
+   */
+  async marginReport(q: { from?: string; to?: string; take?: number; onlyChanged?: boolean; onlyNegative?: boolean } = {}) {
+    const take = Math.min(Math.max(q.take ?? 100, 1), 500);
+    const orders = await this.prisma.order.findMany({
+      where: {
+        displayedMargin: { not: null },
+        status: { not: "CANCELLED" },
+        ...(q.from || q.to
+          ? { createdAt: { ...(q.from ? { gte: new Date(q.from) } : {}), ...(q.to ? { lte: new Date(q.to) } : {}) } }
+          : {}),
+      },
+      select: {
+        id: true, orderNumber: true, createdAt: true, total: true, status: true,
+        displayedMargin: true, adminMargin: true,
+        orderItems: { select: { pricedSupplierId: true, reservedSupplierId: true } },
+        subOrders: { select: { status: true, traderId: true, adminMargin: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      take,
+    });
+    const rows = orders
+      .map((o) => ({
+        orderId: o.id,
+        orderNumber: o.orderNumber,
+        createdAt: o.createdAt,
+        status: o.status,
+        total: toNumber(o.total),
+        ...marginRow(o as any),
+      }))
+      .filter((r) => (!q.onlyChanged || r.supplierChanged) && (!q.onlyNegative || r.negativeMargin));
+    const sumOf = (k: "displayedMargin" | "actualMargin") =>
+      Math.round(rows.reduce((a, r) => a + (r[k] ?? 0), 0) * 100) / 100;
+    return {
+      rows,
+      totals: {
+        orders: rows.length,
+        supplierChanged: rows.filter((r) => r.supplierChanged).length,
+        negativeMargin: rows.filter((r) => r.negativeMargin).length,
+        displayedMargin: sumOf("displayedMargin"),
+        actualMargin: sumOf("actualMargin"),
+      },
+      preferPricedSupplier: await readFlag(this.prisma as any, PREFER_PRICED_SUPPLIER_KEY, true),
+    };
   }
 
   /**
@@ -853,7 +1294,21 @@ export class OrdersService {
       message: isFullPrepayment
         ? `طلبك رقم ${orderNumber} بانتظار تأكيد استلام تحويلك البنكي بقيمة ${deposit.depositAmount} ج. سيتم تأكيد الطلب وبدء التنفيذ فور مراجعة الإيصال.`
         : `طلبك رقم ${orderNumber} محجوز لحد ما يوصل عربون ${percent}% (${deposit.depositAmount} ج) بالتحويل البنكي. هنأكد الطلب ونبدأ التنفيذ فور مراجعة الإيصال، والباقي (${deposit.balance} ج) بيتدفع كاش عند الاستلام.`,
-      metadata: { orderId, depositAmount: deposit.depositAmount },
+      metadata: {
+        orderId,
+        depositAmount: deposit.depositAmount,
+        ...(isFullPrepayment
+          ? notificationI18n("order.depositFull.title", "order.depositFull.body", {
+              orderNumber,
+              amount: money(deposit.depositAmount, "EGP"),
+            })
+          : notificationI18n("order.deposit.title", "order.deposit.body", {
+              orderNumber,
+              percent,
+              amount: money(deposit.depositAmount, "EGP"),
+              balance: money(deposit.balance, "EGP"),
+            })),
+      },
     });
 
     const admins = await this.prisma.user.findMany({
@@ -939,7 +1394,10 @@ export class OrdersService {
         type: NotificationType.SYSTEM_ALERT,
         title: "تم استلام إيصال التحويل",
         message: `استلمنا إيصال تحويل طلبك رقم ${order.orderNumber}. جاري التحقق من وصول المبلغ لحساب المنصة.`,
-        metadata: { orderId },
+        metadata: {
+          orderId,
+          ...notificationI18n("order.receiptReceived.title", "order.receiptReceived.body", { orderNumber: order.orderNumber }),
+        },
       });
       await this.notificationsService.create({
         type: NotificationType.SYSTEM_ALERT,
@@ -1035,7 +1493,13 @@ export class OrdersService {
           type: NotificationType.SYSTEM_ALERT,
           title: "لم يتم تأكيد إيصال التحويل",
           message: `لم نتمكن من تأكيد إيصال تحويل طلبك رقم ${order.orderNumber}. السبب: ${reason.trim()}. برجاء إعادة رفع الإيصال.`,
-          metadata: { orderId },
+          metadata: {
+            orderId,
+            ...notificationI18n("order.receiptRejected.title", "order.receiptRejected.body", {
+              orderNumber: order.orderNumber,
+              reason: reason.trim(),
+            }),
+          },
         });
       } catch (err) {
         this.logger.error(`Receipt-rejected notification failed for order ${orderId}:`, err);
@@ -1126,7 +1590,16 @@ export class OrdersService {
             : action === "WAIVE"
               ? `تم تأكيد طلبك رقم ${order.orderNumber}، وجاري توفير المنتج من أحد الموردين. هنبلغك أول ما يبدأ تجهيزه.`
               : `تم استلام المبلغ لطلبك رقم ${order.orderNumber}، وجاري توفير المنتج من أحد الموردين. هنبلغك أول ما يبدأ تجهيزه.`,
-          metadata: { orderId },
+          metadata: {
+            orderId,
+            ...notificationI18n(
+              "order.confirmed.title",
+              preparing
+                ? action === "WAIVE" ? "order.confirmed.waivedPreparing" : "order.confirmed.paidPreparing"
+                : action === "WAIVE" ? "order.confirmed.waivedSourcing" : "order.confirmed.paidSourcing",
+              { orderNumber: order.orderNumber },
+            ),
+          },
         });
       }
       await this.activityLogsService.logOrderStatusChanged(
@@ -1144,8 +1617,8 @@ export class OrdersService {
   }
 
   /**
-   * Release fulfillment for a card order once Paymob confirms payment.
-   * Idempotent: safe to call multiple times for the same order.
+   * Release fulfillment for an order paid in full (a confirmed 100% transfer,
+   * or a hold the wallet covered). Idempotent: safe to call multiple times.
    */
   async releasePaidOrder(orderId: string) {
     const order = await this.prisma.order.findUnique({
@@ -1197,7 +1670,14 @@ export class OrdersService {
           fulfillment.status === "ASSIGNED"
             ? `تم استلام الدفع وتأكيد طلبك رقم ${order.orderNumber}. جارٍ تجهيزه.`
             : `تم استلام الدفع لطلبك رقم ${order.orderNumber}، وجاري توفير المنتج من أحد الموردين. هنبلغك أول ما يبدأ تجهيزه.`,
-        metadata: { orderId },
+        metadata: {
+          orderId,
+          ...notificationI18n(
+            "order.paid.title",
+            fulfillment.status === "ASSIGNED" ? "order.paid.preparing" : "order.paid.sourcing",
+            { orderNumber: order.orderNumber },
+          ),
+        },
       });
       await this.activityLogsService.logOrderStatusChanged(
         orderId,
@@ -1368,7 +1848,7 @@ export class OrdersService {
 
   /** Orders held awaiting money — either not yet paid, or a receipt to review. */
   async findPendingDeposit() {
-    return this.prisma.order.findMany({
+    const rows = await this.prisma.order.findMany({
       where: {
         depositStatus: {
           in: [DepositStatus.PENDING, DepositStatus.RECEIPT_SUBMITTED],
@@ -1381,6 +1861,12 @@ export class OrdersService {
         orderItems: { select: { id: true, quantity: true } },
       },
     });
+    // Finance verifies only the transfer part: the wallet part is already in.
+    return rows.map((o) => ({
+      ...o,
+      walletPaid: toNumber(round2(toDecimal(o.walletPaidAmount ?? 0))),
+      transferDue: transferDue(o.depositAmount, o.walletPaidAmount ?? 0),
+    }));
   }
 
   /**
@@ -1407,7 +1893,8 @@ export class OrdersService {
   // Otherwise, greedily cover remaining items with suppliers covering the most items, tie-breaking by lower total internal price.
   private async planSuppliersForOrder(
     items: { itemId: string; quantity: number }[],
-    priceCeilings?: Map<string, Decimal>
+    priceCeilings?: Map<string, Decimal>,
+    pricedSupplierByItem?: Map<string, string | undefined>
   ): Promise<
     Map<
       string,
@@ -1440,6 +1927,31 @@ export class OrdersService {
       const available = (l.stock || 0) - (l.reservedStock || 0);
       return available >= (qtyMap.get(l.itemId) || 1);
     });
+
+    // One supplier choice: lines whose priced supplier has a viable listing
+    // stay on it; only the rest go through the heuristic below.
+    if (pricedSupplierByItem) {
+      const { picked, rest } = pickPricedSuppliers(items, pricedSupplierByItem, viable);
+      if (picked.size > 0) {
+        const plan = new Map<
+          string,
+          { supplierId: string; listingId: string; internalSupplierPrice: number; supplierScore?: number }
+        >();
+        for (const [itemId, l] of picked) {
+          plan.set(itemId, {
+            supplierId: l.supplierId,
+            listingId: l.id,
+            internalSupplierPrice: toDecimal(l.supplierPrice).toNumber(),
+            supplierScore: l.supplierScore || 0,
+          });
+        }
+        if (rest.length) {
+          const restPlan = await this.planSuppliersForOrder(rest, priceCeilings);
+          for (const [itemId, c] of restPlan) plan.set(itemId, c);
+        }
+        return plan;
+      }
+    }
 
     // Build supplier -> items mapping and item -> supplier candidates
     const supplierToItems = new Map<string, Set<string>>();
@@ -2100,6 +2612,7 @@ export class OrdersService {
     // used to leave assigned sub-orders live and their stock decremented.
     let cancelledSubOrders: Array<{ id: string; traderId: string | null; previousStatus: string }> = [];
     let refundedDeposit = 0;
+    let refund: Awaited<ReturnType<typeof refundOrderHeldMoneyTx>> | null = null;
     await this.prisma.$transaction(async (tx) => {
       // Re-read under the order row lock. The checks above used a snapshot:
       // an admin confirming the deposit (or another status change) could
@@ -2109,55 +2622,29 @@ export class OrdersService {
       await tx.$queryRaw`SELECT id FROM orders WHERE id = ${id} FOR UPDATE`;
       const fresh = await tx.order.findUnique({
         where: { id },
-        select: { status: true, depositStatus: true, depositAmount: true },
+        select: { status: true, depositStatus: true, depositAmount: true, walletPaidAmount: true },
       });
       if (!fresh) throw new NotFoundException("Order not found");
       if (fresh.status !== oldStatus) {
         throw new ConflictException("The order changed meanwhile — reload it and try again");
       }
 
-      // Give back money the platform is actually holding. Only a CONFIRMED
-      // deposit has funds in hand — PENDING/RECEIPT_SUBMITTED were never
-      // verified, WAIVED and NOT_REQUIRED never existed. Cancelling used to
-      // leave depositStatus untouched, stranding a verified bank transfer in
-      // the platform's account with no refund path and no audit trail.
-      const depositData: Record<string, unknown> = {};
-      if (
-        releasingReservation &&
-        fresh.depositStatus === DepositStatus.CONFIRMED
-      ) {
-        const amount = round2(toDecimal(fresh.depositAmount ?? 0)).toNumber();
-        if (amount > 0) {
-          const wallet = await tx.customerWallet.upsert({
-            where: { userId: order.userId },
-            create: { userId: order.userId },
-            update: {},
-          });
-          // Keyed on the order so a retried cancellation re-reads the existing
-          // entry instead of refunding twice.
-          await this.walletService.applyEntryTx(tx, wallet.id, {
-            type: "CREDIT",
-            reason: "REFUND",
-            amount,
-            reference: order.orderNumber,
-            idempotencyKey: `order-deposit-refund:${id}`,
-            description: `استرداد مبلغ الطلب الملغي ${order.orderNumber}`,
-            createdById: userId,
-          });
-          refundedDeposit = amount;
-        }
-        depositData.depositStatus = DepositStatus.REFUNDED;
-        // A 100% bank transfer had marked the order PAID at settlement; the
-        // money is going back, so that must not survive the cancellation.
-        if (Number(order.depositPercent ?? 0) >= 1) {
-          depositData.paymentStatus = "REFUNDED";
-        }
-      }
-
       await tx.order.update({
         where: { id },
-        data: { status, ...depositData },
+        data: { status },
       });
+
+      // Give back money the platform is actually holding, in this transaction
+      // (orders/wallet-refund.ts): a CONFIRMED hold in full (→ REFUNDED), or
+      // the wallet part of a hold that was never completed. PENDING /
+      // RECEIPT_SUBMITTED transfers were never verified; NOT_REQUIRED never
+      // existed. Keyed per order and credited by SYSTEM, so any retry (by
+      // anyone, or by the expiry cron) replays instead of refunding twice; a
+      // failed credit rolls the cancellation back.
+      if (releasingReservation) {
+        refund = await refundOrderHeldMoneyTx(tx, this.walletService, id);
+        refundedDeposit = refund.amount;
+      }
 
       if (releasingReservation) {
         cancelledSubOrders = await this.subOrdersService.cancelOpenSubOrdersInTx(
@@ -2170,6 +2657,8 @@ export class OrdersService {
         await this.releaseCheckoutReservationsInTx(id, tx);
       }
     });
+
+    await auditRefund(this.walletService, refund as Awaited<ReturnType<typeof refundOrderHeldMoneyTx>> | null, userId);
 
     for (const cancelled of cancelledSubOrders) {
       // A shipment that failed delivery already has a shipping invoice.
@@ -2197,7 +2686,15 @@ export class OrdersService {
               cancelledBy === "customer"
                 ? `العميل لغى الطلب رقم ${order.orderNumber}. متجهزش الشحنة، والمخزون رجع لرصيدك.`
                 : `الإدارة لغت الطلب رقم ${order.orderNumber}. متجهزش الشحنة، والمخزون رجع لرصيدك.`,
-            metadata: { orderId: id, subOrderId: cancelled.id },
+            metadata: {
+              orderId: id,
+              subOrderId: cancelled.id,
+              ...notificationI18n(
+                "order.cancelled.traderTitle",
+                cancelledBy === "customer" ? "order.cancelled.byCustomer" : "order.cancelled.byAdmin",
+                { orderNumber: order.orderNumber },
+              ),
+            },
           });
         }
       } catch (err) {

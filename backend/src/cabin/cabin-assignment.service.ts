@@ -5,8 +5,11 @@ import {
   ConflictException,
   ForbiddenException,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { WalletService } from '../wallet/wallet.service';
+import { auditRefund, refundCabinWalletPartTx, RefundOutcome } from '../orders/wallet-refund';
 import { emitNotificationCreated } from '../notifications/notification-events';
 import { POLICY_KEYS, getNumericSetting } from '../common/platform-settings.util';
 import { round2, toDecimal, toNumber } from '../common/money.util';
@@ -45,7 +48,12 @@ const FUNDED_DEPOSIT_STATES = ['CONFIRMED', 'WAIVED', 'NOT_REQUIRED'];
 export class CabinAssignmentService {
   private readonly logger = new Logger(CabinAssignmentService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    // A cancel gives the deposit's wallet part back in its own transaction
+    // (orders/wallet-refund.ts); absent → walletRefundPending + retry cron.
+    @Optional() private readonly wallet?: WalletService,
+  ) {}
 
   /**
    * Begin offering a funded order to its chain. Idempotent: calling it again
@@ -75,7 +83,8 @@ export class CabinAssignmentService {
     await this.requireOrder(cabinOrderId);
     const assignment = await this.liveOfferFor(manufacturerId, cabinOrderId);
 
-    return this.prisma.$transaction(async (tx) => {
+    let customerNotice: unknown = null;
+    const accepted = await this.prisma.$transaction(async (tx) => {
       // Lock the order before the offer — the same order cancel and admin-assign
       // take — so an accept cannot interleave with either of them.
       const order = await this.lockOrder(tx, cabinOrderId);
@@ -110,7 +119,7 @@ export class CabinAssignmentService {
         },
       });
 
-      await tx.notification.create({
+      customerNotice = await tx.notification.create({
         data: {
           userId: order.userId,
           type: 'ORDER_STATUS_CHANGED',
@@ -123,6 +132,9 @@ export class CabinAssignmentService {
 
       return updated;
     });
+    // Announced only once committed (app push); never throws.
+    emitNotificationCreated(customerNotice);
+    return accepted;
   }
 
   /** A manufacturer declines. The next chain member is offered the job. */
@@ -191,7 +203,7 @@ export class CabinAssignmentService {
     const pre = await this.requireOrder(cabinOrderId);
     this.assertAssignable(pre);
 
-    return this.prisma.$transaction(async (tx) => {
+    const assigned = await this.prisma.$transaction(async (tx) => {
       // Re-check under the row lock: a factory may have accepted, or the order
       // been cancelled, between the read above and here.
       const order = await this.lockOrder(tx, cabinOrderId);
@@ -235,6 +247,26 @@ export class CabinAssignmentService {
         },
       });
     });
+
+    // The factory was never offered this job through the chain (or refused it
+    // earlier): without a notice it only learns about it by opening the portal.
+    try {
+      emitNotificationCreated(
+        await this.prisma.notification.create({
+          data: {
+            traderId: manufacturerId,
+            type: 'ORDER_STATUS_CHANGED',
+            title: 'تم إسناد طلب كابينة إليك',
+            message: `أسندت الإدارة إليك طلب الكابينة ${pre.orderNumber}. ابدأ التصنيع حسب المواصفات.`,
+            link: `/dashboard/cabin-orders/${cabinOrderId}`,
+            metadata: { cabinOrderId },
+          },
+        }),
+      );
+    } catch (error) {
+      this.logger.error(`Cabin admin-assign notification failed: ${(error as Error).message}`);
+    }
+    return assigned;
   }
 
   /**
@@ -262,6 +294,7 @@ export class CabinAssignmentService {
     const pre = await this.requireOrder(cabinOrderId);
     this.assertAdminCancellable(pre, outcome);
 
+    let walletRefund: RefundOutcome | null = null;
     const cancelled = await this.prisma.$transaction(async (tx) => {
       // Re-check under the row lock so a concurrent accept cannot slip between
       // the check and the cancel (and leave an unassigned-style cancel on a taken job).
@@ -275,7 +308,7 @@ export class CabinAssignmentService {
         data: { status: 'SKIPPED', respondedAt: new Date(), rejectionReason: 'Order cancelled' },
       });
 
-      return tx.cabinOrder.update({
+      const row = await tx.cabinOrder.update({
         where: { id: cabinOrderId },
         data: {
           status: 'CANCELLED',
@@ -286,7 +319,12 @@ export class CabinAssignmentService {
           cancellationReason: reason,
         },
       });
+      // An unconfirmed deposit's wallet part goes back in this transaction: a
+      // failed credit rolls the cancel back, nothing is stranded.
+      walletRefund = await refundCabinWalletPartTx(tx, this.wallet, cabinOrderId);
+      return row;
     });
+    await auditRefund(this.wallet, walletRefund, 'SYSTEM');
 
     await this.notifyCancellation(cancelled, reason);
     return cancelled;
@@ -323,7 +361,7 @@ export class CabinAssignmentService {
   private async notifyCancellation(order: any, reason: string) {
     try {
       const refund = order.cancellationOutcome !== 'FORFEIT';
-      await this.prisma.notification.create({
+      emitNotificationCreated(await this.prisma.notification.create({
         data: {
           userId: order.userId,
           type: 'ORDER_STATUS_CHANGED',
@@ -334,9 +372,9 @@ export class CabinAssignmentService {
           link: `/cabin-orders/${order.id}`,
           metadata: { cabinOrderId: order.id },
         },
-      });
+      }));
       if (order.manufacturerId) {
-        await this.prisma.notification.create({
+        emitNotificationCreated(await this.prisma.notification.create({
           data: {
             traderId: order.manufacturerId,
             type: 'ORDER_STATUS_CHANGED',
@@ -345,7 +383,7 @@ export class CabinAssignmentService {
             link: `/dashboard/cabin-orders/${order.id}`,
             metadata: { cabinOrderId: order.id },
           },
-        });
+        }));
       }
     } catch (error) {
       this.logger.error(`Cabin cancellation notification failed: ${(error as Error).message}`);
@@ -430,7 +468,8 @@ export class CabinAssignmentService {
           title: 'طلب تصنيع كابينة جديد',
           message: `عندك طلب ${order.orderNumber} في انتظار الموافقة. لو مردتش خلال ${timeoutHours} ساعة هيتحوّل لمصنع تاني.`,
           link: `/dashboard/cabin-orders/${order.id}`,
-          metadata: { cabinOrderId: order.id, timeoutAt },
+          // `offer` tells the app push this is an expiring offer, not an assigned order.
+          metadata: { cabinOrderId: order.id, timeoutAt, offer: true },
         },
       }));
       return;

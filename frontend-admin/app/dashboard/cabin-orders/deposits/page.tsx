@@ -114,6 +114,12 @@ function DepositQueue({ queue }: { queue: (typeof QUEUES)[number] }) {
                       ({formatNumber(Math.round((o.depositPercent ?? 0) * 100))}٪)
                     </span>
                   ) : null}
+                  {Number((o as CabinOrder & { walletPaid?: number }).walletPaid ?? o.walletPaidAmount ?? 0) > 0 ? (
+                    <span className="block text-xs text-muted-foreground">
+                      من المحفظة <Money amount={Number((o as CabinOrder & { walletPaid?: number }).walletPaid ?? o.walletPaidAmount ?? 0)} /> · بالتحويل{" "}
+                      <Money amount={(o as CabinOrder & { transferDue?: number }).transferDue ?? Math.max(0, Number(o.depositAmount ?? 0) - Number(o.walletPaidAmount ?? 0))} />
+                    </span>
+                  ) : null}
                 </span>
               ),
               className: "text-end",

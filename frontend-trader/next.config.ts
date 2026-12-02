@@ -31,6 +31,11 @@ const nextConfig: NextConfig = {
         hostname: "api.montralift.com",
         pathname: "/uploads/**",
       },
+      {
+        protocol: "https",
+        hostname: "media.montralift.com",
+        pathname: "/uploads/**",
+      },
     ],
     // Disable image optimization to serve uploaded images directly
     unoptimized: true,

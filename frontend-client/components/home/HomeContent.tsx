@@ -1,6 +1,7 @@
 "use client";
 
 import { HomeHero } from "@/components/home/HomeHero";
+import { MarketRequestSection } from "@/components/home/sections/MarketRequestSection";
 import { TrustStrip } from "@/components/home/sections/TrustStrip";
 import { CategoriesSection } from "@/components/home/sections/CategoriesSection";
 import { PriceToolsSection } from "@/components/home/sections/PriceToolsSection";
@@ -52,6 +53,7 @@ export function HomeContent({
 }: HomeContentProps) {
   return (
     <div className="bg-background">
+      <MarketRequestSection />
       <HomeHero banner={banner} />
       <TrustStrip />
       <CategoriesSection initialCategories={categories} />

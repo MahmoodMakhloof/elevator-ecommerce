@@ -3,7 +3,7 @@ import { Interval } from '@nestjs/schedule';
 import { WhatsAppMessage, WhatsAppMessageKind } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CronLockService } from '../common/cron-lock.service';
-import { WhatsAppProvider } from './providers/whatsapp.provider';
+import { OutsideCustomerWindowError, WhatsAppProvider } from './providers/whatsapp.provider';
 import { WhatsAppSessionService } from './whatsapp-session.service';
 import { WhatsAppConfigService } from './whatsapp-config.service';
 import { WHATSAPP_ENV, WhatsAppEnv } from './whatsapp.env';
@@ -187,6 +187,15 @@ export class WhatsAppOutboxService {
     }
   }
 
+  private async lastInboundWaId(conversationId: string): Promise<string | undefined> {
+    const last = await this.prisma.whatsAppMessage.findFirst({
+      where: { conversationId, direction: 'IN', waMessageId: { not: null } },
+      orderBy: { createdAt: 'desc' },
+      select: { waMessageId: true },
+    });
+    return last?.waMessageId ?? undefined;
+  }
+
   private async bestEffort(what: string, fn: () => Promise<void>) {
     try {
       await fn();
@@ -198,8 +207,9 @@ export class WhatsAppOutboxService {
   private async send(msg: WhatsAppMessage, chatId: string, now: Date, rand: number): Promise<TickResult> {
     const started = Date.now();
     try {
-      if (!msg.proactive) await this.bestEffort('sendSeen', () => this.provider.sendSeen(chatId));
-      await this.bestEffort('startTyping', () => this.provider.startTyping(chatId));
+      // The Cloud API ties read receipts and typing to the inbound message id.
+      const replyTo = msg.proactive ? undefined : await this.lastInboundWaId(msg.conversationId);
+      if (replyTo) await this.bestEffort('startTyping', () => this.provider.startTyping(chatId, replyTo));
       await this.sleep(typingDelayMs(msg.body.length, rand));
       const sent = await this.provider.sendText(chatId, msg.body);
       await this.bestEffort('stopTyping', () => this.provider.stopTyping(chatId));
@@ -222,10 +232,13 @@ export class WhatsAppOutboxService {
       await this.bestEffort('stopTyping', () => this.provider.stopTyping(chatId));
       const attempts = msg.attempts + 1;
       const error = (err as Error).message?.slice(0, 1000) || 'send failed';
+      // Cloud API: free text outside the 24h window never goes through on a
+      // retry. Park it; proactive notices that must arrive use templates.
+      const final = attempts >= MAX_ATTEMPTS || err instanceof OutsideCustomerWindowError;
       await this.prisma.whatsAppMessage.update({
         where: { id: msg.id },
         data:
-          attempts >= MAX_ATTEMPTS
+          final
             ? { status: 'FAILED', attempts, error }
             : { status: 'QUEUED', attempts, error, sendAfter: new Date(now.getTime() + retryBackoffMs(attempts)) },
       });

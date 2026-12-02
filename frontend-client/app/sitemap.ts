@@ -5,11 +5,16 @@ import { fetchBlogPosts } from '@/lib/blog/api'
 import { fetchAllCategories, fetchAllItemsForSitemap, fetchBrands } from '@/lib/catalog/server'
 import { MIN_INDEXABLE_PRODUCTS } from '@/lib/seo/brand'
 import { fetchCompletedProjects } from '@/lib/trust/server'
+import { fetchPublicTraderSlugs } from '@/lib/traders/server'
+import { fetchUsedSitemap } from '@/lib/used/server'
+import { fetchProvidersSitemap } from './technicians/_lib/server'
 
 const SITE = 'https://montralift.com'
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticPaths = ['', '/prices', '/items', '/categories', '/about', '/how-it-works', '/warranty', '/join', '/guides', '/blog', '/studio', '/montra-erp', '/terms', '/privacy']
+  // The open market landing: the main way to buy outside the Egypt-only store.
+  const marketEntries = [{ url: `${SITE}/market`, changeFrequency: 'daily' as const, priority: 0.9 }]
   const staticEntries = staticPaths.map((p) => ({ url: `${SITE}${p}`, changeFrequency: 'weekly' as const, priority: p === '' ? 1 : 0.7 }))
 
   // Service landing pages — the platform is supply + installation + maintenance,
@@ -91,5 +96,28 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ]
     : []
 
-  return [...staticEntries, ...serviceEntries, ...calculatorEntries, ...categoryEntries, ...brandEntries, ...guideEntries, ...blogEntries, ...projectEntries, ...itemEntries]
+  // Public trader profiles (no contact data; see app/traders/[slug]).
+  const traders = await fetchPublicTraderSlugs()
+  const traderEntries = traders.map((t) => ({
+    url: `${SITE}/traders/${encodeURIComponent(t.slug)}`,
+    ...(t.updatedAt ? { lastModified: t.updatedAt } : {}),
+    changeFrequency: 'weekly' as const,
+    priority: 0.6,
+  }))
+
+  // Used market (سوق المستعمل): the hub and every visible listing (no contact data on the page).
+  const usedRows = await fetchUsedSitemap()
+  const usedEntries = [
+    { url: `${SITE}/used`, changeFrequency: 'daily' as const, priority: 0.8 },
+    ...usedRows.map((r) => ({ url: `${SITE}/used/${r.id}`, lastModified: r.updatedAt, changeFrequency: 'weekly' as const, priority: 0.6 })),
+  ]
+
+  // PROVIDERS: directory of verified technicians/companies and each public profile (no phones on the page).
+  const providerRows = await fetchProvidersSitemap()
+  const providerEntries = [
+    { url: `${SITE}/technicians`, changeFrequency: 'daily' as const, priority: 0.8 },
+    ...providerRows.map((r) => ({ url: `${SITE}/technicians/${r.id}`, lastModified: r.updatedAt, changeFrequency: 'weekly' as const, priority: 0.6 })),
+  ]
+
+  return [...staticEntries, ...marketEntries, ...usedEntries, ...providerEntries, ...serviceEntries, ...calculatorEntries, ...categoryEntries, ...brandEntries, ...guideEntries, ...blogEntries, ...projectEntries, ...traderEntries, ...itemEntries]
 }

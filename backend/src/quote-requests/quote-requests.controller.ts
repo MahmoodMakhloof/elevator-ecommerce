@@ -8,8 +8,10 @@ import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { QuoteRequestsService } from './quote-requests.service';
+import { QuoteToMarketService } from './quote-to-market.service';
+import { CartToMarketDto } from './dto/cart-to-market.dto';
+import { quoteRequestsGone } from './quote-retired';
 import {
-  CreateQuoteRequestDto,
   DeclineQuoteAccessDto,
   QuoteAccessDto,
   QuoteRequestListQueryDto,
@@ -34,13 +36,29 @@ const accessLimit = {
 };
 
 /**
- * The storefront's quote requests: a cart with items that have no price is
- * sent to the Montra team, who price it and answer. No account needed.
+ * The storefront's quote requests. Retired for new use (quote-retired.ts):
+ * POST /quote-requests answers 410 QUOTE_REQUESTS_RETIRED and unpriced cart
+ * items go to the open market via POST /quote-requests/to-market. Existing
+ * requests stay readable (access, accept/decline, mine) and in admin.
  */
 @ApiTags('Quote requests')
 @Controller('quote-requests')
 export class QuoteRequestsController {
-  constructor(private readonly service: QuoteRequestsService) {}
+  constructor(
+    private readonly service: QuoteRequestsService,
+    private readonly toMarket: QuoteToMarketService,
+  ) {}
+
+  /** Unpriced cart items → one open-market multi-line request (sign-in required). */
+  @Post('to-market')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(201)
+  @Throttle(submitLimit)
+  @ApiOperation({ summary: 'Post the unpriced cart items to the open market (multi-line request)' })
+  sendToMarket(@Body() dto: CartToMarketDto, @CurrentUser('id') userId: string) {
+    return this.toMarket.create(userId, dto);
+  }
 
   @Post()
   @Public()
@@ -48,8 +66,9 @@ export class QuoteRequestsController {
   @HttpCode(201)
   @Throttle(submitLimit)
   @ApiOperation({ summary: 'Send the cart as a quote request (guest or signed in)' })
-  submit(@Body() dto: CreateQuoteRequestDto, @CurrentUser('id') userId?: string) {
-    return this.service.submit(dto, userId);
+  submit(@Body() _body: unknown) {
+    // Retired for new use; the service method stays for the history specs.
+    throw quoteRequestsGone();
   }
 
   @Post('access')

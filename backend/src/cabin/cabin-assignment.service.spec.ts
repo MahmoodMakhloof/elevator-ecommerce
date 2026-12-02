@@ -135,6 +135,9 @@ describe('CabinAssignmentService', () => {
       expect(prisma.notification.create).toHaveBeenCalledWith(
         expect.objectContaining({ data: expect.objectContaining({ traderId: 'A' }) }),
       );
+      // Marked as an expiring offer so the push opens the offer screen.
+      const offerNotice = prisma.notification.create.mock.calls.find((c: any) => c[0].data.traderId === 'A');
+      expect(offerNotice[0].data.metadata).toMatchObject({ offer: true });
     });
 
     it('refuses a CANCELLED order even with a funded deposit', async () => {
@@ -374,6 +377,15 @@ describe('CabinAssignmentService', () => {
       expect(prisma.cabinOrderAssignment.upsert).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { cabinOrderId_manufacturerId: { cabinOrderId: orderId, manufacturerId: 'A' } },
+        }),
+      );
+    });
+
+    it('notifies the factory it was assigned (app push opens the cabin order)', async () => {
+      await service.adminAssign(orderId, 'B', 23400);
+      expect(prisma.notification.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ traderId: 'B', metadata: { cabinOrderId: orderId } }),
         }),
       );
     });

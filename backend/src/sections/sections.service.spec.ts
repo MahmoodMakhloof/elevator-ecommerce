@@ -10,17 +10,17 @@ describe('SectionsService', () => {
   let service: SectionsService;
 
   beforeEach(() => {
-    prisma = createMockPrisma(['country', 'section', 'sectionDistance', 'traderSection']);
+    prisma = createMockPrisma(['sectionCountry', 'section', 'sectionDistance', 'traderSection']);
     service = new SectionsService(prisma as any);
   });
 
   describe('createCountry', () => {
     it('rejects a duplicate country code', async () => {
-      prisma.country.findUnique.mockResolvedValue({ id: 'c1', code: 'EG' });
+      prisma.sectionCountry.findUnique.mockResolvedValue({ id: 'c1', code: 'EG' });
       await expect(
         service.createCountry({ name: 'Egypt', code: 'EG' }),
       ).rejects.toBeInstanceOf(BadRequestException);
-      expect(prisma.country.create).not.toHaveBeenCalled();
+      expect(prisma.sectionCountry.create).not.toHaveBeenCalled();
     });
   });
 

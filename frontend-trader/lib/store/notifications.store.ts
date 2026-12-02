@@ -88,9 +88,29 @@ export const useNotificationsStore = create<NotificationsState>()((set, get) => 
   reset: () => set({ unreadCount: 0, items: [], itemsLoaded: false }),
 }));
 
-/** Where a notification's `link` should take the user, or null. */
-export function resolveNotificationHref(link?: string | null): string | null {
+const metaStr = (v: unknown) => (typeof v === "string" && v.trim() ? encodeURIComponent(v.trim()) : undefined);
+
+/**
+ * Where a notification should take the user, or null. Tender and used-market
+ * notices carry storefront paths (/provider/tenders/…, /used/…) in `link`; the
+ * portal routes them by metadata (mirror of the business app's push routes,
+ * backend/src/notifications/notification-push-route.ts) to its own pages.
+ */
+export function resolveNotificationHref(link?: string | null, metadata?: Record<string, unknown> | null): string | null {
+  const m = metadata && typeof metadata === "object" ? metadata : {};
+  if (metaStr(m.usedRevealId)) return "/dashboard/used/contacts";
+  const usedWantedId = metaStr(m.usedWantedId);
+  if (usedWantedId) return `/dashboard/used/wanted/${usedWantedId}`;
+  const usedListingId = metaStr(m.usedListingId);
+  if (usedListingId) return `/dashboard/used/${usedListingId}`;
+  const tenderId = metaStr(m.tenderId);
+  if (tenderId) return `/dashboard/tenders/${tenderId}`;
   if (!link) return null;
+  // Storefront paths a trader may still receive: map to the portal twin.
+  const path = link.split(/[?#]/)[0];
+  const tender = /^\/provider\/tenders\/([^/]+)$/.exec(path);
+  if (tender) return `/dashboard/tenders/${tender[1]}`;
+  if (path === "/used" || path.startsWith("/used/")) return `/dashboard${path}`;
   if (link.startsWith("/")) return link;
   if (/^https?:\/\//i.test(link)) return link;
   return null;

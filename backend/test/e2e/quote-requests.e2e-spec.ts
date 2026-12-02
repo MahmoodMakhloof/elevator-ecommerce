@@ -4,14 +4,25 @@ import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
 import { createCategory, createSubCategory, createItem } from '../helpers/fixtures';
+import { validateAs } from '../helpers/validate-dto';
+import { QuoteRequestsService } from '../../src/quote-requests/quote-requests.service';
+import { CreateQuoteRequestDto } from '../../src/quote-requests/dto/quote-request.dto';
+import { QUOTE_REQUESTS_RETIRED_CODE } from '../../src/quote-requests/quote-retired';
 
 const P = '/api/v1';
 const NIL = '00000000-0000-0000-0000-000000000000';
 
 /**
- * Quote requests: a cart holding items with no price is sent to the Montra
- * team instead of checking out. The team prices it by phone, the customer
- * accepts or declines from a private link, and the platform fulfils it.
+ * Quote requests: a cart holding items with no price used to be sent to the
+ * Montra team, who priced it by phone; the customer accepts or declines from
+ * a private link, and the platform fulfils it.
+ *
+ * Retired for NEW use (src/quote-requests/quote-retired.ts, docs/OPEN_MARKET.md):
+ * POST /quote-requests answers 410 QUOTE_REQUESTS_RETIRED — unpriced cart items
+ * go to the open market. Requests sent before that are still served (access,
+ * accept/decline, mine, every admin route), so `submit` below seeds such
+ * history through the service the old route delegated to, after the same
+ * DTO validation/normalisation the route applied.
  */
 describe('Quote requests (e2e)', () => {
   let app: INestApplication;
@@ -41,13 +52,15 @@ describe('Quote requests (e2e)', () => {
     ...over,
   });
 
-  const submit = async (over: Record<string, unknown> = {}, headers: Record<string, string> = {}) => {
-    const res = await http().post(`${P}/quote-requests`).set(headers).send(valid(over)).expect(201);
+  /** A request sent before the retirement (what the old POST route did). */
+  const submit = async (over: Record<string, unknown> = {}, userId?: string) => {
+    const dto = await validateAs(CreateQuoteRequestDto, valid(over));
+    const sent = await app.get(QuoteRequestsService, { strict: false }).submit(dto, userId);
     const row = await prisma.quoteRequest.findUniqueOrThrow({
-      where: { reference: res.body.reference },
+      where: { reference: sent.reference },
       include: { items: { orderBy: { sortOrder: 'asc' } } },
     });
-    return { ...res.body as { reference: string; token: string }, row };
+    return { ...sent, row };
   };
 
   const price = (row: { id: string; items: { id: string }[] }, over: Record<string, unknown> = {}) =>
@@ -83,73 +96,34 @@ describe('Quote requests (e2e)', () => {
     await app.close();
   });
 
-  describe('POST /quote-requests (public)', () => {
-    it('takes a guest cart, snapshots the lines and tells the admins', async () => {
-      const { reference, token, row } = await submit();
+  describe('POST /quote-requests is retired (410)', () => {
+    it('answers a guest cart with 410 QUOTE_REQUESTS_RETIRED and stores nothing', async () => {
+      const before = await prisma.quoteRequest.count();
+      const notesBefore = await prisma.notification.count({ where: { type: 'QUOTE_REQUEST_SUBMITTED' } });
+      const res = await http().post(`${P}/quote-requests`).send(valid()).expect(410);
+      expect(res.body.code).toBe(QUOTE_REQUESTS_RETIRED_CODE);
+      expect(await prisma.quoteRequest.count()).toBe(before);
+      expect(await prisma.notification.count({ where: { type: 'QUOTE_REQUEST_SUBMITTED' } })).toBe(notesBefore);
+    });
+
+    it('answers 410 for a signed-in customer and for any body, before validation', async () => {
+      const before = await prisma.quoteRequest.count();
+      const signedIn = await http().post(`${P}/quote-requests`).set(auth(customer)).send(valid()).expect(410);
+      expect(signedIn.body.code).toBe(QUOTE_REQUESTS_RETIRED_CODE);
+      await http().post(`${P}/quote-requests`).send({ items: [] }).expect(410);
+      await http().post(`${P}/quote-requests`).send(valid({ website: 'http://spam' })).expect(410);
+      expect(await prisma.quoteRequest.count()).toBe(before);
+    });
+
+    it('a request sent before the retirement stays tied to its customer (GET /quote-requests/mine)', async () => {
+      const { reference, token, row } = await submit({}, customer.id);
       expect(reference).toMatch(/^QR-[A-Z0-9]{6}$/);
-      expect(token.length).toBeGreaterThanOrEqual(32);
-      expect(row).toMatchObject({
-        status: 'NEW',
-        userId: null,
-        phone: '01012345678',
-        paymentPreference: 'BANK_TRANSFER',
-      });
+      expect(row).toMatchObject({ status: 'NEW', userId: customer.id, phone: '01012345678' });
       // Only the hash is stored.
       expect(row.accessTokenHash).not.toBe(token);
-      expect(row.items.map((i) => [i.itemName, i.quantity])).toEqual([
-        ['Control card', 2],
-        ['Door motor', 1],
-      ]);
-
-      const note = await prisma.notification.findFirst({
-        where: { type: 'QUOTE_REQUEST_SUBMITTED' },
-        orderBy: { createdAt: 'desc' },
-      });
-      expect(note).toMatchObject({ userId: null, traderId: null, link: `/dashboard/quote-requests/${row.id}` });
-      expect(note!.message).toContain(reference);
-    });
-
-    it('merges the same item on two cart lines', async () => {
-      const { row } = await submit({ items: [{ itemId: itemA, quantity: 1 }, { itemId: itemA, quantity: 4 }] });
-      expect(row.items).toHaveLength(1);
-      expect(row.items[0].quantity).toBe(5);
-    });
-
-    it('ties the request to a signed-in customer', async () => {
-      const { row } = await submit({}, auth(customer));
-      expect(row.userId).toBe(customer.id);
       const mine = await http().get(`${P}/quote-requests/mine`).set(auth(customer)).expect(200);
       expect(mine.body.map((r: { id: string }) => r.id)).toContain(row.id);
       expect(mine.body[0]).not.toHaveProperty('phone');
-    });
-
-    it('refuses hidden or unknown items, bad phones and empty carts', async () => {
-      await http().post(`${P}/quote-requests`).send(valid({ items: [{ itemId: hiddenItem, quantity: 1 }] })).expect(400);
-      await http().post(`${P}/quote-requests`).send(valid({ items: [{ itemId: NIL, quantity: 1 }] })).expect(400);
-      await http().post(`${P}/quote-requests`).send(valid({ items: [] })).expect(400);
-      await http().post(`${P}/quote-requests`).send(valid({ phone: '0223456789' })).expect(400);
-      await http().post(`${P}/quote-requests`).send(valid({ items: [{ itemId: itemA, quantity: 0 }] })).expect(400);
-      await http().post(`${P}/quote-requests`).send(valid({ locationUrl: 'javascript:alert(1)' })).expect(400);
-    });
-
-    it('offers a deposit only while the team has deposits switched on', async () => {
-      const key = 'order_deposit_enabled';
-      await prisma.systemSetting.upsert({ where: { key }, create: { key, value: '0' }, update: { value: '0' } });
-      try {
-        await http().post(`${P}/quote-requests`).send(valid({ paymentPreference: 'DEPOSIT' })).expect(400);
-        await prisma.systemSetting.update({ where: { key }, data: { value: '1' } });
-        const { row } = await submit({ paymentPreference: 'DEPOSIT' });
-        expect(row.paymentPreference).toBe('DEPOSIT');
-      } finally {
-        await prisma.systemSetting.deleteMany({ where: { key: 'order_deposit_enabled' } });
-      }
-    });
-
-    it('drops a bot that fills the honeypot without storing anything', async () => {
-      const before = await prisma.quoteRequest.count();
-      const res = await http().post(`${P}/quote-requests`).send(valid({ website: 'http://spam' })).expect(201);
-      expect(res.body.reference).toMatch(/^QR-/);
-      expect(await prisma.quoteRequest.count()).toBe(before);
     });
   });
 
@@ -186,7 +160,7 @@ describe('Quote requests (e2e)', () => {
 
   describe('pricing and answering', () => {
     it('prices every line, hides costs from the customer, and the customer accepts', async () => {
-      const { token, row } = await submit({}, auth(customer));
+      const { token, row } = await submit({}, customer.id);
       const res = await price(row).expect(200);
       expect(res.body).toMatchObject({ status: 'QUOTED', shippingFee: 150, adminNotes: 'اتكلمنا مع المورد' });
       expect(res.body.totals).toMatchObject({ subtotal: 3500, total: 3650, complete: true, cost: 2400 });

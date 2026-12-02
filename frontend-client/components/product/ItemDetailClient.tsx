@@ -31,6 +31,8 @@ import {
   MapPin,
 } from "lucide-react";
 import { ProductCard } from "@/components/product/ProductCard";
+import { ProPriceBadge } from "@/components/product/ProPriceBadge";
+import { withoutPro } from "@/lib/catalog/pro-price";
 import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
 import { brandPath, categoryPath } from "@/lib/seo/site";
 import { trimmedSrc } from "@/lib/media/trimmed";
@@ -39,6 +41,9 @@ import { CONVERSION_EVENTS } from "@/lib/analytics/config";
 import { realSpecs } from "@/lib/catalog/specs";
 import { MontraRatingLine } from "@/components/trust/MontraRatingLine";
 import type { ReviewSummary } from "@/lib/trust/types";
+import { StoreAvailabilityBanner } from "@/components/store/StoreAvailabilityBanner";
+import { useStoreAvailability } from "@/lib/store/store-availability";
+import { useAuthStore } from "@/lib/store/auth.store";
 
 /**
  * Interactive product detail UI. The product itself is resolved server-side and
@@ -58,6 +63,11 @@ export function ItemDetailClient({
 }) {
   const { t, locale } = useI18n();
   const [item, setItem] = useState<Item>(initialItem);
+  // Pro badge only when the backend returned a lower price for this account.
+  const proDiscount =
+    !!item.proDiscountType &&
+    typeof item.regularPrice === "number" &&
+    item.regularPrice > (item.finalPrice || 0);
   const [activeImage, setActiveImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [relatedItems, setRelatedItems] = useState<Item[]>([]);
@@ -67,6 +77,27 @@ export function ItemDetailClient({
   const [brokenSrc, setBrokenSrc] = useState<string | null>(null);
   const { addItem } = useCartStore();
   const { isFavorite, toggleFavorite } = useFavoritesStore();
+  const store = useStoreAvailability();
+  // Verified technicians/companies (proType is set only once verified) may
+  // get Montra's pro discount: the page is rendered anonymously, so re-read it.
+  const proUser = useAuthStore((s) => !!(s.user as { proType?: string | null } | null)?.proType);
+  useEffect(() => {
+    if (!proUser) {
+      // Signed out (or not a pro): never keep a pro price on screen.
+      setItem((cur) => withoutPro(cur));
+      return;
+    }
+    let off = false;
+    apiClient
+      .getItem(initialItem.id)
+      .then((fresh: Item) => {
+        if (!off && fresh?.id === initialItem.id) setItem((cur) => ({ ...cur, finalPrice: fresh.finalPrice, proDiscountType: fresh.proDiscountType, regularPrice: fresh.regularPrice }));
+      })
+      .catch(() => undefined);
+    return () => {
+      off = true;
+    };
+  }, [proUser, initialItem.id]);
 
   useEffect(() => {
     setMounted(true);
@@ -344,12 +375,12 @@ export function ItemDetailClient({
                 <FileText className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
                 <div className="min-w-0">
                   <p className="font-semibold text-foreground">
-                    {isAr ? "متاح بعرض سعر" : "Available on quote"}
+                    {isAr ? "متاح عبر السوق المفتوح" : "Available through the open market"}
                   </p>
                   <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
                     {isAr
-                      ? "سعره مش معروض أونلاين. ضيفه للسلة وابعتها كطلب عرض سعر — فريق مونترا هيوفّره ويكلّمك بالسعر، من غير ما تدفع حاجة دلوقتي."
-                      : "It has no online price. Add it to your cart and send it as a quote request — the Montra team will source it and call you with a price. Nothing to pay now."}
+                      ? "لا يوجد لهذا المنتج سعر معروض. أضِفه إلى السلة وأرسله إلى السوق المفتوح، فيرسل لك التجار عروض أسعارهم، ولا تدفع شيئًا الآن."
+                      : "It has no listed price. Add it to your cart and send it to the open market; traders will send you their prices. Nothing to pay now."}
                   </p>
                 </div>
               </div>
@@ -367,7 +398,7 @@ export function ItemDetailClient({
                   onClick={handleAddToCart}
                 >
                   <FileText className="h-5 w-5 shrink-0" />
-                  <span className="truncate">{isAr ? "ضيف لطلب عرض السعر" : "Add to quote request"}</span>
+                  <span className="truncate">{isAr ? "أضِف إلى السلة للسوق المفتوح" : "Add to cart for the open market"}</span>
                 </Button>
               </div>
               {item.category?.id && (
@@ -386,16 +417,26 @@ export function ItemDetailClient({
             </div>
           ) : (
             <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
+              {proDiscount && item.proDiscountType && typeof item.regularPrice === "number" ? (
+                <ProPriceBadge type={item.proDiscountType} regularPrice={item.regularPrice} className="mb-1" />
+              ) : null}
               <p className="text-3xl font-bold tracking-tight text-foreground tabular-nums md:text-4xl">
                 {formatCurrency(item.finalPrice || 0)}
               </p>
               <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Tag className="h-3.5 w-3.5 shrink-0" />
-                {isAr
-                  ? "شامل ضريبة القيمة المضافة · سعر واحد للجميع"
-                  : "VAT included · one fair price for everyone"}
+                {proDiscount
+                  ? isAr
+                    ? "شامل ضريبة القيمة المضافة · سعر خاص بحسابك الموثّق"
+                    : "VAT included · a special price for your verified account"
+                  : isAr
+                    ? "شامل ضريبة القيمة المضافة · سعر واحد للجميع"
+                    : "VAT included · one fair price for everyone"}
               </p>
 
+              {!store.available ? (
+                <StoreAvailabilityBanner className="mt-5" />
+              ) : (
               <div className="mt-5 flex items-center gap-3">
                 <QuantityStepper
                   value={quantity}
@@ -414,6 +455,7 @@ export function ItemDetailClient({
                   <span className="truncate">{t.items.addToCart}</span>
                 </Button>
               </div>
+              )}
             </div>
           )}
 
@@ -577,7 +619,7 @@ export function ItemDetailClient({
             />
             <Button variant="electric" size="lg" className="min-w-0 flex-1 gap-2" onClick={handleAddToCart}>
               <FileText className="h-5 w-5" />
-              <span className="truncate">{isAr ? "ضيف لطلب عرض السعر" : "Add to quote request"}</span>
+              <span className="truncate">{isAr ? "أضِف إلى السلة للسوق المفتوح" : "Add to cart for the open market"}</span>
             </Button>
           </div>
         </div>

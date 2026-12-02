@@ -12,17 +12,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -34,6 +23,7 @@ import { apiClient } from "@/lib/api/client";
 import { toast } from "react-hot-toast";
 import type { CabinOrder } from "@/lib/types/index";
 import { cabinFinishGroupAr } from "@/lib/orders/cabin-finish-label";
+import { CabinDeliveryAdminPanel } from "@/components/commerce/CabinDeliveryAdminPanel";
 
 /** Width of the control panel opening (mirrors backend COP_WIDTH_MM). */
 const COP_WIDTH_MM = 300;
@@ -227,8 +217,6 @@ export default function AdminCabinOrderDetail() {
   const handleConfirmDeposit = () =>
     run(() => apiClient.confirmCabinOrderDeposit(id), "تم تأكيد استلام العربون", "فشل تأكيد العربون");
 
-  const handleWaiveDeposit = () =>
-    run(() => apiClient.waiveCabinOrderDeposit(id), "تم إعفاء العربون", "فشل إعفاء العربون");
 
   const handleRejectReceipt = async () => {
     if (!rejectReason.trim()) {
@@ -272,11 +260,23 @@ export default function AdminCabinOrderDetail() {
       toast.error("يرجى إدخال رقم/مرجع التحويل");
       return;
     }
+    let result: { walletRefunded?: number; transferRefundDue?: number } | null = null;
     const ok = await run(
-      () => apiClient.refundCabinOrderDeposit(id, { reference: refundRef.trim() }),
+      async () => {
+        result = await apiClient.refundCabinOrderDeposit(id, { reference: refundRef.trim() });
+      },
       "تم رد العربون للعميل",
       "فشل رد العربون"
     );
+    const r = result as { walletRefunded?: number; transferRefundDue?: number } | null;
+    if (ok && r) {
+      // Finance transfers ONLY transferRefundDue by bank: the wallet part is already back.
+      toast.success(
+        `أُعيد ${Number(r.walletRefunded ?? 0).toLocaleString("ar-EG")} ${arabicLabel(cur)} إلى محفظة العميل. ` +
+          `على المالية تحويل ${Number(r.transferRefundDue ?? 0).toLocaleString("ar-EG")} ${arabicLabel(cur)} فقط بالتحويل البنكي.`,
+        { duration: 10000 }
+      );
+    }
     if (ok) {
       setRefundOpen(false);
       setRefundRef("");
@@ -335,6 +335,9 @@ export default function AdminCabinOrderDetail() {
 
   const cur = order.currency;
   const deposit = order.depositAmount ?? 0;
+  // The wallet paid part of the deposit; finance verifies / refunds by bank only the rest.
+  const walletPart = Number(order.walletPaidAmount ?? 0);
+  const transferPart = Math.max(0, Math.round((Number(deposit) - walletPart) * 100) / 100);
   const duesKnown = order.status === "DELIVERED" && order.commissionAmount != null;
   const dues = order.commissionAmount ?? 0;
   const payout = deposit - dues;
@@ -415,6 +418,8 @@ export default function AdminCabinOrderDetail() {
 
       <AssignmentPanel order={order} onChanged={loadOrder} />
 
+      <CabinDeliveryAdminPanel orderId={order.id} onChanged={loadOrder} />
+
       {/* Deposit escrow panel */}
       {order.depositStatus && (
         <Card className="space-y-4 p-5">
@@ -439,6 +444,17 @@ export default function AdminCabinOrderDetail() {
                   {depositLabel[ds] ?? ds}
                 </Badge>
               </div>
+              {walletPart > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  من المحفظة: {walletPart.toLocaleString("ar-EG")} {arabicLabel(cur)} · بالتحويل البنكي:{" "}
+                  {transferPart.toLocaleString("ar-EG")} {arabicLabel(cur)}
+                  {order.walletRefundedAt
+                    ? " · أُعيد جزء المحفظة إلى محفظة العميل"
+                    : order.walletRefundPending
+                      ? " · رد جزء المحفظة قيد التنفيذ"
+                      : ""}
+                </p>
+              )}
               {order.depositReference && (
                 <p className="text-xs text-muted-foreground">
                   مرجع التحويل: <span className="font-mono">{order.depositReference}</span>
@@ -471,26 +487,6 @@ export default function AdminCabinOrderDetail() {
                   >
                     رفض الإيصال
                   </Button>
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button size="sm" variant="ghost" disabled={processing}>
-                        إعفاء
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>إعفاء من العربون؟</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          سيتم إعفاء الطلب {order.orderNumber} من عربون{" "}
-                          {deposit.toLocaleString("ar-EG")} {arabicLabel(cur)}. لا يمكن التراجع عن هذا الإجراء.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>إلغاء</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleWaiveDeposit}>تأكيد الإعفاء</AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
                 </>
               )}
 
@@ -738,7 +734,9 @@ export default function AdminCabinOrderDetail() {
           <DialogHeader>
             <DialogTitle>رد العربون للعميل</DialogTitle>
             <DialogDescription>
-              سيتم رد كامل العربون ({deposit.toLocaleString("ar-EG")} {arabicLabel(cur)}) للعميل.
+              {walletPart > 0
+                ? `يعود جزء المحفظة (${walletPart.toLocaleString("ar-EG")} ${arabicLabel(cur)}) إلى محفظة العميل تلقائيًا. حوِّل بالبنك ${transferPart.toLocaleString("ar-EG")} ${arabicLabel(cur)} فقط، لا كامل العربون.`
+                : `سيتم رد كامل العربون (${deposit.toLocaleString("ar-EG")} ${arabicLabel(cur)}) للعميل.`}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">

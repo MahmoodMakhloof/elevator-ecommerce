@@ -92,7 +92,9 @@ export class FavoritesService {
     return Promise.all(
       favorites.map(async (favorite) => ({
         ...favorite,
-        item: await this.clientItems.enrichItem(favorite.item),
+        // userId: a verified pro sees their pro price here too (the pro type
+        // is cached per user, so this is no extra query per item).
+        item: await this.clientItems.enrichItem(favorite.item, userId),
       })),
     );
   }

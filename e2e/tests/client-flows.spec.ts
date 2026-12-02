@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { API_URL } from "../playwright.config";
-import { CREDS, loginClient, cartCount } from "./helpers";
+import { CREDS, loginClient, cartCount, submitClientEmailLogin } from "./helpers";
 import { REGISTERED_CUSTOMER_PASSWORD, registerCustomer } from "./money-flow-helpers";
 
 /**
@@ -19,11 +19,7 @@ test.describe("client critical flows", () => {
 
     await page.goto("/login");
 
-    await page.locator("#email").fill(own.user.email);
-    await page.locator("#password").fill(REGISTERED_CUSTOMER_PASSWORD);
-    await page
-      .getByRole("button", { name: /تسجيل الدخول|log ?in|sign ?in/i })
-      .click();
+    await submitClientEmailLogin(page, own.user.email, REGISTERED_CUSTOMER_PASSWORD);
 
     // Lands on /items and the header now shows the authenticated account menu.
     await page.waitForURL(/\/items(\?|$)/, { timeout: 30_000 });

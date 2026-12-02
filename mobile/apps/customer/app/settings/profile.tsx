@@ -1,0 +1,91 @@
+/**
+ * OWNER: agent "customer-market" — Name and phone (read-only phone).
+ * Only the name is editable from the app: changing the email revokes every
+ * session server-side (see authApi.updateProfile), and the login phone is
+ * WhatsApp-verified.
+ */
+
+import { useEffect, useState } from 'react';
+import { Stack, router } from 'expo-router';
+import { Button, Input, Screen, authApi, errorMessage, formatPhone, toast, useI18n, useSession } from '@montra/core';
+import { SignInPrompt } from '../../src/components/SignInPrompt';
+
+export default function SettingsProfileScreen() {
+  const { t } = useI18n();
+  const user = useSession((s) => s.user);
+  const signedIn = useSession((s) => s.status === 'signedIn');
+  const [name, setName] = useState(user?.name ?? '');
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (user?.name && !name) setName(user.name);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.name]);
+
+  const header = <Stack.Screen options={{ title: t('account.screens.profile') }} />;
+  if (!signedIn || !user) {
+    return (
+      <Screen padded={false}>
+        {header}
+        <SignInPrompt />
+      </Screen>
+    );
+  }
+
+  const save = async () => {
+    const trimmed = name.trim();
+    if (trimmed.length < 2) {
+      setError(t('account.profile.nameTooShort'));
+      return;
+    }
+    setSaving(true);
+    try {
+      await authApi.updateProfile({ name: trimmed });
+      await useSession.getState().refreshMe().catch(() => undefined);
+      toast.success(t('account.profile.saved'));
+      if (router.canGoBack()) router.back();
+    } catch (err) {
+      toast.error(`${t('account.profile.failed')} ${errorMessage(err, t)}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const phone = user.loginPhone ?? user.phone;
+  return (
+    <Screen
+      scroll
+      footer={
+        <Button
+          label={t('common.save')}
+          variant="electric"
+          size="lg"
+          fullWidth
+          loading={saving}
+          disabled={name.trim() === user.name}
+          onPress={() => void save()}
+        />
+      }
+    >
+      {header}
+      <Input
+        label={t('account.profile.nameLabel')}
+        hint={t('account.profile.nameHint')}
+        value={name}
+        error={error}
+        maxLength={100}
+        autoCapitalize="words"
+        onChangeText={(v) => {
+          setName(v);
+          if (error) setError(null);
+        }}
+        returnKeyType="done"
+        onSubmitEditing={() => void save()}
+      />
+      {phone ? (
+        <Input label={t('account.profile.phoneLabel')} hint={t('account.profile.phoneHint')} value={formatPhone(phone)} editable={false} ltr />
+      ) : null}
+    </Screen>
+  );
+}

@@ -8,8 +8,10 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { PartnerApplicationsService } from './partner-applications.service';
 import {
+  ApprovePartnerApplicationDto,
   CreatePartnerApplicationDto,
   PartnerApplicationListQueryDto,
+  PartnerApplicationStatusQueryDto,
   UpdatePartnerApplicationDto,
 } from './dto/partner-application.dto';
 
@@ -31,6 +33,14 @@ export class PartnerApplicationsController {
   @ApiOperation({ summary: 'Apply to sell on Montra (no account is created)' })
   submit(@Body() dto: CreatePartnerApplicationDto) {
     return this.service.submit(dto);
+  }
+
+  @Get('status')
+  @Public()
+  @Throttle({ default: { limit: 30, ttl: 3_600_000 } })
+  @ApiOperation({ summary: 'Where my application stands (reference + the phone it was sent with)' })
+  status(@Query() query: PartnerApplicationStatusQueryDto) {
+    return this.service.status(query);
   }
 }
 
@@ -56,5 +66,16 @@ export class AdminPartnerApplicationsController {
     @CurrentUser('id') adminId: string,
   ) {
     return this.service.update(id, dto, adminId);
+  }
+
+  @Post(':id/approve')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Approve a supplier application: creates its trader account (phone sign-in, country, categories)' })
+  approve(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ApprovePartnerApplicationDto,
+    @CurrentUser('id') adminId: string,
+  ) {
+    return this.service.approve(id, dto, adminId);
   }
 }

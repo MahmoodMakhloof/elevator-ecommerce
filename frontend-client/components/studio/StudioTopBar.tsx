@@ -37,11 +37,13 @@ import type { ElevatorType } from "@/lib/cabin/types";
 import { QUOTE_THROTTLED, useCabinDesignStore } from "@/lib/store/cabinDesign.store";
 import { designHash } from "@/lib/cabin/saved-designs";
 import { useStudioUiStore, type StudioMode } from "@/lib/store/studioUi.store";
+import { useInMontraApp } from "@/lib/studio/app-bridge";
 import { cn, formatCurrency } from "@/lib/utils";
 import { ELEVATOR_TYPES } from "./tools";
 import { ExportMenu, ExportSubMenu, type ExportKind } from "./ExportMenu";
 import { Tip } from "./Tip";
 import { useEngineering } from "./useEngineering";
+import { useStudioAppOrder } from "./useStudioActions";
 
 export interface StudioTopBarProps {
   readOnly?: boolean;
@@ -116,8 +118,13 @@ export function StudioTopBar({
   const { worst } = useEngineering();
   const blocked = worst === "error";
 
+  // Inside the Montra app the order is confirmed natively (save, then `order-request`).
+  const appOrder = useStudioAppOrder();
+  const inApp = useInMontraApp();
   const goOrder = () => {
-    if (!blocked) router.push("/design-cabin/review");
+    if (blocked) return;
+    if (appOrder) appOrder();
+    else router.push("/design-cabin/review");
   };
   // The shell mounts client-side only (see StudioShell), so reading the platform here is hydration-safe.
   const mod = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
@@ -315,16 +322,25 @@ export function StudioTopBar({
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-card px-3 lg:gap-3 lg:px-4">
-      <Link
-        href="/"
-        aria-label={t("studio.home")}
-        dir="ltr"
-        className="flex shrink-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <MontraMark className="h-6" />
-        <StudioWordmark className="hidden h-[15px] text-foreground lg:inline-block" />
-        <span className="sr-only">Montra {t("studio.name")}</span>
-      </Link>
+      {/* In the Montra app the mark is not a way out: the app's own header has the close button. */}
+      {inApp ? (
+        <span dir="ltr" className="flex shrink-0 items-center gap-2">
+          <MontraMark className="h-6" />
+          <StudioWordmark className="hidden h-[15px] text-foreground lg:inline-block" />
+          <span className="sr-only">Montra {t("studio.name")}</span>
+        </span>
+      ) : (
+        <Link
+          href="/"
+          aria-label={t("studio.home")}
+          dir="ltr"
+          className="flex shrink-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <MontraMark className="h-6" />
+          <StudioWordmark className="hidden h-[15px] text-foreground lg:inline-block" />
+          <span className="sr-only">Montra {t("studio.name")}</span>
+        </Link>
+      )}
 
       <Divider className="max-lg:hidden" />
       {typeSelect}

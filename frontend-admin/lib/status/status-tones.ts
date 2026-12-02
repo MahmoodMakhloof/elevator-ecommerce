@@ -33,6 +33,14 @@ export const STATUS_TONES: Record<string, Tone> = {
   REVERSED: "neutral", REFUNDED: "neutral", SUPERSEDED: "neutral", SKIPPED: "neutral",
   NOT_REQUIRED: "neutral", NOT_DUE: "neutral", DRAFT: "neutral", INACTIVE: "neutral",
   RETAINED: "neutral", NO_FUNDS_RECEIVED: "neutral",
+  // Open market: withdrawn offers, dismissed reports.
+  WITHDRAWN: "neutral", DISMISSED: "neutral",
+  // Tenders, service contracts/visits, used market.
+  AWARDED: "success", JOINED: "success", SOLD: "success",
+  PROPOSED: "info", RESERVED: "info",
+  LOGGED: "warning",
+  DISPUTED: "danger",
+  EXPIRED_NO_BIDS: "neutral",
 };
 
 export function getStatusTone(status: string | null | undefined): Tone {

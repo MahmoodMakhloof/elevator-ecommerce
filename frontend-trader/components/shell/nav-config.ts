@@ -4,13 +4,16 @@ import {
   ClipboardList,
   FilePlus2,
   FolderKanban,
+  Gavel,
   LayoutDashboard,
   LifeBuoy,
   Package,
+  Recycle,
   RotateCcw,
   Settings,
   ShoppingBag,
   Wallet,
+  Zap,
   type LucideIcon,
 } from "lucide-react";
 
@@ -45,12 +48,17 @@ export function getNavigation(role: UserRole | undefined, t: Messages): NavItem[
       home,
       { key: "cabin-orders", href: "/dashboard/cabin-orders", label: t.shell.cabinOrders, icon: ClipboardList },
       { key: "cabin-catalog", href: "/dashboard/cabin-catalog", label: t.shell.cabinPrices, icon: Boxes },
+      { key: "used", href: "/dashboard/used", label: t.shell.usedMarket, icon: Recycle },
       ...shared,
     ];
   }
 
   return [
     home,
+    { key: "market", href: "/dashboard/market", label: t.shell.market, icon: Zap },
+    { key: "used", href: "/dashboard/used", label: t.shell.usedMarket, icon: Recycle },
+    // Supply tenders: approved parts traders may join and bid (docs/TENDERS.md "Who may bid").
+    { key: "tenders", href: "/dashboard/tenders", label: t.shell.tenders, icon: Gavel },
     {
       key: "orders",
       href: "/dashboard/orders",

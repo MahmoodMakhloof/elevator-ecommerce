@@ -23,7 +23,7 @@ describe('Sections (e2e)', () => {
     admin = await createActor(app, 'ADMIN');
     customer = await createActor(app, 'CUSTOMER');
 
-    const egypt = await prisma.country.create({
+    const egypt = await prisma.sectionCountry.create({
       data: { name: 'Egypt', nameAr: 'مصر', code: 'EG', isActive: true },
     });
     egyptId = egypt.id;

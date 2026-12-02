@@ -39,6 +39,16 @@ export interface PartnerApplication {
   commercialRecord: string | null;
   specialties: string | null;
   message: string | null;
+  /** Where the business works (ISO2); older rows default to EG. */
+  countryCode?: string;
+  /** Open-market categories the applicant sells. */
+  categoryIds?: string[] | null;
+  /** Countries it exports to (ISO2). */
+  servedCountries?: string[] | null;
+  /** Set when the applicant proved the phone with a WhatsApp code (business app). */
+  phoneVerifiedAt?: string | null;
+  /** The trader account created on approval. */
+  traderId?: string | null;
   status: PartnerApplicationStatus;
   adminNotes: string | null;
   reviewedAt: string | null;
@@ -50,6 +60,7 @@ export interface PartnerApplication {
 export interface PartnerApplicationListParams {
   status?: PartnerApplicationStatus;
   kind?: PartnerApplicationKind;
+  countryCode?: string;
   page?: number;
   limit?: number;
 }
@@ -94,6 +105,7 @@ export function whatsAppHref(phone: string | null | undefined): string | null {
 /** Fields the create pages accept from the query string. Never a password. */
 export const PREFILL_FIELDS = [
   "name", "email", "phone", "companyName", "city", "governorate", "commercialRecord",
+  "countryCode", "categoryIds", "servedCountries",
 ] as const;
 export type PrefillField = (typeof PREFILL_FIELDS)[number];
 
@@ -110,6 +122,9 @@ export function createAccountHref(app: PartnerApplication): string {
     city: app.city,
     governorate: app.governorate,
     commercialRecord: app.commercialRecord,
+    countryCode: app.countryCode ?? null,
+    categoryIds: app.categoryIds?.length ? app.categoryIds.join(",") : null,
+    servedCountries: app.servedCountries?.length ? app.servedCountries.join(",") : null,
   };
   const qs = new URLSearchParams();
   for (const [key, value] of Object.entries(values)) if (value) qs.set(key, value);
@@ -140,4 +155,9 @@ export function notesWithRejection(existing: string | null | undefined, reason: 
   const line = `سبب الرفض: ${reason.trim()}`;
   const prev = existing?.trim();
   return (prev ? `${prev}\n${line}` : line).slice(0, PARTNER_NOTES_MAX);
+}
+
+/** "a,b" (prefill query value) → ["a", "b"]; empty → []. */
+export function splitList(value: string | null | undefined): string[] {
+  return (value ?? "").split(",").map((v) => v.trim()).filter(Boolean);
 }

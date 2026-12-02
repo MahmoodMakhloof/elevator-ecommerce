@@ -111,7 +111,7 @@ services:
       NODE_ENV: ${NODE_ENV:-production}
       BACKEND_URL: ${BACKEND_URL:-https://test-api.montralift.com}
       CORS_ORIGINS: ${CORS_ORIGINS:-https://test.montralift.com,https://test-admin.montralift.com,https://test-trader.montralift.com,https://test-api.montralift.com}
-      # Staging never links a WhatsApp number (no waha service here).
+      # Staging never connects a WhatsApp number.
       WHATSAPP_ENABLED: "false"
     depends_on:
       mysql:

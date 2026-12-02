@@ -17,6 +17,8 @@ export interface CreatedNotification {
   title: string;
   message: string;
   link?: string | null;
+  /** The stored metadata JSON (ids the app push deep-links with). */
+  metadata?: unknown;
 }
 
 export type NotificationListener = (n: CreatedNotification) => unknown;

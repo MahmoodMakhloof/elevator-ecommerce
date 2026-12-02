@@ -97,6 +97,7 @@ export class CommissionService {
             depositStatus: true,
             depositAmount: true,
             depositPercent: true,
+            walletPaidAmount: true,
           },
         },
       },
@@ -622,7 +623,7 @@ export class CommissionService {
     client: Prisma.TransactionClient | PrismaService = this.prisma,
   ): Promise<void> {
     try {
-      await client.notification.create({
+      const n = await client.notification.create({
         data: {
           traderId,
           type: 'PAYMENT_RECEIVED',
@@ -632,6 +633,9 @@ export class CommissionService {
           metadata,
         },
       });
+      // Side channels (app push, WhatsApp) only for rows written outside a
+      // transaction: a row inside one could still be rolled back.
+      if (client === this.prisma) emitNotificationCreated(n);
     } catch (error) {
       this.logger.error(`notifyTrader failed for ${traderId}: ${(error as Error).message}`);
     }

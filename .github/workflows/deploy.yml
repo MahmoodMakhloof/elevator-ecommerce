@@ -186,6 +186,9 @@ jobs:
           # production environment carries them and staging never pollutes GA4.
           build-args: |
             NEXT_PUBLIC_API_URL=${{ steps.vars.outputs.API_URL }}
+            NEXT_PUBLIC_SENTRY_DSN=${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
+            NEXT_PUBLIC_SENTRY_ENVIRONMENT=${{ steps.vars.outputs.TAG }}
+            NEXT_PUBLIC_SENTRY_RELEASE=${{ env.SHA }}
             NEXT_PUBLIC_GA4_MEASUREMENT_ID=${{ vars.NEXT_PUBLIC_GA4_MEASUREMENT_ID }}
             NEXT_PUBLIC_GTM_ID=${{ vars.NEXT_PUBLIC_GTM_ID }}
             NEXT_PUBLIC_CLARITY_PROJECT_ID=${{ vars.NEXT_PUBLIC_CLARITY_PROJECT_ID }}
@@ -204,6 +207,9 @@ jobs:
           push: true
           build-args: |
             NEXT_PUBLIC_API_URL=${{ steps.vars.outputs.API_URL }}
+            NEXT_PUBLIC_SENTRY_DSN=${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
+            NEXT_PUBLIC_SENTRY_ENVIRONMENT=${{ steps.vars.outputs.TAG }}
+            NEXT_PUBLIC_SENTRY_RELEASE=${{ env.SHA }}
           tags: |
             ${{ env.IMAGE_PREFIX }}-trader:${{ steps.vars.outputs.TAG }}-${{ env.SHA }}
             ${{ env.IMAGE_PREFIX }}-trader:${{ steps.vars.outputs.TAG }}
@@ -217,6 +223,9 @@ jobs:
           push: true
           build-args: |
             NEXT_PUBLIC_API_URL=${{ steps.vars.outputs.API_URL }}
+            NEXT_PUBLIC_SENTRY_DSN=${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
+            NEXT_PUBLIC_SENTRY_ENVIRONMENT=${{ steps.vars.outputs.TAG }}
+            NEXT_PUBLIC_SENTRY_RELEASE=${{ env.SHA }}
           tags: |
             ${{ env.IMAGE_PREFIX }}-admin:${{ steps.vars.outputs.TAG }}-${{ env.SHA }}
             ${{ env.IMAGE_PREFIX }}-admin:${{ steps.vars.outputs.TAG }}

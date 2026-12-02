@@ -7,15 +7,14 @@
 # Hardening (security audit 2026-09-25):
 #   - Networks are segmented. mysql/redis live on `elevator-data`, which is
 #     `internal: true` (no route to the internet, unreachable from nginx and
-#     the frontends). WAHA gets its own `elevator-whatsapp` network shared only
-#     with the backend. `elevator-network` (nginx + frontends + backend) keeps
+#     the frontends). `elevator-network` (nginx + frontends + backend) keeps
 #     its original name and settings so compose never has to delete/recreate
 #     it on the live host.
 #   - Every service: no-new-privileges, a pids limit and a CPU cap. CPU caps are
 #     overridable from .env (*_CPUS) in case the host has fewer cores.
 #   - The node apps (backend + frontends) also drop ALL Linux capabilities: they
 #     run as non-root and bind ports > 1024, so they need none. mysql, redis,
-#     nginx and waha keep their default capabilities, which their entrypoints
+#     and nginx keep their default capabilities, which their entrypoints
 #     need to chown data dirs / bind :80 / drop to an unprivileged user.
 #   - read_only root filesystems are NOT enabled on the frontends: Next.js
 #     writes its ISR / fetch / image caches under .next at runtime.
@@ -148,16 +147,26 @@ services:
       # Links in emails and WhatsApp messages.
       FRONTEND_CLIENT_URL: ${FRONTEND_CLIENT_URL:-https://montralift.com}
       FRONTEND_TRADER_URL: ${FRONTEND_TRADER_URL:-https://trader.montralift.com}
-      # WhatsApp channel (self-hosted WAHA, `whatsapp` compose profile). Off by
-      # default: with WHATSAPP_ENABLED=false the module is fully dormant and
-      # the backend never waits for or talks to waha.
+      # WhatsApp channel (Meta WhatsApp Cloud API). Off by default: with
+      # WHATSAPP_ENABLED=false the module is fully dormant.
       WHATSAPP_ENABLED: ${WHATSAPP_ENABLED:-false}
-      WAHA_URL: ${WAHA_URL:-http://waha:3000}
-      WAHA_API_KEY: ${WAHA_API_KEY:-}
-      WHATSAPP_WEBHOOK_SECRET: ${WHATSAPP_WEBHOOK_SECRET:-}
-      WHATSAPP_WEBHOOK_URL: ${WHATSAPP_WEBHOOK_URL:-http://backend:4422/api/v1/whatsapp/webhook}
-    # Deliberately no depends_on waha: WhatsApp is optional and must never
-    # block (or restart) the API.
+      META_WA_ACCESS_TOKEN: ${META_WA_ACCESS_TOKEN:-}
+      META_WA_PHONE_NUMBER_ID: ${META_WA_PHONE_NUMBER_ID:-}
+      META_WA_APP_SECRET: ${META_WA_APP_SECRET:-}
+      META_WA_VERIFY_TOKEN: ${META_WA_VERIFY_TOKEN:-}
+      META_WA_API_VERSION: ${META_WA_API_VERSION:-v21.0}
+      META_WA_TEMPLATE_LANG: ${META_WA_TEMPLATE_LANG:-ar}
+      # File storage: local disk (default) or S3-compatible object storage (R2).
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-auto}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      S3_PUBLIC_BUCKET: ${S3_PUBLIC_BUCKET:-}
+      S3_PRIVATE_BUCKET: ${S3_PRIVATE_BUCKET:-}
+      STORAGE_PUBLIC_URL: ${STORAGE_PUBLIC_URL:-}
+      # Expo push notifications for the mobile app (optional access token).
+      EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
     depends_on:
       mysql:
         condition: service_healthy
@@ -173,9 +182,6 @@ services:
       - elevator-network
       # mysql + redis (internal, no internet).
       - elevator-data
-      # WAHA: the backend calls http://waha:3000 and WAHA posts webhooks to
-      # http://backend:4422 over this network.
-      - elevator-whatsapp
     volumes:
       - uploads_data:/app/uploads
       - private_uploads_data:/app/private-uploads
@@ -368,55 +374,6 @@ services:
       - certbot-certs:/etc/letsencrypt
     entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew; sleep 12h & wait $${!}; done;'"
 
-  # WhatsApp gateway (WAHA, GOWS engine). Opt-in via the `whatsapp` profile so
-  # CI deploys never pull the ~850MB image; on the VPS pull it once and set
-  # COMPOSE_PROFILES=whatsapp in .env. No host ports; reachable only from
-  # the backend (elevator-whatsapp network).
-  waha:
-    image: devlikeapro/waha:gows-2026.8.2
-    container_name: elevator-waha
-    profiles: ["whatsapp"]
-    restart: unless-stopped
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
-    mem_limit: 512m
-    cpus: ${WAHA_CPUS:-1.0}
-    pids_limit: 512
-    security_opt:
-      - no-new-privileges:true
-    # Refuse to start without an API key: an empty WAHA_API_KEY leaves the
-    # WhatsApp gateway (which can send messages as the business number)
-    # unauthenticated to anything on its network. The check lives in the
-    # container, not in `${WAHA_API_KEY:?}`, because compose interpolates
-    # inactive profiles too and a `:?` guard would break every non-WhatsApp
-    # deploy. Same entrypoint as the image (tini -> /entrypoint.sh).
-    entrypoint:
-      - /usr/bin/tini
-      - --
-      - /bin/sh
-      - -c
-      - 'if [ -z "$$WAHA_API_KEY" ]; then echo "FATAL: WAHA_API_KEY is empty. Set a long random WAHA_API_KEY in .env (same value the backend uses) and re-run docker compose up -d." >&2; exit 1; fi; exec /entrypoint.sh'
-    environment:
-      WHATSAPP_DEFAULT_ENGINE: GOWS
-      # Must match the backend's WAHA_API_KEY. Not `:?`-guarded (see above);
-      # the entrypoint refuses to start when it is empty.
-      WAHA_API_KEY: ${WAHA_API_KEY:-}
-      WAHA_DASHBOARD_ENABLED: "False"
-      WHATSAPP_SWAGGER_ENABLED: "False"
-      WAHA_PRINT_QR: "False"
-      WAHA_LOG_FORMAT: JSON
-      WHATSAPP_RESTART_ALL_SESSIONS: "True"
-      WAHA_CLIENT_DEVICE_NAME: Montra
-    volumes:
-      - waha_sessions:/app/.sessions
-    networks:
-      # Shared with the backend only; not internal because WAHA must reach
-      # WhatsApp's servers.
-      - elevator-whatsapp
-
 volumes:
   mysql_data:
     driver: local
@@ -430,8 +387,6 @@ volumes:
     driver: local
   private_uploads_data:
     driver: local
-  waha_sessions:
-    driver: local
 
 networks:
   # nginx + frontends + backend. Name and settings deliberately unchanged from
@@ -443,9 +398,6 @@ networks:
   elevator-data:
     driver: bridge
     internal: true
-  # backend <-> WAHA only. Not internal: WAHA needs outbound internet.
-  elevator-whatsapp:
-    driver: bridge
   # Only nginx joins this; the production database is never exposed on it.
   edge:
     external: true

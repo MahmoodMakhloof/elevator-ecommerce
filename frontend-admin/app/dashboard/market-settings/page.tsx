@@ -1,0 +1,292 @@
+"use client";
+
+/**
+ * COMPLETE-MARKET — the open-market profit switch (no deploy needed):
+ * phase OPEN (free, default) → QUOTA (N free new offers per month, then an
+ * upsell) → SUBSCRIPTION (the same quota; subscribers ranked first), the
+ * monthly price per country, the no-response rescue delay; trader
+ * subscription receipts to approve or reject; traders subscribed or exempt now.
+ */
+
+import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { CreditCard } from "lucide-react";
+import { toast } from "react-hot-toast";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DateText, EmptyState, ErrorState, FilterTabs, LoadingState, PageHeader, Pagination, Section, usePrompt } from "@/components/admin";
+import { CountrySelect, useCountries } from "@/components/market/pickers";
+import { apiErrorText } from "@/lib/i18n";
+import { money } from "@/lib/market";
+import { MARKET_PHASE_AR, marketCompleteAdmin, type MarketPhase, type MarketSettings } from "@/lib/market-complete";
+import { useAsync } from "@/lib/use-async";
+
+const SUB_STATUS_AR: Record<string, string> = {
+  RECEIPT_SUBMITTED: "إيصالات بانتظار المراجعة",
+  PENDING: "بانتظار التحويل",
+  ACTIVE: "مفعّلة",
+  REJECTED: "مرفوضة",
+  CANCELLED: "ملغاة",
+};
+
+export default function MarketSettingsPage() {
+  // useSearchParams needs a Suspense boundary for the static build.
+  return (
+    <Suspense fallback={<LoadingState variant="detail" />}>
+      <MarketSettingsTabs />
+    </Suspense>
+  );
+}
+
+function MarketSettingsTabs() {
+  const params = useSearchParams();
+  const [tab, setTab] = useState(params.get("tab") === "subscriptions" ? "subscriptions" : params.get("tab") === "subscribers" ? "subscribers" : "settings");
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title="إعدادات تحقيق الدخل في السوق المفتوح"
+        description="بدّل المرحلة دون تعديل برمجي: مجاني الآن، ثم حد شهري للعروض الجديدة، ثم اشتراكات يظهر أصحابها أولًا. العملاء لا يدفعون شيئًا."
+      />
+      <FilterTabs
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: "settings", label: "المرحلة والأسعار" },
+          { value: "subscriptions", label: "اشتراكات التجار" },
+          { value: "subscribers", label: "المشتركون الآن" },
+        ]}
+      />
+      {tab === "settings" ? <SettingsTab /> : tab === "subscriptions" ? <SubscriptionsTab /> : <SubscribersTab />}
+    </div>
+  );
+}
+
+function SettingsTab() {
+  const countries = useCountries();
+  const settings = useAsync(() => marketCompleteAdmin.settings(), []);
+  const [form, setForm] = useState<MarketSettings | null>(null);
+  const [priceCountry, setPriceCountry] = useState("EG");
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    if (settings.data && !form) setForm(settings.data);
+  }, [settings.data, form]);
+  const save = async () => {
+    if (!form) return;
+    setSaving(true);
+    try {
+      setForm(await marketCompleteAdmin.saveSettings(form));
+      toast.success("تم حفظ الإعدادات");
+    } catch (e) {
+      toast.error(apiErrorText(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+  if (settings.error) return <ErrorState error={settings.error} onRetry={settings.reload} />;
+  if (!form) return <LoadingState variant="detail" />;
+  return (
+    <Section title="المرحلة والأرقام">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-2 sm:col-span-2">
+          <Label htmlFor="phase">المرحلة (market.phase)</Label>
+          <Select value={form.phase} onValueChange={(v) => setForm({ ...form, phase: v as MarketPhase })}>
+            <SelectTrigger id="phase" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {(Object.keys(MARKET_PHASE_AR) as MarketPhase[]).map((p) => (
+                <SelectItem key={p} value={p}>
+                  {MARKET_PHASE_AR[p]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">
+            تعديل العرض مجاني دائمًا؛ الحد يحسب العروض الجديدة في الشهر الميلادي. يرى التاجر عدّاد الاستخدام فقط حين لا تكون المرحلة «مفتوح».
+          </p>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="free">عروض جديدة مجانية شهريًا لغير المشتركين</Label>
+          <Input id="free" dir="ltr" inputMode="numeric" value={String(form.freeOffersPerMonth)} onChange={(e) => setForm({ ...form, freeOffersPerMonth: Number(e.target.value.replace(/\D/g, "")) || 0 })} />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="rescue">إنقاذ الطلب بلا عروض بعد (ساعات نهارية في دولة الطلب)</Label>
+          <Input id="rescue" dir="ltr" inputMode="decimal" value={String(form.rescueHours)} onChange={(e) => setForm({ ...form, rescueHours: Math.min(72, Math.max(1, Number(e.target.value) || 1)) })} />
+          <p className="text-xs text-muted-foreground">تُحسب الساعات من 8 صباحًا إلى 10 مساءً فقط. بعدها: تنبيه للإدارة مع زر دعوة تجار، وبدائل للعميل (المتجر وسوق المستعمل).</p>
+        </div>
+        <div className="space-y-2 sm:col-span-2">
+          <Label>سعر الاشتراك الشهري لكل دولة (بعملتها)</Label>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="w-48">
+              <CountrySelect value={priceCountry} onChange={setPriceCountry} countries={countries} />
+            </div>
+            <Input
+              className="w-40"
+              dir="ltr"
+              inputMode="decimal"
+              value={form.subscriptionPrices[priceCountry] != null ? String(form.subscriptionPrices[priceCountry]) : ""}
+              placeholder="غير متاح"
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                const next = { ...form.subscriptionPrices };
+                if (e.target.value.trim() && Number.isFinite(v) && v > 0) next[priceCountry] = v;
+                else delete next[priceCountry];
+                setForm({ ...form, subscriptionPrices: next });
+              }}
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {Object.keys(form.subscriptionPrices).length
+              ? Object.entries(form.subscriptionPrices).map(([c, v]) => `${c}: ${v}`).join(" · ")
+              : "لا توجد أسعار: الاشتراك غير متاح في أي دولة."}{" "}
+            الدفع من المحفظة بالجنيه المصري فقط؛ غيرها بالتحويل البنكي.
+          </p>
+        </div>
+        <div className="sm:col-span-2">
+          <Button onClick={save} disabled={saving}>
+            حفظ
+          </Button>
+        </div>
+      </div>
+    </Section>
+  );
+}
+
+function SubscriptionsTab() {
+  const [status, setStatus] = useState("RECEIPT_SUBMITTED");
+  const [page, setPage] = useState(1);
+  const list = useAsync(() => marketCompleteAdmin.subscriptions({ status, page, limit: 30 }), [status, page]);
+  const { prompt, dialog } = usePrompt();
+  const run = async (fn: () => Promise<unknown>, ok: string) => {
+    try {
+      await fn();
+      toast.success(ok);
+      list.reload();
+    } catch (e) {
+      toast.error(apiErrorText(e));
+    }
+  };
+  return (
+    <div className="space-y-4">
+      <FilterTabs value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={Object.entries(SUB_STATUS_AR).map(([value, label]) => ({ value, label }))} />
+      {list.error ? (
+        <ErrorState error={list.error} onRetry={list.reload} />
+      ) : !list.data ? (
+        <LoadingState variant="table" />
+      ) : !list.data.items.length ? (
+        <EmptyState icon={<CreditCard className="size-6" />} title="لا توجد اشتراكات هنا" />
+      ) : (
+        <>
+          <ul className="space-y-3">
+            {list.data.items.map((s) => (
+              <li key={s.id} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border bg-card p-4">
+                <div className="space-y-1 text-sm">
+                  <p className="font-semibold">
+                    {s.referenceCode} · {money(s.amount, s.currency)} · {s.months} شهر · {s.method === "WALLET" ? "محفظة" : "تحويل بنكي"}
+                  </p>
+                  <p className="text-muted-foreground">
+                    <Link className="hover:underline" href={`/dashboard/traders/${s.trader?.id ?? s.traderId}`}>
+                      {s.trader?.companyName ?? s.traderId}
+                    </Link>{" "}
+                    · {s.trader?.user?.name} · <span dir="ltr">{s.trader?.user?.loginPhone ?? ""}</span> · <DateText value={s.createdAt} withTime />
+                  </p>
+                  {s.proofImageUrl && (
+                    <a className="text-primary underline" href={s.proofImageUrl} target="_blank" rel="noopener noreferrer">
+                      عرض الإيصال
+                    </a>
+                  )}
+                  {s.rejectionReason && <p className="text-destructive">سبب الرفض: {s.rejectionReason}</p>}
+                  {s.endsAt && (
+                    <p>
+                      ساري حتى <DateText value={s.endsAt} />
+                    </p>
+                  )}
+                </div>
+                {s.status === "RECEIPT_SUBMITTED" && (
+                  <div className="flex gap-2">
+                    <Button size="sm" onClick={() => run(() => marketCompleteAdmin.approveSubscription(s.id), "تم تفعيل الاشتراك")}>
+                      تأكيد وتفعيل
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={async () => {
+                        const r = await prompt({ title: "رفض الإيصال", label: "السبب (يقرؤه التاجر)", required: true, requiredMessage: "السبب مطلوب", multiline: true });
+                        if (r) await run(() => marketCompleteAdmin.rejectSubscription(s.id, r), "تم الرفض");
+                      }}
+                    >
+                      رفض
+                    </Button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+          <Pagination page={page} pageSize={30} total={list.data.total} onPageChange={setPage} />
+        </>
+      )}
+      {dialog}
+    </div>
+  );
+}
+
+function SubscribersTab() {
+  const list = useAsync(() => marketCompleteAdmin.subscribers(), []);
+  const [traderId, setTraderId] = useState("");
+  const setTier = async (id: string, tier: "FREE" | "EXEMPT") => {
+    try {
+      await marketCompleteAdmin.setTraderTier(id, tier);
+      toast.success(tier === "EXEMPT" ? "أُعفي التاجر من الحد" : "أُلغي الإعفاء");
+      list.reload();
+    } catch (e) {
+      toast.error(apiErrorText(e));
+    }
+  };
+  return (
+    <Section title="التجار المشتركون أو المعفون الآن">
+      <div className="mb-4 flex flex-wrap items-end gap-2">
+        <div className="space-y-1">
+          <Label htmlFor="exempt-id">إعفاء تاجر من الحد (معرّف التاجر)</Label>
+          <Input id="exempt-id" dir="ltr" className="w-80" value={traderId} onChange={(e) => setTraderId(e.target.value.trim())} placeholder="uuid" />
+        </div>
+        <Button variant="outline" disabled={!traderId} onClick={() => void setTier(traderId, "EXEMPT")}>
+          إعفاء
+        </Button>
+      </div>
+      {list.error ? (
+        <ErrorState error={list.error} onRetry={list.reload} />
+      ) : !list.data ? (
+        <LoadingState variant="table" />
+      ) : !list.data.length ? (
+        <EmptyState title="لا يوجد مشتركون بعد" />
+      ) : (
+        <ul className="divide-y rounded-lg border">
+          {list.data.map((p) => (
+            <li key={p.traderId} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
+              <span>
+                <Link className="font-medium hover:underline" href={`/dashboard/traders/${p.traderId}`}>
+                  {p.trader?.companyName ?? p.traderId}
+                </Link>{" "}
+                · {p.trader?.countryCode} · {p.tier === "EXEMPT" ? "معفى" : "مشترك"}
+                {p.subscribedUntil && (
+                  <>
+                    {" "}
+                    حتى <DateText value={p.subscribedUntil} />
+                  </>
+                )}
+              </span>
+              {p.tier === "EXEMPT" && (
+                <Button size="sm" variant="ghost" onClick={() => void setTier(p.traderId, "FREE")}>
+                  إلغاء الإعفاء
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}

@@ -125,6 +125,7 @@ export class AuthService {
               address: dto.address,
               city: dto.city,
               governorate: dto.governorate,
+              countryCode: dto.countryCode ?? 'EG',
             },
           },
         },
@@ -203,6 +204,7 @@ export class AuthService {
               address: dto.address,
               city: dto.city,
               governorate: dto.governorate,
+              countryCode: dto.countryCode ?? 'EG',
               isCabinManufacturer: true,
             },
           },
@@ -313,6 +315,12 @@ export class AuthService {
         name: true,
         email: true,
         phone: true,
+        loginPhone: true,
+        locale: true,
+        countryCode: true,
+        proType: true,
+        proCompanyName: true,
+        proVerifiedAt: true,
         role: true,
         createdAt: true,
         updatedAt: true,
@@ -320,6 +328,8 @@ export class AuthService {
         // The admin panel hides its destructive screens on this; without it
         // the danger zone would be visible to every admin.
         isSuperAdmin: true,
+        // PROVIDERS: the business app opens «خدمات» mode for providers.
+        serviceProviderProfile: { select: { id: true } },
       },
     });
 
@@ -327,7 +337,8 @@ export class AuthService {
       throw new NotFoundException('User not found');
     }
 
-    return user;
+    const { serviceProviderProfile, ...rest } = user;
+    return { ...rest, serviceProviderId: serviceProviderProfile?.id ?? null };
   }
 
   /**
@@ -542,13 +553,60 @@ export class AuthService {
       return;
     }
     if (!payload?.sub) return;
+    // Scoped tokens (Cabin Studio WebView, cabin/studio-session.ts) never
+    // revoke the user's real sessions; the cookie is still cleared.
+    if (payload.scope) return;
     await this.prisma.user.updateMany({
       where: { id: payload.sub, tokenVersion: payload.tokenVersion ?? 0 },
       data: { tokenVersion: { increment: 1 } },
     });
   }
 
-  private generateToken(userId: string, email: string, role: string, tokenVersion: number) {
+  /** The sign-in response every login path returns: the public user fields and a session token. */
+  sessionFor(user: {
+    id: string;
+    email: string | null;
+    name: string;
+    phone: string | null;
+    loginPhone?: string | null;
+    locale?: string;
+    countryCode?: string | null;
+    proType?: string | null;
+    proCompanyName?: string | null;
+    proVerifiedAt?: Date | null;
+    role: string;
+    createdAt: Date;
+    updatedAt: Date;
+    isActive: boolean;
+    tokenVersion: number;
+    traderProfile?: unknown;
+    serviceProviderProfile?: { id: string } | null;
+  }) {
+    return {
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        phone: user.phone,
+        loginPhone: user.loginPhone ?? null,
+        locale: user.locale ?? 'ar',
+        countryCode: user.countryCode ?? null,
+        proType: user.proType ?? null,
+        proCompanyName: user.proCompanyName ?? null,
+        // PROVIDERS: business-app «خدمات» mode (a verified pro, with or without a provider profile yet).
+        proVerifiedAt: user.proVerifiedAt ?? null,
+        serviceProviderId: user.serviceProviderProfile?.id ?? null,
+        role: user.role,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
+        isActive: user.isActive,
+      },
+      traderProfile: user.traderProfile ?? null,
+      token: this.generateToken(user.id, user.email, user.role, user.tokenVersion ?? 0),
+    };
+  }
+
+  private generateToken(userId: string, email: string | null, role: string, tokenVersion: number) {
     // oiat = original issued-at (seconds). SessionRefreshInterceptor carries
     // it through renewals and stops renewing past the absolute session cap.
     const payload = { sub: userId, email, role, tokenVersion, oiat: Math.floor(Date.now() / 1000) };

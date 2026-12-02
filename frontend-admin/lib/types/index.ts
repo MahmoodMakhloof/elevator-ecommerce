@@ -506,6 +506,11 @@ export interface CabinOrder {
   depositStatus: DepositStatus | string;
   depositPercent?: number | null;
   depositAmount?: number | null;
+  /** Part of the deposit paid from the customer wallet (the rest by bank transfer). */
+  walletPaidAmount?: number | string | null;
+  /** When the wallet part went back to the wallet (cancel / refund / waive). */
+  walletRefundedAt?: string | null;
+  walletRefundPending?: boolean;
   depositReceiptUrl?: string | null;
   depositReference?: string | null;
   depositConfirmedAt?: string | null;

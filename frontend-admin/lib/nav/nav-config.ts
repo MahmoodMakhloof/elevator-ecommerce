@@ -6,7 +6,7 @@ import {
   HandCoins, Landmark, PiggyBank, Store, Users, UserCog, Image, Newspaper, Star, Building,
   MapPinned, MessageCircle, Bell, Map as MapIcon, Settings, Skull, Plus, Building2, MessageSquare, TrendingUp,
   MapPin, Cog, LineChart, Scale, Handshake,
-  FileQuestion,
+  FileQuestion, Zap, Globe2, Flag, Gavel, Recycle, Layers, Truck,
 } from "lucide-react";
 
 export type NavGroupKey =
@@ -61,6 +61,25 @@ export const NAV_ITEMS: NavItem[] = [
   page("order-deposits", "عربون طلبات الأصناف", "/order-deposits", Receipt, "operations", { keywords: ["دفعة مقدمة", "تحويل"] }),
   page("returns", "المرتجعات", "/returns", RotateCcw, "operations", { keywords: ["استرجاع", "استبدال"] }),
   hidden("returns-analytics", "تحليلات المرتجعات", "/returns/analytics", LineChart, "operations"),
+  page("part-requests", "السوق المفتوح", "/part-requests", Zap, "operations", { keywords: ["طلبات القطع", "عروض التجار", "سوق"] }),
+  page("market-dashboard", "مؤشرات السوق المفتوح", "/market-dashboard", LineChart, "operations", { keywords: ["السوق المفتوح", "مؤشرات", "إحصائيات", "KPI"] }),
+  page("market-reports", "بلاغات السوق المفتوح", "/market-reports", Flag, "operations", { keywords: ["بلاغ", "شكوى", "نزاع", "إيقاف تاجر"] }),
+  // COMPLETE-MARKET: deal confirmation (GMV), price intelligence, profit switch
+  page("market-deals", "الصفقات المؤكدة", "/market-deals", HandCoins, "operations", { keywords: ["اشتريت", "GMV", "تحويل", "صفقة مؤكدة", "مستعمل"] }),
+  page("market-prices", "ذكاء الأسعار", "/market-prices", TrendingUp, "operations", { keywords: ["أسعار", "متوسط السوق", "وسيط", "CSV"] }),
+  page("market-settings", "تحقيق الدخل في السوق المفتوح", "/market-settings", Settings, "operations", { keywords: ["مرحلة", "اشتراك التجار", "حد شهري", "إنقاذ", "market.phase"] }),
+  // PROVIDERS: services directory and «اطلب فني»
+  page("providers", "الفنيون والشركات", "/providers", Users, "operations", { keywords: ["فني", "شركة صيانة", "اطلب فني", "مقدّم خدمة", "دليل"] }),
+  hidden("providers-jobs", "طلبات الفنيين", "/providers/jobs", Wrench, "operations", { keywords: ["اطلب فني", "طلب فني"] }),
+  hidden("providers-categories", "أقسام الخدمات", "/providers/categories", Layers, "operations", { keywords: ["قسم", "خدمة", "سقالات", "لف مواتير", "أوناش"] }),
+  hidden("providers-contracts", "عقود الصيانة", "/providers/contracts", FileText, "operations", { keywords: ["عقد", "صيانة شهرية", "زيارة", "فني"] }),
+  hidden("providers-reviews","تقييمات مقدّمي الخدمة", "/providers/reviews", Star, "operations", { keywords: ["تقييم", "فني"] }),
+  hidden("providers-subscriptions", "اشتراكات مقدّمي الخدمة", "/providers/subscriptions", Wallet, "operations", { keywords: ["اشتراك", "إيصال", "فني"] }),
+  hidden("providers-reports", "بلاغات خدمات الفنيين", "/providers/reports", Flag, "operations", { keywords: ["بلاغ", "فني"] }),
+  hidden("providers-settings", "إعدادات خدمات الفنيين", "/providers/settings", Settings, "operations", { keywords: ["مرحلة", "اشتراك", "عمولة", "فني", "مؤشرات"] }),
+  page("tenders", "المناقصات", "/tenders", Gavel, "operations", { keywords: ["مناقصة", "عطاءات", "ترسية", "شركات"] }),
+  // USED-MARKET: سوق المستعمل (safety approvals, moderation, reports, KPIs)
+  page("used-market", "سوق المستعمل", "/used-market", Recycle, "operations", { keywords: ["مستعمل", "فائض", "إعلانات", "قطع أمان", "مطلوب"] }),
   page("quote-requests", "طلبات عرض السعر", "/quote-requests", FileQuestion, "operations", { keywords: ["تسعير", "عرض سعر", "منتجات غير متاحة"] }),
   page("service-requests", "طلبات الخدمة", "/service-requests", Wrench, "operations", { keywords: ["تركيب", "معاينة"], badge: "serviceActions" }),
   page("maintenance", "عقود الصيانة", "/maintenance", CalendarCheck, "operations", { keywords: ["اشتراك", "زيارات"] }),
@@ -68,6 +87,7 @@ export const NAV_ITEMS: NavItem[] = [
   // الكبائن
   page("cabin-orders", "طلبات الكبائن", "/cabin-orders", Box, "cabins", { keywords: ["كابينة"] }),
   page("cabin-deposits", "عربون الكبائن", "/cabin-orders/deposits", Wallet, "cabins"),
+  page("cabin-conversion", "تحويل التصاميم إلى طلبات", "/cabin-orders/conversion", Percent, "cabins", { keywords: ["استوديو", "تصميم", "تذكير"] }),
   page("cabin-catalog", "كتالوج الكبائن", "/cabin-catalog", BookOpen, "cabins", { keywords: ["تشطيبات", "خامات"] }),
   page("cabin-manufacturers", "مصانع الكبائن", "/cabin-manufacturers", Factory, "cabins", { keywords: ["مصنع"] }),
   // المشاريع
@@ -87,13 +107,18 @@ export const NAV_ITEMS: NavItem[] = [
   page("commission-ledger", "دفتر العمولات", "/commissions/ledger", BookText, "finance"),
   page("invoices", "الفواتير", "/invoices", FileText, "finance"),
   page("supplier-payouts", "مستحقات الموردين", "/commissions/supplier-payouts", HandCoins, "finance"),
+  page("commission-payments", "سداد المستحقات", "/commissions/payments", Receipt, "finance", { keywords: ["إيصال", "تحويل", "مورد", "فاتورة"] }),
+  page("margin-report", "الهامش المعروض والفعلي", "/financial/margins", Scale, "finance", { keywords: ["هامش", "مورد مسعر", "ربح"] }),
+  page("shipping-estimates", "تقدير الشحن مقابل الفعلي", "/shipping-estimates", Truck, "finance", { keywords: ["شحن", "تقدير"] }),
   page("trader-balances", "أرصدة التجار", "/financial/traders", Landmark, "finance", { keywords: ["الشؤون المالية"] }),
   page("wallets", "محافظ العملاء", "/wallet", PiggyBank, "finance", { keywords: ["رصيد"] }),
   page("financial-reviews", "مراجعة مبالغ الإلغاء", "/financial-reviews", Scale, "finance", { keywords: ["استرداد", "إلغاء"] }),
+  page("tender-payments", "إيصالات رسوم المناقصات", "/tenders/payments", Receipt, "finance", { keywords: ["مناقصة", "رسوم", "إيصال", "تحويل"] }),
   // الحسابات
   page("traders", "التجار", "/traders", Store, "accounts", { keywords: ["موردين"] }),
   page("partner-applications", "طلبات الانضمام", "/partner-applications", Handshake, "accounts", { keywords: ["موردين", "مصانع", "انضمام"] }),
   page("users", "المستخدمون", "/users", Users, "accounts", { keywords: ["عملاء"] }),
+  page("verifications", "توثيق الفنيين والشركات", "/verifications", BadgeCheck, "accounts", { keywords: ["فني", "شركة", "توثيق", "مستندات"] }),
   page("admins", "حسابات المسؤولين", "/admins", UserCog, "accounts", { superAdminOnly: true }),
   // المحتوى
   page("banners", "البانرات", "/banners", Image, "content"),
@@ -106,6 +131,7 @@ export const NAV_ITEMS: NavItem[] = [
   // النظام
   page("whatsapp", "واتساب", "/whatsapp", MessageCircle, "system"),
   page("notifications", "الإشعارات", "/notifications", Bell, "system"),
+  page("countries", "الدول", "/countries", Globe2, "system", { keywords: ["دولة", "السعودية", "تفعيل", "عملة"] }),
   page("service-coverage", "تغطية المحافظات", "/service-coverage", MapIcon, "system"),
   page("settings", "الإعدادات", "/settings", Settings, "system"),
   page("danger-zone", "منطقة الخطر", "/danger-zone", Skull, "system", { superAdminOnly: true }),
@@ -116,6 +142,8 @@ export const NAV_ITEMS: NavItem[] = [
   hidden("settings-deposits", "إعدادات العربون", "/settings?tab=deposits", Receipt, "system", { keywords: ["إعدادات"] }),
   hidden("settings-shipping", "الشحن", "/settings?tab=shipping", MapPin, "system", { keywords: ["إعدادات", "توصيل"] }),
   hidden("settings-services", "الخدمات", "/settings?tab=services", Wrench, "system", { keywords: ["إعدادات"] }),
+  hidden("settings-tenders", "إعدادات المناقصات", "/settings?tab=tenders", Gavel, "system", { keywords: ["إعدادات", "رسوم", "مناقصة"] }),
+  hidden("settings-used-market", "إعدادات سوق المستعمل", "/settings?tab=usedMarket", Recycle, "system", { keywords: ["إعدادات", "مستعمل", "قطع أمان"] }),
   hidden("settings-system", "إعدادات النظام", "/settings?tab=system", Cog, "system", { keywords: ["إعدادات"] }),
   // Quick actions (palette only)
   action("new-item", "صنف جديد", "/items/new", "catalog"),

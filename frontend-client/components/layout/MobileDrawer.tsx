@@ -25,7 +25,10 @@ import {
   X,
   type LucideIcon,
   LayoutDashboard,
-  Receipt,
+  Zap,
+  Bell,
+  Gavel,
+  ListChecks,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MontraLogo } from "@/components/brand/MontraLogo";
@@ -122,7 +125,11 @@ export function MobileDrawer({
   }, [open, onClose, returnFocusRef]);
 
   const services: NavLink[] = [
+    { href: "/market", label: L("اطلب قطعة واستلم عروض", "Request a part, get offers"), icon: Zap },
     { href: "/items", label: L("قطع غيار", "Spare parts"), icon: Package },
+    { href: "/used", label: L("سوق المستعمل", "Used market"), icon: Package },
+    // PROVIDERS: directory of verified technicians/companies and «اطلب فني»
+    { href: "/technicians", label: L("اطلب فني أو شركة", "Find a technician"), icon: Wrench },
     {
       href: "/services/installation",
       label: L("تركيب أسانسير", "Installation"),
@@ -134,6 +141,9 @@ export function MobileDrawer({
       icon: Wrench,
     },
     { href: "/studio", label: L("استوديو الكبائن", "Cabin Studio"), icon: Boxes },
+    // BOM tool (free, guests too) → «حوّلها لمناقصة»; tenders for any signed-in customer.
+    { href: "/projects/tool", label: L("أداة قائمة المواد (مجانًا)", "Free bill-of-materials tool"), icon: ListChecks },
+    { href: "/tenders", label: L("المناقصات", "Tenders"), icon: Gavel },
     {
       href: "/elevator-price-calculator",
       label: L("حاسبة سعر الأسانسير", "Price calculator"),
@@ -150,14 +160,14 @@ export function MobileDrawer({
       ? []
       : [
           { href: "/favorites", label: t.nav.favorites, icon: Heart },
-          { href: "/quotes", label: L("طلبات عرض السعر", "Quote requests"), icon: Receipt },
         ]),
   ];
 
   const myWork: NavLink[] = user
     ? [
         { href: "/orders", label: t.nav.orders, icon: Package },
-        { href: "/quotes", label: L("طلبات عرض السعر", "Quote requests"), icon: Receipt },
+        { href: "/notifications", label: L("الإشعارات", "Notifications"), icon: Bell },
+        { href: "/market/requests", label: L("طلبات القطع وعروضها", "Part requests & offers"), icon: Zap },
         { href: "/projects", label: t.nav.projects, icon: FileText },
         {
           href: "/service-requests",
@@ -169,6 +179,14 @@ export function MobileDrawer({
           label: L("عقود الصيانة", "Maintenance contracts"),
           icon: ClipboardList,
         },
+        { href: "/technicians/jobs", label: L("طلبات الفنيين", "Technician requests"), icon: Wrench },
+        { href: "/technicians/contracts", label: L("عقودي مع الفنيين والشركات", "My contracts with providers"), icon: ClipboardList },
+        { href: "/tenders", label: L("مناقصاتي", "My tenders"), icon: Gavel },
+        { href: "/used/mine", label: L("إعلاناتي في سوق المستعمل", "My used-market ads"), icon: Package },
+        // PROVIDERS: verified technicians/companies manage jobs, profile and plan here.
+        ...(user.serviceProviderId || (user.proType && user.proVerifiedAt)
+          ? [{ href: "/provider", label: L("لوحة مقدّم الخدمة", "Provider dashboard"), icon: LayoutDashboard }]
+          : []),
         { href: "/wallet", label: t.nav.wallet, icon: Wallet },
         { href: "/favorites", label: t.nav.favorites, icon: Heart },
       ]

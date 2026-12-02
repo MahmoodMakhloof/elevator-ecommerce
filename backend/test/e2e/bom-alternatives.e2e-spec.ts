@@ -4,6 +4,7 @@ import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
 import { createCategory, createItem, createListing } from '../helpers/fixtures';
+import { legacyAcceptQuote, withLegacyAwarding } from '../helpers/legacy-awarding';
 
 const P = '/api/v1';
 
@@ -196,27 +197,12 @@ describe('BOM alternatives (e2e)', () => {
     expect(swapped.customerPinned).toBe(true);
   });
 
-  describe('offers', () => {
-    // Confirming the BOM generates offers internally; the admin-only route
-    // returns them as a bare array (same path as bom-privacy.e2e-spec.ts).
-    const confirmAndOffers = async (projectId: string) => {
-      await http().post(`${P}/projects/${projectId}/confirm-bom`).set(auth(customer)).expect(201);
-      const res = await http().get(`${P}/projects/${projectId}/offers`).set(auth(admin)).expect(200);
-      return res.body as any[];
-    };
-
-    it('a supplier stocking only the alternative wins a SINGLE offer with that item', async () => {
-      await prisma.supplierListing.deleteMany({});
-      const t2 = await traderProfileId(trader2);
-      await createListing(prisma, { itemId: turkish10.id, supplierId: t2, stock: 5, supplierPrice: 90000 });
-      const created = await http().post(`${P}/projects`).set(auth(customer)).send(projectPayload()).expect(201);
-      const offers = await confirmAndOffers(created.body.id);
-      expect(offers).toHaveLength(1);
-      expect(offers[0].type).toBe('SINGLE');
-      expect(offers[0].items[0].itemId).toBe(turkish10.id);
-    });
-
-    it('accepting writes the awarded alternative back to the BOM line; the supplier never sees BOM internals', async () => {
+  // Montra-managed awarding is retired (410, docs/BOM_TOOL.md): offers are no
+  // longer generated, so the per-supplier alternative resolution at offer time
+  // is no longer exercised here. Projects awarded before the retirement are
+  // still shown to their supplier, which must never see BOM internals.
+  describe('legacy history: an alternative awarded before the retirement', () => {
+    it('the awarded alternative is on the BOM line; the supplier never sees BOM internals', async () => {
       await prisma.supplierListing.deleteMany({});
       // Nobody stocks anything at generation → the line keeps italian10.
       const created = await http().post(`${P}/projects`).set(auth(customer)).send(projectPayload()).expect(201);
@@ -226,16 +212,17 @@ describe('BOM alternatives (e2e)', () => {
 
       // Only the alternative is stocked by offer time.
       await createListing(prisma, { itemId: turkish10.id, supplierId: await traderProfileId(trader2), stock: 5, supplierPrice: 90000 });
-      const offers = await confirmAndOffers(projectId);
-      expect(offers[0].items[0].itemId).toBe(turkish10.id);
-
-      await http()
-        .post(`${P}/admin/projects/${projectId}/quote`)
-        .set(auth(admin))
-        .send({ offerId: offers[0].id, customerPrice: Number(offers[0].supplierTotalPrice) * 1.3, deliveryDays: 10 })
-        .expect(201);
-      await http().post(`${P}/projects/${projectId}/accept-offer`).set(auth(customer))
-        .send({ quoteId: await publishedQuoteId(prisma, projectId) }).expect(201);
+      await withLegacyAwarding(async () => {
+        await http().post(`${P}/projects/${projectId}/confirm-bom`).set(auth(customer)).expect(201);
+        const offers = (await http().get(`${P}/projects/${projectId}/offers`).set(auth(admin)).expect(200)).body as any[];
+        expect(offers[0].items[0].itemId).toBe(turkish10.id);
+        await http()
+          .post(`${P}/admin/projects/${projectId}/quote`)
+          .set(auth(admin))
+          .send({ offerId: offers[0].id, customerPrice: Math.round(Number(offers[0].supplierTotalPrice) * 1.3), deliveryDays: 10 })
+          .expect(201);
+        await legacyAcceptQuote(app, projectId, customer.id, await publishedQuoteId(prisma, projectId));
+      });
 
       const after = await prisma.billOfMaterialItem.findUniqueOrThrow({ where: { id: line.id } });
       expect(after.itemId).toBe(turkish10.id);
@@ -248,42 +235,6 @@ describe('BOM alternatives (e2e)', () => {
       const json = JSON.stringify(traderView.body);
       expect(json).not.toContain('candidateItemIds');
       expect(json).not.toContain('customerPinned');
-    });
-
-    it('per supplier, the earlier candidate wins over a cheaper later one', async () => {
-      await prisma.supplierListing.deleteMany({});
-      const t1 = await traderProfileId(trader1);
-      await createListing(prisma, { itemId: italian10.id, supplierId: t1, stock: 5, supplierPrice: 140000 });
-      await createListing(prisma, { itemId: turkish10.id, supplierId: t1, stock: 5, supplierPrice: 85000 });
-      const created = await http().post(`${P}/projects`).set(auth(customer)).send(projectPayload()).expect(201);
-      const offers = await confirmAndOffers(created.body.id);
-      expect(offers[0].items[0].itemId).toBe(italian10.id);
-    });
-
-    it('a customer-pinned item is the only one offered', async () => {
-      await prisma.supplierListing.deleteMany({});
-      const t1 = await traderProfileId(trader1);
-      await createListing(prisma, { itemId: italian10.id, supplierId: t1, stock: 5 });
-      const created = await http().post(`${P}/projects`).set(auth(customer)).send(projectPayload()).expect(201);
-      const line = await prisma.billOfMaterialItem.findFirstOrThrow({ where: { projectId: created.body.id } });
-      await prisma.billOfMaterialItem.update({ where: { id: line.id }, data: { itemId: italian7.id, customerPinned: true } });
-      const offers = await confirmAndOffers(created.body.id);
-      expect(offers).toHaveLength(0); // nobody stocks italian7; italian10 must NOT be substituted
-    });
-
-    it('a deactivated candidate is never offered', async () => {
-      await prisma.supplierListing.deleteMany({});
-      const t1 = await traderProfileId(trader1);
-      await createListing(prisma, { itemId: italian10.id, supplierId: t1, stock: 5 });
-      await createListing(prisma, { itemId: turkish10.id, supplierId: t1, stock: 5 });
-      const created = await http().post(`${P}/projects`).set(auth(customer)).send(projectPayload()).expect(201);
-      await prisma.item.update({ where: { id: italian10.id }, data: { isActive: false } });
-      try {
-        const offers = await confirmAndOffers(created.body.id);
-        expect(offers[0].items[0].itemId).toBe(turkish10.id);
-      } finally {
-        await prisma.item.update({ where: { id: italian10.id }, data: { isActive: true } });
-      }
     });
   });
 

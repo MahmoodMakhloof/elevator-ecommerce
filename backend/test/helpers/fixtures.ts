@@ -75,13 +75,13 @@ export async function createSection(
   // Section requires a Country; create one unless a countryId was provided.
   let countryId: string = overrides.countryId;
   if (!countryId) {
-    const country = await prisma.country.create({
-      data: {
-        name: `Test Country ${n}`,
-        code: `T-${n}`,
-        isActive: true,
-      },
-    });
+    // Checkout only ships to store countries (geo_countries.storeEnabled, EG
+    // seeded by truncateAll), so fixture sections belong to Egypt.
+    const country =
+      (await prisma.sectionCountry.findUnique({ where: { code: 'EG' } })) ??
+      (await prisma.sectionCountry.create({
+        data: { name: `Egypt ${n}`, nameAr: 'مصر', code: 'EG', isActive: true },
+      }));
     countryId = country.id;
   }
   const { countryId: _ignored, ...rest } = overrides;

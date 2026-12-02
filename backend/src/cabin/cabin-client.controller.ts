@@ -8,6 +8,8 @@ import {
   Body,
   UseGuards,
   ParseUUIDPipe,
+  Headers,
+  BadRequestException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
@@ -17,6 +19,9 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { CabinDesignsService } from './cabin-designs.service';
 import { CabinOrdersService, toCustomerCabinOrderView } from './cabin-orders.service';
 import { DepositEscrowService } from './deposit-escrow.service';
+import { CabinCommerceService } from './cabin-commerce.service';
+import { clientIdempotencyKey } from '../orders/order-wallet';
+import { CabinDisputeDto, CabinFactoryOffersDto, CabinWalletPayDto } from './dto/cabin-commerce.dto';
 import { SubmitCabinOrderDto } from './dto/cabin-design.dto';
 import { SubmitDepositReceiptDto } from './dto/deposit.dto';
 import {
@@ -35,6 +40,7 @@ export class CabinClientController {
     private readonly designsService: CabinDesignsService,
     private readonly ordersService: CabinOrdersService,
     private readonly escrowService: DepositEscrowService,
+    private readonly commerce: CabinCommerceService,
   ) {}
 
   // ── Designs (DRAFT) ──
@@ -128,5 +134,48 @@ export class CabinClientController {
       .submitReceipt(user.id, id, dto.receiptUrl, dto.reference)
       .then(() => this.ordersService.getMyOrder(user.id, id))
       .then(toCustomerCabinOrderView);
+  }
+
+  /** Pay (the rest of) the deposit from the wallet (docs/STORE.md "Wallet"). */
+  @Post('orders/:id/pay-from-wallet')
+  @ApiOperation({ summary: 'Pay the cabin deposit (fully or partly) from the wallet' })
+  payFromWallet(
+    @CurrentUser() user: any,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CabinWalletPayDto,
+    @Headers('idempotency-key') idemHeader?: string,
+  ) {
+    const key = clientIdempotencyKey(dto?.idempotencyKey, idemHeader);
+    if (key === null) {
+      throw new BadRequestException({ statusCode: 400, code: 'INVALID_IDEMPOTENCY_KEY', message: 'Invalid idempotency key' });
+    }
+    return this.commerce.payDepositFromWallet(user.id, id, dto?.amount, key);
+  }
+
+  // ── Delivery confirmation («استلمت الكابينة») and disputes ──
+
+  @Get('orders/:id/delivery')
+  @ApiOperation({ summary: 'Delivery confirmation state, dispute window and release date' })
+  delivery(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string) {
+    return this.ordersService.getMyOrder(user.id, id).then(() => this.commerce.deliveryState(id));
+  }
+
+  @Post('orders/:id/confirm-received')
+  @ApiOperation({ summary: 'Customer confirms the cabin arrived; escrow releases after the dispute window' })
+  confirmReceived(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string) {
+    return this.commerce.confirmReceived(user.id, id);
+  }
+
+  @Post('orders/:id/dispute')
+  @ApiOperation({ summary: 'Report a problem with a delivered cabin (stops the automatic release)' })
+  dispute(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CabinDisputeDto) {
+    return this.commerce.openDispute(user.id, id, dto.reason);
+  }
+
+  /** «اطلب عروض من مصانع»: tender draft (category cabin-manufacturing) from a design. */
+  @Post('designs/:id/factory-offers')
+  @ApiOperation({ summary: 'Create a tender draft asking factories to quote this design' })
+  factoryOffers(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CabinFactoryOffersDto) {
+    return this.commerce.requestFactoryOffers(user.id, id, dto ?? {});
   }
 }

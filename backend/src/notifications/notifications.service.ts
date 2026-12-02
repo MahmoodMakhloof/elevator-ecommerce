@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { NotificationType, Prisma } from '@prisma/client';
 import { orderStatusAr } from '../common/status-ar';
 import { emitNotificationCreated } from './notification-events';
+import { labelParam, notificationI18n } from './notification-i18n';
 
 /** The authenticated caller, as the JWT strategy attaches it to the request. */
 export interface NotificationViewer {
@@ -60,7 +61,11 @@ export class NotificationsService {
         return viewer.id ? { userId: viewer.id } : DENY;
       case 'TRADER':
       case 'CABIN_MANUFACTURER':
-        return viewer.traderProfile?.id ? { traderId: viewer.traderProfile.id } : DENY;
+        // Trader-addressed rows plus rows addressed to the trader's own user
+        // account (e.g. tender notices are sent by userId).
+        return viewer.traderProfile?.id
+          ? { OR: [{ traderId: viewer.traderProfile.id }, { traderId: null, userId: viewer.id }] }
+          : DENY;
       default:
         return DENY;
     }
@@ -126,7 +131,15 @@ export class NotificationsService {
       title: 'تحديث حالة طلبك',
       message: `حالة طلبك رقم ${orderNumber} بقت: ${orderStatusAr(newStatus)}`,
       link: `/orders/${orderId}`,
-      metadata: { orderId, orderNumber, status: newStatus },
+      metadata: {
+        orderId,
+        orderNumber,
+        status: newStatus,
+        ...notificationI18n('order.statusChanged.title', 'order.statusChanged.body', {
+          orderNumber,
+          status: labelParam('orderStatus', newStatus),
+        }),
+      },
     });
 
     // Notify trader if exists
@@ -138,7 +151,15 @@ export class NotificationsService {
         message: `حالة الطلب رقم ${orderNumber} بقت: ${orderStatusAr(newStatus)}`,
         // The trader portal routes orders by sub-order id, not order id.
         link: `/dashboard/orders`,
-        metadata: { orderId, orderNumber, status: newStatus },
+        metadata: {
+          orderId,
+          orderNumber,
+          status: newStatus,
+          ...notificationI18n('order.statusChanged.traderTitle', 'order.statusChanged.traderBody', {
+            orderNumber,
+            status: labelParam('orderStatus', newStatus),
+          }),
+        },
       });
     }
   }
@@ -170,7 +191,13 @@ export class NotificationsService {
         title: 'طلب جديد مُسند إليك',
         message: `تم إسناد طلب جديد إليك ضمن الطلب رقم ${subOrder.order.orderNumber}. جهّز الشحنة.`,
         link: `/dashboard/sub-orders/${subOrderId}`,
-        metadata: { subOrderId, orderId: subOrder.orderId },
+        metadata: {
+          subOrderId,
+          orderId: subOrder.orderId,
+          ...notificationI18n('subOrder.assigned.title', 'subOrder.assigned.body', {
+            orderNumber: subOrder.order.orderNumber,
+          }),
+        },
       });
     }
   }
@@ -183,7 +210,12 @@ export class NotificationsService {
       title: 'تمت إعادة جدولة التوصيل',
       message: `أعادت الإدارة جدولة توصيل الطلب رقم ${orderNumber}. برجاء إعادة الشحن للعميل.`,
       link: `/dashboard/sub-orders/${subOrderId}`,
-      metadata: { subOrderId, orderNumber, status: 'RE_SCHEDULED' },
+      metadata: {
+        subOrderId,
+        orderNumber,
+        status: 'RE_SCHEDULED',
+        ...notificationI18n('subOrder.rescheduled.title', 'subOrder.rescheduled.body', { orderNumber }),
+      },
     });
   }
 
@@ -271,13 +303,33 @@ export class NotificationsService {
     const statusInfo = statusMessages[status];
     if (!statusInfo) return;
 
+    // The app opens the parent order (store-order push), so record its id too.
+    let orderId: string | undefined;
+    try {
+      const so = await this.prisma.subOrder.findUnique({ where: { id: subOrderId }, select: { orderId: true } });
+      orderId = so?.orderId ?? undefined;
+    } catch {
+      orderId = undefined;
+    }
+
     await this.create({
       userId,
       type: NotificationType.ORDER_STATUS_CHANGED,
       title: statusInfo.title,
       message: statusInfo.message,
       link: `/orders/${subOrderId}`,
-      metadata: { subOrderId, status, orderNumber },
+      metadata: {
+        subOrderId,
+        status,
+        orderNumber,
+        ...(orderId ? { orderId } : {}),
+        // Keys exist for exactly the statuses in statusMessages above.
+        ...notificationI18n(
+          `subOrder.${status}.title` as any,
+          `subOrder.${status}.body` as any,
+          { orderNumber: orderNumber || subOrderId },
+        ),
+      },
     });
   }
 

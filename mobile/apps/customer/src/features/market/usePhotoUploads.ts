@@ -1,0 +1,68 @@
+/**
+ * Background upload of draft photos. Each photo is compressed on the device
+ * and uploaded as soon as it is added, so by the time the customer has typed
+ * the title most photos are already on the server and "send" is instant.
+ *
+ * Uploads need a session (the endpoint is authenticated), so for guests the
+ * photos wait locally and start uploading the moment they sign in.
+ * fetch has no upload progress events, so progress is per photo:
+ * waiting → uploading → done | failed (tap to retry).
+ */
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { uploadCompressedImage } from '@montra/core';
+import type { DraftPhoto, RequestDraft } from './draft';
+
+export type PhotoStatus = 'waiting' | 'uploading' | 'done' | 'failed';
+
+/** Two at a time: faster than one on 4G, gentle on weak 3G links. */
+const CONCURRENCY = 2;
+
+export function usePhotoUploads(
+  photos: DraftPhoto[],
+  update: (fn: (d: RequestDraft) => Partial<RequestDraft>) => void,
+  enabled: boolean,
+) {
+  const [status, setStatus] = useState<Record<string, PhotoStatus>>({});
+  const inFlight = useRef(new Set<string>());
+
+  useEffect(() => {
+    if (!enabled) return;
+    const candidates = photos.filter(
+      (p) => !p.url && !inFlight.current.has(p.key) && status[p.key] !== 'failed',
+    );
+    const room = CONCURRENCY - inFlight.current.size;
+    for (const photo of candidates.slice(0, Math.max(0, room))) {
+      inFlight.current.add(photo.key);
+      setStatus((s) => ({ ...s, [photo.key]: 'uploading' }));
+      uploadCompressedImage({ uri: photo.localUri, width: photo.width, height: photo.height })
+        .then(
+          (url) => {
+            // Free the slot before the state change so the next effect run can start another upload.
+            inFlight.current.delete(photo.key);
+            // The photo may have been removed meanwhile: map() only patches it if still there.
+            update((d) => ({ photos: d.photos.map((p) => (p.key === photo.key ? { ...p, url } : p)) }));
+            setStatus((s) => ({ ...s, [photo.key]: 'done' }));
+          },
+          () => {
+            inFlight.current.delete(photo.key);
+            setStatus((s) => ({ ...s, [photo.key]: 'failed' }));
+          },
+        );
+    }
+  }, [photos, status, enabled, update]);
+
+  const retry = useCallback((key: string) => {
+    setStatus((s) => ({ ...s, [key]: 'waiting' }));
+  }, []);
+
+  const statusOf = useCallback(
+    (p: DraftPhoto): PhotoStatus => (p.url ? 'done' : status[p.key] ?? 'waiting'),
+    [status],
+  );
+
+  const pending = photos.filter((p) => !p.url && status[p.key] !== 'failed').length;
+  const failed = photos.filter((p) => !p.url && status[p.key] === 'failed').length;
+
+  return { statusOf, retry, pending, failed };
+}

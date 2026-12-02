@@ -57,6 +57,14 @@ jobs:
         working-directory: backend
         run: npm ci
 
+      # Schema errors fail here with Prisma's own message, before generate/build.
+      # validate resolves env("DATABASE_URL"), so give it the e2e URL (nothing connects).
+      - name: Validate Prisma schema
+        working-directory: backend
+        env:
+          DATABASE_URL: mysql://root:testroot@127.0.0.1:3307/montra_test_cov
+        run: npx prisma validate
+
       - name: Generate Prisma client
         working-directory: backend
         run: npx prisma generate
@@ -132,7 +140,8 @@ jobs:
   # and on a phone, in Arabic. Like every job here it gates deploy.yml.
   browser:
     name: Browser · Playwright (desktop + mobile)
-    runs-on: ubuntu-latest
+    # Pinned: Playwright's bundled Chromium has no build for ubuntu-latest (26.04) yet.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     services:
       mysql:
@@ -205,6 +214,72 @@ jobs:
       - name: Stop the stack
         if: always()
         run: scripts/ci/browser-stack.sh down
+
+  # Expo apps (mobile/: npm workspaces @montra/core, apps/customer, apps/business).
+  # Nothing is deployed from here, but like every job it gates deploy.yml, so
+  # only reproducible checks are blocking, and they run BEFORE `npm install`,
+  # exactly as developers run them (TypeScript alone, pinned below):
+  #  - `npm run check`: syntax, expo-router routes, i18n keys (ar + en, no
+  #    hard-coded UI text), import hygiene / SDK pins, RTL-safe styles;
+  #  - typecheck-lite: tsc over our own code with react / react-native /
+  #    zustand shimmed and other missing packages filtered
+  #    (scripts/typecheck-lite.js). Run after an install it would resolve
+  #    real expo-* types against the shims, a mix nobody runs locally.
+  # The full `tsc -p` per workspace (`npm run typecheck`) needs every
+  # dependency and is ADVISORY (continue-on-error) for now: there is no
+  # mobile/package-lock.json, so each run installs whatever the version ranges
+  # resolve to that day, and a new minor of an Expo / React Native type
+  # package (or a registry hiccup) would block deploys with no change of
+  # ours. Commit mobile/package-lock.json, switch to `npm ci`, get one green
+  # `npm run typecheck`, then drop continue-on-error from the last two steps.
+  mobile:
+    name: Mobile · checks + typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          # No lockfile yet (see above): key the cache on the manifests.
+          cache-dependency-path: |
+            mobile/package.json
+            mobile/apps/*/package.json
+            mobile/packages/*/package.json
+
+      - name: TypeScript for the repo checks
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ts" --no-audit --no-fund --no-save typescript@~5.9.2
+          echo "TS_PATH=$RUNNER_TEMP/ts/node_modules/typescript" >> "$GITHUB_ENV"
+          echo "TSC_PATH=$RUNNER_TEMP/ts/node_modules/.bin/tsc" >> "$GITHUB_ENV"
+
+      - name: Repo checks (syntax, routes, i18n, imports, RTL)
+        working-directory: mobile
+        run: npm run -s check
+
+      - name: Typecheck (lite, blocking)
+        working-directory: mobile
+        run: bash scripts/typecheck-lite.sh all
+
+      # `npm install`, not `npm ci`: there is no lockfile to install from.
+      - name: Install dependencies (no lockfile; advisory)
+        id: install
+        working-directory: mobile
+        continue-on-error: true
+        run: npm install --no-audit --no-fund
+
+      # expo-env.d.ts (the expo/types reference each app's tsconfig includes)
+      # is normally written by `expo start`, which CI never runs.
+      - name: Typecheck (full tsc per workspace; advisory until a lockfile is committed)
+        if: steps.install.outcome == 'success'
+        working-directory: mobile
+        continue-on-error: true
+        run: |
+          for app in apps/customer apps/business; do
+            [ -f "$app/expo-env.d.ts" ] || printf '/// <reference types="expo/types" />\n' > "$app/expo-env.d.ts"
+          done
+          npm run typecheck
 
   frontend:
     name: Frontend · ${{ matrix.app }} build

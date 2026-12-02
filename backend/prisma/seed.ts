@@ -1531,12 +1531,12 @@ async function main() {
   ];
 
   // Get or create Egypt country
-  let egypt = await prisma.country.findUnique({
+  let egypt = await prisma.sectionCountry.findUnique({
     where: { code: 'EG' },
   });
 
   if (!egypt) {
-    egypt = await prisma.country.create({
+    egypt = await prisma.sectionCountry.create({
       data: {
         name: 'Egypt',
         nameAr: 'مصر',

@@ -1,0 +1,234 @@
+/**
+ * OWNER: agent "PROVIDERS". One job sent to me (GET /provider/jobs/:id, marks
+ * it seen). The customer stays anonymous (badge only; text with phones is
+ * masked). Offer: visit fee and/or an estimate range, availability, note
+ * (PUT …/offer; edits are free, a new offer may need the monthly quota).
+ */
+
+import { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
+import {
+  Badge,
+  Button,
+  Card,
+  Chip,
+  ErrorState,
+  ImageGrid,
+  Input,
+  Loading,
+  Modal,
+  Screen,
+  SectionHeader,
+  Text,
+  VoiceNotePlayer,
+  apiErrorMessage,
+  formatDate,
+  localizedName,
+  normalizeDigits,
+  placeLabel,
+  relativeTime,
+  servicesApi,
+  toast,
+  useApi,
+  useI18n,
+} from '@montra/core';
+import { QuotaBanner } from '../../../src/features/provider/QuotaBanner';
+
+const REASONS: servicesApi.ServiceReportReason[] = ['SPAM', 'MISLEADING', 'ABUSIVE', 'FRAUD', 'PROHIBITED', 'OTHER'];
+
+const num = (s: string): number | undefined => {
+  const v = normalizeDigits(s).replace(/,/g, '').trim();
+  if (!v) return undefined;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? n : undefined;
+};
+const str = (v: string | number | null | undefined) => (v == null ? '' : String(Number(v)));
+
+export default function ProviderJobScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { t, locale } = useI18n();
+  const { data: job, error, loading, refreshing, refresh, reload, setData } = useApi((signal) => servicesApi.providerJob(String(id), signal), [id]);
+  const [visitFee, setVisitFee] = useState('');
+  const [estimateMin, setEstimateMin] = useState('');
+  const [estimateMax, setEstimateMax] = useState('');
+  const [availability, setAvailability] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [reporting, setReporting] = useState(false);
+  const [reason, setReason] = useState<servicesApi.ServiceReportReason | null>(null);
+  const [reportNote, setReportNote] = useState('');
+
+  const offer = job?.myOffer ?? null;
+  useEffect(() => {
+    if (!offer) return;
+    setVisitFee(str(offer.visitFee));
+    setEstimateMin(str(offer.estimateMin));
+    setEstimateMax(str(offer.estimateMax));
+    setAvailability(offer.availability ?? '');
+    setNote(offer.note ?? '');
+  }, [offer?.id, offer?.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (loading && !job) return <Loading />;
+  if (error || !job) return <ErrorState error={error} onRetry={reload} />;
+
+  const open = job.status === 'OPEN';
+  const send = async () => {
+    const input: servicesApi.SubmitServiceOfferInput = {
+      visitFee: num(visitFee),
+      estimateMin: num(estimateMin),
+      estimateMax: num(estimateMax),
+      availability: availability.trim() || undefined,
+      note: note.trim() || undefined,
+    };
+    if (input.visitFee == null && input.estimateMin == null && !input.note) {
+      toast.error(t('provider.job.needOne'));
+      return;
+    }
+    setBusy('send');
+    try {
+      const saved = await servicesApi.submitOffer(job.id, input);
+      toast.success(offer ? t('provider.job.updated') : t('provider.job.sent'));
+      setData((prev) => (prev ? { ...prev, myOffer: { ...prev.myOffer, ...saved } } : prev));
+    } catch (err) {
+      toast.error(apiErrorMessage(err, t('provider.job.failed')));
+      void refresh();
+    } finally {
+      setBusy(null);
+    }
+  };
+  const act = async (kind: 'withdraw' | 'decline') => {
+    setBusy(kind);
+    try {
+      if (kind === 'withdraw') {
+        await servicesApi.withdrawOffer(job.id);
+        toast.success(t('provider.job.withdrawn'));
+        await refresh();
+      } else {
+        await servicesApi.declineJob(job.id);
+        toast.success(t('provider.job.declined'));
+        router.back();
+      }
+    } catch (err) {
+      toast.error(apiErrorMessage(err, t('provider.job.failed')));
+    } finally {
+      setBusy(null);
+    }
+  };
+  const sendReport = async () => {
+    if (!reason) return;
+    setBusy('report');
+    try {
+      await servicesApi.report({ targetType: 'JOB', jobId: job.id, reason, note: reportNote.trim() || undefined });
+      toast.success(t('provider.report.sent'));
+      setReporting(false);
+    } catch (err) {
+      toast.error(apiErrorMessage(err, t('provider.job.failed')));
+    } finally {
+      setBusy(null);
+    }
+  };
+  const e = job.elevator;
+
+  return (
+    <Screen scroll refreshing={refreshing} onRefresh={refresh}>
+      <Stack.Screen options={{ title: t('provider.screens.job') }} />
+      <View style={styles.gap}>
+        <View style={styles.row}>
+          <Text variant="heading" style={styles.flex}>
+            {job.title}
+          </Text>
+          {job.urgent ? <Badge label={t('provider.inbox.urgent')} tone="danger" /> : null}
+        </View>
+        <Text variant="small" tone="muted">
+          {localizedName(job.category, locale)} · {job.reference} · {placeLabel(job, locale)}
+        </Text>
+        <Badge label={t(`provider.status.${job.status}`)} tone={open ? 'success' : 'neutral'} />
+        {open ? (
+          <Text variant="small" tone="muted">
+            {t('provider.job.expires', { time: relativeTime(job.expiresAt, t) })}
+          </Text>
+        ) : null}
+        {job.description ? <Text>{job.description}</Text> : null}
+        {job.images?.length ? <ImageGrid images={job.images} size={80} /> : null}
+        {job.voiceNoteUrl ? <VoiceNotePlayer uri={job.voiceNoteUrl} /> : null}
+        {e?.type || e?.floors || job.brand ? (
+          <Text>
+            {t('provider.job.elevator')}: {[e?.type ? t(`provider.elevator.${e.type}`) : null, e?.floors ? t('provider.job.floors', { count: e.floors }) : null, job.brand].filter(Boolean).join(' · ')}
+          </Text>
+        ) : null}
+        {job.preferredTime || job.preferredDate ? (
+          <Text>
+            {t('provider.job.preferredTime')}: {[job.preferredTime, job.preferredDate ? formatDate(job.preferredDate, locale) : null].filter(Boolean).join(' · ')}
+          </Text>
+        ) : null}
+        <Text variant="small" tone="muted">
+          {t('provider.job.requester')}:{' '}
+          {job.requester.proType === 'COMPANY'
+            ? `${t('provider.inbox.requesterCompany')}${job.requester.companyName ? ` · ${job.requester.companyName}` : ''}`
+            : job.requester.proType === 'TECHNICIAN'
+              ? t('provider.inbox.requesterTechnician')
+              : t('provider.job.individual')}{' '}
+          · {t('provider.job.jobsCount', { count: job.requester.jobsCount })}
+        </Text>
+
+        <SectionHeader title={t('provider.job.offerTitle')} />
+        {offer?.hiddenAt ? <Badge label={t('provider.job.offerHidden', { reason: offer.hiddenReason ?? '' })} tone="warning" /> : null}
+        {offer?.contacted ? <Badge label={t('provider.inbox.contacted')} tone="success" /> : null}
+        {offer?.contacted ? (
+          <Button label={t('contracts.action.proposeFromJob')} variant="outline" size="sm" icon="document-text-outline" onPress={() => router.push({ pathname: '/provider/contract/new', params: { jobId: job.id } })} />
+        ) : null}
+        {!open ? <Text tone="muted">{t('provider.job.closed')}</Text> : null}
+        {open && !job.canOffer && !offer ? <QuotaBanner plan={{ phase: 'SUBSCRIPTION', tier: 'FREE', limited: true, used: 0, limit: job.quota.limit ?? 0, remaining: 0, resetsAt: job.quota.resetsAt ?? null }} /> : null}
+        {open && (job.canOffer || offer) ? (
+          <Card>
+            <View style={styles.gap}>
+              <Text variant="small" tone="muted">
+                {t('provider.job.currency', { currency: job.country.currency })}
+              </Text>
+              <Input label={t('provider.job.visitFee')} hint={t('provider.job.visitFeeHint')} value={visitFee} onChangeText={setVisitFee} keyboardType="decimal-pad" ltr />
+              <View style={styles.row}>
+                <Input label={t('provider.job.estimateMin')} value={estimateMin} onChangeText={setEstimateMin} keyboardType="decimal-pad" ltr containerStyle={styles.flex} />
+                <Input label={t('provider.job.estimateMax')} value={estimateMax} onChangeText={setEstimateMax} keyboardType="decimal-pad" ltr containerStyle={styles.flex} />
+              </View>
+              <Input
+                label={t('provider.job.availability')}
+                placeholder={t('provider.job.availabilityPlaceholder')}
+                value={availability}
+                onChangeText={setAvailability}
+                maxLength={200}
+              />
+              <Input label={t('provider.job.note')} hint={t('provider.job.contactHint')} value={note} onChangeText={setNote} multiline maxLength={2000} />
+              <Button label={offer?.status === 'ACTIVE' ? t('provider.job.update') : t('provider.job.send')} variant="electric" loading={busy === 'send'} onPress={() => void send()} />
+              {offer?.status === 'ACTIVE' ? (
+                <Button label={t('provider.job.withdraw')} variant="ghost" loading={busy === 'withdraw'} onPress={() => void act('withdraw')} />
+              ) : null}
+            </View>
+          </Card>
+        ) : null}
+        {open && !offer ? <Button label={t('provider.job.decline')} variant="outline" loading={busy === 'decline'} onPress={() => void act('decline')} /> : null}
+        <Button label={t('provider.job.report')} variant="ghost" icon="flag-outline" onPress={() => setReporting(true)} />
+      </View>
+      <Modal
+        visible={reporting}
+        onClose={() => setReporting(false)}
+        title={t('provider.report.title')}
+        footer={<Button label={t('provider.report.send')} onPress={() => void sendReport()} loading={busy === 'report'} disabled={!reason} fullWidth />}
+      >
+        <View style={styles.wrap}>
+          {REASONS.map((r) => (
+            <Chip key={r} label={t(`provider.report.reasons.${r}`)} selected={reason === r} onPress={() => setReason(r)} />
+          ))}
+        </View>
+        <Input label={t('provider.report.note')} value={reportNote} onChangeText={setReportNote} multiline maxLength={1000} />
+      </Modal>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  gap: { gap: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+  flex: { flex: 1 },
+});

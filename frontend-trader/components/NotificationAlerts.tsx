@@ -147,7 +147,7 @@ export function NotificationAlerts() {
   const open = async (notice: AppNotification) => {
     dismiss(notice.id);
     void markRead(notice.id).catch(() => undefined);
-    const href = resolveNotificationHref(notice.link);
+    const href = resolveNotificationHref(notice.link, notice.metadata);
     if (!href) return;
     if (href.startsWith("/")) router.push(href);
     else window.open(href, "_blank", "noopener,noreferrer");

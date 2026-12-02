@@ -1,14 +1,16 @@
 import { BadRequestException, ConflictException, Injectable, Logger } from "@nestjs/common";
 import { Cron, CronExpression } from "@nestjs/schedule";
 import { Prisma, UploadedAssetKind } from "@prisma/client";
-import { existsSync } from "fs";
-import { unlink } from "fs/promises";
 import { join } from "path";
 import { PrismaService } from "../prisma/prisma.service";
+import { StorageService } from "../storage/storage.service";
 import { RECEIPT_FILENAME_PATTERN, receiptPathFor } from "./files-receipt-url";
 
-/** Where uploadReceipt writes; outside the public static root. */
+/** Local-driver location of receipts (StorageService private root + "receipts"); outside the public static root. */
 export const RECEIPT_DIR = () => join(process.cwd(), "private-uploads", "receipts");
+
+/** Customer verification documents (IDs, commercial registers): private, admin and uploader only. */
+export const VERIFICATION_DIR = () => join(process.cwd(), "private-uploads", "verification");
 
 /** The origin our own upload URLs are written with (UploadService uses the same). */
 export function backendHost(): string {
@@ -45,7 +47,10 @@ export const RECEIPT_NOT_AVAILABLE =
 export class UploadedAssetService {
   private readonly logger = new Logger(UploadedAssetService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
+  ) {}
 
   static quotaBytes() {
     return intEnv("UPLOAD_USER_QUOTA_BYTES", 200 * MB);
@@ -110,7 +115,7 @@ export class UploadedAssetService {
       asset.kind !== "RECEIPT" ||
       asset.uploaderId !== userId ||
       asset.deletedAt ||
-      !existsSync(join(RECEIPT_DIR(), filename))
+      !(await this.storage.exists(`receipts/${filename}`, "private"))
     ) {
       throw new BadRequestException(RECEIPT_NOT_AVAILABLE);
     }
@@ -169,9 +174,7 @@ export class UploadedAssetService {
         data: { deletedAt: now },
       });
       if (count !== 1) continue;
-      await unlink(join(RECEIPT_DIR(), asset.filename)).catch((err: NodeJS.ErrnoException) => {
-        if (err.code !== "ENOENT") throw err;
-      });
+      await this.storage.delete(`receipts/${asset.filename}`, "private");
       removed++;
       freedBytes += asset.sizeBytes;
     }

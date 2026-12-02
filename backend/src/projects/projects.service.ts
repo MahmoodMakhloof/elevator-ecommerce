@@ -48,6 +48,7 @@ import {
   stripSupplierIdentity,
 } from "../common/supplier-privacy";
 import { resolveItemRef } from "./item-token.util";
+import { assertManagedAwardingAvailable, isManagedAwardingRetired } from "./managed-awarding";
 
 /**
  * Relation-count filter for the award guard: only orders that are still live
@@ -524,6 +525,16 @@ export class ProjectsService {
       return this.confirmBomView(project);
     }
 
+    // Free BOM tool (2026-11-30, managed-awarding.ts): confirming only marks
+    // the BOM as final for export / tender. The project stays DRAFT — it no
+    // longer enters an admin quoting queue and no offers are generated.
+    if (isManagedAwardingRetired()) {
+      return this.prisma.project.update({
+        where: { id: projectId },
+        data: { bomConfirmedAt: new Date() },
+      });
+    }
+
     const updated = await this.prisma.project.update({
       where: { id: projectId },
       data: { bomConfirmedAt: new Date(), status: ProjectStatus.PENDING_QUOTES },
@@ -676,6 +687,84 @@ export class ProjectsService {
     project: Project,
     spec: ProjectSpecification
   ) {
+    const drafts = await this.computeBomDrafts(project, spec);
+    if (!drafts.length) return;
+    await this.prisma.billOfMaterialItem.createMany({
+      data: drafts.map((d) => ({
+        ...d,
+        candidateItemIds: (d.candidateItemIds ?? undefined) as any,
+        itemId: d.itemId ?? null,
+      })),
+    });
+  }
+
+  /**
+   * Guest BOM preview for the free BOM tool (docs/BOM_TOOL.md): runs the same
+   * pattern resolution as a saved project, without writing anything. Lines
+   * carry the resolved catalog item's public name (the catalog is public).
+   */
+  async previewBom(dto: CreateProjectDto) {
+    const { spec, ...projectData } = dto;
+    const project = {
+      id: "preview",
+      installerId: "guest",
+      patternId: projectData.patternId ?? null,
+      name: projectData.name,
+      description: projectData.description ?? null,
+      buildingsCount: projectData.buildingsCount,
+      floorsPerBuilding: projectData.floorsPerBuilding,
+      elevatorsCount: projectData.elevatorsCount,
+    } as unknown as Project;
+    const specRow = {
+      id: "preview-spec",
+      projectId: "preview",
+      elevatorIndex: 0,
+      ...spec,
+      features: spec.features ?? [],
+      doorWidthCm: spec.doorWidthCm ?? null,
+      floorHeightM: spec.floorHeightM ?? null,
+      pitDepthM: spec.pitDepthM ?? null,
+      overheadM: spec.overheadM ?? null,
+    } as unknown as ProjectSpecification;
+
+    const drafts = await this.computeBomDrafts(project, specRow);
+    const ids = [...new Set(drafts.map((d) => d.itemId).filter((x): x is string => !!x))];
+    const items = ids.length
+      ? await this.prisma.item.findMany({
+          where: { id: { in: ids }, isActive: true },
+          select: { id: true, name: true, nameAr: true, images: true, category: { select: { id: true, name: true, nameAr: true } } },
+        })
+      : [];
+    const byId = new Map(items.map((it) => [it.id, it]));
+    return {
+      lines: drafts.map((d, index) => {
+        const item = d.itemId ? byId.get(d.itemId) : undefined;
+        return {
+          key: `l${index + 1}`,
+          category: d.category,
+          productRole: d.productRole,
+          quantity: d.quantity,
+          unit: d.unit,
+          requiredAttributes: d.requiredAttributes ?? {},
+          itemId: item ? item.id : null,
+          item: item
+            ? {
+                id: item.id,
+                name: item.name,
+                nameAr: item.nameAr ?? null,
+                image: Array.isArray(item.images) ? ((item.images as unknown[])[0] as string) ?? null : null,
+                category: item.category,
+              }
+            : null,
+        };
+      }),
+    };
+  }
+
+  private async computeBomDrafts(
+    project: Project,
+    spec: ProjectSpecification
+  ) {
     // Load pattern: prefer explicit pattern on project, otherwise best active
     // Casts to any here decouple us from the generated Prisma client typings,
     // which may lag behind the schema changes while still allowing runtime correctness.
@@ -693,7 +782,7 @@ export class ProjectsService {
 
     if (!pattern || !pattern.items || pattern.items.length === 0) {
       // No pattern configured – nothing to generate
-      return;
+      return [];
     }
 
     const context = this.buildFormulaContext(project, spec);
@@ -747,7 +836,7 @@ export class ProjectsService {
       }
     }
 
-    if (!drafts.length) return;
+    if (!drafts.length) return drafts;
 
     // One listings query for every candidate, then pick per line.
     const allCandidates = [...new Set(drafts.flatMap((d) => d.candidateItemIds ?? []))];
@@ -757,14 +846,7 @@ export class ProjectsService {
         d.itemId = pickAvailable(d.candidateItemIds, listings, d.quantity).itemId;
       }
     }
-
-    await this.prisma.billOfMaterialItem.createMany({
-      data: drafts.map((d) => ({
-        ...d,
-        candidateItemIds: (d.candidateItemIds ?? undefined) as any,
-        itemId: d.itemId ?? null,
-      })),
-    });
+    return drafts;
   }
 
   /**
@@ -1026,6 +1108,8 @@ export class ProjectsService {
   }
 
   async acceptOffer(projectId: string, installerId: string, quoteId: string) {
+    // Retired 2026-11-30 (managed-awarding.ts): no new project orders.
+    assertManagedAwardingAvailable();
     // Pre-flight reads (not authoritative — re-validated inside the transaction).
     // Ownership is checked before anything quote-related: looking up the
     // quote first would let a non-owner distinguish "no published quote"

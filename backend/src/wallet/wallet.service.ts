@@ -2,6 +2,8 @@ import { BadRequestException, ConflictException, Injectable, Logger } from "@nes
 import { Prisma, WalletEntryReason, WalletEntryType } from "@prisma/client";
 import { createHash } from "crypto";
 import { PrismaService } from "../prisma/prisma.service";
+import { emitNotificationCreated } from "../notifications/notification-events";
+import { money, notificationI18n } from "../notifications/notification-i18n";
 import { eq, round2, sum, toDecimal, toNumber } from "../common/money.util";
 
 const CREDIT_REASONS: WalletEntryReason[] = ["CASHBACK", "COMPENSATION", "REFUND", "TOPUP", "ADJUSTMENT"];
@@ -76,15 +78,24 @@ export class WalletService {
           },
         },
       });
-      await this.prisma.notification.create({
+      // Announced to side channels (app push → wallet screen); never throws.
+      emitNotificationCreated(await this.prisma.notification.create({
         data: {
           userId: params.userId,
           type: "PAYMENT_RECEIVED",
           title: isCredit ? "تم إضافة رصيد إلى محفظتك" : "تم خصم رصيد من محفظتك",
           message: `${isCredit ? "تم إضافة" : "تم خصم"} ${params.amount} ج.م ${isCredit ? "إلى" : "من"} محفظتك. الرصيد الحالي: ${params.balanceAfter} ج.م`,
-          metadata: { transactionId: params.transactionId, reason: params.reason } as any,
+          metadata: {
+            transactionId: params.transactionId,
+            reason: params.reason,
+            ...notificationI18n(
+              isCredit ? "wallet.credit.title" : "wallet.debit.title",
+              isCredit ? "wallet.credit.body" : "wallet.debit.body",
+              { amount: money(params.amount, "EGP"), balance: money(params.balanceAfter, "EGP") },
+            ),
+          } as any,
         },
-      });
+      }));
     } catch (error) {
       this.logger.error(
         `Failed to record wallet audit for transaction ${params.transactionId}: ${(error as Error).message}`,

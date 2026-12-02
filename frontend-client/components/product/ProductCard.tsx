@@ -14,6 +14,9 @@ import { productPath } from "@/lib/seo/site";
 import { trimmedSrc } from "@/lib/media/trimmed";
 import { formatCurrency, cn, isUnpriced } from "@/lib/utils";
 import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
+import { ProPriceBadge } from "@/components/product/ProPriceBadge";
+import { useProPricedItem } from "@/lib/catalog/use-pro-prices";
+import { proOf } from "@/lib/catalog/pro-price";
 import { toast } from "react-hot-toast";
 import Link from "next/link";
 
@@ -26,10 +29,14 @@ interface ProductCardProps {
 }
 
 export function ProductCard({
-  item,
+  item: listedItem,
   priority = false,
   sizes = "(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw",
 }: ProductCardProps) {
+  // The signed-in account's price: a verified pro's price is fetched on the
+  // client (the grid HTML is shared and anonymous), batched across cards.
+  const item = useProPricedItem(listedItem);
+  const pro = proOf(item);
   const { addItem } = useCartStore();
   const { isFavorite, toggleFavorite } = useFavoritesStore();
   const { t, locale } = useI18n();
@@ -175,7 +182,7 @@ export function ProductCard({
               variant="outline"
               onClick={handleAddToCart}
               className="h-10 w-full gap-1.5 border-electric/40 px-2 text-electric hover:bg-electric/10 hover:text-electric"
-              aria-label={locale === 'ar' ? 'ضيف لطلب عرض السعر' : 'Add to quote request'}
+              aria-label={locale === 'ar' ? 'أضِف إلى السلة للسوق المفتوح' : 'Add to cart for the open market'}
             >
               <FileText className="h-4 w-4 shrink-0" />
               <span className="truncate">{locale === 'ar' ? 'اطلب عرض سعر' : 'Request a price'}</span>
@@ -190,6 +197,7 @@ export function ProductCard({
               <span className="text-xl font-bold tracking-tight text-electric">
                 {formatCurrency(price, locale)}
               </span>
+              {pro ? <ProPriceBadge type={pro.type} regularPrice={pro.regularPrice} size="sm" className="mt-0.5" /> : null}
             </div>
             <Button
               variant="electric"

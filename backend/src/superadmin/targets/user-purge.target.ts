@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { PurgeTargetKind } from '@prisma/client';
 import { Blocker, PurgeCounts, PurgeTarget, PurgeTx, pruneCounts } from '../purge.types';
 import { UserOwned, collectUserOwned, purgeUserOwned, snapshotUserOwned } from './user-owned';
+import { anonymizeUserAccount } from '../../users/account-anonymizer';
 
 export interface UserScope {
   owned: UserOwned;
@@ -12,8 +13,9 @@ export class UserPurgeTarget implements PurgeTarget<UserScope> {
   readonly kind = PurgeTargetKind.USER;
 
   async label(tx: PurgeTx, id: string): Promise<string> {
-    const user = await tx.user.findUniqueOrThrow({ where: { id }, select: { email: true } });
-    return user.email;
+    const user = await tx.user.findUniqueOrThrow({ where: { id }, select: { email: true, loginPhone: true } });
+    // Phone-only accounts (WhatsApp OTP sign-in) have no email: confirm with the phone.
+    return user.email ?? user.loginPhone ?? id;
   }
 
   async collect(tx: PurgeTx, id: string): Promise<UserScope> {
@@ -178,37 +180,9 @@ export class UserPurgeTarget implements PurgeTarget<UserScope> {
   }
 
   async anonymize(tx: PurgeTx, s: UserScope): Promise<PurgeCounts> {
-    const id = s.owned.userId;
-
-    // The row survives because Order.userId is non-null: there is nothing to
-    // detach the purchase history to. tokenVersion++ revokes any JWT already
-    // issued, which deactivation alone would not do until expiry.
-    await tx.user.update({
-      where: { id },
-      data: {
-        email: `deleted-${id}@montralift.invalid`,
-        name: 'حساب محذوف',
-        phone: null,
-        whatsappChatId: null,
-        whatsappPhone: null,
-        whatsappNotify: false,
-        whatsappLinkCode: null,
-        whatsappLinkCodeExpires: null,
-        password: `!anonymized-${id}`,
-        isActive: false,
-        anonymizedAt: new Date(),
-        tokenVersion: { increment: 1 },
-      },
-    });
-
-    const counts: PurgeCounts = { users: 1 };
-    counts.addresses = (await tx.address.deleteMany({ where: { userId: id } })).count;
-    counts.favorites = (await tx.favorite.deleteMany({ where: { userId: id } })).count;
-    counts.chatConversations = (
-      await tx.chatConversation.deleteMany({ where: { userId: id } })
-    ).count;
-    counts.notifications = (await tx.notification.deleteMany({ where: { userId: id } })).count;
-
-    return pruneCounts(counts);
+    // Same scrub as the self-service deletion (DELETE /auth/me): one shared
+    // definition of what "anonymized" leaves behind. Orders, invoices and the
+    // wallet stay attached to the anonymized row because Order.userId is non-null.
+    return pruneCounts(await anonymizeUserAccount(tx, s.owned.userId));
   }
 }

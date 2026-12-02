@@ -1,0 +1,218 @@
+/**
+ * OWNER: agent "PROVIDERS". «اطلب فني»: service, one-line problem, optional
+ * photos / voice note / elevator facts, where (country + region) and when.
+ * POST /service-jobs notifies matching providers (service + coverage).
+ * Sign-in is asked for only at submit; the form state survives the modal.
+ */
+
+import { useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Stack, router } from 'expo-router';
+import {
+  Button,
+  Chip,
+  CountryPicker,
+  ImageGrid,
+  Input,
+  Screen,
+  SectionHeader,
+  Text,
+  VoiceNotePlayer,
+  apiErrorMessage,
+  normalizeDigits,
+  pickImages,
+  servicesApi,
+  toast,
+  uploadCompressedImage,
+  uploadVoice,
+  useCountries,
+  useI18n,
+  useSession,
+  useVoiceRecorder,
+} from '@montra/core';
+import { CategoryPicker } from '../../src/features/services/CategoryPicker';
+import { RegionChips } from '../../src/features/services/RegionChips';
+import { useRequireAuth } from '../../src/lib/auth';
+
+const KINDS: servicesApi.ElevatorKind[] = ['PASSENGER', 'FREIGHT', 'HOME', 'HOSPITAL', 'ESCALATOR', 'OTHER'];
+
+export default function RequestTechnicianScreen() {
+  const { t } = useI18n();
+  const user = useSession((s) => s.user);
+  const requireAuth = useRequireAuth();
+  const countries = useCountries();
+  const rec = useVoiceRecorder();
+  const [categoryId, setCategoryId] = useState<string | null>(null);
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [images, setImages] = useState<string[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [voiceUrl, setVoiceUrl] = useState<string | null>(null);
+  const [kind, setKind] = useState<servicesApi.ElevatorKind | null>(null);
+  const [floors, setFloors] = useState('');
+  const [brand, setBrand] = useState('');
+  const [countryCode, setCountryCode] = useState(user?.countryCode ?? 'EG');
+  const [regionId, setRegionId] = useState<string | null>(null);
+  const [city, setCity] = useState('');
+  const [preferredTime, setPreferredTime] = useState('');
+  const [urgent, setUrgent] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const addPhotos = async () => {
+    const res = await pickImages(servicesApi.MAX_JOB_IMAGES - images.length);
+    if (res.status !== 'picked') return;
+    setUploading(true);
+    try {
+      for (const img of res.images) {
+        const url = await uploadCompressedImage(img);
+        setImages((prev) => [...prev, url].slice(0, servicesApi.MAX_JOB_IMAGES));
+      }
+    } catch (err) {
+      toast.error(apiErrorMessage(err, t('services.request.uploadFailed')));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const toggleRecord = async () => {
+    if (rec.recording) {
+      const uri = await rec.stop().catch(() => null);
+      if (!uri) return;
+      try {
+        setVoiceUrl(await uploadVoice(uri));
+      } catch (err) {
+        toast.error(apiErrorMessage(err, t('services.request.uploadFailed')));
+      }
+    } else {
+      await rec.start();
+    }
+  };
+
+  const submit = async () => {
+    if (!categoryId) {
+      toast.error(t('services.request.serviceRequired'));
+      return;
+    }
+    if (title.trim().length < 2) {
+      toast.error(t('services.request.titleRequired'));
+      return;
+    }
+    if (!regionId) {
+      toast.error(t('services.request.regionRequired'));
+      return;
+    }
+    if (!requireAuth()) return;
+    setBusy(true);
+    try {
+      const n = parseInt(normalizeDigits(floors), 10);
+      const elevator: servicesApi.ElevatorDetails = { ...(kind ? { type: kind } : {}), ...(n > 0 ? { floors: n } : {}) };
+      const job = await servicesApi.createJob({
+        categoryId,
+        title: title.trim(),
+        description: description.trim() || undefined,
+        elevator: Object.keys(elevator).length ? elevator : undefined,
+        brand: brand.trim() || undefined,
+        images: images.length ? images : undefined,
+        voiceNoteUrl: voiceUrl ?? undefined,
+        countryCode,
+        regionId,
+        city: city.trim() || undefined,
+        preferredTime: preferredTime.trim() || undefined,
+        urgent,
+        source: 'APP',
+      });
+      toast.success(t('services.request.sent', { count: job.providersNotified }));
+      router.replace({ pathname: '/technicians/jobs/[id]', params: { id: job.id } });
+    } catch (err) {
+      toast.error(apiErrorMessage(err, t('services.request.failed')));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Screen scroll>
+      <Stack.Screen options={{ title: t('services.screens.request') }} />
+      <View style={styles.gap}>
+        <SectionHeader title={t('services.request.service')} />
+        <CategoryPicker countryCode={countryCode} selected={categoryId ? [categoryId] : []} onToggle={setCategoryId} />
+        <Input
+          label={t('services.request.title')}
+          placeholder={t('services.request.titlePlaceholder')}
+          value={title}
+          onChangeText={setTitle}
+          maxLength={200}
+          hint={t('services.request.contactHint')}
+        />
+        <Input label={t('services.request.description')} value={description} onChangeText={setDescription} multiline maxLength={4000} />
+
+        <Text variant="label">{t('services.request.photos')}</Text>
+        <ImageGrid
+          images={images}
+          onRemove={(i) => setImages((prev) => prev.filter((_, j) => j !== i))}
+          onAdd={images.length < servicesApi.MAX_JOB_IMAGES ? () => void addPhotos() : undefined}
+          addLabel={t('services.request.addPhoto')}
+          busyIndexes={uploading ? [images.length] : undefined}
+        />
+
+        <Text variant="label">{t('services.request.voice')}</Text>
+        {voiceUrl ? (
+          <View style={styles.gapSm}>
+            <VoiceNotePlayer uri={voiceUrl} />
+            <Button label={t('services.request.removeVoice')} variant="ghost" size="sm" icon="trash-outline" onPress={() => setVoiceUrl(null)} />
+          </View>
+        ) : (
+          <Button
+            label={rec.recording ? `${t('services.request.stop')} ${rec.durationSec}s` : t('services.request.record')}
+            variant="outline"
+            icon={rec.recording ? 'stop-circle-outline' : 'mic-outline'}
+            onPress={() => void toggleRecord()}
+          />
+        )}
+
+        <Text variant="label">{t('services.request.elevatorType')}</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+          {KINDS.map((k) => (
+            <Chip key={k} label={t(`services.elevator.${k}`)} selected={kind === k} onPress={() => setKind(kind === k ? null : k)} />
+          ))}
+        </ScrollView>
+        <View style={styles.row}>
+          <Input label={t('services.request.floors')} value={floors} onChangeText={setFloors} keyboardType="number-pad" ltr containerStyle={styles.flex} />
+          <Input label={t('services.request.brand')} value={brand} onChangeText={setBrand} maxLength={100} containerStyle={styles.flex} />
+        </View>
+
+        <SectionHeader title={t('services.request.place')} />
+        <CountryPicker
+          countries={countries.data ?? []}
+          value={countryCode}
+          label={t('services.request.country')}
+          onChange={(c) => {
+            setCountryCode(c);
+            setRegionId(null);
+            setCategoryId(null);
+          }}
+        />
+        <Text variant="label">{t('services.request.region')}</Text>
+        <RegionChips countryCode={countryCode} value={regionId} onChange={setRegionId} />
+        <Input label={t('services.request.city')} value={city} onChangeText={setCity} maxLength={100} />
+        <Input
+          label={t('services.request.preferredTime')}
+          placeholder={t('services.request.preferredTimePlaceholder')}
+          value={preferredTime}
+          onChangeText={setPreferredTime}
+          maxLength={200}
+        />
+        <Chip label={t('services.request.urgent')} icon="alert-circle-outline" selected={urgent} onPress={() => setUrgent((v) => !v)} />
+        <Button label={t('services.request.submit')} size="lg" variant="electric" fullWidth loading={busy} disabled={uploading || rec.recording} onPress={() => void submit()} />
+      </View>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  gap: { gap: 12 },
+  gapSm: { gap: 6 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  row: { flexDirection: 'row', gap: 8 },
+  flex: { flex: 1 },
+});

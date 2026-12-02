@@ -311,6 +311,12 @@ describe("AuthService", () => {
       await service.revokeSessions(undefined);
       expect(prisma.user.updateMany).not.toHaveBeenCalled();
     });
+
+    it("never revokes with a scoped (Cabin Studio) token", async () => {
+      (mockJwtService as any).verify = jest.fn().mockReturnValue({ sub: "u1", tokenVersion: 3, scope: "studio" });
+      await service.revokeSessions("tok");
+      expect(prisma.user.updateMany).not.toHaveBeenCalled();
+    });
   });
 
   describe("forgotPassword", () => {

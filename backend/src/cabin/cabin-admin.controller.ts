@@ -9,6 +9,7 @@ import {
   Query,
   UseGuards,
   ParseUUIDPipe,
+  GoneException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { OrderStatus, DepositStatus } from '@prisma/client';
@@ -25,6 +26,9 @@ import { CabinManufacturersAdminService } from './cabin-manufacturers-admin.serv
 import { UpdateCabinManufacturerDto } from './dto/admin-cabin-manufacturer.dto';
 import { CabinStandardCatalogService } from './cabin-standard-catalog.service';
 import { CabinAssignmentService } from './cabin-assignment.service';
+import { cabinRefundSplit } from '../orders/wallet-refund';
+import { CabinCommerceService } from './cabin-commerce.service';
+import { ResolveCabinDisputeDto } from './dto/cabin-commerce.dto';
 import {
   CreateCabinOptionGroupDto,
   UpdateCabinOptionGroupDto,
@@ -51,6 +55,7 @@ export class CabinAdminController {
     private readonly manufacturersService: CabinManufacturersAdminService,
     private readonly standardCatalog: CabinStandardCatalogService,
     private readonly assignment: CabinAssignmentService,
+    private readonly commerce: CabinCommerceService,
   ) {}
 
   // ── Standard catalog: option groups ──
@@ -165,10 +170,13 @@ export class CabinAdminController {
       'customer, or FORFEIT the deposit to the factory when the customer is at fault. ' +
       'The transfer itself is then recorded via refund-deposit / forfeit-deposit.',
   })
-  cancelOrder(
+  async cancelOrder(
+    @CurrentUser() user: any,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CancelCabinOrderDto,
   ) {
+    // adminCancel gives an unconfirmed deposit's wallet part back inside the
+    // cancel transaction (orders/wallet-refund.ts).
     return this.assignment.adminCancel(id, dto.reason, dto.outcome);
   }
 
@@ -246,10 +254,16 @@ export class CabinAdminController {
     return this.escrowService.rejectReceipt(id, user.id, dto.reason);
   }
 
+  // Owner decision (2026-12-01): every cabin order pays its deposit, there is
+  // no waiver. The endpoint answers 410 so an old admin build can't waive;
+  // WAIVED stays readable on historical orders.
   @Patch('orders/:id/waive-deposit')
-  @ApiOperation({ summary: 'Waive cabin order deposit (admin, exceptional)' })
-  waiveDeposit(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string) {
-    return this.escrowService.waiveDeposit(id, user.id);
+  @ApiOperation({ summary: 'Retired: cabin deposits cannot be waived (410)' })
+  waiveDeposit() {
+    throw new GoneException({
+      code: 'CABIN_DEPOSIT_WAIVER_DISABLED',
+      message: 'لا يمكن إعفاء طلب الكابينة من العربون؛ كل الطلبات تدفع عربونًا.',
+    });
   }
 
   @Patch('orders/:id/settle-deposit')
@@ -270,12 +284,19 @@ export class CabinAdminController {
 
   @Patch('orders/:id/refund-deposit')
   @ApiOperation({ summary: 'Refund deposit to customer (any cancellation whose outcome is REFUND)' })
-  refundDeposit(
+  async refundDeposit(
     @CurrentUser() user: any,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: DepositTransferDto,
   ) {
-    return this.escrowService.refundDeposit(id, user.id, dto.reference);
+    // The wallet part goes back to the wallet inside the refund transaction;
+    // the reference covers only the bank-transfer part.
+    const order = await this.escrowService.refundDeposit(id, user.id, dto.reference);
+    // Catch-up for deposits refunded before the in-transaction credit (no-op otherwise).
+    const creditedNow = await this.commerce.refundWalletPart(id, user.id);
+    // walletRefunded = the wallet part (back in the wallet); transferRefundDue =
+    // what finance transfers by bank — ONLY this, never the whole deposit.
+    return { ...(order as any), ...cabinRefundSplit(order as any, creditedNow) };
   }
 
   @Patch('orders/:id/forfeit-deposit')
@@ -286,5 +307,25 @@ export class CabinAdminController {
     @Body() dto: DepositTransferDto,
   ) {
     return this.escrowService.forfeitDeposit(id, user.id, dto.reference);
+  }
+
+  // ── Customer-confirmed delivery, disputes, designs → orders ──
+
+  @Get('orders/:id/delivery')
+  @ApiOperation({ summary: 'Delivery confirmation / dispute state of a cabin order' })
+  delivery(@Param('id', ParseUUIDPipe) id: string) {
+    return this.commerce.deliveryState(id);
+  }
+
+  @Post('orders/:id/resolve-dispute')
+  @ApiOperation({ summary: 'Close a cabin dispute: RELEASE the escrow to payables now, or KEEP it for a manual settle' })
+  resolveDispute(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ResolveCabinDisputeDto) {
+    return this.commerce.resolveDispute(id, user.id, dto.action);
+  }
+
+  @Get('conversion')
+  @ApiOperation({ summary: 'Designs → orders conversion (studio funnel)' })
+  conversion(@Query('from') from?: string, @Query('to') to?: string) {
+    return this.commerce.conversion({ from, to });
   }
 }

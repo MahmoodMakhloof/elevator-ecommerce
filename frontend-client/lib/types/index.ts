@@ -3,9 +3,22 @@ export type UserRole = "ADMIN" | "TRADER" | "CUSTOMER";
 
 export interface User {
   id: string;
-  email: string;
+  /** Null for accounts created by WhatsApp-code sign-in. */
+  email: string | null;
   name: string;
   phone?: string;
+  /** E.164 mobile proven by a WhatsApp code. */
+  loginPhone?: string | null;
+  locale?: string;
+  /** Last country this user posted a part request for. */
+  countryCode?: string | null;
+  /** Verified technician/company (set by an admin). */
+  proType?: "TECHNICIAN" | "COMPANY" | null;
+  proCompanyName?: string | null;
+  /** PROVIDERS: set when an admin approved the pro verification (GET /auth/me). */
+  proVerifiedAt?: string | null;
+  /** PROVIDERS: the user's ServiceProviderProfile id (provider dashboard /provider). */
+  serviceProviderId?: string | null;
   role: UserRole;
   createdAt?: string;
   updatedAt?: string;
@@ -100,6 +113,14 @@ export interface Item {
   masked?: boolean;
   // Client-visible pricing (from pricing engine)
   finalPrice: number;
+  /**
+   * Verified pro discount (backend pricing-engine/pro-discount.ts): set for a
+   * signed-in verified technician/company when Montra waives part of its
+   * commission; finalPrice is then their price and regularPrice what everyone
+   * else pays. Suppliers are not involved.
+   */
+  proDiscountType?: "TECHNICIAN" | "COMPANY";
+  regularPrice?: number;
   stockAvailability: {
     totalStock: number;
     lowestLeadTime: number;
@@ -119,6 +140,10 @@ export interface CartLineAvailability {
   available: number;
   /** Current unit price the order will be charged at; null when unpriceable. */
   price: number | null;
+  /** Verified pro price: set only when `price` is a pro price; then this is
+   *  what everyone else pays (backend pricing-engine/pro-discount.ts). */
+  regularPrice?: number;
+  proDiscountType?: "TECHNICIAN" | "COMPANY";
   exists: boolean;
   isAvailable: boolean;
   isEnough: boolean;
@@ -189,6 +214,8 @@ export interface SubOrder {
   /** Set later by Montra, paid to the courier on delivery. Null until priced. */
   deliveryFee?: number | string | null;
   deliveryFeeSetAt?: string | null;
+  /** Checkout estimate for this shipment (until the real fee is set). */
+  deliveryFeeEstimate?: number | string | null;
   /** Shipping invoices only (the API filters to SHIPPING). */
   invoices?: Array<{
     id: string;
@@ -266,6 +293,9 @@ export interface PaymentOptions {
   /** Fraction, e.g. 0.25. 0 when deposits are off. */
   depositPercent: number;
   bank: OrderCompanyAccount | null;
+  /** Holds may be paid (fully or partly) from the wallet. */
+  walletEnabled?: boolean;
+  methods?: string[];
 }
 
 export interface Order {
@@ -290,6 +320,10 @@ export interface Order {
   updatedAt?: string;
   // Bank-transfer payment hold (fake-order protection / full prepayment)
   depositStatus?: OrderDepositStatus;
+  /** Part of the hold paid from the wallet (rest by transfer). */
+  walletPaidAmount?: number | string;
+  /** Delivery fee estimate shown at checkout (all shipments). */
+  shippingEstimate?: number | string | null;
   depositAmount?: number;
   depositPercent?: number;
   paymentReceiptUrl?: string | null;
