@@ -43,6 +43,9 @@ export * as contractsApi from './api/contracts';
 export * as tendersApi from './api/tenders';
 // USED-MARKET: سوق المستعمل (both apps: browse, list, «تواصل», wanted ads)
 export * as usedApi from './api/used';
+// TRUST: unified trust profile (both apps; TrustCard in the UI kit)
+export * as trustApi from './api/trust';
+export type { PublicTrustProfile, TrustTarget, TrustKind, TrustBadgeKey, TrustRating } from './api/trust';
 
 // Domain types, re-exported flat for convenience
 export type { User, UserRole, ProType, TraderProfile, AuthSession, OtpRequestResult, VerifyOtpInput } from './api/auth';

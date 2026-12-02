@@ -124,6 +124,8 @@ export default function MoreScreen() {
       ) : null}
 
       <Card padded={false}>
+        <ListItem leading="shield-checkmark-outline" title={t('common.trust.title')} chevron onPress={() => router.push('/account/trust')} />
+        <Divider inset={48} />
         <ListItem
           leading="notifications-outline"
           title={t('shared.more.notifications')}

@@ -12,6 +12,7 @@ export { Loading, type LoadingProps } from './Loading';
 export { EmptyState, ComingSoon, type EmptyStateProps } from './EmptyState';
 export { ErrorState, type ErrorStateProps } from './ErrorState';
 export { errorMessage } from './errors';
+export { TrustCard, TrustCardView, type TrustCardProps } from './TrustCard';
 export { Stars, type StarsProps } from './Stars';
 export { Avatar, type AvatarProps } from './Avatar';
 export { ImageGrid, type ImageGridProps } from './ImageGrid';
