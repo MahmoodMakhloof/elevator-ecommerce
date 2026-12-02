@@ -248,7 +248,7 @@ export class SubOrdersService {
 
     for (const { id, traderId, reason } of created) {
       try {
-        await this.assignSubOrderToTrader(id, traderId, "automatic", undefined, undefined, { reason });
+        await this.assignSubOrderToTrader(id, traderId, "automatic", undefined, undefined, { reason: reason === "MANUAL" ? "FALLBACK" : reason });
       } catch (error) {
         // Stays CONFIRMED without a trader: assignParkedSubOrders retries it.
         this.logger.error(`Failed to assign SubOrder ${id} to trader ${traderId}:`, error);
