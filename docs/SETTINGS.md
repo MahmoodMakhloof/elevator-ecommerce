@@ -253,3 +253,10 @@ _No keys yet._
 
 _No keys yet._
 
+
+## Write guard and lost updates (2C)
+
+Every write path (`PATCH /admin/settings/all`, `PATCH /admin/settings`, `PATCH /admin/settings/pricing`, `POST /company-settings/batch`) goes through `backend/src/settings/settings-write-guard.ts`:
+
+- Registry keys are validated with `validateSettingValue` (400 names the key). A registry key sent to the wrong store is refused. Keys the registry does not declare (legacy tunables such as `assignment_*`, `company.phone`) are accepted on the raw endpoints after a key-format check; the unified endpoint rejects them.
+- Version = the row `updatedAt`. `GET /admin/settings/all` returns `versions`, `GET /admin/settings/pricing` returns `version`, grouped `GET /admin/settings` returns `updatedAt` per row. Writers send `expectedVersions` / `expectedUpdatedAt` / `expectedVersion`; a changed row gives 409 `SETTINGS_STALE` with an Arabic + English message. A write without a version is still accepted and logged (old clients keep working).

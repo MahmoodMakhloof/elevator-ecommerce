@@ -96,12 +96,12 @@ describe('AdminService', () => {
       prisma.systemSetting.upsert.mockResolvedValue({});
       prisma.systemSetting.findMany.mockResolvedValue([]);
 
-      await service.updateSystemSettings([{ key, value: 'v' }], 'admin-1');
+      await service.updateSystemSettings([{ key, value: 'automatic' }], 'admin-1');
 
       expect(prisma.systemSetting.upsert).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { key },
-          create: expect.objectContaining({ key, value: 'v', category }),
+          create: expect.objectContaining({ key, value: 'automatic', category }),
         }),
       );
     });
