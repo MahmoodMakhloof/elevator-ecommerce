@@ -152,7 +152,7 @@ export class AdminController {
   }
 
   @Get("financial/traders/:traderId/breakdown-unified")
-  @ApiOperation({ summary: "Get trader balance breakdown including SubOrders and ProjectOrders (Admin only)" })
+  @ApiOperation({ summary: "Get trader balance breakdown over delivered SubOrders (Admin only)" })
   getTraderBalanceBreakdownUnified(@Param("traderId", ParseUUIDPipe) traderId: string) {
     return this.financialService.getTraderBalanceBreakdownUnified(traderId);
   }

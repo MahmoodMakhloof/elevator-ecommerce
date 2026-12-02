@@ -5,7 +5,6 @@ import type {
   ApiError,
   CartLineAvailability,
   Project,
-  SupplierOffer,
   CreateProjectPayload,
   LoyaltyProfile,
   PaymentOptions,
@@ -34,11 +33,6 @@ import type {
   CreateServiceRequestInput,
 } from "@/lib/services/types";
 import type { PartnerApplicationInput, PartnerApplicationResult } from "@/lib/join/application";
-import type {
-  MyQuoteRequest,
-  QuoteAccess,
-  QuoteView,
-} from "@/lib/quotes/quote-request";
 import type {
   Country,
   CreatePartRequestInput,
@@ -177,7 +171,7 @@ class ApiClient {
   async getSavedAddresses(): Promise<Array<{ id: string; label: string; street: string; city: string; governorate: string; phone?: string; zipCode?: string; isDefault: boolean }>> {
     return (await this.client.get('/users/addresses')).data;
   }
-  async saveAddress(data: { label: string; street: string; city: string; governorate: string; phone?: string; zipCode?: string; isDefault?: boolean }) {
+  async saveAddress(data: { label: string; street: string; city: string; governorate: string; regionId?: string; phone?: string; zipCode?: string; isDefault?: boolean }) {
     return (await this.client.post('/users/addresses', data)).data;
   }
   async deleteSavedAddress(id: string) {
@@ -442,7 +436,6 @@ class ApiClient {
     Project & {
       specifications?: any[];
       bomItems?: any[];
-      offers?: SupplierOffer[];
     }
   > {
     const response = await this.client.get(`/projects/${id}`);
@@ -461,13 +454,8 @@ class ApiClient {
     await this.client.delete(`/projects/${id}`);
   }
 
-  async getProjectQuote(projectId: string) {
-    const response = await this.client.get(`/projects/${projectId}/quote`);
-    return response.data;
-  }
-
-  // Montra-managed awarding (accept/reject a Montra quotation) is retired:
-  // those routes answer 410. GET /projects/:id/quote above stays for history.
+  // Montra-managed awarding (quotations, project orders) is removed and its
+  // data archived (docs/ARCHIVE.md).
 
   // ── Free BOM tool (docs/BOM_TOOL.md) ──
   /** Guest preview: specs → BOM lines, nothing saved. */
@@ -556,12 +544,6 @@ class ApiClient {
 
   async unconfirmBom(projectId: string) {
     const response = await this.client.post(`/projects/${projectId}/unconfirm-bom`);
-    return response.data;
-  }
-
-  /** One order per supplier — composite awards return several. */
-  async getProjectOrders(projectId: string) {
-    const response = await this.client.get(`/projects/${projectId}/orders`);
     return response.data;
   }
 
@@ -792,7 +774,26 @@ class ApiClient {
     return response.data as Blob;
   }
 
-  // Sections methods
+  /**
+   * Delivery zones from the geo API (docs/GEOGRAPHY.md): one per region, `id`
+   * is the zone (legacy section) id checkout sends as destinationSectionId.
+   */
+  async getDeliveryZones(country = "EG", ordersEnabled = true): Promise<
+    Array<{ id: string; regionId: string | null; name: string; nameAr?: string | null; countryCode: string; ordersEnabled: boolean }>
+  > {
+    const response = await this.client.get("/geo/delivery-zones", { params: { country, ordersEnabled: String(ordersEnabled) } });
+    return response.data;
+  }
+
+  /** Currency, VAT, payment methods… of a country (GET /geo/countries/:code/commerce). */
+  async getCountryCommerce(code = "EG"): Promise<{
+    code: string; currency: string; currencyDecimals: number; vatRate: number; paymentMethods: string[]; storeEnabled: boolean; defaultLocale: string;
+  }> {
+    const response = await this.client.get(`/geo/countries/${encodeURIComponent(code)}/commerce`);
+    return response.data;
+  }
+
+  // Sections methods — DEPRECATED: use getDeliveryZones (geo API).
   /** `ordersEnabled: true` restricts to governorates Montra ships parts orders to (checkout). */
   async getSections(countryId?: string, ordersEnabled?: boolean) {
     const params: Record<string, string> = {};
@@ -1021,27 +1022,6 @@ class ApiClient {
   async submitPartnerApplication(input: PartnerApplicationInput): Promise<PartnerApplicationResult> {
     const response = await this.client.post("/partner-applications", input);
     return response.data;
-  }
-
-  // Quote requests (history only): POST /quote-requests is retired (410
-  // QUOTE_REQUESTS_RETIRED); unpriced cart items go through cartToMarket.
-
-  /** 404 for any wrong token / reference + mobile / id. */
-  async getQuoteRequest(access: QuoteAccess): Promise<QuoteView> {
-    return (await this.client.post("/quote-requests/access", access)).data;
-  }
-
-  async acceptQuote(access: QuoteAccess): Promise<QuoteView> {
-    return (await this.client.post("/quote-requests/access/accept", access)).data;
-  }
-
-  /** Declines a quote, or withdraws a request not priced yet. */
-  async declineQuote(access: QuoteAccess, reason?: string): Promise<QuoteView> {
-    return (await this.client.post("/quote-requests/access/decline", { ...access, reason })).data;
-  }
-
-  async getMyQuoteRequests(): Promise<MyQuoteRequest[]> {
-    return (await this.client.get("/quote-requests/mine")).data;
   }
 
   // ── Phone sign-in (WhatsApp code) ─────────────────────────────────────────

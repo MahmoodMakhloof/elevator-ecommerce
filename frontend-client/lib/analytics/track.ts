@@ -2,6 +2,7 @@
 
 import type { Item } from "@/lib/types";
 import type { ConversionEvent } from "./config";
+import { trackUsage } from "./usage";
 
 /** GA4 e-commerce item — the shape GA's product reports aggregate on. */
 export interface GaItem {
@@ -54,6 +55,10 @@ export function trackEvent(event: ConversionEvent, params: EventParams = {}): vo
     );
     window.gtag?.("event", event, clean);
     window.dataLayer?.push({ event, ...clean });
+    // Montra's own usage tracking (docs/ANALYTICS.md): the store funnel steps.
+    const item = Array.isArray(params.items) ? (params.items as GaItem[])[0] : undefined;
+    if (event === "view_item" && item) trackUsage("store.product_viewed", { itemId: item.item_id });
+    if (event === "add_to_cart" && item) trackUsage("store.cart_added", { itemId: item.item_id, quantity: item.quantity });
   } catch {
     // Analytics is best-effort. Swallow.
   }

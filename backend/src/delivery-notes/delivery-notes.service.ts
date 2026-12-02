@@ -21,7 +21,6 @@ import {
   DeliveryNoteStatus,
   DeliveryConfirmationType,
   SubOrderStatus,
-  OrderStatus,
 } from "@prisma/client";
 import {
   Decimal,
@@ -54,8 +53,10 @@ export class DeliveryNotesService {
    * Enforce object-level access control for a delivery note.
    * - ADMIN: full access.
    * - TRADER: access if they delivered the note OR are the assigned trader
-   *   on the underlying SubOrder / ProjectOrder.
-   * - CUSTOMER: access only to notes for their own orders/projects.
+   *   on the underlying SubOrder.
+   * - CUSTOMER: access only to notes for their own orders.
+   * Notes of archived project orders (docs/ARCHIVE.md) have no sub-order:
+   * only their deliverer and admins can open them.
    * Service-layer enforcement is the safety net for every controller endpoint.
    */
   private async assertDeliveryNoteAccess(
@@ -65,7 +66,6 @@ export class DeliveryNotesService {
         order?: { userId: string } | null;
         trader?: { id: string } | null;
       } | null;
-      projectOrder?: { userId: string; traderId?: string | null } | null;
     },
     caller: { id: string; role: string }
   ) {
@@ -86,9 +86,7 @@ export class DeliveryNotesService {
       const isDeliverer = deliveryNote.deliveredBy === trader.id;
       const isSubOrderTrader =
         deliveryNote.subOrder?.trader?.id === trader.id;
-      const isProjectOrderTrader =
-        deliveryNote.projectOrder?.traderId === trader.id;
-      if (!isDeliverer && !isSubOrderTrader && !isProjectOrderTrader) {
+      if (!isDeliverer && !isSubOrderTrader) {
         throw new ForbiddenException(
           'You are not authorized to access this delivery note'
         );
@@ -97,9 +95,7 @@ export class DeliveryNotesService {
     }
 
     if (caller.role === 'CUSTOMER') {
-      const orderOwnerId =
-        deliveryNote.subOrder?.order?.userId ||
-        deliveryNote.projectOrder?.userId;
+      const orderOwnerId = deliveryNote.subOrder?.order?.userId;
       if (!orderOwnerId || orderOwnerId !== caller.id) {
         throw new ForbiddenException(
           'You are not authorized to access this delivery note'
@@ -224,27 +220,16 @@ export class DeliveryNotesService {
   }
 
   /**
-   * Create delivery note for SubOrder or ProjectOrder
-   * Business Rule: Only ONE delivery note per SubOrder/ProjectOrder
-   * 
-   * @param options - Either { subOrderId, traderId } or { projectOrderId, traderId }
-   * @param notes - Optional notes
+   * Create the delivery note of a SubOrder.
+   * Business Rule: Only ONE delivery note per SubOrder
    */
   async createDeliveryNote(
-    options: { subOrderId: string; traderId: string; projectOrderId?: never } | 
-             { projectOrderId: string; traderId: string; subOrderId?: never },
+    options: { subOrderId: string; traderId: string },
     notes?: string
   ) {
-    const { subOrderId, projectOrderId, traderId } = options;
-
-    // Handle ProjectOrder delivery note creation
-    if (projectOrderId) {
-      return this.createDeliveryNoteForProjectOrder(projectOrderId, traderId, notes);
-    }
-
-    // Handle SubOrder delivery note creation (existing logic)
+    const { subOrderId, traderId } = options;
     if (!subOrderId) {
-      throw new BadRequestException('Either subOrderId or projectOrderId must be provided');
+      throw new BadRequestException('subOrderId must be provided');
     }
 
     // ✅ Check if delivery note already exists
@@ -380,145 +365,6 @@ export class DeliveryNotesService {
   }
 
   /**
-   * Create delivery note for ProjectOrder
-   * @private
-   */
-  private async createDeliveryNoteForProjectOrder(
-    projectOrderId: string,
-    traderId: string,
-    notes?: string
-  ) {
-    // ✅ Check if delivery note already exists
-    const existing = await this.prisma.deliveryNote.findFirst({
-      where: { projectOrderId },
-    });
-
-    if (existing) {
-      return existing; // Return existing instead of creating duplicate
-    }
-
-    // Get project order with full details
-    const projectOrder = await this.prisma.projectOrder.findUnique({
-      where: { id: projectOrderId },
-      include: {
-        items: {
-          include: {
-            item: true,
-          },
-        },
-        user: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            phone: true,
-          },
-        },
-        trader: {
-          include: {
-            user: {
-              select: {
-                id: true,
-                name: true,
-                email: true,
-                phone: true,
-              },
-            },
-          },
-        },
-        project: true,
-      },
-    });
-
-    if (!projectOrder) {
-      throw new NotFoundException('ProjectOrder not found');
-    }
-
-    if (projectOrder.traderId !== traderId) {
-      throw new BadRequestException('ProjectOrder does not belong to this trader');
-    }
-
-    // ✅ Validate ProjectOrder status
-    // Note: Handles null/undefined status gracefully with includes() check
-    if (!['SHIPPED', 'DELIVERED'].includes(projectOrder.status)) {
-      throw new BadRequestException(
-        `ProjectOrder must be in SHIPPED or DELIVERED status to create delivery note`
-      );
-    }
-
-    // Prepare items (names and quantities only, no prices)
-    const items = projectOrder.items.map((item) => ({
-      itemId: item.itemId,
-      itemName: item.item?.name || item.item?.nameAr || 'Unknown Item',
-      quantity: item.quantity,
-      unit: 'PCS',
-    }));
-
-    // Prepare customer details
-    const shippingAddress = projectOrder.shippingAddress as any;
-    const customerDetails = {
-      name: shippingAddress?.name || projectOrder.user?.name || 'Unknown',
-      address: shippingAddress?.street || 'N/A',
-      city: shippingAddress?.city || 'N/A',
-      phone: shippingAddress?.phone || projectOrder.user?.phone || 'N/A',
-      email: projectOrder.user?.email || '',
-    };
-
-    // Create delivery note (retry regenerates the number on a concurrent
-    // @unique deliveryNoteNumber collision).
-    const deliveryNote = await retryOnUniqueCollision(async () => {
-      const deliveryNoteNumber = await this.generateDeliveryNoteNumber();
-      return this.prisma.deliveryNote.create({
-      data: {
-        deliveryNoteNumber,
-        projectOrderId,
-        items,
-        customerDetails,
-        deliveredBy: traderId,
-        deliveredAt: new Date(),
-        status: DeliveryNoteStatus.PENDING,
-        notes,
-      },
-      include: {
-        projectOrder: {
-          include: {
-            user: { select: SAFE_USER_SELECT },
-            trader: {
-              include: {
-                user: {
-                  select: {
-                    id: true,
-                    name: true,
-                    email: true,
-                  },
-                },
-              },
-            },
-          },
-        },
-        vendor: {
-          include: {
-            user: {
-              select: {
-                id: true,
-                name: true,
-                email: true,
-              },
-            },
-          },
-        },
-      },
-      });
-    });
-
-    this.logger.log(
-      `Delivery note ${deliveryNote.deliveryNoteNumber} created for ProjectOrder ${projectOrderId}`
-    );
-
-    return deliveryNote;
-  }
-
-  /**
    * Confirm delivery
    * Trigger: Vendor/Client/Admin confirms delivery
    * Effect: Creates commission record and ledger entry
@@ -537,9 +383,6 @@ export class DeliveryNotesService {
             trader: true,
             order: { select: { userId: true } },
           },
-        },
-        projectOrder: {
-          select: { userId: true, status: true, traderId: true },
         },
       },
     });
@@ -578,6 +421,13 @@ export class DeliveryNotesService {
       );
     }
 
+    if (!deliveryNote.subOrderId) {
+      // A note of an archived project order (docs/ARCHIVE.md): read-only.
+      throw new BadRequestException(
+        "This delivery note belongs to an archived project order and cannot be confirmed"
+      );
+    }
+
     // A delivery note can only confirm goods that are actually out for
     // delivery. A SHIPPED sub-order is delivered through the one real delivery
     // path (conditional status write, deliveredAt, order status, COD paid,
@@ -601,10 +451,6 @@ export class DeliveryNotesService {
       }
     }
 
-    // Deferred ProjectOrder commission accrual flag (see branch below): the
-    // project-order accrual opens its own transaction, so it runs after this one.
-    let needsProjectOrderAccrual = false;
-
     // ✅ ATOMIC TRANSACTION: Update delivery note + Trigger commission
     const result = await this.prisma.$transaction(async (tx) => {
       // 1. Update delivery note
@@ -620,58 +466,24 @@ export class DeliveryNotesService {
       });
 
       // 2. The sub-order was delivered above; re-check it stayed that way.
-      // ProjectOrders keep their own status flip, never resurrecting a
-      // cancelled or already-delivered order.
-      if (deliveryNote.subOrderId) {
-        const subOrder = await tx.subOrder.findUnique({
-          where: { id: deliveryNote.subOrderId },
-          select: { status: true },
-        });
-        if (subOrder?.status !== SubOrderStatus.DELIVERED) {
-          throw new BadRequestException(
-            `Cannot confirm delivery: SubOrder is ${subOrder?.status}`
-          );
-        }
-      } else if (deliveryNote.projectOrderId) {
-        // Conditional write: a trader cancel (which restores stock) committing
-        // after a plain read here used to be overwritten with DELIVERED, so the
-        // order ended delivered, commissioned and with its stock restored.
-        const { count } = await tx.projectOrder.updateMany({
-          where: {
-            id: deliveryNote.projectOrderId,
-            status: { notIn: [OrderStatus.CANCELLED, OrderStatus.DELIVERED] },
-          },
-          data: { status: OrderStatus.DELIVERED },
-        });
-        if (count === 0) {
-          const projectOrder = await tx.projectOrder.findUnique({
-            where: { id: deliveryNote.projectOrderId },
-            select: { status: true },
-          });
-          if (projectOrder?.status !== OrderStatus.DELIVERED) {
-            throw new BadRequestException(
-              `Cannot confirm delivery: ProjectOrder is ${projectOrder?.status}`
-            );
-          }
-        }
+      const subOrder = await tx.subOrder.findUnique({
+        where: { id: deliveryNote.subOrderId! },
+        select: { status: true },
+      });
+      if (subOrder?.status !== SubOrderStatus.DELIVERED) {
+        throw new BadRequestException(
+          `Cannot confirm delivery: SubOrder is ${subOrder?.status}`
+        );
       }
 
       // 3. Accrue commission (if not already done)
-      const whereClause = deliveryNote.subOrderId
-        ? { subOrderId: deliveryNote.subOrderId }
-        : { projectOrderId: deliveryNote.projectOrderId };
+      const whereClause = { subOrderId: deliveryNote.subOrderId };
 
       let commissionRecord = await tx.commissionRecord.findFirst({
         where: whereClause,
       });
 
-      if (!commissionRecord && deliveryNote.projectOrderId) {
-        // ProjectOrder-backed note with no prior commission: defer to the
-        // project-order accrual path after this transaction commits. It is
-        // idempotent and opens its own transaction, so it must not run nested
-        // here. Mirrors project-orders.service triggerCommissionAccrual.
-        needsProjectOrderAccrual = true;
-      } else if (!commissionRecord) {
+      if (!commissionRecord) {
         commissionRecord = await this.accrueCommission(
           tx,
           deliveryNote.subOrder
@@ -687,12 +499,8 @@ export class DeliveryNotesService {
           `Commission accrued: ${commissionRecord.margin} EGP for SubOrder ${deliveryNote.subOrderId}`
         );
       } else {
-        // Reference label for logs/ledger descriptions. Delivery notes belong
-        // to either a SubOrder or a ProjectOrder, so derive the label from
-        // whichever id is present (subOrderId is null for ProjectOrder notes).
-        const orderRef = deliveryNote.subOrderId
-          ? `SubOrder ${deliveryNote.subOrderId.slice(0, 8)}...`
-          : `ProjectOrder ${deliveryNote.projectOrderId?.slice(0, 8)}...`;
+        // Reference label for logs/ledger descriptions.
+        const orderRef = `SubOrder ${deliveryNote.subOrderId!.slice(0, 8)}...`;
 
         // Link existing commission to delivery note
         await tx.deliveryNote.update({
@@ -769,23 +577,6 @@ export class DeliveryNotesService {
 
       return { updatedNote, commissionRecord };
     });
-
-    // ProjectOrder-backed note with no prior commission: accrue from the
-    // project margin now that the project order is DELIVERED. This method is
-    // idempotent and manages its own transaction (it also links the commission
-    // record to the delivery note).
-    if (needsProjectOrderAccrual && deliveryNote.projectOrderId) {
-      const commissionRecord =
-        await this.commissionService.accrueProjectOrderCommission(
-          deliveryNote.projectOrderId
-        );
-      if (commissionRecord) {
-        result.commissionRecord = commissionRecord;
-        this.logger.log(
-          `Commission accrued: ${toNumber(commissionRecord.margin)} EGP for ProjectOrder ${deliveryNote.projectOrderId}`
-        );
-      }
-    }
 
     if (result.commissionRecord?.traderId) {
       await this.commissionService.checkCreditLimit(result.commissionRecord.traderId);
@@ -892,9 +683,6 @@ export class DeliveryNotesService {
             order: { select: { userId: true } },
           },
         },
-        projectOrder: {
-          select: { userId: true, status: true, traderId: true },
-        },
       },
     });
 
@@ -968,12 +756,6 @@ export class DeliveryNotesService {
                 },
               },
             },
-          },
-        },
-        projectOrder: {
-          select: {
-            userId: true,
-            traderId: true,
           },
         },
         vendor: {
@@ -1081,19 +863,6 @@ export class DeliveryNotesService {
             supplierView: order ? computeSupplierView({ subOrder: so, order }) : null,
           }
         : so,
-      projectOrder: note.projectOrder
-        ? {
-            id: note.projectOrder.id,
-            orderNumber: note.projectOrder.orderNumber,
-            status: note.projectOrder.status,
-            userId: note.projectOrder.userId,
-            traderId: note.projectOrder.traderId,
-            shippingAddress: toSupplierAddress(note.projectOrder.shippingAddress, { phone: true }),
-            user: note.projectOrder.user
-              ? { name: note.projectOrder.user.name, phone: note.projectOrder.user.phone }
-              : undefined,
-          }
-        : note.projectOrder,
       vendor: note.vendor
         ? { id: note.vendor.id, companyName: note.vendor.companyName }
         : note.vendor,
@@ -1163,57 +932,6 @@ export class DeliveryNotesService {
 
     if (userRole === "TRADER") return this.toTraderDeliveryNoteView(deliveryNote);
     if (userRole === "CUSTOMER") return this.toCustomerDeliveryNoteView(deliveryNote);
-    return deliveryNote;
-  }
-
-  /**
-   * Get delivery note by ProjectOrder ID
-   */
-  async getDeliveryNoteByProjectOrder(projectOrderId: string) {
-    const deliveryNote = await this.prisma.deliveryNote.findFirst({
-      where: { projectOrderId },
-      include: {
-        projectOrder: {
-          include: {
-            user: { select: SAFE_USER_SELECT },
-            trader: {
-              include: {
-                user: {
-                  select: {
-                    id: true,
-                    name: true,
-                    email: true,
-                  },
-                },
-              },
-            },
-          },
-        },
-        vendor: {
-          include: {
-            user: {
-              select: {
-                id: true,
-                name: true,
-                email: true,
-              },
-            },
-          },
-        },
-        commissionRecord: {
-          select: {
-            id: true,
-            margin: true,
-            status: true,
-          },
-        },
-      },
-    });
-
-    if (!deliveryNote) {
-      throw new NotFoundException("Delivery note not found for this ProjectOrder");
-    }
-
     return deliveryNote;
   }
 
@@ -1300,6 +1018,8 @@ export class DeliveryNotesService {
     const pendingNotes = await this.prisma.deliveryNote.findMany({
       where: {
         status: DeliveryNoteStatus.PENDING,
+        // Notes of archived project orders (no sub-order) are read-only.
+        subOrderId: { not: null },
         deliveredAt: {
           lt: cutoffDate,
         },
@@ -1404,11 +1124,6 @@ export class DeliveryNotesService {
   ): Promise<string> {
     const deliveryNote = await this.getDeliveryNote(id);
 
-    // Check if this is a ProjectOrder delivery note
-    if (deliveryNote.projectOrderId) {
-      return this.generateProjectOrderDeliveryNoteHTML(deliveryNote.projectOrderId, audience);
-    }
-    
     // Handle SubOrder delivery note
     const subOrder = deliveryNote.subOrder;
     if (!subOrder) {
@@ -1906,479 +1621,4 @@ export class DeliveryNotesService {
 `;
     return html;
   }
-
-  /**
-   * Generate HTML for ProjectOrder delivery note
-   */
-  async generateProjectOrderDeliveryNoteHTML(
-    projectOrderId: string,
-    audience: "CUSTOMER" | "INTERNAL" = "CUSTOMER"
-  ): Promise<string> {
-    // Get delivery note for project order
-    const deliveryNote = await this.prisma.deliveryNote.findFirst({
-      where: { projectOrderId },
-      include: {
-        projectOrder: {
-          include: {
-            items: {
-              include: {
-                item: true,
-              },
-            },
-            user: { select: SAFE_USER_SELECT },
-            trader: {
-              include: {
-                user: { select: SAFE_USER_SELECT },
-              },
-            },
-            project: true,
-          },
-        },
-      },
-    });
-
-    if (!deliveryNote) {
-      throw new NotFoundException(`Delivery note not found for ProjectOrder ${projectOrderId}`);
-    }
-
-    const projectOrder = deliveryNote.projectOrder;
-    if (!projectOrder) {
-      throw new NotFoundException('ProjectOrder not found');
-    }
-
-    // Parse items from delivery note
-    let items: Array<{
-      itemId?: string;
-      itemName: string;
-      quantity: number;
-      unit?: string;
-    }> = [];
-
-    if (deliveryNote.items) {
-      if (typeof deliveryNote.items === "string") {
-        try {
-          items = JSON.parse(deliveryNote.items);
-        } catch (e) {
-          items = [];
-        }
-      } else if (Array.isArray(deliveryNote.items)) {
-        items = deliveryNote.items as any;
-      }
-    }
-
-    // Parse customer details
-    let customerDetails: {
-      name: string;
-      email: string;
-      phone: string;
-      address?: string;
-      city?: string;
-    } = {
-      name: "",
-      email: "",
-      phone: "",
-    };
-
-    if (deliveryNote.customerDetails) {
-      if (typeof deliveryNote.customerDetails === "string") {
-        try {
-          customerDetails = JSON.parse(deliveryNote.customerDetails);
-        } catch (e) {
-          // Use default
-        }
-      } else if (typeof deliveryNote.customerDetails === "object") {
-        customerDetails = deliveryNote.customerDetails as any;
-      }
-    }
-
-    // Get company information from settings
-    const companyInfo = await this.settingsService.getCompanyInfo();
-
-    const statusText = deliveryNote.status === DeliveryNoteStatus.CONFIRMED
-      ? "مؤكد"
-      : deliveryNote.status === DeliveryNoteStatus.REJECTED
-      ? "مرفوض"
-      : "قيد الانتظار";
-
-    // Build header with company logo
-    // Montra brand mark (inline SVG) — always present, crisp at any size.
-    const logoHtml = `<div style="margin-bottom:10px;">${montraMarkSvg(54)}</div>`;
-
-    // Helper to format address
-    const formatAddress = (address: any): string => {
-      if (!address) return "غير متوفر";
-      if (typeof address === "string") return address;
-      if (typeof address === "object") {
-        const parts = [
-          address.street,
-          address.city,
-          address.governorate,
-          address.postalCode,
-        ].filter(Boolean);
-        return parts.join(", ") || "غير متوفر";
-      }
-      return "غير متوفر";
-    };
-
-    const html = `
-<!DOCTYPE html>
-<html dir="rtl" lang="ar">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>إذن تسليم - ${deliveryNote.deliveryNoteNumber}</title>
-  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js" integrity="sha384-tOUygabpHGzWXpKv3qJM5f9tSgU6p5f4ooCayrNDwzm3/3/CDMzgHMLQZiMMGghV" crossorigin="anonymous"></script>
-  <style>
-    :root {
-      --primary: #16213F; /* Montra navy */
-      --secondary: #64748b;
-      --border: #e2e8f0;
-      --bg-header: #f8fafc;
-    }
-
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    
-    body {
-      font-family: 'Tajawal', sans-serif;
-      background: #f1f5f9;
-      color: #334155;
-      font-size: 13px;
-      line-height: 1.5;
-      direction: rtl;
-      -webkit-print-color-adjust: exact;
-    }
-
-    .page {
-      background: white;
-      width: 210mm;
-      min-height: 297mm;
-      margin: 20px auto;
-      padding: 40px;
-      position: relative;
-      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-    }
-
-    .header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      margin-bottom: 40px;
-      padding-bottom: 20px;
-      border-bottom: 2px solid var(--primary);
-    }
-
-    .header-branding {
-      flex: 1;
-    }
-
-    .logo-img {
-      height: 60px;
-      object-fit: contain;
-      margin-bottom: 10px;
-      display: block;
-    }
-
-    .company-title {
-      font-size: 18px;
-      font-weight: 800;
-      color: var(--primary);
-    }
-
-    .header-details {
-      text-align: left;
-    }
-
-    .doc-title {
-      font-size: 26px;
-      font-weight: 800;
-      color: var(--primary);
-      text-transform: uppercase;
-      letter-spacing: 1px;
-      margin-bottom: 10px;
-    }
-
-    .meta-data {
-      display: grid;
-      grid-template-columns: auto auto;
-      gap: 5px 15px;
-      justify-content: end;
-      font-size: 12px;
-    }
-
-    .meta-label { color: var(--secondary); font-weight: 500; }
-    .meta-val { color: var(--primary); font-weight: 700; }
-
-    .info-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 30px;
-      margin-bottom: 40px;
-    }
-
-    .info-box h3 {
-      font-size: 11px;
-      text-transform: uppercase;
-      color: var(--secondary);
-      letter-spacing: 0.5px;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 8px;
-      margin-bottom: 12px;
-      font-weight: 700;
-    }
-
-    .info-content p {
-      margin-bottom: 4px;
-      font-size: 13px;
-    }
-
-    .info-content strong {
-      color: var(--primary);
-      font-weight: 700;
-    }
-
-    .info-sub {
-      display: block;
-      font-size: 12px;
-      color: var(--secondary);
-      margin-top: 2px;
-    }
-
-    .table-wrapper {
-      margin-bottom: 30px;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-    }
-
-    thead th {
-      background-color: var(--primary);
-      color: white;
-      text-align: right;
-      padding: 12px;
-      font-weight: 500;
-      font-size: 12px;
-    }
-
-    tbody td {
-      padding: 12px;
-      border-bottom: 1px solid var(--border);
-      vertical-align: top;
-    }
-
-    tbody tr:last-child td {
-      border-bottom: 2px solid var(--primary);
-    }
-
-    .signature-section {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 40px;
-      margin: 40px 0;
-      padding-top: 30px;
-      border-top: 2px solid var(--border);
-    }
-
-    .signature-box {
-      text-align: center;
-    }
-
-    .signature-box p {
-      margin-bottom: 40px;
-      font-weight: 700;
-      color: var(--primary);
-      font-size: 13px;
-    }
-
-    .signature-line {
-      border-top: 2px solid var(--primary);
-      padding-top: 5px;
-      font-size: 11px;
-      color: var(--secondary);
-      margin-top: 30px;
-    }
-
-    .notes-section {
-      padding: 15px;
-      background-color: #f8fafc;
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      margin-bottom: 20px;
-    }
-
-    .notes-title {
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--primary);
-      margin-bottom: 5px;
-    }
-
-    .notes-text {
-      font-size: 12px;
-      color: var(--secondary);
-    }
-
-    .document-footer {
-      position: absolute;
-      bottom: 40px;
-      left: 40px;
-      right: 40px;
-      text-align: center;
-      border-top: 1px solid var(--border);
-      padding-top: 20px;
-    }
-
-    #barcode { height: 40px; margin-bottom: 10px; }
-    
-    .footer-info {
-      font-size: 11px;
-      color: var(--secondary);
-    }
-
-    @media print {
-      body { background: none; margin: 0; }
-      .page { box-shadow: none; margin: 0; width: 100%; border: none; padding: 20px; }
-      thead th { -webkit-print-color-adjust: exact; background-color: var(--primary) !important; }
-    }
-  </style>
-</head>
-<body>
-
-  <div class="page">
-    
-    <header class="header">
-      <div class="header-branding">
-        ${logoHtml}
-        <div class="company-title">${escapeHtml(companyInfo.name)}</div>
-        <div class="info-sub" style="margin-top:5px;">
-          ${companyInfo.phone ? `${escapeHtml(companyInfo.phone)} &bull; ` : ''} ${escapeHtml(companyInfo.email || '')}
-        </div>
-      </div>
-
-      <div class="header-details">
-        <div class="doc-title">إذن التسليم</div>
-        <div class="meta-data">
-          <span class="meta-val">${deliveryNote.deliveryNoteNumber}</span> <span class="meta-label">رقم إذن التسليم</span>
-          <span class="meta-val">${projectOrder.orderNumber}</span> <span class="meta-label">رقم الطلب</span>
-          <span class="meta-val">${escapeHtml(projectOrder.project?.name || 'N/A')}</span> <span class="meta-label">اسم المشروع</span>
-          <span class="meta-val">${new Date(deliveryNote.deliveredAt || deliveryNote.createdAt).toLocaleDateString("ar-EG")}</span> <span class="meta-label">تاريخ الإصدار</span>
-        </div>
-      </div>
-    </header>
-
-    <div class="info-grid">
-      
-      <div class="info-box">
-        <h3>بيانات العميل</h3>
-        <div class="info-content">
-          <p><strong>${escapeHtml(customerDetails.name || (projectOrder.user ? projectOrder.user.name : "غير متوفر"))}</strong></p>
-          <p class="info-sub">${escapeHtml(customerDetails.phone || (projectOrder.user ? projectOrder.user.phone : ""))}</p>
-          ${audience === "CUSTOMER" ? `<p class="info-sub">${escapeHtml(customerDetails.email || (projectOrder.user ? projectOrder.user.email : ""))}</p>` : ""}
-          <p style="margin-top: 8px; font-size: 12px;">
-            ${escapeHtml(customerDetails.address || formatAddress(projectOrder.shippingAddress) || "غير متوفر")}
-          </p>
-        </div>
-      </div>
-
-      <div class="info-box">
-        <h3>معلومات التسليم</h3>
-        <div class="info-content">
-          <p><span style="color:var(--secondary)">الحالة:</span></p>
-          <p><strong>${statusText}</strong></p>
-          
-          <div style="margin-top: 10px;">
-             <p><span style="color:var(--secondary)">تاريخ التسليم:</span></p>
-             <p><strong>${deliveryNote.deliveredAt ? new Date(deliveryNote.deliveredAt).toLocaleDateString("ar-EG") : new Date().toLocaleDateString("ar-EG")}</strong></p>
-          </div>
-        </div>
-      </div>
-
-      ${this.renderSupplierBlock(projectOrder.trader, audience, companyInfo)}
-
-    </div>
-
-    <div class="table-wrapper">
-      <table>
-        <thead>
-          <tr>
-            <th style="width: 60%">تفاصيل المنتج</th>
-            <th style="width: 20%">كود الصنف (SKU)</th>
-            <th style="width: 20%; text-align: center;">الكمية</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${items.map((item) => `
-            <tr>
-              <td>
-                <strong>${escapeHtml(item.itemName)}</strong>
-              </td>
-              <td style="font-family: monospace; color: var(--secondary);">${item.itemId ? item.itemId.slice(0, 8) : "N/A"}</td>
-              <td style="text-align: center; font-weight: bold;">${item.quantity} ${escapeHtml(item.unit || "قطعة")}</td>
-            </tr>
-          `).join("")}
-        </tbody>
-      </table>
-    </div>
-
-    <div class="signature-section">
-      <div class="signature-box">
-        <p>توقيع المستلم</p>
-        <div class="signature-line">الاسم والتوقيع</div>
-      </div>
-      <div class="signature-box">
-        <p>توقيع المورد</p>
-        <div class="signature-line">الاسم والتوقيع</div>
-      </div>
-    </div>
-
-    ${deliveryNote.notes && audience !== "CUSTOMER" ? `
-    <div class="notes-section">
-      <div class="notes-title">ملاحظات:</div>
-      <div class="notes-text">
-        ${escapeHtml(deliveryNote.notes)}
-      </div>
-    </div>
-    ` : ''}
-
-    <div class="document-footer">
-      <svg id="barcode"></svg>
-      <div class="footer-info">
-        <p>${escapeHtml(companyInfo.address || '')}</p>
-        <p>تم إصدار هذا المستند إلكترونياً من خلال نظام ${escapeHtml(companyInfo.name)}</p>
-      </div>
-    </div>
-
-  </div>
-
-  <script>
-    function generateBarcode() {
-      try {
-        if (typeof JsBarcode !== 'undefined') {
-          JsBarcode("#barcode", "${deliveryNote.deliveryNoteNumber}", {
-            format: "CODE128",
-            width: 1.5,
-            height: 35,
-            displayValue: false, 
-            lineColor: "#334155",
-            margin: 0
-          });
-        }
-      } catch(e) { console.error("Barcode error", e); }
-    }
-
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', generateBarcode);
-    } else {
-      generateBarcode();
-    }
-  </script>
-</body>
-</html>
-`;
-    return html;
-  }
 }
-

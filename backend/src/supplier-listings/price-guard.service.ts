@@ -1,11 +1,33 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { DecimalLike, round2, toDecimal } from "../common/money.util";
+import { readRegistryNumbers, registryNumberDefault } from "../settings/settings-reader";
 
-// Deviation thresholds (percent). Spec: strictly greater than the threshold triggers.
-export const PRICE_REVIEW_DEVIATION_PCT = 50;
-export const PRICE_WARN_DEVIATION_PCT = 25;
-export const OWN_PRICE_REVIEW_CHANGE_PCT = 60;
+/**
+ * Deviation thresholds (percent), admin settings in the registry (store
+ * domain). Spec: strictly greater than the threshold triggers.
+ */
+export const PRICE_GUARD_KEYS = {
+  review: "listings.priceReviewDeviationPct",
+  warn: "listings.priceWarnDeviationPct",
+  ownChange: "listings.ownPriceReviewChangePct",
+} as const;
+
+export interface PriceGuardThresholds {
+  reviewPct: number;
+  warnPct: number;
+  ownChangePct: number;
+}
+
+/** Registry defaults (50 / 25 / 60), used when no thresholds are passed. */
+export const DEFAULT_PRICE_GUARD_THRESHOLDS: PriceGuardThresholds = {
+  reviewPct: registryNumberDefault(PRICE_GUARD_KEYS.review),
+  warnPct: registryNumberDefault(PRICE_GUARD_KEYS.warn),
+  ownChangePct: registryNumberDefault(PRICE_GUARD_KEYS.ownChange),
+};
+export const PRICE_REVIEW_DEVIATION_PCT = DEFAULT_PRICE_GUARD_THRESHOLDS.reviewPct;
+export const PRICE_WARN_DEVIATION_PCT = DEFAULT_PRICE_GUARD_THRESHOLDS.warnPct;
+export const OWN_PRICE_REVIEW_CHANGE_PCT = DEFAULT_PRICE_GUARD_THRESHOLDS.ownChangePct;
 
 export type PriceGuardVerdict = "OK" | "WARN" | "REVIEW";
 export type PriceGuardBasis = "MARKET_MEDIAN" | "OWN_LAST" | "NONE";
@@ -21,10 +43,21 @@ export interface PriceGuardResult {
 export class PriceGuardService {
   constructor(private prisma: PrismaService) {}
 
+  /** The admin-configured thresholds (read once per request or import). */
+  async thresholds(): Promise<PriceGuardThresholds> {
+    const v = await readRegistryNumbers(this.prisma, Object.values(PRICE_GUARD_KEYS));
+    return {
+      reviewPct: v[PRICE_GUARD_KEYS.review],
+      warnPct: v[PRICE_GUARD_KEYS.warn],
+      ownChangePct: v[PRICE_GUARD_KEYS.ownChange],
+    };
+  }
+
   evaluate(
     price: DecimalLike,
     marketPrices: DecimalLike[],
-    ownLastPrice?: DecimalLike | null
+    ownLastPrice?: DecimalLike | null,
+    thresholds: PriceGuardThresholds = DEFAULT_PRICE_GUARD_THRESHOLDS
   ): PriceGuardResult {
     const priceDec = toDecimal(price);
     const validMarket = marketPrices
@@ -39,8 +72,8 @@ export class PriceGuardService {
       return {
         verdict: this.verdictForDeviation(
           Math.abs(deviationPct),
-          PRICE_REVIEW_DEVIATION_PCT,
-          PRICE_WARN_DEVIATION_PCT
+          thresholds.reviewPct,
+          thresholds.warnPct
         ),
         deviationPct,
         basis: "MARKET_MEDIAN",
@@ -55,7 +88,7 @@ export class PriceGuardService {
       );
       return {
         verdict:
-          Math.abs(deviationPct) > OWN_PRICE_REVIEW_CHANGE_PCT
+          Math.abs(deviationPct) > thresholds.ownChangePct
             ? "REVIEW"
             : "OK",
         deviationPct,
@@ -85,7 +118,8 @@ export class PriceGuardService {
     return this.evaluate(
       price,
       others.map((l) => l.supplierPrice),
-      ownLastPrice
+      ownLastPrice,
+      await this.thresholds()
     );
   }
 

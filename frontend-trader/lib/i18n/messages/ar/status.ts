@@ -29,24 +29,6 @@ export const status = {
     CANCELLED: "ملغي",
     DELIVERY_FAILED: "فشل التسليم",
   },
-  /** OrderStatus as used by ProjectOrder. */
-  projectOrder: {
-    PENDING: "في الانتظار",
-    CONFIRMED: "مؤكد",
-    PROCESSING: "جاري التجهيز",
-    SHIPPED: "اتشحن",
-    DELIVERED: "اتسلّم",
-    CANCELLED: "ملغي",
-    DELIVERY_FAILED: "فشل التسليم",
-  },
-  /** ProjectStatus — the customer's project (BOM) itself. */
-  project: {
-    DRAFT: "مسودة",
-    PENDING_QUOTES: "مستني عروض أسعار",
-    QUOTED: "وصلته عروض",
-    ORDERED: "اتطلب",
-    CANCELLED: "ملغي",
-  },
   /** ReturnStatus */
   return: {
     REQUESTED: "طلب جديد",

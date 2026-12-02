@@ -13,12 +13,14 @@ import {
   AppErrorBoundary,
   configureApi,
   I18nProvider,
+  configureUsage,
   installMobileMonitoring,
   ToastHost,
   useNotificationRouting,
   usePushRegistration,
   useSession,
   useTheme,
+  useUsageTracking,
 } from '@montra/core';
 import { catalogs } from '../i18n';
 import { resolveNotification } from '../src/lib/notificationRoutes';
@@ -28,6 +30,8 @@ SplashScreen.preventAutoHideAsync().catch(() => undefined);
 configureApi({ clientName: 'customer-app' });
 // Crash/error reporting; a no-op unless EXPO_PUBLIC_SENTRY_DSN is set (docs/MONITORING.md).
 installMobileMonitoring({ app: 'customer' });
+// Usage tracking (docs/ANALYTICS.md); EXPO_PUBLIC_USAGE_TRACKING=0 turns it off.
+configureUsage({ surface: 'CUSTOMER_APP' });
 
 export default function RootLayout() {
   // Start reading the stored session while the language loads.
@@ -56,6 +60,7 @@ function AppShell() {
 
   useNotificationRouting(resolveNotification);
   usePushRegistration();
+  useUsageTracking();
   useTrackCurrentPath();
 
   return (

@@ -28,20 +28,16 @@ import Link from "next/link";
 import {
   XCircle,
   Package,
-  Eye,
   Printer,
   ArrowLeft,
   Settings2,
   FileSpreadsheet,
   Gavel,
-  Info,
   Loader2,
 } from "lucide-react";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { PrintProjectTemplate } from "@/components/projects/PrintProjectTemplate";
-import { formatCurrency } from "@/lib/utils";
 import { useAuthStore } from "@/lib/store/auth.store";
-import { ProjectLifecycle } from "@/components/projects/ProjectLifecycle";
 import {
   capacityLabel,
   cabinTypeLabel,
@@ -52,41 +48,16 @@ import {
   speedLabel,
 } from "@/lib/projects/spec-labels";
 import {
-  formatDate,
-  orderStatusLabel,
   projectCopy,
   projectRef,
   projectStatusKey,
   projectStatusVariant,
 } from "@/lib/projects/project-meta";
 
-type ProjectOrder = {
-  id: string;
-  orderNumber: string;
-  status: string;
-  total: number;
-  currency: string;
-  createdAt: string;
-  items?: Array<{
-    id: string;
-    quantity: number;
-    unitPrice: number;
-    totalPrice: number;
-    item?: {
-      id: string;
-      name: string;
-      nameAr?: string;
-      images?: string[];
-    };
-  }>;
-};
-
 type ProjectWithRelations = Project & {
   specifications?: ProjectSpecification[];
   bomItems?: BillOfMaterialItem[];
   bomConfirmedAt?: string | null;
-  /** One per supplier — composite awards create several. Supplier identity is never sent to the customer. */
-  projectOrders?: ProjectOrder[];
 };
 
 export default function ProjectDetailsPage() {
@@ -104,11 +75,9 @@ export default function ProjectDetailsPage() {
   const [estimate, setEstimate] = useState<BomEstimate | null>(null);
   const [estimating, setEstimating] = useState(false);
 
-  const projectOrders = project?.projectOrders ?? [];
-  // History only: Montra-managed awarding is retired (docs/BOM_TOOL.md), so
-  // orders exist only on projects awarded before 2026-11-30.
-  const hasAcceptedOffer =
-    projectOrders.length > 0 || project?.status === "ORDERED";
+  // A project awarded through the removed Montra-managed flow (orders archived,
+  // docs/ARCHIVE.md) keeps its BOM read-only.
+  const hasAcceptedOffer = project?.status === "ORDERED";
 
   const handlePrint = () => {
     if (!project) return;
@@ -276,8 +245,6 @@ export default function ProjectDetailsPage() {
       <div id="print-content" className="hidden">
         <PrintProjectTemplate
           project={project}
-          orders={projectOrders}
-          quote={null}
           client={user ? { name: user.name, phone: user.phone ?? user.loginPhone ?? undefined, email: user.email ?? undefined } : null}
         />
       </div>
@@ -318,136 +285,9 @@ export default function ProjectDetailsPage() {
           </div>
         </div>
 
-        {/* Lifecycle — history only (projects awarded by Montra before the BOM tool) */}
-        {hasAcceptedOffer && (
-        <Card>
-          <CardContent className="p-5 sm:p-4">
-            <p className="mb-5 text-sm font-semibold text-muted-foreground">{copy.progress}</p>
-            <ProjectLifecycle project={project} locale={loc} />
-          </CardContent>
-        </Card>
-        )}
-
-        {!hasAcceptedOffer && (project.status === "PENDING_QUOTES" || project.status === "QUOTED") && (
-          <div className="flex items-start gap-3 rounded-md border border-border bg-surface p-4 text-sm">
-            <Info className="mt-0.5 size-5 shrink-0 text-electric" />
-            <div>
-              <p className="font-semibold">{t.bomTool.retiredTitle}</p>
-              <p className="mt-1 leading-relaxed text-muted-foreground">{t.bomTool.retiredBody}</p>
-            </div>
-          </div>
-        )}
-
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
           {/* ── Main column ───────────────────────────────────── */}
           <div className="min-w-0 space-y-5">
-            {/* Project orders — one card per supply order */}
-            {hasAcceptedOffer && projectOrders.length > 0 && (
-              <section className="space-y-4">
-                <SectionTitle
-                  icon={<Package className="size-5" />}
-                  title={
-                    projectOrders.length > 1
-                      ? t.projectDetails.projectOrder.titleMultiple
-                      : t.projectDetails.projectOrder.title
-                  }
-                />
-                {projectOrders.map((order) => (
-                  <Card key={order.id} className="overflow-hidden">
-                    <div className="flex flex-col gap-3 border-b border-border bg-surface/60 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-                      <div>
-                        <p className="font-mono text-sm font-semibold" dir="ltr">
-                          {order.orderNumber}
-                        </p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          {t.projectDetails.projectOrder.createdOn} {formatDate(order.createdAt, loc)}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-4">
-                        <Badge variant="info">{orderStatusLabel(order.status, loc)}</Badge>
-                        <div className="text-end">
-                          <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                            {t.projectDetails.projectOrder.totalAmount}
-                          </p>
-                          <p className="text-xl font-bold tabular-nums text-primary">
-                            {formatCurrency(order.total, locale, order.currency)}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    {order.items && order.items.length > 0 && (
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
-                          <thead className="text-xs uppercase tracking-wide text-muted-foreground">
-                            <tr className="border-b border-border">
-                              <th className="px-5 py-3 text-start font-medium">
-                                {t.projectDetails.projectOrder.item}
-                              </th>
-                              <th className="px-5 py-3 text-end font-medium">
-                                {t.projectDetails.projectOrder.quantity}
-                              </th>
-                              <th className="px-5 py-3 text-end font-medium">
-                                {t.projectDetails.projectOrder.unitPrice}
-                              </th>
-                              <th className="px-5 py-3 text-end font-medium">
-                                {t.projectDetails.projectOrder.total}
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-border">
-                            {order.items.map((item) => {
-                              const img = item.item?.images?.[0];
-                              return (
-                                <tr key={item.id} className="transition-colors hover:bg-accent/40">
-                                  <td className="px-5 py-3">
-                                    <div className="flex items-center gap-3">
-                                      {img ? (
-                                        <img
-                                          src={img}
-                                          alt=""
-                                          loading="lazy"
-                                          className="size-11 shrink-0 rounded-md border border-border bg-white object-contain p-0.5"
-                                        />
-                                      ) : (
-                                        <span className="flex size-11 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-muted-foreground">
-                                          <Package className="size-4" />
-                                        </span>
-                                      )}
-                                      <span className="font-medium">
-                                        {(loc === "ar" ? item.item?.nameAr || item.item?.name : item.item?.name) ||
-                                          t.projectDetails.projectOrder.item}
-                                      </span>
-                                    </div>
-                                  </td>
-                                  <td className="px-5 py-3 text-end tabular-nums">{item.quantity}</td>
-                                  <td className="px-5 py-3 text-end tabular-nums">
-                                    {formatCurrency(item.unitPrice, locale, order.currency)}
-                                  </td>
-                                  <td className="px-5 py-3 text-end font-semibold tabular-nums">
-                                    {formatCurrency(item.totalPrice, locale, order.currency)}
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </Card>
-                ))}
-                <Button
-                  onClick={() => router.push(`/project-orders/${project.id}`)}
-                  className="w-full"
-                  variant="outline"
-                  size="lg"
-                >
-                  <Eye className="size-5" />
-                  {t.projectDetails.projectOrder.viewFullOrderDetails}
-                </Button>
-              </section>
-            )}
-
             {/* BOM */}
             <section className="space-y-4">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">

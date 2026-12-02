@@ -16,7 +16,7 @@ describe('FinancialService', () => {
   let prisma: MockPrisma;
 
   beforeEach(async () => {
-    prisma = createMockPrisma(['subOrder', 'order', 'traderProfile', 'projectOrder', 'commissionRecord', 'cabinOrder', 'depositTransaction']);
+    prisma = createMockPrisma(['subOrder', 'order', 'traderProfile', 'commissionRecord', 'cabinOrder', 'depositTransaction']);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         FinancialService,

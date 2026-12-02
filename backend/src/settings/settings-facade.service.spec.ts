@@ -109,7 +109,7 @@ describe("settings registry", () => {
       }
       expect(
         validateSettingValue(define("contact.phonePrimary"), "call me"),
-      ).toContain("تليفون");
+      ).toContain("الهاتف");
     });
 
     it("accepts a bare domain as a url, not just a full one", () => {
@@ -145,7 +145,9 @@ describe("SettingsFacadeService", () => {
 
     const result = await facade.getAdminSettings();
 
-    expect(result.tabs.map((t) => t.id)).toEqual(["contact", "company", "services", "pro", "tenders", "usedMarket"]);
+    expect(result.tabs.map((t) => t.id)).toEqual(
+      expect.arrayContaining(["contact", "company", "services", "pro", "tenders", "usedMarket", "analytics"]),
+    );
     expect(result.values["contact.whatsapp"]).toBe("201016180477");
     // An unset key comes back as an empty string, so the form binds cleanly.
     expect(result.values["social.tiktok"]).toBe("");
@@ -319,5 +321,45 @@ describe("SettingsFacadeService", () => {
       expect(d.max).toBe(100);
       expect(d.type).toBe("number");
     });
+  });
+});
+
+describe("SettingsFacadeService — unified screen (domains, read-only keys)", () => {
+  it("returns the ten domains and the full description of each key", async () => {
+    const facade = new SettingsFacadeService(makePrisma() as any);
+    const result = await facade.getAdminSettings();
+    expect(result.domains.map((d) => d.id)).toContain("markets");
+    const phase = result.definitions.find((d) => d.key === "market.phase")!;
+    expect(phase.domain).toBe("markets");
+    expect(phase.profitSwitch).toBe(true);
+    expect(phase.profitOffValue).toBe("OPEN");
+    expect(phase.defaultValue).toBe("OPEN");
+    expect(phase.labelEn).toBeTruthy();
+    expect(result.values["market.phase"]).toBe("OPEN");
+    const site = result.definitions.find((d) => d.key === "contact.whatsapp")!;
+    expect(site.domain).toBe("platform");
+    expect(site.profitSwitch).toBe(false);
+  });
+
+  it("refuses raw writes to a key that has its own editor", async () => {
+    const prisma = makePrisma();
+    const facade = new SettingsFacadeService(prisma as any);
+    await expect(facade.updateAdminSettings({ commission_bands: "[]" })).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.systemUpserts).toHaveLength(0);
+  });
+
+  it("files a new key without a legacy tab under its domain", async () => {
+    const prisma = makePrisma();
+    const facade = new SettingsFacadeService(prisma as any);
+    await facade.updateAdminSettings({ "tenders.createPerDay": "7" });
+    expect(prisma.systemUpserts[0].create.category).toBe("projects");
+    expect(prisma.systemUpserts[0].create.value).toBe("7");
+  });
+
+  it("rejects a select value outside its options", async () => {
+    const prisma = makePrisma();
+    const facade = new SettingsFacadeService(prisma as any);
+    await expect(facade.updateAdminSettings({ "market.phase": "FREE" })).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.systemUpserts).toHaveLength(0);
   });
 });

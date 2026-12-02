@@ -157,14 +157,6 @@ export class CommissionInvoiceService {
               deliveredAt: true,
             },
           },
-          projectOrder: {
-            select: {
-              id: true,
-              orderNumber: true,
-              total: true,
-              createdAt: true,
-            },
-          },
         },
         orderBy: { accruedAt: 'asc' },
       });
@@ -177,18 +169,18 @@ export class CommissionInvoiceService {
         )
       );
 
-      // Build orders summary (SubOrders + ProjectOrders)
+      // Build orders summary (SubOrders; projectOrderId = archived project order)
       const subOrdersSummary = commissions.map((c) => ({
         subOrderId: c.subOrderId,
         projectOrderId: c.projectOrderId,
-        orderId: c.subOrder?.orderId || c.projectOrder?.id || c.orderId,
-        orderNumber: c.projectOrder?.orderNumber || null,
+        orderId: c.subOrder?.orderId || c.projectOrderId || c.orderId,
+        orderNumber: null,
         supplierPrice: c.supplierPrice,
         sellingPrice: c.sellingPrice,
         margin: c.margin,
         priceMargin: c.priceMargin,
         supplierCommission: c.supplierCommission,
-        deliveredAt: c.subOrder?.deliveredAt || c.projectOrder?.createdAt || c.accruedAt,
+        deliveredAt: c.subOrder?.deliveredAt || c.accruedAt,
       }));
 
       // Set period to cover all commissions (from first to last)
@@ -295,14 +287,6 @@ export class CommissionInvoiceService {
               deliveredAt: true,
             },
           },
-          projectOrder: {
-            select: {
-              id: true,
-              orderNumber: true,
-              total: true,
-              createdAt: true,
-            },
-          },
         },
         orderBy: { accruedAt: 'asc' },
       });
@@ -315,18 +299,18 @@ export class CommissionInvoiceService {
         )
       );
 
-      // 4. Build orders summary (SubOrders + ProjectOrders)
+      // 4. Build orders summary (SubOrders; projectOrderId = archived project order)
       const subOrdersSummary = commissions.map((c) => ({
         subOrderId: c.subOrderId,
         projectOrderId: c.projectOrderId,
-        orderId: c.subOrder?.orderId || c.projectOrder?.id || c.orderId,
-        orderNumber: c.projectOrder?.orderNumber || null,
+        orderId: c.subOrder?.orderId || c.projectOrderId || c.orderId,
+        orderNumber: null,
         supplierPrice: c.supplierPrice,
         sellingPrice: c.sellingPrice,
         margin: c.margin,
         priceMargin: c.priceMargin,
         supplierCommission: c.supplierCommission,
-        deliveredAt: c.subOrder?.deliveredAt || c.projectOrder?.createdAt || c.accruedAt,
+        deliveredAt: c.subOrder?.deliveredAt || c.accruedAt,
       }));
 
       // Create invoice (DRAFT)

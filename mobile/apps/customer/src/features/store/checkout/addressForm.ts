@@ -51,9 +51,12 @@ export function toOrderAddress(v: AddressFormValue): storeApi.OrderAddress {
   };
 }
 
-/** Saved addresses store the governorate as text: match it back to a section. */
+/** Match a saved address back to a zone: by geo region first, else by the governorate text. */
 export function fromSaved(a: storeApi.SavedAddress, sections: storeApi.ShippingSection[], prev: AddressFormValue): AddressFormValue {
-  const section = sections.find((s) => s.name === a.governorate || s.nameAr === a.governorate) ?? null;
+  const section =
+    (a.regionId ? sections.find((s) => s.regionId === a.regionId) : undefined) ??
+    sections.find((s) => s.name === a.governorate || s.nameAr === a.governorate) ??
+    null;
   return {
     ...prev,
     street: a.street,

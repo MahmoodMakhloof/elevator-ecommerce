@@ -13,10 +13,6 @@ describe("ScoreRecalcCronService", () => {
 
   const mockTxClient = {
     $queryRaw: jest.fn(),
-    orderAssignment: {
-      update: jest.fn(),
-      findMany: jest.fn(),
-    },
     subOrderAssignment: {
       update: jest.fn(),
       findFirst: jest.fn(),
@@ -38,9 +34,6 @@ describe("ScoreRecalcCronService", () => {
   };
 
   const mockPrisma = {
-    orderAssignment: {
-      findMany: jest.fn(),
-    },
     subOrderAssignment: {
       findMany: jest.fn(),
     },
@@ -48,7 +41,6 @@ describe("ScoreRecalcCronService", () => {
   };
 
   const mockSupplierAssign = {
-    assignSupplier: jest.fn(),
     recalcAllSupplierScores: jest.fn(),
   };
 
@@ -77,7 +69,6 @@ describe("ScoreRecalcCronService", () => {
 
     // Default transaction-client mocks
     mockTxClient.$queryRaw.mockResolvedValue([]);
-    mockTxClient.orderAssignment.update.mockResolvedValue({});
     mockTxClient.subOrderAssignment.update.mockResolvedValue({});
     mockTxClient.subOrder.update.mockResolvedValue({});
     mockTxClient.supplierListing.updateMany.mockResolvedValue({ count: 1 });
@@ -86,185 +77,7 @@ describe("ScoreRecalcCronService", () => {
       value: "automatic",
     });
 
-    mockSupplierAssign.assignSupplier.mockResolvedValue({
-      supplierId: "supplier-2",
-      internalSupplierPrice: 80,
-      listingId: "listing-2",
-      supplierScore: 90,
-      assignmentId: "assignment-2",
-    });
     mockSupplierAssign.recalcAllSupplierScores.mockResolvedValue(0);
-  });
-
-  describe("handleTimeoutCheck", () => {
-    it("skips when no expired order assignments exist", async () => {
-      mockPrisma.orderAssignment.findMany.mockResolvedValue([]);
-
-      await service.handleTimeoutCheck();
-
-      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
-    });
-
-    it("processes expired assignment atomically with FOR UPDATE", async () => {
-      const expiredAssignment = {
-        id: "assignment-1",
-        orderId: "order-1",
-        itemId: "item-1",
-        supplierId: "supplier-1",
-        status: "PENDING",
-        timeoutAt: new Date(Date.now() - 1000),
-        attemptOrder: 1,
-      };
-
-      mockPrisma.orderAssignment.findMany.mockResolvedValue([expiredAssignment]);
-      mockTxClient.$queryRaw.mockResolvedValueOnce([
-        {
-          id: expiredAssignment.id,
-          status: "PENDING",
-          timeoutAt: expiredAssignment.timeoutAt,
-        },
-      ]);
-      mockTxClient.orderItem.findFirst.mockResolvedValue({
-        id: "order-item-1",
-        itemId: "item-1",
-        quantity: 3,
-        price: 100,
-      });
-      mockTxClient.orderAssignment.findMany.mockResolvedValue([
-        expiredAssignment,
-      ]);
-
-      await service.handleTimeoutCheck();
-
-      // Locks the assignment row before mutating state
-      const rawCall = mockTxClient.$queryRaw.mock.calls[0];
-      expect(rawCall[0]).toEqual(
-        expect.arrayContaining([
-          expect.stringContaining("SELECT id, status, timeoutAt"),
-          expect.stringContaining("FOR UPDATE"),
-        ])
-      );
-      expect(rawCall[1]).toBe(expiredAssignment.id);
-
-      // Marks timeout inside the transaction
-      expect(mockTxClient.orderAssignment.update).toHaveBeenCalledWith({
-        where: { id: expiredAssignment.id },
-        data: { status: "TIMEOUT", respondedAt: expect.any(Date) },
-      });
-
-      // Unreserves old supplier stock with guard
-      expect(mockTxClient.supplierListing.updateMany).toHaveBeenCalledWith({
-        where: {
-          itemId: "item-1",
-          supplierId: "supplier-1",
-          reservedStock: { gte: 3 },
-        },
-        data: { reservedStock: { decrement: 3 } },
-      });
-
-      // Reassigns inside the same transaction
-      expect(mockSupplierAssign.assignSupplier).toHaveBeenCalledWith(
-        "item-1",
-        3,
-        "order-1",
-        {
-          excludeSupplierIds: ["supplier-1"],
-          attemptOrder: 2,
-        },
-        mockTxClient
-      );
-
-      // Reserves new supplier stock
-      expect(mockTxClient.supplierListing.updateMany).toHaveBeenCalledWith({
-        where: {
-          itemId: "item-1",
-          supplierId: "supplier-2",
-        },
-        data: { reservedStock: { increment: 3 } },
-      });
-
-      // Updates order item pricing
-      expect(mockTxClient.orderItem.update).toHaveBeenCalledWith({
-        where: { id: "order-item-1" },
-        data: {
-          internalSupplierPrice: 80,
-          adminMargin: 20,
-        },
-      });
-    });
-
-    it("does nothing when the locked assignment is no longer pending", async () => {
-      const expiredAssignment = {
-        id: "assignment-1",
-        orderId: "order-1",
-        itemId: "item-1",
-        supplierId: "supplier-1",
-        status: "PENDING",
-        timeoutAt: new Date(Date.now() - 1000),
-        attemptOrder: 1,
-      };
-
-      mockPrisma.orderAssignment.findMany.mockResolvedValue([expiredAssignment]);
-      mockTxClient.$queryRaw.mockResolvedValueOnce([
-        {
-          id: expiredAssignment.id,
-          status: "TIMEOUT", // Already processed by another cron run
-          timeoutAt: expiredAssignment.timeoutAt,
-        },
-      ]);
-
-      await service.handleTimeoutCheck();
-
-      expect(mockTxClient.orderAssignment.update).not.toHaveBeenCalled();
-      expect(mockTxClient.supplierListing.updateMany).not.toHaveBeenCalled();
-    });
-
-    it("logs and continues when reassignment fails", async () => {
-      const expiredAssignment = {
-        id: "assignment-1",
-        orderId: "order-1",
-        itemId: "item-1",
-        supplierId: "supplier-1",
-        status: "PENDING",
-        timeoutAt: new Date(Date.now() - 1000),
-        attemptOrder: 1,
-      };
-
-      mockPrisma.orderAssignment.findMany.mockResolvedValue([expiredAssignment]);
-      mockTxClient.$queryRaw.mockResolvedValueOnce([
-        {
-          id: expiredAssignment.id,
-          status: "PENDING",
-          timeoutAt: expiredAssignment.timeoutAt,
-        },
-      ]);
-      mockTxClient.orderItem.findFirst.mockResolvedValue({
-        id: "order-item-1",
-        itemId: "item-1",
-        quantity: 3,
-        price: 100,
-      });
-      mockTxClient.orderAssignment.findMany.mockResolvedValue([
-        expiredAssignment,
-      ]);
-      mockSupplierAssign.assignSupplier.mockRejectedValue(
-        new Error("No available supplier")
-      );
-
-      const loggerSpy = jest
-        .spyOn((service as any).logger, "error")
-        .mockImplementation(() => {});
-
-      await service.handleTimeoutCheck();
-
-      expect(loggerSpy).toHaveBeenCalledWith(
-        expect.stringContaining(
-          "Failed fallback reassignment for order order-1 item item-1"
-        )
-      );
-
-      loggerSpy.mockRestore();
-    });
   });
 
   describe("handleSubOrderTimeoutCheck", () => {

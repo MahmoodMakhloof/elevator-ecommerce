@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
     if (path === "/orders") body = [order];
     if (path === "/users") body = [admin, { ...admin, id: "customer", role: "CUSTOMER", name: "عميل الاختبار" }];
     if (path === "/notifications/unread-count") body = { count: 0 };
-    if (path === "/admin/stats") body = { users: 2, traders: 1, items: 1, listings: 1, orders: 1, paidOrders: 0, deliveredOrders: 0, projectOrders: 0, totalRevenue: 0, commission: { total: 0, paid: 0, pending: 0 } };
+    if (path === "/admin/stats") body = { users: 2, traders: 1, items: 1, listings: 1, orders: 1, paidOrders: 0, deliveredOrders: 0, totalRevenue: 0, commission: { total: 0, paid: 0, pending: 0 } };
     await route.fulfill({ json: body });
   });
 });

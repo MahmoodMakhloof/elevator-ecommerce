@@ -20,7 +20,6 @@ import {
   formatDate,
   lifecycleLabels,
   lifecycleStep,
-  orderStatusLabel,
   projectCopy,
   projectRef,
   projectStatusKey,
@@ -60,35 +59,8 @@ type PrintProject = Partial<Omit<Project, "status">> & {
   }>;
 };
 
-type PrintOrder = {
-  id?: string;
-  orderNumber?: string;
-  status?: string;
-  createdAt?: string;
-  total?: number;
-  currency?: string;
-  items?: Array<{
-    id?: string;
-    quantity: number;
-    unitPrice: number;
-    totalPrice: number;
-    item?: PrintItem | null;
-  }>;
-};
-
 interface PrintProjectTemplateProps {
   project: PrintProject;
-  /** Legacy single-order form (project-orders page). */
-  order?: PrintOrder;
-  /** Every supply order of the project; takes precedence over `order`. */
-  orders?: PrintOrder[];
-  /** The active Montra quotation, if one is published or accepted. */
-  quote?: {
-    customerPrice: number;
-    deliveryDays: number;
-    status: "PUBLISHED" | "ACCEPTED";
-    publishedAt: string;
-  } | null;
   client?: { name?: string; phone?: string; email?: string } | null;
 }
 
@@ -143,9 +115,6 @@ const STYLES = `
 
 export function PrintProjectTemplate({
   project,
-  order,
-  orders,
-  quote,
   client,
 }: PrintProjectTemplateProps) {
   const { t, locale } = useLanguage();
@@ -157,7 +126,6 @@ export function PrintProjectTemplate({
   const ref = projectRef(project?.id);
   const specs = project?.specifications ?? [];
   const bom = project?.bomItems ?? [];
-  const allOrders: PrintOrder[] = orders?.length ? orders : order ? [order] : [];
   const status = project?.status ?? "DRAFT";
   const tone = projectStatusPrintTone[status] ?? projectStatusPrintTone.DRAFT;
   const step = project?.status
@@ -246,7 +214,7 @@ export function PrintProjectTemplate({
 
       {/* Lifecycle */}
       {step >= 0 && (
-        <section style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6 }}>
+        <section style={{ display: "grid", gridTemplateColumns: `repeat(${steps.length}, 1fr)`, gap: 6 }}>
           {steps.map((label, i) => (
             <div
               key={label}
@@ -440,110 +408,6 @@ export function PrintProjectTemplate({
               </tr>
             </tfoot>
           </table>
-        </section>
-      )}
-
-      {/* ── Montra quotation ───────────────────────────────────── */}
-      {quote && (
-        <section>
-          <h2>{copy.quotation}</h2>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1.3fr 1fr 1fr 1fr",
-              border: `1px solid ${LINE}`,
-              borderRadius: 6,
-              overflow: "hidden",
-            }}
-          >
-            {[
-              [copy.quotePrice, money(quote.customerPrice)],
-              [copy.quoteDelivery, `${quote.deliveryDays} ${copy.days}`],
-              [copy.quotePublished, formatDate(quote.publishedAt, loc)],
-              [copy.status, quote.status === "ACCEPTED" ? copy.quoteAccepted : copy.quoteOpen],
-            ].map(([label, value], i) => (
-              <div
-                key={label}
-                style={{
-                  padding: "8px 12px",
-                  background: i === 0 ? INK : "#fff",
-                  color: i === 0 ? "#fff" : INK,
-                  borderInlineStart: i === 0 ? 0 : `1px solid ${LINE}`,
-                }}
-              >
-                <div style={{ fontSize: 9.5, opacity: 0.75, textTransform: "uppercase" }}>{label}</div>
-                <div style={{ fontSize: i === 0 ? 17 : 12.5, fontWeight: 700 }}>{value}</div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* ── Supply orders ──────────────────────────────────────── */}
-      {allOrders.length > 0 && (
-        <section className="mt-flow">
-          <h2>{copy.orders}</h2>
-          {allOrders.map((o, oi) => (
-            <div key={o.id ?? oi} style={{ marginBottom: 12, breakInside: "avoid" }}>
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  gap: 12,
-                  background: SOFT,
-                  border: `1px solid ${LINE}`,
-                  borderBottom: 0,
-                  borderRadius: "6px 6px 0 0",
-                  padding: "6px 10px",
-                  fontSize: 11,
-                }}
-              >
-                <span>
-                  {copy.orderNo}: <b dir="ltr">{o.orderNumber || "—"}</b>
-                </span>
-                <span>
-                  {copy.status}: <b>{orderStatusLabel(o.status, loc)}</b>
-                </span>
-                <span>
-                  {copy.date}: <b>{formatDate(o.createdAt, loc)}</b>
-                </span>
-              </div>
-              {Array.isArray(o.items) && o.items.length > 0 && (
-                <table>
-                  <thead>
-                    <tr>
-                      <th className="num" style={{ width: 28 }}>#</th>
-                      <th>{t.projectDetails.projectOrder.item}</th>
-                      <th className="num" style={{ width: 60 }}>{t.projectDetails.projectOrder.quantity}</th>
-                      <th className="end" style={{ width: 100 }}>{t.projectDetails.projectOrder.unitPrice}</th>
-                      <th className="end" style={{ width: 110 }}>{t.projectDetails.projectOrder.total}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {o.items.map((it, ii) => (
-                      <tr key={it.id ?? ii}>
-                        <td className="num" style={{ color: MUTED }}>{ii + 1}</td>
-                        <td>{localName(it.item) || "—"}</td>
-                        <td className="num">{it.quantity}</td>
-                        <td className="end">{money(it.unitPrice, o.currency)}</td>
-                        <td className="end" style={{ fontWeight: 600 }}>{money(it.totalPrice, o.currency)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr>
-                      <td colSpan={4} className="end" style={{ fontWeight: 700, borderTop: `2px solid ${INK}` }}>
-                        {copy.subtotal}
-                      </td>
-                      <td className="end" style={{ fontWeight: 800, fontSize: 13, borderTop: `2px solid ${INK}` }}>
-                        {money(o.total, o.currency)}
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
-              )}
-            </div>
-          ))}
         </section>
       )}
 

@@ -10,13 +10,6 @@ import {
 } from '../helpers/fixtures';
 import { toNumber } from '../../src/common/money.util';
 import { sealItemToken } from '../../src/projects/item-token.util';
-import {
-  enableLegacyAwarding,
-  expectAwardingRetired,
-  legacyAcceptQuote,
-  restoreRetiredAwarding,
-  withLegacyAwarding,
-} from '../helpers/legacy-awarding';
 
 const P = '/api/v1';
 const NIL = '00000000-0000-0000-0000-000000000000';
@@ -28,15 +21,9 @@ const NIL = '00000000-0000-0000-0000-000000000000';
  * the customer creates a project (BOM auto-generated from a BomPattern when
  * one applies), edits/confirms the BOM, and exports it or turns it into a
  * tender. Confirming only stamps bomConfirmedAt — the project stays DRAFT and
- * no supplier offers are generated. Montra-managed awarding (generate-offers,
- * admin quote publish, customer accept/reject) answers 410
- * PROJECT_AWARDING_RETIRED.
- *
- * The "legacy history" blocks below build projects the way they were awarded
- * BEFORE the retirement (via the retired service code, re-enabled with the
- * test hook in ../helpers/legacy-awarding.ts) and assert the privacy of the
- * reads that still serve them: the customer never sees the supplier or
- * Montra's margin, the trader and admin views are unchanged.
+ * no supplier offers are generated. Montra-managed awarding was removed and
+ * its data archived (docs/ARCHIVE.md); its old routes answer 410
+ * PROJECT_AWARDING_RETIRED for one release.
  *
  * Suite-wide fixtures:
  * - platform_commission_rate system setting = 0.25 (so client price = supplier
@@ -239,7 +226,6 @@ describe('Projects (e2e)', () => {
       ['delete', `${P}/projects/${NIL}/bom-items/${NIL}`],
       ['post', `${P}/projects/${NIL}/confirm-bom`],
       ['post', `${P}/projects/${NIL}/unconfirm-bom`],
-      ['get', `${P}/projects/${NIL}/matching-items`],
       ['post', `${P}/projects/${NIL}/accept-offer`],
     ];
 
@@ -303,7 +289,7 @@ describe('Projects (e2e)', () => {
         doorType: 'AUTOMATIC',
       });
       expect(body.bomItems).toEqual([]);
-      expect(body.offers).toEqual([]);
+      expect(body.offers).toBeUndefined();
     });
 
     it('201: explicit pattern generates BOM via formulas, selection rules and attribute formulas', async () => {
@@ -387,27 +373,13 @@ describe('Projects (e2e)', () => {
       await http().get(`${P}/projects/${p.id}`).set(auth(customerB)).expect(404);
     });
 
-    it('200: owner reads project with specs/bom/offers', async () => {
+    it('200: owner reads project with specs/bom (no offers / orders any more)', async () => {
       const p = await apiCreateProject(customerA, { name: 'Read me' });
       const res = await http().get(`${P}/projects/${p.id}`).set(auth(customerA)).expect(200);
       expect(res.body.id).toBe(p.id);
       expect(res.body.specifications).toHaveLength(1);
-      expect(res.body.offers).toEqual([]);
-      expect(res.body.projectOrders).toEqual([]);
-    });
-  });
-
-  // ---------------- GET /projects/:id/orders ----------------
-
-  describe('GET /projects/:id/orders', () => {
-    it('404: project without an order', async () => {
-      const p = await apiCreateProject(customerA);
-      await http().get(`${P}/projects/${p.id}/orders`).set(auth(customerA)).expect(404);
-    });
-
-    it('404 IDOR: another customer cannot probe the orders', async () => {
-      const p = await apiCreateProject(customerA);
-      await http().get(`${P}/projects/${p.id}/orders`).set(auth(customerB)).expect(404);
+      expect(res.body.offers).toBeUndefined();
+      expect(res.body.projectOrders).toBeUndefined();
     });
   });
 
@@ -620,8 +592,6 @@ describe('Projects (e2e)', () => {
         .expect(201);
       expect(confirmed.body.bomConfirmedAt).not.toBeNull();
       expect(confirmed.body.status).toBe('DRAFT');
-      // Every supplier stocks the door, yet no offer is generated any more.
-      expect(await prisma.supplierOffer.count({ where: { projectId: p.id } })).toBe(0);
 
       const unconfirmed = await http()
         .post(`${P}/projects/${p.id}/unconfirm-bom`)
@@ -631,718 +601,65 @@ describe('Projects (e2e)', () => {
       expect(unconfirmed.body.status).toBe('DRAFT');
     });
 
-    it('legacy history: unconfirming a QUOTED project returns it to DRAFT and supersedes its PUBLISHED quote', async () => {
+    it('a legacy awarded (ORDERED) project stays read-only', async () => {
       const p = await apiCreateProject(customerA);
       await apiAddBomItem(customerA, p.id, { itemId: itemDoorId, quantity: 1 });
-      // A project quoted before the retirement (offers + published quote).
-      await withLegacyAwarding(async () => {
-        await http().post(`${P}/projects/${p.id}/confirm-bom`).set(auth(customerA)).expect(201);
+      await prisma.project.update({ where: { id: p.id }, data: { status: 'ORDERED' } });
 
-        const adminOffers = await http()
-          .get(`${P}/projects/${p.id}/offers`)
-          .set(auth(admin))
-          .expect(200);
-        const offer = adminOffers.body[0];
-        await http()
-          .post(`${P}/admin/projects/${p.id}/quote`)
-          .set(auth(admin))
-          .send({
-            offerId: offer.id,
-            customerPrice: Number(offer.supplierTotalPrice) * 1.3,
-            deliveryDays: 10,
-          })
-          .expect(201);
-      });
-
-      const quoted = await prisma.project.findUnique({ where: { id: p.id } });
-      expect(quoted?.status).toBe('QUOTED');
-
-      await http().post(`${P}/projects/${p.id}/unconfirm-bom`).set(auth(customerA)).expect(201);
-
-      const reverted = await prisma.project.findUnique({ where: { id: p.id } });
-      expect(reverted?.status).toBe('DRAFT');
-      expect(reverted?.bomConfirmedAt).toBeNull();
-
-      // The published quote was priced for the BOM that just got
-      // invalidated — it must never be left live and inconsistent.
-      const quote = await prisma.projectQuote.findFirst({ where: { projectId: p.id } });
-      expect(quote?.status).toBe('SUPERSEDED');
+      await http().post(`${P}/projects/${p.id}/unconfirm-bom`).set(auth(customerA)).expect(400);
+      await http().delete(`${P}/projects/${p.id}`).set(auth(customerA)).expect(400);
+      expect((await prisma.project.findUnique({ where: { id: p.id } }))?.status).toBe('ORDERED');
     });
   });
 
-  // ---------------- GET /projects/:id/matching-items ----------------
+  // ---------------- Retired Montra-managed awarding ----------------
 
-  describe('GET /projects/:id/matching-items', () => {
-    it('400: BOM not confirmed', async () => {
+  describe('retired Montra-managed awarding (410 PROJECT_AWARDING_RETIRED, one release)', () => {
+    it.each([
+      ['get', 'orders'],
+      ['get', 'quote'],
+      ['get', 'offers'],
+      ['post', 'quote/accept'],
+      ['post', 'quote/reject'],
+      ['post', 'accept-offer'],
+      ['post', 'generate-offers'],
+    ])('%s /projects/:id/%s answers 410 for the owner and for admin', async (method, path) => {
       const p = await apiCreateProject(customerA);
-      await apiAddBomItem(customerA, p.id, { itemId: itemDoorId });
-      await http()
-        .get(`${P}/projects/${p.id}/matching-items`)
-        .set(auth(customerA))
-        .expect(400);
-    });
-
-    it('404 IDOR: another customer cannot browse matches', async () => {
-      const p = await apiCreateProject(customerA);
-      await http()
-        .get(`${P}/projects/${p.id}/matching-items`)
-        .set(auth(customerB))
-        .expect(404);
-    });
-
-    it('200: returns scored matches with supplier listings hidden, marked-up price, masked identity', async () => {
-      const p = await apiCreateProject(customerA);
-      await apiAddBomItem(customerA, p.id, { itemId: itemDoorId, quantity: 2 });
-      await http().post(`${P}/projects/${p.id}/confirm-bom`).set(auth(customerA)).expect(201);
-
-      const res = await http()
-        .get(`${P}/projects/${p.id}/matching-items`)
-        .set(auth(customerA))
-        .expect(200);
-
-      expect(res.body.projectId).toBe(p.id);
-      expect(res.body.totalBomItems).toBe(1);
-      // Candidates expose a project-scoped opaque token as their id — the raw
-      // catalog id must never appear pre-award.
-      expect(JSON.stringify(res.body.matchingItems)).not.toContain(itemDoorId);
-      const door = res.body.matchingItems.find(
-        (m: any) => m.id === sealItemToken(p.id, itemDoorId),
-      );
-      expect(door).toBeDefined();
-      expect(door.matchScore).toBeGreaterThan(0);
-      expect(door.supplierListings).toBeUndefined(); // supplier details hidden
-      // The customer sees the same price the public catalogue shows for this
-      // item (pricing engine). It used to be min supplier price x 1.25, which
-      // let a customer back out the supplier's cost (2026-09-25 audit).
-      const catalog = await http().get(`${P}/client/items/${itemDoorId}`).expect(200);
-      expect(Number(door.finalPrice)).toBeCloseTo(Number(catalog.body.finalPrice), 2);
-      expect(Number(door.finalPrice)).not.toBeCloseTo(62.5, 2);
-      expect(door.stockAvailability.isAvailable).toBe(true);
-      // Catalog names remain visible; supplier identity and real ids stay hidden.
-      expect(door.masked).toBe(false);
-      expect(door.name).toBeTruthy();
-      expect(door.brand).toBeUndefined();
-      expect(door.specifications).toBeUndefined();
-    });
-  });
-
-  // ---------------- generate-offers / offers ----------------
-
-  describe('offers', () => {
-    it('POST generate-offers is admin-only (2026-09-21): a customer gets 403', async () => {
-      await http()
-        .post(`${P}/projects/${NIL}/generate-offers`)
-        .set(auth(customerA))
-        .expect(403);
-    });
-
-    it('POST generate-offers is retired: 410 PROJECT_AWARDING_RETIRED for admin, before any lookup', async () => {
-      expectAwardingRetired(
-        await http().post(`${P}/projects/${NIL}/generate-offers`).set(auth(admin)),
-      );
-    });
-
-    it('GET offers is admin-only (2026-09-21): a customer gets 403, existing project or not', async () => {
-      await http().get(`${P}/projects/${NIL}/offers`).set(auth(customerA)).expect(403);
-    });
-
-    it('GET offers 404: nonexistent project (admin)', async () => {
-      await http().get(`${P}/projects/${NIL}/offers`).set(auth(admin)).expect(404);
-    });
-
-    it('generate-offers is admin-only regardless of project ownership', async () => {
-      const p = await apiCreateProject(customerA);
-      await apiAddBomItem(customerA, p.id, { itemId: itemDoorId });
-      await http().post(`${P}/projects/${p.id}/confirm-bom`).set(auth(customerA)).expect(201);
-
-      // Even the project owner is blocked — offer generation is internal
-      // working material now, not a customer action.
-      await http()
-        .post(`${P}/projects/${p.id}/generate-offers`)
-        .set(auth(customerA))
-        .expect(403);
-      // A non-owner customer is blocked the same way.
-      await http()
-        .post(`${P}/projects/${p.id}/generate-offers`)
-        .set(auth(customerB))
-        .expect(403);
-    });
-
-    it('admin generate-offers on a confirmed project answers 410 and writes no offer', async () => {
-      const p = await apiCreateProject(customerA);
-      await apiAddBomItem(customerA, p.id, { itemId: itemDoorId });
-      await http().post(`${P}/projects/${p.id}/confirm-bom`).set(auth(customerA)).expect(201);
-
-      expectAwardingRetired(
-        await http().post(`${P}/projects/${p.id}/generate-offers`).set(auth(admin)),
-      );
-      expect(await prisma.supplierOffer.count({ where: { projectId: p.id } })).toBe(0);
-    });
-
-    it('IDOR: non-owner cannot read offers (403 — no customer can, admin-only route)', async () => {
-      const p = await apiCreateProject(customerA);
-      await http().get(`${P}/projects/${p.id}/offers`).set(auth(customerB)).expect(403);
-    });
-
-    it('IDOR: admin reads offers for any project, but still 404s on a nonexistent one', async () => {
-      const p = await apiCreateProject(customerA);
-      await http().get(`${P}/projects/${p.id}/offers`).set(auth(admin)).expect(200);
-    });
-  });
-
-  // ---------------- Retired awarding routes (410) ----------------
-
-  describe('retired Montra-managed awarding (410 PROJECT_AWARDING_RETIRED)', () => {
-    it('customer accept / reject routes answer 410 and create nothing', async () => {
-      const p = await apiCreateProject(customerA);
-      await apiAddBomItem(customerA, p.id, { itemId: itemDoorId });
-      await http().post(`${P}/projects/${p.id}/confirm-bom`).set(auth(customerA)).expect(201);
-
-      expectAwardingRetired(
-        await http()
-          .post(`${P}/projects/${p.id}/accept-offer`)
-          .set(auth(customerA))
-          .send({ quoteId: NIL }),
-      );
-      expectAwardingRetired(
-        await http()
-          .post(`${P}/projects/${p.id}/quote/accept`)
-          .set(auth(customerA))
-          .send({ quoteId: NIL }),
-      );
-      expectAwardingRetired(
-        await http()
-          .post(`${P}/projects/${p.id}/quote/reject`)
-          .set(auth(customerA))
-          .send({ reason: 'too expensive' }),
-      );
-
-      expect(await prisma.projectOrder.count({ where: { projectId: p.id } })).toBe(0);
-      const project = await prisma.project.findUnique({ where: { id: p.id } });
-      expect(project?.status).toBe('DRAFT');
-    });
-
-    it('admin quote publish answers 410 and stores no quotation', async () => {
-      const p = await apiCreateProject(customerA);
-      await apiAddBomItem(customerA, p.id, { itemId: itemDoorId });
-      await http().post(`${P}/projects/${p.id}/confirm-bom`).set(auth(customerA)).expect(201);
-
-      expectAwardingRetired(
-        await http()
-          .post(`${P}/admin/projects/${p.id}/quote`)
-          .set(auth(admin))
-          .send({ offerId: NIL, customerPrice: 500, deliveryDays: 10 }),
-      );
-      expect(await prisma.projectQuote.count({ where: { projectId: p.id } })).toBe(0);
-    });
-
-    it('GET /projects/:id/quote stays readable (history): {} when the project was never quoted', async () => {
-      const p = await apiCreateProject(customerA);
-      const res = await http().get(`${P}/projects/${p.id}/quote`).set(auth(customerA)).expect(200);
-      expect(res.body).toEqual({});
-    });
-  });
-
-  // ---------------- Full RFQ lifecycle ----------------
-
-  describe('legacy history — full lifecycle: create -> BOM -> competing offers -> accept', () => {
-    let projectId: string;
-    let bomDoorId: string;
-    let winningOfferId: string; // trader1, cheaper
-    let losingOfferId: string; // trader2
-
-    // Builds the award the way it happened before 2026-11-30; every READ
-    // asserted below is still served today.
-    beforeAll(() => enableLegacyAwarding());
-    afterAll(() => restoreRetiredAwarding());
-
-    it('customer creates a DRAFT project', async () => {
-      const p = await apiCreateProject(customerA, { name: 'Lifecycle project' });
-      projectId = p.id;
-      expect(p.status).toBe('DRAFT');
-      expect(p.bomItems).toEqual([]);
-    });
-
-    it('customer composes the BOM (door x2, machine x1)', async () => {
-      const door = await apiAddBomItem(customerA, projectId, {
-        itemId: itemDoorId,
-        quantity: 2,
-      });
-      bomDoorId = door.id;
-      await apiAddBomItem(customerA, projectId, { itemId: itemMachineId, quantity: 1 });
-    });
-
-    it('customer confirms the BOM, which generates offers internally (Task 12) and moves to PENDING_QUOTES', async () => {
-      const res = await http()
-        .post(`${P}/projects/${projectId}/confirm-bom`)
-        .set(auth(customerA))
-        .expect(201);
-      expect(res.body.bomConfirmedAt).not.toBeNull();
-      expect(res.body.status).toBe('PENDING_QUOTES');
-      // No offer or supplier data reaches the customer via this response —
-      // offers are Montra's internal working material.
-      expect(res.body.offers).toBeUndefined();
-      expect(res.body.supplierTotalPrice).toBeUndefined();
-    });
-
-    it('two competing ranked offers were generated with the 25% platform markup (internal — admin/accounting view)', async () => {
-      // Offers never reach the customer response; assert on the persisted
-      // offers instead, the same way admin/accounting would read them.
-      const stored = await prisma.supplierOffer.findMany({
-        where: { projectId },
-        orderBy: { rank: 'asc' },
-        include: { items: true },
-      });
-      expect(stored).toHaveLength(2); // trader3 lacks the machine -> excluded
-
-      // Rank 1: trader1 — supplier total 2*100 + 200 = 400; client 400*1.25 = 500
-      expect(stored[0].supplierId).toBe(trader1.traderProfileId);
-      expect(toNumber(stored[0].supplierTotalPrice)).toBeCloseTo(400, 6);
-      expect(toNumber(stored[0].totalPrice)).toBeCloseTo(500, 6);
-      expect(stored[0].deliveryEstimateDays).toBe(7); // max lead time of its items
-      expect(stored[0].coverageRatio).toBe(1);
-      const storedDoorLine = stored[0].items.find(
-        (i) => i.bomItemId === bomDoorId,
-      )!;
-      expect(toNumber(storedDoorLine.supplierUnitPrice)).toBeCloseTo(100, 6);
-      expect(toNumber(storedDoorLine.unitPrice)).toBeCloseTo(125, 6); // marked-up client price
-      expect(toNumber(storedDoorLine.totalPrice)).toBeCloseTo(250, 6);
-
-      // Rank 2: trader2 — supplier total 2*120 + 250 = 490; client 612.5
-      expect(stored[1].supplierId).toBe(trader2.traderProfileId);
-      expect(toNumber(stored[1].supplierTotalPrice)).toBeCloseTo(490, 6);
-      expect(toNumber(stored[1].totalPrice)).toBeCloseTo(612.5, 6);
-      expect(stored[1].deliveryEstimateDays).toBe(3);
-
-      winningOfferId = stored[0].id;
-      losingOfferId = stored[1].id;
-    });
-
-    it('the ranked offers are readable by admin (GET /offers is admin-only, 2026-09-21)', async () => {
-      const res = await http()
-        .get(`${P}/projects/${projectId}/offers`)
-        .set(auth(admin))
-        .expect(200);
-      expect(res.body.map((o: any) => o.id)).toEqual([winningOfferId, losingOfferId]);
-
-      // The owning customer gets 403 on this route regardless.
-      await http()
-        .get(`${P}/projects/${projectId}/offers`)
-        .set(auth(customerA))
-        .expect(403);
-    });
-
-    it('admin publishes the Montra quote for the winning offer', async () => {
-      await http()
-        .post(`${P}/admin/projects/${projectId}/quote`)
-        .set(auth(admin))
-        .send({ offerId: winningOfferId, customerPrice: 650, deliveryDays: 10 })
-        .expect(201);
-    });
-
-    // Which supplier fulfils the accepted quote is admin-decided (the
-    // published ProjectQuote), not caller-supplied, since the 2026-09-20
-    // supplier-anonymity rewrite — a body offerId (legacy frontend-client
-    // shape) is accepted but ignored. The old "foreign offerId" IDOR vector
-    // this used to guard against no longer exists by construction.
-    it('customer accepts the rank-1 offer: order + commission persisted, project awarded', async () => {
-      // The accept route itself is 410 now; the legacy service path it
-      // delegated to builds the historical award.
-      const res = {
-        body: await legacyAcceptQuote(app, projectId, customerA.id, await publishedQuoteId(prisma, projectId)),
-      };
-
-      expect(res.body.success).toBe(true);
-      // Billed at the PUBLISHED quote price (650), not the offer's own
-      // markup total (500) — admin priced this quote independently (spec
-      // Decision 2 / "New model"; fix round 1).
-      expect(toNumber(res.body.order.total)).toBeCloseTo(650, 6);
-      expect(res.body.order.status).toBe('PENDING');
-      expect(res.body.order.orderNumber).toMatch(/^PRJ-\d{4}-\d{13}-\d{3}-[A-Z0-9]{5}$/);
-      expect(res.body.project.status).toBe('ORDERED');
-      // The awarded supplier is never revealed to the customer, even in the
-      // accept-offer response itself (privacy: project-privacy.ts).
-      expect(res.body.project.assignedTraderId).toBeUndefined();
-      expect(res.body.project.assignedTrader).toBeUndefined();
-      expect(res.body.order.trader).toBeUndefined();
-
-      // Commission engine in the acceptance path (projects.service.acceptOffer):
-      // commissionAmount = publishedPrice - supplierTotal = 650 - 400 = 250
-      // commissionRate   = 250 / 400 * 100 = 62.5 (%)
-      const order = await prisma.projectOrder.findUnique({
-        where: { id: res.body.order.id },
-        include: { items: true },
-      });
-      expect(order!.traderId).toBe(trader1.traderProfileId);
-      expect(toNumber(order!.total)).toBeCloseTo(650, 6);
-      expect(toNumber(order!.commissionAmount)).toBeCloseTo(250, 6);
-      expect(toNumber(order!.commissionRate)).toBeCloseTo(62.5, 6);
-      expect(order!.commissionAccrued).toBe(false); // accrues only on delivery
-
-      // Order items are stored at SUPPLIER prices (trader-facing payout
-      // basis) — unchanged by the customer-side re-price. Supplier dues
-      // never move because admin priced the customer differently.
-      const doorItem = order!.items.find((i: any) => i.itemId === itemDoorId);
-      expect(doorItem).toMatchObject({ quantity: 2 });
-      expect(toNumber(doorItem!.unitPrice)).toBeCloseTo(100, 6);
-      expect(toNumber(doorItem!.totalPrice)).toBeCloseTo(200, 6);
-      const machineItem = order!.items.find((i: any) => i.itemId === itemMachineId);
-      expect(toNumber(machineItem!.unitPrice)).toBeCloseTo(200, 6);
-      expect(toNumber(machineItem!.totalPrice)).toBeCloseTo(200, 6);
-      // The two lines' (published, client-side) totals sum to exactly the
-      // published price — no cent lost or gained to rounding.
-      expect(toNumber(order!.total)).toBe(650);
-
-      const project = await prisma.project.findUnique({ where: { id: projectId } });
-      expect(project!.status).toBe('ORDERED');
-      expect(project!.assignedTraderId).toBe(trader1.traderProfileId);
-      const projectOrders = await prisma.projectOrder.findMany({ where: { projectId } });
-      expect(projectOrders.map((o) => o.id)).toEqual([order!.id]);
-
-      // The awarded supplier is notified of the new project order.
-      const awardNote = await prisma.notification.findFirst({
-        where: {
-          traderId: trader1.traderProfileId!,
-          link: `/dashboard/project-orders/${order!.id}`,
-        },
-      });
-      expect(awardNote).not.toBeNull();
-    });
-
-    it('GET /projects/:id/orders now returns the created order', async () => {
-      const res = await http()
-        .get(`${P}/projects/${projectId}/orders`)
-        .set(auth(customerA))
-        .expect(200);
-      expect(res.body).toHaveLength(1);
-      expect(res.body[0].orderNumber).toMatch(/^PRJ-\d{4}-\d{13}-\d{3}-[A-Z0-9]{5}$/);
-      expect(res.body[0].items).toHaveLength(2);
-      // The awarded supplier is never revealed to the customer.
-      expect(res.body[0].trader).toBeUndefined();
-      expect(res.body[0].traderId).toBeUndefined();
-      // Nor is Montra's margin on top of what the supplier is owed — the
-      // previous test proved the DB row carries commissionAmount 250 /
-      // commissionRate 62.5 (INTERNAL_COST_FIELDS, supplier-privacy.ts).
-      expect(res.body[0].commissionRate).toBeUndefined();
-      expect(res.body[0].commissionAmount).toBeUndefined();
-      expect(res.body[0].commissionAccrued).toBeUndefined();
-    });
-
-    /**
-     * ProjectOrderItem rows are stored at SUPPLIER prices while
-     * ProjectOrder.total is the marked-up customer price, so the raw rows used
-     * to show the customer a list of supplier costs under a bigger total —
-     * the platform's margin, line by line. The customer payload now carries
-     * customer prices that add up to the total; the trader and admin payloads
-     * are unchanged.
-     */
-    describe('customer project-order lines add up and hide supplier cost', () => {
-      // Fixture arithmetic: supplier 2x100 + 1x200 = 400; admin published the
-      // Montra quote at 650. Customer lines split 650 by supplier value
-      // (200 : 200): door 325, machine 325. Sum = 650 = order total.
-      const assertCustomerOrderShape = (order: any) => {
-        expect(toNumber(order.total)).toBe(650);
-
-        const lineSum = order.items.reduce(
-          (acc: number, item: any) => acc + toNumber(item.totalPrice),
-          0,
-        );
-        expect(lineSum).toBe(toNumber(order.total));
-
-        const doorLine = order.items.find((i: any) => i.itemId === itemDoorId);
-        expect(toNumber(doorLine.quantity)).toBe(2);
-        expect(toNumber(doorLine.unitPrice)).toBe(162.5);
-        expect(toNumber(doorLine.totalPrice)).toBe(325);
-        const machineLine = order.items.find((i: any) => i.itemId === itemMachineId);
-        expect(toNumber(machineLine.unitPrice)).toBe(325);
-        expect(toNumber(machineLine.totalPrice)).toBe(325);
-
-        // Nothing that reveals what the platform pays or earns.
-        expect(order.commissionAmount).toBeUndefined();
-        expect(order.commissionRate).toBeUndefined();
-        expect(order.supplierTotal).toBeUndefined();
-        for (const item of order.items) {
-          expect(item.supplierPrice).toBeUndefined();
-          expect(item.supplierUnitPrice).toBeUndefined();
-          expect(item.supplierSubtotal).toBeUndefined();
-          expect(item.supplierTotalPrice).toBeUndefined();
-        }
-      };
-
-      it('GET /projects/:id/orders: lines sum to the total, no supplier price or margin', async () => {
-        const res = await http()
-          .get(`${P}/projects/${projectId}/orders`)
-          .set(auth(customerA))
-          .expect(200);
-        expect(res.body).toHaveLength(1);
-        assertCustomerOrderShape(res.body[0]);
-      });
-
-      it('GET /projects/:id: the embedded projectOrders get the same treatment', async () => {
-        const res = await http()
-          .get(`${P}/projects/${projectId}`)
-          .set(auth(customerA))
-          .expect(200);
-        expect(res.body.projectOrders).toHaveLength(1);
-        assertCustomerOrderShape(res.body.projectOrders[0]);
-      });
-
-      it('the trader still sees supplier prices on the same order', async () => {
-        const order = await prisma.projectOrder.findFirst({ where: { projectId } });
-        const res = await http()
-          .get(`${P}/trader/project-orders/${order!.id}`)
-          .set(auth(trader1))
-          .expect(200);
-
-        // Supplier total, not the customer total.
-        expect(toNumber(res.body.total)).toBeCloseTo(400, 6);
-        expect(toNumber(res.body.supplierTotal)).toBeCloseTo(400, 6);
-        const doorLine = res.body.items.find((i: any) => i.itemId === itemDoorId);
-        expect(toNumber(doorLine.supplierPrice)).toBeCloseTo(100, 6);
-        expect(toNumber(doorLine.supplierSubtotal)).toBeCloseTo(200, 6);
-        expect(res.body.commissionAmount).toBeUndefined();
-      });
-
-      it('the admin view is unchanged: customer total, commission and supplier lines', async () => {
-        const admin = await createActor(app, 'ADMIN');
-        const res = await http()
-          .get(`${P}/admin/projects/${projectId}`)
-          .set(auth(admin))
-          .expect(200);
-
-        const order = res.body.orders?.[0] ?? res.body.projectOrders?.[0];
-        expect(order).toBeDefined();
-        expect(toNumber(order.total)).toBeCloseTo(650, 6);
-        expect(toNumber(order.commissionAmount)).toBeCloseTo(250, 6);
-        expect(toNumber(order.commissionRate)).toBeCloseTo(62.5, 6);
-        const doorLine = order.items.find((i: any) => i.itemId === itemDoorId);
-        expect(toNumber(doorLine.unitPrice)).toBeCloseTo(100, 6);
-        expect(toNumber(doorLine.totalPrice)).toBeCloseTo(200, 6);
-      });
-    });
-
-    it('GET /projects/:id also drops the commission fields from the embedded projectOrders', async () => {
-      const res = await http()
-        .get(`${P}/projects/${projectId}`)
-        .set(auth(customerA))
-        .expect(200);
-      expect(res.body.projectOrders).toHaveLength(1);
-      const order = res.body.projectOrders[0];
-      expect(order.trader).toBeUndefined();
-      expect(order.traderId).toBeUndefined();
-      expect(order.commissionRate).toBeUndefined();
-      expect(order.commissionAmount).toBeUndefined();
-      expect(order.commissionAccrued).toBeUndefined();
-    });
-
-    it('400: re-confirming the BOM on an awarded project is rejected and its status never changes', async () => {
-      const before = await prisma.project.findUnique({ where: { id: projectId } });
-      expect(before?.status).toBe('ORDERED');
-
-      await http()
-        .post(`${P}/projects/${projectId}/confirm-bom`)
-        .set(auth(customerA))
-        .expect(400);
-
-      const after = await prisma.project.findUnique({ where: { id: projectId } });
-      expect(after?.status).toBe('ORDERED');
-      expect(after?.updatedAt).toEqual(before?.updatedAt);
-    });
-
-    it('losing offer remains recorded; winner identified via the project award', async () => {
-      // SupplierOffer has no status column — per the real flow the losing
-      // offer simply stays ranked #2 while the award lives on the project.
-      // (admin-only view — GET /offers is locked to customers, 2026-09-21)
-      const res = await http()
-        .get(`${P}/projects/${projectId}/offers`)
-        .set(auth(admin))
-        .expect(200);
-      expect(res.body).toHaveLength(2);
-      const project = await prisma.project.findUnique({ where: { id: projectId } });
-      const winner = res.body.find((o: any) => o.supplierId === project!.assignedTraderId);
-      expect(winner.id).toBe(winningOfferId);
-    });
-
-    it('generate-offers on an awarded project is 410 and the offer history stays', async () => {
-      expectAwardingRetired(
-        await http().post(`${P}/projects/${projectId}/generate-offers`).set(auth(admin)),
-      );
-
-      const res = await http()
-        .get(`${P}/projects/${projectId}/offers`)
-        .set(auth(admin))
-        .expect(200);
-      expect(res.body.map((o: any) => o.id)).toContain(winningOfferId);
-    });
-  });
-
-  // ---------------- Composite offers: no single supplier covers the BOM ----------------
-
-  describe('legacy history — composite offer lifecycle: BOM split across suppliers', () => {
-    let trader4: TestActor; // stocks only the rail item
-    let itemRailId: string;
-    let projectId: string;
-    let compositeOfferId: string;
-
-    afterAll(() => restoreRetiredAwarding());
-
-    beforeAll(async () => {
-      enableLegacyAwarding();
-      trader4 = await createActor(app, 'TRADER');
-      const catRail = await createCategory(prisma, { name: `Guide Rails ${Date.now()}` });
-      itemRailId = (await createItem(prisma, { categoryId: catRail.id })).id;
-      // Only trader4 stocks the rail; nobody who stocks the machine has it.
-      await createListing(prisma, {
-        itemId: itemRailId, supplierId: trader4.traderProfileId!,
-        supplierPrice: 60, stock: 10, leadTimeDays: 4,
-      });
-    });
-
-    it('generates a single COMPOSITE offer when only the union covers the BOM', async () => {
-      const p = await apiCreateProject(customerA, { name: 'Composite project' });
-      projectId = p.id;
-      await apiAddBomItem(customerA, projectId, { itemId: itemMachineId, quantity: 1 });
-      await apiAddBomItem(customerA, projectId, { itemId: itemRailId, quantity: 2 });
-      // Confirming the BOM generates offers internally (Task 12) — no
-      // separate generate-offers call needed.
-      await http().post(`${P}/projects/${projectId}/confirm-bom`).set(auth(customerA)).expect(201);
-
-      // Offers never reach the customer; read them back the way
-      // admin/accounting would, via the admin-only offers route.
-      const res = await http()
-        .get(`${P}/projects/${projectId}/offers`)
-        .set(auth(admin))
-        .expect(200);
-
-      expect(res.body).toHaveLength(1);
-      const offer = res.body[0];
-      compositeOfferId = offer.id;
-
-      expect(offer.type).toBe('COMPOSITE');
-      expect(offer.supplierId).toBeNull();
-      expect(offer.supplierCount).toBe(2);
-      expect(offer.rank).toBe(1);
-      expect(offer.coverageRatio).toBe(1);
-      // machine from trader1 (cheapest: 200) + rail x2 from trader4 (60 each)
-      // supplier total 320 -> client total 320 * 1.25 = 400
-      expect(offer.totalPrice).toBeCloseTo(400, 6);
-      // Admin keeps the internal cost trail (= platform margin).
-      expect(offer.supplierTotalPrice).toBeCloseTo(320, 6);
-      expect(offer.deliveryEstimateDays).toBe(7); // machine lead time dominates
-
-      // The real per-line supplier assignment persists on the stored offer
-      // items.
-      const storedLines = await prisma.supplierOfferItem.findMany({
-        where: { offerId: offer.id },
-      });
-      const machineLine = storedLines.find((i) => i.itemId === itemMachineId)!;
-      const railLine = storedLines.find((i) => i.itemId === itemRailId)!;
-      expect(machineLine.supplierId).toBe(trader1.traderProfileId);
-      expect(railLine.supplierId).toBe(trader4.traderProfileId);
-      expect(railLine.quantity).toBe(2);
-
-      // The customer's own view of the same (composite) project carries no
-      // offers or supplier data at all — not even anonymized. This is the
-      // general findOne behavior (2026-09-21), exercised here on a
-      // multi-supplier composite offer specifically.
-      const customerView = await http()
-        .get(`${P}/projects/${projectId}`)
-        .set(auth(customerA))
-        .expect(200);
-      expect(customerView.body.offers).toEqual([]);
-      const customerBody = JSON.stringify(customerView.body);
-      expect(customerBody).not.toContain(trader1.traderProfileId);
-      expect(customerBody).not.toContain(trader4.traderProfileId);
-    });
-
-    it('admin publishes the Montra quote for the composite offer', async () => {
-      await http()
-        .post(`${P}/admin/projects/${projectId}/quote`)
-        .set(auth(admin))
-        .send({ offerId: compositeOfferId, customerPrice: 500, deliveryDays: 10 })
-        .expect(201);
-    });
-
-    it('accepting the composite offer creates one ProjectOrder per supplier', async () => {
-      const res = {
-        body: await legacyAcceptQuote(app, projectId, customerA.id, await publishedQuoteId(prisma, projectId)),
-      };
-
-      expect(res.body.success).toBe(true);
-      expect(res.body.orders).toHaveLength(2);
-      expect(res.body.project.status).toBe('ORDERED');
-      // The awarded supplier(s) are never revealed to the customer — not
-      // even the composite-award "no single trader" null used to convey.
-      expect(res.body.project.assignedTraderId).toBeUndefined();
-      expect(res.body.orders.every((o: any) => o.trader === undefined)).toBe(
-        true,
-      );
-
-      const orders = await prisma.projectOrder.findMany({
-        where: { projectId },
-        include: { items: true },
-        orderBy: { createdAt: 'asc' },
-      });
-      expect(orders).toHaveLength(2);
-      // Distinct sequential order numbers
-      expect(new Set(orders.map((o) => o.orderNumber)).size).toBe(2);
-
-      const machineOrder = orders.find((o) => o.traderId === trader1.traderProfileId)!;
-      const railOrder = orders.find((o) => o.traderId === trader4.traderProfileId)!;
-
-      // Per-order totals are billed at the PUBLISHED quote price (500), not
-      // the composite offer's own markup total (400) — scaled proportionally
-      // per line (ratio 500/400 = 1.25) so the two orders still sum to
-      // exactly what was published, not what the offer computed.
-      // machine: published 250*1.25=312.5, supplier 200 -> commission 112.5
-      expect(toNumber(machineOrder.total)).toBeCloseTo(312.5, 6);
-      expect(toNumber(machineOrder.commissionAmount)).toBeCloseTo(112.5, 6);
-      expect(toNumber(machineOrder.commissionRate)).toBeCloseTo(56.25, 6);
-      expect(machineOrder.items).toHaveLength(1);
-      // Supplier dues are untouched by the customer-side re-price.
-      expect(toNumber(machineOrder.items[0].unitPrice)).toBeCloseTo(200, 6);
-
-      // rail x2: published 150*1.25=187.5, supplier 120 -> commission 67.5
-      expect(toNumber(railOrder.total)).toBeCloseTo(187.5, 6);
-      expect(toNumber(railOrder.commissionAmount)).toBeCloseTo(67.5, 6);
-      expect(railOrder.items[0].quantity).toBe(2);
-      expect(toNumber(railOrder.items[0].unitPrice)).toBeCloseTo(60, 6);
-
-      // The two per-supplier orders sum to exactly the published price —
-      // no cent lost or gained to rounding across the split.
-      expect(toNumber(machineOrder.total) + toNumber(railOrder.total)).toBe(500);
-    });
-
-    it('GET /projects/:id/orders returns both per-supplier orders without naming either supplier', async () => {
-      const res = await http()
-        .get(`${P}/projects/${projectId}/orders`)
-        .set(auth(customerA))
-        .expect(200);
-      expect(res.body).toHaveLength(2);
-      for (const order of res.body) {
-        expect(order.trader).toBeUndefined();
-        expect(order.traderId).toBeUndefined();
-        // Neither per-supplier order's commission — the DB rows carry
-        // commissionAmount 112.5 and 67.5 (asserted above) — reaches the
-        // customer.
-        expect(order.commissionRate).toBeUndefined();
-        expect(order.commissionAmount).toBeUndefined();
-        expect(order.commissionAccrued).toBeUndefined();
+      for (const actor of [customerA, admin]) {
+        const res = await (http() as any)[method](`${P}/projects/${p.id}/${path}`).set(auth(actor)).send({});
+        expect(res.status).toBe(410);
+        expect(res.body.code).toBe('PROJECT_AWARDING_RETIRED');
       }
-      // Still distinguishable as two separate per-supplier orders by total.
-      const totals = res.body.map((o: any) => toNumber(o.total)).sort((a: number, b: number) => a - b);
-      expect(totals[0]).toBeCloseTo(187.5, 6);
-      expect(totals[1]).toBeCloseTo(312.5, 6);
+    });
+
+    it('the manual quote-request routes answer 410 QUOTE_REQUESTS_RETIRED, signed in or not', async () => {
+      for (const [method, url] of [
+        ['post', `${P}/quote-requests`],
+        ['get', `${P}/quote-requests/mine`],
+        ['post', `${P}/quote-requests/access`],
+        ['post', `${P}/quote-requests/access/accept`],
+        ['post', `${P}/quote-requests/access/decline`],
+      ] as const) {
+        for (const signedIn of [false, true]) {
+          const req = (http() as any)[method](url);
+          const res = await (signedIn ? req.set(auth(customerA)) : req).send({});
+          expect({ url, signedIn, status: res.status }).toEqual({ url, signedIn, status: 410 });
+          expect(res.body.code).toBe('QUOTE_REQUESTS_RETIRED');
+        }
+      }
+    });
+
+    it('trader project routes answer 410 too', async () => {
+      for (const url of [
+        `${P}/traders/projects/my-projects`,
+        `${P}/traders/projects/my-projects/${NIL}`,
+        `${P}/trader/project-orders/${NIL}`,
+        `${P}/trader/project-orders/${NIL}/invoice-html`,
+      ]) {
+        const res = await http().get(url).set(auth(trader1));
+        expect(res.status).toBe(410);
+        expect(res.body.code).toBe('PROJECT_AWARDING_RETIRED');
+      }
     });
   });
 });
-
-/** The quotation currently published for a project (what the customer sees), or a nil id. */
-async function publishedQuoteId(prisma: any, projectId: string): Promise<string> {
-  const q = await prisma.projectQuote.findFirst({
-    where: { projectId, status: 'PUBLISHED' },
-    orderBy: { publishedAt: 'desc' },
-    select: { id: true },
-  });
-  return q?.id ?? '00000000-0000-0000-0000-000000000000';
-}

@@ -75,7 +75,7 @@ export const settings: typeof Ar = {
 
   // Notifications tab — WhatsApp link for suppliers and cabin factories alike
   notifications: "Notifications",
-  notificationsDescription: "Choose how order and project updates reach you",
+  notificationsDescription: "Choose how order updates reach you",
   mobilePhone: {
     title: "Sign-in number for the Montra Business app",
     description: "Sign in to the app with your mobile number and a WhatsApp code, no password.",

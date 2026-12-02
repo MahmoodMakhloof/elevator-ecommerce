@@ -150,15 +150,6 @@ export const ar = {
   'cabin.depositForfeited.title': 'تعويض إلغاء طلب كابينة',
   'cabin.depositForfeited.body': 'تم تحويل عربون طلب الكابينة الملغى {orderNumber} ({amount}) إليك كتعويض عن بدء التصنيع.',
 
-  'projectOrder.status.CONFIRMED': 'تم تأكيد طلب المشروع',
-  'projectOrder.status.SHIPPED': 'تم شحن طلب المشروع',
-  'projectOrder.status.DELIVERED': 'تم تسليم طلب المشروع',
-  'projectOrder.status.CANCELLED': 'تم إلغاء طلب المشروع',
-  'projectOrder.status.UPDATED': 'تحديث حالة طلب المشروع',
-  'projectOrder.title': '{title}',
-  'projectOrder.body': 'تم تحديث حالة طلب المشروع {orderNumber} إلى {statusCode}{reasonSuffix}',
-  'projectQuote.published.title': 'عرض سعر مشروعك جاهز',
-  'projectQuote.published.body': 'عرض سعر مشروع "{name}": {price} — التسليم خلال {days} يوم',
   // PROVIDERS: services directory and «اطلب فني»
   'services.type.INSTALLATION': 'تركيب',
   'services.type.MAINTENANCE': 'صيانة',

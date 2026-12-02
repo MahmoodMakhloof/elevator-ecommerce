@@ -707,7 +707,18 @@ class ApiClient {
     return response.data;
   }
 
-  // Get all available sections (for selection)
+  /**
+   * Delivery zones from the geo API (docs/GEOGRAPHY.md): one per region, `id`
+   * is the zone (legacy section) id used for pickup and coverage.
+   */
+  async getDeliveryZones(country = "EG"): Promise<
+    Array<{ id: string; regionId: string | null; name: string; nameAr?: string | null; countryCode: string; ordersEnabled: boolean; isActive: boolean }>
+  > {
+    const response = await this.client.get("/geo/delivery-zones", { params: { country } });
+    return response.data;
+  }
+
+  // DEPRECATED: use getDeliveryZones (geo API). Get all available sections (for selection)
   async getSections(countryId?: string) {
     const params = countryId ? { countryId } : {};
     const response = await this.client.get("/sections", { params });
@@ -717,66 +728,6 @@ class ApiClient {
   async getCountries() {
     const response = await this.client.get("/sections/countries/all");
     return response.data;
-  }
-
-  // Projects awarded to this supplier (types: lib/types/projects.ts)
-  /** Projects where this supplier has a project order. `status` is the PROJECT status. */
-  async getMyProjects(params?: {
-    status?: string;
-    page?: number;
-    limit?: number;
-  }): Promise<import("../types/projects").TraderProjectsPage> {
-    const response = await this.client.get("/traders/projects/my-projects", { params });
-    const body = response.data ?? {};
-    const data = body.data ?? body.projects ?? [];
-    return { ...body, data, total: body.total ?? data.length };
-  }
-
-  async getMyProject(id: string): Promise<import("../types/projects").TraderProject> {
-    const response = await this.client.get(`/traders/projects/my-projects/${id}`);
-    return response.data;
-  }
-
-  // Project Order methods
-  async getProjectOrder(id: string): Promise<import("../types/projects").ProjectOrderDetail> {
-    const response = await this.client.get(`/trader/project-orders/${id}`);
-    return response.data;
-  }
-
-  async updateProjectOrderStatus(
-    id: string,
-    status: import("../types/projects").ProjectOrderStatus,
-    cancellationReason?: string,
-  ): Promise<{ message: string }> {
-    const response = await this.client.patch(`/trader/project-orders/${id}/status`, {
-      status,
-      ...(status === "CANCELLED" && cancellationReason ? { cancellationReason } : {}),
-    });
-    return response.data;
-  }
-
-  /** SHIPPED only. `notes` is required by the backend when reason is OTHER. */
-  async reportProjectOrderDeliveryFailure(
-    id: string,
-    reason: import("../types/projects").DeliveryFailureCode,
-    notes?: string,
-  ) {
-    const response = await this.client.post(`/trader/project-orders/${id}/delivery-failure`, {
-      reason,
-      ...(notes ? { notes } : {}),
-    });
-    return response.data;
-  }
-
-  async getProjectOrderInvoiceHTML(id: string): Promise<string> {
-    const response = await this.client.get(`/trader/project-orders/${id}/invoice-html`);
-    return response.data?.html ?? response.data;
-  }
-
-  /** Returns the delivery note HTML, creating the note first if it doesn't exist yet. */
-  async getProjectOrderDeliveryNoteHTML(id: string): Promise<string> {
-    const response = await this.client.get(`/trader/project-orders/${id}/delivery-note-html`);
-    return response.data?.html ?? response.data;
   }
 
   // ─────────────── Account with the platform (both audiences) ───────────────

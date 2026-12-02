@@ -21,10 +21,8 @@ export class ReviewsService {
       // same order can both pass the pre-flight "not reviewed yet" read
       // and each fan out their own full set of Review rows — the Review
       // model has no unique constraint on (userId, orderId) to catch that
-      // at the DB level. Same lock-then-recheck idiom as
-      // ProjectsService.revertToDraft / ProjectQuotesService.publish
-      // (SELECT ... FOR UPDATE inside the transaction, re-verify what the
-      // pre-flight read decided, only then write).
+      // at the DB level. Lock-then-recheck: SELECT ... FOR UPDATE inside the
+      // transaction, re-verify what the pre-flight read decided, only then write.
       const created = await this.prisma.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT id FROM orders WHERE id = ${orderId} FOR UPDATE`;
 

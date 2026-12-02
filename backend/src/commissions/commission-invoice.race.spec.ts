@@ -139,7 +139,6 @@ describe("CommissionInvoiceService consistency regressions", () => {
         reversedAmount: 0,
         accruedAt: new Date(),
         subOrder: null,
-        projectOrder: null,
         orderId: "order-1",
       };
 

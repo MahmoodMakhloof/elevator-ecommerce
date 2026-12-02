@@ -1,6 +1,6 @@
 import { Badge, useI18n, type BadgeTone } from '@montra/core';
 
-export type StatusKind = 'subOrder' | 'listing' | 'projectOrder' | 'project' | 'return' | 'itemRequest';
+export type StatusKind = 'subOrder' | 'listing' | 'return' | 'itemRequest';
 
 /**
  * One colour language for every status pill: green = done, blue = needs you /
@@ -19,8 +19,6 @@ const TONES: Record<StatusKind, Record<string, BadgeTone>> = {
     CANCELLED: 'danger',
   },
   listing: { ACTIVE: 'success', INACTIVE: 'neutral', PENDING_REVIEW: 'warning' },
-  projectOrder: { PENDING: 'electric', CONFIRMED: 'primary', PROCESSING: 'primary', SHIPPED: 'primary', DELIVERED: 'success', CANCELLED: 'danger' },
-  project: { ORDERED: 'success', CANCELLED: 'danger', QUOTED: 'primary' },
   return: {
     REQUESTED: 'electric',
     UNDER_REVIEW: 'electric',

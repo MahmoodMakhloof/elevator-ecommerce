@@ -1,8 +1,6 @@
 import { arabicErrorCode, arabicErrorMessage } from "@/lib/i18n";
 import axios, { AxiosError, AxiosInstance } from "axios";
 import {
-  AdminProjectOffer,
-  AdminProjectQuote,
   ApiError,
   BomAlternative,
   BomCoverageReport,
@@ -15,7 +13,6 @@ import {
   Item,
   ItemSearchParams,
   Paged,
-  PublishQuotePayload,
 } from "../types/index";
 import {
   AdminCoverageRow,
@@ -43,13 +40,6 @@ import type {
   PartnerApplicationPage,
   UpdatePartnerApplicationInput,
 } from "../partner-applications";
-import type {
-  QuoteRequestDetail,
-  QuoteRequestListParams,
-  QuoteRequestPage,
-  QuoteRequestStatus,
-  SendQuoteInput,
-} from "../quote-requests";
 
 /**
  * Requests used to have no timeout at all (axios default 0 = wait forever), so
@@ -393,8 +383,6 @@ class ApiClient {
     commissionMaxCap: number;
     minimumMarginRate?: number;
     minimumMarginRatePercent?: number;
-    projectCommissionRate?: number;
-    projectCommissionRatePercent?: number;
     cabinCommissionRatePercent?: number;
     creditLimitDefault?: number;
     cabinDepositPercent?: number;
@@ -431,7 +419,6 @@ class ApiClient {
     commissionMaxCap?: number;
     minimumMarginRate?: number;
     platformCommissionRate?: number;
-    projectCommissionRate?: number; // fraction 0..1
     cabinCommissionRate?: number; // percent points 0..100
     creditLimitDefault?: number; // EGP, >= 0 (0 disables)
     cabinDepositPercent?: number; // fraction 0..1
@@ -464,15 +451,27 @@ class ApiClient {
     const response = await this.client.get("/admin/settings/all");
     return response.data as {
       tabs: Array<{ id: string; label: string; description: string }>;
+      /** The ten business domains, in display order (unified «الإعدادات» screen). */
+      domains: Array<{ id: string; labelAr: string; labelEn: string; descriptionAr: string; descriptionEn: string }>;
       definitions: Array<{
         key: string;
-        tab: string;
+        /** Legacy tab; null for keys shown only on the unified screen. */
+        tab: string | null;
+        domain: string;
         type: string;
         label: string;
         description: string | null;
+        labelEn: string | null;
+        descriptionEn: string | null;
         placeholder: string | null;
         min?: number | null;
         max?: number | null;
+        defaultValue?: string;
+        options?: Array<{ value: string; labelAr: string; labelEn: string }> | null;
+        profitSwitch?: boolean;
+        profitOffValue?: string | null;
+        /** Edited on a specialised page; read-only on the unified screen. */
+        adminHref?: string | null;
       }>;
       values: Record<string, string>;
     };
@@ -484,24 +483,6 @@ class ApiClient {
   }
 
 
-  // Project quotations (admin) — Task 19, supplier anonymity plan.
-  // Admin reviews the internal supplier offers (identity + cost included)
-  // and publishes the single Montra-branded quote the customer sees.
-  async getProjectOffers(projectId: string): Promise<AdminProjectOffer[]> {
-    const response = await this.client.get(`/admin/projects/${projectId}/offers`);
-    return response.data;
-  }
-
-  async publishProjectQuote(projectId: string, payload: PublishQuotePayload): Promise<AdminProjectQuote> {
-    const response = await this.client.post(`/admin/projects/${projectId}/quote`, payload);
-    return response.data;
-  }
-
-  /** Manual retry when the offer list is empty or stale (offers superseded by a newer BOM). */
-  async regenerateProjectOffers(projectId: string) {
-    const response = await this.client.post(`/projects/${projectId}/generate-offers`);
-    return response.data;
-  }
   async getSystemSettings() {
     const response = await this.client.get("/admin/settings");
     return response.data;
@@ -730,22 +711,6 @@ class ApiClient {
   async rescheduleFailedDelivery(subOrderId: string, notes?: string) {
     const response = await this.client.post(`/sub-orders/${subOrderId}/reschedule`, {
       notes,
-    });
-    return response.data;
-  }
-
-  // Legacy methods (for backward compatibility - but will need to be updated)
-  async getOrderAssignments(orderId: string) {
-    // Return SubOrders instead of assignments
-    return this.getSubOrdersByOrder(orderId);
-  }
-
-  async manuallyAssignTrader(orderId: string, itemId: string, traderId: string) {
-    // This endpoint is deprecated - use assignSubOrder instead
-    // Keeping for backward compatibility but should be updated
-    const response = await this.client.post(`/orders/${orderId}/assignments/manual`, {
-      itemId,
-      traderId,
     });
     return response.data;
   }
@@ -1271,9 +1236,35 @@ class ApiClient {
       currencyDecimals?: number;
       sortOrder?: number;
       proDocs?: Record<string, string[]>;
+      /** Commercial config (docs/GEOGRAPHY.md). */
+      currency?: string;
+      mobilePattern?: string | null;
+      phoneMinLength?: number | null;
+      phoneMaxLength?: number | null;
+      paymentMethods?: string[];
+      defaultLocale?: string;
     },
   ) {
     return (await this.client.patch(`/admin/geo/countries/${encodeURIComponent(code)}`, data)).data;
+  }
+
+  /** Creates/refreshes a region's delivery zone (store countries; needs coordinates). */
+  async ensureRegionZone(id: string) {
+    return (await this.client.post(`/admin/geo/regions/${encodeURIComponent(id)}/zone`)).data;
+  }
+
+  /** Legacy sections not linked to a region yet, each with a suggested region. */
+  async getLegacySections() {
+    return (await this.client.get("/admin/geo/legacy-sections")).data;
+  }
+
+  async linkLegacySection(id: string, regionId: string | null) {
+    return (await this.client.patch(`/admin/geo/legacy-sections/${encodeURIComponent(id)}`, { regionId })).data;
+  }
+
+  /** Maps legacy governorate texts to regions where still empty. */
+  async backfillRegions() {
+    return (await this.client.post("/admin/geo/backfill-regions")).data;
   }
 
   // ── Open market admin operations (moderation, reports, KPIs, regions) ────
@@ -1282,11 +1273,14 @@ class ApiClient {
     return (await this.client.get(`/admin/geo/countries/${encodeURIComponent(code)}/regions`)).data;
   }
 
-  async addRegion(code: string, data: { nameAr: string; nameEn: string }) {
+  async addRegion(code: string, data: { nameAr: string; nameEn: string; latitude?: number; longitude?: number; ordersEnabled?: boolean }) {
     return (await this.client.post(`/admin/geo/countries/${encodeURIComponent(code)}/regions`, data)).data;
   }
 
-  async updateRegion(id: string, data: { nameAr?: string; nameEn?: string; sortOrder?: number; isActive?: boolean }) {
+  async updateRegion(
+    id: string,
+    data: { nameAr?: string; nameEn?: string; sortOrder?: number; isActive?: boolean; ordersEnabled?: boolean; latitude?: number | null; longitude?: number | null },
+  ) {
     return (await this.client.patch(`/admin/geo/regions/${encodeURIComponent(id)}`, data)).data;
   }
 
@@ -1406,39 +1400,6 @@ class ApiClient {
     } catch {
       return path;
     }
-  }
-
-  async getQuoteRequests(params: QuoteRequestListParams = {}): Promise<QuoteRequestPage> {
-    const query: Record<string, string | number> = {};
-    Object.entries(params).forEach(([key, value]) => {
-      if (value !== undefined && value !== null && value !== "") query[key] = value;
-    });
-    return (await this.client.get("/admin/quote-requests", { params: query })).data;
-  }
-
-  async getQuoteRequest(id: string): Promise<QuoteRequestDetail> {
-    return (await this.client.get(`/admin/quote-requests/${id}`)).data;
-  }
-
-  /** 400 { code: "QUOTE_MARGIN_BELOW_FLOOR" } when the margin is under the floor and not confirmed. */
-  async sendQuote(id: string, body: SendQuoteInput): Promise<QuoteRequestDetail> {
-    return (await this.client.put(`/admin/quote-requests/${id}/quote`, body)).data;
-  }
-
-  async updateQuoteRequestStatus(
-    id: string,
-    status: QuoteRequestStatus,
-    reason?: string,
-  ): Promise<QuoteRequestDetail> {
-    return (await this.client.patch(`/admin/quote-requests/${id}/status`, { status, reason })).data;
-  }
-
-  async setQuoteRequestPaid(id: string, paid: boolean): Promise<QuoteRequestDetail> {
-    return (await this.client.patch(`/admin/quote-requests/${id}/payment`, { paid })).data;
-  }
-
-  async updateQuoteRequestNotes(id: string, adminNotes: string): Promise<QuoteRequestDetail> {
-    return (await this.client.patch(`/admin/quote-requests/${id}/notes`, { adminNotes })).data;
   }
 
   // Supplier-listing price review (price deviation guard)

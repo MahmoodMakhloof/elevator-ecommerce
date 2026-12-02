@@ -19,7 +19,6 @@ import { clientIdempotencyKey } from "./order-wallet";
 import { UpdateOrderStatusDto } from "./dto/update-order-status.dto";
 import { SettleOrderDepositDto } from "./dto/settle-order-deposit.dto";
 import { SubmitPaymentReceiptDto } from "./dto/submit-payment-receipt.dto";
-import { ManualAssignDto } from "./dto/manual-assign.dto";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/decorators/roles.decorator";
@@ -205,38 +204,6 @@ export class OrdersController {
     );
   }
 
-
-  @Get(":id/assignments")
-  @ApiOperation({ summary: "Get order assignments (admin only)" })
-  async getOrderAssignments(@Param("id") id: string, @CurrentUser() user: any) {
-    if (user.role !== "ADMIN") {
-      throw new ForbiddenException("Only admins can view order assignments");
-    }
-    return this.ordersService.getOrderAssignments(id);
-  }
-
-  // @Roles, not just the inline check below: now that the body has a DTO, the
-  // ValidationPipe would otherwise reject a non-admin's malformed body with a
-  // 400 before the handler ever ran — answering "your body is wrong" to
-  // someone who is not allowed to call this at all. Guards run before pipes.
-  @Post(":id/assignments/manual")
-  @Roles("ADMIN")
-  @ApiOperation({ summary: "Manually assign trader to order item (admin only)" })
-  async manuallyAssignTrader(
-    @Param("id") orderId: string,
-    @Body() body: ManualAssignDto,
-    @CurrentUser() user: any
-  ) {
-    if (user.role !== "ADMIN") {
-      throw new ForbiddenException("Only admins can manually assign traders");
-    }
-    return this.ordersService.manuallyAssignTrader(
-      orderId,
-      body.itemId,
-      body.traderId,
-      user.id
-    );
-  }
 
   @Get("items/:itemId/available-traders")
   @ApiOperation({ summary: "Get available traders for an item (admin only)" })

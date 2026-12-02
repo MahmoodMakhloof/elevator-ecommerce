@@ -20,7 +20,6 @@ import {
   UserRound,
   Truck,
   Calculator,
-  LayoutDashboard,
   Gavel,
   ListChecks,
 } from "lucide-react";
@@ -97,11 +96,6 @@ export function Header() {
       href: "/studio",
       label: ar ? "استوديو الكبائن" : "Cabin Studio",
       icon: Boxes,
-    },
-    {
-      href: "/montra-erp",
-      label: ar ? "برنامج Montra ERP لشركات الصيانة" : "Montra ERP for maintenance companies",
-      icon: LayoutDashboard,
     },
   ];
 

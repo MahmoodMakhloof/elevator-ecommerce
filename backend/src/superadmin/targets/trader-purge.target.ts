@@ -34,8 +34,6 @@ export interface TraderScope {
   traderLedgerIds: string[];
   returnRequestIds: string[];
   listingIds: string[];
-  supplierOfferIds: string[];
-  projectOrderIds: string[];
   cabinOrderIds: string[];
   cabinDesignIds: string[];
   itemRequestIds: string[];
@@ -124,12 +122,6 @@ export class TraderPurgeTarget implements PurgeTarget<TraderScope> {
       listingIds: ids(
         await tx.supplierListing.findMany({ where: { supplierId: id }, select: { id: true } }),
       ),
-      supplierOfferIds: ids(
-        await tx.supplierOffer.findMany({ where: { supplierId: id }, select: { id: true } }),
-      ),
-      projectOrderIds: ids(
-        await tx.projectOrder.findMany({ where: { traderId: id }, select: { id: true } }),
-      ),
       cabinOrderIds: ids(
         await tx.cabinOrder.findMany({ where: { manufacturerId: id }, select: { id: true } }),
       ),
@@ -164,8 +156,6 @@ export class TraderPurgeTarget implements PurgeTarget<TraderScope> {
       returnRequests: s.returnRequestIds.length,
       deliveryNotes: s.soleOrders.deliveryNoteIds.length,
       supplierListings: s.listingIds.length,
-      supplierOffers: s.supplierOfferIds.length,
-      projectOrders: s.projectOrderIds.length,
       cabinOrders: s.cabinOrderIds.length,
       cabinDesigns: s.cabinDesignIds.length,
       itemRequests: s.itemRequestIds.length,
@@ -380,39 +370,6 @@ export class TraderPurgeTarget implements PurgeTarget<TraderScope> {
 
     for (const [k, v] of Object.entries(await purgeOrderSubtree(tx, s.soleOrders))) add(k, v);
 
-    // Project orders this trader supplied.
-    add(
-      'deliveryNotes',
-      (await tx.deliveryNote.deleteMany({ where: { projectOrderId: { in: s.projectOrderIds } } }))
-        .count,
-    );
-    add(
-      'projectOrderItems',
-      (await tx.projectOrderItem.deleteMany({
-        where: { projectOrderId: { in: s.projectOrderIds } },
-      })).count,
-    );
-    add(
-      'projectOrders',
-      (await tx.projectOrder.deleteMany({ where: { id: { in: s.projectOrderIds } } })).count,
-    );
-
-    // A published Montra quotation points at the offer it was built from
-    // (no cascade), so it has to go before the offer does.
-    add(
-      'projectQuotes',
-      (await tx.projectQuote.deleteMany({ where: { offerId: { in: s.supplierOfferIds } } })).count,
-    );
-    add(
-      'supplierOfferItems',
-      (await tx.supplierOfferItem.deleteMany({ where: { offerId: { in: s.supplierOfferIds } } }))
-        .count,
-    );
-    add(
-      'supplierOffers',
-      (await tx.supplierOffer.deleteMany({ where: { id: { in: s.supplierOfferIds } } })).count,
-    );
-
     // ListingPriceHistory.listingId is SetNull, so history detaches by itself.
     add(
       'supplierListings',
@@ -474,10 +431,6 @@ export class TraderPurgeTarget implements PurgeTarget<TraderScope> {
     add('notifications', (await tx.notification.deleteMany({ where: { traderId: trader } })).count);
 
     // Assignments that restrict TraderProfile directly.
-    add(
-      'orderAssignments',
-      (await tx.orderAssignment.deleteMany({ where: { supplierId: trader } })).count,
-    );
     add(
       'subOrderAssignments',
       (await tx.subOrderAssignment.deleteMany({ where: { traderId: trader } })).count,

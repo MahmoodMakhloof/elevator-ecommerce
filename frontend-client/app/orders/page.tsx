@@ -28,8 +28,7 @@ import {
   Truck,
   Receipt,
   Boxes,
-  FileText,
-} from "lucide-react";
+  } from "lucide-react";
 
 type StatusVariant = NonNullable<BadgeProps["variant"]>;
 
@@ -194,12 +193,6 @@ export default function OrdersPage() {
               <Link href="/cabin-orders">
                 <Boxes className="size-4" />
                 {t.cabinOrders.title}
-              </Link>
-            </Button>
-            <Button variant="outline" asChild>
-              <Link href="/project-orders">
-                <FileText className="size-4" />
-                {t.projectOrders.title}
               </Link>
             </Button>
             <Button variant="outline" asChild>

@@ -38,7 +38,6 @@ import { ExcelModule } from "./excel/excel.module";
 import { ClientItemsModule } from "./client-items/client-items.module";
 import { InternalModule } from "./internal/internal.module";
 import { ServicesModule } from "./services/services.module";
-import { SupplierOrdersModule } from "./supplier-orders/supplier-orders.module";
 import { SubOrdersModule } from "./sub-orders/sub-orders.module";
 import { DeliveryNotesModule } from "./delivery-notes/delivery-notes.module";
 import { SettingsModule } from "./settings/settings.module";
@@ -66,6 +65,7 @@ import { ProvidersModule } from "./providers/providers.module";
 import { TendersModule } from "./tenders/tenders.module";
 import { UsedMarketModule } from "./used-market/used-market.module";
 import { MarketCompleteModule } from "./open-market/market-complete.module";
+import { AnalyticsModule } from "./analytics/analytics.module";
 
 @Module({
   imports: [
@@ -115,7 +115,6 @@ import { MarketCompleteModule } from "./open-market/market-complete.module";
     ClientItemsModule,
     InternalModule,
     ServicesModule,
-    SupplierOrdersModule,
     SubOrdersModule,
     DeliveryNotesModule,
     SettingsModule,
@@ -142,6 +141,7 @@ import { MarketCompleteModule } from "./open-market/market-complete.module";
     TendersModule,
     UsedMarketModule,
     MarketCompleteModule,
+    AnalyticsModule,
   ],
   providers: [
     {

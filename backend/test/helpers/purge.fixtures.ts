@@ -90,13 +90,6 @@ export async function seedTraderSubtree(prisma: PrismaClient): Promise<TraderSub
   const orderItem = await prisma.orderItem.create({
     data: { orderId: order.id, itemId: item.id, quantity: 2, price: 2500, subtotal: 5000 },
   });
-  await prisma.orderAssignment.create({
-    data: {
-      orderId: order.id,
-      supplierId: trader.id,
-      timeoutAt: new Date(Date.now() + 86_400_000),
-    },
-  });
 
   const subOrder = await prisma.subOrder.create({
     data: { orderId: order.id, traderId: trader.id, total: 5000, status: 'DELIVERED' },

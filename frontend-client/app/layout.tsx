@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Inter, Tajawal } from "next/font/google";
 import "./globals.css";
 import { MonitoringInit } from "@/lib/monitoring";
+import { UsageTracker } from "@/lib/analytics/usage";
 import { AppProvider } from "@/components/providers/app-provider";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
@@ -137,6 +138,7 @@ export default async function RootLayout({
       <body className={`${tajawal.variable} ${inter.variable} ${tajawal.className}`}>
         <AnalyticsNoScript />
         <MonitoringInit />
+        <UsageTracker />
         <SiteJsonLd config={siteConfig} reviewSummary={reviewSummary} />
         <SiteConfigProvider config={siteConfig}>
         <AppProvider>

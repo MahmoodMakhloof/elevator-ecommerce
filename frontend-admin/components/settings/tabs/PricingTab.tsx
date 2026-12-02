@@ -40,8 +40,6 @@ interface PricingSettings {
   commissionMaxCap: number;
   minimumMarginRate?: number;
   minimumMarginRatePercent?: number;
-  projectCommissionRate?: number;
-  projectCommissionRatePercent?: number;
   cabinCommissionRatePercent?: number;
   creditLimitDefault?: number;
   cabinDepositPercent?: number;
@@ -135,7 +133,6 @@ export function PricingTab() {
   const [savingTimeout, setSavingTimeout] = useState(false);
 
   // Marketplace & credit policy settings
-  const [projectCommissionRate, setProjectCommissionRate] = useState("");
   const [cabinCommissionRate, setCabinCommissionRate] = useState("");
   const [creditLimitDefault, setCreditLimitDefault] = useState("");
   const [cabinDepositPercent, setCabinDepositPercent] = useState("");
@@ -176,9 +173,6 @@ export function PricingTab() {
       setCommissionRate((pricing.commissionRatePercent || 3).toString());
       setCommissionMaxCap((pricing.commissionMaxCap || 1000).toString());
       setMinimumMarginRate((pricing.minimumMarginRatePercent || 1).toString());
-      setProjectCommissionRate(
-        (pricing.projectCommissionRatePercent ?? 3).toString()
-      );
       setCabinCommissionRate(
         (pricing.cabinCommissionRatePercent ?? 4).toString()
       );
@@ -323,22 +317,12 @@ export function PricingTab() {
     try {
       setSavingPolicies(true);
 
-      const projectRateValue = parseFloat(projectCommissionRate);
       const cabinRateValue = parseFloat(cabinCommissionRate);
       const creditLimitValue = parseFloat(creditLimitDefault);
       const depositValue = parseFloat(cabinDepositPercent);
       const returnWindowValue = parseInt(returnWindowDays, 10);
       const staleDaysValue = parseInt(listingStaleDays, 10);
       const minScoreValue = parseFloat(reliabilityMinScore);
-
-      if (
-        isNaN(projectRateValue) ||
-        projectRateValue < 0 ||
-        projectRateValue > 100
-      ) {
-        toast.error("يجب أن تكون نسبة عمولة المشاريع بين 0 و100");
-        return;
-      }
 
       if (isNaN(cabinRateValue) || cabinRateValue < 0 || cabinRateValue > 100) {
         toast.error("يجب أن تكون نسبة عمولة الكبائن بين 0 و100");
@@ -375,7 +359,6 @@ export function PricingTab() {
       }
 
       await apiClient.updateAdminPricingSettings({
-        projectCommissionRate: projectRateValue / 100, // Convert percentage to fraction
         cabinCommissionRate: cabinRateValue, // Percent points as-is
         creditLimitDefault: creditLimitValue,
         cabinDepositPercent: depositValue / 100, // Convert percentage to fraction
@@ -874,30 +857,11 @@ export function PricingTab() {
             سياسات السوق والائتمان
           </CardTitle>
           <CardDescription>
-            ضبط عمولات المشاريع والكبائن وائتمان التجار والعربون وحدود الثقة
+            ضبط عمولة الكبائن وائتمان التجار والعربون وحدود الثقة
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            <div className="space-y-2">
-              <Label htmlFor="projectCommissionRate">
-                نسبة عمولة المشاريع (%)
-              </Label>
-              <Input
-                id="projectCommissionRate"
-                type="number"
-                step="0.01"
-                min="0"
-                max="100"
-                value={projectCommissionRate}
-                onChange={(e) => setProjectCommissionRate(e.target.value)}
-                placeholder="3.0"
-              />
-              <p className="text-xs text-muted-foreground">
-                نسبة العمولة المطبقة على طلبات مشاريع المصاعد
-              </p>
-            </div>
-
             <div className="space-y-2">
               <Label htmlFor="cabinCommissionRate">
                 نسبة عمولة الكبائن (%)

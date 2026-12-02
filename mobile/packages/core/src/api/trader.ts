@@ -16,6 +16,7 @@
  * Exported from @montra/core as the `traderApi` namespace.
  */
 
+import type { DeliveryZone } from './geo';
 import { http } from './http';
 import type { IsoDate, Money, Paged } from './types';
 
@@ -439,159 +440,6 @@ export function reportDeliveryFailure(id: string, reason: DeliveryFailureReason,
   return http.post(`/sub-orders/${encodeURIComponent(id)}/delivery-failed`, { reason, ...(notes ? { notes } : {}) });
 }
 
-// --------------------------------------------------------- projects (RFQ)
-// Suppliers do not quote projects: the platform builds offers from live
-// listings (POST /projects/:id/generate-offers is ADMIN-only) and the
-// customer's acceptance creates a project order for each awarded supplier.
-
-export type ProjectStatus = 'DRAFT' | 'PENDING_QUOTES' | 'QUOTED' | 'ORDERED' | 'CANCELLED';
-export type ProjectOrderStatus = 'PENDING' | 'CONFIRMED' | 'PROCESSING' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
-export type ProjectFailureReason = 'CUSTOMER_UNREACHABLE' | 'CUSTOMER_REFUSED' | 'WRONG_ADDRESS' | 'DAMAGED_ITEMS' | 'OTHER';
-export const PROJECT_FAILURE_REASONS: ProjectFailureReason[] = [
-  'CUSTOMER_UNREACHABLE',
-  'CUSTOMER_REFUSED',
-  'WRONG_ADDRESS',
-  'DAMAGED_ITEMS',
-  'OTHER',
-];
-
-export interface ProjectCatalogItem {
-  id: string;
-  name?: string | null;
-  nameAr?: string | null;
-  code?: string | null;
-  category?: { id?: string; name?: string | null; nameAr?: string | null } | null;
-}
-
-export interface ProjectOrderLine {
-  id: string;
-  itemId?: string | null;
-  quantity: number;
-  /** My unit price; older backends send unitPrice. */
-  supplierPrice?: Money | null;
-  supplierSubtotal?: Money | null;
-  unitPrice?: Money | null;
-  totalPrice?: Money | null;
-  item?: ProjectCatalogItem | null;
-}
-
-export interface ProjectSpecification {
-  id: string;
-  elevatorIndex: number;
-  capacityKg?: number | null;
-  speedMps?: number | null;
-  stops?: number | null;
-  doorType?: string | null;
-  machineType?: string | null;
-  controlType?: string | null;
-  cabinType?: string | null;
-  notes?: string | null;
-}
-
-export interface TraderProjectOrderSummary {
-  id: string;
-  orderNumber: string;
-  /** Total of my own lines at my prices. */
-  total: Money;
-  currency?: string | null;
-  status: ProjectOrderStatus | string;
-  shippedAt?: IsoDate | null;
-  deliveredAt?: IsoDate | null;
-  cancellationReason?: string | null;
-  itemsCount: number;
-  items: ProjectOrderLine[];
-  createdAt?: IsoDate | null;
-}
-
-export interface TraderProject {
-  id: string;
-  name: string;
-  description?: string | null;
-  status: ProjectStatus | string;
-  buildingsCount?: number | null;
-  floorsPerBuilding?: number | null;
-  elevatorsCount?: number | null;
-  city?: string | null;
-  specifications?: ProjectSpecification[];
-  /** My awarded order in this project (null before award / after cancel). */
-  order: TraderProjectOrderSummary | null;
-  createdAt: IsoDate;
-}
-
-export interface TraderProjectsPage {
-  data: TraderProject[];
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
-}
-
-export interface ProjectOrderDetail {
-  id: string;
-  orderNumber: string;
-  projectId: string;
-  status: ProjectOrderStatus | string;
-  paymentStatus?: string | null;
-  paymentMethod?: string | null;
-  currency?: string | null;
-  notes?: string | null;
-  shippingAddress?: SupplierAddress | string | null;
-  shippedAt?: IsoDate | null;
-  deliveredAt?: IsoDate | null;
-  deliveryFailedAt?: IsoDate | null;
-  deliveryFailureReason?: DeliveryFailureDetails | string | null;
-  cancellationReason?: string | null;
-  createdAt: IsoDate;
-  supplierTotal?: Money | null;
-  supplierView?: { amountOwedToSupplier?: Money | null; amountToCollectFromCustomer?: Money | null } | null;
-  items: ProjectOrderLine[];
-  user?: { name?: string | null; phone?: string | null } | null;
-  project?: { id: string; name: string; description?: string | null } | null;
-}
-
-/** Projects where I have a project order. `status` filters the PROJECT status. */
-export async function myProjects(q: { status?: ProjectStatus; page?: number; limit?: number } = {}): Promise<TraderProjectsPage> {
-  const body = await http.get<Partial<TraderProjectsPage> & { projects?: TraderProject[] }>('/traders/projects/my-projects', {
-    status: q.status,
-    page: q.page,
-    limit: q.limit,
-  });
-  // Older backends answered { projects } instead of { data }.
-  const data = body.data ?? body.projects ?? [];
-  return {
-    data,
-    total: body.total ?? data.length,
-    page: body.page ?? q.page ?? 1,
-    limit: body.limit ?? q.limit ?? 20,
-    totalPages: body.totalPages ?? 1,
-  };
-}
-
-export function myProject(id: string): Promise<TraderProject> {
-  return http.get(`/traders/projects/my-projects/${encodeURIComponent(id)}`);
-}
-
-export function getProjectOrder(id: string): Promise<ProjectOrderDetail> {
-  return http.get(`/trader/project-orders/${encodeURIComponent(id)}`);
-}
-
-/** PENDING → CONFIRMED → SHIPPED → DELIVERED; CANCELLED from any non-terminal status. */
-export function updateProjectOrderStatus(
-  id: string,
-  status: 'CONFIRMED' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED',
-  cancellationReason?: string,
-): Promise<{ message: string }> {
-  return http.patch(`/trader/project-orders/${encodeURIComponent(id)}/status`, {
-    status,
-    ...(status === 'CANCELLED' && cancellationReason ? { cancellationReason } : {}),
-  });
-}
-
-/** SHIPPED only; cancels the order. `notes` required when reason is OTHER. */
-export function reportProjectOrderDeliveryFailure(id: string, reason: ProjectFailureReason, notes?: string): Promise<unknown> {
-  return http.post(`/trader/project-orders/${encodeURIComponent(id)}/delivery-failure`, { reason, ...(notes ? { notes } : {}) });
-}
-
 // ---------------------------------------------------------------- returns
 
 export type ReturnStatus = 'REQUESTED' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED' | 'PROCESSING' | 'COMPLETED' | 'CANCELLED';
@@ -730,15 +578,6 @@ export function subOrderDeliveryNoteHtml(subOrderId: string): Promise<{ html: st
   return http.get(`/sub-orders/${encodeURIComponent(subOrderId)}/delivery-note/html`);
 }
 
-export function projectOrderInvoiceHtml(projectOrderId: string): Promise<{ html: string }> {
-  return http.get(`/trader/project-orders/${encodeURIComponent(projectOrderId)}/invoice-html`);
-}
-
-/** 400 while the project order is not in a status that has a delivery note. */
-export function projectOrderDeliveryNoteHtml(projectOrderId: string): Promise<{ html: string }> {
-  return http.get(`/trader/project-orders/${encodeURIComponent(projectOrderId)}/delivery-note-html`);
-}
-
 export function similarItems(q: string): Promise<CatalogItem[]> {
   return http.get('/item-requests/similar', { q });
 }
@@ -801,8 +640,17 @@ export interface TraderCoverage {
   section: CoverageSection;
 }
 
-export function allSections(signal?: AbortSignal): Promise<CoverageSection[]> {
-  return http.get('/sections', { isActive: 'true' }, { signal });
+/** Every active governorate, from the geo API (one delivery zone per region; docs/GEOGRAPHY.md). */
+export async function allSections(signal?: AbortSignal): Promise<CoverageSection[]> {
+  const zones = await http.get<DeliveryZone[]>('/geo/delivery-zones', undefined, { signal });
+  return zones.map((z) => ({
+    id: z.id,
+    name: z.name,
+    nameAr: z.nameAr ?? null,
+    isActive: z.isActive,
+    ordersEnabled: z.ordersEnabled,
+    country: z.countryCode ? { code: z.countryCode } : null,
+  }));
 }
 
 export function myCoverage(signal?: AbortSignal): Promise<TraderCoverage[]> {

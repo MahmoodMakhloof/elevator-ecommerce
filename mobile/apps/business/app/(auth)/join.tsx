@@ -30,6 +30,7 @@ import {
   useApi,
   useCountries,
   useI18n,
+  useRegions,
   useTheme,
   type OtpChannel,
 } from '@montra/core';
@@ -56,6 +57,9 @@ export default function JoinScreen() {
   const [contactName, setContactName] = useState('');
   const [countryCode, setCountryCode] = useState('EG');
   const [governorate, setGovernorate] = useState('');
+  // Regions come from the geo API (docs/GEOGRAPHY.md); free text only when a country has none.
+  const [regionId, setRegionId] = useState<string | null>(null);
+  const regions = useRegions(countryCode);
   const [city, setCity] = useState('');
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
 
@@ -142,6 +146,7 @@ export default function JoinScreen() {
         phoneProof: phoneProof ?? undefined,
         countryCode,
         governorate: governorate.trim(),
+        regionId: regionId ?? undefined,
         city: city.trim() || undefined,
         categoryIds: categoryIds.length ? categoryIds : undefined,
       });
@@ -230,13 +235,34 @@ export default function JoinScreen() {
           value={countryCode}
           onChange={(c) => {
             setCountryCode(c);
+            setRegionId(null);
+            setGovernorate('');
             setVerifiedPhone(null);
             setCodeSent(false);
           }}
           label={t('shared.join.country')}
           disabled={!!verifiedPhone}
         />
-        <Input label={t('shared.join.region')} value={governorate} onChangeText={setGovernorate} maxLength={60} />
+        {(regions.data ?? []).length > 0 ? (
+          <View style={styles.regions}>
+            <Text variant="label">{t('shared.join.region')}</Text>
+            <View style={styles.chips}>
+              {(regions.data ?? []).map((r) => (
+                <Chip
+                  key={r.id}
+                  label={(locale === 'ar' ? r.nameAr : r.nameEn) || r.nameAr}
+                  selected={regionId === r.id}
+                  onPress={() => {
+                    setRegionId(r.id);
+                    setGovernorate(r.nameAr);
+                  }}
+                />
+              ))}
+            </View>
+          </View>
+        ) : (
+          <Input label={t('shared.join.region')} value={governorate} onChangeText={setGovernorate} maxLength={60} />
+        )}
         <Input label={t('shared.join.city')} value={city} onChangeText={setCity} maxLength={80} />
       </Card>
 
@@ -332,6 +358,7 @@ const styles = StyleSheet.create({
   badge: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
   card: { gap: 10 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  regions: { gap: 6 },
   verified: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   ltr: { writingDirection: 'ltr' },
 });

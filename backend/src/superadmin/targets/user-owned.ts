@@ -13,8 +13,6 @@ export interface UserOwned {
   name: string;
   orders: OrderSubtree;
   projectIds: string[];
-  projectOrderIds: string[];
-  supplierOfferIds: string[];
   cabinDesignIds: string[];
   cabinOrderIds: string[];
   walletId: string | null;
@@ -55,18 +53,6 @@ export async function collectUserOwned(tx: PurgeTx, userId: string): Promise<Use
   const projectIds = ids(
     await tx.project.findMany({ where: { installerId: userId }, select: { id: true } }),
   );
-  const projectOrderIds = ids(
-    await tx.projectOrder.findMany({
-      where: { OR: [{ userId }, { projectId: { in: projectIds } }] },
-      select: { id: true },
-    }),
-  );
-  const supplierOfferIds = ids(
-    await tx.supplierOffer.findMany({
-      where: { projectId: { in: projectIds } },
-      select: { id: true },
-    }),
-  );
 
   const cabinDesignIds = ids(
     await tx.cabinDesign.findMany({ where: { userId }, select: { id: true } }),
@@ -86,8 +72,6 @@ export async function collectUserOwned(tx: PurgeTx, userId: string): Promise<Use
     name: user.name,
     orders,
     projectIds,
-    projectOrderIds,
-    supplierOfferIds,
     cabinDesignIds,
     cabinOrderIds,
     walletId: wallet?.id ?? null,
@@ -112,7 +96,6 @@ export async function collectUserOwned(tx: PurgeTx, userId: string): Promise<Use
             { orderId: { in: orderIds } },
             { subOrderId: { in: orders.subOrderIds } },
             { cabinOrderId: { in: cabinOrderIds } },
-            { projectOrderId: { in: projectOrderIds } },
           ],
         },
         select: { id: true },
@@ -129,7 +112,6 @@ export async function snapshotUserOwned(
     user: await tx.user.findUnique({ where: { id: o.userId } }),
     ...(await snapshotOrderSubtree(tx, o.orders)),
     projects: await tx.project.findMany({ where: { id: { in: o.projectIds } } }),
-    projectOrders: await tx.projectOrder.findMany({ where: { id: { in: o.projectOrderIds } } }),
     cabinDesigns: await tx.cabinDesign.findMany({ where: { id: { in: o.cabinDesignIds } } }),
     cabinOrders: await tx.cabinOrder.findMany({ where: { id: { in: o.cabinOrderIds } } }),
     wallet: o.walletId
@@ -202,41 +184,6 @@ export async function purgeUserOwned(tx: PurgeTx, o: UserOwned): Promise<PurgeCo
     (await tx.cabinDesign.deleteMany({ where: { id: { in: o.cabinDesignIds } } })).count,
   );
 
-  // Project orders before projects (ProjectOrder.projectId restricts).
-  add(
-    'deliveryNotes',
-    (await tx.deliveryNote.deleteMany({ where: { projectOrderId: { in: o.projectOrderIds } } }))
-      .count,
-  );
-  add(
-    'commissionRecords',
-    (await tx.commissionRecord.deleteMany({ where: { projectOrderId: { in: o.projectOrderIds } } }))
-      .count,
-  );
-  add(
-    'projectOrderItems',
-    (await tx.projectOrderItem.deleteMany({ where: { projectOrderId: { in: o.projectOrderIds } } }))
-      .count,
-  );
-  add(
-    'projectOrders',
-    (await tx.projectOrder.deleteMany({ where: { id: { in: o.projectOrderIds } } })).count,
-  );
-  // A published Montra quotation points at the offer it was built from
-  // (no cascade), so it has to go before the offer does.
-  add(
-    'projectQuotes',
-    (await tx.projectQuote.deleteMany({ where: { offerId: { in: o.supplierOfferIds } } })).count,
-  );
-  add(
-    'supplierOfferItems',
-    (await tx.supplierOfferItem.deleteMany({ where: { offerId: { in: o.supplierOfferIds } } }))
-      .count,
-  );
-  add(
-    'supplierOffers',
-    (await tx.supplierOffer.deleteMany({ where: { id: { in: o.supplierOfferIds } } })).count,
-  );
   add(
     'billOfMaterialItems',
     (await tx.billOfMaterialItem.deleteMany({ where: { projectId: { in: o.projectIds } } })).count,
@@ -309,16 +256,6 @@ export async function purgeUserOwned(tx: PurgeTx, o: UserOwned): Promise<PurgeCo
       where: { OR: [{ paidConfirmedById: o.userId }, { depositConfirmedById: o.userId }] },
       data: { paidConfirmedById: null, depositConfirmedById: null },
     })).count,
-  );
-  // Quote requests are the platform's own order records (with their own
-  // contact snapshot): unlinked from the customer or the pricing admin, kept.
-  add(
-    'quoteRequestsUnlinked',
-    (await tx.quoteRequest.updateMany({ where: { userId: o.userId }, data: { userId: null } })).count,
-  );
-  add(
-    'quoteRequestPricerCleared',
-    (await tx.quoteRequest.updateMany({ where: { quotedById: o.userId }, data: { quotedById: null } })).count,
   );
 
   // Cascades handle addresses, favorites, support tickets, notifications and

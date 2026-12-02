@@ -85,26 +85,16 @@ describe('renderNotificationText', () => {
     });
   });
 
-  it('the project order body shows the raw code in Arabic and a label in English', () => {
-    const spec = notificationI18n('projectOrder.title', 'projectOrder.body', {
-      title: msg('projectOrder.status.SHIPPED'),
-      orderNumber: 'PO-1',
-      statusCode: 'SHIPPED',
-      status: labelParam('orderStatus', 'SHIPPED'),
-      reasonSuffix: '',
-    }).i18n;
-    expect(renderI18n(spec, 'ar')).toEqual({ title: 'تم شحن طلب المشروع', body: 'تم تحديث حالة طلب المشروع PO-1 إلى SHIPPED' });
-    expect(renderI18n(spec, 'en')).toEqual({ title: 'Project order shipped', body: 'Project order PO-1 is now Shipped' });
+  it('a stored key that left the catalog (archived project orders) renders null — the stored sentence is shown', () => {
+    expect(renderI18n({ title: 'projectOrder.title', body: 'projectOrder.body', params: {} }, 'ar')).toBeNull();
   });
 
   it('every notification key has an English translation with the same placeholders', () => {
-    const prefixes = ['currency.', 'orderStatus.', 'supportStatus.', 'order.', 'subOrder.', 'support.', 'wallet.', 'cabin.', 'projectOrder.', 'projectQuote.'];
+    const prefixes = ['currency.', 'orderStatus.', 'supportStatus.', 'order.', 'subOrder.', 'support.', 'wallet.', 'cabin.'];
     const names = (s: string) => Array.from(s.matchAll(/\{(\w+)\}/g), (m) => m[1]).sort();
     for (const key of Object.keys(ar) as (keyof typeof ar)[]) {
       if (!prefixes.some((p) => key.startsWith(p))) continue;
       expect(typeof en[key]).toBe('string');
-      // projectOrder.body intentionally differs (raw code vs label).
-      if (key === 'projectOrder.body') continue;
       expect([key, names(en[key]!)]).toEqual([key, names(ar[key])]);
     }
   });

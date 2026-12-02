@@ -5,7 +5,7 @@
  * Pure: no I/O, safe to unit test. The screen values are the contract with the
  * mobile apps' `notificationRoutes.ts` resolvers:
  *
- *   customer app  — store-order, store-return, wallet, project, quote-request,
+ *   customer app  — store-order, store-return, wallet, project,
  *                   service-request, cabin-order, cabin-designs, maintenance, verification,
  *                   request, support-ticket, tender (owner), tender-bid (bidder: business app),
  *                   service-job, rate-provider, provider-profile, service-contract (services, customer side),
@@ -13,7 +13,7 @@
  *                   is a customer account, so the business app receives these too)
  *   both apps     — used-listing, used-wanted, used-contacts (used market, used-market/: any
  *                   account buys and sells, so both apps resolve these)
- *   business app  — trader-order, trader-return, trader-project-order,
+ *   business app  — trader-order, trader-return,
  *                   cabin-offer, cabin-order, support-ticket, trader-request, market-plan
  *
  * `id` is always the id the app route needs. A few screens also carry the
@@ -125,24 +125,15 @@ function customerRoute(n: RoutableNotification): PushRoute | null {
   const returnId = str(m.returnId);
   if (returnId) return { screen: 'store-return', id: returnId, extra: { returnId } };
 
-  const quoteRequestId = str(m.quoteRequestId);
-  if (quoteRequestId) return { screen: 'quote-request', id: quoteRequestId };
-
   const serviceRequestId = str(m.serviceRequestId) ?? idFromLink(n.link, ['/service-requests/']);
   if (serviceRequestId) return { screen: 'service-request', id: serviceRequestId };
 
   const maintenanceId = str(m.maintenanceSubscriptionId);
   if (maintenanceId) return { screen: 'maintenance', id: maintenanceId };
 
+  // Projects (free BOM tool). Notices of the archived awarding flow
+  // (docs/ARCHIVE.md) also carry a projectId and open the project.
   const projectId = str(m.projectId);
-  // Montra-managed awarding is retired (projects/managed-awarding.ts): the
-  // offers/quotation screen is gone, so an old project-quote notification
-  // opens the project (BOM tool + history). quoteId stays as context. The
-  // apps still map a legacy 'project-quote' screen to the project too.
-  const quoteId = str(m.quoteId);
-  if (projectId && quoteId) {
-    return { screen: 'project', id: projectId, extra: { projectId, quoteId } };
-  }
   if (projectId) return { screen: 'project', id: projectId };
 
   const partRequestId = str(m.partRequestId);
@@ -182,16 +173,8 @@ function traderRoute(n: RoutableNotification): PushRoute | null {
   const returnId = str(m.returnId);
   if (returnId) return { screen: 'trader-return', id: returnId };
 
-  const projectOrderId = str(m.projectOrderId);
-  if (projectOrderId) {
-    // The app's project screen (/trader/projects/[id]) is keyed by project id.
-    const projectId = str(m.projectId);
-    return {
-      screen: 'trader-project-order',
-      id: projectId ?? projectOrderId,
-      extra: { projectOrderId, ...(projectId ? { projectId } : {}) },
-    };
-  }
+  // Archived project orders (docs/ARCHIVE.md): nothing to open any more.
+  if (str(m.projectOrderId)) return null;
 
   const subOrderId = str(m.subOrderId) ?? idFromLink(n.link, ['/dashboard/sub-orders/']);
   if (subOrderId) return { screen: 'trader-order', id: subOrderId };

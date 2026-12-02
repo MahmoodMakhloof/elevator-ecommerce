@@ -30,6 +30,7 @@ import {
   hashOtp,
   otpMatches,
 } from './phone-otp.util';
+import { track } from '../analytics/track';
 
 /** Approved authentication template (copy-code button). */
 export { OTP_TEMPLATE } from './otp/otp-channel';
@@ -235,6 +236,7 @@ export class PhoneAuthService {
           include: { traderProfile: true, serviceProviderProfile: { select: { id: true } } },
         });
         created = true;
+        track('auth.signed_up', { userId: user.id, props: { role: 'CUSTOMER', method: 'PHONE' } });
       } catch (err: any) {
         if (err?.code !== 'P2002') throw err;
         // Created by a concurrent verify of the same phone.

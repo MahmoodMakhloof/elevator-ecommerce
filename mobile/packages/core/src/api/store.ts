@@ -15,14 +15,14 @@
  *   backend/src/returns       — /returns
  *   backend/src/wallet        — /wallet, /wallet/transactions, /wallet/topups
  *   backend/src/loyalty       — /client/loyalty/me
- *   backend/src/quote-requests— /quote-requests (cart with unpriced lines)
+ *   backend/src/quote-requests— /quote-requests/to-market (cart with unpriced lines)
  *   backend/src/upload        — /upload/receipt (private receipt images)
  *
  * Notes that shape the client:
  * - There is NO server cart: the web keeps it in localStorage, the app keeps
  *   it on the device and asks /client/items/availability for live stock+price.
  * - Supplier listings are never exposed to customers: an item has one
- *   `finalPrice` (0 = unpriced → quote request) and aggregated stock.
+ *   `finalPrice` (0 = unpriced → open market) and aggregated stock.
  * - New orders are BANK_TRANSFER only (cash on delivery closed), either the
  *   FULL total or a DEPOSIT when the admin enabled it. Wallet is not a
  *   checkout payment method; it receives refunds/cashback and bank top-ups.
@@ -30,6 +30,7 @@
  *   default "EGP"); screens format with the currency the API returns.
  */
 
+import type { DeliveryZone } from './geo';
 import { http, upload, type UploadFile } from './http';
 import type { IsoDate, Money } from './types';
 
@@ -96,7 +97,7 @@ export interface StoreItem {
   brandRef?: BrandRef | null;
   specifications?: Record<string, unknown> | null;
   images?: string[];
-  /** Customer unit price; 0 means "no price yet" (send as a quote request). */
+  /** Customer unit price; 0 means "no price yet" (ask traders on the open market). */
   finalPrice: number;
   /**
    * Verified pro discount (backend pricing-engine/pro-discount.ts): set for a
@@ -246,12 +247,24 @@ export interface ShippingSection {
   name: string;
   nameAr?: string | null;
   countryId: string;
+  /** Geo region of this zone (docs/GEOGRAPHY.md). */
+  regionId?: string | null;
   isActive: boolean;
   ordersEnabled: boolean;
 }
 
-export function shippingSections(signal?: AbortSignal): Promise<ShippingSection[]> {
-  return http.get<ShippingSection[]>('/sections', { ordersEnabled: 'true', isActive: 'true' }, { signal, auth: false });
+/** Governorates the store ships to, from the geo API (docs/GEOGRAPHY.md); `id` is the zone the order sends. */
+export async function shippingSections(signal?: AbortSignal): Promise<ShippingSection[]> {
+  const zones = await http.get<DeliveryZone[]>('/geo/delivery-zones', { country: 'EG', ordersEnabled: 'true' }, { signal, auth: false });
+  return zones.map((z) => ({
+    id: z.id,
+    regionId: z.regionId,
+    name: z.name,
+    nameAr: z.nameAr ?? null,
+    countryId: z.countryId,
+    isActive: z.isActive,
+    ordersEnabled: z.ordersEnabled,
+  }));
 }
 
 export interface SavedAddress {
@@ -260,6 +273,8 @@ export interface SavedAddress {
   street: string;
   city: string;
   governorate: string;
+  /** Geo region of the governorate (docs/GEOGRAPHY.md). */
+  regionId?: string | null;
   zipCode?: string | null;
   phone?: string | null;
   country?: string;
@@ -271,6 +286,8 @@ export interface SaveAddressInput {
   street: string;
   city: string;
   governorate: string;
+  /** Geo region (ShippingSection.regionId); the backend also derives it from the governorate text. */
+  regionId?: string;
   zipCode?: string;
   phone?: string;
   isDefault?: boolean;
@@ -694,26 +711,7 @@ export function loyalty(signal?: AbortSignal): Promise<LoyaltyProfile> {
   return http.get<LoyaltyProfile>('/client/loyalty/me', undefined, { signal });
 }
 
-// ─────────────────────────────────────────────────────────── quote request
-
-export type QuotePaymentPreference = 'BANK_TRANSFER' | 'INSTAPAY' | 'DEPOSIT';
-
-/**
- * A cart with an unpriced line goes to the Montra team as a quote request
- * (POST /quote-requests, guests allowed). Phone must be an Egyptian mobile.
- */
-export interface CartQuoteInput {
-  items: Array<{ itemId: string; quantity: number }>;
-  contactName: string;
-  phone: string;
-  email?: string;
-  governorate: string;
-  city?: string;
-  address: string;
-  notes?: string;
-  paymentPreference: QuotePaymentPreference;
-}
-
+// ─────────────────────────────────────────────────── unpriced lines → open market
 
 /** Unpriced cart lines → one open-market multi-line request (sign-in required). */
 export function cartToMarket(input: {

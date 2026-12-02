@@ -106,7 +106,6 @@ export default function TraderOrdersScreen() {
   const header = (
     <View style={{ gap: theme.spacing.md, paddingBottom: theme.spacing.sm }}>
       <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
-        <Shortcut icon="business-outline" label={t('trader.orders.shortcuts.projects')} onPress={() => router.push('/trader/projects')} />
         <Shortcut
           icon="return-down-back-outline"
           label={t('trader.orders.shortcuts.returns')}

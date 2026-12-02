@@ -18,7 +18,6 @@ describe('DeliveryNotesService', () => {
     prisma = createMockPrisma([
       'deliveryNote',
       'subOrder',
-      'projectOrder',
       'commissionRecord',
       'commissionLedgerEntry',
       'traderProfile',
@@ -277,21 +276,19 @@ describe('DeliveryNotesService', () => {
       ).rejects.toThrow(/Cannot confirm delivery.*CANCELLED/i);
     });
 
-    it('throws when the ProjectOrder is CANCELLED inside the transaction', async () => {
+    it('refuses to confirm a note of an archived project order (no sub-order)', async () => {
       prisma.deliveryNote.findUnique.mockResolvedValue({
         id: 'dn-1',
         status: 'PENDING',
+        subOrderId: null,
         projectOrderId: 'po-1',
         deliveredBy: 'trader-1',
-        projectOrder: { userId: 'customer-1', status: 'PENDING', traderId: 'trader-1' },
       });
       prisma.traderProfile.findUnique.mockResolvedValue({ id: 'trader-1' });
-      prisma.projectOrder.updateMany = jest.fn().mockResolvedValue({ count: 0 });
-      prisma.projectOrder.findUnique.mockResolvedValueOnce({ status: 'CANCELLED' });
 
       await expect(
         service.confirmDelivery('dn-1', 'VENDOR_CLICK' as any, { id: 'user-trader-1', role: 'TRADER' }),
-      ).rejects.toThrow(/Cannot confirm delivery.*CANCELLED/i);
+      ).rejects.toThrow(/archived project order/i);
     });
 
     it('remains idempotent for an authorized customer on an already CONFIRMED note', async () => {
@@ -433,7 +430,6 @@ describe('DeliveryNotesService', () => {
           },
           trader: { id: 'trader-1', companyName: 'Acme' },
         },
-        projectOrder: null,
       };
 
       const view = service.toTraderDeliveryNoteView(note);

@@ -160,6 +160,151 @@ describe('GeoService', () => {
     });
   });
 
+  describe('commercial config', () => {
+    it('exposes phone rule, payment methods and locale with code defaults', async () => {
+      const eg = (await geo.country('EG'))!;
+      expect(eg).toMatchObject({ mobilePattern: '^1[0125]\\d{8}$', phoneMinLength: 10, phoneMaxLength: 10, paymentMethods: ['BANK_TRANSFER'], defaultLocale: 'ar' });
+      expect((await geo.country('SA'))!.paymentMethods).toEqual([]);
+      await expect(geo.commerce('eg')).resolves.toEqual({
+        code: 'EG', currency: 'EGP', currencyDecimals: 2, vatRate: 14, paymentMethods: ['BANK_TRANSFER'], storeEnabled: false, defaultLocale: 'ar',
+      });
+      await expect(geo.commerce('ZZ')).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('writes validated commerce fields and refuses bad ones before any write', async () => {
+      prisma.country.update.mockResolvedValue({});
+      await geo.adminUpdateCountry('SA', { paymentMethods: ['BANK_TRANSFER'], defaultLocale: 'en', currency: 'sar', phoneMinLength: 9, phoneMaxLength: 9, mobilePattern: '^5\\d{8}$' });
+      expect(prisma.country.update).toHaveBeenCalledWith({
+        where: { code: 'SA' },
+        data: { currency: 'SAR', mobilePattern: '^5\\d{8}$', phoneMinLength: 9, phoneMaxLength: 9, paymentMethods: ['BANK_TRANSFER'], defaultLocale: 'en' },
+      });
+      await expect(geo.adminUpdateCountry('SA', { mobilePattern: '5\\d' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(geo.adminUpdateCountry('SA', { paymentMethods: ['CARD'] })).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.country.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('validates a phone against the country rule', async () => {
+      await expect(geo.validatePhone('EG', '01012345678')).resolves.toMatchObject({ e164: '+201012345678', countryCode: 'EG' });
+      await expect(geo.validatePhone('EG', '0101234567')).rejects.toBeInstanceOf(BadRequestException);
+      // A valid Saudi number is not an Egyptian one.
+      await expect(geo.validatePhone('EG', '+966512345678')).rejects.toBeInstanceOf(BadRequestException);
+      await expect(geo.validatePhone('ZZ', '01012345678')).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('falls back to Egypt for the VAT of an unknown country', async () => {
+      await expect(geo.vatRate('ZZ')).resolves.toBe(14);
+      await expect(geo.vatRate(null)).resolves.toBe(14);
+    });
+  });
+
+  describe('regions as the single geography', () => {
+    let p: ReturnType<typeof createMockPrisma>;
+    let g: GeoService;
+    beforeEach(() => {
+      p = createMockPrisma(['country', 'region', 'section', 'sectionCountry', 'address', 'traderProfile']);
+      p.country.findMany.mockResolvedValue([row({ storeEnabled: true }), row({ code: 'SA', nameEn: 'Saudi Arabia', storeEnabled: false })]);
+      g = new GeoService(p as any);
+    });
+
+    it('lists checkout regions (store ships there) with their delivery zone', async () => {
+      p.region.findMany.mockResolvedValue([{ id: 'r1', nameAr: 'القاهرة', nameEn: 'Cairo', translations: null, ordersEnabled: true, section: { id: 's1' } }]);
+      await expect(g.regions('EG', { ordersEnabled: true })).resolves.toEqual([
+        { id: 'r1', nameAr: 'القاهرة', nameEn: 'Cairo', translations: null, ordersEnabled: true, sectionId: 's1' },
+      ]);
+      expect(p.region.findMany.mock.calls[0][0].where).toEqual({
+        countryCode: 'EG',
+        isActive: true,
+        ordersEnabled: true,
+        section: { is: { isActive: true, ordersEnabled: true } },
+      });
+    });
+
+    it('serves delivery zones in the legacy /sections shape, named after their region', async () => {
+      p.section.findMany.mockResolvedValue([
+        { id: 's2', regionId: null, name: 'Old', nameAr: null, countryId: 'c1', latitude: 1, longitude: 2, isActive: true, ordersEnabled: true, country: { code: 'EG' }, region: null },
+        { id: 's1', regionId: 'r1', name: 'Fayoum', nameAr: 'الفيوم', countryId: 'c1', latitude: 3, longitude: 4, isActive: true, ordersEnabled: true, country: { code: 'EG' },
+          region: { id: 'r1', nameAr: 'الفيوم', nameEn: 'Faiyum', isActive: true, ordersEnabled: true, sortOrder: 0 } },
+        { id: 's3', regionId: 'r3', name: 'Closed', nameAr: null, countryId: 'c1', latitude: 3, longitude: 4, isActive: true, ordersEnabled: true, country: { code: 'EG' },
+          region: { id: 'r3', nameAr: 'x', nameEn: 'Closed', isActive: true, ordersEnabled: false, sortOrder: 1 } },
+      ]);
+      const zones = await g.deliveryZones({ countryCode: 'eg', ordersEnabled: true });
+      expect(zones.map((z) => z.id)).toEqual(['s1', 's2']);
+      expect(zones[0]).toEqual({ id: 's1', regionId: 'r1', name: 'Faiyum', nameAr: 'الفيوم', countryCode: 'EG', countryId: 'c1', latitude: 3, longitude: 4, isActive: true, ordersEnabled: true });
+      expect(p.section.findMany.mock.calls[0][0].where).toEqual({ isActive: true, ordersEnabled: true, country: { code: 'EG' } });
+    });
+
+    it('mirrors a region edit into its delivery zone', async () => {
+      p.region.findUnique.mockResolvedValue({ id: 'r1' });
+      p.region.update.mockResolvedValue({ id: 'r1', countryCode: 'EG', nameAr: 'الفيوم', nameEn: 'Faiyum', isActive: true, ordersEnabled: false, latitude: 29.3, longitude: 30.8 });
+      p.section.findUnique.mockResolvedValue({ id: 's1' });
+      await g.adminUpdateRegion('r1', { ordersEnabled: false });
+      expect(p.section.update).toHaveBeenCalledWith({
+        where: { id: 's1' },
+        data: { name: 'Faiyum', nameAr: 'الفيوم', isActive: true, ordersEnabled: false, latitude: 29.3, longitude: 30.8 },
+      });
+      expect(p.section.create).not.toHaveBeenCalled();
+    });
+
+    it('creates the zone of a new store-country region that has coordinates', async () => {
+      p.region.create.mockResolvedValue({ id: 'r9', countryCode: 'EG', nameAr: 'العاصمة الإدارية', nameEn: 'New Capital', isActive: true, ordersEnabled: true, latitude: 30.0, longitude: 31.7 });
+      p.section.findUnique.mockResolvedValue(null);
+      p.sectionCountry.findUnique.mockResolvedValue({ id: 'c1' });
+      p.section.create.mockResolvedValue({ id: 's9' });
+      await g.adminAddRegion('EG', 'العاصمة الإدارية', 'New Capital', { latitude: 30.0, longitude: 31.7 });
+      expect(p.section.create).toHaveBeenCalledWith({
+        data: { name: 'New Capital', nameAr: 'العاصمة الإدارية', isActive: true, ordersEnabled: true, latitude: 30.0, longitude: 31.7, countryId: 'c1', regionId: 'r9' },
+        select: { id: true },
+      });
+    });
+
+    it('creates no zone outside a store country or without coordinates', async () => {
+      p.section.findUnique.mockResolvedValue(null);
+      p.region.create.mockResolvedValueOnce({ id: 'r8', countryCode: 'SA', nameAr: 'الرياض', nameEn: 'Riyadh', isActive: true, latitude: 24.7, longitude: 46.7 });
+      await g.adminAddRegion('SA', 'الرياض', 'Riyadh', { latitude: 24.7, longitude: 46.7 });
+      p.region.create.mockResolvedValueOnce({ id: 'r7', countryCode: 'EG', nameAr: 'س', nameEn: 'X', isActive: true, latitude: null, longitude: null });
+      await g.adminAddRegion('EG', 'س', 'X');
+      expect(p.section.create).not.toHaveBeenCalled();
+    });
+
+    it('will not delete a region a zone or addresses use', async () => {
+      p.region.findUnique.mockResolvedValueOnce({ id: 'r1', section: { id: 's1' }, _count: { partRequests: 0, addresses: 0, traders: 0 } });
+      await expect(g.adminDeleteRegion('r1')).rejects.toThrow(/deactivate/);
+      p.region.findUnique.mockResolvedValueOnce({ id: 'r2', section: null, _count: { partRequests: 0, addresses: 2, traders: 0 } });
+      await expect(g.adminDeleteRegion('r2')).rejects.toThrow(/deactivate/);
+      expect(p.region.delete).not.toHaveBeenCalled();
+    });
+
+    it('refuses to give a region a second zone', async () => {
+      p.section.findUnique.mockImplementation(async (a: any) =>
+        a.where.id ? { id: 's2', country: { code: 'EG' } } : { id: 's1' },
+      );
+      p.region.findUnique.mockResolvedValue({ id: 'r1', countryCode: 'EG' });
+      await expect(g.adminLinkSection('s2', 'r1')).rejects.toThrow(/already has a delivery zone/);
+      p.region.findUnique.mockResolvedValue({ id: 'r1', countryCode: 'SA' });
+      await expect(g.adminLinkSection('s2', 'r1')).rejects.toBeInstanceOf(BadRequestException);
+      expect(p.section.update).not.toHaveBeenCalled();
+    });
+
+    it('maps legacy governorate texts to regions (Egypt by default, the trader country for traders)', async () => {
+      p.region.findMany.mockImplementation(async (a: any) =>
+        a.where.countryCode === 'EG'
+          ? [{ id: 'r-fay', countryCode: 'EG', nameAr: 'الفيوم', nameEn: 'Faiyum' }, { id: 'r-cai', countryCode: 'EG', nameAr: 'القاهرة', nameEn: 'Cairo' }]
+          : [{ id: 'r-riy', countryCode: 'SA', nameAr: 'الرياض', nameEn: 'Riyadh' }],
+      );
+      p.address.findMany.mockResolvedValue([{ id: 'a1', governorate: 'Fayoum' }, { id: 'a2', governorate: 'Atlantis' }]);
+      p.traderProfile.findMany.mockResolvedValue([{ id: 't1', governorate: 'الرياض', countryCode: 'SA' }]);
+      const report = await g.backfillRegions();
+      expect(p.address.update).toHaveBeenCalledWith({ where: { id: 'a1' }, data: { regionId: 'r-fay' } });
+      expect(p.address.update).toHaveBeenCalledTimes(1);
+      expect(p.traderProfile.update).toHaveBeenCalledWith({ where: { id: 't1' }, data: { regionId: 'r-riy' } });
+      expect(report).toEqual([
+        { table: 'address', scanned: 2, matched: 1 },
+        { table: 'traderProfile', scanned: 1, matched: 1 },
+      ]);
+      await expect(g.resolveRegionId('EG', 'محافظة القاهرة')).resolves.toBe('r-cai');
+    });
+  });
+
   it('rounds money to the currency minor units', () => {
     expect(roundToCurrency(10.005, 3)).toBe(10.005);
     expect(roundToCurrency(10.0049, 2)).toBe(10);

@@ -47,7 +47,7 @@ export * as usedApi from './api/used';
 // Domain types, re-exported flat for convenience
 export type { User, UserRole, ProType, TraderProfile, AuthSession, OtpRequestResult, VerifyOtpInput } from './api/auth';
 export type { OtpChannel, AccountDeletionIssue, AccountDeletionPreview } from './api/auth';
-export type { Country, Region, GeoDetection } from './api/geo';
+export type { Country, Region, GeoDetection, CountryCommerce, DeliveryZone } from './api/geo';
 export type {
   PartRequestStatus,
   PartOfferStatus,
@@ -134,6 +134,21 @@ export { useCountries, useRegions, getCountries, getRegions, detectCountry } fro
 
 // Error reporting (agent QUALITY; off unless EXPO_PUBLIC_SENTRY_DSN is set)
 export { installMobileMonitoring, captureError, AppErrorBoundary, getMonitoringReporter } from './monitoring';
+
+// Usage tracking (reorg 1B; docs/ANALYTICS.md)
+export {
+  configureUsage,
+  trackUsage,
+  flushUsage,
+  setUsageOptOut,
+  isUsageOptedOut,
+  useUsageTracking,
+  usageRouteEvent,
+  usageScreenName,
+  type UsageEventName,
+  type UsageProps,
+  type UsageSurface,
+} from './analytics';
 
 // UI kit
 export * from './ui';

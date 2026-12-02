@@ -17,6 +17,8 @@ export interface PartnerApplicationInput {
   phone: string;
   email?: string;
   governorate: string;
+  /** Geo region (GET /geo/countries/EG/regions) the governorate names, when picked from the list. */
+  regionId?: string;
   city?: string;
   commercialRecord?: string;
   specialties?: string;

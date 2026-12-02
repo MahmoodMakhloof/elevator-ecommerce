@@ -33,16 +33,17 @@ import {
 import { CreateServiceJobDto, JobListQueryDto, ProviderInboxQueryDto, SubmitServiceOfferDto } from './dto/service-jobs.dto';
 import { ServiceJobsDispatcher } from './service-jobs.dispatcher';
 import { ServiceCategoriesService } from '../providers/service-categories';
+import { track } from '../analytics/track';
+import { readRegistryNumber, readRegistryNumbers } from '../settings/settings-reader';
 
-const int = (v: string | undefined, def: number) => {
-  const n = parseInt(String(v ?? ''), 10);
-  return Number.isFinite(n) && n >= 1 ? n : def;
-};
-/** Jobs a customer may post per rolling day (verified pros more). */
-const jobsPerDay = () => int(process.env.SERVICE_JOBS_PER_DAY, 5);
-const jobsPerDayPro = () => int(process.env.SERVICE_JOBS_PER_DAY_PRO, 15);
-/** New offers a provider may send per rolling day (anti-spam, on top of the monthly quota). */
-const offersPerDay = () => int(process.env.SERVICE_OFFERS_PER_DAY, 60);
+/**
+ * Daily anti-spam caps: admin settings (registry keys services.jobsPerDay,
+ * services.jobsPerDayPro, services.offersPerDay; the old SERVICE_* env vars
+ * still apply when nothing is stored). Jobs a customer may post per rolling
+ * day (verified pros more); new offers a provider may send per rolling day
+ * (on top of the monthly quota).
+ */
+const SERVICE_CAP_KEYS = ['services.jobsPerDay', 'services.jobsPerDayPro', 'services.offersPerDay'] as const;
 /** The customer hears about new offers at most this often per job. */
 export const OFFER_NOTICE_GAP_MS = 10 * 60_000;
 
@@ -85,7 +86,8 @@ export class ServiceJobsService {
   async createJob(userId: string, dto: CreateServiceJobDto, now = new Date()) {
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { locale: true, proType: true, proVerifiedAt: true } });
     const locale = user?.locale ?? 'ar';
-    const cap = user?.proType && user?.proVerifiedAt ? jobsPerDayPro() : jobsPerDay();
+    const caps = await readRegistryNumbers(this.prisma, SERVICE_CAP_KEYS);
+    const cap = user?.proType && user?.proVerifiedAt ? caps['services.jobsPerDayPro'] : caps['services.jobsPerDay'];
     const used = await this.prisma.serviceJob.count({ where: { userId, createdAt: { gte: new Date(now.getTime() - DAY_MS) } } });
     if (used >= cap) {
       throw new HttpException(
@@ -130,6 +132,7 @@ export class ServiceJobsService {
       }
     }
     if (!job) throw new ConflictException('Please try again');
+    track('services.job_posted', { userId, countryCode: country.code, props: { jobId: job.id } });
     // Remember the country as the default next time (like part requests).
     await this.prisma.user.update({ where: { id: userId }, data: { countryCode: country.code } }).catch(() => undefined);
     const providersNotified = await this.dispatcher
@@ -433,7 +436,7 @@ export class ServiceJobsService {
     const dispatch = await this.prisma.serviceJobDispatch.findUnique({ where: { jobId_providerId: { jobId, providerId: p.id } }, select: { id: true, seenAt: true } });
     const job = await this.prisma.serviceJob.findFirst({
       where: { id: jobId, hiddenAt: null },
-      select: { id: true, status: true, expiresAt: true, userId: true, country: { select: { currency: true, currencyDecimals: true } } },
+      select: { id: true, status: true, expiresAt: true, userId: true, countryCode: true, country: { select: { currency: true, currencyDecimals: true } } },
     });
     if (!job || !dispatch) throw new NotFoundException('Job not found');
     if (job.status !== 'OPEN' || job.expiresAt <= now) throw new ConflictException({ statusCode: 409, code: 'JOB_CLOSED', message: 'This job no longer accepts offers' });
@@ -456,8 +459,9 @@ export class ServiceJobsService {
       offerId = existing.id;
     } else {
       const today = await this.prisma.serviceJobOffer.count({ where: { providerId: p.id, createdAt: { gte: new Date(now.getTime() - DAY_MS) } } });
-      if (today >= offersPerDay()) {
-        throw new HttpException({ statusCode: 429, code: 'SERVICE_OFFER_CAP', message: 'Too many new offers today', limit: offersPerDay() }, HttpStatus.TOO_MANY_REQUESTS);
+      const offerCap = await readRegistryNumber(this.prisma, 'services.offersPerDay');
+      if (today >= offerCap) {
+        throw new HttpException({ statusCode: 429, code: 'SERVICE_OFFER_CAP', message: 'Too many new offers today', limit: offerCap }, HttpStatus.TOO_MANY_REQUESTS);
       }
       const settings = await readProviderSettings(this.prisma, true);
       const used = await this.prisma.serviceJobOffer.count({ where: { providerId: p.id, quotaCounted: true, createdAt: { gte: monthStart(now) } } });
@@ -482,6 +486,7 @@ export class ServiceJobsService {
         if (isUniqueViolation(err)) throw new ConflictException('Offer already sent; reload');
         throw err;
       }
+      track('services.offer_sent', { userId, countryCode: job.countryCode, props: { jobId, offerId } });
       await this.noticeCustomer(jobId, now).catch((err) => this.logger.warn(`Customer notice failed: ${(err as Error).message}`));
       this.providers.refreshStats(p.id, now).catch(() => undefined);
     }

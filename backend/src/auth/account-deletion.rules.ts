@@ -7,7 +7,6 @@
 export interface DeletionFacts {
   /** Store orders neither delivered nor cancelled. */
   ordersInFlight: number;
-  projectOrdersInFlight: number;
   cabinOrdersInFlight: number;
   returnsOpen: number;
   serviceRequestsActive: number;
@@ -22,7 +21,6 @@ export interface DeletionFacts {
     subOrdersInFlight: number;
     returnsOpen: number;
     cabinOrdersInFlight: number;
-    projectOrdersInFlight: number;
     /** Commission the trader still owes Montra. */
     commissionBalance: number;
     activeOffers: number;
@@ -42,7 +40,7 @@ const RULES: Array<{ code: string; severity: 'BLOCK' | 'WARN'; count: (f: Deleti
   {
     code: 'ORDERS_IN_FLIGHT',
     severity: 'BLOCK',
-    count: (f) => f.ordersInFlight + f.projectOrdersInFlight,
+    count: (f) => f.ordersInFlight,
     msg: (n) => [
       `لديك ${n} طلب شراء لم يُسلَّم أو يُلغَ بعد. انتظر حتى يكتمل التسليم أو ألغِ الطلب، ثم احذف حسابك.`,
       `You have ${n} store order(s) not yet delivered or cancelled. Wait for delivery or cancel them, then delete your account.`,
@@ -102,7 +100,7 @@ const RULES: Array<{ code: string; severity: 'BLOCK' | 'WARN'; count: (f: Deleti
   {
     code: 'TRADER_ORDERS_IN_FLIGHT',
     severity: 'BLOCK',
-    count: (f) => (f.trader ? f.trader.subOrdersInFlight + f.trader.projectOrdersInFlight + f.trader.cabinOrdersInFlight : 0),
+    count: (f) => (f.trader ? f.trader.subOrdersInFlight + f.trader.cabinOrdersInFlight : 0),
     msg: (n) => [
       `لديك ${n} طلب مُسند إليك لم يكتمل. سلّمه أو اطلب من الإدارة إعادة إسناده قبل حذف الحساب.`,
       `You have ${n} assigned order(s) not yet completed. Deliver them or ask the team to reassign them before deleting the account.`,

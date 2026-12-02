@@ -748,7 +748,6 @@ export class TraderLedgerService {
           commissionRecord: {
             select: {
               subOrder: { select: { order: { select: { orderNumber: true } } } },
-              projectOrder: { select: { orderNumber: true } },
               cabinOrder: { select: { orderNumber: true } },
             },
           },
@@ -761,7 +760,6 @@ export class TraderLedgerService {
       const meta = (row.metadata ?? {}) as Record<string, any>;
       const orderNumber =
         row.commissionRecord?.subOrder?.order?.orderNumber ??
-        row.commissionRecord?.projectOrder?.orderNumber ??
         row.commissionRecord?.cabinOrder?.orderNumber ??
         meta.orderNumber ??
         null;

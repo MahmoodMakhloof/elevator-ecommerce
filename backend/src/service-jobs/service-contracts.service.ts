@@ -39,9 +39,10 @@ import {
   ProposeContractDto,
   RenewContractDto,
 } from './dto/contracts.dto';
+import { readRegistryNumber } from '../settings/settings-reader';
 
-/** New proposals one provider may send per rolling day (anti-spam). */
-const PROPOSALS_PER_DAY = 20;
+/** New proposals one provider may send per rolling day (anti-spam): admin setting services.contractProposalsPerDay. */
+const PROPOSALS_PER_DAY_KEY = 'services.contractProposalsPerDay';
 const num = (v: unknown) => (v == null ? null : Number((v as { toString(): string }).toString()));
 
 const PROVIDER_CARD = {
@@ -248,7 +249,8 @@ export class ServiceContractsService {
     const sources = [dto.jobId, dto.revealId, dto.customerPhone].filter(Boolean).length;
     if (!renewalOf && sources !== 1) throw new BadRequestException('Give exactly one of jobId, revealId or customerPhone');
     const today = await this.prisma.serviceContract.count({ where: { providerId: p.id, createdAt: { gte: new Date(now.getTime() - DAY_MS) } } });
-    if (today >= PROPOSALS_PER_DAY) throw this.error(HttpStatus.TOO_MANY_REQUESTS, 'CONTRACT_PROPOSAL_CAP', 'Too many contract offers today', { limit: PROPOSALS_PER_DAY });
+    const proposalCap = await readRegistryNumber(this.prisma, PROPOSALS_PER_DAY_KEY);
+    if (today >= proposalCap) throw this.error(HttpStatus.TOO_MANY_REQUESTS, 'CONTRACT_PROPOSAL_CAP', 'Too many contract offers today', { limit: proposalCap });
 
     let customerId: string | null = renewalOf?.customerId ?? null;
     let job: { id: string; countryCode: string; regionId: string | null; city: string | null; brand: string | null } | null = null;

@@ -10,7 +10,6 @@ export const shell = {
   tenders: "المناقصات",
   listings: "منتجاتي",
   itemRequests: "طلبات إضافة صنف",
-  projects: "المشاريع",
   returns: "المرتجعات",
   cabinOrders: "عروض وطلبات الكبائن",
   cabinPrices: "أسعار الكبائن",

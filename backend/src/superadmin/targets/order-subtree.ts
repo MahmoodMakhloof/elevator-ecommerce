@@ -110,7 +110,6 @@ export async function snapshotOrderSubtree(
     }),
     returnRequests: await tx.returnRequest.findMany({ where: { id: { in: s.returnRequestIds } } }),
     deliveryNotes: await tx.deliveryNote.findMany({ where: { id: { in: s.deliveryNoteIds } } }),
-    paymentTransactions: await tx.paymentTransaction.findMany({ where: { orderId: inOrders } }),
   };
 }
 
@@ -142,10 +141,6 @@ export async function purgeOrderSubtree(tx: PurgeTx, s: OrderSubtree): Promise<P
 
   counts.invoices = (await tx.invoice.deleteMany({ where: { id: { in: s.invoiceIds } } })).count;
 
-  counts.paymentTransactions = (
-    await tx.paymentTransaction.deleteMany({ where: { orderId: { in: s.orderIds } } })
-  ).count;
-
   counts.reviews = (await tx.review.deleteMany({ where: { orderId: { in: s.orderIds } } })).count;
 
   counts.subOrderItems = (
@@ -156,9 +151,6 @@ export async function purgeOrderSubtree(tx: PurgeTx, s: OrderSubtree): Promise<P
   ).count;
   counts.subOrders = (await tx.subOrder.deleteMany({ where: { id: { in: s.subOrderIds } } })).count;
 
-  counts.orderAssignments = (
-    await tx.orderAssignment.deleteMany({ where: { orderId: { in: s.orderIds } } })
-  ).count;
   counts.orderItems = (
     await tx.orderItem.deleteMany({ where: { id: { in: s.orderItemIds } } })
   ).count;

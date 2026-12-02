@@ -212,6 +212,7 @@ export default function ShopCheckoutScreen() {
             street: shipping.street,
             city: shipping.city,
             governorate: shipping.governorate ?? '',
+            regionId: (sections.data ?? []).find((z) => z.id === shipping.destinationSectionId)?.regionId ?? undefined,
             phone: shipping.phone,
             isDefault: (saved.data ?? []).length === 0,
           })

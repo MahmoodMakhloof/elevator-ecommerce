@@ -137,7 +137,7 @@ export default function CheckoutPage() {
     }
     setSavingAddress(true);
     try {
-      await apiClient.saveAddress({ label: addressLabel.trim() || (locale === "ar" ? "عنواني" : "My address"), street: formData.street.trim(), city: formData.city.trim(), governorate: formData.governorate, zipCode: formData.postalCode, phone: formData.phone, isDefault: savedAddresses.length === 0 });
+      await apiClient.saveAddress({ label: addressLabel.trim() || (locale === "ar" ? "عنواني" : "My address"), street: formData.street.trim(), city: formData.city.trim(), governorate: formData.governorate, regionId: sections.find((s) => s.id === formData.destinationSectionId)?.regionId ?? undefined, zipCode: formData.postalCode, phone: formData.phone, isDefault: savedAddresses.length === 0 });
       setSavedAddresses(await apiClient.getSavedAddresses());
       toast.success(locale === "ar" ? "تم حفظ العنوان" : "Address saved");
       return true;
@@ -145,7 +145,7 @@ export default function CheckoutPage() {
     finally { setSavingAddress(false); }
   };
   const [sections, setSections] = useState<
-    Array<{ id: string; name: string; nameAr?: string }>
+    Array<{ id: string; name: string; nameAr?: string | null; regionId?: string | null }>
   >([]);
   // Loyalty profile (fetched once; null for guests / disabled program)
   const { profile: loyalty } = useLoyalty();
@@ -182,6 +182,12 @@ export default function CheckoutPage() {
   useEffect(() => {
     const loadSections = async () => {
       try {
+        // One geography (docs/GEOGRAPHY.md): the store's delivery zones come
+        // from the geo API, one per Egyptian region the store ships to.
+        setSections(await apiClient.getDeliveryZones("EG", true));
+      } catch (geoError) {
+        console.error("Failed to load delivery zones:", geoError);
+      try {
         const allSections = await apiClient.getSections(undefined, true);
         setSections(allSections);
       } catch (error) {
@@ -213,6 +219,7 @@ export default function CheckoutPage() {
         } catch (fallbackError) {
           console.error("Failed to load sections (fallback):", fallbackError);
         }
+      }
       }
     };
     loadSections();
@@ -418,9 +425,10 @@ export default function CheckoutPage() {
     locale === "ar" ? ci.item.nameAr || ci.item.name : ci.item.name;
 
   const applySavedAddress = (address: (typeof savedAddresses)[number]) => {
-    const section = sections.find(
-      (s) => s.name === address.governorate || s.nameAr === address.governorate
-    );
+    const regionId = (address as { regionId?: string | null }).regionId;
+    const section =
+      (regionId ? sections.find((s) => s.regionId === regionId) : undefined) ??
+      sections.find((s) => s.name === address.governorate || s.nameAr === address.governorate);
     setFormData((prev) => ({
       ...prev,
       street: address.street,

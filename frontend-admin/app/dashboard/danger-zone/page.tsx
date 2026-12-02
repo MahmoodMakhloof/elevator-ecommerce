@@ -59,8 +59,6 @@ const COUNT_LABELS: Record<string, string> = {
   returnRequests: "طلبات المرتجع",
   deliveryNotes: "أذون التسليم",
   supplierListings: "عروض التوريد",
-  supplierOffers: "عروض المشاريع",
-  projectOrders: "طلبات المشاريع",
   cabinOrders: "طلبات الكبائن",
   cabinDesigns: "تصميمات الكبائن",
   itemRequests: "طلبات إضافة أصناف",
@@ -76,7 +74,6 @@ const COUNT_LABELS: Record<string, string> = {
   supportTickets: "تذاكر الدعم",
   chatConversations: "المحادثات",
   notifications: "الإشعارات",
-  paymentTransactions: "حركات الدفع",
 };
 
 const countLabel = (key: string) => COUNT_LABELS[key] ?? key;

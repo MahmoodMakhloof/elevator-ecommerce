@@ -6,7 +6,8 @@ import { OpenMarketAdminService } from '../open-market/open-market-admin.service
 import { OpenMarketService } from '../open-market/open-market.service';
 import { setMarketReviewVisibility } from '../reviews/market-review-moderation';
 import { AdminReportsQueryDto, CreateMarketReportDto, ResolveReportDto } from './dto/market-report.dto';
-import { MAX_REPORTS_PER_DAY, hideTargetFor, moderationReason, reporterSide } from './reports.util';
+import { REPORTS_PER_DAY_KEY, hideTargetFor, moderationReason, reporterSide } from './reports.util';
+import { readRegistryNumber } from '../settings/settings-reader';
 
 const REASON_AR: Record<string, string> = {
   SPAM: 'إزعاج / محتوى غير متعلق',
@@ -43,7 +44,7 @@ export class MarketReportsService {
     const recent = await this.prisma.marketReport.count({
       where: { reporterUserId: userId, createdAt: { gte: new Date(now.getTime() - 86_400_000) } },
     });
-    if (recent >= MAX_REPORTS_PER_DAY) {
+    if (recent >= (await readRegistryNumber(this.prisma, REPORTS_PER_DAY_KEY))) {
       throw new HttpException('Too many reports today; Montra support will follow up', HttpStatus.TOO_MANY_REQUESTS);
     }
 

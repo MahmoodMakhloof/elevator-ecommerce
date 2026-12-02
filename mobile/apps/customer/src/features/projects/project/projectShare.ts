@@ -4,12 +4,11 @@
  * Includes a link to the same project on the website for a printable view.
  */
 import { Share } from 'react-native';
-import { config, formatMoney, localizedName, projectsApi, type Locale, type TFunction } from '@montra/core';
+import { config, localizedName, type projectsApi, type Locale, type TFunction } from '@montra/core';
 import { projectRef } from '../shared/labels';
 
 export async function shareProject(
   project: projectsApi.ProjectDetail,
-  quote: projectsApi.ProjectQuote | null,
   t: TFunction,
   locale: Locale,
 ): Promise<void> {
@@ -30,13 +29,6 @@ export async function shareProject(
       const name = b.item ? localizedName(b.item, locale) : b.productRole;
       lines.push(`• ${name} — ${b.quantity} ${t(`projects.spec.unit.${b.unit}`)}`);
     }
-  }
-  if (quote) {
-    lines.push(
-      '',
-      `${t('projects.quotation.total')}: ${formatMoney(quote.customerPrice, projectsApi.DEFAULT_CURRENCY, null, locale)}`,
-      t('projects.quotation.delivery', { count: quote.deliveryDays }),
-    );
   }
   const url = `${config.webUrl}/projects/${project.id}`;
   lines.push('', url);

@@ -3,7 +3,7 @@ import * as request from 'supertest';
 import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
-import { createItem, createProjectOrder, createReturnableOrder } from '../helpers/fixtures';
+import { createItem, createReturnableOrder } from '../helpers/fixtures';
 
 const P = '/api/v1';
 
@@ -52,27 +52,6 @@ describe('Audit follow-ups (e2e)', () => {
       .expect(400);
     expect(JSON.stringify(res.body)).toMatch(/not associated/);
     expect(await prisma.returnRequest.count({ where: { orderId: order.id } })).toBe(0);
-  });
-
-  it('two concurrent cancels of a confirmed project order restore its stock once', async () => {
-    const item = await createItem(prisma);
-    const po = await createProjectOrder(
-      prisma,
-      { userId: customer.id, traderId: trader.traderProfileId! },
-      [{ itemId: item.id, quantity: 3, unitPrice: 100 }],
-    );
-    await http().patch(`${P}/trader/project-orders/${po.id}/status`).set(auth(trader)).send({ status: 'CONFIRMED' }).expect(200);
-    const confirmedStock = (await prisma.supplierListing.findFirstOrThrow({ where: { itemId: item.id } })).stock;
-
-    const results = await Promise.all([
-      http().patch(`${P}/trader/project-orders/${po.id}/status`).set(auth(trader)).send({ status: 'CANCELLED', cancellationReason: 'a' }),
-      http().patch(`${P}/trader/project-orders/${po.id}/status`).set(auth(trader)).send({ status: 'CANCELLED', cancellationReason: 'b' }),
-    ]);
-    const statuses = results.map((r) => r.status).sort();
-    expect(statuses[0]).toBe(200);
-    expect([400, 409]).toContain(statuses[1]);
-    const after = (await prisma.supplierListing.findFirstOrThrow({ where: { itemId: item.id } })).stock;
-    expect(after - confirmedStock).toBe(3);
   });
 
   it("a supplier's shipping invoice and its list never carry the customer's email", async () => {

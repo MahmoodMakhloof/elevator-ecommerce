@@ -21,7 +21,7 @@ import { Loader2, Save, Upload, X } from "lucide-react";
 
 export interface SettingDefinition {
   key: string;
-  tab: string;
+  tab: string | null;
   type: string;
   label: string;
   description: string | null;

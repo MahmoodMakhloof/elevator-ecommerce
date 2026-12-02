@@ -36,7 +36,7 @@ export function ProjectLifecycle({
             </span>
           )}
         </div>
-        <div className="grid grid-cols-4 gap-1" aria-hidden>
+        <div className="grid grid-cols-2 gap-1" aria-hidden>
           {labels.map((label, i) => (
             <span
               key={label}
@@ -70,7 +70,7 @@ export function ProjectLifecycle({
   }
 
   return (
-    <ol className={cn("grid grid-cols-4 gap-2", className)}>
+    <ol className={cn("grid grid-cols-2 gap-2", className)}>
       {labels.map((label, i) => {
         const done = i < step;
         const current = i === step;

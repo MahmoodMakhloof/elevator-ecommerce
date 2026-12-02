@@ -82,12 +82,8 @@ export const resolveNotification: NotificationResolver = (data) => {
     case 'project':
       return detail('/project/[id]', pick(data, 'id', 'projectId'), '/project/list');
     case 'project-quote':
-      // Legacy pushes: Montra-managed awarding is retired (docs/BOM_TOOL.md), the
-      // backend now sends 'project'. Both open the project (BOM tool + history).
+      // Legacy pushes of the removed Montra-managed awarding (docs/ARCHIVE.md): open the project.
       return detail('/project/[id]', pick(data, 'projectId', 'id'), '/project/list');
-    case 'quote-request':
-      // A signed-in owner opens it by id; guests track by reference + phone from the list screen.
-      return detail('/project/quotes/[id]', pick(data, 'id', 'quoteRequestId'), '/project/quotes');
     case 'service-request':
       return detail('/project/services/[id]', pick(data, 'id', 'serviceRequestId'), '/project/services');
     case 'maintenance':

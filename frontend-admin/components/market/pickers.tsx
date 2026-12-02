@@ -19,6 +19,13 @@ export interface AdminCountry {
   isEnabled: boolean;
   sortOrder?: number;
   proDocs?: Record<string, string[]>;
+  /** Commercial config (backend geo/commerce.ts, docs/GEOGRAPHY.md). */
+  storeEnabled?: boolean;
+  mobilePattern?: string | null;
+  phoneMinLength?: number | null;
+  phoneMaxLength?: number | null;
+  paymentMethods?: string[];
+  defaultLocale?: string;
 }
 
 export interface FlatCategory {

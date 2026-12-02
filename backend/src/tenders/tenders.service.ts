@@ -39,6 +39,8 @@ import { TenderFilesService } from './tender-files.service';
 import { TenderPaymentsService, WalletAuditItem } from './tender-payments.service';
 import { newReference, notifyTender, readTenderSettings, tenderError } from './tenders.util';
 import type { CreateTenderDto, SubmitBidDto, UpdateTenderDto } from './dto/tenders.dto';
+import { track } from '../analytics/track';
+import { readRegistryNumber } from '../settings/settings-reader';
 
 /** Scale fields of a create/update body (undefined = untouched, null = cleared). */
 function scaleData(dto: { buildingType?: string | null; floors?: number | null; elevatorsCount?: number | null; valueBand?: string | null }) {
@@ -52,8 +54,8 @@ function scaleData(dto: { buildingType?: string | null; floors?: number | null; 
 type Tx = Prisma.TransactionClient;
 const num = (v: unknown) => Number((v as { toString(): string })?.toString?.() ?? v);
 
-/** Tenders a customer may create per rolling 24 h (drafts included). */
-const CREATE_PER_DAY = 10;
+/** Tenders a customer may create per rolling 24 h (drafts included): admin setting tenders.createPerDay. */
+const CREATE_PER_DAY_KEY = 'tenders.createPerDay';
 
 const FILE_SELECT = { id: true, filename: true, originalName: true, sizeBytes: true, mimeType: true } as const;
 
@@ -110,7 +112,8 @@ export class TendersService {
     const s = await this.settings();
     if (!s.enabled) throw tenderError(HttpStatus.FORBIDDEN, 'TENDERS_DISABLED', 'Tenders are not available right now');
     const recent = await this.prisma.tender.count({ where: { customerId: userId, createdAt: { gte: new Date(Date.now() - 86_400_000) } } });
-    if (recent >= CREATE_PER_DAY) throw tenderError(HttpStatus.TOO_MANY_REQUESTS, 'TENDER_CREATE_CAP', `At most ${CREATE_PER_DAY} tenders per day`);
+    const createCap = await readRegistryNumber(this.prisma, CREATE_PER_DAY_KEY);
+    if (recent >= createCap) throw tenderError(HttpStatus.TOO_MANY_REQUESTS, 'TENDER_CREATE_CAP', `At most ${createCap} tenders per day`);
 
     const place = await this.checkPlace(dto.countryCode, dto.regionId ?? null);
     if (!feesFor(s, place.code)) {
@@ -340,6 +343,7 @@ export class TendersService {
 
   async onPublished(tenderId: string) {
     const t = await this.prisma.tender.findUnique({ where: { id: tenderId } });
+    if (t) track('tenders.published', { userId: t.customerId, countryCode: t.countryCode, props: { tenderId } });
     if (t) await notifyTender(this.prisma, t.customerId, 'owner', t, 'published');
   }
 
@@ -709,6 +713,7 @@ export class TendersService {
       await tx.tender.update({ where: { id }, data: { status: 'AWARDED', awardedBidId: bidId, awardedAt: new Date(), winnerRevealId: revealId } });
       return t;
     });
+    track('tenders.awarded', { userId, countryCode: t.countryCode, props: { tenderId: id } });
     const parts = await this.prisma.tenderParticipant.findMany({ where: { tenderId: id, status: { in: ['JOINED', 'REFUNDED'] } }, select: { userId: true } });
     for (const p of parts) {
       await notifyTender(this.prisma, p.userId, 'bidder', t, p.userId === winnerUserId ? 'awardedWinner' : 'awardedOther');
@@ -1133,6 +1138,7 @@ export class TendersService {
       return t;
     });
     // No amount in the notice: bids are sealed.
+    if (first) track('tenders.bid_submitted', { userId, countryCode: t.countryCode, props: { tenderId: id } });
     if (first) await notifyTender(this.prisma, t.customerId, 'owner', t, 'bidReceived');
     return this.bidderDetail(userId, id);
   }

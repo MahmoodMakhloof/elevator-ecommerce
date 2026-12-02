@@ -13,6 +13,7 @@ import { PushService } from '../open-market/push.service';
 import { verificationDocFilename } from '../upload/files-receipt-url';
 import { t } from '../i18n/i18n';
 import { AdminVerificationQueryDto, SubmitVerificationDto } from './dto/verification.dto';
+import { track } from '../analytics/track';
 
 /**
  * Verified technicians and companies.
@@ -181,6 +182,7 @@ export class VerificationService {
         data: { proType: v.type, proCompanyName: v.companyName, proVerifiedAt: now },
       });
     });
+    track('provider.verified', { userId: v.userId, props: { kind: v.type } });
     await this.tellUser(v.userId, 'approved', { type: v.type });
     return { id, status: 'APPROVED' };
   }

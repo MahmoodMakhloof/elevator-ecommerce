@@ -14,6 +14,7 @@ import { ShippingTab } from "@/components/settings/tabs/ShippingTab";
 import { SystemTab } from "@/components/settings/tabs/SystemTab";
 import { CalculatorTab } from "@/components/settings/tabs/CalculatorTab";
 import { SystemSettingsGroups } from "@/components/settings/SystemSettingsGroups";
+import { UnifiedSettings } from "@/components/settings/UnifiedSettings";
 import { PageHeader, LoadingState, ErrorState } from "@/components/admin";
 import {
   Phone,
@@ -28,12 +29,16 @@ import {
   BadgeCheck,
   Gavel,
   Recycle,
+  Activity,
+  LayoutGrid,
 } from "lucide-react";
 
 const isAssignmentCategory = (category: string) => category === "assignment";
 
 /** Tab ids double as the ?tab= value, so every tab is linkable. */
 const TABS = [
+  // The unified registry screen (every business setting, grouped by domain).
+  { id: "all", label: "كل الإعدادات", icon: LayoutGrid },
   { id: "contact", label: "التواصل والسوشيال", icon: Phone },
   { id: "company", label: "بيانات الشركة", icon: Building2 },
   { id: "pricing", label: "العمولات والتسعير", icon: Percent },
@@ -44,13 +49,14 @@ const TABS = [
   { id: "pro", label: "أسعار الفنيين والشركات", icon: BadgeCheck },
   { id: "tenders", label: "المناقصات", icon: Gavel },
   { id: "usedMarket", label: "سوق المستعمل", icon: Recycle },
+  { id: "analytics", label: "تتبّع الاستخدام", icon: Activity },
   { id: "calculator", label: "حاسبة الأسعار", icon: Calculator },
   { id: "system", label: "النظام", icon: SettingsIcon },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
 
-const REGISTRY_TABS: TabId[] = ["contact", "company", "services", "pro", "tenders", "usedMarket"];
+const REGISTRY_TABS: TabId[] = ["contact", "company", "services", "pro", "tenders", "usedMarket", "analytics"];
 
 function SettingsScreen() {
   const router = useRouter();
@@ -58,7 +64,7 @@ function SettingsScreen() {
   const requestedTab = searchParams.get("tab");
   const activeTab: TabId = TABS.some((t) => t.id === requestedTab)
     ? (requestedTab as TabId)
-    : "contact";
+    : "all";
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<unknown>(null);
@@ -160,7 +166,7 @@ function SettingsScreen() {
     <div>
       <PageHeader
         title="الإعدادات"
-        description="كل إعدادات المنصة في مكان واحد: التواصل، بيانات الشركة، العمولات، العربون، الشحن، الإسناد والنظام"
+        description="كل قرارات المنصة التجارية في مكان واحد، مجمّعة حسب المجال: النسب والمدد والحدود والرسوم ومفاتيح الربح. التبويبات الأخرى محرّرات متخصصة لبعض الإعدادات."
       />
 
       <Tabs value={activeTab} onValueChange={selectTab}>
@@ -179,6 +185,14 @@ function SettingsScreen() {
             </TabsTrigger>
           ))}
         </TabsList>
+
+        {visited.has("all") ? (
+          <TabsContent value="all" className="mt-6" forceMount>
+            <div hidden={activeTab !== "all"}>
+              <UnifiedSettings onSaved={onSaved} />
+            </div>
+          </TabsContent>
+        ) : null}
 
         <TabsContent value="contact" className="mt-6">
           {renderRegistryTab("contact")}
@@ -201,6 +215,9 @@ function SettingsScreen() {
         </TabsContent>
         <TabsContent value="usedMarket" className="mt-6">
           {renderRegistryTab("usedMarket")}
+        </TabsContent>
+        <TabsContent value="analytics" className="mt-6">
+          {renderRegistryTab("analytics")}
         </TabsContent>
 
         {/* forceMount keeps a visited tab's unsaved edits alive across switches */}

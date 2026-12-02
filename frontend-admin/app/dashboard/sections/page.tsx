@@ -131,6 +131,14 @@ export default function SectionsPage() {
         description="المحافظات والأقاليم المستخدمة في حساب تكلفة الشحن"
         actions={newSectionButton("إضافة منطقة", "electric")}
       />
+      {/* Geo unification (docs/GEOGRAPHY.md): regions are managed per country now. */}
+      <div role="note" className="mb-4 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
+        هذه صفحة قديمة. تُدار المحافظات الآن من{" "}
+        <Link href="/dashboard/countries/EG" className="font-semibold text-primary hover:underline">
+          الدول ← مصر ← المناطق
+        </Link>
+        ، وكل منطقة هناك مرتبطة بمنطقة التوصيل الخاصة بها هنا. التعديل هنا ما زال يعمل ويُنعكس على المنطقة.
+      </div>
 
       {loading && !data ? (
         <LoadingState variant="table" />

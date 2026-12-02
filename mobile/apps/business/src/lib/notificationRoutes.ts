@@ -39,12 +39,9 @@ function traderRoute(data: PushData): Href | null {
       return detail('/trader/orders/[id]', pick(data, 'id', 'subOrderId'), '/(trader)/orders');
     case 'trader-return':
       return detail('/trader/returns/[id]', pick(data, 'id', 'returnId'), '/trader/returns');
-    case 'trader-project-order': {
-      // The screen is keyed by PROJECT id. The backend falls back to the
-      // project-order id in `id` when it lacks the project id; then the list is safer.
-      const projectId = str(data.projectId) ?? (str(data.projectOrderId) ? null : str(data.id));
-      return detail('/trader/projects/[id]', projectId, '/trader/projects');
-    }
+    case 'trader-project-order':
+      // Project orders are archived (docs/ARCHIVE.md): an old push opens the orders tab.
+      return '/(trader)/orders' as Href;
     case 'market-plan':
       // Open-market subscription activated / rejected (profit switch).
       return '/trader/market-plan' as Href;

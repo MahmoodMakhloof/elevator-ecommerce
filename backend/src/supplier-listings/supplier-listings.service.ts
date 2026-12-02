@@ -6,12 +6,12 @@ import {
   ConflictException,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
-import { Prisma, SubOrderStatus, OrderStatus, ListingStatus } from "@prisma/client";
+import { Prisma, SubOrderStatus, ListingStatus } from "@prisma/client";
 import { CreateSupplierListingDto } from "./dto/create-supplier-listing.dto";
 import { UpdateSupplierListingDto } from "./dto/update-supplier-listing.dto";
 import { QuickEditRowDto } from "./dto/quick-edit-listings.dto";
 import { CatalogSheetRow, ExcelService, ListingRow } from "../excel/excel.service";
-import { PriceGuardService, PriceGuardResult } from "./price-guard.service";
+import { PriceGuardService, PriceGuardResult, PriceGuardThresholds } from "./price-guard.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { DecimalLike, toDecimal } from "../common/money.util";
 import { PageRequest, PagedWithCounts, pagedWithCounts, statusCounts, totalFromCounts } from "../common/pagination.util";
@@ -520,44 +520,19 @@ export class SupplierListingsService {
       SubOrderStatus.ASSIGNED,
       SubOrderStatus.SHIPPED,
     ];
-    const activeProjectOrderStatuses: OrderStatus[] = [
-      OrderStatus.PENDING,
-      OrderStatus.CONFIRMED,
-      OrderStatus.PROCESSING,
-      OrderStatus.SHIPPED,
-    ];
+    const activeSubOrderItems = await this.prisma.subOrderItem.count({
+      where: {
+        orderItem: { itemId: listing.itemId },
+        subOrder: {
+          traderId: listing.supplierId,
+          status: { in: activeSubOrderStatuses },
+        },
+      },
+    });
 
-    const [activeSubOrderItems, activeAssignments, activeProjectItems] = await Promise.all([
-      this.prisma.subOrderItem.count({
-        where: {
-          orderItem: { itemId: listing.itemId },
-          subOrder: {
-            traderId: listing.supplierId,
-            status: { in: activeSubOrderStatuses },
-          },
-        },
-      }),
-      this.prisma.orderAssignment.count({
-        where: {
-          itemId: listing.itemId,
-          supplierId: listing.supplierId,
-          status: { in: ['PENDING', 'ACCEPTED'] },
-        },
-      }),
-      this.prisma.projectOrderItem.count({
-        where: {
-          itemId: listing.itemId,
-          projectOrder: {
-            traderId: listing.supplierId,
-            status: { in: activeProjectOrderStatuses },
-          },
-        },
-      }),
-    ]);
-
-    if (activeSubOrderItems > 0 || activeAssignments > 0 || activeProjectItems > 0) {
+    if (activeSubOrderItems > 0) {
       throw new BadRequestException(
-        `Cannot delete listing because it is referenced by ${activeSubOrderItems + activeAssignments + activeProjectItems} active order(s). Complete or cancel those orders first.`
+        `Cannot delete listing because it is referenced by ${activeSubOrderItems} active order(s). Complete or cancel those orders first.`
       );
     }
 
@@ -668,7 +643,7 @@ export class SupplierListingsService {
     const plan = await this.planImport(parsed, supplierId, options);
 
     if (dryRun) {
-      return this.previewImport(plan);
+      return this.previewImport(plan, await this.priceGuard.thresholds());
     }
 
     return this.applyPlan(userId, supplierId, plan, "EXCEL");
@@ -711,7 +686,7 @@ export class SupplierListingsService {
     const plan = await this.planImport(parsed, supplierId, {});
 
     if (dryRun) {
-      return this.previewImport(plan);
+      return this.previewImport(plan, await this.priceGuard.thresholds());
     }
     return this.applyPlan(userId, supplierId, plan, "QUICK_EDIT");
   }
@@ -744,6 +719,7 @@ export class SupplierListingsService {
       });
     };
 
+    const guardThresholds = await this.priceGuard.thresholds();
     for (const entry of plan.rows) {
       const { data: row } = entry;
       try {
@@ -756,7 +732,8 @@ export class SupplierListingsService {
         const guard = this.priceGuard.evaluate(
           row.supplier_price,
           plan.marketPrices.get(row.item_id) ?? [],
-          existing?.supplierPrice
+          existing?.supplierPrice,
+          guardThresholds
         );
         if (guard.verdict === "REVIEW") results.flagged++;
 
@@ -983,7 +960,7 @@ export class SupplierListingsService {
     return null;
   }
 
-  private previewImport(plan: ImportPlan): ImportPreview {
+  private previewImport(plan: ImportPlan, guardThresholds: PriceGuardThresholds): ImportPreview {
     const previewRows: ImportPreviewRow[] = [];
     const summary = {
       ok: 0,
@@ -1012,7 +989,8 @@ export class SupplierListingsService {
       const guard = this.priceGuard.evaluate(
         row.supplier_price,
         plan.marketPrices.get(row.item_id) ?? [],
-        existing?.supplierPrice
+        existing?.supplierPrice,
+        guardThresholds
       );
 
       previewRows.push({

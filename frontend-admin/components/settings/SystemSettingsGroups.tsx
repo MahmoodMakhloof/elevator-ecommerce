@@ -2,6 +2,7 @@
 
 import { arabicLabel, arabicSetting } from "@/lib/i18n";
 import { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
 import {
   Card,
   CardContent,
@@ -32,6 +33,8 @@ interface SystemSetting {
   label: string | null;
   description: string | null;
   updatedAt: string;
+  /** Declared in the backend settings registry: edited on «كل الإعدادات». */
+  managedByRegistry?: boolean;
 }
 
 export interface GroupedSettings {
@@ -53,7 +56,6 @@ const OWNED_ELSEWHERE = new Set([
   "commission_bands",
   "minimum_margin_rate",
   "platform_commission_rate",
-  "project_commission_rate",
   "cabin_commission_rate",
   "credit_limit_default_egp",
   "cabin_deposit_percent",
@@ -132,7 +134,9 @@ export function SystemSettingsGroups({
       Object.entries(data).forEach(([category, rows]) => {
         if (!category || !includeCategory(category)) return;
         rows.forEach((s) => {
-          if (OWNED_ELSEWHERE.has(s.key)) return;
+          // Registry keys are edited on the unified screen; showing them here
+          // too would let "Save" write a stale copy back over them.
+          if (OWNED_ELSEWHERE.has(s.key) || s.managedByRegistry) return;
           (visible[category] ??= []).push(s);
           initial[s.key] = s.value;
         });
@@ -181,7 +185,17 @@ export function SystemSettingsGroups({
 
   if (categories.length === 0) {
     return (
-      <EmptyState compact icon={<Settings />} title={emptyMessage} />
+      <EmptyState
+        compact
+        icon={<Settings />}
+        title={emptyMessage}
+        description="الإعدادات التجارية (النسب والمدد والحدود ومفاتيح الربح) تُعدَّل من «كل الإعدادات»."
+        action={
+          <Button asChild variant="outline" size="sm">
+            <Link href="/dashboard/settings?tab=all">فتح كل الإعدادات</Link>
+          </Button>
+        }
+      />
     );
   }
 

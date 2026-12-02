@@ -1,15 +1,11 @@
 import { GoneException } from '@nestjs/common';
 
 /**
- * The storefront's manual quote-request flow (a cart with unpriced items sent
- * to the Montra team, who priced it by hand) is retired for NEW use
- * (docs/STORE.md "Unpriced items"). A cart with unpriced items now posts an
- * open-market multi-line request (QuoteToMarketService → OpenMarketService.createRequest)
- * so traders answer it; the priced items stay in the cart.
- *
- * Retired (410 Gone, code QUOTE_REQUESTS_RETIRED): POST /quote-requests.
- * Still served (history): POST /quote-requests/access (+ accept / decline of an
- * existing quote), GET /quote-requests/mine and every admin route. No table is dropped.
+ * The storefront's manual quote requests (a cart with unpriced items sent to
+ * the Montra team, who priced it by hand) are removed; their rows are in
+ * archive_quote_requests / archive_quote_request_items (docs/ARCHIVE.md).
+ * Unpriced items go to the open market (POST /quote-requests/to-market).
+ * Old routes answer 410 Gone, code QUOTE_REQUESTS_RETIRED, for one release.
  */
 export const QUOTE_REQUESTS_RETIRED_CODE = 'QUOTE_REQUESTS_RETIRED';
 

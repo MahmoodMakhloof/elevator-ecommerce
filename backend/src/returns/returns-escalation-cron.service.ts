@@ -1,10 +1,12 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { Cron } from "@nestjs/schedule";
 import { CronLockService } from "../common/cron-lock.service";
+import { PrismaService } from "../prisma/prisma.service";
+import { readRegistryNumber } from "../settings/settings-reader";
 import { ReturnsService } from "./returns.service";
 
-/** Returns suppliers leave in REQUESTED longer than this are escalated to admins. */
-export const RETURN_ESCALATION_DAYS = 3;
+/** Returns suppliers leave in REQUESTED longer than this many days are escalated to admins (admin setting, default 3). */
+export const RETURN_ESCALATION_DAYS_KEY = "returns.escalationDays";
 
 @Injectable()
 export class ReturnsEscalationCronService {
@@ -12,7 +14,8 @@ export class ReturnsEscalationCronService {
 
   constructor(
     private readonly returnsService: ReturnsService,
-    private readonly cronLock: CronLockService
+    private readonly cronLock: CronLockService,
+    private readonly prisma: PrismaService
   ) {}
 
   /** Daily at 09:30 Cairo time. */
@@ -23,9 +26,10 @@ export class ReturnsEscalationCronService {
   async escalateStuckReturns() {
     return this.cronLock.withLock("escalateStuckReturns", 10 * 60_000, async () => {
       try {
-        const escalated = await this.returnsService.escalateStuckReturns(RETURN_ESCALATION_DAYS);
+        const days = await readRegistryNumber(this.prisma, RETURN_ESCALATION_DAYS_KEY);
+        const escalated = await this.returnsService.escalateStuckReturns(days);
         if (escalated > 0) {
-          this.logger.warn(`Escalated ${escalated} return(s) stuck in REQUESTED > ${RETURN_ESCALATION_DAYS} days`);
+          this.logger.warn(`Escalated ${escalated} return(s) stuck in REQUESTED > ${days} days`);
         }
         return escalated;
       } catch (error) {

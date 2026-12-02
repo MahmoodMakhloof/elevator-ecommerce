@@ -28,9 +28,15 @@ async function assertCustomerApiHidesSupplierData(projectId: string) {
     expect(projectBody).not.toContain("supplierTotalPrice");
     for (const name of SEEDED_SUPPLIER_COMPANIES) expect(projectBody).not.toContain(name);
 
-    // History endpoint (no quotation exists any more: `{}`) and the BOM
-    // tool's «تقديري» estimate (regular public store prices only).
-    for (const path of [`projects/${projectId}/quote`, `projects/${projectId}/bom-estimate`]) {
+    // The retired quote endpoint answers 410 without any supplier data.
+    const quoteRes = await api.get(`projects/${projectId}/quote`, { headers });
+    expect(quoteRes.status()).toBe(410);
+    const quoteBody = await quoteRes.text();
+    expect(quoteBody).toContain("PROJECT_AWARDING_RETIRED");
+    for (const name of SEEDED_SUPPLIER_COMPANIES) expect(quoteBody).not.toContain(name);
+
+    // The BOM tool's «تقديري» estimate (regular public store prices only).
+    for (const path of [`projects/${projectId}/bom-estimate`]) {
       const res = await api.get(path, { headers });
       expect(res.ok(), `GET /${path} failed: ${await res.text()}`).toBeTruthy();
       const body = await res.text();

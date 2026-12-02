@@ -3,7 +3,8 @@ import * as request from 'supertest';
 import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
-import { createItem, createProjectOrder } from '../helpers/fixtures';
+import { createDeliveredSubOrder } from '../helpers/fixtures';
+import { CommissionService } from '../../src/commissions/commission.service';
 
 const P = '/api/v1';
 const NIL = '00000000-0000-0000-0000-000000000000';
@@ -24,35 +25,15 @@ describe('Trader commissions (e2e)', () => {
   let traderA: TestActor;
   let traderB: TestActor;
   let customer: TestActor;
-  let itemXId: string;
-  let itemYId: string;
 
-  const makeOrder = (trader: TestActor) =>
-    createProjectOrder(
-      prisma,
-      {
-        userId: customer.id,
-        traderId: trader.traderProfileId!,
-        total: 500,
-        paymentMethod: 'CASH_ON_DELIVERY',
-        shippingAddress: { name: 'C', street: 'S', city: 'Cairo', phone: '0100' },
-      },
-      [
-        { itemId: itemXId, quantity: 2, unitPrice: 100 },
-        { itemId: itemYId, quantity: 1, unitPrice: 200 },
-      ],
-    );
-
+  /** A delivered sub-order for `trader` (dues 100), accrued. */
   const driveDelivered = async (trader: TestActor) => {
-    const po = await makeOrder(trader);
-    for (const status of ['CONFIRMED', 'SHIPPED', 'DELIVERED']) {
-      await http()
-        .patch(`${P}/trader/project-orders/${po.id}/status`)
-        .set(auth(trader))
-        .send({ status })
-        .expect(200);
-    }
-    return po;
+    const { subOrder } = await createDeliveredSubOrder(prisma, {
+      userId: customer.id,
+      traderId: trader.traderProfileId!,
+    });
+    await app.get(CommissionService).accrueCommission(subOrder.id);
+    return subOrder;
   };
 
   beforeAll(async () => {
@@ -63,8 +44,6 @@ describe('Trader commissions (e2e)', () => {
     traderA = await createActor(app, 'TRADER');
     traderB = await createActor(app, 'TRADER');
     customer = await createActor(app, 'CUSTOMER');
-    itemXId = (await createItem(prisma)).id;
-    itemYId = (await createItem(prisma)).id;
   });
 
   afterAll(async () => {

@@ -68,12 +68,11 @@ export async function loginTrader(page: Page) {
 }
 
 /**
- * Montra-managed awarding is retired (docs/BOM_TOOL.md, 410
- * PROJECT_AWARDING_RETIRED): as the ADMIN, over the API, the project has no
- * internal supplier offers and publishing a Montra quotation is refused, so
- * no supplier can end up behind a customer's project. Logs in fresh via a
- * standalone request context so this never touches the customer's browser
- * cookie jar.
+ * Montra-managed awarding is removed and its data archived (docs/ARCHIVE.md):
+ * as the ADMIN, over the API, the old offers / generate-offers routes answer
+ * 410 PROJECT_AWARDING_RETIRED, so no supplier can end up behind a customer's
+ * project. Logs in fresh via a standalone request context so this never
+ * touches the customer's browser cookie jar.
  */
 export async function assertManagedAwardingRetired(projectId: string): Promise<void> {
   // baseURL + a leading-slash path resets to the origin root per WHATWG URL
@@ -93,18 +92,14 @@ export async function assertManagedAwardingRetired(projectId: string): Promise<v
     });
     expect(loginRes.ok(), `admin login failed: ${await loginRes.text()}`).toBeTruthy();
 
-    // History view still readable; nothing was generated for a new project.
-    const offersRes = await api.get(`admin/projects/${projectId}/offers`);
-    expect(offersRes.ok(), `fetching internal offers failed: ${await offersRes.text()}`).toBeTruthy();
-    const offers: unknown[] = await offersRes.json();
-    expect(offers, "internal supplier offers were generated for a new project").toHaveLength(0);
-
-    // A well-formed publish (valid DTO) is refused as retired, not validated.
-    const publishRes = await api.post(`admin/projects/${projectId}/quote`, {
-      data: { offerId: "00000000-0000-4000-8000-000000000000", customerPrice: 1000, deliveryDays: 7 },
-    });
-    expect(publishRes.status(), `publishing a quote: ${await publishRes.text()}`).toBe(410);
-    expect((await publishRes.json()).code).toBe("PROJECT_AWARDING_RETIRED");
+    for (const [method, path] of [
+      ["get", `projects/${projectId}/offers`],
+      ["post", `projects/${projectId}/generate-offers`],
+    ] as const) {
+      const res = await api[method](path);
+      expect(res.status(), `${method.toUpperCase()} ${path}: ${await res.text()}`).toBe(410);
+      expect((await res.json()).code).toBe("PROJECT_AWARDING_RETIRED");
+    }
   } finally {
     await api.dispose();
   }

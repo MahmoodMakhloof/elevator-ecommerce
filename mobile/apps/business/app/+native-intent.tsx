@@ -15,7 +15,6 @@
  *   /dashboard/listings             → /(trader)/products
  *   /dashboard/listings/quick-edit  → /trader/products/bulk
  *   /dashboard/listings/<id>        → /trader/products/<id>
- *   /dashboard/projects[/<id>]      → /trader/projects[/<id>]
  *   /dashboard/tenders[/<id>]       → /tenders[/<id>]
  *   /dashboard/used[/<id>]          → /used[/<id>]
  *   /dashboard/notifications        → /account/notifications
@@ -61,9 +60,6 @@ export function appPathForTraderPath(webPath: string): string | null {
       if (p[2] === 'quick-edit' && p.length === 3) return '/trader/products/bulk';
       if (p[2] === 'new' && p.length === 3) return '/trader/products/new';
       return id(2) ? `/trader/products/${p[2]}` : null;
-    case 'projects':
-      if (p.length === 2) return '/trader/projects';
-      return id(2) ? `/trader/projects/${p[2]}` : null;
     case 'tenders':
       // Supply tenders (trader portal /dashboard/tenders[/<id>]).
       if (p.length === 2) return '/tenders';

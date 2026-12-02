@@ -20,7 +20,7 @@ Excel *import* with column mapping/catalog matching was dropped (owner update
 | `GET /projects/:id/bom-export?lang=` | owner | Same sheet as `{ filename, mime, size, base64 }` (mobile share sheet). |
 | `POST /projects/:id/tender-prefill` | owner, 10/min | Body `{ includeLines?: boolean = true, lang? }` → `TenderPrefill` (below). |
 | `POST /projects`, `GET/PATCH/DELETE /projects/:id`, `POST/PUT/DELETE /projects/:id/bom-items…` | owner | Unchanged: save a project, edit lines. |
-| `POST /projects/:id/confirm-bom` | owner | Now only stamps `bomConfirmedAt`; the project stays `DRAFT` (no admin queue, no offers). The UIs no longer use it. |
+| `POST /projects/:id/confirm-bom` | owner | Only stamps `bomConfirmedAt`; the project stays `DRAFT`. The UIs no longer use it. |
 
 Sheet (`excel.service.ts` → `buildBomWorkbook`): sheet 1 «قائمة المواد»/«BOM»
 with `# · line · item · category · qty · unit · specs · unit price · total ·
@@ -66,23 +66,21 @@ Tender lines use **raw catalog item ids** (`bom-tool/bom-lines.ts`
 protect Montra's awarding and still applies to `GET /projects/:id`, but there
 is nothing left to protect once the customer takes the BOM to a tender.
 
-### Montra-managed awarding is retired (410)
+### Montra-managed awarding is removed (data archived)
 
-`projects/managed-awarding.ts` — `410 Gone`, body `{ statusCode: 410, code: 'PROJECT_AWARDING_RETIRED', message }`:
+Retired 2026-11-30, code removed in reorg phase 1: offers, Montra quotations and project orders live
+only in `archive_*` tables (docs/ARCHIVE.md). `projects/managed-awarding.ts` keeps a `410 Gone` stub,
+body `{ statusCode: 410, code: 'PROJECT_AWARDING_RETIRED', message }`, for one release so old app builds
+get a clear error:
 
-- `POST /projects/:id/quote/accept`, `POST /projects/:id/quote/reject`, `POST /projects/:id/accept-offer`
-- `POST /projects/:id/generate-offers` (admin)
-- `POST /admin/projects/:id/quote` (admin publish) — via `ProjectQuotesService.publish`
-- service level too: `OffersService.generateOffers`, `ProjectQuotesService.publish/reject`, `ProjectsService.acceptOffer`.
+- `GET /projects/:id/orders|quote|offers`, `POST /projects/:id/quote/accept|reject`,
+  `POST /projects/:id/accept-offer`, `POST /projects/:id/generate-offers`
+- `GET /traders/projects/my-projects[/:id]`, `/trader/project-orders/:id[/:action]`
 
-Still readable (history): `GET /projects/:id` (incl. project orders), `GET /projects/:id/quote`,
-`GET /projects/:id/orders`, `GET /projects/:id/offers` + `GET /admin/projects/:id/offers` (admin),
-trader `GET /traders/projects/my-projects[/:id]`, and `/trader/project-orders/*` — the trader can still
-fulfil project orders that already exist. No table was dropped. Legacy specs re-enable the old path with
-`__setManagedAwardingRetiredForTests(false)`.
-
-Push routing: a notification with `projectId` + `quoteId` now maps to `screen: 'project'` (was
-`project-quote`); both apps still map a legacy `project-quote` push to the project screen.
+A project awarded back then keeps `status: ORDERED`: its BOM stays read-only and shows raw catalog ids,
+never the legacy `assignedTraderId`. `PENDING_QUOTES` / `QUOTED` projects were reset to `DRAFT` by the
+migration. Pushes: a notice with `projectId` opens the project; a `projectOrderId`-only trader notice opens
+nothing (`trader-project-order` → the orders tab in the business app).
 
 ## Tender hand-over (contract with the tenders module)
 
@@ -121,15 +119,15 @@ Routes that open the tender form pre-filled:
 ## Clients
 
 - **Web**: `/projects/[id]` = the tool for a saved project (edit lines, «تصدير إلى Excel», «حوّلها لمناقصة»;
-  lifecycle, earlier quotation and orders only for projects awarded before the change). `/projects/tool` =
+  read-only BOM for a project awarded by the old system). `/projects/tool` =
   guest tool (specs → preview → local edit in `localStorage` `montra.bomTool.guest`, lines keep the public catalog
   `itemId` → estimate + the four outputs; tender after sign-in). `/projects/new` saves a project (signed in). Linked from the header «الخدمات» menu, the mobile drawer,
   the footer and the home «اعرف سعر أسانسيرك» card (which no longer promises a Montra quote).
-- **Admin**: `projects/[id]/offers` is read-only history (regenerate/publish hidden behind
-  `MANAGED_AWARDING_RETIRED`). BOM patterns/coverage are unchanged.
-- **Trader web / business app**: project screens are order history; copy updated.
-- **Customer app**: `project/[id]` = the tool (edit, per-line estimate, the four outputs);
-  `project/[id]/offers` = earlier quotation + orders, read-only. `project/tool` = guest tool (same three spec steps →
+- **Admin**: `/projects` (list, stats: total / draft / BOM confirmed / awarded before) and `projects/[id]`
+  (specs, BOM with resolution, legacy awarded supplier if any). BOM patterns/coverage are unchanged.
+- **Trader web / business app**: no project screens (project orders archived).
+- **Customer app**: `project/[id]` = the tool (edit, per-line estimate, the four outputs).
+  `project/tool` = guest tool (same three spec steps →
   `POST /projects/bom/preview` → lines on the device, chunked SecureStore key `montra.bomTool.guest` → edit quantities /
   remove → estimate + outputs). Sign-in only for «احفظها مشروعًا» (POST /projects with the same specs; the BOM is
   regenerated, local edits are not carried) and «حوّلها إلى مناقصة» (`?fromDraft=`). The Projects tab's «مشروع جديد» opens

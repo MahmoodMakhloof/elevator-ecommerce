@@ -20,6 +20,12 @@ import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { Public } from '../common/decorators/public.decorator';
 
+/**
+ * DEPRECATED (geo unification, docs/GEOGRAPHY.md): clients read regions and
+ * delivery zones from /geo (GET /geo/countries/:code/regions, GET
+ * /geo/delivery-zones); admins manage them at /admin/geo. Kept for one phase
+ * for older app builds.
+ */
 @ApiTags('sections')
 @Controller('sections')
 export class SectionsController {

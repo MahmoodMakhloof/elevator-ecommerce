@@ -46,7 +46,6 @@ export function notificationHref(n: WebNotification): string | null {
   if (cabinOrderId) return `/cabin-orders/${enc(cabinOrderId)}`;
   const returnId = str(m.returnId);
   if (returnId) return `/returns/${enc(returnId)}`;
-  if (str(m.quoteRequestId)) return "/quotes";
   const serviceRequestId = str(m.serviceRequestId);
   if (serviceRequestId) return `/service-requests/${enc(serviceRequestId)}`;
   if (str(m.maintenanceSubscriptionId)) return "/maintenance";

@@ -40,7 +40,7 @@ enum PaymentStatus {
   REFUNDED
 }
 
-// Lifecycle of a gateway payment intent (PaymentTransaction). A dedicated
+// Lifecycle of a gateway payment intent (ArchivePaymentTransaction). A dedicated
 // enum (not a free String) so typos like "CANCELED" cannot enter the table.
 enum PaymentTransactionStatus {
   PENDING
@@ -440,7 +440,6 @@ model User {
   activityLogs             ActivityLog[]
   // RFQ projects owned by this installer/customer
   projects                 Project[]
-  projectOrders            ProjectOrder[]            @relation("ProjectOrders")
   // Financial relations
   invoices                 Invoice[]
   // Returns relations
@@ -457,8 +456,6 @@ model User {
   maintenanceSubscriptions MaintenanceSubscription[] @relation("MaintenanceSubscriptionCustomer")
   // Purges this user performed (SetNull, so the audit outlives the performer)
   purgesPerformed          PurgeAudit[]              @relation("PurgesPerformed")
-  // Admin-published quotations (supplier anonymity)
-  publishedQuotes          ProjectQuote[]            @relation("ProjectQuotePublisher")
   // Open market: part requests this customer posted, contacts revealed, push devices
   partRequests             PartRequest[]
   offerContactReveals      PartOfferContactReveal[]
@@ -493,6 +490,8 @@ model TraderProfile {
   country          String    @default("Egypt") // DEPRECATED: Will be migrated to sections
   /// Where the trader works (ISO2); requests of this country reach them.
   countryCode      String    @default("EG") @db.Char(2)
+  /// Geo region (governorate) of the trader; replaces the `governorate` text (docs/GEOGRAPHY.md).
+  regionId         String?
   pickupSectionId  String? // Primary pickup/warehouse location section for shipping calculations
   isVerified       Boolean   @default(false)
   isActive         Boolean   @default(true)
@@ -549,18 +548,14 @@ model TraderProfile {
   orders                Order[]
   notifications         Notification[]
   activityLogs          ActivityLog[]
-  supplierOffers        SupplierOffer[]
-  supplierOfferItems    SupplierOfferItem[]            @relation("SupplierOfferItemSupplier")
   returnRequests        ReturnRequest[]
   supplierListings      SupplierListing[]              @relation("SupplierListings")
-  assignments           OrderAssignment[]              @relation("SupplierAssignments")
-  subOrders             SubOrder[]                     @relation("SubOrderAssignments")
+  subOrders            SubOrder[]                     @relation("SubOrderAssignments")
   subOrderAssignments   SubOrderAssignment[]           @relation("SubOrderAssignmentHistory")
   deliveryNotes         DeliveryNote[]
   sections              TraderSection[] // New: Sections the trader serves
   pickupSection         Section?                       @relation("TraderPickupSection", fields: [pickupSectionId], references: [id])
   projectAssignments    Project[]                      @relation("ProjectAssignments") // Projects assigned to this trader
-  projectOrders         ProjectOrder[]                 @relation("TraderProjectOrders") // Project orders for this trader
   // Commission relations
   commissionRecords     CommissionRecord[]
   commissionInvoices    CommissionInvoice[]
@@ -583,6 +578,7 @@ model TraderProfile {
   partRequestDispatches PartRequestDispatch[]
   servedCountries       TraderServedCountry[]
   countryRef            Country                        @relation(fields: [countryCode], references: [code])
+  region                Region?                        @relation("TraderRegion", fields: [regionId], references: [id], onDelete: SetNull)
 
   // WhatsApp notifications (opt-in via a link code the trader sends from their own phone)
   whatsappChatId          String?   @unique
@@ -597,6 +593,7 @@ model TraderProfile {
   @@index([isCabinManufacturer])
   @@index([marketMutedAt])
   @@index([marketBackfillDueAt])
+  @@index([regionId])
   @@map("trader_profiles")
 }
 
@@ -676,8 +673,8 @@ model Project {
   elevatorsCount    Int
   status            ProjectStatus @default(DRAFT)
   bomConfirmedAt    DateTime? // Timestamp when BOM was confirmed by client
-  // Display-only: the single supplier when the accepted offer has exactly one;
-  // null for composite (multi-supplier) awards. Logic must use projectOrders.
+  // Legacy (retired Montra-managed awarding, docs/ARCHIVE.md): the single
+  // supplier of an archived award. Never shown to the customer; not written any more.
   assignedTraderId  String?
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
@@ -686,11 +683,8 @@ model Project {
   installer      User                   @relation(fields: [installerId], references: [id])
   pattern        BomPattern?            @relation(fields: [patternId], references: [id])
   assignedTrader TraderProfile?         @relation("ProjectAssignments", fields: [assignedTraderId], references: [id])
-  projectOrders  ProjectOrder[]         @relation("ProjectToOrder") // One per supplier (composite offers create several)
   specifications ProjectSpecification[]
   bomItems       BillOfMaterialItem[]
-  offers         SupplierOffer[]
-  quotes         ProjectQuote[]
 
   @@index([installerId])
   @@index([patternId])
@@ -808,7 +802,6 @@ model BillOfMaterialItem {
   project Project              @relation(fields: [projectId], references: [id], onDelete: Cascade)
   spec    ProjectSpecification @relation(fields: [specId], references: [id], onDelete: Cascade)
   item    Item?                @relation(fields: [itemId], references: [id], onDelete: SetNull)
-  offers  SupplierOfferItem[]
 
   @@index([projectId])
   @@index([specId])
@@ -817,83 +810,71 @@ model BillOfMaterialItem {
   @@map("bom_items")
 }
 
-// SINGLE: one supplier fulfils the whole BOM. COMPOSITE: the BOM is split across
-// several suppliers (generated only when no single supplier covers everything).
+// ═══════════════════════════════════════════════════════════════════════
+// ARCHIVE (docs/ARCHIVE.md) — data of retired systems, kept read-only.
+// Migration 20261203400000_archive_legacy_systems renamed each table to
+// archive_<name> and dropped its foreign keys; index names are unchanged
+// (hence the explicit `map:`). @@ignore: no Prisma Client API — read them
+// with SQL only. Never add relations to these models.
+// ═══════════════════════════════════════════════════════════════════════
+
+// SINGLE: one supplier fulfilled the whole BOM. COMPOSITE: split across suppliers.
 enum OfferType {
   SINGLE
   COMPOSITE
 }
 
-model SupplierOffer {
-  id                   String    @id @default(uuid())
+/// Archive: Montra-managed awarding — offers generated per project.
+model ArchiveSupplierOffer {
+  id                   String    @id
   projectId            String
-  supplierId           String? // traderId; null for COMPOSITE offers (suppliers live on the items)
+  supplierId           String?
   type                 OfferType @default(SINGLE)
   supplierCount        Int       @default(1)
-  totalPrice           Decimal   @db.Decimal(19, 4) // Marked-up price shown to client
-  supplierTotalPrice   Decimal?  @db.Decimal(19, 4) // Original supplier price (for commission calculation)
+  totalPrice           Decimal   @db.Decimal(19, 4)
+  supplierTotalPrice   Decimal?  @db.Decimal(19, 4)
   currency             String    @default("EGP")
-  availabilityScore    Float // 0-100
-  coverageRatio        Float // 0-1
+  availabilityScore    Float
+  coverageRatio        Float
   deliveryEstimateDays Int
   rank                 Int
-  // False once superseded by a newer generateOffers() run for the same
-  // project. Regeneration can't delete an offer a ProjectQuote still
-  // references (project_quotes.offerId is ON DELETE RESTRICT — it's the
-  // priced trail for a Montra quotation), so stale-but-referenced offers
-  // stay in the table with isCurrent: false instead. Every "current offers"
-  // read (OffersService.getOffers, used by both the admin and — pre-2026-
-  // 09-21 — customer routes) filters on this; direct by-id lookups
-  // (accept-offer, ProjectQuotesService.publish) intentionally ignore it.
   isCurrent            Boolean   @default(true)
   createdAt            DateTime  @default(now())
 
-  // Relations
-  project  Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  supplier TraderProfile?      @relation(fields: [supplierId], references: [id])
-  items    SupplierOfferItem[]
-  quotes   ProjectQuote[]
-
-  @@index([projectId])
-  @@index([projectId, isCurrent])
-  @@index([supplierId])
-  @@index([rank])
-  @@map("supplier_offers")
+  @@index([projectId], map: "supplier_offers_projectId_idx")
+  @@index([projectId, isCurrent], map: "supplier_offers_projectId_isCurrent_idx")
+  @@index([supplierId], map: "supplier_offers_supplierId_idx")
+  @@index([rank], map: "supplier_offers_rank_idx")
+  @@map("archive_supplier_offers")
+  @@ignore
 }
 
-model SupplierOfferItem {
-  id                 String   @id @default(uuid())
+/// Archive: lines of ArchiveSupplierOffer.
+model ArchiveSupplierOfferItem {
+  id                 String   @id
   offerId            String
   bomItemId          String
-  itemId             String? // Reference to Item instead of Product
-  supplierId         String? // Supplier fulfilling this line; null on legacy rows (use offer.supplierId)
-  leadTimeDays       Int? // Per-line lead time from the supplier listing
-  matchedScore       Float // Matching score for this item
+  itemId             String?
+  supplierId         String?
+  leadTimeDays       Int?
+  matchedScore       Float
   quantity           Int
-  unitPrice          Decimal  @db.Decimal(19, 4) // Marked-up price shown to client
-  totalPrice         Decimal  @db.Decimal(19, 4) // Marked-up total
-  supplierUnitPrice  Decimal? @db.Decimal(19, 4) // Original supplier price (for commission calculation)
-  supplierTotalPrice Decimal? @db.Decimal(19, 4) // Original supplier total (for commission calculation)
+  unitPrice          Decimal  @db.Decimal(19, 4)
+  totalPrice         Decimal  @db.Decimal(19, 4)
+  supplierUnitPrice  Decimal? @db.Decimal(19, 4)
+  supplierTotalPrice Decimal? @db.Decimal(19, 4)
 
-  // Relations
-  offer    SupplierOffer      @relation(fields: [offerId], references: [id], onDelete: Cascade)
-  bomItem  BillOfMaterialItem @relation(fields: [bomItemId], references: [id], onDelete: Cascade)
-  item     Item?              @relation(fields: [itemId], references: [id])
-  supplier TraderProfile?     @relation("SupplierOfferItemSupplier", fields: [supplierId], references: [id])
-
-  @@index([offerId])
-  @@index([bomItemId])
-  @@index([itemId])
-  @@index([supplierId])
-  @@map("supplier_offer_items")
+  @@index([offerId], map: "supplier_offer_items_offerId_idx")
+  @@index([bomItemId], map: "supplier_offer_items_bomItemId_idx")
+  @@index([itemId], map: "supplier_offer_items_itemId_idx")
+  @@index([supplierId], map: "supplier_offer_items_supplierId_idx")
+  @@map("archive_supplier_offer_items")
+  @@ignore
 }
 
-/// The single Montra-branded quotation shown to the customer. Admin picks the
-/// supplier and may set a customer price that differs from the offer's
-/// computed markup, so each publish is a row, not a field — re-quoting
-/// supersedes rather than edits, keeping the trail.
-model ProjectQuote {
-  id              String             @id @default(uuid())
+/// Archive: Montra quotations published to project customers.
+model ArchiveProjectQuote {
+  id              String             @id
   projectId       String
   offerId         String
   supplierCost    Decimal            @db.Decimal(19, 4)
@@ -905,14 +886,11 @@ model ProjectQuote {
   publishedById   String
   publishedAt     DateTime           @default(now())
 
-  project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  offer       SupplierOffer @relation(fields: [offerId], references: [id])
-  publishedBy User          @relation("ProjectQuotePublisher", fields: [publishedById], references: [id])
-
-  @@index([projectId])
-  @@index([offerId])
-  @@index([publishedById])
-  @@map("project_quotes")
+  @@index([projectId], map: "project_quotes_projectId_idx")
+  @@index([offerId], map: "project_quotes_offerId_idx")
+  @@index([publishedById], map: "project_quotes_publishedById_idx")
+  @@map("archive_project_quotes")
+  @@ignore
 }
 
 // Order Model
@@ -994,7 +972,6 @@ model Order {
   user                   User                  @relation(fields: [userId], references: [id])
   destinationSection     Section?              @relation("OrderDestinationSections", fields: [destinationSectionId], references: [id])
   orderItems             OrderItem[]
-  assignments            OrderAssignment[]
   subOrders              SubOrder[] // SubOrder-level groupings
   deliveryNotes          DeliveryNote[]
   reviews                Review[] // Customer reviews for this order
@@ -1003,8 +980,7 @@ model Order {
   // Returns relations
   returnRequests         ReturnRequest[]
   exchangeReturnRequests ReturnRequest[]       @relation("ExchangeOrders")
-  paymentTransactions    PaymentTransaction[]
-  reviewRequest          ReviewRequest?
+  reviewRequest         ReviewRequest?
   whatsappNotices        WhatsAppOrderNotice[]
 
   @@unique([userId, checkoutKey])
@@ -1021,78 +997,64 @@ model Order {
   @@map("orders")
 }
 
-// ProjectOrder Model - Separate from regular orders, no SubOrders
-model ProjectOrder {
-  id              String         @id @default(uuid())
-  orderNumber     String         @unique
-  projectId       String // Not unique: composite offers create one ProjectOrder per supplier
-  userId          String // Customer who created the project
-  traderId        String // Assigned trader/supplier
-  status          OrderStatus    @default(PENDING)
-  paymentStatus   PaymentStatus  @default(PENDING)
-  paymentMethod   PaymentMethod?
-  total           Decimal        @db.Decimal(19, 4)
-  currency        String         @default("EGP")
-  shippingCost    Decimal        @default(0) @db.Decimal(19, 4)
-  tax             Decimal        @default(0) @db.Decimal(19, 4)
-  notes           String?
-  shippingAddress Json?
-  billingAddress  Json?
-
-  // Status tracking fields
+/// Archive (docs/ARCHIVE.md): project orders of the retired Montra-managed
+/// awarding — one per awarded supplier. Prices on the lines are SUPPLIER prices;
+/// `total` is what the customer paid. commission_records / delivery_notes
+/// .projectOrderId still point here (no FK).
+model ArchiveProjectOrder {
+  id                    String         @id
+  orderNumber           String         @unique(map: "project_orders_orderNumber_key")
+  projectId             String
+  userId                String
+  traderId              String
+  status                OrderStatus    @default(PENDING)
+  paymentStatus         PaymentStatus  @default(PENDING)
+  paymentMethod         PaymentMethod?
+  total                 Decimal        @db.Decimal(19, 4)
+  currency              String         @default("EGP")
+  shippingCost          Decimal        @default(0) @db.Decimal(19, 4)
+  tax                   Decimal        @default(0) @db.Decimal(19, 4)
+  notes                 String?
+  shippingAddress       Json?
+  billingAddress        Json?
   shippedAt             DateTime?
   deliveredAt           DateTime?
   deliveryFailedAt      DateTime?
   deliveryFailureReason Json?
-  cancellationReason    String?   @db.Text
+  cancellationReason    String?        @db.Text
+  commissionRate        Float?
+  commissionAmount      Decimal?       @db.Decimal(19, 4)
+  commissionAccrued     Boolean        @default(false)
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime
 
-  // Commission fields
-  commissionRate    Float?
-  commissionAmount  Decimal? @db.Decimal(19, 4)
-  commissionAccrued Boolean  @default(false)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  // Relations
-  // Restrict (not Cascade): a project with orders is a financial record —
-  // deleting it must fail at the DB level even if an app guard is bypassed.
-  project           Project            @relation("ProjectToOrder", fields: [projectId], references: [id], onDelete: Restrict)
-  user              User               @relation("ProjectOrders", fields: [userId], references: [id])
-  trader            TraderProfile      @relation("TraderProjectOrders", fields: [traderId], references: [id])
-  items             ProjectOrderItem[]
-  commissionRecords CommissionRecord[] // One-to-many relation
-  deliveryNote      DeliveryNote? // One-to-one relation
-
-  @@index([projectId])
-  @@index([userId])
-  @@index([traderId])
-  @@index([status])
-  @@index([orderNumber])
-  @@index([projectId, status])
-  @@index([projectId, traderId])
-  @@map("project_orders")
+  @@index([projectId], map: "project_orders_projectId_idx")
+  @@index([userId], map: "project_orders_userId_idx")
+  @@index([traderId], map: "project_orders_traderId_idx")
+  @@index([status], map: "project_orders_status_idx")
+  @@index([orderNumber], map: "project_orders_orderNumber_idx")
+  @@index([projectId, status], map: "project_orders_projectId_status_idx")
+  @@index([projectId, traderId], map: "project_orders_projectId_traderId_idx")
+  @@map("archive_project_orders")
+  @@ignore
 }
 
-// ProjectOrderItem Model
-model ProjectOrderItem {
-  id             String   @id @default(uuid())
+/// Archive: lines of ArchiveProjectOrder (supplier unit prices).
+model ArchiveProjectOrderItem {
+  id             String   @id
   projectOrderId String
   itemId         String
-  bomItemId      String? // Reference to original BOM item
+  bomItemId      String?
   quantity       Int
   unitPrice      Decimal  @db.Decimal(19, 4)
   totalPrice     Decimal  @db.Decimal(19, 4)
   createdAt      DateTime @default(now())
 
-  // Relations
-  projectOrder ProjectOrder @relation(fields: [projectOrderId], references: [id], onDelete: Cascade)
-  item         Item         @relation("ProjectOrderItems", fields: [itemId], references: [id])
-
-  @@index([projectOrderId])
-  @@index([itemId])
-  @@index([bomItemId])
-  @@map("project_order_items")
+  @@index([projectOrderId], map: "project_order_items_projectOrderId_idx")
+  @@index([itemId], map: "project_order_items_itemId_idx")
+  @@index([bomItemId], map: "project_order_items_bomItemId_idx")
+  @@map("archive_project_order_items")
+  @@ignore
 }
 
 // Order Item Model
@@ -1192,6 +1154,9 @@ model CompletedProject {
   title          String
   titleAr        String?
   governorate    String
+  /// Geo region of `governorate` (backfilled; docs/GEOGRAPHY.md).
+  regionId       String?
+  region         Region?   @relation("CompletedProjectRegion", fields: [regionId], references: [id], onDelete: SetNull)
   buildingType   String
   floors         Int
   elevatorsCount Int?
@@ -1204,6 +1169,7 @@ model CompletedProject {
   updatedAt      DateTime  @updatedAt
 
   @@index([isPublished, sortOrder])
+  @@index([regionId])
   @@map("completed_projects")
 }
 
@@ -1249,6 +1215,8 @@ model Address {
   street      String
   city        String
   governorate String
+  /// Geo region of `governorate` (set on save and backfilled; docs/GEOGRAPHY.md).
+  regionId    String?
   zipCode     String?
   country     String   @default("Egypt")
   phone       String?
@@ -1257,9 +1225,11 @@ model Address {
   updatedAt   DateTime @updatedAt
 
   // Relations
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  region Region? @relation("AddressRegion", fields: [regionId], references: [id], onDelete: SetNull)
 
   @@index([userId])
+  @@index([regionId])
   @@map("addresses")
 }
 
@@ -1490,13 +1460,10 @@ model Item {
   supplierListings    SupplierListing[]
   orderItems          OrderItem[]
   bomItems            BillOfMaterialItem[]
-  assignments         OrderAssignment[]
   reviews             Review[]
   favorites           Favorite[]
-  supplierOfferItems  SupplierOfferItem[]
   exchangeReturnItems ReturnRequestItem[]
-  projectOrderItems   ProjectOrderItem[]   @relation("ProjectOrderItems")
-  itemRequests        ItemRequest[]
+  itemRequests       ItemRequest[]
 
   @@index([categoryId])
   @@index([name])
@@ -1560,21 +1527,22 @@ model ListingPriceHistory {
   @@map("listing_price_history")
 }
 
-// Pricing Rule Model (Optional - for pricing engine configuration)
-model PricingRule {
-  id          String   @id @default(uuid())
+/// Archive (docs/ARCHIVE.md): pricing rules — never read by the pricing engine.
+model ArchivePricingRule {
+  id          String   @id
   name        String
   description String?  @db.Text
-  ruleType    String // e.g., "margin_based", "demand_based", "time_based"
-  config      Json // Flexible configuration JSON
+  ruleType    String
+  config      Json
   isActive    Boolean  @default(true)
   priority    Int      @default(0)
   createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  updatedAt   DateTime
 
-  @@index([isActive])
-  @@index([priority])
-  @@map("pricing_rules")
+  @@index([isActive], map: "pricing_rules_isActive_idx")
+  @@index([priority], map: "pricing_rules_priority_idx")
+  @@map("archive_pricing_rules")
+  @@ignore
 }
 
 // System Settings Model (for admin-configurable values like commission rate)
@@ -1593,31 +1561,28 @@ model SystemSetting {
   @@map("system_settings")
 }
 
-// Order Assignment Tracking (for supplier timeout + fallback)
-model OrderAssignment {
-  id            String    @id @default(uuid())
+/// Archive (docs/ARCHIVE.md): the old per-item supplier assignment (timeout +
+/// fallback per order line). Replaced by sub-orders (SubOrder / SubOrderAssignment).
+model ArchiveOrderAssignment {
+  id            String    @id
   orderId       String
   itemId        String?
-  supplierId    String // traderId
+  supplierId    String
   supplierScore Float     @default(0)
-  attemptOrder  Int       @default(1) // 1st, 2nd, 3rd supplier
-  status        String    @default("PENDING") // PENDING, ACCEPTED, REJECTED, TIMEOUT
+  attemptOrder  Int       @default(1)
+  status        String    @default("PENDING")
   assignedAt    DateTime  @default(now())
   respondedAt   DateTime?
-  timeoutAt     DateTime // When timeout expires
+  timeoutAt     DateTime
   createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  updatedAt     DateTime
 
-  // Relations
-  order    Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  supplier TraderProfile @relation("SupplierAssignments", fields: [supplierId], references: [id])
-  item     Item?         @relation(fields: [itemId], references: [id])
-
-  @@index([orderId])
-  @@index([supplierId])
-  @@index([status])
-  @@index([timeoutAt])
-  @@map("order_assignments")
+  @@index([orderId], map: "order_assignments_orderId_idx")
+  @@index([supplierId], map: "order_assignments_supplierId_idx")
+  @@index([status], map: "order_assignments_status_idx")
+  @@index([timeoutAt], map: "order_assignments_timeoutAt_idx")
+  @@map("archive_order_assignments")
+  @@ignore
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -1752,12 +1717,12 @@ model DeliveryNote {
   id                 String @id @default(uuid())
   deliveryNoteNumber String @unique // DN-2025-000001
 
-  // Relations (SubOrder OR ProjectOrder - one must be set)
+  // Relations (SubOrder; projectOrderId only on archived project-order notes)
   subOrderId String?   @unique // ONE delivery note per SubOrder
   subOrder   SubOrder? @relation(fields: [subOrderId], references: [id], onDelete: Cascade)
 
-  projectOrderId String?       @unique // ONE delivery note per ProjectOrder
-  projectOrder   ProjectOrder? @relation(fields: [projectOrderId], references: [id], onDelete: Cascade)
+  /// Legacy: id in archive_project_orders (docs/ARCHIVE.md); no relation, never set any more.
+  projectOrderId String? @unique
 
   orderId String? // Optional: Parent order reference
   order   Order?  @relation(fields: [orderId], references: [id], onDelete: SetNull)
@@ -1944,11 +1909,8 @@ model CommissionRecord {
   subOrderId String?
   subOrder   SubOrder? @relation(fields: [subOrderId], references: [id], onDelete: Cascade)
 
-  // ProjectOrder Reference (nullable - either subOrderId OR projectOrderId)
-  // Note: Not @unique because MySQL doesn't handle multiple NULLs well
-  // Uniqueness enforced at application level
+  /// Legacy: id in archive_project_orders (docs/ARCHIVE.md); no relation, never set any more.
   projectOrderId String?
-  projectOrder   ProjectOrder? @relation(fields: [projectOrderId], references: [id], onDelete: Cascade)
 
   // CabinOrder Reference (nullable - custom Design-Your-Cabin orders)
   // Same multi-FK pattern: uniqueness enforced at application level
@@ -2194,6 +2156,8 @@ model CompanySetting {
 
 // Legacy country table behind Sections (governorates). The open-market
 // geo countries live in `Country` (table geo_countries).
+// DEPRECATED (geo unification, docs/GEOGRAPHY.md): matched to Country by `code`;
+// GeoService creates/reads rows here only to keep delivery zones working.
 model SectionCountry {
   id        String   @id @default(uuid())
   name      String
@@ -2224,10 +2188,15 @@ model Section {
   /// `isActive` (which means the section exists at all) — a governorate can
   /// stay active for services coverage while being closed for orders.
   ordersEnabled Boolean  @default(true)
+  /// The geo Region this delivery zone belongs to (1:1). Region is the source
+  /// of truth for names/coordinates/ordersEnabled; GeoService keeps the linked
+  /// section in sync. See docs/GEOGRAPHY.md.
+  regionId      String?  @unique
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
   // Relations
+  region               Region?           @relation(fields: [regionId], references: [id], onDelete: SetNull)
   country              SectionCountry    @relation(fields: [countryId], references: [id], onDelete: Cascade)
   traders              TraderSection[]
   traderPickups        TraderProfile[]   @relation("TraderPickupSection")
@@ -2719,7 +2688,8 @@ model CabinOrder {
 
 // One offer of a cabin order to one manufacturer. The full audit trail of who was
 // asked, in what order, what they would have been paid, and how they responded.
-// Mirrors OrderAssignment, which already implements this pattern for part orders.
+// Timeout + fallback chain per cabin order (the per-item OrderAssignment it was
+// modelled on is archived, docs/ARCHIVE.md).
 model CabinOrderAssignment {
   id              String           @id @default(uuid())
   cabinOrderId    String
@@ -3025,26 +2995,26 @@ model BlogPost {
   @@map("blog_posts")
 }
 
-model PaymentTransaction {
-  id                  String                   @id @default(uuid())
+/// Archive (docs/ARCHIVE.md): Paymob card-gateway intents (gateway retired).
+model ArchivePaymentTransaction {
+  id                  String                   @id
   orderId             String
-  paymobOrderId       Int? // Paymob's order registration id
-  paymobTransactionId Int?                     @unique // Paymob's transaction id from webhook/callback
+  paymobOrderId       Int?
+  paymobTransactionId Int?                     @unique(map: "payment_transactions_paymobTransactionId_key")
   amountCents         Int
   currency            String                   @default("EGP")
   status              PaymentTransactionStatus @default(PENDING)
-  paymentMethod       String? // e.g. CARD, WALLET
-  payload             Json? // raw Paymob callback / response snapshot
+  paymentMethod       String?
+  payload             Json?
   createdAt           DateTime                 @default(now())
-  updatedAt           DateTime                 @updatedAt
+  updatedAt           DateTime
 
-  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
-
-  @@index([orderId])
-  @@index([paymobOrderId])
-  @@index([paymobTransactionId])
-  @@index([status])
-  @@map("payment_transactions")
+  @@index([orderId], map: "payment_transactions_orderId_idx")
+  @@index([paymobOrderId], map: "payment_transactions_paymobOrderId_idx")
+  @@index([paymobTransactionId], map: "payment_transactions_paymobTransactionId_idx")
+  @@index([status], map: "payment_transactions_status_idx")
+  @@map("archive_payment_transactions")
+  @@ignore
 }
 
 // ---------------------------------------------------------------------------
@@ -3275,6 +3245,9 @@ model ServiceRequest {
   mapUrl      String?  @db.VarChar(500)
   sectionId   String?
   section     Section? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  /// Geo region (the section's region); docs/GEOGRAPHY.md.
+  regionId    String?
+  region      Region?  @relation("ServiceRequestRegion", fields: [regionId], references: [id], onDelete: SetNull)
 
   // Contact
   contactName   String
@@ -3326,6 +3299,7 @@ model ServiceRequest {
   @@index([status])
   @@index([type])
   @@index([sectionId])
+  @@index([regionId])
   @@map("service_requests")
 }
 
@@ -3359,6 +3333,9 @@ model MaintenanceSubscription {
   autoRenew             Boolean                       @default(false)
   renewalReminderSentAt DateTime?
   governorate           String
+  /// Geo region of `governorate` (backfilled; docs/GEOGRAPHY.md).
+  regionId              String?
+  region                Region?                       @relation("MaintenanceSubscriptionRegion", fields: [regionId], references: [id], onDelete: SetNull)
   city                  String
   street                String
   landmark              String?
@@ -3375,6 +3352,7 @@ model MaintenanceSubscription {
 
   @@index([customerId])
   @@index([status])
+  @@index([regionId])
   @@map("maintenance_subscriptions")
 }
 
@@ -3514,11 +3492,9 @@ model PartnerApplication {
   @@map("partner_applications")
 }
 
-// ─── Quote requests (platform-fulfilled) ───────────────────────────────────
-// A cart that holds an item no supplier prices right now goes to Montra as a
-// quote request instead of a checkout. The team prices it by phone, sends a
-// quote, and on acceptance Montra itself sources and delivers it (no
-// supplier assignment). Guests send it with a name and a mobile number.
+// ─── Archive: manual quote requests (docs/ARCHIVE.md) ──────────────────────
+// A cart with unpriced items used to go to the Montra team, who priced it by
+// hand. Removed: unpriced items go to the open market. Rows kept read-only.
 
 enum QuoteRequestStatus {
   NEW
@@ -3531,41 +3507,32 @@ enum QuoteRequestStatus {
   CANCELLED
 }
 
-/// How the customer would like to pay a quote (no cash on delivery: a deposit
-/// with the balance at the door is the only "on delivery" option).
 enum QuotePaymentPreference {
   BANK_TRANSFER
   INSTAPAY
   DEPOSIT
 }
 
-model QuoteRequest {
-  id                String                 @id @default(uuid())
-  /// Short code shown to the customer and read out on the phone (QR-XXXXXX).
-  reference         String                 @unique
-  /// SHA-256 of the private link token (the customer's access without an account).
-  accessTokenHash   String                 @unique
-  /// Set when a signed-in customer sent it (no relation: guests have none).
+/// Archive: a cart sent to the Montra team for manual pricing (PII: name, phone, address).
+model ArchiveQuoteRequest {
+  id                String                 @id
+  reference         String                 @unique(map: "quote_requests_reference_key")
+  accessTokenHash   String                 @unique(map: "quote_requests_accessTokenHash_key")
   userId            String?
   contactName       String
-  /// Normalised Egyptian mobile (01xxxxxxxxx).
   phone             String
   email             String?
   governorate       String
   city              String?
   address           String                 @db.Text
-  /// A maps link (shared location or "use my location").
   locationUrl       String?                @db.VarChar(500)
   notes             String?                @db.Text
   paymentPreference QuotePaymentPreference
   status            QuoteRequestStatus     @default(NEW)
-  /// Quote terms, set by the team.
   shippingFee       Decimal?               @db.Decimal(12, 2)
   deliveryDays      Int?
   validUntil        DateTime?
-  /// Shown to the customer with the quote.
   customerNote      String?                @db.Text
-  /// Internal only.
   adminNotes        String?                @db.Text
   quotedAt          DateTime?
   quotedById        String?
@@ -3575,35 +3542,32 @@ model QuoteRequest {
   cancelReason      String?                @db.Text
   statusChangedAt   DateTime               @default(now())
   createdAt         DateTime               @default(now())
-  updatedAt         DateTime               @updatedAt
-  items             QuoteRequestItem[]
+  updatedAt         DateTime
 
-  @@index([status, createdAt])
-  @@index([phone])
-  @@index([userId])
-  @@map("quote_requests")
+  @@index([status, createdAt], map: "quote_requests_status_createdAt_idx")
+  @@index([phone], map: "quote_requests_phone_idx")
+  @@index([userId], map: "quote_requests_userId_idx")
+  @@map("archive_quote_requests")
+  @@ignore
 }
 
-model QuoteRequestItem {
-  id             String       @id @default(uuid())
+/// Archive: lines of ArchiveQuoteRequest (unitCost = internal cost, unitPrice = customer price).
+model ArchiveQuoteRequestItem {
+  id             String   @id
   quoteRequestId String
-  quoteRequest   QuoteRequest @relation(fields: [quoteRequestId], references: [id], onDelete: Cascade)
-  /// The catalog item (no relation: the request keeps its snapshot if the item goes).
   itemId         String?
   itemName       String
   itemNameAr     String?
   images         Json?
   quantity       Int
-  /// What the team pays its source (internal).
-  unitCost       Decimal?     @db.Decimal(12, 2)
-  /// What the customer pays.
-  unitPrice      Decimal?     @db.Decimal(12, 2)
-  /// Who it is sourced from (internal).
-  sourceNote     String?      @db.Text
-  sortOrder      Int          @default(0)
+  unitCost       Decimal? @db.Decimal(12, 2)
+  unitPrice      Decimal? @db.Decimal(12, 2)
+  sourceNote     String?  @db.Text
+  sortOrder      Int      @default(0)
 
-  @@index([quoteRequestId])
-  @@map("quote_request_items")
+  @@index([quoteRequestId], map: "quote_request_items_quoteRequestId_idx")
+  @@map("archive_quote_request_items")
+  @@ignore
 }
 
 // ---------------------------------------------------------------------------
@@ -3916,6 +3880,16 @@ model Country {
   /// The parts store (catalogue checkout, payments, settlements) ships here.
   /// Distinct from isEnabled (open market). Only EG for now.
   storeEnabled     Boolean  @default(false)
+  /// Commercial config (docs/GEOGRAPHY.md). Mobile national-number regex
+  /// (no trunk 0); null = the code default in geo/countries.data.ts.
+  mobilePattern    String?  @db.VarChar(120)
+  /// National number length bounds (digits, no trunk 0), for phone inputs.
+  phoneMinLength   Int?
+  phoneMaxLength   Int?
+  /// Checkout payment methods enabled here (PaymentMethod values); null = none.
+  paymentMethods   Json?
+  /// Default UI language for this country ("ar" | "en").
+  defaultLocale    String   @default("ar") @db.VarChar(8)
   /// Documents per verification type, overriding the defaults:
   /// { "TECHNICIAN": ["NATIONAL_ID", "PROFESSION_PROOF"], "COMPANY": [...] }.
   proDocs          Json?
@@ -3943,11 +3917,23 @@ model Region {
   translations Json?
   sortOrder    Int      @default(0)
   isActive     Boolean  @default(true)
+  /// Centre point, used for delivery-zone distances (shipping estimate).
+  latitude     Float?
+  longitude    Float?
+  /// The parts store ships orders here (mirrored to the linked Section).
+  ordersEnabled Boolean @default(true)
 
   country      Country       @relation(fields: [countryCode], references: [code], onDelete: Cascade)
   partRequests PartRequest[]
   serviceJobs            ServiceJob[]
   serviceProviderRegions ServiceProviderRegion[]
+  /// Legacy delivery zone (Section) linked 1:1; see docs/GEOGRAPHY.md.
+  section                  Section?
+  traders                  TraderProfile[]           @relation("TraderRegion")
+  addresses                Address[]                 @relation("AddressRegion")
+  completedProjects        CompletedProject[]        @relation("CompletedProjectRegion")
+  serviceRequests          ServiceRequest[]          @relation("ServiceRequestRegion")
+  maintenanceSubscriptions MaintenanceSubscription[] @relation("MaintenanceSubscriptionRegion")
 
   @@unique([countryCode, nameEn])
   @@index([countryCode, sortOrder])
@@ -5327,4 +5313,39 @@ model ChatMarketDraft {
 
   @@index([chatId, createdAt])
   @@map("chat_market_drafts")
+}
+
+// ─── Usage analytics (reorg phase 1 / 1B, migration 20261203200000) ───────────
+
+/// Where an analytics event came from (docs/ANALYTICS.md).
+enum AnalyticsSurface {
+  CUSTOMER_APP
+  BUSINESS_APP
+  WEB_CLIENT
+  WEB_TRADER
+  WEB_ADMIN
+  SERVER
+}
+
+/// One usage event. `name` and `props` are validated against the central
+/// catalogue (backend/src/analytics/event-catalogue.ts): unknown names are
+/// rejected, props are whitelisted per event, and never hold phones, e-mails
+/// or free text. Old rows are pruned after `analytics.retentionDays`.
+model AnalyticsEvent {
+  id          BigInt           @id @default(autoincrement())
+  name        String           @db.VarChar(64)
+  occurredAt  DateTime
+  receivedAt  DateTime         @default(now())
+  userId      String?
+  /// Random per-install / per-browser id (no device fingerprint).
+  anonymousId String?          @db.VarChar(64)
+  surface     AnalyticsSurface
+  countryCode String?          @db.Char(2)
+  props       Json?
+
+  @@index([name, occurredAt])
+  @@index([occurredAt])
+  @@index([surface, occurredAt])
+  @@index([userId, occurredAt])
+  @@map("analytics_events")
 }

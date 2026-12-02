@@ -66,8 +66,9 @@ interface PickupSection {
 }
 
 const loadProfile = () => apiClient.getMyTraderProfile() as Promise<SettingsProfile>;
+// One geography (docs/GEOGRAPHY.md): governorates and pickup zones come from the geo API.
 const loadSections = async () => {
-  const data = await apiClient.getSections();
+  const data = await apiClient.getDeliveryZones("EG").catch(() => apiClient.getSections());
   return (Array.isArray(data) ? data : []) as PickupSection[];
 };
 
@@ -455,7 +456,28 @@ function CompanyForm({ profile }: { profile: SettingsProfile }) {
               <Input id="city" autoComplete="address-level2" {...form.register("city")} />
             </Field>
             <Field id="governorate" label={t.settings.governorate}>
-              <Input id="governorate" autoComplete="address-level1" {...form.register("governorate")} />
+              {(sections.data ?? []).length > 0 ? (
+                <select
+                  id="governorate"
+                  autoComplete="address-level1"
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  {...form.register("governorate")}
+                >
+                  <option value="">{t.settings.pickupNone}</option>
+                  {(() => {
+                    const current = form.getValues("governorate");
+                    const known = (sections.data ?? []).some((s) => s.nameAr === current || s.name === current);
+                    return current && !known ? <option value={current}>{current}</option> : null;
+                  })()}
+                  {(sections.data ?? []).map((section) => (
+                    <option key={section.id} value={section.nameAr || section.name}>
+                      {sectionName(section)}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <Input id="governorate" autoComplete="address-level1" {...form.register("governorate")} />
+              )}
             </Field>
             <Field
               id="pickupSectionId"

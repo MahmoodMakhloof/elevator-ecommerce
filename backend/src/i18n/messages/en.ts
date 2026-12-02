@@ -146,15 +146,6 @@ export const en: Partial<Record<MessageKey, string>> = {
   'cabin.depositForfeited.title': 'Cancellation compensation',
   'cabin.depositForfeited.body': 'The deposit of cancelled cabin order {orderNumber} ({amount}) was transferred to you as compensation for starting manufacturing.',
 
-  'projectOrder.status.CONFIRMED': 'Project order confirmed',
-  'projectOrder.status.SHIPPED': 'Project order shipped',
-  'projectOrder.status.DELIVERED': 'Project order delivered',
-  'projectOrder.status.CANCELLED': 'Project order cancelled',
-  'projectOrder.status.UPDATED': 'Project order updated',
-  'projectOrder.title': '{title}',
-  'projectOrder.body': 'Project order {orderNumber} is now {status}{reasonSuffix}',
-  'projectQuote.published.title': 'Your project quote is ready',
-  'projectQuote.published.body': 'Quote for project "{name}": {price}, delivery in {days} days',
   // PROVIDERS: services directory and «request a technician»
   'services.type.INSTALLATION': 'Installation',
   'services.type.MAINTENANCE': 'Maintenance',

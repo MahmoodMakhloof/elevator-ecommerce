@@ -277,13 +277,11 @@ export class ItemsService {
     const [
       orderItemsCount,
       subOrderItemsCount,
-      projectOrderItemsCount,
       returnRequestItemsCount,
       bomItemsCount,
     ] = await Promise.all([
       this.prisma.orderItem.count({ where: { itemId: id } }),
       this.prisma.subOrderItem.count({ where: { orderItem: { itemId: id } } }),
-      this.prisma.projectOrderItem.count({ where: { itemId: id } }),
       this.prisma.returnRequestItem.count({ where: { orderItem: { itemId: id } } }),
       this.prisma.billOfMaterialItem.count({ where: { itemId: id } }),
     ]);
@@ -291,7 +289,6 @@ export class ItemsService {
     const historicalRefs =
       orderItemsCount +
       subOrderItemsCount +
-      projectOrderItemsCount +
       returnRequestItemsCount +
       bomItemsCount;
 

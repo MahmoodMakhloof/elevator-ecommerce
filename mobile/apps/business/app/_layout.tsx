@@ -13,6 +13,7 @@ import {
   AppErrorBoundary,
   configureApi,
   I18nProvider,
+  configureUsage,
   installMobileMonitoring,
   ToastHost,
   useNotificationRouting,
@@ -20,6 +21,7 @@ import {
   useSession,
   useTheme,
   useUnreadNotificationsSync,
+  useUsageTracking,
 } from '@montra/core';
 import { catalogs } from '../i18n';
 import { resolveNotification } from '../src/lib/notificationRoutes';
@@ -28,6 +30,8 @@ SplashScreen.preventAutoHideAsync().catch(() => undefined);
 configureApi({ clientName: 'business-app' });
 // Crash/error reporting; a no-op unless EXPO_PUBLIC_SENTRY_DSN is set (docs/MONITORING.md).
 installMobileMonitoring({ app: 'business' });
+// Usage tracking (docs/ANALYTICS.md); EXPO_PUBLIC_USAGE_TRACKING=0 turns it off.
+configureUsage({ surface: 'BUSINESS_APP' });
 
 export default function RootLayout() {
   useEffect(() => {
@@ -55,6 +59,7 @@ function AppShell() {
 
   useNotificationRouting(resolveNotification);
   usePushRegistration();
+  useUsageTracking();
   // Unread count for the More tab badge and row (both modes).
   useUnreadNotificationsSync();
 

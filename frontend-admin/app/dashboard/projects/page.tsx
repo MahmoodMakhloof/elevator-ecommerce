@@ -3,14 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
-  Clock,
   FileText,
   FolderKanban,
-  Package,
+  Lock,
   RefreshCw,
   TrendingUp,
   X,
-  XCircle,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 
@@ -18,7 +16,7 @@ import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
 import { formatNumber } from "@/lib/format/format";
 import { cn } from "@/lib/utils";
-import { formatPercent, projectStatusLabel } from "@/lib/projects";
+import { projectStatusLabel } from "@/lib/projects";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -34,7 +32,6 @@ import {
   ErrorState,
   FilterTabs,
   LoadingState,
-  Money,
   PageHeader,
   ResponsiveTable,
   SearchInput,
@@ -44,26 +41,14 @@ import {
 
 interface ProjectStats {
   total: number;
+  /** Projects whose BOM the customer marked final. */
+  bomConfirmed: number;
   byStatus: {
     draft: number;
-    pendingQuotes: number;
-    quoted: number;
+    /** Awarded through the retired Montra-managed flow (orders archived, docs/ARCHIVE.md). */
     ordered: number;
     cancelled: number;
   };
-}
-
-interface ProjectOrderSummary {
-  id: string;
-  orderNumber: string;
-  total: number;
-  currency: string;
-  status: string;
-  itemsCount: number;
-  trader?: { id: string; companyName: string } | null;
-  commissionRate: number | null;
-  commissionAmount: number | null;
-  commissionAccrued: boolean;
 }
 
 interface Project {
@@ -74,49 +59,20 @@ interface Project {
   buildingsCount: number;
   floorsPerBuilding: number;
   elevatorsCount: number;
+  bomConfirmedAt?: string | null;
+  bomItems?: unknown[];
   customer: {
     id: string;
     name: string;
     email: string;
   };
-  assignedTrader?: {
-    id: string;
-    companyName: string;
-  };
-  order?: ProjectOrderSummary;
-  /** One per supplier — composite awards create several */
-  orders?: ProjectOrderSummary[];
-  offersCount: number;
   createdAt: string;
 }
 
 const ALL = "all";
-type SortKey = "newest" | "oldest" | "value";
+type SortKey = "newest" | "oldest" | "lines";
 
-// Composite awards split a project across several supplier orders
-const projectOrders = (p: Project): ProjectOrderSummary[] => p.orders ?? (p.order ? [p.order] : []);
-const projectValue = (p: Project) => projectOrders(p).reduce((sum, o) => sum + (o?.total || 0), 0);
-
-function supplierCell(p: Project) {
-  const orders = projectOrders(p);
-  if (p.assignedTrader) {
-    return <span className="font-medium text-foreground">{p.assignedTrader.companyName}</span>;
-  }
-  if (orders.length > 1) {
-    return (
-      <span className="flex min-w-0 flex-col">
-        <span className="text-xs text-muted-foreground">موردون متعددون (عرض مركّب)</span>
-        <span className="font-medium text-foreground">
-          {orders
-            .map((o) => o.trader?.companyName)
-            .filter(Boolean)
-            .join("، ")}
-        </span>
-      </span>
-    );
-  }
-  return <span className="text-muted-foreground">لم يتم تعيين مورد بعد</span>;
-}
+const lineCount = (p: Project) => p.bomItems?.length ?? 0;
 
 function specCell(p: Project) {
   return (
@@ -125,39 +81,9 @@ function specCell(p: Project) {
         {formatNumber(p.buildingsCount)} مبنى · {formatNumber(p.floorsPerBuilding)} دور
       </span>
       <span className="text-muted-foreground">
-        {formatNumber(p.elevatorsCount)} مصعد · {formatNumber(p.offersCount)} عروض
+        {formatNumber(p.elevatorsCount)} مصعد · {formatNumber(lineCount(p))} بند
       </span>
     </span>
-  );
-}
-
-/** One line per supplier order: number, supplier, lines × total, status, commission. */
-function ordersCell(p: Project) {
-  const orders = projectOrders(p);
-  if (orders.length === 0) return <span className="text-muted-foreground">—</span>;
-  return (
-    <ul className="flex min-w-[10rem] flex-col gap-2 text-sm">
-      {orders.map((order) => (
-        <li key={order.id} className="flex min-w-0 flex-col gap-0.5">
-          <span className="flex flex-wrap items-center gap-2">
-            <bdi dir="ltr" className="font-medium text-foreground">
-              {order.orderNumber}
-            </bdi>
-            <StatusBadge status={order.status} />
-          </span>
-          <span className="text-xs text-muted-foreground">
-            {order.trader?.companyName ? `${order.trader.companyName} · ` : ""}
-            {formatNumber(order.itemsCount)} صنف · <Money amount={order.total} />
-          </span>
-          {order.commissionAmount ? (
-            <span className="text-xs text-muted-foreground">
-              العمولة ({formatPercent(order.commissionRate)}):{" "}
-              <Money amount={order.commissionAmount} className="font-semibold text-foreground" />
-            </span>
-          ) : null}
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -194,12 +120,10 @@ export default function AdminProjectsPage() {
     } else if (sortBy === "oldest") {
       list.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
     } else {
-      list.sort((a, b) => projectValue(b) - projectValue(a));
+      list.sort((a, b) => lineCount(b) - lineCount(a));
     }
     return list;
   }, [data, sortBy]);
-
-  const totalValue = useMemo(() => projects.reduce((sum, p) => sum + projectValue(p), 0), [projects]);
 
   const handleRefresh = async () => {
     setManualRefreshing(true);
@@ -217,7 +141,7 @@ export default function AdminProjectsPage() {
     <div>
       <PageHeader
         title="المشاريع"
-        description="جميع مشاريع العملاء في النظام وعروضها وطلباتها"
+        description="مشاريع العملاء في أداة قوائم المواد المجانية"
         meta={data ? <Badge variant="neutral">{formatNumber(projects.length)} مشروع</Badge> : null}
         actions={
           <Button variant="outline" size="sm" onClick={handleRefresh} disabled={manualRefreshing}>
@@ -230,15 +154,10 @@ export default function AdminProjectsPage() {
       {statsQuery.error && !stats ? (
         <ErrorState compact className="mb-6" error={statsQuery.error} onRetry={statsQuery.reload} />
       ) : (
-        <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+        <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
           <StatCard
             label="إجمالي المشاريع"
             value={formatNumber(stats?.total)}
-            hint={
-              <>
-                قيمة المعروض: <Money amount={totalValue} />
-              </>
-            }
             icon={<TrendingUp />}
             tone="primary"
             emphasis
@@ -247,43 +166,23 @@ export default function AdminProjectsPage() {
           <StatCard
             label="مسودة"
             value={formatNumber(stats?.byStatus.draft)}
-            hint="قيد الإنشاء"
+            hint="قيد التحرير"
             icon={<FileText />}
             loading={!stats}
           />
           <StatCard
-            label="في انتظار العروض"
-            value={formatNumber(stats?.byStatus.pendingQuotes)}
-            hint="منتظرة"
-            icon={<Clock />}
-            tone="warning"
-            emphasis
-            loading={!stats}
-          />
-          <StatCard
-            label="تم تقديم العروض"
-            value={formatNumber(stats?.byStatus.quoted)}
-            hint="جاهزة للطلب"
-            icon={<Package />}
-            tone="info"
-            emphasis
-            loading={!stats}
-          />
-          <StatCard
-            label="تم الطلب"
-            value={formatNumber(stats?.byStatus.ordered)}
-            hint="نشطة"
+            label="قائمة مواد مؤكدة"
+            value={formatNumber(stats?.bomConfirmed)}
+            hint="جاهزة للتصدير أو المناقصة"
             icon={<CheckCircle2 />}
             tone="success"
-            emphasis
             loading={!stats}
           />
           <StatCard
-            label="ملغية"
-            value={formatNumber(stats?.byStatus.cancelled)}
-            hint="غير نشطة"
-            icon={<XCircle />}
-            tone="danger"
+            label="مُرسّاة سابقًا"
+            value={formatNumber(stats?.byStatus.ordered)}
+            hint="بالنظام القديم — للقراءة فقط"
+            icon={<Lock />}
             loading={!stats}
           />
         </div>
@@ -296,14 +195,8 @@ export default function AdminProjectsPage() {
           ariaLabel="تصفية المشاريع حسب الحالة"
           options={[
             { value: ALL, label: "الكل", count: stats?.total ?? 0 },
-            { value: "ORDERED", label: projectStatusLabel("ORDERED")!, count: stats?.byStatus.ordered ?? 0 },
-            { value: "QUOTED", label: projectStatusLabel("QUOTED")!, count: stats?.byStatus.quoted ?? 0 },
-            {
-              value: "PENDING_QUOTES",
-              label: projectStatusLabel("PENDING_QUOTES")!,
-              count: stats?.byStatus.pendingQuotes ?? 0,
-            },
             { value: "DRAFT", label: projectStatusLabel("DRAFT")!, count: stats?.byStatus.draft ?? 0 },
+            { value: "ORDERED", label: projectStatusLabel("ORDERED")!, count: stats?.byStatus.ordered ?? 0 },
           ]}
         />
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -321,7 +214,7 @@ export default function AdminProjectsPage() {
             <SelectContent>
               <SelectItem value="newest">الأحدث أولاً</SelectItem>
               <SelectItem value="oldest">الأقدم أولاً</SelectItem>
-              <SelectItem value="value">الأعلى قيمة</SelectItem>
+              <SelectItem value="lines">الأكثر بنودًا</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -377,10 +270,10 @@ export default function AdminProjectsPage() {
                 cell: (p) => (
                   <span className="flex flex-wrap items-center gap-1.5">
                     <StatusBadge status={p.status} label={projectStatusLabel(p.status)} />
-                    {projectOrders(p).some((o) => o.commissionAccrued) ? (
+                    {p.bomConfirmedAt ? (
                       <Badge variant="success" className="gap-1">
                         <CheckCircle2 className="size-3" aria-hidden="true" />
-                        عمولة مستحقة
+                        مؤكدة
                       </Badge>
                     ) : null}
                   </span>
@@ -400,20 +293,7 @@ export default function AdminProjectsPage() {
                 ),
                 mobile: "subtitle",
               },
-              { key: "supplier", header: "المورد المعين", cell: supplierCell, className: "max-w-[10rem]" },
-              { key: "spec", header: "المواصفات والعروض", cell: specCell },
-              { key: "orders", header: "الطلبات", cell: ordersCell },
-              {
-                key: "value",
-                header: "القيمة",
-                cell: (p) =>
-                  projectOrders(p).length > 0 ? (
-                    <Money amount={projectValue(p)} className="font-semibold" />
-                  ) : (
-                    <span className="text-muted-foreground">—</span>
-                  ),
-                className: "text-end",
-              },
+              { key: "spec", header: "المواصفات", cell: specCell },
             ]}
           />
         </div>

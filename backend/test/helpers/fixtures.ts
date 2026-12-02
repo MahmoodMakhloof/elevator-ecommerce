@@ -199,74 +199,49 @@ export async function createProject(
 }
 
 /**
- * Creates a ProjectOrder (+ its backing Project). Requires `userId`
- * (customer) and `traderId` (TraderProfile id). Pass `items` as
- * [{ itemId, quantity, unitPrice }] to create ProjectOrderItems
- * (totalPrice computed). Default total is 500.
+ * A cash-on-delivery Order with one DELIVERED SubOrder of `traderId`, priced
+ * so commission can accrue: customer total `total` (default 500), supplier
+ * price `internalPrice` (default 400), platform margin = the difference.
+ * Replaces the archived project-order fixture (docs/ARCHIVE.md) wherever a
+ * delivered, commissionable order is all a test needs. Accrue with
+ * `app.get(CommissionService).accrueCommission(subOrder.id)`.
  */
-export async function createProjectOrder(
+export async function createDeliveredSubOrder(
   prisma: PrismaClient,
-  overrides: Record<string, any> & { userId: string; traderId: string },
-  items: Array<{ itemId: string; quantity: number; unitPrice: number }> = [],
+  opts: { userId: string; traderId: string; total?: number; internalPrice?: number; itemIds?: string[] },
 ) {
   const n = uniq();
-  const { projectId: givenProjectId, items: _i, ...rest } = overrides as any;
-  let projectId: string = givenProjectId;
-  if (!projectId) {
-    const project = await createProject(prisma, { installerId: overrides.userId });
-    projectId = project.id;
-  }
-  const projectOrder = await prisma.projectOrder.create({
+  const total = opts.total ?? 500;
+  const internalPrice = opts.internalPrice ?? 400;
+  const order = await prisma.order.create({
     data: {
-      orderNumber: `PRJ-TEST-${n}`,
-      projectId,
-      status: 'PENDING',
+      orderNumber: `TEST-SO-${n}`,
+      userId: opts.userId,
+      total,
+      status: 'DELIVERED',
       paymentStatus: 'PENDING',
-      total: 500,
-      currency: 'EGP',
-      ...rest,
-      items: items.length
-        ? {
-            create: items.map((it) => ({
-              itemId: it.itemId,
-              quantity: it.quantity,
-              unitPrice: it.unitPrice,
-              totalPrice: it.unitPrice * it.quantity,
-            })),
-          }
-        : undefined,
+      paymentMethod: 'CASH_ON_DELIVERY',
+      shippingAddress: { name: 'C', street: 'S', city: 'Cairo', phone: '0100' },
     },
-    include: { items: true },
   });
-
-  // Project orders are backed by the trader's supplier listings. Seed the
-  // listing and reserve the quantity so the PENDING -> CONFIRMED transition
-  // (which converts the reservation into a real stock decrement) can succeed.
-  for (const it of items) {
-    await prisma.supplierListing.upsert({
-      where: {
-        itemId_supplierId: {
-          supplierId: overrides.traderId,
-          itemId: it.itemId,
-        },
-      },
-      create: {
-        supplierId: overrides.traderId,
-        itemId: it.itemId,
-        supplierPrice: it.unitPrice,
-        stock: it.quantity + 10,
-        reservedStock: it.quantity,
-        leadTimeDays: 2,
-        status: 'ACTIVE',
-      },
-      update: {
-        stock: { increment: it.quantity },
-        reservedStock: { increment: it.quantity },
-      },
+  const subOrder = await prisma.subOrder.create({
+    data: {
+      orderId: order.id,
+      traderId: opts.traderId,
+      status: 'DELIVERED',
+      total,
+      internalPrice,
+      adminMargin: total - internalPrice,
+      deliveredAt: new Date(),
+    },
+  });
+  for (const itemId of opts.itemIds ?? []) {
+    const orderItem = await prisma.orderItem.create({
+      data: { orderId: order.id, itemId, quantity: 1, price: total, subtotal: total },
     });
+    await prisma.subOrderItem.create({ data: { subOrderId: subOrder.id, orderItemId: orderItem.id } });
   }
-
-  return projectOrder;
+  return { order, subOrder };
 }
 
 /**

@@ -37,9 +37,11 @@ import {
 import { ServiceCategoriesService } from './service-categories';
 import { dealRatingShare } from './trust-badges';
 import { DEAL_ASK_DELAY_MS } from '../service-jobs/deal-policy';
+import { track } from '../analytics/track';
+import { readRegistryNumber } from '../settings/settings-reader';
 
-/** Profile contacts (without a job) one customer may reveal per rolling day. */
-const PROFILE_CONTACTS_PER_DAY = 20;
+/** Profile contacts (without a job) one customer may reveal per rolling day: admin setting services.profileContactsPerDay. */
+const PROFILE_CONTACTS_PER_DAY_KEY = 'services.profileContactsPerDay';
 /** Directory candidates ranked in memory per query (filters narrow it first). */
 const DIRECTORY_SCAN_MAX = 500;
 const STATS_WINDOW_MS = 90 * 86_400_000;
@@ -204,8 +206,9 @@ export class ProvidersService {
       const used = await this.prisma.serviceContactReveal.count({
         where: { userId, offerId: null, createdAt: { gte: new Date(now.getTime() - 86_400_000) } },
       });
-      if (used >= PROFILE_CONTACTS_PER_DAY) {
-        throw new HttpException({ statusCode: 429, code: 'PROVIDER_CONTACT_CAP', message: 'Too many contacts today', limit: PROFILE_CONTACTS_PER_DAY }, HttpStatus.TOO_MANY_REQUESTS);
+      const contactCap = await readRegistryNumber(this.prisma, PROFILE_CONTACTS_PER_DAY_KEY);
+      if (used >= contactCap) {
+        throw new HttpException({ statusCode: 429, code: 'PROVIDER_CONTACT_CAP', message: 'Too many contacts today', limit: contactCap }, HttpStatus.TOO_MANY_REQUESTS);
       }
       reveal = await this.prisma.serviceContactReveal.create({ data: { userId, providerId }, select: { id: true, createdAt: true } });
       await this.trackDeal({ userId, revealId: reveal.id, providerId, countryCode: null }, now);
@@ -226,6 +229,7 @@ export class ProvidersService {
           select: { id: true, createdAt: true },
         });
         await this.trackDeal({ userId, jobId: offer.jobId, countryCode: null }, now);
+        track('services.contact_revealed', { userId, props: { jobId: offer.jobId, offerId: offer.id } });
       } catch (err) {
         if (!isUniqueViolation(err)) throw err;
         reveal = await this.prisma.serviceContactReveal.findUniqueOrThrow({

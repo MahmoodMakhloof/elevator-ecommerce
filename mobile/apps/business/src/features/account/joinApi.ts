@@ -24,6 +24,8 @@ export interface JoinApplicationInput {
   countryCode: string;
   /** Region / governorate (required by the API). */
   governorate: string;
+  /** Geo region picked from GET /geo/countries/:code/regions (docs/GEOGRAPHY.md). */
+  regionId?: string;
   city?: string;
   categoryIds?: string[];
   email?: string;

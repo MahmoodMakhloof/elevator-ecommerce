@@ -3,15 +3,11 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
-  ConflictException,
   Logger,
   Optional,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
-import { NotificationsService } from "../notifications/notifications.service";
-import { PricingEngineService } from "../pricing-engine/pricing-engine.service";
 import { Prisma } from "@prisma/client";
-import { toDecimal, toNumber, sum, gt, scaleToTarget } from "../common/money.util";
 import {
   CreateProjectDto,
   CreateProjectSpecificationDto,
@@ -20,44 +16,18 @@ import { UpdateProjectDto } from "./dto/update-project.dto";
 import { CreateBomItemDto, UpdateBomItemDto } from "./dto/bom-item.dto";
 import {
   ProjectStatus,
-  ProjectQuoteStatus,
   BOMCategory,
   BOMUnit,
   Project,
   ProjectSpecification,
 } from "@prisma/client";
-import { MatchingService } from "./matching.service";
-import { OffersService } from "./offers.service";
 import { evaluateSafeExpression } from "../common/safe-expression";
 import { buildFormulaContext as buildBomFormulaContext } from "./bom/bom-context";
 import { BomResolverService } from "./bom/bom-resolver.service";
 import { expandCandidates, parseAlternatives } from "./bom/alternatives";
 import { pickAvailable } from "./bom/availability";
-import {
-  SUPPLIER_PROFILE_SELECT,
-  anonymizeOfferForClient,
-  customerProjectOrderView,
-  isProjectRevealed,
-  maskBomItemForClient,
-  stripBomInternals,
-  maskItemForClient,
-  stripAwardedSupplier,
-} from "./project-privacy";
-import {
-  stripInternalCostFields,
-  stripSupplierIdentity,
-} from "../common/supplier-privacy";
+import { maskBomItemForClient, stripBomInternals, stripLegacyAward } from "./project-privacy";
 import { resolveItemRef } from "./item-token.util";
-import { assertManagedAwardingAvailable, isManagedAwardingRetired } from "./managed-awarding";
-
-/**
- * Relation-count filter for the award guard: only orders that are still live
- * freeze a project. A fully-cancelled award has already been reverted off
- * ORDERED by ProjectOrdersService, and must be re-quotable. Kept as one
- * constant so every pre-flight read and the in-transaction re-checks in
- * revertToDraft/acceptOffer agree on what "awarded" means.
- */
-const LIVE_PROJECT_ORDERS = { where: { status: { not: "CANCELLED" } } } as const;
 
 @Injectable()
 export class ProjectsService {
@@ -65,12 +35,6 @@ export class ProjectsService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly matchingService: MatchingService,
-    private readonly offersService: OffersService,
-    @Optional() private readonly notificationsService?: NotificationsService,
-    // The storefront's price path. Optional only so hand-built test
-    // instances keep compiling; the module always provides it.
-    @Optional() private readonly pricingEngine?: PricingEngineService,
     @Optional() private readonly bomResolverService?: BomResolverService
   ) {}
 
@@ -79,23 +43,12 @@ export class ProjectsService {
   }
 
   /**
-   * Once a project has been awarded (status ORDERED or a *live* projectOrder
-   * exists), its contract basis must remain immutable. Mutations that would
-   * change specs, BOM, or delete the project are rejected so historical
-   * supplier obligations and offers remain intact.
-   *
-   * "Live" is what makes this consistent with the in-transaction re-checks:
-   * revertToDraft and acceptOffer both count `status: { not: "CANCELLED" }`,
-   * and the cancellation path itself reverts a fully-cancelled project off
-   * ORDERED precisely so it can be re-quoted. Counting cancelled rows here
-   * used to make that state terminal — the pre-flight threw before
-   * revertToDraft's lenient re-check was ever reached, so the customer could
-   * not edit the BOM and admin could not re-publish. Every caller passes
-   * `_count.projectOrders` selected with LIVE_PROJECT_ORDERS below.
+   * A project awarded through the retired Montra-managed flow (status
+   * ORDERED; its orders are in archive_project_orders, docs/ARCHIVE.md) keeps
+   * its BOM read-only: it is the basis of those archived orders.
    */
-  private requireProjectMutable(project: { id: string; status: string; _count?: { projectOrders?: number } }) {
-    const hasOrders = (project._count?.projectOrders ?? 0) > 0;
-    if (project.status === ProjectStatus.ORDERED || hasOrders) {
+  private requireProjectMutable(project: { id: string; status: string }) {
+    if (project.status === ProjectStatus.ORDERED) {
       throw new BadRequestException(
         "Project has already been awarded and cannot be modified"
       );
@@ -154,18 +107,6 @@ export class ProjectsService {
             },
           },
         },
-        assignedTrader: { select: SUPPLIER_PROFILE_SELECT },
-        projectOrders: {
-          orderBy: { createdAt: "asc" },
-          include: {
-            items: {
-              include: {
-                item: true,
-              },
-            },
-            trader: { select: SUPPLIER_PROFILE_SELECT },
-          },
-        },
       },
     });
 
@@ -173,39 +114,21 @@ export class ProjectsService {
       throw new NotFoundException("Project not found");
     }
 
-    // Installer view: supplier prices are never exposed; before the project
-    // is awarded, item identities and supplier identities are masked too
-    // (disintermediation guard — see project-privacy.ts).
-    const revealed = isProjectRevealed(project);
-    // stripAwardedSupplier only drops trader/traderId — it leaves
-    // ProjectOrder.commissionRate/commissionAmount/commissionAccrued (and
-    // any other INTERNAL_COST_FIELDS) untouched, which is Montra's margin
-    // on top of the supplier's price. stripInternalCostFields is the
-    // sibling strip for that; both run on every customer-bound read.
-    return stripInternalCostFields(
-      stripAwardedSupplier({
-        ...project,
-        bomItems: revealed
-          ? project.bomItems?.map(stripBomInternals)
-          : project.bomItems?.map(maskBomItemForClient),
-        // Offers are Montra's internal working material (2026-09-21): the
-        // customer never sees them, not even anonymized. They read
-        // GET /projects/:id/quote for the one published Montra quotation
-        // instead (ProjectQuotesService). Admin's project detail view
-        // (admin-projects.service.ts) is a separate code path and keeps them.
-        offers: [],
-        // Order lines are stored at supplier prices; the customer gets the
-        // prices they actually pay, which add up to the order total.
-        projectOrders: project.projectOrders?.map(customerProjectOrderView),
-      })
-    );
+    // Installer view: until a (legacy) award, catalog ids are opaque tokens
+    // (project-privacy.ts); the archived award's supplier is never shown.
+    const revealed = project.status === ProjectStatus.ORDERED;
+    return stripLegacyAward({
+      ...project,
+      bomItems: revealed
+        ? project.bomItems?.map(stripBomInternals)
+        : project.bomItems?.map(maskBomItemForClient),
+    });
   }
 
   async update(id: string, installerId: string, dto: UpdateProjectDto) {
     // Ensure project belongs to installer
     const existing = await this.prisma.project.findFirst({
       where: { id, installerId },
-      include: { _count: { select: { projectOrders: LIVE_PROJECT_ORDERS } } },
     });
     if (!existing) {
       throw new NotFoundException("Project not found");
@@ -230,12 +153,8 @@ export class ProjectsService {
       });
 
       if (existingSpec) {
-        // A spec change regenerates the BOM, which invalidates every offer
-        // and any published quote built on it — deleting the BOM cascades
-        // into the offer lines. Route through revertToDraft like every other
-        // BOM edit: under the project lock it re-checks the award, supersedes
-        // the live quote and clears bomConfirmedAt, and the spec write + BOM
-        // wipe commit atomically with that revert.
+        // A spec change regenerates the BOM: the spec write + BOM wipe commit
+        // atomically with the revert (revertToDraft).
         const updatedSpec = await this.revertToDraft(id, async (tx) => {
           const written = await tx.projectSpecification.update({
             where: { id: existingSpec.id },
@@ -263,8 +182,7 @@ export class ProjectsService {
           return written;
         });
 
-        // Regenerate BOM from the new spec (project is DRAFT again, so no
-        // quote can be accepted against the half-built BOM meanwhile).
+        // Regenerate BOM from the new spec.
         await this.generateBomForProject(project, updatedSpec);
       }
     }
@@ -275,7 +193,6 @@ export class ProjectsService {
   async remove(id: string, installerId: string) {
     const existing = await this.prisma.project.findFirst({
       where: { id, installerId },
-      include: { _count: { select: { projectOrders: LIVE_PROJECT_ORDERS } } },
     });
     if (!existing) {
       throw new NotFoundException("Project not found");
@@ -299,7 +216,6 @@ export class ProjectsService {
           orderBy: { elevatorIndex: "asc" },
           take: 1,
         },
-        _count: { select: { projectOrders: LIVE_PROJECT_ORDERS } },
       },
     });
 
@@ -330,11 +246,7 @@ export class ProjectsService {
     const category = dto.category || this.mapCategoryToBOMCategory(item.category.name);
     const productRole = dto.productRole || item.name;
 
-    // Clear BOM confirmation when items are modified — reverts to DRAFT and
-    // supersedes any live Montra quote, which was priced for the old BOM.
-    // The create runs inside the same locked transaction as the revert, so
-    // a concurrent award can never leave a half-applied edit on an awarded
-    // project (see revertToDraft).
+    // Any BOM edit clears the confirmation (revertToDraft, same transaction).
     const bomItem = await this.revertToDraft(projectId, (tx) =>
       tx.billOfMaterialItem.create({
         data: {
@@ -384,7 +296,6 @@ export class ProjectsService {
     // Ensure project belongs to installer
     const project = await this.prisma.project.findFirst({
       where: { id: projectId, installerId },
-      include: { _count: { select: { projectOrders: LIVE_PROJECT_ORDERS } } },
     });
 
     if (!project) {
@@ -419,10 +330,7 @@ export class ProjectsService {
       }
     }
 
-    // Clear BOM confirmation when items are modified — reverts to DRAFT and
-    // supersedes any live Montra quote, which was priced for the old BOM.
-    // The update runs inside the same locked transaction as the revert (see
-    // revertToDraft).
+    // Any BOM edit clears the confirmation (revertToDraft, same transaction).
     const updated = await this.revertToDraft(projectId, (tx) =>
       tx.billOfMaterialItem.update({
         where: { id: bomItemId },
@@ -454,7 +362,6 @@ export class ProjectsService {
     // Ensure project belongs to installer
     const project = await this.prisma.project.findFirst({
       where: { id: projectId, installerId },
-      include: { _count: { select: { projectOrders: LIVE_PROJECT_ORDERS } } },
     });
 
     if (!project) {
@@ -472,10 +379,7 @@ export class ProjectsService {
       throw new NotFoundException("BOM item not found");
     }
 
-    // Clear BOM confirmation when items are modified — reverts to DRAFT and
-    // supersedes any live Montra quote, which was priced for the old BOM.
-    // The delete runs inside the same locked transaction as the revert (see
-    // revertToDraft).
+    // Any BOM edit clears the confirmation (revertToDraft, same transaction).
     await this.revertToDraft(projectId, (tx) =>
       tx.billOfMaterialItem.delete({ where: { id: bomItemId } })
     );
@@ -489,7 +393,6 @@ export class ProjectsService {
       where: { id: projectId, installerId },
       include: {
         bomItems: true,
-        _count: { select: { projectOrders: LIVE_PROJECT_ORDERS } },
       },
     });
 
@@ -505,52 +408,17 @@ export class ProjectsService {
       throw new BadRequestException("Project must have at least one BOM item to confirm");
     }
 
-    // Idempotent re-confirm: the BOM hasn't changed since the last confirm
-    // (any edit clears bomConfirmedAt — see addBomItem/updateBomItem/
-    // removeBomItem/unconfirmBom below), so there is nothing new to
-    // generate offers for. Without this, a customer re-POSTing confirm-bom
-    // on a project admin has already quoted (or the customer has already
-    // accepted) would drag it back into PENDING_QUOTES and regenerate on
-    // top of a published quote, silently invalidating admin's work.
-    if (project.bomConfirmedAt) {
+    // Idempotent: already confirmed, or not a DRAFT project.
+    if (project.bomConfirmedAt || project.status !== ProjectStatus.DRAFT) {
       return this.confirmBomView(project);
     }
 
-    // Only a fresh DRAFT project moves into the admin queue. bomConfirmedAt
-    // is only ever null while status is DRAFT under the invariant the BOM
-    // mutation methods below maintain (any edit resets both together), but
-    // this is checked explicitly rather than assumed: PENDING_QUOTES/QUOTED
-    // must never be silently overwritten here.
-    if (project.status !== ProjectStatus.DRAFT) {
-      return this.confirmBomView(project);
-    }
-
-    // Free BOM tool (2026-11-30, managed-awarding.ts): confirming only marks
-    // the BOM as final for export / tender. The project stays DRAFT — it no
-    // longer enters an admin quoting queue and no offers are generated.
-    if (isManagedAwardingRetired()) {
-      return this.prisma.project.update({
-        where: { id: projectId },
-        data: { bomConfirmedAt: new Date() },
-      });
-    }
-
-    const updated = await this.prisma.project.update({
+    // Free BOM tool (docs/BOM_TOOL.md): confirming only marks the BOM as
+    // final for export / tender. The project stays DRAFT.
+    return this.prisma.project.update({
       where: { id: projectId },
-      data: { bomConfirmedAt: new Date(), status: ProjectStatus.PENDING_QUOTES },
+      data: { bomConfirmedAt: new Date() },
     });
-
-    // Offers are Montra's internal working material — generated here, never
-    // shown to the customer, who waits for one published quotation instead.
-    try {
-      await this.offersService.generateOffers(projectId, installerId);
-    } catch (err) {
-      // A project with no matching supplier is a normal state: it sits in
-      // PENDING_QUOTES for admin to handle by hand.
-      this.logger.warn(`Offer generation failed for project ${projectId}: ${err}`);
-    }
-
-    return updated;
   }
 
   /**
@@ -567,7 +435,6 @@ export class ProjectsService {
     // Ensure project belongs to installer and has not been awarded yet
     const project = await this.prisma.project.findFirst({
       where: { id: projectId, installerId },
-      include: { _count: { select: { projectOrders: LIVE_PROJECT_ORDERS } } },
     });
 
     if (!project) {
@@ -580,30 +447,10 @@ export class ProjectsService {
   }
 
   /**
-   * A BOM edit invalidates everything downstream of it: any offers
-   * generated from the old BOM are stale, and any Montra quote published
-   * against those offers was priced for a BOM that no longer exists. Every
-   * path that clears bomConfirmedAt (unconfirmBom, and add/update/remove
-   * BOM item below) routes through here instead of a bare
-   * `{ bomConfirmedAt: null }` update, so the project always lands back in
-   * DRAFT with any live quote explicitly superseded rather than left
-   * dangling in a QUOTED project with no quote a customer can act on.
-   *
-   * Locks the project row FOR UPDATE first and re-checks mutability inside
-   * the transaction — the caller's own requireProjectMutable() call ran
-   * against a pre-flight read that can be stale. Without the lock+re-check,
-   * a concurrent acceptOffer (which also locks the project row, per
-   * projects.service.ts's acceptOffer) can award the project in the gap
-   * between our supersede/update statements: this transaction would then
-   * resume and silently drag a just-ORDERED project back to DRAFT with
-   * bomConfirmedAt null, and the caller's BOM edit would land on an
-   * awarded project.
-   *
-   * `mutate`, when given, runs inside the same transaction and its result
-   * is returned instead of the reverted project row — this is how
-   * addBomItem/updateBomItem/removeBomItem make their own BOM write atomic
-   * with the revert: if the in-tx re-check throws, the BOM write never
-   * commits either.
+   * Every BOM edit clears bomConfirmedAt and puts the project back to DRAFT.
+   * Locks the project row and re-checks it is not a (legacy) awarded project
+   * inside the transaction; `mutate`, when given, runs in the same
+   * transaction and its result is returned instead of the project row.
    */
   private async revertToDraft<T = Project>(
     projectId: string,
@@ -611,28 +458,12 @@ export class ProjectsService {
   ): Promise<T> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM projects WHERE id = ${projectId} FOR UPDATE`;
-
-      // Re-check mutability now that the lock is held (requireProjectMutable
-      // semantics: only *live* orders block editing — a fully-cancelled
-      // award has already reverted the project off ORDERED, same rule
-      // OffersService.generateOffers uses).
-      const liveOrders = await tx.projectOrder.count({
-        where: { projectId, status: { not: "CANCELLED" } },
+      const current = await tx.project.findUnique({
+        where: { id: projectId },
+        select: { id: true, status: true },
       });
-      if (liveOrders > 0) {
-        throw new BadRequestException(
-          "Project has already been awarded and cannot be modified"
-        );
-      }
+      if (current) this.requireProjectMutable(current);
 
-      // No-op when the project has no PUBLISHED quote (e.g. still
-      // PENDING_QUOTES) — same status-machine transition
-      // ProjectQuotesService.publish() itself uses to supersede a prior
-      // quote.
-      await tx.projectQuote.updateMany({
-        where: { projectId, status: ProjectQuoteStatus.PUBLISHED },
-        data: { status: ProjectQuoteStatus.SUPERSEDED },
-      });
       const project = await tx.project.update({
         where: { id: projectId },
         data: { bomConfirmedAt: null, status: ProjectStatus.DRAFT },
@@ -962,549 +793,5 @@ export class ProjectsService {
       if (acc == null) return undefined;
       return acc[key];
     }, ctx);
-  }
-
-  async getMatchingItems(projectId: string, installerId: string) {
-    // Ensure project belongs to installer
-    const project = await this.prisma.project.findFirst({
-      where: { id: projectId, installerId },
-      include: {
-        bomItems: true,
-        projectOrders: { select: { id: true }, take: 1 },
-      },
-    });
-
-    if (!project) {
-      throw new NotFoundException("Project not found");
-    }
-
-    if (!project.bomConfirmedAt) {
-      throw new BadRequestException(
-        "BOM must be confirmed before browsing matching items"
-      );
-    }
-
-    if (!project.bomItems || project.bomItems.length === 0) {
-      throw new BadRequestException("Project must have BOM items");
-    }
-
-    // Get matching items for each BOM item
-    const matchingItemsMap = new Map<string, any[]>();
-    
-    for (const bomItem of project.bomItems) {
-      const candidates = await this.matchingService.matchItemsToBomItem(bomItem.id);
-      matchingItemsMap.set(bomItem.id, candidates);
-    }
-
-    // Flatten and deduplicate items, keeping the best score for each item
-    const itemScoreMap = new Map<string, { item: any; maxScore: number; bomCategories: string[] }>();
-    
-    for (const [bomItemId, candidates] of matchingItemsMap.entries()) {
-      const bomItem = project.bomItems.find(b => b.id === bomItemId);
-      
-      for (const { item, score } of candidates) {
-        const existing = itemScoreMap.get(item.id);
-        
-        if (!existing) {
-          itemScoreMap.set(item.id, {
-            item,
-            maxScore: score,
-            bomCategories: [bomItem?.category || 'UNKNOWN']
-          });
-        } else {
-          // Keep the highest score and add category if not already present
-          if (score > existing.maxScore) {
-            existing.maxScore = score;
-          }
-          if (bomItem?.category && !existing.bomCategories.includes(bomItem.category)) {
-            existing.bomCategories.push(bomItem.category);
-          }
-        }
-      }
-    }
-
-    // The spec→item mapping is the platform's engineering value: until the
-    // project is awarded, expose only generic identities (category-level)
-    // alongside price/availability so selection stays possible.
-    const revealed = isProjectRevealed(project);
-
-    // Client prices carry the same markup as offers — raw supplier prices
-    // here would let the customer derive the platform margin per item.
-    const [projectRateSetting, platformRateSetting] = await Promise.all([
-      this.prisma.systemSetting.findUnique({ where: { key: "project_commission_rate" } }),
-      this.prisma.systemSetting.findUnique({ where: { key: "platform_commission_rate" } }),
-    ]);
-    // Clamp to [0, 25%] — same guard as offer generation, so a bad setting
-    // value cannot silently inflate quoted prices.
-    const rawCommissionRate = projectRateSetting
-      ? parseFloat(projectRateSetting.value)
-      : platformRateSetting
-        ? parseFloat(platformRateSetting.value)
-        : 0.03;
-    const commissionRate = Number.isFinite(rawCommissionRate)
-      ? Math.min(0.25, Math.max(0, rawCommissionRate))
-      : 0.03;
-
-    // Customer price per item through the same pricing engine the storefront
-    // uses (commission bands, outlier filtering, verified-supplier filter),
-    // so a part never shows one price here and another on its product page.
-    // Falls back to the flat project markup only when the engine is absent
-    // or cannot price the item.
-    const flatPrice = (item: any) =>
-      item.supplierListings?.length > 0
-        ? Math.min(...item.supplierListings.map((l: any) => l.supplierPrice)) *
-          (1 + commissionRate)
-        : 0;
-    const priceByItem = new Map<string, number>();
-    for (const { item } of itemScoreMap.values()) {
-      let price: number | undefined;
-      if (this.pricingEngine) {
-        try {
-          price = toNumber(
-            (await this.pricingEngine.getItemPrice(item.id, installerId)).finalPrice
-          );
-        } catch {
-          price = 0; // no purchasable listing — same as the storefront
-        }
-      }
-      priceByItem.set(item.id, price ?? flatPrice(item));
-    }
-
-    // Convert to array and sort by score
-    const result = Array.from(itemScoreMap.values())
-      .sort((a, b) => b.maxScore - a.maxScore)
-      .map(({ item, maxScore, bomCategories }) => {
-        // Listings carry supplierPrice and the supplier row: drop the key
-        // outright (not `undefined`) and deep-strip identity/cost below.
-        const { supplierListings: _listings, ...itemView } = revealed
-          ? item
-          : maskItemForClient(item, null, projectId);
-        return stripInternalCostFields(
-          stripSupplierIdentity({
-            ...itemView,
-            matchScore: maxScore,
-            matchingBomCategories: bomCategories,
-            // Customer price from the pricing engine — never a supplier price.
-            finalPrice: priceByItem.get(item.id) ?? 0,
-            stockAvailability: {
-              totalStock:
-                item.supplierListings?.reduce((sum: number, l: any) => sum + l.stock, 0) || 0,
-              lowestLeadTime:
-                item.supplierListings?.length > 0
-                  ? Math.min(...item.supplierListings.map((l: any) => l.leadTimeDays))
-                  : 999,
-              isAvailable: item.supplierListings?.some((l: any) => l.stock > 0) || false,
-            },
-          }),
-        );
-      });
-
-    return {
-      projectId,
-      bomConfirmedAt: project.bomConfirmedAt,
-      totalBomItems: project.bomItems.length,
-      matchingItems: result,
-    };
-  }
-
-  async acceptOffer(projectId: string, installerId: string, quoteId: string) {
-    // Retired 2026-11-30 (managed-awarding.ts): no new project orders.
-    assertManagedAwardingAvailable();
-    // Pre-flight reads (not authoritative — re-validated inside the transaction).
-    // Ownership is checked before anything quote-related: looking up the
-    // quote first would let a non-owner distinguish "no published quote"
-    // (400) from "not your project" (404) without ever proving ownership —
-    // a 400-vs-404 oracle. Confirming project ownership first closes that.
-    const project = await this.prisma.project.findFirst({
-      where: { id: projectId, installerId },
-      include: {
-        bomItems: {
-          include: {
-            item: true,
-          },
-        },
-      },
-    });
-
-    if (!project) {
-      throw new NotFoundException("Project not found");
-    }
-
-    // Check if BOM is confirmed
-    if (!project.bomConfirmedAt) {
-      throw new BadRequestException(
-        "BOM must be confirmed before accepting an offer"
-      );
-    }
-
-    // The customer accepts Montra's published quotation; which supplier sits
-    // behind it was decided by admin (2026-09-20). This pre-flight lookup is
-    // not authoritative — re-validated inside the transaction below.
-    const publishedQuote = await this.prisma.projectQuote.findFirst({
-      where: { projectId, status: ProjectQuoteStatus.PUBLISHED },
-      orderBy: { publishedAt: "desc" },
-    });
-    if (!publishedQuote) {
-      throw new BadRequestException("لا يوجد عرض سعر منشور لهذا المشروع");
-    }
-    if (publishedQuote.id !== quoteId) {
-      throw new ConflictException({
-        statusCode: 409,
-        code: "QUOTE_CHANGED",
-        message: "عرض السعر اتحدّث. راجع العرض الجديد قبل الموافقة.",
-        quoteId: publishedQuote.id,
-      });
-    }
-    const offerId = publishedQuote.offerId;
-
-    // Get the offer with all details
-    const offer = await this.prisma.supplierOffer.findFirst({
-      where: {
-        id: offerId,
-        projectId,
-      },
-      include: {
-        supplier: true,
-        items: {
-          include: {
-            item: true,
-            bomItem: true,
-          },
-        },
-      },
-    });
-
-    if (!offer) {
-      throw new NotFoundException("Offer not found");
-    }
-
-    // Group offer lines by fulfilling supplier. Composite offers carry the
-    // supplier on each line; legacy/single offers fall back to the offer-level
-    // supplier.
-    const itemsBySupplier = new Map<string, typeof offer.items>();
-    for (const item of offer.items) {
-      const supplierId = item.supplierId || offer.supplierId;
-      if (!supplierId) {
-        throw new BadRequestException(
-          "Offer is malformed (no supplier on offer or its items). Please regenerate offers."
-        );
-      }
-      const group = itemsBySupplier.get(supplierId) || [];
-      group.push(item);
-      itemsBySupplier.set(supplierId, group);
-    }
-
-    const supplierGroups = Array.from(itemsBySupplier.entries());
-    const singleSupplierId =
-      supplierGroups.length === 1 ? supplierGroups[0][0] : null;
-
-    // One ProjectOrder per supplier (composite offers create several), all in
-    // one transaction together with the project award so a failure leaves no
-    // partial award behind. The project row is locked so concurrent calls
-    // serialize; the second call will see the first call's projectOrders and
-    // fail cleanly instead of creating duplicates.
-    const { createdOrders, updatedProject } = await this.prisma.$transaction(
-      async (tx) => {
-        // Lock the project row and re-read its order status inside the tx.
-        await tx.$queryRaw`SELECT id FROM projects WHERE id = ${projectId} FOR UPDATE`;
-
-        // The status read that decides the accept happens only now, after
-        // the lock — the same idiom publish()/reject() use in
-        // project-quotes.service.ts. A concurrent reject or re-publish flips
-        // this exact quote row's status between the pre-flight read above
-        // and here, so re-checking it under the lock means an accept can
-        // never race either one.
-        const currentQuote = await tx.projectQuote.findFirst({
-          where: { id: publishedQuote.id, status: ProjectQuoteStatus.PUBLISHED },
-        });
-        if (!currentQuote) {
-          throw new BadRequestException("لا يوجد عرض سعر منشور لهذا المشروع");
-        }
-
-        const freshProject = await tx.project.findUnique({
-          where: { id: projectId },
-          select: {
-            // Cancelled orders void the award (the parent reverts to
-            // PENDING_QUOTES), so only live orders block a re-award.
-            projectOrders: {
-              select: { id: true },
-              where: { status: { not: "CANCELLED" } },
-            },
-          },
-        });
-
-        if ((freshProject?.projectOrders.length || 0) > 0) {
-          throw new BadRequestException("Project already has an accepted offer");
-        }
-
-        // Re-validate stock after locking supplier listings.
-        for (const [supplierId, items] of supplierGroups) {
-          const itemIds = items.map((i) => i.itemId!).filter(Boolean);
-          await tx.$queryRaw(
-            Prisma.sql`SELECT id FROM supplier_listings WHERE supplierId = ${supplierId} AND itemId IN (${Prisma.join(itemIds)}) FOR UPDATE`
-          );
-          const listings = await tx.supplierListing.findMany({
-            where: {
-              supplierId,
-              itemId: { in: itemIds },
-              status: "ACTIVE",
-              supplier: { isActive: true, isVerified: true },
-            },
-          });
-          const listingByItem = new Map(listings.map((l) => [l.itemId, l]));
-          for (const item of items) {
-            const listing = listingByItem.get(item.itemId!);
-            const available =
-              (listing?.stock || 0) - (listing?.reservedStock || 0);
-            if (!listing || available < item.quantity) {
-              throw new BadRequestException(
-                "This offer is no longer available (supplier stock changed). Please regenerate offers."
-              );
-            }
-          }
-        }
-
-        // Montra's published quote may set a customer price that differs
-        // from the offer's own markup total (spec Decision 2 — admin can
-        // price the quote independently of what the offer computed). Bill
-        // exactly what was published: scale every line's client total
-        // proportionally so the lines — across every supplier group —
-        // sum to currentQuote.customerPrice exactly, any rounding
-        // remainder landing on the last line (scaleToTarget). Supplier
-        // dues are untouched: groupSupplierTotal below still comes from
-        // supplierTotalPrice, never from this scale, so what a trader is
-        // owed cannot move because admin priced the customer differently.
-        const originalLineTotals = offer.items.map((item) => toDecimal(item.totalPrice));
-        if (!gt(sum(originalLineTotals), 0)) {
-          throw new BadRequestException(
-            "Offer has no priced items; please regenerate offers."
-          );
-        }
-        const scaledLineTotals = scaleToTarget(
-          originalLineTotals,
-          toDecimal(currentQuote.customerPrice)
-        );
-        // Keyed by object identity, not item.id: supplierGroups was built by
-        // grouping these exact offer.items elements (see itemsBySupplier
-        // above), so identity lookup is safe and doesn't depend on `id`
-        // being a selected/unique field on whatever fetched the offer.
-        const customerTotalByItem = new Map(
-          offer.items.map((item, idx) => [item, scaledLineTotals[idx]])
-        );
-
-        const year = new Date().getFullYear();
-        const createdOrders = [];
-        for (let i = 0; i < supplierGroups.length; i++) {
-          const [supplierId, items] = supplierGroups[i];
-
-          // Commission per order: the published (client) total for this
-          // group's lines minus the supplier total — the platform's single
-          // margin, unchanged in kind from before, just billed at the
-          // published price instead of the offer's own price.
-          const groupTotal = toNumber(
-            sum(items.map((item) => customerTotalByItem.get(item)!))
-          );
-          const groupSupplierTotal = toNumber(
-            sum(items.map((item) => item.supplierTotalPrice ?? item.totalPrice))
-          );
-          const commissionAmount = groupTotal - groupSupplierTotal;
-          const commissionRate =
-            groupSupplierTotal > 0
-              ? (commissionAmount / groupSupplierTotal) * 100
-              : 0;
-
-          // Timestamp-based order numbers eliminate the race on the global
-          // projectOrder.count() and guarantee uniqueness across concurrent awards.
-          const orderNumber = `PRJ-${year}-${Date.now()}-${String(i).padStart(3, "0")}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
-
-          const projectOrder = await tx.projectOrder.create({
-            data: {
-              orderNumber,
-              projectId: project.id,
-              userId: installerId,
-              traderId: supplierId,
-              status: "PENDING",
-              paymentStatus: "PENDING",
-              total: groupTotal,
-              currency: offer.currency,
-              commissionRate,
-              commissionAmount,
-              items: {
-                create: items.map((item) => ({
-                  itemId: item.itemId!,
-                  bomItemId: item.bomItemId,
-                  quantity: item.quantity,
-                  unitPrice: item.supplierUnitPrice || item.unitPrice, // Use supplier price for items
-                  totalPrice: item.supplierTotalPrice || item.totalPrice,
-                })),
-              },
-            },
-            include: {
-              items: {
-                include: {
-                  item: true,
-                },
-              },
-            },
-          });
-          createdOrders.push(projectOrder);
-        }
-
-        // The BOM line's itemId is "the current pick" (spec §1): write back
-        // the alternative actually awarded, so the revealed BOM and the
-        // supplier's view match the ProjectOrder lines. Skipped when the
-        // generation-time pick already is the awarded item.
-        const currentPick = new Map(
-          project.bomItems.map((b) => [b.id, b.itemId] as const)
-        );
-        for (const item of offer.items) {
-          if (!item.bomItemId || !item.itemId) continue;
-          if (currentPick.get(item.bomItemId) === item.itemId) continue;
-          await tx.billOfMaterialItem.update({
-            where: { id: item.bomItemId },
-            data: { itemId: item.itemId },
-          });
-        }
-
-        // Reserve stock for every project-order line so the supplier cannot
-        // sell it to another customer while this project order is pending.
-        // Listings were locked with FOR UPDATE above, so this increment is
-        // serialized with concurrent awards and cannot oversell.
-        for (const [supplierId, items] of supplierGroups) {
-          for (const item of items) {
-            await tx.supplierListing.updateMany({
-              where: {
-                supplierId,
-                itemId: item.itemId!,
-              },
-              data: {
-                reservedStock: { increment: item.quantity },
-              },
-            });
-          }
-        }
-
-        // assignedTraderId is display-only: meaningful for single-supplier
-        // awards, null for composite (suppliers live on the orders).
-        const updatedProject = await tx.project.update({
-          where: { id: projectId },
-          data: {
-            assignedTraderId: singleSupplierId,
-            status: "ORDERED",
-          },
-          include: {
-            projectOrders: true,
-          },
-        });
-
-        await tx.projectQuote.update({
-          where: { id: currentQuote.id },
-          data: { status: ProjectQuoteStatus.ACCEPTED },
-        });
-
-        return { createdOrders, updatedProject };
-      }
-    );
-
-    // Each awarded supplier hears about their new project order.
-    if (this.notificationsService) {
-      for (const projectOrder of createdOrders) {
-        try {
-          await this.notificationsService.create({
-            traderId: projectOrder.traderId,
-            type: "ORDER_CREATED",
-            title: "تمت ترسية مشروع جديد عليك",
-            message: `تم إنشاء طلب المشروع ${projectOrder.orderNumber} لمشروع "${project.name}". برجاء مراجعته وتأكيده.`,
-            link: `/dashboard/project-orders/${projectOrder.id}`,
-            metadata: { projectOrderId: projectOrder.id, projectId: project.id },
-          });
-        } catch (error) {
-          this.logger.error(
-            `Failed to notify trader ${projectOrder.traderId} about project order ${projectOrder.orderNumber}: ${(error as Error).message}`
-          );
-        }
-      }
-    }
-
-    // Customer-facing response — the awarded supplier is never revealed,
-    // even at the moment of award (see project-privacy.ts). The created rows
-    // store SUPPLIER unit/total prices on their lines, so they go through the
-    // same customer view getProjectOrders uses: lines re-priced to what the
-    // customer pays (summing to the published quote), commission and any
-    // supplier identity stripped.
-    const orders = createdOrders.map((projectOrder) => {
-      const view = stripInternalCostFields(
-        stripSupplierIdentity(customerProjectOrderView(projectOrder))
-      );
-      return {
-        id: view.id,
-        orderNumber: view.orderNumber,
-        total: view.total,
-        currency: view.currency,
-        status: view.status,
-        items: view.items,
-      };
-    });
-
-    return {
-      success: true,
-      message:
-        orders.length === 1
-          ? "Project order created successfully"
-          : `Project awarded to ${orders.length} suppliers successfully`,
-      // Kept for backward compatibility with existing consumers
-      order: orders[0],
-      orders,
-      project: {
-        id: updatedProject.id,
-        status: updatedProject.status,
-      },
-    };
-  }
-
-  async getProjectOrders(projectId: string, installerId: string) {
-    // Ensure project belongs to installer
-    const project = await this.prisma.project.findFirst({
-      where: { id: projectId, installerId },
-      include: {
-        projectOrders: {
-          orderBy: { createdAt: "asc" },
-          include: {
-            items: {
-              include: {
-                item: {
-                  include: {
-                    category: true,
-                  },
-                },
-              },
-            },
-            trader: { select: SUPPLIER_PROFILE_SELECT },
-            project: {
-              include: {
-                specifications: true,
-              },
-            },
-          },
-        },
-      },
-    });
-
-    if (!project) {
-      throw new NotFoundException("Project not found");
-    }
-
-    if (project.projectOrders.length === 0) {
-      throw new NotFoundException("Project order not found");
-    }
-
-    // Customer-facing read — the awarded supplier is never revealed, the
-    // lines carry the prices the customer pays (not supplier cost), and
-    // Montra's commission never leaves (stripInternalCostFields).
-    return stripInternalCostFields(
-      stripAwardedSupplier({
-        projectOrders: project.projectOrders.map(customerProjectOrderView),
-      })
-    ).projectOrders;
   }
 }
