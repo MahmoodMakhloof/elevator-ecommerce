@@ -398,7 +398,7 @@ export function ItemDetailClient({
                   onClick={handleAddToCart}
                 >
                   <FileText className="h-5 w-5 shrink-0" />
-                  <span className="truncate">{isAr ? "ضيف لطلب عرض السعر" : "Add to quote request"}</span>
+                  <span className="truncate">{isAr ? "أضِف إلى السلة للسوق المفتوح" : "Add to cart for the open market"}</span>
                 </Button>
               </div>
               {item.category?.id && (
@@ -619,7 +619,7 @@ export function ItemDetailClient({
             />
             <Button variant="electric" size="lg" className="min-w-0 flex-1 gap-2" onClick={handleAddToCart}>
               <FileText className="h-5 w-5" />
-              <span className="truncate">{isAr ? "ضيف لطلب عرض السعر" : "Add to quote request"}</span>
+              <span className="truncate">{isAr ? "أضِف إلى السلة للسوق المفتوح" : "Add to cart for the open market"}</span>
             </Button>
           </div>
         </div>

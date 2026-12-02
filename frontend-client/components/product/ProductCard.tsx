@@ -182,7 +182,7 @@ export function ProductCard({
               variant="outline"
               onClick={handleAddToCart}
               className="h-10 w-full gap-1.5 border-electric/40 px-2 text-electric hover:bg-electric/10 hover:text-electric"
-              aria-label={locale === 'ar' ? 'ضيف لطلب عرض السعر' : 'Add to quote request'}
+              aria-label={locale === 'ar' ? 'أضِف إلى السلة للسوق المفتوح' : 'Add to cart for the open market'}
             >
               <FileText className="h-4 w-4 shrink-0" />
               <span className="truncate">{locale === 'ar' ? 'اطلب عرض سعر' : 'Request a price'}</span>

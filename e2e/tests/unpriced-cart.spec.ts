@@ -45,11 +45,11 @@ test("a cart with an unpriced product posts it to the open market instead of che
   await submitClientEmailLogin(page, customer.user.email, REGISTERED_CUSTOMER_PASSWORD);
   await page.waitForURL(/\/items(\?|$)/, { timeout: 30_000 });
 
-  // Product page: «متاح بعرض سعر», add it to the cart.
+  // Product page: «متاح عبر السوق المفتوح», add it to the cart.
   await page.goto(`/items/${item.slug || item.id}`);
-  await expect(page.getByText("متاح بعرض سعر")).toBeVisible();
+  await expect(page.getByText("متاح عبر السوق المفتوح")).toBeVisible();
   const before = await cartCount(page);
-  await page.getByRole("button", { name: "ضيف لطلب عرض السعر" }).filter({ visible: true }).first().click();
+  await page.getByRole("button", { name: "أضِف إلى السلة للسوق المفتوح" }).filter({ visible: true }).first().click();
   await expect.poll(() => cartCount(page), { timeout: 10_000 }).toBe(before + 1);
 
   // The cart offers the open market for it, not checkout.
