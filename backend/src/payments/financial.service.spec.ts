@@ -216,6 +216,28 @@ describe('FinancialService', () => {
     });
   });
 
+  describe('getPlatformCommissionSummary net of returns', () => {
+    const so = (id: string, adminMargin: number) => ({
+      id, adminMargin, traderId: 't1', deliveredAt: new Date(), cashReceivedAt: new Date('2026-05-10'),
+      trader: { id: 't1', user: { name: 'A' } }, order: { orderNumber: id },
+    });
+
+    it('nets a partial and a full return out of totals, byTrader and byPeriod', async () => {
+      prisma.subOrder.findMany.mockResolvedValue([so('s1', 100), so('s2', 200), so('s3', 50)]);
+      prisma.commissionRecord.findMany.mockResolvedValue([
+        { subOrderId: 's1', margin: 100, reversedAmount: 30, status: 'ACCRUED' },
+        { subOrderId: 's2', margin: 200, reversedAmount: 200, status: 'REVERSED' },
+        // s3 has no record: falls back to adminMargin
+      ]);
+      const res = await service.getPlatformCommissionSummary();
+      expect(res.totalCommission).toBe(120); // 70 + 0 + 50
+      expect(res.totalReturned).toBe(230);
+      expect(res.totalOwed).toBe(120);
+      expect(res.byTrader[0].totalOwed).toBe(120);
+      expect(res.byPeriod[0].commissionOwed).toBe(120);
+    });
+  });
+
   describe('cash-collected orders include bank-transfer DEPOSIT orders', () => {
     const orderWith = (paymentMethod: string, depositPercent: number) => ({
       id: 'o-9', orderNumber: 'ORD-9', total: 1000, paymentMethod, depositPercent,

@@ -569,6 +569,7 @@ export class FinancialService {
     traderId?: string;
   }): Promise<{
     totalCommission: number;
+    totalReturned: number;
     totalPaid: number;
     totalOwed: number;
     byTrader: Array<{
@@ -622,9 +623,33 @@ export class FinancialService {
       },
     });
 
-    // Calculate total commission owed
-    const totalCommission = toNumber(
-      sum(subOrders.map((so) => toDecimal(so.adminMargin ?? 0))),
+    // Dues per sub-order, net of refund returns (margin − reversedAmount, the
+    // dues-ledger basis). Sub-orders with no commission record fall back to
+    // adminMargin (nothing to return against).
+    const records = subOrders.length
+      ? ((await this.prisma.commissionRecord.findMany({
+          where: { subOrderId: { in: subOrders.map((so) => so.id) } },
+        })) ?? [])
+      : [];
+    const netBySub = new Map<string, any>();
+    const returnedBySub = new Map<string, any>();
+    for (const cr of records) {
+      if (!cr.subOrderId) continue;
+      netBySub.set(
+        cr.subOrderId,
+        netDues(cr).plus(netBySub.get(cr.subOrderId) ?? 0),
+      );
+      returnedBySub.set(
+        cr.subOrderId,
+        reversedPart(cr).plus(returnedBySub.get(cr.subOrderId) ?? 0),
+      );
+    }
+    const duesOf = (so: any) =>
+      netBySub.has(so.id) ? netBySub.get(so.id) : toDecimal(so.adminMargin ?? 0);
+
+    const totalCommission = toNumber(sum(subOrders.map((so) => duesOf(so))));
+    const totalReturned = toNumber(
+      sum(subOrders.map((so) => returnedBySub.get(so.id) ?? toDecimal(0))),
     );
 
     // Get commission payments
@@ -678,7 +703,7 @@ export class FinancialService {
       }
 
       const trader = traderMap.get(id)!;
-      trader.totalOwed = toNumber(toDecimal(trader.totalOwed).plus(so.adminMargin ?? 0));
+      trader.totalOwed = toNumber(toDecimal(trader.totalOwed).plus(duesOf(so)));
     }
 
     // Add paid amounts
@@ -712,7 +737,7 @@ export class FinancialService {
 
       const periodData = periodMap.get(period)!;
       periodData.commissionOwed = toNumber(
-        toDecimal(periodData.commissionOwed).plus(so.adminMargin ?? 0),
+        toDecimal(periodData.commissionOwed).plus(duesOf(so)),
       );
     }
 
@@ -740,6 +765,7 @@ export class FinancialService {
 
     return {
       totalCommission,
+      totalReturned,
       totalPaid,
       totalOwed,
       byTrader,
