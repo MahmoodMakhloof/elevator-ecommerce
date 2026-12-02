@@ -1,4 +1,5 @@
 import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsOffline } from '../api/connectivity';
 import { useI18n } from '../i18n/I18nProvider';
 import { Icon } from './Icon';
@@ -13,10 +14,11 @@ export function OfflineBanner() {
   const offline = useIsOffline();
   const theme = useTheme();
   const { t } = useI18n();
+  const insets = useSafeAreaInsets();
   if (!offline) return null;
   return (
     <View
-      style={[styles.bar, { backgroundColor: theme.colors.danger }]}
+      style={[styles.bar, { backgroundColor: theme.colors.danger, paddingTop: insets.top + 6 }]}
       accessibilityRole="alert"
       accessibilityLiveRegion="polite"
       pointerEvents="none"
