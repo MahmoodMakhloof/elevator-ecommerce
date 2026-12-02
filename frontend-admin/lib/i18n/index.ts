@@ -3,6 +3,13 @@ export const ADMIN_LOCALE = "ar-EG";
 export const ADMIN_DIRECTION = "rtl";
 
 const labels: Record<string, string> = {
+  // AnalyticsSurface (docs/ANALYTICS.md)
+  CUSTOMER_APP: "تطبيق العملاء",
+  BUSINESS_APP: "تطبيق الأعمال",
+  WEB_CLIENT: "موقع العملاء",
+  WEB_TRADER: "بوابة التاجر",
+  WEB_ADMIN: "لوحة الإدارة",
+  SERVER: "الخادم",
   EGP: "ج.م", USD: "دولار أمريكي", EUR: "يورو", SAR: "ريال سعودي", AED: "درهم إماراتي",
   ADMIN_REVIEW: "مراجعة الإدارة", EXCEL_IMPORT: "استيراد إكسل", EXCEL: "استيراد إكسل", QUICK_EDIT: "التعديل السريع", enable: "تفعيل", disable: "إلغاء التفعيل", recategorize: "تغيير التصنيف",
   ADMIN: "مسؤول النظام", TRADER: "تاجر", CUSTOMER: "عميل",
