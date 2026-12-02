@@ -509,13 +509,10 @@ export class ProjectOrdersService {
         if (remainingActive === 0) {
           const reverted = await tx.project.updateMany({
             where: { id: projectOrder.projectId, status: "ORDERED" },
-            // PENDING_QUOTES, not QUOTED: under the quotation model QUOTED
-            // means "a live ProjectQuote is waiting for the customer", and
-            // the quote this award came from is superseded just below.
-            // Landing on QUOTED left the project invisible in admin's queue
-            // while the customer stared at an empty quote card — exactly the
-            // state 20260921130000_backfill_pending_quotes migrates away.
-            data: { status: "PENDING_QUOTES", assignedTraderId: null },
+            // DRAFT: Montra-managed awarding is retired (docs/BOM_TOOL.md), so
+            // there is no admin quoting queue to return to. The customer gets
+            // the BOM tool back and can export it or turn it into a tender.
+            data: { status: "DRAFT", assignedTraderId: null, bomConfirmedAt: null },
           });
           if (reverted.count > 0) {
             // The accepted quote is what the award was built on. Leaving it

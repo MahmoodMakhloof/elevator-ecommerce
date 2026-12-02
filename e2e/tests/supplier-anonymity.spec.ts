@@ -1,6 +1,7 @@
 import { test, expect, request as pwRequest } from "@playwright/test";
 import { API_URL } from "../playwright.config";
-import { CREDS, loginClient, publishQuoteAsAdmin } from "./helpers";
+import { CREDS, assertManagedAwardingRetired, loginClient } from "./helpers";
+import { SEEDED_SUPPLIER_COMPANIES } from "./money-flow-helpers";
 
 /**
  * Direct API proof (not just the rendered page): log in as the customer
@@ -25,25 +26,32 @@ async function assertCustomerApiHidesSupplierData(projectId: string) {
     const projectBody = await projectRes.text();
     expect(projectBody).not.toContain("companyName");
     expect(projectBody).not.toContain("supplierTotalPrice");
+    for (const name of SEEDED_SUPPLIER_COMPANIES) expect(projectBody).not.toContain(name);
 
-    const quoteRes = await api.get(`projects/${projectId}/quote`, { headers });
-    expect(quoteRes.ok(), `GET /projects/:id/quote failed: ${await quoteRes.text()}`).toBeTruthy();
-    const quoteBody = await quoteRes.text();
-    expect(quoteBody).not.toContain("companyName");
-    expect(quoteBody).not.toContain("supplierTotalPrice");
+    // History endpoint (no quotation exists any more: `{}`) and the BOM
+    // tool's «تقديري» estimate (regular public store prices only).
+    for (const path of [`projects/${projectId}/quote`, `projects/${projectId}/bom-estimate`]) {
+      const res = await api.get(path, { headers });
+      expect(res.ok(), `GET /${path} failed: ${await res.text()}`).toBeTruthy();
+      const body = await res.text();
+      expect(body).not.toContain("companyName");
+      expect(body).not.toContain("supplierTotalPrice");
+      for (const name of SEEDED_SUPPLIER_COMPANIES) expect(body).not.toContain(name);
+    }
   } finally {
     await api.dispose();
   }
 }
 
 /**
- * Browser-level proof for the 2026-09-20 supplier-anonymity plan: a customer
- * creates a project, confirms its BOM (which generates internal supplier
- * offers server-side), Montra publishes a single branded quotation, the
- * customer accepts it — and at no point does any seeded supplier company
- * name reach a customer-facing page.
+ * Browser-level proof for the 2026-09-20 supplier-anonymity plan, on the
+ * project flow as it is since Montra-managed awarding was retired
+ * (2026-11-30, docs/BOM_TOOL.md): a customer creates a project and edits its
+ * BOM with real catalog items; the retired awarding path answers 410; and at
+ * no point does any seeded supplier company name (or supplier identity/cost
+ * field) reach a customer-facing page or the API those pages call.
  *
- * Selectors are read from the real DOM (ProjectForm, BOMTable, QuoteCard,
+ * Selectors are read from the real DOM (ProjectForm, BOMTable, BomOutputs,
  * their i18n strings), not guessed — the project creation form is a 3-step
  * wizard where only "project name" is a labelled field; buildings/floors/
  * elevators are plain inputs with no htmlFor/id pairing, so this test relies
@@ -83,12 +91,10 @@ test("a customer never sees a supplier name", async ({ page }) => {
   // BOM pattern (seed: "1 BOM pattern with 5 items", 3 of them "selection
   // rules") — so the table already has rows before this test adds anything.
   // Some of those rows are category-only placeholders with no concrete
-  // catalog item (no itemId) until a customer picks one; offer generation
-  // refuses to run at all while any BOM line lacks an itemId ("don't have
-  // an item selected"), which would leave this test with zero internal
-  // offers to publish. Clear the auto-populated BOM first so the two lines
-  // this test adds (both backed by a real item, via BOMItemSelector) are
-  // the only ones on the project. A second, hidden copy of the same table
+  // catalog item (no itemId) until a customer picks one. Clear the
+  // auto-populated BOM first so the two lines this test adds (both backed by
+  // a real catalog item, via BOMItemSelector — the item names a customer
+  // sees) are the only ones on the project. A second, hidden copy of the same table
   // also exists off-screen (#print-content, class "hidden") for the print
   // view, so every row locator below is scoped to `:visible` rows only.
   //
@@ -136,66 +142,37 @@ test("a customer never sees a supplier name", async ({ page }) => {
     await expect(bomRows).toHaveCount(i, { timeout: 15_000 });
   }
 
-  // Confirm the BOM — this generates internal supplier offers server-side;
-  // none of that internal data ever reaches this page.
-  await page.getByRole("button", { name: "تأكيد القائمة" }).click();
-  await expect(page.getByText("جاري تجهيز عرض السعر")).toBeVisible({
-    timeout: 15_000,
-  });
+  // Montra-managed awarding is retired (owner decision 2026-11-30,
+  // docs/BOM_TOOL.md): the project is a free BOM tool. No BOM confirmation,
+  // no internal supplier offers, no Montra quotation — the page offers the
+  // tool's outputs (Excel, store, open market, tender) instead.
+  await expect(page.getByRole("button", { name: "تأكيد القائمة" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "ماذا تفعل بالقائمة؟" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "تصدير إلى Excel" }).first()).toBeVisible();
 
-  // Admin reviews the internal offers and publishes the one Montra quote —
-  // a pure API workflow, never the admin UI. Collect every supplier company
-  // name visible on those internal offers so the rest of this test can prove
-  // none of them ever reach the customer.
-  const { supplierCompanyNames } = await publishQuoteAsAdmin(projectId);
-  expect(supplierCompanyNames.length).toBeGreaterThan(0);
+  // The retired path cannot be used to put a supplier behind the project.
+  await assertManagedAwardingRetired(projectId);
 
+  // The project page (BOM with catalog items, «تقديري» estimate) never names
+  // a supplier.
   await page.reload();
-  await expect(page.getByText("عرض سعر Montra")).toBeVisible({ timeout: 15_000 });
-
-  // The project page, before accept (quote published, offer/cost/margin data
-  // now exists server-side), must not leak any supplier's identity either.
-  const beforeAcceptContent = await page.content();
-  for (const name of supplierCompanyNames) {
-    expect(beforeAcceptContent).not.toContain(name);
-  }
-
-  // Same proof, straight from the API the page itself calls — no
-  // companyName, no supplierTotalPrice in the raw JSON either.
-  await assertCustomerApiHidesSupplierData(projectId);
-
-  await page.getByRole("button", { name: "قبول العرض" }).click();
-  await expect(page.getByText("تم قبول العرض")).toBeVisible({ timeout: 15_000 });
-
-  // The project page, after accept, must not leak any supplier's identity.
+  await expect(page.getByRole("heading", { level: 2, name: "قائمة المواد" })).toBeVisible({ timeout: 30_000 });
+  await expect(bomRows).toHaveCount(2, { timeout: 15_000 });
   const projectPageContent = await page.content();
-  for (const name of supplierCompanyNames) {
+  for (const name of SEEDED_SUPPLIER_COMPANIES) {
     expect(projectPageContent).not.toContain(name);
   }
 
-  // And once more after accept: revealing BOM/price detail must never
-  // reveal supplier identity or cost.
+  // Same proof, straight from the API the page itself calls — no
+  // companyName, no supplierTotalPrice, no supplier name in the raw JSON.
   await assertCustomerApiHidesSupplierData(projectId);
-
-  // Neither must the project-order page the customer is routed to. Guard
-  // the navigation itself (same reasoning as the homepage above) before
-  // trusting the absence check.
-  const orderRes = await page.goto(`/project-orders/${projectId}`);
-  expect(orderRes?.ok(), `project-orders page failed to load: ${orderRes?.status()}`).toBeTruthy();
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible({
-    timeout: 30_000,
-  });
-  const orderPageContent = await page.content();
-  for (const name of supplierCompanyNames) {
-    expect(orderPageContent).not.toContain(name);
-  }
 
   // Nor the homepage. Same navigation guard as the first visit.
   const homeRes2 = await page.goto("/");
   expect(homeRes2?.ok(), `homepage failed to load: ${homeRes2?.status()}`).toBeTruthy();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   const homeContent = await page.content();
-  for (const name of supplierCompanyNames) {
+  for (const name of SEEDED_SUPPLIER_COMPANIES) {
     expect(homeContent).not.toContain(name);
   }
 });

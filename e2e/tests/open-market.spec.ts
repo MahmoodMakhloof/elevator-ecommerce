@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { TRADER_URL } from "../playwright.config";
-import { CREDS } from "./helpers";
+import { CREDS, submitClientEmailLogin } from "./helpers";
 import {
   REGISTERED_CUSTOMER_PASSWORD,
   apiLogin,
@@ -15,17 +15,19 @@ import {
  *
  *   customer posts a part request on /market (signed in with e-mail: the
  *   WhatsApp code is never sent on the test stack) → trader1 opens it from
- *   /dashboard/market/:id and offers two prices → the customer sees the
- *   offer on /market/requests/:id and taps «تواصل مع التاجر» (contact
- *   reveal) → rating is refused until the rating window opens (24 h by
- *   default, so the rating form itself is not driven here).
+ *   /dashboard/market/:id and prices it by line (a single-part request is
+ *   one line; the legacy «several prices» options are deprecated, see
+ *   docs/OPEN_MARKET.md «Legacy price options») with a lower bundle total →
+ *   the customer sees the offer on /market/requests/:id and taps «تواصل مع
+ *   التاجر» (contact reveal) → rating is refused until the rating window
+ *   opens (24 h by default, so the rating form itself is not driven here).
  *
  * Needs the seeded stack (trader1, the catalogue categories, Egypt enabled in
  * geo_countries by migration 20261129120000_open_market). Writes (trader1's
  * market categories, a request, an offer, a reveal), so it runs only on the
  * isolated stack, like the other critical-* specs.
  */
-test("customer posts a part request, trader offers two prices, customer contacts the trader", async ({ page, browser }) => {
+test("customer posts a part request, trader prices it with a discounted total, customer contacts the trader", async ({ page, browser }) => {
   test.setTimeout(180_000);
   // Letters and digits: a long digit run would be masked as a phone number in the trader's view.
   const stamp = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -43,10 +45,7 @@ test("customer posts a part request, trader offers two prices, customer contacts
 
   // ── Storefront: sign in with e-mail, post the request ──
   await page.goto("/login?redirect=/market");
-  await page.getByRole("tab", { name: /بالبريد الإلكتروني|with email/i }).click();
-  await page.locator("#email").fill(customer.user.email);
-  await page.locator("#password").fill(REGISTERED_CUSTOMER_PASSWORD);
-  await page.getByRole("button", { name: /^(تسجيل الدخول|log ?in|sign ?in)$/i }).click();
+  await submitClientEmailLogin(page, customer.user.email, REGISTERED_CUSTOMER_PASSWORD);
   await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 30_000 });
   if (!new URL(page.url()).pathname.startsWith("/market")) await page.goto("/market");
 
@@ -59,31 +58,35 @@ test("customer posts a part request, trader offers two prices, customer contacts
   const requestId = page.url().split("/").pop()!;
   await expect(page.getByText(title)).toBeVisible();
 
-  // ── Trader portal: open the request, offer two prices ──
+  // ── Trader portal: open the request, price its line, offer a bundle total ──
   const traderCtx = await browser.newContext({ locale: "ar-EG", viewport: { width: 1440, height: 900 } });
   try {
     const tpage = await traderCtx.newPage();
     await loginTraderAs(tpage, CREDS.trader.email);
     await tpage.goto(`${TRADER_URL}/dashboard/market/${requestId}`);
-    await expect(tpage.getByText(title)).toBeVisible();
+    // The title is the page heading and also the name of the one line in the price table.
+    await expect(tpage.getByRole("heading", { level: 1, name: title })).toBeVisible();
 
-    const prices = tpage.locator('input[type="number"][dir="ltr"]');
-    await prices.first().fill("85000");
-    await tpage.getByRole("button", { name: /إضافة سعر آخر|add another price/i }).click();
-    await expect(prices).toHaveCount(2);
-    await tpage.getByPlaceholder(/سرعتين|two-speed/i).nth(1).fill("سرعتين");
-    await prices.nth(1).fill("99000");
+    const unitPrice = tpage.getByRole("spinbutton", { name: /سعر الوحدة|unit price/i });
+    await expect(unitPrice).toHaveCount(1);
+    await unitPrice.fill("85000");
+    // A total below the lines' sum is a bundle discount.
+    await tpage.getByRole("spinbutton", { name: /^(الإجمالي|total)/i }).fill("80000");
     await tpage.getByRole("button", { name: /^(أرسل العرض|send offer)$/i }).click();
-    await expect(tpage.getByRole("button", { name: /^(تحديث العرض|update offer)$/i })).toBeVisible();
+    // Sent: the portal goes back to the market inbox.
+    await tpage.waitForURL(/\/dashboard\/market(\?|$)/, { timeout: 30_000 });
   } finally {
     await traderCtx.close();
   }
 
-  // The API agrees: one offer, two prices, cheapest first, numbers hidden until contact.
+  // The API agrees: one offer, line 1 priced, the discounted total, numbers hidden until contact.
   const detail = await ok(customer.api.get(`market/requests/${requestId}`), "my request");
   expect(detail.offers).toHaveLength(1);
   const offer = detail.offers[0];
-  expect(offer.options.map((o: { price: number | string }) => Number(o.price))).toEqual([85000, 99000]);
+  expect(offer.lineItems.map((i: { line: number; unitPrice: number | string }) => [i.line, Number(i.unitPrice)])).toEqual([[1, 85000]]);
+  expect(Number(offer.total)).toBe(80000);
+  expect(Number(offer.discount)).toBe(Number(offer.linesSum) - 80000);
+  expect(offer.coverage).toEqual({ priced: 1, of: 1, full: true });
   expect(offer.contacted).toBe(false);
   expect(offer.trader).not.toHaveProperty("phone");
 

@@ -1,6 +1,6 @@
 import { test, expect, type Browser, type Page } from "@playwright/test";
 import { ADMIN_URL, API_URL, TRADER_URL, isolatedStack } from "../playwright.config";
-import { CREDS, cartCount } from "./helpers";
+import { CREDS, cartCount, submitClientEmailLogin } from "./helpers";
 import {
   RECEIPT_PNG,
   SEEDED_SUPPLIER_COMPANIES,
@@ -59,9 +59,7 @@ const CONFIRMED_LABEL = /^(مؤكد|قيد المعالجة)$/;
 
 async function loginCustomer(page: Page, email: string = CREDS.customer.email, password: string = CREDS.customer.password) {
   await page.goto("/login");
-  await page.locator("#email").fill(email);
-  await page.locator("#password").fill(password);
-  await page.getByRole("button", { name: "تسجيل الدخول" }).click();
+  await submitClientEmailLogin(page, email, password);
   await page.waitForURL(/\/items(\?|$)/, { timeout: 30_000 });
 }
 
@@ -245,9 +243,7 @@ test("login, an expired session on a protected page, and logout", async ({ page,
   await tab.waitForURL(/\/login\?redirect=%2Forders/, { timeout: 30_000 });
 
   // Signing in again returns to the page the session expired on.
-  await tab.locator("#email").fill(own.user.email);
-  await tab.locator("#password").fill(REGISTERED_CUSTOMER_PASSWORD);
-  await tab.getByRole("button", { name: "تسجيل الدخول" }).click();
+  await submitClientEmailLogin(tab, own.user.email, REGISTERED_CUSTOMER_PASSWORD);
   await tab.waitForURL(/\/orders(\?|$)/, { timeout: 30_000 });
   await expect(tab.getByRole("heading", { level: 1, name: "طلباتي" })).toBeVisible();
 

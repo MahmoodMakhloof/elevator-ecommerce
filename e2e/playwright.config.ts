@@ -44,8 +44,8 @@ const adminHttpCredentials =
 /** Set by scripts/ci/browser-stack.sh for a freshly seeded, disposable stack. */
 export const isolatedStack = process.env.MONTRA_ISOLATED_STACK === "1";
 
-/** Write-heavy specs (money flows, quick edit, quote requests, open market) run twice: desktop and phone, both in Arabic (RTL). */
-const CRITICAL_SPEC = /(critical-money-flows|trader-quick-edit|quote-requests|open-market)\.spec\.ts$/;
+/** Write-heavy specs (money flows, quick edit, unpriced cart, open market) run twice: desktop and phone, both in Arabic (RTL). */
+const CRITICAL_SPEC = /(critical-money-flows|trader-quick-edit|unpriced-cart|open-market)\.spec\.ts$/;
 
 export default defineConfig({
   testDir: "./tests",

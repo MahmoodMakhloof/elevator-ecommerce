@@ -7,24 +7,36 @@ import {
   createCategory,
   createItem,
   createListing,
-  createTrader,
 } from '../helpers/fixtures';
 import { toNumber } from '../../src/common/money.util';
 import { sealItemToken } from '../../src/projects/item-token.util';
+import {
+  enableLegacyAwarding,
+  expectAwardingRetired,
+  legacyAcceptQuote,
+  restoreRetiredAwarding,
+  withLegacyAwarding,
+} from '../helpers/legacy-awarding';
 
 const P = '/api/v1';
 const NIL = '00000000-0000-0000-0000-000000000000';
 
 /**
- * Customer-facing RFQ projects (src/projects/projects.controller.ts).
+ * Customer projects (src/projects/projects.controller.ts).
  *
- * Real flow per the code: customer creates a project (BOM auto-generated from
- * a BomPattern when one applies), edits/confirms the BOM, then the SYSTEM
- * generates ranked supplier offers from supplier listings (traders do not
- * submit offers manually — competing offers come from competing listings).
- * Accepting an offer creates a ProjectOrder priced at the SUPPLIER prices,
- * with the platform markup recorded as commissionAmount/commissionRate on
- * the order (commission = client total - supplier total).
+ * Since 2026-11-30 (docs/BOM_TOOL.md) a project is a FREE spec -> BOM tool:
+ * the customer creates a project (BOM auto-generated from a BomPattern when
+ * one applies), edits/confirms the BOM, and exports it or turns it into a
+ * tender. Confirming only stamps bomConfirmedAt — the project stays DRAFT and
+ * no supplier offers are generated. Montra-managed awarding (generate-offers,
+ * admin quote publish, customer accept/reject) answers 410
+ * PROJECT_AWARDING_RETIRED.
+ *
+ * The "legacy history" blocks below build projects the way they were awarded
+ * BEFORE the retirement (via the retired service code, re-enabled with the
+ * test hook in ../helpers/legacy-awarding.ts) and assert the privacy of the
+ * reads that still serve them: the customer never sees the supplier or
+ * Montra's margin, the trader and admin views are unchanged.
  *
  * Suite-wide fixtures:
  * - platform_commission_rate system setting = 0.25 (so client price = supplier
@@ -509,13 +521,14 @@ describe('Projects (e2e)', () => {
       expect(bom.quantity).toBe(3);
     });
 
-    it('201: adding a BOM item clears a previous confirmation and reverts to DRAFT', async () => {
+    it('201: adding a BOM item clears a previous confirmation (project stays DRAFT)', async () => {
       const p = await apiCreateProject(customerA);
       await apiAddBomItem(customerA, p.id, { itemId: itemDoorId });
       await http().post(`${P}/projects/${p.id}/confirm-bom`).set(auth(customerA)).expect(201);
-      expect((await prisma.project.findUnique({ where: { id: p.id } }))?.status).toBe(
-        'PENDING_QUOTES',
-      );
+      const confirmed = await prisma.project.findUnique({ where: { id: p.id } });
+      expect(confirmed?.bomConfirmedAt).not.toBeNull();
+      // Free BOM tool: confirming no longer queues the project for Montra quotes.
+      expect(confirmed?.status).toBe('DRAFT');
 
       await apiAddBomItem(customerA, p.id, { itemId: itemMachineId });
       const after = await prisma.project.findUnique({ where: { id: p.id } });
@@ -597,7 +610,7 @@ describe('Projects (e2e)', () => {
       await http().post(`${P}/projects/${p.id}/unconfirm-bom`).set(auth(customerB)).expect(404);
     });
 
-    it('201: confirm sets bomConfirmedAt and moves to PENDING_QUOTES; unconfirm clears it and returns to DRAFT', async () => {
+    it('201: confirm only sets bomConfirmedAt (stays DRAFT, no offers generated); unconfirm clears it', async () => {
       const p = await apiCreateProject(customerA);
       await apiAddBomItem(customerA, p.id, { itemId: itemDoorId });
 
@@ -606,7 +619,9 @@ describe('Projects (e2e)', () => {
         .set(auth(customerA))
         .expect(201);
       expect(confirmed.body.bomConfirmedAt).not.toBeNull();
-      expect(confirmed.body.status).toBe('PENDING_QUOTES');
+      expect(confirmed.body.status).toBe('DRAFT');
+      // Every supplier stocks the door, yet no offer is generated any more.
+      expect(await prisma.supplierOffer.count({ where: { projectId: p.id } })).toBe(0);
 
       const unconfirmed = await http()
         .post(`${P}/projects/${p.id}/unconfirm-bom`)
@@ -616,25 +631,28 @@ describe('Projects (e2e)', () => {
       expect(unconfirmed.body.status).toBe('DRAFT');
     });
 
-    it('unconfirming a QUOTED project returns it to DRAFT and supersedes its PUBLISHED quote', async () => {
+    it('legacy history: unconfirming a QUOTED project returns it to DRAFT and supersedes its PUBLISHED quote', async () => {
       const p = await apiCreateProject(customerA);
       await apiAddBomItem(customerA, p.id, { itemId: itemDoorId, quantity: 1 });
-      await http().post(`${P}/projects/${p.id}/confirm-bom`).set(auth(customerA)).expect(201);
+      // A project quoted before the retirement (offers + published quote).
+      await withLegacyAwarding(async () => {
+        await http().post(`${P}/projects/${p.id}/confirm-bom`).set(auth(customerA)).expect(201);
 
-      const adminOffers = await http()
-        .get(`${P}/projects/${p.id}/offers`)
-        .set(auth(admin))
-        .expect(200);
-      const offer = adminOffers.body[0];
-      await http()
-        .post(`${P}/admin/projects/${p.id}/quote`)
-        .set(auth(admin))
-        .send({
-          offerId: offer.id,
-          customerPrice: Number(offer.supplierTotalPrice) * 1.3,
-          deliveryDays: 10,
-        })
-        .expect(201);
+        const adminOffers = await http()
+          .get(`${P}/projects/${p.id}/offers`)
+          .set(auth(admin))
+          .expect(200);
+        const offer = adminOffers.body[0];
+        await http()
+          .post(`${P}/admin/projects/${p.id}/quote`)
+          .set(auth(admin))
+          .send({
+            offerId: offer.id,
+            customerPrice: Number(offer.supplierTotalPrice) * 1.3,
+            deliveryDays: 10,
+          })
+          .expect(201);
+      });
 
       const quoted = await prisma.project.findUnique({ where: { id: p.id } });
       expect(quoted?.status).toBe('QUOTED');
@@ -718,11 +736,10 @@ describe('Projects (e2e)', () => {
         .expect(403);
     });
 
-    it('POST generate-offers 404: nonexistent project (admin)', async () => {
-      await http()
-        .post(`${P}/projects/${NIL}/generate-offers`)
-        .set(auth(admin))
-        .expect(404);
+    it('POST generate-offers is retired: 410 PROJECT_AWARDING_RETIRED for admin, before any lookup', async () => {
+      expectAwardingRetired(
+        await http().post(`${P}/projects/${NIL}/generate-offers`).set(auth(admin)),
+      );
     });
 
     it('GET offers is admin-only (2026-09-21): a customer gets 403, existing project or not', async () => {
@@ -731,29 +748,6 @@ describe('Projects (e2e)', () => {
 
     it('GET offers 404: nonexistent project (admin)', async () => {
       await http().get(`${P}/projects/${NIL}/offers`).set(auth(admin)).expect(404);
-    });
-
-    it('400: cannot generate offers before BOM confirmation (admin, manual retry path)', async () => {
-      const p = await apiCreateProject(customerA);
-      await apiAddBomItem(customerA, p.id, { itemId: itemDoorId });
-      await http()
-        .post(`${P}/projects/${p.id}/generate-offers`)
-        .set(auth(admin))
-        .expect(400);
-    });
-
-    it('400: BOM items without a selected item block offer generation (admin, manual retry path)', async () => {
-      // The rich pattern's MACHINE line has no selection rule -> itemId null.
-      // confirm-bom's internal auto-generation fails silently (caught +
-      // logged) for the same reason; the project just sits in
-      // PENDING_QUOTES until admin retries by hand.
-      const p = await apiCreateProject(customerA, { patternId: richPatternId });
-      await http().post(`${P}/projects/${p.id}/confirm-bom`).set(auth(customerA)).expect(201);
-      const res = await http()
-        .post(`${P}/projects/${p.id}/generate-offers`)
-        .set(auth(admin))
-        .expect(400);
-      expect(res.body.message).toMatch(/من غير صنف محدد/);
     });
 
     it('generate-offers is admin-only regardless of project ownership', async () => {
@@ -774,25 +768,15 @@ describe('Projects (e2e)', () => {
         .expect(403);
     });
 
-    it('IDOR: admin can regenerate offers for a project they do not own', async () => {
+    it('admin generate-offers on a confirmed project answers 410 and writes no offer', async () => {
       const p = await apiCreateProject(customerA);
       await apiAddBomItem(customerA, p.id, { itemId: itemDoorId });
       await http().post(`${P}/projects/${p.id}/confirm-bom`).set(auth(customerA)).expect(201);
 
-      const res = await http()
-        .post(`${P}/projects/${p.id}/generate-offers`)
-        .set(auth(admin))
-        .expect(201);
-
-      // A single-line BOM every stocking supplier covers in full: no
-      // unfulfillable items, full coverage. (Admin's manual retry path is
-      // now the only place this response is ever observed — the customer
-      // route was closed in Task 12.)
-      expect(res.body.unfulfillableItems).toEqual([]);
-      expect(res.body.offers.length).toBeGreaterThan(0);
-      for (const offer of res.body.offers) {
-        expect(offer.coverageRatio).toBe(1);
-      }
+      expectAwardingRetired(
+        await http().post(`${P}/projects/${p.id}/generate-offers`).set(auth(admin)),
+      );
+      expect(await prisma.supplierOffer.count({ where: { projectId: p.id } })).toBe(0);
     });
 
     it('IDOR: non-owner cannot read offers (403 — no customer can, admin-only route)', async () => {
@@ -804,43 +788,73 @@ describe('Projects (e2e)', () => {
       const p = await apiCreateProject(customerA);
       await http().get(`${P}/projects/${p.id}/offers`).set(auth(admin)).expect(200);
     });
+  });
 
-    it('offers exclude non-ACTIVE listings and deactivated suppliers', async () => {
-      const deadTrader = await createTrader(prisma, { isActive: false });
-      await createListing(prisma, {
-        itemId: itemDoorId, supplierId: deadTrader.id,
-        supplierPrice: 1, stock: 100, leadTimeDays: 1,
-      });
-      const inactiveListingTrader = await createTrader(prisma);
-      await createListing(prisma, {
-        itemId: itemDoorId, supplierId: inactiveListingTrader.id,
-        supplierPrice: 2, stock: 100, leadTimeDays: 1, status: 'INACTIVE',
-      });
+  // ---------------- Retired awarding routes (410) ----------------
 
+  describe('retired Montra-managed awarding (410 PROJECT_AWARDING_RETIRED)', () => {
+    it('customer accept / reject routes answer 410 and create nothing', async () => {
       const p = await apiCreateProject(customerA);
-      await apiAddBomItem(customerA, p.id, { itemId: itemDoorId, quantity: 1 });
-      // Confirming the BOM generates offers internally (Task 12) — no
-      // separate generate-offers call needed.
+      await apiAddBomItem(customerA, p.id, { itemId: itemDoorId });
       await http().post(`${P}/projects/${p.id}/confirm-bom`).set(auth(customerA)).expect(201);
 
-      // Supplier ids are anonymized in the customer response — assert on the
-      // persisted offers instead.
-      const stored = await prisma.supplierOffer.findMany({
-        where: { projectId: p.id },
-      });
-      const supplierIds = stored.map((o) => o.supplierId);
-      expect(supplierIds).not.toContain(deadTrader.id);
-      expect(supplierIds).not.toContain(inactiveListingTrader.id);
+      expectAwardingRetired(
+        await http()
+          .post(`${P}/projects/${p.id}/accept-offer`)
+          .set(auth(customerA))
+          .send({ quoteId: NIL }),
+      );
+      expectAwardingRetired(
+        await http()
+          .post(`${P}/projects/${p.id}/quote/accept`)
+          .set(auth(customerA))
+          .send({ quoteId: NIL }),
+      );
+      expectAwardingRetired(
+        await http()
+          .post(`${P}/projects/${p.id}/quote/reject`)
+          .set(auth(customerA))
+          .send({ reason: 'too expensive' }),
+      );
+
+      expect(await prisma.projectOrder.count({ where: { projectId: p.id } })).toBe(0);
+      const project = await prisma.project.findUnique({ where: { id: p.id } });
+      expect(project?.status).toBe('DRAFT');
+    });
+
+    it('admin quote publish answers 410 and stores no quotation', async () => {
+      const p = await apiCreateProject(customerA);
+      await apiAddBomItem(customerA, p.id, { itemId: itemDoorId });
+      await http().post(`${P}/projects/${p.id}/confirm-bom`).set(auth(customerA)).expect(201);
+
+      expectAwardingRetired(
+        await http()
+          .post(`${P}/admin/projects/${p.id}/quote`)
+          .set(auth(admin))
+          .send({ offerId: NIL, customerPrice: 500, deliveryDays: 10 }),
+      );
+      expect(await prisma.projectQuote.count({ where: { projectId: p.id } })).toBe(0);
+    });
+
+    it('GET /projects/:id/quote stays readable (history): {} when the project was never quoted', async () => {
+      const p = await apiCreateProject(customerA);
+      const res = await http().get(`${P}/projects/${p.id}/quote`).set(auth(customerA)).expect(200);
+      expect(res.body).toEqual({});
     });
   });
 
   // ---------------- Full RFQ lifecycle ----------------
 
-  describe('full lifecycle: create -> BOM -> competing offers -> accept', () => {
+  describe('legacy history — full lifecycle: create -> BOM -> competing offers -> accept', () => {
     let projectId: string;
     let bomDoorId: string;
     let winningOfferId: string; // trader1, cheaper
     let losingOfferId: string; // trader2
+
+    // Builds the award the way it happened before 2026-11-30; every READ
+    // asserted below is still served today.
+    beforeAll(() => enableLegacyAwarding());
+    afterAll(() => restoreRetiredAwarding());
 
     it('customer creates a DRAFT project', async () => {
       const p = await apiCreateProject(customerA, { name: 'Lifecycle project' });
@@ -856,13 +870,6 @@ describe('Projects (e2e)', () => {
       });
       bomDoorId = door.id;
       await apiAddBomItem(customerA, projectId, { itemId: itemMachineId, quantity: 1 });
-    });
-
-    it('offers cannot be generated before the BOM is confirmed (admin, manual retry path)', async () => {
-      await http()
-        .post(`${P}/projects/${projectId}/generate-offers`)
-        .set(auth(admin))
-        .expect(400);
     });
 
     it('customer confirms the BOM, which generates offers internally (Task 12) and moves to PENDING_QUOTES', async () => {
@@ -925,14 +932,6 @@ describe('Projects (e2e)', () => {
         .expect(403);
     });
 
-    it('400: accept-offer refuses until admin has published a Montra quote', async () => {
-      await http()
-        .post(`${P}/projects/${projectId}/accept-offer`)
-        .set(auth(customerA))
-        .send({ quoteId: await publishedQuoteId(prisma, projectId) })
-        .expect(400);
-    });
-
     it('admin publishes the Montra quote for the winning offer', async () => {
       await http()
         .post(`${P}/admin/projects/${projectId}/quote`)
@@ -941,25 +940,17 @@ describe('Projects (e2e)', () => {
         .expect(201);
     });
 
-    it('404 IDOR: another customer cannot accept the quote on this project', async () => {
-      await http()
-        .post(`${P}/projects/${projectId}/accept-offer`)
-        .set(auth(customerB))
-        .send({ quoteId: await publishedQuoteId(prisma, projectId) })
-        .expect(404);
-    });
-
     // Which supplier fulfils the accepted quote is admin-decided (the
     // published ProjectQuote), not caller-supplied, since the 2026-09-20
     // supplier-anonymity rewrite — a body offerId (legacy frontend-client
     // shape) is accepted but ignored. The old "foreign offerId" IDOR vector
     // this used to guard against no longer exists by construction.
     it('customer accepts the rank-1 offer: order + commission persisted, project awarded', async () => {
-      const res = await http()
-        .post(`${P}/projects/${projectId}/accept-offer`)
-        .set(auth(customerA))
-        .send({ offerId: 'some-unrelated-offer-id', quoteId: await publishedQuoteId(prisma, projectId) })
-        .expect(201);
+      // The accept route itself is 410 now; the legacy service path it
+      // delegated to builds the historical award.
+      const res = {
+        body: await legacyAcceptQuote(app, projectId, customerA.id, await publishedQuoteId(prisma, projectId)),
+      };
 
       expect(res.body.success).toBe(true);
       // Billed at the PUBLISHED quote price (650), not the offer's own
@@ -1144,19 +1135,6 @@ describe('Projects (e2e)', () => {
       expect(order.commissionAccrued).toBeUndefined();
     });
 
-    it('400: owner cannot accept a second time once awarded', async () => {
-      // The quote flipped PUBLISHED -> ACCEPTED on the first accept, so the
-      // pre-flight "is there a published quote" lookup now finds nothing —
-      // the awarded-guard message from the transaction is unreachable a
-      // second time.
-      const res = await http()
-        .post(`${P}/projects/${projectId}/accept-offer`)
-        .set(auth(customerA))
-        .send({ quoteId: await publishedQuoteId(prisma, projectId) })
-        .expect(400);
-      expect(res.body.message).toMatch(/لا يوجد عرض سعر منشور/);
-    });
-
     it('400: re-confirming the BOM on an awarded project is rejected and its status never changes', async () => {
       const before = await prisma.project.findUnique({ where: { id: projectId } });
       expect(before?.status).toBe('ORDERED');
@@ -1185,11 +1163,10 @@ describe('Projects (e2e)', () => {
       expect(winner.id).toBe(winningOfferId);
     });
 
-    it('400: offers cannot be regenerated on an awarded project (admin, manual retry path)', async () => {
-      await http()
-        .post(`${P}/projects/${projectId}/generate-offers`)
-        .set(auth(admin))
-        .expect(400);
+    it('generate-offers on an awarded project is 410 and the offer history stays', async () => {
+      expectAwardingRetired(
+        await http().post(`${P}/projects/${projectId}/generate-offers`).set(auth(admin)),
+      );
 
       const res = await http()
         .get(`${P}/projects/${projectId}/offers`)
@@ -1201,13 +1178,16 @@ describe('Projects (e2e)', () => {
 
   // ---------------- Composite offers: no single supplier covers the BOM ----------------
 
-  describe('composite offer lifecycle: BOM split across suppliers', () => {
+  describe('legacy history — composite offer lifecycle: BOM split across suppliers', () => {
     let trader4: TestActor; // stocks only the rail item
     let itemRailId: string;
     let projectId: string;
     let compositeOfferId: string;
 
+    afterAll(() => restoreRetiredAwarding());
+
     beforeAll(async () => {
+      enableLegacyAwarding();
       trader4 = await createActor(app, 'TRADER');
       const catRail = await createCategory(prisma, { name: `Guide Rails ${Date.now()}` });
       itemRailId = (await createItem(prisma, { categoryId: catRail.id })).id;
@@ -1284,11 +1264,9 @@ describe('Projects (e2e)', () => {
     });
 
     it('accepting the composite offer creates one ProjectOrder per supplier', async () => {
-      const res = await http()
-        .post(`${P}/projects/${projectId}/accept-offer`)
-        .set(auth(customerA))
-        .send({ quoteId: await publishedQuoteId(prisma, projectId) })
-        .expect(201);
+      const res = {
+        body: await legacyAcceptQuote(app, projectId, customerA.id, await publishedQuoteId(prisma, projectId)),
+      };
 
       expect(res.body.success).toBe(true);
       expect(res.body.orders).toHaveLength(2);
@@ -1355,92 +1333,6 @@ describe('Projects (e2e)', () => {
       const totals = res.body.map((o: any) => toNumber(o.total)).sort((a: number, b: number) => a - b);
       expect(totals[0]).toBeCloseTo(187.5, 6);
       expect(totals[1]).toBeCloseTo(312.5, 6);
-    });
-
-    it('400: cannot accept again once the composite award exists', async () => {
-      await http()
-        .post(`${P}/projects/${projectId}/accept-offer`)
-        .set(auth(customerA))
-        .send({ offerId: compositeOfferId, quoteId: await publishedQuoteId(prisma, projectId) })
-        .expect(400);
-    });
-
-    it('rejects acceptance when supplier stock dropped below the offer quantities', async () => {
-      // Fresh project needing the rail; drain trader4's stock after the offer.
-      const p = await apiCreateProject(customerA, { name: 'Stale composite' });
-      await apiAddBomItem(customerA, p.id, { itemId: itemMachineId, quantity: 1 });
-      await apiAddBomItem(customerA, p.id, { itemId: itemRailId, quantity: 2 });
-      // Confirming the BOM generates offers internally (Task 12) — no
-      // separate generate-offers call needed.
-      await http().post(`${P}/projects/${p.id}/confirm-bom`).set(auth(customerA)).expect(201);
-
-      const adminOffers = await http()
-        .get(`${P}/admin/projects/${p.id}/offers`)
-        .set(auth(admin))
-        .expect(200);
-      const adminOffer = adminOffers.body[0];
-      const offerId = adminOffer.id;
-      await http()
-        .post(`${P}/admin/projects/${p.id}/quote`)
-        .set(auth(admin))
-        .send({
-          offerId,
-          customerPrice: Number(adminOffer.supplierTotalPrice) * 1.3,
-          deliveryDays: 10,
-        })
-        .expect(201);
-
-      await prisma.supplierListing.updateMany({
-        where: { supplierId: trader4.traderProfileId!, itemId: itemRailId },
-        data: { stock: 1 },
-      });
-
-      const res = await http()
-        .post(`${P}/projects/${p.id}/accept-offer`)
-        .set(auth(customerA))
-        .send({ quoteId: await publishedQuoteId(prisma, p.id) })
-        .expect(400);
-      expect(res.body.message).toMatch(/no longer available/);
-
-      // No partial award was committed
-      expect(
-        await prisma.projectOrder.count({ where: { projectId: p.id } }),
-      ).toBe(0);
-
-      // restore for any later suites
-      await prisma.supplierListing.updateMany({
-        where: { supplierId: trader4.traderProfileId!, itemId: itemRailId },
-        data: { stock: 10 },
-      });
-    });
-
-    it('reports unfulfillable items when even the union cannot cover the BOM', async () => {
-      const catOrphan = await createCategory(prisma, { name: `Orphans ${Date.now()}` });
-      const orphanItemId = (await createItem(prisma, { categoryId: catOrphan.id })).id;
-
-      const p = await apiCreateProject(customerA, { name: 'Unfulfillable' });
-      await apiAddBomItem(customerA, p.id, { itemId: itemDoorId, quantity: 1 });
-      await apiAddBomItem(customerA, p.id, { itemId: orphanItemId, quantity: 3 });
-      await http().post(`${P}/projects/${p.id}/confirm-bom`).set(auth(customerA)).expect(201);
-
-      // Auto-generation on confirm-bom fails to cover the BOM and is caught
-      // silently inside confirmBom; use the admin manual-retry path to
-      // observe the unfulfillableItems report directly.
-      const res = await http()
-        .post(`${P}/projects/${p.id}/generate-offers`)
-        .set(auth(admin))
-        .expect(201);
-
-      expect(res.body.offers).toEqual([]);
-      expect(res.body.unfulfillableItems).toHaveLength(1);
-      expect(res.body.unfulfillableItems[0]).toMatchObject({
-        quantity: 3,
-      });
-
-      // The project stays in PENDING_QUOTES rather than reverting to DRAFT —
-      // it remains visible in admin's queue for manual handling.
-      const project = await prisma.project.findUnique({ where: { id: p.id } });
-      expect(project?.status).toBe('PENDING_QUOTES');
     });
   });
 });

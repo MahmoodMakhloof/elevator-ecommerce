@@ -375,12 +375,12 @@ export function ItemDetailClient({
                 <FileText className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
                 <div className="min-w-0">
                   <p className="font-semibold text-foreground">
-                    {isAr ? "متاح بعرض سعر" : "Available on quote"}
+                    {isAr ? "متاح عبر السوق المفتوح" : "Available through the open market"}
                   </p>
                   <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
                     {isAr
-                      ? "سعره مش معروض أونلاين. ضيفه للسلة وابعتها كطلب عرض سعر — فريق مونترا هيوفّره ويكلّمك بالسعر، من غير ما تدفع حاجة دلوقتي."
-                      : "It has no online price. Add it to your cart and send it as a quote request — the Montra team will source it and call you with a price. Nothing to pay now."}
+                      ? "لا يوجد لهذا المنتج سعر معروض. أضِفه إلى السلة وأرسله إلى السوق المفتوح، فيرسل لك التجار عروض أسعارهم، ولا تدفع شيئًا الآن."
+                      : "It has no listed price. Add it to your cart and send it to the open market; traders will send you their prices. Nothing to pay now."}
                   </p>
                 </div>
               </div>

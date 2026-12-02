@@ -121,7 +121,16 @@ describe('Platform payment details (e2e)', () => {
 
     it('is anonymous and reports the defaults with no bank yet', async () => {
       const res = await http().get(`${P}/public/payment-options`).expect(200);
-      expect(res.body).toEqual({ depositEnabled: true, depositPercent: 0.25, bank: null });
+      // Exact shape: anything added here is readable by anyone. walletEnabled
+      // (wallet_checkout_enabled, default on) and the accepted checkout
+      // methods (payments/payment-provider.ts) are public by design.
+      expect(res.body).toEqual({
+        depositEnabled: true,
+        depositPercent: 0.25,
+        bank: null,
+        walletEnabled: true,
+        methods: ['BANK_TRANSFER'],
+      });
     });
 
     it('carries a valid InstaPay link through admin save → public read', async () => {
