@@ -542,8 +542,8 @@ export function FactoryDemo() {
               </DemoStatus>
               <p className="text-xs text-muted-foreground">
                 {L(
-                  "عمولة الكبائن 4% — الأرقام هنا للتوضيح بس.",
-                  "The cabin commission is 4% — the numbers here are only illustrative."
+                  `عمولة الكبائن الحالية ${num(DEMO_COMMISSION_RATE * 100)}%، والأرقام هنا للتوضيح فقط.`,
+                  `The current cabin commission is ${num(DEMO_COMMISSION_RATE * 100)}%; the numbers here are only illustrative.`
                 )}
               </p>
             </>
