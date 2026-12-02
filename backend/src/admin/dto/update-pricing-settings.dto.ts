@@ -4,6 +4,8 @@ import {
   IsBoolean,
   IsNumber,
   IsOptional,
+  IsString,
+  MaxLength,
   Max,
   Min,
   ValidateNested,
@@ -137,4 +139,14 @@ export class UpdatePricingSettingsDto {
   @Min(0.01)
   @Max(0.99)
   orderDepositPercent?: number;
+
+  /**
+   * `version` from GET /admin/settings/pricing (when the editor loaded). Any
+   * key this request writes that was changed after that moment is refused with
+   * 409 SETTINGS_STALE. Omitted = unchecked (logged).
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  expectedVersion?: string;
 }

@@ -74,6 +74,7 @@ function SettingsScreen() {
   const [definitions, setDefinitions] = useState<SettingDefinition[]>([]);
   const [values, setValues] = useState<Record<string, string>>({});
   const [savedValues, setSavedValues] = useState<Record<string, string>>({});
+  const [versions, setVersions] = useState<Record<string, string | null>>({});
 
   // A tab stays mounted once visited, so switching away and back never drops
   // edits a tab is holding in its own state (pricing, shipping, system).
@@ -93,6 +94,7 @@ function SettingsScreen() {
       setDefinitions(data.definitions);
       setValues(data.values);
       setSavedValues(data.values);
+      setVersions(data.versions ?? {});
     } catch (error) {
       setLoadError(error);
     } finally {
@@ -136,7 +138,11 @@ function SettingsScreen() {
   const setValue = (key: string, value: string) =>
     setValues((prev) => ({ ...prev, [key]: value }));
 
-  const onSaved = (updated: Record<string, string>) => {
+  const onSaved = (
+    updated: Record<string, string>,
+    updatedVersions?: Record<string, string | null>,
+  ) => {
+    if (updatedVersions) setVersions((prev) => ({ ...prev, ...updatedVersions }));
     setValues((prev) => ({ ...prev, ...updated }));
     setSavedValues((prev) => ({ ...prev, ...updated }));
   };
@@ -157,6 +163,7 @@ function SettingsScreen() {
         values={values}
         onChange={setValue}
         onSaved={onSaved}
+        versions={versions}
         dirty={isTabDirty(tab)}
       />
     );

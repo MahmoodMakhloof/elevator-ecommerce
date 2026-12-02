@@ -1,5 +1,6 @@
 "use client";
 
+import { settingsSaveErrorMessage } from "@/lib/settings/stale-write";
 import { useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import {
@@ -15,7 +16,6 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { apiClient } from "@/lib/api/client";
-import { isAxiosError } from "axios";
 import { toast } from "react-hot-toast";
 import { Loader2, Save, Upload, X } from "lucide-react";
 
@@ -37,7 +37,9 @@ interface RegistrySettingsTabProps {
   definitions: SettingDefinition[];
   values: Record<string, string>;
   onChange: (key: string, value: string) => void;
-  onSaved: (values: Record<string, string>) => void;
+  onSaved: (values: Record<string, string>, versions?: Record<string, string | null>) => void;
+  /** Per-key versions the values were loaded with (lost-update protection). */
+  versions?: Record<string, string | null>;
   dirty: boolean;
 }
 
@@ -53,6 +55,7 @@ export function RegistrySettingsTab({
   values,
   onChange,
   onSaved,
+  versions,
   dirty,
 }: RegistrySettingsTabProps) {
   const [saving, setSaving] = useState(false);
@@ -68,19 +71,15 @@ export function RegistrySettingsTab({
   const save = async () => {
     setSaving(true);
     try {
-      const result = await apiClient.updateUnifiedSettings(tabValues);
-      onSaved(result.values ?? tabValues);
+      const expected: Record<string, string | null> = {};
+      for (const key of Object.keys(tabValues)) if (versions && key in versions) expected[key] = versions[key];
+      const result = await apiClient.updateUnifiedSettings(tabValues, versions ? expected : undefined);
+      onSaved(result.values ?? tabValues, result.versions);
       toast.success("تم حفظ الإعدادات");
     } catch (error) {
-      // The backend validates against the same registry, so its Arabic message
-      // names the offending field — surface it instead of a generic failure.
-      const message = isAxiosError(error)
-        ? (error.response?.data as { message?: string | string[] })?.message
-        : null;
-      toast.error(
-        (Array.isArray(message) ? message.join(" — ") : message) ||
-          "تعذّر حفظ الإعدادات",
-      );
+      // The backend validates against the same registry, so its message names
+      // the offending field; a 409 asks the admin to reload (Arabic + English).
+      toast.error(settingsSaveErrorMessage(error, "تعذّر حفظ الإعدادات"));
     } finally {
       setSaving(false);
     }

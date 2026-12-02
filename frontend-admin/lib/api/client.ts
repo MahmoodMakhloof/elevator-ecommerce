@@ -409,6 +409,8 @@ class ApiClient {
       finalPrice: number;
     }>;
     updatedAt?: string;
+    /** Newest stored pricing row (ISO); send back as expectedVersion on save. */
+    version?: string | null;
   }> {
     const response = await this.client.get("/admin/settings/pricing");
     return response.data;
@@ -436,6 +438,8 @@ class ApiClient {
     loyaltyMonthlyCap?: number; // EGP, >= 0 (0 = no cap)
     orderDepositEnabled?: boolean;
     orderDepositPercent?: number; // fraction 0.01..0.99
+    /** `version` from getAdminPricingSettings; keys changed since are refused with 409. */
+    expectedVersion?: string;
   }) {
     const response = await this.client.patch("/admin/settings/pricing", data);
     return response.data;
@@ -474,12 +478,33 @@ class ApiClient {
         adminHref?: string | null;
       }>;
       values: Record<string, string>;
+      /** Per-key version (ISO updatedAt; null = default, never saved). Send back as expectedVersions. */
+      versions: Record<string, string | null>;
     };
   }
 
-  async updateUnifiedSettings(values: Record<string, string>) {
-    const response = await this.client.patch("/admin/settings/all", { values });
+  async updateUnifiedSettings(
+    values: Record<string, string>,
+    expectedVersions?: Record<string, string | null>,
+  ) {
+    const response = await this.client.patch("/admin/settings/all", { values, expectedVersions });
     return response.data;
+  }
+
+  /**
+   * Values + versions for specific registry keys, from the registry-backed
+   * endpoint. Specialised editors read through this (not the raw key/value
+   * list) so they see the same value and default the unified screen shows.
+   */
+  async getRegistryValues(keys: string[]) {
+    const data = await this.getUnifiedSettings();
+    const values: Record<string, string> = {};
+    const versions: Record<string, string | null> = {};
+    for (const key of keys) {
+      values[key] = data.values[key] ?? "";
+      versions[key] = data.versions?.[key] ?? null;
+    }
+    return { values, versions };
   }
 
 
@@ -488,7 +513,10 @@ class ApiClient {
     return response.data;
   }
 
-  async updateSystemSettings(settings: Array<{ key: string; value: string }>) {
+  /** `expectedUpdatedAt` = the version the editor read; a newer stored row is refused with 409. */
+  async updateSystemSettings(
+    settings: Array<{ key: string; value: string; expectedUpdatedAt?: string | null }>,
+  ) {
     const response = await this.client.patch("/admin/settings", settings);
     return response.data;
   }
@@ -500,7 +528,9 @@ class ApiClient {
     return response.data as Array<{ key: string; value: string }>;
   }
 
-  async setCompanySettings(settings: Array<{ key: string; value: string }>) {
+  async setCompanySettings(
+    settings: Array<{ key: string; value: string; expectedUpdatedAt?: string | null }>,
+  ) {
     const response = await this.client.post("/company-settings/batch", settings);
     return response.data;
   }
