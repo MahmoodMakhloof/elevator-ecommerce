@@ -362,6 +362,12 @@ export class AdminProviderSettingsDto {
   @Min(0)
   @Max(100)
   contractCommissionPercent?: number;
+
+  @ApiPropertyOptional({ description: '`version` the settings read returned; a newer stored value answers 409 SETTINGS_STALE' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  expectedVersion?: string;
 }
 
 export class AdminJobsQueryDto extends PageQueryDto {

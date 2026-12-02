@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { resetSettingsCaches } from "./settings-cache-registry";
 import {
   SETTINGS_REGISTRY,
   SETTING_DOMAINS,
@@ -147,6 +148,7 @@ export class SettingsFacadeService {
       );
 
     await this.prisma.$transaction([...companyWrites, ...systemWrites]);
+    resetSettingsCaches();
 
     return this.getAdminSettings();
   }

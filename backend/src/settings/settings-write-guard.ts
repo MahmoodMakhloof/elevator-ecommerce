@@ -230,3 +230,37 @@ export async function assertWritesFresh(
   const stale = findStaleKeys(checked, current);
   if (stale.length > 0) throw staleWriteException(stale);
 }
+
+/** Newest `updatedAt` among the stored rows of `keys` in the system store, ISO; null when none are stored. */
+export async function readOwnedSettingsVersion(
+  prisma: Pick<SettingVersionReader, "systemSetting">,
+  keys: string[],
+): Promise<string | null> {
+  const current = await readStoredVersions(prisma as SettingVersionReader, "system", keys);
+  const newest = [...current.values()].sort((a, b) => b.getTime() - a.getTime())[0];
+  return versionOf(newest);
+}
+
+/**
+ * Gate for an editor that owns a fixed group of system-store keys with its own
+ * typed DTO: registry-validate the keys this request writes, then refuse with
+ * 409 when any of them changed after the editor loaded (`expectedVersion`, the
+ * `version` the read returned). A write without a version is accepted and logged.
+ */
+export async function guardOwnedSettingsWrite(
+  prisma: Pick<SettingVersionReader, "systemSetting">,
+  planned: Array<{ key: string; value: unknown }>,
+  expectedVersion: string | undefined,
+  source: string,
+): Promise<void> {
+  if (planned.length === 0) return;
+  validateSettingWrites(planned, { store: "system", allowUnknown: true });
+  if (expectedVersion === undefined) {
+    logger.warn(`${source}: write without expectedVersion (${planned.map((p) => p.key).join(", ")})`);
+    return;
+  }
+  const keys = planned.map((p) => p.key);
+  const current = await readStoredVersions(prisma as SettingVersionReader, "system", keys);
+  const stale = findKeysChangedSince(keys, expectedVersion, current);
+  if (stale.length > 0) throw staleWriteException(stale);
+}
