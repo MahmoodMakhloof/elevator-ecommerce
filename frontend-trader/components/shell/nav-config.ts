@@ -3,6 +3,7 @@ import {
   Boxes,
   ClipboardList,
   FilePlus2,
+  Inbox,
   Gavel,
   LayoutDashboard,
   LifeBuoy,
@@ -11,6 +12,7 @@ import {
   RotateCcw,
   Settings,
   ShoppingBag,
+  Users,
   Wallet,
   Zap,
   type LucideIcon,
@@ -36,7 +38,11 @@ export interface NavItem {
  */
 export function getNavigation(role: UserRole | undefined, t: Messages): NavItem[] {
   const home: NavItem = { key: "home", href: "/dashboard", label: t.shell.home, icon: LayoutDashboard, exact: true };
+  // Unified inbox (all four sources) and the team, for both audiences. The portal
+  // signs in with e-mail + password: that is always the account owner, who manages the team.
+  const inbox: NavItem = { key: "inbox", href: "/dashboard/inbox", label: t.shell.inbox, icon: Inbox };
   const shared: NavItem[] = [
+    { key: "team", href: "/dashboard/team", label: t.shell.team, icon: Users },
     { key: "balance", href: "/dashboard/balance", label: t.shell.balance, icon: Wallet },
     { key: "support", href: "/dashboard/support", label: t.shell.support, icon: LifeBuoy },
     { key: "settings", href: "/dashboard/settings", label: t.shell.settings, icon: Settings },
@@ -45,6 +51,7 @@ export function getNavigation(role: UserRole | undefined, t: Messages): NavItem[
   if (role === "CABIN_MANUFACTURER") {
     return [
       home,
+      inbox,
       { key: "cabin-orders", href: "/dashboard/cabin-orders", label: t.shell.cabinOrders, icon: ClipboardList },
       { key: "cabin-catalog", href: "/dashboard/cabin-catalog", label: t.shell.cabinPrices, icon: Boxes },
       { key: "used", href: "/dashboard/used", label: t.shell.usedMarket, icon: Recycle },
@@ -54,6 +61,7 @@ export function getNavigation(role: UserRole | undefined, t: Messages): NavItem[
 
   return [
     home,
+    inbox,
     { key: "market", href: "/dashboard/market", label: t.shell.market, icon: Zap },
     { key: "used", href: "/dashboard/used", label: t.shell.usedMarket, icon: Recycle },
     // Supply tenders: approved parts traders may join and bid (docs/TENDERS.md "Who may bid").

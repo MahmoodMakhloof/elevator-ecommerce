@@ -1,0 +1,44 @@
+/** Business account: shapes of GET /business/inbox and /business/team (backend/src/business). */
+
+export type InboxKind = "PART_ORDER" | "PART_REQUEST" | "CABIN_ORDER" | "TENDER";
+export type InboxBucket = "NEW" | "ACTIVE" | "DONE" | "CLOSED";
+
+export const INBOX_KINDS: readonly InboxKind[] = ["PART_ORDER", "PART_REQUEST", "CABIN_ORDER", "TENDER"];
+export const INBOX_BUCKETS: readonly InboxBucket[] = ["NEW", "ACTIVE", "DONE", "CLOSED"];
+
+export interface InboxItem {
+  id: string;
+  kind: InboxKind;
+  sourceId: string;
+  reference: string | null;
+  title: string;
+  /** The source's own status; the tone/label comes from `bucket`. */
+  status: string;
+  bucket: InboxBucket;
+  createdAt: string;
+  deadline: string | null;
+  /** Portal-relative detail path. */
+  link: string;
+}
+
+export interface BusinessInboxPage {
+  items: InboxItem[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export type TeamRole = "SALES" | "ACCOUNTS";
+export type MemberRole = "OWNER" | TeamRole;
+export type MemberStatus = "INVITED" | "ACTIVE" | "REMOVED";
+
+export interface BusinessMember {
+  id: string;
+  role: MemberRole;
+  status: MemberStatus;
+  name: string | null;
+  phone: string | null;
+  invitedAt: string;
+  joinedAt: string | null;
+  removedAt: string | null;
+}
