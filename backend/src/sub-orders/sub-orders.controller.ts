@@ -165,7 +165,10 @@ export class SubOrdersController {
     @Body() dto: AssignSubOrderDto,
     @CurrentUser() user: any
   ) {
-    await this.subOrdersService.assignSubOrderToTrader(id, dto.traderId, "manual", user.id);
+    // Explicit, audited override of the supplier selection (MANUAL + reason).
+    await this.subOrdersService.assignSubOrderToTrader(id, dto.traderId, "manual", user.id, undefined, {
+      note: dto.reason,
+    });
     return { message: "SubOrder assigned successfully" };
   }
 

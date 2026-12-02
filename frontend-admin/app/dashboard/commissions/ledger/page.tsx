@@ -147,6 +147,7 @@ export default function TraderLedgerPage() {
   const [exporting, setExporting] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [verificationResult, setVerificationResult] = useState<LedgerVerificationResult | null>(null);
+  const [reconcilingAll, setReconcilingAll] = useState(false);
   const [startDate, setStartDate] = useState<string>("");
   const [endDate, setEndDate] = useState<string>("");
 
@@ -314,6 +315,25 @@ export default function TraderLedgerPage() {
     }
   };
 
+  // Every trader: balance recomputed from the ledger vs the stored balance (read-only).
+  const handleReconcileAll = async () => {
+    setReconcilingAll(true);
+    try {
+      const result = await apiClient.reconcileAllTraderLedgers();
+      const bad = result?.inconsistent?.length ?? 0;
+      if (bad === 0) {
+        toast.success(`أرصدة ${formatNumber(result?.traders ?? 0)} تاجر مطابقة لدفتر العمولات`);
+      } else {
+        toast.error(`يوجد تباين لدى ${formatNumber(bad)} من ${formatNumber(result?.traders ?? 0)} تاجر. راجع كل تاجر بزر التحقق.`);
+      }
+    } catch (error) {
+      console.error("Error reconciling ledgers:", error);
+      toast.error(`تعذّرت مطابقة الأرصدة: ${apiErrorText(error)}`);
+    } finally {
+      setReconcilingAll(false);
+    }
+  };
+
   const selectedTrader = traders.find((t) => t.id === selectedTraderId);
   const years = Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - i);
 
@@ -323,12 +343,22 @@ export default function TraderLedgerPage() {
         title="دفتر العمولات"
         description="عرض تاريخ دفتر العمولات والقيود الفردية"
         actions={
-          <Button variant="outline" asChild>
-            <Link href="/dashboard/traders">
-              <ArrowLeft className="rtl:rotate-180" aria-hidden="true" />
-              العودة إلى التجار
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={handleReconcileAll} disabled={reconcilingAll}>
+              {reconcilingAll ? (
+                <Loader2 className="animate-spin" aria-hidden="true" />
+              ) : (
+                <CheckCircle2 aria-hidden="true" />
+              )}
+              مطابقة أرصدة كل التجار
+            </Button>
+            <Button variant="outline" asChild>
+              <Link href="/dashboard/traders">
+                <ArrowLeft className="rtl:rotate-180" aria-hidden="true" />
+                العودة إلى التجار
+              </Link>
+            </Button>
+          </div>
         }
       />
 

@@ -245,6 +245,9 @@ function OrderDetail() {
       <div className="flex flex-col gap-4 md:gap-6">
         <StatusGuidance order={order} now={now} t={t.orders} />
         <OrderStepper order={order} t={t.orders} />
+        {order.assignmentReason ? (
+          <p className="text-sm text-muted-foreground">{t.orders.assignmentReason[order.assignmentReason]}</p>
+        ) : null}
 
         <div className="grid gap-4 md:gap-6 lg:grid-cols-3">
           <div className="flex min-w-0 flex-col gap-4 md:gap-6 lg:col-span-2">

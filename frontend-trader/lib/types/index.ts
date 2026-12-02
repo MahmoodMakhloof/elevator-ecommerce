@@ -596,6 +596,8 @@ export interface TraderSubOrder {
   deliveryFailureReason: DeliveryFailureDetails | string | null;
   reScheduledAt: string | null;
   cancellationReason: string | null;
+  /** Why this order came to you (supplier selection); null on older orders. */
+  assignmentReason?: "PRICED" | "FALLBACK" | "MANUAL" | null;
   createdAt: string;
   updatedAt: string;
   order: {

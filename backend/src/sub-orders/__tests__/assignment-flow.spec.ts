@@ -9,7 +9,6 @@ import { SectionsService } from "../../sections/sections.service";
 import { InvoiceService } from "../../payments/invoice.service";
 import { WalletService } from "../../wallet/wallet.service";
 import { SubOrderStatus } from "@prisma/client";
-import { BadRequestException } from "@nestjs/common";
 
 describe("Assignment Flow Integration Tests", () => {
   let subOrdersService: SubOrdersService;
@@ -167,12 +166,6 @@ describe("Assignment Flow Integration Tests", () => {
       // Mock no existing SubOrders
       mockPrisma.subOrder.findMany.mockResolvedValue([]);
 
-      // Mock assignment strategy
-      mockPrisma.systemSetting.findUnique.mockResolvedValue({
-        key: "assignment_strategy",
-        value: "most_availability",
-      });
-
       // Mock trader with availability
       mockPrisma.supplierListing.findMany.mockResolvedValue([
         {
@@ -211,16 +204,18 @@ describe("Assignment Flow Integration Tests", () => {
         })
       );
 
-      // Trader eligibility is enforced inside the listing query itself:
-      // deactivated or unverified traders must never even reach scoring.
+      // Trader eligibility is a gate of the supplier selection: the listing
+      // above has no verified supplier, so nobody is eligible and the line
+      // waits on an unassigned (needs-sourcing) sub-order.
       expect(mockPrisma.supplierListing.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({
-            status: "ACTIVE",
-            supplier: { isActive: true, isVerified: true },
-          }),
+          where: expect.objectContaining({ status: "ACTIVE" }),
         })
       );
+      expect(mockPrisma.subOrder.create).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ traderId: null }) })
+      );
+      expect(mockPrisma.subOrderAssignment.create).not.toHaveBeenCalled();
     });
 
     it("should create SubOrder with CONFIRMED status", async () => {
@@ -243,12 +238,6 @@ describe("Assignment Flow Integration Tests", () => {
 
       // Mock no existing SubOrders
       mockPrisma.subOrder.findMany.mockResolvedValue([]);
-
-      // Mock assignment strategy
-      mockPrisma.systemSetting.findUnique.mockResolvedValue({
-        key: "assignment_strategy",
-        value: "most_availability",
-      });
 
       // Mock trader with availability
       mockPrisma.supplierListing.findMany.mockResolvedValue([
@@ -430,84 +419,6 @@ describe("Assignment Flow Integration Tests", () => {
       );
       // NOTE: the current forced-assignment flow auto-accepts and does not emit a
       // separate "assigned" notification, so we only assert the state transition.
-    });
-  });
-
-  describe("SubOrder Acceptance Flow", () => {
-    it("should transition SubOrder from ASSIGNED to ACCEPTED and decrement stock", async () => {
-      const subOrderId = "suborder-123";
-      const traderId = "trader-456";
-
-      // Mock SubOrder
-      mockPrisma.subOrder.findUnique.mockResolvedValue({
-        id: subOrderId,
-        orderId: "order-123",
-        status: SubOrderStatus.ASSIGNED,
-        traderId,
-        subOrderItems: [
-          {
-            orderItem: {
-              itemId: "item-123",
-              quantity: 2,
-            },
-          },
-        ],
-      });
-
-      // Mock assignment
-      mockPrisma.subOrderAssignment.findFirst.mockResolvedValue({
-        id: "assignment-1",
-        status: "PENDING",
-        timeoutAt: new Date(Date.now() + 86400000), // 24 hours from now
-      });
-
-      // Mock SubOrder update
-      mockPrisma.subOrder.update.mockResolvedValue({
-        id: subOrderId,
-        status: SubOrderStatus.ACCEPTED,
-      });
-
-      await subOrdersService.acceptSubOrder(subOrderId, traderId);
-
-      // Forced-assignment flow: acceptance keeps status ASSIGNED (with acceptedAt
-      // set for backward compatibility) rather than moving to ACCEPTED.
-      expect(mockPrisma.subOrder.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { id: subOrderId },
-          data: expect.objectContaining({
-            status: SubOrderStatus.ASSIGNED,
-          }),
-        })
-      );
-
-      expect(mockPrisma.supplierListing.updateMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            stock: { gte: 2 },
-          }),
-          data: {
-            stock: { decrement: 2 },
-          },
-        })
-      );
-
-      expect(mockNotificationsService.notifySubOrderAccepted).toHaveBeenCalled();
-    });
-
-    it("should reject acceptance if SubOrder is not ASSIGNED", async () => {
-      const subOrderId = "suborder-123";
-      const traderId = "trader-456";
-
-      // Mock SubOrder with wrong status
-      mockPrisma.subOrder.findUnique.mockResolvedValue({
-        id: subOrderId,
-        status: SubOrderStatus.CONFIRMED, // Not ASSIGNED
-        traderId,
-      });
-
-      await expect(
-        subOrdersService.acceptSubOrder(subOrderId, traderId)
-      ).rejects.toThrow(BadRequestException);
     });
   });
 

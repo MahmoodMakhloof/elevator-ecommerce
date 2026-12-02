@@ -143,6 +143,12 @@ export const orders: typeof Ar = {
   quantity: "Quantity",
   yourUnitPrice: "Your unit price",
   agreedPrice: "Price agreed when the order was placed",
+  // Why this order came to you (supplier selection; never names other suppliers).
+  assignmentReason: {
+    PRICED: "Assigned to you because your price set the selling price.",
+    FALLBACK: "Assigned to you as the best available supplier for this order.",
+    MANUAL: "Assigned to you by the platform team.",
+  },
   lineTotal: "Total",
 
   moneySection: "Money",

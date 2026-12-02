@@ -300,14 +300,14 @@ describe('CommissionService', () => {
     });
   });
 
-  describe('calculateCommissionRate', () => {
+  describe('calculateCommissionRateForType (legacy cabin quote rate)', () => {
     it('should return custom rate if available', async () => {
       mockPrismaService.traderProfile.findUnique.mockResolvedValue({
         customCommissionRate: 1.5,
         defaultCommissionRate: 2.5,
       });
 
-      const rate = await service.calculateCommissionRate('trader-1');
+      const rate = await service.calculateCommissionRateForType('trader-1', 'STANDARD');
 
       expect(rate).toBe(1.5);
     });
@@ -318,7 +318,7 @@ describe('CommissionService', () => {
         defaultCommissionRate: 3.0,
       });
 
-      const rate = await service.calculateCommissionRate('trader-1');
+      const rate = await service.calculateCommissionRateForType('trader-1', 'STANDARD');
 
       expect(rate).toBe(3.0);
     });
@@ -329,7 +329,7 @@ describe('CommissionService', () => {
         defaultCommissionRate: null,
       });
 
-      const rate = await service.calculateCommissionRate('trader-1');
+      const rate = await service.calculateCommissionRateForType('trader-1', 'STANDARD');
 
       expect(rate).toBe(2.5);
     });
@@ -337,7 +337,7 @@ describe('CommissionService', () => {
     it('should throw NotFoundException if trader not found', async () => {
       mockPrismaService.traderProfile.findUnique.mockResolvedValue(null);
 
-      await expect(service.calculateCommissionRate('invalid-id')).rejects.toThrow(
+      await expect(service.calculateCommissionRateForType('invalid-id', 'STANDARD')).rejects.toThrow(
         NotFoundException
       );
     });

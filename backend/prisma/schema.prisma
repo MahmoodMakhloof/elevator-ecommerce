@@ -1698,6 +1698,11 @@ model SubOrderAssignment {
   respondedAt     DateTime?
   timeoutAt       DateTime? // When timeout expires
   rejectionReason String?   @db.Text
+  /// Why this supplier got the sub-order (docs/SUPPLIER_SELECTION.md):
+  /// PRICED | FALLBACK | MANUAL. Null on rows written before phase 2B.
+  selectionReason String?   @db.VarChar(16)
+  /// Admin's reason for a MANUAL assignment (audit).
+  selectionNote   String?   @db.Text
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -2123,6 +2128,12 @@ model CommissionLedgerEntry {
   // Metadata
   description String? // Description of the entry
   metadata    Json? // Additional data
+
+  /// Exactly-once key of the money movement (docs/MONEY.md, e.g. ACCRUED:<recordId>,
+  /// PAID:invoice:<invoiceId>). Written only by commissions/trader-dues-ledger.ts;
+  /// a repeat with the same key is a no-op. Nullable only for the DB, every row
+  /// is backfilled by migration 20261204100000_trader_dues_ledger.
+  idempotencyKey String? @unique @db.VarChar(191)
 
   createdAt DateTime @default(now())
 

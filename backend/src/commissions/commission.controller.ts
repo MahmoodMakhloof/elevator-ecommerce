@@ -378,6 +378,15 @@ export class CommissionController {
   }
 
   /**
+   * Reconcile every trader: balance recomputed from the ledger vs the cached
+   * commissionBalance (docs/MONEY.md). Read-only.
+   */
+  @Get('ledger/reconcile')
+  async reconcileLedgers() {
+    return this.traderLedgerService.reconcileAllTraders();
+  }
+
+  /**
    * Get ledger summary for a period (all traders)
    */
   @Get('ledger/summary')

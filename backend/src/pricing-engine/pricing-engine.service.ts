@@ -1,12 +1,13 @@
 import { Injectable, BadRequestException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { COMMISSION_BANDS_KEY, DEFAULT_COMMISSION_BANDS } from "./commission-bands";
 import {
-  CommissionBand,
-  COMMISSION_BANDS_KEY,
-  DEFAULT_COMMISSION_BANDS,
-  calculateBandedCommission,
-  parseCommissionBands,
-} from "./commission-bands";
+  COMMISSION_SETTING_KEYS,
+  CommissionScheme,
+  commissionForSupplierPrice,
+  resolveCommissionScheme,
+  resolveMinimumMarginRate,
+} from "./commission-policy";
 import { Decimal, DecimalLike, round2, toDecimal } from "../common/money.util";
 import {
   DEFAULT_PRO_DISCOUNT_SETTINGS,
@@ -94,10 +95,8 @@ export class PricingEngineService {
    */
   private static readonly OUTLIER_MULTIPLE = 10;
   private settingsCache: {
-    rate: number;
-    maxCap: number;
+    scheme: CommissionScheme;
     minimumMarginRate: number;
-    bands: CommissionBand[] | null;
     pro: ProDiscountSettings;
   } | null = null;
   private settingsCacheExpiresAt = 0;
@@ -106,10 +105,8 @@ export class PricingEngineService {
    * Get commission configuration from system settings
    */
   private async getCommissionConfig(): Promise<{
-    rate: number;
-    maxCap: number;
+    scheme: CommissionScheme;
     minimumMarginRate: number;
-    bands: CommissionBand[] | null;
     pro: ProDiscountSettings;
   }> {
     if (this.settingsCache && Date.now() < this.settingsCacheExpiresAt) {
@@ -118,13 +115,13 @@ export class PricingEngineService {
 
     const [rateConfig, capConfig, marginConfig, bandsConfig] = await Promise.all([
       this.prisma.systemSetting.findUnique({
-        where: { key: "commission_rate" },
+        where: { key: COMMISSION_SETTING_KEYS.FLAT_RATE },
       }),
       this.prisma.systemSetting.findUnique({
-        where: { key: "commission_max_cap_egp" },
+        where: { key: COMMISSION_SETTING_KEYS.FLAT_CAP_EGP },
       }),
       this.prisma.systemSetting.findUnique({
-        where: { key: "minimum_margin_rate" },
+        where: { key: COMMISSION_SETTING_KEYS.MINIMUM_MARGIN_RATE },
       }),
       this.prisma.systemSetting.findUnique({
         where: { key: COMMISSION_BANDS_KEY },
@@ -135,7 +132,8 @@ export class PricingEngineService {
     // yet, create it with the recommended defaults (5% → 3% → 1.5% marginal).
     // An admin can later edit the bands or blank the value to fall back to the
     // legacy flat rate + fixed cap.
-    let bands = parseCommissionBands(bandsConfig?.value);
+    // The scheme itself is decided by the one resolver (commission-policy.ts):
+    // missing row → default bands, valid → bands, invalid → flat rate + cap.
     if (!bandsConfig) {
       try {
         await this.prisma.systemSetting.create({
@@ -148,15 +146,13 @@ export class PricingEngineService {
               "Marginal commission brackets applied to each item's supplier price. JSON array ordered by upTo ascending; last band upTo=null. Empty/invalid value falls back to flat commission_rate + commission_max_cap_egp.",
           },
         });
-        bands = DEFAULT_COMMISSION_BANDS;
         console.log("[PRICING] Created commission_bands setting with default degressive bands");
       } catch (error) {
-        console.warn("[PRICING] Failed to create commission_bands setting, falling back to flat rate:", error);
+        console.warn("[PRICING] Failed to create commission_bands setting, pricing with the default bands:", error);
       }
     }
 
     // If minimum_margin_rate doesn't exist, create it with default value
-    let minimumMarginRateValue = 0.01; // Default 1%
     if (!marginConfig) {
       try {
         await this.prisma.systemSetting.create({
@@ -172,15 +168,16 @@ export class PricingEngineService {
       } catch (error) {
         console.warn("[PRICING] Failed to create minimum_margin_rate setting, using default:", error);
       }
-    } else {
-      minimumMarginRateValue = parseFloat(marginConfig.value);
     }
 
     const config = {
-      rate: rateConfig ? parseFloat(rateConfig.value) : 0.03, // Default 3% (legacy fallback)
-      maxCap: capConfig ? parseFloat(capConfig.value) : 1000, // Default 1000 EGP (legacy fallback)
-      minimumMarginRate: minimumMarginRateValue,
-      bands,
+      scheme: resolveCommissionScheme({
+        bands: bandsConfig?.value,
+        bandsRowExists: !!bandsConfig,
+        flatRate: rateConfig?.value,
+        flatCap: capConfig?.value,
+      }),
+      minimumMarginRate: resolveMinimumMarginRate(marginConfig?.value),
       pro: await this.loadProDiscountSettings(),
     };
     this.settingsCache = config;
@@ -289,16 +286,15 @@ export class PricingEngineService {
     // Get commission configuration
     const commissionConfig = await this.getCommissionConfig();
 
-    // Commission: degressive marginal bands when configured (primary scheme),
-    // otherwise legacy min(supplier_price * rate, max_cap)
-    const commission = commissionConfig.bands
-      ? toDecimal(
-          calculateBandedCommission(bestPrice.toNumber(), commissionConfig.bands)
-        )
-      : Decimal.min(
-          bestPrice.times(commissionConfig.rate),
-          new Decimal(commissionConfig.maxCap)
-        );
+    // Commission from the one resolver (commission-policy.ts): degressive
+    // marginal bands, or the legacy min(S × rate, cap) while the bands row is
+    // invalid. The flat branch stays in Decimal so S × rate never picks up
+    // float noise before the whole-pound ceil below.
+    const scheme = commissionConfig.scheme;
+    const commission =
+      scheme.kind === "BANDED"
+        ? toDecimal(commissionForSupplierPrice(bestPrice.toNumber(), scheme))
+        : Decimal.min(bestPrice.times(scheme.rate), new Decimal(scheme.maxCap));
 
     // Initial price = supplier base price + commission
     const initialPrice = bestPrice.plus(commission);
@@ -381,7 +377,9 @@ export class PricingEngineService {
       commissionRate:
         bestPrice.gt(0)
           ? commission.div(bestPrice).toNumber()
-          : commissionConfig.rate,
+          : scheme.kind === "FLAT_CAPPED"
+          ? scheme.rate
+          : scheme.bands[0]?.rate ?? 0,
       stockAvailability: {
         totalStock,
         lowestLeadTime,

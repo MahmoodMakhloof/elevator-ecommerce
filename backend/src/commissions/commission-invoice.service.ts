@@ -13,7 +13,8 @@ import { CommissionStatus, CommissionInvoiceStatus, CommissionInvoice } from '@p
 import { startOfMonth, endOfMonth, addDays, format } from 'date-fns';
 import { TraderLedgerService } from './trader-ledger.service';
 import { CommissionService } from './commission.service';
-import { lockTraderLedger, latestLedgerBalance, nextLedgerTimestamp } from './ledger-lock.util';
+import { lockTraderLedger } from './ledger-lock.util';
+import { appendTraderLedgerEntries, ledgerKeys } from './trader-dues-ledger';
 import { retryOnUniqueCollision } from '../common/unique-retry.util';
 import {
   Decimal,
@@ -487,9 +488,6 @@ export class CommissionInvoiceService {
       }
       const total = toDecimal(fresh.totalCommission);
 
-      const balanceBefore = await latestLedgerBalance(tx, invoice.traderId);
-      const balanceAfter = round2(balanceBefore.minus(total));
-
       // Update invoice
       const updatedInvoice = await tx.commissionInvoice.update({
         where: { id: invoiceId },
@@ -509,28 +507,18 @@ export class CommissionInvoiceService {
         },
       });
 
-      // Decrease trader's commission balance atomically so concurrent accruals
-      // are never overwritten by a stale absolute value.
-      await tx.traderProfile.update({
-        where: { id: invoice.traderId },
-        data: {
-          commissionBalance: { decrement: toNumber(total) },
-        },
-      });
-
-      // Create ledger entry for PAID invoice (-)
-      await tx.commissionLedgerEntry.create({
-        data: {
-          traderId: invoice.traderId,
-          entryType: "PAID",
-          amount: -toNumber(total), // Negative for payment
-          balanceBefore: toNumber(balanceBefore),
-          balanceAfter: toNumber(balanceAfter),
-          invoiceId: invoiceId,
+      // The payment, exactly once per invoice (PAID:invoice:<id>), through the
+      // one ledger writer: it appends the −total entry and moves the cached
+      // balance by an atomic decrement in this same transaction.
+      await appendTraderLedgerEntries(tx, invoice.traderId, [
+        {
+          entryType: 'PAID',
+          amount: total.negated(),
+          idempotencyKey: ledgerKeys.invoicePaid(invoiceId),
+          invoiceId,
           description: `Payment for invoice ${invoice.invoiceNumber}`,
-          createdAt: await nextLedgerTimestamp(tx, invoice.traderId),
         },
-      });
+      ]);
 
       return { updatedInvoice, paidTotal: total, alreadyPaid: false };
     });

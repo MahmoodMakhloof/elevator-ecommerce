@@ -368,6 +368,8 @@ export interface TraderSubOrder {
   deliveryFailureReason: DeliveryFailureDetails | string | null;
   reScheduledAt: IsoDate | null;
   cancellationReason: string | null;
+  /** Why this order came to you (supplier selection); null on older orders. */
+  assignmentReason?: 'PRICED' | 'FALLBACK' | 'MANUAL' | null;
   createdAt: IsoDate;
   updatedAt: IsoDate;
   order: {

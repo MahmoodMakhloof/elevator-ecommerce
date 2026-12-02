@@ -1165,52 +1165,9 @@ async function main() {
       description: "Commission percentage added to supplier prices in project offers (e.g., 0.025 = 2.5%). This markup is hidden from traders and shown only to clients.",
     },
     
-    // ========== ASSIGNMENT PRIORITY SETTINGS ==========
-    {
-      key: "assignment_availability_weight",
-      value: "50",
-      category: "assignment",
-      label: "Assignment Availability Weight (%)",
-      description: "Weight for availability score in trader assignment (0-100). Higher means availability is more important.",
-    },
-    {
-      key: "assignment_distance_weight",
-      value: "30",
-      category: "assignment",
-      label: "Assignment Distance Weight (%)",
-      description: "Weight for distance score in trader assignment (0-100). Higher means proximity is more important.",
-    },
-    {
-      key: "assignment_price_weight",
-      value: "20",
-      category: "assignment",
-      label: "Assignment Price Weight (%)",
-      description: "Weight for price score in trader assignment (0-100). Higher means lower price is more important.",
-    },
-    
-    // ========== AVAILABILITY CALCULATION SETTINGS ==========
-    {
-      key: "availability_acceptance_weight",
-      value: "40",
-      category: "assignment",
-      label: "Availability Acceptance Rate Weight (%)",
-      description: "Weight for acceptance rate in availability calculation (0-100). Acceptances / total assignments.",
-    },
-    {
-      key: "availability_stock_weight",
-      value: "30",
-      category: "assignment",
-      label: "Availability Stock Weight (%)",
-      description: "Weight for stock availability in availability calculation (0-100). Current stock / max historical stock.",
-    },
-    {
-      key: "availability_completion_weight",
-      value: "30",
-      category: "assignment",
-      label: "Availability Completion Rate Weight (%)",
-      description: "Weight for completion rate in availability calculation (0-100). Delivered / accepted orders.",
-    },
-    
+    // Assignment weights retired in reorg phase 2B: one supplier selection
+    // (docs/SUPPLIER_SELECTION.md) has no weights.
+
     // ========== SHIPPING SETTINGS ==========
     {
       key: "shipping_base_cost",

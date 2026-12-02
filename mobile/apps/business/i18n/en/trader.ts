@@ -253,6 +253,10 @@ export const trader = {
 
   orders: {
     agreedPrice: 'Price agreed when the order was placed',
+    // Why this order came to you (supplier selection; never names other suppliers).
+    assignedPriced: 'Assigned to you because your price set the selling price.',
+    assignedFallback: 'Assigned to you as the best available supplier for this order.',
+    assignedManual: 'Assigned to you by the platform team.',
     title: 'My orders',
     tabs: {
       needsShipping: 'To ship',

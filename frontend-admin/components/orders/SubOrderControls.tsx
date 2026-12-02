@@ -27,6 +27,13 @@ interface AvailableTrader {
   isCurrent?: boolean;
   traderCost?: number;
   platformMargin?: number;
+  /** Supplier selection (docs/SUPPLIER_SELECTION.md): position, why, and failed soft gates. */
+  rank?: number;
+  recommended?: boolean;
+  eligible?: boolean;
+  selectionReason?: "PRICED" | "FALLBACK";
+  reasonLabel?: { ar: string; en: string };
+  skips?: Array<{ code: string; ar: string; en: string }>;
 }
 
 /** Statuses the backend lets the admin act on — mirrors sub-orders.service. */
@@ -51,7 +58,7 @@ const FAILURE_REASONS: Array<[string, string]> = [
 const TITLES: Record<Action, { title: string; description: string; confirm: string }> = {
   assign: {
     title: "إسناد الطلب لتاجر",
-    description: "اختار التاجر اللي هيجهّز الطلب. المخزون بيتخصم منه على طول.",
+    description: "التجار مرتبون كما يختارهم النظام: صاحب السعر المعروض أولًا، ثم أرخص مورّد مؤهَّل. الإسناد اليدوي تجاوز مسجَّل، ويُخصم المخزون من التاجر فورًا.",
     confirm: "إسناد",
   },
   reassign: {
@@ -145,7 +152,8 @@ export function SubOrderControls({ subOrder, onChanged }: { subOrder: Controllab
     }
   };
 
-  const needsReason = action === "reassign" || action === "unassign" || action === "cancel";
+  // A manual assignment overrides the supplier selection: always say why (audit).
+  const needsReason = action === "assign" || action === "reassign" || action === "unassign" || action === "cancel";
   const needsTrader = action === "assign" || action === "reassign";
   const canSubmit =
     !busy &&
@@ -159,7 +167,7 @@ export function SubOrderControls({ subOrder, onChanged }: { subOrder: Controllab
     try {
       switch (action) {
         case "assign":
-          await apiClient.assignSubOrder(subOrder.id, traderId);
+          await apiClient.assignSubOrder(subOrder.id, traderId, reason.trim());
           break;
         case "reassign":
           await apiClient.reassignSubOrder(subOrder.id, traderId, reason.trim());
@@ -262,7 +270,21 @@ export function SubOrderControls({ subOrder, onChanged }: { subOrder: Controllab
                         >
                           <span className="flex items-center gap-2">
                             <input type="radio" name="trader" value={t.id} checked={traderId === t.id} disabled={losing} onChange={() => setTraderId(t.id)} />
-                            <span className="font-medium">{traderLabel(t)}</span>
+                            <span className="flex flex-col">
+                              <span className="font-medium">
+                                {t.rank ? <span className="text-muted-foreground me-1">{t.rank}.</span> : null}
+                                {traderLabel(t)}
+                                {t.recommended ? (
+                                  <span className="ms-2 rounded bg-green-100 px-1.5 py-0.5 text-[11px] text-green-800">اختيار النظام</span>
+                                ) : null}
+                              </span>
+                              {t.reasonLabel ? <span className="text-xs text-muted-foreground">{t.reasonLabel.ar}</span> : null}
+                              {t.skips && t.skips.length > 0 ? (
+                                <span className="text-xs text-amber-700">
+                                  غير مؤهَّل تلقائيًا: {t.skips.map((k) => k.ar).join("، ")}
+                                </span>
+                              ) : null}
+                            </span>
                           </span>
                           {t.traderCost !== undefined && (
                             <span className="text-xs text-end">

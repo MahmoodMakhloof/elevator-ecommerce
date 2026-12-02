@@ -664,9 +664,11 @@ class ApiClient {
     return response.data;
   }
 
-  async assignSubOrder(subOrderId: string, traderId: string) {
+  /** Manual assignment = an audited override of the supplier selection; `reason` is recorded. */
+  async assignSubOrder(subOrderId: string, traderId: string, reason?: string) {
     const response = await this.client.post(`/sub-orders/${subOrderId}/assign`, {
       traderId,
+      ...(reason ? { reason } : {}),
     });
     return response.data;
   }
@@ -1879,6 +1881,16 @@ class ApiClient {
 
   async verifyLedgerBalance(traderId: string) {
     const response = await this.client.get(`/admin/commissions/traders/${traderId}/ledger/verify`);
+    return response.data;
+  }
+
+  /** Every trader: ledger-derived balance vs stored balance (docs/MONEY.md). Read-only. */
+  async reconcileAllTraderLedgers(): Promise<{
+    checkedAt: string;
+    traders: number;
+    inconsistent: Array<{ traderId: string; companyName: string | null; cachedBalance: number; ledgerBalance: number; cacheDrift: number; chainBreaks: number; duplicateKeys: number }>;
+  }> {
+    const response = await this.client.get(`/admin/commissions/ledger/reconcile`);
     return response.data;
   }
 

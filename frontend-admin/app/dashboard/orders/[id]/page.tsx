@@ -713,7 +713,7 @@ export default function OrderDetailsPage() {
                       
                       {!subOrder.traderId && subOrder.status === "CONFIRMED" && (
                         <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-300">
-                          بانتظار إسناد
+                          {subOrder.selection?.label?.ar ?? "بانتظار إسناد"}
                         </Badge>
                       )}
 
@@ -725,6 +725,12 @@ export default function OrderDetailsPage() {
                             <span className="text-muted-foreground text-xs">
                               ({subOrder.trader.user.email})
                             </span>
+                          )}
+                          {/* Why this supplier (supplier selection): priced / fallback / manual. */}
+                          {subOrder.selection?.label && (
+                            <Badge variant="outline" className="text-xs" title={subOrder.selection.note || undefined}>
+                              {subOrder.selection.label.ar}
+                            </Badge>
                           )}
                         </div>
                       )}

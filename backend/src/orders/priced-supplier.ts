@@ -1,23 +1,14 @@
 /**
- * One supplier choice (docs/STORE.md "One supplier choice").
- *
- * The customer price is computed by the pricing engine on ONE supplier (its
- * `selectedSupplierId`). Checkout planning and sub-order assignment used to
- * pick suppliers by their own rules (one supplier for the whole cart, most
- * items per trader), so the supplier who actually got the job — and the real
- * margin — could differ from the one the price was built on.
- *
- * With `assignment_prefer_priced_supplier` on (default), both steps try the
- * priced supplier first and fall back to the older strategies only for lines
- * it cannot take (out of stock, gated, over the price ceiling). Rejections and
- * timeouts keep using the existing reassignment flows. Every order records
- * the margin the price implied (`displayedMargin`) next to what assignment
- * produced, for the admin margin report.
+ * Price-lock and margin helpers for the priced supplier (docs/STORE.md "One
+ * supplier choice"). The customer price is computed by the pricing engine on
+ * ONE supplier (`pricedSupplierId`); which supplier actually gets each line is
+ * decided by the one supplier selection (supplier-selection/,
+ * docs/SUPPLIER_SELECTION.md), which tries that supplier first. Every order
+ * records the margin the price implied (`displayedMargin`) next to what
+ * assignment produced, for the admin margin report.
  *
  * Pure functions; specs in priced-supplier.spec.ts.
  */
-
-export const PREFER_PRICED_SUPPLIER_KEY = 'assignment_prefer_priced_supplier';
 
 /** "true"/"1"/"yes"/"on" → true, "false"/"0"/"no"/"off" → false, anything else → fallback. */
 export function parseFlag(raw: string | null | undefined, fallback: boolean): boolean {
@@ -40,79 +31,6 @@ export async function readFlag(
   } catch {
     return fallback;
   }
-}
-
-export interface PlanLine {
-  itemId: string;
-  quantity: number;
-}
-
-/**
- * Checkout: keep each line on its priced supplier when that supplier has a
- * viable listing (the caller already filtered `viable` by stock, supplier
- * status and price ceiling). Lines without one are returned in `rest` for the
- * regular planner.
- */
-export function pickPricedSuppliers<L extends { itemId: string; supplierId: string }>(
-  lines: PlanLine[],
-  pricedSupplierByItem: Map<string, string | null | undefined>,
-  viable: L[],
-): { picked: Map<string, L>; rest: PlanLine[] } {
-  const picked = new Map<string, L>();
-  const rest: PlanLine[] = [];
-  for (const line of lines) {
-    const supplierId = pricedSupplierByItem.get(line.itemId);
-    const listing = supplierId
-      ? viable.find((l) => l.itemId === line.itemId && l.supplierId === supplierId)
-      : undefined;
-    if (listing) picked.set(line.itemId, listing);
-    else rest.push(line);
-  }
-  return { picked, rest };
-}
-
-export interface AssignableOrderItem {
-  id: string;
-  itemId: string | null;
-  quantity: number;
-  /** Reserved at checkout (planned priced-first), else the priced supplier. */
-  preferredSupplierId: string | null;
-}
-
-export interface PreferredGrouping {
-  traderId: string;
-  orderItemIds: string[];
-  itemIds: string[];
-}
-
-/**
- * Sub-orders: group order items under their preferred supplier when that
- * supplier is still eligible (gated listing with enough physical stock —
- * units reserved for this very order are part of `stock`). Items whose
- * supplier is not eligible any more go to `rest` for the regular grouping.
- */
-export function groupByPreferredSupplier<I extends AssignableOrderItem>(
-  items: I[],
-  eligible: Array<{ itemId: string; supplierId: string; stock: number }>,
-): { groups: PreferredGrouping[]; rest: I[] } {
-  const byTrader = new Map<string, PreferredGrouping>();
-  const rest: I[] = [];
-  for (const item of items) {
-    const supplierId = item.preferredSupplierId;
-    const ok =
-      !!item.itemId &&
-      !!supplierId &&
-      eligible.some((l) => l.itemId === item.itemId && l.supplierId === supplierId && (l.stock ?? 0) >= item.quantity);
-    if (!ok) {
-      rest.push(item);
-      continue;
-    }
-    const g = byTrader.get(supplierId!) ?? { traderId: supplierId!, orderItemIds: [], itemIds: [] };
-    g.orderItemIds.push(item.id);
-    g.itemIds.push(item.itemId!);
-    byTrader.set(supplierId!, g);
-  }
-  return { groups: [...byTrader.values()], rest };
 }
 
 const n = (v: unknown): number => {

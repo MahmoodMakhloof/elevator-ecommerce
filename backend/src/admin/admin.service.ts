@@ -5,11 +5,12 @@ import { UpdatePricingSettingsDto } from "./dto/update-pricing-settings.dto";
 import {
   CommissionBand,
   COMMISSION_BANDS_KEY,
-  DEFAULT_COMMISSION_BANDS,
-  calculateBandedCommission,
-  parseCommissionBands,
   validateCommissionBands,
 } from "../pricing-engine/commission-bands";
+import {
+  commissionForSupplierPrice,
+  resolveCommissionScheme,
+} from "../pricing-engine/commission-policy";
 import { ELEVATOR_RATES_KEY, validateElevatorRatesValue } from "../calculator/elevator-rates";
 import { getSettingDefinition } from "../settings/settings-registry";
 import { round2, sum, toDecimal, toNumber } from "../common/money.util";
@@ -709,16 +710,20 @@ export class AdminService {
     // Degressive commission bands (primary scheme for spare-part pricing).
     // Row missing → pricing engine lazily creates defaults, so report defaults as active.
     // Row present but invalid JSON → legacy flat rate + cap is what actually runs.
+    // The live scheme comes from the one resolver the pricing engine uses
+    // (pricing-engine/commission-policy.ts), so the preview can never drift.
     const bandsRow = byKey.get(COMMISSION_BANDS_KEY);
-    const parsedBands = parseCommissionBands(bandsRow?.value);
-    const commissionBands: CommissionBand[] = parsedBands ?? (bandsRow ? [] : DEFAULT_COMMISSION_BANDS);
-    const commissionBandsActive = parsedBands !== null || !bandsRow;
+    const scheme = resolveCommissionScheme({
+      bands: bandsRow?.value,
+      bandsRowExists: !!bandsRow,
+      flatRate: byKey.get("commission_rate")?.value,
+      flatCap: byKey.get("commission_max_cap_egp")?.value,
+    });
+    const commissionBands: CommissionBand[] = scheme.kind === "BANDED" ? scheme.bands : [];
+    const commissionBandsActive = scheme.kind === "BANDED";
 
-    // Commission for a supplier price under the ACTIVE scheme — mirrors PricingEngineService
-    const commissionFor = (supplierPrice: number) =>
-      commissionBandsActive
-        ? calculateBandedCommission(supplierPrice, commissionBands)
-        : Math.min(supplierPrice * commissionRate, commissionMaxCap);
+    // Commission for a supplier price under the ACTIVE scheme
+    const commissionFor = (supplierPrice: number) => commissionForSupplierPrice(supplierPrice, scheme);
 
     // Example scenarios with minimum margin guarantee
     const examples = [5000, 20000, 50000, 100000, 300000].map((supplierPrice) => {

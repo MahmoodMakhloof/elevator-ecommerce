@@ -36,7 +36,7 @@ caps, crypto lengths) stay in code.
 | Pricing tab (`admin.service` `get/updatePricingSettings`, `pricing-engine`) | `commission_bands`, `commission_rate`, `commission_max_cap_egp`, `minimum_margin_rate`, loyalty_* | **Registered**; bands read-only (edited on the pricing tab). Loyalty defaults live in `loyalty.service.ts` `LOYALTY_DEFAULTS` (same values). |
 | `open-market/market-phase.ts` + `market-settings.ts` | `market.phase` (profit switch), `market.freeOffersPerMonth`, `market.subscriptionPrices`, `market.rescueHours` | **Registered**; prices read-only (market settings page). Read through a 30 s cache, so a change made on the unified screen applies within 30 s. |
 | `providers/provider-policy.ts` + `providers.common.ts` | `providers.*` phase (profit switch), quota, subscription prices, booking/contract commissions, contract billing (profit switch), job TTL | **Registered**; prices read-only (providers settings page). 30 s cache as above. |
-| `sub-orders.service.ts`, `score-recalc-cron.service.ts`, `priced-supplier.ts` | Assignment mode/strategy/weights, availability weights, prefer priced supplier | **Registered** (defaults as in code; weights treat 0 as "use default"). |
+| `supplier-selection/`, `sub-orders.service.ts`, `score-recalc-cron.service.ts` | Assignment mode (`order_assignment_mode`), `listing_stale_days`, `reliability_min_score` | **Registered**. Phase 2B (docs/SUPPLIER_SELECTION.md): one supplier selection, no weights — `assignment_strategy`, `assignment_*_weight`, `availability_*_weight`, `assignment_prefer_priced_supplier` are no longer registered (stored rows are left untouched, nothing reads them). |
 | `shipping/*` | Legacy formula rates, class rates, estimate warning % | **Registered**; class rates read-only (shipping tab). |
 | `wallet.service.ts`, `orders/order-wallet.ts` | `wallet_manual_entry_max`, `wallet_checkout_enabled` | **Registered**. |
 | `cabin/cabin-commerce.ts` | `cabin_delivery_dispute_days` (3), `cabin_design_reminder_hours` (48) | **Registered**. |
@@ -73,7 +73,7 @@ Pure policy modules take these as module constants; moving them means passing se
 
 ### Findings
 
-- `supplier_accept_timeout_minutes` had two code defaults (30 in auto-assignment, 60 on reassignment); both consumers were retired in the phase-1 archive, so the key is no longer registered.
+- `supplier_accept_timeout_minutes` had two code defaults (30 in auto-assignment, 60 on reassignment); both consumers were retired in the phase-1 archive, so the key is no longer registered. Phase 2B confirmed it: store sub-orders have no accept step (forced assignment; the accept/reject routes were removed), so nothing creates a PENDING assignment with a deadline — the last 30-minute constant (`calculateTimeout`) had no caller and was deleted with the dead strategies. Re-register the key only together with a real accept step (docs/SUPPLIER_SELECTION.md §5).
 - Quiet hours differ: open market 22–08 vs WhatsApp scheduling 23–08.
 - Registered legacy keys keep snake_case names (stored rows exist); new keys use `area.camelCase`.
 - `loyalty_enabled` and `order_deposit_enabled` are typed `number` 0/1 (their readers parse floats); switching them to `boolean` is safe only after checking every reader.
@@ -124,7 +124,7 @@ Pure policy modules take these as module constants; moving them means passing se
 
 _No keys yet._
 
-### Store — المتجر (`store`, 41)
+### Store — المتجر (`store`, 32)
 
 | Key | Type | Default | Bounds | Notes |
 |---|---|---|---|---|
@@ -153,15 +153,6 @@ _No keys yet._
 | `shipping_class_rates` | json | — |  | Shipping class rates. edited on `/dashboard/settings?tab=shipping` |
 | `shipping_estimate_warn_pct` | number | `25` | 0–1000 | Shipping estimate warning threshold (%) |
 | `order_assignment_mode` | select | `automatic` | automatic / manual | Order assignment mode |
-| `assignment_strategy` | select | `best_per_item` | best_per_item / single_trader / hybrid | Assignment strategy |
-| `assignment_prefer_priced_supplier` | boolean | `1` |  | Prefer the priced supplier |
-| `assignment_availability_weight` | number | `50` | 0–100 | Assignment availability weight |
-| `assignment_distance_weight` | number | `30` | 0–100 | Assignment distance weight |
-| `assignment_price_weight` | number | `20` | 0–100 | Assignment price weight |
-| `assignment_quality_weight` | number | `0.3` | 0–1 | Quality weight (whole-order assignment) |
-| `availability_acceptance_weight` | number | `40` | 0–100 | Acceptance-rate weight |
-| `availability_stock_weight` | number | `30` | 0–100 | Stock weight |
-| `availability_completion_weight` | number | `30` | 0–100 | Completion-rate weight |
 | `listing_stale_days` | number | `30` | 0–3650 | Listing staleness (days) |
 | `reliability_min_score` | number | `30` | 0–100 | Minimum trader reliability |
 | `return_window_days` | number | `14` | 0–365 | Return window (days) |

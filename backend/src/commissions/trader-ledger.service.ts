@@ -1,5 +1,6 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { resolveEffectiveCreditLimit } from './credit-limit.util';
+import { reconcileLedger } from './ledger-invariants';
 import { PrismaService } from '../prisma/prisma.service';
 import { CommissionStatus } from '@prisma/client';
 import { startOfMonth, endOfMonth, format, subMonths } from 'date-fns';
@@ -320,6 +321,10 @@ export class TraderLedgerService {
 
     const commissionAccrued = toDecimal(totalAccrued._sum.commissionAccrued ?? 0);
     const commissionPaid = toDecimal(totalPaid._sum.commissionPaid ?? 0);
+    // What is outstanding at month end is the chain balance each row closed
+    // on (it carries the opening balance, reversals, waivers, held money and
+    // payouts), not this month's accrued − paid.
+    const outstanding = ledgers.reduce((acc, l) => acc.plus(toDecimal(l.closingBalance ?? 0)), toDecimal(0));
 
     return {
       period: format(periodStart, 'MMMM yyyy'),
@@ -328,7 +333,7 @@ export class TraderLedgerService {
       traderCount: ledgers.length,
       totalCommissionAccrued: toNumber(commissionAccrued),
       totalCommissionPaid: toNumber(commissionPaid),
-      outstandingBalance: toNumber(commissionAccrued.minus(commissionPaid)),
+      outstandingBalance: toNumber(round2(outstanding)),
       ledgers,
     };
   }
@@ -561,51 +566,89 @@ export class TraderLedgerService {
       throw new NotFoundException(`Trader ${traderId} not found`);
     }
 
-    // Get all ledger entries ordered by creation time
+    // Recompute the balance from the authoritative ledger (oldest first) and
+    // compare it with the cached trader_profiles.commissionBalance.
     const entries = await this.prisma.commissionLedgerEntry.findMany({
       where: { traderId },
-      orderBy: { createdAt: 'asc' },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
-
-    // Calculate balance from ledger entries
-    let calculatedBalance = toDecimal(0);
-    const discrepancies: any[] = [];
-
-    for (let i = 0; i < entries.length; i++) {
-      const entry = entries[i];
-      const expectedBalanceAfter = calculatedBalance.plus(entry.amount);
-
-      // Check if balanceAfter matches expected
-      if (entry.balanceAfter.minus(expectedBalanceAfter).abs().gt(0.01)) {
-        discrepancies.push({
-          entryId: entry.id,
-          entryType: entry.entryType,
-          createdAt: entry.createdAt,
-          expectedBalanceAfter: toNumber(expectedBalanceAfter),
-          actualBalanceAfter: toNumber(entry.balanceAfter),
-          difference: toNumber(entry.balanceAfter.minus(expectedBalanceAfter)),
-        });
-      }
-
-      calculatedBalance = toDecimal(entry.balanceAfter);
-    }
-
-    const storedBalance = toDecimal(trader.commissionBalance);
-    const balanceMatch = storedBalance.minus(calculatedBalance).abs().lt(0.01);
+    const report = reconcileLedger(entries as any[], trader.commissionBalance);
 
     return {
       trader: {
         id: trader.id,
         companyName: trader.companyName,
       },
-      storedBalance: toNumber(storedBalance),
-      calculatedBalance: toNumber(calculatedBalance),
-      balanceMatch,
-      discrepancy: toNumber(storedBalance.minus(calculatedBalance)),
-      totalEntries: entries.length,
-      discrepancies,
-      integrity: discrepancies.length === 0 && balanceMatch,
+      storedBalance: report.cachedBalance,
+      calculatedBalance: report.ledgerBalance,
+      balanceMatch: Math.abs(report.cacheDrift) < 0.01,
+      discrepancy: report.cacheDrift,
+      totalEntries: report.totalEntries,
+      discrepancies: report.chainBreaks.map((b) => {
+        const row = (entries as any[]).find((e) => e.id === b.entryId);
+        return {
+          entryId: b.entryId,
+          entryType: b.entryType,
+          createdAt: row?.createdAt,
+          expectedBalanceAfter: b.expectedBalanceAfter,
+          actualBalanceAfter: b.actualBalanceAfter,
+          difference: Math.round((b.actualBalanceAfter - b.expectedBalanceAfter) * 100) / 100,
+        };
+      }),
+      chainTip: report.chainTip,
+      signMismatches: report.signMismatches,
+      entriesWithoutKey: report.missingKeys.length,
+      duplicateKeys: report.duplicateKeys,
+      integrity: report.consistent,
     };
+  }
+
+  /**
+   * Reconcile every trader that has a ledger or a non-zero cached balance:
+   * ledger Σ amount vs chain tip vs cached commissionBalance. Read-only — it
+   * reports drift, it never "fixes" the cache (the ledger decides; a drift is
+   * a bug to investigate). Used by the nightly check and the admin endpoint.
+   */
+  async reconcileAllTraders(): Promise<{
+    checkedAt: string;
+    traders: number;
+    inconsistent: Array<{ traderId: string; companyName: string | null; cachedBalance: number; ledgerBalance: number; cacheDrift: number; chainBreaks: number; duplicateKeys: number }>;
+  }> {
+    const withEntries = await this.prisma.commissionLedgerEntry.groupBy({ by: ['traderId'] });
+    const withBalance = await this.prisma.traderProfile.findMany({
+      where: { NOT: { commissionBalance: 0 } },
+      select: { id: true },
+    });
+    const ids = [...new Set([...withEntries.map((r) => r.traderId), ...withBalance.map((t) => t.id)])];
+    const inconsistent: Array<{ traderId: string; companyName: string | null; cachedBalance: number; ledgerBalance: number; cacheDrift: number; chainBreaks: number; duplicateKeys: number }> = [];
+    for (const traderId of ids) {
+      const trader = await this.prisma.traderProfile.findUnique({
+        where: { id: traderId },
+        select: { id: true, companyName: true, commissionBalance: true },
+      });
+      if (!trader) continue;
+      const entries = await this.prisma.commissionLedgerEntry.findMany({
+        where: { traderId },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: { id: true, entryType: true, amount: true, balanceBefore: true, balanceAfter: true, idempotencyKey: true },
+      });
+      const report = reconcileLedger(entries as any[], trader.commissionBalance);
+      if (!report.consistent) {
+        inconsistent.push({
+          traderId,
+          companyName: trader.companyName ?? null,
+          cachedBalance: report.cachedBalance,
+          ledgerBalance: report.ledgerBalance,
+          cacheDrift: report.cacheDrift,
+          chainBreaks: report.chainBreaks.length,
+          duplicateKeys: report.duplicateKeys.length,
+        });
+      }
+    }
+    if (inconsistent.length) {
+      this.logger.error(`Trader dues reconciliation: ${inconsistent.length}/${ids.length} trader(s) inconsistent: ${JSON.stringify(inconsistent.slice(0, 20))}`);
+    }
+    return { checkedAt: new Date().toISOString(), traders: ids.length, inconsistent };
   }
 
   // ─────────────────────── Supplier-facing position (no margin) ───────────────────────
