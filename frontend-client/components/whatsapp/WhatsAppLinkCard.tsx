@@ -47,7 +47,7 @@ export function WhatsAppLinkCard() {
     try {
       await fn();
     } catch {
-      toast.error("حصلت مشكلة، جرّب تاني.");
+      toast.error("حدثت مشكلة، جرّب مرة أخرى.");
     } finally {
       setBusy(false);
     }
@@ -61,7 +61,7 @@ export function WhatsAppLinkCard() {
           متابعة الطلبات على واتساب
         </CardTitle>
         <p className="text-sm text-muted-foreground">
-          اربط رقمك وهتقدر تسأل عن طلباتك على واتساب، ويوصلك تحديث لما حالة الطلب تتغيّر.
+          اربط رقمك لتتمكن من الاستفسار عن طلباتك على واتساب، وسيصلك تحديث عند تغيّر حالة الطلب.
         </p>
       </CardHeader>
       <CardContent className="space-y-4 pt-6">
@@ -89,17 +89,17 @@ export function WhatsAppLinkCard() {
           </>
         ) : code ? (
           <div className="space-y-3">
-            <p className="text-sm">ابعت الكود ده من واتساب لرقم مونترا (صالح ربع ساعة):</p>
+            <p className="text-sm">أرسل هذا الكود من واتساب إلى رقم مونترا (صالح ربع ساعة):</p>
             <p dir="ltr" className="rounded-md bg-muted px-4 py-3 text-center font-mono text-lg font-semibold tracking-widest">
               {code.code}
             </p>
             <Button variant="electric" asChild className="w-full">
               <a href={code.waLink} target="_blank" rel="noopener noreferrer">
-                افتح واتساب وابعت الكود
+                افتح واتساب وأرسل الكود
               </a>
             </Button>
             <p className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Loader2 className="size-3 animate-spin" /> مستنيين الكود يوصل…
+              <Loader2 className="size-3 animate-spin" /> بانتظار وصول الكود…
             </p>
           </div>
         ) : (

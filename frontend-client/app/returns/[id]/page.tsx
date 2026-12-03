@@ -270,7 +270,7 @@ export default function ReturnDetailsPage() {
               onClick={async () => {
                 const ok = window.confirm(
                   locale === "ar"
-                    ? "هتلغي طلب المرتجع ده؟ مش هتقدر ترجع فيه، هتحتاج تفتح طلب جديد."
+                    ? "هل تريد إلغاء طلب المرتجع هذا؟ لا يمكن التراجع عنه، وستحتاج إلى فتح طلب جديد."
                     : "Withdraw this return request? You would have to open a new one.",
                 );
                 if (!ok) return;
@@ -430,10 +430,10 @@ export default function ReturnDetailsPage() {
                   )}
                   {isExchange
                     ? locale === "ar"
-                      ? "استبدال بصنف تاني"
+                      ? "استبدال بصنف آخر"
                       : "Exchange"
                     : locale === "ar"
-                      ? "استرداد فلوسي"
+                      ? "استرداد المبلغ"
                       : "Refund"}
                 </dd>
               </div>
@@ -497,7 +497,7 @@ export default function ReturnDetailsPage() {
               ) : (
                 <p className="text-sm leading-relaxed text-muted-foreground">
                   {locale === "ar"
-                    ? "لسه المبلغ مترجعش. بعد ما نستلم المرتجع وتعتمده الإدارة، بيتقيد المبلغ رصيد في محفظتك على المنصة على طول — أو تحويل بنكي/إنستاباي لو الإدارة اختارت كده — وهيظهر هنا المبلغ وطريقة الرد ورقم العملية."
+                    ? "لم يُرد المبلغ بعد. بعد أن نستلم المرتجع وتعتمده الإدارة، يُقيَّد المبلغ رصيدًا في محفظتك على المنصة مباشرة — أو بتحويل بنكي/إنستاباي إن اختارت الإدارة ذلك — وسيظهر هنا المبلغ وطريقة الرد ورقم العملية."
                     : "No money has been returned yet. Once we receive the item and an admin approves it, the amount is credited to your Montra wallet straight away — or sent by bank transfer / InstaPay if an admin chooses that — and the amount, method and reference will appear here."}
                 </p>
               )}

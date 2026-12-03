@@ -10,12 +10,12 @@ export const status = {
     PENDING: "في الانتظار",
     CONFIRMED: "مؤكد",
     ASSIGNED: "مطلوب تجهيزه",
-    ACCEPTED: "اتقبل",
-    SHIPPED: "اتشحن",
-    DELIVERED: "اتسلّم",
+    ACCEPTED: "تم القبول",
+    SHIPPED: "تم الشحن",
+    DELIVERED: "تم التسليم",
     DELIVERY_FAILED: "فشل التسليم",
-    RE_SCHEDULED: "ميعاد تسليم جديد",
-    CASH_RECEIVED: "اتحصّل المبلغ",
+    RE_SCHEDULED: "موعد تسليم جديد",
+    CASH_RECEIVED: "تم تحصيل المبلغ",
     REJECTED: "مرفوض",
     CANCELLED: "ملغي",
   },
@@ -24,8 +24,8 @@ export const status = {
     PENDING: "في الانتظار",
     CONFIRMED: "مؤكد",
     PROCESSING: "جاري التصنيع",
-    SHIPPED: "اتشحن",
-    DELIVERED: "اتسلّم",
+    SHIPPED: "تم الشحن",
+    DELIVERED: "تم التسليم",
     CANCELLED: "ملغي",
     DELIVERY_FAILED: "فشل التسليم",
   },
@@ -53,7 +53,7 @@ export const status = {
   /** ItemRequestStatus */
   itemRequest: {
     PENDING: "قيد المراجعة",
-    APPROVED: "اتوافق عليه",
+    APPROVED: "تمت الموافقة عليه",
     MERGED: "موجود بالفعل",
     REJECTED: "مرفوض",
     CANCELLED: "ملغي",
@@ -62,8 +62,8 @@ export const status = {
   support: {
     OPEN: "مفتوحة",
     PENDING: "جاري المتابعة",
-    RESOLVED: "اتحلّت",
-    CLOSED: "مقفولة",
+    RESOLVED: "تم الحل",
+    CLOSED: "مغلقة",
   },
   /** CommissionStatus — one commission record. */
   commission: {
@@ -71,7 +71,7 @@ export const status = {
     INVOICED: "في فاتورة",
     PAID: "مدفوعة",
     WAIVED: "معفاة",
-    REVERSED: "اتردت",
+    REVERSED: "أُعيدت",
   },
   /** CommissionInvoiceStatus — the monthly invoice from the platform. */
   invoice: {
@@ -83,30 +83,30 @@ export const status = {
   },
   /** PaymentStatus — the customer's payment on an order. */
   payment: {
-    PENDING: "لسه متدفعش",
-    PENDING_CONFIRMATION: "مستني التأكيد",
+    PENDING: "لم يُدفع بعد",
+    PENDING_CONFIRMATION: "بانتظار التأكيد",
     PAID: "مدفوع",
     FAILED: "فشل الدفع",
-    REFUNDED: "اترد",
+    REFUNDED: "تم الاسترداد",
   },
   /** DepositStatus — cabin order deposit held by the platform. */
   deposit: {
-    NOT_REQUIRED: "مفيش عربون",
-    PENDING: "مستني العربون",
-    RECEIPT_SUBMITTED: "الإيصال بيتراجع",
+    NOT_REQUIRED: "لا يوجد عربون",
+    PENDING: "بانتظار العربون",
+    RECEIPT_SUBMITTED: "الإيصال قيد المراجعة",
     CONFIRMED: "العربون محجوز عند المنصة",
-    SETTLED: "اتسوّى",
-    REFUNDED: "اترد للعميل",
-    FORFEITED: "اتحوّل للمصنع",
+    SETTLED: "تمت التسوية",
+    REFUNDED: "أُعيد للعميل",
+    FORFEITED: "حُوّل للمصنع",
     WAIVED: "معفي",
   },
   /** CabinOfferStatus — a job offered to a cabin factory. */
   cabinOffer: {
-    PENDING: "مستني ردك",
-    ACCEPTED: "قبلته",
-    REJECTED: "رفضته",
+    PENDING: "بانتظار ردك",
+    ACCEPTED: "قبلتَه",
+    REJECTED: "رفضتَه",
     TIMEOUT: "انتهت المهلة",
-    SKIPPED: "اتعدّى",
+    SKIPPED: "تم تجاوزه",
   },
   /** PaymentMethod */
   paymentMethod: {

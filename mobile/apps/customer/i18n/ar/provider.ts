@@ -92,7 +92,7 @@ export const provider = {
   },
   job: {
     elevator: 'المصعد',
-    floors: '{count} أدوار',
+    floors: '{count} طوابق',
     brand: 'الماركة',
     preferredTime: 'الموعد المناسب',
     requester: 'العميل',

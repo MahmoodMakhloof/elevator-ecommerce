@@ -49,7 +49,7 @@ export function CompletedProjectsSection({ projects }: { projects: CompletedProj
         <div className="pt-8 text-center md:pt-12">
           <Button size="lg" variant="electric" asChild>
             <Link href="/projects-gallery">
-              {L("شوف كل أعمالنا", "See all our work")}
+              {L("شاهد كل أعمالنا", "See all our work")}
               <ArrowRight className="h-4 w-4 rtl:rotate-180" />
             </Link>
           </Button>

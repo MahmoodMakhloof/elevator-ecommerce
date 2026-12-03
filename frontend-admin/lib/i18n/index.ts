@@ -200,7 +200,7 @@ const errorMessages: Record<string, string> = {
  * "action failed".
  */
 const errorCodes: Record<string, string> = {
-  CATEGORY_NOT_LEAF: "القسم اللي اختاره المورد قسم رئيسي — اختار قسم فرعي",
+  CATEGORY_NOT_LEAF: "القسم الذي اختاره المورّد قسم رئيسي — اختر قسمًا فرعيًا",
 };
 
 export function arabicErrorCode(code?: string | null): string | undefined {

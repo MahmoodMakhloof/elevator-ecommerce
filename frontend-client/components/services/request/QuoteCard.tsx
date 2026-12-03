@@ -166,7 +166,7 @@ export function QuoteCard({ quote, interactive, onAccept, onDecline }: Props) {
           <Alert variant="warning">
             <AlertDescription>
               {ar
-                ? "العرض انتهت صلاحيته — تواصل معانا لتحديثه"
+                ? "العرض انتهت صلاحيته — تواصل معنا لتحديثه"
                 : "This quote has expired — contact us to have it updated"}
             </AlertDescription>
           </Alert>
@@ -196,7 +196,7 @@ export function QuoteCard({ quote, interactive, onAccept, onDecline }: Props) {
                   <DialogTitle>{ar ? "رفض العرض" : "Decline the quote"}</DialogTitle>
                   <DialogDescription>
                     {ar
-                      ? "ممكن تقولنا السبب (اختياري) عشان نقدر نساعدك أكتر."
+                      ? "يمكنك إخبارنا بالسبب (اختياري) لنتمكن من مساعدتك بشكل أفضل."
                       : "You can tell us why (optional) — it helps us do better."}
                   </DialogDescription>
                 </DialogHeader>

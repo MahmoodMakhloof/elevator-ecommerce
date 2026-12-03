@@ -117,7 +117,7 @@ export function StepAddress({
   const contactPhone = siteConfig.services?.emergencyPhone || siteConfig.contact.phonePrimary;
   const waHref = whatsappHref(
     siteConfig.contact.whatsapp,
-    L("محافظتي مش موجودة في قائمة الحجز", "My governorate isn't in the booking list"),
+    L("محافظتي غير موجودة في قائمة الحجز", "My governorate isn't in the booking list"),
   );
   const contactHref = waHref || (contactPhone ? `tel:${contactPhone.replace(/[^\d+]/g, "")}` : null);
   const cityInvalid = showErrors && !(value.city ?? "").trim();
@@ -144,7 +144,7 @@ export function StepAddress({
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           {L(
-            "عشان المهندس يوصل بسهولة ونقدر نأكد معاك الميعاد.",
+            "ليصل المهندس بسهولة ونستطيع تأكيد الموعد معك.",
             "So the engineer can find you easily and we can confirm the visit with you.",
           )}
         </p>
@@ -169,7 +169,7 @@ export function StepAddress({
                   {L("جارٍ تحميل المحافظات…", "Loading governorates…")}
                 </span>
               ) : (
-                <SelectValue placeholder={L("اختار المحافظة", "Choose governorate")} />
+                <SelectValue placeholder={L("اختر المحافظة", "Choose governorate")} />
               )}
             </SelectTrigger>
             <SelectContent>
@@ -182,27 +182,27 @@ export function StepAddress({
           </Select>
           {governorateInvalid && (
             <p className="text-xs text-destructive" data-invalid="true">
-              {L("اختار المحافظة", "Choose the governorate")}
+              {L("اختر المحافظة", "Choose the governorate")}
             </p>
           )}
           {coverageError && (
             <p className="text-xs text-destructive">
               {coverageError}{" "}
               <button type="button" onClick={onRetryCoverage} className="font-medium underline">
-                {L("حاول تاني", "Try again")}
+                {L("حاول مرة أخرى", "Try again")}
               </button>
             </p>
           )}
           {noCoverage && (
             <p className="text-xs text-muted-foreground">
               {L(
-                "مفيش محافظات متاحة للخدمة دي حالياً.",
+                "لا توجد محافظات متاحة لهذه الخدمة حاليًا.",
                 "No governorates are available for this service right now.",
               )}
             </p>
           )}
           <p className="text-xs text-muted-foreground">
-            {L("محافظتك مش موجودة؟ ", "Can't find your governorate? ")}
+            {L("محافظتك غير موجودة؟ ", "Can't find your governorate? ")}
             {contactHref ? (
               <a
                 href={contactHref}
@@ -210,10 +210,10 @@ export function StepAddress({
                 rel={waHref ? "noopener noreferrer" : undefined}
                 className="font-medium text-primary underline underline-offset-2"
               >
-                {L("كلمنا", "Contact us")}
+                {L("تواصل معنا", "Contact us")}
               </a>
             ) : (
-              L("كلمنا", "Contact us")
+              L("تواصل معنا", "Contact us")
             )}
           </p>
         </div>
@@ -271,7 +271,7 @@ export function StepAddress({
             value={value.landmark ?? ""}
             onChange={(e) => onChange({ landmark: e.target.value })}
             maxLength={200}
-            placeholder={L("مثال: جنب صيدلية العزبي", "e.g. next to Seif Pharmacy")}
+            placeholder={L("مثال: بجوار صيدلية العزبي", "e.g. next to Seif Pharmacy")}
           />
         </div>
         <div className="space-y-1.5">

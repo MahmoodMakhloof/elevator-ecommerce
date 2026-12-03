@@ -8,13 +8,13 @@ export const SERVICE_TYPE_META: Record<ServiceType, {
 }> = {
   NEW_INSTALLATION: {
     ar: "تركيب أسانسير جديد", en: "New elevator installation", shortAr: "تركيب جديد",
-    descAr: "من المعاينة والتصميم لحد التسليم والتشغيل — لمبنى جديد أو بئر جاهز.",
+    descAr: "من المعاينة والتصميم حتى التسليم والتشغيل — لمبنى جديد أو بئر جاهز.",
     descEn: "From survey and design to handover — for a new building or a ready shaft.",
     feeKey: "feeNewInstallation", icon: Building2,
   },
   REPAIR: {
     ar: "إصلاح عطل", en: "Breakdown repair", shortAr: "إصلاح عطل",
-    descAr: "الأسانسير واقف أو فيه صوت أو رعشة؟ مهندس يعاين ويحدد العطل وتكلفة الإصلاح.",
+    descAr: "المصعد متوقف أو يصدر صوتًا أو اهتزازًا؟ يعاينه مهندس ويحدد العطل وتكلفة الإصلاح.",
     descEn: "Stopped, noisy or shaking? An engineer diagnoses the fault and prices the fix.",
     feeKey: "feeRepair", icon: Wrench,
   },
@@ -26,7 +26,7 @@ export const SERVICE_TYPE_META: Record<ServiceType, {
   },
   MODERNIZATION: {
     ar: "تحديث وتجديد", en: "Modernization", shortAr: "تحديث",
-    descAr: "تغيير الكنترول أو الكابينة أو الأبواب لأسانسير قديم بدل تغييره بالكامل.",
+    descAr: "تغيير لوحة التحكم أو الكابينة أو الأبواب لمصعد قديم بدلًا من استبداله بالكامل.",
     descEn: "Replace the controller, cabin or doors of an older lift instead of the whole unit.",
     feeKey: "feeModernization", icon: Sparkles,
   },
@@ -39,7 +39,7 @@ export const STATUS_META: Record<ServiceRequestStatus, { ar: string; en: string;
   SCHEDULED: { ar: "تم تحديد ميعاد المعاينة", en: "Visit scheduled", tone: "info" },
   INSPECTED: { ar: "تمت المعاينة — جاري تجهيز العرض", en: "Inspected — preparing quote", tone: "info" },
   QUOTED: { ar: "عرض السعر جاهز", en: "Quote ready", tone: "warning" },
-  ACCEPTED: { ar: "في انتظار المقدم", en: "Awaiting deposit", tone: "warning" },
+  ACCEPTED: { ar: "في انتظار العربون", en: "Awaiting deposit", tone: "warning" },
   DECLINED: { ar: "تم رفض العرض", en: "Quote declined", tone: "neutral" },
   IN_PROGRESS: { ar: "جاري التنفيذ", en: "In progress", tone: "info" },
   COMPLETED: { ar: "تم التنفيذ", en: "Completed", tone: "success" },

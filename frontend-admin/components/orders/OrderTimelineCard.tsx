@@ -64,7 +64,7 @@ function describe(e: OrderTimelineEvent): string {
     case "ORDER_STATUS":
       return `حالة الطلب: ${arabicLabel(e.fromStatus ?? "")} ← ${arabicLabel(e.toStatus ?? "")}`;
     case "SUB_ORDER_CREATED":
-      return `اتعمل الطلب الفرعي ${sub}`;
+      return `تم إنشاء الطلب الفرعي ${sub}`;
     case "SUB_ORDER_ASSIGNED":
       return `${sub} اتسند لـ ${e.traderName ?? "تاجر"}${e.details?.mode === "manual" ? " (يدوي)" : ""}`;
     case "SUB_ORDER_REASSIGNED":
@@ -166,7 +166,7 @@ export function OrderTimelineCard({ orderId, refreshKey }: { orderId: string; re
             </div>
           ))}
           {timeline.journeys.subOrders.length === 0 && (
-            <p className="text-sm text-muted-foreground">لسه مفيش طلبات فرعية.</p>
+            <p className="text-sm text-muted-foreground">لا توجد طلبات فرعية بعد.</p>
           )}
         </CardContent>
       </Card>

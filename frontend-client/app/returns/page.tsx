@@ -241,10 +241,10 @@ export default function ReturnsPage() {
                               <span className="mx-1.5 text-border-strong">·</span>
                               {isExchange
                                 ? locale === "ar"
-                                  ? "استبدال بصنف تاني"
+                                  ? "استبدال بصنف آخر"
                                   : "Exchange"
                                 : locale === "ar"
-                                  ? "استرداد فلوسي"
+                                  ? "استرداد المبلغ"
                                   : "Refund"}
                             </p>
                           </div>

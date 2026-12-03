@@ -9,7 +9,7 @@ const DRAFT_KEY = "montra.serviceBooking.v1";
  * The wizard's in-progress form data plus two UI-only fields: `_step`, the
  * last step the customer was on (lets the wizard resume at step 4 after a
  * login round-trip — see `BookServiceContent`'s submit handler), and
- * `_capacityUnknown`, whether "مش عارف" is the active capacity choice
+ * `_capacityUnknown`, whether "غير متأكد" is the active capacity choice
  * (lifted here instead of `StepElevator` local state so it survives that
  * component unmounting when the wizard navigates away from step 2 and
  * back). Both are prefixed with `_` and read by name, never spread, into

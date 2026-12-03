@@ -34,7 +34,7 @@ export function UtilityBar({ className }: UtilityBarProps) {
   const wa = whatsappHref(
     contact.whatsapp,
     ar
-      ? "السلام عليكم، عايز أستفسر عن قطع غيار مصاعد."
+      ? "السلام عليكم، أريد الاستفسار عن قطع غيار مصاعد."
       : "Hello, I'd like to ask about elevator spare parts.",
   );
 

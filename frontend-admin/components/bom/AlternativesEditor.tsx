@@ -114,7 +114,7 @@ export function AlternativesEditor({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <Label>البدائل (بالترتيب — لو الأول مش متاح ياخد اللي بعده)</Label>
+        <Label>البدائل (بالترتيب — إذا لم يتوفر الأول يؤخذ الذي بعده)</Label>
         <Button type="button" size="sm" variant="outline" className="gap-1"
           onClick={() => onChange([...value, { categoryId: "" }])}>
           <Plus className="h-4 w-4" /> بديل
@@ -139,7 +139,7 @@ export function AlternativesEditor({
             <div className="space-y-1">
               <Label className="text-xs">القسم</Label>
               <Select value={alt.categoryId} onValueChange={(v) => update(i, { categoryId: v })}>
-                <SelectTrigger><SelectValue placeholder="اختار القسم" /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder="اختر القسم" /></SelectTrigger>
                 <SelectContent>
                   {categories.map((c) => <SelectItem key={c.id} value={c.id}>{c.label}</SelectItem>)}
                 </SelectContent>
@@ -171,7 +171,7 @@ export function AlternativesEditor({
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <Label className="text-xs">المواصفات (كلها لازم تتحقق)</Label>
+              <Label className="text-xs">المواصفات (يجب تحقق كلها)</Label>
               <Button type="button" size="sm" variant="ghost" className="gap-1"
                 onClick={() => update(i, { specs: [...(alt.specs ?? []), { key: "", op: "eq", value: "" }] })}>
                 <Plus className="h-3 w-3" /> مواصفة

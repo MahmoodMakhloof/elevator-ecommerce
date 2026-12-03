@@ -52,7 +52,7 @@ export function TrackSwitch({
   return (
     <div
       role="group"
-      aria-label={L("اختار نوع نشاطك", "Choose your business type")}
+      aria-label={L("اختر نوع نشاطك", "Choose your business type")}
       className={cn(
         "inline-grid w-full max-w-sm grid-cols-2 gap-1 rounded-full border p-1",
         tone === "ink" ? "border-ink-foreground/15 bg-ink-foreground/5" : "border-border bg-surface",

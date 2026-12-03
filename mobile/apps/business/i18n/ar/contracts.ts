@@ -1,4 +1,4 @@
-/** OWNER: agent "COMPLETE-SERVICES". Maintenance contracts, «اتفقت مع مين؟» deal confirmation, trust badges, tender follow-up. */
+/** OWNER: agent "COMPLETE-SERVICES". Maintenance contracts, «مع مَن اتفقت؟» deal confirmation, trust badges, tender follow-up. */
 import type { Messages } from '@montra/core';
 
 export const contracts = {
@@ -154,16 +154,16 @@ export const contracts = {
     scaleTitle: 'حجم المشروع (اختياري — يظهر للشركات قبل الدخول)',
     buildingType: 'نوع المبنى',
     valueBand: 'قيمة المشروع التقريبية',
-    floors: 'عدد الأدوار',
+    floors: 'عدد الطوابق',
     elevators: 'عدد المصاعد',
-    floorsN: '{n} دور',
+    floorsN: '{n} طابق',
     elevatorsN: '{n} مصعد',
     joined: '{n} مشارك انضم',
     customer: 'العميل: {published} مناقصة · رُسّيت {awarded} · أُلغيت {cancelled}',
     awardRate: 'نسبة الترسية {rate}%',
     reliability: 'تقييم الشركات له {avg}/5 ({count})',
     firstTender: 'العميل: أول مناقصة له',
-    followUp: 'المشروع ماشي؟',
+    followUp: 'هل يسير المشروع على ما يرام؟',
     otherCompany: 'رأي الشركة: {status}',
     otherCustomer: 'رأي العميل: {status}',
     companyRatedYou: 'تقييم الشركة لجديتك: {rating}/5',

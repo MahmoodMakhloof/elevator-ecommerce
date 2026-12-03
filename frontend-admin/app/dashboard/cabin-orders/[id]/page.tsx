@@ -847,7 +847,7 @@ export default function AdminCabinOrderDetail() {
 
 
 const OFFER_STATUS_LABEL: Record<string, string> = {
-  PENDING: "بيستنى رد",
+  PENDING: "بانتظار الرد",
   ACCEPTED: "وافق",
   REJECTED: "رفض",
   TIMEOUT: "مردّش",
@@ -944,8 +944,8 @@ function AssignmentPanel({ order, onChanged }: { order: any; onChanged: () => vo
 
       {escalated && (
         <p className="rounded-md border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900 dark:bg-rose-950/20 dark:text-rose-200">
-          كل المصانع المرشحة رفضت أو مردّتش. اختار مصنع من القائمة — السعر المعروض قدام كل واحد هو
-          اللي هياخده، والربح هيبقى الفرق بينه وبين إجمالي الطلب.
+          كل المصانع المرشحة رفضت أو لم ترد. اختر مصنعًا من القائمة — السعر المعروض أمام كل مصنع هو
+          ما سيحصل عليه المصنع، ويكون الربح الفرق بينه وبين إجمالي الطلب.
         </p>
       )}
 

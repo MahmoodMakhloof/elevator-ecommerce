@@ -206,7 +206,7 @@ export const factory = {
     doorPlacements: 'أماكن الأبواب',
     doorItem: 'باب {n}: {wall} — {opening}، عرض {width} مم، على بعد {offset} مم من ركن الجدار',
     doorItemHeight: 'باب {n}: {wall} — {opening}، فتحة {width} × {height} مم، على بعد {offset} مم من ركن الجدار',
-    landingDoor: 'باب الدور: {opening}',
+    landingDoor: 'باب الطابق: {opening}',
     copPlacement: 'مكان لوحة التحكم',
     copValue: '{wall}، على بعد {offset} مم من ركن الجدار، فتحة بعرض {width} مم',
   },
@@ -262,12 +262,12 @@ export const factory = {
     braille: 'مع برايل',
     buttons: { ROUND: 'دائرية', SQUARE: 'مربعة' },
     displays: { DOT_MATRIX: 'دوت ماتريكس', LCD: 'LCD', TFT: 'TFT ملونة' },
-    landing: 'الدور (خارج الكابينة)',
+    landing: 'الطابق (خارج الكابينة)',
     landingValue: 'حلق {frame}، أزرار {lop} على {side}، {indicator}',
     frames: { NARROW: 'رفيع', WIDE: 'عريض', PORTAL: 'بوابة' },
     lopStyles: { BUTTONS: 'أزرار', TOUCH: 'لمس' },
     sides: { LEFT: 'يسار الباب', RIGHT: 'يمين الباب' },
-    indicators: { NONE: 'بلا مؤشر', ARROWS: 'أسهم الاتجاه', DISPLAY: 'شاشة الدور' },
+    indicators: { NONE: 'بلا مؤشر', ARROWS: 'أسهم الاتجاه', DISPLAY: 'شاشة الطابق' },
   },
 
   catalog: {

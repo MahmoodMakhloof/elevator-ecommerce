@@ -483,7 +483,7 @@ export function validateLayout(layout: CabinLayout, ctx: LayoutContext): LayoutI
         code: "HANDRAIL_NO_ROOM",
         element: "HANDRAIL",
         message: {
-          ar: `مفيش مساحة للدرابزين على الحائط ${W_AR[wall]} (باب أو لوحة تحكم). شيله من الحائط ده.`,
+          ar: `لا توجد مساحة للدرابزين على الجدار ${W_AR[wall]} (باب أو لوحة تحكم). أزِله من هذا الجدار.`,
           en: `No room for a handrail on the ${W_EN[wall]} wall (a door or the control panel is in the way). Remove it there.`,
         },
         fix: { handrail: { ...layout.handrail, walls: layout.handrail.walls.filter((w) => w !== wall) } },
@@ -507,10 +507,10 @@ export function validateLayout(layout: CabinLayout, ctx: LayoutContext): LayoutI
           element: "MIRROR",
           message:
             reason === "door"
-              ? { ar: "المراية فوق فتحة الباب — لازم تتنقل.", en: "The mirror covers a door opening — it has to move." }
+              ? { ar: "المرآة فوق فتحة الباب — يجب نقلها.", en: "The mirror covers a door opening — it has to move." }
               : reason === "cop"
-                ? { ar: "المراية فوق لوحة التحكم — لازم تتنقل.", en: "The mirror covers the control panel — it has to move." }
-                : { ar: "المراية فوق البانوه الديكوري.", en: "The mirror overlaps the feature panel." },
+                ? { ar: "المرآة فوق لوحة التحكم — يجب نقلها.", en: "The mirror covers the control panel — it has to move." }
+                : { ar: "المرآة فوق لوحة الديكور.", en: "The mirror overlaps the feature panel." },
           ...(fixed && { fix: mirrorPatch(layout, mi, fixed) }),
         });
       };
@@ -526,7 +526,7 @@ export function validateLayout(layout: CabinLayout, ctx: LayoutContext): LayoutI
           code: "MIRROR_BEHIND_RAIL",
           element: "MIRROR",
           message: {
-            ar: "المراية نازلة لورا الدرابزين — يُفضّل تبدأ فوقه.",
+            ar: "المرآة تنزل خلف الدرابزين — يُفضّل أن تبدأ فوقه.",
             en: "The mirror runs down behind the handrail — it usually starts above it.",
           },
           fix: mirrorPatch(layout, mi, {
@@ -542,7 +542,7 @@ export function validateLayout(layout: CabinLayout, ctx: LayoutContext): LayoutI
       level: "warning",
       code: "MIRROR_NOT_CHOSEN",
       element: "MIRROR",
-      message: { ar: "حددت مكان مراية من غير ما تختار مراية من الإكسسوارات.", en: "A mirror is placed but no mirror is chosen in Accessories." },
+      message: { ar: "حددتَ مكان مرآة دون أن تختار مرآة من الإكسسوارات.", en: "A mirror is placed but no mirror is chosen in Accessories." },
       fix: { mirror: null, ...(layout.extraMirrors?.length ? { extraMirrors: [] } : {}) },
     });
   }
@@ -561,8 +561,8 @@ export function validateLayout(layout: CabinLayout, ctx: LayoutContext): LayoutI
         code: hitsDoor ? "PANEL_OVER_DOOR" : "PANEL_OVER_COP",
         element: "FEATURE_PANEL",
         message: hitsDoor
-          ? { ar: "البانوه الديكوري فوق فتحة الباب.", en: "The feature panel crosses a door opening." }
-          : { ar: "البانوه الديكوري فوق لوحة التحكم.", en: "The feature panel covers the control panel." },
+          ? { ar: "لوحة الديكور فوق فتحة الباب.", en: "The feature panel crosses a door opening." }
+          : { ar: "لوحة الديكور فوق لوحة التحكم.", en: "The feature panel covers the control panel." },
         ...(fixed && { fix: featurePanelPatch(layout, pi, fixed) }),
       });
     }
@@ -606,7 +606,7 @@ function validateDesign(layout: CabinLayout, ctx: LayoutContext): LayoutIssue[] 
         element: "WALL",
         wall,
         message: {
-          ar: `تشطيب الحائط ${wallAr} مش متاح دلوقتي — هيرجع للتشطيب الأساسي.`,
+          ar: `تشطيب الجدار ${wallAr} غير متاح حاليًا — سيعود إلى التشطيب الأساسي.`,
           en: `The ${wallEn} wall's finish is no longer offered — it goes back to the main finish.`,
         },
         fix: patchWall({ ...tr, optionId: null }),
@@ -619,7 +619,7 @@ function validateDesign(layout: CabinLayout, ctx: LayoutContext): LayoutIssue[] 
         element: "WALL",
         wall,
         message: {
-          ar: `تشطيب الجزء السفلي للحائط ${wallAr} مش متاح دلوقتي.`,
+          ar: `تشطيب الجزء السفلي للجدار ${wallAr} غير متاح حاليًا.`,
           en: `The lower band finish on the ${wallEn} wall is no longer offered.`,
         },
         fix: patchWall({ ...tr, split: { ...tr.split, lowerOptionId: null } }),
@@ -633,7 +633,7 @@ function validateDesign(layout: CabinLayout, ctx: LayoutContext): LayoutIssue[] 
         element: "WALL",
         wall,
         message: {
-          ar: `خط التقسيم على الحائط ${wallAr} لازم يكون بين ${SPLIT_MARGIN_MM} و${h - SPLIT_MARGIN_MM} مم من الأرض.`,
+          ar: `خط التقسيم على الجدار ${wallAr} يجب أن يكون بين ${SPLIT_MARGIN_MM} و${h - SPLIT_MARGIN_MM} مم من الأرض.`,
           en: `The two-tone line on the ${wallEn} wall must sit ${SPLIT_MARGIN_MM}–${h - SPLIT_MARGIN_MM} mm from the floor.`,
         },
         fix: patchWall({
@@ -654,11 +654,11 @@ function validateDesign(layout: CabinLayout, ctx: LayoutContext): LayoutIssue[] 
         message:
           blocker === "door"
             ? {
-                ar: `الحائط ${wallAr} عليه باب — مينفعش يبقى إزاز بانورامي.`,
+                ar: `الجدار ${wallAr} فيه باب — لا يمكن أن يكون زجاجًا بانوراميًا.`,
                 en: `The ${wallEn} wall has a door — it can't be panoramic glass.`,
               }
             : {
-                ar: `لوحة التحكم على الحائط ${wallAr} — مينفعش يبقى إزاز بانورامي.`,
+                ar: `لوحة التحكم على الجدار ${wallAr} — لا يمكن أن يكون زجاجًا بانوراميًا.`,
                 en: `The control panel is on the ${wallEn} wall — it can't be panoramic glass.`,
               },
         fix: patchWall({ ...tr, glass: false }),
@@ -674,7 +674,7 @@ function validateDesign(layout: CabinLayout, ctx: LayoutContext): LayoutIssue[] 
         element: "MIRROR",
         wall,
         message: {
-          ar: `المراية على الحائط ${wallAr} وهو إزاز — انقلها لحائط تاني.`,
+          ar: `المرآة على الجدار ${wallAr} وهو زجاجي — انقلها إلى جدار آخر.`,
           en: `The mirror is on the glass ${wallEn} wall — move it to another wall.`,
         },
         fix: moved ? mirrorPatch(layout, mi, moved) : mi === 0 ? patchWall({ ...tr, glass: false }) : mirrorPatch(layout, mi, null),
@@ -689,7 +689,7 @@ function validateDesign(layout: CabinLayout, ctx: LayoutContext): LayoutIssue[] 
         element: "FEATURE_PANEL",
         wall,
         message: {
-          ar: `البانوه الديكوري على الحائط ${wallAr} وهو إزاز — انقله لحائط تاني.`,
+          ar: `لوحة الديكور على الجدار ${wallAr} وهو زجاجي — انقلها إلى جدار آخر.`,
           en: `The feature panel is on the glass ${wallEn} wall — move it to another wall.`,
         },
         fix: featurePanelPatch(layout, pi, moved),
@@ -702,7 +702,7 @@ function validateDesign(layout: CabinLayout, ctx: LayoutContext): LayoutIssue[] 
         element: "HANDRAIL",
         wall,
         message: {
-          ar: `الدرابزين على الحائط ${wallAr} هيتركب على إطار الإزاز.`,
+          ar: `سيُركَّب الدرابزين على الجدار ${wallAr} على إطار الزجاج.`,
           en: `The handrail on the glass ${wallEn} wall is mounted on the glass frame.`,
         },
       });
@@ -719,7 +719,7 @@ function validateDesign(layout: CabinLayout, ctx: LayoutContext): LayoutIssue[] 
         code: "LIGHTING_INVALID",
         element: "LIGHTING",
         message: {
-          ar: `الإضاءة لازم تكون دافية أو محايدة أو باردة، وشدتها بين ${BRIGHTNESS_MIN} و${BRIGHTNESS_MAX}٪.`,
+          ar: `يجب أن تكون الإضاءة دافئة أو محايدة أو باردة، وشدتها بين ${BRIGHTNESS_MIN} و${BRIGHTNESS_MAX}٪.`,
           en: `Lighting must be warm, neutral or cool, at ${BRIGHTNESS_MIN}–${BRIGHTNESS_MAX}% brightness.`,
         },
         fix: {
@@ -738,7 +738,7 @@ function validateDesign(layout: CabinLayout, ctx: LayoutContext): LayoutIssue[] 
       level: "error",
       code: "COP_DETAILS_INVALID",
       element: "COP",
-      message: { ar: "تفاصيل لوحة التحكم مش مفهومة — هترجع للافتراضي.", en: "The control panel details aren't valid — they go back to the default." },
+      message: { ar: "تفاصيل لوحة التحكم غير صالحة — ستعود إلى الافتراضي.", en: "The control panel details aren't valid — they go back to the default." },
       fix: {
         cop: {
           buttons: COP_BUTTONS.includes(c.buttons) ? c.buttons : "ROUND",
@@ -753,7 +753,7 @@ function validateDesign(layout: CabinLayout, ctx: LayoutContext): LayoutIssue[] 
       level: "error",
       code: "DOOR_FINISH_UNKNOWN",
       element: "DOOR",
-      message: { ar: "تشطيب الباب من جوه مش متاح دلوقتي.", en: "The door's inside finish is no longer offered." },
+      message: { ar: "تشطيب الباب من الداخل غير متاح حاليًا.", en: "The door's inside finish is no longer offered." },
       fix: { doorFinishOptionId: null },
     });
   }
@@ -762,7 +762,7 @@ function validateDesign(layout: CabinLayout, ctx: LayoutContext): LayoutIssue[] 
       level: "error",
       code: "SKIRTING_FINISH_UNKNOWN",
       element: "SKIRTING",
-      message: { ar: "تشطيب الوزرة مش متاح دلوقتي.", en: "The skirting finish is no longer offered." },
+      message: { ar: "تشطيب الوزرة غير متاح حاليًا.", en: "The skirting finish is no longer offered." },
       fix: { skirtingOptionId: null },
     });
   }

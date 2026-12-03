@@ -61,7 +61,7 @@ export default function CartShareClient({ token }: { token: string }) {
         }
       }
       if (!added) {
-        toast.error("القطع دي مبقتش متاحة. كلّمنا على واتساب نساعدك.");
+        toast.error("هذه القطع لم تعد متاحة. تواصل معنا على واتساب نساعدك.");
         return;
       }
       router.push("/checkout");
@@ -76,7 +76,7 @@ export default function CartShareClient({ token }: { token: string }) {
         <div>
           <h1 className="text-2xl font-bold tracking-tight md:text-3xl">سلتك الجاهزة</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            القطع اللي اتفقنا عليها على واتساب بأسعار النهارده. راجعها وكمّل طلبك في خطوة واحدة.
+            القطع التي اتفقنا عليها على واتساب بأسعار اليوم. راجعها وكمّل طلبك في خطوة واحدة.
           </p>
         </div>
 
@@ -98,13 +98,13 @@ export default function CartShareClient({ token }: { token: string }) {
               )}
               <p className="font-medium">
                 {state.kind === "expired"
-                  ? "الرابط ده صلاحيته خلصت."
+                  ? "انتهت صلاحية هذا الرابط."
                   : state.kind === "missing"
-                    ? "الرابط ده مش موجود."
-                    : "حصلت مشكلة وإحنا بنفتح السلة. جرّب تاني بعد شوية."}
+                    ? "هذا الرابط غير موجود."
+                    : "حدثت مشكلة أثناء فتح السلة. جرّب مرة أخرى بعد قليل."}
               </p>
               <p className="text-sm text-muted-foreground">
-                ابعتلنا على واتساب ونجهّزلك رابط جديد، أو تصفّح القطع بنفسك.
+                راسلنا على واتساب ونجهّز لك رابطًا جديدًا، أو تصفّح القطع بنفسك.
               </p>
               <Button variant="outline" asChild>
                 <Link href="/categories">تصفّح القطع</Link>
@@ -137,8 +137,8 @@ function ShareBody({
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
           <span>
             {share.droppedCount === 1
-              ? "فيه قطعة من الرابط مبقتش متاحة للطلب أونلاين، فشيلناها."
-              : `فيه ${share.droppedCount} قطع من الرابط مبقتش متاحة للطلب أونلاين، فشيلناها.`}
+              ? "توجد قطعة في الرابط لم تعد متاحة للطلب أونلاين، فأزلناها."
+              : `توجد ${share.droppedCount} قطع في الرابط لم تعد متاحة للطلب أونلاين، فأزلناها.`}
           </span>
         </div>
       )}
@@ -146,7 +146,7 @@ function ShareBody({
       {share.items.length === 0 ? (
         <Card>
           <CardContent className="p-5 text-center text-sm text-muted-foreground">
-            ولا قطعة في الرابط ده متاحة دلوقتي. ابعتلنا على واتساب نشوفلك بديل.
+            ولا قطعة في هذا الرابط متاحة الآن. راسلنا على واتساب لنقترح عليك بديلًا.
           </CardContent>
         </Card>
       ) : (
@@ -174,7 +174,7 @@ function ShareBody({
                     </p>
                     {!line.inStock && (
                       <p className="mt-0.5 text-xs text-muted-foreground">
-                        مش في المخزون حالياً — هتعرف مدة التوريد في السلة.
+                        غير متوفر في المخزون حاليًا — ستعرف مدة التوريد في السلة.
                       </p>
                     )}
                   </div>
@@ -199,7 +199,7 @@ function ShareBody({
             </div>
             <p className="flex items-start gap-2 text-sm text-muted-foreground">
               <PackageCheck className="mt-0.5 size-4 shrink-0" />
-              الشحن وطريقة الدفع بتختارهم في صفحة إتمام الطلب، والأسعار بتتأكد وقت الطلب.
+              تختار الشحن وطريقة الدفع في صفحة إتمام الطلب، وتُؤكَّد الأسعار وقت الطلب.
             </p>
             <Button
               variant="electric"

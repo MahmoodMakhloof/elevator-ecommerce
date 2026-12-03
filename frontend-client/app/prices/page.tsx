@@ -93,7 +93,7 @@ export default async function PricesPage() {
         </h1>
         <p className="mt-3 max-w-3xl text-muted-foreground">{pricesHub.leadAr}</p>
         <p className="mt-2 max-w-3xl text-sm">
-          بتسأل عن سعر أسانسير كامل بالتركيب؟{" "}
+          تسأل عن سعر أسانسير كامل بالتركيب؟{" "}
           <Link href="/elevator-price-calculator" className="font-semibold text-primary hover:underline">
             جرّب حاسبة سعر الأسانسير
           </Link>

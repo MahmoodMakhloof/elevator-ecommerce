@@ -119,7 +119,7 @@ function ServiceRequestDetailContent() {
   const handleCancel = async () => {
     if (!request) return;
     const ok = window.confirm(
-      ar ? "هتلغي طلب الخدمة ده؟ الخطوة دي مالهاش رجوع." : "Cancel this service request? This cannot be undone.",
+      ar ? "هل تريد إلغاء طلب الخدمة هذا؟ هذه الخطوة لا رجعة فيها." : "Cancel this service request? This cannot be undone.",
     );
     if (!ok) return;
     setCancelling(true);
@@ -229,10 +229,10 @@ function ServiceRequestDetailContent() {
             <Alert variant="info">
               <Clock3 className="size-4" />
               <AlertDescription>
-                <p className="font-medium">{ar ? "بنراجع الإيصال" : "We're reviewing your receipt"}</p>
+                <p className="font-medium">{ar ? "نراجع الإيصال" : "We're reviewing your receipt"}</p>
                 <p className="mt-1">
                   {ar
-                    ? "هنأكّدلك فور التحقق من وصول المبلغ."
+                    ? "سنؤكّد لك فور التحقق من وصول المبلغ."
                     : "We'll confirm once we've verified the transfer."}
                 </p>
               </AlertDescription>
@@ -242,7 +242,7 @@ function ServiceRequestDetailContent() {
           {request.status === "PAID" && (
             <Alert variant="info">
               <PhoneCall className="size-4" />
-              <AlertDescription>{ar ? "هنتصل بيك لتحديد الميعاد" : "We'll call you to schedule the visit"}</AlertDescription>
+              <AlertDescription>{ar ? "سنتصل بيك لتحديد الميعاد" : "We'll call you to schedule the visit"}</AlertDescription>
             </Alert>
           )}
 
@@ -261,7 +261,7 @@ function ServiceRequestDetailContent() {
                   // Revised while it was on screen: show the new figures first.
                   if (err?.response?.data?.code === "QUOTE_CHANGED") {
                     await loadRequest();
-                    toast.error(ar ? "عرض السعر اتعدّل — راجع العرض الجديد قبل الموافقة" : "The quote was revised — review the new one before accepting");
+                    toast.error(ar ? "تم تعديل عرض السعر — راجع العرض الجديد قبل الموافقة" : "The quote was revised — review the new one before accepting");
                     return;
                   }
                   throw err;

@@ -42,11 +42,11 @@ export function EmergencyCallout({ className }: { className?: string }) {
         </span>
         <div>
           <h3 className="text-lg font-bold text-foreground">
-            {locale === "ar" ? "عطل طارئ؟ اتصل دلوقتي" : "Emergency breakdown? Call now"}
+            {locale === "ar" ? "عطل طارئ؟ اتصل الآن" : "Emergency breakdown? Call now"}
           </h3>
           <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
             {locale === "ar"
-              ? "الأسانسير واقف أو فيه خطر؟ كلمنا فوراً وهنوجهك للخطوة الصح."
+              ? "المصعد متوقف أو يوجد خطر؟ تواصل معنا فورًا وسنوجّهك إلى الخطوة الصحيحة."
               : "Elevator stuck or unsafe? Call us right away and we'll guide you through the next step."}
           </p>
         </div>

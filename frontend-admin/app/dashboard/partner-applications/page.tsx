@@ -205,8 +205,8 @@ export default function PartnerApplicationsPage() {
           title="لا توجد طلبات انضمام"
           description={
             status === "NEW"
-              ? "مفيش طلبات جديدة دلوقتي. أول ما مورد أو مصنع يقدّم من الموقع هيظهر هنا."
-              : "جرّب حالة أو نوع تاني."
+              ? "لا توجد طلبات جديدة حاليًا. عندما يقدّم مورّد أو مصنع طلبًا من الموقع سيظهر هنا."
+              : "جرّب حالة أو نوعًا آخر."
           }
         />
       ) : (
@@ -327,7 +327,7 @@ export default function PartnerApplicationsPage() {
 
                   {app.specialties && (
                     <div className="text-sm">
-                      <p className="font-medium text-muted-foreground">التخصص / بيبيع إيه</p>
+                      <p className="font-medium text-muted-foreground">التخصص / ما الذي يبيعه</p>
                       <p className="whitespace-pre-line">{app.specialties}</p>
                     </div>
                   )}
@@ -344,7 +344,7 @@ export default function PartnerApplicationsPage() {
                       id={`notes-${app.id}`}
                       className="min-h-[72px]"
                       maxLength={PARTNER_NOTES_MAX}
-                      placeholder="مثلًا: كلمته يوم كذا، هيبعت السجل التجاري…"
+                      placeholder="مثلًا: تواصلت معه يوم كذا، وسيرسل السجل التجاري…"
                       value={draft}
                       onChange={(e) => setDrafts((d) => ({ ...d, [app.id]: e.target.value }))}
                     />

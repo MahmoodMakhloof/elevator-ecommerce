@@ -658,7 +658,7 @@ export function validatePro(layout: CabinLayout, ctx: LayoutContext): LayoutIssu
       code,
       element,
       ...(wall ? { wall } : {}),
-      message: { ar: `${ar} مش متاح دلوقتي.`, en: `The ${en} is no longer offered.` },
+      message: { ar: `${ar} غير متاح حاليًا.`, en: `The ${en} is no longer offered.` },
       fix,
     });
 
@@ -677,7 +677,7 @@ export function validatePro(layout: CabinLayout, ctx: LayoutContext): LayoutIssu
           element: "WALL",
           wall,
           message: {
-            ar: `تقسيم الألواح على الحائط ${W_AR[wall]} مش هيظهر لأنه إزاز.`,
+            ar: `لن يظهر تقسيم الألواح على الجدار ${W_AR[wall]} لأنه زجاجي.`,
             en: `Panel joints on the ${W_EN[wall]} wall are ignored — it is glass.`,
           },
           fix: patchWall({ ...tr, panels: null }),
@@ -692,7 +692,7 @@ export function validatePro(layout: CabinLayout, ctx: LayoutContext): LayoutIssu
           element: "WALL",
           wall,
           message: {
-            ar: `عدد الألواح من ${PANELS_MIN} لـ ${PANELS_MAX}، وعرض اللوح من ${PANEL_WIDTH_MIN} لـ ${PANEL_WIDTH_MAX} مم.`,
+            ar: `عدد الألواح من ${PANELS_MIN} إلى ${PANELS_MAX}، وعرض اللوح من ${PANEL_WIDTH_MIN} إلى ${PANEL_WIDTH_MAX} مم.`,
             en: `Use ${PANELS_MIN}–${PANELS_MAX} panels, each ${PANEL_WIDTH_MIN}–${PANEL_WIDTH_MAX} mm wide.`,
           },
           fix: patchWall({ ...tr, panels: normalizePanels(p, len) }),
@@ -705,14 +705,14 @@ export function validatePro(layout: CabinLayout, ctx: LayoutContext): LayoutIssu
           element: "WALL",
           wall,
           message: {
-            ar: `ألواح الحائط ${W_AR[wall]} أعرض من ${PANEL_SHEET_MAX_MM} مم (عرض اللوح الخام) — زوّد العدد لـ ${count}.`,
+            ar: `ألواح الجدار ${W_AR[wall]} أعرض من ${PANEL_SHEET_MAX_MM} مم (عرض اللوح الخام) — زِد العدد إلى ${count}.`,
             en: `Panels on the ${W_EN[wall]} wall are wider than a ${PANEL_SHEET_MAX_MM} mm sheet — use ${count}.`,
           },
           fix: patchWall({ ...tr, panels: { ...p, count, widthMm: null } }),
         });
       }
       if (badWall(p.jointOptionId))
-        finishGone("PANEL_JOINT_FINISH_UNKNOWN", "WALL", `تشطيب فواصل ألواح الحائط ${W_AR[wall]}`, `${W_EN[wall]} wall's joint finish`, patchWall({ ...tr, panels: { ...p, jointOptionId: null } }), wall);
+        finishGone("PANEL_JOINT_FINISH_UNKNOWN", "WALL", `تشطيب فواصل ألواح الجدار ${W_AR[wall]}`, `${W_EN[wall]} wall's joint finish`, patchWall({ ...tr, panels: { ...p, jointOptionId: null } }), wall);
     }
     const rail = tr.rail;
     if (rail) {
@@ -723,7 +723,7 @@ export function validatePro(layout: CabinLayout, ctx: LayoutContext): LayoutIssu
           element: "WALL",
           wall,
           message: {
-            ar: `الشريط الأفقي على الحائط ${W_AR[wall]} لازم يكون بين ${RAIL_MARGIN_MM} و${h - RAIL_MARGIN_MM} مم.`,
+            ar: `يجب أن يكون الشريط الأفقي على الجدار ${W_AR[wall]} بين ${RAIL_MARGIN_MM} و${h - RAIL_MARGIN_MM} مم.`,
             en: `The mid-rail on the ${W_EN[wall]} wall must sit ${RAIL_MARGIN_MM}–${h - RAIL_MARGIN_MM} mm from the floor.`,
           },
           fix: patchWall({ ...tr, rail: { ...rail, heightMm: r(clamp(rail.heightMm, RAIL_MARGIN_MM, h - RAIL_MARGIN_MM)) } }),
@@ -735,14 +735,14 @@ export function validatePro(layout: CabinLayout, ctx: LayoutContext): LayoutIssu
           element: "WALL",
           wall,
           message: {
-            ar: `الشريط الأفقي على الحائط ${W_AR[wall]} لازق في الدرابزين — نزّله شوية.`,
+            ar: `الشريط الأفقي على الجدار ${W_AR[wall]} ملاصق للدرابزين — أنزِله قليلًا.`,
             en: `The mid-rail on the ${W_EN[wall]} wall runs into the handrail — lower it.`,
           },
           fix: patchWall({ ...tr, rail: { ...rail, heightMm: Math.max(RAIL_MARGIN_MM, layout.handrail.heightMm - 200) } }),
         });
       }
       if (badWall(rail.optionId))
-        finishGone("RAIL_FINISH_UNKNOWN", "WALL", `تشطيب الشريط الأفقي للحائط ${W_AR[wall]}`, `${W_EN[wall]} wall's mid-rail finish`, patchWall({ ...tr, rail: { ...rail, optionId: null } }), wall);
+        finishGone("RAIL_FINISH_UNKNOWN", "WALL", `تشطيب الشريط الأفقي للجدار ${W_AR[wall]}`, `${W_EN[wall]} wall's mid-rail finish`, patchWall({ ...tr, rail: { ...rail, optionId: null } }), wall);
     }
   }
 
@@ -753,7 +753,7 @@ export function validatePro(layout: CabinLayout, ctx: LayoutContext): LayoutIssu
       level: "error",
       code: "FEATURE_PANELS_MAX",
       element: "FEATURE_PANEL",
-      message: { ar: `أقصى عدد للبانوهات الديكورية ${FEATURE_PANELS_MAX}.`, en: `At most ${FEATURE_PANELS_MAX} feature panels.` },
+      message: { ar: `أقصى عدد للوحات الديكور ${FEATURE_PANELS_MAX}.`, en: `At most ${FEATURE_PANELS_MAX} feature panels.` },
       fix: { featurePanels: panels.slice(0, FEATURE_PANELS_MAX), featurePanel: null },
     });
   }
@@ -765,7 +765,7 @@ export function validatePro(layout: CabinLayout, ctx: LayoutContext): LayoutIssu
         level: "error",
         code: "PANEL_HEIGHT",
         element: "FEATURE_PANEL",
-        message: { ar: "البانوه الديكوري أعلى من الكابينة أو قصير قوي.", en: "A feature panel is taller than the car, or too short." },
+        message: { ar: "لوحة الديكور أعلى من الكابينة أو قصيرة جدًا.", en: "A feature panel is taller than the car, or too short." },
         fix: featurePanelPatch(layout, i, { ...p, bottomMm: null, heightMm: null }),
       });
     }
@@ -778,13 +778,13 @@ export function validatePro(layout: CabinLayout, ctx: LayoutContext): LayoutIssu
         level: "error",
         code: "PANELS_OVERLAP",
         element: "FEATURE_PANEL",
-        message: { ar: "بانوهين ديكوريين فوق بعض على نفس الحائط.", en: "Two feature panels overlap on one wall." },
+        message: { ar: "لوحتا ديكور متداخلتان على الجدار نفسه.", en: "Two feature panels overlap on one wall." },
         fix: featurePanelPatch(layout, i, moved),
       });
       break;
     }
     if (badWall(p.optionId))
-      finishGone("PANEL_FINISH_UNKNOWN", "FEATURE_PANEL", "تشطيب البانوه الديكوري", "feature panel's finish", featurePanelPatch(layout, i, { ...p, optionId: null }));
+      finishGone("PANEL_FINISH_UNKNOWN", "FEATURE_PANEL", "تشطيب لوحة الديكور", "feature panel's finish", featurePanelPatch(layout, i, { ...p, optionId: null }));
   });
 
   /* mirrors: how many, overlap, shape */
@@ -794,7 +794,7 @@ export function validatePro(layout: CabinLayout, ctx: LayoutContext): LayoutIssu
       level: "error",
       code: "MIRRORS_MAX",
       element: "MIRROR",
-      message: { ar: `أقصى عدد للمرايات ${MIRRORS_MAX}.`, en: `At most ${MIRRORS_MAX} mirrors.` },
+      message: { ar: `أقصى عدد للمرايا ${MIRRORS_MAX}.`, en: `At most ${MIRRORS_MAX} mirrors.` },
       fix: { extraMirrors: (layout.extraMirrors ?? []).slice(0, MIRRORS_MAX - 1) },
     });
   }
@@ -810,7 +810,7 @@ export function validatePro(layout: CabinLayout, ctx: LayoutContext): LayoutIssu
         level: "error",
         code: "MIRRORS_OVERLAP",
         element: "MIRROR",
-        message: { ar: "المرايتين فوق بعض.", en: "The two mirrors overlap." },
+        message: { ar: "المرآتان متداخلتان.", en: "The two mirrors overlap." },
         fix: mirrorPatch(layout, 1, moved),
       });
     }
@@ -825,7 +825,7 @@ export function validatePro(layout: CabinLayout, ctx: LayoutContext): LayoutIssu
           code: "MIRROR_RADIUS",
           element: "MIRROR",
           message: {
-            ar: `دوران أركان المراية أكبر من نص ضلعها — أقصى حاجة ${limit} مم.`,
+            ar: `استدارة أركان المرآة أكبر من نصف ضلعها — الحد الأقصى ${limit} مم.`,
             en: `The mirror's corner radius is more than half its side — ${limit} mm at most.`,
           },
           fix: { mirrorStyle: { ...style, radiusMm: limit } },
@@ -838,7 +838,7 @@ export function validatePro(layout: CabinLayout, ctx: LayoutContext): LayoutIssu
           code: "MIRROR_ARCH",
           element: "MIRROR",
           message: {
-            ar: "المراية المقوّسة لازم تكون أطول من نص عرضها بـ 200 مم على الأقل.",
+            ar: "يجب أن تكون المرآة المقوّسة أطول من نصف عرضها بـ 200 مم على الأقل.",
             en: "An arched mirror must be at least half its width + 200 mm tall.",
           },
           fix: mirrorPatch(layout, i, heightMm >= m.widthMm / 2 + 200 ? { ...m, heightMm } : { ...m, widthMm: Math.max(200, 2 * (m.heightMm - 200)) }),
@@ -851,7 +851,7 @@ export function validatePro(layout: CabinLayout, ctx: LayoutContext): LayoutIssu
             level: "warning",
             code: "MIRROR_FULL_HEIGHT",
             element: "MIRROR",
-            message: { ar: "المراية \"بطول الحيطة\" مش واصلة للأرض والسقف.", en: "The full-height mirror stops short of the floor or the ceiling." },
+            message: { ar: "المرآة \"بطول الجدار\" لا تصل إلى الأرض والسقف.", en: "The full-height mirror stops short of the floor or the ceiling." },
             fix: mirrorPatch(layout, i, want),
           });
         }
@@ -867,7 +867,7 @@ export function validatePro(layout: CabinLayout, ctx: LayoutContext): LayoutIssu
       code: "HANDRAIL_WRAP",
       element: "HANDRAIL",
       message: {
-        ar: "مفيش ركن يلف فيه الدرابزين — محتاج درابزين على حيطتين جنب بعض من غير باب في الركن.",
+        ar: "لا يوجد ركن يلتف فيه الدرابزين — يلزم درابزين على جدارين متجاورين دون باب في الركن.",
         en: "No corner to wrap — the rail needs two adjacent walls with no door at their corner.",
       },
       fix: { handrailStyle: { ...hs, wrapCorners: false } },
@@ -885,7 +885,7 @@ export function validatePro(layout: CabinLayout, ctx: LayoutContext): LayoutIssu
         code: "CEILING_DROP",
         element: "CEILING",
         message: {
-          ar: `السقف المعلّق نازل ${c.dropMm} مم ويخبط في الأبواب — أقصى نزول ${maxDrop} مم.`,
+          ar: `السقف المعلّق منخفض ${c.dropMm} مم ويصطدم بالأبواب — أقصى انخفاض ${maxDrop} مم.`,
           en: `A ${c.dropMm} mm ceiling drop hits the door heads — ${maxDrop} mm at most.`,
         },
         fix: { ceiling: { ...c, dropMm: maxDrop } },
@@ -914,7 +914,7 @@ export function validatePro(layout: CabinLayout, ctx: LayoutContext): LayoutIssu
         level: "error",
         code: "FLOOR_BORDER",
         element: "FLOOR",
-        message: { ar: `إطار الأرضية عريض قوي — أقصى حاجة ${maxBorder} مم.`, en: `The floor border is too wide — ${maxBorder} mm at most.` },
+        message: { ar: `إطار الأرضية عريض جدًا — الحد الأقصى ${maxBorder} مم.`, en: `The floor border is too wide — ${maxBorder} mm at most.` },
         fix: { floor: { ...f, borderMm: maxBorder } },
       });
     }
@@ -938,14 +938,14 @@ export function validatePro(layout: CabinLayout, ctx: LayoutContext): LayoutIssu
           code: "VISION_SIZE",
           element: "DOOR",
           message: {
-            ar: `شباك الباب أكبر من ضلفة الباب — أقصى عرض ${maxW} مم وأعلى نقطة ${maxTop} مم.`,
+            ar: `نافذة الباب أكبر من ضلفة الباب — أقصى عرض ${maxW} مم وأعلى نقطة ${maxTop} مم.`,
             en: `The door's vision panel is bigger than a leaf — ${maxW} mm wide and ${maxTop} mm high at most.`,
           },
           fix: { carDoor: { ...d, vision: { widthMm, heightMm, bottomMm } } },
         });
       }
     }
-    if (badWall(d.frameOptionId)) finishGone("DOOR_FRAME_FINISH_UNKNOWN", "DOOR", "تشطيب حلق الباب", "door frame finish", { carDoor: { ...d, frameOptionId: null } });
+    if (badWall(d.frameOptionId)) finishGone("DOOR_FRAME_FINISH_UNKNOWN", "DOOR", "تشطيب إطار الباب", "door frame finish", { carDoor: { ...d, frameOptionId: null } });
   }
 
   /* corners */
@@ -961,14 +961,14 @@ export function validatePro(layout: CabinLayout, ctx: LayoutContext): LayoutIssu
         code: "LANDING_DISPLAY_NARROW",
         element: "LANDING",
         message: {
-          ar: "شاشة الدور محتاجة إطار عريض أو بوابة فوق الباب.",
+          ar: "شاشة الدور تحتاج إلى إطار عريض أو بوابة فوق الباب.",
           en: "A floor display needs the wide or portal frame above the door.",
         },
         fix: { landing: { ...l, frame: "WIDE" } },
       });
     }
     if (badWall(l.frameOptionId)) finishGone("LANDING_FRAME_FINISH_UNKNOWN", "LANDING", "تشطيب إطار باب الدور", "landing frame finish", { landing: { ...l, frameOptionId: null } });
-    if (badWall(l.wallOptionId)) finishGone("LANDING_WALL_FINISH_UNKNOWN", "LANDING", "تشطيب حائط الدور", "landing wall finish", { landing: { ...l, wallOptionId: null } });
+    if (badWall(l.wallOptionId)) finishGone("LANDING_WALL_FINISH_UNKNOWN", "LANDING", "تشطيب جدار الدور", "landing wall finish", { landing: { ...l, wallOptionId: null } });
   }
   return issues;
 }

@@ -122,7 +122,7 @@ export function FactoryDemo() {
     setMaterials((list) => list.map((m) => (m.id === id ? { ...m, ...patch } : m)));
 
   const steps = [
-    { id: "prices", label: L("قايمة أسعارك", "Your price list") },
+    { id: "prices", label: L("قائمة أسعارك", "Your price list") },
     { id: "offer", label: L("عرض تصنيع", "Build offer") },
     { id: "settle", label: L("التسوية", "Settlement") },
   ];
@@ -151,10 +151,10 @@ export function FactoryDemo() {
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
           <div className="min-w-0 space-y-4">
             <div>
-              <h3 className="font-semibold">{L("قايمة أسعارك", "Your price list")}</h3>
+              <h3 className="font-semibold">{L("قائمة أسعارك", "Your price list")}</h3>
               <p className="text-sm text-muted-foreground">
                 {L(
-                  "اكتب أسعارك وفعّل الخامات اللي بتقدّمها — سعر الكابينة النموذجية بيتحسب على طول.",
+                  "اكتب أسعارك وفعّل الخامات التي تقدّمها — سعر الكابينة النموذجية يُحسب مباشرة.",
                   "Type your prices and switch on the materials you offer — the sample cabin re-prices instantly."
                 )}
               </p>
@@ -187,7 +187,7 @@ export function FactoryDemo() {
 
             {/* Phones: the full preview sits below the list, so keep the live total in sight here too. */}
             <p className="flex flex-wrap items-baseline justify-between gap-2 rounded-md bg-accent/40 px-3 py-2 text-sm lg:hidden">
-              <span>{L("سعر الكابينة النموذجية دلوقتي", "Sample cabin price now")}</span>
+              <span>{L("سعر الكابينة النموذجية الآن", "Sample cabin price now")}</span>
               <span className="font-bold tabular-nums">{money(price.total)}</span>
             </p>
 
@@ -289,7 +289,7 @@ export function FactoryDemo() {
                   {price.missing
                     .map((m) =>
                       `${matName(m.materialId)} (${
-                        m.reason === "NOT_OFFERED" ? L("مش متفعّلة", "not offered") : L("من غير سعر", "no price")
+                        m.reason === "NOT_OFFERED" ? L("غير مفعّلة", "not offered") : L("بدون سعر", "no price")
                       })`
                     )
                     .join("، ")}
@@ -326,7 +326,7 @@ export function FactoryDemo() {
             <p className="font-semibold">🔔 {L("طلب تصنيع كابينة جديد", "New cabin build request")}</p>
             <p className="mt-1 text-muted-foreground">
               {L(
-                `عندك طلب ${CABIN_REF} في انتظار الموافقة. لو مردتش خلال 24 ساعة هيتحوّل لمصنع تاني.`,
+                `لديك طلب ${CABIN_REF} بانتظار الموافقة. إن لم تردّ خلال 24 ساعة سيُحوَّل إلى مصنع آخر.`,
                 `Request ${CABIN_REF} is waiting for your answer. If you don't reply within 24 hours it moves to another factory.`
               )}
             </p>
@@ -348,7 +348,7 @@ export function FactoryDemo() {
                 )}
                 {offer === "DECLINED" && <Badge variant="secondary">{L("اعتذرت", "Declined")}</Badge>}
                 {(offer === "ACCEPTED" || offer === "SHIPPED") && <Badge variant="info">{L("قيد التنفيذ", "In progress")}</Badge>}
-                {offer === "DELIVERED" && <Badge variant="success">{L("اتسلّمت", "Delivered")}</Badge>}
+                {offer === "DELIVERED" && <Badge variant="success">{L("سُلّمت", "Delivered")}</Badge>}
               </div>
 
               <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
@@ -367,7 +367,7 @@ export function FactoryDemo() {
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-muted-foreground">{L("سعرك (من قايمة أسعارك)", "Your price (from your list)")}</dt>
+                  <dt className="text-xs text-muted-foreground">{L("سعرك (من قائمة أسعارك)", "Your price (from your list)")}</dt>
                   <dd className="font-semibold">{money(price.total)}</dd>
                 </div>
                 <div>
@@ -381,7 +381,7 @@ export function FactoryDemo() {
               {!price.complete && (
                 <p className="text-xs text-warning">
                   {L(
-                    "ملحوظة: فيه خامات من غير سعر في قايمتك — في الحقيقة العميل مش هيقدر يختارها لحد ما تسعّرها.",
+                    "ملاحظة: توجد خامات بدون سعر في قائمتك — في الواقع لن يستطيع العميل اختيارها حتى تسعّرها.",
                     "Note: some materials in your list have no price — real customers can't pick them until you price them."
                   )}
                 </p>
@@ -404,12 +404,12 @@ export function FactoryDemo() {
                 <div className="space-y-2">
                   <DemoStatus tone="info">
                     {L(
-                      "تمام — الطلب هيتحوّل لمصنع تاني، ومفيش أي غرامة.",
+                      "تمام — سيُحوَّل الطلب إلى مصنع آخر، ولا توجد أي غرامة.",
                       "No problem — the request moves to another factory, with no penalty."
                     )}
                   </DemoStatus>
                   <Button type="button" variant="ghost" size="sm" onClick={() => setOffer("PENDING")}>
-                    {L("جرّب تاني واقبل العرض", "Try again and accept")}
+                    {L("جرّب مرة أخرى واقبل العرض", "Try again and accept")}
                   </Button>
                 </div>
               )}
@@ -433,31 +433,31 @@ export function FactoryDemo() {
                     current={offerStageIndex}
                     items={[
                       L("في انتظار موافقتك", "Awaiting your answer"),
-                      L("بتتصنّع", "In production"),
-                      L("اتشحنت", "Shipped"),
-                      L("اتسلّمت للعميل", "Delivered"),
+                      L("تُصنَّع", "In production"),
+                      L("شُحنت", "Shipped"),
+                      L("سُلّمت للعميل", "Delivered"),
                     ]}
                   />
                   {offer === "ACCEPTED" && (
                     <Button type="button" onClick={() => setOffer("SHIPPED")}>
                       <Truck aria-hidden />
-                      {L("اتشحنت", "Mark shipped")}
+                      {L("شُحنت", "Mark shipped")}
                     </Button>
                   )}
                   {offer === "SHIPPED" && (
                     <Button type="button" variant="success" onClick={() => setOffer("DELIVERED")}>
                       <CheckCircle2 aria-hidden />
-                      {L("اتسلّمت للعميل", "Delivered to customer")}
+                      {L("سُلّمت للعميل", "Delivered to customer")}
                     </Button>
                   )}
                   {offer === "DELIVERED" && (
                     <div className="flex flex-wrap items-center gap-3">
                       <DemoStatus>
                         <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden />
-                        {L("الكابينة اتسلّمت — العربون جاهز للتسوية.", "Cabin delivered — the deposit is ready to settle.")}
+                        {L("الكابينة سُلّمت — العربون جاهز للتسوية.", "Cabin delivered — the deposit is ready to settle.")}
                       </DemoStatus>
                       <Button type="button" variant="outline" size="sm" onClick={() => setStep(2)}>
-                        {L("روح للتسوية", "Go to settlement")}
+                        {L("اذهب للتسوية", "Go to settlement")}
                       </Button>
                     </div>
                   )}
@@ -487,7 +487,7 @@ export function FactoryDemo() {
           {!settled && offer !== "DELIVERED" && (
             <p className="text-xs text-muted-foreground">
               {L(
-                "في الحقيقة التسوية بتحصل بعد ما التسليم يتأكد — هنا بنفترض إن الكابينة اتسلّمت.",
+                "في الواقع تتم التسوية بعد تأكيد التسليم — هنا نفترض أن الكابينة سُلّمت.",
                 "In reality settlement happens once delivery is confirmed — here we assume the cabin was delivered."
               )}
             </p>
@@ -501,7 +501,7 @@ export function FactoryDemo() {
               </Button>
               <p className="text-xs text-muted-foreground">
                 {L(
-                  "الزرار ده بيمثّل فريق مونترا وهو بيسوّي العربون ويحوّلك صافي مستحقك.",
+                  "هذا الزر يمثّل فريق مونترا وهو يسوّي العربون ويحوّلك صافي مستحقك.",
                   "This button stands in for the Montra team settling the deposit and sending you the net amount."
                 )}
               </p>
@@ -521,7 +521,7 @@ export function FactoryDemo() {
                   <dd className="tabular-nums">−{money(settlement.commission)}</dd>
                 </div>
                 <div className="flex justify-between gap-3 border-t border-border pt-1.5 font-semibold">
-                  <dt>{L("صافي ليك", "Net to you")}</dt>
+                  <dt>{L("صافي لك", "Net to you")}</dt>
                   <dd className="text-success tabular-nums">{money(settlement.net)}</dd>
                 </div>
               </dl>
@@ -530,7 +530,7 @@ export function FactoryDemo() {
                 <ul className="divide-y divide-border text-sm">
                   <li className="flex items-center justify-between gap-3 px-3 py-2.5">
                     <span className="min-w-0">
-                      {L("تحويل ليك — مرجع", "Transfer to you — ref")} <span dir="ltr">{TRANSFER_REF}</span>
+                      {L("تحويل لك — مرجع", "Transfer to you — ref")} <span dir="ltr">{TRANSFER_REF}</span>
                     </span>
                     <span className="shrink-0 font-semibold tabular-nums">{money(settlement.net)}</span>
                   </li>

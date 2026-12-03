@@ -411,7 +411,7 @@ export function Header() {
                     <DropdownMenuItem asChild className="gap-2.5 py-2 text-muted-foreground">
                       <a href={`tel:${salesPhone.replace(/[^\d+]/g, "")}`}>
                         <Phone className="h-4 w-4" />
-                        {ar ? "أو كلّمنا مباشرة" : "Or call us"}
+                        {ar ? "أو تواصل معنا مباشرة" : "Or call us"}
                         <span dir="ltr" className="ms-auto text-xs font-semibold text-foreground">
                           {salesPhone}
                         </span>

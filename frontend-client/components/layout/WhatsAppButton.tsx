@@ -19,7 +19,7 @@ export function WhatsAppButton() {
   const href = whatsappHref(
     contact.whatsapp,
     locale === "ar"
-      ? "السلام عليكم، عايز أستفسر عن قطع غيار مصاعد."
+      ? "السلام عليكم، أريد الاستفسار عن قطع غيار مصاعد."
       : "Hello, I'd like to ask about elevator spare parts.",
   );
   if (!href) return null;
