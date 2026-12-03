@@ -27,20 +27,24 @@ import {
   useI18n,
   useTheme,
   listSeparator,
+  useSession,
 } from '@montra/core';
 import { StatusBadge } from '../../../src/features/projects/shared/StatusBadge';
 import { InfoRow } from '../../../src/features/projects/shared/InfoRow';
 import { BankDetailsCard } from '../../../src/features/projects/shared/BankDetailsCard';
 import { InvoiceCard } from '../../../src/features/projects/services/InvoiceCard';
+import { GuestGate } from '../../../src/components/GuestGate';
 
 export default function MaintenanceContractScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useI18n();
   const theme = useTheme();
   const [renewing, setRenewing] = useState(false);
-  const { data: m, error, loading, refreshing, refresh, reload, setData } = useApi((signal) => projectsApi.maintenanceContract(id, signal), [id], { enabled: !!id });
+  const signedIn = useSession((s) => s.status === 'signedIn');
+  const { data: m, error, loading, refreshing, refresh, reload, setData } = useApi((signal) => projectsApi.maintenanceContract(id, signal), [id], { enabled: signedIn && !!id });
 
   const title = <Stack.Screen options={{ title: t('projects.screens.maintenance') }} />;
+  if (!signedIn) return <Screen>{title}<GuestGate /></Screen>;
   if (loading) return <Screen>{title}<Loading /></Screen>;
   if (error || !m) return <Screen>{title}<ErrorState error={error} onRetry={reload} /></Screen>;
 

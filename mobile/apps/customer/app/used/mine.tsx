@@ -6,6 +6,7 @@ import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import { Stack, router, type Href } from 'expo-router';
 import { Badge, Chip, EmptyState, ErrorState, Loading, useI18n, usePagedList, usedApi } from '@montra/core';
 import { ListingCard, OwnerQuickActions, useSignedInUser } from '../../src/features/used/kit';
+import { GuestGate } from '../../src/components/GuestGate';
 
 const TABS: Array<usedApi.ListingStatus | 'ALL'> = ['ALL', 'ACTIVE', 'PENDING_REVIEW', 'RESERVED', 'SOLD', 'EXPIRED', 'REJECTED'];
 
@@ -23,7 +24,8 @@ export default function MyUsedListingsScreen() {
     [tab, user?.id],
     { enabled: !!user },
   );
-  if (!user || (list.loading && !list.items.length)) return <Loading />;
+  if (!user) return <GuestGate />;
+  if (list.loading && !list.items.length) return <Loading />;
   if (list.error && !list.items.length) return <ErrorState error={list.error} onRetry={list.reload} />;
   return (
     <>

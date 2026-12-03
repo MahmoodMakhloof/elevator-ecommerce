@@ -25,6 +25,7 @@ import {
   useApi,
   useI18n,
   useTheme,
+  useSession,
 } from '@montra/core';
 import { StatusBadge } from '../../../src/features/projects/shared/StatusBadge';
 import { InfoRow } from '../../../src/features/projects/shared/InfoRow';
@@ -32,14 +33,17 @@ import { CabinDepositCard } from '../../../src/features/projects/cabin/CabinDepo
 import { snapshotRows } from '../../../src/features/projects/cabin/snapshot';
 import { CabinDeliveryCard } from '../../../src/features/projects/cabin/CabinDeliveryCard';
 import { WalletPayButton } from '../../../src/features/store/components/WalletPayButton';
+import { GuestGate } from '../../../src/components/GuestGate';
 
 export default function ProjectCabinOrdersIdScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useI18n();
   const theme = useTheme();
-  const { data: order, error, loading, refreshing, refresh, reload, setData } = useApi((signal) => projectsApi.cabinOrder(id, signal), [id], { enabled: !!id });
+  const signedIn = useSession((s) => s.status === 'signedIn');
+  const { data: order, error, loading, refreshing, refresh, reload, setData } = useApi((signal) => projectsApi.cabinOrder(id, signal), [id], { enabled: signedIn && !!id });
 
   const title = <Stack.Screen options={{ title: t('projects.screens.cabinOrder') }} />;
+  if (!signedIn) return <Screen>{title}<GuestGate /></Screen>;
   if (loading) return <Screen>{title}<Loading /></Screen>;
   if (error || !order) return <Screen>{title}<ErrorState error={error} onRetry={reload} /></Screen>;
 

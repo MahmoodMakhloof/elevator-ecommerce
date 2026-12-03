@@ -7,9 +7,9 @@ import {
   Button,
   Card,
   EmptyState,
-  ErrorState,
   Loading,
   Screen,
+  ScreenState,
   Text,
   localizedName,
   placeLabel,
@@ -18,20 +18,23 @@ import {
   usePagedList,
   useI18n,
   useTheme,
+  useSession,
 } from '@montra/core';
 import { jobStatusTone } from '../../../src/features/services/status';
+import { GuestGate } from '../../../src/components/GuestGate';
 
 export default function MyJobsScreen() {
   const { t, locale } = useI18n();
   const theme = useTheme();
-  const list = usePagedList((page, signal) => servicesApi.listMyJobs({ page, limit: 20 }, signal), []);
+  const signedIn = useSession((s) => s.status === 'signedIn');
+  const list = usePagedList((page, signal) => servicesApi.listMyJobs({ page, limit: 20 }, signal), [], { enabled: signedIn });
+
+  if (!signedIn) return <Screen><GuestGate /></Screen>;
 
   return (
     <Screen padded={false}>
       <Stack.Screen options={{ title: t('services.screens.jobs') }} />
-      {list.error && !list.items.length ? (
-        <ErrorState error={list.error} onRetry={list.reload} />
-      ) : (
+      <ScreenState error={list.items.length ? null : list.error} onRetry={list.reload}>
         <FlatList
           data={list.items}
           keyExtractor={(j) => j.id}
@@ -66,7 +69,7 @@ export default function MyJobsScreen() {
           refreshing={list.refreshing}
           onRefresh={() => void list.refresh()}
         />
-      )}
+      </ScreenState>
     </Screen>
   );
 }

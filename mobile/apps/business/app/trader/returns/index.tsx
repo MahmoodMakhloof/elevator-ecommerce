@@ -9,7 +9,7 @@
 
 import { useCallback, useRef } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
-import { Stack, router, useFocusEffect } from 'expo-router';
+import { Stack, router, useFocusEffect, type Href } from 'expo-router';
 import { Badge, Chip, EmptyState, ErrorState, Screen, Text, formatDate, formatMoney, traderApi, useI18n, useServerPagedList, useTheme, listSeparator } from '@montra/core';
 import {
   RETURN_BUCKETS,
@@ -105,11 +105,25 @@ export default function TraderReturnsScreen() {
   ) : list.error ? (
     <ErrorState error={list.error} onRetry={() => void list.reload()} />
   ) : list.appliedSearch ? (
-    <EmptyState icon="search-outline" title={t('trader.returns.noMatchTitle')} message={t('trader.returns.noMatchHint')} />
+    <EmptyState
+      icon="search-outline"
+      title={t('trader.returns.noMatchTitle')}
+      message={t('trader.returns.noMatchHint')}
+      action={{ label: t('trader.common.clearSearch'), onPress: () => list.setSearch(''), variant: 'outline' }}
+    />
   ) : counts && counts.all === 0 ? (
-    <EmptyState icon="return-down-back-outline" title={t('trader.returns.emptyTitle')} message={t('trader.returns.emptyHint')} />
+    <EmptyState
+      icon="return-down-back-outline"
+      title={t('trader.returns.emptyTitle')}
+      message={t('trader.returns.emptyHint')}
+      action={{ label: t('trader.returns.emptyAction'), onPress: () => router.push('/(trader)/orders' as Href), variant: 'outline', icon: 'list-outline' }}
+    />
   ) : (
-    <EmptyState icon="file-tray-outline" title={t('trader.returns.emptyBucket')} />
+    <EmptyState
+      icon="file-tray-outline"
+      title={t('trader.returns.emptyBucket')}
+      action={{ label: t('trader.returns.showAll'), onPress: () => list.setFilter('all'), variant: 'outline' }}
+    />
   );
 
   return (

@@ -56,6 +56,8 @@ export default function NewTenderScreen() {
   const [sourceProjectId, setSourceProjectId] = useState<string | undefined>();
   const [fees, setFees] = useState<tendersApi.TenderFees | null>(null);
   const [saving, setSaving] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{ title?: string; services?: string }>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const prefilled = useRef(false);
   /** The edited tender's region, restored once its country is set (the country effect clears the region). */
   const pendingRegion = useRef<string | null>(null);
@@ -126,12 +128,20 @@ export default function NewTenderScreen() {
     } else apply(takeTenderDraft(String(fromDraft)));
   }, [user, fromProject, fromDraft, locale, t]);
 
-  const toggle = (s: tendersApi.TenderService) => setServices((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s]));
+  const toggle = (s: tendersApi.TenderService) => {
+    setFieldErrors((e) => (e.services ? { ...e, services: undefined } : e));
+    setServices((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s]));
+  };
 
   const submit = async () => {
     if (!requireAuth()) return;
-    if (title.trim().length < 3) return toast.error(t('tenders.form.titleRequired'));
-    if (!services.length) return toast.error(t('tenders.form.servicesRequired'));
+    const found = {
+      title: title.trim().length < 3 ? t('tenders.form.titleRequired') : undefined,
+      services: services.length ? undefined : t('tenders.form.servicesRequired'),
+    };
+    setFieldErrors(found);
+    setSubmitError(null);
+    if (found.title || found.services) return toast.error(t('common.states.fixFields'));
     if (!countryCode) return;
     const d = Math.max(1, Math.min(365, parseInt(normalizeDigits(days), 10) || 7));
     setSaving(true);
@@ -151,7 +161,9 @@ export default function NewTenderScreen() {
       const saved = editId ? await tendersApi.update(editId, body) : await tendersApi.create({ ...body, sourceProjectId });
       router.replace({ pathname: '/tender/[id]', params: { id: saved.id } } as Href);
     } catch (err) {
-      toast.error(apiErrorMessage(err, t('tenders.form.saveFailed')));
+      const reason = apiErrorMessage(err, t('tenders.form.saveFailed'));
+      setSubmitError(reason);
+      toast.error(reason);
       setSaving(false);
     }
   };
@@ -162,11 +174,13 @@ export default function NewTenderScreen() {
     <Screen scroll footer={<Button label={t('tenders.form.save')} variant="electric" fullWidth loading={saving} disabled={fees?.enabled === false} onPress={() => void submit()} />}>
       <Stack.Screen options={{ title: editId ? t('tenders.screens.edit') : t('tenders.screens.new') }} />
       <Text variant="caption" tone="muted">{t('tenders.form.intro')}</Text>
-      <Input label={t('tenders.form.title')} value={title} onChangeText={setTitle} maxLength={200} />
+      {submitError ? <Text variant="caption" tone="danger" accessibilityRole="alert">{submitError}</Text> : null}
+      <Input label={t('tenders.form.title')} value={title} onChangeText={(v) => { setTitle(v); setFieldErrors((e) => (e.title ? { ...e, title: undefined } : e)); }} error={fieldErrors.title} maxLength={200} />
       <Input label={t('tenders.form.description')} value={description} onChangeText={setDescription} multiline maxLength={10000} hint={t('tenders.form.noPhones')} />
 
       <Text variant="label">{t('tenders.form.services')}</Text>
       <ServicePicker countryCode={countryCode} selected={services} onToggle={toggle} />
+      {fieldErrors.services ? <Text variant="caption" tone="danger" accessibilityRole="alert">{fieldErrors.services}</Text> : null}
       {services.includes('SUPPLY') ? <Text variant="caption" tone="muted">{t('tenders.form.supplyHint')}</Text> : null}
 
       <CountryPicker countries={enabledCountries} value={countryCode} onChange={setCountryCode} mode="name" label={t('tenders.form.country')} />
