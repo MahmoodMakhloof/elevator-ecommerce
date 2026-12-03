@@ -1,6 +1,7 @@
 "use client";
 
 /** USED-MARKET — my listings, saved listings, sellers I contacted, a seller's page. Same file in frontend-trader. */
+import { TrustCard } from "@/components/trust/TrustCard";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usedApi, usedError } from "@/lib/used/api";
@@ -199,6 +200,7 @@ export function UsedSeller({ userId, initial }: { userId: string; initial?: Sell
           {c.L("إبلاغ عن البائع", "Report this seller")}
         </button>
       </div>
+      <TrustCard target={{ by: "user", id: data.seller.userId }} />
       <h2 className="text-lg font-bold">{c.L("إعلانات البائع", "Listings")} ({data.listingsTotal})</h2>
       <div className="grid gap-3 md:grid-cols-2">{data.listings.map((l) => <ListingCard key={l.id} item={l} />)}</div>
       <h2 className="text-lg font-bold">{c.L("التقييمات", "Ratings")}</h2>

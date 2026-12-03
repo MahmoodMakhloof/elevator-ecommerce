@@ -24,4 +24,6 @@ export type UsageEventName =
   | "deal.prompt_shown"
   | "needs.opened"
   | "needs.answered"
-  | "needs.routed";
+  | "needs.routed"
+  | "store.used_alternative_clicked"
+  | "used.new_equivalent_clicked";

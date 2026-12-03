@@ -74,6 +74,8 @@ export const EVENT_CATALOGUE = {
   'tenders.viewed': { label: 'عرض مناقصة', sources: CLIENT, props: { tenderId: id } },
   'used.listing_viewed': { label: 'عرض إعلان مستعمل', sources: CLIENT, props: { listingId: id } },
   'used.listing_form_opened': { label: 'فتح نموذج إعلان مستعمل', sources: CLIENT, props: {} },
+  'store.used_alternative_clicked': { label: 'نقر على بديل مستعمل من صفحة منتج', sources: CLIENT, props: { itemId: id, listingId: id } },
+  'used.new_equivalent_clicked': { label: 'نقر على «متوفر جديد في المتجر» من إعلان مستعمل', sources: CLIENT, props: { listingId: id, itemId: id } },
   'deal.prompt_shown': { label: 'ظهور سؤال «اشتريت؟»', sources: CLIENT, props: { market } },
   // «محتاج إيه؟» (docs/WHAT_DO_YOU_NEED.md): the two questions and where they route.
   'needs.opened': { label: 'فتح «محتاج إيه؟»', sources: CLIENT, props: {} },

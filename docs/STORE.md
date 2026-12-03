@@ -223,3 +223,10 @@ listing at assignment (`lockedUnitCost`): raised since checkout → capped at th
 checkout price («السعر المتفق عليه وقت الطلب»); lowered since → paid the lower
 current price, and Montra keeps the difference. The paid unit is written back to
 `order_items.internalSupplierPrice` so the supplier view and reports show it.
+
+## «بدائل مستعملة» (store → used link)
+
+When a product is unavailable for the customer (`stockAvailability.isAvailable` false), its page (storefront
+`/items/[slug]`, customer app `shop/item/[id]`) shows «بدائل مستعملة»: up to 6 approved used listings from
+`GET /used/alternatives?itemId=&countryCode=` (docs/USED_MARKET.md «ربط المتجر بالمستعمل»). Read-only; the store
+code is untouched, and the response has no supplier or seller fields. Click event: `store.used_alternative_clicked`.

@@ -4,6 +4,7 @@ import type { Item } from "@/lib/types";
 import { fetchItem, fetchItemBySlug, fetchOrderGovernorateCount } from "@/lib/catalog/server";
 import { ItemDetailClient } from "@/components/product/ItemDetailClient";
 import { ProductJsonLd } from "@/components/product/ProductJsonLd";
+import { UsedAlternatives } from "@/components/used/StoreLink";
 import { AskTradersLink } from "@/components/market/AskTradersLink";
 import { SITE_URL, productCanonical } from "@/lib/seo/site";
 import { publicImageUrl } from "@/lib/media/trimmed";
@@ -107,6 +108,8 @@ export default async function ItemDetailsPage({
         governorateCount={governorateCount}
         montraRating={await fetchReviewSummary()}
       />
+      {/* Store <-> used link: «بدائل مستعملة», shown only while the product is unavailable. */}
+      {item.stockAvailability?.isAvailable === false ? <UsedAlternatives itemId={item.id} /> : null}
       {/* COMPLETE-MARKET store link: compare traders' prices in the open market. */}
       <AskTradersLink name={item.nameAr || item.name} brand={item.brand ?? null} />
     </>

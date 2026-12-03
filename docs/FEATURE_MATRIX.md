@@ -89,6 +89,7 @@ F cabin factory, P provider (verified technician / company), A admin.
 | Free BOM tool → edit → Excel → «حوّلها لمناقصة» | C, A | ✓ Projects tab | — | ✓ `/projects/tool` (✚ header «الخدمات», drawer, footer, home card) | — | ✓ `/bom-patterns` |
 | Used market (browse, post, mine, saved, contacts, seller, «مطلوب») | C, T, F, P, A | ✓ Account «المزيد» | ✓ More (every mode) | ✓ `/used` (✚ header menu / drawer «إعلاناتي»; provider nav ✓) | ✓ sidebar | ✓ `/used-market` |
 | Used deal confirmation «هل اشتريت هذا الإعلان؟» + seller «مباع» (confirmed buyers) | C, T, F, P, A | ✓ contacts / mine | ✓ contacts / mine | ✓ `/used/contacts`, `/used/mine` | ✓ same components | ✓ listing page, `/market-deals` |
+| Store ↔ used link: «بدائل مستعملة» on an unavailable product, «متوفر جديد في المتجر» on a listing | C, A | ✓ `shop/item/[id]`, `used/[id]` | — | ✓ `/items/[slug]`, `/used/[id]` | — | — (no screen needed) |
 | Used duplicate photos (block own, flag others) and report reason «بِيع بالفعل» | C, T, F, P, A | ✓ error + reason | ✓ | ✓ | ✓ | ✓ «صور مكررة» filter, listing badge |
 
 ## Entry points (reorg phase 3)
