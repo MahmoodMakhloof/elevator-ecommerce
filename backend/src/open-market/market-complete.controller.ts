@@ -25,7 +25,7 @@ import { MarketAlternativesService } from './market-alternatives.service';
 import { MarketPriceIntelService } from './market-price-intel.service';
 import { MarketInsightsService } from './market-insights.service';
 import { OpenMarketService } from './open-market.service';
-import { readMarketSettings, writeMarketSettings } from './market-settings';
+import { readMarketSettingsForAdmin, writeMarketSettings } from './market-settings';
 import { PrismaService } from '../prisma/prisma.service';
 
 const READ = { limit: 120, ttl: 60_000, name: 'market-read' };
@@ -135,7 +135,7 @@ export class MarketCompleteAdminController {
   @Get('settings')
   @ApiOperation({ summary: 'Open-market profit switch (phase OPEN | QUOTA | SUBSCRIPTION) and rescue hours' })
   settings() {
-    return readMarketSettings(this.prisma, true);
+    return readMarketSettingsForAdmin(this.prisma);
   }
 
   @Patch('settings')

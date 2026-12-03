@@ -103,7 +103,7 @@ export const services = {
   request: {
     service: 'ما الخدمة التي تحتاجها؟',
     title: 'اكتب المشكلة في سطر',
-    titlePlaceholder: 'مثال: المصعد متوقف بين الدورين',
+    titlePlaceholder: 'مثال: المصعد متوقف بين طابقين',
     description: 'تفاصيل إضافية (اختياري)',
     photos: 'صور (اختياري)',
     addPhoto: 'إضافة صورة',
@@ -112,7 +112,7 @@ export const services = {
     stop: 'إيقاف',
     removeVoice: 'حذف التسجيل',
     elevatorType: 'نوع المصعد',
-    floors: 'عدد الأدوار',
+    floors: 'عدد الطوابق',
     brand: 'الماركة (اختياري)',
     place: 'مكان العمل',
     country: 'الدولة',

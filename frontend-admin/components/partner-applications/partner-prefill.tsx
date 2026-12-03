@@ -39,6 +39,6 @@ export async function markPartnerApplicationApproved(applicationId: string | nul
   try {
     await apiClient.updatePartnerApplication(applicationId, { status: "APPROVED" });
   } catch {
-    toast("الحساب اتعمل، بس حالة طلب الانضمام ماتحدّثتش — حدّثها من صفحة طلبات الانضمام", { icon: "⚠️", duration: 8000 });
+    toast("تم إنشاء الحساب، لكن حالة طلب الانضمام لم تتحدّث — حدّثها من صفحة طلبات الانضمام", { icon: "⚠️", duration: 8000 });
   }
 }

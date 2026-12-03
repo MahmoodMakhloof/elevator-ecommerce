@@ -1,8 +1,8 @@
 "use client";
 
+import { settingsSaveErrorMessage } from "@/lib/settings/stale-write";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { isAxiosError } from "axios";
 import { toast } from "react-hot-toast";
 import { ExternalLink, Loader2, RotateCcw, Save, Search, TrendingUp } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -33,13 +33,14 @@ import {
  * switches marked. Structured values (commission bands, bank account, rate
  * cards, subscription prices) stay read-only here and link to their editor.
  */
-export function UnifiedSettings({ onSaved }: { onSaved?: (values: Record<string, string>) => void } = {}) {
+export function UnifiedSettings({ onSaved }: { onSaved?: (values: Record<string, string>, versions?: Record<string, string | null>) => void } = {}) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [domains, setDomains] = useState<RegistryDomain[]>([]);
   const [definitions, setDefinitions] = useState<RegistryDefinition[]>([]);
   const [values, setValues] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState<Record<string, string>>({});
+  const [versions, setVersions] = useState<Record<string, string | null>>({});
   const [query, setQuery] = useState("");
   const [domainFilter, setDomainFilter] = useState<string>("all");
   const [profitOnly, setProfitOnly] = useState(false);
@@ -54,6 +55,7 @@ export function UnifiedSettings({ onSaved }: { onSaved?: (values: Record<string,
       setDefinitions(data.definitions as RegistryDefinition[]);
       setValues(data.values);
       setSaved(data.values);
+      setVersions(data.versions ?? {});
     } catch (error) {
       setLoadError(error);
     } finally {
@@ -111,17 +113,17 @@ export function UnifiedSettings({ onSaved }: { onSaved?: (values: Record<string,
     try {
       const patch: Record<string, string> = {};
       for (const key of dirty) patch[key] = values[key] ?? "";
-      const result = await apiClient.updateUnifiedSettings(patch);
+      const expected: Record<string, string | null> = {};
+      for (const key of dirty) if (key in versions) expected[key] = versions[key];
+      const result = await apiClient.updateUnifiedSettings(patch, expected);
+      if (result?.versions) setVersions((prev) => ({ ...prev, ...result.versions }));
       const next = (result?.values as Record<string, string> | undefined) ?? { ...saved, ...patch };
       setValues(next);
       setSaved(next);
-      onSaved?.(next);
+      onSaved?.(next, result?.versions);
       toast.success("تم حفظ الإعدادات");
     } catch (error) {
-      const message = isAxiosError(error)
-        ? (error.response?.data as { message?: string | string[] })?.message
-        : null;
-      toast.error((Array.isArray(message) ? message.join(" — ") : message) || "تعذّر حفظ الإعدادات");
+      toast.error(settingsSaveErrorMessage(error, "تعذّر حفظ الإعدادات"));
     } finally {
       setSaving(false);
     }

@@ -44,7 +44,7 @@ export const resolveNotification: NotificationResolver = (data) => {
       return '/settings/verification' as Href;
 
     // Services (PROVIDERS): «اطلب فني» jobs and the technicians directory.
-    // provider-job / provider-subscription belong to the business app («خدمات»): inbox here.
+    // «حسابي كمقدّم خدمة» (the provider side lives here since phase 3): provider-job / -subscription / -contract.
     case 'service-job':
       return detail('/technicians/jobs/[id]', pick(data, 'id', 'jobId'), '/technicians/jobs');
     case 'rate-provider': {
@@ -52,9 +52,18 @@ export const resolveNotification: NotificationResolver = (data) => {
       const jobId = str(data.jobId);
       return (jobId ? { pathname: '/technicians/jobs/[id]', params: { id: jobId, rate: data.id ?? '' } } : '/technicians/jobs') as Href;
     }
+    case 'provider-job':
+      return detail('/provider/job/[id]', pick(data, 'id', 'jobId'), '/provider');
+    case 'provider-subscription':
+      return '/provider/subscription' as Href;
+    case 'provider-contract':
+      return detail('/provider/contract/[id]', pick(data, 'id'), '/provider/contracts');
+    case 'tender-bid':
+      // A verified company invited to / bidding on a tender.
+      return detail('/provider/tenders/[id]', pick(data, 'id', 'tenderId'), '/provider/tenders');
     case 'provider-profile':
       return detail('/technicians/[id]', pick(data, 'id'), '/technicians');
-    // Maintenance contracts (COMPLETE-SERVICES): «عقودي». provider-contract belongs to the business app.
+    // Maintenance contracts (COMPLETE-SERVICES): «عقودي».
     case 'service-contract':
       return detail('/technicians/contracts/[id]', pick(data, 'id'), '/technicians/contracts');
 
@@ -66,7 +75,7 @@ export const resolveNotification: NotificationResolver = (data) => {
     case 'used-contacts':
       return '/used/contacts' as Href;
 
-    // Tenders (TENDERS): the owner's tender. Bidder pushes (tender-bid) belong to the business app: inbox here.
+    // Tenders (TENDERS): the owner's tender. Bidder pushes (tender-bid) open the provider area, see above.
     case 'tender':
       return detail('/tender/[id]', pick(data, 'id', 'tenderId'), '/tender');
 

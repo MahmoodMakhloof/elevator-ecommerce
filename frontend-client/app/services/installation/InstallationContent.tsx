@@ -30,20 +30,20 @@ const INCLUDES_EN = [
 
 const FAQ = [
   {
-    q: "هل رسوم المعاينة بتتخصم؟",
-    a: "أيوه، من قيمة التنفيذ — رسوم المعاينة بتتخصم بالكامل من عرض السعر لو قررت تكمل معانا.",
+    q: "هل تُخصم رسوم المعاينة؟",
+    a: "نعم، من قيمة التنفيذ — رسوم المعاينة تُخصم بالكامل من عرض السعر إذا قررت المتابعة معنا.",
   },
   {
-    q: "المعاينة بتاخد قد إيه؟",
-    a: "مدة المعاينة بتختلف حسب حجم المبنى وحالة البئر، والمهندس هيبلغك بالميعاد والمدة المتوقعة لما نأكد الحجز.",
+    q: "المعاينة تأخذ قد ماذا؟",
+    a: "مدة المعاينة تختلف حسب حجم المبنى وحالة البئر، وسيبلغك المهندس بالموعد والمدة المتوقعة عند تأكيد الحجز.",
   },
   {
-    q: "بتغطوا أنهي محافظات؟",
-    a: "المحافظات المتاحة بتظهر لك في خطوة الحجز، ولو محافظتك مش موجودة تقدر تكلمنا مباشرة.",
+    q: "ما المحافظات التي تغطّونها؟",
+    a: "المحافظات المتاحة تظهر لك في خطوة الحجز، وإن لم تكن محافظتك موجودة يمكنك التواصل معنا مباشرة.",
   },
   {
-    q: "إزاي بدفع؟",
-    a: "تحويل بنكي أو إنستاباي، وترفع صورة الإيصال على الموقع عشان نأكّد الدفع ونحدد ميعاد المعاينة.",
+    q: "كيف بدفع؟",
+    a: "تحويل بنكي أو إنستاباي، وترفع صورة الإيصال على الموقع لنؤكّد الدفع ونحدد موعد المعاينة.",
   },
 ];
 
@@ -83,7 +83,7 @@ export function InstallationContent({
             </h1>
             <p className="mx-auto max-w-2xl text-lg leading-relaxed text-ink-foreground/75">
               {L(
-                "معاينة دقيقة قبل أي التزام — عشان عرض السعر يبقى مبني على واقع مبناك مش تخمين.",
+                "معاينة دقيقة قبل أي التزام — ليكون عرض السعر مبنيًا على واقع مبناك لا على التخمين.",
                 "A precise survey before any commitment — so the quote is built on your building, not a guess."
               )}
             </p>
@@ -115,7 +115,7 @@ export function InstallationContent({
         <section className="mx-auto grid grid-cols-1 max-w-6xl gap-4 lg:grid-cols-5">
           <Card className="lg:col-span-3">
             <CardContent className="p-4 md:p-6">
-              <h2 className="text-lg font-bold text-foreground">{L("المعاينة بتشمل", "The survey covers")}</h2>
+              <h2 className="text-lg font-bold text-foreground">{L("المعاينة تشمل", "The survey covers")}</h2>
               <ul className="mt-4 space-y-3">
                 {includes.map((item) => (
                   <li key={item} className="flex items-start gap-2.5 text-sm text-muted-foreground">
@@ -136,7 +136,7 @@ export function InstallationContent({
                   : L("السعر حسب المحافظة", "Price depends on the governorate")}
               </p>
               <p className="mt-2 text-sm text-muted-foreground">
-                {L("مخصومة بالكامل من عرض السعر لو قررت تكمل معانا.", "Fully deducted from the quote if you go ahead with us.")}
+                {L("مخصومة بالكامل من عرض السعر إذا قررت المتابعة معنا.", "Fully deducted from the quote if you go ahead with us.")}
               </p>
               <Button asChild variant="electric" className="mt-5">
                 <Link href="/services/book?type=NEW_INSTALLATION">
@@ -148,7 +148,7 @@ export function InstallationContent({
                 href="/elevator-price-calculator"
                 className="mt-3 text-center text-sm font-medium text-primary hover:underline"
               >
-                {L("عايز تعرف السعر التقريبي الأول؟ جرّب حاسبة سعر الأسانسير", "Want a ballpark first? Try the elevator price calculator")}
+                {L("هل تريد أن تعرف السعر التقريبي الأول؟ جرّب حاسبة سعر الأسانسير", "Want a ballpark first? Try the elevator price calculator")}
               </Link>
             </CardContent>
           </Card>
@@ -161,7 +161,7 @@ export function InstallationContent({
           </h2>
           <p className="mt-2 text-sm text-muted-foreground">
             {L(
-              "اختار حالة المبنى وشوف مدى سعر التوريد والتركيب محسوب من أسعارنا الحالية.",
+              "اختر حالة المبنى وشاهد مدى سعر التوريد والتركيب محسوبًا من أسعارنا الحالية.",
               "Pick your building and see the supply-and-install price range from our current rates.",
             )}
           </p>

@@ -4,6 +4,7 @@
  * arguments so the ban-avoidance rules are unit-testable to the millisecond.
  */
 import { MAX_MESSAGE_CHARS } from './format';
+import { defaultQuietWindow, hourInQuietWindow, type QuietWindow } from '../common/quiet-hours';
 
 export const TIME_ZONE = 'Africa/Cairo';
 export const MIN_GAP_MS = 4_000;
@@ -12,8 +13,6 @@ export const TYPING_MS_PER_CHAR = 40;
 export const TYPING_MIN_MS = 1_500;
 export const TYPING_MAX_MS = 8_000;
 export const TYPING_JITTER_MS = 1_500;
-export const QUIET_START_HOUR = 23;
-export const QUIET_END_HOUR = 8;
 export const QUIET_END_JITTER_MS = 20 * 60_000;
 export const PROACTIVE_TTL_MS = 24 * 3_600_000;
 export const COALESCE_WINDOW_MS = 3 * 60_000;
@@ -90,16 +89,20 @@ function addDays(w: WallClock, days: number): { year: number; month: number; day
   return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() };
 }
 
-export function isQuietHours(now: Date): boolean {
-  const h = cairoWall(now).hour;
-  return h >= QUIET_START_HOUR || h < QUIET_END_HOUR;
+/** Quiet per the configured window (notifications.quiet*Hour), on the Cairo clock. */
+export function isQuietHours(now: Date, window: QuietWindow): boolean {
+  return hourInQuietWindow(cairoWall(now).hour, window);
 }
 
-/** The next 08:00 Cairo (today if before 08:00, else tomorrow) plus 0–20 min. */
-export function nextQuietEnd(now: Date, rand: number): Date {
+/**
+ * The next time the quiet window ends (window.end hour, Cairo) plus 0-20 min:
+ * today if it is still before that hour, else tomorrow. `forceTomorrow` is for
+ * the daily-cap deferral, which always waits for the next day.
+ */
+export function nextQuietEnd(now: Date, rand: number, window: QuietWindow, forceTomorrow = false): Date {
   const w = cairoWall(now);
-  const day = w.hour < QUIET_END_HOUR ? addDays(w, 0) : addDays(w, 1);
-  const base = cairoToUtc(day.year, day.month, day.day, QUIET_END_HOUR);
+  const day = !forceTomorrow && w.hour < window.end ? addDays(w, 0) : addDays(w, 1);
+  const base = cairoToUtc(day.year, day.month, day.day, window.end);
   return new Date(base.getTime() + Math.round(unit(rand) * QUIET_END_JITTER_MS));
 }
 
@@ -126,6 +129,8 @@ export interface SendContext {
   proactiveToday: number;
   dailyProactiveCap: number;
   notificationsEnabled: boolean;
+  /** Configured quiet hours (common/quiet-hours.ts). */
+  quietWindow: QuietWindow;
   rand: number;
 }
 
@@ -148,12 +153,15 @@ export function decideSend(msg: OutboxCandidate, ctx: SendContext): SendDecision
 
   if (msg.proactive) {
     if (!ctx.notificationsEnabled) return { action: 'wait', reason: 'notifications paused' };
-    if (isQuietHours(now)) {
-      return { action: 'defer', until: nextQuietEnd(now, ctx.rand), reason: 'quiet hours' };
+    if (isQuietHours(now, ctx.quietWindow)) {
+      return { action: 'defer', until: nextQuietEnd(now, ctx.rand, ctx.quietWindow), reason: 'quiet hours' };
     }
     if (ctx.proactiveToday >= ctx.dailyProactiveCap) {
-      // Tomorrow's 08:00 — nextQuietEnd from any daytime moment is tomorrow.
-      return { action: 'defer', until: nextQuietEnd(now, ctx.rand), reason: 'daily proactive cap' };
+      // Tomorrow morning, when the quiet window ends. With quiet hours off
+      // (start === end) there is no "morning", so use the registry default
+      // rather than releasing the backlog at midnight.
+      const morning = ctx.quietWindow.start === ctx.quietWindow.end ? defaultQuietWindow() : ctx.quietWindow;
+      return { action: 'defer', until: nextQuietEnd(now, ctx.rand, morning, true), reason: 'daily proactive cap' };
     }
   }
   return { action: 'send' };

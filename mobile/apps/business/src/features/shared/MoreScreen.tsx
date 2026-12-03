@@ -62,8 +62,6 @@ const MODE_SHORTCUTS: Record<BusinessMode, Shortcut[]> = {
     { href: '/factory/catalog/pricing', icon: 'resize-outline', label: 'factory.screens.pricing' },
     { href: '/used', icon: 'pricetags-outline', label: 'used.hub.title' },
   ],
-  // «خدمات» mode has its own More tab (app/(provider)/more.tsx).
-  provider: [],
   unsupported: [],
 };
 
@@ -129,6 +127,8 @@ export default function MoreScreen() {
       ) : null}
 
       <Card padded={false}>
+        <ListItem leading="shield-checkmark-outline" title={t('common.trust.title')} chevron onPress={() => router.push('/account/trust')} />
+        <Divider inset={48} />
         <ListItem
           leading="notifications-outline"
           title={t('shared.more.notifications')}

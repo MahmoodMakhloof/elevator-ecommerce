@@ -10,6 +10,7 @@ import {
   Calculator,
   ChevronRight,
   ClipboardList,
+  Compass,
   FileText,
   Gift,
   Heart,
@@ -125,6 +126,7 @@ export function MobileDrawer({
   }, [open, onClose, returnFocusRef]);
 
   const services: NavLink[] = [
+    { href: "/need", label: t.needs.nav, icon: Compass },
     { href: "/market", label: L("اطلب قطعة واستلم عروض", "Request a part, get offers"), icon: Zap },
     { href: "/items", label: L("قطع غيار", "Spare parts"), icon: Package },
     { href: "/used", label: L("سوق المستعمل", "Used market"), icon: Package },
@@ -299,7 +301,7 @@ export function MobileDrawer({
               {salesPhone ? (
                 <a
                   href={`tel:${salesPhone.replace(/[^\d+]/g, "")}`}
-                  aria-label={L("كلّم المبيعات", "Call sales")}
+                  aria-label={L("تواصل مع المبيعات", "Call sales")}
                   className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg bg-success-soft px-3 text-success transition-colors hover:bg-success-soft/70"
                 >
                   <Phone className="size-4 shrink-0" />

@@ -620,11 +620,11 @@ export default function OrderDetailsPage() {
         <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-900">
           <p className="font-semibold">
             {awaitingAssignment.length === 1
-              ? "فيه طلب فرعي بانتظار إسناد"
-              : `فيه ${awaitingAssignment.length} طلبات فرعية بانتظار إسناد`}
+              ? "يوجد طلب فرعي بانتظار إسناد"
+              : `يوجد ${awaitingAssignment.length} طلبات فرعية بانتظار إسناد`}
           </p>
           <p className="text-sm mt-1">
-            مفيش تاجر عنده الأصناف دي بالكمية المطلوبة وقت التأكيد. النظام بيحاول يسندها تلقائيًا كل نص ساعة، أو اسندها بنفسك من زر «إسناد لتاجر» تحت.
+            لا يوجد تاجر لديه هذه الأصناف بالكمية المطلوبة وقت التأكيد. يحاول النظام إسنادها تلقائيًا كل نصف ساعة، أو أسندها بنفسك من زر «إسناد لتاجر» أدناه.
           </p>
         </div>
       )}

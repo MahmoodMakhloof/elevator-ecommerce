@@ -41,7 +41,7 @@ export default function UsedContactsScreen() {
                 {item.listing ? <Text tone="primary">{price(item.listing)}</Text> : null}
                 <SellerLine seller={item.seller} />
                 <Text variant="caption" tone="muted">{formatDate(item.createdAt, locale)}</Text>
-                {/* «اشتريت الإعلان ده؟» (deal confirmation) */}
+                {/* «هل اشتريت هذا الإعلان؟» (deal confirmation) */}
                 <UsedDealCard row={item} onDone={() => void list.refresh()} />
                 {item.review ? (
                   <Stars rating={item.review.rating} />

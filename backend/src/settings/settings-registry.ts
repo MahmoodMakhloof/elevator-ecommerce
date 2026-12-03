@@ -1921,6 +1921,34 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
     defaultValue: "1",
   },
 
+  // ============================================================ communication
+  {
+    key: "notifications.quietStartHour",
+    store: "system",
+    type: "number",
+    domain: "communication",
+    label: "بداية ساعات الهدوء (الساعة 0–23)",
+    description: "من هذه الساعة بتوقيت بلد المستلم لا تُرسل رسائل واتساب أو تنبيهات مجدولة إلى الصباح. تنطبق على السوق والخدمات والمناقصات والكبائن وواتساب. تساوي بداية ونهاية الهدوء = لا ساعات هدوء.",
+    labelEn: "Quiet hours start (hour 0–23)",
+    descriptionEn: "From this hour in the recipient's country time zone, scheduled WhatsApp messages and prompts wait until morning. Applies to the market, services, tenders, cabins and WhatsApp. Equal start and end = no quiet hours.",
+    defaultValue: "22",
+    min: 0,
+    max: 23,
+  },
+  {
+    key: "notifications.quietEndHour",
+    store: "system",
+    type: "number",
+    domain: "communication",
+    label: "نهاية ساعات الهدوء (الساعة 0–23)",
+    description: "عند هذه الساعة بتوقيت بلد المستلم تُستأنف الرسائل المؤجلة. إذا كانت أصغر من البداية فالنافذة تمتد عبر منتصف الليل (22 إلى 8 مثلًا).",
+    labelEn: "Quiet hours end (hour 0–23)",
+    descriptionEn: "At this hour in the recipient's country time zone, deferred messages resume. When smaller than the start, the window wraps midnight (e.g. 22 to 8).",
+    defaultValue: "8",
+    min: 0,
+    max: 23,
+  },
+
   // ================================================================ identity
   {
     key: "customer_failed_warning_threshold",

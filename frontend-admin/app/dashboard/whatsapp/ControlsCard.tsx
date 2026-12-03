@@ -19,7 +19,7 @@ const NUMERIC_FIELDS: Array<{ key: NumericKey; label: string; hint: string; min:
   {
     key: "dailyProactiveCap",
     label: "أقصى عدد إشعارات في اليوم",
-    hint: "إجمالي الإشعارات اللي بتتبعت للموردين في اليوم (من 10 لـ 1000).",
+    hint: "إجمالي الإشعارات التي تُرسل إلى الموردين في اليوم (من 10 إلى 1000).",
     min: 10,
     max: 1000,
   },
@@ -33,7 +33,7 @@ const NUMERIC_FIELDS: Array<{ key: NumericKey; label: string; hint: string; min:
   {
     key: "handoffHours",
     label: "مدة استلام الموظف (بالساعات)",
-    hint: "بعد ما موظف يرد، البوت يفضل ساكت المدة دي وبعدها يرجع يرد تلقائيًا (من 1 لـ 72).",
+    hint: "بعد أن يرد موظف، يصمت البوت خلال هذه المدة ثم يعود إلى الرد تلقائيًا (من 1 إلى 72).",
     min: 1,
     max: 72,
   },
@@ -50,7 +50,7 @@ const toDraft = (config: WhatsAppConfig): Draft => ({
 function fieldError(value: string, min: number, max: number): string | null {
   if (!/^\d+$/.test(value.trim())) return "اكتب رقم صحيح";
   const n = Number(value);
-  if (n < min || n > max) return `لازم يكون بين ${min} و ${max}`;
+  if (n < min || n > max) return `يجب أن تكون القيمة بين ${min} و ${max}`;
   return null;
 }
 
@@ -110,8 +110,8 @@ export function ControlsCard({ status, onConfig }: Props) {
   };
 
   const statTiles = [
-    { label: "اتبعت النهارده", value: stats.sentToday, icon: Send },
-    { label: "إشعارات النهارده", value: stats.proactiveToday, icon: BellRing, suffix: ` / ${formatNumber(config.dailyProactiveCap)}` },
+    { label: "أُرسلت اليوم", value: stats.sentToday, icon: Send },
+    { label: "إشعارات اليوم", value: stats.proactiveToday, icon: BellRing, suffix: ` / ${formatNumber(config.dailyProactiveCap)}` },
     { label: "في الانتظار", value: stats.queued, icon: Clock },
     { label: "فشل آخر 24 ساعة", value: stats.failed24h, icon: AlertTriangle, danger: stats.failed24h > 0 },
   ];
@@ -146,7 +146,7 @@ export function ControlsCard({ status, onConfig }: Props) {
             التحكم والحدود
           </CardTitle>
           <CardDescription>
-            مفاتيح الإيقاف بتشتغل فورًا. الحدود بتحمي الرقم من الحظر، فمتزودهاش إلا لو محتاج فعلًا.
+            مفاتيح الإيقاف تعمل فورًا. الحدود تحمي الرقم من الحظر، فلا ترفعها إلا عند الحاجة الفعلية.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
@@ -156,12 +156,12 @@ export function ControlsCard({ status, onConfig }: Props) {
                 {
                   key: "botEnabled" as const,
                   label: "البوت بيرد على العملاء",
-                  hint: "لو اتقفل، الرسائل الجديدة بتستنى رد موظف من هنا.",
+                  hint: "إذا أُغلق، تنتظر الرسائل الجديدة رد موظف من هنا.",
                 },
                 {
                   key: "notificationsEnabled" as const,
                   label: "إشعارات الموردين",
-                  hint: "لو اتقفلت، مفيش أي إشعار هيتبعت للموردين على واتساب.",
+                  hint: "إذا أُغلقت، لن يُرسل أي إشعار إلى الموردين على واتساب.",
                 },
               ]
             ).map(({ key, label, hint }) => (

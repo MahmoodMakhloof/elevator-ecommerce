@@ -16,6 +16,7 @@ import {
   Text,
   flag,
   isCustomer,
+  isServiceProvider,
   localizedName,
   nativeName,
   unreadBadgeLabel,
@@ -141,6 +142,18 @@ export default function TabsAccountScreen() {
     // PROVIDERS: «اطلب فني» jobs
     { key: 'service-jobs', icon: 'construct-outline', title: t('services.hub.mine'), onPress: () => router.push('/technicians/jobs') },
     { key: 'service-contracts', icon: 'document-text-outline', title: t('contracts.action.myContracts'), onPress: () => router.push('/technicians/contracts') },
+    // PROVIDERS: «حسابي كمقدّم خدمة» (moved here from the business app). Unverified users land on the apply/status flow.
+    ...(isCustomer(user)
+      ? [
+          {
+            key: 'provider-account',
+            icon: 'briefcase-outline' as IconName,
+            title: t('account.menu.providerAccount'),
+            subtitle: isServiceProvider(user) ? t('account.menu.providerHintVerified') : t('account.menu.providerHintApply'),
+            onPress: () => router.push('/provider'),
+          },
+        ]
+      : []),
     // TENDERS: my tenders (also in the Projects tab)
     { key: 'tenders', icon: 'hammer-outline', title: t('tenders.hub.mine'), onPress: () => router.push('/tender') },
     {

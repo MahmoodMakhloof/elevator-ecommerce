@@ -128,7 +128,7 @@ export default function MaintenancePage() {
           title={ar ? "لا توجد عقود صيانة بعد" : "No maintenance contracts yet"}
           description={
             ar
-              ? "عقد الصيانة الشهري بيبدأ بمعاينة، وبعد موافقتك على العرض وتأكيد المقدم بيظهر هنا بزياراته وفواتيره."
+              ? "عقد الصيانة الشهري يبدأ بمعاينة، وبعد موافقتك على العرض وتأكيد المقدم يظهر هنا بزياراته وفواتيره."
               : "A monthly maintenance contract starts with an inspection. Once you accept the quote and the deposit is confirmed, it shows up here."
           }
           action={
@@ -226,7 +226,7 @@ function SubscriptionCard({
           <div className="flex items-start gap-3 rounded-md border border-border bg-surface p-4">
             <CalendarClock className="mt-0.5 size-5 shrink-0 text-electric" />
             <div>
-              <p className="text-sm font-semibold">{ar ? "الزيارة الجاية" : "Next visit"}</p>
+              <p className="text-sm font-semibold">{ar ? "الزيارة القادمة" : "Next visit"}</p>
               <p className="text-sm text-muted-foreground">
                 {formatDate(nextVisit.scheduledFor, locale)}
                 {nextVisit.technicianName && ` · ${nextVisit.technicianName}`}
@@ -242,7 +242,7 @@ function SubscriptionCard({
         <Section title={ar ? "تقارير الزيارات" : "Visit reports"} count={reports.length}>
           {reports.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              {ar ? "لسه مفيش زيارات اتمت." : "No completed visits yet."}
+              {ar ? "لا توجد زيارات مكتملة حتى الآن." : "No completed visits yet."}
             </p>
           ) : (
             <div className="space-y-3">
@@ -300,10 +300,10 @@ function SubscriptionCard({
             <p className="text-sm text-muted-foreground">
               {sub.autoRenew
                 ? ar
-                  ? "استلمنا طلب التجديد، وفريقنا هيتواصل معاك لترتيب العقد الجديد."
+                  ? "استلمنا طلب التجديد، وفريقنا سيتواصل معك لترتيب العقد الجديد."
                   : "We got your renewal request; our team will contact you."
                 : ar
-                  ? "عقدك قرب ينتهي. جدّده عشان الأسانسير يفضل تحت الصيانة من غير انقطاع."
+                  ? "عقدك على وشك الانتهاء. جدّده ليبقى المصعد تحت الصيانة دون انقطاع."
                   : "Your contract is ending soon. Renew it to keep your elevator maintained."}
             </p>
             {sub.autoRenew ? (

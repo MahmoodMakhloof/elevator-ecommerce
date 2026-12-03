@@ -28,7 +28,7 @@ export function ValuePillars({ className }: ValuePillarsProps) {
     },
     {
       icon: Layers,
-      label: locale === "ar" ? "كل حاجة في مكان واحد" : "Everything in one place",
+      label: locale === "ar" ? "كل شيء في مكان واحد" : "Everything in one place",
     },
     {
       icon: ShieldCheck,

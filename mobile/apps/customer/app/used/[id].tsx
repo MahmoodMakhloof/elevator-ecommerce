@@ -27,6 +27,7 @@ import {
   usedApi,
 } from '@montra/core';
 import { ContactSheet, OwnerQuickActions, RateSheet, ReportSheet, SafetyNotice, SellerLine, UsedFiles, UsedStatusBadge, useCategoryName, usePriceLabel, type ReportTarget } from '../../src/features/used/kit';
+import { NewEquivalentCard } from '../../src/features/used/StoreLink';
 import { useUsedGate } from '../../src/features/used/gate';
 
 export default function UsedListingScreen() {
@@ -190,6 +191,7 @@ export default function UsedListingScreen() {
           </View>
         </Card>
       ) : null}
+      {l.status === 'ACTIVE' || l.status === 'RESERVED' ? <NewEquivalentCard listingId={l.id} /> : null}
       <Text variant="caption" tone="muted">{t('used.listing.disclaimer')}</Text>
 
       <ContactSheet contact={contact} onClose={() => setContact(null)} />

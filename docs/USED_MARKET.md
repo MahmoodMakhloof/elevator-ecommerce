@@ -78,3 +78,13 @@ both apps; `src/features/used/gate.ts` differs.
 | «بِيع بالفعل» | Report reason `ALREADY_SOLD` (listings only); the seller gets «هل بِيع إعلانك؟» asking to mark it «مباع». |
 | Open-market link | Open-market requests with «أقبل قطعًا مستعملة» open a «مطلوب» ad on the customer's behalf (matching sellers are told) and show matching listings on the request page; the no-response rescue shows them too (docs/OPEN_MARKET.md). |
 
+
+## ربط المتجر بالمستعمل (store link, MASTER_PLAN phase 3 item 6)
+
+Two separate modules joined by two public read endpoints in `used-market/` (`used-store-link.service.ts`) and one pure matcher (`store-used-match.ts`, reusing the open market's Arabic tokens). Nothing is written across modules.
+
+- **Matching rule** (listings carry no catalog id): brand check first — both brands known and different → no match; otherwise the share of the product's name tokens (name + nameAr, state words like «مستعمل/فائض/جديد» ignored) found in the listing's title/brand/model, +0.1 when brands are equal. Store → used needs ≥ 0.5, used → store ≥ 0.6; ties: newest listing / lowest price / id.
+- `GET /used/alternatives?itemId=&countryCode=`: only when the product is unavailable for the caller (else `{unavailable:false, items:[]}`). Listings pass the public visibility filter (ACTIVE/RESERVED = approved; `PENDING_REVIEW` safety listings never appear), not hidden/removed/fraud, seller not muted. Card fields only (no seller).
+- `GET /used/listings/:id/new-equivalent`: the best **in-stock, priced** store product for a visible listing with the customer's storefront price (via `ClientItemsService`, no supplier data) or `{item:null}`; null when the country has no store.
+- Events: `store.used_alternative_clicked {itemId, listingId}`, `used.new_equivalent_clicked {listingId, itemId}` (docs/ANALYTICS.md).
+- Surfaces: storefront `/items/[slug]` + `/used/[id]` (`components/used/StoreLink.tsx`), customer app `shop/item/[id]` + `used/[id]` (`src/features/used/StoreLink.tsx`). Admin: nothing needed (a natural later spot is a «بدائل ظهرت» KPI from the click events).

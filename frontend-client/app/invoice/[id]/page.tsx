@@ -293,7 +293,7 @@ export default function PublicInvoicePage() {
         <div className="mt-5 flex flex-col items-center justify-between gap-3 text-sm text-muted-foreground sm:flex-row print:hidden">
           <p>
             {isAr
-              ? "عندك استفسار عن الفاتورة؟ فريق الدعم هيساعدك."
+              ? "عندك استفسار عن الفاتورة؟ فريق الدعم سيساعدك."
               : "Questions about this invoice? Our support team can help."}
           </p>
           <Button variant="ghost" size="sm" asChild>

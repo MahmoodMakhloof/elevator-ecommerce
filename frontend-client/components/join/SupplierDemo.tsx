@@ -139,7 +139,7 @@ export function SupplierDemo() {
               <h3 className="font-semibold">{L("شيت الأسعار", "Price sheet")}</h3>
               <p className="text-sm text-muted-foreground">
                 {L(
-                  "عدّل السعر أو المخزون في أي صف (تقدر تكتب بالأرقام العربي) وبعدين اضغط «ارفع الشيت».",
+                  "عدّل السعر أو المخزون في أي صف (يمكنك الكتابة بالأرقام العربية) ثم اضغط «ارفع الشيت».",
                   "Edit any price or stock cell (Arabic digits work too), then press “Upload sheet”."
                 )}
               </p>
@@ -207,7 +207,7 @@ export function SupplierDemo() {
             <DemoStatus tone="warning">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
               {L(
-                "في خانات مش أرقام صحيحة (السعر لازم أكبر من صفر والمخزون رقم صحيح) — صلّحها وارفع تاني.",
+                "توجد خانات ليست أرقامًا صحيحة (يجب أن يكون السعر أكبر من صفر والمخزون رقمًا صحيحًا) — صحّحها وارفع الملف مرة أخرى.",
                 "Some cells aren't valid numbers (price must be above zero, stock a whole number) — fix them and upload again."
               )}
             </DemoStatus>
@@ -222,7 +222,7 @@ export function SupplierDemo() {
               {saved && (
                 <DemoStatus>
                   <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden />
-                  {L("الأسعار اتحدّثت", "Prices updated")}
+                  {L("تم تحديث الأسعار", "Prices updated")}
                 </DemoStatus>
               )}
             </div>
@@ -234,10 +234,10 @@ export function SupplierDemo() {
               className="space-y-3 rounded-lg border border-primary/30 bg-accent/30 p-3 sm:p-4"
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h4 className="font-semibold">{L("راجع قبل ما تعتمد", "Review before applying")}</h4>
+                <h4 className="font-semibold">{L("راجع قبل أن تعتمد", "Review before applying")}</h4>
                 <p className="text-xs text-muted-foreground">
                   {L(
-                    `${num(review.filter((r) => r.changed).length)} صف فيه تغيير`,
+                    `${num(review.filter((r) => r.changed).length)} صف به تغيير`,
                     `${num(review.filter((r) => r.changed).length)} row(s) changed`
                   )}
                 </p>
@@ -289,7 +289,7 @@ export function SupplierDemo() {
                             <span>
                               <span className="font-semibold text-foreground">{money(r.newPrice)}</span>{" "}
                               <span className="text-muted-foreground">
-                                ({L("دلوقتي", "now")}: {money(r.oldPrice)})
+                                ({L("الآن", "now")}: {money(r.oldPrice)})
                               </span>
                             </span>
                           )}
@@ -299,7 +299,7 @@ export function SupplierDemo() {
                                 {L("مخزون", "Stock")} {num(r.newStock)}
                               </span>{" "}
                               <span className="text-muted-foreground">
-                                ({L("دلوقتي", "now")}: {num(r.oldStock)})
+                                ({L("الآن", "now")}: {num(r.oldStock)})
                               </span>
                             </span>
                           )}
@@ -312,7 +312,7 @@ export function SupplierDemo() {
               {review.every((r) => !r.changed) && (
                 <p className="text-sm text-muted-foreground">
                   {L(
-                    "مفيش أي تغيير في الشيت — جرّب تعدّل سعر (مثلاً ارفع سعر الموتور ٥٠٪ وشوف التنبيه).",
+                    "لا يوجد أي تغيير في الشيت — جرّب تعديل سعر (مثلًا ارفع سعر الموتور ٥٠٪ وشاهد التنبيه).",
                     "Nothing changed — try editing a price (e.g. raise the motor by 50% to see the warning)."
                   )}
                 </p>
@@ -366,7 +366,7 @@ export function SupplierDemo() {
                 </h3>
                 <Badge variant={stage === "DELIVERED" ? "success" : "info"}>
                   {stage === "DELIVERED"
-                    ? L("اتسلّم", "Delivered")
+                    ? L("سُلِّم", "Delivered")
                     : stage === "SHIPPED"
                       ? L("في الطريق", "On the way")
                       : L("محتاج تجهيز", "To prepare")}
@@ -393,7 +393,7 @@ export function SupplierDemo() {
               </div>
               <p className="text-xs text-muted-foreground">
                 {L(
-                  "بيانات العميل مش بتظهر لك — مونترا هي اللي بتتعامل معاه وبتستلم منك الشحنة.",
+                  "بيانات العميل لا تظهر لك — مونترا هي التي تتعامل معه وتستلم منك الشحنة.",
                   "You never see the customer's details — Montra deals with them and collects the shipment from you."
                 )}
               </p>
@@ -401,10 +401,10 @@ export function SupplierDemo() {
               <StatusTimeline
                 current={stage === "DELIVERED" ? 4 : stageIndex}
                 items={[
-                  L("اتسند ليك", "Assigned"),
-                  L("بيتجهّز", "Preparing"),
-                  shipSize ? `${L("اتشحن", "Shipped")} · ${sizeLabel[shipSize]}` : L("اتشحن", "Shipped"),
-                  L("اتسلّم للعميل", "Delivered"),
+                  L("أُسند لك", "Assigned"),
+                  L("يُجهَّز", "Preparing"),
+                  shipSize ? `${L("شُحن", "Shipped")} · ${sizeLabel[shipSize]}` : L("شُحن", "Shipped"),
+                  L("سُلِّم للعميل", "Delivered"),
                 ]}
               />
 
@@ -444,17 +444,17 @@ export function SupplierDemo() {
               {stage === "SHIPPED" && (
                 <Button type="button" variant="success" onClick={() => setStage("DELIVERED")}>
                   <CheckCircle2 aria-hidden />
-                  {L("اتسلّم للعميل", "Delivered to customer")}
+                  {L("سُلِّم للعميل", "Delivered to customer")}
                 </Button>
               )}
               {stage === "DELIVERED" && (
                 <div className="flex flex-wrap items-center gap-3">
                   <DemoStatus>
                     <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden />
-                    {L("الطلب اتسلّم — مستحقك اتضاف لحسابك.", "Delivered — your payout was added to your balance.")}
+                    {L("الطلب سُلِّم — مستحقك أُضيف لحسابك.", "Delivered — your payout was added to your balance.")}
                   </DemoStatus>
                   <Button type="button" variant="outline" size="sm" onClick={() => setStep(2)}>
-                    {L("روح للتسوية", "Go to settlement")}
+                    {L("اذهب للتسوية", "Go to settlement")}
                   </Button>
                 </div>
               )}
@@ -482,7 +482,7 @@ export function SupplierDemo() {
             {stage !== "DELIVERED" && !transferred && (
               <p className="mt-3 text-xs text-muted-foreground">
                 {L(
-                  "في الحقيقة المستحق بيتحسب بعد ما التسليم يتأكد — هنا بنفترض إن الطلب اتسلّم.",
+                  "في الواقع يُحسب المستحق بعد تأكيد التسليم — هنا نفترض أن الطلب سُلِّم.",
                   "In reality the payout counts once delivery is confirmed — here we assume it was delivered."
                 )}
               </p>
@@ -503,7 +503,7 @@ export function SupplierDemo() {
               {transferred && (
                 <li className="flex items-center justify-between gap-3 px-3 py-2.5">
                   <span className="min-w-0">
-                    {L("تحويل ليك — مرجع", "Transfer to you — ref")} <span dir="ltr">{TRANSFER_REF}</span>
+                    {L("تحويل لك — مرجع", "Transfer to you — ref")} <span dir="ltr">{TRANSFER_REF}</span>
                   </span>
                   <span className="shrink-0 font-semibold tabular-nums">−{money(payout)}</span>
                 </li>
@@ -524,7 +524,7 @@ export function SupplierDemo() {
               </Button>
               <p className="text-xs text-muted-foreground">
                 {L(
-                  "الزرار ده بيمثّل فريق مونترا وهو بيحوّلك فلوسك بتحويل بنكي أو إنستاباي.",
+                  "هذا الزر يمثّل فريق مونترا وهو يحوّل لك مستحقاتك بتحويل بنكي أو إنستاباي.",
                   "This button stands in for the Montra team sending your money by bank transfer or InstaPay."
                 )}
               </p>

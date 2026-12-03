@@ -728,7 +728,7 @@ export default function CheckoutPage() {
                     >
                       <BookmarkPlus className="h-4 w-4" />
                       {locale === "ar"
-                        ? "احفظ العنوان ده للطلبات الجاية"
+                        ? "احفظ هذا العنوان للطلبات القادمة"
                         : "Save this address for next time"}
                     </button>
                   )}
@@ -741,7 +741,7 @@ export default function CheckoutPage() {
                   3,
                   ar ? "طريقة الدفع" : "Payment method",
                   ar
-                    ? "تحويل بنكي أو إنستاباي على حساب المنصة. الطلب بيتأكد بعد ما الإدارة تراجع إيصال التحويل."
+                    ? "تحويل بنكي أو إنستاباي على حساب المنصة. يتم تأكيد الطلب بعد أن تراجع الإدارة إيصال التحويل."
                     : "Bank transfer or InstaPay to the platform account. Your order is confirmed once an admin verifies the receipt."
                 )}
                 <div className="space-y-2">
@@ -752,7 +752,7 @@ export default function CheckoutPage() {
                         label: ar ? "تحويل كامل قيمة الطلب" : "Transfer the full order value",
                         amount: amounts.full,
                         hint: ar
-                          ? "الطلب بيتسجّل مدفوع بالكامل أول ما الإدارة تأكد الإيصال. مش هتدفع حاجة للمنتجات عند الاستلام — الشحن بس بيتدفع للمندوب."
+                          ? "الطلب يُسجَّل مدفوعًا بالكامل فور تأكيد الإدارة للإيصال. لن تدفع أي مبلغ للمنتجات عند الاستلام — الشحن فقط يُدفع للمندوب."
                           : "The order is marked paid in full once an admin verifies the receipt. Nothing more to pay for the products on delivery — only the shipping fee is paid to the courier.",
                       },
                       ...(depositEnabled
@@ -764,7 +764,7 @@ export default function CheckoutPage() {
                                 : `${depositPercentLabel}% deposit, balance on delivery`,
                               amount: amounts.deposit,
                               hint: ar
-                                ? `هتحوّل ${formatCurrency(amounts.deposit)} دلوقتي، والباقي ${formatCurrency(amounts.balance)} بتدفعه كاش للمندوب عند الاستلام.`
+                                ? `ستحوّل ${formatCurrency(amounts.deposit)} الآن، والباقي ${formatCurrency(amounts.balance)} تدفعه نقدًا للمندوب عند الاستلام.`
                                 : `Transfer ${formatCurrency(amounts.deposit)} now and pay the remaining ${formatCurrency(amounts.balance)} in cash on delivery.`,
                             },
                           ]
@@ -818,7 +818,7 @@ export default function CheckoutPage() {
                 )}
                 <p className="mt-3 text-xs text-muted-foreground">
                   {ar
-                    ? "بعد تأكيد الطلب هتلاقي بيانات حساب المنصة وزرار الدفع بإنستاباي ورفع الإيصال في صفحة الطلب."
+                    ? "بعد تأكيد الطلب ستجد بيانات حساب المنصة وزر الدفع بإنستاباي ورفع الإيصال في صفحة الطلب."
                     : "After you place the order, the platform account, the InstaPay button and the receipt upload are on the order page."}
                 </p>
               </section>
@@ -939,7 +939,7 @@ export default function CheckoutPage() {
                   </span>
                 </div>
                 <div className="mt-2 flex items-baseline justify-between text-sm">
-                  <span className="text-muted-foreground">{ar ? "هتحوّل دلوقتي" : "Transfer now"}</span>
+                  <span className="text-muted-foreground">{ar ? "ستحوّل الآن" : "Transfer now"}</span>
                   <span className="font-semibold tabular-nums text-foreground">
                     {formatCurrency(holdNow - walletPart)}
                   </span>

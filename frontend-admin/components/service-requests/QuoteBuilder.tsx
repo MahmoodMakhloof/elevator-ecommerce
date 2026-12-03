@@ -159,7 +159,7 @@ export function QuoteBuilder({ request, onSaved }: { request: ServiceRequest; on
       return;
     }
     if (cleanLines.some((l) => !l.description)) {
-      toast.error("كل بند لازم يكون ليه وصف");
+      toast.error("يجب أن يكون لكل بند وصف");
       return;
     }
     if (cleanLines.some((l) => !(l.quantity > 0))) {

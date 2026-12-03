@@ -294,11 +294,11 @@ export default function TicketDetailPage() {
                   <p className="text-sm text-muted-foreground">
                     {wa
                       ? L(
-                          "للرد على التذكرة كلّمنا على واتساب وهنتابع معاك",
+                          "للرد على التذكرة تواصل معنا على واتساب وسنتابع معك",
                           "To reply on this ticket, message us on WhatsApp and we'll follow up"
                         )
                       : L(
-                          "للمتابعة على التذكرة افتح تذكرة جديدة وهنتابع معاك",
+                          "للمتابعة على التذكرة افتح تذكرة جديدة وسنتابع معك",
                           "To follow up on this ticket, open a new ticket and we'll pick it up"
                         )}
                   </p>
@@ -306,7 +306,7 @@ export default function TicketDetailPage() {
                     {wa ? (
                       <a href={wa} target="_blank" rel="noopener noreferrer">
                         <MessageCircle className="size-4" />
-                        {L("كلّمنا على واتساب", "Message us on WhatsApp")}
+                        {L("تواصل معنا على واتساب", "Message us on WhatsApp")}
                       </a>
                     ) : (
                       <Link href="/support/new">

@@ -148,7 +148,7 @@ function ReviewCabin() {
       }
       const order = await apiClient.submitCabinDesign(designId, { notes: notes || undefined });
       reset();
-      toast.success(L("طلبك اتسجّل", "Your order is placed"));
+      toast.success(L("تم تسجيل طلبك", "Your order is placed"));
       // Inside the Montra app the app opens its own cabin order screen.
       if (isInMontraApp()) postToApp({ type: "order-created", orderId: order.id });
       else router.push(`/cabin-orders/${order.id}`);
@@ -236,7 +236,7 @@ function ReviewCabin() {
                 <AlertTriangle className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden />
                 <div>
                   <p className="text-sm font-semibold text-foreground">
-                    {L("ملاحظات هندسية — مش هتمنع الطلب", "Engineering notes — these won't stop your order")}
+                    {L("ملاحظات هندسية — لن تمنع الطلب", "Engineering notes — these won't stop your order")}
                   </p>
                   <ul className="mt-1.5 list-disc space-y-1 ps-4 text-sm text-muted-foreground">
                     {warnings.map((c) => (
@@ -294,7 +294,7 @@ function ReviewCabin() {
 
               <p className="mt-3 rounded-md bg-surface p-3 text-xs text-muted-foreground">
                 {L(
-                  "السعر ده مثبّت. إحنا اللي بنختار المصنع اللي هينفّذ، ولو اعتذر بنحوّلها لغيره — من غير ما يتغير سعرك أو معادك.",
+                  "هذا السعر مثبّت. نحن من نختار المصنع الذي سينفّذ، وإن اعتذر نحوّلها إلى غيره دون أن يتغير سعرك أو موعدك.",
                   "This price is locked. We choose the factory that builds it, and if one cannot take it we move it to another — your price and your date do not change.",
                 )}
               </p>
@@ -309,7 +309,7 @@ function ReviewCabin() {
                 {submitting ? (
                   <>
                     <Loader2 className="size-4 animate-spin" />
-                    {L("بنسجّل…", "Placing…")}
+                    {L("نسجّل…", "Placing…")}
                   </>
                 ) : (
                   <>
@@ -318,7 +318,7 @@ function ReviewCabin() {
                       ? L("صحّح التصميم الأول", "Fix the design first")
                       : user
                         ? L("أكّد الطلب", "Place the order")
-                        : L("سجّل الدخول عشان تأكّد", "Log in to place the order")}
+                        : L("سجّل الدخول لتأكيد الطلب", "Log in to place the order")}
                   </>
                 )}
               </Button>

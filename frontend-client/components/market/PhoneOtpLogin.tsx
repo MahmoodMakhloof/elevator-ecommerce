@@ -161,7 +161,7 @@ export function PhoneOtpLogin({ onSuccess }: { onSuccess: () => void }) {
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="otp-name">{L("اسمك (لو أول مرة)", "Your name (first time only)")}</Label>
+            <Label htmlFor="otp-name">{L("اسمك (في أول مرة)", "Your name (first time only)")}</Label>
             <Input id="otp-name" maxLength={100} value={fullName} onChange={(e) => setFullName(e.target.value)} />
           </div>
           <Button type="submit" variant="electric" size="lg" className="w-full" disabled={busy || code.length !== 6}>

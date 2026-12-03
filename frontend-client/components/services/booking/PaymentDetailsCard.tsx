@@ -131,7 +131,7 @@ export function PaymentDetailsCard({ details, amount, isLoggedIn, amountLabel }:
                       "Payment details are unavailable right now. Please contact support to complete the transfer.",
                     )
                   : L(
-                      "بيانات التحويل هتظهرلك بعد تسجيل الدخول",
+                      "بيانات التحويل ستظهر لك بعد تسجيل الدخول",
                       "Transfer details will show once you sign in",
                     )}
               </AlertDescription>

@@ -181,8 +181,8 @@ async function main() {
   await type(page, page.locator("#address"), FACTORY.address);
   await type(page, page.locator("#city"), FACTORY.city);
   await type(page, page.locator("#governorate"), FACTORY.governorate);
-  await click(page, page.getByRole("button", { name: "احفظ التغييرات" }).first());
-  await page.getByText("بيانات الشركة اتحفظت").first().waitFor({ timeout: 15_000 }).catch(() => undefined);
+  await click(page, page.getByRole("button", { name: "حفظ التغييرات" }).first());
+  await page.getByText("تم حفظ بيانات الشركة").first().waitFor({ timeout: 15_000 }).catch(() => undefined);
   await page.getByRole("tab", { name: "الإشعارات" }).click();
   await pause(page, 1000);
   await say(page, "ومن «الإشعارات» اضغط «ربط واتساب».", { step: "٣" });
@@ -229,14 +229,14 @@ async function main() {
 
   await say(page, "وبعدين «أسعار الخامات والتشطيبات»: فعّل الخامة اللي بتقدّمها واكتب سعرها.", { step: "٤" });
   for (const o of options) {
-    const sw = page.getByRole("switch", { name: `بقدّمها: ${o.name}` });
+    const sw = page.getByRole("switch", { name: `أقدّمها: ${o.name}` });
     if ((await sw.count()) && (await sw.first().getAttribute("aria-checked")) !== "true") await click(page, sw.first(), 400);
     const price = page.locator(`#cabin-price-${o.id}`);
     if (await price.count()) await type(page, price, String(o.price));
   }
   await say(page, "خلصت؟ اضغط «احفظ».", { step: "٤", hold: 2200 });
-  await click(page, page.getByRole("button", { name: "احفظ", exact: true }).first());
-  await page.getByText("أسعارك اتحفظت").first().waitFor({ timeout: 20_000 });
+  await click(page, page.getByRole("button", { name: "حفظ", exact: true }).first());
+  await page.getByText("تم حفظ أسعارك").first().waitFor({ timeout: 20_000 });
   await say(page, "اتحفظت. من دلوقتي أي عميل يصمم كابينة بالخامات دي، المصنع بتاعك هيظهرله بسعرك.", { step: "٤" });
 
   // ─── 5. Prices change ────────────────────────────────────────────────────
@@ -248,9 +248,9 @@ async function main() {
   await wall.scrollIntoViewIfNeeded();
   await type(page, wall, String(Math.round(options[0].price * 1.12)));
   await type(page, page.locator(`#cabin-price-${options[3].id}`), String(Math.round(options[3].price * 1.1)));
-  await spotlight(page, page.getByRole("button", { name: "احفظ", exact: true }).first(), 1200);
-  await click(page, page.getByRole("button", { name: "احفظ", exact: true }).first());
-  await page.getByText("أسعارك اتحفظت").first().waitFor({ timeout: 20_000 });
+  await spotlight(page, page.getByRole("button", { name: "حفظ", exact: true }).first(), 1200);
+  await click(page, page.getByRole("button", { name: "حفظ", exact: true }).first());
+  await page.getByText("تم حفظ أسعارك").first().waitFor({ timeout: 20_000 });
   await say(page, "الطلبات اللي اتعملت قبل كده بتفضل بسعرها القديم. السعر الجديد بيتطبق على العروض الجاية بس.", { step: "٥" });
 
   // ─── 6. An offer arrives ─────────────────────────────────────────────────
@@ -268,7 +268,7 @@ async function main() {
     3200,
   );
   await page.goto(`${TRADER}/dashboard/cabin-orders`);
-  await page.getByText("عروض مستنية ردك").first().waitFor({ timeout: 30_000 });
+  await page.getByText("عروض بانتظار ردك").first().waitFor({ timeout: 30_000 });
   await pause(page, 1200);
   await say(page, "في «عروض وطلبات الكبائن» هتلاقي العرض: المقاسات والخامات وسعرك.", { step: "٦" });
   const detailLink = page.getByRole("link", { name: new RegExp(order.orderNumber) }).first();
@@ -281,9 +281,9 @@ async function main() {
     await scrollBy(page, -420);
     await say(page, "بيانات العميل بتظهرلك بعد ما تقبل العرض.", { step: "٦" });
   }
-  await click(page, page.getByRole("button", { name: "اقبل العرض" }).first());
+  await click(page, page.getByRole("button", { name: "قبول العرض" }).first());
   await confirmDialog(page, "أيوه، اقبل العرض");
-  await page.getByText(/قبلت العرض/).first().waitFor({ timeout: 20_000 }).catch(() => undefined);
+  await page.getByText(/تم قبول العرض/).first().waitFor({ timeout: 20_000 }).catch(() => undefined);
   await say(page, "قبلت العرض: الطلب دخل التصنيع، وبيانات العميل والتسليم ظهرت.", { step: "٦" });
 
   // ─── 7. Build, ship, deliver ─────────────────────────────────────────────
@@ -292,17 +292,17 @@ async function main() {
   await page.getByText(order.orderNumber).first().waitFor({ timeout: 30_000 });
   await pause(page, 1200);
   await say(page, "صفحة الطلب فيها «مراحل الطلب». أول ما الكابينة تخرج من المصنع اضغط «اتشحنت».", { step: "٧" });
-  const start = page.getByRole("button", { name: "ابدأ التصنيع" });
+  const start = page.getByRole("button", { name: "بدء التصنيع" });
   if (await start.count()) {
     await click(page, start.first());
     await confirmDialog(page).catch(() => undefined);
     await pause(page, 1200);
   }
-  await click(page, page.getByRole("button", { name: "اتشحنت" }).first());
+  await click(page, page.getByRole("button", { name: "تم الشحن" }).first());
   await confirmDialog(page).catch(() => undefined);
   await pause(page, 1500);
   await say(page, "ولما العميل يستلم ويدفع الباقي، اضغط «اتسلّمت للعميل».", { step: "٧" });
-  await click(page, page.getByRole("button", { name: "اتسلّمت للعميل" }).first());
+  await click(page, page.getByRole("button", { name: "تم التسليم للعميل" }).first());
   await confirmDialog(page).catch(() => undefined);
   await pause(page, 1500);
   await say(page, "الطلب اتقفل كـ«اتسلّم».", { step: "٧" });

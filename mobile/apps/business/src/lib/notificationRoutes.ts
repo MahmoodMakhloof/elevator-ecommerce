@@ -60,20 +60,8 @@ function factoryRoute(data: PushData): Href | null {
   }
 }
 
-/** «خدمات» mode (PROVIDERS): a verified technician/company. */
-function providerRoute(data: PushData): Href | null {
-  switch (data.screen) {
-    case 'provider-job':
-      return detail('/provider/job/[id]', pick(data, 'id', 'jobId'), '/(provider)/jobs');
-    case 'provider-subscription':
-      return '/provider/subscription' as Href;
-    case 'provider-contract':
-      return detail('/provider/contract/[id]', pick(data, 'id'), '/provider/contracts');
-    default:
-      return null;
-  }
-}
-
+// «خدمات» moved to the customer app (docs/SERVICES.md): provider pushes that reach this app
+// (same account signed in here) show the "your provider account lives in the customer app" screen.
 const PROVIDER_SCREENS = new Set(['provider-job', 'provider-subscription', 'provider-contract']);
 const TRADER_SCREENS = new Set(['trader-request', 'trader-order', 'trader-return', 'trader-project-order', 'market-plan']);
 const FACTORY_SCREENS = new Set(['cabin-offer', 'cabin-order']);
@@ -89,11 +77,11 @@ export const resolveNotification: NotificationResolver = (data) => {
     if (TRADER_SCREENS.has(screen)) return traderRoute(data);
   } else if (mode === 'factory') {
     if (FACTORY_SCREENS.has(screen)) return factoryRoute(data);
-  } else if (mode === 'provider') {
-    if (PROVIDER_SCREENS.has(screen)) return providerRoute(data);
+  } else if (mode === 'unsupported') {
+    if (PROVIDER_SCREENS.has(screen) || screen === 'tender-bid') return '/unsupported' as Href;
   }
-  // Tenders (TENDERS): companies bid in provider mode, traders in trader mode (SUPPLY tenders).
-  if (screen === 'tender-bid' && (mode === 'provider' || mode === 'trader')) {
+  // Tenders (TENDERS): traders bid on SUPPLY tenders (companies bid in the customer app).
+  if (screen === 'tender-bid' && mode === 'trader') {
     return detail('/tenders/[id]', pick(data, 'id', 'tenderId'), '/tenders');
   }
   // Used market (USED-MARKET): the same screens in every mode (any account buys and sells).

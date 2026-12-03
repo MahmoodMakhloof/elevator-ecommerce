@@ -63,7 +63,7 @@ export function ChatWidget() {
       setConversationId(res.conversationId);
       setMemory((m) => nextMemory(m, sentFrom, res));
     } catch {
-      setMessages((prev) => [...prev, { role: "model", text: "حصل خطأ، حاول تاني.", isError: true }]);
+      setMessages((prev) => [...prev, { role: "model", text: "حصل خطأ، حاول مرة أخرى.", isError: true }]);
     } finally {
       setLoading(false);
     }
@@ -88,7 +88,7 @@ export function ChatWidget() {
       setConversationId(res.conversationId);
       setMemory((m) => nextMemory(m, sentFrom, res));
     } catch {
-      setMessages((prev) => [...prev, { role: "model", text: "حصل خطأ في تحليل الصورة، حاول تاني.", isError: true }]);
+      setMessages((prev) => [...prev, { role: "model", text: "حصل خطأ في تحليل الصورة، حاول مرة أخرى.", isError: true }]);
     } finally {
       setLoading(false);
     }
@@ -131,7 +131,7 @@ export function ChatWidget() {
 
       <div className="flex-1 space-y-3 overflow-y-auto p-3">
         {messages.length === 0 && (
-          <p className="text-sm text-muted-foreground">اوصف العطل أو القطعة اللي محتاجها وأنا هساعدك.</p>
+          <p className="text-sm text-muted-foreground">اوصف العطل أو القطعة التي محتاجها وأنا هساعدك.</p>
         )}
         {messages.map((m, i) => (
           <div key={i} className={m.role === "user" ? "text-left" : "text-right"}>
@@ -163,7 +163,7 @@ export function ChatWidget() {
             )}
           </div>
         ))}
-        {loading && <p className="text-xs text-muted-foreground">بيكتب...</p>}
+        {loading && <p className="text-xs text-muted-foreground">يكتب...</p>}
       </div>
 
       <div className="flex gap-2 border-t border-border p-3">

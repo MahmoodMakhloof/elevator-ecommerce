@@ -116,9 +116,9 @@ function OutStatus({ message }: { message: WhatsAppMessage }) {
       );
     case "SENT":
       return (
-        <span className="inline-flex items-center" title="اتبعتت">
+        <span className="inline-flex items-center" title="أُرسلت">
           <Check className="h-3.5 w-3.5" aria-hidden />
-          <span className="sr-only">اتبعتت</span>
+          <span className="sr-only">أُرسلت</span>
         </span>
       );
     case "FAILED":
@@ -418,7 +418,7 @@ export function Inbox({ handoffHours }: Props) {
       const mode = updated?.mode ?? next;
       setConversation((c) => (c ? { ...c, ...updated, mode } : c));
       setConversations((prev) => prev.map((c) => (c.id === conversation.id ? { ...c, mode } : c)));
-      toast.success(next === "HUMAN" ? "استلمت المحادثة، البوت مش هيرد عليها" : "المحادثة رجعت للبوت");
+      toast.success(next === "HUMAN" ? "استلمت المحادثة، ولن يرد عليها البوت" : "عادت المحادثة إلى البوت");
     } catch (error) {
       toast.error(errorMessage(error, "تعذّر تغيير وضع المحادثة"));
     } finally {
@@ -543,7 +543,7 @@ export function Inbox({ handoffHours }: Props) {
           {!conversation ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-sm text-muted-foreground">
               <MessageCircle className="h-12 w-12 opacity-40" />
-              اختار محادثة من القائمة علشان تشوف الرسائل وترد.
+              اختر محادثة من القائمة لعرض الرسائل والرد عليها.
             </div>
           ) : (
             <>
@@ -566,7 +566,7 @@ export function Inbox({ handoffHours }: Props) {
                   )}
                   {conversation.mode === "HUMAN" && conversation.humanUntil && (
                     <p className="text-xs text-muted-foreground">
-                      البوت هيرجع يرد تلقائيًا {relativeTime(conversation.humanUntil)}
+                      سيعود البوت إلى الرد تلقائيًا {relativeTime(conversation.humanUntil)}
                     </p>
                   )}
                 </div>
@@ -607,7 +607,7 @@ export function Inbox({ handoffHours }: Props) {
                       </div>
                     )}
                     {messages.length === 0 ? (
-                      <p className="py-12 text-center text-sm text-muted-foreground">مفيش رسائل في المحادثة دي.</p>
+                      <p className="py-12 text-center text-sm text-muted-foreground">لا توجد رسائل في هذه المحادثة.</p>
                     ) : (
                       messages.map((m) => <MessageBubble key={m.id} message={m} />)
                     )}
@@ -625,7 +625,7 @@ export function Inbox({ handoffHours }: Props) {
                 {conversation.mode === "BOT" && (
                   <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                     <Info className="h-3.5 w-3.5 shrink-0" />
-                    ردّك هيستلم المحادثة من البوت، والبوت مش هيرد عليها لمدة{" "}
+                    ردّك سيستلم المحادثة من البوت، ولن يرد عليها البوت لمدة{" "}
                     {formatNumber(handoffHours)} ساعة.
                   </p>
                 )}

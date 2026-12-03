@@ -251,7 +251,7 @@ export function ElevatorCalculator({
               type="button"
               variant="outline"
               size="icon"
-              aria-label="أكتر"
+              aria-label="زيادة"
               onClick={() => setFloorsSafe(safeFloors + 1)}
               disabled={safeFloors >= MAX_FLOORS}
             >
@@ -393,8 +393,8 @@ export function ElevatorCalculator({
           ) : (
             <p className="text-base leading-relaxed">
               {modeEnabled
-                ? "السعر للاختيار ده مش متاح حاليًا. جرّب فئة أو حمولة تانية، أو اطلب عرض سعر وهنرد عليك."
-                : "بنحدّث الأسعار حاليًا. ابعت بيانات مبناك واطلب عرض سعر، وفريق مونترا هيرد عليك بالسعر."}
+                ? "السعر لهذا الاختيار غير متاح حاليًا. جرّب فئة أو حمولة أخرى، أو اطلب عرض سعر وسنردّ عليك."
+                : "نحدّث الأسعار حاليًا. أرسل بيانات مبناك واطلب عرض سعر، وسيردّ عليك فريق مونترا بالسعر."}
             </p>
           )}
 
@@ -407,7 +407,7 @@ export function ElevatorCalculator({
           )}
           {buildingType === "HOSPITAL" && !isMaintenance && (
             <p className="text-xs leading-relaxed text-ink-foreground/70">
-              مصاعد المستشفيات ونقل الأسرّة بتتصمم حسب مواصفات المبنى — المعاينة بتحدد المقاس والحمولة المناسبين.
+              مصاعد المستشفيات ونقل الأسرّة تُصمَّم حسب مواصفات المبنى — المعاينة تحدد المقاس والحمولة المناسبين.
             </p>
           )}
 

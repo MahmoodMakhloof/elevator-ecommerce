@@ -218,8 +218,8 @@ export const BADGE_LABEL: Record<BadgeCode, [string, string]> = {
   VERIFIED_RATINGS: ["تقييمات من صفقات مؤكدة", "Ratings from confirmed deals"],
 };
 export const DEAL_LABEL: Record<DealAnswer, [string, string]> = {
-  HIRED: ["اتفقت مع أحدهم هنا", "I hired one of them"],
-  HIRED_ELSEWHERE: ["اتفقت مع فني من خارج مونترا", "I hired someone outside Montra"],
+  HIRED: ["تعاقدت مع أحدهم عبر المنصة", "I hired one of them"],
+  HIRED_ELSEWHERE: ["تعاقدت مع فني من خارج مونترا", "I hired someone outside Montra"],
   NOT_YET: ["لم أتفق بعد", "Not yet"],
   NO_DEAL: ["لن أتعاقد", "No deal"],
 };

@@ -76,9 +76,9 @@ export function JoinContent() {
     ? [
         {
           icon: Palette,
-          title: L("العميل بيصمّم وسعرك بيتحسب لوحده", "Customers design, your price is computed"),
+          title: L("العميل يصمّم ويُحسب سعرك تلقائيًا", "Customers design, your price is computed"),
           body: L(
-            "العميل بيصمّم الكابينة في استوديو مونترا، والسعر بيتحسب من قايمة أسعارك إنت — من غير مكالمات وعروض أسعار يدوي.",
+            "العميل يصمّم الكابينة في استوديو مونترا، والسعر يُحسب من قائمة أسعارك أنت — دون مكالمات أو عروض أسعار يدوية.",
             "Customers design the cabin in the Montra studio and the price comes from YOUR price list — no back-and-forth quoting."
           ),
         },
@@ -86,15 +86,15 @@ export function JoinContent() {
           icon: Lock,
           title: L("العربون محجوز عند المنصة", "Deposit held by the platform"),
           body: L(
-            "قبل ما تبدأ تصنيع، العميل بيدفع عربون بيفضل محجوز عند مونترا لحد التسليم — شغلك مضمون.",
+            "قبل أن تبدأ تصنيع، العميل يدفع عربونًا يبقى محجوزًا عند مونترا حتى التسليم — عملك مضمون.",
             "Before you start building, the customer pays a deposit that Montra holds until delivery — your work is covered."
           ),
         },
         {
           icon: MessageCircle,
-          title: L("العروض بتوصلك على واتساب", "Offers reach you on WhatsApp"),
+          title: L("العروض تصلك على واتساب", "Offers reach you on WhatsApp"),
           body: L(
-            "كل طلب جديد بيوصلك على واتساب ومعاه لينك تقبل أو تعتذر منه في ثانية.",
+            "كل طلب جديد يصلك على واتساب ومعه رابط تقبله أو تعتذر عنه في ثوانٍ.",
             "Every new request arrives on WhatsApp with a link to accept or decline in seconds."
           ),
         },
@@ -102,7 +102,7 @@ export function JoinContent() {
           icon: EyeOff,
           title: L("هويتك وهامشك سرّ", "Your identity and margins stay private"),
           body: L(
-            "العملاء بيتعاملوا مع مونترا بس — اسم مصنعك وأسعارك الأصلية مش بتظهر لحد.",
+            "العملاء يتعاملون مع مونترا فقط — اسم مصنعك وأسعارك الأصلية لا تظهر لأحد.",
             "Customers deal with Montra only — your factory's name and base prices are never shown."
           ),
         },
@@ -110,9 +110,9 @@ export function JoinContent() {
     : [
         {
           icon: ShoppingBag,
-          title: L("الطلبات بتيجي لحد عندك", "Orders come to you"),
+          title: L("الطلبات تصلك مباشرة", "Orders come to you"),
           body: L(
-            "مونترا بتجيب العملاء وبتسند لك الطلبات — بتوصلك على واتساب وعلى بوابة الموردين.",
+            "مونترا تجلب العملاء وتُسند لك الطلبات — تصلك على واتساب وعلى بوابة الموردين.",
             "Montra brings the customers and assigns you orders — they reach you on WhatsApp and in the supplier portal."
           ),
         },
@@ -120,7 +120,7 @@ export function JoinContent() {
           icon: FileSpreadsheet,
           title: L("أسعارك في شيت إكسل واحد", "Your prices in one Excel sheet"),
           body: L(
-            "كل أسعارك ومخزونك في شيت واحد. الأسعار اتغيّرت؟ عدّل الشيت وارفعه تاني وخلاص.",
+            "كل أسعارك ومخزونك في شيت واحد. هل تغيّرت الأسعار؟ عدّل الشيت وارفعه مرة أخرى.",
             "All your prices and stock in one sheet. Prices changed? Edit the sheet and upload it again."
           ),
         },
@@ -128,7 +128,7 @@ export function JoinContent() {
           icon: EyeOff,
           title: L("هويتك وهامشك سرّ", "Your identity and margins stay private"),
           body: L(
-            "العملاء بيتعاملوا مع مونترا بس — اسمك وأسعارك الأصلية مش بتظهر لحد.",
+            "العملاء يتعاملون مع مونترا فقط — اسمك وأسعارك الأصلية لا تظهر لأحد.",
             "Customers deal with Montra only — your name and your base prices are never shown."
           ),
         },
@@ -136,33 +136,33 @@ export function JoinContent() {
           icon: Banknote,
           title: L("تسوية واضحة مع المنصة", "Clear settlement with the platform"),
           body: L(
-            "كشف حساب واضح لكل طلب، وفلوسك بتوصلك بتحويل بنكي أو إنستاباي.",
+            "كشف حساب واضح لكل طلب، ومستحقاتك تصلك بتحويل بنكي أو إنستاباي.",
             "A clear ledger for every order, and you're paid by bank transfer or InstaPay."
           ),
         },
       ];
 
   const steps = [
-    { icon: Send, title: L("قدّم طلبك", "Apply"), body: L("املا الفورم اللي تحت في دقيقتين.", "Fill in the form below in two minutes.") },
+    { icon: Send, title: L("قدّم طلبك", "Apply"), body: L("املا النموذج الذي تحت في دقيقتين.", "Fill in the form below in two minutes.") },
     {
       icon: ClipboardCheck,
-      title: L("فريق مونترا بيراجع", "The Montra team reviews"),
+      title: L("فريق مونترا يراجع", "The Montra team reviews"),
       body: L(
-        "بنراجع بياناتك ونعملك حساب ونبعتلك الإيميل وكلمة السر.",
+        "نراجع بياناتك وننشئ لك حسابًا ونرسل لك البريد الإلكتروني وكلمة المرور.",
         "We review your details, create your account and send you the email and password."
       ),
     },
     {
       icon: Settings,
       title: L("ظبّط شركتك واربط واتساب", "Set up & link WhatsApp"),
-      body: L("بيانات شركتك ورقم الواتساب اللي هتوصلك عليه الطلبات.", "Your company details and the WhatsApp number orders go to."),
+      body: L("بيانات شركتك ورقم الواتساب الذي ستصلك عليه الطلبات.", "Your company details and the WhatsApp number orders go to."),
     },
     {
       icon: isFactory ? Palette : FileSpreadsheet,
-      title: isFactory ? L("ضيف قايمة أسعارك", "Add your price list") : L("ارفع شيت الأسعار", "Upload your price sheet"),
+      title: isFactory ? L("أضف قائمة أسعارك", "Add your price list") : L("ارفع شيت الأسعار", "Upload your price sheet"),
       body: isFactory
-        ? L("السعر الأساسي وسعر كل خامة بتقدّمها.", "Your base price and a price for each material you offer.")
-        : L("شيت إكسل فيه أسعارك ومخزونك.", "An Excel sheet with your prices and stock."),
+        ? L("السعر الأساسي وسعر كل خامة تقدّمها.", "Your base price and a price for each material you offer.")
+        : L("شيت إكسل يتضمن أسعارك ومخزونك.", "An Excel sheet with your prices and stock."),
     },
     {
       icon: Store,
@@ -172,48 +172,48 @@ export function JoinContent() {
     {
       icon: Truck,
       title: L("اشحن وسلّم", "Ship & deliver"),
-      body: L("حدّث حالة الطلب لحد ما يتسلّم.", "Update the order status until it's delivered."),
+      body: L("حدّث حالة الطلب حتى يتم تسليمه.", "Update the order status until it's delivered."),
     },
     {
       icon: Handshake,
       title: L("التسوية", "Settlement"),
-      body: L("مستحقك بيوصلك بتحويل بنكي أو إنستاباي.", "Your payout arrives by bank transfer or InstaPay."),
+      body: L("مستحقك يصلك بتحويل بنكي أو إنستاباي.", "Your payout arrives by bank transfer or InstaPay."),
     },
   ];
 
   const faqs = [
     {
-      q: L("فيه اشتراك أو رسوم؟", "Is there a subscription or fee?"),
+      q: L("هل يوجد اشتراك أو رسوم؟", "Is there a subscription or fee?"),
       a: L(
-        "التقديم مجاني ومفيش رسوم عشان تنضم. مونترا بتاخد عمولة على كل طلب بيتم، ونسبتها بتتفق عليها مع الفريق قبل ما تبدأ.",
+        "التقديم مجاني ولا توجد رسوم للانضمام. مونترا تأخذ عمولة على كل طلب يتم، ونسبتها يُتَّفق عليها مع الفريق قبل أن تبدأ.",
         "Applying is free and there's no fee to join. Montra takes a commission on each completed order, agreed with the team before you start."
       ),
     },
     {
-      q: L("العملاء هيشوفوا اسمي؟", "Will customers see my name?"),
+      q: L("هل سيرى العملاء اسمي؟", "Will customers see my name?"),
       a: L(
-        "لأ. العميل بيتعامل مع مونترا بس، واسمك وأسعارك الأصلية مش بتظهر له.",
+        "لا. العميل يتعامل مع مونترا فقط، واسمك وأسعارك الأصلية لا تظهر له.",
         "No. Customers deal with Montra only; your name and base prices aren't shown to them."
       ),
     },
     {
-      q: L("هاخد فلوسي إزاي؟", "How do I get paid?"),
+      q: L("كيف أستلم مستحقاتي؟", "How do I get paid?"),
       a: L(
-        "بتحويل بنكي أو إنستاباي من المنصة بعد ما التسليم يتأكد، وكل حاجة بتبان في كشف حسابك.",
+        "بتحويل بنكي أو إنستاباي من المنصة بعد تأكيد التسليم، ويظهر كل شيء في كشف حسابك.",
         "By bank transfer or InstaPay from the platform once delivery is confirmed — everything shows in your ledger."
       ),
     },
     {
-      q: L("لو منتج عندي مش موجود في الكتالوج؟", "What if a product isn't in the catalog?"),
+      q: L("ماذا لو كان منتجي غير موجود في الكتالوج؟", "What if a product isn't in the catalog?"),
       a: L(
-        "اطلب إضافته من البوابة، وفريق مونترا بيضيفه للكتالوج وبعدها تسعّره عادي.",
+        "اطلب إضافته من البوابة، وفريق مونترا يضيفه للكتالوج ثم تسعّره كالمعتاد.",
         "Request it from the portal; the Montra team adds it to the catalog and then you price it as usual."
       ),
     },
     {
       q: L("أقدر أغيّر أسعاري في أي وقت؟", "Can I change my prices anytime?"),
       a: L(
-        "أيوه. المورد يعدّل الشيت ويرفعه تاني، والمصنع يعدّل قايمة أسعاره — والتغيير بيتطبّق على الطلبات الجديدة.",
+        "نعم. المورد يعدّل الشيت ويرفعه مرة أخرى، والمصنع يعدّل قائمة أسعاره — والتغيير يُطبَّق على الطلبات الجديدة.",
         "Yes. Suppliers re-upload their sheet, factories edit their price list — changes apply to new orders."
       ),
     },
@@ -237,7 +237,7 @@ export function JoinContent() {
             <h1 className="text-4xl font-bold tracking-tight md:text-5xl">{L("بيع على مونترا", "Sell on Montra")}</h1>
             <p className="mx-auto max-w-2xl text-lg leading-relaxed text-ink-foreground/75">
               {L(
-                "لو بتبيع قطع غيار أسانسير أو بتصنّع كبائن، مونترا بتجيبلك الطلبات لحد عندك — وإنت تركّز في شغلك.",
+                "إذا كنت تبيع قطع غيار المصاعد أو تصنّع الكبائن، تجلب لك مونترا الطلبات وتركّز أنت على عملك.",
                 "If you sell elevator parts or build cabins, Montra brings the orders to you — so you can focus on your work."
               )}
             </p>
@@ -268,7 +268,7 @@ export function JoinContent() {
               onClick={() => scrollToSection("apply")}
               className="rounded text-sm font-semibold text-ink-foreground/80 underline-offset-4 hover:text-ink-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              {L("عارف عايز إيه؟ قدّم على طول", "Ready? Apply right away")}
+              {L("هل أنت جاهز؟ قدّم الآن", "Ready? Apply right away")}
             </button>
           </div>
         </div>
@@ -282,11 +282,11 @@ export function JoinContent() {
               id="why-title"
               align="center"
               className="mx-auto max-w-2xl"
-              eyebrow={L("ليه مونترا", "Why Montra")}
+              eyebrow={L("لماذا مونترا", "Why Montra")}
               title={
                 isFactory
                   ? L("مصنعك يستقبل طلبات جاهزة ومتسعّرة", "Your factory gets ready, priced requests")
-                  : L("بيع أكتر من غير ما تجري ورا العملاء", "Sell more without chasing customers")
+                  : L("بِع أكثر دون أن تلاحق العملاء", "Sell more without chasing customers")
               }
             />
             <TrackSwitch value={track} onChange={setTrack} />
@@ -313,8 +313,8 @@ export function JoinContent() {
               id="how-title"
               align="center"
               className="mx-auto max-w-2xl"
-              eyebrow={L("إزاي بتشتغل", "How it works")}
-              title={L("من التقديم لحد ما فلوسك توصلك", "From applying to getting paid")}
+              eyebrow={L("كيف نعمل", "How it works")}
+              title={L("من التقديم حتى استلام مستحقاتك", "From applying to getting paid")}
             />
           </motion.div>
           <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -335,7 +335,7 @@ export function JoinContent() {
             <li className="flex items-center justify-center rounded-lg border border-dashed border-border-strong p-4 sm:col-span-2 lg:col-span-1">
               <Button type="button" variant="link" onClick={() => scrollToSection("demo")}>
                 <PlayCircle aria-hidden />
-                {L("شوف الخطوات دي في الديمو", "See these steps in the demo")}
+                {L("شاهد هذه الخطوات في الديمو", "See these steps in the demo")}
               </Button>
             </li>
           </ol>
@@ -350,9 +350,9 @@ export function JoinContent() {
               className="mx-auto max-w-2xl"
               eyebrow={L("جرّبها بنفسك", "Try it yourself")}
               eyebrowVariant="electric"
-              title={L("ده شكل شغلك على مونترا", "This is what working on Montra looks like")}
+              title={L("هذا شكل عملك على مونترا", "This is what working on Montra looks like")}
               description={L(
-                "ديمو تفاعلي — دوس على الزراير زي ما هتعمل في البوابة الحقيقية. مفيش أي حاجة بتتحفظ أو بتتبعت.",
+                "ديمو تفاعلي — اضغط على الأزرار كما ستفعل في البوابة الحقيقية. لا يُحفظ أو يُرسل أي شيء.",
                 "An interactive demo — press the buttons as you would in the real portal. Nothing is saved or sent."
               )}
             />
@@ -375,7 +375,7 @@ export function JoinContent() {
             align="center"
             className="mx-auto mb-8 max-w-2xl"
             eyebrow={L("أسئلة", "FAQ")}
-            title={L("أسئلة بتتسأل كتير", "Frequently asked questions")}
+            title={L("أسئلة شائعة", "Frequently asked questions")}
           />
           <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
             {faqs.map((f) => (
@@ -404,7 +404,7 @@ export function JoinContent() {
             }
             title={L("قدّم طلب الانضمام", "Apply to join")}
             description={L(
-              "بياناتك بتوصل لفريق مونترا، وبنكلّمك خلال يوم عمل.",
+              "بياناتك تصل إلى فريق مونترا، ونتواصل معك خلال يوم عمل.",
               "Your details go to the Montra team, and we'll call you within one working day."
             )}
           />

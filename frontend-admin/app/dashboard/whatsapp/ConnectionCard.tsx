@@ -110,7 +110,7 @@ export function ConnectionCard({ status, onStatus }: Props) {
             ربط رقم واتساب
           </CardTitle>
           <CardDescription>
-            الرقم المربوط هو اللي بيرد على العملاء وبيبعت إشعارات الموردين.
+            الرقم المربوط هو الذي يرد على العملاء ويرسل إشعارات الموردين.
           </CardDescription>
         </div>
         <Badge variant="outline" className={cn("px-3 py-1 text-sm", badge.className)}>
@@ -142,8 +142,8 @@ export function ConnectionCard({ status, onStatus }: Props) {
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-dashed p-4">
             <p className="text-sm text-muted-foreground">
               {session.status === "FAILED"
-                ? "الاتصال بواتساب فشل. جرّب تربط الرقم تاني."
-                : "مفيش رقم مربوط دلوقتي. اربط رقم علشان البوت والإشعارات يشتغلوا."}
+                ? "فشل الاتصال بواتساب. جرّب ربط الرقم مرة أخرى."
+                : "لا يوجد رقم مربوط حاليًا. اربط رقمًا ليعمل البوت والإشعارات."}
             </p>
             <Button onClick={handleConnect} disabled={connecting}>
               {connecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Link2 className="h-4 w-4" />}
@@ -174,15 +174,15 @@ export function ConnectionCard({ status, onStatus }: Props) {
             <div className="space-y-3">
               <p className="flex items-center gap-2 font-semibold">
                 <QrCode className="h-5 w-5" />
-                امسح الكود من موبايل الرقم اللي عايز تربطه
+                امسح الكود من هاتف الرقم الذي تريد ربطه
               </p>
               <ol className="list-decimal space-y-1 ps-5 text-sm text-muted-foreground">
-                <li>افتح واتساب على الموبايل.</li>
-                <li>ادخل على «الإعدادات» ثم «الأجهزة المرتبطة».</li>
+                <li>افتح واتساب على الهاتف.</li>
+                <li>ادخل إلى «الإعدادات» ثم «الأجهزة المرتبطة».</li>
                 <li>اضغط «ربط جهاز» ووجّه الكاميرا للكود.</li>
               </ol>
               <p className="text-xs text-muted-foreground">
-                الكود بيتجدد تلقائيًا كل شوية، والصفحة هتتحدث لوحدها أول ما الربط يتم.
+                يتجدد الكود تلقائيًا كل فترة، وتتحدث الصفحة وحدها عند اكتمال الربط.
               </p>
               <Button variant="ghost" size="sm" onClick={handleLogout} disabled={loggingOut}>
                 {loggingOut && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -195,9 +195,9 @@ export function ConnectionCard({ status, onStatus }: Props) {
         <div className="flex gap-3 rounded-lg border border-warning/30 bg-warning-soft p-4 text-sm text-foreground">
           <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
           <ul className="list-disc space-y-1 ps-4">
-            <li>استخدم رقم مخصّص للخدمة دي، مش الرقم الأساسي للشركة.</li>
+            <li>استخدم رقمًا مخصّصًا لهذه الخدمة، وليس الرقم الأساسي للشركة.</li>
             <li>خلّي الموبايل متصل بالإنترنت ومشحون طول الوقت.</li>
-            <li>مونترا عمرها ما بتبدأ رسالة مع حد غريب؛ بترد بس على اللي كلّمنا، وبتبعت إشعارات للموردين اللي فعّلوها بنفسهم.</li>
+            <li>لا تبدأ مونترا رسالة مع شخص غريب أبدًا؛ فهي ترد فقط على من تواصل معنا، وترسل الإشعارات إلى الموردين الذين فعّلوها بأنفسهم.</li>
           </ul>
         </div>
       </CardContent>
@@ -207,8 +207,8 @@ export function ConnectionCard({ status, onStatus }: Props) {
           <AlertDialogHeader>
             <AlertDialogTitle>تسجيل الخروج من واتساب؟</AlertDialogTitle>
             <AlertDialogDescription>
-              البوت هيقف عن الرد وإشعارات الموردين هتتوقف لحد ما تربط الرقم تاني بمسح كود جديد. المحادثات
-              القديمة هتفضل محفوظة.
+              سيتوقف البوت عن الرد وستتوقف إشعارات الموردين حتى تربط الرقم مرة أخرى بمسح كود جديد. المحادثات
+              القديمة ستبقى محفوظة.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -100,7 +100,7 @@ export default async function BlogHubPage({
           title={t.empty}
           description={
             locale === "ar"
-              ? "تابعنا قريباً — بنجهّز مقالات وأدلة عملية عن قطع غيار المصاعد وصيانتها."
+              ? "تابعنا قريباً — نجهّز مقالات وأدلة عملية عن قطع غيار المصاعد وصيانتها."
               : "Check back soon — we're preparing practical articles and guides on elevator parts and maintenance."
           }
         />

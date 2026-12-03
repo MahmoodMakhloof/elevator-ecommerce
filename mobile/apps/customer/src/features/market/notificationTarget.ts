@@ -34,6 +34,12 @@ export function notificationTarget(n: AppNotification): Href | null {
   if ((m = /^\/technicians\/([^/]+)$/.exec(path)) && m[1] !== 'jobs' && m[1] !== 'request') {
     return { pathname: '/technicians/[id]', params: rate ? { id: m[1], rate: '1' } : { id: m[1] } } as Href;
   }
+  // «حسابي كمقدّم خدمة»: provider dashboard paths (/provider/…), as sent to providers by the backend.
+  if ((m = /^\/provider\/jobs\/([^/]+)$/.exec(path))) return { pathname: '/provider/job/[id]', params: { id: m[1] } } as Href;
+  if ((m = /^\/provider\/tenders\/([^/]+)$/.exec(path))) return { pathname: '/provider/tenders/[id]', params: { id: m[1] } } as Href;
+  if ((m = /^\/provider\/contracts\/([^/]+)$/.exec(path)) && m[1] !== 'new') return { pathname: '/provider/contract/[id]', params: { id: m[1] } } as Href;
+  if (path === '/provider/subscription') return '/provider/subscription' as Href;
+  if (path === '/provider/jobs' || path === '/provider') return '/provider' as Href;
   if (path === '/used/contacts') return '/used/contacts' as Href;
   if ((m = /^\/used\/wanted\/([^/]+)$/.exec(path)) && m[1] !== 'new') return { pathname: '/used/wanted/[id]', params: { id: m[1] } } as Href;
   if ((m = /^\/used\/([^/]+)$/.exec(path)) && !['new', 'mine', 'favorites', 'contacts', 'wanted'].includes(m[1])) {

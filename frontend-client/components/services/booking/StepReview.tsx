@@ -107,7 +107,7 @@ export function StepReview({
       ? governorateLabel
       : feeState === "loading"
         ? L("جارٍ التحميل…", "Loading…")
-        : L("مش متاحة لهذه الخدمة", "Not available for this service");
+        : L("غير متاحة لهذه الخدمة", "Not available for this service");
 
   const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] ?? null;
@@ -123,7 +123,7 @@ export function StepReview({
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           {L(
-            "راجع بيانات الحجز، وادفع رسوم المعاينة عشان نأكد الميعاد.",
+            "راجع بيانات الحجز، وادفع رسوم المعاينة لنؤكّد الموعد.",
             "Review the booking details, then pay the inspection fee so we can confirm the visit.",
           )}
         </p>
@@ -197,7 +197,7 @@ export function StepReview({
           {!isLoggedIn && (
             <p className="text-xs text-muted-foreground">
               {L(
-                "هتقدر ترفع إيصال الدفع بعدين من صفحة الطلب لو دفعت قبل ما تسجّل دخولك.",
+                "يمكنك رفع إيصال الدفع لاحقًا من صفحة الطلب إذا دفعت قبل تسجيل دخولك.",
                 "You can upload the payment receipt later from the request page if you pay before signing in.",
               )}
             </p>
@@ -285,11 +285,11 @@ export function StepReview({
             <p>
               {feeState === "error"
                 ? L(
-                    "تعذر تحميل رسوم المعاينة. حاول تاني.",
+                    "تعذر تحميل رسوم المعاينة. حاول مرة أخرى.",
                     "Couldn't load the inspection fee. Please try again.",
                   )
                 : L(
-                    "المحافظة اللي اخترتها مابقتش متاحة للخدمة دي — اختار محافظة تانية.",
+                    "المحافظة التي اخترتها لم تعد متاحة لهذه الخدمة — اختر محافظة أخرى.",
                     "The governorate you picked is no longer available for this service — choose another one.",
                   )}
             </p>

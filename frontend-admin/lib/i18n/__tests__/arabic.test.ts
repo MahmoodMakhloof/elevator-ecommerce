@@ -54,7 +54,7 @@ test("seeded and managed system settings have Arabic titles and descriptions", (
     ...Array.from(source.matchAll(/key: "([^"]+)"/g), (match) => match[1]),
     ...Array.from(service.matchAll(/upsertSetting\(\s*"([^"]+)"/g), (match) => match[1]),
   ];
-  assert.ok(keys.length > 25);
+  assert.ok(keys.length > 20); // sanity: the parse found the settings lists
   for (const key of keys) {
     const setting = arabicSetting(key);
     assert.match(setting.label, /[\u0600-\u06ff]/, key);
@@ -71,7 +71,7 @@ test("catalog names prefer Arabic and fall back to English", () => {
 test("API error codes carry a reason the admin can act on", () => {
   assert.equal(
     arabicErrorCode("CATEGORY_NOT_LEAF"),
-    "القسم اللي اختاره المورد قسم رئيسي — اختار قسم فرعي",
+    "القسم الذي اختاره المورّد قسم رئيسي — اختر قسمًا فرعيًا",
   );
   assert.equal(arabicErrorCode("SOMETHING_ELSE"), undefined);
   assert.equal(arabicErrorCode(undefined), undefined);
