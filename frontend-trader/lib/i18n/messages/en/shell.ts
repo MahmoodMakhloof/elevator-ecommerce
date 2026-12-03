@@ -8,6 +8,7 @@ export const shell: typeof Ar = {
   myOrders: "My orders",
   market: "Part requests",
   usedMarket: "Used market",
+  trustProfile: "Trust profile",
   tenders: "Tenders",
   listings: "My listings",
   itemRequests: "Item requests",
