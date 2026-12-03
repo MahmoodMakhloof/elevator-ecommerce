@@ -33,7 +33,7 @@ const ALLOWLIST = {
   'customer/shop/cart.tsx': 'cart is local state, there is no request to fail; the empty cart has its own next step',
   'customer/shop/checkout.tsx': 'form with advisory lookups (saved addresses, wallet, loyalty); each degrades to hidden, payment options blocks submit',
   'business/(auth)/join.tsx': 'application form; the category list is optional and a submit failure keeps a persistent inline error',
-  'business/provider/contract/new.tsx': 'form; the candidates lookup is advisory and an empty list shows manual entry',
+  'customer/provider/contract/new.tsx': 'form; the candidates lookup is advisory and an empty list shows manual entry',
   'business/trader/coverage.tsx': 'checklist of platform sections; error + retry handled, the section list is never empty',
 };
 
