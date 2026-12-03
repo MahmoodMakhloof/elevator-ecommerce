@@ -10,6 +10,8 @@ F cabin factory, P provider (verified technician / company), A admin.
 
 **Cells**: ✓ present · ✚ was missing, added in this sweep · — not applicable (no role of that surface takes part).
 
+**Shared code note** (docs/SHARED_PACKAGES.md): the used-market UI kit (WS + TP) and the analytics event names (WS, TP, AD, CA/BA) are single-source in `packages/` and copied by `scripts/sync-shared.mjs`; do not edit the generated copies, change `packages/` and run the sync. This does not change any cell above.
+
 ## Open market (السوق المفتوح)
 
 | Feature | Roles | CA | BA | WS | TP | AD |

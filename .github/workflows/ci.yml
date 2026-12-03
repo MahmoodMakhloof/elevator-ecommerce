@@ -95,6 +95,16 @@ jobs:
       - name: Release script tests
         run: scripts/deploy/tests/run-tests.sh
 
+      # packages/ is the source of truth; each app commits a generated copy
+      # (docker builds use per-app contexts). Fails when a copy was edited by
+      # hand or packages/ changed without re-running the sync.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Shared packages in sync
+        run: node scripts/sync-shared.mjs --check
+
   # The e2e suite above builds its schema with `prisma db push`, so it never
   # exercises the migration history production actually runs. This job does:
   # `migrate deploy` from an empty database, then `migrate diff` must show no
