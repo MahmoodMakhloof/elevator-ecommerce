@@ -461,40 +461,10 @@ export class CommissionController {
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string
   ) {
-    // Get all commission records for the period
-    const { records } = await this.commissionService.getAllCommissionRecords({
+    // Net of refund returns (margin − reversedAmount), same basis as the dues ledger.
+    return this.commissionService.getPlatformSummary({
       startDate: startDate ? new Date(startDate) : undefined,
       endDate: endDate ? new Date(endDate) : undefined,
-      limit: 10000, // Large limit for summary
     });
-
-    const summary = {
-      totalCommissions: 0,
-      totalAccrued: 0,
-      totalInvoiced: 0,
-      totalPaid: 0,
-      totalWaived: 0,
-      recordCount: records.length,
-    };
-
-    records.forEach((record) => {
-      summary.totalCommissions += toNumber(record.margin);
-      switch (record.status) {
-        case CommissionStatus.ACCRUED:
-          summary.totalAccrued += toNumber(record.margin);
-          break;
-        case CommissionStatus.INVOICED:
-          summary.totalInvoiced += toNumber(record.margin);
-          break;
-        case CommissionStatus.PAID:
-          summary.totalPaid += toNumber(record.margin);
-          break;
-        case CommissionStatus.WAIVED:
-          summary.totalWaived += toNumber(record.margin);
-          break;
-      }
-    });
-
-    return summary;
   }
 }

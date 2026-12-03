@@ -42,3 +42,4 @@ lerna-debug.log*
 # Prisma
 # Note: migrations should be committed to git
 # prisma/migrations
+/dist-openapi

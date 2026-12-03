@@ -22,6 +22,7 @@ Admin: **لوحة التحكم ← المؤشرات** (`/dashboard/metrics`), AP
   - services: job posted → jobs with ≥1 offer → jobs with a reveal → «اتفقت»
   - used market: listing posted → listings viewed → listings with a reveal → «اشتريت»
   - tenders: published → tenders with ≥1 bid → awarded
+  - «محتاج إيه؟»: opened → answered Q1 → routed (then per destination: parts / technician / tender)
   - store: product views → add to cart → order placed → order paid
 - active users per surface (distinct signed-in users or anonymous installs/browsers that sent ≥1 event).
 
@@ -65,7 +66,7 @@ Client (apps + web): `app_opened {coldStart}`, `screen_view {screen}`, `search_p
 `store.checkout_started {itemCount}`, `services.job_form_opened`, `services.provider_viewed {providerId}`,
 `tenders.form_opened`, `tenders.viewed {tenderId}`, `used.listing_viewed {listingId}`, `used.listing_form_opened`,
 `store.used_alternative_clicked {itemId, listingId}`, `used.new_equivalent_clicked {listingId, itemId}`,
-`deal.prompt_shown {market}`.
+`deal.prompt_shown {market}`, `needs.opened`, `needs.answered {step, answer}`, `needs.routed {destination}`.
 
 Server (emitted by domain code after the write succeeds):
 

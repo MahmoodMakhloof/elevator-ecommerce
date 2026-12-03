@@ -28,6 +28,8 @@ export interface MarketSettings {
   freeOffersPerMonth: number;
   subscriptionPrices: Record<string, number>;
   rescueHours: number;
+  /** Newest stored row, ISO; send back as `expectedVersion` on save (lost-update guard). */
+  version?: string | null;
 }
 
 export const DEAL_OUTCOME_AR: Record<string, string> = {
@@ -76,7 +78,7 @@ export interface PricePoint {
 
 export const marketCompleteAdmin = {
   settings: () => d<MarketSettings>(http.get("/admin/market/settings")),
-  saveSettings: (body: Partial<MarketSettings>) => d<MarketSettings>(http.patch("/admin/market/settings", body)),
+  saveSettings: (body: Partial<Omit<MarketSettings, "version">> & { expectedVersion?: string }) => d<MarketSettings>(http.patch("/admin/market/settings", body)),
   subscriptions: (q: Q) => d<{ items: any[]; total: number }>(http.get("/admin/market/subscriptions", { params: q })),
   subscribers: () => d<Array<{ traderId: string; tier: string; subscribedUntil: string | null; trader: { id: string; companyName: string; countryCode: string } | null }>>(http.get("/admin/market/subscribers")),
   approveSubscription: (id: string) => d(http.post(`/admin/market/subscriptions/${id}/approve`)),

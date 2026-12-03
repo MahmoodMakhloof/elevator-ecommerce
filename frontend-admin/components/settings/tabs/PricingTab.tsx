@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Card,
   CardContent,
@@ -121,6 +121,10 @@ type ApiErrorPayload = {
 };
 
 export function PricingTab() {
+  // Lost-update protection: the pricing snapshot and the timeout row's version
+  // this tab loaded; the server refuses writes to keys changed after them.
+  const pricingVersion = useRef<string | null>(null);
+  const timeoutVersion = useRef<string | null>(null);
   const [settings, setSettings] = useState<PricingSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<unknown>(null);
@@ -170,6 +174,7 @@ export function PricingTab() {
       ]);
 
       setSettings(pricing);
+      pricingVersion.current = pricing.version ?? null;
       setCommissionRate((pricing.commissionRatePercent || 3).toString());
       setCommissionMaxCap((pricing.commissionMaxCap || 1000).toString());
       setMinimumMarginRate((pricing.minimumMarginRatePercent || 1).toString());
@@ -227,10 +232,12 @@ export function PricingTab() {
           value: string;
           label?: string;
           description?: string;
+          updatedAt?: string;
         }> = system?.orders || [];
         const timeoutSetting = ordersSettings.find(
           (s) => s.key === "supplier_accept_timeout_minutes"
         );
+        timeoutVersion.current = timeoutSetting?.updatedAt ?? null;
         setSupplierTimeoutMinutes(timeoutSetting?.value || "30");
       } catch {
         setSupplierTimeoutMinutes("30");
@@ -269,6 +276,7 @@ export function PricingTab() {
       }
 
       await apiClient.updateAdminPricingSettings({
+        expectedVersion: pricingVersion.current ?? undefined,
         commissionRate: rateValue / 100, // Convert percentage to decimal
         commissionMaxCap: capValue,
         minimumMarginRate: marginValue / 100, // Convert percentage to decimal
@@ -297,7 +305,8 @@ export function PricingTab() {
     }
     try {
       setSavingBands(true);
-      await apiClient.updateAdminPricingSettings({ commissionBands: parsed.bands });
+      await apiClient.updateAdminPricingSettings({
+        expectedVersion: pricingVersion.current ?? undefined, commissionBands: parsed.bands });
       toast.success("تم تحديث شرائح العمولة");
       await fetchSettings();
     } catch (error: unknown) {
@@ -359,6 +368,7 @@ export function PricingTab() {
       }
 
       await apiClient.updateAdminPricingSettings({
+        expectedVersion: pricingVersion.current ?? undefined,
         cabinCommissionRate: cabinRateValue, // Percent points as-is
         creditLimitDefault: creditLimitValue,
         cabinDepositPercent: depositValue / 100, // Convert percentage to fraction
@@ -443,6 +453,7 @@ export function PricingTab() {
       }
 
       await apiClient.updateAdminPricingSettings({
+        expectedVersion: pricingVersion.current ?? undefined,
         loyaltyEnabled,
         loyaltyWindowDays: windowValue,
         loyaltySilverThreshold: silverThresholdValue,
@@ -481,6 +492,7 @@ export function PricingTab() {
         {
           key: "supplier_accept_timeout_minutes",
           value: String(minutes),
+          expectedUpdatedAt: timeoutVersion.current,
         },
       ]);
 

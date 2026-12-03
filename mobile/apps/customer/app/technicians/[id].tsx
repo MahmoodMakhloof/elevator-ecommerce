@@ -21,6 +21,7 @@ import {
   SectionHeader,
   Stars,
   Text,
+  TrustCard,
   apiErrorMessage,
   formatDate,
   localizedName,
@@ -99,6 +100,7 @@ export default function ProviderProfileScreen() {
           </View>
         </View>
         <TrustBadges trust={p.trust} full />
+        <TrustCard target={{ by: 'provider', id: p.id }} />
         {p.bio ? <Text>{p.bio}</Text> : null}
         {!p.acceptingJobs ? <Badge label={t('services.profile.notAccepting')} tone="warning" /> : null}
 

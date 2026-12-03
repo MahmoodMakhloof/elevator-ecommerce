@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { isAxiosError } from "axios";
+import { settingsSaveErrorMessage } from "@/lib/settings/stale-write";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
 import { Loader2, Save, Wallet } from "lucide-react";
 import { apiClient } from "@/lib/api/client";
@@ -26,10 +26,14 @@ export function OrderDepositRulesCard() {
   const [percent, setPercent] = useState("");
   const [loadError, setLoadError] = useState<unknown>(null);
 
+  // Pricing snapshot this card loaded (lost-update protection).
+  const version = useRef<string | null>(null);
+
   const load = async () => {
     setLoadError(null);
     try {
       const s = await apiClient.getAdminPricingSettings();
+      version.current = s.version ?? null;
       setEnabled(s.orderDepositEnabled ?? true);
       setPercent(String(Math.round((s.orderDepositPercent ?? 0.25) * 100)));
     } catch (error) {
@@ -54,16 +58,16 @@ export function OrderDepositRulesCard() {
     }
     setSaving(true);
     try {
+      const expectedVersion = version.current ?? undefined;
       await apiClient.updateAdminPricingSettings(
         enabled
-          ? { orderDepositEnabled: true, orderDepositPercent: Number(percent) / 100 }
-          : { orderDepositEnabled: false }
+          ? { orderDepositEnabled: true, orderDepositPercent: Number(percent) / 100, expectedVersion }
+          : { orderDepositEnabled: false, expectedVersion }
       );
       toast.success("تم حفظ طريقة الدفع");
       await load();
     } catch (error) {
-      const message = isAxiosError(error) ? error.response?.data?.message : undefined;
-      toast.error(Array.isArray(message) ? message.join("، ") : message || "تعذّر حفظ طريقة الدفع");
+      toast.error(settingsSaveErrorMessage(error, "تعذّر حفظ طريقة الدفع"));
     } finally {
       setSaving(false);
     }

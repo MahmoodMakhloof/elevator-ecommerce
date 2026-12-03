@@ -10,7 +10,7 @@ import {
   AdminTierDto,
 } from './dto/providers.dto';
 import { effectiveTier, isMuted, median } from './provider-policy';
-import { PLACE_SELECT, readProviderSettings, writeProviderSettings } from './providers.common';
+import { PLACE_SELECT, readProviderSettingsForAdmin, writeProviderSettings } from './providers.common';
 import { ProvidersService } from './providers.service';
 
 const DAY = 86_400_000;
@@ -293,7 +293,7 @@ export class ProvidersAdminService {
   // ── settings ──────────────────────────────────────────────────────────────
 
   settings() {
-    return readProviderSettings(this.prisma, true);
+    return readProviderSettingsForAdmin(this.prisma);
   }
 
   async updateSettings(dto: AdminProviderSettingsDto, adminId: string) {
