@@ -119,7 +119,8 @@ export interface FunnelStepDef {
 }
 
 export interface FunnelDef {
-  market: Market;
+  /** The market the funnel belongs to, or NEEDS for the «محتاج إيه؟» entry point. */
+  market: Market | 'NEEDS';
   label: string;
   steps: FunnelStepDef[];
 }
@@ -163,6 +164,18 @@ export const FUNNELS: FunnelDef[] = [
       { key: 'request', label: 'مناقصات منشورة', event: 'tenders.published' },
       { key: 'offer', label: 'مناقصات وصلها عرض', event: 'tenders.bid_submitted', distinctBy: 'tenderId' },
       { key: 'deal', label: 'مناقصات تمت ترسيتها', event: 'tenders.awarded', distinctBy: 'tenderId' },
+    ],
+  },
+  {
+    market: 'NEEDS',
+    label: 'مدخل «محتاج إيه؟»',
+    steps: [
+      { key: 'opened', label: 'فتحوا المدخل', event: 'needs.opened' },
+      { key: 'answered', label: 'أجابوا السؤال الأول', event: 'needs.answered', where: { step: 'KIND' } },
+      { key: 'routed', label: 'اتوجّهوا لخدمة', event: 'needs.routed' },
+      { key: 'parts', label: 'منهم: طلب قطعة', event: 'needs.routed', where: { destination: 'PARTS' } },
+      { key: 'technician', label: 'منهم: اطلب فني', event: 'needs.routed', where: { destination: 'TECHNICIAN' } },
+      { key: 'tender', label: 'منهم: مناقصة', event: 'needs.routed', where: { destination: 'TENDER' } },
     ],
   },
   {

@@ -75,6 +75,10 @@ export const EVENT_CATALOGUE = {
   'used.listing_viewed': { label: 'عرض إعلان مستعمل', sources: CLIENT, props: { listingId: id } },
   'used.listing_form_opened': { label: 'فتح نموذج إعلان مستعمل', sources: CLIENT, props: {} },
   'deal.prompt_shown': { label: 'ظهور سؤال «اشتريت؟»', sources: CLIENT, props: { market } },
+  // «محتاج إيه؟» (docs/WHAT_DO_YOU_NEED.md): the two questions and where they route.
+  'needs.opened': { label: 'فتح «محتاج إيه؟»', sources: CLIENT, props: {} },
+  'needs.answered': { label: 'إجابة سؤال في «محتاج إيه؟»', sources: CLIENT, props: { step: oneOf('KIND', 'SCOPE'), answer: oneOf('PARTS', 'WORK', 'SINGLE', 'PROJECT') } },
+  'needs.routed': { label: 'توجيه من «محتاج إيه؟» لخدمة', sources: CLIENT, props: { destination: oneOf('PARTS', 'TECHNICIAN', 'TENDER') } },
 
   // ------------------------------------------------------------ domain (server)
   'auth.signed_up': { label: 'حساب جديد', sources: SERVER, props: { role: oneOf('CUSTOMER', 'TRADER', 'CABIN_MANUFACTURER', 'PROVIDER', 'OTHER'), method: oneOf('PHONE', 'EMAIL', 'OTHER') } },
