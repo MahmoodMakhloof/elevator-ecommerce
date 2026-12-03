@@ -9,7 +9,7 @@ import { View } from 'react-native';
 import { Chip, Input, Text, currencyLabel, formatMoney, useI18n, useTheme, type TraderMarketRequest } from '@montra/core';
 import { sanitizeDecimalInput, sanitizeWholeInput } from '../shared/format';
 import { looksLikeContact } from './contactHint';
-import { MAX_LEAD_DAYS, linesSum, requestLinesOf, type LinePriceRow, type OfferErrors, type OfferFormState } from './offerForm';
+import { MAX_LEAD_DAYS, linesSum, requestLinesOf, type LinePriceRow, type OfferErrors, type OfferFormState } from './offerFormState';
 
 interface Props {
   request: TraderMarketRequest;

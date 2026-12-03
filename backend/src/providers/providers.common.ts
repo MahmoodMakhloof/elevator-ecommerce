@@ -4,6 +4,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { localizedName, t } from '../i18n/i18n';
 import { maskContacts, maskText } from '../open-market/contact-mask';
 import { trustView } from './trust-badges';
+import { registerSettingsCacheReset, resetSettingsCaches } from '../settings/settings-cache-registry';
+import { guardOwnedSettingsWrite, readOwnedSettingsVersion } from '../settings/settings-write-guard';
 import {
   DEFAULT_PROVIDER_SETTINGS,
   PROVIDER_SETTING_KEYS,
@@ -28,6 +30,18 @@ export function newReference(prefix: 'SJ' | 'SUB' | 'SC'): string {
 const SETTINGS_CACHE_MS = 30_000;
 let settingsCache: { at: number; value: ProviderSettings } | null = null;
 
+/** Drop the 30 s cache (after any settings write). */
+export function resetProviderSettingsCache(): void {
+  settingsCache = null;
+}
+registerSettingsCacheReset(resetProviderSettingsCache);
+
+/** What GET /admin/services/settings returns: the values plus `version` (send back as `expectedVersion`). */
+export async function readProviderSettingsForAdmin(prisma: PrismaService): Promise<ProviderSettings & { version: string | null }> {
+  const value = await readProviderSettings(prisma, true);
+  return { ...value, version: await readOwnedSettingsVersion(prisma, Object.values(PROVIDER_SETTING_KEYS)) };
+}
+
 export async function readProviderSettings(prisma: PrismaService, fresh = false): Promise<ProviderSettings> {
   if (!fresh && settingsCache && Date.now() - settingsCache.at < SETTINGS_CACHE_MS) return settingsCache.value;
   const rows = await prisma.systemSetting.findMany({
@@ -41,9 +55,9 @@ export async function readProviderSettings(prisma: PrismaService, fresh = false)
 
 export async function writeProviderSettings(
   prisma: PrismaService,
-  patch: Partial<ProviderSettings>,
+  patch: Partial<ProviderSettings> & { expectedVersion?: string },
   adminId: string,
-): Promise<ProviderSettings> {
+): Promise<ProviderSettings & { version: string | null }> {
   const entries: Array<[string, string, string]> = [];
   if (patch.phase !== undefined) entries.push([PROVIDER_SETTING_KEYS.phase, patch.phase, 'Services phase: OPEN | SUBSCRIPTION | BOOKING']);
   if (patch.freeJobsPerMonth !== undefined)
@@ -57,6 +71,12 @@ export async function writeProviderSettings(
     entries.push([PROVIDER_SETTING_KEYS.contractBilling, patch.contractBilling ? '1' : '0', 'Maintenance contracts billed in-app (profit switch, default off)']);
   if (patch.contractCommissionPercent !== undefined)
     entries.push([PROVIDER_SETTING_KEYS.contractCommissionPercent, String(patch.contractCommissionPercent), 'Montra commission on in-app contract billing (%)']);
+  await guardOwnedSettingsWrite(
+    prisma,
+    entries.map(([key, value]) => ({ key, value })),
+    patch.expectedVersion,
+    'PUT /admin/services/settings',
+  );
   for (const [key, value, label] of entries) {
     await prisma.systemSetting.upsert({
       where: { key },
@@ -65,7 +85,8 @@ export async function writeProviderSettings(
     });
   }
   settingsCache = null;
-  return readProviderSettings(prisma, true);
+  resetSettingsCaches();
+  return readProviderSettingsForAdmin(prisma);
 }
 
 export { DEFAULT_PROVIDER_SETTINGS };

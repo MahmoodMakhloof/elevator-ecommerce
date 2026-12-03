@@ -477,5 +477,53 @@ describe('CommissionService', () => {
       expect(result.countPaid).toBe(1);
       expect(result.records).toHaveLength(2);
     });
+
+    it('nets returns out of the status buckets', async () => {
+      mockPrismaService.commissionRecord.findMany.mockResolvedValue([]);
+      mockPrismaService.commissionRecord.groupBy.mockResolvedValue([
+        { status: CommissionStatus.ACCRUED, _sum: { margin: 300, reversedAmount: 50 }, _count: 2 },
+        { status: CommissionStatus.REVERSED, _sum: { margin: 200, reversedAmount: 200 }, _count: 1 },
+      ]);
+      const result = await service.getTraderCommissionSummary('trader-1');
+      expect(result.totalAccrued).toBe(250);
+      expect(result.totalReversed).toBe(200);
+      expect(result.totalReturned).toBe(250);
+    });
+  });
+
+  describe('returns are netted out of reports', () => {
+    // partial return (200 → 150 owed) + full return (300 → 0 owed) + untouched 100
+    const records = [
+      { id: 'r1', margin: 100, reversedAmount: 0, status: CommissionStatus.ACCRUED },
+      { id: 'r2', margin: 200, reversedAmount: 50, status: CommissionStatus.ACCRUED },
+      { id: 'r3', margin: 300, reversedAmount: 300, status: CommissionStatus.REVERSED },
+    ];
+
+    it('getPlatformSummary (reports/summary) reports reduced dues', async () => {
+      mockPrismaService.commissionRecord.findMany.mockResolvedValue(records);
+      mockPrismaService.commissionRecord.count = jest.fn().mockResolvedValue(3);
+      const s = await service.getPlatformSummary();
+      expect(s.totalAccrued).toBe(250);
+      expect(s.totalCommissions).toBe(250);
+      expect(s.totalGross).toBe(600);
+      expect(s.totalReversed).toBe(350);
+    });
+
+    it('getTraderBalance breakdown nets returns and sums to the ledger balance', async () => {
+      mockPrismaService.traderProfile.findUnique.mockResolvedValue({
+        id: 'trader-1',
+        companyName: 'T',
+        commissionBalance: 250,
+      });
+      mockPrismaService.commissionRecord.groupBy.mockResolvedValue([
+        { status: CommissionStatus.ACCRUED, _sum: { margin: 300, reversedAmount: 50 }, _count: 2 },
+        { status: CommissionStatus.REVERSED, _sum: { margin: 300, reversedAmount: 300 }, _count: 1 },
+      ]);
+      const r = await service.getTraderBalance('trader-1');
+      expect(r.breakdown.find((b) => b.status === CommissionStatus.ACCRUED).amount).toBe(250);
+      expect(r.breakdown.find((b) => b.status === CommissionStatus.REVERSED).amount).toBe(0);
+      const total = r.breakdown.reduce((a, b) => a + b.amount, 0);
+      expect(total).toBe(Number(r.balance));
+    });
   });
 });

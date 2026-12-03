@@ -54,6 +54,12 @@ export class MarketSettingsDto {
   @Min(1)
   @Max(72)
   rescueHours?: number;
+
+  @ApiPropertyOptional({ description: '`version` the settings read returned; a newer stored value answers 409 SETTINGS_STALE' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  expectedVersion?: string;
 }
 
 export class MarketSubscriptionsQueryDto extends PageQueryDto {

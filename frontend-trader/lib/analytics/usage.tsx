@@ -26,27 +26,8 @@ const APP_HEADER = "trader";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4422/api/v1";
 const DISABLED = process.env.NEXT_PUBLIC_USAGE_TRACKING === "0";
 
-export type UsageEventName =
-  | "app_opened"
-  | "screen_view"
-  | "search_performed"
-  | "signin_started"
-  | "market.request_form_opened"
-  | "market.offer_viewed"
-  | "market.request_viewed"
-  | "store.product_viewed"
-  | "store.cart_added"
-  | "store.checkout_started"
-  | "services.job_form_opened"
-  | "services.provider_viewed"
-  | "tenders.form_opened"
-  | "tenders.viewed"
-  | "used.listing_viewed"
-  | "used.listing_form_opened"
-  | "deal.prompt_shown"
-  | "needs.opened"
-  | "needs.answered"
-  | "needs.routed";
+import type { UsageEventName } from "./usage-events.generated";
+export type { UsageEventName };
 
 type Props = Record<string, string | number | boolean | undefined>;
 interface QueuedEvent { name: UsageEventName; occurredAt: string; props?: Props }

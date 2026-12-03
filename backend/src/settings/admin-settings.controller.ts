@@ -28,6 +28,6 @@ export class AdminSettingsController {
   @Patch("all")
   @ApiOperation({ summary: "Update registry-declared settings (Admin only)" })
   updateAll(@Body() dto: UpdateSiteSettingsDto, @CurrentUser() user: any) {
-    return this.facade.updateAdminSettings(dto.values, user?.id);
+    return this.facade.updateAdminSettings(dto.values, user?.id, dto.expectedVersions);
   }
 }
