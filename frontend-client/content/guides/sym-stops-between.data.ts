@@ -25,7 +25,7 @@ export const symStopsBetween: MaintenanceGuide = {
   "symptoms": [
     "احتجاز ركاب",
     "توقف مفاجئ وسط الرحلة",
-    "فرق مستوى غير معتاد عند الدور"
+    "فرق مستوى غير معتاد عند الطابق"
   ],
   "steps": [
     {
