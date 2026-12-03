@@ -3,13 +3,16 @@
  */
 import { FlatList, StyleSheet, View } from 'react-native';
 import { Stack, router, type Href } from 'expo-router';
-import { Card, EmptyState, ErrorState, Loading, Text, formatDate, tendersApi, useApi, useI18n } from '@montra/core';
+import { Card, EmptyState, ErrorState, Loading, Text, formatDate, tendersApi, useApi, useI18n, useSession } from '@montra/core';
 import { ServiceBadges, TenderStatusBadge } from '../../src/features/tenders/kit';
+import { GuestGate } from '../../src/components/GuestGate';
 
 export default function MyTendersScreen() {
   const { t, locale } = useI18n();
-  const { data, error, loading, refreshing, refresh, reload } = useApi(() => tendersApi.mine(), []);
+  const signedIn = useSession((s) => s.status === 'signedIn');
+  const { data, error, loading, refreshing, refresh, reload } = useApi(() => tendersApi.mine(), [], { enabled: signedIn });
 
+  if (!signedIn) return <GuestGate />;
   if (loading && !data) return <Loading />;
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
 

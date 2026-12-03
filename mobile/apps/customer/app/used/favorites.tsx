@@ -5,12 +5,14 @@ import { FlatList, StyleSheet } from 'react-native';
 import { Stack } from 'expo-router';
 import { EmptyState, ErrorState, Loading, useI18n, usePagedList, usedApi } from '@montra/core';
 import { ListingCard, useSignedInUser } from '../../src/features/used/kit';
+import { GuestGate } from '../../src/components/GuestGate';
 
 export default function UsedFavoritesScreen() {
   const { t } = useI18n();
   const user = useSignedInUser();
   const list = usePagedList((page, signal) => usedApi.favorites({ page, limit: 20 }, signal), [user?.id], { enabled: !!user });
-  if (!user || (list.loading && !list.items.length)) return <Loading />;
+  if (!user) return <GuestGate />;
+  if (list.loading && !list.items.length) return <Loading />;
   if (list.error && !list.items.length) return <ErrorState error={list.error} onRetry={list.reload} />;
   return (
     <>

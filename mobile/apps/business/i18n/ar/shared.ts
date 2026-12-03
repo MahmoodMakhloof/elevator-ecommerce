@@ -123,6 +123,7 @@ export const shared = {
     tabInvoices: 'الفواتير',
     empty: 'لا توجد حركات بعد',
     emptyHint: 'عند تسليم أول طلب تظهر حركته هنا.',
+    emptyAction: 'عرض الطلبات',
     loadMore: 'تحميل المزيد',
     loadMoreError: 'تعذّر تحميل المزيد.',
     balanceYouOwe: 'عليك {amount}',
@@ -183,6 +184,7 @@ export const shared = {
   invoices: {
     empty: 'لا توجد فواتير بعد',
     emptyHint: 'عند صدور فاتورة مستحقات تظهر هنا.',
+    emptyAction: 'عرض حركة الحساب',
     number: 'فاتورة {number}',
     dueDate: 'آخر موعد: {date}',
     overdue: 'تجاوزت موعدها',

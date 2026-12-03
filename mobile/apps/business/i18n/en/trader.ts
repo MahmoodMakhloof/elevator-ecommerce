@@ -465,6 +465,8 @@ export const trader = {
     emptyTitle: 'No returns',
     emptyHint: 'If a customer asks to return or exchange one of your products, it appears here.',
     emptyBucket: 'No returns with this status.',
+    emptyAction: 'View orders',
+    showAll: 'Show all returns',
     searchPlaceholder: 'Search by return or order number, customer or item',
     noMatchTitle: 'No matching returns',
     noMatchHint: 'Try another number or name, or open the “All” tab.',

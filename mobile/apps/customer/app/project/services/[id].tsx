@@ -29,6 +29,7 @@ import {
   useI18n,
   useTheme,
   listSeparator,
+  useSession,
 } from '@montra/core';
 import { StatusBadge } from '../../../src/features/projects/shared/StatusBadge';
 import { InfoRow } from '../../../src/features/projects/shared/InfoRow';
@@ -36,15 +37,18 @@ import { BankDetailsCard } from '../../../src/features/projects/shared/BankDetai
 import { ReceiptForm } from '../../../src/features/projects/shared/ReceiptForm';
 import { ServiceProgress } from '../../../src/features/projects/services/ServiceProgress';
 import { ServiceQuoteCard } from '../../../src/features/projects/services/ServiceQuoteCard';
+import { GuestGate } from '../../../src/components/GuestGate';
 
 export default function ServiceRequestScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useI18n();
   const theme = useTheme();
   const [cancelling, setCancelling] = useState(false);
-  const { data: r, error, loading, refreshing, refresh, reload, setData } = useApi((signal) => projectsApi.serviceRequest(id, signal), [id], { enabled: !!id });
+  const signedIn = useSession((s) => s.status === 'signedIn');
+  const { data: r, error, loading, refreshing, refresh, reload, setData } = useApi((signal) => projectsApi.serviceRequest(id, signal), [id], { enabled: signedIn && !!id });
 
   const title = <Stack.Screen options={{ title: t('projects.screens.serviceRequest') }} />;
+  if (!signedIn) return <Screen>{title}<GuestGate /></Screen>;
   if (loading) return <Screen>{title}<Loading /></Screen>;
   if (error || !r) return <Screen>{title}<ErrorState error={error} onRetry={reload} /></Screen>;
 
