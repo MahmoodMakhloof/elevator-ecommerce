@@ -3,8 +3,8 @@
 Owner rule: every feature exists on every surface where a role takes part in it. Built by reading the
 routes/pages/screens and their API calls (2026-11-30, PARITY-SWEEP).
 
-**Surfaces**: CA = customer app (`mobile/apps/customer`), BA = business app (trader / factory / provider
-modes), WS = storefront (`frontend-client`, incl. `/provider/*`), TP = trader portal (`frontend-trader`),
+**Surfaces**: CA = customer app (`mobile/apps/customer`), BA = business app (trader / factory
+modes; the provider mode moved to CA in phase 3), WS = storefront (`frontend-client`, incl. `/provider/*`), TP = trader portal (`frontend-trader`),
 AD = admin (`frontend-admin`). **Roles**: C customer (incl. verified pros as buyers), T parts trader,
 F cabin factory, P provider (verified technician / company), A admin.
 
@@ -38,7 +38,7 @@ F cabin factory, P provider (verified technician / company), A admin.
 
 | Feature | Roles | CA | BA | WS | TP | AD |
 |---|---|---|---|---|---|---|
-| Pro verification (technician / company documents) | C, A | ✓ `settings/verification` | — (provider mode needs it first; `unsupported` sends to the customer app) | ✓ `/profile/verification` | — | ✓ `/verifications` |
+| Pro verification (technician / company documents) | C, A | ✓ `settings/verification` | — (the provider area in CA needs it first) | ✓ `/profile/verification` | — | ✓ `/verifications` |
 | Trust profile (ratings per market, verifications, confirmed deals, upheld reports; `docs/TRUST_PROFILE.md`) | C, T, F, P, A | ✅ `TrustCard` on `/technicians/[id]` and `/used/seller/[id]` (offer card keeps its own rating + confirmed-deals badge) | ✅ «ملف الثقة» `/account/trust` (own, `/trust/me`) from More; cards on `/used/seller/[id]` | ✚ `TrustCard` on `/technicians/[id]`, `/used/seller/[id]` | ✚ `/dashboard/trust` (own), card on used seller page | ✚ section on `/users/[id]` |
 | Account deletion | C, T, F, P | ✓ | ✓ `account/delete` | ✓ `/account/delete` | ✓ settings card | — |
 | Partner applications / join | T, F, A | — | ✓ `(auth)/join` | ✓ `/join` | ✓ login link | ✓ `/partner-applications` |
@@ -66,9 +66,9 @@ F cabin factory, P provider (verified technician / company), A admin.
 |---|---|---|---|---|---|---|
 | Directory + profile + contact + rating + report | C, A | ✓ | — | ✓ `/technicians` | — | ✓ `/providers` |
 | Post a job, compare offers, reveal, rate | C | ✓ | — | ✓ | — | ✓ `/providers/jobs` |
-| Provider inbox, offer, decline, report | P | — | ✓ «خدمات» | ✓ `/provider` | — | ✓ |
-| Provider profile, reviews | P | — | ✓ | ✓ | — | ✓ |
-| Subscription (wallet / receipt) | P, A | — | ✓ | ✓ | — | ✓ `/providers/subscriptions` |
+| Provider inbox, offer, decline, report | P | ✓ «حسابي كمقدّم خدمة» (`/provider`; unverified → verification flow) | — (moved; `unsupported` points to CA) | ✓ `/provider` | — | ✓ |
+| Provider profile, reviews, maintenance contracts | P | ✓ `/provider/profile`, `/reviews`, `/contracts` | — | ✓ | — | ✓ |
+| Subscription (wallet / receipt) | P, A | ✓ `/provider/subscription` | — | ✓ | — | ✓ `/providers/subscriptions` |
 | Categories, phase settings, KPIs, reports | A | — | — | — | — | ✓ |
 
 ## Tenders (المناقصات)
@@ -79,7 +79,7 @@ F cabin factory, P provider (verified technician / company), A admin.
 | Edit a draft / unpaid tender (`PATCH /tenders/:id`, `canEdit`) | C | ✚ `tender/new?edit=` + button | — | ✚ `/tenders/new?edit=` + button | — | — |
 | «Services wanted» = admin service categories (+ SUPPLY, OTHER) | C, P, T, A | ✚ grouped chips | ✚ filter + bid breakdown labels | ✚ grouped picker / filter | ✚ | ✚ labels, breakdown |
 | Close early, compare sealed bids, award, rate, cancel | C | ✓ | — | ✓ | — | ✓ hide / cancel |
-| Bidder: teaser, join (entry fee), file, sealed bid, results — companies | P | — | ✓ «خدمات» More | ✓ `/provider/tenders` | — | ✓ participants |
+| Bidder: teaser, join (entry fee), file, sealed bid, results — companies | P | ✓ `/provider/tenders` | — (moved) | ✓ `/provider/tenders` | — | ✓ participants |
 | Bidder — parts traders (SUPPLY tenders) | T | — | ✓ trader More | — | ✚ `/dashboard/tenders`, `/dashboard/tenders/[id]` (sidebar «المناقصات») | ✓ |
 
 ## BOM tool and used market

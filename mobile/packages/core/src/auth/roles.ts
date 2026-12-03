@@ -2,7 +2,7 @@
 
 import type { User, UserRole } from '../api/auth';
 
-export type BusinessMode = 'trader' | 'factory' | 'provider' | 'unsupported';
+export type BusinessMode = 'trader' | 'factory' | 'unsupported';
 
 export function hasRole(user: Pick<User, 'role'> | null | undefined, ...roles: UserRole[]): boolean {
   return !!user && roles.includes(user.role);
@@ -16,7 +16,8 @@ export const isBusiness = (u: Pick<User, 'role'> | null | undefined) => hasRole(
 
 /**
  * A verified technician/company (admin-approved pro) or a user with a service
- * provider profile: the business app's «خدمات» mode (no TraderProfile needed).
+ * provider profile: the customer app's «حسابي كمقدّم خدمة» area (the business
+ * app no longer has a services mode; these accounts see a pointer to the customer app).
  */
 export function isServiceProvider(
   u: (Pick<User, 'role'> & Partial<Pick<User, 'proType' | 'proVerifiedAt' | 'serviceProviderId'>>) | null | undefined,
@@ -30,6 +31,5 @@ export function businessModeFor(
 ): BusinessMode {
   if (isTrader(user)) return 'trader';
   if (isCabinManufacturer(user)) return 'factory';
-  if (isCustomer(user) && isServiceProvider(user)) return 'provider';
   return 'unsupported';
 }

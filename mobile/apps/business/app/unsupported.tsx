@@ -2,12 +2,13 @@
 
 import { Linking } from 'react-native';
 import { Redirect, router } from 'expo-router';
-import { Button, config, EmptyState, Screen, useI18n, useSession } from '@montra/core';
+import { Button, config, EmptyState, isServiceProvider, Screen, useI18n, useSession } from '@montra/core';
 import { MODE_HOME, SIGN_IN_ROUTE, useBusinessMode } from '../src/lib/mode';
 
-async function openCustomerApp() {
+async function openCustomerApp(path = '') {
   try {
-    await Linking.openURL('montra://');
+    // montra:// is the customer app's scheme; app routes work as paths (/provider = «حسابي كمقدّم خدمة»).
+    await Linking.openURL(`montra://${path}`);
   } catch {
     // Not installed: the website offers the store links.
     await Linking.openURL(config.webUrl).catch(() => undefined);
@@ -18,6 +19,9 @@ export default function UnsupportedRoleScreen() {
   const { t } = useI18n();
   const signOut = useSession((s) => s.signOut);
   const mode = useBusinessMode();
+  const user = useSession((s) => s.user);
+  // «خدمات» moved to the customer app: verified technicians/companies are told where their account lives now.
+  const provider = isServiceProvider(user);
 
   if (mode && mode !== 'unsupported') return <Redirect href={MODE_HOME[mode]} />;
 
@@ -25,9 +29,13 @@ export default function UnsupportedRoleScreen() {
     <Screen edges={['top', 'bottom']}>
       <EmptyState
         icon="storefront-outline"
-        title={t('nav.unsupported.title')}
-        message={t('nav.unsupported.message')}
-        action={{ label: t('nav.unsupported.openCustomerApp'), onPress: () => void openCustomerApp(), icon: 'open-outline' }}
+        title={provider ? t('nav.unsupported.providerTitle') : t('nav.unsupported.title')}
+        message={provider ? t('nav.unsupported.providerMessage') : t('nav.unsupported.message')}
+        action={
+          provider
+            ? { label: t('nav.unsupported.openProviderArea'), onPress: () => void openCustomerApp('provider'), icon: 'open-outline' }
+            : { label: t('nav.unsupported.openCustomerApp'), onPress: () => void openCustomerApp(), icon: 'open-outline' }
+        }
       />
       <Button
         label={t('nav.unsupported.useAnotherAccount')}

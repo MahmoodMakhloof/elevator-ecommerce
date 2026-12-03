@@ -57,8 +57,6 @@ const MODE_SHORTCUTS: Record<BusinessMode, Shortcut[]> = {
     { href: '/factory/catalog/pricing', icon: 'resize-outline', label: 'factory.screens.pricing' },
     { href: '/used', icon: 'pricetags-outline', label: 'used.hub.title' },
   ],
-  // «خدمات» mode has its own More tab (app/(provider)/more.tsx).
-  provider: [],
   unsupported: [],
 };
 

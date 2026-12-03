@@ -5,7 +5,7 @@
 
 import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { Stack, router, useFocusEffect } from 'expo-router';
 import {
   Avatar,
   Badge,
@@ -25,7 +25,7 @@ import {
   useTheme,
 } from '@montra/core';
 import { ModerationBanner, ProviderSetup } from '../../src/features/provider/ProviderGate';
-import { TrustBadges } from '../../src/features/provider/ContractKit';
+import { TrustBadges } from '../../src/features/services/ContractKit';
 
 export default function ProviderProfileTab() {
   const { t, locale } = useI18n();
@@ -54,6 +54,7 @@ export default function ProviderProfileTab() {
 
   return (
     <Screen scroll refreshing={me.refreshing} onRefresh={me.refresh}>
+      <Stack.Screen options={{ title: t('provider.screens.profile') }} />
       <View style={styles.gap}>
         <ModerationBanner me={me.data} />
         <TrustBadges trust={me.data.profile?.trust} full />

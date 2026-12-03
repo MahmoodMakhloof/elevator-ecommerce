@@ -3,7 +3,7 @@
 import { FlatList } from 'react-native';
 import { Stack, router } from 'expo-router';
 import { Button, EmptyState, ErrorState, Loading, Screen, Text, contractsApi, usePagedList, useI18n, useTheme } from '@montra/core';
-import { ContractRow } from '../../../src/features/provider/ContractKit';
+import { ContractRow } from '../../../src/features/services/ContractKit';
 
 export default function ProviderContractsScreen() {
   const { t } = useI18n();

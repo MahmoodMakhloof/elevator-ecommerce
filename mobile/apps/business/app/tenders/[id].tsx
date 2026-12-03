@@ -26,7 +26,7 @@ import {
   useI18n,
 } from '@montra/core';
 import { AttachmentsPicker, FeePanel, ServiceBadges, TenderFiles, TenderStatusBadge, useServiceLabel } from '../../src/features/tenders/kit';
-import { FollowUpBox, TeaserTrust } from '../../src/features/provider/ContractKit';
+import { FollowUpBox, TeaserTrust } from '../../src/features/tenders/TenderTrust';
 
 interface Form {
   total: string;
