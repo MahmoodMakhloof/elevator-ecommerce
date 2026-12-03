@@ -123,9 +123,9 @@ export function VerificationClient() {
             </div>
           </div>
           <ol className="list-decimal space-y-1.5 ps-5 text-sm text-muted-foreground">
-            <li>{L("فريق مونترا بيراجع مستنداتك — عادةً خلال يوم عمل.", "The Montra team reviews your documents, usually within one working day.")}</li>
-            <li>{L("هيوصلك إشعار بالنتيجة (قبول أو سبب الرفض) — مش محتاج تفضل على الصفحة.", "You will get a notification with the result (approval, or the reason if declined); you do not need to stay on this page.")}</li>
-            <li>{L("بعد القبول بتظهر شارة «موثّق» للتجار على طلباتك.", "After approval, traders see the “verified” badge on your requests.")}</li>
+            <li>{L("يراجع فريق مونترا مستنداتك — عادةً خلال يوم عمل.", "The Montra team reviews your documents, usually within one working day.")}</li>
+            <li>{L("سيصلك إشعار بالنتيجة (القبول أو سبب الرفض)، ولا داعي للبقاء على هذه الصفحة.", "You will get a notification with the result (approval, or the reason if declined); you do not need to stay on this page.")}</li>
+            <li>{L("بعد القبول تظهر للتجار شارة «موثّق» على طلباتك.", "After approval, traders see the “verified” badge on your requests.")}</li>
           </ol>
         </Card>
       )}

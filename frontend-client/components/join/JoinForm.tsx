@@ -152,7 +152,7 @@ export function JoinForm({
                 "We open your account and notify you (email or text) as soon as it is ready. You sign in with the same phone number."
               ),
               L(
-                "تظبط بيانات شركتك وتربط واتساب وتضيف أسعارك — وتبدأ تستقبل طلبات.",
+                "تضبط بيانات شركتك وتربط واتساب وتضيف أسعارك — ثم تبدأ في استقبال الطلبات.",
                 "You set up your company, link WhatsApp, add your prices — and start receiving orders."
               ),
             ].map((t, i) => (
