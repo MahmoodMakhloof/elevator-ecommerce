@@ -197,7 +197,7 @@ export function PartRequestForm({ compact = false }: { compact?: boolean }) {
           ? L(`تم إرسال طلبك لـ ${created.tradersNotified} تاجر`, `Sent to ${created.tradersNotified} traders`)
           : L("تم استلام طلبك، وسنوصله للتجار المناسبين", "Request received; we will get it to the right traders"),
       );
-      router.push(`/market/requests/${created.id}`);
+      router.push(`/market/requests/${created.id}?sent=${Math.max(0, Number(created.tradersNotified) || 0)}`);
     } catch (err) {
       toast.error(apiError(err, L("تعذّر إرسال الطلب", "Could not send the request")));
     } finally {

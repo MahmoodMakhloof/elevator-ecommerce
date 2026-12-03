@@ -1,85 +1,80 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  NEEDS_ACTION_SOURCES,
-  buildNeedsAction,
-  countOf,
-  countOpenTickets,
-  countSubmittedDeposits,
-} from "../needs-action";
+import { NEEDS_ACTION_SOURCES, buildNeedsAction, isOverdue, waitingLabel } from "../needs-action";
 
-const ok = (value: number): PromiseSettledResult<number> => ({ status: "fulfilled", value });
-const fail = (): PromiseSettledResult<number> => ({ status: "rejected", reason: new Error("boom") });
+const inbox = (entries: Array<[string, number, (number | null)?]>) => ({
+  generatedAt: "2026-12-03T12:00:00Z",
+  items: entries.map(([key, count, age]) => ({ key, count, oldestAgeHours: age ?? null })),
+});
+const all = (count: number) => inbox(NEEDS_ACTION_SOURCES.map((s) => [s.key, count]));
 
-test("there are seven sources, each with a unique key and a /dashboard href", () => {
-  assert.equal(NEEDS_ACTION_SOURCES.length, 7);
-  assert.equal(new Set(NEEDS_ACTION_SOURCES.map((s) => s.key)).size, 7);
+test("every source has a unique key and a /dashboard href", () => {
+  assert.equal(new Set(NEEDS_ACTION_SOURCES.map((s) => s.key)).size, NEEDS_ACTION_SOURCES.length);
   for (const s of NEEDS_ACTION_SOURCES) assert.match(s.href, /^\/dashboard\//);
 });
 
-test("all fulfilled: one row per source, in source order, with its count", () => {
-  const rows = buildNeedsAction(NEEDS_ACTION_SOURCES.map((_, i) => ok(i + 1)));
+test("covers all five receipt pages, verification, partner applications, the three report queues and used listings", () => {
+  const hrefs = NEEDS_ACTION_SOURCES.map((s) => s.href);
+  for (const h of [
+    "/dashboard/order-deposits",
+    "/dashboard/cabin-orders/deposits",
+    "/dashboard/commissions/payments",
+    "/dashboard/tenders/payments",
+    "/dashboard/providers/subscriptions",
+    "/dashboard/verifications",
+    "/dashboard/partner-applications",
+    "/dashboard/market-reports",
+    "/dashboard/providers/reports",
+    "/dashboard/used-market?tab=reports",
+    "/dashboard/used-market?tab=pending",
+  ]) {
+    assert.ok(hrefs.includes(h), h);
+  }
+});
+
+test("all answered: one row per source in source order, with label, href and count", () => {
+  const rows = buildNeedsAction(all(2));
   assert.deepEqual(rows.map((r) => r.key), NEEDS_ACTION_SOURCES.map((s) => s.key));
-  assert.deepEqual(rows.map((r) => r.count), [1, 2, 3, 4, 5, 6, 7]);
+  assert.ok(rows.every((r) => r.count === 2));
   assert.equal(rows[0].label, NEEDS_ACTION_SOURCES[0].label);
   assert.equal(rows[0].href, NEEDS_ACTION_SOURCES[0].href);
 });
 
-test("rejected entries are dropped and the remaining order is preserved", () => {
-  const results = NEEDS_ACTION_SOURCES.map((_, i) => (i === 1 || i === 4 ? fail() : ok(10 + i)));
-  const rows = buildNeedsAction(results);
-  assert.deepEqual(
-    rows.map((r) => r.key),
-    NEEDS_ACTION_SOURCES.filter((_, i) => i !== 1 && i !== 4).map((s) => s.key),
-  );
-  assert.deepEqual(rows.map((r) => r.count), [10, 12, 13, 15, 16]);
+test("order follows the panel, not the response order; unknown keys are ignored", () => {
+  const rows = buildNeedsAction(inbox([["supportTickets", 1], ["nope", 9], ["orderDeposits", 3]]));
+  assert.deepEqual(rows.map((r) => [r.key, r.count]), [["orderDeposits", 3], ["supportTickets", 1]]);
 });
 
-test("a zero count is kept (not treated as missing)", () => {
-  const rows = buildNeedsAction(NEEDS_ACTION_SOURCES.map(() => ok(0)));
-  assert.equal(rows.length, 7);
-  assert.ok(rows.every((r) => r.count === 0));
+test("a source missing from the response is hidden; a zero count is kept", () => {
+  const rows = buildNeedsAction(inbox([["returns", 0], ["usedReports", 4, 30]]));
+  assert.deepEqual(rows.map((r) => r.key), ["usedReports", "returns"]);
+  assert.equal(rows.find((r) => r.key === "returns")!.count, 0);
 });
 
-test("all rejected gives an empty list", () => {
-  assert.deepEqual(buildNeedsAction(NEEDS_ACTION_SOURCES.map(() => fail())), []);
+test("age is kept only for a non-empty queue", () => {
+  const rows = buildNeedsAction(inbox([["returns", 0, 50], ["usedReports", 4, 30], ["marketReports", 2, null]]));
+  assert.equal(rows.find((r) => r.key === "returns")!.oldestAgeHours, null);
+  assert.equal(rows.find((r) => r.key === "usedReports")!.oldestAgeHours, 30);
+  assert.equal(rows.find((r) => r.key === "marketReports")!.oldestAgeHours, null);
 });
 
-test("non-finite or negative counts are dropped rather than shown", () => {
-  const results = NEEDS_ACTION_SOURCES.map((_, i) => ok(i === 0 ? Number.NaN : i === 1 ? -1 : 3));
-  const rows = buildNeedsAction(results);
-  assert.deepEqual(rows.map((r) => r.key), NEEDS_ACTION_SOURCES.slice(2).map((s) => s.key));
+test("bad shapes give an empty list; non-finite or negative counts are dropped", () => {
+  assert.deepEqual(buildNeedsAction(null), []);
+  assert.deepEqual(buildNeedsAction({}), []);
+  assert.deepEqual(buildNeedsAction({ items: "x" }), []);
+  const rows = buildNeedsAction(inbox([["returns", Number.NaN], ["supportTickets", -1], ["usedReports", 1]]));
+  assert.deepEqual(rows.map((r) => r.key), ["usedReports"]);
 });
 
-test("countOf reads arrays, { data }, { total } and { count }", () => {
-  assert.equal(countOf([1, 2, 3]), 3);
-  assert.equal(countOf({ data: [1, 2] }), 2);
-  assert.equal(countOf({ total: 41, data: [1] }), 41);
-  assert.equal(countOf({ count: 5 }), 5);
-  assert.throws(() => countOf(null));
-  assert.throws(() => countOf({ unexpected: true }));
-});
-
-test("countOpenTickets counts only OPEN tickets", () => {
-  assert.equal(
-    countOpenTickets([{ status: "OPEN" }, { status: "PENDING" }, { status: "OPEN" }, { status: "CLOSED" }]),
-    2,
-  );
-  assert.equal(countOpenTickets({ data: [{ status: "OPEN" }] }), 1);
-  assert.throws(() => countOpenTickets(undefined));
-});
-
-test("countSubmittedDeposits counts only orders whose receipt was submitted", () => {
-  assert.equal(
-    countSubmittedDeposits([
-      { depositStatus: "PENDING" },
-      { depositStatus: "RECEIPT_SUBMITTED" },
-      { depositStatus: "RECEIPT_SUBMITTED" },
-      { depositStatus: "PENDING" },
-    ]),
-    2,
-  );
-  assert.equal(countSubmittedDeposits({ data: [{ depositStatus: "RECEIPT_SUBMITTED" }] }), 1);
-  assert.equal(countSubmittedDeposits([]), 0);
-  assert.throws(() => countSubmittedDeposits(undefined));
+test("waitingLabel and isOverdue", () => {
+  assert.equal(waitingLabel(null), null);
+  assert.equal(waitingLabel(0), "الأقدم منذ أقل من ساعة");
+  assert.equal(waitingLabel(1), "الأقدم منذ ساعة");
+  assert.equal(waitingLabel(5), "الأقدم منذ 5 ساعات");
+  assert.equal(waitingLabel(24), "الأقدم منذ يوم");
+  assert.equal(waitingLabel(49), "الأقدم منذ يومين");
+  assert.equal(waitingLabel(24 * 14), "الأقدم منذ 14 يومًا");
+  assert.equal(isOverdue(23), false);
+  assert.equal(isOverdue(24), true);
+  assert.equal(isOverdue(null), false);
 });

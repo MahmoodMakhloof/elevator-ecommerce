@@ -49,6 +49,8 @@ export function RequestDetailClient() {
   const [editing, setEditing] = useState<{ title: string; description: string; brand: string; quantity: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [comparing, setComparing] = useState(false);
+  // How many traders the request reached, passed once by the form right after sending.
+  const [sentTo, setSentTo] = useState<number | null>(null);
   const coverageLabel = useCoverageLabel();
 
   const load = useCallback(async () => {
@@ -58,6 +60,11 @@ export function RequestDetailClient() {
       setError(apiError(err, L("تعذّر تحميل الطلب", "Could not load the request")));
     }
   }, [id, L]);
+
+  useEffect(() => {
+    const n = Number(new URLSearchParams(window.location.search).get("sent"));
+    if (Number.isFinite(n) && n > 0) setSentTo(n);
+  }, []);
 
   useEffect(() => {
     if (sessionState === "anonymous") router.replace(`/login?redirect=/market/requests/${id}`);
@@ -255,11 +262,24 @@ export function RequestDetailClient() {
         )}
 
         {req.offers.length === 0 && req.status === "OPEN" && (
-          <Card className="p-6 text-center text-sm text-muted-foreground">
-            {L(
-              "أرسلنا طلبك للتجار. ستصلك العروض هنا وعلى واتساب — عادةً خلال دقائق.",
-              "Your request went out to traders. Offers will appear here and on WhatsApp — usually within minutes.",
-            )}
+          <Card className="space-y-3 p-6 text-sm">
+            <p className="font-semibold text-foreground">
+              {sentTo
+                ? L(`وصل طلبك إلى ${sentTo} تاجر`, `Your request reached ${sentTo} traders`)
+                : L("أرسلنا طلبك للتجار", "Your request went out to traders")}
+            </p>
+            <ol className="list-decimal space-y-1.5 ps-5 text-muted-foreground">
+              <li>{L("يراجع التجار طلبك ويرسلون أسعارهم — عادةً خلال دقائق.", "Traders review your request and send their prices, usually within minutes.")}</li>
+              <li>{L("سنبلغك عبر واتساب وبإشعار فور وصول أول عرض، وستجد العروض هنا.", "We notify you on WhatsApp and by notification as soon as the first offer arrives; offers also appear here.")}</li>
+              <li>
+                {L("يظل الطلب مفتوحًا حتى ", "The request stays open until ")}
+                {new Date(req.expiresAt).toLocaleDateString()}
+                {L(". بعد مقارنة العروض يمكنك إظهار رقم التاجر والتواصل معه.", ". After comparing the offers you can reveal the trader's number and contact them.")}
+              </li>
+            </ol>
+            <Link href="/market/requests" className="inline-block text-electric underline-offset-4 hover:underline">
+              {L("عرض كل طلباتي", "See all my requests")}
+            </Link>
           </Card>
         )}
 

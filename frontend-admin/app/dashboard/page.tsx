@@ -9,12 +9,14 @@ import {
   CircleCheckBig,
   ClipboardList,
   FolderTree,
+  Flag,
   HandCoins,
   LifeBuoy,
   Package,
   PackagePlus,
   Receipt,
   RotateCcw,
+  ShieldCheck,
   ShoppingBag,
   Store,
   TrendingUp,
@@ -30,9 +32,8 @@ import { cn } from "@/lib/utils";
 import {
   NEEDS_ACTION_SOURCES,
   buildNeedsAction,
-  countOf,
-  countOpenTickets,
-  countSubmittedDeposits,
+  isOverdue,
+  waitingLabel,
   type NeedsActionKey,
 } from "@/lib/dashboard/needs-action";
 import type { Order } from "@/lib/types";
@@ -70,25 +71,23 @@ type AdminStats = {
 
 const RECENT_ORDERS = 8;
 
-/** Fetches one count per needs-action source. Keyed so the order always follows NEEDS_ACTION_SOURCES. */
-const NEEDS_ACTION_LOADERS: Record<NeedsActionKey, () => Promise<number>> = {
-  pendingReview: async () => countOf(await apiClient.getPendingReviewListings()),
-  itemRequests: async () => countOf(await apiClient.getItemRequests("PENDING")),
-  returns: async () => countOf(await apiClient.getAdminReturns({ status: "REQUESTED", limit: 1 })),
-  orderDeposits: async () => countSubmittedDeposits(await apiClient.getOrderDeposits()),
-  cabinDeposits: async () => countOf(await apiClient.getCabinDeposits("RECEIPT_SUBMITTED")),
-  supportTickets: async () => countOpenTickets(await apiClient.getSupportTickets()),
-  serviceRequests: async () => countOf(await apiClient.getServiceRequestActionCount()),
-};
-
 const NEEDS_ACTION_ICONS: Record<NeedsActionKey, React.ReactNode> = {
+  orderDeposits: <Wallet />,
+  cabinDeposits: <Receipt />,
+  commissionPayments: <HandCoins />,
+  tenderPayments: <Receipt />,
+  providerSubscriptions: <Receipt />,
+  serviceRequests: <Wrench />,
+  customerVerifications: <ShieldCheck />,
+  partnerApplications: <Store />,
+  marketReports: <Flag />,
+  serviceReports: <Flag />,
+  usedReports: <Flag />,
+  usedListings: <ShoppingBag />,
   pendingReview: <BadgePercent />,
   itemRequests: <PackagePlus />,
   returns: <RotateCcw />,
-  orderDeposits: <Wallet />,
-  cabinDeposits: <Receipt />,
   supportTickets: <LifeBuoy />,
-  serviceRequests: <Wrench />,
 };
 
 const SHORTCUTS = [
@@ -101,13 +100,7 @@ const SHORTCUTS = [
 export default function AdminDashboardPage() {
   const stats = useAsync(() => apiClient.getAdminStats() as Promise<AdminStats>, []);
 
-  const needsAction = useAsync(
-    async () =>
-      buildNeedsAction(
-        await Promise.allSettled(NEEDS_ACTION_SOURCES.map((source) => NEEDS_ACTION_LOADERS[source.key]())),
-      ),
-    [],
-  );
+  const needsAction = useAsync(async () => buildNeedsAction(await apiClient.getOpsInbox()), []);
 
   const orders = useAsync(() => apiClient.getOrders() as Promise<Order[]>, []);
   const recentOrders = React.useMemo(
@@ -322,13 +315,25 @@ function NeedsActionList({ rows }: { rows: ReturnType<typeof buildNeedsAction> }
               >
                 {NEEDS_ACTION_ICONS[row.key]}
               </span>
-              <span
-                className={cn(
-                  "min-w-0 flex-1 truncate text-sm",
-                  row.count > 0 ? "font-medium text-foreground" : "text-muted-foreground",
-                )}
-              >
-                {row.label}
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span
+                  className={cn(
+                    "truncate text-sm",
+                    row.count > 0 ? "font-medium text-foreground" : "text-muted-foreground",
+                  )}
+                >
+                  {row.label}
+                </span>
+                {waitingLabel(row.oldestAgeHours) ? (
+                  <span
+                    className={cn(
+                      "truncate text-xs",
+                      isOverdue(row.oldestAgeHours) ? "text-warning-text" : "text-muted-foreground",
+                    )}
+                  >
+                    {waitingLabel(row.oldestAgeHours)}
+                  </span>
+                ) : null}
               </span>
               <Badge variant={row.count > 0 ? "warning" : "neutral"} className="numeric min-w-7">
                 {formatNumber(row.count)}

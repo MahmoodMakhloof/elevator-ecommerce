@@ -2356,6 +2356,11 @@ class ApiClient {
     return (await this.client.get(`/admin/service-requests/${id}`)).data;
   }
 
+  /** Every queue waiting on an admin (counts + oldest-waiting age): the home «تحتاج إجراء» box. */
+  async getOpsInbox() {
+    return (await this.client.get("/admin/ops-inbox")).data;
+  }
+
   /** What the sidebar badge counts: receipts waiting for a human. */
   async getServiceRequestActionCount(): Promise<{ count: number }> {
     return (await this.client.get(`/admin/service-requests/action-count`)).data;

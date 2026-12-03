@@ -8,6 +8,7 @@ import {
 } from "@nestjs/swagger";
 import { AdminService } from "./admin.service";
 import { OperationsAnalyticsService } from "./operations-analytics.service";
+import { OpsInboxService } from "./ops-inbox.service";
 import { FinancialService } from "../payments/financial.service";
 import { UpdatePricingSettingsDto } from "./dto/update-pricing-settings.dto";
 import { AdminSettlementDto, SystemSettingEntryDto, SystemSettingsArrayPipe } from "./dto/admin-bodies.dto";
@@ -26,6 +27,7 @@ export class AdminController {
     private readonly adminService: AdminService,
     private readonly financialService: FinancialService,
     private readonly operationsAnalytics: OperationsAnalyticsService,
+    private readonly opsInbox: OpsInboxService,
   ) {}
 
   @Get("stats")
@@ -38,6 +40,12 @@ export class AdminController {
   @ApiOperation({ summary: "Get analytics data (Admin only)" })
   getAnalytics() {
     return this.adminService.getAnalytics();
+  }
+
+  @Get("ops-inbox")
+  @ApiOperation({ summary: "Every queue waiting on an admin: count + oldest-waiting age per source (Admin only)" })
+  getOpsInbox() {
+    return this.opsInbox.getInbox();
   }
 
   @Get("analytics/operations")

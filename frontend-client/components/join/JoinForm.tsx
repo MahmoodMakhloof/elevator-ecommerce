@@ -147,9 +147,12 @@ export function JoinForm({
           <ol className="space-y-2 text-sm text-muted-foreground">
             {[
               L("نراجع بياناتك ونتواصل معك للاتفاق على التفاصيل.", "We review your details and call you to agree the details."),
-              L("نعمل لك حساب على بوابة الشركاء ونرسل لك البريد الإلكتروني وكلمة المرور.", "We create your partner-portal account and send you the email and password."),
               L(
-                "تظبط بيانات شركتك وتربط واتساب وتضيف أسعارك — وتبدأ تستقبل طلبات.",
+                "نفتح لك الحساب ونرسل لك إشعارًا (بريدًا إلكترونيًا أو رسالة) فور جاهزيته، وتسجّل الدخول برقم الهاتف نفسه.",
+                "We open your account and notify you (email or text) as soon as it is ready. You sign in with the same phone number."
+              ),
+              L(
+                "تضبط بيانات شركتك وتربط واتساب وتضيف أسعارك — ثم تبدأ في استقبال الطلبات.",
                 "You set up your company, link WhatsApp, add your prices — and start receiving orders."
               ),
             ].map((t, i) => (

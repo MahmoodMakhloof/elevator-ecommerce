@@ -1,0 +1,47 @@
+# Admin operations inbox (صندوق «تحتاج إجراء»)
+
+The admin home box «تحتاج إجراء» lists every queue waiting on a person, each with a count and
+how long the oldest row has waited (amber after 24 hours).
+
+- Endpoint: `GET /admin/ops-inbox` (ADMIN only), `backend/src/admin/ops-inbox.service.ts`.
+  Returns `{ generatedAt, items: [{ key, group, count, oldestAt, oldestAgeHours }] }`.
+  A source whose query fails is left out (and logged) so one bad table never blanks the box.
+- Labels, links, order and icons: `frontend-admin/lib/dashboard/needs-action.ts` and
+  `frontend-admin/app/dashboard/page.tsx`. Same card style as before; no new components.
+- Adding a queue: add a row to `OPS_INBOX_SOURCES` (backend), a `NeedsActionSource` (label + href)
+  and an icon (admin). The unit tests fail if a key is duplicated or missing a link.
+
+## Sources
+
+| Group | Key | Waiting means | Aged by | Page |
+|---|---|---|---|---|
+| Receipts | `orderDeposits` | order `depositStatus = RECEIPT_SUBMITTED`, not cancelled/delivered | `paymentReceiptAt` | `/dashboard/order-deposits` |
+| Receipts | `cabinDeposits` | cabin order `depositStatus = RECEIPT_SUBMITTED` | `depositReceiptAt` | `/dashboard/cabin-orders/deposits` |
+| Receipts | `commissionPayments` | bank-transfer payment `PENDING_REVIEW` | `createdAt` | `/dashboard/commissions/payments` |
+| Receipts | `tenderPayments` | `RECEIPT_SUBMITTED` | `createdAt` | `/dashboard/tenders/payments` |
+| Receipts | `providerSubscriptions` | `RECEIPT_SUBMITTED` | `createdAt` | `/dashboard/providers/subscriptions` |
+| Receipts | `serviceRequests` | visit-fee receipt, or accepted request with a deposit receipt | `updatedAt` | `/dashboard/service-requests` |
+| Verification | `customerVerifications` | technician/company verification `PENDING` | `createdAt` | `/dashboard/verifications` |
+| Verification | `partnerApplications` | application `NEW` or `CONTACTED` | `createdAt` | `/dashboard/partner-applications` |
+| Reports | `marketReports` | open-market report `OPEN` | `createdAt` | `/dashboard/market-reports` |
+| Reports | `serviceReports` | services report `OPEN` | `createdAt` | `/dashboard/providers/reports` |
+| Reports | `usedReports` | used-market report `OPEN` | `createdAt` | `/dashboard/used-market?tab=reports` |
+| Content | `usedListings` | used listing `PENDING_REVIEW` (safety review) | `createdAt` | `/dashboard/used-market?tab=pending` |
+| Content | `pendingReview` | supplier price held by the deviation guard | `updatedAt` | `/dashboard/listings/pending-review` |
+| Content | `itemRequests` | catalog item request `PENDING` | `createdAt` | `/dashboard/item-requests` |
+| Other | `returns` | return `REQUESTED` | `requestedAt` | `/dashboard/returns` |
+| Other | `supportTickets` | ticket `OPEN` | `createdAt` | `/dashboard/support` |
+
+## Decision notices (what the person who submitted hears back)
+
+| Decision | Notice |
+|---|---|
+| Partner application approved | in-app notice on the new trader account, email if given, SMS if configured |
+| Partner application rejected | email if given, SMS if configured (includes the reason) |
+| Pro verification approved/rejected | in-app + push (existing) |
+| Receipts: order/cabin deposit, commission payment, tender payment, provider subscription, service request | confirm/reject notices (existing) |
+
+Notices fire only on a real state change: a second approve answers 409 and sends nothing, and saving
+notes on an already-rejected application stays silent. Each channel is best-effort and never fails the
+admin's decision. WhatsApp is not used for applicants: they have not written to us, and a cold message
+needs an approved template.

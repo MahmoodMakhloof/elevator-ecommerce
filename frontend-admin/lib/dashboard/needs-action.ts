@@ -1,18 +1,33 @@
 /**
- * "تحتاج إجراء" panel on the dashboard home: the queues an admin has to work
- * through, each with a live count. The page fetches every count in parallel
- * with Promise.allSettled (in NEEDS_ACTION_SOURCES order) so one failing
- * endpoint only hides its own row instead of blanking the panel.
+ * "تحتاج إجراء" panel on the dashboard home: every queue an admin has to work
+ * through, each with a live count and how long the oldest row has waited.
+ * One backend call (GET /admin/ops-inbox) returns the counts; this file owns
+ * the labels and links (kept in docs/OPS_INBOX.md). A source the backend could
+ * not count is simply absent from the response and hidden from the panel.
  */
 
 export type NeedsActionKey =
-  | "pendingReview"
-  | "itemRequests"
-  | "returns"
+  // receipts
   | "orderDeposits"
   | "cabinDeposits"
-  | "supportTickets"
-  | "serviceRequests";
+  | "commissionPayments"
+  | "tenderPayments"
+  | "providerSubscriptions"
+  | "serviceRequests"
+  // verification and joining
+  | "customerVerifications"
+  | "partnerApplications"
+  // reports
+  | "marketReports"
+  | "serviceReports"
+  | "usedReports"
+  // content waiting for review
+  | "usedListings"
+  | "pendingReview"
+  | "itemRequests"
+  // everything else
+  | "returns"
+  | "supportTickets";
 
 export interface NeedsActionSource {
   key: NeedsActionKey;
@@ -22,73 +37,78 @@ export interface NeedsActionSource {
 
 export interface NeedsActionRow extends NeedsActionSource {
   count: number;
+  /** Whole hours the oldest waiting row has been there (null when the queue is clear). */
+  oldestAgeHours: number | null;
 }
 
-/** Fixed order of the panel; the page's fetches must follow it index by index. */
+/** Shape of one entry of GET /admin/ops-inbox `items`. */
+export interface OpsInboxItem {
+  key: string;
+  group?: string;
+  count: number;
+  oldestAt?: string | null;
+  oldestAgeHours?: number | null;
+}
+
+/** Fixed order of the panel: receipts, verification, reports, content, then the rest. */
 export const NEEDS_ACTION_SOURCES: readonly NeedsActionSource[] = [
+  { key: "orderDeposits", label: "إيصالات عربون الطلبات", href: "/dashboard/order-deposits" },
+  { key: "cabinDeposits", label: "إيصالات عربون الكبائن", href: "/dashboard/cabin-orders/deposits" },
+  { key: "commissionPayments", label: "إيصالات سداد مستحقات التجار", href: "/dashboard/commissions/payments" },
+  { key: "tenderPayments", label: "إيصالات رسوم المناقصات", href: "/dashboard/tenders/payments" },
+  { key: "providerSubscriptions", label: "إيصالات اشتراك الفنيين", href: "/dashboard/providers/subscriptions" },
+  { key: "serviceRequests", label: "طلبات خدمة تحتاج إجراء", href: "/dashboard/service-requests" },
+  { key: "customerVerifications", label: "طلبات توثيق الفنيين والشركات", href: "/dashboard/verifications" },
+  { key: "partnerApplications", label: "طلبات انضمام شركاء", href: "/dashboard/partner-applications" },
+  { key: "marketReports", label: "بلاغات السوق المفتوح", href: "/dashboard/market-reports" },
+  { key: "serviceReports", label: "بلاغات الفنيين والشركات", href: "/dashboard/providers/reports" },
+  { key: "usedReports", label: "بلاغات سوق المستعمل", href: "/dashboard/used-market?tab=reports" },
+  { key: "usedListings", label: "إعلانات مستعمل بانتظار مراجعة الأمان", href: "/dashboard/used-market?tab=pending" },
   { key: "pendingReview", label: "مراجعة أسعار معلّقة", href: "/dashboard/listings/pending-review" },
   { key: "itemRequests", label: "طلبات إضافة أصناف", href: "/dashboard/item-requests" },
   { key: "returns", label: "مرتجعات جديدة", href: "/dashboard/returns" },
-  { key: "orderDeposits", label: "عربون طلبات بانتظار التأكيد", href: "/dashboard/order-deposits" },
-  { key: "cabinDeposits", label: "إيصالات عربون كبائن", href: "/dashboard/cabin-orders/deposits" },
   { key: "supportTickets", label: "تذاكر دعم مفتوحة", href: "/dashboard/support" },
-  { key: "serviceRequests", label: "طلبات خدمة تحتاج إجراء", href: "/dashboard/service-requests" },
 ];
 
 /**
- * One row per fulfilled result, in source order. Rejected results (and
- * anything that is not a finite, non-negative number) are dropped; a zero
+ * One row per source the backend answered for, in source order. Unknown keys
+ * and entries that are not a finite, non-negative count are dropped; a zero
  * count is kept so the admin sees the queue is clear.
  */
-export function buildNeedsAction(results: PromiseSettledResult<number>[]): NeedsActionRow[] {
+export function buildNeedsAction(response: unknown): NeedsActionRow[] {
+  const items =
+    response && typeof response === "object" && Array.isArray((response as { items?: unknown }).items)
+      ? ((response as { items: OpsInboxItem[] }).items)
+      : [];
+  const byKey = new Map<string, OpsInboxItem>();
+  for (const item of items) if (item && typeof item.key === "string") byKey.set(item.key, item);
+
   const rows: NeedsActionRow[] = [];
-  NEEDS_ACTION_SOURCES.forEach((source, i) => {
-    const result = results[i];
-    if (!result || result.status !== "fulfilled") return;
-    const count = result.value;
-    if (typeof count !== "number" || !Number.isFinite(count) || count < 0) return;
-    rows.push({ ...source, count });
-  });
+  for (const source of NEEDS_ACTION_SOURCES) {
+    const item = byKey.get(source.key);
+    if (!item) continue;
+    const { count } = item;
+    if (typeof count !== "number" || !Number.isFinite(count) || count < 0) continue;
+    const age = item.oldestAgeHours;
+    rows.push({
+      ...source,
+      count,
+      oldestAgeHours: count > 0 && typeof age === "number" && Number.isFinite(age) && age >= 0 ? age : null,
+    });
+  }
   return rows;
 }
 
-function listOf(response: unknown): unknown[] {
-  if (Array.isArray(response)) return response;
-  if (response && typeof response === "object" && Array.isArray((response as { data?: unknown }).data)) {
-    return (response as { data: unknown[] }).data;
-  }
-  throw new Error("unexpected list response");
+/** «منذ ٣ ساعات» style age of the oldest waiting row, or null when there is nothing to show. */
+export function waitingLabel(hours: number | null): string | null {
+  if (hours === null) return null;
+  if (hours < 1) return "الأقدم منذ أقل من ساعة";
+  if (hours < 24) return hours === 1 ? "الأقدم منذ ساعة" : hours === 2 ? "الأقدم منذ ساعتين" : `الأقدم منذ ${hours} ساعات`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? "الأقدم منذ يوم" : days === 2 ? "الأقدم منذ يومين" : `الأقدم منذ ${days} ${days <= 10 ? "أيام" : "يومًا"}`;
 }
 
-/**
- * Count from a list endpoint: a plain array, `{ data: [] }`, a paginated
- * `{ total }` or `{ count }`. Throws on an unknown shape so the row is
- * dropped (via allSettled) instead of showing a wrong zero.
- */
-export function countOf(response: unknown): number {
-  if (response && typeof response === "object" && !Array.isArray(response)) {
-    const r = response as { total?: unknown; count?: unknown };
-    if (typeof r.total === "number") return r.total;
-    if (typeof r.count === "number") return r.count;
-  }
-  return listOf(response).length;
-}
-
-/** Support tickets still waiting for a first answer (status OPEN). */
-export function countOpenTickets(response: unknown): number {
-  return listOf(response).filter(
-    (t) => !!t && typeof t === "object" && (t as { status?: unknown }).status === "OPEN",
-  ).length;
-}
-
-/**
- * Order deposits the admin can act on: the customer has uploaded a transfer
- * receipt (depositStatus RECEIPT_SUBMITTED). The endpoint also returns
- * PENDING deposits the customer has not paid yet; those are not a queue.
- */
-export function countSubmittedDeposits(response: unknown): number {
-  return listOf(response).filter(
-    (o) =>
-      !!o && typeof o === "object" && (o as { depositStatus?: unknown }).depositStatus === "RECEIPT_SUBMITTED",
-  ).length;
+/** True when the oldest waiting row has been there longer than a working day. */
+export function isOverdue(hours: number | null): boolean {
+  return hours !== null && hours >= 24;
 }
