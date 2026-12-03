@@ -2,19 +2,21 @@
 
 import { FlatList } from 'react-native';
 import { Stack, router } from 'expo-router';
-import { EmptyState, ErrorState, Loading, Screen, Text, contractsApi, usePagedList, useI18n, useTheme } from '@montra/core';
+import { EmptyState, Loading, Screen, ScreenState, Text, contractsApi, usePagedList, useI18n, useTheme, useSession } from '@montra/core';
 import { ContractRow } from '../../../src/features/services/ContractKit';
+import { GuestGate } from '../../../src/components/GuestGate';
 
 export default function MyContractsScreen() {
   const { t } = useI18n();
   const theme = useTheme();
-  const list = usePagedList((page, signal) => contractsApi.myContracts({ page }, signal), []);
+  const signedIn = useSession((s) => s.status === 'signedIn');
+  const list = usePagedList((page, signal) => contractsApi.myContracts({ page }, signal), [], { enabled: signedIn });
+  if (!signedIn) return <Screen><GuestGate /></Screen>;
+
   return (
     <Screen padded={false}>
       <Stack.Screen options={{ title: t('contracts.screens.mine') }} />
-      {list.error && !list.items.length ? (
-        <ErrorState error={list.error} onRetry={list.reload} />
-      ) : (
+      <ScreenState error={list.items.length ? null : list.error} onRetry={list.reload}>
         <FlatList
           data={list.items}
           keyExtractor={(c) => c.id}
@@ -33,7 +35,7 @@ export default function MyContractsScreen() {
           refreshing={list.refreshing}
           onRefresh={() => void list.refresh()}
         />
-      )}
+      </ScreenState>
     </Screen>
   );
 }

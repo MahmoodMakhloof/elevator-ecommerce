@@ -118,6 +118,7 @@ export const shared = {
     tabInvoices: 'Invoices',
     empty: 'No movements yet',
     emptyHint: 'Movements appear once your first order is delivered.',
+    emptyAction: 'View orders',
     loadMore: 'Load more',
     loadMoreError: 'Could not load more.',
     balanceYouOwe: 'You owe {amount}',
@@ -178,6 +179,7 @@ export const shared = {
   invoices: {
     empty: 'No invoices yet',
     emptyHint: 'Dues invoices appear here once issued.',
+    emptyAction: 'View statement',
     number: 'Invoice {number}',
     dueDate: 'Due {date}',
     overdue: 'Overdue',

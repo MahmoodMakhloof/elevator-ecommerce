@@ -7,26 +7,9 @@
 import { useState } from 'react';
 import { Alert, Share, StyleSheet, View } from 'react-native';
 import { Stack, router, useLocalSearchParams, type Href } from 'expo-router';
-import {
-  Badge,
-  Button,
-  Card,
-  Divider,
-  ErrorState,
-  ImageGrid,
-  ImageViewer,
-  Loading,
-  Screen,
-  Text,
-  apiErrorMessage,
-  config,
-  formatDate,
-  toast,
-  useApi,
-  useI18n,
-  usedApi,
-} from '@montra/core';
+import { apiErrorMessage, Badge, Button, Card, config, DetailSkeleton, Divider, ErrorState, formatDate, ImageGrid, ImageViewer, Screen, Text, toast, useApi, usedApi, useI18n } from '@montra/core';
 import { ContactSheet, OwnerQuickActions, RateSheet, ReportSheet, SafetyNotice, SellerLine, UsedFiles, UsedStatusBadge, useCategoryName, usePriceLabel, type ReportTarget } from '../../src/features/used/kit';
+import { NewEquivalentCard } from '../../src/features/used/StoreLink';
 import { useUsedGate } from '../../src/features/used/gate';
 
 export default function UsedListingScreen() {
@@ -42,7 +25,7 @@ export default function UsedListingScreen() {
   const [report, setReport] = useState<ReportTarget | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
-  if (loading && !l) return <Loading />;
+  if (loading && !l) return <DetailSkeleton />;
   if (error && !l) return <ErrorState error={error} onRetry={reload} />;
   if (!l) return null;
 
@@ -190,6 +173,7 @@ export default function UsedListingScreen() {
           </View>
         </Card>
       ) : null}
+      {l.status === 'ACTIVE' || l.status === 'RESERVED' ? <NewEquivalentCard listingId={l.id} /> : null}
       <Text variant="caption" tone="muted">{t('used.listing.disclaimer')}</Text>
 
       <ContactSheet contact={contact} onClose={() => setContact(null)} />

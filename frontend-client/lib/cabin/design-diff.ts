@@ -32,10 +32,10 @@ export interface DiffItem {
 const W_AR: Record<WallId, string> = { FRONT: "أمامي", BACK: "خلفي", LEFT: "شمال", RIGHT: "يمين" };
 const W_EN: Record<WallId, string> = { FRONT: "front", BACK: "back", LEFT: "left", RIGHT: "right" };
 const WALL_LABEL: Record<WallId, Text> = {
-  FRONT: { ar: "الحيطة الأمامية", en: "Front wall" },
-  BACK: { ar: "الحيطة الخلفية", en: "Back wall" },
-  LEFT: { ar: "الحيطة الشمال", en: "Left wall" },
-  RIGHT: { ar: "الحيطة اليمين", en: "Right wall" },
+  FRONT: { ar: "الجدار الأمامي", en: "Front wall" },
+  BACK: { ar: "الجدار الخلفي", en: "Back wall" },
+  LEFT: { ar: "الجدار الأيسر", en: "Left wall" },
+  RIGHT: { ar: "الجدار الأيمن", en: "Right wall" },
 };
 const TYPE: Record<ElevatorType, Text> = {
   PASSENGER: { ar: "ركاب", en: "Passenger" },
@@ -136,7 +136,7 @@ export function diffDesigns(saved: DiffDesign, current: DiffDesign, catalog: Cab
   const copD = (l: CabinLayout | null): Text =>
     l?.cop ? same(`${l.cop.buttons} · ${l.cop.display}${l.cop.braille ? " · Braille" : ""}`) : NONE;
   push("copDetails", { ar: "تفاصيل اللوحة", en: "Panel details" }, copD(ls), copD(lc));
-  push("doorFinish", { ar: "تشطيب الباب من جوه", en: "Door inside finish" }, name(ls?.doorFinishOptionId), name(lc?.doorFinishOptionId));
+  push("doorFinish", { ar: "تشطيب الباب من الداخل", en: "Door inside finish" }, name(ls?.doorFinishOptionId), name(lc?.doorFinishOptionId));
   push("skirtingFinish", { ar: "تشطيب الوزرة", en: "Skirting finish" }, name(ls?.skirtingOptionId), name(lc?.skirtingOptionId));
   const rail = (l: CabinLayout | null): Text =>
     l && l.handrail.walls.length
@@ -148,12 +148,12 @@ export function diffDesigns(saved: DiffDesign, current: DiffDesign, catalog: Cab
   push("handrail", { ar: "الدرابزين", en: "Handrail" }, rail(ls), rail(lc));
   const mirror = (l: CabinLayout | null): Text =>
     l?.mirror ? { ar: `${W_AR[l.mirror.wall]} ${l.mirror.widthMm} مم`, en: `${W_EN[l.mirror.wall]} ${l.mirror.widthMm} mm` } : NONE;
-  push("mirror", { ar: "المراية", en: "Mirror" }, mirror(ls), mirror(lc));
+  push("mirror", { ar: "المرآة", en: "Mirror" }, mirror(ls), mirror(lc));
   const panel = (l: CabinLayout | null): Text =>
     l?.featurePanel
       ? { ar: `${W_AR[l.featurePanel.wall]} ${l.featurePanel.widthMm} مم`, en: `${W_EN[l.featurePanel.wall]} ${l.featurePanel.widthMm} mm` }
       : NONE;
-  push("featurePanel", { ar: "البانوه الديكوري", en: "Feature panel" }, panel(ls), panel(lc));
+  push("featurePanel", { ar: "لوحة الديكور", en: "Feature panel" }, panel(ls), panel(lc));
   const skirting = (l: CabinLayout | null): Text => (l ? { ar: `${l.skirtingMm} مم`, en: `${l.skirtingMm} mm` } : NONE);
   push("skirting", { ar: "ارتفاع الوزرة", en: "Skirting height" }, skirting(ls), skirting(lc));
   return out;

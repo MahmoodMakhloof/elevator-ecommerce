@@ -33,23 +33,27 @@ import {
   useI18n,
   usePolling,
   useTheme,
+  useSession,
 } from '@montra/core';
 import { ContactSheet } from '../../../src/features/services/ContactSheet';
 import { RateBox } from '../../../src/features/services/RateBox';
 import { ReportSheet } from '../../../src/features/services/ReportSheet';
 import { jobStatusTone } from '../../../src/features/services/status';
 import { DealBox } from '../../../src/features/services/ContractKit';
+import { GuestGate } from '../../../src/components/GuestGate';
 
 export default function MyJobScreen() {
   const { id, rate } = useLocalSearchParams<{ id: string; rate?: string }>();
   const { t, locale } = useI18n();
   const theme = useTheme();
-  const { data: job, error, loading, refreshing, refresh, reload, setData } = useApi((signal) => servicesApi.getMyJob(String(id), signal), [id]);
+  const signedIn = useSession((s) => s.status === 'signedIn');
+  const { data: job, error, loading, refreshing, refresh, reload, setData } = useApi((signal) => servicesApi.getMyJob(String(id), signal), [id], { enabled: signedIn });
   usePolling(refresh, 30_000, job?.status === 'OPEN');
   const [contact, setContact] = useState<{ name: string; c: servicesApi.ProviderContact } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [reportOffer, setReportOffer] = useState<string | null>(null);
 
+  if (!signedIn) return <Screen><GuestGate /></Screen>;
   if (loading && !job) return <Loading />;
   if (error || !job) return <ErrorState error={error} onRetry={reload} />;
 

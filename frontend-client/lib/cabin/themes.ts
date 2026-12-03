@@ -217,7 +217,7 @@ export const THEMES: ThemeDef[] = [
   {
     id: "hotel",
     name: { ar: "فندقي فاخر", en: "Grand hotel" },
-    blurb: { ar: "خشب غامق ودهب ورخام — دافي وفخم", en: "Dark wood, gold and marble — warm and grand" },
+    blurb: { ar: "خشب غامق وذهبي ورخام — دافئ وفخم", en: "Dark wood, gold and marble — warm and grand" },
     wall: { cat: ["WOOD", "FABRIC"], tags: ["warm", "dark", "luxury"], tone: ["dark", "mid"], warm: true },
     accentWall: { cat: ["METAL", "PATTERN"], metal: ["gold"], tags: ["luxury"] },
     floor: { cat: ["STONE"], tags: ["luxury", "warm"], code: /MARBLE|EMPERADOR|BOTTICINO/, tone: ["mid", "dark", "light"] },
@@ -236,7 +236,7 @@ export const THEMES: ThemeDef[] = [
   {
     id: "modernWhite",
     name: { ar: "مودرن أبيض", en: "Modern white" },
-    blurb: { ar: "أبيض لامع وستانلس تحت — نضيف ومنوّر", en: "Gloss white over brushed steel — bright and clean" },
+    blurb: { ar: "أبيض لامع وستانلس سفلي — نظيف ومضيء", en: "Gloss white over brushed steel — bright and clean" },
     wall: { cat: ["SOLID"], tags: ["light"], code: /WHITE|GLOSS/, tone: ["light"], avoid: /HOSPITAL/ },
     split: { lower: { cat: ["METAL"], metal: ["steel"], code: /BRUSHED|HAIRLINE|304/, avoid: /MIRROR|CHECKER/ }, heightMm: 1000, walls: "all" },
     floor: { cat: ["STONE"], tone: ["light", "mid"], warm: false, code: /WHITE|CARRARA|GREY|CRYSTAL/ },
@@ -288,7 +288,7 @@ export const THEMES: ThemeDef[] = [
   {
     id: "hospital",
     name: { ar: "مستشفى نظيف", en: "Clean clinic" },
-    blurb: { ar: "أبيض مضاد للبكتيريا وستانلس تحت يستحمل الخبط", en: "Antibacterial white over bump-proof steel" },
+    blurb: { ar: "أبيض مضاد للبكتيريا وستانلس سفلي يتحمل الصدمات", en: "Antibacterial white over bump-proof steel" },
     wall: { cat: ["SOLID"], tags: ["hygienic", "light"], code: /HOSPITAL|WHITE/, tone: ["light"] },
     split: { lower: { cat: ["METAL"], metal: ["steel"], code: /BRUSHED|304|HAIRLINE/, avoid: /MIRROR|GOLD/ }, heightMm: 1000, walls: "all" },
     floor: { tags: ["hygienic"], code: /HOSPITAL|VINYL/ },
@@ -304,7 +304,7 @@ export const THEMES: ThemeDef[] = [
   },
   {
     id: "villa",
-    name: { ar: "فيلا دافية", en: "Warm villa" },
+    name: { ar: "فيلا دافئة", en: "Warm villa" },
     blurb: { ar: "كريمي وخشب جوز ورخام فاتح وإضاءة مخفية", en: "Cream, walnut panels, soft stone, cove light" },
     wall: { cat: ["SOLID", "WOOD"], tags: ["warm", "light"], code: /CREAM|ASH|OAK/, tone: ["light"], warm: true },
     accentWall: { cat: ["WOOD", "FABRIC"], code: /WALNUT|LEATHER|TEAK/, warm: true, tone: ["mid", "dark"] },
@@ -323,7 +323,7 @@ export const THEMES: ThemeDef[] = [
   {
     id: "office",
     name: { ar: "إداري أنيق", en: "Executive office" },
-    blurb: { ar: "رمادي هادي وحيطة خشب أبنوس ورخام رمادي", en: "Quiet grey, an ebony feature wall, grey marble" },
+    blurb: { ar: "رمادي هادئ وجدار من خشب الأبنوس ورخام رمادي", en: "Quiet grey, an ebony feature wall, grey marble" },
     wall: { cat: ["SOLID", "METAL", "FABRIC"], code: /GREY|LINEN|HAIRLINE|304/, warm: false, tone: ["mid", "light"], avoid: /MIRROR|GOLD|ROSE|CHECKER|BLACK/ },
     accentWall: { cat: ["WOOD"], tone: ["dark"], code: /EBONY|WALNUT/ },
     floor: { cat: ["STONE"], warm: false, code: /GREY|TUNDRA|GRANITE|TERRAZZO/, tone: ["mid"] },
@@ -340,7 +340,7 @@ export const THEMES: ThemeDef[] = [
   {
     id: "economy",
     name: { ar: "اقتصادي عملي", en: "Smart economy" },
-    blurb: { ar: "صاج مدهون وأرضية فينيل — عملي وبيستحمل", en: "Painted steel and vinyl — tough and sensible" },
+    blurb: { ar: "صاج مدهون وأرضية فينيل — عملي ومتين", en: "Painted steel and vinyl — tough and sensible" },
     wall: { code: /PAINTED|LAMINATE/, cat: ["SOLID"], tags: ["practical"], avoid: /HOSPITAL|GLOSS/ },
     floor: { code: /PVC|VINYL|PORCELAIN|RUBBER/, tags: ["practical"], avoid: /HOSPITAL/ },
     ceiling: { code: /FLAT|LED_FRAME|STAINLESS/, avoid: /PERF|WOOD/ },
@@ -355,7 +355,7 @@ export const THEMES: ThemeDef[] = [
   {
     id: "royalGold",
     name: { ar: "ذهبي ملكي", en: "Royal gold" },
-    blurb: { ar: "ذهبي هيرلاين ومراية دهب ورخام أسود جولد", en: "Gold hairline, gold mirror, black-and-gold marble" },
+    blurb: { ar: "ذهبي هيرلاين ومرآة ذهبية ورخام أسود جولد", en: "Gold hairline, gold mirror, black-and-gold marble" },
     wall: { cat: ["METAL", "PATTERN"], metal: ["gold"], code: /HAIRLINE|LEATHER/, avoid: /MIRROR/ },
     accentWall: { cat: ["METAL"], metal: ["gold", "rose"], code: /MIRROR/ },
     floor: { cat: ["STONE"], tags: ["luxury", "dark"], code: /BLACK_GOLD|GALAXY|BLACK/, tone: ["dark"] },
@@ -374,7 +374,7 @@ export const THEMES: ThemeDef[] = [
   {
     id: "marbleCove",
     name: { ar: "رخام وإضاءة مخفية", en: "Marble & cove light" },
-    blurb: { ar: "حيطان رخام فاتح وأرضية غامقة ونور مخفي حوالين السقف", en: "Light marble walls, a dark floor, hidden cove light" },
+    blurb: { ar: "جدران رخام فاتح وأرضية غامقة وإضاءة مخفية حول السقف", en: "Light marble walls, a dark floor, hidden cove light" },
     wall: { cat: ["STONE"], code: /MARBLE|CALACATTA|CARRARA/, tone: ["light"] },
     floor: { cat: ["STONE"], tone: ["dark", "mid"], code: /EMPERADOR_DARK|BLACK|GALAXY|GRANITE/, avoid: /WHITE|CARRARA/ },
     ceiling: { code: /FLAT|PANEL|BACKLIT|LED/, tone: ["light"], avoid: /WOOD/ },
@@ -575,7 +575,7 @@ export function surpriseTheme(seed: number): ThemeDef {
   return {
     id: `surprise-${seed}`,
     name: { ar: "فاجئني", en: "Surprise me" },
-    blurb: { ar: "تركيبة متناسقة عشوائية", en: "A random coordinated look" },
+    blurb: { ar: "تركيبة عشوائية متناسقة", en: "A random coordinated look" },
     wall: { cat: wallFamily.cat, tone: wallFamily.tone, warm, avoid: /MIRROR|GLASS|CHECKER/ },
     ...(twoTone ? { split: { lower: { ...metalWant, avoid: /MIRROR|CHECKER/ }, heightMm: 900 + Math.round(rnd() * 3) * 100, walls: "all" as const } } : {}),
     floor: { cat: ["STONE"], tone: floorTone, warm },

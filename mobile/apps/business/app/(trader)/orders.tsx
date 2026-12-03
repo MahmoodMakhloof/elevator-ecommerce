@@ -12,21 +12,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import {
-  Chip,
-  EmptyState,
-  ErrorState,
-  Icon,
-  Screen,
-  Text,
-  traderApi,
-  useApi,
-  useServerPagedList,
-  useI18n,
-  useTheme,
-  type IconName,
-  listSeparator,
-} from '@montra/core';
+import { Chip, EmptyState, ErrorState, Icon, listSeparator, Screen, Text, traderApi, type IconName, useApi, useI18n, useServerPagedList, useTheme } from '@montra/core';
 import { OrderRow } from '../../src/features/trader/orders/OrderRow';
 import { ORDER_TABS, landingTab, tabCounts, tabStatuses, type OrderTab } from '../../src/features/trader/orders/orderLogic';
 import { bucketStatuses } from '../../src/features/trader/returns/returnLogic';
@@ -135,7 +121,12 @@ export default function TraderOrdersScreen() {
   ) : list.appliedSearch ? (
     <EmptyState icon="search-outline" title={t('trader.orders.noMatchTitle')} message={t('trader.orders.noMatchHint')} />
   ) : counts && counts.all === 0 ? (
-    <EmptyState icon="bag-handle-outline" title={t('trader.orders.emptyTitle')} message={t('trader.orders.emptyHint')} />
+    <EmptyState
+      icon="bag-handle-outline"
+      title={t('trader.orders.emptyTitle')}
+      message={t('trader.orders.emptyHint')}
+      action={{ label: t('trader.orders.emptyAction'), onPress: () => router.push('/(trader)/products'), variant: 'outline', icon: 'pricetags-outline' }}
+    />
   ) : (
     <EmptyState icon="file-tray-outline" title={t('trader.orders.emptyTabTitle')} message={t('trader.orders.emptyTabHint')} />
   );

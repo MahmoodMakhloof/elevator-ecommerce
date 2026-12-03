@@ -321,7 +321,7 @@ describe("design details on the spec sheet", () => {
       { locale: "ar", snapshot: null },
     );
     const rows = designRows(p, studioText("ar"));
-    const back = rows.find((r) => r.label === "الحائط الخلفي")!;
+    const back = rows.find((r) => r.label === "الجدار الخلفي")!;
     expect(text(back.value)).toContain("رخام");
     expect(back.value.some((x) => typeof x !== "string" && x.n === "1000")).toBe(true);
   });

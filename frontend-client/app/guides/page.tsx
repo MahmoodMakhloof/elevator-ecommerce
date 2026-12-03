@@ -31,11 +31,11 @@ export const metadata: Metadata = {
 
 // Symptoms people actually type, in the order they are most often searched.
 const SYMPTOMS: [string, string][] = [
-  ['المصعد مش بيتحرك', 'المصعد-لا-يتحرك'],
-  ['الباب مش بيقفل', 'أبواب-المصعد-لا-تغلق'],
-  ['واقف بين الدورين', 'المصعد-يقف-بين-الأدوار'],
+  ['المصعد لا يتحرك', 'المصعد-لا-يتحرك'],
+  ['الباب لا يُغلق', 'أبواب-المصعد-لا-تغلق'],
+  ['متوقف بين الدورين', 'المصعد-يقف-بين-الأدوار'],
   ['صوت عالي', 'المصعد-يصدر-صوت-عالي'],
-  ['بيهتز وهو ماشي', 'المصعد-يهتز'],
+  ['يهتز أثناء الحركة', 'المصعد-يهتز'],
 ]
 
 // Each path is a real reading order: read the first guide before the second.
@@ -109,7 +109,7 @@ export default function GuidesHubPage() {
               </div>
               <div className="mt-6">
                 <p className="mb-3 text-sm text-scrim-foreground/60">
-                  أو ابدأ من اللي بتشوفه:
+                  أو ابدأ من الأعطال الشائعة:
                 </p>
                 <ul className="flex flex-wrap gap-2">
                   {SYMPTOMS.map(([label, slug]) => (

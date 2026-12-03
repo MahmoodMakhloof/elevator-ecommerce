@@ -11,6 +11,7 @@
  */
 
 import { config } from '../config';
+import { markOffline } from './connectivity';
 
 export type QueryValue = string | number | boolean | null | undefined;
 export type Query = Record<string, QueryValue | QueryValue[]>;
@@ -172,13 +173,19 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
       signal: controller.signal,
     });
   } catch (err) {
-    if (timedOut) throw new ApiError('timeout', 0, { isTimeout: true });
+    if (timedOut) {
+      markOffline(true);
+      throw new ApiError('timeout', 0, { isTimeout: true });
+    }
     if (signal?.aborted) throw err; // caller cancelled: let them ignore it
+    markOffline(true);
     throw new ApiError('network', 0, { isNetworkError: true });
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort', onCallerAbort);
   }
+
+  markOffline(false); // any answer from the server proves we are connected
 
   // Sliding session: the API sends a fresh token once ours is past half-life.
   const renewed = token ? res.headers.get('x-session-token') : null;

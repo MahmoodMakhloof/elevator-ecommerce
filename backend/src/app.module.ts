@@ -12,6 +12,7 @@ import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
 import { AuthModule } from "./auth/auth.module";
 import { UsersModule } from "./users/users.module";
 import { TradersModule } from "./traders/traders.module";
+import { BusinessModule } from "./business/business.module";
 import { CategoriesModule } from "./categories/categories.module";
 import { BrandsModule } from "./brands/brands.module";
 import { OrdersModule } from "./orders/orders.module";
@@ -64,6 +65,7 @@ import { GrowthModule } from "./growth/growth.module";
 import { ProvidersModule } from "./providers/providers.module";
 import { TendersModule } from "./tenders/tenders.module";
 import { UsedMarketModule } from "./used-market/used-market.module";
+import { TrustModule } from "./trust/trust.module";
 import { MarketCompleteModule } from "./open-market/market-complete.module";
 import { AnalyticsModule } from "./analytics/analytics.module";
 
@@ -89,6 +91,7 @@ import { AnalyticsModule } from "./analytics/analytics.module";
     AuthModule,
     UsersModule,
     TradersModule,
+    BusinessModule,
     CategoriesModule,
     BrandsModule,
     OrdersModule,
@@ -140,6 +143,7 @@ import { AnalyticsModule } from "./analytics/analytics.module";
     ProvidersModule,
     TendersModule,
     UsedMarketModule,
+    TrustModule,
     MarketCompleteModule,
     AnalyticsModule,
   ],

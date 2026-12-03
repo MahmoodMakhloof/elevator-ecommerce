@@ -73,7 +73,7 @@ export default function ServiceRequestsPage() {
         title={ar ? "طلبات الخدمة" : "Service requests"}
         description={
           ar
-            ? "تابع حالة معاينات التركيب والصيانة والإصلاح اللي طلبتها."
+            ? "تابع حالة معاينات التركيب والصيانة والإصلاح التي طلبتها."
             : "Track the status of the installation, maintenance and repair inspections you've booked."
         }
         actions={

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/seo/JsonLd";
+import { NewEquivalentLink } from "@/components/used/StoreLink";
 import { UsedListingView } from "@/components/used/UsedListingView";
 import { SITE_URL, clampDescription } from "@/lib/seo/site";
 import { assetUrl } from "@/lib/used/asset";
@@ -71,6 +72,7 @@ export default async function UsedListingPage({ params }: { params: Promise<{ id
         }}
       />
       <UsedListingView id={l.id} initial={l} />
+      {l.status === "ACTIVE" || l.status === "RESERVED" ? <NewEquivalentLink listingId={l.id} /> : null}
     </>
   );
 }

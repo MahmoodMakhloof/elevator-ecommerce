@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { Button, Card, EmptyState, ErrorState, Loading, Screen, SectionHeader, Stars, Text, formatDate, useApi, useI18n, usedApi } from '@montra/core';
+import { Button, Card, EmptyState, ErrorState, Loading, Screen, SectionHeader, Stars, Text, TrustCard, formatDate, useApi, useI18n, usedApi } from '@montra/core';
 import { ListingCard, ReportSheet, SellerLine, type ReportTarget } from '../../../src/features/used/kit';
 import { useUsedGate } from '../../../src/features/used/gate';
 
@@ -28,6 +28,7 @@ export default function UsedSellerScreen() {
           <Button label={t('used.report.seller')} size="sm" variant="ghost" icon="flag-outline" onPress={() => gate() && setReport({ targetType: 'SELLER', sellerUserId: data.seller.userId })} />
         </View>
       </Card>
+      <TrustCard target={{ by: 'user', id: data.seller.userId }} />
       <SectionHeader title={t('used.seller.listings')} />
       <View style={styles.gap}>
         {data.listings.length ? data.listings.map((l) => <ListingCard key={l.id} item={l} />) : <EmptyState icon="pricetag-outline" title={t('used.hub.empty')} />}

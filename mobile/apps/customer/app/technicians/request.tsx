@@ -57,6 +57,9 @@ export default function RequestTechnicianScreen() {
   const [preferredTime, setPreferredTime] = useState('');
   const [urgent, setUrgent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{ service?: string; title?: string; region?: string }>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const clearError = (k: 'service' | 'title' | 'region') => setFieldErrors((e) => (e[k] ? { ...e, [k]: undefined } : e));
 
   const addPhotos = async () => {
     const res = await pickImages(servicesApi.MAX_JOB_IMAGES - images.length);
@@ -89,16 +92,15 @@ export default function RequestTechnicianScreen() {
   };
 
   const submit = async () => {
-    if (!categoryId) {
-      toast.error(t('services.request.serviceRequired'));
-      return;
-    }
-    if (title.trim().length < 2) {
-      toast.error(t('services.request.titleRequired'));
-      return;
-    }
-    if (!regionId) {
-      toast.error(t('services.request.regionRequired'));
+    const found = {
+      service: categoryId ? undefined : t('services.request.serviceRequired'),
+      title: title.trim().length < 2 ? t('services.request.titleRequired') : undefined,
+      region: regionId ? undefined : t('services.request.regionRequired'),
+    };
+    setFieldErrors(found);
+    setSubmitError(null);
+    if (!categoryId || !regionId || found.title) {
+      toast.error(t('common.states.fixFields'));
       return;
     }
     if (!requireAuth()) return;
@@ -124,7 +126,9 @@ export default function RequestTechnicianScreen() {
       toast.success(t('services.request.sent', { count: job.providersNotified }));
       router.replace({ pathname: '/technicians/jobs/[id]', params: { id: job.id } });
     } catch (err) {
-      toast.error(apiErrorMessage(err, t('services.request.failed')));
+      const reason = apiErrorMessage(err, t('services.request.failed'));
+      setSubmitError(reason);
+      toast.error(reason);
     } finally {
       setBusy(false);
     }
@@ -135,12 +139,15 @@ export default function RequestTechnicianScreen() {
       <Stack.Screen options={{ title: t('services.screens.request') }} />
       <View style={styles.gap}>
         <SectionHeader title={t('services.request.service')} />
-        <CategoryPicker countryCode={countryCode} selected={categoryId ? [categoryId] : []} onToggle={setCategoryId} />
+        {submitError ? <Text variant="caption" tone="danger" accessibilityRole="alert">{submitError}</Text> : null}
+        <CategoryPicker countryCode={countryCode} selected={categoryId ? [categoryId] : []} onToggle={(id) => { setCategoryId(id); clearError('service'); }} />
+        {fieldErrors.service ? <Text variant="caption" tone="danger" accessibilityRole="alert">{fieldErrors.service}</Text> : null}
         <Input
           label={t('services.request.title')}
           placeholder={t('services.request.titlePlaceholder')}
           value={title}
-          onChangeText={setTitle}
+          onChangeText={(v) => { setTitle(v); clearError('title'); }}
+          error={fieldErrors.title}
           maxLength={200}
           hint={t('services.request.contactHint')}
         />
@@ -193,7 +200,8 @@ export default function RequestTechnicianScreen() {
           }}
         />
         <Text variant="label">{t('services.request.region')}</Text>
-        <RegionChips countryCode={countryCode} value={regionId} onChange={setRegionId} />
+        <RegionChips countryCode={countryCode} value={regionId} onChange={(id) => { setRegionId(id); clearError('region'); }} />
+        {fieldErrors.region ? <Text variant="caption" tone="danger" accessibilityRole="alert">{fieldErrors.region}</Text> : null}
         <Input label={t('services.request.city')} value={city} onChangeText={setCity} maxLength={100} />
         <Input
           label={t('services.request.preferredTime')}

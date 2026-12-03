@@ -166,15 +166,15 @@ export function checkCompliance(input: ComplianceInput): ComplianceCheck[] {
     id: "LOAD_AREA",
     standard: "EN 81-20",
     status: over ? (over.level === "error" ? "fail" : "warn") : under ? "warn" : "pass",
-    title: { ar: "الحمولة على قد المساحة", en: "Load matches the floor area" },
+    title: { ar: "الحمولة مناسبة للمساحة", en: "Load matches the floor area" },
     detail: over
       ? {
-          ar: `الأرضية ${eng.areaM2} م² أكبر من المسموح لحمولة ${load} كجم (${eng.maxAreaForLoadM2} م²) — ممكن الناس تزوّد الحمل. ارفع الحمولة أو خليها تلقائي.`,
+          ar: `الأرضية ${eng.areaM2} م² أكبر من المسموح لحمولة ${load} كجم (${eng.maxAreaForLoadM2} م²) — قد يزداد الحمل الفعلي. ارفع الحمولة أو اجعلها تلقائية.`,
           en: `${eng.areaM2} m² is more floor than a ${load} kg car may have (${eng.maxAreaForLoadM2} m²) — it could be overloaded. Raise the load or set it to automatic.`,
         }
       : under
         ? {
-            ar: `الكابينة ضيقة على ${eng.persons} أشخاص. قلّل الحمولة أو كبّر المقاس.`,
+            ar: `الكابينة ضيقة لـ ${eng.persons} أشخاص. قلّل الحمولة أو كبّر المقاس.`,
             en: `The car is tight for ${eng.persons} persons. Lower the load or enlarge the car.`,
           }
         : {
@@ -192,10 +192,10 @@ export function checkCompliance(input: ComplianceInput): ComplianceCheck[] {
     title: { ar: "مسافة فوق الباب", en: "Headroom over the door" },
     detail: tallDoor
       ? {
-          ar: `الباب ${tallDoor.heightMm} مم عالي على سقف ${dims.heightMm} مم — لازم 100 مم على الأقل فوقه.`,
+          ar: `الباب ${tallDoor.heightMm} مم مرتفع بالنسبة لسقف ${dims.heightMm} مم — يلزم 100 مم على الأقل فوقه.`,
           en: `A ${tallDoor.heightMm} mm door is too tall for a ${dims.heightMm} mm ceiling — keep 100 mm above it.`,
         }
-      : { ar: "كل الأبواب سايبة مسافة كفاية تحت السقف.", en: "Every door leaves room under the ceiling." },
+      : { ar: "كل الأبواب تترك مسافة كافية تحت السقف.", en: "Every door leaves room under the ceiling." },
     fixable: !!tallDoor,
     tool: "doors",
   });
@@ -209,7 +209,7 @@ export function checkCompliance(input: ComplianceInput): ComplianceCheck[] {
     title: { ar: "عرض الباب للكرسي المتحرك", en: "Door wide enough for a wheelchair" },
     detail: narrow.length
       ? {
-          ar: `عرض الباب ${narrow.map((d) => d.widthMm).join(" و")} مم — الكرسي المتحرك محتاج ${ACCESSIBLE_DOOR_MM} مم على الأقل.`,
+          ar: `عرض الباب ${narrow.map((d) => d.widthMm).join(" و")} مم — الكرسي المتحرك يحتاج إلى ${ACCESSIBLE_DOOR_MM} مم على الأقل.`,
           en: `Door width ${narrow.map((d) => d.widthMm).join(", ")} mm — a wheelchair needs at least ${ACCESSIBLE_DOOR_MM} mm clear.`,
         }
       : { ar: `كل الأبواب ${ACCESSIBLE_DOOR_MM} مم أو أوسع.`, en: `Every door is ${ACCESSIBLE_DOOR_MM} mm or wider.` },
@@ -226,11 +226,11 @@ export function checkCompliance(input: ComplianceInput): ComplianceCheck[] {
     title: { ar: "مساحة لكرسي متحرك ومرافق", en: "Room for a wheelchair and a companion" },
     detail: small
       ? {
-          ar: `الكابينة ${fmt(car.widthMm)} × ${fmt(car.depthMm)} مم — كرسي متحرك ومعاه مرافق محتاجين ${ACCESSIBLE_CAR.widthMm} × ${ACCESSIBLE_CAR.depthMm} مم على الأقل (العرض × العمق من ناحية الباب).`,
+          ar: `الكابينة ${fmt(car.widthMm)} × ${fmt(car.depthMm)} مم — كرسي متحرك مع مرافق يحتاجان إلى ${ACCESSIBLE_CAR.widthMm} × ${ACCESSIBLE_CAR.depthMm} مم على الأقل (العرض × العمق من ناحية الباب).`,
           en: `The car is ${fmt(car.widthMm)} × ${fmt(car.depthMm)} mm — a wheelchair with a companion needs ${ACCESSIBLE_CAR.widthMm} × ${ACCESSIBLE_CAR.depthMm} mm (width × depth from the door).`,
         }
       : {
-          ar: `${fmt(car.widthMm)} × ${fmt(car.depthMm)} مم — تكفي كرسي متحرك ومرافق.`,
+          ar: `${fmt(car.widthMm)} × ${fmt(car.depthMm)} مم — تكفي لكرسي متحرك ومرافق.`,
           en: `${fmt(car.widthMm)} × ${fmt(car.depthMm)} mm — fits a wheelchair and a companion.`,
         },
     fixable: small,
@@ -249,16 +249,16 @@ export function checkCompliance(input: ComplianceInput): ComplianceCheck[] {
     id: "HANDRAIL_SIDE",
     standard: "EN 81-70",
     status: railOk ? "pass" : miss(),
-    title: { ar: "درابزين على حيطة جانبية", en: "Handrail on a side wall" },
+    title: { ar: "درابزين على جدار جانبي", en: "Handrail on a side wall" },
     detail: railOk
-      ? { ar: `فيه درابزين على حيطة جانبية على ارتفاع ${rh} مم.`, en: `A handrail runs along a side wall at ${rh} mm.` }
+      ? { ar: `فيه درابزين على جدار جانبي على ارتفاع ${rh} مم.`, en: `A handrail runs along a side wall at ${rh} mm.` }
       : !input.hasHandrail
         ? {
-            ar: `مفيش درابزين. حط واحد على حيطة جانبية على ارتفاع ${HANDRAIL_RECOMMENDED_MM} مم عشان اللي محتاج يسند.`,
+            ar: `لا يوجد درابزين. ضع واحدًا على جدار جانبي على ارتفاع ${HANDRAIL_RECOMMENDED_MM} مم لمن يحتاج إلى الاستناد.`,
             en: `No handrail. Fit one on a side wall at ${HANDRAIL_RECOMMENDED_MM} mm for anyone who needs support.`,
           }
         : !railOnSide
-          ? { ar: "الدرابزين مش على حيطة جانبية — انقله لحيطة من الجنب.", en: "The handrail is not on a side wall — move it to one." }
+          ? { ar: "الدرابزين ليس على جدار جانبي — انقله إلى جدار جانبي.", en: "The handrail is not on a side wall — move it to one." }
           : {
               ar: `ارتفاع الدرابزين ${rh} مم — المطلوب ${HANDRAIL_RECOMMENDED_MM} ± ${HANDRAIL_TOLERANCE_MM} مم.`,
               en: `Handrail at ${rh} mm — ${HANDRAIL_RECOMMENDED_MM} ± ${HANDRAIL_TOLERANCE_MM} mm is required.`,
@@ -271,9 +271,9 @@ export function checkCompliance(input: ComplianceInput): ComplianceCheck[] {
     id: "COP_HEIGHT",
     standard: "EN 81-70",
     status: "info",
-    title: { ar: "ارتفاع زراير اللوحة", en: "Control-panel button height" },
+    title: { ar: "ارتفاع أزرار اللوحة", en: "Control-panel button height" },
     detail: {
-      ar: `الزراير لازم تبقى بين ${COP_BUTTON_BAND_MM[0]} و${COP_BUTTON_BAND_MM[1]} مم من الأرض. ده بيتظبط في المصنع — اتأكد منه وقت التركيب.`,
+      ar: `يجب أن تكون الأزرار بين ${COP_BUTTON_BAND_MM[0]} و${COP_BUTTON_BAND_MM[1]} مم من الأرض. يُضبط ذلك في المصنع — تحقّق منه وقت التركيب.`,
       en: `Buttons belong ${COP_BUTTON_BAND_MM[0]}–${COP_BUTTON_BAND_MM[1]} mm above the floor. The factory sets this — confirm it at installation.`,
     },
     fixable: false,
@@ -288,10 +288,10 @@ export function checkCompliance(input: ComplianceInput): ComplianceCheck[] {
     status: !cop ? "info" : copNear ? miss() : "pass",
     title: { ar: "اللوحة بعيدة عن الركن", en: "Control panel clear of the corner" },
     detail: !cop
-      ? { ar: "لسه مفيش مكان للوحة التحكم.", en: "The control panel has no position yet." }
+      ? { ar: "لم يتم تحديد مكان للوحة التحكم بعد.", en: "The control panel has no position yet." }
       : copNear
         ? {
-            ar: `اللوحة على بعد ${fmt(corner!)} مم من الركن — اللي على كرسي متحرك محتاج ${COP_CORNER_MIN_MM} مم على الأقل عشان يوصل للزراير.`,
+            ar: `اللوحة على بعد ${fmt(corner!)} مم من الركن — مستخدم الكرسي المتحرك يحتاج إلى ${COP_CORNER_MIN_MM} مم على الأقل ليصل إلى الأزرار.`,
             en: `The panel is ${fmt(corner!)} mm from a corner — a wheelchair user needs at least ${COP_CORNER_MIN_MM} mm to reach it.`,
           }
         : { ar: `اللوحة على بعد ${fmt(corner!)} مم من أقرب ركن.`, en: `The panel is ${fmt(corner!)} mm from the nearest corner.` },
@@ -304,10 +304,10 @@ export function checkCompliance(input: ComplianceInput): ComplianceCheck[] {
     id: "COP_TACTILE",
     standard: "EN 81-70",
     status: braille ? "pass" : miss(),
-    title: { ar: "زراير بارزة وبريل", en: "Tactile buttons with Braille" },
+    title: { ar: "أزرار بارزة وبريل", en: "Tactile buttons with Braille" },
     detail: braille
-      ? { ar: "الزراير عليها بريل وعلامات بارزة.", en: "The buttons carry Braille and raised markings." }
-      : { ar: "ضيف بريل على الزراير عشان الكفيف يقدر يستعمل الأسانسير لوحده.", en: "Add Braille so a blind passenger can ride on their own." },
+      ? { ar: "على الأزرار كتابة برايل وعلامات بارزة.", en: "The buttons carry Braille and raised markings." }
+      : { ar: "أضف برايل على الأزرار ليتمكن الكفيف من استخدام المصعد بمفرده.", en: "Add Braille so a blind passenger can ride on their own." },
     fixable: !braille,
     tool: "cop",
   });
@@ -320,16 +320,16 @@ export function checkCompliance(input: ComplianceInput): ComplianceCheck[] {
     id: "MIRROR_TURN",
     standard: "EN 81-70",
     status: !needsMirror ? "pass" : mirrorOk ? "pass" : miss(),
-    title: { ar: "مراية قصاد الباب", en: "Mirror facing the door" },
+    title: { ar: "مرآة أمام الباب", en: "Mirror facing the door" },
     detail: !needsMirror
       ? {
-          ar: "الكرسي المتحرك يقدر يلف جوه الكابينة (أو الكابينة نافذة) — مش محتاج مراية للرجوع.",
+          ar: "يستطيع الكرسي المتحرك الدوران داخل الكابينة (أو الكابينة نافذة) — لا حاجة إلى مرآة للرجوع.",
           en: "A wheelchair can turn inside (or ride through) — no reversing mirror needed.",
         }
       : mirrorOk
-        ? { ar: "فيه مراية قصاد الباب يشوف منها اللي راجع بضهره.", en: "A mirror faces the door so a wheelchair user can see behind." }
+        ? { ar: "توجد مرآة أمام الباب يرى منها مستخدم الكرسي المتحرك ما خلفه.", en: "A mirror faces the door so a wheelchair user can see behind." }
         : {
-            ar: `الكرسي المتحرك مش هيعرف يلف هنا، فهيخرج بضهره — حط مراية على الحيطة ${WALL_AR[facing]} قصاد الباب.`,
+            ar: `لن يستطيع الكرسي المتحرك الدوران هنا، فسيخرج متراجعًا — ضع مرآة على الجدار ${WALL_AR[facing]} أمام الباب.`,
             en: `A wheelchair cannot turn here and reverses out — hang a mirror on the ${facing.toLowerCase()} wall facing the door.`,
           },
     fixable: needsMirror && !mirrorOk && !facingGlass && (input.hasMirror || !!input.mirrorOptionId),
@@ -342,14 +342,14 @@ export function checkCompliance(input: ComplianceInput): ComplianceCheck[] {
     id: "FLOOR_CONTRAST",
     standard: "EN 81-70",
     status: contrast === null ? "info" : contrast >= CONTRAST_LRV ? "pass" : "warn",
-    title: { ar: "الأرضية باينة عن الحيطان", en: "Floor contrasts with the walls" },
+    title: { ar: "الأرضية متباينة عن الجدران", en: "Floor contrasts with the walls" },
     detail:
       contrast === null
-        ? { ar: "اختار أرضية وتشطيب حيطان عشان نقارن الألوان.", en: "Choose a floor and a wall finish to compare." }
+        ? { ar: "اختر أرضية وتشطيب جدران لنقارن الألوان.", en: "Choose a floor and a wall finish to compare." }
         : contrast >= CONTRAST_LRV
-          ? { ar: `فرق الإضاءة ${contrast} نقطة — ضعيف النظر يفرّق الأرض من الحيطة.`, en: `${contrast} points of contrast — easy to tell floor from wall.` }
+          ? { ar: `فرق الإضاءة ${contrast} نقطة — يستطيع ضعيف النظر التمييز بين الأرض والجدار.`, en: `${contrast} points of contrast — easy to tell floor from wall.` }
           : {
-              ar: `فرق الإضاءة ${contrast} نقطة بس (يُفضّل ${CONTRAST_LRV} أو أكتر). أرضية أغمق أو أفتح بتساعد ضعاف النظر.`,
+              ar: `فرق الإضاءة ${contrast} نقطة فقط (يُفضّل ${CONTRAST_LRV} أو أكثر). أرضية أغمق أو أفتح تساعد ضعاف النظر.`,
               en: `Only ${contrast} points of contrast (${CONTRAST_LRV}+ is advised). A darker or lighter floor helps people with low vision.`,
             },
     fixable: false,
@@ -359,7 +359,7 @@ export function checkCompliance(input: ComplianceInput): ComplianceCheck[] {
   return out;
 }
 
-const WALL_AR: Record<WallId, string> = { FRONT: "الأمامية", BACK: "الخلفية", LEFT: "الشمال", RIGHT: "اليمين" };
+const WALL_AR: Record<WallId, string> = { FRONT: "الأمامي", BACK: "الخلفي", LEFT: "الأيسر", RIGHT: "الأيمن" };
 
 function layoutCtx(input: Pick<ComplianceInput, "dimensions" | "doors" | "cop" | "hasMirror" | "hasHandrail" | "layout">): LayoutContext {
   const glass = glassWalls(input.layout);

@@ -101,6 +101,8 @@ const labels: Record<string, string> = {
   NOTIFICATION: "إشعار", SYSTEM: "النظام", QUEUED: "في الانتظار", SENT: "تم الإرسال",
   // Partner (supplier / cabin-factory) join applications
   NEW: "جديد", CONTACTED: "تم التواصل", SUPPLIER: "مورد", CABIN_FACTORY: "مصنع كبائن",
+  // Business team (BusinessMember role / status)
+  OWNER: "المالك", SALES: "المبيعات", ACCOUNTS: "الحسابات", INVITED: "مدعو", REMOVED: "تمت إزالته",
   // Open market (part requests, offers, reports, deal answers)
   VERIFICATION_DOC: "مستند توثيق", AUDIO: "تسجيل صوتي", HELD_BALANCE: "من المبالغ المحتجزة",
   PART_REQUEST_NEW: "طلب قطعة جديد", PART_OFFER_RECEIVED: "عرض سعر جديد على طلب قطعة",
@@ -200,7 +202,7 @@ const errorMessages: Record<string, string> = {
  * "action failed".
  */
 const errorCodes: Record<string, string> = {
-  CATEGORY_NOT_LEAF: "القسم اللي اختاره المورد قسم رئيسي — اختار قسم فرعي",
+  CATEGORY_NOT_LEAF: "القسم الذي اختاره المورّد قسم رئيسي — اختر قسمًا فرعيًا",
 };
 
 export function arabicErrorCode(code?: string | null): string | undefined {
@@ -269,7 +271,6 @@ const settings: Record<string, { label: string; description: string }> = {
   commission_max_cap_egp: { label: "الحد الأقصى للعمولة (ج.م)", description: "حد العمولة لكل وحدة. يُستخدم عندما تكون شرائح العمولة فارغة أو غير صالحة." },
   commission_bands: { label: "شرائح العمولة التنازلية", description: "شرائح هامشية تُطبق على سعر المورد. أدخل مصفوفة JSON مرتبة حسب الحد الأعلى، مع حد null للشريحة الأخيرة." },
   minimum_margin_rate: { label: "الحد الأدنى لهامش الربح", description: "نسبة الهامش لضمان زيادة سعر البيع على سعر المورد (0.01 تعني 1%)." },
-  platform_commission_rate: { label: "عمولة المنصة على عروض المشاريع", description: "نسبة تضاف إلى أسعار الموردين في عروض المشاريع (0.025 تعني 2.5%). تظهر للعميل وتُخفى عن التاجر." },
   assignment_availability_weight: { label: "وزن التوفر عند الإسناد (%)", description: "وزن توفر التاجر من 0 إلى 100؛ كلما زاد أصبح التوفر أهم." },
   assignment_distance_weight: { label: "وزن المسافة عند الإسناد (%)", description: "وزن قرب التاجر من 0 إلى 100؛ كلما زاد أصبح القرب أهم." },
   assignment_price_weight: { label: "وزن السعر عند الإسناد (%)", description: "وزن سعر التاجر من 0 إلى 100؛ كلما زاد أصبح السعر الأقل أهم." },

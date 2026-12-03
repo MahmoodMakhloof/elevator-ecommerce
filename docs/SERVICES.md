@@ -30,8 +30,14 @@ glass-cladding, painting-finishing (SITE_WORKS); cranes-transport (LOGISTICS); s
   and out of matching at once (the row stays).
 - `provider-eligibility.ts`: `providerEligibility(prisma, userId)`, `isVerifiedProvider`, and
   `isVerifiedCompanyProvider(prisma, userId)` (used by tenders: active, verified COMPANY with a non-hidden profile).
-- Business app: `/auth/me` and the sign-in session now carry `proVerifiedAt` and `serviceProviderId`; a CUSTOMER with
-  them opens the third mode «خدمات» (`/(provider)/jobs`). No TraderProfile needed. Web dashboard: `/provider`.
+- Mobile: `/auth/me` and the sign-in session carry `proVerifiedAt` and `serviceProviderId`. Since phase 3 the provider side
+  lives in the **customer app** as «حسابي كمقدّم خدمة» (Account tab → `/provider`; the business app no longer has a
+  «خدمات» mode). Screens (`apps/customer/app/provider/`): `index` (home: inbox tabs new / offered = my offers / closed /
+  history + shortcuts), `profile`, `edit`, `reviews`, `subscription`, `job/[id]`, `contracts`, `contract/[id|new]`,
+  `tenders` + `tenders/[id]` (verified companies bid; i18n `bids`). Not verified (`myProvider().eligible === false`):
+  the home shows the verification status and the apply flow (`/settings/verification`) instead of the inbox.
+  A verified provider who opens the business app sees a short «your account moved» screen (`/unsupported`) with a
+  `montra://provider` link. Web dashboard: `/provider` (unchanged).
 
 ## Flow
 
@@ -78,8 +84,9 @@ glass-cladding, painting-finishing (SITE_WORKS); cranes-transport (LOGISTICS); s
 ## Notifications and push
 
 In-app notifications mirrored to the apps by `NotificationPushService` (both apps get them: a provider is a customer
-account). `data.screen`: `provider-job` (business «خدمات» → `/provider/job/[id]`), `provider-subscription`
-(→ `/provider/subscription`), `service-job` (customer → `/technicians/jobs/[id]`), `rate-provider`
+account). `data.screen`: `provider-job` (customer app → `/provider/job/[id]`), `provider-subscription`
+(→ `/provider/subscription`), `provider-contract` (→ `/provider/contract/[id]`), `tender-bid` (→ `/provider/tenders/[id]`);
+in the business app all of these open the «moved to the customer app» screen, `service-job` (customer → `/technicians/jobs/[id]`), `rate-provider`
 (→ `/technicians/jobs/[id]?rate=<offerId>`), `provider-profile` (→ `/technicians/[id]`). Types reused to avoid altering
 the MySQL enum: `SERVICE_REQUEST_CREATED` (new job), `SERVICE_REQUEST_UPDATED` (offers, expiry, rating reminder),
 `PAYMENT_RECEIVED` (subscription) with `metadata.kind`. Texts are rendered in the recipient's language.

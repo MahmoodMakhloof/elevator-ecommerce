@@ -110,28 +110,21 @@ describe('event catalogue', () => {
   });
 });
 
-describe('client SDK copies of the catalogue', () => {
-  // The web apps and @montra/core carry a typed copy of the client event names
-  // (no shared package is deployable yet). Keep them identical to the catalogue.
+describe('client SDK source of the catalogue', () => {
+  // The web apps and @montra/core get UsageEventName from packages/usage-events
+  // via scripts/sync-shared.mjs (CI runs it with --check, so every copy,
+  // mobile included, equals this source). This keeps the source equal to the catalogue.
   const fs = require('fs') as typeof import('fs');
   const path = require('path') as typeof import('path');
   const root = path.resolve(__dirname, '../../..');
-  const copies = [
-    'frontend-client/lib/analytics/usage.tsx',
-    'frontend-trader/lib/analytics/usage.tsx',
-    'frontend-admin/lib/analytics/usage.tsx',
-    'mobile/packages/core/src/analytics.ts',
-  ];
-  for (const rel of copies) {
-    it(`${rel} lists exactly the client events`, () => {
-      const file = path.join(root, rel);
-      if (!fs.existsSync(file)) return; // backend-only checkout
-      const src = fs.readFileSync(file, 'utf8');
-      const block = /export type UsageEventName =([\s\S]*?);/.exec(src)?.[1] ?? '';
-      const names = [...block.matchAll(/['"]([a-z_.]+)['"]/g)].map((m) => m[1]).sort();
-      expect(names).toEqual([...CLIENT_EVENT_NAMES].sort());
-    });
-  }
+  it('packages/usage-events lists exactly the client events', () => {
+    const file = path.join(root, 'packages/usage-events/usage-events.ts');
+    if (!fs.existsSync(file)) return; // backend-only checkout
+    const src = fs.readFileSync(file, 'utf8');
+    const block = /export type UsageEventName =([\s\S]*?);/.exec(src)?.[1] ?? '';
+    const names = [...block.matchAll(/['"]([a-z_.]+)['"]/g)].map((m) => m[1]).sort();
+    expect(names).toEqual([...CLIENT_EVENT_NAMES].sort());
+  });
 });
 
 describe('route tokens', () => {

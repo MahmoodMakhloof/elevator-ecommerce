@@ -38,7 +38,7 @@ export function WarrantyContent() {
       icon: BadgeCheck,
       title: L("ضمان الأصالة", "Authenticity guarantee"),
       description: L(
-        "مونترا بتختار وتعتمد مصدر كل قطعة بتبيعها. لو وصلتك قطعة غير أصلية أو مختلفة عن الوصف، بنرجّع لك فلوسك بالكامل.",
+        "مونترا تختار وتعتمد مصدر كل قطعة تبيعها. إذا وصلتك قطعة غير أصلية أو مختلفة عن الوصف، نردّ لك المبلغ بالكامل.",
         "Montra selects and approves the source of every part it sells. If you receive a non-genuine part or one different from its description, you get a full refund."
       ),
     },
@@ -46,7 +46,7 @@ export function WarrantyContent() {
       icon: RotateCcw,
       title: L("إرجاع خلال ١٤ يوم", "Returns within 14 days"),
       description: L(
-        "تقدر تطلب إرجاع أي قطعة خلال ١٤ يوم من تاريخ الاستلام لو كانت معيوبة، تالفة، أو غير مطابقة للمواصفات المعلنة.",
+        "يمكنك طلب إرجاع أي قطعة خلال ١٤ يومًا من تاريخ الاستلام إذا كانت معيوبة، تالفة، أو غير مطابقة للمواصفات المعلنة.",
         "You can request a return of any part within 14 days of delivery if it is defective, damaged, or not matching the listed specifications."
       ),
     },
@@ -54,7 +54,7 @@ export function WarrantyContent() {
       icon: PackageX,
       title: L("الاستبدال", "Exchanges"),
       description: L(
-        "لو القطعة سليمة بس مش مناسبة لاحتياجك (مقاس أو موديل مختلف)، تقدر تطلب استبدالها خلال نفس المدة بشرط تكون بحالتها الأصلية وبغلافها.",
+        "إذا كانت القطعة سليمة لكنها لا تناسب احتياجك (مقاس أو موديل مختلف)، يمكنك طلب استبدالها خلال المدة نفسها بشرط أن تكون بحالتها الأصلية وبغلافها.",
         "If the part is intact but not the right fit (wrong size or model), you can request an exchange within the same window, provided it is in its original condition and packaging."
       ),
     },
@@ -62,7 +62,7 @@ export function WarrantyContent() {
       icon: Handshake,
       title: L("وساطة المنصّة في النزاعات", "Platform-mediated disputes"),
       description: L(
-        "في أي مشكلة في طلبك — تأخير، قطعة ناقصة، جودة مختلفة — مونترا هي اللي بتتدخل وتحلّ الموضوع نيابة عنك. إنت بتتعامل مع مونترا بس.",
+        "في أي مشكلة في طلبك — تأخير، قطعة ناقصة، جودة مختلفة — مونترا هي التي تتدخل وتحلّ الأمر نيابة عنك. أنت تتعامل مع مونترا فقط.",
         "If anything goes wrong with your order — delays, missing parts, quality issues — Montra steps in and resolves it on your behalf. You only ever deal with Montra."
       ),
     },
@@ -70,7 +70,7 @@ export function WarrantyContent() {
 
   const notCovered = [
     L(
-      "أي صفقة بتتم بره مونترا — لو اشتريت من أي طرف تاني مباشرة (تليفون، واتساب، زيارة) بتفقد كل الحماية والضمانات نهائياً.",
+      "أي صفقة تتم خارج مونترا — إذا اشتريت من أي طرف آخر مباشرة (هاتف، واتساب، زيارة) تفقد كل الحماية والضمانات نهائياً.",
       "Any deal made outside Montra — if you buy directly from anyone else (phone, WhatsApp, in person) you lose all protection and guarantees entirely."
     ),
     L(
@@ -78,7 +78,7 @@ export function WarrantyContent() {
       "Damage caused by improper installation or misuse after delivery."
     ),
     L(
-      "القطع اللي اتفتحت أو اتركّبت أو اتعدّل عليها (ما عدا حالات العيوب المصنعية).",
+      "القطع التي فُتحت أو رُكّبت أو عُدّلت (ما عدا حالات العيوب المصنعية).",
       "Parts that have been opened, installed, or modified (except in cases of manufacturing defects)."
     ),
     L(
@@ -92,7 +92,7 @@ export function WarrantyContent() {
       icon: FileText,
       title: L("افتح طلبك", "Open your order"),
       description: L(
-        "روح لصفحة «طلباتي» واختار الطلب اللي فيه المشكلة.",
+        "اذهب لصفحة «طلباتي» واختر الطلب الذي توجد فيه المشكلة.",
         "Go to “My orders” and select the order with the issue."
       ),
     },
@@ -100,7 +100,7 @@ export function WarrantyContent() {
       icon: RotateCcw,
       title: L("اطلب إرجاع أو استبدال", "Request a return or exchange"),
       description: L(
-        "اضغط «طلب إرجاع»، اختار القطعة والسبب، وارفع صور لو متاح — كل ده خلال ١٤ يوم من الاستلام.",
+        "اضغط «طلب إرجاع»، اختر القطعة والسبب، وارفع صورًا إن أمكن — كل ذلك خلال ١٤ يوم من الاستلام.",
         "Click “Request return”, choose the part and reason, and upload photos if available — all within 14 days of delivery."
       ),
     },
@@ -108,7 +108,7 @@ export function WarrantyContent() {
       icon: Handshake,
       title: L("مونترا تتولى الباقي", "Montra handles the rest"),
       description: L(
-        "فريقنا بيراجع الطلب ويتابعه نيابة عنك لحد ما يرجّع لك فلوسك أو يستبدل القطعة.",
+        "فريقنا يراجع الطلب ويتابعه نيابة عنك حتى تستردّ المبلغ أو تستبدل القطعة.",
         "Our team reviews the request and follows it through on your behalf until you're refunded or the part is replaced."
       ),
     },
@@ -130,7 +130,7 @@ export function WarrantyContent() {
             </h1>
             <p className="mx-auto max-w-2xl text-lg leading-relaxed text-ink-foreground/75">
               {L(
-                "كل طلب بيتم من خلال مونترا محمي بالكامل: إرجاع واستبدال خلال ١٤ يوم، ضمان الأصالة، ووساطة كاملة من مونترا في أي مشكلة في طلبك.",
+                "كل طلب يتم من خلال مونترا محمي بالكامل: إرجاع واستبدال خلال ١٤ يوم، ضمان الأصالة، ووساطة كاملة من مونترا في أي مشكلة في طلبك.",
                 "Every order placed through Montra is fully protected: 14-day returns and exchanges, an authenticity guarantee, and Montra mediates any problem with your order."
               )}
             </p>
@@ -158,9 +158,9 @@ export function WarrantyContent() {
               align="center"
               className="mx-auto max-w-2xl"
               eyebrow={L("التغطية", "Coverage")}
-              title={L("إيه اللي بيغطيه الضمان؟", "What does the guarantee cover?")}
+              title={L("ما الذي يغطيه الضمان؟", "What does the guarantee cover?")}
               description={L(
-                "أربع طبقات حماية لكل طلب بيتم من خلال المنصّة.",
+                "أربع طبقات حماية لكل طلب يتم من خلال المنصّة.",
                 "Four layers of protection for every order placed through the platform."
               )}
             />
@@ -199,7 +199,7 @@ export function WarrantyContent() {
                   </div>
                   <div>
                     <h2 className="text-xl font-semibold tracking-tight md:text-2xl">
-                      {L("إيه اللي مش مشمول؟", "What is NOT covered?")}
+                      {L("ما الذي لا يشمله الضمان؟", "What is NOT covered?")}
                     </h2>
                     <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
                       {t.guarantee.onPlatformOnly}
@@ -227,7 +227,7 @@ export function WarrantyContent() {
                   <AlertTriangle className="mt-0.5 size-4 shrink-0" />
                   <span className="leading-relaxed">
                     {L(
-                      "خليك دايماً جوّه المنصّة: الشراء خارج مونترا يعني لا إرجاع، لا ضمان أصالة، ولا حد يقف جنبك لو حصل نزاع.",
+                      "ابقَ دائمًا داخل المنصّة: الشراء خارج مونترا يعني لا إرجاع، لا ضمان أصالة، ولا أحد يقف إلى جانبك إن حدث نزاع.",
                       "Always stay on-platform: buying outside Montra means no returns, no authenticity guarantee, and no one on your side if a dispute happens."
                     )}
                   </span>
@@ -245,11 +245,11 @@ export function WarrantyContent() {
               className="mx-auto max-w-2xl"
               eyebrow={L("الخطوات", "Steps")}
               title={L(
-                "إزاي تفتح طلب إرجاع أو نزاع؟",
+                "كيف تفتح طلب إرجاع أو نزاع؟",
                 "How to open a return or dispute"
               )}
               description={L(
-                "ثلاث خطوات بسيطة — ومونترا بتتولّى الباقي بالكامل.",
+                "ثلاث خطوات بسيطة — ومونترا تتولّى الباقي بالكامل.",
                 "Three simple steps — Montra handles everything else."
               )}
             />
@@ -283,7 +283,7 @@ export function WarrantyContent() {
           <motion.div {...fadeUp} className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
             <Button size="lg" variant="electric" asChild>
               <Link href="/orders">
-                {L("روح لطلباتي", "Go to my orders")}
+                {L("اذهب لطلباتي", "Go to my orders")}
                 <ArrowRight className="size-5 rtl:rotate-180" />
               </Link>
             </Button>
@@ -314,7 +314,7 @@ export function WarrantyContent() {
               </h2>
               <p className="mx-auto max-w-xl leading-relaxed text-muted-foreground">
                 {L(
-                  "كل طلب من خلال مونترا محمي بضمان كامل. ابدأ التسوق دلوقتي.",
+                  "كل طلب من خلال مونترا محمي بضمان كامل. ابدأ التسوق الآن.",
                   "Every order through Montra is fully protected. Start shopping now."
                 )}
               </p>

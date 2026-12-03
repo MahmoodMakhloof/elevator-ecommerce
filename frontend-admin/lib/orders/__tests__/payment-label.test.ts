@@ -20,7 +20,7 @@ test("depositTag: full transfer vs a percent deposit, for the order-deposits que
 test("waiveWarning: only a FULL order warns that the courier collects everything in cash", () => {
   assert.equal(
     waiveWarning({ depositPercent: 1 }),
-    "الإعفاء هنا معناه إن المندوب هيحصّل المبلغ كله كاش عند الاستلام",
+    "الإعفاء هنا يعني أن المندوب سيحصّل المبلغ كله نقدًا عند الاستلام",
   );
   assert.equal(waiveWarning({ depositPercent: 0.25 }), null);
 });
@@ -33,7 +33,7 @@ test("orderPaymentLabelAr: FULL, DEPOSIT, waived-FULL and historical COD", () =>
   );
   assert.equal(
     orderPaymentLabelAr({ paymentMethod: "BANK_TRANSFER", depositPercent: 1, depositStatus: "WAIVED" }),
-    "تحويل بنكي — تم الإعفاء، الدفع كاش عند الاستلام",
+    "تحويل بنكي — تم الإعفاء، الدفع نقدًا عند الاستلام",
   );
   assert.equal(orderPaymentLabelAr({ paymentMethod: "CASH_ON_DELIVERY" }), "الدفع عند الاستلام");
   assert.equal(orderPaymentLabelAr({ paymentMethod: null }), "غير محدد");

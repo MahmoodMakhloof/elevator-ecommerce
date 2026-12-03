@@ -1,6 +1,6 @@
 /** Defaults used by shared components (components/portal, components/ui). */
 export const ui = {
-  confirmTitle: "متأكد؟",
+  confirmTitle: "هل أنت متأكد؟",
   confirm: "تأكيد",
   cancel: "إلغاء",
   reasonLabel: "السبب",
@@ -9,6 +9,6 @@ export const ui = {
   back: "رجوع",
   loading: "جاري التحميل…",
   searchLabel: "بحث",
-  clearSearch: "امسح البحث",
-  emptyTitle: "مفيش بيانات",
+  clearSearch: "مسح البحث",
+  emptyTitle: "لا توجد بيانات",
 };

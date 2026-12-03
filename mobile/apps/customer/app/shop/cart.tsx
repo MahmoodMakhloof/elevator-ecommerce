@@ -11,7 +11,7 @@
 import { useCallback, useMemo } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { router, Stack, useFocusEffect } from 'expo-router';
-import { Button, Card, EmptyState, Input, Loading, Screen, Text, useI18n, useTheme } from '@montra/core';
+import { Button, Card, EmptyState, Input, ListSkeleton, Screen, Text, useI18n, useTheme } from '@montra/core';
 import { cartNeedsQuote, cartProSavings, cartProType, cartSubtotal, computeStockIssues, useCart, type CartLine } from '../../src/features/store/cart/cartStore';
 import { CartLineRow } from '../../src/features/store/components/CartLineRow';
 import { useMoney } from '../../src/features/store/lib/format';
@@ -65,7 +65,7 @@ export default function ShopCartScreen() {
     return (
       <Screen padded={false}>
         <Stack.Screen options={{ title: t('store.screens.cart') }} />
-        <Loading />
+        <ListSkeleton />
       </Screen>
     );
   }

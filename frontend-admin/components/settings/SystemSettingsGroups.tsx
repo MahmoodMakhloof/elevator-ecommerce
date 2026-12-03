@@ -1,7 +1,8 @@
 "use client";
 
+import { settingsSaveErrorMessage } from "@/lib/settings/stale-write";
 import { arabicLabel, arabicSetting } from "@/lib/i18n";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import {
   Card,
@@ -55,7 +56,6 @@ const OWNED_ELSEWHERE = new Set([
   "commission_max_cap_egp",
   "commission_bands",
   "minimum_margin_rate",
-  "platform_commission_rate",
   "cabin_commission_rate",
   "credit_limit_default_egp",
   "cabin_deposit_percent",
@@ -122,6 +122,8 @@ export function SystemSettingsGroups({
   const [saving, setSaving] = useState(false);
   const [formData, setFormData] = useState<Record<string, string>>({});
   const [loadError, setLoadError] = useState<unknown>(null);
+  // key -> updatedAt the rows were loaded with (lost-update protection).
+  const versions = useRef<Record<string, string | null>>({});
 
   const fetchSettings = useCallback(async () => {
     try {
@@ -139,6 +141,7 @@ export function SystemSettingsGroups({
           if (OWNED_ELSEWHERE.has(s.key) || s.managedByRegistry) return;
           (visible[category] ??= []).push(s);
           initial[s.key] = s.value;
+          versions.current[s.key] = s.updatedAt ?? null;
         });
       });
       setSettings(visible);
@@ -161,13 +164,14 @@ export function SystemSettingsGroups({
       const updates = Object.entries(formData).map(([key, value]) => ({
         key,
         value,
+        expectedUpdatedAt: versions.current[key] ?? null,
       }));
       await apiClient.updateSystemSettings(updates);
       toast.success("تم تحديث الإعدادات بنجاح");
       await fetchSettings();
     } catch (error: unknown) {
       console.error("Error saving settings:", error);
-      toast.error("تعذّر حفظ الإعدادات");
+      toast.error(settingsSaveErrorMessage(error, "تعذّر حفظ الإعدادات"));
     } finally {
       setSaving(false);
     }

@@ -30,6 +30,7 @@ import {
   useApi,
   useI18n,
   useTheme,
+  useSession,
 } from '@montra/core';
 import { StatusBadge } from '../../../src/features/projects/shared/StatusBadge';
 import { projectRef } from '../../../src/features/projects/shared/labels';
@@ -40,6 +41,7 @@ import { BomList } from '../../../src/features/projects/project/BomList';
 import { shareProject } from '../../../src/features/projects/project/projectShare';
 import { BomOutputsCard } from '../../../src/features/projects/project/BomOutputsCard';
 import type { OutputLine } from '../../../src/features/projects/project/bomOutputs';
+import { GuestGate } from '../../../src/components/GuestGate';
 
 export default function ProjectIdScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -47,10 +49,11 @@ export default function ProjectIdScreen() {
   const theme = useTheme();
   const [busy, setBusy] = useState<'export' | 'delete' | null>(null);
 
+  const signedIn = useSession((s) => s.status === 'signedIn');
   const { data, error, loading, refreshing, refresh, reload } = useApi(
     async (signal) => ({ project: await projectsApi.getProject(id, signal) }),
     [id],
-    { enabled: !!id },
+    { enabled: signedIn && !!id },
   );
 
   // «تقديري» per line + total; re-read whenever the project (its BOM) changes.
@@ -76,6 +79,7 @@ export default function ProjectIdScreen() {
   );
 
   const title = <Stack.Screen options={{ title: t('projects.screens.project') }} />;
+  if (!signedIn) return <Screen>{title}<GuestGate /></Screen>;
   if (loading) return <Screen>{title}<Loading /></Screen>;
   if (error || !data) return <Screen>{title}<ErrorState error={error} onRetry={reload} /></Screen>;
 

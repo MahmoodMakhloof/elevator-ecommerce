@@ -6,22 +6,7 @@
 import { useState } from 'react';
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import { Stack, router, type Href } from 'expo-router';
-import {
-  Button,
-  Chip,
-  CountryPicker,
-  EmptyState,
-  ErrorState,
-  Input,
-  Loading,
-  Text,
-  normalizeDigits,
-  useCountries,
-  useI18n,
-  usePagedList,
-  useSession,
-  usedApi,
-} from '@montra/core';
+import { Button, Chip, CountryPicker, EmptyState, ErrorState, Input, ListSkeleton, normalizeDigits, Text, useCountries, usedApi, useI18n, usePagedList, useSession } from '@montra/core';
 import { ListingCard, useCategoryName, useUsedCategories } from '../../src/features/used/kit';
 import { useUsedGate } from '../../src/features/used/gate';
 
@@ -103,7 +88,7 @@ export default function UsedBrowseScreen() {
     </View>
   );
 
-  if (list.loading && !list.items.length) return <Loading />;
+  if (list.loading && !list.items.length) return <ListSkeleton />;
   if (list.error && !list.items.length) return <ErrorState error={list.error} onRetry={list.reload} />;
 
   return (

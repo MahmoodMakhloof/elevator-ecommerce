@@ -45,6 +45,9 @@ interface Shortcut {
 /** Screens of each mode that have no tab of their own (the portal lists them in its sidebar). */
 const MODE_SHORTCUTS: Record<BusinessMode, Shortcut[]> = {
   trader: [
+    // BUSINESS ACCOUNT: one inbox for every source, and the team (owner manages it)
+    { href: '/inbox', icon: 'file-tray-full-outline', label: 'business.inbox.title' },
+    { href: '/team', icon: 'people-outline', label: 'business.team.title' },
     { href: '/trader/returns', icon: 'return-down-back-outline', label: 'trader.screens.returns' },
     { href: '/trader/item-requests', icon: 'add-circle-outline', label: 'trader.screens.itemRequests' },
     { href: '/trader/market-settings', icon: 'options-outline', label: 'trader.screens.marketSettings' },
@@ -54,11 +57,11 @@ const MODE_SHORTCUTS: Record<BusinessMode, Shortcut[]> = {
     { href: '/used', icon: 'pricetags-outline', label: 'used.hub.title' },
   ],
   factory: [
+    { href: '/inbox', icon: 'file-tray-full-outline', label: 'business.inbox.title' },
+    { href: '/team', icon: 'people-outline', label: 'business.team.title' },
     { href: '/factory/catalog/pricing', icon: 'resize-outline', label: 'factory.screens.pricing' },
     { href: '/used', icon: 'pricetags-outline', label: 'used.hub.title' },
   ],
-  // «خدمات» mode has its own More tab (app/(provider)/more.tsx).
-  provider: [],
   unsupported: [],
 };
 
@@ -124,6 +127,8 @@ export default function MoreScreen() {
       ) : null}
 
       <Card padded={false}>
+        <ListItem leading="shield-checkmark-outline" title={t('common.trust.title')} chevron onPress={() => router.push('/account/trust')} />
+        <Divider inset={48} />
         <ListItem
           leading="notifications-outline"
           title={t('shared.more.notifications')}

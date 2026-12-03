@@ -46,7 +46,7 @@ export function AfterYouOrder({ locale, isRTL }: AfterYouOrderProps) {
     {
       icon: Banknote,
       title: L("عربون والباقي عند الاستلام", "Deposit, balance on delivery"),
-      desc: L("لو العربون متاح: حوّل جزء دلوقتي والباقي كاش للمندوب", "When deposits are on: transfer part now, pay the rest in cash to the courier"),
+      desc: L("إن كان العربون متاحًا: حوّل جزءًا الآن والباقي نقدًا للمندوب", "When deposits are on: transfer part now, pay the rest in cash to the courier"),
     },
   ];
 
@@ -60,7 +60,7 @@ export function AfterYouOrder({ locale, isRTL }: AfterYouOrderProps) {
     {
       icon: Cog,
       title: L("قيد التجهيز", "Processing"),
-      sub: L("بنجهّز طلبك", "We prepare your order"),
+      sub: L("نجهّز طلبك", "We prepare your order"),
     },
     {
       icon: Truck,
@@ -81,10 +81,10 @@ export function AfterYouOrder({ locale, isRTL }: AfterYouOrderProps) {
         <SectionHeader
           align="center"
           className="mx-auto max-w-2xl"
-          eyebrow={L("بعد ما تطلب", "After You Order")}
+          eyebrow={L("بعد أن تطلب", "After You Order")}
           title={L("الدفع والتتبّع حتى التوصيل", "Payment & tracking, all the way to your door")}
           description={L(
-            "بمجرد تأكيد طلبك، تدفع بأمان وتتابع كل خطوة حتى الاستلام — وإذا احتجت إرجاعاً أو استبدالاً إحنا بنتابعه لحد ما يتحل.",
+            "بمجرد تأكيد طلبك، تدفع بأمان وتتابع كل خطوة حتى الاستلام — وإذا احتجت إرجاعاً أو استبدالاً نحن نتابعه حتى تُحَل.",
             "Once your order is placed you pay securely and follow every step to delivery — and if you need a return or exchange, we follow it through until it's resolved."
           )}
         />
@@ -150,7 +150,7 @@ export function AfterYouOrder({ locale, isRTL }: AfterYouOrderProps) {
               </h4>
               <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
                 {L(
-                  "في حالة وجود مشكلة بالقطعة، تقدر تطلب الإرجاع أو الاستبدال من صفحة طلباتك خلال فترة الإرجاع، وإحنا بنتابعها نيابة عنك لحد ما تتحل.",
+                  "في حالة وجود مشكلة بالقطعة، يمكنك طلب الإرجاع أو الاستبدال من صفحة طلباتك خلال فترة الإرجاع، ونتابعها نيابة عنك حتى تُحَل.",
                   "If something's wrong with a part, request a return or exchange from your orders within the return window — we follow it through on your behalf until it's resolved."
                 )}
               </p>

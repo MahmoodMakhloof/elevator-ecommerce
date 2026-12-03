@@ -22,7 +22,7 @@ import {
   useI18n,
 } from '@montra/core';
 import { ServiceBadges, ServicePicker, TenderStatusBadge } from '../../src/features/tenders/kit';
-import { TeaserTrust } from '../../src/features/provider/ContractKit';
+import { TeaserTrust } from '../../src/features/tenders/TenderTrust';
 
 type Tab = 'open' | 'mine';
 

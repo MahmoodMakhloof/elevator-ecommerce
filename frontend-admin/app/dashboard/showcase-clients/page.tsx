@@ -125,7 +125,7 @@ export default function ShowcaseClientsPage() {
       return;
     }
     if (form.website.trim() && !/^https?:\/\//i.test(form.website.trim())) {
-      toast.error("الموقع لازم يبدأ بـ https://");
+      toast.error("يجب أن يبدأ الموقع بـ https://");
       return;
     }
     setSaving(true);
@@ -188,7 +188,7 @@ export default function ShowcaseClientsPage() {
     <div>
       <PageHeader
         title="أهم عملائنا"
-        description="لوجوهات العملاء اللي بتظهر في الصفحة الرئيسية للموقع. القسم يظهر لما يكون فيه عميل واحد منشور على الأقل، والترتيب تصاعدي حسب رقم الترتيب. يفضّل لوجو بخلفية شفافة (PNG أو WebP)."
+        description="شعارات العملاء التي تظهر في الصفحة الرئيسية للموقع. يظهر القسم عندما يوجد عميل واحد منشور على الأقل، والترتيب تصاعدي حسب رقم الترتيب. يفضّل لوجو بخلفية شفافة (PNG أو WebP)."
         meta={
           clients.length > 0 ? (
             <span className="text-sm text-muted-foreground">

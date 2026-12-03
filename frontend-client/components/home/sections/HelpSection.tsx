@@ -32,7 +32,7 @@ export function HelpSection() {
             </h2>
             <p className="mt-3 text-sm text-ink-foreground/75 sm:text-base">
               {L(
-                "اسأل مساعد مونترا الذكي عن أي قطعة أو عطل، أو كلمنا مباشرة، أو احجز معاينة.",
+                "اسأل مساعد مونترا الذكي عن أي قطعة أو عطل، أو تواصل معنا مباشرة، أو احجز معاينة.",
                 "Ask Montra's assistant about any part or fault, message us directly, or book a survey.",
               )}
             </p>
@@ -50,7 +50,7 @@ export function HelpSection() {
                 >
                   <a href={wa} target="_blank" rel="noopener noreferrer">
                     <MessageCircle className="h-5 w-5" />
-                    {L("كلمنا واتساب", "Message us on WhatsApp")}
+                    {L("تواصل معنا واتساب", "Message us on WhatsApp")}
                   </a>
                 </Button>
               ) : null}

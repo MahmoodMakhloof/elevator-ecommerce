@@ -373,7 +373,7 @@ export function BookServiceContent() {
       const message =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
       setSubmitError(
-        message || L("تعذر تأكيد الحجز. حاول تاني.", "Couldn't confirm the booking. Please try again."),
+        message || L("تعذر تأكيد الحجز. حاول مرة أخرى.", "Couldn't confirm the booking. Please try again."),
       );
     } finally {
       setSubmitting(false);
@@ -421,7 +421,7 @@ export function BookServiceContent() {
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {L(
-            "أربع خطوات بسيطة، وميعاد المعاينة بيتأكد بعد دفع رسومها.",
+            "أربع خطوات بسيطة، وميعاد المعاينة يتأكد بعد دفع رسومها.",
             "Four simple steps — the visit is confirmed once the fee is paid.",
           )}
         </p>

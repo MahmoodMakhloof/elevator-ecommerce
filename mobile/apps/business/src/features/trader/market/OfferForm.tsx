@@ -15,7 +15,7 @@ import { looksLikeContact } from './contactHint';
 import { sanitizeWholeInput } from '../shared/format';
 import { LinePricesForm } from './LinePricesForm';
 import { OfferFile } from './OfferFile';
-import { MAX_DELIVERY_DAYS, MAX_WARRANTY_MONTHS, VALIDITY_OPTIONS, type AgentChoice, type OfferErrors, type OfferFormState } from './offerForm';
+import { MAX_DELIVERY_DAYS, MAX_WARRANTY_MONTHS, VALIDITY_OPTIONS, type AgentChoice, type OfferErrors, type OfferFormState } from './offerFormState';
 
 export interface OfferFormProps {
   request: TraderMarketRequest;

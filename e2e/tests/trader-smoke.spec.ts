@@ -22,6 +22,6 @@ test("trader can log in and the dashboard renders", async ({ page }) => {
   // The dashboard headline greets the supplier ("أهلاً يا <company>" or the
   // generic "أهلاً بيك").
   await expect(
-    page.getByRole("heading", { level: 1, name: /أهلاً (يا|بيك)|welcome|dashboard/i }),
+    page.getByRole("heading", { level: 1, name: /أهلًا (يا|بك)|أهلاً (يا|بيك)|welcome|dashboard/i }),
   ).toBeVisible({ timeout: 45_000 });
 });

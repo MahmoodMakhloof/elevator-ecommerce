@@ -1,0 +1,86 @@
+/**
+ * Business account: unified inbox and team (backend/src/business, docs/BUSINESS_ACCOUNT.md).
+ * Exported from @montra/core as `businessApi`.
+ *
+ * Every call acts for the signed-in account's own business (the owner path).
+ * A delegated member names the business with `businessId` (sent as X-Business-Id).
+ */
+import { http } from './http';
+import type { IsoDate, Paged } from './types';
+
+export type InboxKind = 'PART_ORDER' | 'PART_REQUEST' | 'CABIN_ORDER' | 'TENDER';
+export type InboxBucket = 'NEW' | 'ACTIVE' | 'DONE' | 'CLOSED';
+export const INBOX_KINDS: readonly InboxKind[] = ['PART_ORDER', 'PART_REQUEST', 'CABIN_ORDER', 'TENDER'];
+export const INBOX_BUCKETS: readonly InboxBucket[] = ['NEW', 'ACTIVE', 'DONE', 'CLOSED'];
+
+export interface InboxItem {
+  /** `${kind}:${sourceId}` */
+  id: string;
+  kind: InboxKind;
+  /** Sub-order, part request, cabin order or tender id (what the detail screen needs). */
+  sourceId: string;
+  reference: string | null;
+  title: string;
+  status: string;
+  bucket: InboxBucket;
+  createdAt: IsoDate;
+  deadline: IsoDate | null;
+  /** Portal path; the app maps `kind` + `sourceId` to its own screens instead. */
+  link: string;
+}
+
+export type MemberRole = 'OWNER' | 'SALES' | 'ACCOUNTS';
+export type TeamRole = 'SALES' | 'ACCOUNTS';
+export type MemberStatus = 'INVITED' | 'ACTIVE' | 'REMOVED';
+
+export interface BusinessMember {
+  id: string;
+  role: MemberRole;
+  status: MemberStatus;
+  name: string | null;
+  phone: string | null;
+  invitedAt: IsoDate;
+  joinedAt: IsoDate | null;
+  removedAt: IsoDate | null;
+}
+
+export interface BusinessMe {
+  business: { id: string; companyName: string; logo: string | null; isSupplier: boolean; isCabinManufacturer: boolean } | null;
+  role: MemberRole;
+  via: 'OWNER' | 'MEMBER';
+  capabilities: { supplier: boolean; cabinManufacturer: boolean };
+}
+
+const biz = (businessId?: string) => (businessId ? { 'X-Business-Id': businessId } : undefined);
+
+export function me(businessId?: string, signal?: AbortSignal): Promise<BusinessMe> {
+  return http.get('/business/me', undefined, { signal, headers: biz(businessId) });
+}
+
+export function inbox(
+  query: { page: number; limit: number; status?: InboxBucket; kind?: InboxKind },
+  businessId?: string,
+  signal?: AbortSignal,
+): Promise<Paged<InboxItem>> {
+  return http.get('/business/inbox', query, { signal, headers: biz(businessId) });
+}
+
+export function inboxCounts(businessId?: string, signal?: AbortSignal): Promise<Record<InboxBucket | 'all', number>> {
+  return http.get('/business/inbox/counts', undefined, { signal, headers: biz(businessId) });
+}
+
+export function team(businessId?: string, signal?: AbortSignal): Promise<BusinessMember[]> {
+  return http.get('/business/team', undefined, { signal, headers: biz(businessId) });
+}
+
+export function invite(input: { phone: string; role: TeamRole }, businessId?: string): Promise<BusinessMember> {
+  return http.post('/business/team/invite', input, { headers: biz(businessId) });
+}
+
+export function changeRole(memberId: string, role: TeamRole, businessId?: string): Promise<BusinessMember> {
+  return http.patch(`/business/team/${encodeURIComponent(memberId)}`, { role }, { headers: biz(businessId) });
+}
+
+export function removeMember(memberId: string, businessId?: string): Promise<BusinessMember> {
+  return http.delete(`/business/team/${encodeURIComponent(memberId)}`, { headers: biz(businessId) });
+}

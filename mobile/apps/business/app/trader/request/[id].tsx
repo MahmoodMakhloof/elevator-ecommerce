@@ -10,10 +10,10 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { Button, ErrorState, Loading, Screen, Text, formatMoney, isApiError, marketApi, toast, useApi, useI18n, useTheme } from '@montra/core';
+import { Button, DetailSkeleton, ErrorState, formatMoney, isApiError, marketApi, Screen, Text, toast, useApi, useI18n, useTheme } from '@montra/core';
 import { RequestDetails } from '../../../src/features/trader/market/RequestDetails';
 import { OfferForm } from '../../../src/features/trader/market/OfferForm';
-import { buildOffer, initialState, requestLinesOf, type OfferErrors, type OfferFormState } from '../../../src/features/trader/market/offerForm';
+import { buildOffer, initialState, requestLinesOf, type OfferErrors, type OfferFormState } from '../../../src/features/trader/market/offerFormState';
 import { UsageMeter } from '../../../src/features/trader/market/UsageMeter';
 import { confirmAction } from '../../../src/features/trader/shared/confirm';
 import { ReportButton } from '../../../src/features/reports/ReportButton';
@@ -28,6 +28,8 @@ export default function TraderRequestScreen() {
   });
   const [form, setForm] = useState<OfferFormState | null>(null);
   const [errors, setErrors] = useState<OfferErrors>({});
+  // Why the last send failed; stays visible (a toast vanishes) until the next attempt.
+  const [sendError, setSendError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'send' | 'withdraw' | 'decline' | null>(null);
 
   // Fill the form for a new request or when my offer changed server-side —
@@ -42,7 +44,7 @@ export default function TraderRequestScreen() {
   }, [offerKey]);
 
   const title = <Stack.Screen options={{ title: t('trader.screens.request') }} />;
-  if (loading) return <Screen padded={false}>{title}<Loading /></Screen>;
+  if (loading) return <Screen padded={false}>{title}<DetailSkeleton /></Screen>;
   if (error || !request || !form) {
     return (
       <Screen padded={false}>
@@ -64,6 +66,7 @@ export default function TraderRequestScreen() {
       return;
     }
     setErrors({});
+    setSendError(null);
     setBusy('send');
     try {
       await marketApi.submitOffer(request.id, built.input);
@@ -76,7 +79,9 @@ export default function TraderRequestScreen() {
         router.push('/trader/market-plan');
         return;
       }
-      toast.error(actionErrorMessage(err, t));
+      const reason = actionErrorMessage(err, t);
+      setSendError(reason);
+      toast.error(reason);
       if (isConflict(err)) void reload();
     } finally {
       setBusy(null);
@@ -167,6 +172,16 @@ export default function TraderRequestScreen() {
           {/* «استخدمت ٧ من ٢٠ عرضًا هذا الشهر» — only when the profit switch is on. */}
           {!hasOffer ? <UsageMeter /> : null}
           <OfferForm request={request} state={form} onChange={setForm} errors={errors} />
+          {Object.keys(errors).length ? (
+            <Text variant="caption" tone="danger" accessibilityRole="alert">
+              {t('common.states.fixFields')}
+            </Text>
+          ) : null}
+          {sendError ? (
+            <Text variant="caption" tone="danger" accessibilityRole="alert">
+              {sendError}
+            </Text>
+          ) : null}
           {request.myOffer?.status === 'ACTIVE' ? (
             <Text variant="small">
               {t('trader.offer.priceChangeHint')}

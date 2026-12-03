@@ -21,22 +21,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import {
-  Badge,
-  Button,
-  Card,
-  ErrorState,
-  Icon,
-  Loading,
-  Screen,
-  SectionHeader,
-  storeApi,
-  Text,
-  toast,
-  useApi,
-  useI18n,
-  useTheme,
-} from '@montra/core';
+import { Badge, Button, Card, DetailSkeleton, ErrorState, Icon, Screen, SectionHeader, storeApi, Text, toast, useApi, useI18n, useTheme } from '@montra/core';
 import { MAX_LINE_QUANTITY, useCart } from '../../../src/features/store/cart/cartStore';
 import { CartButton } from '../../../src/features/store/components/CartButton';
 import { ImageGallery } from '../../../src/features/store/components/ImageGallery';
@@ -51,6 +36,7 @@ import { StoreUnavailableBanner } from '../../../src/features/store/availability
 import { FavoriteButton } from '../../../src/features/store/favorites/FavoriteButton';
 import { ProDiscountBadge } from '../../../src/features/store/components/ProDiscountBadge';
 import { usePriceScope } from '../../../src/features/store/hooks/usePriceScope';
+import { UsedAlternatives } from '../../../src/features/used/StoreLink';
 import { QuoteFromTradersButton } from '../../../src/features/market/QuoteFromTradersButton';
 
 export default function ShopItemIdScreen() {
@@ -72,7 +58,7 @@ export default function ShopItemIdScreen() {
     return (
       <Screen padded={false}>
         <Stack.Screen options={{ title: t('store.screens.item') }} />
-        <Loading />
+        <DetailSkeleton />
       </Screen>
     );
   }
@@ -204,6 +190,8 @@ export default function ShopItemIdScreen() {
         <QuoteFromTradersButton name={name} brand={item.brand} />
 
         {priced && !inStock ? <RequestPartCta compact /> : null}
+        {/* Store <-> used link: «بدائل مستعملة» while the product is unavailable. */}
+        <UsedAlternatives itemId={item.id} unavailable={!inStock} />
 
         {rows.length > 0 ? (
           <View style={styles.section}>

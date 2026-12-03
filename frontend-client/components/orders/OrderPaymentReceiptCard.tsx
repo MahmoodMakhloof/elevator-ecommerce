@@ -96,7 +96,7 @@ export function OrderPaymentReceiptCard({ order, onDone }: Props) {
                   ? "هذا الطلب مدفوع بالكامل مقدمًا. حوّل المبلغ إلى حساب المنصة أدناه ثم ارفع صورة الإيصال."
                   : "This order is prepaid in full. Transfer the amount to the platform account below, then upload the receipt."
                 : ar
-                  ? "طلبك محجوز لحد ما يوصل العربون. حوّله على حساب المنصة أو بإنستاباي، وبعدها ارفع صورة الإيصال. الباقي بتدفعه كاش عند الاستلام."
+                  ? "طلبك محجوز حتى يصل العربون. حوّله إلى حساب المنصة أو عبر إنستاباي، وبعدها ارفع صورة الإيصال. الباقي تدفعه نقدًا عند الاستلام."
                   : "Your order is on hold until the transfer arrives. Transfer the amount to the platform account below, then upload the receipt."}
             </p>
           </div>
@@ -124,7 +124,7 @@ export function OrderPaymentReceiptCard({ order, onDone }: Props) {
               </p>
               <p className="mt-0.5">
                 {ar
-                  ? `والباقي ${formatCurrency(Math.max(0, Number(order.total) - Number(order.depositAmount ?? 0)))} كاش عند الاستلام`
+                  ? `والباقي ${formatCurrency(Math.max(0, Number(order.total) - Number(order.depositAmount ?? 0)))} نقدًا عند الاستلام`
                   : `Balance ${formatCurrency(Math.max(0, Number(order.total) - Number(order.depositAmount ?? 0)))} in cash on delivery`}
               </p>
             </div>

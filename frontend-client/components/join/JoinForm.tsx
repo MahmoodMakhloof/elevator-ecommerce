@@ -64,18 +64,18 @@ export function JoinForm({
   const errorText = (code: string | undefined) => {
     switch (code) {
       case "required":
-        return L("الخانة دي مطلوبة (حرفين على الأقل).", "This field is required (at least 2 characters).");
+        return L("هذه الخانة مطلوبة (حرفين على الأقل).", "This field is required (at least 2 characters).");
       case "tooLong":
         return L("النص طويل زيادة.", "This is too long.");
       case "phone":
         return L(
-          "اكتب رقم موبايل مصري صحيح، زي 01012345678.",
+          "اكتب رقم موبايل مصري صحيح، مثل 01012345678.",
           "Enter a valid Egyptian mobile, e.g. 01012345678."
         );
       case "email":
-        return L("الإيميل مش مظبوط.", "That email doesn't look right.");
+        return L("البريد الإلكتروني غير صحيح.", "That email doesn't look right.");
       default:
-        return code ? L("راجع الخانة دي.", "Please check this field.") : undefined;
+        return code ? L("راجع هذه الخانة.", "Please check this field.") : undefined;
     }
   };
 
@@ -92,9 +92,9 @@ export function JoinForm({
       if (status === 429) {
         setSubmitError({
           tone: "warning",
-          title: L("استنى شوية وجرّب تاني", "Please try again a bit later"),
+          title: L("انتظر قليل وجرّب مرة أخرى", "Please try again a bit later"),
           body: L(
-            "وصلنا طلبات كتير من نفس الجهاز في وقت قصير. جرّب تاني بعد ساعة، أو كلّمنا على واتساب.",
+            "وصلتنا طلبات كثيرة من نفس الجهاز في وقت قصير. جرّب مرة أخرى بعد ساعة، أو تواصل معنا على واتساب.",
             "We've received many requests from this device in a short time. Try again in an hour, or reach us on WhatsApp."
           ),
         });
@@ -104,14 +104,14 @@ export function JoinForm({
           title: L("في بيانات محتاجة تتراجع", "Some details need another look"),
           body:
             serverMessage(axios.isAxiosError(err) ? err.response?.data : null) ??
-            L("راجع البيانات وجرّب تاني.", "Please check your details and try again."),
+            L("راجع البيانات وجرّب مرة أخرى.", "Please check your details and try again."),
         });
       } else {
         setSubmitError({
           tone: "destructive",
           title: L("الطلب موصلش", "Your application didn't go through"),
           body: L(
-            "حصلت مشكلة في الاتصال. اتأكد من النت وجرّب تاني.",
+            "حدثت مشكلة في الاتصال. تأكد من اتصالك بالإنترنت وجرّب مرة أخرى.",
             "There was a connection problem. Check your internet and try again."
           ),
         });
@@ -137,18 +137,18 @@ export function JoinForm({
           </div>
         </div>
         <p className="leading-relaxed">
-          {L("فريق مونترا هيتواصل معاك خلال يوم عمل على الرقم ده: ", "The Montra team will contact you within one working day on: ")}
+          {L("فريق مونترا سيتواصل معك خلال يوم عمل على هذا الرقم: ", "The Montra team will contact you within one working day on: ")}
           <span dir="ltr" className="font-semibold">
             {result.phone}
           </span>
         </p>
         <div>
-          <p className="mb-2 text-sm font-semibold">{L("اللي هيحصل بعد كده", "What happens next")}</p>
+          <p className="mb-2 text-sm font-semibold">{L("ما سيحدث بعد ذلك", "What happens next")}</p>
           <ol className="space-y-2 text-sm text-muted-foreground">
             {[
-              L("بنراجع بياناتك ونكلّمك نتفق على التفاصيل.", "We review your details and call you to agree the details."),
+              L("نراجع بياناتك ونتواصل معك للاتفاق على التفاصيل.", "We review your details and call you to agree the details."),
               L(
-                "بنفتحلك الحساب وهيوصلك إشعار (إيميل أو رسالة) أول ما يتفتح. بتدخل بنفس رقم الموبايل.",
+                "نفتح لك الحساب ونرسل لك إشعارًا (بريدًا إلكترونيًا أو رسالة) فور جاهزيته، وتسجّل الدخول برقم الهاتف نفسه.",
                 "We open your account and notify you (email or text) as soon as it is ready. You sign in with the same phone number."
               ),
               L(
@@ -165,7 +165,7 @@ export function JoinForm({
         </div>
         <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
           <Clock className="size-3.5" aria-hidden />
-          {L("لو بعت الطلب تاني بنفس الرقم، هيوصلك نفس الرقم المرجعي.", "Sending again with the same number returns the same reference.")}
+          {L("إذا أرسلت الطلب مرة أخرى بنفس الرقم، سيصلك نفس الرقم المرجعي.", "Sending again with the same number returns the same reference.")}
         </p>
       </div>
     );
@@ -189,13 +189,13 @@ export function JoinForm({
     {
       value: "SUPPLIER",
       title: L("مورد قطع غيار", "Parts supplier"),
-      desc: L("بتبيع قطع غيار أسانسير لشركات التركيب والصيانة.", "You sell elevator parts to installers and maintainers."),
+      desc: L("تبيع قطع غيار أسانسير لشركات التركيب والصيانة.", "You sell elevator parts to installers and maintainers."),
       Icon: Package,
     },
     {
       value: "CABIN_FACTORY",
       title: L("مصنع كبائن", "Cabin factory"),
-      desc: L("بتصنّع كبائن أسانسير حسب الطلب.", "You build elevator cabins to order."),
+      desc: L("تصنّع كبائن أسانسير حسب الطلب.", "You build elevator cabins to order."),
       Icon: Factory,
     },
   ];
@@ -203,7 +203,7 @@ export function JoinForm({
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
       <fieldset>
-        <legend className="mb-3 text-sm font-medium">{L("إنت مين؟", "What's your business?")}</legend>
+        <legend className="mb-3 text-sm font-medium">{L("من أنت؟", "What's your business?")}</legend>
         <div role="radiogroup" aria-label={L("نوع النشاط", "Business type")} className="grid gap-3 sm:grid-cols-2">
           {kinds.map(({ value, title, desc, Icon }) => {
             const checked = kind === value;
@@ -269,7 +269,7 @@ export function JoinForm({
         </div>
         <div className="space-y-2">
           <Label htmlFor="join-email">
-            {L("الإيميل", "Email")} {optional}
+            {L("البريد الإلكتروني", "Email")} {optional}
           </Label>
           <Input type="email" autoComplete="email" dir="ltr" className="text-start" {...field("email")} />
           {fieldError("email")}
@@ -311,8 +311,8 @@ export function JoinForm({
         <div className="space-y-2 sm:col-span-2">
           <Label htmlFor="join-specialties">
             {kind === "CABIN_FACTORY"
-              ? L("بتصنّع إيه / أنواع الكبائن والخامات", "What you build / cabin types and materials")
-              : L("بتبيع إيه / الماركات اللي بتتعامل معاها", "What you sell / brands you carry")}{" "}
+              ? L("تصنّع ماذا / أنواع الكبائن والخامات", "What you build / cabin types and materials")
+              : L("تبيع ماذا / الماركات التي تتعامل معاها", "What you sell / brands you carry")}{" "}
             {optional}
           </Label>
           <Textarea className="min-h-[88px]" {...field("specialties")} />
@@ -344,13 +344,13 @@ export function JoinForm({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs text-muted-foreground">
           {L(
-            "التقديم مجاني. بياناتك بتوصل لفريق مونترا بس.",
+            "التقديم مجاني. بياناتك تصل إلى فريق مونترا فقط.",
             "Applying is free. Your details only go to the Montra team."
           )}
         </p>
         <Button type="submit" variant="electric" size="lg" disabled={isSubmitting} aria-busy={isSubmitting} className="w-full sm:w-auto">
           {isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : <Send aria-hidden />}
-          {L("ابعت طلب الانضمام", "Send application")}
+          {L("أرسل طلب الانضمام", "Send application")}
         </Button>
       </div>
     </form>

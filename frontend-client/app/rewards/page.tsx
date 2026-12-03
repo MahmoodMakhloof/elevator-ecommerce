@@ -4,7 +4,7 @@ import { RewardsContent } from "./RewardsContent";
 export const metadata: Metadata = {
   title: "مكافآت مونترا — Montra Rewards | Montra Marketplace",
   description:
-    "كل ما تشتري أكتر… توفّر أكتر. برنامج مكافآت مونترا يرقّيك تلقائياً حسب مشترياتك المُسلّمة: درجة فضي بخصم ١٪ ودرجة ذهبي بخصم ٢٪ تلقائي على كل طلب — من غير كوبونات.",
+    "كلما اشتريت أكثر… وفّرت أكثر. برنامج مكافآت مونترا يرقّيك تلقائياً حسب مشترياتك المُسلّمة: درجة فضي بخصم ١٪ ودرجة ذهبي بخصم ٢٪ تلقائيًا على كل طلب — دون كوبونات.",
 };
 
 export default function RewardsPage() {

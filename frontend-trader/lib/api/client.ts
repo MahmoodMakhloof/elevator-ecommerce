@@ -18,6 +18,13 @@ import type {
 } from "../types/index";
 import { LOGIN_PATH, shouldRedirectToLogin } from "../auth-redirect";
 import type { ReturnStatus, TraderReturn, TraderReturnAction } from "../types/returns";
+import type {
+  BusinessInboxPage,
+  BusinessMember,
+  InboxBucket,
+  InboxKind,
+  TeamRole,
+} from "../types/business";
 import type { CreateTicketInput, SupportTicket, SupportTicketMessage } from "../types/support";
 import type {
   PlatformPaymentDetails,
@@ -661,6 +668,37 @@ class ApiClient {
   async getSubOrderDetailsHTML(subOrderId: string): Promise<string> {
     const response = await this.client.get(`/sub-orders/${subOrderId}/order-details-html`);
     return response.data.html || response.data;
+  }
+
+  // Business account: unified inbox + team (docs/BUSINESS_ACCOUNT.md)
+  async getBusinessInbox(params: { page?: number; limit?: number; status?: InboxBucket; kind?: InboxKind } = {}): Promise<BusinessInboxPage> {
+    const response = await this.client.get("/business/inbox", { params });
+    return response.data;
+  }
+
+  async getBusinessInboxCounts(): Promise<Record<InboxBucket | "all", number>> {
+    const response = await this.client.get("/business/inbox/counts");
+    return response.data;
+  }
+
+  async getBusinessTeam(): Promise<BusinessMember[]> {
+    const response = await this.client.get("/business/team");
+    return Array.isArray(response.data) ? response.data : [];
+  }
+
+  async inviteBusinessMember(data: { phone: string; role: TeamRole }): Promise<BusinessMember> {
+    const response = await this.client.post("/business/team/invite", data);
+    return response.data;
+  }
+
+  async changeBusinessMemberRole(memberId: string, role: TeamRole): Promise<BusinessMember> {
+    const response = await this.client.patch(`/business/team/${memberId}`, { role });
+    return response.data;
+  }
+
+  async removeBusinessMember(memberId: string): Promise<BusinessMember> {
+    const response = await this.client.delete(`/business/team/${memberId}`);
+    return response.data;
   }
 
   // Returns methods (supplier view: own lines at own prices only)

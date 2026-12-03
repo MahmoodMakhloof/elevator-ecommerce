@@ -31,11 +31,11 @@ export function StepType({ config, value, onChange, showErrors }: Props) {
   return (
     <div>
       <h2 className="text-lg font-bold text-foreground">
-        {L("اختار نوع الخدمة", "Choose the service type")}
+        {L("اختر نوع الخدمة", "Choose the service type")}
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">
         {L(
-          "كل الخدمات بتبدأ بمعاينة هندسية على أرض الواقع.",
+          "كل الخدمات تبدأ بمعاينة هندسية على أرض الواقع.",
           "Every service starts with an on-site engineering survey.",
         )}
       </p>
@@ -94,7 +94,7 @@ export function StepType({ config, value, onChange, showErrors }: Props) {
       </div>
       {typeInvalid && (
         <p className="mt-3 text-xs text-destructive" data-invalid="true">
-          {L("اختار نوع الخدمة عشان تكمل", "Choose a service type to continue")}
+          {L("اختر نوع الخدمة للمتابعة", "Choose a service type to continue")}
         </p>
       )}
     </div>

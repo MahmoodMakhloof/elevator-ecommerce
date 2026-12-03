@@ -3,6 +3,7 @@
 import { analytics } from "./analytics";
 import { auth } from "./auth";
 import { balance } from "./balance";
+import { business } from "./business";
 import { cabin } from "./cabin";
 import { common } from "./common";
 import { dashboard } from "./dashboard";
@@ -25,6 +26,7 @@ export const ar = {
   analytics,
   auth,
   balance,
+  business,
   cabin,
   common,
   dashboard,

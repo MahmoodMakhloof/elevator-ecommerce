@@ -26,7 +26,7 @@ export function BrandsStatsSection({ stats, brands }: { stats: HomeStats; brands
     { value: stats.products, label: L("منتج في الكتالوج", "Products in the catalogue"), plus: true },
     { value: stats.categories, label: L("تصنيف رئيسي", "Main categories"), plus: false },
     { value: stats.brands, label: L("ماركة عالمية", "Global brands"), plus: true },
-    { value: stats.governorates, label: L("محافظة بنوصّلها", "Governorates we deliver to"), plus: false },
+    { value: stats.governorates, label: L("محافظة نوصّلها", "Governorates we deliver to"), plus: false },
   ].filter((n): n is { value: number; label: string; plus: boolean } => typeof n.value === "number");
 
   const showBrands = brands.length >= 4;
@@ -59,7 +59,7 @@ export function BrandsStatsSection({ stats, brands }: { stats: HomeStats; brands
         {showBrands && (
           <div className={numbers.length > 0 ? "mt-6 md:mt-14" : ""}>
             <p className="mb-4 text-center text-sm font-semibold text-muted-foreground">
-              {L("ماركات بنورّدها", "Brands we supply")}
+              {L("ماركات نورّدها", "Brands we supply")}
             </p>
             <ul className="flex flex-wrap justify-center gap-2 sm:gap-3">
               {brands.map((brand) => (

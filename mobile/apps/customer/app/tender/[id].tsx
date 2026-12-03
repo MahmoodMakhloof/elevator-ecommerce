@@ -26,20 +26,24 @@ import {
   toast,
   useApi,
   useI18n,
+  useSession,
 } from '@montra/core';
 import { FeePanel, ServiceBadges, TenderFiles, TenderStatusBadge, useServiceLabel } from '../../src/features/tenders/kit';
 import { FollowUpBox, TeaserTrust } from '../../src/features/services/ContractKit';
+import { GuestGate } from '../../src/components/GuestGate';
 
 export default function TenderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useI18n();
   const serviceLabel = useServiceLabel();
-  const { data: tender, error, loading, refreshing, refresh, reload, setData } = useApi(() => tendersApi.get(String(id)), [id]);
+  const signedIn = useSession((s) => s.status === 'signedIn');
+  const { data: tender, error, loading, refreshing, refresh, reload, setData } = useApi(() => tendersApi.get(String(id)), [id], { enabled: signedIn });
   const { data: fees } = useApi(() => (tender?.canPay ? tendersApi.fees(tender.countryCode) : Promise.resolve(null)), [tender?.canPay, tender?.countryCode]);
   const [busy, setBusy] = useState<string | null>(null);
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
 
+  if (!signedIn) return <Screen><GuestGate /></Screen>;
   if (loading && !tender) return <Loading />;
   if (error || !tender) return <ErrorState error={error} onRetry={reload} />;
   const tn = tender;

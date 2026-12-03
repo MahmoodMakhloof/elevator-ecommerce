@@ -8,23 +8,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
-import { Stack } from 'expo-router';
-import {
-  Button,
-  cabinApi,
-  Divider,
-  EmptyState,
-  ErrorState,
-  isCabinManufacturer,
-  Loading,
-  Screen,
-  SegmentedTabs,
-  toast,
-  useApi,
-  useI18n,
-  useSession,
-  useTheme,
-} from '@montra/core';
+import { Stack, router, type Href } from 'expo-router';
+import { Button, cabinApi, Divider, EmptyState, isCabinManufacturer, Screen, ScreenState, SegmentedTabs, toast, useApi, useI18n, useSession, useTheme } from '@montra/core';
 import { InvoiceRow } from '../../src/features/shared/InvoiceRow';
 import { StatementEntryRow } from '../../src/features/shared/StatementEntryRow';
 
@@ -47,7 +32,7 @@ export default function AccountSettlementsScreen() {
           ]}
         />
       </View>
-      {tab === 'statement' ? <StatementList /> : <InvoiceList />}
+      {tab === 'statement' ? <StatementList /> : <InvoiceList onShowStatement={() => setTab('statement')} />}
     </Screen>
   );
 }
@@ -84,10 +69,8 @@ function StatementList() {
     }
   }, [loadingMore, page, totalPages, t]);
 
-  if (first.loading) return <Loading />;
-  if (first.error && !first.data) return <ErrorState error={first.error} onRetry={first.reload} />;
-
   return (
+    <ScreenState loading={first.loading} error={first.data ? null : first.error} onRetry={first.reload}>
     <FlatList
       data={entries}
       keyExtractor={(e: cabinApi.StatementEntry) => e.id}
@@ -98,25 +81,31 @@ function StatementList() {
       onRefresh={first.refresh}
       onEndReachedThreshold={0.4}
       onEndReached={() => void loadMore()}
-      ListEmptyComponent={<EmptyState icon="receipt-outline" title={t('shared.statement.empty')} message={t('shared.statement.emptyHint')} />}
+      ListEmptyComponent={
+        <EmptyState
+          icon="receipt-outline"
+          title={t('shared.statement.empty')}
+          message={t('shared.statement.emptyHint')}
+          action={{ label: t('shared.statement.emptyAction'), onPress: () => router.push((isFactory ? '/(factory)/cabin-orders' : '/(trader)/orders') as Href), icon: 'list-outline' }}
+        />
+      }
       ListFooterComponent={
         page < totalPages ? (
           <Button label={t('shared.statement.loadMore')} variant="ghost" loading={loadingMore} onPress={() => void loadMore()} />
         ) : null
       }
     />
+    </ScreenState>
   );
 }
 
-function InvoiceList() {
+function InvoiceList({ onShowStatement }: { onShowStatement: () => void }) {
   const { t } = useI18n();
   const theme = useTheme();
   const { data, error, loading, refreshing, refresh, reload } = useApi((signal) => cabinApi.listInvoices(undefined, signal), []);
 
-  if (loading) return <Loading />;
-  if (error && !data) return <ErrorState error={error} onRetry={reload} />;
-
   return (
+    <ScreenState loading={loading} error={data ? null : error} onRetry={reload}>
     <FlatList
       data={data ?? []}
       keyExtractor={(i: cabinApi.InvoiceSummary) => i.id}
@@ -127,8 +116,16 @@ function InvoiceList() {
       contentContainerStyle={[styles.list, { padding: theme.spacing.lg }]}
       refreshing={refreshing}
       onRefresh={refresh}
-      ListEmptyComponent={<EmptyState icon="document-text-outline" title={t('shared.invoices.empty')} message={t('shared.invoices.emptyHint')} />}
+      ListEmptyComponent={
+        <EmptyState
+          icon="document-text-outline"
+          title={t('shared.invoices.empty')}
+          message={t('shared.invoices.emptyHint')}
+          action={{ label: t('shared.invoices.emptyAction'), onPress: onShowStatement, variant: 'outline', icon: 'receipt-outline' }}
+        />
+      }
     />
+    </ScreenState>
   );
 }
 

@@ -6,6 +6,7 @@
  * rating box opens 24 h after it. Phones are never in the page before that.
  */
 
+import { TrustCard } from "@/components/trust/TrustCard";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -91,6 +92,7 @@ export function ProviderProfileClient() {
       </div>
 
       <TrustBadges trust={p.trust} full />
+      <TrustCard target={{ by: "provider", id: p.id }} />
       {p.bio && <p className="whitespace-pre-line">{p.bio}</p>}
       {!p.acceptingJobs && <Badge variant="warning">{L("لا يستقبل طلبات جديدة حاليًا", "Not taking new jobs right now")}</Badge>}
 

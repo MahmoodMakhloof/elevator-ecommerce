@@ -21,7 +21,7 @@ const PILLARS: Pillar[] = [
     icon: Package,
     titleAr: "توريد قطع الغيار",
     titleEn: "Spare parts supply",
-    descAr: "قطع غيار أصلية وبديلة لكل الماركات، من مصادر بتعتمدها مونترا وبأسعار واضحة.",
+    descAr: "قطع غيار أصلية وبديلة لكل الماركات، من مصادر تعتمدها مونترا وبأسعار واضحة.",
     descEn: "Genuine and compatible parts for every brand, from sources Montra approves, at clear prices.",
     href: "/items",
   },
@@ -70,13 +70,13 @@ export function ServicesContent() {
             </div>
             <h1 className="text-3xl font-bold tracking-tight md:text-5xl lg:text-6xl">
               {L(
-                "توريد · تركيب · صيانة — كل اللي الأسانسير محتاجه في مكان واحد",
+                "توريد · تركيب · صيانة — كل ما يحتاجه المصعد في مكان واحد",
                 "Supply · installation · maintenance — everything your elevator needs, in one place"
               )}
             </h1>
             <p className="mx-auto max-w-2xl text-lg leading-relaxed text-ink-foreground/75">
               {L(
-                "من قطعة غيار لأسانسير كامل بضمان، مونترا بترتّب لك التوريد والتركيب مع فريق معتمد وتتابع معاك من الأول للتسليم.",
+                "من قطعة غيار لأسانسير كامل بضمان، مونترا ترتّب لك التوريد والتركيب مع فريق معتمد وتتابع معك من الأول للتسليم.",
                 "From a single spare part to a complete elevator under warranty — Montra arranges supply and installation with a vetted team and follows through to handover."
               )}
             </p>
@@ -104,7 +104,7 @@ export function ServicesContent() {
                       href={pillar.href}
                       className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-electric transition-colors hover:text-electric-hover"
                     >
-                      {L("اعرف أكتر", "Learn more")}
+                      {L("اعرف المزيد", "Learn more")}
                       <ArrowRight className="size-4 rtl:rotate-180" />
                     </Link>
                   </CardContent>
@@ -124,11 +124,11 @@ export function ServicesContent() {
                   {L("صمّم كابينتك", "Design your cabin")}
                 </span>
                 <h2 className="mt-3 text-xl font-bold text-foreground md:text-2xl">
-                  {L("عايز تصمّم كابينة مصعدك بنفسك؟", "Want to design your own elevator cabin?")}
+                  {L("هل تريد أن تصمّم كابينة مصعدك بنفسك؟", "Want to design your own elevator cabin?")}
                 </h2>
                 <p className="mt-1 max-w-xl text-muted-foreground">
                   {L(
-                    "اختار المقاسات والخامات وشوف السعر أونلاين، واحنا بندوّر على المصنع المناسب وننفّذ.",
+                    "اختر المقاسات والخامات وشاهد السعر أونلاين، ونحن ندوّر على المصنع المناسب وننفّذ.",
                     "Choose the size and finishes and see the price online — we find the right factory and get it built."
                   )}
                 </p>

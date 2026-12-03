@@ -32,11 +32,11 @@ test("quick edit: add a catalog category, price items, warnings for half-filled 
   await expect(page.getByRole("heading", { level: 1, name: "وضع التعديل السريع" })).toBeVisible();
 
   // No products yet: add one category from the Montra catalog.
-  await page.getByRole("button", { name: "ضيف كتالوج مونترا للتعديل" }).first().click();
-  const picker = page.getByRole("dialog", { name: "ضيف كتالوج مونترا للتعديل" });
+  await page.getByRole("button", { name: "أضف كتالوج مونترا للتعديل" }).first().click();
+  const picker = page.getByRole("dialog", { name: "أضف كتالوج مونترا للتعديل" });
   await expect(picker).toBeVisible({ timeout: 30_000 });
   await picker.getByRole("listitem").first().getByRole("checkbox").check();
-  await picker.getByRole("button", { name: /^ضيف [0-9٠-٩]+ صنف$/ }).click();
+  await picker.getByRole("button", { name: /^إضافة [0-9٠-٩]+ صنف$/ }).click();
   await expect(picker).toBeHidden();
 
   const prices = page.locator('[data-qe="price"]');
@@ -44,15 +44,15 @@ test("quick edit: add a catalog category, price items, warnings for half-filled 
   const added = await prices.count();
   expect(added).toBeGreaterThan(2);
   // Every added row starts blank: not set, not available.
-  await expect(page.getByText("غير محدد · مش متاح").first()).toBeVisible();
+  await expect(page.getByText("غير محدد · غير متاح").first()).toBeVisible();
 
   // «التفاصيل» shows the item's photo, names and Arabic description, to check it is the right one.
-  await page.getByRole("button", { name: /^اعرض تفاصيل / }).nth(1).click();
+  await page.getByRole("button", { name: /^عرض تفاصيل / }).nth(1).click();
   const details = page.getByRole("dialog", { name: "تفاصيل الصنف" });
   await expect(details).toBeVisible();
-  await expect(details.getByText("مفيش وصف للصنف ده لسه.")).toHaveCount(0);
+  await expect(details.getByText("لا يوجد وصف لهذا الصنف بعد.")).toHaveCount(0);
   await expect(details.locator("bdi[dir=auto]").first()).not.toBeEmpty();
-  await details.getByRole("button", { name: "تمام" }).click();
+  await details.getByRole("button", { name: "حسنًا" }).click();
   await expect(details).toBeHidden();
 
   // Row 1 complete (Enter moves price → stock), row 2 stock only, row 3 price only.
@@ -62,25 +62,25 @@ test("quick edit: add a catalog category, price items, warnings for half-filled 
   await stocks.nth(0).fill("٧");
   await stocks.nth(1).fill("4");
   await prices.nth(2).fill("90");
-  await expect(page.getByText(/صنف كتبت مخزونه من غير سعر/)).toBeVisible();
-  await expect(page.getByText(/ليهم سعر من غير مخزون/)).toBeVisible();
+  await expect(page.getByText(/صنف كتبت مخزونه بدون سعر/)).toBeVisible();
+  await expect(page.getByText(/لها سعر بدون مخزون/)).toBeVisible();
 
   // A bad number blocks saving until fixed.
   await prices.nth(3).fill("abc");
-  await expect(page.getByText("صحّح الأرقام المعلّمة بالأحمر الأول")).toBeVisible();
+  await expect(page.getByText("صحّح الأرقام المعلّمة بالأحمر أولًا")).toBeVisible();
   await prices.nth(3).fill("");
 
   // Two rows go out (the stock-only one does not), the price-only one with stock 0.
-  await page.getByRole("button", { name: `احفظ ${n(2)}`, exact: true }).click();
-  const confirm = page.getByRole("alertdialog").or(page.getByRole("dialog")).filter({ hasText: "تحفظ التعديلات؟" });
+  await page.getByRole("button", { name: `حفظ ${n(2)}`, exact: true }).click();
+  const confirm = page.getByRole("alertdialog").or(page.getByRole("dialog")).filter({ hasText: "هل تريد حفظ التعديلات؟" });
   await expect(confirm).toBeVisible();
   await expect(confirm.getByText(`${n(2)} منتج جديد`)).toBeVisible();
-  await expect(confirm.getByText(`${n(1)} منتج هيتحفظ بمخزون 0`)).toBeVisible();
-  await confirm.getByRole("button", { name: "احفظ", exact: true }).click();
-  await expect(page.getByText(new RegExp(`^اتحفظ: ${n(2)} منتج جديد`))).toBeVisible({ timeout: 30_000 });
+  await expect(confirm.getByText(`${n(1)} منتج سيُحفظ بمخزون 0`)).toBeVisible();
+  await confirm.getByRole("button", { name: "حفظ", exact: true }).click();
+  await expect(page.getByText(new RegExp(`^تم الحفظ: ${n(2)} منتج جديد`))).toBeVisible({ timeout: 30_000 });
 
   // The stock-only row is still waiting for a price; the saved ones are now products.
-  await expect(page.getByText("من غير سعر · مش هيتحفظ")).toBeVisible();
+  await expect(page.getByText("بدون سعر · لن يُحفظ")).toBeVisible();
   const me = await apiLogin(email, TRADER_PASSWORD, "trader");
   const listings = await ok<any[]>(me.api.get("supplier/listings"), "listings");
   expect(listings.map((l) => [Number(l.supplierPrice), l.stock]).sort()).toEqual([

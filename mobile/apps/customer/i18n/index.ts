@@ -12,6 +12,7 @@ import { account as accountAr } from './ar/account';
 import { home as homeAr } from './ar/home';
 import { market as marketAr } from './ar/market';
 import { nav as navAr } from './ar/nav';
+import { need as needAr } from './ar/need';
 import { projects as projectsAr } from './ar/projects';
 import { store as storeAr } from './ar/store';
 import { growth as growthAr } from './ar/growth';
@@ -19,11 +20,14 @@ import { services as servicesAr } from './ar/services';
 import { tenders as tendersAr } from './ar/tenders';
 import { used as usedAr } from './ar/used';
 import { contracts as contractsAr } from './ar/contracts';
+import { provider as providerAr } from './ar/provider';
+import { bids as bidsAr } from './ar/bids';
 
 import { account as accountEn } from './en/account';
 import { home as homeEn } from './en/home';
 import { market as marketEn } from './en/market';
 import { nav as navEn } from './en/nav';
+import { need as needEn } from './en/need';
 import { projects as projectsEn } from './en/projects';
 import { store as storeEn } from './en/store';
 import { growth as growthEn } from './en/growth';
@@ -31,8 +35,10 @@ import { services as servicesEn } from './en/services';
 import { tenders as tendersEn } from './en/tenders';
 import { used as usedEn } from './en/used';
 import { contracts as contractsEn } from './en/contracts';
+import { provider as providerEn } from './en/provider';
+import { bids as bidsEn } from './en/bids';
 
 export const catalogs: Catalogs = {
-  ar: { nav: navAr, home: homeAr, market: marketAr, account: accountAr, store: storeAr, projects: projectsAr, growth: growthAr, services: servicesAr, tenders: tendersAr, used: usedAr, contracts: contractsAr },
-  en: { nav: navEn, home: homeEn, market: marketEn, account: accountEn, store: storeEn, projects: projectsEn, growth: growthEn, services: servicesEn, tenders: tendersEn, used: usedEn, contracts: contractsEn },
+  ar: { nav: navAr, need: needAr, home: homeAr, market: marketAr, account: accountAr, store: storeAr, projects: projectsAr, growth: growthAr, services: servicesAr, tenders: tendersAr, used: usedAr, contracts: contractsAr, provider: providerAr, bids: bidsAr },
+  en: { nav: navEn, need: needEn, home: homeEn, market: marketEn, account: accountEn, store: storeEn, projects: projectsEn, growth: growthEn, services: servicesEn, tenders: tendersEn, used: usedEn, contracts: contractsEn, provider: providerEn, bids: bidsEn },
 };

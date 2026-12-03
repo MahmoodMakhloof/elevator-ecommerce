@@ -339,7 +339,6 @@ describe('Admin (e2e)', () => {
         commissionRatePercent: 4,
         commissionMaxCap: 2000,
         minimumMarginRate: 0.02,
-        platformCommissionRate: 0.025,
         currency: 'EGP',
       });
       expect(res.body.examples).toHaveLength(5);
@@ -377,7 +376,7 @@ describe('Admin (e2e)', () => {
         .expect(400);
     });
 
-    it('400: negative platformCommissionRate', async () => {
+    it('400: the removed platformCommissionRate field is rejected', async () => {
       await http()
         .patch(`${P}/admin/settings/pricing`)
         .set(auth(admin))
@@ -540,6 +539,7 @@ describe('Admin (e2e)', () => {
         totalSubOrders: 1,
         totalCommission: 100,
         subOrdersCommission: 100,
+        totalReturned: 0,
       });
     });
   });

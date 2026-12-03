@@ -89,7 +89,7 @@ describe("spec sheet: design control v2 rows", () => {
   it("has Arabic rows too, and none for an older layout", () => {
     const p = buildPrintPayload(src(layout), { locale: "ar", snapshot: null });
     const rows = designRows(p, studioText("ar"));
-    expect(rows.find((r) => r.label === "حلق الباب من بره")?.value.join("")).toContain("ذهبي");
+    expect(rows.find((r) => r.label === "إطار الباب من الخارج")?.value.join("")).toContain("ذهبي");
     const older = buildPrintPayload(src({ handrail: { walls: [], heightMm: 900 }, mirror: null, featurePanel: null, skirtingMm: 100 }), { locale: "en", snapshot: null });
     expect(designRows(older, studioText("en"))).toEqual([]);
   });

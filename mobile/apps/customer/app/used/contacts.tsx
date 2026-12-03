@@ -9,6 +9,7 @@ import { FlatList, StyleSheet, View } from 'react-native';
 import { Stack, router, type Href } from 'expo-router';
 import { Button, Card, EmptyState, ErrorState, Loading, Stars, Text, formatDate, useI18n, usePagedList, usedApi } from '@montra/core';
 import { RateSheet, SellerLine, UsedDealCard, usePriceLabel, useSignedInUser } from '../../src/features/used/kit';
+import { GuestGate } from '../../src/components/GuestGate';
 
 export default function UsedContactsScreen() {
   const { t, locale } = useI18n();
@@ -16,7 +17,8 @@ export default function UsedContactsScreen() {
   const price = usePriceLabel();
   const [rateId, setRateId] = useState<string | null>(null);
   const list = usePagedList((page, signal) => usedApi.contacts({ page, limit: 20 }, signal), [user?.id], { enabled: !!user });
-  if (!user || (list.loading && !list.items.length)) return <Loading />;
+  if (!user) return <GuestGate />;
+  if (list.loading && !list.items.length) return <Loading />;
   if (list.error && !list.items.length) return <ErrorState error={list.error} onRetry={list.reload} />;
   return (
     <>
@@ -41,7 +43,7 @@ export default function UsedContactsScreen() {
                 {item.listing ? <Text tone="primary">{price(item.listing)}</Text> : null}
                 <SellerLine seller={item.seller} />
                 <Text variant="caption" tone="muted">{formatDate(item.createdAt, locale)}</Text>
-                {/* «اشتريت الإعلان ده؟» (deal confirmation) */}
+                {/* «هل اشتريت هذا الإعلان؟» (deal confirmation) */}
                 <UsedDealCard row={item} onDone={() => void list.refresh()} />
                 {item.review ? (
                   <Stars rating={item.review.rating} />

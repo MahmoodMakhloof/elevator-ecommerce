@@ -49,7 +49,7 @@ export function InstapayPayBox({ link, className }: InstapayPayBoxProps) {
             </p>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
               {ar
-                ? "اضغط الزرار يفتحلك إنستاباي على حساب المنصة مباشرة، وبعد التحويل ارفع صورة الإيصال."
+                ? "اضغط الزر يفتحلك إنستاباي على حساب المنصة مباشرة، وبعد التحويل ارفع صورة الإيصال."
                 : "Tap the button to open InstaPay on the platform account, then upload the receipt after you transfer."}
             </p>
           </div>
@@ -62,7 +62,7 @@ export function InstapayPayBox({ link, className }: InstapayPayBoxProps) {
             </Button>
             <Button type="button" variant="outline" size="sm" onClick={copy}>
               {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
-              {copied ? (ar ? "اتنسخ" : "Copied") : ar ? "انسخ الرابط" : "Copy link"}
+              {copied ? (ar ? "تم النسخ" : "Copied") : ar ? "انسخ الرابط" : "Copy link"}
             </Button>
           </div>
         </div>

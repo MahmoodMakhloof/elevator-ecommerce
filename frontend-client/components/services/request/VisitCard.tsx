@@ -18,7 +18,7 @@ export function VisitCard({ request }: { request: ServiceRequest }) {
           <CalendarClock className="mt-0.5 size-5 shrink-0 text-primary" />
           <div>
             <h2 className="text-sm font-semibold text-foreground">
-              {ar ? "ميعاد المعاينة" : "Inspection visit"}
+              {ar ? "موعد المعاينة" : "Inspection visit"}
             </h2>
             {request.scheduledAt ? (
               <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">
@@ -26,7 +26,7 @@ export function VisitCard({ request }: { request: ServiceRequest }) {
               </p>
             ) : (
               <p className="mt-1 text-sm text-muted-foreground">
-                {ar ? "هيتحدد قريبًا" : "To be confirmed"}
+                {ar ? "سيتحدد قريبًا" : "To be confirmed"}
               </p>
             )}
           </div>

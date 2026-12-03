@@ -62,7 +62,7 @@ export function CabinShowcaseSection() {
               </h2>
               <p className="mt-2 max-w-md text-sm leading-relaxed text-white/70 md:text-base">
                 {L(
-                  "اختار الستايل والخامات وشوف السعر قدامك.",
+                  "اختر النمط والخامات وشاهد السعر أمامك.",
                   "Pick the style and finishes and see the price as you go.",
                 )}
               </p>
@@ -103,7 +103,7 @@ export function CabinShowcaseSection() {
               <div
                 className="flex gap-1 overflow-x-auto rounded-full bg-white/10 p-1 [scrollbar-width:none] sm:absolute sm:bottom-3 sm:start-1/2 sm:-translate-x-1/2 sm:bg-black/40 sm:backdrop-blur-md rtl:sm:translate-x-1/2"
                 role="group"
-                aria-label={L("جرّب ستايل", "Try a style")}
+                aria-label={L("جرّب نمط", "Try a style")}
               >
                 {CABIN_SHOTS.map((shot) => {
                   const active = shot.id === activeId;
