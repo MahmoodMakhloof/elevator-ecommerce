@@ -54,8 +54,8 @@ test("customer posts a part request, trader prices it with a discounted total, c
   const send = page.getByRole("button", { name: /أرسل الطلب للتجار|send to traders/i });
   await expect(send).toBeEnabled();
   await send.click();
-  await page.waitForURL(/\/market\/requests\/[0-9a-f-]{36}$/, { timeout: 30_000 });
-  const requestId = page.url().split("/").pop()!;
+  await page.waitForURL(/\/market\/requests\/[0-9a-f-]{36}(\?sent=\d+)?$/, { timeout: 30_000 });
+  const requestId = new URL(page.url()).pathname.split("/").pop()!;
   await expect(page.getByText(title)).toBeVisible();
 
   // ── Trader portal: open the request, price its line, offer a bundle total ──
