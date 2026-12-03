@@ -50,6 +50,14 @@ export default function HomeScreen() {
         </Text>
         <Text variant="caption">{t('home.heroSubtitle')}</Text>
       </View>
+      {/* «محتاج إيه؟»: one entry that routes to a quote, «اطلب فني» or a tender (no tab change: tabs are foundation-owned) */}
+      <ListItem
+        leading="compass-outline"
+        title={t('need.homeTitle')}
+        subtitle={t('need.homeHint')}
+        chevron
+        onPress={() => router.push('/need')}
+      />
       <RequestActions />
       {/* PROVIDERS: «اطلب فني» — the directory of verified technicians and companies */}
       <ListItem

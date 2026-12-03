@@ -1,9 +1,10 @@
 "use client";
 
+import { settingsSaveErrorMessage } from "@/lib/settings/stale-write";
 import { QRCodeSVG } from "qrcode.react";
 import { isValidInstapayLink } from "@/lib/settings/payment-rules";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Card,
   CardContent,
@@ -72,15 +73,16 @@ export function SystemTab() {
   const [savingBank, setSavingBank] = useState(false);
   const [loadError, setLoadError] = useState<unknown>(null);
 
+  // Version the bank card was loaded at (lost-update protection).
+  const bankVersion = useRef<string | null>(null);
+
   const fetchBank = async () => {
     setLoadError(null);
     try {
-      const data: GroupedSettings = await apiClient.getSystemSettings();
-      const row = Object.values(data)
-        .flat()
-        .find((s) => s.key === BANK_DETAILS_KEY);
-      setBank(parseBank(row?.value));
-      setHasBankSetting(Boolean(row));
+      const { values, versions } = await apiClient.getRegistryValues([BANK_DETAILS_KEY]);
+      bankVersion.current = versions[BANK_DETAILS_KEY] ?? null;
+      setBank(parseBank(values[BANK_DETAILS_KEY]));
+      setHasBankSetting(bankVersion.current !== null);
     } catch (error: unknown) {
       console.error("Error fetching bank details:", error);
       // Empty inputs here could be saved over the real account details.
@@ -102,13 +104,13 @@ export function SystemTab() {
     try {
       setSavingBank(true);
       await apiClient.updateSystemSettings([
-        { key: BANK_DETAILS_KEY, value: JSON.stringify(bank) },
+        { key: BANK_DETAILS_KEY, value: JSON.stringify(bank), expectedUpdatedAt: bankVersion.current },
       ]);
       toast.success("تم تحديث البيانات البنكية");
       await fetchBank();
     } catch (error: unknown) {
       console.error("Error saving bank details:", error);
-      toast.error("تعذّر حفظ البيانات البنكية");
+      toast.error(settingsSaveErrorMessage(error, "تعذّر حفظ البيانات البنكية"));
     } finally {
       setSavingBank(false);
     }

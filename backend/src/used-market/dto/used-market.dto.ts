@@ -160,6 +160,14 @@ export class ListingStatusDto {
 
 export const BROWSE_SORTS = ['newest', 'priceAsc', 'priceDesc'] as const;
 
+export class UsedAlternativesDto {
+  @ApiProperty({ description: 'Store catalog item id' }) @IsUUID()
+  itemId!: string;
+
+  @ApiPropertyOptional({ description: 'ISO country of the customer (limits listings to it)' }) @Transform(text) @IsOptional() @IsString() @Matches(/^[A-Za-z]{2}$/)
+  countryCode?: string;
+}
+
 export class BrowseListingsDto {
   @ApiPropertyOptional() @Transform(text) @IsOptional() @IsString() @MaxLength(100)
   q?: string;

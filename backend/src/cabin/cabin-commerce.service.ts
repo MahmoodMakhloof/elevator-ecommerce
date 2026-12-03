@@ -14,7 +14,7 @@ import { round2, toDecimal, toNumber } from '../common/money.util';
 import { WALLET_CHECKOUT_KEY, clientPayKey, orderWalletKeys, transferDue, walletSplit } from '../orders/order-wallet';
 import { readFlag } from '../orders/priced-supplier';
 import { auditRefund, refundCabinWalletPartTx } from '../orders/wallet-refund';
-import { isQuietHours } from '../open-market/open-market.util';
+import { isQuietNow } from '../common/quiet-hours';
 import {
   CABIN_DESIGN_REMINDER_KEY,
   CABIN_DISPUTE_DAYS_KEY,
@@ -339,8 +339,8 @@ export class CabinCommerceService {
   async remindAbandonedDesigns(now = new Date()) {
     const hours = await getNumericSetting(this.prisma, CABIN_DESIGN_REMINDER_KEY, 48);
     if (!(hours > 0)) return { reminded: 0 };
-    // The studio is Egypt-only: no reminder push during quiet hours (22:00–08:00 Cairo).
-    if (isQuietHours('Africa/Cairo', now)) return { reminded: 0 };
+    // The studio is Egypt-only: no reminder push during quiet hours (configured window, Cairo time).
+    if (await isQuietNow(this.prisma, 'Africa/Cairo', now)) return { reminded: 0 };
     const cutoff = new Date(now.getTime() - hours * 3_600_000);
     const designs = await this.prisma.cabinDesign.findMany({
       where: { status: 'DRAFT', reminderSentAt: null, updatedAt: { lt: cutoff }, cabinOrder: null },

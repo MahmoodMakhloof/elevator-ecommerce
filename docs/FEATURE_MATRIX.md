@@ -10,6 +10,8 @@ F cabin factory, P provider (verified technician / company), A admin.
 
 **Cells**: ✓ present · ✚ was missing, added in this sweep · — not applicable (no role of that surface takes part).
 
+**Shared code note** (docs/SHARED_PACKAGES.md): the used-market UI kit (WS + TP) and the analytics event names (WS, TP, AD, CA/BA) are single-source in `packages/` and copied by `scripts/sync-shared.mjs`; do not edit the generated copies, change `packages/` and run the sync. This does not change any cell above.
+
 ## Open market (السوق المفتوح)
 
 | Feature | Roles | CA | BA | WS | TP | AD |
@@ -37,6 +39,7 @@ F cabin factory, P provider (verified technician / company), A admin.
 | Feature | Roles | CA | BA | WS | TP | AD |
 |---|---|---|---|---|---|---|
 | Pro verification (technician / company documents) | C, A | ✓ `settings/verification` | — (the provider area in CA needs it first) | ✓ `/profile/verification` | — | ✓ `/verifications` |
+| Trust profile (ratings per market, verifications, confirmed deals, upheld reports; `docs/TRUST_PROFILE.md`) | C, T, F, P, A | ✅ `TrustCard` on `/technicians/[id]` and `/used/seller/[id]` (offer card keeps its own rating + confirmed-deals badge) | ✅ «ملف الثقة» `/account/trust` (own, `/trust/me`) from More; cards on `/used/seller/[id]` | ✚ `TrustCard` on `/technicians/[id]`, `/used/seller/[id]` | ✚ `/dashboard/trust` (own), card on used seller page | ✚ section on `/users/[id]` |
 | Account deletion | C, T, F, P | ✓ | ✓ `account/delete` | ✓ `/account/delete` | ✓ settings card | — |
 | Partner applications / join | T, F, A | — | ✓ `(auth)/join` | ✓ `/join` | ✓ login link | ✓ `/partner-applications` |
 | Notifications inbox | all | ✓ | ✓ | ✚ `/notifications` (header menu + drawer; rows open the page via `lib/notification-links.ts`) | ✓ | ✓ |
@@ -86,7 +89,14 @@ F cabin factory, P provider (verified technician / company), A admin.
 | Free BOM tool → edit → Excel → «حوّلها لمناقصة» | C, A | ✓ Projects tab | — | ✓ `/projects/tool` (✚ header «الخدمات», drawer, footer, home card) | — | ✓ `/bom-patterns` |
 | Used market (browse, post, mine, saved, contacts, seller, «مطلوب») | C, T, F, P, A | ✓ Account «المزيد» | ✓ More (every mode) | ✓ `/used` (✚ header menu / drawer «إعلاناتي»; provider nav ✓) | ✓ sidebar | ✓ `/used-market` |
 | Used deal confirmation «هل اشتريت هذا الإعلان؟» + seller «مباع» (confirmed buyers) | C, T, F, P, A | ✓ contacts / mine | ✓ contacts / mine | ✓ `/used/contacts`, `/used/mine` | ✓ same components | ✓ listing page, `/market-deals` |
+| Store ↔ used link: «بدائل مستعملة» on an unavailable product, «متوفر جديد في المتجر» on a listing | C, A | ✓ `shop/item/[id]`, `used/[id]` | — | ✓ `/items/[slug]`, `/used/[id]` | — | — (no screen needed) |
 | Used duplicate photos (block own, flag others) and report reason «بِيع بالفعل» | C, T, F, P, A | ✓ error + reason | ✓ | ✓ | ✓ | ✓ «صور مكررة» filter, listing badge |
+
+## Entry points (reorg phase 3)
+
+| Feature | Roles | CA | BA | WS | TP | AD |
+|---|---|---|---|---|---|---|
+| «محتاج إيه؟» (two questions → quote request / «اطلب فني» / tender; docs/WHAT_DO_YOU_NEED.md) | C | ✚ `/need` from a Home-tab row (no bottom-tab slot yet: phase 3b) | — | ✚ `/need`: home banner, header nav, mobile drawer | — | ✓ funnel «مدخل محتاج إيه؟» on `/dashboard/metrics` |
 
 ## Removed systems (reorg phase 1, data archived — docs/ARCHIVE.md)
 

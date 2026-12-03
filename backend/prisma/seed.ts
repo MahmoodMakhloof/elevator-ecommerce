@@ -1157,13 +1157,6 @@ async function main() {
       label: "Minimum Margin Rate (%)",
       description: "Minimum margin rate to ensure selling price is always greater than supplier price (e.g., 0.01 for 1%)",
     },
-    {
-      key: "platform_commission_rate",
-      value: "0.025",
-      category: "pricing",
-      label: "Platform Commission Rate (Project Offers)",
-      description: "Commission percentage added to supplier prices in project offers (e.g., 0.025 = 2.5%). This markup is hidden from traders and shown only to clients.",
-    },
     
     // Assignment weights retired in reorg phase 2B: one supplier selection
     // (docs/SUPPLIER_SELECTION.md) has no weights.

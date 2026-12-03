@@ -1,6 +1,7 @@
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { Decimal, round2, sum, toDecimal, toNumber } from "../common/money.util";
+import { netDues, reversedPart } from "../commissions/commission-net.util";
 import { COLLECTS_CASH_ORDER_WHERE, collectsCashOnDelivery } from "../orders/order-payment.util";
 
 @Injectable()
@@ -113,6 +114,7 @@ export class FinancialService {
       orderNumber: string;
       total: number;
       commission: number;
+      returned: number;
       status: string;
       deliveredAt: Date | null;
     }>;
@@ -120,6 +122,7 @@ export class FinancialService {
       totalSubOrders: number;
       totalCommission: number;
       subOrdersCommission: number;
+      totalReturned: number;
     };
   }> {
     // Get SubOrders with commission records
@@ -148,11 +151,17 @@ export class FinancialService {
       },
     });
 
-    // Create a map for quick lookup
+    // Dues per sub-order, net of refund returns (same basis as the dues
+    // ledger: margin − reversedAmount; waived/fully reversed owe nothing).
     const commissionMap = new Map<string, number>();
+    const returnedMap = new Map<string, number>();
     commissionRecords.forEach((cr) => {
       if (cr.subOrderId) {
-        commissionMap.set(cr.subOrderId, toNumber(cr.margin));
+        commissionMap.set(
+          cr.subOrderId,
+          cr.status === "WAIVED" ? 0 : toNumber(netDues(cr)),
+        );
+        returnedMap.set(cr.subOrderId, toNumber(reversedPart(cr)));
       }
     });
 
@@ -163,13 +172,21 @@ export class FinancialService {
       orderId: so.orderId,
       orderNumber: so.order.orderNumber,
       total: toNumber(so.total),
-      commission: commissionMap.get(so.id) || toNumber(so.adminMargin ?? 0),
+      // A zero (waived / fully returned) is a real answer; only a sub-order
+      // with no record at all falls back to its price spread.
+      commission: commissionMap.has(so.id)
+        ? commissionMap.get(so.id)!
+        : toNumber(so.adminMargin ?? 0),
+      returned: returnedMap.get(so.id) ?? 0,
       status: so.status,
       deliveredAt: so.deliveredAt,
     }));
 
     // Calculate summary
-    const subOrdersCommission = subOrdersData.reduce((acc, so) => acc + so.commission, 0);
+    const subOrdersCommission = toNumber(
+      sum(subOrdersData.map((so) => so.commission)),
+    );
+    const totalReturned = toNumber(sum(subOrdersData.map((so) => so.returned)));
 
     return {
       subOrders: subOrdersData,
@@ -177,6 +194,7 @@ export class FinancialService {
         totalSubOrders: subOrdersData.length,
         totalCommission: subOrdersCommission,
         subOrdersCommission,
+        totalReturned,
       },
     };
   }
@@ -551,6 +569,7 @@ export class FinancialService {
     traderId?: string;
   }): Promise<{
     totalCommission: number;
+    totalReturned: number;
     totalPaid: number;
     totalOwed: number;
     byTrader: Array<{
@@ -604,9 +623,35 @@ export class FinancialService {
       },
     });
 
-    // Calculate total commission owed
-    const totalCommission = toNumber(
-      sum(subOrders.map((so) => toDecimal(so.adminMargin ?? 0))),
+    // Dues per sub-order, net of refund returns (margin − reversedAmount, the
+    // dues-ledger basis). Sub-orders with no commission record fall back to
+    // adminMargin (nothing to return against).
+    const records = subOrders.length
+      ? ((await this.prisma.commissionRecord.findMany({
+          where: { subOrderId: { in: subOrders.map((so) => so.id) } },
+        })) ?? [])
+      : [];
+    const netBySub = new Map<string, any>();
+    const returnedBySub = new Map<string, any>();
+    for (const cr of records) {
+      if (!cr.subOrderId) continue;
+      // A waived record owes nothing (same rule as getTraderBalanceBreakdownUnified).
+      const owed = cr.status === "WAIVED" ? toDecimal(0) : netDues(cr);
+      netBySub.set(
+        cr.subOrderId,
+        owed.plus(netBySub.get(cr.subOrderId) ?? 0),
+      );
+      returnedBySub.set(
+        cr.subOrderId,
+        reversedPart(cr).plus(returnedBySub.get(cr.subOrderId) ?? 0),
+      );
+    }
+    const duesOf = (so: any) =>
+      netBySub.has(so.id) ? netBySub.get(so.id) : toDecimal(so.adminMargin ?? 0);
+
+    const totalCommission = toNumber(sum(subOrders.map((so) => duesOf(so))));
+    const totalReturned = toNumber(
+      sum(subOrders.map((so) => returnedBySub.get(so.id) ?? toDecimal(0))),
     );
 
     // Get commission payments
@@ -660,7 +705,7 @@ export class FinancialService {
       }
 
       const trader = traderMap.get(id)!;
-      trader.totalOwed = toNumber(toDecimal(trader.totalOwed).plus(so.adminMargin ?? 0));
+      trader.totalOwed = toNumber(toDecimal(trader.totalOwed).plus(duesOf(so)));
     }
 
     // Add paid amounts
@@ -694,7 +739,7 @@ export class FinancialService {
 
       const periodData = periodMap.get(period)!;
       periodData.commissionOwed = toNumber(
-        toDecimal(periodData.commissionOwed).plus(so.adminMargin ?? 0),
+        toDecimal(periodData.commissionOwed).plus(duesOf(so)),
       );
     }
 
@@ -722,6 +767,7 @@ export class FinancialService {
 
     return {
       totalCommission,
+      totalReturned,
       totalPaid,
       totalOwed,
       byTrader,
