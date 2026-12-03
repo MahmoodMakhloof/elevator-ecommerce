@@ -43,6 +43,8 @@ export * as contractsApi from './api/contracts';
 export * as tendersApi from './api/tenders';
 // USED-MARKET: سوق المستعمل (both apps: browse, list, «تواصل», wanted ads)
 export * as usedApi from './api/used';
+// BUSINESS ACCOUNT: unified inbox + team (business app)
+export * as businessApi from './api/business';
 // TRUST: unified trust profile (both apps; TrustCard in the UI kit)
 export * as trustApi from './api/trust';
 export type { PublicTrustProfile, TrustTarget, TrustKind, TrustBadgeKey, TrustRating } from './api/trust';

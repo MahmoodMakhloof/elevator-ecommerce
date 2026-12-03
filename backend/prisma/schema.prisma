@@ -371,27 +371,29 @@ enum BOMUnit {
 
 // User Model
 model User {
-  id       String   @id @default(uuid())
+  id                   String           @id @default(uuid())
+  businessMemberships  BusinessMember[] @relation("BusinessMemberUser")
+  businessInvitesSent  BusinessMember[] @relation("BusinessMemberInviter")
   /// Null for phone-only accounts (WhatsApp OTP sign-in).
-  email    String?  @unique
+  email                String?          @unique
   /// Phone-only accounts get a random, unusable hash: they sign in by OTP.
-  password String
-  name     String
-  phone    String?
+  password             String
+  name                 String
+  phone                String?
   /// E.164 mobile ("+201012345678") proven by a WhatsApp OTP; the sign-in
   /// identity. Separate from `phone` (free text, not unique, legacy rows).
-  loginPhone         String?   @unique @db.VarChar(20)
+  loginPhone           String?          @unique @db.VarChar(20)
   loginPhoneVerifiedAt DateTime?
   /// UI and message language (ar | en | any added later).
-  locale             String    @default("ar") @db.VarChar(10)
+  locale               String           @default("ar") @db.VarChar(10)
   /// Last country this user posted a request for: the default next time.
-  countryCode        String?   @db.Char(2)
+  countryCode          String?          @db.Char(2)
   /// Set only when an admin approved the user's documents; null = individual.
-  proType            CustomerProType?
-  proCompanyName     String?   @db.VarChar(200)
-  proVerifiedAt      DateTime?
-  role     UserRole @default(CUSTOMER)
-  isActive Boolean  @default(true)
+  proType              CustomerProType?
+  proCompanyName       String?          @db.VarChar(200)
+  proVerifiedAt        DateTime?
+  role                 UserRole         @default(CUSTOMER)
+  isActive             Boolean          @default(true)
 
   // Gate for irreversible system-wide destruction (see src/superadmin).
   // Deliberately a flag and not a UserRole member: adding SUPER_ADMIN beside
@@ -473,47 +475,53 @@ model User {
 
 // Trader Profile Model
 model TraderProfile {
-  id               String    @id @default(uuid())
-  userId           String    @unique
-  companyName      String
-  companySlug      String    @unique
-  description      String?
-  descriptionAr    String? // Arabic description
-  commercialRecord String? // CR number
-  taxId            String? // Tax ID
-  logo             String?
-  coverImage       String?
-  phone            String?
-  address          String?
-  city             String? // DEPRECATED: Will be migrated to sections
-  governorate      String? // DEPRECATED: Will be migrated to sections
-  country          String    @default("Egypt") // DEPRECATED: Will be migrated to sections
+  id                  String    @id @default(uuid())
+  userId              String    @unique
+  companyName         String
+  companySlug         String    @unique
+  description         String?
+  descriptionAr       String? // Arabic description
+  commercialRecord    String? // CR number
+  taxId               String? // Tax ID
+  logo                String?
+  coverImage          String?
+  phone               String?
+  address             String?
+  city                String? // DEPRECATED: Will be migrated to sections
+  governorate         String? // DEPRECATED: Will be migrated to sections
+  country             String    @default("Egypt") // DEPRECATED: Will be migrated to sections
   /// Where the trader works (ISO2); requests of this country reach them.
-  countryCode      String    @default("EG") @db.Char(2)
+  countryCode         String    @default("EG") @db.Char(2)
   /// Geo region (governorate) of the trader; replaces the `governorate` text (docs/GEOGRAPHY.md).
-  regionId         String?
-  pickupSectionId  String? // Primary pickup/warehouse location section for shipping calculations
-  isVerified       Boolean   @default(false)
-  isActive         Boolean   @default(true)
-  rating           Float     @default(0)
+  regionId            String?
+  pickupSectionId     String? // Primary pickup/warehouse location section for shipping calculations
+  isVerified          Boolean   @default(false)
+  isActive            Boolean   @default(true)
+  rating              Float     @default(0)
   /// Reviews counted in `rating` (open market: hidden/excluded ones and repeat raters left out).
-  ratingCount      Int       @default(0)
+  ratingCount         Int       @default(0)
   /// Open market: set when the trader's categories/countries change (or it is activated);
   /// the dispatcher then sends it the matching open requests and clears it.
   marketBackfillDueAt DateTime?
-  totalSales       Int       @default(0)
-  totalOrders      Int       @default(0)
+  totalSales          Int       @default(0)
+  totalOrders         Int       @default(0)
   // Set when a superadmin ANONYMIZEs this trader. The row is kept rather than
   // deleted because CommissionRecord.traderId, CommissionInvoice.traderId,
   // TraderLedger.traderId and CommissionLedgerEntry.traderId are all non-null:
   // there is nothing to point them at once the profile is gone.
-  anonymizedAt     DateTime?
+  anonymizedAt        DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   // Cabin Manufacturer flag (a CABIN_MANUFACTURER reuses this profile)
-  isCabinManufacturer Boolean @default(false)
+  isCabinManufacturer Boolean          @default(false)
+  /// Business capability: this business supplies parts (store sub-orders, open-market
+  /// requests, supply tenders). With isCabinManufacturer it forms the capability set
+  /// of one business account; both may be true. Drives the unified inbox.
+  isSupplier          Boolean          @default(true)
+  /// Team: OWNER is the account user; SALES / ACCOUNTS are invited (docs/BUSINESS_ACCOUNT.md).
+  members             BusinessMember[]
 
   // Commission Settings
   defaultCommissionRate Float   @default(2.5) // Percentage (2.5%)
@@ -536,10 +544,10 @@ model TraderProfile {
   // Open market moderation (admin): a muted trader receives no new requests and
   // cannot send offers. Muted while marketMutedAt is set and marketMutedUntil is
   // null (indefinite) or still in the future.
-  marketMutedAt    DateTime?
-  marketMutedUntil DateTime?
-  marketMuteReason String?   @db.Text
-  marketMutedById  String?
+  marketMutedAt       DateTime?
+  marketMutedUntil    DateTime?
+  marketMuteReason    String?   @db.Text
+  marketMutedById     String?
   brandAuthorizations Json? // [{brand, docUrl?, verifiedAt?}] for sensitive parts (traction, brakes, safety gear)
 
   // Relations
@@ -550,7 +558,7 @@ model TraderProfile {
   activityLogs          ActivityLog[]
   returnRequests        ReturnRequest[]
   supplierListings      SupplierListing[]              @relation("SupplierListings")
-  subOrders            SubOrder[]                     @relation("SubOrderAssignments")
+  subOrders             SubOrder[]                     @relation("SubOrderAssignments")
   subOrderAssignments   SubOrderAssignment[]           @relation("SubOrderAssignmentHistory")
   deliveryNotes         DeliveryNote[]
   sections              TraderSection[] // New: Sections the trader serves
@@ -597,6 +605,47 @@ model TraderProfile {
   @@map("trader_profiles")
 }
 
+enum BusinessMemberRole {
+  OWNER
+  SALES
+  ACCOUNTS
+}
+
+enum BusinessMemberStatus {
+  INVITED
+  ACTIVE
+  REMOVED
+}
+
+/// A person acting for a business (TraderProfile: supplier and/or cabin factory).
+/// The account user is the single OWNER; others are invited by mobile number and
+/// bind on their first login with that number (userId is null until then).
+model BusinessMember {
+  id           String               @id @default(uuid())
+  businessId   String
+  userId       String?
+  /// E.164 mobile the invite was sent to; the binding key while userId is null.
+  invitedPhone String?              @db.VarChar(20)
+  role         BusinessMemberRole
+  status       BusinessMemberStatus @default(INVITED)
+  invitedById  String?
+  invitedAt    DateTime             @default(now())
+  joinedAt     DateTime?
+  removedAt    DateTime?
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  business  TraderProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user      User?         @relation("BusinessMemberUser", fields: [userId], references: [id], onDelete: Cascade)
+  invitedBy User?         @relation("BusinessMemberInviter", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@unique([businessId, userId])
+  @@unique([businessId, invitedPhone])
+  @@index([userId, status])
+  @@index([invitedPhone, status])
+  @@map("business_members")
+}
+
 // Category Model
 model Category {
   id            String   @id @default(uuid())
@@ -615,13 +664,13 @@ model Category {
   updatedAt     DateTime @updatedAt
 
   // Relations
-  parent          Category?        @relation("CategoryHierarchy", fields: [parentId], references: [id])
-  children        Category[]       @relation("CategoryHierarchy")
-  bomPatternItems BomPatternItem[] @relation("PatternCategory")
-  items           Item[]
-  itemRequests    ItemRequest[]
+  parent            Category?        @relation("CategoryHierarchy", fields: [parentId], references: [id])
+  children          Category[]       @relation("CategoryHierarchy")
+  bomPatternItems   BomPatternItem[] @relation("PatternCategory")
+  items             Item[]
+  itemRequests      ItemRequest[]
   interestedTraders TraderCategory[]
-  partRequests    PartRequest[]
+  partRequests      PartRequest[]
 
   @@index([slug])
   @@index([parentId])
@@ -933,36 +982,36 @@ model Order {
   // Loyalty program: tier snapshot at checkout + discount funded from platform margin.
   // The discount is already reflected in total/orderItem prices — never charged to suppliers.
   loyaltyTier     String? // BRONZE | SILVER | GOLD (null = pre-program or program disabled)
-  loyaltyDiscount Decimal @default(0) @db.Decimal(19, 4) // EGP discount applied to this order
+  loyaltyDiscount Decimal          @default(0) @db.Decimal(19, 4) // EGP discount applied to this order
   /// Verified pro discount (pricing-engine/pro-discount.ts): Montra waived part of its
   /// commission for a verified technician/company. Suppliers are paid their normal price.
-  proPricing      Boolean @default(false)
+  proPricing      Boolean          @default(false)
   proType         CustomerProType? // pro type the discount was given for (snapshot)
-  proDiscount     Decimal @default(0) @db.Decimal(19, 4) // Σ (regular − pro price) × qty
+  proDiscount     Decimal          @default(0) @db.Decimal(19, 4) // Σ (regular − pro price) × qty
 
   notes                   String?
   shippingAddress         Json? // Store as JSON
   billingAddress          Json?
   // New fields for supplier pricing
-  internalSupplierPrice   Decimal? @db.Decimal(19, 4) // Internal supplier price (min_price or calculated)
-  adminMargin             Decimal? @db.Decimal(19, 4) // admin_margin = total - internalSupplierPrice
+  internalSupplierPrice   Decimal?  @db.Decimal(19, 4) // Internal supplier price (min_price or calculated)
+  adminMargin             Decimal?  @db.Decimal(19, 4) // admin_margin = total - internalSupplierPrice
   destinationSectionId    String? // Destination section for shipping calculation
-  stockReservedAtCheckout Boolean  @default(false) // true when reservedStock was incremented at checkout
+  stockReservedAtCheckout Boolean   @default(false) // true when reservedStock was incremented at checkout
   /// Part of the payment hold (depositAmount) paid from the customer wallet
   /// (orders/order-wallet.ts); the rest is the bank transfer. Refunded to the wallet on cancel.
-  walletPaidAmount        Decimal  @default(0) @db.Decimal(19, 4)
+  walletPaidAmount        Decimal   @default(0) @db.Decimal(19, 4)
   /// Held money (wallet part, or a confirmed hold) owed back to the wallet but not
   /// credited yet; the locked retry cron (orders/wallet-refund.ts) finishes it.
-  walletRefundPending     Boolean  @default(false)
+  walletRefundPending     Boolean   @default(false)
   /// When the hold's money went back to the wallet (exactly once, keyed per order).
   walletRefundedAt        DateTime?
   /// Estimated delivery fees shown at checkout («تقديري، يتأكد بعد الشحن»);
   /// detail = [{ supplierId, itemIds, shippingClass, estimate }]. The real fee is SubOrder.deliveryFee.
-  shippingEstimate        Decimal? @db.Decimal(19, 4)
+  shippingEstimate        Decimal?  @db.Decimal(19, 4)
   shippingEstimateDetail  Json?
   /// Platform margin against the pricing engine's priced supplier, after loyalty
   /// (what the price on screen implied). Actual margin = Σ active sub-order adminMargin.
-  displayedMargin         Decimal? @db.Decimal(19, 4)
+  displayedMargin         Decimal?  @db.Decimal(19, 4)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -980,7 +1029,7 @@ model Order {
   // Returns relations
   returnRequests         ReturnRequest[]
   exchangeReturnRequests ReturnRequest[]       @relation("ExchangeOrders")
-  reviewRequest         ReviewRequest?
+  reviewRequest          ReviewRequest?
   whatsappNotices        WhatsAppOrderNotice[]
 
   @@unique([userId, checkoutKey])
@@ -1094,31 +1143,31 @@ model OrderItem {
 
 // Review Model
 model Review {
-  id         String   @id @default(uuid())
-  userId     String
-  orderId    String?
-  itemId     String?
-  traderId   String?
+  id             String   @id @default(uuid())
+  userId         String
+  orderId        String?
+  itemId         String?
+  traderId       String?
   /// Open market: the offer this review rates (the deal happened off-platform).
-  partOfferId String?
-  rating     Int // 1-5
-  comment    String?  @db.Text
-  isVerified Boolean  @default(false)
+  partOfferId    String?
+  rating         Int // 1-5
+  comment        String?  @db.Text
+  isVerified     Boolean  @default(false)
   // Admin moderation: false hides the comment from the public Montra rating
   // (GET /client/reviews/summary). All fanned-out rows of one order review
   // are toggled together.
-  isPublic   Boolean  @default(true)
+  isPublic       Boolean  @default(true)
   /// Open market: kept but not counted in the trader's rating (e.g. NEW_ACCOUNT).
-  excludedReason String? @db.VarChar(40)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  excludedReason String?  @db.VarChar(40)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   // Relations
-  user   User           @relation(fields: [userId], references: [id])
-  order  Order?         @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  item   Item?          @relation(fields: [itemId], references: [id], onDelete: Cascade)
-  trader TraderProfile? @relation(fields: [traderId], references: [id], onDelete: Cascade)
-  partOffer PartOffer? @relation(fields: [partOfferId], references: [id], onDelete: Cascade)
+  user      User           @relation(fields: [userId], references: [id])
+  order     Order?         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  item      Item?          @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  trader    TraderProfile? @relation(fields: [traderId], references: [id], onDelete: Cascade)
+  partOffer PartOffer?     @relation(fields: [partOfferId], references: [id], onDelete: Cascade)
 
   @@unique([userId, partOfferId])
   @@index([userId])
@@ -1463,7 +1512,7 @@ model Item {
   reviews             Review[]
   favorites           Favorite[]
   exchangeReturnItems ReturnRequestItem[]
-  itemRequests       ItemRequest[]
+  itemRequests        ItemRequest[]
 
   @@index([categoryId])
   @@index([name])
@@ -2641,26 +2690,26 @@ model CabinOrder {
 
   // Mandatory deposit: paid to the PLATFORM account and held in escrow through
   // manufacturing; settled to the manufacturer (deposit - dues) after delivery.
-  depositPercent     Decimal       @default(0) @db.Decimal(19, 4)
-  depositAmount      Decimal       @default(0) @db.Decimal(19, 4)
-  depositStatus      DepositStatus @default(NOT_REQUIRED)
-  depositConfirmedAt DateTime?
-  depositConfirmedBy String? // admin userId who verified funds in the platform account
-  depositReceiptUrl  String? // customer-uploaded transfer receipt image
-  depositReference   String? // customer-provided transfer reference number
-  depositReceiptAt   DateTime?
-  depositSettledAt   DateTime?
+  depositPercent      Decimal       @default(0) @db.Decimal(19, 4)
+  depositAmount       Decimal       @default(0) @db.Decimal(19, 4)
+  depositStatus       DepositStatus @default(NOT_REQUIRED)
+  depositConfirmedAt  DateTime?
+  depositConfirmedBy  String? // admin userId who verified funds in the platform account
+  depositReceiptUrl   String? // customer-uploaded transfer receipt image
+  depositReference    String? // customer-provided transfer reference number
+  depositReceiptAt    DateTime?
+  depositSettledAt    DateTime?
   /// Part of the deposit paid from the customer wallet (rest by transfer).
-  walletPaidAmount    Decimal   @default(0) @db.Decimal(19, 4)
+  walletPaidAmount    Decimal       @default(0) @db.Decimal(19, 4)
   /// Wallet part owed back but not credited yet (durable retry, cabin/cabin-commerce.service.ts).
-  walletRefundPending Boolean   @default(false)
+  walletRefundPending Boolean       @default(false)
   /// When the wallet part went back to the wallet (exactly once, keyed per order).
   walletRefundedAt    DateTime?
   /// Customer pressed «استلمت الكابينة»; escrow auto-releases after the dispute window.
   customerConfirmedAt DateTime?
   /// Customer reported a problem: auto-release stops, admin settles by hand.
   disputeOpenedAt     DateTime?
-  disputeReason       String?   @db.Text
+  disputeReason       String?       @db.Text
 
   // Order status at the moment of cancellation — kept for the audit trail
   cancelledFromStatus String?
@@ -3655,70 +3704,70 @@ enum PartRequestSource {
 }
 
 model PartRequest {
-  id            String            @id @default(uuid())
+  id                   String            @id @default(uuid())
   /// Short code (PR-XXXXXX), shown to both sides.
-  reference     String            @unique
-  userId        String
-  categoryId    String?
+  reference            String            @unique
+  userId               String
+  categoryId           String?
   /// One line: what the part is ("ماكينة مونتناري 10 حصان").
-  title         String            @db.VarChar(200)
-  description   String?           @db.Text
+  title                String            @db.VarChar(200)
+  description          String?           @db.Text
   /// Array of uploaded image URLs.
-  images        Json?
-  voiceNoteUrl  String?           @db.VarChar(500)
-  brand         String?           @db.VarChar(100)
+  images               Json?
+  voiceNoteUrl         String?           @db.VarChar(500)
+  brand                String?           @db.VarChar(100)
   /// Quick answers: { horsepower?, speed?, agentOnly?, withInstallation? }.
-  specs         Json?
-  quantity      Int               @default(1)
+  specs                Json?
+  quantity             Int               @default(1)
   /// Where the part is delivered (ISO2): chosen by the customer, never inferred
   /// from their phone. Only traders of this country (or serving it) see it.
-  countryCode   String            @db.Char(2)
-  regionId      String?
-  city          String?           @db.VarChar(100)
-  source        PartRequestSource @default(APP)
-  status        PartRequestStatus @default(OPEN)
+  countryCode          String            @db.Char(2)
+  regionId             String?
+  city                 String?           @db.VarChar(100)
+  source               PartRequestSource @default(APP)
+  status               PartRequestStatus @default(OPEN)
   /// Offers stop being accepted after this.
-  expiresAt     DateTime
-  closedAt      DateTime?
-  offersCount   Int               @default(0)
+  expiresAt            DateTime
+  closedAt             DateTime?
+  offersCount          Int               @default(0)
   /// Offers already announced to the customer (batched notifications).
-  offersNotified Int              @default(0)
+  offersNotified       Int               @default(0)
   lastCustomerNoticeAt DateTime?
   /// Set once the admin "no offers yet" alert went out.
-  staleAlertedAt DateTime?
+  staleAlertedAt       DateTime?
   /// The customer edited the details (only before the first offer).
-  editedAt       DateTime?
+  editedAt             DateTime?
   /// Expiry extended (once).
-  extendedAt     DateTime?
+  extendedAt           DateTime?
   /// Reposted from this request (expired/closed).
-  repostOfId     String?
+  repostOfId           String?
   /// "Expired without offers — repost?" sent to the customer.
-  expiryNoticeAt DateTime?
+  expiryNoticeAt       DateTime?
   /// Admin moderation: hidden from traders; the customer sees "hidden by moderation".
-  hiddenAt       DateTime?
-  hiddenReason   String?          @db.Text
-  hiddenById     String?
+  hiddenAt             DateTime?
+  hiddenReason         String?           @db.Text
+  hiddenById           String?
   /// Last time an admin sent it again to newly matching traders.
-  redispatchedAt DateTime?
+  redispatchedAt       DateTime?
   /// Deal confirmation («اشتريت؟»): last time the customer was asked, and how many times (≤ 2).
-  dealAskedAt    DateTime?
-  dealAskCount   Int              @default(0)
+  dealAskedAt          DateTime?
+  dealAskCount         Int               @default(0)
   /// No-response rescue: the customer was shown alternatives (store items, used listings).
-  rescueAt       DateTime?
+  rescueAt             DateTime?
   /// «أقبل قطع مستعملة»: sellers of matching used listings are told too (through a wanted ad).
-  acceptUsed     Boolean          @default(false)
-  usedWantedId   String?
-  usedNotifiedAt DateTime?
+  acceptUsed           Boolean           @default(false)
+  usedWantedId         String?
+  usedNotifiedAt       DateTime?
   /// Quote lines (parts/services), 1..30: [{ no, kind, name, quantity, unit, brand,
   /// partNumber, notes, images, categoryId }]. Null on single-part requests from
   /// before lines existed: read as one line (open-market/market-lines.ts).
-  lines          Json?
+  lines                Json?
   /// Number of lines (1 for single-part requests), for "N items" texts and coverage.
-  lineCount      Int              @default(1)
+  lineCount            Int               @default(1)
   /// Private files (Excel/PDF/…): [{ url, name, size, mime }], see MarketFile.
-  attachments    Json?
-  createdAt     DateTime          @default(now())
-  updatedAt     DateTime          @updatedAt
+  attachments          Json?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
 
   user       User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
   category   Category?             @relation(fields: [categoryId], references: [id], onDelete: SetNull)
@@ -3770,25 +3819,25 @@ model MarketFile {
 }
 
 model PartRequestDispatch {
-  id          String    @id @default(uuid())
-  requestId   String
-  traderId    String
-  createdAt   DateTime  @default(now())
-  pushSentAt  DateTime?
+  id            String    @id @default(uuid())
+  requestId     String
+  traderId      String
+  createdAt     DateTime  @default(now())
+  pushSentAt    DateTime?
   /// The trader opened the request (app or link); no fallback after this.
-  seenAt      DateTime?
-  whatsappAt  DateTime?
-  remindedAt  DateTime?
+  seenAt        DateTime?
+  whatsappAt    DateTime?
+  remindedAt    DateTime?
   /// "Not available": no reminder, hidden from the inbox.
-  declinedAt  DateTime?
+  declinedAt    DateTime?
   /// Set when an admin invited this trader by hand (no category/country match needed).
-  invitedById String?
+  invitedById   String?
   /// Waiting for the dispatcher (in-app + push). Only rows the market creates set it;
   /// admin invitations notify themselves.
-  notifyPending Boolean  @default(false)
-  notifiedAt  DateTime?
+  notifyPending Boolean   @default(false)
+  notifiedAt    DateTime?
   /// Sent because the trader enabled a category/country after the request was posted.
-  backfill    Boolean   @default(false)
+  backfill      Boolean   @default(false)
 
   request PartRequest   @relation(fields: [requestId], references: [id], onDelete: Cascade)
   trader  TraderProfile @relation(fields: [traderId], references: [id], onDelete: Cascade)
@@ -3908,11 +3957,11 @@ model Country {
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
-  regions         Region[]
-  traders         TraderProfile[]
-  servedBy        TraderServedCountry[]
-  partRequests    PartRequest[]
-  verifications   CustomerVerification[]
+  regions          Region[]
+  traders          TraderProfile[]
+  servedBy         TraderServedCountry[]
+  partRequests     PartRequest[]
+  verifications    CustomerVerification[]
   serviceProviders ServiceProviderProfile[]
   serviceJobs      ServiceJob[]
 
@@ -3921,23 +3970,23 @@ model Country {
 
 /// First-level administrative area (governorate, emirate, region, wilaya).
 model Region {
-  id           String   @id @default(uuid())
-  countryCode  String   @db.Char(2)
-  nameAr       String   @db.VarChar(100)
-  nameEn       String   @db.VarChar(100)
-  translations Json?
-  sortOrder    Int      @default(0)
-  isActive     Boolean  @default(true)
+  id            String  @id @default(uuid())
+  countryCode   String  @db.Char(2)
+  nameAr        String  @db.VarChar(100)
+  nameEn        String  @db.VarChar(100)
+  translations  Json?
+  sortOrder     Int     @default(0)
+  isActive      Boolean @default(true)
   /// Centre point, used for delivery-zone distances (shipping estimate).
-  latitude     Float?
-  longitude    Float?
+  latitude      Float?
+  longitude     Float?
   /// The parts store ships orders here (mirrored to the linked Section).
   ordersEnabled Boolean @default(true)
 
-  country      Country       @relation(fields: [countryCode], references: [code], onDelete: Cascade)
-  partRequests PartRequest[]
-  serviceJobs            ServiceJob[]
-  serviceProviderRegions ServiceProviderRegion[]
+  country                  Country                   @relation(fields: [countryCode], references: [code], onDelete: Cascade)
+  partRequests             PartRequest[]
+  serviceJobs              ServiceJob[]
+  serviceProviderRegions   ServiceProviderRegion[]
   /// Legacy delivery zone (Section) linked 1:1; see docs/GEOGRAPHY.md.
   section                  Section?
   traders                  TraderProfile[]           @relation("TraderRegion")
@@ -4004,10 +4053,10 @@ enum MarketReportAction {
 }
 
 model MarketReport {
-  id             String             @id @default(uuid())
+  id             String              @id @default(uuid())
   reporterUserId String
   /// CUSTOMER or TRADER: which side reported.
-  reporterSide   String             @db.VarChar(10)
+  reporterSide   String              @db.VarChar(10)
   targetType     MarketReportTarget
   /// The request the report is about (always set: the country filter uses it).
   requestId      String?
@@ -4016,16 +4065,16 @@ model MarketReport {
   /// The reported customer (never shown to the trader who reported).
   targetUserId   String?
   /// Request country, copied for the per-country queue.
-  countryCode    String?            @db.Char(2)
+  countryCode    String?             @db.Char(2)
   reason         MarketReportReason
-  note           String?            @db.Text
-  status         MarketReportStatus @default(OPEN)
+  note           String?             @db.Text
+  status         MarketReportStatus  @default(OPEN)
   action         MarketReportAction?
-  resolutionNote String?            @db.Text
+  resolutionNote String?             @db.Text
   resolvedById   String?
   resolvedAt     DateTime?
-  createdAt      DateTime           @default(now())
-  updatedAt      DateTime           @updatedAt
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
 
   @@index([status, createdAt])
   @@index([countryCode, status])
@@ -4121,49 +4170,49 @@ enum ProviderTier {
 }
 
 model ServiceProviderProfile {
-  id              String          @id @default(uuid())
-  userId          String          @unique
+  id                 String          @id @default(uuid())
+  userId             String          @unique
   /// Copied from User.proType when the profile is created (TECHNICIAN | COMPANY).
-  kind            CustomerProType
-  displayName     String          @db.VarChar(150)
-  logo            String?         @db.VarChar(500)
-  bio             String?         @db.Text
-  countryCode     String          @db.Char(2)
+  kind               CustomerProType
+  displayName        String          @db.VarChar(150)
+  logo               String?         @db.VarChar(500)
+  bio                String?         @db.Text
+  countryCode        String          @db.Char(2)
   /// true: every region of the country (regions rows ignored).
-  coversWholeCountry Boolean      @default(false)
-  yearsExperience Int?
+  coversWholeCountry Boolean         @default(false)
+  yearsExperience    Int?
   /// Work photos (our uploads): ["https://…/uploads/…"].
-  portfolio       Json?
-  rating          Float           @default(0)
-  ratingCount     Int             @default(0)
+  portfolio          Json?
+  rating             Float           @default(0)
+  ratingCount        Int             @default(0)
   /// Offers ÷ jobs received in the last 90 days, % (null: nothing received yet).
-  responseRate    Int?
+  responseRate       Int?
   /// Median minutes from dispatch to offer, last 90 days.
-  responseMinutes Int?
-  jobsReceived    Int             @default(0)
-  offersSent      Int             @default(0)
-  statsUpdatedAt  DateTime?
+  responseMinutes    Int?
+  jobsReceived       Int             @default(0)
+  offersSent         Int             @default(0)
+  statsUpdatedAt     DateTime?
   /// Trust badges (providers/trust-badges.ts), refreshed nightly and on change:
   /// deals customers confirmed as HIRED with this provider,
-  confirmedDeals  Int             @default(0)
+  confirmedDeals     Int             @default(0)
   /// % of counted ratings that come from a confirmed deal («صفقة مؤكدة»),
-  dealRatingShare Int?
+  dealRatingShare    Int?
   /// ACTIVE maintenance contracts.
-  activeContracts Int             @default(0)
-  badgesUpdatedAt DateTime?
+  activeContracts    Int             @default(0)
+  badgesUpdatedAt    DateTime?
   /// The provider paused new jobs (vacation…). Still listed.
-  acceptingJobs   Boolean         @default(true)
-  tier            ProviderTier    @default(FREE)
-  subscribedUntil DateTime?
+  acceptingJobs      Boolean         @default(true)
+  tier               ProviderTier    @default(FREE)
+  subscribedUntil    DateTime?
   /// Admin moderation: muted = no new jobs and no offers; hidden = out of the directory too.
-  mutedAt         DateTime?
-  mutedUntil      DateTime?
-  muteReason      String?         @db.Text
-  hiddenAt        DateTime?
-  hiddenReason    String?         @db.Text
-  hiddenById      String?
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
+  mutedAt            DateTime?
+  mutedUntil         DateTime?
+  muteReason         String?         @db.Text
+  hiddenAt           DateTime?
+  hiddenReason       String?         @db.Text
+  hiddenById         String?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
 
   user          User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
   country       Country                  @relation(fields: [countryCode], references: [code])
@@ -4232,37 +4281,37 @@ enum ServiceJobStatus {
 
 /// A customer's «اطلب فني» request.
 model ServiceJob {
-  id            String           @id @default(uuid())
+  id                   String            @id @default(uuid())
   /// SJ-XXXXXX, shown to both sides.
-  reference     String           @unique
-  userId        String
-  categoryId    String
-  title         String           @db.VarChar(200)
-  description   String?          @db.Text
+  reference            String            @unique
+  userId               String
+  categoryId           String
+  title                String            @db.VarChar(200)
+  description          String?           @db.Text
   /// { type?, brand?, floors?, stops?, loadKg?, ageYears? }
-  elevator      Json?
-  brand         String?          @db.VarChar(100)
-  images        Json?
-  voiceNoteUrl  String?          @db.VarChar(500)
-  countryCode   String           @db.Char(2)
-  regionId      String?
-  city          String?          @db.VarChar(100)
+  elevator             Json?
+  brand                String?           @db.VarChar(100)
+  images               Json?
+  voiceNoteUrl         String?           @db.VarChar(500)
+  countryCode          String            @db.Char(2)
+  regionId             String?
+  city                 String?           @db.VarChar(100)
   /// Free text ("this week, mornings") plus an optional date.
-  preferredTime String?          @db.VarChar(200)
-  preferredDate DateTime?
-  urgent        Boolean          @default(false)
-  source        PartRequestSource @default(APP)
-  status        ServiceJobStatus @default(OPEN)
-  expiresAt     DateTime
-  closedAt      DateTime?
-  offersCount   Int              @default(0)
-  offersNotified Int             @default(0)
+  preferredTime        String?           @db.VarChar(200)
+  preferredDate        DateTime?
+  urgent               Boolean           @default(false)
+  source               PartRequestSource @default(APP)
+  status               ServiceJobStatus  @default(OPEN)
+  expiresAt            DateTime
+  closedAt             DateTime?
+  offersCount          Int               @default(0)
+  offersNotified       Int               @default(0)
   lastCustomerNoticeAt DateTime?
-  hiddenAt      DateTime?
-  hiddenReason  String?          @db.Text
-  hiddenById    String?
-  createdAt     DateTime         @default(now())
-  updatedAt     DateTime         @updatedAt
+  hiddenAt             DateTime?
+  hiddenReason         String?           @db.Text
+  hiddenById           String?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
 
   user       User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   category   ServiceCategory      @relation(fields: [categoryId], references: [id])
@@ -4307,26 +4356,26 @@ enum ServiceJobOfferStatus {
 }
 
 model ServiceJobOffer {
-  id           String                @id @default(uuid())
-  jobId        String
-  providerId   String
+  id            String                @id @default(uuid())
+  jobId         String
+  providerId    String
   /// Inspection/visit fee; null = free visit or not stated.
-  visitFee     Decimal?              @db.Decimal(15, 3)
+  visitFee      Decimal?              @db.Decimal(15, 3)
   /// Estimate for the work (a range when estimateMax is set).
-  estimateMin  Decimal?              @db.Decimal(15, 3)
-  estimateMax  Decimal?              @db.Decimal(15, 3)
-  currency     String                @db.VarChar(3)
-  availability String?               @db.VarChar(200)
+  estimateMin   Decimal?              @db.Decimal(15, 3)
+  estimateMax   Decimal?              @db.Decimal(15, 3)
+  currency      String                @db.VarChar(3)
+  availability  String?               @db.VarChar(200)
   availableFrom DateTime?
-  note         String?               @db.Text
-  status       ServiceJobOfferStatus @default(ACTIVE)
+  note          String?               @db.Text
+  status        ServiceJobOfferStatus @default(ACTIVE)
   /// Counted against the provider's monthly free answers (SUBSCRIPTION phase, FREE tier).
-  quotaCounted Boolean               @default(false)
-  hiddenAt     DateTime?
-  hiddenReason String?               @db.Text
-  hiddenById   String?
-  createdAt    DateTime              @default(now())
-  updatedAt    DateTime              @updatedAt
+  quotaCounted  Boolean               @default(false)
+  hiddenAt      DateTime?
+  hiddenReason  String?               @db.Text
+  hiddenById    String?
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
 
   job      ServiceJob             @relation(fields: [jobId], references: [id], onDelete: Cascade)
   provider ServiceProviderProfile @relation(fields: [providerId], references: [id], onDelete: Cascade)
@@ -4396,26 +4445,26 @@ enum ProviderSubscriptionStatus {
 /// A paid month (or more) of the SUBSCRIPTION phase: wallet (instant) or a
 /// bank-transfer receipt approved by finance/admin.
 model ProviderSubscription {
-  id              String                     @id @default(uuid())
-  providerId      String
-  months          Int
-  amount          Decimal                    @db.Decimal(15, 3)
-  currency        String                     @db.VarChar(3)
-  countryCode     String                     @db.Char(2)
+  id                  String                     @id @default(uuid())
+  providerId          String
+  months              Int
+  amount              Decimal                    @db.Decimal(15, 3)
+  currency            String                     @db.VarChar(3)
+  countryCode         String                     @db.Char(2)
   /// WALLET | BANK_TRANSFER
-  method          String                     @db.VarChar(20)
-  status          ProviderSubscriptionStatus @default(PENDING)
-  referenceCode   String                     @unique
-  proofImageUrl   String?                    @db.VarChar(500)
-  proofAssetId    String?                    @unique
-  walletTransactionId String?                @unique
-  startsAt        DateTime?
-  endsAt          DateTime?
-  reviewedById    String?
-  reviewedAt      DateTime?
-  rejectionReason String?                    @db.Text
-  createdAt       DateTime                   @default(now())
-  updatedAt       DateTime                   @updatedAt
+  method              String                     @db.VarChar(20)
+  status              ProviderSubscriptionStatus @default(PENDING)
+  referenceCode       String                     @unique
+  proofImageUrl       String?                    @db.VarChar(500)
+  proofAssetId        String?                    @unique
+  walletTransactionId String?                    @unique
+  startsAt            DateTime?
+  endsAt              DateTime?
+  reviewedById        String?
+  reviewedAt          DateTime?
+  rejectionReason     String?                    @db.Text
+  createdAt           DateTime                   @default(now())
+  updatedAt           DateTime                   @updatedAt
 
   provider ServiceProviderProfile @relation(fields: [providerId], references: [id], onDelete: Cascade)
 
@@ -4472,25 +4521,25 @@ enum ServiceReportAction {
 
 /// Reports on services (same pattern as MarketReport; plain ids, no relations).
 model ServiceReport {
-  id             String              @id @default(uuid())
+  id             String               @id @default(uuid())
   reporterUserId String
   /// CUSTOMER or PROVIDER
-  reporterSide   String              @db.VarChar(10)
+  reporterSide   String               @db.VarChar(10)
   targetType     ServiceReportTarget
   jobId          String?
   offerId        String?
   providerId     String?
   targetUserId   String?
-  countryCode    String?             @db.Char(2)
+  countryCode    String?              @db.Char(2)
   reason         MarketReportReason
-  note           String?             @db.Text
-  status         MarketReportStatus  @default(OPEN)
+  note           String?              @db.Text
+  status         MarketReportStatus   @default(OPEN)
   action         ServiceReportAction?
-  resolutionNote String?             @db.Text
+  resolutionNote String?              @db.Text
   resolvedById   String?
   resolvedAt     DateTime?
-  createdAt      DateTime            @default(now())
-  updatedAt      DateTime            @updatedAt
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
 
   @@index([status, createdAt])
   @@index([countryCode, status])
@@ -4991,33 +5040,33 @@ model UsedCategory {
 }
 
 model UsedListing {
-  id                String             @id @default(uuid())
-  reference         String             @unique @db.VarChar(20)
+  id                String            @id @default(uuid())
+  reference         String            @unique @db.VarChar(20)
   sellerUserId      String
-  title             String             @db.VarChar(150)
-  description       String?            @db.Text
+  title             String            @db.VarChar(150)
+  description       String?           @db.Text
   categoryId        String
-  brand             String?            @db.VarChar(80)
-  model             String?            @db.VarChar(80)
+  brand             String?           @db.VarChar(80)
+  model             String?           @db.VarChar(80)
   year              Int?
   condition         UsedCondition?
-  quantity          Int                @default(1)
-  priceMode         UsedPriceMode      @default(FIXED)
-  price             Decimal?           @db.Decimal(15, 3)
-  currency          String             @db.Char(3)
-  currencyDecimals  Int                @default(2)
-  countryCode       String             @db.Char(2)
+  quantity          Int               @default(1)
+  priceMode         UsedPriceMode     @default(FIXED)
+  price             Decimal?          @db.Decimal(15, 3)
+  currency          String            @db.Char(3)
+  currencyDecimals  Int               @default(2)
+  countryCode       String            @db.Char(2)
   regionId          String?
-  city              String?            @db.VarChar(100)
+  city              String?           @db.VarChar(100)
   /// Our uploads (1–10): ["https://…/uploads/…"].
   images            Json
   /// Private market files [{url,name,size,mime}]: seller, admins, buyers after a reveal.
   documents         Json?
-  status            UsedListingStatus  @default(ACTIVE)
+  status            UsedListingStatus @default(ACTIVE)
   /// In a safety-critical category: disclaimer, admin review before publishing (or blocked by policy).
-  safetyCritical    Boolean            @default(false)
+  safetyCritical    Boolean           @default(false)
   /// Safety words found in the text of another category: an admin hint only (does not hold publishing).
-  safetyFlag        Boolean            @default(false)
+  safetyFlag        Boolean           @default(false)
   publishedAt       DateTime?
   expiresAt         DateTime
   renewedAt         DateTime?
@@ -5027,9 +5076,9 @@ model UsedListing {
   soldAt            DateTime?
   reviewedById      String?
   reviewedAt        DateTime?
-  rejectionReason   String?            @db.Text
+  rejectionReason   String?           @db.Text
   hiddenAt          DateTime?
-  hiddenReason      String?            @db.Text
+  hiddenReason      String?           @db.Text
   hiddenById        String?
   fraudAt           DateTime?
   /// Featured listings (later monetization phase): flag only, payment TODO.
@@ -5037,13 +5086,13 @@ model UsedListing {
   /// Deleted by the seller (kept for reveals, reviews and reports).
   removedAt         DateTime?
   /// A photo is byte-identical to one in another seller's listing (admin hint; see used_listing_image_hashes).
-  duplicateFlag     Boolean            @default(false)
+  duplicateFlag     Boolean           @default(false)
   duplicateOfId     String?
-  viewsCount        Int                @default(0)
-  revealsCount      Int                @default(0)
-  favoritesCount    Int                @default(0)
-  createdAt         DateTime           @default(now())
-  updatedAt         DateTime           @updatedAt
+  viewsCount        Int               @default(0)
+  revealsCount      Int               @default(0)
+  favoritesCount    Int               @default(0)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
 
   category  UsedCategory   @relation(fields: [categoryId], references: [id])
   favorites UsedFavorite[]
@@ -5148,7 +5197,7 @@ model UsedWantedAd {
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 
-  category UsedCategory?    @relation(fields: [categoryId], references: [id])
+  category UsedCategory?     @relation(fields: [categoryId], references: [id])
   replies  UsedWantedReply[]
 
   @@index([status, countryCode])

@@ -24,6 +24,7 @@ export const STATUS_TONES: Record<string, Tone> = {
   PROCESSING: "info", PREPARING: "info", SHIPPED: "info", ASSIGNED: "info", IN_PROGRESS: "info",
   SCHEDULED: "info", INSPECTED: "info", QUOTED: "info", ISSUED: "info", INVOICED: "info",
   QUEUED: "info", RECEIVED: "info", PAUSED: "info", CONTACTED: "info",
+  INVITED: "info",
   // danger
   FAILED: "danger", DELIVERY_FAILED: "danger", REJECTED: "danger", OVERDUE: "danger",
   BLOCKED: "danger", FORFEITED: "danger", MISSED: "danger", DECLINED: "danger",
@@ -33,6 +34,7 @@ export const STATUS_TONES: Record<string, Tone> = {
   REVERSED: "neutral", REFUNDED: "neutral", SUPERSEDED: "neutral", SKIPPED: "neutral",
   NOT_REQUIRED: "neutral", NOT_DUE: "neutral", DRAFT: "neutral", INACTIVE: "neutral",
   RETAINED: "neutral", NO_FUNDS_RECEIVED: "neutral",
+  REMOVED: "neutral",
   // Open market: withdrawn offers, dismissed reports.
   WITHDRAWN: "neutral", DISMISSED: "neutral",
   // Tenders, service contracts/visits, used market.

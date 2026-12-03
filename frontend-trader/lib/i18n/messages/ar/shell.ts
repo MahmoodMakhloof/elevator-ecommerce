@@ -4,6 +4,8 @@ export const shell = {
   portalSupplier: "بوابة الموردين",
   portalCabin: "بوابة مصانع الكبائن",
   home: "الرئيسية",
+  inbox: "صندوق الوارد",
+  team: "الفريق",
   myOrders: "طلباتي",
   market: "طلبات القطع",
   usedMarket: "سوق المستعمل",

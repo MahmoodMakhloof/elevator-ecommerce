@@ -101,6 +101,8 @@ const labels: Record<string, string> = {
   NOTIFICATION: "إشعار", SYSTEM: "النظام", QUEUED: "في الانتظار", SENT: "تم الإرسال",
   // Partner (supplier / cabin-factory) join applications
   NEW: "جديد", CONTACTED: "تم التواصل", SUPPLIER: "مورد", CABIN_FACTORY: "مصنع كبائن",
+  // Business team (BusinessMember role / status)
+  OWNER: "المالك", SALES: "المبيعات", ACCOUNTS: "الحسابات", INVITED: "مدعو", REMOVED: "تمت إزالته",
   // Open market (part requests, offers, reports, deal answers)
   VERIFICATION_DOC: "مستند توثيق", AUDIO: "تسجيل صوتي", HELD_BALANCE: "من المبالغ المحتجزة",
   PART_REQUEST_NEW: "طلب قطعة جديد", PART_OFFER_RECEIVED: "عرض سعر جديد على طلب قطعة",

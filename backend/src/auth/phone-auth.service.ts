@@ -1,3 +1,4 @@
+import { BusinessTeamService } from '../business/business-team.service';
 import {
   ConflictException,
   ForbiddenException,
@@ -66,6 +67,7 @@ export class PhoneAuthService {
     whatsapp: WhatsAppProvider,
     @Inject(WHATSAPP_ENV) env: WhatsAppEnv,
     @Optional() private readonly sms?: SmsOtpChannel,
+    @Optional() private readonly team?: BusinessTeamService,
   ) {
     this.whatsappChannel = new WhatsAppOtpChannel(whatsapp, env);
     if (this.reviewLogin) {
@@ -217,7 +219,13 @@ export class PhoneAuthService {
 
     let user = await this.prisma.user.findUnique({ where: { loginPhone: phone }, include: { traderProfile: true, serviceProviderProfile: { select: { id: true } } } });
     let created = false;
-    if (!user && audience === 'business') {
+    // A team invite addressed to this number lets a brand-new person in: the
+    // account is a plain CUSTOMER and acts for the business through its membership.
+    const hasInvite =
+      !user && audience === 'business' && !!this.team
+        ? (await this.prisma.businessMember.count({ where: { invitedPhone: phone, status: 'INVITED' } })) > 0
+        : false;
+    if (!user && audience === 'business' && !hasInvite) {
       // The code is spent either way; a business account is created on the trader portal.
       throw new NotFoundException('No business account uses this number. Register on the trader portal, or sign in with your email.');
     }
@@ -245,6 +253,10 @@ export class PhoneAuthService {
     }
     if (!user || !user.isActive || user.traderProfile?.isActive === false || user.anonymizedAt) {
       throw new ForbiddenException('This account is disabled');
+    }
+    // The code proved this number: bind (and activate) team invites addressed to it.
+    if (this.team) {
+      await this.team.bindInvites(user.id, phone).catch((e) => this.logger.warn(`Binding team invites failed: ${e?.message ?? e}`));
     }
     return { ...this.auth.sessionFor(user), isNewUser: created };
   }

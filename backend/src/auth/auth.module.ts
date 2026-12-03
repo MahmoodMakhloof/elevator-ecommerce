@@ -8,6 +8,7 @@ import { AuthController } from './auth.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { LoginLockoutService } from './login-lockout.service';
 import { PrismaModule } from '../prisma/prisma.module';
+import { BusinessModule } from '../business/business.module';
 import { WhatsAppModule } from '../whatsapp/whatsapp.module';
 import { PhoneAuthService } from './phone-auth.service';
 import { AccountDeletionService } from './account-deletion.service';
@@ -19,6 +20,7 @@ import { SessionRefreshInterceptor } from '../common/interceptors/session-refres
 @Module({
   imports: [
     PrismaModule,
+    BusinessModule,
     WhatsAppModule,
     PassportModule,
     JwtModule.registerAsync({

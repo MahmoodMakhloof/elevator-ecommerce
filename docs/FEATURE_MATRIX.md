@@ -42,6 +42,9 @@ F cabin factory, P provider (verified technician / company), A admin.
 | Trust profile (ratings per market, verifications, confirmed deals, upheld reports; `docs/TRUST_PROFILE.md`) | C, T, F, P, A | ✅ `TrustCard` on `/technicians/[id]` and `/used/seller/[id]` (offer card keeps its own rating + confirmed-deals badge) | ✅ «ملف الثقة» `/account/trust` (own, `/trust/me`) from More; cards on `/used/seller/[id]` | ✚ `TrustCard` on `/technicians/[id]`, `/used/seller/[id]` | ✚ `/dashboard/trust` (own), card on used seller page | ✚ section on `/users/[id]` |
 | Account deletion | C, T, F, P | ✓ | ✓ `account/delete` | ✓ `/account/delete` | ✓ settings card | — |
 | Partner applications / join | T, F, A | — | ✓ `(auth)/join` | ✓ `/join` | ✓ login link | ✓ `/partner-applications` |
+| Business account: one inbox (part orders, open-market requests, cabin orders, supply tenders; status + type filter, paging) — `GET /business/inbox`, docs/BUSINESS_ACCOUNT.md | T, F | — | ✚ `inbox` (More) | — | ✚ `/dashboard/inbox` | — |
+| Business account: capability set (supplier and/or cabin factory on one account) | T, F, A | — | ✚ inbox shows the sources the account has | — | ✚ inbox shows the sources the account has | ✚ capabilities on the trader page |
+| Team «الفريق»: OWNER / SALES / ACCOUNTS, invite by phone, change role, remove | T, F, A | — | ✚ `team` (More); ⏳ member sign-in modes (a delegated member still lands on `unsupported`) | — | ✚ `/dashboard/team` (owner; the portal signs in by e-mail) | ✚ members list on the trader page (read-only) |
 | Notifications inbox | all | ✓ | ✓ | ✚ `/notifications` (header menu + drawer; rows open the page via `lib/notification-links.ts`) | ✓ | ✓ |
 | Push → screen routing | C, T, F, P | ✓ | ✓ (+ ✚ trader-portal links `/dashboard/tenders[/id]`, `/dashboard/used[/id]` in `+native-intent`) | — (in-page alerts) | — | — |
 | Error monitoring (Sentry-compatible) | — | ✓ | ✓ | ✓ | ✓ | ✓ |
