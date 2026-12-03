@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { resetSettingsCaches } from "./settings-cache-registry";
 import {
   SETTINGS_REGISTRY,
   SETTING_DOMAINS,
@@ -10,8 +11,12 @@ import {
   getSettingDefinition,
   getSettingsForStore,
   settingDomain,
-  validateSettingValue,
 } from "./settings-registry";
+import {
+  assertWritesFresh,
+  validateSettingWrites,
+  versionOf,
+} from "./settings-write-guard";
 
 /** Nested, prefix-grouped view of the settings the storefront may read. */
 export interface PublicSiteConfig {
@@ -30,7 +35,8 @@ export class SettingsFacadeService {
 
   /** Everything the admin settings screen needs to render and populate itself. */
   async getAdminSettings() {
-    const values = await this.readValues(SETTINGS_REGISTRY);
+    const versions: Record<string, string | null> = {};
+    const values = await this.readValues(SETTINGS_REGISTRY, versions);
 
     return {
       tabs: SETTING_TABS,
@@ -55,6 +61,11 @@ export class SettingsFacadeService {
         adminHref: d.adminHref ?? null,
       })),
       values,
+      /**
+       * Per-key version (ISO updatedAt of the stored row; null = never saved,
+       * showing the default). Send it back as `expectedVersions` on save.
+       */
+      versions,
     };
   }
 
@@ -66,47 +77,47 @@ export class SettingsFacadeService {
   async updateAdminSettings(
     values: Record<string, string>,
     adminUserId?: string,
+    expectedVersions?: Record<string, string | null>,
   ) {
     const entries = Object.entries(values ?? {});
     if (entries.length === 0) {
       throw new BadRequestException("لا توجد إعدادات للحفظ");
     }
 
-    const unknown = entries
-      .map(([key]) => key)
-      .filter((key) => !getSettingDefinition(key));
-    if (unknown.length > 0) {
-      throw new BadRequestException(
-        `إعدادات غير معروفة: ${unknown.join(", ")}`,
-      );
-    }
-
     // Structured values (commission bands, bank account, rate cards…) have
     // their own editor that normalises them; a raw write here would bypass it.
     const readOnly = entries
-      .map(([key]) => getSettingDefinition(key) as SettingDefinition)
-      .filter((d) => d.adminHref);
+      .map(([key]) => getSettingDefinition(key))
+      .filter((d): d is SettingDefinition => Boolean(d?.adminHref));
     if (readOnly.length > 0) {
       throw new BadRequestException(
         `تُعدَّل هذه الإعدادات من صفحتها المخصّصة: ${readOnly.map((d) => d.label).join("، ")}`,
       );
     }
 
-    const errors = entries
-      .map(([key, value]) =>
-        validateSettingValue(
-          getSettingDefinition(key) as SettingDefinition,
-          value ?? "",
-        ),
-      )
-      .filter((error): error is string => error !== null);
-    if (errors.length > 0) {
-      throw new BadRequestException(errors.join(" — "));
+    // Unknown keys are rejected rather than silently dropped: a typo would
+    // otherwise look like a successful save that changed nothing.
+    const checked = validateSettingWrites(
+      entries.map(([key, value]) => ({
+        key,
+        value: value ?? "",
+        expectedUpdatedAt: expectedVersions?.[key],
+      })),
+      { allowUnknown: false },
+    );
+
+    for (const store of ["company", "system"] as const) {
+      await assertWritesFresh(
+        this.prisma as any,
+        store,
+        checked.filter((c) => c.definition?.store === store),
+        "PATCH /admin/settings/all",
+      );
     }
 
-    const normalized = entries.map(([key, value]) => ({
-      definition: getSettingDefinition(key) as SettingDefinition,
-      value: (value ?? "").trim(),
+    const normalized = checked.map((c) => ({
+      definition: c.definition as SettingDefinition,
+      value: c.value,
     }));
 
     const companyWrites = normalized
@@ -137,6 +148,7 @@ export class SettingsFacadeService {
       );
 
     await this.prisma.$transaction([...companyWrites, ...systemWrites]);
+    resetSettingsCaches();
 
     return this.getAdminSettings();
   }
@@ -176,6 +188,7 @@ export class SettingsFacadeService {
   /** Read a set of definitions from whichever store each one lives in. */
   private async readValues(
     definitions: SettingDefinition[],
+    versions?: Record<string, string | null>,
   ): Promise<Record<string, string>> {
     const companyKeys = definitions
       .filter((d) => d.store === "company")
@@ -200,12 +213,14 @@ export class SettingsFacadeService {
     const stored = new Map<string, string>();
     for (const row of [...companyRows, ...systemRows]) {
       stored.set(row.key, row.value ?? "");
+      if (versions) versions[row.key] = versionOf(row.updatedAt);
     }
 
     const values: Record<string, string> = {};
     for (const definition of definitions) {
       values[definition.key] =
         stored.get(definition.key) ?? effectiveDefault(definition);
+      if (versions && !(definition.key in versions)) versions[definition.key] = null;
     }
     return values;
   }

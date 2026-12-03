@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { DateText, EmptyState, ErrorState, FilterTabs, LoadingState, PageHeader, Pagination, Section, usePrompt } from "@/components/admin";
 import { CountrySelect, useCountries } from "@/components/market/pickers";
 import { apiErrorText } from "@/lib/i18n";
+import { isStaleSettingsError, settingsSaveErrorMessage } from "@/lib/settings/stale-write";
 import { money } from "@/lib/market";
 import { MARKET_PHASE_AR, marketCompleteAdmin, type MarketPhase, type MarketSettings } from "@/lib/market-complete";
 import { useAsync } from "@/lib/use-async";
@@ -77,10 +78,20 @@ function SettingsTab() {
     if (!form) return;
     setSaving(true);
     try {
-      setForm(await marketCompleteAdmin.saveSettings(form));
+      const { version, ...values } = form;
+      // The response carries the new version, so a second save does not 409.
+      setForm(await marketCompleteAdmin.saveSettings({ ...values, expectedVersion: version ?? undefined }));
       toast.success("تم حفظ الإعدادات");
     } catch (e) {
-      toast.error(apiErrorText(e));
+      toast.error(settingsSaveErrorMessage(e, apiErrorText(e)));
+      // Someone else saved first: reload so the next edit starts from their values.
+      if (isStaleSettingsError(e)) {
+        try {
+          setForm(await marketCompleteAdmin.settings());
+        } catch {
+          /* the toast already told the admin to reload */
+        }
+      }
     } finally {
       setSaving(false);
     }

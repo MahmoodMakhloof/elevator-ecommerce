@@ -3,6 +3,7 @@ import { Interval } from '@nestjs/schedule';
 import { WhatsAppMessage, WhatsAppMessageKind } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CronLockService } from '../common/cron-lock.service';
+import { getQuietWindow } from '../common/quiet-hours';
 import { OutsideCustomerWindowError, WhatsAppProvider } from './providers/whatsapp.provider';
 import { WhatsAppSessionService } from './whatsapp-session.service';
 import { WhatsAppConfigService } from './whatsapp-config.service';
@@ -158,8 +159,10 @@ export class WhatsAppOutboxService {
     ]);
 
     const rand = this.rand();
+    const quietWindow = await getQuietWindow(this.prisma);
     const decision = decideSend(msg, {
       now,
+      quietWindow,
       sessionWorking,
       nextAllowedAt: this.nextAllowedAt,
       sentLastMinute,

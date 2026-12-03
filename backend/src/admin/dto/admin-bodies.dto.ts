@@ -38,6 +38,16 @@ export class SystemSettingEntryDto {
   @IsString()
   @MaxLength(65_000)
   value!: string;
+
+  /**
+   * `updatedAt` this editor last read for the key (null = it had no row).
+   * A newer stored row is refused with 409 SETTINGS_STALE. Omitted = unchecked.
+   */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  expectedUpdatedAt?: string | null;
 }
 
 export const MAX_SETTINGS_PER_UPDATE = 200;

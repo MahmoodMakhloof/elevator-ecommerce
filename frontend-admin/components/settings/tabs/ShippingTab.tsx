@@ -1,5 +1,6 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { settingsSaveErrorMessage } from "@/lib/settings/stale-write";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { apiClient } from "@/lib/api/client";
 import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
@@ -31,7 +32,10 @@ type Rates = {
   defaults: typeof defaults;
   governorates: Record<string, typeof defaults>;
 };
+const RATES_KEY = "shipping_class_rates";
 export function ShippingTab() {
+  // Version the rates were loaded at (lost-update protection).
+  const ratesVersion = useRef<string | null>(null);
   const [rates, setRates] = useState<Rates>({ defaults, governorates: {} });
   const [sections, setSections] = useState<Array<{ id: string | number; name?: string; nameAr?: string }>>([]);
   const [destination, setDestination] = useState("DEFAULT");
@@ -41,13 +45,12 @@ export function ShippingTab() {
   const load = useCallback(() => {
     setBusy(true);
     setLoadError(null);
-    return Promise.all([apiClient.getSystemSettings(), apiClient.getSections()])
-      .then(([settings, sections]) => {
-        const raw = (
-          Object.values(settings).flat() as Array<{ key: string; value: string | { value: string } }>
-        ).find((setting) => setting.key === "shipping_class_rates")?.value;
+    return Promise.all([apiClient.getRegistryValues([RATES_KEY]), apiClient.getSections()])
+      .then(([{ values, versions }, sections]) => {
+        const raw = values[RATES_KEY];
+        ratesVersion.current = versions[RATES_KEY] ?? null;
         if (raw) {
-          const parsed = JSON.parse(typeof raw === "string" ? raw : raw.value);
+          const parsed = JSON.parse(raw);
           if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid shipping rates");
           const mergedDefaults = { ...defaults, ...parsed.defaults };
           const governorates = Object.fromEntries(Object.entries(parsed.governorates ?? {}).map(([id, overrides]) => [id, { ...mergedDefaults, ...(overrides as typeof defaults) }]));
@@ -102,11 +105,12 @@ export function ShippingTab() {
     setBusy(true);
     try {
       await apiClient.updateSystemSettings([
-        { key: "shipping_class_rates", value: JSON.stringify(rates) },
+        { key: RATES_KEY, value: JSON.stringify(rates), expectedUpdatedAt: ratesVersion.current },
       ]);
+      ratesVersion.current = (await apiClient.getRegistryValues([RATES_KEY])).versions[RATES_KEY] ?? null;
       toast.success("تم حفظ أسعار الشحن");
-    } catch {
-      toast.error("تعذّر حفظ الأسعار");
+    } catch (error) {
+      toast.error(settingsSaveErrorMessage(error, "تعذّر حفظ الأسعار"));
     } finally {
       setBusy(false);
     }

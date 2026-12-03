@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException } from "@nestjs/common";
+import { Injectable, BadRequestException, Logger } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { FinancialService } from "../payments/financial.service";
 import { UpdatePricingSettingsDto } from "./dto/update-pricing-settings.dto";
@@ -13,12 +13,46 @@ import {
 } from "../pricing-engine/commission-policy";
 import { ELEVATOR_RATES_KEY, validateElevatorRatesValue } from "../calculator/elevator-rates";
 import { getSettingDefinition } from "../settings/settings-registry";
+import {
+  assertWritesFresh,
+  findKeysChangedSince,
+  readStoredVersions,
+  staleWriteException,
+  validateSettingWrites,
+  versionOf,
+} from "../settings/settings-write-guard";
 import { round2, sum, toDecimal, toNumber } from "../common/money.util";
 import {
   POLICY_DEFAULTS,
   POLICY_KEYS,
   validatePlatformBankDetailsValue,
 } from "../common/platform-settings.util";
+
+const logger = new Logger("AdminService");
+
+/** Pricing DTO field to the SystemSetting key it writes (registry validation + stale check). */
+const PRICING_DTO_KEYS: Record<string, string> = {
+  commissionRate: "commission_rate",
+  commissionMaxCap: "commission_max_cap_egp",
+  minimumMarginRate: "minimum_margin_rate",
+  cabinCommissionRate: "cabin_commission_rate",
+  creditLimitDefault: "credit_limit_default_egp",
+  cabinDepositPercent: "cabin_deposit_percent",
+  returnWindowDays: "return_window_days",
+  listingStaleDays: "listing_stale_days",
+  reliabilityMinScore: "reliability_min_score",
+  commissionBands: COMMISSION_BANDS_KEY,
+  loyaltyEnabled: "loyalty_enabled",
+  loyaltyWindowDays: "loyalty_window_days",
+  loyaltySilverThreshold: "loyalty_silver_threshold_egp",
+  loyaltyGoldThreshold: "loyalty_gold_threshold_egp",
+  loyaltySilverDiscount: "loyalty_silver_discount",
+  loyaltyGoldDiscount: "loyalty_gold_discount",
+  loyaltyMarginGuard: "loyalty_margin_guard",
+  loyaltyMonthlyCap: "loyalty_monthly_cap_egp",
+  orderDepositEnabled: POLICY_KEYS.ORDER_DEPOSIT_ENABLED,
+  orderDepositPercent: POLICY_KEYS.ORDER_DEPOSIT_PERCENT,
+};
 
 @Injectable()
 export class AdminService {
@@ -649,7 +683,6 @@ export class AdminService {
       "commission_rate",
       "commission_max_cap_egp",
       "minimum_margin_rate",
-      "platform_commission_rate",
       "cabin_commission_rate",
       "credit_limit_default_egp",
       "cabin_deposit_percent",
@@ -680,12 +713,10 @@ export class AdminService {
     const rateConfig = byKey.get("commission_rate");
     const capConfig = byKey.get("commission_max_cap_egp");
     const marginConfig = byKey.get("minimum_margin_rate");
-    const platformCommissionConfig = byKey.get("platform_commission_rate");
 
     const commissionRate = num("commission_rate", 0.03);
     const commissionMaxCap = num("commission_max_cap_egp", 1000);
     const minimumMarginRate = num("minimum_margin_rate", 0.01);
-    const platformCommissionRate = num("platform_commission_rate", 0.025);
     // Trust & economics policies
     const cabinCommissionRate = num("cabin_commission_rate", 4); // percent points
     const creditLimitDefault = num("credit_limit_default_egp", 30000);
@@ -748,8 +779,6 @@ export class AdminService {
       commissionMaxCap,
       minimumMarginRate,
       minimumMarginRatePercent: minimumMarginRate * 100,
-      platformCommissionRate,
-      platformCommissionRatePercent: platformCommissionRate * 100,
       // Tiered commission (cabins — uncapped percentage)
       cabinCommissionRatePercent: cabinCommissionRate,
       // Credit control + policies
@@ -773,8 +802,39 @@ export class AdminService {
       orderDepositPercent,
       currency: "EGP",
       examples,
-      updatedAt: rateConfig?.updatedAt || capConfig?.updatedAt || marginConfig?.updatedAt || platformCommissionConfig?.updatedAt,
+      /** Newest stored pricing row, ISO; send back as `expectedVersion` on save. */
+      version: versionOf(
+        rows.map((r) => r.updatedAt).sort((a, b) => b.getTime() - a.getTime())[0],
+      ),
+      updatedAt: rateConfig?.updatedAt || capConfig?.updatedAt || marginConfig?.updatedAt,
     };
+  }
+
+  /**
+   * Run the registry validator over the keys this request writes (same rules
+   * as the unified screen) and refuse the write when any of them changed after
+   * the editor loaded (`expectedVersion`).
+   */
+  private async guardPricingWrite(dto: UpdatePricingSettingsDto) {
+    const planned: Array<{ key: string; value: unknown }> = [];
+    for (const [field, key] of Object.entries(PRICING_DTO_KEYS)) {
+      const raw = (dto as any)[field];
+      if (raw === undefined) continue;
+      const value = field === "commissionBands" ? JSON.stringify(raw)
+        : typeof raw === "boolean" ? (raw ? "1" : "0")
+        : raw;
+      planned.push({ key, value });
+    }
+    if (planned.length === 0) return;
+    validateSettingWrites(planned, { store: "system", allowUnknown: true });
+
+    if (dto.expectedVersion === undefined) {
+      logger.warn(`PATCH /admin/settings/pricing: write without expectedVersion (${planned.map((p) => p.key).join(", ")})`);
+      return;
+    }
+    const current = await readStoredVersions(this.prisma, "system", planned.map((p) => p.key));
+    const stale = findKeysChangedSince(planned.map((p) => p.key), dto.expectedVersion, current);
+    if (stale.length > 0) throw staleWriteException(stale);
   }
 
   /**
@@ -784,6 +844,8 @@ export class AdminService {
     dto: UpdatePricingSettingsDto,
     adminUserId: string
   ) {
+    await this.guardPricingWrite(dto);
+
     // Validate inputs
     if (dto.commissionRate !== undefined) {
       if (dto.commissionRate < 0 || dto.commissionRate > 1) {
@@ -805,14 +867,6 @@ export class AdminService {
       if (dto.minimumMarginRate < 0 || dto.minimumMarginRate > 1) {
         throw new BadRequestException(
           "Minimum margin rate must be between 0 and 1 (0% to 100%)"
-        );
-      }
-    }
-
-    if (dto.platformCommissionRate !== undefined) {
-      if (dto.platformCommissionRate < 0 || dto.platformCommissionRate > 1) {
-        throw new BadRequestException(
-          "Platform commission rate must be between 0 and 1 (0% to 100%)"
         );
       }
     }
@@ -851,19 +905,6 @@ export class AdminService {
           where: { key: "minimum_margin_rate" },
           data: {
             value: dto.minimumMarginRate.toString(),
-            updatedBy: adminUserId,
-            updatedAt: new Date(),
-          },
-        })
-      );
-    }
-
-    if (dto.platformCommissionRate !== undefined) {
-      updates.push(
-        this.prisma.systemSetting.update({
-          where: { key: "platform_commission_rate" },
-          data: {
-            value: dto.platformCommissionRate.toString(),
             updatedBy: adminUserId,
             updatedAt: new Date(),
           },
@@ -1110,9 +1151,14 @@ export class AdminService {
    * Creates settings if they don't exist (upsert)
    */
   async updateSystemSettings(
-    settings: Array<{ key: string; value: string }>,
+    rawSettings: Array<{ key: string; value: string; expectedUpdatedAt?: string | null }>,
     adminUserId: string
   ) {
+    // Registry keys get the same validation as the unified screen; keys the
+    // registry does not declare are legacy tunables (see settings-write-guard).
+    const settings = validateSettingWrites(rawSettings, { store: "system", allowUnknown: true });
+    await assertWritesFresh(this.prisma, "system", settings, "PATCH /admin/settings");
+
     // The platform's own bank account is the one setting a typo makes
     // unusable rather than merely wrong: every "transfer to us" screen renders
     // it verbatim. Validate and normalise it before it reaches the database.

@@ -145,6 +145,42 @@ describe('FinancialService', () => {
     });
   });
 
+  describe('returns netted out of dues (partial + full return)', () => {
+    const so = (id: string) => ({
+      id, orderId: `o-${id}`, total: 1000, adminMargin: 999, status: 'DELIVERED', deliveredAt: null,
+      order: { id: `o-${id}`, orderNumber: `ORD-${id}` },
+    });
+    // balance 250 = 100 untouched + 150 left after a partial return; full return owes 0
+    const records = [
+      { subOrderId: 'a', margin: 100, reversedAmount: 0, status: 'ACCRUED' },
+      { subOrderId: 'b', margin: 200, reversedAmount: 50, status: 'ACCRUED' },
+      { subOrderId: 'c', margin: 300, reversedAmount: 300, status: 'REVERSED' },
+    ];
+
+    beforeEach(() => {
+      prisma.subOrder.findMany.mockResolvedValue([so('a'), so('b'), so('c')]);
+      prisma.commissionRecord.findMany.mockResolvedValue(records);
+      prisma.traderProfile.findUnique.mockResolvedValue({ commissionBalance: 250 });
+    });
+
+    it('breakdown rows carry reduced dues and total equals the balance', async () => {
+      const rows = await service.getTraderBalanceBreakdown('trader-1');
+      expect(rows.map((r) => r.adminMargin)).toEqual([100, 150, 0]);
+      const balance = await service.getTraderBalance('trader-1');
+      expect(rows.reduce((a, r) => a + r.adminMargin, 0)).toBe(balance.receivable);
+    });
+
+    it('unified breakdown is net, shows returned amounts and equals the balance', async () => {
+      const res = await service.getTraderBalanceBreakdownUnified('trader-1');
+      expect(res.subOrders.map((r) => r.commission)).toEqual([100, 150, 0]);
+      expect(res.subOrders.map((r) => r.returned)).toEqual([0, 50, 300]);
+      expect(res.summary.totalCommission).toBe(250);
+      expect(res.summary.totalReturned).toBe(350);
+      const balance = await service.getTraderBalance('trader-1');
+      expect(res.summary.totalCommission).toBe(balance.receivable);
+    });
+  });
+
   describe('getOrderFinancialDetails', () => {
     it('throws NotFound for a missing order', async () => {
       prisma.order.findUnique.mockResolvedValue(null);
@@ -177,6 +213,38 @@ describe('FinancialService', () => {
       expect(res.totalCommission).toBe(350);
       expect(res.totalPaid).toBe(0);
       expect(res.totalOwed).toBe(350);
+    });
+  });
+
+  describe('getPlatformCommissionSummary net of returns', () => {
+    const so = (id: string, adminMargin: number) => ({
+      id, adminMargin, traderId: 't1', deliveredAt: new Date(), cashReceivedAt: new Date('2026-05-10'),
+      trader: { id: 't1', user: { name: 'A' } }, order: { orderNumber: id },
+    });
+
+    it('nets a partial and a full return out of totals, byTrader and byPeriod', async () => {
+      prisma.subOrder.findMany.mockResolvedValue([so('s1', 100), so('s2', 200), so('s3', 50)]);
+      prisma.commissionRecord.findMany.mockResolvedValue([
+        { subOrderId: 's1', margin: 100, reversedAmount: 30, status: 'ACCRUED' },
+        { subOrderId: 's2', margin: 200, reversedAmount: 200, status: 'REVERSED' },
+        // s3 has no record: falls back to adminMargin
+      ]);
+      const res = await service.getPlatformCommissionSummary();
+      expect(res.totalCommission).toBe(120); // 70 + 0 + 50
+      expect(res.totalReturned).toBe(230);
+      expect(res.totalOwed).toBe(120);
+      expect(res.byTrader[0].totalOwed).toBe(120);
+      expect(res.byPeriod[0].commissionOwed).toBe(120);
+    });
+
+    it('a waived record owes nothing (no fallback to adminMargin)', async () => {
+      prisma.subOrder.findMany.mockResolvedValue([so('s1', 100)]);
+      prisma.commissionRecord.findMany.mockResolvedValue([
+        { subOrderId: 's1', margin: 100, reversedAmount: 0, status: 'WAIVED' },
+      ]);
+      const res = await service.getPlatformCommissionSummary();
+      expect(res.totalCommission).toBe(0);
+      expect(res.totalReturned).toBe(0);
     });
   });
 

@@ -19,7 +19,6 @@ describe('AdminService', () => {
       [{ commissionRate: 1.5 }],
       [{ commissionMaxCap: -1 }],
       [{ minimumMarginRate: 2 }],
-      [{ platformCommissionRate: -0.5 }],
     ])('rejects %j with BadRequestException before touching the DB', async (dto) => {
       await expect(service.updatePricingSettings(dto as any, 'admin-1')).rejects.toBeInstanceOf(
         BadRequestException,
@@ -53,7 +52,6 @@ describe('AdminService', () => {
         commissionRate: 0.03,
         commissionMaxCap: 1000,
         minimumMarginRate: 0.01,
-        platformCommissionRate: 0.025,
         currency: 'EGP',
       });
       // No commission_bands row → the default degressive bands are the active scheme.
@@ -98,12 +96,12 @@ describe('AdminService', () => {
       prisma.systemSetting.upsert.mockResolvedValue({});
       prisma.systemSetting.findMany.mockResolvedValue([]);
 
-      await service.updateSystemSettings([{ key, value: 'v' }], 'admin-1');
+      await service.updateSystemSettings([{ key, value: 'automatic' }], 'admin-1');
 
       expect(prisma.systemSetting.upsert).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { key },
-          create: expect.objectContaining({ key, value: 'v', category }),
+          create: expect.objectContaining({ key, value: 'automatic', category }),
         }),
       );
     });
