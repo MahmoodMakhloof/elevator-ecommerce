@@ -7,25 +7,7 @@
 import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { router, Stack } from 'expo-router';
-import {
-  EmptyState,
-  ErrorState,
-  Icon,
-  Loading,
-  Screen,
-  Text,
-  errorMessage,
-  notificationsApi,
-  relativeTime,
-  toast,
-  useApi,
-  useI18n,
-  useSession,
-  useTheme,
-  useUnreadNotifications,
-  type AppNotification,
-  type IconName,
-} from '@montra/core';
+import { EmptyState, errorMessage, ErrorState, Icon, ListSkeleton, notificationsApi, relativeTime, Screen, Text, toast, type AppNotification, type IconName, useApi, useI18n, useSession, useTheme, useUnreadNotifications } from '@montra/core';
 import { SignInPrompt } from '../src/components/SignInPrompt';
 import { notificationTarget } from '../src/features/market/notificationTarget';
 
@@ -114,7 +96,7 @@ export default function NotificationsScreen() {
     <Screen padded={false}>
       {header}
       {loading ? (
-        <Loading />
+        <ListSkeleton />
       ) : error && !data ? (
         <ErrorState error={error} onRetry={() => void reload()} />
       ) : (
@@ -125,7 +107,12 @@ export default function NotificationsScreen() {
           onRefresh={() => void refresh()}
           contentContainerStyle={(data ?? []).length === 0 ? styles.grow : undefined}
           ItemSeparatorComponent={() => <View style={[styles.sep, { backgroundColor: c.border }]} />}
-          ListEmptyComponent={<EmptyState icon="notifications-off-outline" title={t('market.notifications.emptyTitle')} message={t('market.notifications.emptyMessage')} />}
+          ListEmptyComponent={<EmptyState
+              icon="notifications-off-outline"
+              title={t('market.notifications.emptyTitle')}
+              message={t('market.notifications.emptyMessage')}
+              action={{ label: t('market.list.emptyAction'), onPress: () => router.push('/request/new'), icon: 'camera' }}
+            />}
           renderItem={({ item }: { item: AppNotification }) => (
             <Pressable
               onPress={() => open(item)}

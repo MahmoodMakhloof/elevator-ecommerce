@@ -9,26 +9,7 @@
 import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { router, Stack } from 'expo-router';
-import {
-  Button,
-  Divider,
-  EmptyState,
-  ErrorState,
-  Loading,
-  notificationsApi,
-  relativeTime,
-  Screen,
-  SegmentedTabs,
-  Text,
-  toast,
-  useApi,
-  useI18n,
-  usePolling,
-  useTheme,
-  joinList,
-  useUnreadNotifications,
-  type AppNotification,
-} from '@montra/core';
+import { Button, Divider, EmptyState, ErrorState, joinList, ListSkeleton, notificationsApi, relativeTime, Screen, SegmentedTabs, Text, toast, type AppNotification, useApi, useI18n, usePolling, useTheme, useUnreadNotifications } from '@montra/core';
 import { useBusinessMode } from '../../src/lib/mode';
 import { notificationTarget } from '../../src/features/shared/notificationTarget';
 
@@ -101,7 +82,7 @@ export default function AccountNotificationsScreen() {
         />
       ) : null}
       {loading ? (
-        <Loading />
+        <ListSkeleton />
       ) : error && !data ? (
         <ErrorState error={error} onRetry={reload} />
       ) : (
@@ -118,6 +99,7 @@ export default function AccountNotificationsScreen() {
               icon="notifications-off-outline"
               title={filter === 'unread' ? t('shared.notifications.emptyUnread') : t('shared.notifications.empty')}
               message={t('shared.notifications.emptyHint')}
+              action={{ label: t('common.states.emptyAction'), onPress: () => router.replace('/'), variant: 'outline' }}
             />
           }
         />

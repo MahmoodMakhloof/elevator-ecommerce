@@ -9,22 +9,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { Stack } from 'expo-router';
-import {
-  Button,
-  cabinApi,
-  Divider,
-  EmptyState,
-  ErrorState,
-  isCabinManufacturer,
-  Loading,
-  Screen,
-  SegmentedTabs,
-  toast,
-  useApi,
-  useI18n,
-  useSession,
-  useTheme,
-} from '@montra/core';
+import { Button, cabinApi, Divider, EmptyState, ErrorState, isCabinManufacturer, ListSkeleton, Screen, SegmentedTabs, toast, useApi, useI18n, useSession, useTheme } from '@montra/core';
 import { InvoiceRow } from '../../src/features/shared/InvoiceRow';
 import { StatementEntryRow } from '../../src/features/shared/StatementEntryRow';
 
@@ -84,7 +69,7 @@ function StatementList() {
     }
   }, [loadingMore, page, totalPages, t]);
 
-  if (first.loading) return <Loading />;
+  if (first.loading) return <ListSkeleton />;
   if (first.error && !first.data) return <ErrorState error={first.error} onRetry={first.reload} />;
 
   return (
@@ -113,7 +98,7 @@ function InvoiceList() {
   const theme = useTheme();
   const { data, error, loading, refreshing, refresh, reload } = useApi((signal) => cabinApi.listInvoices(undefined, signal), []);
 
-  if (loading) return <Loading />;
+  if (loading) return <ListSkeleton />;
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
 
   return (

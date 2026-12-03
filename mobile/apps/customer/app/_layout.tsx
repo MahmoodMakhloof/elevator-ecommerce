@@ -15,6 +15,7 @@ import {
   I18nProvider,
   configureUsage,
   installMobileMonitoring,
+  OfflineBanner,
   ToastHost,
   useNotificationRouting,
   usePushRegistration,
@@ -79,6 +80,7 @@ function AppShell() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="(auth)" options={{ headerShown: false, presentation: 'modal' }} />
       </Stack>
+      <OfflineBanner />
       <ToastHost />
     </>
   );

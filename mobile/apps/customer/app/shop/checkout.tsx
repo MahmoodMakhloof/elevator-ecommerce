@@ -25,26 +25,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router, Stack } from 'expo-router';
-import {
-  apiErrorMessage,
-  Button,
-  Card,
-  Chip,
-  Divider,
-  EmptyState,
-  Input,
-  isApiError,
-  Loading,
-  Screen,
-  SectionHeader,
-  storeApi,
-  Text,
-  toast,
-  useApi,
-  useI18n,
-  useSession,
-  useTheme,
-} from '@montra/core';
+import { apiErrorMessage, Button, Card, Chip, DetailSkeleton, Divider, EmptyState, Input, isApiError, Screen, SectionHeader, storeApi, Text, toast, useApi, useI18n, useSession, useTheme } from '@montra/core';
 import { SignInPrompt } from '../../src/components/SignInPrompt';
 import { cartNeedsQuote, cartProSavings, cartProType, cartSubtotal, linePro, useCart } from '../../src/features/store/cart/cartStore';
 import { ProDiscountBadge } from '../../src/features/store/components/ProDiscountBadge';
@@ -82,6 +63,8 @@ export default function ShopCheckoutScreen() {
   const [saveIt, setSaveIt] = useState(false);
   const [amount, setAmount] = useState<storeApi.BankTransferAmount>('FULL');
   const [submitting, setSubmitting] = useState(false);
+  // Persistent (a toast vanishes): why the last attempt failed, with the button as the retry.
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const estimateKey = `${address.sectionId}|${lines.map((l) => `${l.itemId}:${l.quantity}`).join(',')}`;
   const estimate = useApi(
     (signal) => storeApi.shippingEstimate(lines.map((l) => ({ itemId: l.itemId, quantity: l.quantity })), address.sectionId ?? '', signal),
@@ -125,7 +108,7 @@ export default function ShopCheckoutScreen() {
     return (
       <Screen padded={false}>
         <Stack.Screen options={{ title: t('store.screens.checkout') }} />
-        <Loading />
+        <DetailSkeleton />
       </Screen>
     );
   }
@@ -172,6 +155,7 @@ export default function ShopCheckoutScreen() {
       toast.error(t('store.checkout.errors.fixForm'));
       return;
     }
+    setSubmitError(null);
     setSubmitting(true);
     try {
       // Last live look: another buyer may have taken the last unit, or a
@@ -237,7 +221,9 @@ export default function ShopCheckoutScreen() {
         attempt.current = null;
         toast.error(t('store.checkout.errors.retry'));
       } else {
-        toast.error(apiErrorMessage(err, t('store.checkout.errors.failed')));
+        const reason = apiErrorMessage(err, t('store.checkout.errors.failed'));
+        toast.error(reason);
+        setSubmitError(t('store.checkout.errors.failedBanner', { reason }));
       }
     } finally {
       setSubmitting(false);
@@ -252,6 +238,11 @@ export default function ShopCheckoutScreen() {
           <StoreUnavailableBanner />
         ) : (
         <View style={styles.footer}>
+          {submitError ? (
+            <Text variant="caption" tone="danger" accessibilityRole="alert">
+              {submitError}
+            </Text>
+          ) : null}
           <View style={styles.row}>
             <Text variant="bodyStrong">{t('store.checkout.payNow')}</Text>
             <Text variant="heading">{money(holdNow - walletPart)}</Text>

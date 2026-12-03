@@ -55,6 +55,17 @@ export const common = {
     notFound: 'This item does not exist or was removed.',
     forbidden: 'You do not have access to this page.',
   },
+  states: {
+    offlineBanner: 'No internet connection. We will retry automatically when the network is back.',
+    offlineTitle: 'You are offline',
+    offlineBody: 'We could not reach the server. Check your internet and try again.',
+    emptyAction: 'Back to home',
+    noPermissionTitle: 'Not available for your account',
+    noPermissionBody: 'This page is not available for your current account type. Go back or contact support.',
+    guestTitle: 'Sign in to continue',
+    guestBody: 'This page needs an account. Just your phone number.',
+    fixFields: 'Check the fields marked in red and try again.',
+  },
   empty: {
     title: 'Nothing here yet',
     hint: 'Content will show up here when available.',

@@ -4,6 +4,7 @@
  * request must not overwrite a newer one on a flaky network).
  */
 
+import { ApiError } from '../api/http';
 import { useCallback, useEffect, useRef, useState, type DependencyList } from 'react';
 
 export interface UseApiOptions {
@@ -20,6 +21,10 @@ export interface UseApiResult<T> {
   fetching: boolean;
   /** Pull-to-refresh in progress (data stays visible). */
   refreshing: boolean;
+  /** The last failure was a lost connection or timeout (show the offline state). */
+  isOffline: boolean;
+  /** Alias of `reload`, named for ErrorState's onRetry. */
+  retry: () => Promise<void>;
   /** Re-runs and shows the full loading state if there is no data. */
   reload: () => Promise<void>;
   /** For RefreshControl: re-runs keeping the current data on screen. */
@@ -81,5 +86,6 @@ export function useApi<T>(
     );
   }, []);
 
-  return { data, error, loading: loading && data === undefined, fetching: loading || refreshing, refreshing, reload, refresh, setData };
+  const isOffline = error instanceof ApiError && (error.isNetworkError || error.isTimeout);
+  return { data, error, isOffline, retry: reload, loading: loading && data === undefined, fetching: loading || refreshing, refreshing, reload, refresh, setData };
 }

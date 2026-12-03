@@ -12,23 +12,7 @@
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import {
-  Button,
-  Divider,
-  ErrorState,
-  Loading,
-  Price,
-  Screen,
-  Text,
-  formatDate,
-  formatMoney,
-  toast,
-  traderApi,
-  useApi,
-  useI18n,
-  useTheme,
-  listSeparator,
-} from '@montra/core';
+import { Button, DetailSkeleton, Divider, ErrorState, formatDate, formatMoney, listSeparator, Price, Screen, Text, toast, traderApi, useApi, useI18n, useTheme } from '@montra/core';
 import { ShipSheet } from '../../../src/features/trader/orders/ShipSheet';
 import {
   canRepickSize,
@@ -62,7 +46,7 @@ export default function TraderOrderScreen() {
   useErrorToast(error, !!order);
 
   const title = <Stack.Screen options={{ title: t('trader.screens.order') }} />;
-  if (loading) return <Screen padded={false}>{title}<Loading /></Screen>;
+  if (loading) return <Screen padded={false}>{title}<DetailSkeleton /></Screen>;
   if (!order) {
     return (
       <Screen padded={false}>

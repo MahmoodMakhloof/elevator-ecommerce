@@ -219,6 +219,7 @@ export const store = {
       street: 'Enter the full address.',
       fixForm: 'Complete the address first.',
       failed: 'Could not create the order. Please try again.',
+      failedBanner: 'The order was not created. {reason}',
       retry: 'The order changed. Tap “Place order” again.',
     },
   },

@@ -7,27 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import {
-  Button,
-  Card,
-  ErrorState,
-  Input,
-  Loading,
-  Modal,
-  Screen,
-  SectionHeader,
-  Text,
-  errorMessage,
-  marketApi,
-  normalizeDigits,
-  toast,
-  useApi,
-  useI18n,
-  usePolling,
-  useSession,
-  useTheme,
-  type PartOffer,
-} from '@montra/core';
+import { Button, Card, DetailSkeleton, errorMessage, ErrorState, Input, marketApi, Modal, normalizeDigits, Screen, SectionHeader, Text, toast, type PartOffer, useApi, useI18n, usePolling, useSession, useTheme } from '@montra/core';
 import { SignInPrompt } from '../../src/components/SignInPrompt';
 import { ContactSheet } from '../../src/features/market/ContactSheet';
 import { OfferCard } from '../../src/features/market/OfferCard';
@@ -165,7 +145,7 @@ export default function RequestIdScreen() {
     return (
       <Screen padded={false}>
         {title}
-        <Loading />
+        <DetailSkeleton />
       </Screen>
     );
   }
@@ -206,6 +186,12 @@ export default function RequestIdScreen() {
             <Text variant="body" center tone="muted">
               {data.status === 'OPEN' ? t('market.detail.noOffersOpen') : t('market.detail.noOffersClosed')}
             </Text>
+            <Button
+              label={data.status === 'OPEN' ? t('market.detail.noOffersAction') : t('market.detail.noOffersNewRequest')}
+              variant="outline"
+              fullWidth
+              onPress={() => router.push(data.status === 'OPEN' ? '/shop/search' : '/request/new')}
+            />
           </Card>
         ) : null}
         {(data.lineCount ?? 1) > 1 && activeCount > 1 ? (

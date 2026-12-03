@@ -10,26 +10,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, View } from 'react-native';
 import { Tabs, router, useFocusEffect } from 'expo-router';
-import {
-  Button,
-  EmptyState,
-  ErrorState,
-  Icon,
-  Loading,
-  Screen,
-  SegmentedTabs,
-  Stars,
-  Text,
-  marketApi,
-  usePolling,
-  useI18n,
-  useTheme,
-  type InboxItem,
-  type InboxTab,
-  type TraderMarketStats,
-  listSeparator,
-  usePagedList,
-} from '@montra/core';
+import { Button, EmptyState, ErrorState, Icon, listSeparator, ListSkeleton, Loading, marketApi, Screen, SegmentedTabs, Stars, Text, type InboxItem, type InboxTab, type TraderMarketStats, useI18n, usePagedList, usePolling, useTheme } from '@montra/core';
 import { InboxRow } from '../../src/features/trader/market/InboxRow';
 import { UsageMeter } from '../../src/features/trader/market/UsageMeter';
 
@@ -171,7 +152,7 @@ export default function TraderMarketScreen() {
   );
 
   let body;
-  if (list.loading) body = <Loading />;
+  if (list.loading) body = <ListSkeleton />;
   else if (list.error) body = <ErrorState error={list.error} onRetry={() => void list.reload()} />;
   else
     body = (
@@ -198,9 +179,18 @@ export default function TraderMarketScreen() {
               action={{ label: t('trader.market.settings'), onPress: () => router.push('/trader/market-settings'), variant: 'outline', icon: 'options-outline' }}
             />
           ) : tab === 'offered' ? (
-            <EmptyState icon="pricetags-outline" title={t('trader.market.emptyOffered')} message={t('trader.market.emptyOfferedHint')} />
+            <EmptyState
+              icon="pricetags-outline"
+              title={t('trader.market.emptyOffered')}
+              message={t('trader.market.emptyOfferedHint')}
+              action={{ label: t('trader.market.emptyOfferedAction'), onPress: () => setTab('new'), variant: 'outline', icon: 'flash-outline' }}
+            />
           ) : (
-            <EmptyState icon="time-outline" title={t(tab === 'closed' ? 'trader.market.emptyClosed' : 'trader.market.emptyHistory')} />
+            <EmptyState
+              icon="time-outline"
+              title={t(tab === 'closed' ? 'trader.market.emptyClosed' : 'trader.market.emptyHistory')}
+              action={{ label: t('trader.market.emptyOfferedAction'), onPress: () => setTab('new'), variant: 'outline', icon: 'flash-outline' }}
+            />
           )
         }
       />

@@ -11,22 +11,7 @@
 
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import {
-  Button,
-  Card,
-  cabinApi,
-  Divider,
-  ErrorState,
-  formatDate,
-  isCabinManufacturer,
-  Loading,
-  Screen,
-  SectionHeader,
-  Text,
-  useApi,
-  useI18n,
-  useSession,
-} from '@montra/core';
+import { Button, cabinApi, Card, DetailSkeleton, Divider, ErrorState, formatDate, isCabinManufacturer, Screen, SectionHeader, Text, useApi, useI18n, useSession } from '@montra/core';
 import { InvoiceRow } from './InvoiceRow';
 import { usePlatformMoney } from './money';
 import { PaymentDetailsCard } from './PaymentDetailsCard';
@@ -42,7 +27,7 @@ export default function FinanceScreen() {
   const isFactory = useSession((s) => isCabinManufacturer(s.user));
   const { data: position, error, loading, refreshing, refresh, reload } = useApi((signal) => cabinApi.getPosition(signal), []);
 
-  if (loading) return <Loading />;
+  if (loading) return <DetailSkeleton />;
   if (error && !position) {
     return (
       <Screen>

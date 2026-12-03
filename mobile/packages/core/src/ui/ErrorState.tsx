@@ -18,16 +18,17 @@ export function ErrorState({ error, message, onRetry }: ErrorStateProps) {
   const theme = useTheme();
   const { t } = useI18n();
   const offline = error instanceof ApiError && (error.isNetworkError || error.isTimeout);
+  const denied = error instanceof ApiError && error.status === 403;
   return (
     <View style={styles.wrap} accessibilityLiveRegion="polite">
-      <Icon name={offline ? 'cloud-offline-outline' : 'alert-circle-outline'} size={44} color={theme.colors.danger} />
+      <Icon name={offline ? 'cloud-offline-outline' : denied ? 'lock-closed-outline' : 'alert-circle-outline'} size={44} color={theme.colors.danger} />
       <Text variant="heading" center accessibilityRole="header">
-        {t('common.errors.title')}
+        {offline ? t('common.states.offlineTitle') : denied ? t('common.states.noPermissionTitle') : t('common.errors.title')}
       </Text>
       <Text variant="caption" center>
-        {message ?? errorMessage(error, t)}
+        {message ?? (offline ? t('common.states.offlineBody') : errorMessage(error, t))}
       </Text>
-      {onRetry ? <Button label={t('common.retry')} onPress={onRetry} variant="outline" icon="refresh" style={styles.action} /> : null}
+      {onRetry && !denied ? <Button label={t('common.retry')} onPress={onRetry} variant="outline" icon="refresh" style={styles.action} /> : null}
     </View>
   );
 }
