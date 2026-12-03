@@ -269,7 +269,6 @@ const settings: Record<string, { label: string; description: string }> = {
   commission_max_cap_egp: { label: "الحد الأقصى للعمولة (ج.م)", description: "حد العمولة لكل وحدة. يُستخدم عندما تكون شرائح العمولة فارغة أو غير صالحة." },
   commission_bands: { label: "شرائح العمولة التنازلية", description: "شرائح هامشية تُطبق على سعر المورد. أدخل مصفوفة JSON مرتبة حسب الحد الأعلى، مع حد null للشريحة الأخيرة." },
   minimum_margin_rate: { label: "الحد الأدنى لهامش الربح", description: "نسبة الهامش لضمان زيادة سعر البيع على سعر المورد (0.01 تعني 1%)." },
-  platform_commission_rate: { label: "عمولة المنصة على عروض المشاريع", description: "نسبة تضاف إلى أسعار الموردين في عروض المشاريع (0.025 تعني 2.5%). تظهر للعميل وتُخفى عن التاجر." },
   assignment_availability_weight: { label: "وزن التوفر عند الإسناد (%)", description: "وزن توفر التاجر من 0 إلى 100؛ كلما زاد أصبح التوفر أهم." },
   assignment_distance_weight: { label: "وزن المسافة عند الإسناد (%)", description: "وزن قرب التاجر من 0 إلى 100؛ كلما زاد أصبح القرب أهم." },
   assignment_price_weight: { label: "وزن السعر عند الإسناد (%)", description: "وزن سعر التاجر من 0 إلى 100؛ كلما زاد أصبح السعر الأقل أهم." },

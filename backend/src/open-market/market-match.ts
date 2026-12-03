@@ -4,7 +4,7 @@
  * «أقبل قطع مستعملة» and price intelligence. Pure, Arabic-aware, no I/O
  * (spec: market-match.spec.ts).
  */
-import { isQuietHours } from './open-market.util';
+import { isQuietHours, type QuietWindow } from '../common/quiet-hours';
 
 const DIACRITICS = /[ً-ٰٟـ]/g;
 const STOP = new Set([
@@ -90,13 +90,13 @@ export function bestMatches<T>(phrases: string[], candidates: T[], textOf: (c: T
 const STEP_MS = 5 * 60_000;
 const MAX_SPAN_MS = 14 * 86_400_000;
 
-/** Milliseconds between `from` and `to` that fall outside quiet hours (22:00–08:00) in `timezone` (5-min resolution). */
-export function awakeMsBetween(from: Date, to: Date, timezone: string | null | undefined): number {
+/** Milliseconds between `from` and `to` that fall outside the quiet-hours `window` in `timezone` (5-min resolution). */
+export function awakeMsBetween(from: Date, to: Date, timezone: string | null | undefined, window: QuietWindow): number {
   const start = from.getTime();
   const end = Math.min(to.getTime(), start + MAX_SPAN_MS);
   let awake = 0;
   for (let t = start; t < end; t += STEP_MS) {
-    if (!isQuietHours(timezone, new Date(t))) awake += Math.min(STEP_MS, end - t);
+    if (!isQuietHours(timezone, new Date(t), window)) awake += Math.min(STEP_MS, end - t);
   }
   return awake;
 }
@@ -111,11 +111,12 @@ export function rescueDue(
   timezone: string | null | undefined,
   rescueHours: number,
   now: Date,
+  window: QuietWindow,
 ): boolean {
   if (r.status !== 'OPEN' || r.offersCount > 0 || r.hiddenAt || r.staleAlertedAt || r.expiresAt <= now) return false;
   // Cheap pre-check: not even the wall-clock time has passed.
   if (now.getTime() - r.createdAt.getTime() < rescueHours * 3_600_000) return false;
-  return awakeMsBetween(r.createdAt, now, timezone) >= rescueHours * 3_600_000;
+  return awakeMsBetween(r.createdAt, now, timezone, window) >= rescueHours * 3_600_000;
 }
 
 // ── price intelligence ──────────────────────────────────────────────────────

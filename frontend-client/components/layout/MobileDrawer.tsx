@@ -10,6 +10,7 @@ import {
   Calculator,
   ChevronRight,
   ClipboardList,
+  Compass,
   FileText,
   Gift,
   Heart,
@@ -125,6 +126,7 @@ export function MobileDrawer({
   }, [open, onClose, returnFocusRef]);
 
   const services: NavLink[] = [
+    { href: "/need", label: t.needs.nav, icon: Compass },
     { href: "/market", label: L("اطلب قطعة واستلم عروض", "Request a part, get offers"), icon: Zap },
     { href: "/items", label: L("قطع غيار", "Spare parts"), icon: Package },
     { href: "/used", label: L("سوق المستعمل", "Used market"), icon: Package },

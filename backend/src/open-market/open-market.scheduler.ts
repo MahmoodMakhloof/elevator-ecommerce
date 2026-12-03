@@ -21,8 +21,8 @@ import {
   TRADER_REMINDER_MS,
   WHATSAPP_FALLBACK_MS,
   chatIdFor,
-  isQuietHours,
 } from './open-market.util';
+import { getQuietWindow, isQuietHours } from '../common/quiet-hours';
 
 const PLACE = {
   city: true,
@@ -70,8 +70,8 @@ export class OpenMarketScheduler {
    * country fill every batch and starve the others until morning.
    */
   private async quietCountries(now: Date): Promise<string[]> {
-    const all = await this.geo.countries(true);
-    return all.filter((c) => isQuietHours(c.timezone, now)).map((c) => c.code);
+    const [all, window] = await Promise.all([this.geo.countries(true), getQuietWindow(this.prisma)]);
+    return all.filter((c) => isQuietHours(c.timezone, now, window)).map((c) => c.code);
   }
 
   @Interval('open-market', TICK_MS)
@@ -208,10 +208,11 @@ export class OpenMarketScheduler {
         },
       },
     });
+    const quietWindow = await getQuietWindow(this.prisma);
     for (const d of due) {
       const tr = d.trader;
       // Night where the trader is: leave it for the morning (not stamped, retried next tick).
-      if (isQuietHours(tr.countryRef?.timezone, now)) continue;
+      if (isQuietHours(tr.countryRef?.timezone, now, quietWindow)) continue;
       const locale = tr.user?.locale ?? 'ar';
       await this.template(
         chatIdFor(tr.whatsappPhone, tr.user?.loginPhone, tr.phone, tr.user?.phone),
@@ -281,10 +282,11 @@ export class OpenMarketScheduler {
       },
     });
     let sent = 0;
+    const quietWindow = await getQuietWindow(this.prisma);
     for (const r of candidates) {
       if (sent >= BATCH) break;
       if (r.offersCount <= r.offersNotified) continue;
-      if (isQuietHours(r.country.timezone, now)) continue;
+      if (isQuietHours(r.country.timezone, now, quietWindow)) continue;
       sent++;
       await this.template(
         chatIdFor(r.user.loginPhone, r.user.phone),
@@ -325,10 +327,11 @@ export class OpenMarketScheduler {
         },
       },
     });
+    const quietWindow = await getQuietWindow(this.prisma);
     for (const r of due) {
       const alreadyRated = r.offer.reviews.some((v) => v.userId === r.userId);
       // A "rate the trader" message is never urgent: wait for daytime.
-      if (!alreadyRated && isQuietHours(r.offer.request.country.timezone, now)) continue;
+      if (!alreadyRated && isQuietHours(r.offer.request.country.timezone, now, quietWindow)) continue;
       if (!alreadyRated) {
         const name = r.offer.trader.companyName;
         const pushed = await this.push.sendToUsers([r.userId], (locale) => ({
@@ -384,8 +387,9 @@ export class OpenMarketScheduler {
         _count: { select: { dispatches: true } },
       },
     });
+    const quietWindow = await getQuietWindow(this.prisma);
     for (const r of candidates) {
-      if (!rescueDue(r, r.country.timezone, settings.rescueHours, now)) continue;
+      if (!rescueDue(r, r.country.timezone, settings.rescueHours, now, quietWindow)) continue;
       await this.notifications
         .create({
           type: 'SYSTEM_ALERT',

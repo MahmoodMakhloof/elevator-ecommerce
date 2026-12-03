@@ -89,10 +89,12 @@ main() {
 
   # --- 1. what is deployed now? -------------------------------------------
   local current_id="none"
+  local prev_images=()
   if [ -f "$RELEASE_DIR/current.env" ]; then
     manifest_validate "$RELEASE_DIR/current.env" "$ENVIRONMENT"
     current_id="$M_RELEASE_ID"
     RESTORE_SHA="$M_RELEASE_SHA"
+    prev_images=("$M_BACKEND_IMAGE" "$M_CLIENT_IMAGE" "$M_TRADER_IMAGE" "$M_ADMIN_IMAGE")
   fi
 
   if [ "$current_id" != "$expect" ]; then
@@ -102,6 +104,7 @@ main() {
   log "==> deploying $ENVIRONMENT release ${sha:0:12} (branch $branch); replacing release '$current_id'"
 
   # --- 2. pull every image by digest (old containers keep serving) --------
+  log "disk before pull: $(df -h / 2>/dev/null | awk 'NR==2{print $4" free ("$5" used)"}')"
   for svc in "${SERVICES[@]}"; do
     pull_with_retry "${img[$svc]}"
   done
@@ -184,6 +187,9 @@ EOF
   check_frontends || die "a frontend is not answering. Restore the previous release with: ./scripts/rollback.sh $ENVIRONMENT"
 
   log "==> release $M_RELEASE_ID is live"
+
+  # --- 8. free disk: drop superseded images, keep this release + rollback --
+  prune_superseded_images "${img[@]}" "${prev_images[@]}"
 }
 
 pull_with_retry() {

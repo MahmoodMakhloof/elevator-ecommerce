@@ -100,6 +100,7 @@ export function Header() {
   ];
 
   const navLinks = [
+    { href: "/need", label: t.needs.nav },
     { href: "/market", label: ar ? "اطلب قطعة" : "Request a part" },
     { href: "/items", label: t.nav.items },
     { href: "/used", label: ar ? "سوق المستعمل" : "Used market" },

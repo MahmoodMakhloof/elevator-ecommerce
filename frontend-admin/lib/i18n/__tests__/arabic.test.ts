@@ -54,7 +54,7 @@ test("seeded and managed system settings have Arabic titles and descriptions", (
     ...Array.from(source.matchAll(/key: "([^"]+)"/g), (match) => match[1]),
     ...Array.from(service.matchAll(/upsertSetting\(\s*"([^"]+)"/g), (match) => match[1]),
   ];
-  assert.ok(keys.length > 25);
+  assert.ok(keys.length > 20); // sanity: the parse found the settings lists
   for (const key of keys) {
     const setting = arabicSetting(key);
     assert.match(setting.label, /[\u0600-\u06ff]/, key);

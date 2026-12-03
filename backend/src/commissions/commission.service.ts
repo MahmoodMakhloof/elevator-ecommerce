@@ -8,6 +8,7 @@ import {
   cabinManufacturerQuoteRatePercent,
 } from '../pricing-engine/commission-policy';
 import { computePlatformDues } from './platform-dues';
+import { summarizeCommissionRecords } from './commission-net.util';
 import { lockTraderLedger } from './ledger-lock.util';
 import { appendTraderLedgerEntries, ledgerKeys, LedgerEntryInput } from './trader-dues-ledger';
 import { recheckCreditLimit } from './credit-limit.util';
@@ -800,13 +801,17 @@ export class CommissionService {
         where: whereClause,
         _sum: {
           margin: true,
+          reversedAmount: true,
         },
         _count: true,
       }),
     ]);
 
-    // Calculate summary by status
+    // Calculate summary by status. Buckets are net of refund returns
+    // (margin − reversedAmount); a fully REVERSED bucket keeps its gross
+    // margin in totalReversed (what was booked and then returned).
     const summary = {
+      totalReturned: 0,
       totalAccrued: 0,
       totalInvoiced: 0,
       totalPaid: 0,
@@ -821,7 +826,13 @@ export class CommissionService {
     };
 
     totals.forEach((item) => {
-      const amount = toNumber(item._sum.margin ?? 0);
+      const gross = toDecimal(item._sum.margin ?? 0);
+      const reversed = toDecimal(item._sum.reversedAmount ?? 0);
+      const amount =
+        item.status === CommissionStatus.REVERSED
+          ? toNumber(gross)
+          : toNumber(round2(Decimal.max(gross.minus(reversed), 0)));
+      summary.totalReturned = toNumber(round2(toDecimal(summary.totalReturned).plus(reversed)));
       const count = item._count;
 
       switch (item.status) {
@@ -1109,21 +1120,45 @@ export class CommissionService {
     const breakdown = await this.prisma.commissionRecord.groupBy({
       by: ['status'],
       where: { traderId },
-        _sum: {
-          margin: true,
-        },
+      _sum: {
+        margin: true,
+        reversedAmount: true,
+      },
       _count: true,
     });
 
     return {
       trader,
       balance: trader.commissionBalance,
-      breakdown: breakdown.map((item) => ({
-        status: item.status,
-        amount: toNumber(item._sum.margin ?? 0),
-        count: item._count,
-      })),
+      // amount is net of refund returns (margin − reversedAmount); a REVERSED
+      // bucket owes nothing. `returned` is the part taken off by returns.
+      breakdown: breakdown.map((item) => {
+        const gross = toDecimal(item._sum.margin ?? 0);
+        const returned = toDecimal(item._sum.reversedAmount ?? 0);
+        return {
+          status: item.status,
+          amount:
+            item.status === CommissionStatus.REVERSED
+              ? 0
+              : toNumber(round2(Decimal.max(gross.minus(returned), 0))),
+          returned: toNumber(round2(returned)),
+          count: item._count,
+        };
+      }),
     };
+  }
+
+  /**
+   * Platform-wide commission summary for a period, net of refund returns.
+   * (reports/summary) Same basis as the dues ledger: margin − reversedAmount.
+   */
+  async getPlatformSummary(filters?: { startDate?: Date; endDate?: Date }) {
+    const { records } = await this.getAllCommissionRecords({
+      startDate: filters?.startDate,
+      endDate: filters?.endDate,
+      limit: 10000, // Large limit for summary
+    });
+    return summarizeCommissionRecords(records as any[]);
   }
 
   // ─────────────────────────── Supplier payouts ───────────────────────────

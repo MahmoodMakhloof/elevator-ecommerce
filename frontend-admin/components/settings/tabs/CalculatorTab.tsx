@@ -1,7 +1,7 @@
 "use client";
 
+import { settingsSaveErrorMessage } from "@/lib/settings/stale-write";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { isAxiosError } from "axios";
 import { toast } from "react-hot-toast";
 import { ArrowDown, ArrowUp, Calculator, Loader2, Plus, Save, Trash2 } from "lucide-react";
 import { apiClient } from "@/lib/api/client";
@@ -296,16 +296,17 @@ export function CalculatorTab() {
     gearless: false,
   });
   const previewRef = useRef<HTMLDivElement>(null);
+  // Version of the rate card this form was loaded from (lost-update protection).
+  const versionRef = useRef<string | null>(null);
 
   const load = useCallback(() => {
     setLoading(true);
     setLoadError(null);
     return apiClient
-      .getSystemSettings()
-      .then((settings: Record<string, Array<{ key: string; value: string }>>) => {
-        const raw = Object.values(settings)
-          .flat()
-          .find((s) => s.key === CALCULATOR_RATES_KEY)?.value;
+      .getRegistryValues([CALCULATOR_RATES_KEY])
+      .then(({ values, versions }) => {
+        const raw = values[CALCULATOR_RATES_KEY];
+        versionRef.current = versions[CALCULATOR_RATES_KEY] ?? null;
         setForm(toForm(raw ? JSON.parse(raw) : null));
       })
       // A blank form here would let "save" wipe the real rate card, so a
@@ -348,11 +349,18 @@ export function CalculatorTab() {
   const save = async () => {
     setSaving(true);
     try {
-      await apiClient.updateSystemSettings([{ key: CALCULATOR_RATES_KEY, value: JSON.stringify(fromForm(form)) }]);
+      await apiClient.updateSystemSettings([
+        {
+          key: CALCULATOR_RATES_KEY,
+          value: JSON.stringify(fromForm(form)),
+          expectedUpdatedAt: versionRef.current,
+        },
+      ]);
+      versionRef.current =
+        (await apiClient.getRegistryValues([CALCULATOR_RATES_KEY])).versions[CALCULATOR_RATES_KEY] ?? null;
       toast.success("تم حفظ أسعار الحاسبة");
     } catch (error) {
-      const message = isAxiosError(error) ? error.response?.data?.message : undefined;
-      toast.error(Array.isArray(message) ? message.join("، ") : message || "تعذّر حفظ أسعار الحاسبة");
+      toast.error(settingsSaveErrorMessage(error, "تعذّر حفظ أسعار الحاسبة"));
     } finally {
       setSaving(false);
     }

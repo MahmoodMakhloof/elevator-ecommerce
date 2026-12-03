@@ -11,6 +11,7 @@ import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
 import { apiErrorText, arabicLabel } from "@/lib/i18n";
 import { accountStatus, roleVariant } from "@/lib/accounts";
+import { TrustSection } from "@/components/trust/TrustSection";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -236,6 +237,8 @@ export default function UserDetailsPage() {
             ) : null}
           </div>
         </Section>
+
+        <TrustSection userId={user.id} />
       </div>
 
       {confirmDialog}

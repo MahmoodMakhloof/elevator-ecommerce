@@ -247,5 +247,11 @@ export const used = {
     answered: 'Your answer: {answer}',
     confirmedBuyers: '{count} buyer(s) confirmed buying',
   },
+  storeLink: {
+    alternativesTitle: 'Used alternatives',
+    alternativesHint: 'This product is unavailable right now. These approved used listings may suit you.',
+    usedTag: 'Used',
+    newTitle: 'Available new in the store',
+  },
   errors: { load: 'Could not load' },
 };

@@ -133,7 +133,7 @@ enabled.** To launch a country, use `PATCH /admin/geo/countries/SA {"isEnabled":
   are `DECIMAL(15,3)`.
 - **Pre-selection:** `GET /geo/detect` reads the CDN country header (Cloudflare
   `CF-IPCountry`). The app uses the device region. Either way it is only a default.
-- **Quiet hours:** WhatsApp messages wait for 08:00–22:00 in the recipient's country.
+- **Quiet hours:** WhatsApp messages wait outside the quiet window (admin settings `notifications.quietStartHour`/`quietEndHour`, default 22:00–08:00) in the recipient's country.
 
 ## Languages
 

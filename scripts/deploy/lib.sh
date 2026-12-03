@@ -147,6 +147,30 @@ prune_history() {
     | while IFS= read -r f; do rm -f "$dir/$f"; done
 }
 
+# Free disk after a successful deploy. Each deploy pulls four images by
+# digest; the superseded ones are left untagged but NOT "dangling", so
+# `docker image prune` never removes them and the 72 GB disk filled up twice
+# (2026-08-19, 2026-12-02), which made the next pull fail. Removes untagged
+# app images except the refs given (the live release and its rollback
+# target). Docker itself refuses images a container uses (no -f), and tagged
+# images (rollback-prod, pre-redesign-*, ...) are never touched. Non-fatal.
+prune_superseded_images() { # prune_superseded_images <keep-ref>...
+  local keep=" " ref id repo tag
+  for ref in "$@"; do
+    [ -n "$ref" ] || continue
+    id="$(docker image inspect --format '{{.Id}}' "$ref" 2>/dev/null)" || continue
+    [ -n "$id" ] && keep="$keep$id "
+  done
+  docker images --no-trunc --format '{{.Repository}} {{.Tag}} {{.ID}}' 2>/dev/null |
+    while read -r repo tag id; do
+      case "$repo" in "$IMAGE_PREFIX"-*) ;; *) continue ;; esac
+      [ "$tag" = "<none>" ] || continue
+      case "$keep" in *" $id "*) continue ;; esac
+      if docker rmi "$id" >/dev/null 2>&1; then log "pruned superseded image ${id#sha256:}"; fi
+    done
+  return 0
+}
+
 compose() { docker compose -f "$COMPOSE_FILE" "$@"; }
 
 # Export BACKEND_IMAGE etc. from M_* so every `docker compose` call resolves

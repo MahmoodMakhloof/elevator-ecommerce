@@ -1,3 +1,4 @@
+import { defaultQuietWindow } from '../common/quiet-hours';
 import { awakeMsBetween, bestMatches, filterPoints, marketHint, matchScore, normalizeText, partKey, pricePointsOf, priceStats, rescueDue, searchPhrases, toCsv, tokens } from './market-match';
 
 describe('text', () => {
@@ -23,14 +24,14 @@ describe('rescue', () => {
     // Cairo (UTC+2): 20:00 → 08:00 next day local has 2 awake hours (20–22).
     const from = new Date('2026-12-01T18:00:00Z');
     const to = new Date('2026-12-02T06:00:00Z');
-    expect(awakeMsBetween(from, to, 'Africa/Cairo')).toBe(2 * 3_600_000);
+    expect(awakeMsBetween(from, to, 'Africa/Cairo', defaultQuietWindow())).toBe(2 * 3_600_000);
   });
   it('is due after N awake hours without offers', () => {
     const r = { status: 'OPEN', offersCount: 0, hiddenAt: null, expiresAt: new Date('2026-12-05T00:00:00Z'), createdAt: new Date('2026-12-01T06:00:00Z'), staleAlertedAt: null };
-    expect(rescueDue(r, 'Africa/Cairo', 6, new Date('2026-12-01T11:00:00Z'))).toBe(false);
-    expect(rescueDue(r, 'Africa/Cairo', 6, new Date('2026-12-01T12:00:00Z'))).toBe(true);
-    expect(rescueDue({ ...r, offersCount: 1 }, 'Africa/Cairo', 6, new Date('2026-12-01T20:00:00Z'))).toBe(false);
-    expect(rescueDue({ ...r, staleAlertedAt: new Date() }, 'Africa/Cairo', 6, new Date('2026-12-01T20:00:00Z'))).toBe(false);
+    expect(rescueDue(r, 'Africa/Cairo', 6, new Date('2026-12-01T11:00:00Z'), defaultQuietWindow())).toBe(false);
+    expect(rescueDue(r, 'Africa/Cairo', 6, new Date('2026-12-01T12:00:00Z'), defaultQuietWindow())).toBe(true);
+    expect(rescueDue({ ...r, offersCount: 1 }, 'Africa/Cairo', 6, new Date('2026-12-01T20:00:00Z'), defaultQuietWindow())).toBe(false);
+    expect(rescueDue({ ...r, staleAlertedAt: new Date() }, 'Africa/Cairo', 6, new Date('2026-12-01T20:00:00Z'), defaultQuietWindow())).toBe(false);
   });
 });
 

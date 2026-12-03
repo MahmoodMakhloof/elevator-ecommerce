@@ -53,9 +53,9 @@ const SAMPLE_DESIGN: CabinDesign = {
   materials: { WALL: "steel304", FLOOR: "granite", CEILING: "ledSteel", DOOR: "centerSteel" },
 };
 
-/** Illustrative rates for the demo only — real terms are agreed with the Montra team. */
+/** Demo rates: deposit is illustrative; commission is the real cabin rate (4%, docs/MONEY.md). */
 const DEMO_DEPOSIT_RATE = 0.3;
-const DEMO_COMMISSION_RATE = 0.1;
+const DEMO_COMMISSION_RATE = 0.04; // cabin commission (docs/MONEY.md)
 
 const CABIN_REF = "CAB-31064";
 const TRANSFER_REF = "INSTA-77420";
@@ -516,7 +516,7 @@ export function FactoryDemo() {
                 <div className="flex justify-between gap-3 text-muted-foreground">
                   <dt>
                     {L("عمولة المنصة", "Platform commission")}{" "}
-                    <span className="text-[11px]">({L("نسبة توضيحية", "illustrative rate")})</span>
+                    <span className="text-[11px]">({num(DEMO_COMMISSION_RATE * 100)}%)</span>
                   </dt>
                   <dd className="tabular-nums">−{money(settlement.commission)}</dd>
                 </div>
@@ -542,8 +542,8 @@ export function FactoryDemo() {
               </DemoStatus>
               <p className="text-xs text-muted-foreground">
                 {L(
-                  "العمولة الحقيقية يُتَّفق عليها مع فريق مونترا — الأرقام هنا للتوضيح فقط.",
-                  "The real commission is agreed with the Montra team — the numbers here are only illustrative."
+                  `عمولة الكبائن الحالية ${num(DEMO_COMMISSION_RATE * 100)}%، والأرقام هنا للتوضيح فقط.`,
+                  `The current cabin commission is ${num(DEMO_COMMISSION_RATE * 100)}%; the numbers here are only illustrative.`
                 )}
               </p>
             </>
