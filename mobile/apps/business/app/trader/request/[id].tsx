@@ -13,7 +13,7 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { Button, ErrorState, Loading, Screen, Text, formatMoney, isApiError, marketApi, toast, useApi, useI18n, useTheme } from '@montra/core';
 import { RequestDetails } from '../../../src/features/trader/market/RequestDetails';
 import { OfferForm } from '../../../src/features/trader/market/OfferForm';
-import { buildOffer, initialState, requestLinesOf, type OfferErrors, type OfferFormState } from '../../../src/features/trader/market/offerForm';
+import { buildOffer, initialState, requestLinesOf, type OfferErrors, type OfferFormState } from '../../../src/features/trader/market/offerFormState';
 import { UsageMeter } from '../../../src/features/trader/market/UsageMeter';
 import { confirmAction } from '../../../src/features/trader/shared/confirm';
 import { ReportButton } from '../../../src/features/reports/ReportButton';
