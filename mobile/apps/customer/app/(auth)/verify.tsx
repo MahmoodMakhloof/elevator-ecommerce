@@ -28,6 +28,7 @@ import { useVerificationForm, VerificationFields } from '../../src/features/acco
 import { finish, goStep, type FlowParams } from '../../src/features/onboarding/flow';
 import { OnboardingLayout } from '../../src/features/onboarding/OnboardingLayout';
 import { isProRole, parseRole, useAppRole } from '../../src/features/onboarding/role';
+import { useHardwareBack } from '../../src/features/onboarding/useHardwareBack';
 
 export default function OnboardingVerifyScreen() {
   const { t } = useI18n();
@@ -45,6 +46,12 @@ export default function OnboardingVerifyScreen() {
     else if (data?.latest?.status === 'PENDING') goStep('status', flow, role);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signedIn, user, data?.latest?.status]);
+
+  // Android back = «لاحقًا» (the name is saved by now; verification stays in Account → التوثيق).
+  useHardwareBack(() => {
+    finish(flow);
+    return true;
+  });
 
   const later = (
     <Pressable onPress={() => finish(flow)} accessibilityRole="button" style={styles.later}>

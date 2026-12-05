@@ -6,6 +6,8 @@
  *   new account → A-Profile (step 3) → A-Verify for technicians/companies (step 4);
  *   existing account → finishSignIn (back to the screen that asked, drafts kept).
  * Params: `returnTo`, `from` (requireAuth), `role` (A-Welcome's answer).
+ * Android back: the code step goes back to the number; on the number step it closes as the header does.
+ * A-Phone carries one reassurance line (premium ق١٠), next to the button.
  * Phone sign-in is the customer app's only method (the business app keeps email + password).
  */
 
@@ -19,7 +21,6 @@ import {
   OTP_CODE_LENGTH,
   OtpInput,
   Text,
-  elevation,
   formatPhone,
   toast,
   useFontFamily,
@@ -32,6 +33,7 @@ import { finish, goStep, type FlowParams } from '../../src/features/onboarding/f
 import { OnboardingHeading, OnboardingLayout } from '../../src/features/onboarding/OnboardingLayout';
 import { onboardingTotal, parseRole, useAppRole } from '../../src/features/onboarding/role';
 import { openWebPage } from '../../src/features/account/links';
+import { useHardwareBack } from '../../src/features/onboarding/useHardwareBack';
 
 export default function SignInScreen() {
   const theme = useTheme();
@@ -77,6 +79,13 @@ export default function SignInScreen() {
     if (params.role) goStep('welcome', flow, role);
     else finish(flow);
   };
+
+  // Android back on the code step returns to the number (same as «تعديل»), not out of the modal.
+  useHardwareBack(() => {
+    if (otp.step !== 'code') return false;
+    back();
+    return true;
+  });
 
   const switchLanguage = () => {
     const other = locales.find((l) => l.code !== locale);
@@ -191,6 +200,12 @@ export default function SignInScreen() {
       step={{ n: 1, total }}
       footer={
         <>
+          <View style={styles.privacy}>
+            <Icon name="logo-whatsapp" size={18} color={c.whatsapp} />
+            <Text variant="small" tone="muted" style={styles.flex}>
+              {t('onboarding.phone.privacy')}
+            </Text>
+          </View>
           <Button
             label={t('common.auth.sendCode')}
             size="lg"
@@ -257,12 +272,6 @@ export default function SignInScreen() {
           {otp.error ?? t('onboarding.phone.countryHint')}
         </Text>
       </View>
-      <View style={[styles.privacy, { backgroundColor: c.card, borderRadius: theme.radius.lg }, elevation(1)]}>
-        <Icon name="logo-whatsapp" size={22} color={c.whatsapp} />
-        <Text variant="small" tone="muted" style={styles.flex}>
-          {t('onboarding.phone.privacy')}
-        </Text>
-      </View>
     </OnboardingLayout>
   );
 }
@@ -271,14 +280,14 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   ltr: { writingDirection: 'ltr' },
   bold: { fontWeight: '600' },
-  lang: { height: 40, paddingHorizontal: 12, borderWidth: 1.5, justifyContent: 'center' },
+  lang: { minHeight: 44, paddingHorizontal: 12, borderWidth: 1.5, justifyContent: 'center' },
   langText: { fontSize: 13, fontWeight: '500' },
   field: { gap: 8 },
   label: { fontSize: 13 },
   // The number always reads left-to-right: dial code first, then the digits.
   phoneBox: { height: 56, flexDirection: 'row', direction: 'ltr', alignItems: 'stretch', overflow: 'hidden' },
   phoneInput: { flex: 1, paddingHorizontal: 16, fontSize: 18, letterSpacing: 0.5, writingDirection: 'ltr', textAlign: 'left' },
-  privacy: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 16 },
+  privacy: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   resendRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 },
   linkBtn: { minHeight: 44, justifyContent: 'center' },
   note: { padding: 12 },

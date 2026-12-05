@@ -19,7 +19,7 @@ export const onboarding = {
   },
   phone: {
     title: 'Your mobile number',
-    body: 'We will send your sign-in code on WhatsApp. No password.',
+    body: 'We will send your sign-in code on WhatsApp.',
     label: 'Mobile number',
     countryHint: 'The country decides which traders see your requests.',
     privacy: 'No trader sees your number unless you choose to contact them.',
@@ -39,6 +39,8 @@ export const onboarding = {
     title: 'Tell us about you',
     body: 'Traders see your name only when you contact them.',
     nameLabel: 'Name',
+    backTitle: 'Add your name first',
+    backBody: 'Your account is ready. Traders need your name when you contact them, so type it and tap “Continue”.',
     continue: 'Continue',
   },
   verify: {

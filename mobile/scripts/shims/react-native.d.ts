@@ -60,6 +60,10 @@ declare module 'react-native' {
   };
   export const Share: { share: (content: Open, options?: Open) => Promise<Open> };
   export const Keyboard: { dismiss: () => void };
+  export const BackHandler: {
+    addEventListener: (type: 'hardwareBackPress', handler: () => boolean | null | undefined) => { remove: () => void };
+    exitApp: () => void;
+  };
   export const I18nManager: {
     isRTL: boolean;
     allowRTL: (allow: boolean) => void;
