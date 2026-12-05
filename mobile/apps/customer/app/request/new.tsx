@@ -16,7 +16,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import {
   Button,
   Chip,
@@ -78,6 +78,16 @@ export default function RequestNewScreen() {
   /** "Send" was pressed but we are waiting for sign-in or photo uploads. */
   const [sendWhenReady, setSendWhenReady] = useState(false);
   const modeHandled = useRef(false);
+  // The sign-in modal stacks over this screen and stays up through A-Profile/A-Verify after
+  // the session flips to signedIn; sending (router.replace) then would swap the modal away.
+  // So the pending send only runs while this screen is focused, i.e. after the modal closed.
+  const [focused, setFocused] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => setFocused(false);
+    }, []),
+  );
   const [moreOpen, setMoreOpen] = useState(false);
   const [qtyOpen, setQtyOpen] = useState(false);
   const user = useSession((s) => s.user);
@@ -156,14 +166,14 @@ export default function RequestNewScreen() {
 
   // Continue a pending "send" once signed in and every photo is uploaded.
   useEffect(() => {
-    if (!sendWhenReady || !signedIn || submitting || uploads.pending > 0) return;
+    if (!sendWhenReady || !signedIn || !focused || submitting || uploads.pending > 0) return;
     if (uploads.failed > 0) {
       setSendWhenReady(false);
       toast.error(t('market.new.uploadsFailed'));
       return;
     }
     void doSubmit();
-  }, [sendWhenReady, signedIn, submitting, uploads.pending, uploads.failed, doSubmit, t]);
+  }, [sendWhenReady, signedIn, focused, submitting, uploads.pending, uploads.failed, doSubmit, t]);
 
   const onSend = () => {
     if (effectiveTitle(draft, t('market.new.autoTitle')).length < 2) {
