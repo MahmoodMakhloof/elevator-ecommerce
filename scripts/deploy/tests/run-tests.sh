@@ -187,7 +187,7 @@ start "compose_project: COMPOSE_PROJECT_NAME, then the file's name:, then the di
 (
   d="$T/My.Stack Dir"
   mkdir -p "$d" && cd "$d" || exit 1
-  # shellcheck source=../lib.sh
+  # shellcheck source=SCRIPTDIR/../lib.sh
   . "$REPO/scripts/deploy/lib.sh"
   COMPOSE_FILE=docker-compose.staging.yml
   printf 'services: {}\n' >"$COMPOSE_FILE"
