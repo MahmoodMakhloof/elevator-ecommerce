@@ -41,7 +41,7 @@ export const business: typeof Ar = {
       },
     },
     title: "Inbox",
-    description: "Everything that reaches your business in one place: part orders, open-market requests, cabin orders and supply tenders.",
+    description: "Everything that reaches your business in one place: store orders, quote requests, cabin orders and supply tenders.",
     loadError: "Could not load the inbox.",
     emptyTitle: "Nothing here yet",
     emptyDescription: "New requests will appear here as soon as they reach your business.",
@@ -57,7 +57,7 @@ export const business: typeof Ar = {
     },
     kinds: {
       PART_ORDER: "Part order",
-      PART_REQUEST: "Open-market request",
+      PART_REQUEST: "Quote request",
       CABIN_ORDER: "Cabin order",
       TENDER: "Supply tender",
     },

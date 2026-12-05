@@ -112,7 +112,7 @@ export const trader = {
     statsContacted: 'تواصلوا معك',
     statsRating: 'تقييمك',
     ratingCount: '({count})',
-    title: 'طلبات القطع',
+    title: 'طلبات عرض سعر',
     subtitle: 'عملاء يطلبون قطعاً الآن. أرسل سعرك، والعميل يتواصل معك مباشرة.',
     settings: 'إعدادات الطلبات',
     tabNew: 'جديدة',

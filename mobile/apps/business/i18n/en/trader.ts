@@ -107,7 +107,7 @@ export const trader = {
     statsContacted: 'Contacted you',
     statsRating: 'Your rating',
     ratingCount: '({count})',
-    title: 'Part requests',
+    title: 'Quote requests',
     subtitle: 'Customers need parts now. Send your price and the customer contacts you directly.',
     settings: 'Request settings',
     tabNew: 'New',
