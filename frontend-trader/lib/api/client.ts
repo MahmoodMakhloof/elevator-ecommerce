@@ -329,6 +329,8 @@ class ApiClient {
     phone?: string;
     logo?: string;
     pickupSectionId?: string;
+    /** docs/API_V2.md §4; null clears. */
+    openingHours?: import("@/lib/opening-hours").OpeningHours | null;
   }) {
     const response = await this.client.patch("/traders/me", data);
     return response.data;

@@ -22,6 +22,7 @@ import {
 
 import { useLoad, type LoadState } from "@/components/dashboard/use-load";
 import { ErrorState, LoadingState, PageHeader, Section, SegmentedControl } from "@/components/portal";
+import { OpeningHoursCard } from "@/components/settings/OpeningHoursCard";
 import { WhatsAppNotificationsCard } from "@/components/settings/WhatsAppNotificationsCard";
 import { MobilePhoneCard } from "@/components/settings/MobilePhoneCard";
 import { DeleteAccountCard } from "@/components/settings/DeleteAccountCard";
@@ -894,6 +895,7 @@ export default function SettingsPage() {
   const user = useAuthStore((s) => s.user);
   // Both portal audiences (suppliers and cabin factories) get notifications.
   const showNotifications = canUsePortal(user?.role);
+  const isTraderRole = user?.role === "TRADER";
 
   return (
     <div className="flex flex-col">
@@ -927,6 +929,8 @@ export default function SettingsPage() {
 
         <TabsContent value="company">
           <ProfileGate profile={profile}>{(data) => <CompanyForm profile={data} />}</ProfileGate>
+          {/* Opening hours are a parts-trader profile field (customers see them after «تواصل»). */}
+          {isTraderRole ? <div className="mt-6"><OpeningHoursCard /></div> : null}
         </TabsContent>
         <TabsContent value="account">
           <ProfileGate profile={profile}>{(data) => <AccountForm profile={data} />}</ProfileGate>
