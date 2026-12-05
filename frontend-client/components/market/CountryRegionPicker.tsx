@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { MapPin } from "lucide-react";
 import { apiClient } from "@/lib/api/client";
 import type { Country, Region } from "@/lib/market/types";
-import { flag, useMarket } from "./shared";
+import { useMarket } from "./shared";
+import { useV2 } from "@/lib/i18n/v2";
 
 const LAST_COUNTRY_KEY = "montra.market.country";
 
@@ -24,12 +25,16 @@ export function CountryRegionPicker({
   value,
   onChange,
   defaultCountry,
+  onPlaceName,
 }: {
   value: PlaceValue;
   onChange: (v: PlaceValue) => void;
   defaultCountry?: string | null;
+  /** The name traders are addressed by: the region if chosen, else the country (T-Request «أرسل لتجار القاهرة»). */
+  onPlaceName?: (name: string) => void;
 }) {
-  const { L, name } = useMarket();
+  const { name } = useMarket();
+  const c2 = useV2();
   const [countries, setCountries] = useState<Country[]>([]);
   const [regions, setRegions] = useState<Region[]>([]);
   const [detected, setDetected] = useState<string | null>(null);
@@ -77,34 +82,40 @@ export function CountryRegionPicker({
   }, [value.countryCode]);
 
   const selected = countries.find((c) => c.code === value.countryCode);
+  const regionName = name(regions.find((r) => r.id === value.regionId));
+  const placeName = regionName || name(selected);
+  useEffect(() => {
+    onPlaceName?.(placeName);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [placeName]);
   const elsewhere = detected && selected && detected !== selected.code;
 
   return (
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="space-y-1.5 text-sm">
-          <span className="font-medium">{L("الدولة", "Country")}</span>
+        <label className="flex flex-col gap-2 text-[13px] font-semibold">
+          <span>{c2.form.country}</span>
           <select
-            className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
+            className="focus-ring h-12 w-full rounded-md border-[1.5px] border-input bg-card px-3 text-[15px]"
             value={value.countryCode}
             onChange={(e) => onChange({ countryCode: e.target.value, regionId: "", city: "" })}
           >
             {countries.map((c) => (
               <option key={c.code} value={c.code}>
-                {flag(c.code)} {name(c)}
+                {name(c)}
               </option>
             ))}
           </select>
         </label>
         {regions.length > 0 && (
-          <label className="space-y-1.5 text-sm">
-            <span className="font-medium">{L("المحافظة / المنطقة", "Region")}</span>
+          <label className="flex flex-col gap-2 text-[13px] font-semibold">
+            <span>{c2.form.region}</span>
             <select
-              className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
+              className="focus-ring h-12 w-full rounded-md border-[1.5px] border-input bg-card px-3 text-[15px]"
               value={value.regionId}
               onChange={(e) => onChange({ ...value, regionId: e.target.value })}
             >
-              <option value="">{L("اختر", "Select")}</option>
+              <option value="">{c2.form.select}</option>
               {regions.map((r) => (
                 <option key={r.id} value={r.id}>
                   {name(r)}
@@ -113,10 +124,10 @@ export function CountryRegionPicker({
             </select>
           </label>
         )}
-        <label className="space-y-1.5 text-sm">
-          <span className="font-medium">{L("المدينة (اختياري)", "City (optional)")}</span>
+        <label className="flex flex-col gap-2 text-[13px] font-semibold">
+          <span>{c2.form.city}</span>
           <input
-            className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
+            className="focus-ring h-12 w-full rounded-md border-[1.5px] border-input bg-card px-3 text-[15px]"
             value={value.city}
             maxLength={100}
             onChange={(e) => onChange({ ...value, city: e.target.value })}
@@ -124,12 +135,9 @@ export function CountryRegionPicker({
         </label>
       </div>
       {elsewhere && (
-        <p className="flex items-center gap-1.5 text-xs text-warning">
-          <MapPin className="size-3.5" />
-          {L(
-            `يبدو أنك خارج ${name(selected)} — الطلب سيُرسل لتجار ${name(selected)}. تأكد أن هذا مكان التسليم.`,
-            `You seem to be outside ${name(selected)} — the request goes to traders in ${name(selected)}. Make sure that is where it will be delivered.`,
-          )}
+        <p className="m-0 flex items-start gap-2 rounded-md bg-signal-soft px-3 py-2 text-[13px] leading-relaxed text-signal-soft-foreground">
+          <MapPin aria-hidden className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />
+          {c2.form.elsewhere(name(selected))}
         </p>
       )}
     </div>

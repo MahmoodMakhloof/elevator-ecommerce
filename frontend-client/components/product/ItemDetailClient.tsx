@@ -608,7 +608,7 @@ export function ItemDetailClient({
 
       {/* Sticky mobile buy bar */}
       {unpriced ? (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 p-3 shadow-lg backdrop-blur-md lg:hidden">
+        <div data-page-bar className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-40 border-t border-border bg-card/95 p-3 shadow-lg backdrop-blur-md lg:hidden">
           <div className="container mx-auto flex items-center gap-3 px-1">
             <QuantityStepper
               value={quantity}
@@ -624,7 +624,7 @@ export function ItemDetailClient({
           </div>
         </div>
       ) : (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 p-3 shadow-lg backdrop-blur-md lg:hidden">
+        <div data-page-bar className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-40 border-t border-border bg-card/95 p-3 shadow-lg backdrop-blur-md lg:hidden">
           <div className="container mx-auto flex items-center gap-3 px-1">
             <div className="min-w-0">
               <p className="text-[11px] text-muted-foreground">{isAr ? "الإجمالي" : "Total"}</p>
@@ -696,8 +696,8 @@ function QuantityStepper({
   className?: string;
 }) {
   const btn = cn(
-    "grid h-full place-items-center text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40",
-    compact ? "w-9" : "w-11"
+    // 44px wide in both sizes (touch target); compact only narrows the value.
+    "grid h-full min-h-11 w-11 place-items-center text-muted-foreground transition-colors duration-200 hover:text-foreground disabled:opacity-40"
   );
   return (
     <div className={cn("inline-flex items-center rounded-lg border border-border bg-surface", className)}>

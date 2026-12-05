@@ -4,14 +4,17 @@
  * مؤشر الطوابق — the signature v2 component (docs/DESIGN_SYSTEM.md §مكونات
  * مميّزة 1). A request/deal/cabin status as numbered floors:
  *   done    → action circle, white digit
- *   current → signal circle, ink digit, amber glow
+ *   current → signal circle, ink digit, amber glow (`calm`: an action ring,
+ *             for repeated cards so amber stays rare)
  *   next    → grey (#E1E4EB on white, or a #3A5578 ring on navy)
- * Digits are Arabic-Indic in Arabic. Screen readers get one sentence
- * ("المرحلة ٣ من ٥: التواصل") plus aria-current on the current floor.
+ * Digits are Latin in every language (docs/DESIGN_PREMIUM.md ق٦). Screen
+ * readers get one sentence ("المرحلة 3 من 5: التواصل") plus aria-current on
+ * the current floor. When the stage changes the glow moves to the new floor
+ * (300ms, ق١١); reduced motion makes it instant (globals.css).
  */
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
-import { MARKET_FLOORS, localDigits } from "@/lib/market/floors";
+import { MARKET_FLOORS } from "@/lib/market/floors";
 
 export interface Floor {
   ar: string;
@@ -32,6 +35,7 @@ export function FloorIndicator({
   tone = "light",
   size = "md",
   offTone = "border",
+  calm = false,
   className,
   label,
 }: {
@@ -43,6 +47,8 @@ export function FloorIndicator({
   size?: Size;
   /** Upcoming floors on white: #E1E4EB (default) or the lighter #EEF0F4 used inside list cards. */
   offTone?: "border" | "divider";
+  /** In lists of cards: the current floor is an action ring, not amber (amber stays ≤ 2 per screen, ق٤). */
+  calm?: boolean;
   className?: string;
   /** Prefix for the accessible sentence, e.g. "مراحل الطلب". */
   label?: string;
@@ -58,7 +64,7 @@ export function FloorIndicator({
         ? `${label ?? "المراحل"}: اكتملت كل المراحل`
         : `${label ?? "Progress"}: all steps done`
       : ar
-        ? `${label ?? "المراحل"}: المرحلة ${localDigits(at + 1, true)} من ${localDigits(total, true)}، ${name(floors[at])}`
+        ? `${label ?? "المراحل"}: المرحلة ${at + 1} من ${total}، ${name(floors[at])}`
         : `${label ?? "Progress"}: step ${at + 1} of ${total}, ${name(floors[at])}`;
 
   return (
@@ -77,19 +83,19 @@ export function FloorIndicator({
                 "flex items-center justify-center rounded-full font-bold tabular transition-[background-color,box-shadow] duration-300 ease-v2",
                 DOT[size],
                 state === "done" && "bg-action text-white",
-                state === "on" && "bg-signal text-signal-foreground shadow-signal",
+                state === "on" &&
+                  (calm ? "bg-card text-action-text shadow-[inset_0_0_0_2px_hsl(var(--action))]" : "bg-signal text-signal-foreground shadow-signal"),
                 state === "off" &&
                   (tone === "dark"
                     ? "bg-transparent text-on-ink-faint shadow-[inset_0_0_0_1.5px_hsl(var(--on-ink-line))]"
                     : cn(offTone === "divider" ? "bg-divider" : "bg-border", "text-text-faint")),
               )}
             >
-              {localDigits(i + 1, ar)}
+              {i + 1}
             </span>
             <span
               className={cn(
-                "max-w-full truncate text-[11px] font-medium",
-                size === "lg" && "text-xs",
+                "max-w-full truncate text-xs font-medium",
                 tone === "dark"
                   ? state === "off" ? "text-on-ink-faint" : "text-white"
                   : state === "off" ? "text-text-faint" : "text-foreground",
