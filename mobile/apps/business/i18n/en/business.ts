@@ -95,6 +95,7 @@ export const business = {
     },
   },
   team: {
+    emptyHint: 'No members yet. Invite your sales or accounts staff by mobile number.',
     title: 'Team',
     intro: 'Add people to your business and set what each one can do. Only the owner manages the team and money actions.',
     inviteTitle: 'Invite a member',

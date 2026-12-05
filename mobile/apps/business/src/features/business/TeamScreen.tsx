@@ -6,14 +6,14 @@
  * The «الفريق» tab of both modes, shown to the owner only (src/lib/teamRole.ts).
  */
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import {
+  Avatar,
   Badge,
   Button,
-  Card,
-  ErrorState,
+  Divider,
   Input,
-  Loading,
+  ScreenState,
   Screen,
   SegmentedTabs,
   Text,
@@ -27,6 +27,8 @@ import {
   type TFunction,
 } from '@montra/core';
 import { confirmAction } from '../shared/confirm';
+import { Surface } from './dense/Surface';
+import { space } from './dense/tokens';
 
 const STATUS_TONE: Record<businessApi.MemberStatus, BadgeTone> = { ACTIVE: 'success', INVITED: 'warning', REMOVED: 'neutral' };
 
@@ -91,13 +93,86 @@ export default function TeamScreen() {
     }
   };
 
+  const members = (team.data ?? []).filter((m) => m.status !== 'REMOVED');
+  const others = members.filter((m) => m.role !== 'OWNER');
+
   return (
     <Screen scroll refreshing={team.refreshing} onRefresh={team.refresh}>
-      <Text variant="caption" tone="muted">{t('business.team.intro')}</Text>
+      <Text variant="caption" tone="muted">
+        {t('business.team.intro')}
+      </Text>
 
-      <Card>
-        <Text variant="heading">{t('business.team.inviteTitle')}</Text>
-        <Text variant="caption" tone="muted">{t('business.team.inviteHint')}</Text>
+      <Text variant="subheading" accessibilityRole="header" style={styles.title}>
+        {t('business.team.members')}
+      </Text>
+      <ScreenState
+        loading={team.loading && !team.data}
+        error={team.data ? null : team.error}
+        onRetry={team.reload}
+        rows={2}
+        noPermission={{ message: t('business.team.ownerOnly') }}
+      >
+        <Surface padded={false}>
+          {members.map((m, i) => (
+            <View key={m.id}>
+              {i > 0 ? <Divider /> : null}
+              <View style={styles.member}>
+                <View style={styles.head}>
+                  <Avatar name={m.name ?? m.phone ?? '?'} size={40} />
+                  <View style={styles.flex}>
+                    <Text variant="label" numberOfLines={1}>
+                      {m.name ?? t('business.team.unnamed')}
+                    </Text>
+                    {m.phone ? (
+                      <Text variant="small" tone="muted" tabular style={styles.ltr}>
+                        {m.phone}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <View style={styles.badges}>
+                    <Badge label={t(`business.team.roles.${m.role}`)} tone={m.role === 'OWNER' ? 'verified' : 'neutral'} />
+                    {m.status !== 'ACTIVE' ? <Badge label={t(`business.team.statuses.${m.status}`)} tone={STATUS_TONE[m.status]} /> : null}
+                  </View>
+                </View>
+                {m.role !== 'OWNER' ? (
+                  <View style={styles.actions}>
+                    <Pressable
+                      onPress={() => void switchRole(m)}
+                      accessibilityRole="button"
+                      accessibilityLabel={m.role === 'SALES' ? t('business.team.makeAccounts') : t('business.team.makeSales')}
+                      style={styles.textAction}
+                    >
+                      <Text variant="label" tone="link">
+                        {m.role === 'SALES' ? t('business.team.makeAccounts') : t('business.team.makeSales')}
+                      </Text>
+                    </Pressable>
+                    <Pressable onPress={() => void remove(m)} accessibilityRole="button" accessibilityLabel={t('business.team.remove')} style={styles.textAction}>
+                      <Text variant="label" tone="danger">
+                        {t('business.team.remove')}
+                      </Text>
+                    </Pressable>
+                  </View>
+                ) : null}
+              </View>
+            </View>
+          ))}
+          {others.length === 0 ? (
+            <View style={styles.member}>
+              <Text variant="caption" tone="muted">
+                {t('business.team.emptyHint')}
+              </Text>
+            </View>
+          ) : null}
+        </Surface>
+      </ScreenState>
+
+      <Surface style={styles.invite}>
+        <Text variant="subheading" accessibilityRole="header" style={styles.title}>
+          {t('business.team.inviteTitle')}
+        </Text>
+        <Text variant="caption" tone="muted">
+          {t('business.team.inviteHint')}
+        </Text>
         <Input
           label={t('business.team.phone')}
           placeholder={t('business.team.phonePlaceholder')}
@@ -116,50 +191,23 @@ export default function TeamScreen() {
           value={role}
           onChange={setRole}
         />
-        <Text variant="caption" tone="muted">{t(`business.team.roleHints.${role}`)}</Text>
-        <Button label={t('business.team.invite')} icon="person-add-outline" onPress={invite} loading={busy} disabled={!phone.trim()} />
-      </Card>
-
-      <Text variant="heading">{t('business.team.members')}</Text>
-      {team.loading && !team.data ? (
-        <Loading />
-      ) : team.error && !team.data ? (
-        <ErrorState error={team.error} onRetry={team.reload} />
-      ) : (
-        (team.data ?? []).map((m) => (
-          <Card key={m.id}>
-            <View style={styles.head}>
-              <View style={styles.flex}>
-                <Text variant="bodyStrong">{m.name ?? t('business.team.unnamed')}</Text>
-                {m.phone ? <Text variant="caption" tone="muted" style={styles.ltr}>{m.phone}</Text> : null}
-              </View>
-              <View style={styles.badges}>
-                <Badge label={t(`business.team.roles.${m.role}`)} tone={m.role === 'OWNER' ? 'primary' : 'neutral'} />
-                <Badge label={t(`business.team.statuses.${m.status}`)} tone={STATUS_TONE[m.status]} />
-              </View>
-            </View>
-            {m.role !== 'OWNER' ? (
-              <View style={styles.actions}>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  label={m.role === 'SALES' ? t('business.team.makeAccounts') : t('business.team.makeSales')}
-                  onPress={() => void switchRole(m)}
-                />
-                <Button size="sm" variant="destructive" label={t('business.team.remove')} onPress={() => void remove(m)} />
-              </View>
-            ) : null}
-          </Card>
-        ))
-      )}
+        <Text variant="small" tone="muted">
+          {t(`business.team.roleHints.${role}`)}
+        </Text>
+        <Button label={t('business.team.invite')} icon="person-add-outline" variant="electric" size="lg" fullWidth onPress={invite} loading={busy} disabled={!phone.trim()} />
+      </Surface>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  flex: { flex: 1 },
-  badges: { gap: 6, alignItems: 'flex-end' },
-  actions: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  ltr: { writingDirection: 'ltr', textAlign: 'left' },
+  title: { fontWeight: '600' },
+  member: { padding: space.s16, gap: space.s8 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space.s12 },
+  flex: { flex: 1, minWidth: 0 },
+  badges: { gap: space.s4, alignItems: 'flex-end' },
+  actions: { flexDirection: 'row', gap: space.s16, paddingStart: 52 },
+  textAction: { minHeight: 44, justifyContent: 'center' },
+  invite: { gap: space.s12 },
+  ltr: { writingDirection: 'ltr', alignSelf: 'flex-start' },
 });
