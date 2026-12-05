@@ -17,6 +17,14 @@ describe('log format', () => {
     expect(scrubLogMessage(42)).toBe(42);
   });
 
+  it('keeps upload keys and UUID-shaped ids (their digit runs are not phones); still masks real phones next to them', () => {
+    expect(scrubLogMessage('stored uploads/1733480000000-12345678.jpg for +201001234567')).toBe('stored uploads/1733480000000-12345678.jpg for [phone]');
+    expect(scrubLogMessage('voice /uploads/voice/1733480000000-ab.m4a')).toBe('voice /uploads/voice/1733480000000-ab.m4a');
+    expect(scrubLogMessage('doc private-uploads/1733480000000-55.pdf?sig=abc')).toBe('doc private-uploads/1733480000000-55.pdf?sig=[Filtered]');
+    expect(scrubLogMessage('request 12345678-1234-4abc-8def-123456789012 by 01001234567')).toBe('request 12345678-1234-4abc-8def-123456789012 by [phone]');
+    expect(scrubLogMessage({ url: '/uploads/1733480000000-1.jpg' })).toEqual({ url: '/uploads/1733480000000-1.jpg' });
+  });
+
   it('one JSON object per line', () => {
     const line = formatJsonLine({ level: 'warn', context: 'Market', message: 'slow', now: new Date('2026-12-06T00:00:00Z'), pid: 7 });
     expect(line.endsWith('\n')).toBe(true);
