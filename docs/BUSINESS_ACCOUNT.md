@@ -95,7 +95,7 @@ deadline, link}` (no customer identity, no money, no margin):
 | Surface | Done |
 |---|---|
 | Trader portal | `/dashboard/inbox`, `/dashboard/team` (ar/en) |
-| Business app | `inbox`, `team` (More shortcut, both modes; ar/en) |
+| Business app | «الصندوق» and «الفريق» tabs, both modes (`src/features/business/`; team tab owner-only; ar/en) |
 | Admin | read-only «الفريق والصلاحيات» card on the trader detail page |
 
 ## 8. Known limits (follow-ups)

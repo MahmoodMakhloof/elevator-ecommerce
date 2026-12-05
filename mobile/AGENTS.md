@@ -66,7 +66,7 @@ needs a change to accept it, write a change request.
 
 | Area | Files |
 | --- | --- |
-| Tabs: market, orders, products | `apps/business/app/(trader)/market.tsx`, `orders.tsx`, `products.tsx` |
+| Tab: products; full lists: quote requests, shop orders | `apps/business/app/(trader)/products.tsx`, `apps/business/app/trader/market.tsx`, `trader/orders/index.tsx` |
 | Request + offer, market settings, orders, sub-orders, products, item requests, returns | folder `apps/business/app/trader/` |
 | Components / logic | folder `apps/business/src/features/trader/` |
 | API | `packages/core/src/api/trader.ts` (exported as `traderApi`); open-market trader calls already exist in `marketApi` |
@@ -76,8 +76,8 @@ needs a change to accept it, write a change request.
 
 | Area | Files |
 | --- | --- |
-| Factory tabs: cabin orders, catalog | `apps/business/app/(factory)/cabin-orders.tsx`, `catalog.tsx` |
-| Finance + More (shared by both modes) | `apps/business/src/features/shared/FinanceScreen.tsx`, `MoreScreen.tsx`; the four one-line re-exports `app/(trader)/finance.tsx`, `more.tsx`, `app/(factory)/finance.tsx`, `more.tsx` |
+| Factory tab: catalog; full list: cabin orders | `apps/business/app/(factory)/catalog.tsx`, `apps/business/app/factory/cabin-orders/index.tsx` |
+| Finance «الفلوس» + Account «حسابي» (shared by both modes) | `apps/business/src/features/shared/FinanceScreen.tsx`, `AccountScreen.tsx`; the one-line re-exports `app/(trader)/finance.tsx`, `account.tsx`, `app/(factory)/finance.tsx`, `account.tsx` |
 | Factory details | folder `apps/business/app/factory/` |
 | Notifications, support, settings, settlements | folder `apps/business/app/account/` |
 | Sign-in polish | `apps/business/app/(auth)/sign-in.tsx` |
@@ -118,7 +118,7 @@ needs a change to accept it, write a change request.
 | Area | Files |
 | --- | --- |
 | Browse, listing, post/edit, mine, saved, contacts, seller page, «مطلوب» | folder `apps/*/app/used/` (same screens in both apps), `apps/*/src/features/used/` (`kit.tsx` identical; `gate.ts` differs: customer asks guests to sign in) |
-| Entries (small edits) | customer Account tab «المزيد» row; business `MoreScreen` shortcuts (trader, factory) |
+| Entries (small edits) | customer Account tab «المزيد» row; business «منتجاتي وأسعاري» chips (trader) / catalog row (factory) |
 | API | `packages/core/src/api/used.ts` (`usedApi`) |
 | i18n | `apps/*/i18n/{ar,en}/used.ts` |
 
@@ -148,26 +148,27 @@ used  used/[id]  used/new?id=  used/mine  used/favorites  used/contacts  used/se
                      /market/rate/<offerId> → /request/offer/<offerId>, /cart/share/<token> → /shop/cart-share/<token>
 ```
 
-Business (`apps/business/app`): `index.tsx` routes by role — TRADER → `/(trader)/market`,
-CABIN_MANUFACTURER → `/(factory)/cabin-orders`, anything else (incl. verified technicians/companies: their account is in the customer app) → `/unsupported`. Group layouts guard the mode.
+Business (`apps/business/app`): `index.tsx` routes by role — TRADER → `/(trader)/inbox`,
+CABIN_MANUFACTURER → `/(factory)/inbox`, anything else (incl. verified technicians/companies: their account is in the customer app) → `/unsupported`. Group layouts guard the mode.
 
 ```
 (auth)/sign-in  (auth)/join   unsupported
-(trader)/market | orders | products | finance | more     More carries the unread badge in both modes
-(factory)/cabin-orders | catalog | finance | more
-trader/request/[id]  trader/market-settings  trader/orders/[id]  trader/sub-orders/[id] (→ orders/[id])
+(trader)/inbox | products | finance | team | account    docs/UX_IA.md §2: الصندوق · منتجاتي وأسعاري · الفلوس · الفريق · حسابي
+(factory)/inbox | catalog | finance | team | account     team role hides tabs (src/lib/teamRole.ts); inbox tab carries the waiting count, its header bell the unread count
+trader/market (quote requests, full list)  trader/orders (shop orders, full list)  factory/cabin-orders (full list)   reached from the inbox type filter
+trader/request/[id]  trader/market-settings  trader/orders/[id]
 trader/products/{new,[id]}  trader/item-requests/{index,new}  trader/returns/{index,[id]}
 factory/cabin-orders/[id]  factory/catalog/[id]  factory/catalog/pricing
 account/{notifications,settings,settlements,whatsapp,link-phone,delete}  account/support/{index,new,[id]}  account/invoices/[id]
 trader/products/bulk (bulk pricing)  trader/coverage (store coverage governorates)
-tenders  tenders/[id]   TENDERS: bidders (companies from «خدمات» More; traders from trader More, SUPPLY only)
-used/…   USED-MARKET: same routes as the customer app (More → «سوق المستعمل» in every mode)
+tenders  tenders/[id]   TENDERS: traders bid on SUPPLY tenders (inbox type filter → full list)
+used/…   USED-MARKET: same routes as the customer app («منتجاتي وأسعاري» → «سوق المستعمل» in every mode)
 +native-intent   rewrites trader-portal links (trader.montralift.com): /market/<id> → /trader/request/<id>, /dashboard/… (README "App links (business app)"),
                  incl. /dashboard/tenders[/<id>] → /tenders[/<id>], /dashboard/used[/<id>] → /used[/<id>]
 trader/request/[id] offer form: optional file (OfferFile → marketApi.uploadMarketFile, ≤ 1)
 ```
 
-`/finance` and `/more` exist in both groups: always link to them group-qualified (`/(trader)/finance`).
+Every tab name exists in both groups: always link to tabs group-qualified (`/(trader)/finance`).
 Add new screens only inside folders you own. Navigate with `router.push({ pathname: '/request/[id]', params: { id } })`
 (typed routes are off; `node scripts/check-routes.js` verifies every literal target). Set a stack screen's title from inside it:
 `<Stack.Screen options={{ title: t('…') }} />`; a tab screen can adjust its header with `<Tabs.Screen options={…} />` in its own file.
@@ -179,7 +180,7 @@ Push taps are routed by `apps/*/src/lib/notificationRoutes.ts` from the backend'
 | App | `data.screen` → route |
 | --- | --- |
 | customer | `request` → `/request/[id]`, `rate-offer` → `/request/[id]?rate=<offerId>` (`requestId`), `verification` → `/settings/verification`, `store-order` → `/shop/orders/[id]`, `store-return` → `/shop/returns/[id]`, `wallet` → `/shop/wallet`, `project` → `/project/[id]`, `project-quote` (legacy) → `/project/[id]`, `service-request` → `/project/services/[id]`, `maintenance` → `/project/maintenance/[id]`, `cabin-order` → `/project/cabin-orders/[id]`, `tender` → `/tender/[id]`, `service-job` → `/technicians/jobs/[id]`, `rate-provider` → `/technicians/jobs/[id]?rate=<offerId>` (`jobId`), `provider-profile` → `/technicians/[id]`, `support-ticket` → `/notifications`, `provider-job` → `/provider/job/[id]`, `provider-subscription` → `/provider/subscription`, `provider-contract` → `/provider/contract/[id]`, `tender-bid` → `/provider/tenders/[id]` |
-| business (trader) | `trader-request` → `/trader/request/[id]`, `trader-order` → `/trader/orders/[id]` (sub-order id), `trader-return` → `/trader/returns/[id]`, `trader-project-order` (legacy, archived) → `/(trader)/orders` |
+| business (trader) | `trader-request` → `/trader/request/[id]`, `trader-order` → `/trader/orders/[id]` (sub-order id), `trader-return` → `/trader/returns/[id]`, `trader-project-order` (legacy, archived) → `/trader/orders` |
 | business (factory) | `cabin-offer` / `cabin-order` → `/factory/cabin-orders/[id]` |
 | business (both) | `support-ticket` → `/account/support/[id]`; a push for the other mode → `/account/notifications` |
 | business (trader) | `tender-bid` → `/tenders/[id]` |

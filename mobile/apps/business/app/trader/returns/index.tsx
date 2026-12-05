@@ -116,7 +116,7 @@ export default function TraderReturnsScreen() {
       icon="return-down-back-outline"
       title={t('trader.returns.emptyTitle')}
       message={t('trader.returns.emptyHint')}
-      action={{ label: t('trader.returns.emptyAction'), onPress: () => router.push('/(trader)/orders' as Href), variant: 'outline', icon: 'list-outline' }}
+      action={{ label: t('trader.returns.emptyAction'), onPress: () => router.push('/trader/orders' as Href), variant: 'outline', icon: 'list-outline' }}
     />
   ) : (
     <EmptyState

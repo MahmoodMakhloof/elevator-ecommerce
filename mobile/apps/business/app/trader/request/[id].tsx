@@ -57,7 +57,7 @@ export default function TraderRequestScreen() {
   const open = request.status === 'OPEN' && new Date(request.expiresAt).getTime() > Date.now();
   const hasOffer = request.myOffer?.status === 'ACTIVE';
 
-  const backToInbox = () => (router.canGoBack() ? router.back() : router.replace('/(trader)/market'));
+  const backToInbox = () => (router.canGoBack() ? router.back() : router.replace('/(trader)/inbox'));
 
   const send = async () => {
     const built = buildOffer(form, request.country.currency, request.country.currencyDecimals, t, Date.now(), requestLinesOf(request));

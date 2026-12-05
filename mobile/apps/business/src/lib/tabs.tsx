@@ -1,10 +1,12 @@
 /** OWNER: foundation. Shared tab-bar styling for the trader and factory groups. */
 
-import { Icon, unreadBadgeLabel, useTheme, useUnreadNotifications, type IconName } from '@montra/core';
+import { create } from 'zustand';
+import { Icon, onBeforeSignOut, unreadBadgeLabel, useTheme, type IconName } from '@montra/core';
 
 export function tabIcon(outline: IconName, filled: IconName) {
-  return ({ color, size, focused }: { color: string; size: number; focused: boolean }) => (
-    <Icon name={focused ? filled : outline} color={color} size={size} />
+  // The tab bar passes a ColorValue; ours are always theme strings.
+  return ({ color, size, focused }: { color: unknown; size: number; focused: boolean }) => (
+    <Icon name={focused ? filled : outline} color={typeof color === 'string' ? color : undefined} size={size} />
   );
 }
 
@@ -23,9 +25,16 @@ export function useTabScreenOptions() {
   };
 }
 
-/** Options for the More tab: carries the unread-notifications badge (count kept by the root layout). */
-export function useMoreTabBadge() {
+/** How many inbox items wait for the user's answer; the inbox screen keeps it current. */
+export const useInboxCount = create<{ count: number; set: (count: number) => void }>()((set) => ({
+  count: 0,
+  set: (count) => set({ count }),
+}));
+onBeforeSignOut(() => useInboxCount.getState().set(0));
+
+/** Options for the «الصندوق» tab: the waiting-for-you count as its badge. */
+export function useInboxTabBadge() {
   const { colors: c } = useTheme();
-  const count = useUnreadNotifications((s) => s.count);
+  const count = useInboxCount((s) => s.count);
   return { tabBarBadge: unreadBadgeLabel(count), tabBarBadgeStyle: { backgroundColor: c.danger, color: c.onDanger } };
 }

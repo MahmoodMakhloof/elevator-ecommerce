@@ -3,11 +3,10 @@
  * (SALES | ACCOUNTS), switches their role and removes them. The server
  * enforces owner-only on every call (403 otherwise); a delegated member who
  * opens this screen sees the list but the actions fail with that 403.
- * Reached from More (both modes).
+ * The «الفريق» tab of both modes, shown to the owner only (src/lib/teamRole.ts).
  */
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Stack } from 'expo-router';
 import {
   Badge,
   Button,
@@ -27,7 +26,7 @@ import {
   type BadgeTone,
   type TFunction,
 } from '@montra/core';
-import { confirmAction } from '../src/features/shared/confirm';
+import { confirmAction } from '../shared/confirm';
 
 const STATUS_TONE: Record<businessApi.MemberStatus, BadgeTone> = { ACTIVE: 'success', INVITED: 'warning', REMOVED: 'neutral' };
 
@@ -94,7 +93,6 @@ export default function TeamScreen() {
 
   return (
     <Screen scroll refreshing={team.refreshing} onRefresh={team.refresh}>
-      <Stack.Screen options={{ title: t('business.team.title') }} />
       <Text variant="caption" tone="muted">{t('business.team.intro')}</Text>
 
       <Card>

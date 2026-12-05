@@ -1,17 +1,19 @@
 /**
  * OWNER: agent "business-factory-shared" — Finance tab body shared by trader and factory modes.
  *
- * Mirrors the trader portal's «الحساب مع المنصة» page: GET /trader/commissions/position
+ * «الفلوس» tab (docs/UX_IA.md §2, glossary name). Mirrors the trader portal's balance page: GET /trader/commissions/position
  * gives the net balance, both halves (dues vs. money held for the account), the last
  * payment, unpaid invoices and the latest statement lines in one call — so the tab
  * opens with a single request on a weak network. The full paginated statement and
  * all invoices live in /account/settlements (the old /traders/me/settlements routes
- * are deprecated server-side and always empty).
+ * are deprecated server-side and always empty). Unpaid invoices open the invoice, where the
+ * receipt is uploaded; factories see the customers' deposits held for them in the hero.
+ * Traders also reach their market plan from here.
  */
 
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Button, cabinApi, Card, DetailSkeleton, Divider, ErrorState, formatDate, isCabinManufacturer, Screen, SectionHeader, Text, useApi, useI18n, useSession } from '@montra/core';
+import { Button, cabinApi, Card, DetailSkeleton, Divider, ErrorState, formatDate, isCabinManufacturer, ListItem, Screen, SectionHeader, Text, useApi, useI18n, useSession } from '@montra/core';
 import { InvoiceRow } from './InvoiceRow';
 import { usePlatformMoney } from './money';
 import { PaymentDetailsCard } from './PaymentDetailsCard';
@@ -122,6 +124,18 @@ export default function FinanceScreen() {
           fullWidth
         />
       </Card>
+
+      {isFactory ? null : (
+        <Card padded={false}>
+          <ListItem
+            leading="speedometer-outline"
+            title={t('shared.finance.marketPlan')}
+            subtitle={t('shared.finance.marketPlanHint')}
+            chevron
+            onPress={() => router.push('/trader/market-plan')}
+          />
+        </Card>
+      )}
     </Screen>
   );
 }

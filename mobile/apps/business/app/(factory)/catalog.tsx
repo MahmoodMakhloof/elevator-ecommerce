@@ -7,6 +7,8 @@
  * per-factory materials/floors/door-styles writes answer 410 Gone, so there is
  * no "add product" here: a factory asks support for a new option instead.
  * Coverage matters — any design using an unpriced option is never offered.
+ * «منتجاتي وأسعاري» tab of the factory: standard catalog prices, base pricing and
+ * dimension limits (/factory/catalog/pricing), and the used market (docs/UX_IA.md §2).
  */
 
 import { useCallback, useRef } from 'react';
@@ -146,6 +148,10 @@ export default function FactoryCatalogScreen() {
           </Card>
         </>
       )}
+
+      <Card padded={false}>
+        <ListItem leading="pricetags-outline" title={t('used.hub.title')} chevron onPress={() => router.push('/used')} />
+      </Card>
 
       <Card style={styles.card}>
         <SectionHeader title={t('factory.catalog.requestOption')} />

@@ -25,6 +25,7 @@ export function notificationTarget(link: string | null | undefined, mode: Busine
   if ((m = match(`/dashboard/support/${UUIDISH}`))) {
     return { pathname: '/account/support/[id]', params: { id: m[1] } } as Href;
   }
+  if (path === '/dashboard/inbox') return (mode === 'factory' ? '/(factory)/inbox' : '/(trader)/inbox') as Href;
   if (path === '/dashboard/balance') return (mode === 'factory' ? '/(factory)/finance' : '/(trader)/finance') as Href;
   if (path === '/dashboard/settings') return '/account/settings' as Href;
   if (path === '/dashboard/support') return '/account/support' as Href;
@@ -45,12 +46,12 @@ export function notificationTarget(link: string | null | undefined, mode: Busine
 
   if (mode !== 'trader') return null;
   if ((m = match(`/dashboard/orders/${UUIDISH}`))) return { pathname: '/trader/orders/[id]', params: { id: m[1] } } as Href;
-  if ((m = match(`/dashboard/sub-orders/${UUIDISH}`))) return { pathname: '/trader/sub-orders/[id]', params: { id: m[1] } } as Href;
+  if ((m = match(`/dashboard/sub-orders/${UUIDISH}`))) return { pathname: '/trader/orders/[id]', params: { id: m[1] } } as Href;
   if ((m = match(`/dashboard/returns/${UUIDISH}`))) return { pathname: '/trader/returns/[id]', params: { id: m[1] } } as Href;
   if ((m = match(`/dashboard/market/${UUIDISH}`))) return { pathname: '/trader/request/[id]', params: { id: m[1] } } as Href;
-  if (path === '/dashboard/orders') return '/(trader)/orders' as Href;
+  if (path === '/dashboard/orders') return '/trader/orders' as Href;
   if (path.startsWith('/dashboard/listings')) return '/(trader)/products' as Href;
   if (path === '/dashboard/item-requests') return '/trader/item-requests' as Href;
-  if (path === '/dashboard/market') return '/(trader)/market' as Href;
+  if (path === '/dashboard/market') return '/trader/market' as Href;
   return null;
 }
