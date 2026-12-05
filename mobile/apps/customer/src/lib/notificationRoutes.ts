@@ -106,6 +106,6 @@ export const resolveNotification: NotificationResolver = (data) => {
     // The customer app has no support screens: the inbox shows the reply.
     case 'support-ticket':
     default:
-      return '/notifications' as Href;
+      return '/inbox' as Href;
   }
 };

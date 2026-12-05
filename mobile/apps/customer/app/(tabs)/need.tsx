@@ -1,23 +1,29 @@
 /**
- * «محتاج إيه؟»: two short questions, then a replace-navigation to the existing create
- * flow (open-market quote request, «اطلب فني», or a tender). Every answer and the
- * destination are tracked (docs/ANALYTICS.md, needs.*). Reached from the Home tab.
+ * «محتاج إيه؟» tab (docs/UX_IA.md §1): two short questions, then a push to the existing
+ * create flow (open-market quote request, «اطلب فني», or a tender). Every answer and the
+ * destination are tracked (docs/ANALYTICS.md, needs.*). The answers reset each time the
+ * tab is shown, so coming back from a flow starts over. `/need` still resolves here.
  */
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Stack, router, type Href } from 'expo-router';
+import { router, useFocusEffect, type Href } from 'expo-router';
 import { Button, ListItem, Screen, Text, trackUsage, useI18n } from '@montra/core';
-import { NEED_ROUTES, nextNeedStep, type NeedKind, type NeedScope } from '../src/features/need/route-need';
+import { NEED_ROUTES, nextNeedStep, type NeedKind, type NeedScope } from '../../src/features/need/route-need';
 
 export default function NeedScreen() {
   const { t } = useI18n();
   const [kind, setKind] = useState<NeedKind | null>(null);
   const [scope, setScope] = useState<NeedScope | null>(null);
 
-  useEffect(() => {
-    trackUsage('needs.opened');
-  }, []);
+  // A tab stays mounted: start over (and count an open) every time it is shown.
+  useFocusEffect(
+    useCallback(() => {
+      setKind(null);
+      setScope(null);
+      trackUsage('needs.opened');
+    }, []),
+  );
 
   const step = nextNeedStep(kind, scope);
   const destination = step.type === 'route' ? step.destination : null;
@@ -25,14 +31,14 @@ export default function NeedScreen() {
   useEffect(() => {
     if (!destination) return;
     trackUsage('needs.routed', { destination });
-    router.replace(NEED_ROUTES[destination] as Href);
+    // Push, not replace: replacing would drop the tab bar from the stack.
+    router.push(NEED_ROUTES[destination] as Href);
   }, [destination]);
 
   const asking = step.type === 'ask' ? step.step : null;
 
   return (
     <Screen scroll>
-      <Stack.Screen options={{ title: t('need.title') }} />
       <Text variant="caption" tone="muted">
         {t('need.subtitle')}
       </Text>
