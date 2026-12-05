@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestOfferId, dealAskHours, eta, formatClock, offerIsPro, offerKm, offerPrice, priceSpread, sortOffers } from "./offers";
+import { bestOfferId, dealAskHours, eta, formatClock, offerIsPro, offerKm, offerPrice, priceSpread, savedContact, sortOffers } from "./offers";
 import type { PartOffer } from "./types";
 
 const o = (id: string, price: number, extra: Partial<PartOffer> = {}, rating = 4): PartOffer =>
@@ -68,5 +68,22 @@ describe("offers helpers", () => {
     expect(formatClock("09:30", true)).toBe("9:30 ص");
     expect(formatClock("00:00", false)).toBe("12 AM");
     expect(formatClock("12:00", false)).toBe("12 PM");
+  });
+});
+
+describe("savedContact", () => {
+  it("is null before a reveal and builds the sheet data from offers[].contact after", () => {
+    const base = o("a", 100);
+    expect(savedContact({ ...base, contact: null })).toBeNull();
+    const k = savedContact({
+      ...base,
+      contactMasked: false,
+      note: "call me",
+      contact: { phone: "+201", whatsapp: "201", whatsappUrl: "https://wa.me/201", address: "Cairo", openingStatus: null },
+    })!;
+    expect(k.phone).toBe("+201");
+    expect(k.trader.address).toBe("Cairo");
+    expect(k.trader.openingStatus).toBeNull();
+    expect(k.note).toBe("call me");
   });
 });
