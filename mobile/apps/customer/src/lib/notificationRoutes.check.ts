@@ -6,8 +6,19 @@
  * `{ screen: 'request', action: 'deal', id: <requestId> }`; it must open the request with the T-Deal sheet.
  */
 
-import assert from 'node:assert/strict';
 import { resolveNotification } from './notificationRoutes';
+
+// No node types in the app's tsconfig: a tiny structural assert instead of node:assert.
+const assert = {
+  deepEqual(actual: unknown, expected: unknown) {
+    const a = JSON.stringify(actual);
+    const e = JSON.stringify(expected);
+    if (a !== e) throw new Error(`expected ${e}, got ${a}`);
+  },
+  equal(actual: unknown, expected: unknown) {
+    if (actual !== expected) throw new Error(`expected ${String(expected)}, got ${String(actual)}`);
+  },
+};
 
 const deal = resolveNotification({ screen: 'request', action: 'deal', id: 'r1' });
 assert.deepEqual(deal, { pathname: '/request/[id]', params: { id: 'r1', deal: '1' } });
