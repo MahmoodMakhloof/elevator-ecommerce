@@ -199,7 +199,9 @@ export function Header() {
           </span>
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-64 rounded-lg p-2 shadow-3">
+      <DropdownMenuContent align="end" collisionPadding={8} className="w-64 rounded-lg p-0 shadow-3">
+        {/* The menu is taller than short viewports; scroll inside it so «تسجيل الخروج» stays reachable. */}
+        <div className="max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto overscroll-contain p-2">
         <DropdownMenuLabel className="flex flex-col gap-1 px-3 py-2 font-normal">
           <span className="flex items-center gap-2 text-[15px] font-semibold">
             {firstName ? c.nav.hi(firstName) : user.name}
@@ -231,6 +233,7 @@ export function Header() {
           <LogOut aria-hidden className="size-4" strokeWidth={1.75} />
           {c.nav.logout}
         </DropdownMenuItem>
+        </div>
       </DropdownMenuContent>
     </DropdownMenu>
   ) : (

@@ -73,7 +73,7 @@ test("customer posts a part request, trader prices it with a discounted total, c
     await unitPrice.fill("85000");
     // A total below the lines' sum is a bundle discount.
     await tpage.getByRole("spinbutton", { name: /^(الإجمالي|total)/i }).fill("80000");
-    await tpage.getByRole("button", { name: /^(أرسل العرض|send offer)$/i }).click();
+    await tpage.getByRole("button", { name: /^(أرسل العرض( للعميل)?|send (the )?offer( to the customer)?)$/i }).click();
     // Sent: the portal goes back to the market inbox.
     await tpage.waitForURL(/\/dashboard\/market(\?|$)/, { timeout: 30_000 });
   } finally {
