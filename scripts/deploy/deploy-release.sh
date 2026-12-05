@@ -190,6 +190,7 @@ EOF
 
   # --- 8. free disk: drop superseded images, keep this release + rollback --
   prune_superseded_images "${img[@]}" "${prev_images[@]}"
+  free_disk
 }
 
 pull_with_retry() {

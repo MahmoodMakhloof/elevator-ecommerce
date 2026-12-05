@@ -6,6 +6,7 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { UserThrottle, UserThrottleGuard } from '../common/throttle/user-throttle.guard';
+import { revealThrottle } from '../common/throttle/reveal-throttle';
 import { RateProviderDto } from '../providers/dto/providers.dto';
 import { CreateServiceJobDto, JobListQueryDto } from './dto/service-jobs.dto';
 import { AnswerDealDto } from './dto/contracts.dto';
@@ -14,6 +15,8 @@ import { ServiceDealsService } from './service-deals.service';
 
 const READ = { limit: 120, ttl: 60_000, name: 'jobs-read' };
 const WRITE = { limit: 30, ttl: 60_000, name: 'jobs-write' };
+/** «تواصل» hands out a phone number: its own hourly budget (common/throttle/reveal-throttle.ts). */
+const REVEAL = revealThrottle('jobs-reveal');
 const CREATE = { limit: 10, ttl: 3_600_000, name: 'jobs-create' };
 
 /** Customers: «اطلب فني» — post a job, compare offers, contact, rate. */
@@ -82,7 +85,7 @@ export class ServiceJobsController {
 
   @Post('offers/:offerId/contact')
   @HttpCode(HttpStatus.OK)
-  @UserThrottle(WRITE)
+  @UserThrottle(REVEAL)
   @ApiOperation({ summary: "The provider's phone and WhatsApp for an offer on my job (recorded)" })
   contact(@CurrentUser('id') userId: string, @Param('offerId', ParseUUIDPipe) offerId: string) {
     return this.jobs.revealOffer(userId, offerId);

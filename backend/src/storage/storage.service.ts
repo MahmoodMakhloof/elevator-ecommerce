@@ -1,5 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
-import { mkdir, stat, unlink, writeFile } from "fs/promises";
+import { access, mkdir, stat, unlink, writeFile } from "fs/promises";
+import { constants as fsConstants } from "fs";
 import { dirname, join, normalize, sep } from "path";
 import { S3Credentials, payloadHash, presignUrl, signRequest, EMPTY_SHA256 } from "./s3-signer";
 
@@ -60,6 +61,9 @@ const KEY = /^(uploads(\/voice)?|receipts|verification|tenders|market-files)\/[0
 export function assertKey(key: string): void {
   if (!KEY.test(key)) throw new Error(`Refusing storage key ${JSON.stringify(key)}`);
 }
+
+/** A key of the right shape that is never written: HEAD on it answers 404 when the bucket is reachable. */
+export const STORAGE_PROBE_KEY = "uploads/0-0.txt";
 
 /** Public objects have random names and never change: cache forever. */
 const PUBLIC_CACHE = "public, max-age=31536000, immutable";
@@ -195,6 +199,25 @@ export class StorageService {
         query: { "response-content-type": contentType, "response-cache-control": "private, no-store" },
       }),
     };
+  }
+
+  /**
+   * Readiness probe (health/readiness): can this instance store files right now?
+   *  - local: both roots exist (created like put() would) and are writable;
+   *  - s3: a signed HEAD of a fixed, never-written key in each bucket answers
+   *    200/404 (reachable, credentials accepted). 401/403/5xx/timeouts throw.
+   * Writes nothing to the object store. Throws on failure; the caller maps it
+   * to a fixed message (no endpoint or bucket names leave the server).
+   */
+  async probe(): Promise<void> {
+    if (this.config.driver === "local") {
+      for (const dir of [join(this.config.publicRoot, "uploads"), this.config.privateRoot]) {
+        await mkdir(dir, { recursive: true });
+        await access(dir, fsConstants.W_OK);
+      }
+      return;
+    }
+    await Promise.all([this.exists(STORAGE_PROBE_KEY, "private"), this.exists(STORAGE_PROBE_KEY, "public")]);
   }
 
   /**

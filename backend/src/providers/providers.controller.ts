@@ -23,6 +23,7 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../common/guards/optional-jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { UserThrottle, UserThrottleGuard } from '../common/throttle/user-throttle.guard';
+import { revealThrottle } from '../common/throttle/reveal-throttle';
 import { localeFromHeader } from '../i18n/i18n';
 import { ServiceJobsDispatcher } from '../service-jobs/service-jobs.dispatcher';
 import { ServiceJobsService } from '../service-jobs/service-jobs.service';
@@ -63,7 +64,7 @@ import { ServiceReportsService } from './service-reports.service';
 /** Same per-user limits as the open market (carrier NAT: never per IP for signed-in users). */
 const READ = { limit: 120, ttl: 60_000, name: 'services-read' };
 const WRITE = { limit: 30, ttl: 60_000, name: 'services-write' };
-const CONTACT = { limit: 30, ttl: 3_600_000, name: 'services-contact' };
+const CONTACT = revealThrottle('services-contact');
 const REPORT = { limit: 10, ttl: 3_600_000, name: 'services-report' };
 
 /** Admin-managed service categories (elevator work and related trades), grouped. */

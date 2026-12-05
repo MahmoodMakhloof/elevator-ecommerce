@@ -171,6 +171,28 @@ prune_superseded_images() { # prune_superseded_images <keep-ref>...
   return 0
 }
 
+# More disk after the superseded images are gone (non-fatal, never touches a
+# tagged image, a volume or a running container):
+#   - dangling layers left by pulls (`image prune`, untagged + unreferenced),
+#   - build cache older than a week (only exists if something built on the VPS),
+#   - containers that exited more than a day ago (one-off `compose run`s).
+# Then logs the disk usage and warns at DISK_WARN_PCT (default 85).
+free_disk() {
+  docker image prune -f >/dev/null 2>&1 || true
+  docker builder prune -f --filter "until=168h" >/dev/null 2>&1 || true
+  docker container prune -f --filter "until=24h" >/dev/null 2>&1 || true
+  local pct
+  pct="$(df -P / 2>/dev/null | awk 'NR==2 { gsub("%", "", $5); print $5 }')"
+  if [ -n "$pct" ]; then
+    log "disk usage after cleanup: ${pct}%"
+    if [ "$pct" -ge "${DISK_WARN_PCT:-85}" ]; then
+      warn "disk is ${pct}% full — check \`docker system df\` and /var/backups (see docs/OPERATIONS.md)"
+      if [ -n "${GITHUB_ACTIONS:-}${CI:-}" ]; then echo "::warning::VPS disk is ${pct}% full"; fi
+    fi
+  fi
+  return 0
+}
+
 compose() { docker compose -f "$COMPOSE_FILE" "$@"; }
 
 # Export BACKEND_IMAGE etc. from M_* so every `docker compose` call resolves

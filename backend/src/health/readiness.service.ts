@@ -3,6 +3,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { MailService } from "../common/mail/mail.service";
 import { RedisProbe } from "./redis-probe";
 import { RedisHealthRegistry } from "../common/redis-link";
+import { StorageService } from "../storage/storage.service";
 
 /**
  * Readiness = "can this instance serve real traffic right now?".
@@ -13,6 +14,9 @@ import { RedisHealthRegistry } from "../common/redis-link";
  *    (in-memory throttling, unguarded cron), so failure => `degraded`.
  *    READINESS_REDIS_REQUIRED=true makes it mandatory (multi-instance
  *    deployments, where per-instance throttling is not acceptable).
+ *  - storage: mandatory by default (READINESS_STORAGE_REQUIRED=false makes it
+ *    optional). Local disk writable / S3-R2 buckets reachable with the
+ *    configured credentials (StorageService.probe, no object is written).
  *  - email: configuration presence only (SMTP_HOST) => `degraded`.
  *  - cabinCatalog: business readiness. Without at least one active standard
  *    option group that has an active option, no cabin can be quoted or
@@ -79,6 +83,11 @@ export function isRedisRequired(env: NodeJS.ProcessEnv = process.env): boolean {
   return /^(1|true|yes)$/i.test((env.READINESS_REDIS_REQUIRED ?? "").trim());
 }
 
+/** Storage is mandatory unless READINESS_STORAGE_REQUIRED=false (then a failure only degrades). */
+export function isStorageRequired(env: NodeJS.ProcessEnv = process.env): boolean {
+  return !/^(0|false|no)$/i.test((env.READINESS_STORAGE_REQUIRED ?? "").trim());
+}
+
 @Injectable()
 export class ReadinessService {
   timeoutMs = DEFAULT_CHECK_TIMEOUT_MS;
@@ -94,6 +103,8 @@ export class ReadinessService {
     // The rate limiter's and cron lock's own Redis connections (global
     // CronLockModule). Absent in narrow test modules.
     @Optional() private readonly redisLinks?: RedisHealthRegistry,
+    // Global StorageModule; absent in narrow test modules (check skipped).
+    @Optional() private readonly storage?: StorageService,
   ) {}
 
   /** Cached + coalesced: concurrent/rapid callers share one evaluation. */
@@ -115,12 +126,13 @@ export class ReadinessService {
   }
 
   async evaluate(): Promise<ReadinessReport> {
-    const [database, redis, cabinCatalog] = await Promise.all([
+    const [database, redis, cabinCatalog, storage] = await Promise.all([
       this.timed(true, "database query failed or timed out", async () => {
         await this.prisma.$queryRaw`SELECT 1`;
       }),
       this.checkRedis(),
       this.checkCabinCatalog(),
+      this.checkStorage(),
     ]);
     const emailOk = this.mail.isConfigured;
     const checks: Record<string, CheckResult> = {
@@ -138,8 +150,20 @@ export class ReadinessService {
           },
       cabinCatalog,
       redisLinks: this.checkRedisLinks(),
+      storage,
     };
     return { status: summarize(checks), checkedAt: new Date().toISOString(), checks };
+  }
+
+  /** File storage (local disk or S3/R2): uploads, receipts, verification documents. */
+  private async checkStorage(): Promise<CheckResult> {
+    const required = isStorageRequired();
+    if (!this.storage) return { state: "skipped", required };
+    return this.timed(
+      required,
+      `file storage (${this.storage.driver}) not writable/reachable or credentials refused`,
+      () => this.storage!.probe(),
+    );
   }
 
   private async checkRedis(): Promise<CheckResult> {

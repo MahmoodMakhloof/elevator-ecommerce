@@ -26,6 +26,10 @@ unlist() { [ -f "$SHIM_STATE/$1" ] && grep -vxF -- "$2" "$SHIM_STATE/$1" >"$SHIM
 
 case "${1:-}" in
   image)
+    if [ "${2:-}" = prune ]; then
+      echo "docker $*" >>"$SHIM_LOG"
+      exit 0
+    fi
     # docker image inspect <ref>
     echo "docker image inspect $3" >>"$SHIM_LOG"
     listed missing "$3" && exit 1

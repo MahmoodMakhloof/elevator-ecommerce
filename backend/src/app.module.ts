@@ -3,6 +3,7 @@ import { APP_GUARD } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule, ThrottlerStorage } from "@nestjs/throttler";
 import { ScheduleModule } from "@nestjs/schedule";
 import { ConfigModule } from "@nestjs/config";
+import { validateEnvOrThrow } from "./common/config/env.validation";
 import { PrismaModule } from "./prisma/prisma.module";
 import { SuperadminModule } from "./superadmin/superadmin.module";
 import { MailModule } from "./common/mail/mail.module";
@@ -74,6 +75,8 @@ import { AnalyticsModule } from "./analytics/analytics.module";
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      // Fail fast with one clear list of bad/missing variables (docs/OPERATIONS.md).
+      validate: validateEnvOrThrow,
     }),
     ScheduleModule.forRoot(),
     CronLockModule,
