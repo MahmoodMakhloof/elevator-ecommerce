@@ -4,11 +4,11 @@
  * T-Offers: «4 عروض · مرتبة بالسعر» + sort, then one row per offer — trader
  * name (+ «سعر PRO»), the price on one vertical line (LTR, tabular), rating ·
  * confirmed deals · distance, and availability (green when today). The
- * cheapest active offer carries the 2px action border. Under the list, the
- * high–low spread in a calm amber notice.
+ * cheapest active offer carries a 2px action ring. Under the list, the
+ * high–low spread in a calm neutral notice (amber stays for what needs action).
  */
-import { ArrowUpDown, Check, ChevronLeft, ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { ArrowUpDown, BadgeCheck, Check, ChevronLeft, ChevronRight } from "lucide-react";
+import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import { Price, formatAmount, currencyLabel } from "@/components/v2/Price";
 import { Rating } from "@/components/v2/Rating";
 import { StatusBadge } from "@/components/v2/StatusBadge";
@@ -33,7 +33,6 @@ export function OffersList({
   onSort: (s: OfferSort) => void;
 }) {
   const c = useV2();
-  const [sortOpen, setSortOpen] = useState(false);
   const active = offers.filter((o) => o.status === "ACTIVE");
   const best = bestOfferId(offers);
   const sorted = sortOffers(offers, sort);
@@ -50,41 +49,41 @@ export function OffersList({
           {active.length > 1 ? ` · ${c.market.sortedBy[sort]}` : ""}
         </h2>
         {active.length > 1 && (
-          <div className="relative">
-            <button
-              type="button"
-              aria-haspopup="listbox"
-              aria-expanded={sortOpen}
-              onClick={() => setSortOpen((v) => !v)}
+          // Radix menu: focus moves into it, arrows/typeahead/Escape work, and the
+          // choices are a menuitemradio group (aria-checked).
+          <DropdownMenuPrimitive.Root>
+            <DropdownMenuPrimitive.Trigger
+              aria-label={c.market.sortBy}
               className="focus-ring press flex h-11 items-center gap-2 rounded-md border-[1.5px] border-border-strong bg-card px-3 text-[13px] font-semibold"
             >
               <ArrowUpDown aria-hidden className="size-4" strokeWidth={1.75} />
               {c.market.sort}
-            </button>
-            {sortOpen && (
-              <ul
-                role="listbox"
-                aria-label={c.market.sortBy}
-                className="v2-pop absolute end-0 top-12 z-20 m-0 flex w-48 list-none flex-col rounded-lg bg-card p-1 shadow-3"
+            </DropdownMenuPrimitive.Trigger>
+            <DropdownMenuPrimitive.Portal>
+              <DropdownMenuPrimitive.Content
+                data-v2
+                align="end"
+                sideOffset={4}
+                dir={c.ar ? "rtl" : "ltr"}
+                className="v2-pop z-50 flex w-48 flex-col rounded-lg bg-card p-1 text-card-foreground shadow-3 outline-none"
               >
-                {sorts.map((s) => (
-                  <li key={s} role="option" aria-selected={sort === s}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onSort(s);
-                        setSortOpen(false);
-                      }}
-                      className="focus-ring flex min-h-11 w-full items-center justify-between gap-2 rounded-md px-3 text-start text-sm hover:bg-muted"
+                <DropdownMenuPrimitive.RadioGroup value={sort} onValueChange={(v) => onSort(v as OfferSort)}>
+                  {sorts.map((s) => (
+                    <DropdownMenuPrimitive.RadioItem
+                      key={s}
+                      value={s}
+                      className="flex min-h-11 cursor-pointer select-none items-center justify-between gap-2 rounded-md px-3 text-sm outline-none data-[highlighted]:bg-muted"
                     >
                       {c.market.sortedBy[s]}
-                      {sort === s ? <Check aria-hidden className="size-4 text-action-text" strokeWidth={2} /> : null}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+                      <DropdownMenuPrimitive.ItemIndicator>
+                        <Check aria-hidden className="size-4 text-action-text" strokeWidth={2} />
+                      </DropdownMenuPrimitive.ItemIndicator>
+                    </DropdownMenuPrimitive.RadioItem>
+                  ))}
+                </DropdownMenuPrimitive.RadioGroup>
+              </DropdownMenuPrimitive.Content>
+            </DropdownMenuPrimitive.Portal>
+          </DropdownMenuPrimitive.Root>
         )}
       </div>
 
@@ -105,15 +104,19 @@ export function OffersList({
                 data-testid="offer-row"
                 onClick={() => onOpen(o)}
                 className={cn(
-                  "focus-ring press grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-2 rounded-lg border-2 bg-card px-4 py-3 text-start shadow-1",
-                  isBest ? "border-action" : "border-transparent",
+                  "focus-ring press grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-2 rounded-lg bg-card px-4 py-3 text-start",
+                  // The best offer: a 2px action ring instead of the shadow (one treatment, not both).
+                  isBest ? "ring-2 ring-inset ring-action" : "shadow-1",
                   expired && "opacity-60",
                 )}
               >
                 <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
                   <span className="truncate">{o.trader.companyName}</span>
+                  {o.trader.isVerified ? (
+                    <BadgeCheck role="img" aria-label={c.market.verifiedTrader} className="size-4 shrink-0 text-action-text" strokeWidth={2} />
+                  ) : null}
                   {offerIsPro(o) ? (
-                    <StatusBadge tone="pro" size="sm">
+                    <StatusBadge tone="verified" size="sm">
                       {c.market.proPrice}
                     </StatusBadge>
                   ) : null}
@@ -124,6 +127,18 @@ export function OffersList({
                   <Rating value={o.trader.rating} />
                   {o.trader.rating > 0 && meta.length ? <span aria-hidden>·</span> : null}
                   <span className="tabular">{meta.join(" · ")}</span>
+                  {o.myReview ? (
+                    <span className="flex items-center gap-1">
+                      <span aria-hidden>·</span>
+                      {c.market.yourRating}
+                      <Rating value={o.myReview.rating} className="text-foreground" />
+                    </span>
+                  ) : null}
+                  {o.confirmedDeal ? (
+                    <StatusBadge tone="success" size="sm" className="ms-1">
+                      {c.market.confirmedDeal}
+                    </StatusBadge>
+                  ) : null}
                 </span>
                 <span className={cn("justify-self-end text-[13px] font-medium", expired ? "text-muted-foreground" : e?.fast ? "text-success" : "text-muted-foreground")}>
                   {expired ? c.market.expiredOffer : e ? (e.fast ? c.market.availableToday : c.market.withinDays(e.days)) : ""}
@@ -135,7 +150,7 @@ export function OffersList({
       </ul>
 
       {spread !== null && (
-        <p className="m-0 mt-1 rounded-md bg-signal-soft px-3 py-3 text-[13px] leading-relaxed text-signal-soft-foreground">
+        <p className="m-0 mt-1 rounded-md bg-divider px-3 py-3 text-[13px] leading-relaxed text-muted-foreground">
           {c.market.spread(`${formatAmount(spread, decimals)} ${currencyLabel(currency, c.ar)}`)}
         </p>
       )}

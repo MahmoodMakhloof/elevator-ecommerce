@@ -382,6 +382,8 @@ const ar = {
     rateFrom: (d: string) => `يمكنك تقييم التاجر بعد التعامل معه، ابتداءً من ${d}.`,
     rateLater: "يمكنك تقييم التاجر لاحقًا بعد التعامل معه. سنذكّرك.",
     yourRating: "تقييمك",
+    verifiedTrader: "تاجر موثّق",
+    confirmedDeal: "صفقة مؤكدة",
     // Deal (T-Deal)
     didYouBuy: (title: string) => `هل اشتريت ${title}؟`,
     didYouBuyShort: "هل اشتريت؟",
@@ -779,6 +781,8 @@ const en: Dict = {
     rateFrom: (d) => `You can rate the trader after dealing with them, from ${d}.`,
     rateLater: "You can rate the trader later, after dealing with them. We will remind you.",
     yourRating: "Your rating",
+    verifiedTrader: "Verified trader",
+    confirmedDeal: "Confirmed deal",
     didYouBuy: (title) => `Did you buy the ${title}?`,
     didYouBuyShort: "Did you buy?",
     dealBody: "One question, and your answer shows technicians the real prices.",

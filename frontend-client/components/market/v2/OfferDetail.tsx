@@ -6,7 +6,7 @@
  * the line table for multi-item requests, then the one primary action —
  * «تواصل مع التاجر» — with the off-platform line under it.
  */
-import { Loader2, Phone } from "lucide-react";
+import { BadgeCheck, Loader2, Phone } from "lucide-react";
 import { MarketFileList } from "@/components/market/MarketFiles";
 import { OfferLinesTable, useCoverageLabel } from "@/components/market/QuoteLines";
 import { ReportButton } from "@/components/market/ReportButton";
@@ -45,7 +45,7 @@ export function OfferDetail({
   const sub = [t.confirmedDeals ? c.market.confirmedDeals(t.confirmedDeals) : null, t.city, km !== null ? c.market.km(km) : null].filter(Boolean);
 
   const facts: Array<[string, string]> = [];
-  if (offer.isAgent !== null) facts.push([c.market.condition, offer.isAgent ? c.market.agent : c.market.notAgent]);
+  if (offer.isAgent != null) facts.push([c.market.condition, offer.isAgent ? c.market.agent : c.market.notAgent]);
   if (offer.origin) facts.push([c.market.origin, offer.origin]);
   if (e) facts.push([c.market.availability, e.fast ? c.market.availableToday : c.market.withinDays(e.days)]);
   facts.push([c.market.warranty, offer.warrantyMonths ? c.market.months(offer.warrantyMonths) : c.market.noWarranty]);
@@ -60,7 +60,10 @@ export function OfferDetail({
         <div className="flex items-center gap-3">
           <Avatar name={t.companyName} src={t.logo} tone="dark" />
           <span className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="truncate text-base font-semibold">{t.companyName}</span>
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate text-base font-semibold">{t.companyName}</span>
+              {t.isVerified ? <BadgeCheck role="img" aria-label={c.market.verifiedTrader} className="size-[18px] shrink-0 text-white" strokeWidth={2} /> : null}
+            </span>
             <span className="flex flex-wrap items-center gap-x-1 text-xs text-on-ink-muted">
               <Rating value={t.rating} count={t.ratingCount} />
               {sub.length ? (
@@ -115,8 +118,15 @@ export function OfferDetail({
         ))}
       </section>
 
-      {(offer.subscriber || offer.marketHints?.length || coverage) && (
-        <div className="flex flex-wrap gap-2">
+      {(offer.subscriber || offer.marketHints?.length || coverage || offer.myReview || offer.confirmedDeal) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {offer.myReview ? (
+            <span className="flex items-center gap-1 text-[13px] text-muted-foreground">
+              {c.market.yourRating}
+              <Rating value={offer.myReview.rating} className="font-semibold text-foreground" />
+            </span>
+          ) : null}
+          {offer.confirmedDeal ? <StatusBadge tone="success">{c.market.confirmedDeal}</StatusBadge> : null}
           {offer.marketHints?.length ? <StatusBadge tone="success">{c.market.nearMarket}</StatusBadge> : null}
           {coverage ? <StatusBadge tone={offer.coverage?.full ? "success" : "signal-soft"}>{coverage}</StatusBadge> : null}
           {offer.subscriber ? <StatusBadge tone="verified">{c.market.subscriber}</StatusBadge> : null}

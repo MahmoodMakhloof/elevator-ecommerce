@@ -42,7 +42,7 @@ export function StarPicker({
           aria-label={starLabel(n)}
           disabled={disabled}
           onClick={() => onChange(n)}
-          className="focus-ring press grid h-11 w-9 place-items-center rounded-md disabled:opacity-40"
+          className="focus-ring press grid size-11 place-items-center rounded-md disabled:opacity-40"
         >
           <Star
             aria-hidden
