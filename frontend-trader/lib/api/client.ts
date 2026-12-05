@@ -952,6 +952,8 @@ class ApiClient {
       deliveryDays?: number;
       note?: string;
       validUntil?: string;
+      /** v2 «سعر PRO»: send only when the request has `proOfferEnabled`. */
+      isPro?: boolean;
     },
   ) {
     return (await this.client.put(`/trader/market/requests/${encodeURIComponent(id)}/offer`, data)).data;

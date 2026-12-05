@@ -126,6 +126,11 @@
   --well: 217.5 22.2% 92.9%;
   --radio-ring: 216 17.4% 66.3%;
   --shadow-signal: 0 0 0 3px hsl(var(--signal) / 0.25), 0 0 12px hsl(var(--signal) / 0.45);
+  /* Premium depth (docs/DESIGN_PREMIUM.md rule 2): cards shadow-1 without a border,
+     hero / sticky bars shadow-2, sheets and dialogs shadow-3. Soft navy. */
+  --shadow-1: 0 1px 2px hsl(219.6 68.1% 13.5% / 0.04), 0 2px 8px hsl(219.6 68.1% 13.5% / 0.05);
+  --shadow-2: 0 2px 4px hsl(219.6 68.1% 13.5% / 0.05), 0 8px 24px hsl(219.6 68.1% 13.5% / 0.08);
+  --shadow-3: 0 4px 8px hsl(219.6 68.1% 13.5% / 0.06), 0 16px 40px hsl(219.6 68.1% 13.5% / 0.14);
   --ease-v2: cubic-bezier(.2, .8, .2, 1);
 }
 
@@ -171,6 +176,9 @@
   --shadow-xs: 0 1px 2px 0 hsl(0 0% 0% / 0.35);
   --shadow-sm: 0 1px 3px hsl(0 0% 0% / 0.40);
   --shadow-md: 0 4px 14px -2px hsl(0 0% 0% / 0.45);
+  --shadow-1: 0 1px 3px hsl(0 0% 0% / 0.40);
+  --shadow-2: 0 6px 18px -2px hsl(0 0% 0% / 0.45);
+  --shadow-3: 0 14px 36px -6px hsl(0 0% 0% / 0.55);
   --shadow-lg: 0 12px 32px -6px hsl(0 0% 0% / 0.55);
   --shadow-primary: 0 6px 20px -4px hsl(var(--primary) / 0.50);
   --shadow-electric: 0 4px 16px -4px hsl(var(--electric) / 0.40);
@@ -293,6 +301,9 @@
   --shadow-primary: var(--shadow-primary);
   --shadow-electric: var(--shadow-electric);
   --shadow-signal: var(--shadow-signal);
+  --shadow-1: var(--shadow-1);
+  --shadow-2: var(--shadow-2);
+  --shadow-3: var(--shadow-3);
   --ease-v2: var(--ease-v2);
 
   /* IBM Plex Sans Arabic (next/font, app/layout.tsx) for Arabic and Latin. */

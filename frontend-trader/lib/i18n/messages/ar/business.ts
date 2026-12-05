@@ -1,6 +1,37 @@
 /** Business account: unified inbox and team (docs/BUSINESS_ACCOUNT.md). Modern Standard Arabic. */
 export const business = {
   inbox: {
+    v2: {
+      title: "الصندوق",
+      roleTrader: "تاجر قطع",
+      roleFactory: "مصنع كبائن",
+      waiting: "بانتظار ردّك",
+      active: "قيد التنفيذ",
+      history: "السجل الكامل",
+      typeLabel: "نوع الطلب",
+      caption: "طلبات {section}",
+      showMore: "عرض المزيد",
+      emptyTitle: "لا يوجد شيء بانتظار ردّك",
+      emptyDescription: "تم الرد على كل الطلبات. ستصلك رسالة عند وصول طلب جديد.",
+      columns: { item: "الطلب", needed: "المطلوب منك", who: "من يطلب", received: "وصل", deadline: "الموعد", price: "سعرك" },
+      filters: { all: "الكل", PART_REQUEST: "ينتظر سعرك", PART_ORDER: "طلبات المتجر", CABIN_ORDER: "طلبات كبائن", TENDER: "مناقصات" },
+      titles: { PART_ORDER: "طلب متجر #{number}", CABIN_ORDER: "كابينة #{number}" },
+      tags: {
+        PART_REQUEST: { NEW: "سعّر الآن", ACTIVE: "أرسلت عرضك" },
+        PART_ORDER: { NEW: "جهّز للشحن", ACTIVE: "قيد التنفيذ" },
+        CABIN_ORDER: { NEW: "اقبل أو اعتذر", ACTIVE: "حدّث الحالة" },
+        TENDER: { NEW: "قدّم عرضًا", ACTIVE: "قيد التنفيذ" },
+      },
+      who: { TECHNICIAN: "فني PRO", COMPANY: "شركة", CUSTOMER: "عميل" },
+      pieces: "{count} قطعة",
+      lines: "{count} بند",
+      fullList: {
+        PART_REQUEST: "كل طلبات عرض السعر",
+        PART_ORDER: "كل طلبات المتجر",
+        CABIN_ORDER: "كل طلبات الكبائن",
+        TENDER: "كل مناقصات التوريد",
+      },
+    },
     title: "صندوق الوارد",
     description: "كل ما يصل إلى نشاطك في مكان واحد: طلبات القطع، وطلبات السوق المفتوح، وطلبات الكبائن، ومناقصات التوريد.",
     loadError: "تعذّر تحميل صندوق الوارد.",

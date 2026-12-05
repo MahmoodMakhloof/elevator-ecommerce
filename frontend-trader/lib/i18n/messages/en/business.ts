@@ -2,6 +2,37 @@ import type { business as Ar } from "../ar/business";
 
 export const business: typeof Ar = {
   inbox: {
+    v2: {
+      title: "Inbox",
+      roleTrader: "Parts trader",
+      roleFactory: "Cabin manufacturer",
+      waiting: "Waiting for you",
+      active: "In progress",
+      history: "Full history",
+      typeLabel: "Request type",
+      caption: "{section} requests",
+      showMore: "Show more",
+      emptyTitle: "Nothing is waiting for you",
+      emptyDescription: "Every request has an answer. You will be notified when a new one arrives.",
+      columns: { item: "Request", needed: "Needed from you", who: "Asked by", received: "Received", deadline: "Deadline", price: "Your price" },
+      filters: { all: "All", PART_REQUEST: "Awaiting your price", PART_ORDER: "Store orders", CABIN_ORDER: "Cabin orders", TENDER: "Tenders" },
+      titles: { PART_ORDER: "Store order #{number}", CABIN_ORDER: "Cabin #{number}" },
+      tags: {
+        PART_REQUEST: { NEW: "Price now", ACTIVE: "Offer sent" },
+        PART_ORDER: { NEW: "Prepare to ship", ACTIVE: "In progress" },
+        CABIN_ORDER: { NEW: "Accept or decline", ACTIVE: "Update status" },
+        TENDER: { NEW: "Submit a bid", ACTIVE: "In progress" },
+      },
+      who: { TECHNICIAN: "PRO technician", COMPANY: "Company", CUSTOMER: "Customer" },
+      pieces: "{count} pcs",
+      lines: "{count} items",
+      fullList: {
+        PART_REQUEST: "All quote requests",
+        PART_ORDER: "All store orders",
+        CABIN_ORDER: "All cabin orders",
+        TENDER: "All supply tenders",
+      },
+    },
     title: "Inbox",
     description: "Everything that reaches your business in one place: part orders, open-market requests, cabin orders and supply tenders.",
     loadError: "Could not load the inbox.",

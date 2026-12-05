@@ -48,7 +48,7 @@ function MarketPlanView() {
 
   const cur = plan.currency ?? "";
   const money = (v: number) => formatMoney(v, cur, plan.currencyDecimals, locale);
-  const date = (v: string) => new Date(v).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-US");
+  const date = (v: string) => new Date(v).toLocaleDateString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-US");
   const run = async (key: string, fn: () => Promise<unknown>, ok?: string) => {
     setBusy(key);
     try {

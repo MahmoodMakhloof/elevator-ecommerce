@@ -182,7 +182,19 @@ export default function BalancePage() {
         <LoadingState variant="page" />
       ) : (
         <>
-          <PositionHero position={position} isFactory={isFactory} />
+          <PositionHero
+            position={position}
+            isFactory={isFactory}
+            // Oldest due first: that is the one blocking new work. Paying happens in the invoice dialog.
+            onPay={
+              position.unpaidInvoices.length
+                ? () =>
+                    setOpenInvoiceId(
+                      [...position.unpaidInvoices].sort((a, b) => Date.parse(a.dueDate ?? "") - Date.parse(b.dueDate ?? ""))[0].id,
+                    )
+                : undefined
+            }
+          />
 
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard
@@ -276,7 +288,7 @@ function isNettedOut(position: TraderPosition) {
   return position.youOwePlatform === 0 && position.duesOutstanding > 0;
 }
 
-function PositionHero({ position, isFactory }: { position: TraderPosition; isFactory: boolean }) {
+function PositionHero({ position, isFactory, onPay }: { position: TraderPosition; isFactory: boolean; onPay?: () => void }) {
   const { t } = useI18n();
   const { netDirection } = position;
   const netted = isNettedOut(position);
@@ -312,20 +324,16 @@ function PositionHero({ position, isFactory }: { position: TraderPosition; isFac
             })
           : t.balance.settledHint;
 
-  const tone =
-    netDirection === "YOU_OWE_PLATFORM"
-      ? "border-warning/30 bg-warning-soft text-warning"
-      : netDirection === "PLATFORM_OWES_YOU"
-        ? "border-success/30 bg-success-soft text-success"
-        : "border-border bg-card text-muted-foreground";
+  // v2: the page's one raised surface (shadow-2, no border); the amount carries the colour.
+  const tone = netDirection === "PLATFORM_OWES_YOU" ? "text-success" : netDirection === "YOU_OWE_PLATFORM" ? "text-signal-strong" : "text-muted-foreground";
 
   return (
     <section
       aria-live="polite"
-      className={cn("flex flex-col gap-4 rounded-md border p-5 shadow-sm sm:flex-row sm:items-center sm:p-6", tone)}
+      className="flex flex-col gap-4 rounded-[20px] bg-card p-5 shadow-2 sm:flex-row sm:items-center sm:p-6"
     >
       <span
-        className="flex size-12 shrink-0 items-center justify-center rounded-md bg-card [&_svg]:size-6"
+        className={cn("flex size-12 shrink-0 items-center justify-center rounded-xl bg-surface [&_svg]:size-6", tone)}
         aria-hidden="true"
       >
         {netDirection === "SETTLED" ? <CircleCheck /> : <Wallet />}
@@ -338,6 +346,11 @@ function PositionHero({ position, isFactory }: { position: TraderPosition; isFac
           <p className="text-sm font-semibold text-destructive">{t.balance.creditBlockedHint}</p>
         ) : null}
       </div>
+      {onPay ? (
+        <Button variant="electric" size="lg" className="sm:ms-auto" onClick={onPay}>
+          {t.balance.payDues}
+        </Button>
+      ) : null}
     </section>
   );
 }
