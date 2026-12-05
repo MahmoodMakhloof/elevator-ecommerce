@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsBoolean, IsNumber, Min, Max } from "class-validator";
+import { IsString, IsOptional, IsBoolean, IsNumber, IsObject, Min, Max } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
 import { ToBoolean } from "../../common/decorators/to-boolean.decorator";
 
@@ -105,4 +105,15 @@ export class UpdateTraderDto {
   })
   @IsOptional()
   brandAuthorizations?: any;
+
+  @ApiProperty({
+    required: false,
+    nullable: true,
+    description:
+      'Weekly opening hours, optional: { days: [{ day: 0..6 (0 = Sunday), open: "HH:MM", close: "HH:MM" }], note? }. ' +
+      "Up to 2 ranges per day; close <= open runs past midnight; null clears. Shown on contact reveal (docs/API_V2.md).",
+  })
+  @IsOptional()
+  @IsObject()
+  openingHours?: Record<string, unknown> | null;
 }

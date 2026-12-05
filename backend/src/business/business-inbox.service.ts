@@ -142,6 +142,24 @@ export class BusinessInboxService {
     return { items: merged.slice(start, start + q.limit), total, page: q.page, limit: q.limit };
   }
 
+  /**
+   * Counts per kind × bucket over the capability-scoped sources (the home chips,
+   * docs/API_V2.md). A kind the business has no capability for is absent.
+   */
+  async countsByKind(businessId: string, caps: InboxCaps): Promise<Partial<Record<InboxKind, Record<InboxBucket, number>>>> {
+    const kinds = INBOX_KINDS.filter((k) => (k === 'CABIN_ORDER' ? caps.cabinManufacturer : caps.supplier));
+    const cells = await Promise.all(
+      kinds.flatMap((kind) =>
+        INBOX_BUCKETS.map(async (bucket) => ({ kind, bucket, n: (await this.list(businessId, caps, { page: 1, limit: 1, bucket, kind })).total })),
+      ),
+    );
+    const out: Partial<Record<InboxKind, Record<InboxBucket, number>>> = {};
+    for (const { kind, bucket, n } of cells) {
+      out[kind] = { ...(out[kind] ?? { NEW: 0, ACTIVE: 0, DONE: 0, CLOSED: 0 }), [bucket]: n };
+    }
+    return out;
+  }
+
   /** Counts per bucket for the tabs, over the same capability-scoped sources. */
   async counts(businessId: string, caps: InboxCaps): Promise<Record<InboxBucket | 'all', number>> {
     const out: Record<string, number> = { all: 0 };

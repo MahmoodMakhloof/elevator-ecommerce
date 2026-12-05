@@ -8,7 +8,8 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { NotificationsService } from "../notifications/notifications.service";
-import { OrderStatus } from "@prisma/client";
+import { OrderStatus, Prisma } from "@prisma/client";
+import { OpeningHoursError, normalizeOpeningHours } from "./opening-hours";
 import { GeoService } from "../geo/geo.service";
 import { UpdateTraderDto } from "./dto/update-trader.dto";
 import {
@@ -225,6 +226,17 @@ export class TradersService {
     }
     if (data.phone !== undefined) updateData.phone = data.phone;
     if (data.logo !== undefined) updateData.logo = data.logo;
+    if (data.openingHours !== undefined) {
+      try {
+        const hours = normalizeOpeningHours(data.openingHours);
+        updateData.openingHours = hours === null ? Prisma.DbNull : hours;
+      } catch (err) {
+        if (err instanceof OpeningHoursError) {
+          throw new BadRequestException({ statusCode: 400, code: err.code, message: "Invalid opening hours" });
+        }
+        throw err;
+      }
+    }
     if (data.pickupSectionId !== undefined) {
       // Verify section exists if provided
       if (data.pickupSectionId) {

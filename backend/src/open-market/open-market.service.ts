@@ -55,6 +55,7 @@ import { VISIBLE_OFFER, assertCanOffer, assertRequestVisibleToTrader } from './o
 import {
   RequestLine,
   autoTitle,
+  mediaTitle,
   cleanLines,
   cleanOfferLines,
   coverage,
@@ -74,7 +75,9 @@ import { MarketFileRef } from './market-files';
 import { MarketFilesService } from './market-files.service';
 import { requestHeadline } from './market-text';
 import { MarketInsightsService } from './market-insights.service';
-import { endedAt, showDealCard } from './market-deals';
+import { DEAL_ASK_DELAY_MS, endedAt, showDealCard } from './market-deals';
+import { regionDistances } from '../geo/region-distances';
+import { openingStatus, readOpeningHours } from '../traders/opening-hours';
 import { rankOffers } from './market-phase';
 
 const isUniqueViolation = (e: unknown) => (e as { code?: string })?.code === 'P2002';
@@ -94,6 +97,11 @@ const TRADER_PUBLIC = {
   governorate: true,
   city: true,
 } satisfies Prisma.TraderProfileSelect;
+
+/** «سعر PRO» may be offered only to a verified technician/company (proType is set on approval). */
+export function proPriceAllowed(u: { proType: string | null; proVerifiedAt: Date | null } | null | undefined): boolean {
+  return !!(u?.proType && u?.proVerifiedAt);
+}
 
 /** Where a request is, as both sides see it. */
 const REQUEST_PLACE = {
@@ -278,7 +286,7 @@ export class OpenMarketService {
     }
     const lines = dto.lines?.length ? cleanLines(dto.lines) : null;
     if (dto.lines?.length && !lines?.length) throw new BadRequestException('Each line needs a name');
-    const title = (dto.title?.trim() || (lines ? autoTitle(lines) : '')).slice(0, 200);
+    const title = (dto.title?.trim() || (lines ? autoTitle(lines) : mediaTitle(!!dto.images?.length, !!dto.voiceNoteUrl))).slice(0, 200);
     if (!title) throw new BadRequestException('Add a title or at least one line');
     this.assertOwnMedia(dto.images, dto.voiceNoteUrl, locale, lines);
     const attachments = await this.files.resolveOwn(userId, dto.attachments, locale);
@@ -552,7 +560,7 @@ export class OpenMarketService {
             where: { status: { in: ['ACTIVE', 'EXPIRED'] }, ...VISIBLE_OFFER },
             orderBy: [{ status: 'asc' }, { minPrice: 'asc' }],
             include: {
-              trader: { select: TRADER_PUBLIC },
+              trader: { select: { ...TRADER_PUBLIC, regionId: true } },
               reveals: { where: { userId }, select: { createdAt: true } },
               reviews: { where: { userId }, select: { rating: true, comment: true, excludedReason: true } },
             },
@@ -571,8 +579,21 @@ export class OpenMarketService {
     // Profit switch (SUBSCRIPTION): subscribed traders first; deal confirmation; price hints.
     const extras = await this.customerExtras(request, reqLines, sortedOffers, now);
     const offers = extras.offers;
+    // «3 كم»: requester region ↔ trader region centres (null when either is unknown).
+    const distances = await regionDistances(
+      this.prisma,
+      request.regionId,
+      sortedOffers.map((o) => [o.traderId, o.trader.regionId] as [string, string | null]),
+    );
+    const firstRevealAt = sortedOffers.reduce<Date | null>((min, o) => {
+      const at = o.reveals[0]?.createdAt;
+      return at && (!min || at < min) ? at : min;
+    }, null);
     return {
       ...rest,
+      // When the «اشتريت؟» question comes (DEAL_ASK_DELAY_MS after the first contact), for the UI copy.
+      dealAskDelayMs: DEAL_ASK_DELAY_MS,
+      dealAskAt: firstRevealAt ? new Date(firstRevealAt.getTime() + DEAL_ASK_DELAY_MS) : null,
       deal: extras.deal,
       dealCard: extras.dealCard,
       revealedTraders: extras.revealedTraders,
@@ -598,6 +619,8 @@ export class OpenMarketService {
           confirmedDeal: extras.deal?.outcome === 'BOUGHT' && extras.deal.traderId === o.traderId,
           trader: { ...o.trader, confirmedDeals: extras.confirmed.get(o.traderId) ?? 0 },
           marketHints: extras.hintsFor(o),
+          proPrice: !!o.proPrice,
+          distanceKm: distances.get(o.traderId) ?? null,
         };
         // Phones typed in the note show only once the customer chose to contact.
         return contactedAt
@@ -679,6 +702,8 @@ export class OpenMarketService {
             phone: true,
             whatsappPhone: true,
             address: true,
+            openingHours: true,
+            countryRef: { select: { timezone: true } },
             user: { select: { loginPhone: true, phone: true } },
           },
         },
@@ -697,6 +722,8 @@ export class OpenMarketService {
     // International (E.164): the customer may be calling from another country.
     const phone = bestPhone(tr.phone, tr.user?.loginPhone, tr.user?.phone);
     const whatsapp = bestPhone(tr.whatsappPhone, tr.user?.loginPhone, tr.phone, tr.user?.phone);
+    // Optional weekly hours, with «مفتوح حتى 9 م» worked out in the trader's country time zone.
+    const hours = readOpeningHours(tr.openingHours);
     return {
       trader: {
         id: tr.id,
@@ -707,7 +734,11 @@ export class OpenMarketService {
         isVerified: tr.isVerified,
         countryCode: tr.countryCode,
         address: tr.address,
+        openingHours: hours,
+        openingStatus: openingStatus(hours, tr.countryRef?.timezone, new Date()),
       },
+      // «بعد … سنسألك: هل اشتريت؟» — the deal question comes this long after the first contact.
+      dealAskDelayMs: DEAL_ASK_DELAY_MS,
       phone,
       whatsapp,
       whatsappUrl: whatsapp ? waLink(whatsapp) : null,
@@ -1103,6 +1134,8 @@ export class OpenMarketService {
       brand: maskText(brand, placeholder),
       specs: maskJsonStrings(specs, placeholder),
       requester: requesterView(user as Badge),
+      // The «سعر PRO» switch on the offer form (proType is only set on a verified pro).
+      proPriceAllowed: !!(user as Badge).proType,
       myOffer: mine
         ? {
             ...mine,
@@ -1133,6 +1166,7 @@ export class OpenMarketService {
             categoryId: true,
             countryCode: true,
             country: { select: { currency: true, currencyDecimals: true } },
+            user: { select: { proType: true, proVerifiedAt: true } },
           },
         },
       },
@@ -1148,6 +1182,10 @@ export class OpenMarketService {
     const fail = (code: string, extra: Record<string, number> = {}): never => {
       throw new BadRequestException({ statusCode: 400, code, message: t(locale, LINE_ERROR_KEYS[code] ?? 'market.offer.noPrices', extra), ...extra });
     };
+    // «سعر PRO» only for a verified technician/company requester (docs/API_V2.md).
+    if (dto.proPrice === true && !proPriceAllowed(req.user)) {
+      throw new BadRequestException({ statusCode: 400, code: 'PRO_PRICE_NOT_ALLOWED', message: t(locale, 'market.offer.proPriceNotAllowed') });
+    }
     const mode = pricingMode(req.lineCount, !!dto.options?.length, !!dto.lines?.length);
     if (mode.ok === false) return fail(mode.code);
     let options: Options;
@@ -1212,6 +1250,8 @@ export class OpenMarketService {
       note: dto.note ?? null,
       validUntil: offerValidUntil(dto.validUntil, now),
       status: 'ACTIVE' as const,
+      // Omitted on an edit keeps the current flag (older apps do not send it).
+      ...(dto.proPrice === undefined ? {} : { proPrice: dto.proPrice }),
       ...(existing && priceChanged
         ? {
             priceHistory: appendPriceHistory(existing.priceHistory, {

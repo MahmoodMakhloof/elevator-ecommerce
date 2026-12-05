@@ -25,6 +25,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'market.lines.headline': '{title} ({count} items)',
   'market.newOffer.bodyLines': '{title} — a trader priced {priced} of {count} items, total {price}',
   'market.offer.noPrices': 'Add at least one price.',
+  'market.offer.proPriceNotAllowed': 'A PRO price can only be offered to a verified technician or company.',
   'market.offer.unknownLine': 'Line {line} is not in this request.',
   'market.offer.duplicateLine': 'Line {line} is priced more than once.',
   'market.offer.badPrice': 'The price of line {line} is not valid.',

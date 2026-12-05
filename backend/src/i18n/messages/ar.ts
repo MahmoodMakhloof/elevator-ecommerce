@@ -27,6 +27,7 @@ export const ar = {
   'market.lines.headline': '{title} (عدد البنود: {count})',
   'market.newOffer.bodyLines': '{title} — سعّر التاجر {priced} من {count} بنود، الإجمالي {price}',
   'market.offer.noPrices': 'أضف سعرًا واحدًا على الأقل.',
+  'market.offer.proPriceNotAllowed': 'يُتاح سعر PRO للفنيين والشركات الموثّقين فقط.',
   'market.offer.unknownLine': 'البند رقم {line} غير موجود في الطلب.',
   'market.offer.duplicateLine': 'البند رقم {line} مسعَّر أكثر من مرة.',
   'market.offer.badPrice': 'سعر البند رقم {line} غير صالح.',
