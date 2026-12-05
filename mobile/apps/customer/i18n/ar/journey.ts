@@ -28,6 +28,8 @@ export const journey = {
     sortBy: { price: 'الأقل سعرًا', rating: 'الأعلى تقييمًا', distance: 'الأقرب', delivery: 'الأسرع توفرًا' },
     sortButton: 'ترتيب',
     proPrice: 'سعر PRO',
+    bestA11y: 'أقل سعر',
+    priceA11y: 'السعر {price}',
     deals: { one: 'صفقة واحدة', two: 'صفقتان', few: '{count} صفقات', many: '{count} صفقة', other: '{count} صفقة' },
     today: 'متوفر اليوم',
     within: 'خلال {duration}',

@@ -28,6 +28,8 @@ export const journey = {
     sortBy: { price: 'Lowest price', rating: 'Highest rated', distance: 'Nearest', delivery: 'Available soonest' },
     sortButton: 'Sort',
     proPrice: 'PRO price',
+    bestA11y: 'Lowest price',
+    priceA11y: 'Price {price}',
     deals: { one: '1 deal', other: '{count} deals' },
     today: 'Available today',
     within: 'Within {duration}',

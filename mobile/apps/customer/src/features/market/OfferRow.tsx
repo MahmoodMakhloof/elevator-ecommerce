@@ -1,12 +1,12 @@
 /**
- * T-Offers row: trader name (+ «سعر PRO»), the price on one vertical line
+ * T-Offers row: trader name (+ «سعر PRO», action tone: amber is kept for the screen's ≤ 2 signals), the price on one vertical line
  * (18/700, LTR, tabular), then rating · confirmed deals · distance, and the
  * availability («متوفر اليوم» in success). The cheapest active offer carries the
  * 2 px action border. The whole row opens the offer (T-Offer).
  */
 
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Badge, Icon, Price, Text, elevation, formatNumber, useI18n, useReducedMotion, useTheme, type PartOffer, type TFunction } from '@montra/core';
+import { Badge, Icon, Price, Text, elevation, formatMoney, formatNumber, useI18n, useReducedMotion, useTheme, type PartOffer, type TFunction } from '@montra/core';
 
 export function availabilityText(o: Pick<PartOffer, 'deliveryDays'>, t: TFunction): string | null {
   if (o.deliveryDays === null || o.deliveryDays === undefined) return null;
@@ -17,7 +17,7 @@ export function availabilityText(o: Pick<PartOffer, 'deliveryDays'>, t: TFunctio
 export function OfferRow({ offer, decimals, best, onPress }: { offer: PartOffer; decimals: number; best: boolean; onPress: () => void }) {
   const theme = useTheme();
   const reduce = useReducedMotion();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const c = theme.colors;
   const active = offer.status === 'ACTIVE';
   const eta = availabilityText(offer, t);
@@ -32,7 +32,16 @@ export function OfferRow({ offer, decimals, best, onPress }: { offer: PartOffer;
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={[offer.trader.companyName, offer.proPrice ? t('journey.offers.proPrice') : null, ...meta, eta].filter(Boolean).join('. ')}
+      accessibilityLabel={[
+        offer.trader.companyName,
+        Number.isFinite(price) ? t('journey.offers.priceA11y', { price: formatMoney(price, offer.currency, decimals, locale) }) : null,
+        best ? t('journey.offers.bestA11y') : null,
+        offer.proPrice ? t('journey.offers.proPrice') : null,
+        ...meta,
+        eta,
+      ]
+        .filter(Boolean)
+        .join('. ')}
       style={({ pressed }) => [
         styles.card,
         {
@@ -51,7 +60,7 @@ export function OfferRow({ offer, decimals, best, onPress }: { offer: PartOffer;
           <Text variant="label" numberOfLines={1} style={styles.shrink}>
             {offer.trader.companyName}
           </Text>
-          {offer.proPrice ? <Badge label={t('journey.offers.proPrice')} tone="pro" size="sm" /> : null}
+          {offer.proPrice ? <Badge label={t('journey.offers.proPrice')} tone="primary" size="sm" /> : null}
           {!active ? <Badge label={t(offer.status === 'WITHDRAWN' ? 'market.offer.withdrawn' : 'market.offer.expired')} size="sm" /> : null}
         </View>
         <Price amount={price} currency={offer.currency} decimals={decimals} variant="subheading" style={styles.price} currencyStyle={styles.currency} />
@@ -83,7 +92,7 @@ const styles = StyleSheet.create({
   currency: { fontSize: 12 },
 });
 
-/** «ترتيب»: the server order is cheapest first; the customer can re-sort. */
+/** «ترتيب»: every sort (price too) really sorts; ties keep the server order. Inactive offers go last. */
 export type OfferSort = 'price' | 'rating' | 'distance' | 'delivery';
 
 export function sortOffersBy(offers: PartOffer[], sort: OfferSort): PartOffer[] {
@@ -96,12 +105,14 @@ export function sortOffersBy(offers: PartOffer[], sort: OfferSort): PartOffer[] 
         return o.distanceKm ?? Number.MAX_SAFE_INTEGER;
       case 'delivery':
         return o.deliveryDays ?? Number.MAX_SAFE_INTEGER;
-      default:
-        return o.total ?? Number(o.minPrice);
+      default: {
+        const p = o.total ?? Number(o.minPrice);
+        return Number.isFinite(p) ? p : Number.MAX_SAFE_INTEGER;
+      }
     }
   };
   return offers
     .map((o, i) => ({ o, i }))
-    .sort((a, b) => active(a.o) - active(b.o) || (sort === 'price' ? a.i - b.i : key(a.o) - key(b.o) || a.i - b.i))
+    .sort((a, b) => active(a.o) - active(b.o) || key(a.o) - key(b.o) || a.i - b.i)
     .map((x) => x.o);
 }
