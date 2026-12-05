@@ -1,0 +1,30 @@
+/**
+ * Unit-style check of the push → route map (no jest in mobile/). Not imported by the app.
+ * Run from mobile/: /opt/npm-tools/node_modules/.bin/tsx apps/customer/src/lib/notificationRoutes.check.ts
+ *
+ * Contract: the backend's «هل اشتريت؟» push (market.deal) carries
+ * `{ screen: 'request', action: 'deal', id: <requestId> }`; it must open the request with the T-Deal sheet.
+ */
+
+import assert from 'node:assert/strict';
+import { resolveNotification } from './notificationRoutes';
+
+const deal = resolveNotification({ screen: 'request', action: 'deal', id: 'r1' });
+assert.deepEqual(deal, { pathname: '/request/[id]', params: { id: 'r1', deal: '1' } });
+
+// `requestId` is accepted as a fallback for the id.
+assert.deepEqual(resolveNotification({ screen: 'request', action: 'deal', requestId: 'r2' }), {
+  pathname: '/request/[id]',
+  params: { id: 'r2', deal: '1' },
+});
+
+// Without the action it is a plain request push (no sheet).
+assert.deepEqual(resolveNotification({ screen: 'request', id: 'r3' }), { pathname: '/request/[id]', params: { id: 'r3' } });
+
+// A deal push without an id falls back to the requests list.
+assert.equal(resolveNotification({ screen: 'request', action: 'deal' }), '/requests');
+
+// Unknown screens open the inbox.
+assert.equal(resolveNotification({ screen: 'nope' }), '/inbox');
+
+console.log('notificationRoutes.check: ok');
