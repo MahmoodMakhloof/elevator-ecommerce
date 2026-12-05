@@ -10,10 +10,12 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { Button, DetailSkeleton, ErrorState, formatMoney, isApiError, marketApi, Screen, Text, toast, useApi, useI18n, useTheme } from '@montra/core';
+import { Pressable } from 'react-native';
+import { Button, DetailSkeleton, ErrorState, formatMoney, isApiError, marketApi, Price, Screen, Text, toast, useApi, useI18n, useTheme } from '@montra/core';
+import { space } from '../../../src/features/business/dense/tokens';
 import { RequestDetails } from '../../../src/features/trader/market/RequestDetails';
 import { OfferForm } from '../../../src/features/trader/market/OfferForm';
-import { buildOffer, initialState, requestLinesOf, type OfferErrors, type OfferFormState } from '../../../src/features/trader/market/offerFormState';
+import { buildOffer, initialState, offerTotal, requestLinesOf, type OfferErrors, type OfferFormState } from '../../../src/features/trader/market/offerFormState';
 import { UsageMeter } from '../../../src/features/trader/market/UsageMeter';
 import { confirmAction } from '../../../src/features/trader/shared/confirm';
 import { ReportButton } from '../../../src/features/reports/ReportButton';
@@ -60,7 +62,9 @@ export default function TraderRequestScreen() {
   const backToInbox = () => (router.canGoBack() ? router.back() : router.replace('/(trader)/inbox'));
 
   const send = async () => {
-    const built = buildOffer(form, request.country.currency, request.country.currencyDecimals, t, Date.now(), requestLinesOf(request));
+    const built = buildOffer(form, request.country.currency, request.country.currencyDecimals, t, Date.now(), requestLinesOf(request), {
+      proAllowed: request.proOfferEnabled === true,
+    });
     if (!built.ok) {
       setErrors(built.errors);
       return;
@@ -127,10 +131,38 @@ export default function TraderRequestScreen() {
     }
   };
 
+  const lines = requestLinesOf(request);
+  const total = offerTotal(form, lines, request.country.currencyDecimals);
+  const pricedCount = lines.filter((l) => (form.linePrices[String(l.no)]?.price ?? '').trim()).length;
+
+  // One primary action in the thumb zone: the total (the screen's hero number) and «أرسل العرض».
   const footer = open ? (
-    <View style={{ gap: theme.spacing.sm }}>
+    <View>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.s12, marginBottom: space.s12 }}>
+        <View style={{ flex: 1, gap: space.s4 }}>
+          <Text variant="small" tone="muted">
+            {t('trader.offer.totalLabel')}
+          </Text>
+          {lines.length > 1 ? (
+            <Text variant="small" tone="muted" tabular>
+              {t('trader.lines.coverage', { priced: pricedCount, of: lines.length })}
+            </Text>
+          ) : null}
+        </View>
+        <Price
+          amount={total}
+          currency={request.country.currency}
+          decimals={request.country.currencyDecimals}
+          variant="title"
+          accessibilityLiveRegion="polite"
+          currencyStyle={{ fontSize: 12 }}
+        />
+      </View>
+      <Text variant="small" tone="muted" style={{ marginBottom: space.s8 }}>
+        {t('trader.offer.reassure')}
+      </Text>
       <Button
-        label={hasOffer ? t('trader.offer.updateOffer') : t('trader.offer.sendOffer')}
+        label={hasOffer ? t('trader.offer.updateOffer') : t('trader.offer.sendOfferToCustomer')}
         icon="send"
         variant="electric"
         size="lg"
@@ -139,29 +171,24 @@ export default function TraderRequestScreen() {
         disabled={busy !== null && busy !== 'send'}
         onPress={() => void send()}
       />
-      {hasOffer ? (
-        <Button
-          label={t('trader.offer.withdraw')}
-          icon="trash-outline"
-          variant="ghost"
-          fullWidth
-          loading={busy === 'withdraw'}
-          disabled={busy !== null && busy !== 'withdraw'}
-          onPress={() => void withdraw()}
-        />
-      ) : (
-        <Button
-          label={t('trader.offer.decline')}
-          icon="eye-off-outline"
-          variant="ghost"
-          fullWidth
-          loading={busy === 'decline'}
-          disabled={busy !== null && busy !== 'decline'}
-          onPress={() => void decline()}
-        />
-      )}
     </View>
   ) : undefined;
+
+  // Secondary (withdraw / «غير متوفر») stays a quiet text action under the form.
+  const secondary = open ? (
+    <Pressable
+      onPress={() => void (hasOffer ? withdraw() : decline())}
+      disabled={busy !== null}
+      accessibilityRole="button"
+      accessibilityLabel={hasOffer ? t('trader.offer.withdraw') : t('trader.offer.decline')}
+      accessibilityState={{ disabled: busy !== null, busy: busy === 'withdraw' || busy === 'decline' }}
+      style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center' }}
+    >
+      <Text variant="label" tone={hasOffer ? 'danger' : 'link'}>
+        {hasOffer ? t('trader.offer.withdraw') : t('trader.offer.decline')}
+      </Text>
+    </Pressable>
+  ) : null;
 
   return (
     <Screen scroll refreshing={refreshing} onRefresh={() => void refresh()} footer={footer}>
@@ -198,6 +225,7 @@ export default function TraderRequestScreen() {
           <Text variant="body">{t('trader.request.closed')}</Text>
         </View>
       )}
+      {secondary}
       <ReportButton requestId={request.id} />
     </Screen>
   );

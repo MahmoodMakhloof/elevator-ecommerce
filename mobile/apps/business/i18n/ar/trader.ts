@@ -194,6 +194,12 @@ export const trader = {
   },
 
   offer: {
+    totalLabel: 'إجمالي العرض',
+    sendOfferToCustomer: 'أرسل العرض للعميل',
+    reassure: 'يظهر رقمك للعميل فقط عندما يختار التواصل معك.',
+    proPrice: 'سعر PRO',
+    proBadge: 'PRO',
+    proPriceHint: 'سعر المحترفين لفني أو شركة موثّقة.',
     noteHint: 'أرقام الهاتف والروابط تظهر للعميل مخفية حتى يضغط «تواصل»، فيصله رقمك تلقائياً.',
     priceChangeHint: 'تغيير السعر بعد الإرسال يصل للعميل كإشعار مع السعر السابق.',
     previousPrice: 'السعر السابق: {price}',
@@ -579,6 +585,11 @@ export const trader = {
     masked: 'لا يمكن إخفاء الأرقام داخل الملفات: لا تكتب وسيلة تواصل فيها.',
   },
   lines: {
+    unitPriceIn: 'سعر الوحدة بـ{currency}',
+    pricePlaceholder: 'السعر',
+    details: 'تفاصيل',
+    detailsA11y: 'تفاصيل البند {no}: مدة التوريد، بديل، ملاحظة',
+    discountToggle: 'خصم على المجموع',
     listTitle: 'البنود ({count})',
     qty: 'الكمية: {count}',
     service: 'خدمة',

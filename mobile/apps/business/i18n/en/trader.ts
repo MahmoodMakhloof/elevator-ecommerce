@@ -189,6 +189,12 @@ export const trader = {
   },
 
   offer: {
+    totalLabel: 'Offer total',
+    sendOfferToCustomer: 'Send the offer to the customer',
+    reassure: 'The customer sees your number only when they choose to contact you.',
+    proPrice: 'PRO price',
+    proBadge: 'PRO',
+    proPriceHint: 'Professional price for a verified technician or company.',
     noteHint: 'Phone numbers and links are hidden from the customer until they tap Contact, which shares your number anyway.',
     priceChangeHint: 'Changing the price after sending notifies the customer, with the previous price.',
     previousPrice: 'Previous price: {price}',
@@ -568,6 +574,11 @@ export const trader = {
     masked: 'Numbers inside files cannot be hidden: do not put contact details in them.',
   },
   lines: {
+    unitPriceIn: 'Unit price in {currency}',
+    pricePlaceholder: 'Price',
+    details: 'Details',
+    detailsA11y: 'Item {no} details: supply time, alternative, note',
+    discountToggle: 'Discount on the total',
     listTitle: 'Items ({count})',
     qty: 'Qty: {count}',
     service: 'Service',

@@ -51,6 +51,8 @@ export interface OfferFormState {
   delivery: string;
   note: string;
   validHours: number;
+  /** «سعر PRO»: sent only when the request allows it (`proOfferEnabled`). */
+  pro: boolean;
 }
 
 /** Picks the validity chip closest to what the current offer has left (default 24 h). */
@@ -121,6 +123,7 @@ export function initialState(request: TraderMarketRequest): OfferFormState {
       delivery: o.deliveryDays != null ? String(o.deliveryDays) : '',
       note: o.note ?? '',
       validHours: validityFrom(o),
+      pro: o.isPro === true,
     };
   }
   return {
@@ -131,6 +134,7 @@ export function initialState(request: TraderMarketRequest): OfferFormState {
     delivery: '',
     note: '',
     validHours: 24,
+    pro: false,
   };
 }
 
@@ -193,6 +197,7 @@ export function buildOffer(
   t: TFunction,
   now = Date.now(),
   requestLines: RequestLine[] = [],
+  opts: { proAllowed?: boolean } = {},
 ): BuildResult {
   const errors: OfferErrors = {};
   const priced = buildLines(state, requestLines, currency, decimals, t, errors);
@@ -216,6 +221,17 @@ export function buildOffer(
       deliveryDays: delivery,
       note: state.note.trim() || undefined,
       validUntil: new Date(now + state.validHours * 3_600_000).toISOString(),
+      ...(opts.proAllowed ? { isPro: state.pro } : {}),
     },
   };
+}
+
+/**
+ * What the customer will see as the offer total: the trader's lowered total when
+ * it is a valid discount, otherwise the sum of the priced lines (0 = nothing priced).
+ */
+export function offerTotal(state: OfferFormState, lines: RequestLine[], decimals: number): number {
+  const sum = linesSum(state, lines, decimals);
+  const typed = state.total.trim() ? parseDecimal(state.total) : NaN;
+  return Number.isFinite(typed) && typed > 0 && typed < sum ? typed : sum;
 }

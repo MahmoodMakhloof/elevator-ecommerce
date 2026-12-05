@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import {
+  Badge,
   Chip,
   Icon,
   Input,
@@ -49,6 +50,28 @@ export function OfferForm({ request, state, onChange, errors }: OfferFormProps) 
     <Section title={request.myOffer?.status === 'ACTIVE' ? t('trader.offer.editOfferTitle') : t('trader.offer.yourOfferTitle')} icon="pricetag-outline">
       {/* Prices per line (a single-part request is one line); the legacy «options» are gone. */}
       <LinePricesForm request={request} state={state} onChange={onChange} errors={errors} />
+
+      {/* «سعر PRO»: only when the backend accepts the per-offer flag for this request. */}
+      {request.proOfferEnabled ? (
+        <Pressable
+          onPress={() => set({ pro: !state.pro })}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: state.pro }}
+          accessibilityLabel={`${t('trader.offer.proPrice')}${listSeparator()}${t('trader.offer.proPriceHint')}`}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md, minHeight: 48 }}
+        >
+          <Icon name={state.pro ? 'checkbox' : 'square-outline'} size={24} color={state.pro ? theme.colors.action : theme.colors.iconFaint} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
+              <Text variant="label">{t('trader.offer.proPrice')}</Text>
+              <Badge label={t('trader.offer.proBadge')} tone="pro" size="sm" />
+            </View>
+            <Text variant="small" tone="muted">
+              {t('trader.offer.proPriceHint')}
+            </Text>
+          </View>
+        </Pressable>
+      ) : null}
 
       <View style={{ gap: 6 }}>
         <Text variant="label">{t('trader.offer.isAgent')}</Text>

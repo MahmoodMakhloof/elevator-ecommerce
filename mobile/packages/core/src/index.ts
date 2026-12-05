@@ -72,6 +72,7 @@ export type {
   MyOffer,
   InboxItem,
   InboxTab,
+  TraderInboxPage,
   TraderMarketRequest,
   SubmitOfferInput,
   TraderCategory,
