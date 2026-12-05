@@ -3,7 +3,7 @@
  * offer stands at, PRO and distance (optional backend fields), sorting, the
  * high–low spread and the availability line.
  */
-import type { PartOffer } from "./types";
+import type { PartOffer, TraderContact } from "./types";
 
 export type OfferSort = "price" | "rating" | "distance";
 
@@ -79,6 +79,29 @@ export function eta(deliveryDays: number | null | undefined): { days: number; fa
  * After how many hours «هل اشتريت؟» is asked: from dealAskDelayMs (reveal or
  * request payload), else from dealAskAt; null on older APIs.
  */
+/** The contact sheet's data from a contact the request already carries (no new reveal). */
+export function savedContact(o: PartOffer): TraderContact | null {
+  const k = o.contact;
+  if (!k) return null;
+  return {
+    trader: {
+      id: o.trader.id,
+      companyName: o.trader.companyName,
+      logo: o.trader.logo,
+      rating: o.trader.rating,
+      ratingCount: o.trader.ratingCount,
+      isVerified: o.trader.isVerified,
+      address: k.address,
+      openingHours: k.openingHours,
+      openingStatus: k.openingStatus,
+    },
+    phone: k.phone,
+    whatsapp: k.whatsapp,
+    whatsappUrl: k.whatsappUrl,
+    ...(o.contactMasked ? {} : { note: o.note }),
+  };
+}
+
 export function dealAskHours(p: { dealAskAt?: string | null; dealAskDelayMs?: number | null }, now = Date.now()): number | null {
   if (typeof p.dealAskDelayMs === "number" && p.dealAskDelayMs > 0) return Math.max(1, Math.round(p.dealAskDelayMs / 3_600_000));
   if (p.dealAskAt) {

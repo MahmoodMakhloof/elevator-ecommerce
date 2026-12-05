@@ -38,7 +38,10 @@ export function ContactSheet({
   fmtDateTime,
   onRated,
   dealAskDelayMs,
+  dealAnswered = false,
 }: {
+  /** The deal question already has a final answer: do not promise to ask it. */
+  dealAnswered?: boolean;
   /** From the request payload, used when the reveal response lacks it. */
   dealAskDelayMs?: number | null;
   open: boolean;
@@ -54,9 +57,10 @@ export function ContactSheet({
 }) {
   const c = useV2();
   const t = data.trader;
-  // docs/API_V2.md §4: «مفتوح حتى 9 م» / «يفتح السبت 9 ص», else the trader's note.
+  // docs/API_V2.md §4: «مفتوح حتى 9 م» / «يفتح السبت 9 ص». openingStatus null =
+  // unknown: no open/closed line; absent (older API) → the trader's note.
   const st = t.openingStatus;
-  const hoursLine = st
+  const hoursLine = st === null ? null : st
     ? st.openNow
       ? st.closesAt
         ? c.market.openUntil(formatClock(st.closesAt, c.ar))
@@ -119,7 +123,8 @@ export function ContactSheet({
         <div className="flex items-start gap-3 rounded-md bg-action-soft px-4 py-3 text-[13px] leading-[1.7]">
           <Info aria-hidden className="mt-1 size-5 shrink-0 text-action-text" strokeWidth={1.75} />
           <span>
-            {c.market.mentionMontra(price)} {askIn ? c.market.askLater(c.market.afterHours(askIn)) : c.market.askLaterGeneric}
+            {c.market.mentionMontra(price)}
+            {dealAnswered ? null : <> {askIn ? c.market.askLater(c.market.afterHours(askIn)) : c.market.askLaterGeneric}</>}
           </span>
         </div>
 

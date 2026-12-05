@@ -50,8 +50,13 @@ export interface CompanyHome {
     lineCount: number;
     offersCount: number;
     newOffersCount: number;
+    /** Lowest offer total; null when no offer prices a comparable set (even with offers). */
     bestTotal: number | null;
     currency: string;
+    /** v2: the currency of bestTotal (falls back to `currency`). */
+    bestTotalCurrency?: string | null;
+    /** v2: how much of the request the best total covers. */
+    bestCoverage?: { pricedLines: number; lineCount: number; coveragePct: number } | null;
     expiresAt: string;
     pricedLines: number;
     progressPct: number;

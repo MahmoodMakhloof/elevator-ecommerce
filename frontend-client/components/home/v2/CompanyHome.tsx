@@ -107,7 +107,16 @@ export function CompanyHome({
                       <span className="tabular" dir="ltr">
                         {r.pricedLines}/{r.lineCount}
                       </span>
-                      {r.bestTotal != null ? <Price amount={r.bestTotal} currency={r.currency} size="sm" className="text-foreground" /> : null}
+                      {r.bestTotal != null ? (
+                        <span className="flex items-baseline gap-1">
+                          <Price amount={r.bestTotal} currency={r.bestTotalCurrency || r.currency} size="sm" className="text-foreground" />
+                          {r.bestCoverage ? (
+                            <span className="tabular" aria-label={c.home.coverageLabel(r.bestCoverage.pricedLines, r.bestCoverage.lineCount)}>
+                              ({c.home.coverage(r.bestCoverage.pricedLines, r.bestCoverage.lineCount)})
+                            </span>
+                          ) : null}
+                        </span>
+                      ) : null}
                     </span>
                   </Link>
                 </li>

@@ -189,6 +189,21 @@ export interface PartOffer {
   pro?: boolean | null;
   isPro?: boolean | null;
   distanceKm?: number | null;
+  /**
+   * v2: the trader's contact once I revealed it (GET /market/requests/:id),
+   * null before. Present → the contact sheet opens without a new reveal.
+   */
+  contact?: OfferContact | null;
+}
+
+export interface OfferContact {
+  phone: string | null;
+  whatsapp: string | null;
+  whatsappUrl: string | null;
+  address: string | null;
+  openingHours?: TraderOpeningHours | null;
+  /** null: unknown, the open/closed line is hidden. */
+  openingStatus?: TraderOpeningStatus | null;
 }
 
 export type DealOutcome = "BOUGHT" | "NOT_YET" | "BOUGHT_ELSEWHERE" | "GAVE_UP";
@@ -256,6 +271,7 @@ export interface PartRequestDetail extends PlaceInfo {
   rescueAt?: string | null;
   /** v2: the deal-ask delay, and when it will be asked (first reveal + delay). */
   dealAskDelayMs?: number | null;
+  /** null once the deal question has a final answer (nothing left to ask). */
   dealAskAt?: string | null;
 }
 

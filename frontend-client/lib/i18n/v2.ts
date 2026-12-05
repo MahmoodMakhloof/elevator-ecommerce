@@ -236,6 +236,8 @@ const ar = {
     verifyBannerBody: "وثّق حسابك ليرسل لك التجار أسعار المحترفين.",
     verifyBannerCta: "وثّق حسابك",
     loadError: "تعذّر تحميل بياناتك.",
+    coverage: (priced: number, total: number) => `يغطي ${priced} من ${total}`,
+    coverageLabel: (priced: number, total: number) => `أفضل إجمالي يغطي ${priced} من ${total} بنود الطلب`,
   },
   market: {
     requestTitle: "طلب سعر سريع",
@@ -635,6 +637,8 @@ const en: Dict = {
     verifyBannerBody: "Verify your account and traders send you pro prices.",
     verifyBannerCta: "Verify your account",
     loadError: "Could not load your data.",
+    coverage: (priced: number, total: number) => `covers ${priced} of ${total}`,
+    coverageLabel: (priced: number, total: number) => `Best total covers ${priced} of ${total} request items`,
   },
   market: {
     requestTitle: "Quick price request",

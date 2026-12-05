@@ -37,7 +37,7 @@ import { apiClient } from "@/lib/api/client";
 import { useIsDesktop } from "@/lib/hooks/useMediaQuery";
 import { useV2 } from "@/lib/i18n/v2";
 import { marketFloor } from "@/lib/market/floors";
-import { bestOfferId, type OfferSort } from "@/lib/market/offers";
+import { bestOfferId, savedContact, type OfferSort } from "@/lib/market/offers";
 import type { PartOffer, PartRequestDetail, TraderContact } from "@/lib/market/types";
 import { useAuthStore } from "@/lib/store/auth.store";
 
@@ -140,6 +140,12 @@ export function RequestDetailClient() {
   };
 
   const reveal = async (offer: PartOffer) => {
+    // Already revealed: the request carries the contact, so no new reveal (POST …/contact).
+    const saved = savedContact(offer);
+    if (saved) {
+      setContact({ offer, data: saved });
+      return;
+    }
     setRevealing(offer.id);
     try {
       const data = await apiClient.revealOfferContact(offer.id);
@@ -152,6 +158,15 @@ export function RequestDetailClient() {
         ...(data.options ? { options: data.options } : {}),
         ...(data.lineItems !== undefined ? { lineItems: data.lineItems } : {}),
         ...(data.attachment !== undefined ? { attachment: data.attachment } : {}),
+        // Kept on the offer so reopening the sheet needs no second reveal.
+        contact: {
+          phone: data.phone,
+          whatsapp: data.whatsapp,
+          whatsappUrl: data.whatsappUrl,
+          address: data.trader.address,
+          openingHours: data.trader.openingHours,
+          openingStatus: data.trader.openingStatus,
+        },
       };
       const updated = { ...offer, ...unmasked, contactedAt: offer.contactedAt ?? new Date().toISOString() };
       setContact({ offer: updated, data });
@@ -505,6 +520,7 @@ export function RequestDetailClient() {
           reference={req.reference}
           fmtDateTime={fmtDateTime}
           dealAskDelayMs={req.dealAskDelayMs}
+          dealAnswered={!!dealFinal}
           onRated={(rating) => {
             setReq((r) => (r ? { ...r, offers: r.offers.map((x) => (x.id === contact.offer.id ? { ...x, myReview: { rating, comment: null } } : x)) } : r));
             setContact(null);
