@@ -1,9 +1,23 @@
-import { linesProgress, offerStats, providerOrigin, traderFilters, waitingForRequester } from './home-summary';
+import { bestFullOffer, linesProgress, offerStats, providerOrigin, traderFilters, waitingForRequester } from './home-summary';
 
 const now = new Date('2026-12-06T12:00:00Z');
 const hoursAgo = (h: number) => new Date(now.getTime() - h * 3_600_000);
 
 describe('home summary helpers', () => {
+  it('bestFullOffer: cheapest offer that prices every line; bestCoverage = most lines one offer prices', () => {
+    const li = (...lines: number[]) => lines.map((line) => ({ line, unitPrice: 1, quantity: 1, subtotal: 1 }));
+    const offers = [
+      { minPrice: 500, currency: 'EGP', lineItems: li(1, 2) }, // cheapest, but partial
+      { minPrice: 1200, currency: 'EGP', lineItems: li(1, 2, 3) },
+      { minPrice: 900, currency: 'EGP', lineItems: li(3, 2, 1, 1) }, // full (duplicate line counted once)
+    ];
+    expect(bestFullOffer(3, offers)).toEqual({ bestTotal: 900, bestTotalCurrency: 'EGP', bestCoverage: { pricedLines: 3, lineCount: 3, coveragePct: 100 } });
+    expect(bestFullOffer(3, offers.slice(0, 1))).toEqual({ bestTotal: null, bestTotalCurrency: null, bestCoverage: { pricedLines: 2, lineCount: 3, coveragePct: 67 } });
+    expect(bestFullOffer(3, [])).toEqual({ bestTotal: null, bestTotalCurrency: null, bestCoverage: null });
+    // One-line request: an options offer covers it.
+    expect(bestFullOffer(1, [{ minPrice: 70, currency: 'SAR', lineItems: null }]).bestTotal).toBe(70);
+  });
+
   it('offerStats: counts, new in the last 24 h, best price and latest', () => {
     const s = offerStats(
       [

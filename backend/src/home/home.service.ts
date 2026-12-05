@@ -1,17 +1,20 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { regionDistances } from '../geo/region-distances';
 import {
   HOME_LIST_LIMIT,
   NEARBY_JOBS_LIMIT,
+  NEW_OFFER_WINDOW_MS,
   OfferLite,
+  bestFullOffer,
   linesProgress,
   offerStats,
   providerOrigin,
   waitingForRequester,
 } from './home-summary';
 
-/** Open requests read for a home (enough for the counts; lists are cut to HOME_LIST_LIMIT). */
+/** Newest open requests read for the home LISTS (cut to HOME_LIST_LIMIT); the KPIs are exact count() queries. */
 const OPEN_REQUESTS_SCAN = 50;
 /** Newest dispatched jobs considered for «شغل قريب منك» before sorting by distance. */
 const NEARBY_SCAN = 30;
@@ -75,17 +78,27 @@ export class HomeService {
     });
   }
 
-  private requestKpis(reqs: Awaited<ReturnType<HomeService['openRequests']>>) {
-    return {
-      openRequests: reqs.length,
-      waitingForYou: reqs.filter((r) => r.waiting).length,
-      offers: reqs.reduce((n, r) => n + r.stats.offersCount, 0),
-      newOffers: reqs.reduce((n, r) => n + r.stats.newOffersCount, 0),
-    };
+  /**
+   * KPIs over ALL my open requests (count queries, not the 50-row list scan):
+   * open requests, «ينتظرك» (≥1 visible active offer, none contacted), visible
+   * active offers, and those that arrived in the last 24 h.
+   */
+  private async requestKpis(userId: string, now: Date) {
+    const openReq: Prisma.PartRequestWhereInput = { userId, status: 'OPEN', expiresAt: { gt: now } };
+    const visible: Prisma.PartOfferWhereInput = { status: 'ACTIVE', hiddenAt: null };
+    const [openRequests, waitingForYou, offers, newOffers] = await Promise.all([
+      this.prisma.partRequest.count({ where: openReq }),
+      this.prisma.partRequest.count({
+        where: { ...openReq, offers: { some: visible }, NOT: { offers: { some: { ...visible, reveals: { some: { userId } } } } } },
+      }),
+      this.prisma.partOffer.count({ where: { ...visible, request: openReq } }),
+      this.prisma.partOffer.count({ where: { ...visible, request: openReq, createdAt: { gt: new Date(now.getTime() - NEW_OFFER_WINDOW_MS) } } }),
+    ]);
+    return { openRequests, waitingForYou, offers, newOffers };
   }
 
   async technician(userId: string, now = new Date()) {
-    const reqs = await this.openRequests(userId, now);
+    const [reqs, kpis] = await Promise.all([this.openRequests(userId, now), this.requestKpis(userId, now)]);
     const waitingForYou = reqs
       .filter((r) => r.waiting)
       .sort((a, b) => (b.stats.latestOfferAt?.getTime() ?? 0) - (a.stats.latestOfferAt?.getTime() ?? 0))
@@ -99,7 +112,7 @@ export class HomeService {
         latestOfferAt: stats.latestOfferAt,
       }));
     return {
-      requests: this.requestKpis(reqs),
+      requests: kpis,
       waitingForYou,
       nearbyJobs: await this.nearbyJobs(userId, now),
     };
@@ -169,8 +182,9 @@ export class HomeService {
   }
 
   async company(userId: string, now = new Date()) {
-    const [reqs, openTenders, tender] = await Promise.all([
+    const [reqs, kpis, openTenders, tender] = await Promise.all([
       this.openRequests(userId, now),
+      this.requestKpis(userId, now),
       this.prisma.tender.count({ where: { customerId: userId, status: 'OPEN', hiddenAt: null } }),
       this.prisma.tender.findFirst({
         where: { customerId: userId, status: 'OPEN', hiddenAt: null },
@@ -196,13 +210,14 @@ export class HomeService {
         lineCount: r.lineCount,
         offersCount: r.stats.offersCount,
         newOffersCount: r.stats.newOffersCount,
-        bestTotal: r.stats.bestPrice,
+        // Cheapest offer that prices every line (null until one does) + the best single-offer coverage.
+        ...bestFullOffer(r.lineCount, r.offers),
         currency: r.stats.currency,
         expiresAt: r.expiresAt,
         ...linesProgress(r.lineCount, r.offers),
       }));
     return {
-      kpis: { ...this.requestKpis(reqs), openTenders },
+      kpis: { ...kpis, openTenders },
       projectRequests,
       openTender: tender
         ? {

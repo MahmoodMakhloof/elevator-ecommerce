@@ -64,6 +64,41 @@ export function linesProgress(lineCount: number, offers: Array<{ lineItems?: unk
   return { pricedLines: priced.size, lineCount: of, progressPct: Math.round((priced.size / of) * 100) };
 }
 
+/** Lines one offer prices (an options offer prices the single line of a one-line request only, as in linesProgress). */
+function linesPricedBy(lineCount: number, o: { lineItems?: unknown }): number {
+  const items = storedOfferLines(o.lineItems);
+  if (items) return new Set(items.filter((i) => i.line >= 1 && i.line <= lineCount).map((i) => i.line)).size;
+  return lineCount === 1 ? 1 : 0;
+}
+
+/**
+ * Company home, per multi-line request:
+ *  - bestTotal: the cheapest offer that prices EVERY line (a partial offer's
+ *    total is not comparable), null when no offer covers the whole request;
+ *  - bestCoverage: the most lines a single offer prices (how close the best
+ *    offer is to a full quote), null without offers.
+ */
+export function bestFullOffer(lineCount: number, offers: Array<{ minPrice: unknown; currency: string; lineItems?: unknown }>) {
+  const of = Math.max(1, lineCount || 1);
+  let bestTotal: number | null = null;
+  let currency: string | null = null;
+  let most = -1;
+  for (const o of offers) {
+    const priced = linesPricedBy(of, o);
+    if (priced > most) most = priced;
+    const p = Number(o.minPrice);
+    if (priced === of && Number.isFinite(p) && (bestTotal === null || p < bestTotal)) {
+      bestTotal = p;
+      currency = o.currency;
+    }
+  }
+  return {
+    bestTotal,
+    bestTotalCurrency: currency,
+    bestCoverage: most < 0 ? null : { pricedLines: most, lineCount: of, coveragePct: Math.round((most / of) * 100) },
+  };
+}
+
 /**
  * Where «قريب منك» is measured from for a provider: the user's default address
  * region, else the one region the provider covers (when it covers exactly one
