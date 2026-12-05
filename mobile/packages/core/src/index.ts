@@ -49,9 +49,9 @@ export * as usedApi from './api/used';
 export * as businessApi from './api/business';
 // TRUST: unified trust profile (both apps; TrustCard in the UI kit)
 export * as trustApi from './api/trust';
-// V2 role homes: optional summary endpoint (null until the backend ships it)
+// V2 role homes: GET /home/technician, /home/company (null on an older API)
 export * as homeApi from './api/home';
-export type { HomeSummary, HomeRole } from './api/home';
+export type { TechnicianHome, CompanyHome, CompanyProjectRequest, WaitingRequest, NearbyJob, HomeRequestCounts } from './api/home';
 export type { PublicTrustProfile, TrustTarget, TrustKind, TrustBadgeKey, TrustRating } from './api/trust';
 
 // Domain types, re-exported flat for convenience
@@ -71,6 +71,8 @@ export type {
   OfferOption,
   OfferTrader,
   TraderContact,
+  TraderOpeningHours,
+  TraderOpeningStatus,
   Requester,
   MyOffer,
   InboxItem,

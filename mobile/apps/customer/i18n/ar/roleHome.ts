@@ -3,6 +3,7 @@ import type { Messages } from '@montra/core';
 
 export const roleHome = {
   offersBadge: { zero: 'لا عروض', one: 'عرض واحد', two: 'عرضان', few: '{count} عروض', many: '{count} عرضًا', other: '{count} عرض' },
+  newOffersBadge: { one: 'عرض جديد', two: 'عرضان جديدان', few: '{count} عروض جديدة', many: '{count} عرضًا جديدًا', other: '{count} عرض جديد' },
   lowest: 'أقل عرض',
   compare: 'قارن العروض',
   waitingOffers: 'ننتظر عروض التجار',
@@ -38,6 +39,7 @@ export const roleHome = {
     kpiOffers: 'عروض',
     kpiNewOffers: 'عروض جديدة',
     kpiTenders: 'مناقصات',
+    priced: '{priced} من {total} بنود مسعّرة',
     projects: 'طلبات المشروعات',
     newMulti: 'طلب جديد بعدة بنود',
     noProjects: 'لا طلبات مفتوحة. أضف طلبًا بعدة بنود وتصلك العروض.',

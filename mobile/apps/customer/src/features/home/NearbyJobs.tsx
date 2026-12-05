@@ -1,6 +1,7 @@
 /**
- * «شغل قريب منك» (S-Tech): the newest «اطلب فني» jobs sent to this technician
- * (servicesApi.providerInbox, tab new — the same list as /provider). Each row:
+ * «شغل قريب منك» (S-Tech): «اطلب فني» jobs sent to this technician, nearest
+ * first — from GET /home/technician `nearbyJobs` (API v2), or on an older API
+ * servicesApi.providerInbox (tab new, the same list as /provider). Each row:
  * category tile, title, «اطلب فني · 2.3 كم · منذ 10 دقائق» (distance when the
  * API sends `distanceKm`), «قدّم عرضًا». Technicians without a provider profile
  * get one row that opens the provider area (set up / verify).
@@ -23,16 +24,34 @@ import {
   useI18n,
   useSession,
   useTheme,
+  type TechnicianHome,
+  type UseApiResult,
 } from '@montra/core';
 
-export function NearbyJobs() {
+interface Row {
+  id: string;
+  title: string;
+  urgent: boolean;
+  createdAt: string;
+  distanceKm?: number | null;
+}
+
+export function NearbyJobs({ tech }: { tech: UseApiResult<TechnicianHome | null> }) {
   const theme = useTheme();
   const { t } = useI18n();
   const c = theme.colors;
   const user = useSession((s) => s.user);
-  const provider = isServiceProvider(user);
-  const jobs = useApi((signal) => servicesApi.providerInbox({ tab: 'new', page: 1, limit: 3 }, signal), [user?.id], { enabled: provider });
-  const items = jobs.data?.items ?? [];
+  // The summary answers first; `undefined` data = still loading or the call failed.
+  const summary = tech.data;
+  const fromSummary = summary !== undefined && summary !== null;
+  const provider = fromSummary ? !!summary.nearbyJobs : isServiceProvider(user);
+  const legacy = useApi((signal) => servicesApi.providerInbox({ tab: 'new', page: 1, limit: 3 }, signal), [user?.id], {
+    enabled: !tech.loading && !fromSummary && isServiceProvider(user),
+  });
+  const jobs = fromSummary ? tech : legacy;
+  const items: Row[] = fromSummary
+    ? (summary.nearbyJobs?.items ?? []).filter((j) => !j.offered).slice(0, 3)
+    : (legacy.data?.items ?? []);
 
   const header = (
     <View style={styles.header}>
@@ -94,7 +113,7 @@ export function NearbyJobs() {
     <View style={styles.gap}>
       {header}
       <View style={[styles.list, { backgroundColor: c.card, borderRadius: theme.radius.lg }, elevation(1)]}>
-        {jobs.loading ? (
+        {jobs.loading || tech.loading ? (
           [0, 1, 2].map((i) => (
             <View key={i} style={styles.row}>
               <SkeletonBox width={40} height={40} />

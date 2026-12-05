@@ -3,6 +3,7 @@ import type { Messages } from '@montra/core';
 
 export const roleHome = {
   offersBadge: { zero: 'No offers', one: '1 offer', other: '{count} offers' },
+  newOffersBadge: { one: '1 new offer', other: '{count} new offers' },
   lowest: 'Lowest offer',
   compare: 'Compare offers',
   waitingOffers: 'Waiting for traders’ offers',
@@ -38,6 +39,7 @@ export const roleHome = {
     kpiOffers: 'Offers',
     kpiNewOffers: 'New offers',
     kpiTenders: 'Tenders',
+    priced: '{priced} of {total} items priced',
     projects: 'Project requests',
     newMulti: 'New multi-item request',
     noProjects: 'No open requests. Add a multi-item request and receive offers.',

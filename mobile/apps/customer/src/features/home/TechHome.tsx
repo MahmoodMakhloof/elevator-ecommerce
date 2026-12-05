@@ -8,7 +8,7 @@
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Badge, Icon, Rise, Text, useI18n, useReducedMotion, useSession, useTheme, type IconName } from '@montra/core';
+import { Badge, Icon, Rise, Text, localizedName, useI18n, useReducedMotion, useSession, useTheme, type IconName } from '@montra/core';
 import { BellButton, NeedsReplySection } from './HomeParts';
 import { DraftBanner, VerifyBanner } from './HomeBanners';
 import { HomeSections } from './HomeSections';
@@ -17,12 +17,13 @@ import { firstName, greetingKey, type RoleHome } from './useRoleHome';
 
 export function TechHome({ home, hasDraft }: { home: RoleHome; hasDraft: boolean }) {
   const theme = useTheme();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const c = theme.colors;
   const insets = useSafeAreaInsets();
   const user = useSession((s) => s.user);
   const name = firstName(user?.name);
-  const city = home.summary.data?.city ?? null;
+  const origin = home.tech.data?.nearbyJobs?.origin;
+  const city = origin ? localizedName(origin, locale) : null;
   const status = home.verified ? t('roleHome.tech.verified') : home.pending ? t('roleHome.tech.pending') : t('roleHome.tech.role');
 
   return (
@@ -62,10 +63,10 @@ export function TechHome({ home, hasDraft }: { home: RoleHome; hasDraft: boolean
       <View style={styles.body}>
         {hasDraft ? <DraftBanner /> : null}
         {home.signedIn ? (
-          <NeedsReplySection loading={home.requests.loading} needsReply={home.needsReply} open={home.open} startIndex={1} />
+          <NeedsReplySection loading={home.requests.loading} needsReply={home.needsReply} open={home.open} newOffers={home.newOffers} startIndex={1} />
         ) : null}
         {!home.verified && !home.pending ? <VerifyBanner /> : null}
-        {home.signedIn ? <NearbyJobs /> : null}
+        {home.signedIn ? <NearbyJobs tech={home.tech} /> : null}
         <HomeSections />
       </View>
     </ScrollView>

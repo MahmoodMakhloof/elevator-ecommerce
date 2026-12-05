@@ -73,6 +73,7 @@ export function NeedsReplySection({
   max = 2,
   startIndex = 0,
   emptyHint,
+  newOffers = {},
 }: {
   loading: boolean;
   needsReply: PartRequestSummary[];
@@ -80,6 +81,8 @@ export function NeedsReplySection({
   max?: number;
   startIndex?: number;
   emptyHint?: ReactNode;
+  /** Offers from the last 24 h per request (API v2 role summary). */
+  newOffers?: Record<string, number>;
 }) {
   const { t } = useI18n();
   if (loading) {
@@ -100,7 +103,7 @@ export function NeedsReplySection({
       />
       {list.map((r, i) => (
         <Rise key={r.id} index={startIndex + i}>
-          <NeedsReplyCard item={r} />
+          <NeedsReplyCard item={r} newOffers={newOffers[r.id]} />
         </Rise>
       ))}
     </View>

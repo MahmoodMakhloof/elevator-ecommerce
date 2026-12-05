@@ -3,8 +3,9 @@
  * ink, name, «موثّقة»), three numbers (open requests · offers · tenders), the
  * project requests with their stage bar, then a tender tile (the one ink
  * surface) and the maintenance-contracts tile, and the sections.
- * Numbers come from the optional V2 summary when present, else from the lists
- * the app already loads. «نشاط الفريق» is not shown: no API yet.
+ * Numbers, project rows (priced-lines progress) and the open tender come from
+ * GET /home/company (API v2 §5) when present, else from the lists the app
+ * already loads. «نشاط الفريق» is not shown: the API has no team model yet (team: null).
  */
 
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -25,6 +26,7 @@ import {
   useI18n,
   useSession,
   useTheme,
+  type CompanyProjectRequest,
   type PartRequestSummary,
 } from '@montra/core';
 import { summaryFloor } from '../market/stage';
@@ -42,23 +44,28 @@ export function CompanyHome({ home, hasDraft }: { home: RoleHome; hasDraft: bool
   const insets = useSafeAreaInsets();
   const user = useSession((s) => s.user);
   const provider = isServiceProvider(user);
-  const tenders = useApi(() => tendersApi.mine(1), [user?.id], { enabled: home.signedIn });
+  const summary = home.company.data;
+  const fromSummary = summary !== undefined && summary !== null;
+  const tenders = useApi(() => tendersApi.mine(1), [user?.id], { enabled: home.signedIn && !home.company.loading && !fromSummary });
   const contracts = useApi((signal) => contractsApi.providerContracts({ status: 'ACTIVE' }, signal), [user?.id], { enabled: home.signedIn && provider });
 
   const name = user?.proCompanyName || user?.name || t('onboarding.roles.COMPANY.title');
-  const s = home.summary.data;
+  const k = summary?.kpis;
   const liveTenders = (tenders.data?.items ?? []).filter((x) => LIVE_TENDER.has(x.status));
-  const openTender = liveTenders.find((x) => x.status === 'OPEN') ?? liveTenders[0] ?? null;
-  const offers = s?.newOffers ?? home.open.reduce((n, r) => n + r.offersCount, 0);
+  const openTender = fromSummary ? summary.openTender : liveTenders.find((x) => x.status === 'OPEN') ?? liveTenders[0] ?? null;
+  const derivedOffers = home.open.reduce((n, r) => n + r.offersCount, 0);
+  const summaryLoading = home.company.loading;
   const kpis = [
-    { n: s?.openRequests ?? home.open.length, label: t('roleHome.company.kpiOpen'), loading: home.requests.loading && s?.openRequests === undefined },
-    { n: offers, label: s?.newOffers !== undefined ? t('roleHome.company.kpiNewOffers') : t('roleHome.company.kpiOffers'), loading: home.requests.loading && s?.newOffers === undefined },
-    { n: s?.activeTenders ?? liveTenders.length, label: t('roleHome.company.kpiTenders'), loading: tenders.loading && s?.activeTenders === undefined },
+    { n: k?.openRequests ?? home.open.length, label: t('roleHome.company.kpiOpen'), loading: summaryLoading || (!k && home.requests.loading) },
+    k && k.newOffers > 0
+      ? { n: k.newOffers, label: t('roleHome.company.kpiNewOffers'), loading: false }
+      : { n: k?.offers ?? derivedOffers, label: t('roleHome.company.kpiOffers'), loading: summaryLoading || (!k && home.requests.loading) },
+    { n: k?.openTenders ?? liveTenders.length, label: t('roleHome.company.kpiTenders'), loading: summaryLoading || (!k && tenders.loading) },
   ];
-  const sub = [t('roleHome.company.kind'), s?.teamSize ? t('roleHome.company.team', { count: s.teamSize }) : null].filter(Boolean).join(' · ');
+  const sub = t('roleHome.company.kind');
+  // Project rows: the server's multi-line requests (priced-lines progress); else my open requests on the floors.
+  const projects = summary?.projectRequests ?? [];
   const rows = (home.requests.data?.items ?? []).filter((r) => r.status === 'OPEN' || r.offersCount > 0).slice(0, 3);
-  const visits = s?.maintenanceVisitsThisWeek;
-
   return (
     <ScrollView
       style={[styles.flex, { backgroundColor: c.background }]}
@@ -67,7 +74,7 @@ export function CompanyHome({ home, hasDraft }: { home: RoleHome; hasDraft: bool
         home.signedIn ? (
           <RefreshControl
             refreshing={home.requests.refreshing}
-            onRefresh={() => void Promise.all([home.refresh(), tenders.refresh(), provider ? contracts.refresh() : undefined])}
+            onRefresh={() => void Promise.all([home.refresh(), fromSummary ? undefined : tenders.refresh(), provider ? contracts.refresh() : undefined])}
             tintColor={c.action}
             colors={[c.action]}
           />
@@ -111,17 +118,17 @@ export function CompanyHome({ home, hasDraft }: { home: RoleHome; hasDraft: bool
             title={t('roleHome.company.projects')}
             action={{ label: t('roleHome.company.newMulti'), onPress: () => router.push('/request/new') }}
           />
-          {home.requests.loading ? (
+          {summaryLoading || (!fromSummary && home.requests.loading) ? (
             <SkeletonBox height={168} />
-          ) : rows.length === 0 ? (
+          ) : (fromSummary ? projects.length : rows.length) === 0 ? (
             <Text variant="small" tone="muted">
               {t('roleHome.company.noProjects')}
             </Text>
           ) : (
             <View style={[styles.list, { backgroundColor: c.card, borderRadius: theme.radius.lg }, elevation(1)]}>
-              {rows.map((r, i) => (
-                <ProjectRow key={r.id} item={r} first={i === 0} />
-              ))}
+              {fromSummary
+                ? projects.map((p, i) => <ServerProjectRow key={p.id} item={p} first={i === 0} />)
+                : rows.map((r, i) => <ProjectRow key={r.id} item={r} first={i === 0} />)}
             </View>
           )}
         </View>
@@ -151,9 +158,7 @@ export function CompanyHome({ home, hasDraft }: { home: RoleHome; hasDraft: bool
               {t('roleHome.company.contracts')}
             </Text>
             <Text variant="label" numberOfLines={2} style={styles.tileTitle} tabular>
-              {visits !== undefined
-                ? t('roleHome.company.visits', { count: visits })
-                : provider
+              {provider
                   ? t('roleHome.company.activeContracts', { count: contracts.data?.total ?? 0 })
                   : t('roleHome.company.setupProvider')}
             </Text>
@@ -167,6 +172,38 @@ export function CompanyHome({ home, hasDraft }: { home: RoleHome; hasDraft: bool
         <HomeSections />
       </View>
     </ScrollView>
+  );
+}
+
+/** A multi-line request from GET /home/company: «N بنود», offers badge, priced-lines bar. */
+function ServerProjectRow({ item, first }: { item: CompanyProjectRequest; first: boolean }) {
+  const theme = useTheme();
+  const { t } = useI18n();
+  const c = theme.colors;
+  const badge = item.newOffersCount > 0 ? t('roleHome.newOffersBadge', { count: item.newOffersCount }) : item.offersCount > 0 ? t('roleHome.offersBadge', { count: item.offersCount }) : t('roleHome.waitingShort');
+  const meta = t('roleHome.company.priced', { priced: item.pricedLines, total: item.lineCount });
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: '/request/[id]', params: { id: item.id } })}
+      accessibilityRole="button"
+      accessibilityLabel={`${item.title}. ${badge}. ${meta}`}
+      style={({ pressed }) => [styles.row, !first && { borderTopWidth: 1, borderTopColor: c.divider }, pressed && { backgroundColor: c.background }]}
+    >
+      <View style={styles.rowTop}>
+        <Text variant="label" numberOfLines={1} style={styles.flex}>
+          {item.title}
+        </Text>
+        <Badge label={badge} tone={item.offersCount > 0 ? 'verified' : 'neutral'} />
+      </View>
+      <View style={styles.progressRow}>
+        <View style={[styles.track, { backgroundColor: c.divider }]}>
+          <View style={[styles.fill, { backgroundColor: c.action, width: `${Math.max(0, Math.min(100, item.progressPct))}%` }]} />
+        </View>
+        <Text variant="small" tone="muted" tabular>
+          {meta}
+        </Text>
+      </View>
+    </Pressable>
   );
 }
 

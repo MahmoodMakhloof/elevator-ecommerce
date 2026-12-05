@@ -9,9 +9,10 @@ import { router } from 'expo-router';
 import { Badge, Card, FloorIndicator, Price, Text, marketFloors, useI18n, type PartRequestSummary } from '@montra/core';
 import { summaryFloor } from '../market/stage';
 
-export function NeedsReplyCard({ item }: { item: PartRequestSummary }) {
+export function NeedsReplyCard({ item, newOffers }: { item: PartRequestSummary; newOffers?: number }) {
   const { t } = useI18n();
-  const offers = t('roleHome.offersBadge', { count: item.offersCount });
+  // «عرضان جديدان» when the role summary says how many arrived in the last 24 h.
+  const offers = newOffers ? t('roleHome.newOffersBadge', { count: newOffers }) : t('roleHome.offersBadge', { count: item.offersCount });
   return (
     <Card
       onPress={() => router.push({ pathname: '/request/[id]', params: { id: item.id } })}

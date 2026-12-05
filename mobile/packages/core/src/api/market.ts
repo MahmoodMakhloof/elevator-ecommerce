@@ -160,7 +160,7 @@ export function marketFileLink(url: string): Promise<{ path: string; expiresAt: 
 // ---------------------------------------------------------------- customer
 
 export interface CreatePartRequestInput {
-  /** Optional with `lines` (defaults to the first line's name). */
+  /** Optional with `lines`, and (API v2) with images or a voice note: the server stores a neutral title. */
   title?: string;
   /** 1..MAX_REQUEST_LINES parts/services; omit for a single-part request. */
   lines?: RequestLineInput[];
@@ -271,11 +271,11 @@ export interface PartOffer {
   confirmedDeal?: boolean;
   marketHints?: MarketHint[];
   /**
-   * V2 (backend adding, optional): the trader priced this offer at their PRO
-   * (verified-technician/company) price → «سعر PRO» tag. Hidden when absent.
+   * V2 (API_V2 §1): the trader marked this offer as a PRO price for a verified
+   * technician/company → «سعر PRO» tag. Hidden when absent/false.
    */
   proPrice?: boolean;
-  /** V2 (optional): road/straight-line distance from the request's place to the trader, km. */
+  /** V2 (API_V2 §2): whole km between the request's and the trader's region centres; null = hide. */
   distanceKm?: number | null;
 }
 
@@ -326,10 +326,10 @@ export interface PartRequestDetail extends PlaceInfo {
   acceptUsed?: boolean;
   /** Set when the no-response rescue ran (show the alternatives prominently). */
   rescueAt?: IsoDate | null;
-  /** V2 (optional): when «هل اشتريت؟» is (or was) due — the app opens the deal sheet once it has passed. */
+  /** V2 (API_V2 §4): first contact reveal + delay; the app opens the deal sheet once it has passed. */
   dealAskAt?: IsoDate | null;
-  /** V2 (optional): hours between the first contact and «هل اشتريت؟» (copy on the contact screen). */
-  dealAskDelayHours?: number | null;
+  /** V2: delay between the first contact and «هل اشتريت؟» (build the sentence from it). */
+  dealAskDelayMs?: number | null;
 }
 
 export interface StoreMatch {
@@ -378,6 +378,19 @@ export interface UpdatePartRequestInput {
   attachments?: string[];
 }
 
+export interface TraderOpeningHours {
+  days: Array<{ day: number; open: string; close: string }>;
+  note?: string | null;
+}
+
+export interface TraderOpeningStatus {
+  openNow: boolean;
+  /** «HH:MM» when open. */
+  closesAt: string | null;
+  /** When closed: next opening. */
+  opensAt: { day: number; time: string } | null;
+}
+
 export interface TraderContact {
   trader: {
     id: string;
@@ -387,12 +400,13 @@ export interface TraderContact {
     isVerified: boolean;
     countryCode?: string;
     address: string | null;
-    /** V2 (optional): opening hours as display text («السبت–الخميس 9 ص – 9 م»). */
-    openingHours?: string | null;
-    /** V2 (optional): open right now (with `closesAt` «HH:mm» local when known). */
-    openNow?: boolean | null;
-    closesAt?: string | null;
+    /** V2 (API_V2 §4): weekly hours as set by the trader (0 = Sunday … 6 = Saturday). */
+    openingHours?: TraderOpeningHours | null;
+    /** V2: computed in the trader's time zone at the reveal; null without hours. */
+    openingStatus?: TraderOpeningStatus | null;
   };
+  /** V2: delay before «هل اشتريت؟» (ms). */
+  dealAskDelayMs?: number | null;
   /** E.164 — the customer may call across borders. */
   phone: string | null;
   whatsapp: string | null;

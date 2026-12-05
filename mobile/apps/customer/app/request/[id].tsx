@@ -1,26 +1,61 @@
 /**
- * OWNER: agent "customer-market" — Request detail with offers (cheapest first), close/cancel, polling for new offers.
- * Params: `id` request id; optional `rate` offer id → open the rating sheet (from push 'rate-offer')
+ * OWNER: agent "customer-market" — T-Offers: the request's offers to compare.
+ * Ink header band with the floors; «N عروض · مرتبة بالسعر» + «ترتيب»; compact
+ * offer rows (price on one vertical line, «سعر PRO», distance) that open T-Offer;
+ * the spread between the highest and lowest price. Below: «هل اشتريت؟» (T-Deal
+ * sheet), alternatives, the request details, and the lifecycle actions. Polls for new offers.
+ * Params: `id` request id; optional `rate` offer id → open the rating sheet (from push 'rate-offer');
+ * optional `deal=1` (push «هل اشتريت؟») → open the deal sheet.
  * Lifecycle (MARKET-CORE): edit details before the first offer, extend once, repost an ended request.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Button, Card, DetailSkeleton, errorMessage, ErrorState, Input, marketApi, Modal, normalizeDigits, Screen, SectionHeader, Text, toast, type PartOffer, useApi, useI18n, usePolling, useSession, useTheme } from '@montra/core';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { setStatusBarStyle } from 'expo-status-bar';
+import {
+  Badge,
+  Button,
+  Card,
+  DetailSkeleton,
+  errorMessage,
+  ErrorState,
+  FloorIndicator,
+  Icon,
+  Input,
+  marketApi,
+  marketFloors,
+  Modal,
+  normalizeDigits,
+  Price,
+  Rise,
+  Screen,
+  elevation,
+  Text,
+  toast,
+  type PartOffer,
+  useApi,
+  useI18n,
+  usePolling,
+  useSession,
+  useTheme,
+} from '@montra/core';
 import { SignInPrompt } from '../../src/components/SignInPrompt';
 import { ContactSheet } from '../../src/features/market/ContactSheet';
-import { OfferCard } from '../../src/features/market/OfferCard';
+import { OfferRow, sortOffersBy, type OfferSort } from '../../src/features/market/OfferRow';
+import { DealSheet } from '../../src/features/market/DealSheet';
+import { detailFloor } from '../../src/features/market/stage';
 import { CompareOffers } from '../../src/features/market/CompareOffers';
 import { RequestSummary } from '../../src/features/market/RequestSummary';
 import { useContactFlow } from '../../src/features/market/useContactFlow';
 import { ShareRequestButton } from '../../src/features/growth/ShareRequestButton';
 import { looksLikeContact } from '../../src/features/market/contactHint';
-import { DealCard } from '../../src/features/market/DealCard';
 import { Alternatives } from '../../src/features/market/Alternatives';
 
 /** Offers arrive within minutes; 30 s is live enough without draining data on 3G. */
 const POLL_MS = 30_000;
+/** The deal sheet opens by itself at most once per request per app session. */
+const dealAsked = new Set<string>();
 
 /**
  * Active first, keeping the server's order otherwise (cheapest total first, and
@@ -36,7 +71,7 @@ function sortOffers(offers: PartOffer[]): PartOffer[] {
 export default function RequestIdScreen() {
   const theme = useTheme();
   const { t } = useI18n();
-  const { id, rate } = useLocalSearchParams<{ id: string; rate?: string }>();
+  const { id, rate, deal } = useLocalSearchParams<{ id: string; rate?: string; deal?: string }>();
   const signedIn = useSession((s) => s.status === 'signedIn');
   const { data, error, loading, refreshing, refresh, reload, setData } = useApi(() => marketApi.getMyRequest(String(id)), [id], {
     enabled: signedIn && !!id,
@@ -46,12 +81,37 @@ export default function RequestIdScreen() {
   const [editing, setEditing] = useState<{ title: string; description: string; brand: string; quantity: string } | null>(null);
   const rateHandled = useRef(false);
   const [comparing, setComparing] = useState(false);
+  const [sort, setSort] = useState<OfferSort>('price');
+  const [sortOpen, setSortOpen] = useState(false);
+  const [dealOpen, setDealOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+
+  // The navy header wants light status-bar icons while this screen is shown.
+  useFocusEffect(
+    useCallback(() => {
+      setStatusBarStyle('light');
+      return () => setStatusBarStyle(theme.dark ? 'light' : 'dark');
+    }, [theme.dark]),
+  );
 
   usePolling(refresh, POLL_MS, data?.status === 'OPEN');
 
-  const offers = useMemo(() => sortOffers(data?.offers ?? []), [data?.offers]);
+  const offers = useMemo(() => sortOffersBy(sortOffers(data?.offers ?? []), sort), [data?.offers, sort]);
+  const cheapestId = useMemo(() => sortOffers(data?.offers ?? []).find((o) => o.status === 'ACTIVE')?.id ?? null, [data?.offers]);
   const activeCount = offers.filter((o) => o.status === 'ACTIVE').length;
-  const bestId = offers[0]?.status === 'ACTIVE' ? offers[0].id : null;
+  const bestId = activeCount > 1 ? cheapestId : null;
+  const hasDistance = offers.some((o) => o.distanceKm !== null && o.distanceKm !== undefined);
+
+  // «هل اشتريت؟»: from the push (deal=1), or once the server's ask time has passed.
+  useEffect(() => {
+    if (!data || dealAsked.has(data.id)) return;
+    const unanswered = !data.deal || data.deal.outcome === 'NOT_YET';
+    const due = deal === '1' || (!!data.dealAskAt && new Date(data.dealAskAt).getTime() <= Date.now());
+    if (data.dealCard && unanswered && due && (data.revealedTraders?.length ?? 0) > 0) {
+      dealAsked.add(data.id);
+      setDealOpen(true);
+    }
+  }, [data, deal]);
 
   // Push "rate the trader": open the rating once the request is loaded.
   useEffect(() => {
@@ -160,58 +220,123 @@ export default function RequestIdScreen() {
 
   const sheetOffer = flow.sheet ? data.offers.find((o) => o.id === flow.sheet!.offerId) ?? null : null;
 
+  const c = theme.colors;
+  const prices = offers.filter((o) => o.status === 'ACTIVE').map((o) => Number(o.total ?? o.minPrice));
+  const spread = prices.length > 1 ? Math.max(...prices) - Math.min(...prices) : 0;
+  const dealAnswered = !!data.deal && data.deal.outcome !== 'NOT_YET';
+  const showDealRow = !!data.dealCard || !!data.deal;
+  const sorts: OfferSort[] = ['price', 'rating', ...(hasDistance ? (['distance'] as const) : []), 'delivery'];
+
   return (
-    <Screen scroll refreshing={refreshing} onRefresh={() => void refresh()}>
+    <Screen scroll refreshing={refreshing} onRefresh={() => void refresh()} padded={false}>
       <Stack.Screen
         options={{
-          title: t('market.screens.request'),
+          title: data.title,
+          headerStyle: { backgroundColor: c.ink },
+          headerTintColor: c.onInk,
+          headerShadowVisible: false,
           headerRight: () => <ShareRequestButton requestId={data.id} reference={data.reference} />,
         }}
       />
-      <RequestSummary request={data} />
+      <View style={[styles.band, { backgroundColor: c.ink }]}>
+        <FloorIndicator steps={marketFloors(t)} current={detailFloor(data)} variant="dark" size="md" />
+      </View>
 
-      {/* «هل اشتريت؟ ممّن؟ وبكم تقريبًا؟» after a contact reveal (deal confirmation). */}
-      <DealCard request={data} onAnswered={() => void refresh()} />
-
-      <View style={styles.gap}>
-        <SectionHeader title={t('market.detail.offersTitle', { count: activeCount })} />
-        {data.status === 'OPEN' ? (
-          <View style={styles.live} accessibilityLiveRegion="polite">
-            <View style={[styles.dot, { backgroundColor: theme.colors.success }]} />
-            <Text variant="small">{t('market.detail.live')}</Text>
+      <View style={styles.body}>
+        <View style={styles.listHead}>
+          <View style={styles.flex}>
+            <Text variant="label" accessibilityRole="header" tabular>
+              {offers.length ? t('journey.offers.count', { count: activeCount, sort: t(`journey.offers.sort.${sort}`) }) : t('market.detail.offersTitle', { count: 0 })}
+            </Text>
+            {data.status === 'OPEN' ? (
+              <View style={styles.live} accessibilityLiveRegion="polite">
+                <View style={[styles.dot, { backgroundColor: c.success }]} />
+                <Text variant="small" tone="muted">{t('market.detail.live')}</Text>
+              </View>
+            ) : null}
           </View>
-        ) : null}
+          {offers.length > 1 ? (
+            <Button label={t('journey.offers.sortButton')} variant="outline" size="sm" icon="swap-vertical-outline" onPress={() => setSortOpen(true)} />
+          ) : null}
+        </View>
+
         {offers.length === 0 ? (
           <Card>
-            <Text variant="body" center tone="muted">
-              {data.status === 'OPEN' ? t('market.detail.noOffersOpen') : t('market.detail.noOffersClosed')}
-            </Text>
-            <Button
-              label={data.status === 'OPEN' ? t('market.detail.noOffersAction') : t('market.detail.noOffersNewRequest')}
-              variant="outline"
-              fullWidth
-              onPress={() => router.push(data.status === 'OPEN' ? '/shop/search' : '/request/new')}
-            />
+            <View style={styles.empty}>
+              <Icon name={data.status === 'OPEN' ? 'time-outline' : 'file-tray-outline'} size={28} color={c.textMuted} />
+              <Text variant="body" center tone="muted">
+                {data.status === 'OPEN' ? t('market.detail.noOffersOpen') : t('market.detail.noOffersClosed')}
+              </Text>
+              <Button
+                label={data.status === 'OPEN' ? t('market.detail.noOffersAction') : t('market.detail.noOffersNewRequest')}
+                variant="outline"
+                fullWidth
+                onPress={() => router.push(data.status === 'OPEN' ? '/shop/search' : '/request/new')}
+              />
+            </View>
           </Card>
         ) : null}
+
+        {offers.map((o, i) => (
+          <Rise key={o.id} index={Math.min(i, 6)}>
+            <OfferRow
+              offer={o}
+              decimals={data.country.currencyDecimals}
+              best={o.id === bestId}
+              onPress={() => router.push({ pathname: '/request/offer/[offerId]', params: { offerId: o.id, requestId: data.id } })}
+            />
+          </Rise>
+        ))}
+
+        {spread > 0 ? (
+          <View style={[styles.spread, { backgroundColor: c.signalSoft, borderRadius: theme.radius.md }]}>
+            <Text variant="small" style={{ color: c.signalSoftText }}>
+              {t('journey.offers.spreadBefore')}{' '}
+              <Price amount={spread} currency={data.country.currency} decimals={data.country.currencyDecimals} variant="small" style={{ color: c.signalSoftText, fontWeight: '700' }} />
+              {t('journey.offers.spreadAfter')}
+            </Text>
+          </View>
+        ) : null}
+
         {(data.lineCount ?? 1) > 1 && activeCount > 1 ? (
           <Button label={t('market.lines.compare')} variant="outline" icon="grid-outline" fullWidth onPress={() => setComparing(true)} />
         ) : null}
-        {offers.map((o) => (
-          <OfferCard
-            key={o.id}
-            offer={o}
-            lines={data.lines}
-            place={data}
-            best={o.id === bestId}
-            revealing={flow.revealing === o.id}
-            onContact={() => void flow.reveal(o)}
-          />
-        ))}
-      </View>
+
+        {showDealRow ? (
+          <Pressable
+            onPress={() => setDealOpen(true)}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.dealRow, { backgroundColor: pressed ? c.background : c.card, borderRadius: theme.radius.lg }, elevation(1)]}
+          >
+            <Icon name={dealAnswered ? 'checkmark-done-outline' : 'bag-check-outline'} size={22} color={dealAnswered ? c.success : c.actionText} />
+            <View style={styles.flex}>
+              <Text variant="label">{dealAnswered ? t('journey.deal.answeredTitle') : t('market.deal.title')}</Text>
+              <Text variant="small" tone="muted" numberOfLines={1}>
+                {dealAnswered
+                  ? t(`market.deal.${data.deal!.outcome}`) +
+                    (data.deal!.traderId ? ` — ${data.revealedTraders?.find((x) => x.id === data.deal!.traderId)?.companyName ?? ''}` : '')
+                  : t('journey.deal.rowHint')}
+              </Text>
+            </View>
+            {dealAnswered ? <Badge label={t('market.deal.change')} /> : <Icon name="chevron-forward" size={20} color={c.iconFaint} flipRTL />}
+          </Pressable>
+        ) : null}
 
       {/* Store link + used listings (alternatives / no-response rescue). */}
       <Alternatives request={data} />
+
+      <Pressable
+        onPress={() => setDetailsOpen((o) => !o)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: detailsOpen }}
+        style={[styles.toggle, { borderTopColor: c.divider }]}
+      >
+        <Text variant="label" style={styles.flex}>
+          {t('journey.offers.details')}
+        </Text>
+        <Icon name={detailsOpen ? 'chevron-up' : 'chevron-down'} size={20} color={c.textMuted} />
+      </Pressable>
+      {detailsOpen ? <RequestSummary request={data} /> : null}
 
       {data.status === 'EXPIRED' && offers.length === 0 ? (
         <Card>
@@ -259,6 +384,30 @@ export default function RequestIdScreen() {
       ) : (
         <Button label={t('market.detail.requestAgain')} variant="outline" icon="camera" fullWidth onPress={() => router.push('/request/new')} />
       )}
+
+      </View>
+
+      <Modal visible={sortOpen} onClose={() => setSortOpen(false)} title={t('journey.offers.sortButton')} scroll={false}>
+        {sorts.map((k) => (
+          <Pressable
+            key={k}
+            onPress={() => {
+              setSort(k);
+              setSortOpen(false);
+            }}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: sort === k }}
+            style={styles.sortRow}
+          >
+            <Text variant="body" style={styles.flex}>
+              {t(`journey.offers.sortBy.${k}`)}
+            </Text>
+            {sort === k ? <Icon name="checkmark" size={20} color={c.action} /> : null}
+          </Pressable>
+        ))}
+      </Modal>
+
+      <DealSheet visible={dealOpen} onClose={() => setDealOpen(false)} request={data} onDone={() => void refresh()} />
 
       <Modal visible={!!editing} onClose={() => setEditing(null)} title={t('market.detail.editTitle')}>
         {editing ? (
@@ -316,6 +465,15 @@ export default function RequestIdScreen() {
 
 const styles = StyleSheet.create({
   gap: { gap: 12 },
+  flex: { flex: 1 },
+  band: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16 },
+  body: { padding: 16, gap: 12 },
+  listHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  empty: { alignItems: 'center', gap: 12 },
+  spread: { padding: 12 },
+  dealRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, minHeight: 64 },
+  toggle: { flexDirection: 'row', alignItems: 'center', minHeight: 48, borderTopWidth: 1, paddingTop: 8 },
+  sortRow: { flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 12 },
   live: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   actions: { gap: 8, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 16 },

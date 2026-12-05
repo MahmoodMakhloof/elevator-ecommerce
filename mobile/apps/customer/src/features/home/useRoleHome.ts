@@ -1,8 +1,9 @@
 /**
- * Data for the role homes (S-Tech, S-Company, S-Customer), all from endpoints
- * the app already uses, plus the optional V2 summary (homeApi.homeSummary →
- * null until the backend ships it). Every source fails on its own: one
- * failing call hides its section, it never blanks the Home.
+ * Data for the role homes (S-Tech, S-Company, S-Customer): my requests (the
+ * list the app already uses, for prices in the right currency) plus the role
+ * summary of API v2 (GET /home/technician | /home/company, docs/API_V2.md §5;
+ * null on an older API → everything is derived from the lists). Every source
+ * fails on its own: one failing call hides its section, it never blanks the Home.
  */
 
 import {
@@ -12,9 +13,10 @@ import {
   useApi,
   useSession,
   verificationApi,
-  type HomeSummary,
+  type CompanyHome,
   type Paged,
   type PartRequestSummary,
+  type TechnicianHome,
   type UseApiResult,
 } from '@montra/core';
 import { useEffect } from 'react';
@@ -28,8 +30,13 @@ export interface RoleHome {
   /** A verification is waiting for review. */
   pending: boolean;
   requests: UseApiResult<Paged<PartRequestSummary>>;
-  summary: UseApiResult<HomeSummary | null>;
-  /** Open requests that already have offers: «يحتاج ردك». */
+  /** GET /home/technician (technician role only; null on an older API). */
+  tech: UseApiResult<TechnicianHome | null>;
+  /** GET /home/company (company role only; null on an older API). */
+  company: UseApiResult<CompanyHome | null>;
+  /** Offers received in the last 24 h per request id (from the role summary). */
+  newOffers: Record<string, number>;
+  /** Open requests that already have offers and no contact yet: «يحتاج ردك». */
   needsReply: PartRequestSummary[];
   open: PartRequestSummary[];
   refresh: () => Promise<void>;
@@ -48,13 +55,23 @@ export function useRoleHome(): RoleHome {
   // Only needed to know a pending application's type (the Home follows it before approval).
   const verification = useApi(() => verificationApi.myVerification(), [user?.id], { enabled: customer && !user?.proType });
   const requests = useApi(() => marketApi.listMyRequests({ page: 1, limit: 10 }), [user?.id], { enabled: signedIn });
-  const summary = useApi((signal) => homeApi.homeSummary(signal), [user?.id], { enabled: signedIn });
 
   const latest = verification.data?.latest;
   const pending = latest?.status === 'PENDING';
   const role = effectiveRole(user, chosen, pending ? latest?.type : null);
+  const tech = useApi((signal) => homeApi.technicianHome(signal), [user?.id], { enabled: customer && role === 'TECHNICIAN' });
+  const company = useApi((signal) => homeApi.companyHome(signal), [user?.id], { enabled: customer && role === 'COMPANY' });
+
   const items = requests.data?.items ?? [];
   const open = items.filter((r) => r.status === 'OPEN');
+  const waiting = tech.data?.waitingForYou ?? null;
+  const newOffers: Record<string, number> = {};
+  for (const w of waiting ?? []) newOffers[w.id] = w.newOffersCount;
+  for (const p of company.data?.projectRequests ?? []) newOffers[p.id] = p.newOffersCount;
+  // The server knows who was already contacted; without it, every open request with offers.
+  const needsReply = waiting
+    ? (waiting.map((w) => open.find((r) => r.id === w.id)).filter(Boolean) as PartRequestSummary[])
+    : open.filter((r) => r.offersCount > 0);
 
   return {
     role,
@@ -63,11 +80,18 @@ export function useRoleHome(): RoleHome {
     verified: !!user?.proType,
     pending,
     requests,
-    summary,
-    needsReply: open.filter((r) => r.offersCount > 0),
+    tech,
+    company,
+    newOffers,
+    needsReply,
     open,
     refresh: async () => {
-      await Promise.all([requests.refresh(), summary.refresh(), customer && !user?.proType ? verification.refresh() : undefined]);
+      await Promise.all([
+        requests.refresh(),
+        role === 'TECHNICIAN' && customer ? tech.refresh() : undefined,
+        role === 'COMPANY' && customer ? company.refresh() : undefined,
+        customer && !user?.proType ? verification.refresh() : undefined,
+      ]);
     },
   };
 }
