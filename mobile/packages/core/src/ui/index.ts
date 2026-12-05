@@ -35,4 +35,6 @@ export { FloorIndicator, marketFloors, type FloorIndicatorProps } from './FloorI
 export { CallTabButton, type CallTabButtonProps } from './CallTabButton';
 export { useRise, useReducedMotion, standardEasing } from './motion';
 export { Rise } from './Rise';
+export { StepProgress, type StepProgressProps } from './StepProgress';
+export { OtpInput, type OtpInputProps } from './OtpInput';
 export { loadMontraFonts, fontFamilyFor, useFontFamily, useHeaderTitleStyle, useTabLabelStyle, FONT_FAMILIES, FONT_URLS, type FontWeightKey } from './fonts';

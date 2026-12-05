@@ -3,8 +3,9 @@
  *
  * One identity for every surface: navy «ink» for structure, «action» blue (from
  * the logo) for buttons/links/selection only, amber «signal» only for what needs
- * attention now (new offers, the current floor, PRO). Flat surfaces with
- * #E1E4EB borders, radii 10 (buttons/inputs) / 12–14 (cards) / 20 (sheets).
+ * attention now (new offers, the current floor, PRO). Premium rules
+ * (docs/DESIGN_PREMIUM.md): cards on a soft shadow (no border), radii 12
+ * (buttons/inputs) / 16 (cards) / 20 (hero) / 24 (sheets).
  *
  * The v1 token NAMES (primary, electric, accent, muted…) stay and are mapped onto
  * the v2 palette so every existing screen picks up the new look unchanged.
@@ -183,9 +184,27 @@ export const darkColors: ColorTokens = {
   iconFaint: '#6C7A93',
 };
 
-export const spacing = { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
-/** v2: badges 6–8, buttons/inputs 10, cards 12 (hero cards 14), bottom sheet 20. */
-export const radius = { xs: 6, sm: 8, md: 10, lg: 12, xl: 14, sheet: 20, full: 999 } as const;
+/** Premium grid (docs/DESIGN_PREMIUM.md ق٣): 4 · 8 · 12 · 16 · 20 · 24 · 32 · 48 only (`xxs` 2 is for hairline gaps). */
+export const spacing = { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 } as const;
+/** Premium radii (ق٣): badge 6 · thumbnail 8 · button/input 12 · card 16 · hero 20 · sheet 24. */
+export const radius = { xs: 6, sm: 8, md: 12, lg: 16, xl: 20, sheet: 24, full: 999 } as const;
+
+/**
+ * Depth (ق٢): three layers above the floor, navy-tinted and soft. A card has a
+ * shadow OR a border, never both. Spread into a style: `{ ...elevation(1) }`.
+ *  1 surface (cards, lists) · 2 raised (hero, bottom bar, floating buttons) · 3 floating (sheets, dialogs).
+ */
+export function elevation(level: 0 | 1 | 2 | 3): {
+  shadowColor?: string;
+  shadowOpacity?: number;
+  shadowRadius?: number;
+  shadowOffset?: { width: number; height: number };
+  elevation?: number;
+} {
+  if (level === 0) return {};
+  const spec = level === 1 ? { o: 0.07, r: 3, y: 1, e: 1 } : level === 2 ? { o: 0.1, r: 10, y: 4, e: 4 } : { o: 0.16, r: 24, y: 8, e: 12 };
+  return { shadowColor: '#0B1B3A', shadowOpacity: spec.o, shadowRadius: spec.r, shadowOffset: { width: 0, height: spec.y }, elevation: spec.e };
+}
 /** Body text never goes below 14 (11 is the floor for labels). `base` 15 = body copy. */
 export const fontSize = { xxs: 11, xs: 12, sm: 14, base: 15, md: 16, lg: 18, xl: 22, xxl: 28 } as const;
 export const fontWeight = { regular: '400', medium: '500', semibold: '600', bold: '700' } as const;

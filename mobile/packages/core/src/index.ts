@@ -49,6 +49,9 @@ export * as usedApi from './api/used';
 export * as businessApi from './api/business';
 // TRUST: unified trust profile (both apps; TrustCard in the UI kit)
 export * as trustApi from './api/trust';
+// V2 role homes: optional summary endpoint (null until the backend ships it)
+export * as homeApi from './api/home';
+export type { HomeSummary, HomeRole } from './api/home';
 export type { PublicTrustProfile, TrustTarget, TrustKind, TrustBadgeKey, TrustRating } from './api/trust';
 
 // Domain types, re-exported flat for convenience
@@ -105,6 +108,7 @@ export type { DevicePlatform } from './api/devices';
 export { useSession, getSession, isSignedIn, onBeforeSignOut, type SessionState, type SessionStatus } from './auth/session';
 export * from './auth/roles';
 export { PhoneOtpForm, type PhoneOtpFormProps } from './auth/PhoneOtpForm';
+export { usePhoneOtp, OTP_CODE_LENGTH, type PhoneOtp, type UsePhoneOtpOptions } from './auth/usePhoneOtp';
 export { DeleteAccountForm, type DeleteAccountFormProps } from './auth/DeleteAccountForm';
 
 // i18n

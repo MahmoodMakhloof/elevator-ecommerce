@@ -270,6 +270,13 @@ export interface PartOffer {
   /** I confirmed buying from this trader: my rating carries «صفقة مؤكدة». */
   confirmedDeal?: boolean;
   marketHints?: MarketHint[];
+  /**
+   * V2 (backend adding, optional): the trader priced this offer at their PRO
+   * (verified-technician/company) price → «سعر PRO» tag. Hidden when absent.
+   */
+  proPrice?: boolean;
+  /** V2 (optional): road/straight-line distance from the request's place to the trader, km. */
+  distanceKm?: number | null;
 }
 
 export type DealOutcome = 'BOUGHT' | 'NOT_YET' | 'BOUGHT_ELSEWHERE' | 'GAVE_UP';
@@ -319,6 +326,10 @@ export interface PartRequestDetail extends PlaceInfo {
   acceptUsed?: boolean;
   /** Set when the no-response rescue ran (show the alternatives prominently). */
   rescueAt?: IsoDate | null;
+  /** V2 (optional): when «هل اشتريت؟» is (or was) due — the app opens the deal sheet once it has passed. */
+  dealAskAt?: IsoDate | null;
+  /** V2 (optional): hours between the first contact and «هل اشتريت؟» (copy on the contact screen). */
+  dealAskDelayHours?: number | null;
 }
 
 export interface StoreMatch {
@@ -376,6 +387,11 @@ export interface TraderContact {
     isVerified: boolean;
     countryCode?: string;
     address: string | null;
+    /** V2 (optional): opening hours as display text («السبت–الخميس 9 ص – 9 م»). */
+    openingHours?: string | null;
+    /** V2 (optional): open right now (with `closesAt` «HH:mm» local when known). */
+    openNow?: boolean | null;
+    closesAt?: string | null;
   };
   /** E.164 — the customer may call across borders. */
   phone: string | null;

@@ -7,21 +7,16 @@
  * Shared by both apps' sign-in screens (which add branding around it).
  */
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import * as authApi from '../api/auth';
-import type { AuthSession } from '../api/auth';
-import type { Country } from '../api/geo';
-import { apiErrorMessage, isApiError } from '../api/http';
 import { normalizeDigits } from '../format';
-import { detectCountry, getCountries } from '../hooks/useGeo';
 import { useI18n } from '../i18n/I18nProvider';
 import { Button } from '../ui/Button';
 import { CountryPicker } from '../ui/CountryPicker';
 import { Input } from '../ui/Input';
 import { Text } from '../ui/Text';
-import { toast } from '../ui/Toast';
-import { useSession } from './session';
+import type { AuthSession } from '../api/auth';
+import { OTP_CODE_LENGTH as CODE_LENGTH, usePhoneOtp } from './usePhoneOtp';
 
 export interface PhoneOtpFormProps {
   /** Called after the session is stored. */
@@ -39,8 +34,6 @@ export interface PhoneOtpFormProps {
   noAccountMessage?: string;
 }
 
-const CODE_LENGTH = 6;
-
 export function PhoneOtpForm({
   onSignedIn,
   askName = true,
@@ -48,89 +41,14 @@ export function PhoneOtpForm({
   audience,
   noAccountMessage,
 }: PhoneOtpFormProps) {
-  const { t, locale } = useI18n();
-  const signIn = useSession((s) => s.signIn);
-  const [countries, setCountries] = useState<Country[]>([]);
-  const [countryCode, setCountryCode] = useState(defaultCountry);
-  const [phone, setPhone] = useState('');
-  const [code, setCode] = useState('');
+  const { t } = useI18n();
+  const otp = usePhoneOtp({ defaultCountry, audience, noAccountMessage });
+  const { countries, countryCode, setCountryCode, phone, setPhone, code, setCode, step, setStep, busy, error, resendIn, smsAvailable, sentBy, dial, cleanPhone, send } = otp;
   const [name, setName] = useState('');
-  const [step, setStep] = useState<'phone' | 'code'>('phone');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [resendIn, setResendIn] = useState(0);
-  // SMS fallback: offered after the cooldown when the API has it configured.
-  const [smsAvailable, setSmsAvailable] = useState(false);
-  const [sentBy, setSentBy] = useState<authApi.OtpChannel>('whatsapp');
-
-  useEffect(() => {
-    let alive = true;
-    Promise.all([getCountries(true), detectCountry().catch(() => null)])
-      .then(([list, geo]) => {
-        if (!alive) return;
-        setCountries(list);
-        if (geo?.detected && list.some((c) => c.code === geo.detected)) setCountryCode(geo.detected);
-      })
-      .catch(() => {
-        // The picker stays on the default; typing "+<code>" still works.
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (resendIn <= 0) return;
-    const timer = setTimeout(() => setResendIn((s) => s - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [resendIn]);
-
-  const dial = countries.find((c) => c.code === countryCode)?.dialCode ?? '';
-  const cleanPhone = normalizeDigits(phone).replace(/[^\d+]/g, '');
-
-  const send = async (channel?: authApi.OtpChannel) => {
-    if (busy) return;
-    setError(null);
-    setBusy(true);
-    try {
-      const r = await authApi.requestOtp(cleanPhone, countryCode, channel);
-      setStep('code');
-      setResendIn(r.resendInSeconds);
-      setSmsAvailable(!!r.smsAvailable);
-      const via = r.channel ?? 'whatsapp';
-      setSentBy(via);
-      toast.success(via === 'sms' ? t('common.auth.codeSentSms') : t('common.auth.codeSent'));
-    } catch (err) {
-      setError(apiErrorMessage(err, isApiError(err) && err.status === 0 ? t('common.errors.network') : t('common.auth.sendFailed')));
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const verify = async () => {
-    if (busy) return;
-    setError(null);
-    setBusy(true);
-    try {
-      const session = await authApi.verifyOtp({
-        phone: cleanPhone,
-        countryCode,
-        code,
-        name: askName && name.trim() ? name.trim() : undefined,
-        locale,
-        ...(audience ? { audience } : {}),
-      });
-      await signIn(session);
-      onSignedIn(session);
-    } catch (err) {
-      if (audience === 'business' && isApiError(err) && err.status === 404 && noAccountMessage) {
-        setError(noAccountMessage);
-        return;
-      }
-      setError(apiErrorMessage(err, isApiError(err) && err.status === 0 ? t('common.errors.network') : t('common.auth.verifyFailed')));
-    } finally {
-      setBusy(false);
-    }
+    const session = await otp.verify({ name: askName ? name : undefined });
+    if (session) onSignedIn(session);
   };
 
   return (

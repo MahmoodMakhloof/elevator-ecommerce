@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useReducedMotion } from './motion';
-import { useTheme } from './theme';
+import { elevation, useTheme } from './theme';
 
 export interface CardProps {
   children: ReactNode;
@@ -10,23 +10,28 @@ export interface CardProps {
   accessibilityLabel?: string;
   accessibilityHint?: string;
   padded?: boolean;
-  /** `ink` = navy hero card (radius 14, no border); `highlight` = 2 px action border (best offer). */
+  /** `ink` = navy hero card (radius 20); `highlight` = 2 px action border (best offer / selected). */
   tone?: 'default' | 'ink' | 'highlight';
   style?: StyleProp<ViewStyle>;
 }
 
-/** v2 surface: white, 1 px #E1E4EB border, radius 12, no shadow. */
+/**
+ * Premium surface (docs/DESIGN_PREMIUM.md ق٢): white on `shadow-1`, no border,
+ * radius 16, padding 16. `ink` is the hero (radius 20, padding 20, no shadow).
+ */
 export function Card({ children, onPress, accessibilityLabel, accessibilityHint, padded = true, tone = 'default', style }: CardProps) {
   const theme = useTheme();
   const reduce = useReducedMotion();
   const c = theme.colors;
   const base: ViewStyle = {
     backgroundColor: tone === 'ink' ? c.ink : c.card,
-    borderColor: tone === 'highlight' ? c.action : tone === 'ink' ? c.ink : c.border,
-    borderWidth: tone === 'highlight' ? 2 : 1,
+    borderColor: tone === 'highlight' ? c.action : 'transparent',
+    borderWidth: tone === 'highlight' ? 2 : 0,
     borderRadius: tone === 'ink' ? theme.radius.xl : theme.radius.lg,
-    padding: padded ? (tone === 'ink' ? 18 : 14) : 0,
-    overflow: 'hidden',
+    padding: padded ? (tone === 'ink' ? theme.spacing.lg + 4 : theme.spacing.lg) : 0,
+    ...(tone === 'ink' || theme.dark ? null : elevation(1)),
+    // iOS draws the shadow outside the view, so it must not clip; Android's elevation is not clipped.
+    overflow: Platform.OS === 'ios' ? 'visible' : 'hidden',
   };
   if (!onPress) return <View style={[base, style]}>{children}</View>;
   return (
