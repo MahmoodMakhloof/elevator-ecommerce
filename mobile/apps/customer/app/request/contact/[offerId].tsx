@@ -1,7 +1,8 @@
 /**
- * OWNER: agent "customer-market" — T-Contact «تواصل مع التاجر». Revealing the
- * contact (POST /market/offers/:id/contact — idempotent, recorded, it unlocks
- * the rating) happens on open. Shows the floors (التواصل), the trader card (big
+ * OWNER: agent "customer-market" — T-Contact «تواصل مع التاجر». A contact already
+ * revealed comes with the request (offers[].contact) and is shown directly; only a new
+ * reveal calls POST /market/offers/:id/contact (recorded, it unlocks the rating; budget
+ * 60 new / hour). Shows the floors (التواصل), the trader card (big
  * LTR number, address, opening status), three actions (اتصال · واتساب ·
  * الموقع), one reassurance line with the price and when «هل اشتريت؟» will be
  * asked (the request's dealAskAt once known, else dealAskDelayMs), then the rating (when open) and «هل اشتريت؟» (T-Deal).
@@ -55,10 +56,13 @@ export default function ContactScreen() {
   const { offerId, requestId } = useLocalSearchParams<{ offerId: string; requestId: string }>();
   const signedIn = useSession((s) => s.status === 'signedIn');
   const req = useApi(() => marketApi.getMyRequest(String(requestId)), [requestId], { enabled: signedIn && !!requestId });
-  const reveal = useApi(() => marketApi.revealContact(String(offerId)), [offerId], { enabled: signedIn && !!offerId });
+  // Wait for the request: if this offer's contact is already there, no POST (no reveal budget spent).
+  const known = req.data?.offers.find((o) => o.id === offerId)?.contact ?? null;
+  const needReveal = !!req.data && !known;
+  const reveal = useApi(() => marketApi.revealContact(String(offerId)), [offerId], { enabled: signedIn && !!offerId && needReveal });
   const [dealOpen, setDealOpen] = useState(false);
   const refreshedAfterReveal = useRef(false);
-  const err = reveal.error ?? req.error;
+  const err = req.error ?? (needReveal ? reveal.error : null);
   const limited = isApiError(err) && err.status === 429;
   // 429 from the throttle guard: `{ retryAfter: <seconds> }` (also the Retry-After header).
   const [retryAt, setRetryAt] = useState<number | null>(null);
@@ -98,7 +102,7 @@ export default function ContactScreen() {
       </Screen>
     );
   }
-  if (req.loading || reveal.loading) {
+  if (req.loading || (needReveal && reveal.loading)) {
     return (
       <Screen padded={false}>
         {header}
@@ -106,10 +110,10 @@ export default function ContactScreen() {
       </Screen>
     );
   }
-  if (err || !req.data || !reveal.data) {
+  if (err || !req.data || (needReveal && !reveal.data)) {
     // Retry only what failed: a loaded request is not fetched again.
     const retry = () => {
-      if (reveal.error || !reveal.data) void reveal.reload();
+      if (needReveal && (reveal.error || !reveal.data)) void reveal.reload();
       if (req.error || !req.data) void req.reload();
     };
     return (
@@ -131,9 +135,25 @@ export default function ContactScreen() {
   }
 
   const request = req.data;
-  const contact: TraderContact = reveal.data;
   const offer = request.offers.find((o) => o.id === offerId);
-  if (!offer) {
+  const contact: TraderContact | null = offer?.contact
+    ? {
+        trader: {
+          id: offer.trader.id,
+          companyName: offer.trader.companyName,
+          logo: offer.trader.logo,
+          rating: offer.trader.rating,
+          isVerified: offer.trader.isVerified,
+          address: offer.contact.address,
+          openingHours: offer.contact.openingHours ?? null,
+          openingStatus: offer.contact.openingStatus ?? null,
+        },
+        phone: offer.contact.phone,
+        whatsapp: offer.contact.whatsapp,
+        whatsappUrl: offer.contact.whatsappUrl,
+      }
+    : reveal.data ?? null;
+  if (!offer || !contact) {
     return (
       <Screen padded={false}>
         {header}
@@ -148,7 +168,11 @@ export default function ContactScreen() {
   // The server's ask time once the reveal is recorded; before that, the configured delay.
   const askAt = request.dealAskAt ? new Date(request.dealAskAt).getTime() : NaN;
   const delayMs = contact.dealAskDelayMs ?? request.dealAskDelayMs;
-  const askLine = Number.isFinite(askAt)
+  // After a final deal answer the server clears dealAskAt: nothing more will be asked.
+  const finalAnswer = !!request.deal && request.deal.outcome !== 'NOT_YET';
+  const askLine = finalAnswer
+    ? ''
+    : Number.isFinite(askAt)
     ? askAt > Date.now()
       ? t('journey.contact.askIn', { when: relativeTime(askAt, t) })
       : t('journey.contact.askLater')

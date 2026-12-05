@@ -20,7 +20,8 @@ const assert = {
   },
 };
 
-const deal = resolveNotification({ screen: 'request', action: 'deal', id: 'r1' });
+// Backend payload (v2/backend): { screen: 'request', id, action: 'deal', notificationId }.
+const deal = resolveNotification({ screen: 'request', action: 'deal', id: 'r1', notificationId: 'n1' });
 assert.deepEqual(deal, { pathname: '/request/[id]', params: { id: 'r1', deal: '1' } });
 
 // `requestId` is accepted as a fallback for the id.

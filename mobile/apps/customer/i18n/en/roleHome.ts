@@ -40,6 +40,7 @@ export const roleHome = {
     kpiNewOffers: 'New offers',
     kpiTenders: 'Tenders',
     priced: '{priced} of {total} items priced',
+    best: 'Best total {price}',
     projects: 'Project requests',
     newMulti: 'New multi-item request',
     noProjects: 'No open requests. Add a multi-item request and receive offers.',

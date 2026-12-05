@@ -31,6 +31,7 @@ import {
   formatDate,
   formatMoney,
   formatNumber,
+  formatPhone,
   marketApi,
   relativeTime,
   useApi,
@@ -43,6 +44,8 @@ import { SignInPrompt } from '../../../src/components/SignInPrompt';
 import { MarketFiles } from '../../../src/features/market/MarketFiles';
 import { CoverageBadge, OfferLines } from '../../../src/features/market/OfferLines';
 import { availabilityText } from '../../../src/features/market/OfferRow';
+import { callPhone, openWhatsApp } from '../../../src/features/market/contactLinks';
+import { openingLine } from '../../../src/features/market/openingHours';
 import { RateForm } from '../../../src/features/market/RateForm';
 import { ReportButton } from '../../../src/features/reports/ReportButton';
 
@@ -236,6 +239,46 @@ export default function RequestOfferOfferIdScreen() {
       ) : null}
       {offer.status !== 'ACTIVE' ? <Badge label={t(offer.status === 'WITHDRAWN' ? 'market.offer.withdrawn' : 'market.offer.expired')} /> : null}
 
+      {offer.contact && (offer.contact.phone || offer.contact.whatsappUrl) ? (
+        // Already revealed (GET …/requests/:id offers[].contact): the number and quick actions here,
+        // no second reveal. The footer still opens T-Contact for the full card.
+        <Card>
+          <View style={styles.gap}>
+            <Text variant="label">{t('journey.offer.contactAgain')}</Text>
+            {offer.contact.phone ? (
+              <Text tabular selectable style={[styles.phone, { color: c.text }]} accessibilityLabel={offer.contact.phone}>
+                {formatPhone(offer.contact.phone)}
+              </Text>
+            ) : null}
+            {openingLine(offer.contact.openingStatus, t) ? (
+              <Text variant="small" tone="muted">
+                {openingLine(offer.contact.openingStatus, t)}
+              </Text>
+            ) : null}
+            <View style={styles.inline}>
+              {offer.contact.phone ? (
+                <Button
+                  label={t('journey.contact.call')}
+                  icon="call-outline"
+                  variant="outline"
+                  size="sm"
+                  onPress={() => void callPhone(offer.contact!.phone!)}
+                />
+              ) : null}
+              {offer.contact.whatsappUrl ? (
+                <Button
+                  label={t('journey.contact.whatsapp')}
+                  icon="logo-whatsapp"
+                  variant="outline"
+                  size="sm"
+                  onPress={() => void openWhatsApp(offer.contact!.whatsappUrl!, t('market.contact.whatsappMessage', { title: data.title, ref: data.reference }))}
+                />
+              ) : null}
+            </View>
+          </View>
+        </Card>
+      ) : null}
+
       <Rise index={1}>
         <View style={[styles.facts, { backgroundColor: c.card, borderRadius: theme.radius.lg }, elevation(1)]}>
           {facts.map((f, i) => (
@@ -322,4 +365,5 @@ const styles = StyleSheet.create({
   facts: { flexDirection: 'row', flexWrap: 'wrap' },
   fact: { width: '50%', paddingVertical: 12, paddingHorizontal: 16, gap: 4 },
   footer: { gap: 8 },
+  phone: { fontSize: 20, fontWeight: '700', letterSpacing: 0.5, writingDirection: 'ltr' },
 });

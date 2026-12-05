@@ -64,7 +64,12 @@ export interface CompanyProjectRequest {
   lineCount: number;
   offersCount: number;
   newOffersCount: number;
+  /** Null when no offer prices the request yet (even with offers). */
   bestTotal: Money | null;
+  /** V2: currency of bestTotal (falls back to `currency`). */
+  bestTotalCurrency?: string | null;
+  /** V2: how much of the request the best total covers. */
+  bestCoverage?: { pricedLines: number; lineCount: number; coveragePct: number } | null;
   currency: string;
   expiresAt: IsoDate;
   pricedLines: number;

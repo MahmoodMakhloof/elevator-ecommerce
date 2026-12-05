@@ -71,6 +71,7 @@ export type {
   OfferOption,
   OfferTrader,
   TraderContact,
+  OfferContact,
   TraderOpeningHours,
   TraderOpeningStatus,
   Requester,

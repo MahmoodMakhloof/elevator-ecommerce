@@ -40,6 +40,7 @@ export const roleHome = {
     kpiNewOffers: 'عروض جديدة',
     kpiTenders: 'مناقصات',
     priced: '{priced} من {total} بنود مسعّرة',
+    best: 'أفضل إجمالي {price}',
     projects: 'طلبات المشروعات',
     newMulti: 'طلب جديد بعدة بنود',
     noProjects: 'لا طلبات مفتوحة. أضف طلبًا بعدة بنود وتصلك العروض.',

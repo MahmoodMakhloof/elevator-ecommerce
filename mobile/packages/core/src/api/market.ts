@@ -277,6 +277,22 @@ export interface PartOffer {
   proPrice?: boolean;
   /** V2 (API_V2 §2): whole km between the request's and the trader's region centres; null = hide. */
   distanceKm?: number | null;
+  /**
+   * V2: the trader's contact, already revealed by this customer (null / absent otherwise or on an
+   * older API). When present, screens show it directly and do not POST …/contact again.
+   */
+  contact?: OfferContact | null;
+}
+
+/** GET /market/requests/:id offers[].contact (after a reveal). */
+export interface OfferContact {
+  phone: string | null;
+  whatsapp: string | null;
+  whatsappUrl: string | null;
+  address: string | null;
+  openingHours?: TraderOpeningHours | null;
+  /** Null when the trader set no hours: hide the open/closed line. */
+  openingStatus?: TraderOpeningStatus | null;
 }
 
 export type DealOutcome = 'BOUGHT' | 'NOT_YET' | 'BOUGHT_ELSEWHERE' | 'GAVE_UP';

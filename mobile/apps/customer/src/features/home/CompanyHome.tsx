@@ -18,6 +18,7 @@ import {
   Text,
   contractsApi,
   elevation,
+  formatMoney,
   isServiceProvider,
   marketFloors,
   relativeTime,
@@ -178,15 +179,22 @@ export function CompanyHome({ home, hasDraft }: { home: RoleHome; hasDraft: bool
 /** A multi-line request from GET /home/company: «N بنود», offers badge, priced-lines bar. */
 function ServerProjectRow({ item, first }: { item: CompanyProjectRequest; first: boolean }) {
   const theme = useTheme();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const c = theme.colors;
+  // bestTotal may be null even with offers (none prices the request yet): then no line.
+  const bestNum = item.bestTotal === null || item.bestTotal === undefined ? NaN : Number(item.bestTotal);
+  const best = Number.isFinite(bestNum)
+    ? t('roleHome.company.best', { price: formatMoney(bestNum, item.bestTotalCurrency ?? item.currency, null, locale) })
+    : null;
   const badge = item.newOffersCount > 0 ? t('roleHome.newOffersBadge', { count: item.newOffersCount }) : item.offersCount > 0 ? t('roleHome.offersBadge', { count: item.offersCount }) : t('roleHome.waitingShort');
-  const meta = t('roleHome.company.priced', { priced: item.pricedLines, total: item.lineCount });
+  // Prefer the best offer's own coverage when the API sends it.
+  const priced = item.bestCoverage ?? { pricedLines: item.pricedLines, lineCount: item.lineCount };
+  const meta = t('roleHome.company.priced', { priced: priced.pricedLines, total: priced.lineCount });
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/request/[id]', params: { id: item.id } })}
       accessibilityRole="button"
-      accessibilityLabel={`${item.title}. ${badge}. ${meta}`}
+      accessibilityLabel={[item.title, badge, meta, best].filter(Boolean).join('. ')}
       style={({ pressed }) => [styles.row, !first && { borderTopWidth: 1, borderTopColor: c.divider }, pressed && { backgroundColor: c.background }]}
     >
       <View style={styles.rowTop}>
@@ -203,6 +211,11 @@ function ServerProjectRow({ item, first }: { item: CompanyProjectRequest; first:
           {meta}
         </Text>
       </View>
+      {best ? (
+        <Text variant="small" tabular style={{ color: c.text, fontWeight: '600' }}>
+          {best}
+        </Text>
+      ) : null}
     </Pressable>
   );
 }
