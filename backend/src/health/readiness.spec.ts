@@ -187,6 +187,66 @@ describe("ReadinessService.evaluate", () => {
   });
 });
 
+describe("ReadinessService storage check", () => {
+  const withStorage = (probe: () => Promise<void>) => {
+    const { prisma } = makeService();
+    const service = new ReadinessService(
+      prisma as any,
+      { isConfigured: true } as any,
+      { enabled: false } as any,
+      undefined,
+      { driver: "local", probe: jest.fn(probe) } as any,
+    );
+    service.timeoutMs = 50;
+    return service;
+  };
+  const saved = process.env.READINESS_STORAGE_REQUIRED;
+  const restore = () => {
+    if (saved === undefined) delete process.env.READINESS_STORAGE_REQUIRED;
+    else process.env.READINESS_STORAGE_REQUIRED = saved;
+  };
+
+  it("required by default (and when the compose pass-through is empty): unwritable storage => unavailable", async () => {
+    try {
+      for (const v of [undefined, "", "true"]) {
+        if (v === undefined) delete process.env.READINESS_STORAGE_REQUIRED;
+        else process.env.READINESS_STORAGE_REQUIRED = v;
+        const r = await withStorage(async () => {
+          throw new Error("EACCES: permission denied, open '/app/uploads/.probe'");
+        }).evaluate();
+        expect(r.checks.storage).toMatchObject({ state: "failed", required: true });
+        expect(r.status).toBe("unavailable");
+        expect(JSON.stringify(r)).not.toContain("EACCES");
+      }
+    } finally {
+      restore();
+    }
+  });
+
+  it("READINESS_STORAGE_REQUIRED=false => the same failure only degrades", async () => {
+    try {
+      process.env.READINESS_STORAGE_REQUIRED = "false";
+      const r = await withStorage(async () => {
+        throw new Error("EACCES");
+      }).evaluate();
+      expect(r.checks.storage).toMatchObject({ state: "failed", required: false });
+      expect(r.status).toBe("degraded");
+    } finally {
+      restore();
+    }
+  });
+
+  it("writable storage => ok", async () => {
+    try {
+      delete process.env.READINESS_STORAGE_REQUIRED;
+      const r = await withStorage(async () => undefined).evaluate();
+      expect(r.checks.storage).toMatchObject({ state: "ok", required: true });
+    } finally {
+      restore();
+    }
+  });
+});
+
 describe("ReadinessService redis links (rate limiter / cron lock connections)", () => {
   const build = (links: Record<string, { state: string }>) => {
     const prisma = { $queryRaw: jest.fn(async () => 1), cabinOptionGroup: { count: jest.fn(async () => 1) } };

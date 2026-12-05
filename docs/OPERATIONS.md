@@ -100,7 +100,7 @@ never became ready", open `/health/readiness/details` as an admin to see which c
 | Auth: login, register, OTP request/verify/proof, password reset, account deletion | 5 / min per IP | `AUTH_RATE_LIMIT`, `AUTH_RATE_LIMIT_TTL_MS` |
 | OTP sends | per phone / global per day | `OTP_MAX_PER_PHONE_PER_DAY`, `OTP_MAX_GLOBAL_PER_DAY` |
 | Login lockout | per account (LoginLockoutService) | — |
-| **Contact reveal («تواصل»)**: market offers, «اطلب فني» offers, provider profiles, used listings, wanted replies | **30 / hour per user**, one bucket per surface | `REVEAL_RATE_LIMIT`, `REVEAL_RATE_LIMIT_TTL_MS` |
+| **Contact reveal («تواصل»)**: market offers, «اطلب فني» offers, provider profiles, used listings + wanted replies (one bucket) | **60 NEW reveals / hour per user** per bucket; re-opening a contact already revealed is free (checked first, one indexed read) | `REVEAL_RATE_LIMIT`, `REVEAL_RATE_LIMIT_TTL_MS` |
 | Market reads / writes / posts | 120/min, 30/min, 20/hour per user | code (`open-market.controller.ts`) |
 | JSON body | 100kb (body-parser default) | `JSON_BODY_LIMIT` |
 | Uploads | per route (multer) + daily caps | code |
@@ -126,7 +126,8 @@ A 429 carries `Retry-After` and `code: "RATE_LIMITED"`.
   tokens and secret query parameters become `[phone]`, `[email]`, `[Filtered]`
   (`backend/src/monitoring/log-format.ts`, same rules as error reports). Object fields named
   like `phone`, `email`, `token`, `password`, `otp`, `code` are `[Filtered]`.
-  Side effect: an 8+ digit number in a log text may show as `[phone]`; log UUIDs or PR-/SJ- references.
+  Upload keys (`uploads/…`, `private-uploads/…`) and UUIDs are kept intact; a bare 8+ digit number
+  elsewhere in a log text may show as `[phone]` (log UUIDs or PR-/SJ- references).
 - `LOG_FORMAT=json` (default when `NODE_ENV=production`) prints one JSON object per line:
   `{"time","level","context","msg","pid","stack?"}`. `LOG_FORMAT=pretty` keeps Nest's lines.
 - Container logs are capped by compose (`json-file`, 10 MB × 3 per service).

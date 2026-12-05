@@ -15,6 +15,7 @@ Branch `v2/backend`. Migration `20261206100000_v2_offer_pro_and_trader_hours` (t
 | 4 | Trader opening hours; deal-ask delay | `PATCH /traders/me`, `POST /market/offers/:offerId/contact`, `GET /market/requests/:id` |
 | 5 | Role home summaries | `GET /home/technician`, `GET /home/company`, `GET /business/home` |
 | 6 | Limits / health (ops) | reveal 429, readiness — see `docs/OPERATIONS.md` |
+| 7 | Contact on already-contacted offers; «اشتريت؟» push deep link | `GET /market/requests/:id`, push `data.action` |
 
 ---
 
@@ -46,6 +47,10 @@ off-platform, no commission).
 
 `proPrice: true` for a requester that is not a verified pro →
 **400** `{ "code": "PRO_PRICE_NOT_ALLOWED", "message": "<localized>" }`.
+
+"Verified pro" is one rule everywhere: `proType` set **and** `proVerifiedAt` set. When the
+requester is no longer a verified pro, any edit of the offer clears `proPrice` to `false` (even
+when the field is omitted), and `proPriceAllowed` is `false` on the request detail.
 
 ### Customer — offers list
 `GET /market/requests/:id` → every `offers[]` item adds `proPrice: boolean` (badge «سعر PRO»).
@@ -100,7 +105,9 @@ midnight and belongs to the day it opens (e.g. `18:00–02:00`); same-day ranges
 day with no range is closed; `{ "days": [] }` = no fixed hours (note only). Stored normalized
 (sorted). Errors: **400** with `code` one of `OPENING_HOURS_BAD_SHAPE`, `OPENING_HOURS_BAD_DAY`,
 `OPENING_HOURS_BAD_TIME`, `OPENING_HOURS_EMPTY_RANGE`, `OPENING_HOURS_TOO_MANY_RANGES`,
-`OPENING_HOURS_OVERLAP`. `GET /traders/me` returns `openingHours` as stored (or `null`).
+`OPENING_HOURS_OVERLAP`, and `message` in the trader's language (ar/en). Overlaps are checked
+across midnight too: a range running past midnight (18:00–03:00) must end before the next day's
+first range opens (Saturday night wraps to Sunday). `GET /traders/me` returns `openingHours` as stored (or `null`).
 
 ### Read (customer, after «تواصل»)
 `POST /market/offers/:offerId/contact` → `trader` adds, and the body adds `dealAskDelayMs`:
@@ -111,7 +118,7 @@ day with no range is closed; `{ "days": [] }` = no fixed hours (note only). Stor
     "...": "...",
     "address": "مدينة نصر — شارع مكرم عبيد",
     "openingHours": { "days": [ ... ], "note": "..." },          // or null
-    "openingStatus": {                                           // null when no hours
+    "openingStatus": {                                           // null when no hours, or days: [] (note only)
       "openNow": true,
       "closesAt": "21:00",                                       // when open ("00:00" for 24:00)
       "opensAt": null                                            // when closed: { "day": 6, "time": "09:00" }
@@ -132,20 +139,43 @@ moment of the reveal. Copy: open → «مفتوح حتى 9 م»; closed → «ي
 | field | type | |
 |---|---|---|
 | `dealAskDelayMs` | number | `DEAL_ASK_DELAY_MS` (currently 24 h). Build the sentence from it; do not hard-code «يومين». |
-| `dealAskAt` | date \| null | first contact reveal + delay (null before any reveal). The question may come earlier if the request closes/expires first. |
+| `dealAskAt` | date \| null | first contact reveal + delay. `null` before any reveal, and `null` once the deal answer is final (`deal.outcome` BOUGHT / BOUGHT_ELSEWHERE / GAVE_UP; NOT_YET keeps it). The question may come earlier if the request closes/expires first. |
 
 The same `dealAskDelayMs` is in the contact-reveal response above.
 
+### Contact on offers already contacted
+`GET /market/requests/:id` → every `offers[]` item adds `contact`:
+
+```jsonc
+"contact": {                       // only when contacted === true; otherwise null
+  "phone": "+20…", "whatsapp": "+20…", "whatsappUrl": "https://wa.me/…",
+  "address": "…", "openingHours": { … } , "openingStatus": { … }   // same shapes as the reveal response
+}
+```
+
+So the app shows the numbers of a trader it already contacted straight from the request page;
+it calls `POST /market/offers/:offerId/contact` only for a **new** reveal. (Re-revealing still
+works and never spends the reveal budget, see §6.) The `trader` object of an offer never carries
+phone/address fields.
+
+### «اشتريت؟» push deep link
+The deal-question notification (sent a while after the first reveal) is pushed with
+`data = { "screen": "request", "id": "<requestId>", "action": "deal", "notificationId": "…" }`.
+On `action: "deal"` the customer app opens the request with the deal sheet («هل اشتريت؟ من مين؟
+بكام تقريبًا؟») already up. Every other push is unchanged (no `action`).
+
 ## 5. Role home summaries
 
-One call per home. All read-only, scoped to the caller, per-user rate limit 120/min.
+One call per home. All read-only, scoped to the caller. `/home/*` has a per-user rate limit of
+120/min; `/business/home` has no per-user limit of its own (global per-IP limit only) and its
+counts are cached ~15 s per business, so a pull-to-refresh within 15 s shows the same numbers.
 
 ### `GET /home/technician` (customer app, role CUSTOMER)
 
 ```jsonc
 {
   "requests": {
-    "openRequests": 3,        // my OPEN, not expired part requests (newest 50 scanned)
+    "openRequests": 3,        // ALL my OPEN, not expired part requests (exact count)
     "waitingForYou": 2,       // of those: ≥1 offer and I have not contacted anyone yet
     "offers": 6,              // visible active offers on them
     "newOffers": 2            // of those, received in the last 24 h  («عرضان جديدان»)
@@ -187,7 +217,11 @@ Detail/offer screens use the existing provider job endpoints (`GET /provider/job
   "projectRequests": [        // my open multi-line requests (lineCount > 1), ≤ 5, newest first
     {
       "id": "uuid", "reference": "PR-…", "title": "برج النخيل", "lineCount": 12,
-      "offersCount": 5, "newOffersCount": 1, "bestTotal": 182000, "currency": "EGP",
+      "offersCount": 5, "newOffersCount": 1,
+      "bestTotal": 182000,    // cheapest offer that prices EVERY line; null until one does
+      "bestTotalCurrency": "EGP",
+      "bestCoverage": { "pricedLines": 10, "lineCount": 12, "coveragePct": 83 }, // most lines one offer prices; null without offers
+      "currency": "EGP",
       "expiresAt": "…",
       "pricedLines": 7,       // lines priced by at least one offer
       "progressPct": 58       // pricedLines / lineCount, rounded
@@ -227,9 +261,12 @@ and the list always agree.
 
 ## 6. Behaviour notes for the apps
 
-- **Contact reveal is rate limited per user**: 30 per hour on each surface (market offers,
-  «اطلب فني» offers, provider profiles, used listings, wanted replies). Over the budget →
+- **Contact reveal is rate limited per user**: 60 **new** reveals per hour per bucket
+  (`REVEAL_RATE_LIMIT`, `REVEAL_RATE_LIMIT_TTL_MS`). Buckets: market offers; «اطلب فني» offers;
+  provider profiles; used market (listings **and** wanted replies share one bucket). Re-opening a
+  contact the same user already revealed is free: not counted and never blocked. Over the budget →
   **429** `{ "code": "RATE_LIMITED", "retryAfter": <seconds> }` with a `Retry-After` header.
-  Show «حاول مرة أخرى بعد قليل». The market reveal used to share the 30/minute write budget.
+  Show «حاول مرة أخرى بعد قليل». Before v2 the market and «اطلب فني» reveals counted against their
+  surface's 30/minute write budget; provider and used reveals already had 30/hour buckets.
 - JSON bodies over `JSON_BODY_LIMIT` (default 100 KB, unchanged) → **413**.
 - `GET /api/v1/health/readiness` now also fails (503) when file storage is unusable.
