@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { BadgeCheck, Building2, Camera, Clock, FileText, IdCard, Loader2, Upload, Wrench, XCircle } from "lucide-react";
@@ -15,6 +15,8 @@ import { DOC_LABELS, apiError, useMarket } from "@/components/market/shared";
 import { AppBar } from "@/components/v2/AppBar";
 import { FloorIndicator } from "@/components/v2/FloorIndicator";
 import { StatusBadge } from "@/components/v2/StatusBadge";
+import { ErrorState, OfflineBanner, useOnReconnect } from "@/components/v2/StateView";
+import { safeRedirectPath } from "@/lib/safe-redirect";
 import { StepBar } from "@/components/auth/AuthShell";
 import { useV2 } from "@/lib/i18n/v2";
 import { cn } from "@/lib/utils";
@@ -34,12 +36,16 @@ export function VerificationClient() {
   // From sign-up (A-Welcome): /profile/verification?type=TECHNICIAN|COMPANY.
   const [presetType, setPresetType] = useState<ProType | null>(null);
   const [type, setType] = useState<ProType>("TECHNICIAN");
+  // Sign-up keeps its ?redirect= (e.g. back to the studio): «لاحقًا» goes there.
+  const [redirect, setRedirect] = useState<string | null>(null);
   useEffect(() => {
-    const t = new URLSearchParams(window.location.search).get("type");
+    const q = new URLSearchParams(window.location.search);
+    const t = q.get("type");
     if (t === "TECHNICIAN" || t === "COMPANY") {
       setPresetType(t);
       setType(t);
     }
+    setRedirect(safeRedirectPath(q.get("redirect"), window.location.origin));
   }, []);
   const [countryCode, setCountryCode] = useState("EG");
   const [companyName, setCompanyName] = useState("");
@@ -47,20 +53,37 @@ export function VerificationClient() {
   const [docs, setDocs] = useState<Record<string, string>>({});
   const [uploading, setUploading] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     if (sessionState === "anonymous") router.replace("/login?redirect=/profile/verification");
   }, [sessionState, router]);
 
+  // Both are needed: the country list says which documents are required, and
+  // without it the form must not be sendable (no silent "nothing required").
+  const load = useCallback(async () => {
+    setLoadError(null);
+    try {
+      const [v, list] = await Promise.all([apiClient.getMyVerification(), apiClient.getCountries(true)]);
+      setMine(v);
+      setCountries(list);
+    } catch (err) {
+      setLoadError(apiError(err, c.verify.loadFailed));
+    }
+  }, [c.verify.loadFailed]);
   useEffect(() => {
     if (!user) return;
-    apiClient.getMyVerification().then(setMine).catch(() => undefined);
-    apiClient.getCountries(true).then(setCountries).catch(() => undefined);
+    void load();
     if (user.countryCode) setCountryCode(user.countryCode);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
+  useOnReconnect(useCallback(() => {
+    if (user && (loadError || !mine)) void load();
+  }, [user, loadError, mine, load]));
 
   const country = countries.find((c) => c.code === countryCode);
-  const required = country?.proDocs[type] ?? mine?.requiredDocuments?.[type] ?? [];
+  const knownDocs: string[] | undefined = country?.proDocs?.[type] ?? mine?.requiredDocuments?.[type];
+  const required = knownDocs ?? [];
 
   const upload = async (kind: string, file: File | undefined) => {
     if (!file) return;
@@ -106,7 +129,7 @@ export function VerificationClient() {
         title={mine?.latest?.status === "PENDING" ? c.verify.statusTitle : undefined}
         trailing={
           fromSignup ? (
-            <Link href="/" className="focus-ring flex min-h-11 items-center rounded-xs px-2 text-sm font-semibold text-action-text">
+            <Link href={redirect ?? "/"} className="focus-ring flex min-h-11 items-center rounded-xs px-2 text-sm font-semibold text-action-text">
               {c.auth.later}
             </Link>
           ) : null
@@ -114,6 +137,16 @@ export function VerificationClient() {
       />
     </div>
   );
+
+  if (loadError && !mine) {
+    return (
+      <div data-v2 className="mx-auto max-w-xl">
+        {bar}
+        <OfflineBanner className="mx-5 mt-4" />
+        <ErrorState message={loadError} onRetry={() => void load()} />
+      </div>
+    );
+  }
 
   if (!mine) {
     return (
@@ -131,13 +164,19 @@ export function VerificationClient() {
   }
 
   const pending = mine.latest?.status === "PENDING";
-  const ready = required.every((k) => docs[k]) && (type !== "COMPANY" || companyName.trim().length >= 2);
+  // Documents are required unless the country list (or the API) says this
+  // country truly needs none; unknown requirements block sending.
+  const ready =
+    knownDocs !== undefined &&
+    required.every((k) => docs[k]) &&
+    (type !== "COMPANY" || companyName.trim().length >= 2);
 
   if (pending) {
     return (
       <div data-v2 className="mx-auto max-w-xl">
         {bar}
         <div className="flex flex-col gap-4 px-5 pb-8 pt-3 lg:pt-10">
+          <OfflineBanner />
           <h1 className="m-0 hidden text-2xl font-bold lg:block">{c.verify.statusTitle}</h1>
           <section role="status" className="v2-rise flex flex-col items-center gap-4 rounded-lg bg-card p-5 text-center shadow-1">
             <span aria-hidden className="grid size-[72px] place-items-center rounded-full bg-signal-soft text-signal-strong">
@@ -180,6 +219,15 @@ export function VerificationClient() {
       ) : null}
       <div className="flex flex-1 flex-col gap-4 px-5 pb-6 pt-4 lg:pt-10">
         <h1 className="sr-only lg:not-sr-only lg:m-0 lg:text-2xl lg:font-bold">{c.verify.title}</h1>
+        <OfflineBanner />
+        {loadError ? (
+          <div role="alert" className="flex items-center justify-between gap-3 rounded-md bg-destructive-soft px-4 py-3 text-[13px] text-destructive">
+            {loadError}
+            <button type="button" onClick={() => void load()} className="focus-ring min-h-11 rounded-xs font-semibold">
+              {c.states.retry}
+            </button>
+          </div>
+        ) : null}
 
         {mine.proType ? (
           <section className="flex items-center gap-3 rounded-lg bg-card p-4 shadow-1">

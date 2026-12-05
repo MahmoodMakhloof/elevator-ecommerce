@@ -181,6 +181,7 @@ const ar = {
     failed: "تعذّر إرسال الطلب. حاول مرة أخرى.",
     uploadFailed: "تعذّر رفع المستند. جرّب صورة أوضح أو أصغر.",
     submittedOn: (d: string) => `أُرسل في ${d}`,
+    loadFailed: "تعذّر تحميل بيانات التوثيق.",
   },
   home: {
     morning: (n: string) => `صباح الخير يا ${n}`,
@@ -582,6 +583,7 @@ const en: Dict = {
     failed: "Could not send. Try again.",
     uploadFailed: "Could not upload the document. Try a clearer or smaller photo.",
     submittedOn: (d) => `Sent on ${d}`,
+    loadFailed: "Could not load your verification details.",
   },
   home: {
     morning: (n) => `Good morning, ${n}`,

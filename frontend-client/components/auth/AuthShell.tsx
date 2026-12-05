@@ -13,6 +13,7 @@
  */
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { MontraLogo } from "@/components/brand/MontraLogo";
 import { BackButton } from "@/components/v2/AppBar";
 import { useI18n } from "@/lib/i18n";
@@ -43,7 +44,30 @@ export function StepBar({ step, of = 4 }: { step: number; of?: number }) {
   );
 }
 
-export function AuthShell({ children, step, back = "/" }: { children: ReactNode; step?: number; back?: string }) {
+/**
+ * Back from an auth screen: the previous page when there is one, else home.
+ * With a ?redirect= target (a protected page that sent the visitor here) the
+ * previous entry may be that very page, which would bounce straight back to
+ * sign-in: go home instead.
+ */
+export function useLeaveAuth(protectedTarget?: string | null) {
+  const router = useRouter();
+  return () => {
+    if (!protectedTarget && typeof window !== "undefined" && window.history.length > 1) router.back();
+    else router.push("/");
+  };
+}
+
+export function AuthShell({
+  children,
+  step,
+  onBack,
+}: {
+  children: ReactNode;
+  step?: number;
+  /** What the back arrow does (a step back inside the page, or useLeaveAuth). */
+  onBack: () => void;
+}) {
   const { locale, setLocale } = useI18n();
   const c = useV2();
 
@@ -52,7 +76,7 @@ export function AuthShell({ children, step, back = "/" }: { children: ReactNode;
       {/* Form column */}
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex h-[60px] items-center gap-1 pe-4 ps-2 lg:hidden">
-          <BackButton href={back} label={c.nav.back} />
+          <BackButton onClick={onBack} label={c.nav.back} />
           <span className="flex-1" />
           <button
             type="button"

@@ -9,7 +9,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { AuthShell, FloorsArt } from "@/components/auth/AuthShell";
+import { AuthShell, FloorsArt, useLeaveAuth } from "@/components/auth/AuthShell";
 import { PhoneOtpLogin } from "@/components/market/PhoneOtpLogin";
 import { useV2 } from "@/lib/i18n/v2";
 import { cn } from "@/lib/utils";
@@ -41,7 +41,7 @@ function readRedirect(): string | null {
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const { register: registerUser } = useAuthStore();
   const [showPassword, setShowPassword] = useState(false);
   const c = useV2();
@@ -61,12 +61,25 @@ export default function RegisterPage() {
     resolver: zodResolver(schema),
   });
 
+  const leave = useLeaveAuth(redirect);
+  // Back inside sign-up returns to «من أنت؟», never to another page.
+  const backToWho = () => {
+    setStage("who");
+    setMethod("phone");
+    setOtpStep(1);
+  };
+  // Technicians and companies continue to verification (A-Verify) and keep ?redirect= for after it.
+  const nextAfterSignup = (fallback: string) =>
+    role === "TECHNICIAN" || role === "COMPANY"
+      ? `/profile/verification?type=${role}${redirect ? `&redirect=${encodeURIComponent(redirect)}` : ""}`
+      : redirect ?? fallback;
+
   const onSubmit = async (data: RegisterForm) => {
     try {
       await registerUser(data);
       toast.success(t.auth.register.registerSuccess);
       rememberRole(role);
-      router.push(role === "TECHNICIAN" || role === "COMPANY" ? `/profile/verification?type=${role}` : redirect ?? "/items");
+      router.push(nextAfterSignup("/items"));
     } catch (err: any) {
       toast.error(
         err?.response?.data?.message || t.auth.register.registerError
@@ -76,9 +89,7 @@ export default function RegisterPage() {
 
   const finish = () => {
     rememberRole(role);
-    // Technicians and companies continue to verification (A-Verify), owners go on.
-    if (role === "TECHNICIAN" || role === "COMPANY") router.push(`/profile/verification?type=${role}`);
-    else router.push(redirect ?? "/");
+    router.push(nextAfterSignup("/"));
   };
 
   const roleCard = (key: SignupRole, [title, sub]: [string, string], Icon: typeof Wrench) => {
@@ -109,7 +120,7 @@ export default function RegisterPage() {
 
   if (stage === "who") {
     return (
-      <AuthShell back={redirect ?? "/"}>
+      <AuthShell onBack={leave}>
         <div className="flex flex-1 flex-col gap-3" data-v2>
           {/* Phones: the navy welcome band of A-Welcome (desktop shows it beside the form). */}
           <div className="relative -mx-5 -mt-2 mb-2 flex flex-col gap-4 overflow-hidden bg-ink px-6 pb-8 pt-6 text-white lg:hidden">
@@ -148,7 +159,7 @@ export default function RegisterPage() {
 
   if (method === "phone") {
     return (
-      <AuthShell step={otpStep} back="/register">
+      <AuthShell step={otpStep} onBack={backToWho}>
         <PhoneOtpLogin onStepChange={(st) => setOtpStep(st === "phone" ? 1 : st === "code" ? 2 : 3)} onSuccess={finish} />
         <button type="button" onClick={() => setMethod("email")} className="focus-ring mt-4 min-h-11 self-center rounded-xs text-sm font-semibold text-action-text">
           {c.auth.emailRegister}
@@ -158,7 +169,7 @@ export default function RegisterPage() {
   }
 
   return (
-    <AuthShell back="/register">
+    <AuthShell onBack={backToWho}>
       <div className="flex flex-col gap-2" data-v2>
         <h1 className="m-0 text-2xl font-bold leading-[1.35]">{t.auth.register.title}</h1>
         <p className="m-0 text-sm text-muted-foreground">{t.auth.register.subtitle}</p>
@@ -223,7 +234,7 @@ export default function RegisterPage() {
               autoComplete="new-password"
               placeholder={t.auth.register.passwordPlaceholder}
               aria-invalid={!!errors.password}
-              className="pe-10"
+              className="pe-12"
               {...register("password")}
             />
             <button
@@ -234,7 +245,7 @@ export default function RegisterPage() {
                   ? c.form.hidePassword
                   : c.form.showPassword
               }
-              className="absolute top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring end-2"
+              className="focus-ring absolute end-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-md text-muted-foreground transition-colors duration-200 hover:text-foreground"
             >
               {showPassword ? (
                 <EyeOff className="size-4" />

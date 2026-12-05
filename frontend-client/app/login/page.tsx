@@ -9,7 +9,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
-import { AuthShell } from "@/components/auth/AuthShell";
+import { AuthShell, useLeaveAuth } from "@/components/auth/AuthShell";
 import { useV2 } from "@/lib/i18n/v2";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/lib/store/auth.store";
@@ -30,7 +30,7 @@ const REMEMBERED_EMAIL_KEY = "montra-remembered-email";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const c = useV2();
   const [otpStep, setOtpStep] = useState(1);
 
@@ -111,6 +111,24 @@ export default function LoginPage() {
     setCapsLock(e.getModifierState?.("CapsLock") ?? false);
   };
 
+  const leave = useLeaveAuth(redirectParam);
+  const METHODS = ["phone", "email"] as const;
+  // Tabs (WAI-ARIA): arrows / Home / End move and select; only the selected tab is in the Tab order.
+  const onTabKey = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    const i = METHODS.indexOf(method);
+    const rtl = document.documentElement.dir === "rtl";
+    let next: number | null = null;
+    if (e.key === "ArrowRight") next = rtl ? i - 1 : i + 1;
+    else if (e.key === "ArrowLeft") next = rtl ? i + 1 : i - 1;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = METHODS.length - 1;
+    if (next === null) return;
+    e.preventDefault();
+    const m = METHODS[(next + METHODS.length) % METHODS.length];
+    setMethod(m);
+    document.getElementById(`login-tab-${m}`)?.focus();
+  };
+
   const tabCls = (on: boolean) =>
     cn(
       "focus-ring min-h-11 rounded-md px-3 text-sm font-semibold transition-[background-color,color,box-shadow] duration-200",
@@ -118,16 +136,28 @@ export default function LoginPage() {
     );
 
   return (
-    <AuthShell step={method === "phone" ? otpStep : undefined} back={redirectParam ?? "/"}>
+    <AuthShell step={method === "phone" ? otpStep : undefined} onBack={leave}>
       {/* WhatsApp code first: most customers have a phone, not an email account. */}
       <div className="mb-6 grid grid-cols-2 gap-1 rounded-md bg-divider p-1" role="tablist" aria-label={c.auth.methods}>
-        <button type="button" role="tab" aria-selected={method === "phone"} onClick={() => setMethod("phone")} className={tabCls(method === "phone")}>
-          {c.auth.tabPhone}
-        </button>
-        <button type="button" role="tab" aria-selected={method === "email"} onClick={() => setMethod("email")} className={tabCls(method === "email")}>
-          {c.auth.tabEmail}
-        </button>
+        {METHODS.map((m) => (
+          <button
+            key={m}
+            type="button"
+            role="tab"
+            id={`login-tab-${m}`}
+            aria-controls={`login-panel-${m}`}
+            aria-selected={method === m}
+            tabIndex={method === m ? 0 : -1}
+            onClick={() => setMethod(m)}
+            onKeyDown={onTabKey}
+            className={tabCls(method === m)}
+          >
+            {m === "phone" ? c.auth.tabPhone : c.auth.tabEmail}
+          </button>
+        ))}
       </div>
+
+      <div role="tabpanel" id={`login-panel-${method}`} aria-labelledby={`login-tab-${method}`} className="flex flex-1 flex-col">
 
       {method === "phone" ? (
         <PhoneOtpLogin
@@ -179,7 +209,7 @@ export default function LoginPage() {
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <Label htmlFor="password" className="text-[13px] font-semibold">{t.auth.login.password}</Label>
-            <Link href="/forgot-password" className="focus-ring rounded-xs text-[13px] font-semibold text-action-text">
+            <Link href="/forgot-password" className="focus-ring -my-3 flex min-h-11 items-center rounded-xs px-1 text-[13px] font-semibold text-action-text">
               {t.auth.login.forgotPassword}
             </Link>
           </div>
@@ -238,6 +268,7 @@ export default function LoginPage() {
         </button>
       </form>
       )}
+      </div>
 
       <p className="mt-6 text-center text-sm text-muted-foreground">
         {c.auth.noAccount}{" "}
