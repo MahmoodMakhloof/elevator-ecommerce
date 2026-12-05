@@ -1155,6 +1155,18 @@ class ApiClient {
     return (await this.client.post(`/market/offers/${encodeURIComponent(offerId)}/review`, { rating, comment })).data;
   }
 
+  // ── Role homes (docs/API_V2.md §5) ────────────────────────────────────────
+
+  /** S-Tech: requests waiting for me + nearby «اطلب فني» jobs (when I am a provider). */
+  async getTechnicianHome(): Promise<import("@/lib/home/types").TechnicianHome> {
+    return (await this.client.get("/home/technician")).data;
+  }
+
+  /** S-Company: KPIs, open multi-line requests, the tender closing soonest. */
+  async getCompanyHome(): Promise<import("@/lib/home/types").CompanyHome> {
+    return (await this.client.get("/home/company")).data;
+  }
+
   // ── Verified technicians & companies ──────────────────────────────────────
 
   async getMyVerification(): Promise<MyVerification> {

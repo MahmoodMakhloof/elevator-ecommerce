@@ -51,7 +51,8 @@ test("customer posts a part request, trader prices it with a discounted total, c
 
   await page.locator("#pr-title").fill(title);
   // The delivery country is pre-selected (Egypt is the only open country on the seed).
-  const send = page.getByRole("button", { name: /أرسل الطلب للتجار|send to traders/i });
+  // v2 (T-Request): «أرسل لتجار <المنطقة/الدولة>», or «أرسل الطلب للتجار» before the place is known.
+  const send = page.getByRole("button", { name: /أرسل (الطلب )?لتجار|send to traders/i });
   await expect(send).toBeEnabled();
   await send.click();
   await page.waitForURL(/\/market\/requests\/[0-9a-f-]{36}(\?sent=\d+)?$/, { timeout: 30_000 });
@@ -90,8 +91,9 @@ test("customer posts a part request, trader prices it with a discounted total, c
   expect(offer.contacted).toBe(false);
   expect(offer.trader).not.toHaveProperty("phone");
 
-  // ── Storefront: compare, contact the trader ──
+  // ── Storefront: compare, open the offer (T-Offers → T-Offer), contact the trader ──
   await page.reload();
+  await page.getByTestId("offer-row").first().click();
   const contact = page.getByRole("button", { name: /تواصل مع التاجر|contact the trader/i });
   await expect(contact).toBeVisible({ timeout: 30_000 });
   await contact.click();

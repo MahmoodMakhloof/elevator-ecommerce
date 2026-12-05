@@ -2,14 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, ImagePlus, Loader2, Send, X } from "lucide-react";
+import { Camera, ChevronDown, Loader2, Minus, Plus, X } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Sheet } from "@/components/v2/Sheet";
+import { useV2 } from "@/lib/i18n/v2";
+import { cn } from "@/lib/utils";
 import { ContactHint } from "./ContactHint";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { apiClient } from "@/lib/api/client";
 import { compressImage } from "@/lib/market/compress";
 import { useAuthStore } from "@/lib/store/auth.store";
@@ -65,8 +65,11 @@ const EMPTY: Draft = {
  * prices. Sign-in (WhatsApp code) is asked only at submit, and the draft
  * survives it.
  */
-export function PartRequestForm({ compact = false }: { compact?: boolean }) {
+export function PartRequestForm({ compact = false, sticky = false }: { compact?: boolean; sticky?: boolean }) {
   const { L, name } = useMarket();
+  const c = useV2();
+  const [placeName, setPlaceName] = useState("");
+  const [active, setActive] = useState(0);
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
   const [d, setD] = useState<Draft>(EMPTY);
@@ -130,7 +133,9 @@ export function PartRequestForm({ compact = false }: { compact?: boolean }) {
     }
   };
 
-  const canSubmit = d.title.trim().length >= 2 && !!place.countryCode && uploading === 0;
+  // A photo or a voice note is enough: the name becomes optional (backend: optional title with media).
+  const hasMedia = d.images.length > 0 || !!voice;
+  const canSubmit = (d.title.trim().length >= 2 || hasMedia) && !!place.countryCode && uploading === 0;
 
   const submit = async () => {
     if (!user) {
@@ -151,7 +156,7 @@ export function PartRequestForm({ compact = false }: { compact?: boolean }) {
         ? [
             {
               kind: "PART",
-              name: d.title.trim(),
+              name: d.title.trim() || extra[0].name.trim(),
               quantity: d.quantity > 0 ? d.quantity : 1,
               ...(d.brand.trim() ? { brand: d.brand.trim() } : {}),
               ...(d.categoryId ? { categoryId: d.categoryId } : {}),
@@ -169,7 +174,7 @@ export function PartRequestForm({ compact = false }: { compact?: boolean }) {
       const created = await apiClient.createPartRequest({
         ...(lines ? { lines } : {}),
         ...(d.files.length ? { attachments: d.files.map((f) => f.url) } : {}),
-        title: d.title.trim(),
+        ...(d.title.trim() ? { title: d.title.trim() } : {}),
         description: d.description.trim() || undefined,
         images: d.images.length ? d.images : undefined,
         voiceNoteUrl,
@@ -192,228 +197,295 @@ export function PartRequestForm({ compact = false }: { compact?: boolean }) {
       } catch {
         /* ignore */
       }
-      toast.success(
-        created.tradersNotified > 0
-          ? L(`تم إرسال طلبك لـ ${created.tradersNotified} تاجر`, `Sent to ${created.tradersNotified} traders`)
-          : L("تم استلام طلبك، وسنوصله للتجار المناسبين", "Request received; we will get it to the right traders"),
-      );
+      toast.success(c.market.sent(Number(created.tradersNotified) || 0));
       router.push(`/market/requests/${created.id}?sent=${Math.max(0, Number(created.tradersNotified) || 0)}`);
     } catch (err) {
-      toast.error(apiError(err, L("تعذّر إرسال الطلب", "Could not send the request")));
+      toast.error(apiError(err, c.market.sendFailed));
     } finally {
       setSubmitting(false);
     }
   };
 
-  const chip = (on: boolean, label: string, onClick: () => void) => (
+  const chip = (on: boolean, label: string, onClick: () => void, role: "radio" | "switch" = "switch") => (
     <button
       type="button"
+      role={role}
+      aria-checked={on}
       onClick={onClick}
-      aria-pressed={on}
-      className={`rounded-full border px-3 py-1.5 text-sm transition-colors ${
-        on ? "border-electric bg-electric/10 font-semibold text-electric" : "border-border hover:bg-muted"
-      }`}
+      className={cn(
+        "focus-ring press flex h-11 items-center rounded-md border-[1.5px] px-4 text-[13px] font-semibold",
+        on ? "border-ink bg-ink text-ink-foreground" : "border-border-strong bg-card text-foreground hover:border-action/50",
+      )}
     >
       {label}
     </button>
   );
 
+  const label = "flex flex-col gap-2 text-[13px] font-semibold";
+  const control = "focus-ring h-12 w-full rounded-md border-[1.5px] border-input bg-card px-3 text-[15px] font-normal";
+  const isPro = !!(user?.proType && user?.proVerifiedAt);
+  const sendLabel = placeName ? c.market.sendTo(placeName) : c.market.sendGeneric;
+  const cover = d.images[active] ?? d.images[0];
+
   return (
     <form
-      className="space-y-5"
+      data-v2
+      className="flex flex-1 flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
         if (canSubmit && !submitting) void submit();
       }}
     >
-      {/* Photos first: the fastest way to say what you need */}
-      <div className="space-y-2">
-        <Label>{L("صور القطعة أو لوحة البيانات", "Photos of the part or its nameplate")}</Label>
-        <div className="flex flex-wrap gap-3">
-          {d.images.map((src) => (
-            <div key={src} className="relative size-20 overflow-hidden rounded-md border">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={src} alt="" className="size-full object-cover" />
+      {/* Photo hero (T-Request): the fastest way to say what you need. */}
+      <div className="relative flex h-[250px] items-center justify-center overflow-hidden rounded-xl bg-ink-2 text-white">
+        {cover ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={cover} alt={c.market.photos} className="v2-fade size-full object-contain" />
+        ) : (
+          <>
+            <span aria-hidden className="absolute inset-4 rounded-md border-2 border-dashed border-white/35" />
+            <div className="relative flex flex-col items-center gap-3 px-6 pb-16 text-center">
+              <Camera aria-hidden className="size-9 text-on-ink-muted" strokeWidth={1.5} />
+              <span className="text-[15px] font-semibold">{c.market.photoHint}</span>
+              <span className="text-[13px] text-on-ink-muted">{c.market.photoHintSub}</span>
+            </div>
+          </>
+        )}
+        <div className="absolute inset-x-3 bottom-3 flex items-center gap-2 overflow-x-auto">
+          {d.images.map((src, i) => (
+            <span key={src} className="relative shrink-0">
               <button
                 type="button"
-                aria-label={L("حذف الصورة", "Remove photo")}
-                className="absolute end-1 top-1 rounded-full bg-background/90 p-0.5"
-                onClick={() => set("images", d.images.filter((x) => x !== src))}
+                onClick={() => setActive(i)}
+                aria-label={`${c.market.photos} ${i + 1}`}
+                aria-pressed={i === active}
+                className={cn("focus-ring block size-14 overflow-hidden rounded-sm bg-ink-3", i === active && "ring-2 ring-signal")}
               >
-                <X className="size-3.5" />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={src} alt="" className="size-full object-cover" />
               </button>
-            </div>
+              <button
+                type="button"
+                aria-label={c.market.removePhoto}
+                onClick={() => {
+                  set("images", d.images.filter((x) => x !== src));
+                  setActive(0);
+                }}
+                className="focus-ring absolute -end-1.5 -top-1.5 grid size-6 place-items-center rounded-full bg-card text-foreground shadow-2 after:absolute after:-inset-2.5"
+              >
+                <X aria-hidden className="size-3.5" strokeWidth={2} />
+              </button>
+            </span>
           ))}
+          {uploading > 0 && (
+            <span role="status" aria-label={c.market.uploadingPhoto} className="grid size-14 shrink-0 place-items-center rounded-sm bg-ink-3">
+              <Loader2 aria-hidden className="size-5 animate-spin" />
+            </span>
+          )}
           {d.images.length < MAX_IMAGES && (
             <>
               <button
                 type="button"
                 onClick={() => cameraInput.current?.click()}
-                className="flex size-20 flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed border-electric/50 text-xs font-medium text-electric hover:bg-electric/5"
+                aria-label={c.market.camera}
+                className="focus-ring press grid size-14 shrink-0 place-items-center rounded-sm bg-action text-action-foreground"
               >
-                <Camera className="size-5" />
-                {L("صوّر", "Camera")}
+                <Camera aria-hidden className="size-6" strokeWidth={1.75} />
               </button>
               <button
                 type="button"
                 onClick={() => fileInput.current?.click()}
-                className="flex size-20 flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed text-xs text-muted-foreground hover:bg-muted"
+                aria-label={c.market.addPhoto}
+                className="focus-ring press grid size-14 shrink-0 place-items-center rounded-sm border-[1.5px] border-dashed border-on-ink-faint text-white"
               >
-                <ImagePlus className="size-5" />
-                {L("من الجهاز", "Gallery")}
+                <Plus aria-hidden className="size-6" strokeWidth={1.75} />
               </button>
             </>
           )}
-          {uploading > 0 && <Loader2 className="size-5 animate-spin self-center text-muted-foreground" />}
         </div>
         <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void addFiles(e.target.files)} />
         <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={(e) => void addFiles(e.target.files)} />
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="pr-title">{L("ما القطعة التي تحتاجها؟", "What part do you need?")}</Label>
+      <VoiceNoteRecorder value={voice} onChange={setVoice} />
+
+      <label htmlFor="pr-title" className={label}>
+        <span>
+          {c.market.partName}{" "}
+          <span className="font-normal text-muted-foreground">{hasMedia ? c.market.partNameOptional : ""}</span>
+        </span>
         <Input
           id="pr-title"
-          required
           maxLength={200}
-          placeholder={L("مثال: ماكينة مونتناري 10 حصان", "e.g. Montanari machine 10 HP")}
+          placeholder={c.market.partPlaceholder}
           value={d.title}
           onChange={(e) => set("title", e.target.value)}
-          className="h-11"
+          aria-describedby={!hasMedia && d.title.trim().length < 2 ? "pr-title-hint" : undefined}
+          className="font-normal"
         />
-      </div>
+        {!hasMedia && d.title.trim().length < 2 ? (
+          <span id="pr-title-hint" className="text-[13px] font-normal text-muted-foreground">
+            {c.market.partNameRequired}
+          </span>
+        ) : null}
+      </label>
 
-      <div className="space-y-2">
-        <Label>{L("أو اشرحها بصوتك", "Or describe it by voice")}</Label>
-        <VoiceNoteRecorder value={voice} onChange={setVoice} />
-      </div>
-
-      {!compact && (
-        <div className="space-y-2">
-          <Label htmlFor="pr-desc">{L("تفاصيل إضافية (اختياري)", "More details (optional)")}</Label>
-          <Textarea id="pr-desc" rows={3} maxLength={4000} value={d.description} onChange={(e) => set("description", e.target.value)} />
-          <ContactHint text={d.description} side="customer" />
-        </div>
-      )}
-
-      <div className="space-y-2">
-        <Label>{L("اختيارات سريعة", "Quick options")}</Label>
-        <div className="flex flex-wrap gap-2">
-          {chip(d.agentOnly, L("وكيل فقط", "Authorised agent only"), () => set("agentOnly", !d.agentOnly))}
-          {chip(d.withInstallation, L("مع التركيب", "With installation"), () => set("withInstallation", !d.withInstallation))}
-          {chip(d.acceptUsed, L("أقبل قطعًا مستعملة", "I accept used parts"), () => set("acceptUsed", !d.acceptUsed))}
-        </div>
-        {d.acceptUsed && (
-          <p className="text-xs text-muted-foreground">
-            {L("نخبر أيضًا بائعي سوق المستعمل الذين لديهم قطع مطابقة.", "We also tell used-market sellers with matching parts.")}
-          </p>
-        )}
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-4">
-        <label className="space-y-1.5 text-sm sm:col-span-2">
-          <span className="font-medium">{L("القسم", "Category")}</span>
-          <select
-            className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
-            value={d.categoryId}
-            onChange={(e) => set("categoryId", e.target.value)}
+      <div className="flex flex-wrap gap-2">
+        <span role="radiogroup" aria-label={c.market.acceptUsed} className="contents">
+          {chip(!d.acceptUsed, c.market.newOnly, () => set("acceptUsed", false), "radio")}
+          {chip(d.acceptUsed, c.market.acceptUsed, () => set("acceptUsed", true), "radio")}
+        </span>
+        <span className="flex h-11 items-center rounded-md border-[1.5px] border-border-strong bg-card text-[13px] font-semibold">
+          <button
+            type="button"
+            aria-label={c.market.less}
+            disabled={d.quantity <= 1}
+            onClick={() => set("quantity", Math.max(1, d.quantity - 1))}
+            className="focus-ring grid h-full w-10 place-items-center rounded-md disabled:opacity-40"
           >
-            {/* Without a category the request reaches a limited number of top traders (server cap). */}
-            <option value="">{L("غير محدد — أرسل لأفضل التجار", "Not sure — send to top traders")}</option>
-            {categories.map((c) =>
-              c.children?.length ? (
-                <optgroup key={c.id} label={name({ nameAr: c.nameAr, nameEn: c.name })}>
-                  <option value={c.id}>{name({ nameAr: c.nameAr, nameEn: c.name })}</option>
-                  {c.children.map((ch) => (
-                    <option key={ch.id} value={ch.id}>
-                      {name({ nameAr: ch.nameAr, nameEn: ch.name })}
-                    </option>
-                  ))}
-                </optgroup>
-              ) : (
-                <option key={c.id} value={c.id}>
-                  {name({ nameAr: c.nameAr, nameEn: c.name })}
-                </option>
-              ),
-            )}
-          </select>
-        </label>
-        <label className="space-y-1.5 text-sm">
-          <span className="font-medium">{L("الماركة", "Brand")}</span>
-          <Input maxLength={100} value={d.brand} onChange={(e) => set("brand", e.target.value)} className="h-11" />
-        </label>
-        <label className="space-y-1.5 text-sm">
-          <span className="font-medium">{L("الكمية", "Quantity")}</span>
-          <Input
-            type="number"
-            min={1}
-            max={10000}
-            value={d.quantity}
-            onChange={(e) => set("quantity", Math.max(1, Number(e.target.value) || 1))}
-            className="h-11"
-          />
-        </label>
-        {!compact && (
-          <>
-            <label className="space-y-1.5 text-sm">
-              <span className="font-medium">{L("القدرة (حصان)", "Power (HP)")}</span>
-              <Input inputMode="decimal" value={d.horsepower} onChange={(e) => set("horsepower", e.target.value)} className="h-11" />
-            </label>
-            <label className="space-y-1.5 text-sm">
-              <span className="font-medium">{L("السرعة", "Speed")}</span>
-              <Input maxLength={40} placeholder="1 m/s" value={d.speed} onChange={(e) => set("speed", e.target.value)} className="h-11" />
-            </label>
-          </>
-        )}
+            <Minus aria-hidden className="size-4" strokeWidth={2} />
+          </button>
+          <span aria-live="polite" className="px-1 tabular">
+            {c.market.quantity(d.quantity)}
+          </span>
+          <button
+            type="button"
+            aria-label={c.market.more}
+            disabled={d.quantity >= 10000}
+            onClick={() => set("quantity", Math.min(10000, d.quantity + 1))}
+            className="focus-ring grid h-full w-10 place-items-center rounded-md disabled:opacity-40"
+          >
+            <Plus aria-hidden className="size-4" strokeWidth={2} />
+          </button>
+        </span>
       </div>
-
-      {!compact && <QuoteLinesEditor lines={d.lines} onChange={(lines) => set("lines", lines)} />}
-
-      {!compact && (
-        <div className="space-y-2">
-          <Label>{L("ملفات (اختياري)", "Files (optional)")}</Label>
-          <MarketFilePicker
-            files={d.files}
-            onChange={(files) => set("files", files)}
-            max={MAX_REQUEST_FILES}
-            onNeedLogin={() => {
-              if (user) return false;
-              setNeedLogin(true);
-              return true;
-            }}
-          />
-        </div>
+      {d.acceptUsed && (
+        <p className="m-0 text-[13px] text-muted-foreground">
+          {L("نخبر أيضًا بائعي سوق المستعمل الذين لديهم قطع مطابقة.", "We also tell used-market sellers with matching parts.")}
+        </p>
       )}
 
-      <div className="space-y-2">
-        <Label>{L("مكان التسليم", "Delivery location")}</Label>
-        <CountryRegionPicker value={place} onChange={setPlace} defaultCountry={user?.countryCode} />
+      {/* Everything else stays one tap away, and the delivery place is in here (pre-selected). */}
+      <details className="group rounded-lg bg-card shadow-1 [&_summary::-webkit-details-marker]:hidden">
+        <summary className="focus-ring flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-4 text-[15px] font-semibold">
+          <span className="flex min-w-0 flex-col">
+            {c.market.details}
+            {placeName ? (
+              <span className="truncate text-[13px] font-normal text-muted-foreground">
+                {c.market.deliverTo}: {placeName}
+              </span>
+            ) : null}
+          </span>
+          <ChevronDown aria-hidden className="size-5 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180" strokeWidth={1.75} />
+        </summary>
+        <div className="flex flex-col gap-4 border-t border-divider p-4">
+          <div className="flex flex-col gap-2">
+            <span className="text-[13px] font-semibold">{c.market.deliverTo}</span>
+            <CountryRegionPicker value={place} onChange={setPlace} defaultCountry={user?.countryCode} onPlaceName={setPlaceName} />
+          </div>
+
+          {!compact && (
+            <label className={label}>
+              {L("تفاصيل إضافية (اختياري)", "More details (optional)")}
+              <Textarea id="pr-desc" rows={3} maxLength={4000} value={d.description} onChange={(e) => set("description", e.target.value)} className="font-normal" />
+              <ContactHint text={d.description} side="customer" />
+            </label>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            {chip(d.agentOnly, L("وكيل فقط", "Authorised agent only"), () => set("agentOnly", !d.agentOnly))}
+            {chip(d.withInstallation, L("مع التركيب", "With installation"), () => set("withInstallation", !d.withInstallation))}
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className={cn(label, "sm:col-span-2")}>
+              {L("القسم", "Category")}
+              <select className={control} value={d.categoryId} onChange={(e) => set("categoryId", e.target.value)}>
+                {/* Without a category the request reaches a limited number of top traders (server cap). */}
+                <option value="">{L("غير محدد — أرسل لأفضل التجار", "Not sure — send to top traders")}</option>
+                {categories.map((cat) =>
+                  cat.children?.length ? (
+                    <optgroup key={cat.id} label={name({ nameAr: cat.nameAr, nameEn: cat.name })}>
+                      <option value={cat.id}>{name({ nameAr: cat.nameAr, nameEn: cat.name })}</option>
+                      {cat.children.map((ch) => (
+                        <option key={ch.id} value={ch.id}>
+                          {name({ nameAr: ch.nameAr, nameEn: ch.name })}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : (
+                    <option key={cat.id} value={cat.id}>
+                      {name({ nameAr: cat.nameAr, nameEn: cat.name })}
+                    </option>
+                  ),
+                )}
+              </select>
+            </label>
+            <label className={label}>
+              {L("الماركة", "Brand")}
+              <Input maxLength={100} value={d.brand} onChange={(e) => set("brand", e.target.value)} className="font-normal" />
+            </label>
+            {!compact && (
+              <>
+                <label className={label}>
+                  {L("القدرة (حصان)", "Power (HP)")}
+                  <Input inputMode="decimal" dir="ltr" value={d.horsepower} onChange={(e) => set("horsepower", e.target.value)} className="font-normal" />
+                </label>
+                <label className={label}>
+                  {L("السرعة", "Speed")}
+                  <Input maxLength={40} dir="ltr" placeholder="1 m/s" value={d.speed} onChange={(e) => set("speed", e.target.value)} className="font-normal" />
+                </label>
+              </>
+            )}
+          </div>
+
+          {!compact && <QuoteLinesEditor lines={d.lines} onChange={(lines) => set("lines", lines)} />}
+
+          {!compact && (
+            <div className="flex flex-col gap-2">
+              <span className="text-[13px] font-semibold">{L("ملفات (اختياري)", "Files (optional)")}</span>
+              <MarketFilePicker
+                files={d.files}
+                onChange={(files) => set("files", files)}
+                max={MAX_REQUEST_FILES}
+                onNeedLogin={() => {
+                  if (user) return false;
+                  setNeedLogin(true);
+                  return true;
+                }}
+              />
+            </div>
+          )}
+        </div>
+      </details>
+
+      <div
+        className={cn(
+          "mt-auto flex flex-col gap-2 pt-2",
+          sticky && "max-lg:sticky max-lg:bottom-0 max-lg:-mx-4 max-lg:border-t max-lg:border-border max-lg:bg-card max-lg:px-4 max-lg:pb-[max(16px,env(safe-area-inset-bottom))] max-lg:pt-3",
+        )}
+      >
+        <button
+          type="submit"
+          disabled={!canSubmit || submitting}
+          aria-busy={submitting}
+          className="focus-ring press flex h-[52px] w-full items-center justify-center gap-2 rounded-md bg-action px-4 text-base font-semibold text-action-foreground hover:bg-action-hover disabled:opacity-50"
+        >
+          {submitting && <Loader2 aria-hidden className="size-5 animate-spin" />}
+          <span className="truncate">{sendLabel}</span>
+        </button>
+        <p className="m-0 text-center text-[13px] text-muted-foreground">{isPro ? c.market.proLine : c.market.freeLine}</p>
       </div>
 
-      <Button type="submit" variant="electric" size="lg" className="w-full" disabled={!canSubmit || submitting}>
-        {submitting ? <Loader2 className="animate-spin" /> : <Send className="rtl:-scale-x-100" />}
-        {L("أرسل الطلب للتجار", "Send to traders")}
-      </Button>
-      <p className="text-center text-xs text-muted-foreground">
-        {L(
-          "مجاناً. تصلك عروض الأسعار على الموقع وعلى واتساب، وتختار الأنسب وتتواصل مع التاجر مباشرة.",
-          "Free. Offers reach you here and on WhatsApp; pick the best and contact the trader directly.",
-        )}
-      </p>
-
-      <Dialog open={needLogin} onOpenChange={setNeedLogin}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{L("ادخل برقم موبايلك", "Sign in with your mobile")}</DialogTitle>
-          </DialogHeader>
-          <PhoneOtpLogin
-            onSuccess={() => {
-              setNeedLogin(false);
-              toast.success(L("أهلاً بك! أكمل طلبك", "Welcome! Finish your request"));
-            }}
-          />
-        </DialogContent>
-      </Dialog>
+      <Sheet open={needLogin} onOpenChange={setNeedLogin} title={c.market.signInToSend} hideTitle closeLabel={c.nav.back}>
+        <PhoneOtpLogin
+          embedded
+          onSuccess={() => {
+            setNeedLogin(false);
+            toast.success(c.market.signedIn);
+          }}
+        />
+      </Sheet>
     </form>
   );
 }

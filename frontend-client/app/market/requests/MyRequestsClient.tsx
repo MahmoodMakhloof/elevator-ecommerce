@@ -1,114 +1,136 @@
 "use client";
 
-import { useEffect, useState } from "react";
+/**
+ * «طلباتي» → price requests (the open market). v2 rows: photo (or a camera
+ * glyph on the sunken surface), title + status, meta, then offers — «عرضان
+ * جديدان» and the lowest price on one vertical line — or «في انتظار العروض».
+ * States: skeleton, empty (with the one action), error (retry), offline.
+ */
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, Plus } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Camera, ChevronLeft, ChevronRight, ClipboardList, Plus } from "lucide-react";
 import { apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
 import type { PartRequestStatus, PartRequestSummary } from "@/lib/market/types";
 import { apiError, useMarket } from "@/components/market/shared";
+import { Img } from "@/components/v2/Img";
+import { Price } from "@/components/v2/Price";
+import { StatusBadge as V2Badge } from "@/components/v2/StatusBadge";
+import { ErrorState, OfflineBanner, SignInState, StateView, useOnReconnect } from "@/components/v2/StateView";
+import { useV2 } from "@/lib/i18n/v2";
 
+/** Kept for other screens that import it: the request status as a v2 badge. */
 export function StatusBadge({ status }: { status: PartRequestStatus }) {
-  const { L } = useMarket();
-  const map: Record<PartRequestStatus, [string, string, "success" | "secondary" | "warning" | "outline"]> = {
-    OPEN: ["يستقبل عروض", "Receiving offers", "success"],
-    CLOSED: ["مغلق", "Closed", "secondary"],
-    EXPIRED: ["انتهى", "Expired", "outline"],
-    CANCELLED: ["ملغي", "Cancelled", "outline"],
-  };
-  const [ar, en, v] = map[status];
-  return <Badge variant={v}>{L(ar, en)}</Badge>;
+  const c = useV2();
+  return <V2Badge tone={status === "OPEN" ? "success" : "neutral"}>{c.market.status[status]}</V2Badge>;
 }
 
 export function MyRequestsClient() {
-  const { L, money, place, ago } = useMarket();
+  const { place, ago } = useMarket();
+  const c = useV2();
   const router = useRouter();
   const { user, sessionState } = useAuthStore();
   const [items, setItems] = useState<PartRequestSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const Chevron = c.ar ? ChevronLeft : ChevronRight;
 
   useEffect(() => {
     if (sessionState === "anonymous") router.replace("/login?redirect=/market/requests");
   }, [sessionState, router]);
 
-  useEffect(() => {
-    if (!user) return;
+  const load = useCallback(() => {
+    setError(null);
     apiClient
       .getMyPartRequests()
       .then((r) => setItems(r.items))
-      .catch((err) => setError(apiError(err, L("تعذّر تحميل الطلبات", "Could not load requests"))));
-  }, [user, L]);
+      .catch((err) => setError(apiError(err, c.home.loadError)));
+  }, [c.home.loadError]);
+
+  useEffect(() => {
+    if (user) load();
+  }, [user, load]);
+  useOnReconnect(load);
+
+  if (sessionState === "anonymous") return <SignInState redirect="/market/requests" />;
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
-      <div className="mb-6 flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">{L("طلبات القطع", "Part requests")}</h1>
-        <Button asChild variant="electric">
-          <Link href="/market">
-            <Plus />
-            {L("طلب جديد", "New request")}
-          </Link>
-        </Button>
+    <div data-v2 className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-6 lg:py-10">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="m-0 text-[22px] font-bold leading-[1.35]">{c.market.listTitle}</h1>
+        <Link
+          href="/market"
+          className="focus-ring press flex h-11 items-center gap-2 rounded-md bg-action px-4 text-sm font-semibold text-action-foreground hover:bg-action-hover"
+        >
+          <Plus aria-hidden className="size-5" strokeWidth={1.75} />
+          {c.market.newRequest}
+        </Link>
       </div>
+      <OfflineBanner />
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
-      {!items && !error && <Loader2 className="mx-auto size-6 animate-spin text-muted-foreground" />}
-      {items?.length === 0 && (
-        <Card className="p-8 text-center">
-          <p className="mb-4 text-muted-foreground">{L("لم ترسل أي طلب بعد.", "You have not sent any request yet.")}</p>
-          <Button asChild variant="electric">
-            <Link href="/market">{L("اطلب أول قطعة", "Ask for your first part")}</Link>
-          </Button>
-        </Card>
-      )}
+      {error && !items ? <ErrorState message={error} onRetry={load} /> : null}
+      {!items && !error ? (
+        <div aria-busy className="flex flex-col gap-3">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="skeleton h-[96px] rounded-lg" />
+          ))}
+        </div>
+      ) : null}
+      {items?.length === 0 ? (
+        <StateView
+          icon={<ClipboardList strokeWidth={1.75} />}
+          title={c.market.emptyTitle}
+          body={c.market.emptyBody}
+          action={
+            <Link href="/market" className="focus-ring press flex h-12 items-center rounded-md bg-action px-5 text-[15px] font-semibold text-action-foreground">
+              {c.market.emptyCta}
+            </Link>
+          }
+        />
+      ) : null}
 
-      <ul className="space-y-3">
-        {items?.map((r) => (
-          <li key={r.id}>
-            <Link href={`/market/requests/${r.id}`} className="block">
-              <Card className="flex gap-4 p-4 transition-colors hover:bg-muted/40">
+      {items?.length ? (
+        <ul className="m-0 flex list-none flex-col gap-3 p-0">
+          {items.map((r, i) => (
+            <li key={r.id} className="v2-rise" style={{ ["--i" as string]: i }}>
+              <Link href={`/market/requests/${r.id}`} className="focus-ring press flex items-center gap-4 rounded-lg bg-card p-4 shadow-1">
                 {r.images?.[0] ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={r.images[0]} alt="" className="size-16 shrink-0 rounded-md object-cover" />
+                  <Img src={r.images[0]} frameClassName="size-16 shrink-0 rounded-sm" />
                 ) : (
-                  <span className="size-16 shrink-0 rounded-md bg-muted" />
+                  <span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-sm bg-divider text-muted-foreground">
+                    <Camera className="size-6" strokeWidth={1.5} />
+                  </span>
                 )}
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="truncate font-semibold">{r.title}</p>
+                <span className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="flex items-start justify-between gap-2">
+                    <span className="truncate text-[15px] font-semibold">{r.title}</span>
                     <StatusBadge status={r.status} />
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    {r.reference} · {place(r)} · {ago(r.createdAt)}
-                    {(r.lineCount ?? 1) > 1 && <> · {L(`عدد البنود: ${r.lineCount}`, `${r.lineCount} items`)}</>}
-                  </p>
-                  <p className="text-sm">
+                  </span>
+                  <span className="truncate text-[13px] text-muted-foreground tabular">
+                    {[r.reference, place(r), ago(r.createdAt), (r.lineCount ?? 1) > 1 ? c.market.items(r.lineCount ?? 1) : null].filter(Boolean).join(" · ")}
+                  </span>
+                  <span className="flex items-center justify-between gap-2 text-[13px]">
                     {r.offersCount > 0 ? (
                       <>
-                        <span className="font-semibold text-electric">
-                          {L(`${r.offersCount} عرض`, `${r.offersCount} offers`)}
-                        </span>
-                        {r.bestPrice != null && (
-                          <span className="text-muted-foreground">
-                            {" "}
-                            · {L("أقل سعر", "best")} {money(r.bestPrice, r.country.currency, r.country.currencyDecimals)}
+                        <span className="font-semibold text-action-text tabular">{c.market.offersCount(r.offersCount)}</span>
+                        {r.bestPrice != null ? (
+                          <span className="flex items-baseline gap-1 text-muted-foreground">
+                            {c.home.lowestOffer}{" "}
+                            <Price amount={r.bestPrice} currency={r.country.currency} decimals={r.country.currencyDecimals} size="sm" className="text-foreground" />
                           </span>
-                        )}
+                        ) : null}
                       </>
                     ) : (
-                      <span className="text-muted-foreground">{L("في انتظار العروض", "Waiting for offers")}</span>
+                      <span className="text-muted-foreground">{c.home.waiting}</span>
                     )}
-                  </p>
-                </div>
-              </Card>
-            </Link>
-          </li>
-        ))}
-      </ul>
+                  </span>
+                </span>
+                <Chevron aria-hidden className="size-5 shrink-0 text-text-faint" strokeWidth={1.75} />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }

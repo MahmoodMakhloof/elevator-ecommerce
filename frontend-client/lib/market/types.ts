@@ -180,6 +180,15 @@ export interface PartOffer {
   confirmedDeal?: boolean;
   /** «السعر قريب من متوسط السوق» per priced line (≥ 5 data points). */
   marketHints?: Array<{ line: number; near: true; median: number; count: number }>;
+  /**
+   * v2 (backend adds in parallel, optional until it ships):
+   * proPrice — the trader marked this offer «سعر PRO» (docs/API_V2.md §1);
+   * distanceKm — whole km between the request and trader region centres, 0 = same region (§2).
+   */
+  proPrice?: boolean | null;
+  pro?: boolean | null;
+  isPro?: boolean | null;
+  distanceKm?: number | null;
 }
 
 export type DealOutcome = "BOUGHT" | "NOT_YET" | "BOUGHT_ELSEWHERE" | "GAVE_UP";
@@ -245,6 +254,9 @@ export interface PartRequestDetail extends PlaceInfo {
   revealedTraders?: Array<{ id: string; companyName: string }>;
   acceptUsed?: boolean;
   rescueAt?: string | null;
+  /** v2: the deal-ask delay, and when it will be asked (first reveal + delay). */
+  dealAskDelayMs?: number | null;
+  dealAskAt?: string | null;
 }
 
 export interface UpdatePartRequestInput {
@@ -257,8 +269,34 @@ export interface UpdatePartRequestInput {
   attachments?: string[];
 }
 
+/** Trader opening hours as stored (docs/API_V2.md §4): 0 = Sunday … 6 = Saturday. */
+export interface TraderOpeningHours {
+  days: Array<{ day: number; open: string; close: string }>;
+  note?: string | null;
+}
+
+/** Computed at reveal time in the trader's time zone. */
+export interface TraderOpeningStatus {
+  openNow: boolean;
+  /** "21:00" when open. */
+  closesAt: string | null;
+  /** When closed: the next opening. */
+  opensAt: { day: number; time: string } | null;
+}
+
 export interface TraderContact {
-  trader: { id: string; companyName: string; logo: string | null; rating: number; ratingCount?: number; isVerified: boolean; address: string | null };
+  trader: {
+    id: string;
+    companyName: string;
+    logo: string | null;
+    rating: number;
+    ratingCount?: number;
+    isVerified: boolean;
+    address: string | null;
+    /** v2 (optional: tolerate older APIs). */
+    openingHours?: TraderOpeningHours | null;
+    openingStatus?: TraderOpeningStatus | null;
+  };
   phone: string | null;
   whatsapp: string | null;
   whatsappUrl: string | null;
@@ -268,6 +306,8 @@ export interface TraderContact {
   origin?: string | null;
   lineItems?: OfferLine[] | null;
   attachment?: MarketFileRef | null;
+  /** v2: how long after the reveal «هل اشتريت؟» is asked. */
+  dealAskDelayMs?: number | null;
 }
 
 export interface Paged<T> {
