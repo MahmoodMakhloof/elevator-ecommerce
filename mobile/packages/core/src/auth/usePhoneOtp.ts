@@ -5,7 +5,7 @@
  * onboarding (A-Phone → A-Otp) renders the two steps as two screens.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import * as authApi from '../api/auth';
 import type { AuthSession } from '../api/auth';
 import type { Country } from '../api/geo';
@@ -65,6 +65,9 @@ export function usePhoneOtp({ defaultCountry = 'EG', audience, noAccountMessage 
   // SMS fallback: offered after the cooldown when the API has it configured.
   const [smsAvailable, setSmsAvailable] = useState(false);
   const [sentBy, setSentBy] = useState<authApi.OtpChannel>('whatsapp');
+  // `busy` is state, so two taps (or onComplete + the button) in one frame both see false:
+  // this ref lets exactly one send/verify run at a time.
+  const inFlight = useRef(false);
 
   useEffect(() => {
     let alive = true;
@@ -93,7 +96,8 @@ export function usePhoneOtp({ defaultCountry = 'EG', audience, noAccountMessage 
 
   const send = useCallback(
     async (channel?: authApi.OtpChannel): Promise<boolean> => {
-      if (busy) return false;
+      if (inFlight.current) return false;
+      inFlight.current = true;
       setError(null);
       setBusy(true);
       try {
@@ -109,15 +113,17 @@ export function usePhoneOtp({ defaultCountry = 'EG', audience, noAccountMessage 
         setError(apiErrorMessage(err, isApiError(err) && err.status === 0 ? t('common.errors.network') : t('common.auth.sendFailed')));
         return false;
       } finally {
+        inFlight.current = false;
         setBusy(false);
       }
     },
-    [busy, cleanPhone, countryCode, t],
+    [cleanPhone, countryCode, t],
   );
 
   const verify = useCallback(
     async (opts: { name?: string; code?: string } = {}): Promise<AuthSession | null> => {
-      if (busy) return null;
+      if (inFlight.current) return null;
+      inFlight.current = true;
       setError(null);
       setBusy(true);
       try {
@@ -139,10 +145,11 @@ export function usePhoneOtp({ defaultCountry = 'EG', audience, noAccountMessage 
         setError(apiErrorMessage(err, isApiError(err) && err.status === 0 ? t('common.errors.network') : t('common.auth.verifyFailed')));
         return null;
       } finally {
+        inFlight.current = false;
         setBusy(false);
       }
     },
-    [busy, cleanPhone, countryCode, code, locale, audience, noAccountMessage, signIn, t],
+    [cleanPhone, countryCode, code, locale, audience, noAccountMessage, signIn, t],
   );
 
   return {
