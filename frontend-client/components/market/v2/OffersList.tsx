@@ -51,7 +51,7 @@ export function OffersList({
         {active.length > 1 && (
           // Radix menu: focus moves into it, arrows/typeahead/Escape work, and the
           // choices are a menuitemradio group (aria-checked).
-          <DropdownMenuPrimitive.Root>
+          <DropdownMenuPrimitive.Root dir={c.ar ? "rtl" : "ltr"}>
             <DropdownMenuPrimitive.Trigger
               aria-label={c.market.sortBy}
               className="focus-ring press flex h-11 items-center gap-2 rounded-md border-[1.5px] border-border-strong bg-card px-3 text-[13px] font-semibold"
@@ -64,7 +64,6 @@ export function OffersList({
                 data-v2
                 align="end"
                 sideOffset={4}
-                dir={c.ar ? "rtl" : "ltr"}
                 className="v2-pop z-50 flex w-48 flex-col rounded-lg bg-card p-1 text-card-foreground shadow-3 outline-none"
               >
                 <DropdownMenuPrimitive.RadioGroup value={sort} onValueChange={(v) => onSort(v as OfferSort)}>

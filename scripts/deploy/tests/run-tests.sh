@@ -196,7 +196,7 @@ start "compose_project: COMPOSE_PROJECT_NAME, then the file's name:, then the di
   echo "name=$(compose_project)"
   printf "name: 'quoted_one'\n" >"$COMPOSE_FILE"
   echo "quoted=$(compose_project)"
-  COMPOSE_PROJECT_NAME=override
+  export COMPOSE_PROJECT_NAME=override
   echo "env=$(compose_project)"
 ) >"$T/out" 2>&1
 assert_has "$T/out" "^dir=mystackdir$"

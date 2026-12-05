@@ -118,7 +118,7 @@ function MarketPlanView() {
                   <span className="font-semibold">
                     {formatMoney(s.amount, s.currency, plan.currencyDecimals, locale)} · {s.months}
                   </span>
-                  <span className="rounded-full border px-2 py-0.5 text-xs">{(m as Record<string, string>)[`planStatus${s.status}`]}</span>
+                  <span className="rounded-full border px-2 py-0.5 text-xs">{(m as unknown as Record<string, string>)[`planStatus${s.status}`]}</span>
                 </div>
                 <p className="text-xs text-muted-foreground">
                   {s.referenceCode} · {date(s.createdAt)}
