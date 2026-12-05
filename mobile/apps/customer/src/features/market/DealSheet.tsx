@@ -5,9 +5,11 @@
  * whose contact was revealed, «نعم، من تاجر آخر», «لم أشترِ بعد», «لم أعد
  * أحتاجها». The price is prefilled with that trader's offer. Stars show only
  * when that offer can be rated now (rateableAt passed, not rated yet).
+ * Changing an earlier answer preselects it (outcome, trader, amount). A price is only prefilled
+ * when it is a positive number (never «0»). Double taps send once (ref guard).
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import {
   Button,
@@ -60,9 +62,16 @@ export function DealSheet({ visible, onClose, request, traderId, onDone }: Props
     ],
     [traders, t],
   );
-  const initial = (traderId && choices.find((x) => x.traderId === traderId)) || (traders.length === 1 ? choices[0] : null);
+  // An earlier answer wins (the sheet is then «change my answer»), then the trader we were opened for.
+  const previous = request.deal ?? null;
+  const previousChoice = previous
+    ? choices.find((x) => (previous.outcome === 'BOUGHT' ? x.traderId === previous.traderId && !!x.traderId : x.outcome === previous.outcome && !x.traderId)) ?? null
+    : null;
+  const initial =
+    previousChoice || (traderId && choices.find((x) => x.traderId === traderId)) || (traders.length === 1 ? choices[0] : null);
   const [choice, setChoice] = useState<Choice | null>(initial);
   const [amount, setAmount] = useState('');
+  const sending = useRef(false);
   const [rating, setRating] = useState(0);
   const [busy, setBusy] = useState(false);
 
@@ -70,9 +79,12 @@ export function DealSheet({ visible, onClose, request, traderId, onDone }: Props
   const bought = choice?.outcome === 'BOUGHT' || choice?.outcome === 'BOUGHT_ELSEWHERE';
   const canRate = choice?.outcome === 'BOUGHT' && rateableNow(offer);
 
-  // Prefill «بكم اشتريت؟» with that trader's offer (the customer corrects it if needed).
+  // Prefill «بكم اشتريت؟»: the earlier answer's amount for the same choice, else that trader's
+  // offer (the customer corrects it if needed). Never a «0» or a non-number.
   useEffect(() => {
-    if (offer) setAmount(String(offer.total ?? Number(offer.minPrice)));
+    const positive = (n: number | null | undefined) => (typeof n === 'number' && Number.isFinite(n) && n > 0 ? String(n) : '');
+    if (previousChoice && choice?.key === previousChoice.key && positive(previous?.amount)) setAmount(positive(previous?.amount));
+    else if (offer) setAmount(positive(offer.total ?? Number(offer.minPrice)));
     else if (choice?.outcome !== 'BOUGHT_ELSEWHERE') setAmount('');
     setRating(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -84,7 +96,8 @@ export function DealSheet({ visible, onClose, request, traderId, onDone }: Props
   }, [visible]);
 
   const send = async () => {
-    if (!choice) return;
+    if (!choice || sending.current) return;
+    sending.current = true;
     const n = Number(normalizeDigits(amount).replace(/[,\s]/g, ''));
     setBusy(true);
     try {
@@ -102,6 +115,7 @@ export function DealSheet({ visible, onClose, request, traderId, onDone }: Props
     } catch (err) {
       toast.error(errorMessage(err, t));
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   };
@@ -165,8 +179,6 @@ export function DealSheet({ visible, onClose, request, traderId, onDone }: Props
                 maxLength={12}
                 accessibilityLabelledBy="dealAmount"
                 accessibilityLabel={t('journey.deal.amount')}
-                placeholder="0"
-                placeholderTextColor={c.textFaint}
                 style={[styles.amountInput, { color: c.text, fontFamily }]}
               />
               <Text variant="small" tone="muted">
@@ -196,8 +208,9 @@ const styles = StyleSheet.create({
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 10, height: 10, borderRadius: 5 },
   flex: { flex: 1 },
-  flexGap: { flex: 1, gap: 8 },
-  pair: { flexDirection: 'row', gap: 12 },
+  flexGap: { gap: 8 },
+  // Stacked: five 44 px stars (220 px) do not fit beside the amount on a phone.
+  pair: { gap: 16 },
   amount: { height: 48, borderWidth: 1.5, flexDirection: 'row', direction: 'ltr', alignItems: 'center', paddingHorizontal: 12, gap: 8 },
   amountInput: { flex: 1, fontSize: 17, writingDirection: 'ltr', textAlign: 'left', fontVariant: ['tabular-nums'] },
   stars: { minHeight: 48, justifyContent: 'center' },
