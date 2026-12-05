@@ -5,6 +5,7 @@
  * name for what the account owes the platform.
  */
 export const balance = {
+  payDues: "ادفع المستحقات",
   title: "الحساب مع المنصة",
   description: "كم عليك للمنصة، وكم لك عندها، وكل حركة جرت على حسابك.",
   loadError: "تعذّر تحميل حسابك. حاول مجددًا.",

@@ -77,6 +77,7 @@ export const shared = {
   },
 
   finance: {
+    payDues: 'ادفع المستحقات',
     title: 'الفلوس',
     marketPlan: 'خطة السوق',
     marketPlanHint: 'اشتراكك في طلبات عرض السعر وحدود الاستخدام',

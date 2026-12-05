@@ -72,6 +72,7 @@ a government form and not slang.
 | Item request (`ItemRequest`) | طلب إضافة صنف | item request | طلب صنف جديد (ok as button) |
 | Project (customer BOM) | مشروع / المشاريع | project | — |
 | Project quote (`ProjectOffer`) | **عرض سعر** | quote / offer | — |
+| Open-market part request (`PartRequest`) | **طلب عرض سعر** / طلبات عرض سعر (nav, page title, inbox) | quote request / Quote requests | طلب سوق مفتوح، طلبات القطع (for these) |
 | Project order (`ProjectOrder`) | طلب مشروع | project order | — |
 | Cabin job offered to a factory (`CabinOffer`) | **عرض** (عروض وطلبات الكبائن) | offer | — |
 | Cabin order (`CabinOrder`) | طلب كابينة | cabin order | — |

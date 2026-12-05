@@ -1,48 +1,60 @@
 /**
- * OWNER: agent "business-factory-shared".
- * Four-step progress (placed → production → shipped → delivered). CONFIRMED and
- * PROCESSING both count as "production": accepting an offer already means the
- * factory owns the build. Cancelled orders show a banner instead (see the screen).
+ * A cabin order as five floors (FloorIndicator): التصميم · العربون · التصنيع ·
+ * الشحن · التركيب. Mapping from the real order fields (no invented state):
+ *  - offer not accepted yet            → floor 1 (the factory reviews the design);
+ *  - PENDING, deposit still due/in review → floor 2 (العربون);
+ *  - PENDING with the deposit settled, CONFIRMED, PROCESSING → floor 3 (التصنيع);
+ *  - SHIPPED                            → floor 4 (الشحن);
+ *  - DELIVERED                          → all five floors done (5): the backend
+ *    has no installation status, so nothing is shown as still pending after delivery.
+ * Cancelled / failed orders show their banner instead (see the screen).
  */
 
 import { StyleSheet, View } from 'react-native';
-import { Card, Icon, SectionHeader, Text, useI18n, useTheme, type cabinApi } from '@montra/core';
+import { FloorIndicator, Text, useI18n, type cabinApi } from '@montra/core';
+import { Surface } from '../business/dense/Surface';
+import { space } from '../business/dense/tokens';
 
-const RANK: Partial<Record<cabinApi.CabinOrderStatus, number>> = { PENDING: 0, CONFIRMED: 1, PROCESSING: 1, SHIPPED: 2, DELIVERED: 3 };
-const STEPS = ['factory.detail.stepPlaced', 'factory.detail.stepProduction', 'factory.detail.stepShipped', 'factory.detail.stepDelivered'];
+const DEPOSIT_DONE: readonly cabinApi.CabinDepositStatus[] = ['CONFIRMED', 'SETTLED', 'NOT_REQUIRED', 'WAIVED'];
 
-export function OrderProgress({ status }: { status: cabinApi.CabinOrderStatus }) {
+export const CABIN_FLOORS = ['design', 'deposit', 'build', 'shipping', 'install'] as const;
+
+/** 0-based current floor (5 = every floor done), or null when the order has no progress to show. */
+export function cabinFloor(order: Pick<cabinApi.CabinOrder, 'status' | 'depositStatus'>, isOffer: boolean): number | null {
+  if (isOffer) return 0;
+  switch (order.status) {
+    case 'PENDING':
+      return DEPOSIT_DONE.includes(order.depositStatus) ? 2 : 1;
+    case 'CONFIRMED':
+    case 'PROCESSING':
+      return 2;
+    case 'SHIPPED':
+      return 3;
+    case 'DELIVERED':
+      return CABIN_FLOORS.length;
+    default:
+      return null;
+  }
+}
+
+export function OrderProgress({ order, isOffer = false }: { order: Pick<cabinApi.CabinOrder, 'status' | 'depositStatus'>; isOffer?: boolean }) {
   const { t } = useI18n();
-  const { colors } = useTheme();
-  const rank = RANK[status];
-  if (rank === undefined) return null;
-  // Delivered is the last step and is done, not "current".
-  const doneUpTo = status === 'DELIVERED' ? 3 : rank - 1;
-
+  const floor = cabinFloor(order, isOffer);
+  if (floor === null) return null;
+  const steps = CABIN_FLOORS.map((k) => t(`factory.floors.${k}`));
   return (
-    <Card style={styles.card}>
-      <SectionHeader title={t('factory.detail.progress')} />
-      {STEPS.map((key, i) => {
-        const done = i <= doneUpTo;
-        const current = !done && i === rank;
-        const color = done ? colors.success : current ? colors.electric : colors.borderStrong;
-        const state = done ? t('factory.detail.stepDone') : current ? t('factory.detail.stepCurrent') : t('factory.detail.stepUpcoming');
-        return (
-          <View key={key} style={styles.row} accessible accessibilityLabel={`${t(key)}: ${state}`}>
-            <Icon name={done ? 'checkmark-circle' : current ? 'radio-button-on' : 'ellipse-outline'} color={color} size={22} />
-            <Text variant={current ? 'bodyStrong' : 'body'} tone={done || current ? 'default' : 'muted'} style={styles.flex}>
-              {t(key)}
-            </Text>
-            <Text variant="small">{state}</Text>
-          </View>
-        );
-      })}
-    </Card>
+    <Surface>
+      <View style={styles.body}>
+        <Text variant="small" tone="muted" style={styles.label}>
+          {t('factory.detail.progress')}
+        </Text>
+        <FloorIndicator steps={steps} current={floor} digits="latin" />
+      </View>
+    </Surface>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 8 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32 },
-  flex: { flex: 1 },
+  body: { gap: space.s12 },
+  label: { fontWeight: '600' },
 });

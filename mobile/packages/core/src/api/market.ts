@@ -480,6 +480,8 @@ export interface MyOffer {
   /** History: the customer confirmed buying from me (CONFIRMED) or from someone else / gave up (LOST). */
   deal?: { status: 'CONFIRMED'; amount: number | null; currency: string | null } | { status: 'LOST' } | null;
   dealConfirmed?: boolean;
+  /** v2 (optional until the backend ships it): this offer is a «سعر PRO» for a verified technician/company. */
+  proPrice?: boolean | null;
 }
 
 export interface InboxItem extends PlaceInfo {
@@ -523,6 +525,8 @@ export interface TraderMarketRequest extends PlaceInfo {
   attachments?: MarketFileRef[];
   requester: Requester;
   myOffer: MyOffer | null;
+  /** v2 (optional): the backend accepts a per-offer PRO flag for this request (verified requester). */
+  proPriceAllowed?: boolean;
 }
 
 export interface SubmitOfferInput {
@@ -544,6 +548,8 @@ export interface SubmitOfferInput {
   note?: string;
   /** Defaults to 24 hours server-side; at most 7 days. */
   validUntil?: IsoDate;
+  /** v2: mark the offer as a «سعر PRO»; send only when the request has `proPriceAllowed`. */
+  proPrice?: boolean;
 }
 
 export interface TraderCategory extends CategoryRef {
@@ -644,7 +650,10 @@ export function traderStats(): Promise<TraderMarketStats> {
   return http.get('/trader/market/stats');
 }
 
-export function traderInbox(q: PageQuery & { tab?: InboxTab } = {}): Promise<Paged<InboxItem>> {
+/** v2 (optional until the backend ships it): per-tab totals for the tab labels. */
+export type TraderInboxPage = Paged<InboxItem> & { counts?: Partial<Record<InboxTab, number>> };
+
+export function traderInbox(q: PageQuery & { tab?: InboxTab } = {}): Promise<TraderInboxPage> {
   return http.get('/trader/market/requests', { tab: q.tab, page: q.page, limit: q.limit });
 }
 

@@ -10,10 +10,13 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { Stack, router, useFocusEffect } from 'expo-router';
-import { Button, EmptyState, ErrorState, Icon, ListSkeleton, Loading, marketApi, Screen, SegmentedTabs, Stars, Text, type InboxItem, type InboxTab, type TraderMarketStats, useI18n, usePagedList, usePolling, useTheme } from '@montra/core';
+import { Button, EmptyState, ErrorState, Icon, Loading, marketApi, Screen, SegmentedTabs, Stars, Text, type InboxItem, type InboxTab, type TraderMarketStats, useI18n, usePagedList, usePolling, useTheme } from '@montra/core';
 import { InboxRow } from '../../src/features/trader/market/InboxRow';
+import { DenseRowSkeleton } from '../../src/features/business/dense/DenseRow';
+import { Enter } from '../../src/features/business/dense/Enter';
+import { radii, shadow, space } from '../../src/features/business/dense/tokens';
 import { UsageMeter } from '../../src/features/trader/market/UsageMeter';
 import { useModeGuard } from '../../src/lib/mode';
 
@@ -34,7 +37,16 @@ function TraderMarketScreen() {
   const [unseen, setUnseen] = useState(0);
   const [stats, setStats] = useState<TraderMarketStats | null>(null);
 
-  const list = usePagedList<InboxItem>((page) => marketApi.traderInbox({ tab, page, limit: PAGE_SIZE }), [tab]);
+  // Per-tab totals when the backend sends them (optional `counts`); else the unseen count on «جديدة».
+  const [counts, setCounts] = useState<Partial<Record<InboxTab, number>> | null>(null);
+  const list = usePagedList<InboxItem>(
+    (page) =>
+      marketApi.traderInbox({ tab, page, limit: PAGE_SIZE }).then((res) => {
+        if (res.counts) setCounts(res.counts);
+        return res;
+      }),
+    [tab],
+  );
 
   // Categories decide what reaches the trader; re-check on focus (they may have just saved settings).
   const checkCategories = useCallback(() => {
@@ -119,22 +131,25 @@ function TraderMarketScreen() {
       {/* Profit switch (phase ≠ OPEN): «استخدمت ٧ من ٢٠ عرضًا هذا الشهر» → plan / subscription. */}
       <UsageMeter />
       {stats ? (
-        <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
+        // v2 stat tiles: card radius 16, shadow-1; three per row so every label fits at 360 px.
+        <View style={styles.tiles}>
           {[
             { label: t('trader.market.statsOffers'), value: String(stats.offersSent) },
             { label: t('trader.market.statsResponse'), value: stats.responseRate == null ? '—' : `${stats.responseRate}%` },
             { label: t('trader.market.statsContacted'), value: String(stats.contacted) },
             ...(stats.confirmedDeals ? [{ label: t('trader.market.statsDeals'), value: String(stats.confirmedDeals) }] : []),
           ].map((x) => (
-            <View key={x.label} style={{ flex: 1, padding: theme.spacing.sm, borderRadius: theme.radius.md, backgroundColor: theme.colors.muted }}>
-              <Text variant="small" numberOfLines={1}>
+            <View key={x.label} style={[styles.tile, { backgroundColor: theme.colors.card }, shadow(1, theme.colors.ink)]}>
+              <Text variant="small" numberOfLines={2}>
                 {x.label}
               </Text>
-              <Text variant="bodyStrong">{x.value}</Text>
+              <Text variant="bodyStrong" tabular>
+                {x.value}
+              </Text>
             </View>
           ))}
-          <View style={{ flex: 1, padding: theme.spacing.sm, borderRadius: theme.radius.md, backgroundColor: theme.colors.muted }}>
-            <Text variant="small" numberOfLines={1}>
+          <View style={[styles.tile, { backgroundColor: theme.colors.card }, shadow(1, theme.colors.ink)]}>
+            <Text variant="small" numberOfLines={2}>
               {t('trader.market.statsRating')}
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -148,26 +163,33 @@ function TraderMarketScreen() {
       <SegmentedTabs<InboxTab>
         value={tab}
         onChange={setTab}
-        options={[
-          { key: 'new', label: t('trader.market.tabNew'), badge: unseen },
-          { key: 'offered', label: t('trader.market.tabOffered') },
-          { key: 'closed', label: t('trader.market.tabClosed') },
-          { key: 'history', label: t('trader.market.tabHistory') },
-        ]}
+        options={([
+          ['new', t('trader.market.tabNew')],
+          ['offered', t('trader.market.tabOffered')],
+          ['closed', t('trader.market.tabClosed')],
+          ['history', t('trader.market.tabHistory')],
+        ] as const).map(([key, label]) => {
+          const count = counts?.[key];
+          return { key, label: count !== undefined ? `${label} · ${count}` : label, badge: key === 'new' && count === undefined ? unseen : undefined };
+        })}
       />
     </View>
   );
 
   let body;
-  if (list.loading) body = <ListSkeleton />;
+  if (list.loading) body = <DenseRowSkeleton label={t('common.a11y.loading')} />;
   else if (list.error) body = <ErrorState error={list.error} onRetry={() => void list.reload()} />;
   else
     body = (
       <FlatList
         data={list.items}
         keyExtractor={(i: InboxItem) => i.id}
-        renderItem={({ item }: { item: InboxItem }) => <InboxRow item={item} onPress={openRequest} />}
-        contentContainerStyle={{ padding: theme.spacing.lg, gap: theme.spacing.md, flexGrow: 1 }}
+        renderItem={({ item, index }: { item: InboxItem; index: number }) => (
+          <Enter index={index}>
+            <InboxRow item={item} onPress={openRequest} />
+          </Enter>
+        )}
+        contentContainerStyle={{ paddingTop: theme.spacing.md, flexGrow: 1 }}
         refreshControl={
           <RefreshControl refreshing={list.refreshing} onRefresh={() => void list.refresh()} tintColor={theme.colors.electric} colors={[theme.colors.electric]} />
         }
@@ -211,3 +233,8 @@ function TraderMarketScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s8 },
+  tile: { flexGrow: 1, flexBasis: '30%', minWidth: 96, padding: space.s12, gap: space.s4, borderRadius: radii.card },
+});

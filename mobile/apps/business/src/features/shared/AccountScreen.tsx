@@ -94,6 +94,18 @@ export default function AccountScreen() {
           chevron
           onPress={() => router.push('/account/settings')}
         />
+        {mode === 'trader' ? (
+          <>
+            <Divider inset={48} />
+            <ListItem
+              leading="time-outline"
+              title={t('trader.hours.title')}
+              subtitle={t('trader.hours.rowHint')}
+              chevron
+              onPress={() => router.push('/trader/opening-hours')}
+            />
+          </>
+        ) : null}
         <Divider inset={48} />
         <ListItem
           leading="notifications-outline"

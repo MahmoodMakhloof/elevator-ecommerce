@@ -74,6 +74,8 @@ export interface MyOffer {
   /** History: the customer confirmed buying from me (CONFIRMED) or bought elsewhere / gave up (LOST). */
   deal?: { status: "CONFIRMED"; amount: number | null; currency: string | null } | { status: "LOST" } | null;
   dealConfirmed?: boolean;
+  /** v2 (optional until the backend ships it): a «سعر PRO» offer for a verified technician/company. */
+  proPrice?: boolean | null;
 }
 
 export type InboxTab = "new" | "offered" | "closed" | "history";
@@ -169,6 +171,8 @@ export interface MarketRequest extends Place {
   attachments?: MarketFileRef[];
   requester: Requester;
   myOffer: MyOffer | null;
+  /** v2 (optional): the backend accepts the per-offer PRO flag for this request. */
+  proPriceAllowed?: boolean;
 }
 
 export function localName(row: { nameAr?: string | null; nameEn?: string | null; name?: string | null } | null | undefined, locale: string): string {
@@ -185,7 +189,7 @@ export function placeLabel(p: Place, locale: string): string {
 export function formatMoney(amount: number | string | null | undefined, currency: string, decimals: number, locale: string): string {
   const n = typeof amount === "string" ? Number(amount) : amount ?? 0;
   try {
-    return new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US", {
+    return new Intl.NumberFormat(locale === "ar" ? "ar-EG-u-nu-latn" : "en-US", {
       style: "currency",
       currency,
       minimumFractionDigits: 0,

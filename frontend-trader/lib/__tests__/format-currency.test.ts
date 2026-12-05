@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { formatCurrency, formatDate, formatNumber, formatRelativeTime } from '../utils'
+import { currencyParts, formatCurrency, formatDate, formatNumber, formatRelativeTime } from '../utils'
 
 // Owner request: "75 ج" not "75.00 ج" anywhere in the system. Intl inserts
 // locale digits and a currency sign, so assert on the digits rather than the
@@ -27,8 +27,15 @@ test('English money is whole pounds too, with Latin digits', () => {
   assert.doesNotMatch(out, /\.\d/)
 })
 
-test('Arabic money uses Arabic digits', () => {
-  assert.match(formatCurrency(75, 'ar'), /[٠-٩]/)
+test('Arabic money uses Latin digits (docs/DESIGN_PREMIUM.md rule 6)', () => {
+  const out = formatCurrency(4150, 'ar')
+  assert.match(out, /4,150/)
+  assert.doesNotMatch(out, /[٠-٩]/)
+})
+
+test('currencyParts splits the number from the currency label', () => {
+  assert.deepEqual(currencyParts(4150, 'ar'), { number: '4,150', currency: 'ج.م' })
+  assert.deepEqual(currencyParts(4150, 'en'), { number: '4,150', currency: 'EGP' })
 })
 
 test('Prisma Decimal strings and junk are handled', () => {

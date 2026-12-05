@@ -33,7 +33,7 @@ export function UsageMeter() {
         </div>
       )}
       {u.limited && u.resetsAt && (
-        <p className="text-xs text-muted-foreground">{interpolate(m.usageResets, { date: new Date(u.resetsAt).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-US") })}</p>
+        <p className="text-xs text-muted-foreground">{interpolate(m.usageResets, { date: new Date(u.resetsAt).toLocaleDateString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-US") })}</p>
       )}
       {out && <p className="text-xs font-semibold text-primary">{m.upgrade}</p>}
     </Link>

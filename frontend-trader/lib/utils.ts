@@ -10,7 +10,8 @@ type AppLocale = "ar" | "en";
 
 /** BCP-47 tags used for formatting. Arabic uses Egyptian conventions. */
 const INTL_LOCALE: Record<AppLocale, { number: string; date: string }> = {
-  ar: { number: "ar-EG", date: "ar-EG" },
+  // v2 premium rule 6: one digit system everywhere — Latin 0–9 (also in Arabic).
+  ar: { number: "ar-EG-u-nu-latn", date: "ar-EG-u-nu-latn" },
   en: { number: "en-EG", date: "en-GB" },
 };
 
@@ -36,6 +37,30 @@ export function formatCurrency(
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
   }).format(toNumber(amount));
+}
+
+/**
+ * v2 price layout parts: the number ("4,150", Latin digits) and the currency
+ * label ("ج.م" / "EGP") so the number can be bold and the currency small and muted.
+ */
+export function currencyParts(
+  amount: number | string | null | undefined,
+  locale: AppLocale = "ar",
+  currency = "EGP",
+  decimals = 0,
+): { number: string; currency: string } {
+  const parts = new Intl.NumberFormat(INTL_LOCALE[locale].number, {
+    style: "currency",
+    currency,
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).formatToParts(toNumber(amount));
+  const number = parts
+    .filter((p) => p.type !== "currency" && p.type !== "literal")
+    .map((p) => p.value)
+    .join("");
+  const cur = parts.find((p) => p.type === "currency")?.value.replace(/[\u200e\u200f.]+$/u, "") ?? currency;
+  return { number, currency: cur };
 }
 
 /** Plain number with locale digits and grouping (counts, quantities). */

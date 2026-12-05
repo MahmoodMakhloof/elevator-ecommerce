@@ -11,7 +11,7 @@
 
 import { StyleSheet, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Card, cabinApi, ErrorState, isApiError, Loading, Screen, Text, useApi, useI18n, useTheme } from '@montra/core';
+import { Card, cabinApi, DetailSkeleton, ErrorState, isApiError, Screen, Text, useApi, useI18n, useTheme } from '@montra/core';
 import { BuildSpec } from '../../../src/features/factory/BuildSpec';
 import { CustomerCard } from '../../../src/features/factory/CustomerCard';
 import { DesignCard, SummaryCard } from '../../../src/features/factory/DesignCard';
@@ -33,7 +33,7 @@ export default function FactoryCabinOrderScreen() {
 
   const title = order ? `#${order.orderNumber}` : t('factory.screens.cabinOrder');
 
-  if (loading) return <Loading />;
+  if (loading) return <Screen padded={false}><Stack.Screen options={{ title }} /><DetailSkeleton /></Screen>;
   if (error && !order) {
     const notFound = isApiError(error) && error.status === 404;
     return (
@@ -86,7 +86,7 @@ export default function FactoryCabinOrderScreen() {
       ) : null}
 
       {order.status === 'CANCELLED' ? <CancellationCard order={order} /> : null}
-      {!offer ? <OrderProgress status={order.status} /> : null}
+      {order.status !== 'CANCELLED' ? <OrderProgress order={order} isOffer={!!offer} /> : null}
       {!offer ? <OrderActions order={order} onUpdated={onUpdated} onStale={() => void reload()} /> : null}
 
       <MoneyCard order={order} />

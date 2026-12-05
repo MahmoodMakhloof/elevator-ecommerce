@@ -186,7 +186,7 @@ export function WhatsAppNotificationsCard() {
   };
 
   const linkedDate = status?.linkedAt
-    ? new Date(status.linkedAt).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB", {
+    ? new Date(status.linkedAt).toLocaleDateString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB", {
         year: "numeric",
         month: "long",
         day: "numeric",

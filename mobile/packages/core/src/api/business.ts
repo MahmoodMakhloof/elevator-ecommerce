@@ -84,3 +84,21 @@ export function changeRole(memberId: string, role: TeamRole, businessId?: string
 export function removeMember(memberId: string, businessId?: string): Promise<BusinessMember> {
   return http.delete(`/business/team/${encodeURIComponent(memberId)}`, { headers: biz(businessId) });
 }
+
+/** GET /business/home (docs/API_V2.md §5): inbox chip counts and the kind × status matrix (same numbers as /business/inbox). */
+export interface BusinessHome {
+  /** Open work (NEW + ACTIVE); null = no such capability (hide the chip). */
+  filters: {
+    all: number;
+    awaitingPrice: number | null;
+    partRequests: number | null;
+    storeOrders: number | null;
+    tenders: number | null;
+    cabinOrders: number | null;
+  };
+  byKind: Partial<Record<InboxKind, Partial<Record<InboxBucket, number>>>>;
+}
+
+export function home(businessId?: string, signal?: AbortSignal): Promise<BusinessHome> {
+  return http.get('/business/home', undefined, { signal, headers: biz(businessId) });
+}

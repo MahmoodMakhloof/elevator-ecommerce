@@ -99,7 +99,7 @@ export function TrustCard({ target, title = true }: { target: TrustTarget; title
         {t.deals.total > 0 ? <span className="text-xs text-gray-500"> — {dealRows.filter(([, n]) => n > 0).map(([l, n]) => `${l} ${n}`).join("، ")}</span> : null}
       </p>
       <p className="text-xs text-gray-500">
-        {L("بلاغات مؤكَّدة من الإدارة", "Reports upheld by admins")}: {t.reports.count} · {L("عضو منذ", "Member since")} {new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", { dateStyle: "medium" }).format(new Date(t.memberSince))}
+        {L("بلاغات مؤكَّدة من الإدارة", "Reports upheld by admins")}: {t.reports.count} · {L("عضو منذ", "Member since")} {new Intl.DateTimeFormat(ar ? "ar-EG-u-nu-latn" : "en-GB", { dateStyle: "medium" }).format(new Date(t.memberSince))}
       </p>
     </section>
   );
