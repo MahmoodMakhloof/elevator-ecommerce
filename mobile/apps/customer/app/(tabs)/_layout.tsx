@@ -20,8 +20,20 @@ import {
   useTheme,
   useUnreadNotifications,
   useUnreadNotificationsSync,
+  type CallTabButtonProps,
   type IconName,
 } from '@montra/core';
+
+/** The subset of the bottom tab bar's `tabBarButton` props the call tab forwards. */
+interface TabButtonProps {
+  onPress?: (e: Parameters<CallTabButtonProps['onPress']>[0]) => void;
+  onLongPress?: (e: Parameters<CallTabButtonProps['onPress']>[0]) => void;
+  accessibilityState?: CallTabButtonProps['accessibilityState'];
+  accessibilityRole?: CallTabButtonProps['accessibilityRole'];
+  role?: string;
+  'aria-selected'?: boolean;
+  testID?: string;
+}
 
 function tabIcon(outline: IconName, filled: IconName) {
   return ({ color, focused }: { color: string; size: number; focused: boolean }) => (
@@ -59,8 +71,17 @@ export default function TabsLayout() {
         options={{
           title: t('need.title'),
           tabBarLabel: t('nav.tabs.call'),
-          tabBarButton: (props: { onPress?: (e?: unknown) => void }) => (
-            <CallTabButton label={t('nav.tabs.call')} accessibilityHint={t('need.title')} onPress={() => props.onPress?.()} />
+          // Forward the tab bar's event, role and selected state (screen readers announce «tab, selected»).
+          tabBarButton: (props: TabButtonProps) => (
+            <CallTabButton
+              label={t('nav.tabs.call')}
+              accessibilityHint={t('need.title')}
+              accessibilityState={props.accessibilityState ?? (props['aria-selected'] !== undefined ? { selected: !!props['aria-selected'] } : undefined)}
+              accessibilityRole={props.accessibilityRole ?? (props.role === 'tab' ? 'tab' : undefined)}
+              testID={props.testID}
+              onPress={(e) => props.onPress?.(e)}
+              onLongPress={(e) => props.onLongPress?.(e)}
+            />
           ),
         }}
       />

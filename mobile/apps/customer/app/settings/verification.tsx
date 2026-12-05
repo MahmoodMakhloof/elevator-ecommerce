@@ -97,7 +97,7 @@ export default function SettingsVerificationScreen() {
           <Text variant="small" tone="muted">
             {t('onboarding.status.startBody')}
           </Text>
-          <Button label={t('onboarding.status.start')} icon="camera-outline" fullWidth onPress={() => router.push('/request/new')} />
+          <Button label={t('onboarding.status.start')} icon="camera-outline" fullWidth onPress={() => router.push({ pathname: '/request/new', params: { mode: 'camera' } })} />
         </View>
       ) : (
         // One application at a time; a verified user may re-apply (e.g. technician → company).

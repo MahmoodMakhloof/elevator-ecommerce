@@ -272,9 +272,12 @@ export default function RequestNewScreen() {
         ) : null}
       </View>
 
-      <View style={styles.chipsWrap} accessibilityRole="radiogroup">
-        <Chip label={t('journey.request.conditionNew')} selected={!draft.acceptUsed} onPress={() => update({ acceptUsed: false })} />
-        <Chip label={t('journey.request.conditionUsed')} selected={!!draft.acceptUsed} onPress={() => update({ acceptUsed: true })} />
+      {/* Condition is the radio group; the quantity chip opens a stepper, so it sits outside it. */}
+      <View style={styles.chipsWrap}>
+        <View style={styles.chipsRow} accessibilityRole="radiogroup">
+          <Chip label={t('journey.request.conditionNew')} selected={!draft.acceptUsed} onPress={() => update({ acceptUsed: false })} />
+          <Chip label={t('journey.request.conditionUsed')} selected={!!draft.acceptUsed} onPress={() => update({ acceptUsed: true })} />
+        </View>
         <Chip label={t('journey.request.quantity', { count: draft.quantity })} icon="layers-outline" onPress={() => setQtyOpen(true)} />
       </View>
       {draft.acceptUsed ? <Text variant="small" tone="muted">{t('market.new.acceptUsedHint')}</Text> : null}
@@ -347,6 +350,7 @@ const styles = StyleSheet.create({
   section: { gap: 8 },
   chips: { gap: 8, paddingVertical: 4 },
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chipsRow: { flexDirection: 'row', gap: 8 },
   more: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, borderTopWidth: 1, paddingTop: 12 },
   footer: { gap: 8 },
   headerHint: { paddingHorizontal: 8 },

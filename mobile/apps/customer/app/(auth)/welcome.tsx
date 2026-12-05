@@ -4,11 +4,13 @@
  * (src/features/onboarding/role.ts) and shapes the Home and the next steps:
  * technicians and companies get the PRO verification step after their profile.
  * Traders and cabin factories are pointed to the business app.
+ * The ink hero stays within a third of the screen (premium ق٢): compact spacing, and on short
+ * screens the body line is dropped and the hero is capped at height / 3.
  * Params: `returnTo`, `from` (from requireAuth) and `role` pass through.
  */
 
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams } from 'expo-router';
 import { Button, Rise, Text, useI18n, useSession, useTheme, type IconName } from '@montra/core';
@@ -29,6 +31,8 @@ export default function WelcomeScreen() {
   const params = useLocalSearchParams<{ returnTo?: string; from?: string; role?: string }>();
   const flow: FlowParams = { returnTo: params.returnTo, from: params.from };
   const signedIn = useSession((s) => s.status === 'signedIn');
+  const { height } = useWindowDimensions();
+  const short = height < 760;
   const stored = useAppRole((s) => s.chosen);
   const [role, setRole] = useState<AppRole>(parseRole(params.role) ?? stored ?? 'TECHNICIAN');
 
@@ -45,7 +49,7 @@ export default function WelcomeScreen() {
 
   return (
     <SafeAreaView edges={['bottom']} style={[styles.flex, { backgroundColor: c.background }]}>
-      <View style={[styles.hero, { backgroundColor: c.ink }]}>
+      <View style={[styles.hero, { backgroundColor: c.ink, maxHeight: Math.round(height / 3) }]}>
         <SafeAreaView edges={['top']}>
           <View style={styles.heroTop}>
             <Text style={[styles.wordmark, { color: c.onInk }]} accessibilityRole="header">
@@ -60,9 +64,11 @@ export default function WelcomeScreen() {
         </SafeAreaView>
         <FloorsArt />
         <Text style={[styles.heroTitle, { color: c.onInk }]}>{t('onboarding.welcome.title')}</Text>
-        <Text variant="caption" style={[styles.heroBody, { color: c.onInkMuted }]}>
-          {t('onboarding.welcome.body')}
-        </Text>
+        {short ? null : (
+          <Text variant="caption" style={[styles.heroBody, { color: c.onInkMuted }]}>
+            {t('onboarding.welcome.body')}
+          </Text>
+        )}
       </View>
 
       <ScrollView style={styles.flex} contentContainerStyle={styles.main} accessibilityRole="radiogroup">
@@ -111,14 +117,14 @@ function FloorsArt() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  hero: { paddingHorizontal: 24, paddingBottom: 32, gap: 20, overflow: 'hidden' },
-  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 16, minHeight: 48 },
+  hero: { paddingHorizontal: 24, paddingBottom: 24, gap: 12, overflow: 'hidden' },
+  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8, minHeight: 48 },
   wordmark: { fontSize: 22, fontWeight: '700', lineHeight: 30 },
   later: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end' },
-  heroTitle: { fontSize: 26, fontWeight: '700', lineHeight: 36, maxWidth: 250 },
-  heroBody: { maxWidth: 240, marginTop: -8 },
-  art: { position: 'absolute', end: -10, top: 72, opacity: 0.9 },
-  shaft: { width: 90, height: 200, alignItems: 'center', justifyContent: 'space-around', paddingVertical: 16 },
+  heroTitle: { fontSize: 24, fontWeight: '700', lineHeight: 34, maxWidth: 250 },
+  heroBody: { maxWidth: 240, marginTop: -4 },
+  art: { position: 'absolute', end: -10, top: 64, opacity: 0.9 },
+  shaft: { width: 90, height: 160, alignItems: 'center', justifyContent: 'space-around', paddingVertical: 16 },
   light: { width: 24, height: 24, borderRadius: 12 },
   lightOn: { width: 30, height: 30, borderRadius: 15 },
   main: { padding: 20, gap: 12 },

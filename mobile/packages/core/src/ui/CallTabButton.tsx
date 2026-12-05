@@ -5,17 +5,25 @@
  * Use as `tabBarButton` of the middle tab; it opens «ماذا تحتاج؟» instead of a tab.
  */
 
-import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import { Icon, type IconName } from './Icon';
 import { useReducedMotion } from './motion';
 import { Text } from './Text';
 import { useTheme } from './theme';
 
+type PressEvent = Parameters<NonNullable<PressableProps['onPress']>>[0];
+
 export interface CallTabButtonProps {
   label: string;
-  onPress: () => void;
+  /** Receives the press event: forward it to the tab bar's own `onPress` (it may preventDefault). */
+  onPress: (e: PressEvent) => void;
+  onLongPress?: (e: PressEvent) => void;
   icon?: IconName;
   accessibilityHint?: string;
+  /** From the tab bar's `tabBarButton` props (selected state, `tab` role) so screen readers read it as a tab. */
+  accessibilityState?: PressableProps['accessibilityState'];
+  accessibilityRole?: PressableProps['accessibilityRole'];
+  testID?: string;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -23,18 +31,30 @@ const SIZE = 50;
 const LIFT = 24;
 const RING = 4;
 
-export function CallTabButton({ label, onPress, icon = 'add', accessibilityHint, style }: CallTabButtonProps) {
+export function CallTabButton({
+  label,
+  onPress,
+  onLongPress,
+  icon = 'add',
+  accessibilityHint,
+  accessibilityState,
+  accessibilityRole = 'button',
+  testID = 'call-tab',
+  style,
+}: CallTabButtonProps) {
   const theme = useTheme();
   const reduce = useReducedMotion();
   const c = theme.colors;
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="button"
+      onLongPress={onLongPress}
+      accessibilityRole={accessibilityRole}
+      accessibilityState={accessibilityState}
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
       style={[styles.slot, style]}
-      testID="call-tab"
+      testID={testID}
     >
       {({ pressed }: { pressed: boolean }) => (
         <>
