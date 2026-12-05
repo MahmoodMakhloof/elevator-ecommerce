@@ -81,7 +81,20 @@ export async function submitRequest(d: RequestDraft, autoTitle: string) {
   try {
     return await marketApi.createRequest(input);
   } catch (err) {
-    if (untitled && isApiError(err) && err.status === 400) return marketApi.createRequest({ ...input, title: autoTitle });
+    if (untitled && isApiError(err) && err.status === 400 && isTitleValidation(err.body, err.message)) {
+      return marketApi.createRequest({ ...input, title: autoTitle });
+    }
     throw err;
   }
+}
+
+/**
+ * Is a 400 about the missing title (an older API's class-validator answer, e.g.
+ * `{ message: ['title must be longer than or equal to 2 characters'] }`)? Any other
+ * validation error must surface as is, not be retried with our title.
+ */
+export function isTitleValidation(body: unknown, fallback?: string): boolean {
+  const raw = body && typeof body === 'object' ? (body as { message?: unknown }).message : undefined;
+  const messages = (Array.isArray(raw) ? raw : [raw ?? fallback]).filter((m): m is string => typeof m === 'string');
+  return messages.length > 0 && messages.every((m) => /\btitle\b/i.test(m));
 }
