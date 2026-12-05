@@ -58,13 +58,13 @@ export function useUsedCopy() {
   const pick = (m: Record<string, [string, string] | [string, string, string]>, k: string | null | undefined) => (k && m[k] ? (ar ? m[k][0] : m[k][1]) : k ?? "");
   const money = (amount: number, currency: string, decimals = 2) => {
     try {
-      return new Intl.NumberFormat(ar ? "ar-EG-u-nu-latn" : "en-US", { style: "currency", currency, minimumFractionDigits: 0, maximumFractionDigits: decimals }).format(amount);
+      return new Intl.NumberFormat(ar ? "ar-EG" : "en-US", { style: "currency", currency, minimumFractionDigits: 0, maximumFractionDigits: decimals }).format(amount);
     } catch {
       return `${amount} ${currency}`;
     }
   };
   const date = (iso: string | null | undefined, withTime = false) =>
-    iso ? new Intl.DateTimeFormat(ar ? "ar-EG-u-nu-latn" : "en-GB", withTime ? { dateStyle: "medium", timeStyle: "short" } : { dateStyle: "medium" }).format(new Date(iso)) : "—";
+    iso ? new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", withTime ? { dateStyle: "medium", timeStyle: "short" } : { dateStyle: "medium" }).format(new Date(iso)) : "—";
   const price = (l: { priceMode: PriceMode; price: number | null; currency: string; currencyDecimals: number }) => {
     if (l.price == null) return "—";
     const amount = money(l.price, l.currency, l.currencyDecimals);
