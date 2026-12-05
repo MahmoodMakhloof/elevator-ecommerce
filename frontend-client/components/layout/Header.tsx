@@ -23,6 +23,7 @@ import {
   BookOpen,
   Package,
   Recycle,
+  Search,
   ShoppingCart,
   UserRound,
   Wrench,
@@ -125,7 +126,7 @@ export function Header() {
       const el = e.target as HTMLElement | null;
       if (el?.closest("input, textarea, select, [contenteditable='true']")) return;
       e.preventDefault();
-      const wide = window.matchMedia("(min-width: 1024px)").matches;
+      const wide = window.matchMedia("(min-width: 1280px)").matches;
       (wide ? desktopSearchRef : mobileSearchRef).current?.focus();
     };
     window.addEventListener("keydown", onKey);
@@ -161,7 +162,7 @@ export function Header() {
           active ? "font-semibold text-foreground after:opacity-100" : "font-medium text-text-subtle after:opacity-0 hover:text-foreground",
         )}
       >
-        <Icon aria-hidden className="size-5" strokeWidth={1.75} />
+        <Icon aria-hidden className="hidden size-5 xl:block" strokeWidth={1.75} />
         {label}
       </Link>
     );
@@ -259,7 +260,7 @@ export function Header() {
           type="button"
           className="focus-ring flex h-11 shrink-0 items-center gap-2 rounded-md px-3 text-[15px] font-medium text-text-subtle transition-colors hover:text-foreground data-[state=open]:text-foreground"
         >
-          <LayoutGrid aria-hidden className="size-5" strokeWidth={1.75} />
+          <LayoutGrid aria-hidden className="hidden size-5 xl:block" strokeWidth={1.75} />
           {c.nav.sections}
           <ChevronDown aria-hidden className="size-4" strokeWidth={1.75} />
         </button>
@@ -307,7 +308,7 @@ export function Header() {
             </Link>
 
             {/* Desktop: the five tabs of the app (حسابي is the menu at the end) + the sections. */}
-            <nav aria-label={c.nav.mainNav} className="ms-4 hidden items-center gap-1 lg:flex">
+            <nav aria-label={c.nav.mainNav} className="ms-2 hidden items-center gap-0.5 lg:flex xl:ms-4 xl:gap-1">
               {tabLink("home", "/", c.nav.home, Home)}
               {tabLink("need", "/need", c.nav.need, Compass)}
               {tabLink("orders", "/market/requests", c.nav.orders, ClipboardList)}
@@ -316,7 +317,11 @@ export function Header() {
             </nav>
 
             <HeaderSearch ref={mobileSearchRef} id="header-search-mobile" compact className="min-w-0 flex-1 lg:hidden" />
-            <HeaderSearch ref={desktopSearchRef} className="ms-auto hidden min-w-0 max-w-md flex-1 lg:flex" />
+            <HeaderSearch ref={desktopSearchRef} className="ms-auto hidden min-w-0 max-w-md flex-1 xl:flex" />
+            {/* lg–xl: no room for the box beside the tabs; the catalogue search page instead. */}
+            <Link href="/items" aria-label={c.nav.search} className={cn(iconBtn, "ms-auto hidden lg:grid xl:hidden")}>
+              <Search aria-hidden className="size-[22px]" strokeWidth={1.75} />
+            </Link>
 
             <div className="flex shrink-0 items-center gap-1">
               <Link href="/cart" aria-label={c.nav.cart} title={c.nav.cart} className={iconBtn}>

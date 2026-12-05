@@ -367,10 +367,10 @@ h1, h2, h3, h4 {
 /* Visible focus on every interactive element (ق٩). */
 .focus-ring:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
 
+/* Only while the bar is on screen (BottomNav sets the flag; full-screen apps
+   and the focused journeys never do). */
 @media (max-width: 1023.98px) {
-  :root { --bottom-nav-h: calc(68px + env(safe-area-inset-bottom, 0px)); }
-  /* Pages without the bottom bar (focused journeys) reset it. */
-  body[data-bottom-nav="off"] { --bottom-nav-h: 0px; }
+  body[data-bottom-nav="on"] { --bottom-nav-h: calc(68px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* Safe-area padding for fixed bottom bars. */

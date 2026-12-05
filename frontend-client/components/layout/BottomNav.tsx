@@ -24,6 +24,9 @@ export function BottomNav() {
   // Pages pad their bottom by --bottom-nav-h; the focused journeys reset it.
   useEffect(() => {
     document.body.dataset.bottomNav = focus ? "off" : "on";
+    return () => {
+      document.body.dataset.bottomNav = "off";
+    };
   }, [focus]);
 
   if (focus) return null;
