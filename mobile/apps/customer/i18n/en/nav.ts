@@ -5,6 +5,7 @@ export const nav = {
   tabs: {
     home: 'Home',
     need: 'What do you need?',
+    call: 'Request',
     requests: 'My orders',
     inbox: 'Inbox',
     account: 'Account',

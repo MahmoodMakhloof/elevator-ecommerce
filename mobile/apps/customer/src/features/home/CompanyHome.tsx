@@ -1,0 +1,229 @@
+/**
+ * S-Company — the company's Home: organised. White header (company initial on
+ * ink, name, «موثّقة»), three numbers (open requests · offers · tenders), the
+ * project requests with their stage bar, then a tender tile (the one ink
+ * surface) and the maintenance-contracts tile, and the sections.
+ * Numbers come from the optional V2 summary when present, else from the lists
+ * the app already loads. «نشاط الفريق» is not shown: no API yet.
+ */
+
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  Badge,
+  Rise,
+  SkeletonBox,
+  Text,
+  contractsApi,
+  elevation,
+  isServiceProvider,
+  marketFloors,
+  relativeTime,
+  tendersApi,
+  useApi,
+  useI18n,
+  useSession,
+  useTheme,
+  type PartRequestSummary,
+} from '@montra/core';
+import { summaryFloor } from '../market/stage';
+import { BellButton, SectionTitle } from './HomeParts';
+import { DraftBanner, VerifyBanner } from './HomeBanners';
+import { HomeSections } from './HomeSections';
+import type { RoleHome } from './useRoleHome';
+
+const LIVE_TENDER = new Set(['OPEN', 'PENDING_PAYMENT', 'CLOSED']);
+
+export function CompanyHome({ home, hasDraft }: { home: RoleHome; hasDraft: boolean }) {
+  const theme = useTheme();
+  const { t } = useI18n();
+  const c = theme.colors;
+  const insets = useSafeAreaInsets();
+  const user = useSession((s) => s.user);
+  const provider = isServiceProvider(user);
+  const tenders = useApi(() => tendersApi.mine(1), [user?.id], { enabled: home.signedIn });
+  const contracts = useApi((signal) => contractsApi.providerContracts({ status: 'ACTIVE' }, signal), [user?.id], { enabled: home.signedIn && provider });
+
+  const name = user?.proCompanyName || user?.name || t('onboarding.roles.COMPANY.title');
+  const s = home.summary.data;
+  const liveTenders = (tenders.data?.items ?? []).filter((x) => LIVE_TENDER.has(x.status));
+  const openTender = liveTenders.find((x) => x.status === 'OPEN') ?? liveTenders[0] ?? null;
+  const offers = s?.newOffers ?? home.open.reduce((n, r) => n + r.offersCount, 0);
+  const kpis = [
+    { n: s?.openRequests ?? home.open.length, label: t('roleHome.company.kpiOpen'), loading: home.requests.loading && s?.openRequests === undefined },
+    { n: offers, label: s?.newOffers !== undefined ? t('roleHome.company.kpiNewOffers') : t('roleHome.company.kpiOffers'), loading: home.requests.loading && s?.newOffers === undefined },
+    { n: s?.activeTenders ?? liveTenders.length, label: t('roleHome.company.kpiTenders'), loading: tenders.loading && s?.activeTenders === undefined },
+  ];
+  const sub = [t('roleHome.company.kind'), s?.teamSize ? t('roleHome.company.team', { count: s.teamSize }) : null].filter(Boolean).join(' · ');
+  const rows = (home.requests.data?.items ?? []).filter((r) => r.status === 'OPEN' || r.offersCount > 0).slice(0, 3);
+  const visits = s?.maintenanceVisitsThisWeek;
+
+  return (
+    <ScrollView
+      style={[styles.flex, { backgroundColor: c.background }]}
+      contentContainerStyle={styles.content}
+      refreshControl={
+        home.signedIn ? (
+          <RefreshControl
+            refreshing={home.requests.refreshing}
+            onRefresh={() => void Promise.all([home.refresh(), tenders.refresh(), provider ? contracts.refresh() : undefined])}
+            tintColor={c.action}
+            colors={[c.action]}
+          />
+        ) : undefined
+      }
+    >
+      <View style={[styles.header, { backgroundColor: c.card, paddingTop: insets.top + 16, borderBottomColor: c.border }]}>
+        <View style={styles.headRow}>
+          <View style={[styles.mark, { backgroundColor: c.ink, borderRadius: theme.radius.md }]}>
+            <Text style={[styles.markText, { color: c.onInk }]}>{name.trim().charAt(0)}</Text>
+          </View>
+          <View style={styles.flex}>
+            <Text variant="bodyStrong" numberOfLines={1} style={styles.name} accessibilityRole="header">
+              {name}
+            </Text>
+            <Text variant="small" tone="muted" numberOfLines={1} tabular>
+              {sub}
+            </Text>
+          </View>
+          {home.verified ? <Badge label={t('roleHome.company.verified')} tone="verified" /> : null}
+          <BellButton />
+        </View>
+        <View style={styles.kpis}>
+          {kpis.map((k, i) => (
+            <Rise key={k.label} index={i} style={[styles.kpi, { backgroundColor: c.background, borderRadius: theme.radius.md }]}>
+              <View accessible accessibilityLabel={`${k.n} ${k.label}`}>
+                {k.loading ? <SkeletonBox width={32} height={24} /> : <Text tabular style={[styles.kpiN, { color: c.text }]}>{String(k.n)}</Text>}
+                <Text variant="small" tone="muted" numberOfLines={1}>
+                  {k.label}
+                </Text>
+              </View>
+            </Rise>
+          ))}
+        </View>
+      </View>
+
+      <View style={styles.body}>
+        {hasDraft ? <DraftBanner /> : null}
+        <View style={styles.gap}>
+          <SectionTitle
+            title={t('roleHome.company.projects')}
+            action={{ label: t('roleHome.company.newMulti'), onPress: () => router.push('/request/new') }}
+          />
+          {home.requests.loading ? (
+            <SkeletonBox height={168} />
+          ) : rows.length === 0 ? (
+            <Text variant="small" tone="muted">
+              {t('roleHome.company.noProjects')}
+            </Text>
+          ) : (
+            <View style={[styles.list, { backgroundColor: c.card, borderRadius: theme.radius.lg }, elevation(1)]}>
+              {rows.map((r, i) => (
+                <ProjectRow key={r.id} item={r} first={i === 0} />
+              ))}
+            </View>
+          )}
+        </View>
+
+        <View style={styles.tiles}>
+          <Pressable
+            onPress={() => (openTender ? router.push({ pathname: '/tender/[id]', params: { id: openTender.id } }) : router.push('/tender/new'))}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.tile, { backgroundColor: c.ink, borderRadius: theme.radius.lg, opacity: pressed ? 0.9 : 1 }]}
+          >
+            <Text variant="small" style={{ color: c.onInkMuted }}>
+              {openTender ? t('roleHome.company.openTender') : t('roleHome.company.tenders')}
+            </Text>
+            <Text variant="label" numberOfLines={2} style={[styles.tileTitle, { color: c.onInk }]}>
+              {openTender ? openTender.title : t('roleHome.company.newTender')}
+            </Text>
+            <Text variant="small" style={{ color: c.onInk }} numberOfLines={1}>
+              {openTender ? t('roleHome.company.closes', { when: relativeTime(openTender.deadline, t) }) : t('roleHome.company.newTenderHint')}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => router.push(provider ? '/provider/contracts' : '/provider')}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.tile, { backgroundColor: pressed ? c.background : c.card, borderRadius: theme.radius.lg }, elevation(1)]}
+          >
+            <Text variant="small" tone="muted">
+              {t('roleHome.company.contracts')}
+            </Text>
+            <Text variant="label" numberOfLines={2} style={styles.tileTitle} tabular>
+              {visits !== undefined
+                ? t('roleHome.company.visits', { count: visits })
+                : provider
+                  ? t('roleHome.company.activeContracts', { count: contracts.data?.total ?? 0 })
+                  : t('roleHome.company.setupProvider')}
+            </Text>
+            <Text variant="small" tone="link" numberOfLines={1}>
+              {provider ? t('roleHome.company.openContracts') : t('roleHome.company.setupProviderHint')}
+            </Text>
+          </Pressable>
+        </View>
+
+        {!home.verified && !home.pending ? <VerifyBanner /> : null}
+        <HomeSections />
+      </View>
+    </ScrollView>
+  );
+}
+
+function ProjectRow({ item, first }: { item: PartRequestSummary; first: boolean }) {
+  const theme = useTheme();
+  const { t } = useI18n();
+  const c = theme.colors;
+  const floor = summaryFloor(item);
+  const floors = marketFloors(t);
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: '/request/[id]', params: { id: item.id } })}
+      accessibilityRole="button"
+      accessibilityLabel={`${item.title}. ${floors[floor]}`}
+      style={({ pressed }) => [styles.row, !first && { borderTopWidth: 1, borderTopColor: c.divider }, pressed && { backgroundColor: c.background }]}
+    >
+      <View style={styles.rowTop}>
+        <Text variant="label" numberOfLines={1} style={styles.flex}>
+          {item.title}
+        </Text>
+        <Badge
+          label={item.offersCount > 0 ? t('roleHome.offersBadge', { count: item.offersCount }) : t('roleHome.waitingShort')}
+          tone={item.offersCount > 0 ? 'verified' : 'neutral'}
+        />
+      </View>
+      <View style={styles.progressRow}>
+        <View style={[styles.track, { backgroundColor: c.divider }]}>
+          <View style={[styles.fill, { backgroundColor: c.action, width: `${((floor + 1) / floors.length) * 100}%` }]} />
+        </View>
+        <Text variant="small" tone="muted">
+          {floors[floor]}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  content: { flexGrow: 1, paddingBottom: 88 },
+  header: { paddingHorizontal: 16, paddingBottom: 16, gap: 16, borderBottomWidth: 1 },
+  headRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  mark: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  markText: { fontSize: 16, fontWeight: '600' },
+  name: { fontSize: 16 },
+  kpis: { flexDirection: 'row', gap: 8 },
+  kpi: { flex: 1, padding: 12 },
+  kpiN: { fontSize: 20, fontWeight: '700', lineHeight: 28 },
+  body: { padding: 16, gap: 24 },
+  gap: { gap: 12 },
+  list: {},
+  row: { paddingVertical: 12, paddingHorizontal: 16, gap: 8, minHeight: 64 },
+  rowTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  progressRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  track: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden' },
+  fill: { height: '100%' },
+  tiles: { flexDirection: 'row', gap: 12 },
+  tile: { flex: 1, padding: 16, gap: 8, minHeight: 120 },
+  tileTitle: { fontSize: 15, lineHeight: 21 },
+});
