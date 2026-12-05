@@ -5,11 +5,13 @@ import {
   HttpStatus,
   Inject,
   Injectable,
+  Optional,
   SetMetadata,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ThrottlerStorage } from '@nestjs/throttler';
 import { RedisThrottlerStorage } from '../redis-throttler.storage';
+import { PrismaService } from '../../prisma/prisma.service';
 
 /**
  * Rate limits per signed-in user instead of per IP.
@@ -32,6 +34,13 @@ export interface UserThrottleRule {
   ttl: number;
   /** Counter name: rules with the same name share one bucket per user. */
   name?: string;
+  /**
+   * Checked first for a signed-in user: when it resolves true the request is
+   * free (not counted, never blocked). Used by contact reveals so re-opening
+   * a number already revealed does not spend the reveal budget. An error
+   * counts the request as usual (fail closed).
+   */
+  skipIf?: (db: PrismaService, userId: string, params: Record<string, string | undefined>) => Promise<boolean>;
 }
 
 export const USER_THROTTLE_KEY = 'montra:userThrottle';
@@ -59,6 +68,7 @@ export class UserThrottleGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     @Inject(USER_THROTTLE_STORAGE) private readonly storage: ThrottlerStorage,
+    @Optional() private readonly prisma?: PrismaService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -69,6 +79,11 @@ export class UserThrottleGuard implements CanActivate {
     if (!rule) return true;
     const http = context.switchToHttp();
     const req = http.getRequest();
+    const userId: string | undefined = req?.user?.id;
+    if (rule.skipIf && userId && this.prisma) {
+      const free = await rule.skipIf(this.prisma, userId, req?.params ?? {}).catch(() => false);
+      if (free) return true;
+    }
     const name = rule.name ?? `${context.getClass().name}.${context.getHandler().name}`;
     const key = `user:${name}:${userThrottleTracker(req)}`;
     const rec = await this.storage.increment(key, rule.ttl, rule.limit, rule.ttl, 'user');
