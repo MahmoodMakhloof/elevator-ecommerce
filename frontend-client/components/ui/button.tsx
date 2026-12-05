@@ -7,33 +7,40 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0 [&_svg]:size-4",
+  "press inline-flex items-center justify-center gap-2 whitespace-nowrap rounded text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0 [&_svg]:size-4",
   {
     variants: {
       variant: {
+        // v2: action blue fill, no shadow (borders carry structure).
         default:
-          "bg-primary text-primary-foreground shadow-sm hover:bg-primary-hover hover:shadow-primary active:translate-y-px",
+          "bg-action text-action-foreground hover:bg-action-hover",
         electric:
-          "bg-electric text-electric-foreground shadow-electric hover:bg-electric-hover active:translate-y-px",
+          "bg-action text-action-foreground hover:bg-action-hover",
+        // Navy fill (selected chips, PRO surfaces).
+        ink:
+          "bg-ink text-ink-foreground hover:bg-ink-2",
         secondary:
-          "bg-secondary text-secondary-foreground border border-border hover:bg-muted active:translate-y-px",
+          "bg-secondary text-secondary-foreground border border-border hover:bg-muted",
+        // v2 secondary button: 1.5px #C9D1DE on white, ink text.
         outline:
-          "border border-border-strong bg-card text-foreground shadow-xs hover:bg-surface hover:border-primary/40 active:translate-y-px",
+          "border-[1.5px] border-border-strong bg-card text-foreground hover:bg-surface hover:border-action/50",
         ghost:
-          "text-foreground hover:bg-muted active:translate-y-px",
+          "text-foreground hover:bg-muted",
         link:
-          "text-primary underline-offset-4 hover:underline",
+          "text-action-text underline-offset-4 hover:underline",
         destructive:
-          "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90 active:translate-y-px",
+          "bg-destructive text-destructive-foreground hover:bg-destructive/90",
         success:
-          "bg-success text-success-foreground shadow-sm hover:bg-success/90 active:translate-y-px",
+          "bg-success text-success-foreground hover:bg-success/90",
       },
       size: {
-        sm: "h-9 rounded-md px-3 text-[13px]",
-        default: "h-10 px-4 py-2",
-        lg: "h-11 px-5",
-        xl: "h-12 px-7 text-base",
-        icon: "h-10 w-10",
+        sm: "h-9 rounded-sm px-3 text-[13px]",
+        default: "h-11 px-4 py-2 text-sm",
+        // v2 primary sizes: 48 (lg) · 52 (xl) · 54 (cta), text 15–16 / 600–700.
+        lg: "h-12 px-5 text-[15px]",
+        xl: "h-[52px] px-7 text-base font-bold",
+        cta: "h-[54px] px-7 text-base font-bold",
+        icon: "h-11 w-11",
       },
     },
     defaultVariants: {

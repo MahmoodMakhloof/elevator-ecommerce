@@ -1,11 +1,13 @@
 /**
- * Loading placeholders in the existing muted token (no new look): the layout
- * stays put when content arrives. Gentle opacity pulse on the native driver.
+ * Loading placeholders (v2: #EEF0F4 blocks, radius 10–12, on the #F3F4F7 canvas):
+ * the layout stays put when content arrives. Gentle opacity pulse on the native
+ * driver; still blocks when «reduce motion» is on.
  */
 
 import { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useI18n } from '../i18n/I18nProvider';
+import { useReducedMotion } from './motion';
 import { useTheme } from './theme';
 
 /** Width as dp or a percentage string (RN DimensionValue, spelled out for the lite type check). */
@@ -13,8 +15,13 @@ type Dim = number | `${number}%`;
 
 export function SkeletonBox({ width, height, style }: { width?: Dim; height: number; style?: StyleProp<ViewStyle> }) {
   const theme = useTheme();
+  const reduce = useReducedMotion();
   const opacity = useRef(new Animated.Value(0.6)).current;
   useEffect(() => {
+    if (reduce) {
+      opacity.setValue(0.8);
+      return;
+    }
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(opacity, { toValue: 1, duration: 700, useNativeDriver: true }),
@@ -23,10 +30,10 @@ export function SkeletonBox({ width, height, style }: { width?: Dim; height: num
     );
     loop.start();
     return () => loop.stop();
-  }, [opacity]);
+  }, [opacity, reduce]);
   return (
     <Animated.View
-      style={[{ width: width ?? '100%', height, borderRadius: theme.radius.md, backgroundColor: theme.colors.muted, opacity }, style]}
+      style={[{ width: width ?? '100%', height, borderRadius: height >= 60 ? theme.radius.lg : theme.radius.md, backgroundColor: theme.colors.muted, opacity }, style]}
     />
   );
 }

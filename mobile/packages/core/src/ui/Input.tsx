@@ -1,5 +1,6 @@
 import { forwardRef, useState } from 'react';
 import { I18nManager, StyleSheet, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
+import { useFontFamily } from './fonts';
 import { Text } from './Text';
 import { useTheme } from './theme';
 
@@ -28,6 +29,8 @@ export const Input = forwardRef<TextInput, InputProps>(function Input(
   const [focused, setFocused] = useState(false);
   const c = theme.colors;
   const alignRight = !ltr && I18nManager.isRTL;
+  const familyFor = useFontFamily();
+  const family = familyFor('400');
 
   return (
     <View style={[styles.container, containerStyle]}>
@@ -42,7 +45,7 @@ export const Input = forwardRef<TextInput, InputProps>(function Input(
         multiline={multiline}
         accessibilityLabel={accessibilityLabel ?? label}
         accessibilityHint={error ?? hint}
-        placeholderTextColor={c.textMuted}
+        placeholderTextColor={c.textFaint}
         onFocus={(e) => {
           setFocused(true);
           onFocus?.(e);
@@ -56,9 +59,11 @@ export const Input = forwardRef<TextInput, InputProps>(function Input(
           {
             color: c.text,
             backgroundColor: c.card,
-            borderColor: error ? c.danger : focused ? c.electric : c.border,
+            // v2: 1.5 px #C9D1DE, action blue when focused, radius 10, 15 px text.
+            borderColor: error ? c.danger : focused ? c.action : c.borderStrong,
             borderRadius: theme.radius.md,
-            fontSize: theme.fontSize.md,
+            fontSize: theme.fontSize.base,
+            fontFamily: family,
             minHeight: multiline ? 96 : theme.touchSize,
             textAlign: alignRight ? 'right' : 'left',
             writingDirection: ltr ? 'ltr' : alignRight ? 'rtl' : 'ltr',
@@ -80,6 +85,6 @@ export const Input = forwardRef<TextInput, InputProps>(function Input(
 
 const styles = StyleSheet.create({
   container: { gap: 6 },
-  label: {},
-  input: { borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10 },
+  label: { fontSize: 13 },
+  input: { borderWidth: 1.5, paddingHorizontal: 12, paddingVertical: 10 },
 });

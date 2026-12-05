@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { Inter, Tajawal } from "next/font/google";
+import { IBM_Plex_Sans_Arabic } from "next/font/google";
 import { Toaster } from "react-hot-toast";
 import { AuthProvider } from "@/components/providers/auth-provider";
 import { I18nProvider } from "@/lib/i18n";
@@ -10,16 +10,12 @@ import "./globals.css";
 import { MonitoringInit } from "@/lib/monitoring";
 import { UsageTracker } from "@/lib/analytics/usage";
 
-// Same font pairing as frontend-client (Tajawal for Arabic, Inter for Latin).
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-});
-
-const tajawal = Tajawal({
-  variable: "--font-tajawal",
+// Design v2: IBM Plex Sans Arabic for Arabic and Latin (same as frontend-client).
+const plexArabic = IBM_Plex_Sans_Arabic({
   subsets: ["arabic", "latin"],
-  weight: ["400", "500", "700"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-plex-arabic",
+  display: "swap",
 });
 
 async function getServerLocale(): Promise<Locale> {
@@ -50,7 +46,7 @@ export default async function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className={`${tajawal.variable} ${inter.variable} ${tajawal.className} antialiased`}>
+      <body className={`${plexArabic.variable} ${plexArabic.className} antialiased`}>
         <MonitoringInit />
         <UsageTracker />
         <I18nProvider initialLocale={locale}>

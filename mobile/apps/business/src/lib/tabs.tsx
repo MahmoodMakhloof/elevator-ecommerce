@@ -1,7 +1,7 @@
 /** OWNER: foundation. Shared tab-bar styling for the trader and factory groups. */
 
 import { create } from 'zustand';
-import { Icon, onBeforeSignOut, unreadBadgeLabel, useTheme, type IconName } from '@montra/core';
+import { Icon, onBeforeSignOut, unreadBadgeLabel, useHeaderTitleStyle, useTabLabelStyle, useTheme, type IconName } from '@montra/core';
 
 export function tabIcon(outline: IconName, filled: IconName) {
   // The tab bar passes a ColorValue; ours are always theme strings.
@@ -12,14 +12,17 @@ export function tabIcon(outline: IconName, filled: IconName) {
 
 export function useTabScreenOptions() {
   const { colors: c } = useTheme();
+  const headerTitleStyle = useHeaderTitleStyle();
+  const tabBarLabelStyle = useTabLabelStyle();
+  // DESIGN v2: white bar, 1 px #E1E4EB top border, active = action-text blue, inactive #5D6A80.
   return {
-    tabBarActiveTintColor: c.electric,
-    tabBarInactiveTintColor: c.textMuted,
-    tabBarStyle: { backgroundColor: c.card, borderTopColor: c.border },
-    tabBarLabelStyle: { fontSize: 12, fontWeight: '600' as const },
+    tabBarActiveTintColor: c.actionText,
+    tabBarInactiveTintColor: c.tabInactive,
+    tabBarStyle: { backgroundColor: c.card, borderTopColor: c.border, borderTopWidth: 1 },
+    tabBarLabelStyle,
     headerStyle: { backgroundColor: c.card },
     headerTintColor: c.text,
-    headerTitleStyle: { fontWeight: '700' as const },
+    headerTitleStyle,
     headerShadowVisible: false,
     sceneStyle: { backgroundColor: c.background },
   };
@@ -36,5 +39,5 @@ onBeforeSignOut(() => useInboxCount.getState().set(0));
 export function useInboxTabBadge() {
   const { colors: c } = useTheme();
   const count = useInboxCount((s) => s.count);
-  return { tabBarBadge: unreadBadgeLabel(count), tabBarBadgeStyle: { backgroundColor: c.danger, color: c.onDanger } };
+  return { tabBarBadge: unreadBadgeLabel(count), tabBarBadgeStyle: { backgroundColor: c.signal, color: c.onSignal } };
 }

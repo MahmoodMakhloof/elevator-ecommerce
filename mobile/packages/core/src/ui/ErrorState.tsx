@@ -21,8 +21,15 @@ export function ErrorState({ error, message, onRetry }: ErrorStateProps) {
   const denied = error instanceof ApiError && error.status === 403;
   return (
     <View style={styles.wrap} accessibilityLiveRegion="polite">
-      <Icon name={offline ? 'cloud-offline-outline' : denied ? 'lock-closed-outline' : 'alert-circle-outline'} size={44} color={theme.colors.danger} />
-      <Text variant="heading" center accessibilityRole="header">
+      {/* v2: soft tinted tile (offline = signal-soft, errors = danger-soft), radius 14. */}
+      <View style={[styles.iconWrap, { borderRadius: theme.radius.xl, backgroundColor: offline ? theme.colors.signalSoft : theme.colors.dangerSoft }]}>
+        <Icon
+          name={offline ? 'cloud-offline-outline' : denied ? 'lock-closed-outline' : 'alert-circle-outline'}
+          size={34}
+          color={offline ? theme.colors.signalSoftText : theme.colors.danger}
+        />
+      </View>
+      <Text variant="subheading" center accessibilityRole="header" style={{ fontSize: 17 }}>
         {offline ? t('common.states.offlineTitle') : denied ? t('common.states.noPermissionTitle') : t('common.errors.title')}
       </Text>
       <Text variant="caption" center>
@@ -36,4 +43,5 @@ export function ErrorState({ error, message, onRetry }: ErrorStateProps) {
 const styles = StyleSheet.create({
   wrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 10 },
   action: { marginTop: 12, minWidth: 160 },
+  iconWrap: { width: 72, height: 72, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
 });

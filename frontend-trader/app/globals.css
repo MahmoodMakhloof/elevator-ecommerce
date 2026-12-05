@@ -6,6 +6,11 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ==========================================================================
+   v2 (2026-12-05): values remapped to the approved v2 palette — ink #0B1B3A,
+   action #0A6FD8, signal #F5A524, bg #F3F4F7, borders #E1E4EB/#C9D1DE —
+   same names as before so every screen restyles. Source of truth:
+   docs/DESIGN_SYSTEM.md and frontend-client/app/globals.css.
+   ==========================================================================
    MONTRA TRADER PORTAL — Design Tokens
    Ported 1:1 from frontend-client/app/globals.css ("Elevated Premium
    Industrial", see frontend-client/MONTRA_DESIGN_SYSTEM.md) so the supplier /
@@ -21,128 +26,172 @@
 
 :root {
   /* Canvas & Ink */
-  --background: 220 28% 98%;       /* #F7F8FC — off-white with a cool tint */
-  --foreground: 222 45% 10%;       /* #0F1629 — deep navy ink */
+  --background: 225 20% 96.1%;
+  --foreground: 219.6 68.1% 13.5%;
 
   /* Elevation Surfaces (low -> high) */
-  --surface: 220 24% 96%;          /* #EFF1F8 — recessed section bands */
-  --surface-raised: 220 20% 94%;   /* #E8EBF4 — one step above surface */
-  --card: 0 0% 100%;               /* #FFFFFF — raised cards */
-  --card-foreground: 222 45% 10%;
+  --surface: 220 21.4% 94.5%;
+  --surface-raised: 217.5 22.2% 92.9%;
+  --card: 0 0% 100%;
+  --card-foreground: 219.6 68.1% 13.5%;
   --popover: 0 0% 100%;
-  --popover-foreground: 222 45% 10%;
+  --popover-foreground: 219.6 68.1% 13.5%;
 
   /* Brand Primary — refined indigo-blue */
-  --primary: 224 62% 40%;          /* #2D55C8 — confident, not garish */
-  --primary-hover: 224 62% 33%;    /* #2445A8 */
+  --primary: 210.6 91.2% 44.3%;
+  --primary-hover: 212.3 90.2% 40%;
   --primary-foreground: 0 0% 100%;
 
   /* "Ink" feature surface — light mode stays light (soft indigo wash);
      dark mode keeps the deep navy (see .dark override) */
-  --ink: 222 41% 96%;              /* #F2F4F9 */
-  --ink-foreground: 222 47% 13%;   /* #121C31 */
+  --ink: 219.6 68.1% 13.5%;
+  --ink-foreground: 0 0% 100%;
 
   /* Scrim — fixed dark wash for text over photography (theme-independent) */
-  --scrim: 222 52% 14%;            /* #111C3E */
-  --scrim-foreground: 210 22% 94%; /* #EDF0F5 */
+  --scrim: 219.6 68.1% 13.5%;
+  --scrim-foreground: 0 0% 100%;
 
   /* Electric Accent — RESERVED for primary CTAs, focus rings, price tags, "new" badges */
-  --electric: 213 94% 55%;         /* #1A8FFF */
-  --electric-hover: 213 94% 47%;   /* #0E7CE8 */
+  --electric: 210.6 91.2% 44.3%;
+  --electric-hover: 212.3 90.2% 40%;
   --electric-foreground: 0 0% 100%;
 
   /* Soft Accent — chips, active nav, tonal highlights */
-  --accent: 222 66% 95%;           /* #EDF0FD */
-  --accent-foreground: 224 62% 32%; /* #1E3EA3 */
+  --accent: 213 71.4% 94.5%;
+  --accent-foreground: 212.3 90.2% 40%;
 
   /* Neutrals */
-  --muted: 220 18% 94%;
-  --muted-foreground: 220 12% 44%;
-  --secondary: 220 20% 95%;
-  --secondary-foreground: 222 38% 18%;
+  --muted: 220 21.4% 94.5%;
+  --muted-foreground: 217.3 20.9% 34.7%;
+  --secondary: 220 21.4% 94.5%;
+  --secondary-foreground: 219.6 68.1% 13.5%;
 
   /* Lines */
-  --border: 220 16% 88%;
-  --border-strong: 220 14% 78%;
-  --input: 220 16% 86%;
-  --ring: 213 94% 55%;             /* matches --electric */
+  --border: 222 20% 90.2%;
+  --border-strong: 217.1 24.1% 82.9%;
+  --input: 217.1 24.1% 82.9%;
+  --ring: 210.6 91.2% 44.3%;
 
   /* Semantic signals */
-  --success: 152 52% 34%;
+  --success: 140 66.9% 23.7%;
   --success-foreground: 0 0% 100%;
-  --success-soft: 152 46% 94%;
-  --warning: 34 90% 44%;
+  --success-soft: 137.1 38.9% 92.9%;
+  --warning: 36.4 100% 23.9%;
   --warning-foreground: 0 0% 100%;
-  --warning-soft: 38 90% 94%;
-  --destructive: 0 70% 46%;
+  --warning-soft: 39.4 100% 93.1%;
+  --destructive: 0 60.2% 39.4%;
   --destructive-foreground: 0 0% 100%;
-  --destructive-soft: 0 76% 95%;
-  --info: 205 78% 42%;
+  --destructive-soft: 0 81% 95.9%;
+  --info: 212.3 90.2% 40%;
   --info-foreground: 0 0% 100%;
-  --info-soft: 205 76% 94%;
+  --info-soft: 213 71.4% 94.5%;
 
   /* Geometry */
-  --radius: 0.625rem;              /* 10px — default; inputs, buttons, chips */
-  --radius-sm: 0.375rem;           /*  6px */
-  --radius-md: 0.75rem;            /* 12px — cards, dialogs */
-  --radius-lg: 1rem;               /* 16px — hero panels, feature cards */
-  --radius-xl: 1.25rem;            /* 20px — large media */
+  --radius: 0.625rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 0.875rem;
+  --radius-xl: 1rem;
   --radius-full: 9999px;
 
   /* Elevation — single light source, restrained */
-  --shadow-xs: 0 1px 2px 0 hsl(222 45% 10% / 0.04);
-  --shadow-sm: 0 1px 3px hsl(222 45% 10% / 0.06), 0 1px 2px hsl(222 45% 10% / 0.04);
-  --shadow-md: 0 4px 14px -2px hsl(222 45% 10% / 0.09), 0 2px 4px -2px hsl(222 45% 10% / 0.05);
-  --shadow-lg: 0 12px 32px -6px hsl(222 45% 10% / 0.13), 0 4px 10px -4px hsl(222 45% 10% / 0.07);
-  --shadow-primary: 0 6px 20px -4px hsl(var(--primary) / 0.35);
-  --shadow-electric: 0 4px 16px -4px hsl(var(--electric) / 0.28);
+  --shadow-xs: 0 1px 1px 0 hsl(219.6 68.1% 13.5% / 0.03);
+  --shadow-sm: 0 1px 2px hsl(219.6 68.1% 13.5% / 0.04);
+  --shadow-md: 0 4px 14px -4px hsl(219.6 68.1% 13.5% / 0.08);
+  --shadow-lg: 0 12px 32px -8px hsl(219.6 68.1% 13.5% / 0.14);
+  --shadow-primary: 0 4px 14px hsl(var(--action) / 0.30);
+  --shadow-electric: 0 4px 14px hsl(var(--action) / 0.30);
+
+  /* Design v2 «الهوية الموحّدة» (docs/DESIGN_SYSTEM.md) — synced with frontend-client */
+  --ink-2: 217.6 59.3% 22.2%;
+  --ink-3: 218.3 46.2% 30.6%;
+  --on-ink-muted: 215.1 34.5% 76.7%;
+  --on-ink-faint: 216.9 25.5% 60%;
+  --on-ink-line: 213.9 34.8% 34.9%;
+  --action-on-ink: 212 88% 74%;
+  --action: 210.6 91.2% 44.3%;
+  --action-hover: 212.3 90.2% 40%;
+  --action-foreground: 0 0% 100%;
+  --action-text: 212.3 90.2% 40%;
+  --action-soft: 213 71.4% 94.5%;
+  --signal: 37 91.3% 55.1%;
+  --signal-foreground: 219.6 68.1% 13.5%;
+  --signal-soft: 39.4 100% 93.1%;
+  --signal-soft-foreground: 36.4 100% 23.9%;
+  --signal-strong: 36.1 100% 34.9%;
+  --text-muted: 217.3 20.9% 34.7%;
+  --text-faint: 217.5 13.7% 54.1%;
+  --text-subtle: 217.7 15.8% 43.3%;
+  --divider: 220 21.4% 94.5%;
+  --well: 217.5 22.2% 92.9%;
+  --radio-ring: 216 17.4% 66.3%;
+  --shadow-signal: 0 0 0 3px hsl(var(--signal) / 0.25), 0 0 12px hsl(var(--signal) / 0.45);
+  --ease-v2: cubic-bezier(.2, .8, .2, 1);
 }
 
 .dark {
-  --background: 222 34% 8%;         /* #0D1220 */
-  --foreground: 210 20% 92%;
-  --surface: 222 30% 12%;
-  --surface-raised: 222 26% 15%;
-  --card: 222 28% 11%;
-  --card-foreground: 210 20% 92%;
-  --popover: 222 28% 11%;
-  --popover-foreground: 210 20% 92%;
-  --primary: 217 84% 62%;          /* lighter, legible on dark */
-  --primary-hover: 217 84% 70%;
-  --primary-foreground: 222 48% 9%;
-  --ink: 222 34% 8%;
-  --ink-foreground: 210 20% 92%;
-  --electric: 213 90% 62%;
-  --electric-hover: 213 90% 70%;
-  --electric-foreground: 222 48% 9%;
-  --accent: 222 38% 18%;
-  --accent-foreground: 217 84% 74%;
-  --muted: 222 22% 16%;
-  --muted-foreground: 220 14% 62%;
-  --secondary: 222 24% 14%;
-  --secondary-foreground: 210 20% 88%;
-  --border: 222 18% 20%;
-  --border-strong: 222 16% 28%;
-  --input: 222 18% 22%;
-  --ring: 213 90% 62%;
-  --success: 152 46% 48%;
-  --success-foreground: 222 48% 9%;
-  --success-soft: 152 38% 14%;
-  --warning: 38 88% 55%;
-  --warning-foreground: 222 48% 9%;
-  --warning-soft: 38 55% 14%;
-  --destructive: 0 68% 58%;
-  --destructive-foreground: 0 0% 100%;
-  --destructive-soft: 0 46% 16%;
-  --info: 205 78% 58%;
-  --info-foreground: 222 48% 9%;
-  --info-soft: 205 46% 14%;
+  --background: 221 62% 8%;
+  --foreground: 213 40% 94%;
+  --surface: 220 52% 11%;
+  --surface-raised: 219 46% 14%;
+  --card: 220 56% 11%;
+  --card-foreground: 213 40% 94%;
+  --popover: 220 56% 11%;
+  --popover-foreground: 213 40% 94%;
+  --primary: 211 86% 60%;
+  --primary-hover: 211 86% 68%;
+  --primary-foreground: 220 60% 8%;
+  --ink: 219.6 68.1% 13.5%;
+  --ink-foreground: 0 0% 100%;
+  --electric: 211 86% 60%;
+  --electric-hover: 211 86% 68%;
+  --electric-foreground: 220 60% 8%;
+  --accent: 215 50% 18%;
+  --accent-foreground: 212 88% 74%;
+  --muted: 220 40% 16%;
+  --muted-foreground: 215 25% 72%;
+  --secondary: 220 40% 16%;
+  --secondary-foreground: 213 40% 90%;
+  --border: 219 36% 21%;
+  --border-strong: 218 30% 30%;
+  --input: 218 30% 30%;
+  --ring: 211 86% 60%;
+  --success: 140 45% 55%;
+  --success-foreground: 220 60% 8%;
+  --success-soft: 140 40% 14%;
+  --warning: 39 95% 72%;
+  --warning-foreground: 220 60% 8%;
+  --warning-soft: 37 50% 15%;
+  --destructive: 0 70% 64%;
+  --destructive-foreground: 220 60% 8%;
+  --destructive-soft: 0 45% 17%;
+  --info: 212 88% 74%;
+  --info-foreground: 220 60% 8%;
+  --info-soft: 215 50% 18%;
   --shadow-xs: 0 1px 2px 0 hsl(0 0% 0% / 0.35);
-  --shadow-sm: 0 1px 3px hsl(0 0% 0% / 0.45), 0 1px 2px hsl(0 0% 0% / 0.35);
-  --shadow-md: 0 4px 14px -2px hsl(0 0% 0% / 0.50), 0 2px 4px -2px hsl(0 0% 0% / 0.35);
-  --shadow-lg: 0 12px 32px -6px hsl(0 0% 0% / 0.60), 0 4px 10px -4px hsl(0 0% 0% / 0.40);
+  --shadow-sm: 0 1px 3px hsl(0 0% 0% / 0.40);
+  --shadow-md: 0 4px 14px -2px hsl(0 0% 0% / 0.45);
+  --shadow-lg: 0 12px 32px -6px hsl(0 0% 0% / 0.55);
   --shadow-primary: 0 6px 20px -4px hsl(var(--primary) / 0.50);
   --shadow-electric: 0 4px 16px -4px hsl(var(--electric) / 0.40);
+
+  /* Design v2 «الهوية الموحّدة» (docs/DESIGN_SYSTEM.md) — synced with frontend-client */
+  --ink-2: 217.6 59.3% 22.2%;
+  --ink-3: 218.3 46.2% 30.6%;
+  --action: 211 86% 60%;
+  --action-hover: 211 86% 68%;
+  --action-foreground: 220 60% 8%;
+  --action-text: 212 88% 74%;
+  --action-soft: 215 50% 18%;
+  --signal-soft: 37 50% 15%;
+  --signal-soft-foreground: 39 95% 72%;
+  --signal-strong: 37 91% 60%;
+  --text-muted: 215 25% 72%;
+  --text-faint: 216 18% 58%;
+  --text-subtle: 216 18% 62%;
+  --divider: 220 40% 16%;
+  --well: 220 40% 18%;
+  --radio-ring: 216 18% 50%;
 }
 
 @theme inline {
@@ -158,6 +207,30 @@
   --color-ink-foreground: hsl(var(--ink-foreground));
   --color-scrim: hsl(var(--scrim));
   --color-scrim-foreground: hsl(var(--scrim-foreground));
+
+  /* v2 */
+  --color-ink-2: hsl(var(--ink-2));
+  --color-ink-3: hsl(var(--ink-3));
+  --color-on-ink-muted: hsl(var(--on-ink-muted));
+  --color-on-ink-faint: hsl(var(--on-ink-faint));
+  --color-on-ink-line: hsl(var(--on-ink-line));
+  --color-action-on-ink: hsl(var(--action-on-ink));
+  --color-action: hsl(var(--action));
+  --color-action-hover: hsl(var(--action-hover));
+  --color-action-foreground: hsl(var(--action-foreground));
+  --color-action-text: hsl(var(--action-text));
+  --color-action-soft: hsl(var(--action-soft));
+  --color-signal: hsl(var(--signal));
+  --color-signal-foreground: hsl(var(--signal-foreground));
+  --color-signal-soft: hsl(var(--signal-soft));
+  --color-signal-soft-foreground: hsl(var(--signal-soft-foreground));
+  --color-signal-strong: hsl(var(--signal-strong));
+  --color-text-muted: hsl(var(--text-muted));
+  --color-text-faint: hsl(var(--text-faint));
+  --color-text-subtle: hsl(var(--text-subtle));
+  --color-divider: hsl(var(--divider));
+  --color-well: hsl(var(--well));
+  --color-radio-ring: hsl(var(--radio-ring));
 
   --color-primary: hsl(var(--primary));
   --color-primary-hover: hsl(var(--primary-hover));
@@ -206,7 +279,8 @@
   --color-chart-5: hsl(var(--muted-foreground));
 
   --radius-sm: var(--radius-sm);
-  --radius-DEFAULT: var(--radius);
+  /* Bare `rounded` = 10px (buttons/inputs). */
+  --radius: var(--radius);
   --radius-md: var(--radius-md);
   --radius-lg: var(--radius-lg);
   --radius-xl: var(--radius-xl);
@@ -218,9 +292,12 @@
   --shadow-lg: var(--shadow-lg);
   --shadow-primary: var(--shadow-primary);
   --shadow-electric: var(--shadow-electric);
+  --shadow-signal: var(--shadow-signal);
+  --ease-v2: var(--ease-v2);
 
-  --font-sans: var(--font-tajawal), var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", sans-serif;
+  /* IBM Plex Sans Arabic (next/font, app/layout.tsx) for Arabic and Latin. */
+  --font-sans: var(--font-plex-arabic), system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Tahoma, sans-serif;
 }
 
 * {
@@ -245,7 +322,7 @@ body {
 
 /* Typography rhythm — confident headings, tight tracking */
 h1, h2, h3, h4 {
-  letter-spacing: -0.025em;
+  letter-spacing: 0; /* Arabic script must not be tracked tighter */
   text-wrap: balance;
 }
 
@@ -429,3 +506,25 @@ body {
 @media print {
   .no-print { display: none !important; }
 }
+
+/* ==========================================================================
+   v2 helpers (same as frontend-client)
+   ========================================================================== */
+.tabular { font-variant-numeric: tabular-nums; }
+.price-ltr { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
+.press { transition: transform 250ms var(--ease-v2), background-color 250ms var(--ease-v2), border-color 250ms var(--ease-v2), box-shadow 250ms var(--ease-v2), color 250ms var(--ease-v2); }
+.press:active:not(:disabled) { transform: scale(.97); }
+@keyframes v2-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+.v2-rise { animation: v2-rise 550ms var(--ease-v2) both; animation-delay: calc(var(--i, 0) * 60ms); }
+@media (prefers-reduced-motion: reduce) { .v2-rise { animation: none; } .press:active:not(:disabled) { transform: none; } }
+
+/* Navy (ink) panels: v1 content written for a light wash keeps its contrast. */
+.bg-ink .text-muted-foreground { color: hsl(var(--on-ink-muted)); }
+.bg-ink .text-electric,
+.bg-ink .text-primary,
+.bg-ink .text-accent-foreground,
+.bg-ink .text-action-text { color: hsl(var(--action-on-ink)); }
+.bg-ink .bg-card .text-muted-foreground { color: hsl(var(--muted-foreground)); }
+.bg-ink .bg-card .text-electric,
+.bg-ink .bg-card .text-primary,
+.bg-ink .bg-card .text-action-text { color: hsl(var(--action-text)); }

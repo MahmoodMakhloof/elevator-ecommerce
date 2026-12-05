@@ -6,3 +6,4 @@ playwright/.cache/
 # Logs + pid files of scripts/ci/browser-stack.sh
 .stack/
 demo-out/
+snapshots/out/

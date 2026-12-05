@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>الفني — مقارنة العروض</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0A5FC2;text-decoration:none}
+</style>
+</helmet>
+<div dir="rtl" style="width:390px;height:844px;box-sizing:border-box;background:#F3F4F7;font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;color:#0B1B3A;display:flex;flex-direction:column;overflow:hidden">
+
+<header style="background:#0B1B3A;color:#FFFFFF;padding:8px 8px 16px 16px;display:flex;flex-direction:column;gap:12px">
+<div style="height:44px;display:flex;align-items:center;gap:4px">
+<a href="S-Tech.dc.html" aria-label="رجوع" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.75" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></a>
+<h1 style="margin:0;flex:1;font:700 17px 'IBM Plex Sans Arabic'">كارت كنترول 8 وقفات</h1>
+</div>
+<div style="display:flex;padding-left:12px">
+<sc-for list="{{floors}}" as="f" hint-placeholder-count="5">
+<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px"><span style="width:30px;height:30px;border-radius:15px;background:{{f.bg}};color:{{f.fg}};box-shadow:{{f.glow}};font:600 13px 'IBM Plex Sans Arabic';display:flex;align-items:center;justify-content:center">{{f.n}}</span><span style="font:500 11px 'IBM Plex Sans Arabic';color:{{f.label}}">{{f.t}}</span></div>
+</sc-for>
+</div>
+</header>
+
+<div style="padding:12px 16px 0;display:flex;justify-content:space-between;align-items:center">
+<span style="font:600 14px 'IBM Plex Sans Arabic'">4 عروض · مرتبة بالسعر</span>
+<button style="height:40px;padding:0 12px;border-radius:8px;border:1.5px solid #C9D1DE;background:#FFFFFF;font:600 13px 'IBM Plex Sans Arabic';color:#0B1B3A">ترتيب</button>
+</div>
+
+<main style="flex:1;overflow:hidden;padding:12px 16px 16px;display:flex;flex-direction:column;gap:8px">
+<sc-for list="{{offers}}" as="o" hint-placeholder-count="4">
+<a href="T-Offer.dc.html" style="background:#FFFFFF;border:{{o.border}};box-shadow:0 1px 2px rgba(11,27,58,.06),0 1px 1px rgba(11,27,58,.04);border-radius:16px;padding:12px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;color:#0B1B3A">
+<span style="display:flex;align-items:center;gap:8px;font:600 14px 'IBM Plex Sans Arabic';min-width:0">{{o.name}}<sc-if value="{{o.pro}}" hint-placeholder-val="{{true}}"><span style="background:#0B1B3A;color:#F5A524;border-radius:6px;padding:0 8px;font:600 10px 'IBM Plex Sans Arabic'">سعر PRO</span></sc-if></span>
+<span style="font:700 18px 'IBM Plex Sans Arabic';font-variant-numeric:tabular-nums;direction:ltr;text-align:left">{{o.price}}</span>
+<span style="font:400 12px 'IBM Plex Sans Arabic';color:#46546B"><svg width="13" height="13" viewBox="0 0 24 24" fill="#F5A524" aria-hidden="true" style="vertical-align:-2px"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg> {{o.rating}} · {{o.deals}} صفقة · {{o.km}}</span>
+<span style="font:500 12px 'IBM Plex Sans Arabic';color:{{o.etaColor}};text-align:left">{{o.eta}}</span>
+</a>
+</sc-for>
+<div style="margin-top:4px;background:#FFF3DC;border-radius:12px;padding:12px 12px;font:500 12px/1.6 'IBM Plex Sans Arabic';color:#7A4A00">الفرق بين أعلى وأقل سعر <b>950 ج.م</b>. المقارنة وفّرت عليك.</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const f = (n, t, s) => ({ n, t, bg: s === 'on' ? '#F5A524' : s === 'done' ? '#0A6FD8' : 'transparent', fg: s === 'on' ? '#0B1B3A' : s === 'done' ? '#FFFFFF' : '#7F93B3', glow: s === 'on' ? '0 0 0 3px rgba(245,165,36,.25),0 0 12px rgba(245,165,36,.5)' : s === 'off' ? 'inset 0 0 0 1.5px #3A5578' : 'none', label: s === 'off' ? '#7F93B3' : '#FFFFFF' });
+    const o = (name, price, rating, deals, km, eta, fast, pro, best) => ({ name, price, rating, deals, km, eta, pro, etaColor: fast ? '#14652F' : '#46546B', border: best ? '2px solid #0A6FD8' : '2px solid transparent' });
+    return {
+      floors: [f('1', 'الطلب', 'done'), f('2', 'العروض', 'on'), f('3', 'التواصل', 'off'), f('4', 'الصفقة', 'off'), f('5', 'التقييم', 'off')],
+      offers: [
+        o('مؤسسة النور للمصاعد', '4,150', '4.8', '42', '3 كم', 'متوفر اليوم', true, true, true),
+        o('الشرق لقطع الغيار', '4,300', '4.6', '18', '5 كم', 'متوفر اليوم', true, true, false),
+        o('دلتا ليفت', '4,700', '4.9', '67', '11 كم', 'خلال يومين', false, false, false),
+        o('المصرية للتوريدات', '5,100', '4.4', '9', '8 كم', 'خلال 3 أيام', false, false, false)
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

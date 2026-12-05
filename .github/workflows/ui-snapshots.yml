@@ -1,0 +1,97 @@
+# Design review screenshots: builds the same isolated stack as the CI browser
+# job, captures key pages at phone and desktop widths (e2e/snapshots), and
+# pushes the PNGs to the `ui-snapshots` branch under <branch>/ so designers and
+# reviewers can look at the real rendered UI. Not a gate; deploys nothing.
+name: UI snapshots
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["design/**"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ui-snapshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  snapshots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: testroot
+        ports:
+          - "3307:3306"
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -u root -ptestroot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      BROWSER_DATABASE_URL: mysql://root:testroot@127.0.0.1:3307/montra_test_browser
+      ADMIN_BASIC_AUTH_USER: montra-e2e
+      ADMIN_BASIC_AUTH_PASS: montra-e2e-not-a-secret
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend-client/package-lock.json
+            frontend-admin/package-lock.json
+            frontend-trader/package-lock.json
+            e2e/package-lock.json
+
+      - name: Install dependencies
+        run: |
+          (cd backend && npm ci --no-audit --no-fund)
+          (cd frontend-client && npm ci --legacy-peer-deps --no-audit --no-fund)
+          (cd frontend-admin && npm ci --legacy-peer-deps --no-audit --no-fund)
+          (cd frontend-trader && npm ci --legacy-peer-deps --no-audit --no-fund)
+          (cd e2e && npm ci --no-audit --no-fund)
+
+      - name: Install the Playwright browser
+        working-directory: e2e
+        run: npx playwright install --with-deps chromium
+
+      - name: Start the isolated stack
+        run: scripts/ci/browser-stack.sh up
+
+      - name: Capture snapshots
+        run: scripts/ci/browser-stack.sh test -c snapshots/playwright.snapshots.config.ts || true
+
+      - name: Publish to the ui-snapshots branch
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -e
+          [ -d e2e/snapshots/out ] || { echo "no snapshots"; exit 0; }
+          SAFE="${BRANCH//\//-}"
+          git config --global user.name "montra-ci"
+          git config --global user.email "ci@montralift.com"
+          if git fetch origin ui-snapshots; then
+            git worktree add /tmp/pub FETCH_HEAD
+            cd /tmp/pub && git checkout -B ui-snapshots
+          else
+            git worktree add --detach /tmp/pub
+            cd /tmp/pub && git checkout --orphan ui-snapshots && git rm -rfq . && git clean -fdq
+          fi
+          rm -rf "$SAFE" && mkdir -p "$SAFE"
+          cp -r "$GITHUB_WORKSPACE/e2e/snapshots/out/." "$SAFE/"
+          echo "${GITHUB_SHA}" > "$SAFE/COMMIT"
+          git add "$SAFE"
+          git commit -qm "snapshots: ${BRANCH} @ ${GITHUB_SHA::7}" || exit 0
+          git push origin ui-snapshots
+
+      - name: Stop the stack
+        if: always()
+        run: scripts/ci/browser-stack.sh down

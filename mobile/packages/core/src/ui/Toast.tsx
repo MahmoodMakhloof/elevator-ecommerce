@@ -69,7 +69,9 @@ export function ToastHost({ bottomOffset = 64 }: ToastHostProps) {
 
   if (!current) return null;
   const c = theme.colors;
-  const color = current.type === 'success' ? c.success : current.type === 'error' ? c.danger : c.primary;
+  // v2: navy toast; status glyphs in tints that read on ink (light tints in light mode, bright hues in dark).
+  const color =
+    current.type === 'success' ? (theme.dark ? c.success : c.successSoft) : current.type === 'error' ? (theme.dark ? c.danger : c.dangerSoft) : c.onInkMuted;
 
   return (
     <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, styles.host]}>
@@ -78,10 +80,10 @@ export function ToastHost({ bottomOffset = 64 }: ToastHostProps) {
           onPress={hide}
           accessibilityRole="alert"
           accessibilityLiveRegion="assertive"
-          style={[styles.toast, { backgroundColor: c.text, borderRadius: theme.radius.lg }]}
+          style={[styles.toast, { backgroundColor: c.ink, borderRadius: theme.radius.lg }]}
         >
           <Icon name={ICONS[current.type]} size={20} color={color} />
-          <Text variant="body" style={[styles.message, { color: c.background }]}>
+          <Text variant="body" style={[styles.message, { color: c.onInk }]}>
             {current.message}
           </Text>
         </Pressable>

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>الفني — هل اشتريت؟</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0A5FC2;text-decoration:none}
+</style>
+</helmet>
+<div dir="rtl" style="width:390px;height:844px;box-sizing:border-box;background:rgba(11,27,58,.55);font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;color:#0B1B3A;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden">
+
+<section role="dialog" aria-label="هل اشتريت؟" style="background:#FFFFFF;border-radius:24px 24px 0 0;padding:12px 20px 20px;display:flex;flex-direction:column;gap:16px">
+<span style="align-self:center;width:40px;height:5px;border-radius:3px;background:#C9D1DE"></span>
+
+<div style="display:flex;padding:0 4px">
+<sc-for list="{{floors}}" as="f" hint-placeholder-count="5">
+<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px"><span style="width:28px;height:28px;border-radius:20px;background:{{f.bg}};color:{{f.fg}};box-shadow:{{f.glow}};font:600 12px 'IBM Plex Sans Arabic';display:flex;align-items:center;justify-content:center">{{f.n}}</span><span style="font:500 11px 'IBM Plex Sans Arabic';color:{{f.label}}">{{f.t}}</span></div>
+</sc-for>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:4px">
+<h1 style="margin:0;font:700 22px 'IBM Plex Sans Arabic'">هل اشتريت كارت الكنترول؟</h1>
+<p style="margin:0;font:400 14px 'IBM Plex Sans Arabic';color:#46546B">سؤال واحد، وإجابتك تُظهر الأسعار الحقيقية للفنيين.</p>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:8px">
+<sc-for list="{{opts}}" as="o" hint-placeholder-count="3">
+<button style="height:54px;border-radius:16px;border:{{o.border}};background:{{o.bg}};padding:0 16px;display:flex;align-items:center;gap:12px;font:600 15px 'IBM Plex Sans Arabic';color:#0B1B3A;text-align:right">
+<span style="width:22px;height:22px;border-radius:11px;border:2px solid {{o.ring}};display:flex;align-items:center;justify-content:center;flex-shrink:0"><span style="width:10px;height:10px;border-radius:5px;background:{{o.dot}}"></span></span>{{o.t}}</button>
+</sc-for>
+</div>
+
+<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px">
+<label style="display:flex;flex-direction:column;gap:8px;font:600 13px 'IBM Plex Sans Arabic'">بكم اشتريت؟
+<span style="height:48px;border:1.5px solid #C9D1DE;border-radius:12px;padding:0 12px;display:flex;align-items:center;justify-content:space-between;font:700 17px 'IBM Plex Sans Arabic';font-variant-numeric:tabular-nums"><span style="direction:ltr">4,150</span><span style="font:500 12px 'IBM Plex Sans Arabic';color:#46546B">ج.م</span></span>
+</label>
+<div style="display:flex;flex-direction:column;gap:8px;font:600 13px 'IBM Plex Sans Arabic'">قيّم التاجر
+<span style="height:48px;display:flex;align-items:center;gap:4px" role="radiogroup" aria-label="التقييم من 5">
+<sc-for list="{{stars}}" as="s" hint-placeholder-count="5"><button aria-label="{{s.label}}" style="width:30px;height:44px;border:0;background:transparent;padding:0"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z" fill="{{s.fill}}"/></svg></button></sc-for>
+</span>
+</div>
+</div>
+
+<button style="height:54px;border:0;border-radius:12px;background:#0A6FD8;color:#FFFFFF;font:600 16px 'IBM Plex Sans Arabic'">تأكيد</button>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const f = (n, t, s) => ({ n, t, bg: s === 'on' ? '#F5A524' : s === 'done' ? '#0A6FD8' : '#E1E4EB', fg: s === 'on' ? '#0B1B3A' : s === 'done' ? '#FFFFFF' : '#7A869A', glow: s === 'on' ? '0 0 0 3px rgba(245,165,36,.25),0 0 12px rgba(245,165,36,.45)' : 'none', label: s === 'off' ? '#7A869A' : '#0B1B3A' });
+    const o = (t, on) => ({ t, border: on ? '2px solid #0A6FD8' : '1px solid #E1E4EB', bg: on ? '#E7F0FB' : '#FFFFFF', ring: on ? '#0A6FD8' : '#9AA6B8', dot: on ? '#0A6FD8' : 'transparent' });
+    return {
+      floors: [f('1', 'الطلب', 'done'), f('2', 'العروض', 'done'), f('3', 'التواصل', 'done'), f('4', 'الصفقة', 'on'), f('5', 'التقييم', 'off')],
+      opts: [o('نعم، من مؤسسة النور', true), o('نعم، من تاجر آخر', false), o('لم أشترِ بعد', false)],
+      stars: [1, 2, 3, 4, 5].map((n) => ({ label: n + ' من 5', fill: n <= 4 ? '#F5A524' : '#E1E4EB' }))
+    };
+  }
+}
+</script>
+</body>
+</html>

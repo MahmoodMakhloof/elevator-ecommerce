@@ -1,6 +1,6 @@
 import { NotificationAlerts } from "@/components/NotificationAlerts";
 import type { Metadata } from "next";
-import { Inter, Tajawal } from "next/font/google";
+import { IBM_Plex_Sans_Arabic } from "next/font/google";
 import "./globals.css";
 import { MonitoringInit } from "@/lib/monitoring";
 import { UsageTracker } from "@/lib/analytics/usage";
@@ -22,14 +22,13 @@ import {
   GOOGLE_SITE_VERIFICATION,
 } from "@/lib/analytics/config";
 
-// Tajawal's own latin subset already covers digits and Latin text, so Inter
-// is a fallback that almost never renders: not worth a high-priority preload
-// competing with the stylesheet on a phone connection.
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter", preload: false });
-const tajawal = Tajawal({
+// Design v2: IBM Plex Sans Arabic for Arabic and Latin alike (its latin
+// subset covers digits and English), so one family is preloaded.
+const plexArabic = IBM_Plex_Sans_Arabic({
   subsets: ["arabic", "latin"],
-  variable: "--font-tajawal",
-  weight: ["400", "500", "700"]
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-plex-arabic",
+  display: "swap",
 });
 
 /**
@@ -135,7 +134,7 @@ export default async function RootLayout({
         />
         <Analytics />
       </head>
-      <body className={`${tajawal.variable} ${inter.variable} ${tajawal.className}`}>
+      <body className={`${plexArabic.variable} ${plexArabic.className}`}>
         <AnalyticsNoScript />
         <MonitoringInit />
         <UsageTracker />
