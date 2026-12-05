@@ -192,7 +192,10 @@ export default function RequestIdScreen() {
     }
   };
 
-  const title = <Stack.Screen options={{ title: t('market.screens.request') }} />;
+  // Same navy header in every state (the status bar is light while this screen is focused).
+  const title = (
+    <Stack.Screen options={{ title: t('market.screens.request'), headerStyle: { backgroundColor: theme.colors.ink }, headerTintColor: theme.colors.onInk, headerShadowVisible: false }} />
+  );
   if (!signedIn) {
     return (
       <Screen padded={false}>
@@ -235,7 +238,7 @@ export default function RequestIdScreen() {
           headerStyle: { backgroundColor: c.ink },
           headerTintColor: c.onInk,
           headerShadowVisible: false,
-          headerRight: () => <ShareRequestButton requestId={data.id} reference={data.reference} />,
+          headerRight: () => <ShareRequestButton requestId={data.id} reference={data.reference} onInk />,
         }}
       />
       <View style={[styles.band, { backgroundColor: c.ink }]}>

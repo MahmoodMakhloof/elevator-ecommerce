@@ -8,7 +8,8 @@ import { Pressable, Share, StyleSheet } from 'react-native';
 import { Icon, useI18n, useTheme } from '@montra/core';
 import { requestShareUrl } from './links';
 
-export function ShareRequestButton({ requestId, reference }: { requestId: string; reference?: string | null }) {
+/** `onInk`: white icon for the navy T-Offers header. */
+export function ShareRequestButton({ requestId, reference, onInk }: { requestId: string; reference?: string | null; onInk?: boolean }) {
   const { t } = useI18n();
   const theme = useTheme();
   const share = () => {
@@ -16,7 +17,7 @@ export function ShareRequestButton({ requestId, reference }: { requestId: string
   };
   return (
     <Pressable onPress={share} accessibilityRole="button" accessibilityLabel={t('growth.shareRequest.action')} hitSlop={8} style={styles.btn}>
-      <Icon name="share-social-outline" size={24} color={theme.colors.primary} />
+      <Icon name="share-social-outline" size={24} color={onInk ? theme.colors.onInk : theme.colors.primary} />
     </Pressable>
   );
 }
