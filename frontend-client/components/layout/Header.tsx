@@ -68,7 +68,7 @@ const SECTION_ICONS: Record<(typeof SECTIONS)[number]["key"], LucideIcon> = {
  * Customer-site header, v2 (docs/UX_IA.md §3).
  *
  * Desktop (lg+): the utility strip (contact, language, theme), then one
- * sticky bar — logo · the app's tabs (الرئيسية، محتاج إيه؟، طلباتي، الرسائل)
+ * sticky bar — logo · the app's tabs (الرئيسية، ماذا تحتاج؟، طلباتي، الرسائل)
  * · «الأقسام» (the eight sections) · search · cart · حسابي (menu).
  *
  * Phones and tablets: logo mark · search · cart · account · menu. The tabs
@@ -214,10 +214,10 @@ export function Header() {
         {menuLink("/projects", t.nav.projects)}
         {menuLink("/tenders", c.home.myTenders)}
         {menuLink("/technicians/jobs", c.sections.technicians[0])}
-        {menuLink("/technicians/contracts", c.ar ? "عقودي مع الفنيين والشركات" : "My contracts with providers")}
-        {menuLink("/service-requests", c.ar ? "طلبات الخدمة" : "Service requests")}
-        {menuLink("/maintenance", c.ar ? "عقود الصيانة" : "Maintenance contracts")}
-        {menuLink("/used/mine", c.ar ? "إعلاناتي في سوق المستعمل" : "My used-market ads")}
+        {menuLink("/technicians/contracts", c.menu.contracts)}
+        {menuLink("/service-requests", c.menu.serviceRequests)}
+        {menuLink("/maintenance", c.menu.maintenance)}
+        {menuLink("/used/mine", c.menu.usedAds)}
         <DropdownMenuSeparator />
         {menuLink("/notifications", c.nav.inbox)}
         {menuLink("/wallet", t.nav.wallet)}

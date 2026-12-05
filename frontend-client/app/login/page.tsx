@@ -31,7 +31,6 @@ const REMEMBERED_EMAIL_KEY = "montra-remembered-email";
 export default function LoginPage() {
   const router = useRouter();
   const { t, locale } = useI18n();
-  const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
   const c = useV2();
   const [otpStep, setOtpStep] = useState(1);
 
@@ -204,7 +203,7 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={() => setShowPassword((v) => !v)}
-              aria-label={showPassword ? L("إخفاء كلمة المرور", "Hide password") : L("إظهار كلمة المرور", "Show password")}
+              aria-label={showPassword ? c.form.hidePassword : c.form.showPassword}
               className="focus-ring absolute end-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:text-foreground"
             >
               {showPassword ? <EyeOff aria-hidden className="size-5" strokeWidth={1.75} /> : <Eye aria-hidden className="size-5" strokeWidth={1.75} />}
@@ -213,7 +212,7 @@ export default function LoginPage() {
           {capsLock && (
             <p className="m-0 flex items-center gap-2 text-[13px] font-medium text-warning">
               <AlertCircle aria-hidden className="size-4" strokeWidth={1.75} />
-              {L("مفتاح Caps Lock مفعّل", "Caps Lock is on")}
+              {c.form.capsLock}
             </p>
           )}
           {errors.password && (
@@ -225,7 +224,7 @@ export default function LoginPage() {
 
         <label className="flex min-h-11 w-fit cursor-pointer items-center gap-3 text-sm text-muted-foreground">
           <Checkbox checked={rememberEmail} onCheckedChange={(v) => setRememberEmail(v === true)} />
-          {L("تذكر بريدي على هذا الجهاز", "Remember my email on this device")}
+          {c.form.rememberEmail}
         </label>
 
         <button

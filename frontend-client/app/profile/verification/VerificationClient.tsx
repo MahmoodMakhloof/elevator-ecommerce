@@ -11,7 +11,7 @@ import { apiClient } from "@/lib/api/client";
 import { compressImage } from "@/lib/market/compress";
 import { useAuthStore } from "@/lib/store/auth.store";
 import type { Country, MyVerification, ProType } from "@/lib/market/types";
-import { DOC_LABELS, apiError, flag, useMarket } from "@/components/market/shared";
+import { DOC_LABELS, apiError, useMarket } from "@/components/market/shared";
 import { AppBar } from "@/components/v2/AppBar";
 import { FloorIndicator } from "@/components/v2/FloorIndicator";
 import { StatusBadge } from "@/components/v2/StatusBadge";
@@ -249,7 +249,7 @@ export function VerificationClient() {
             >
               {countries.map((x) => (
                 <option key={x.code} value={x.code}>
-                  {flag(x.code)} {name(x)}
+                  {name(x)}
                 </option>
               ))}
             </select>

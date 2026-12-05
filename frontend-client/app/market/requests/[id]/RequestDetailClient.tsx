@@ -437,7 +437,7 @@ export function RequestDetailClient() {
         </main>
       </div>
 
-      <Sheet open={!!editing} onOpenChange={(o) => !o && setEditing(null)} title={c.market.editTitle} description={c.market.editHint} closeLabel={c.nav.back}
+      <Sheet open={!!editing} onOpenChange={(o) => !o && setEditing(null)} title={c.market.editTitle} description={c.market.editHint} closeLabel={c.nav.close}
         footer={
           <button
             type="button"

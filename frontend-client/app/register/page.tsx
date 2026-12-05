@@ -42,7 +42,6 @@ function readRedirect(): string | null {
 export default function RegisterPage() {
   const router = useRouter();
   const { t, locale } = useI18n();
-  const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
   const { register: registerUser } = useAuthStore();
   const [showPassword, setShowPassword] = useState(false);
   const c = useV2();
@@ -232,8 +231,8 @@ export default function RegisterPage() {
               onClick={() => setShowPassword((v) => !v)}
               aria-label={
                 showPassword
-                  ? L("إخفاء كلمة المرور", "Hide password")
-                  : L("إظهار كلمة المرور", "Show password")
+                  ? c.form.hidePassword
+                  : c.form.showPassword
               }
               className="absolute top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring end-2"
             >

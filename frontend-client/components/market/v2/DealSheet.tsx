@@ -107,7 +107,7 @@ export function DealSheet({
       onOpenChange={onOpenChange}
       title={short ? c.market.didYouBuy(short) : c.market.didYouBuyShort}
       description={c.market.dealBody}
-      closeLabel={c.nav.back}
+      closeLabel={c.nav.close}
       footer={
         <button
           type="button"

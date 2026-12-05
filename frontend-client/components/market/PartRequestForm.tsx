@@ -20,7 +20,8 @@ import { VoiceNoteRecorder } from "./VoiceNoteRecorder";
 import { apiError, useMarket } from "./shared";
 import { QuoteLinesEditor, type DraftLine } from "./QuoteLinesEditor";
 import { MarketFilePicker } from "./MarketFiles";
-import { MAX_REQUEST_FILES, type MarketFileRef, type RequestLineInput } from "@/lib/market/types";
+import { MAX_REQUEST_FILES, type MarketFileRef } from "@/lib/market/types";
+import { buildRequestLines, validTitle } from "@/lib/market/request-lines";
 
 const MAX_IMAGES = 6;
 const DRAFT_KEY = "montra.market.draft";
@@ -66,7 +67,7 @@ const EMPTY: Draft = {
  * survives it.
  */
 export function PartRequestForm({ compact = false, sticky = false }: { compact?: boolean; sticky?: boolean }) {
-  const { L, name } = useMarket();
+  const { name } = useMarket();
   const c = useV2();
   const [placeName, setPlaceName] = useState("");
   const [active, setActive] = useState(0);
@@ -126,7 +127,7 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
         const { url } = await apiClient.uploadImage(await compressImage(file));
         setD((x) => ({ ...x, images: [...x.images, url].slice(0, MAX_IMAGES) }));
       } catch (err) {
-        toast.error(apiError(err, L("تعذّر رفع الصورة", "Could not upload the photo")));
+        toast.error(apiError(err, c.form.uploadPhotoFailed));
       } finally {
         setUploading((n) => n - 1);
       }
@@ -143,6 +144,8 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
       return;
     }
     setSubmitting(true);
+    // The API wants at least 2 characters; a shorter name is dropped (media carries the request).
+    const title = validTitle(d.title);
     try {
       let voiceNoteUrl: string | undefined;
       if (voice) {
@@ -150,31 +153,11 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
         voiceNoteUrl = (await apiClient.uploadVoiceNote(voice, `voice.${ext}`)).url;
       }
       const hp = Number(d.horsepower);
-      // With extra items: the main item (title, brand, quantity, category) is line 1.
-      const extra = d.lines.filter((l) => l.name.trim());
-      const lines: RequestLineInput[] | undefined = extra.length
-        ? [
-            {
-              kind: "PART",
-              name: d.title.trim() || extra[0].name.trim(),
-              quantity: d.quantity > 0 ? d.quantity : 1,
-              ...(d.brand.trim() ? { brand: d.brand.trim() } : {}),
-              ...(d.categoryId ? { categoryId: d.categoryId } : {}),
-            },
-            ...extra.map((l) => ({
-              kind: l.kind,
-              name: l.name.trim(),
-              quantity: l.quantity,
-              ...(l.unit.trim() ? { unit: l.unit.trim() } : {}),
-              ...(l.partNumber.trim() ? { partNumber: l.partNumber.trim() } : {}),
-              ...(l.notes.trim() ? { notes: l.notes.trim() } : {}),
-            })),
-          ]
-        : undefined;
+      const lines = buildRequestLines(d);
       const created = await apiClient.createPartRequest({
         ...(lines ? { lines } : {}),
         ...(d.files.length ? { attachments: d.files.map((f) => f.url) } : {}),
-        ...(d.title.trim() ? { title: d.title.trim() } : {}),
+        ...(title ? { title } : {}),
         description: d.description.trim() || undefined,
         images: d.images.length ? d.images : undefined,
         voiceNoteUrl,
@@ -228,6 +211,7 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
   const cover = d.images[active] ?? d.images[0];
 
   return (
+    <>
     <form
       data-v2
       className="flex flex-1 flex-col gap-4"
@@ -288,7 +272,7 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
                 type="button"
                 onClick={() => cameraInput.current?.click()}
                 aria-label={c.market.camera}
-                className="focus-ring press grid size-14 shrink-0 place-items-center rounded-sm bg-action text-action-foreground"
+                className="focus-ring press grid size-14 shrink-0 place-items-center rounded-sm border-[1.5px] border-white/70 bg-white/10 text-white"
               >
                 <Camera aria-hidden className="size-6" strokeWidth={1.75} />
               </button>
@@ -341,7 +325,7 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
             aria-label={c.market.less}
             disabled={d.quantity <= 1}
             onClick={() => set("quantity", Math.max(1, d.quantity - 1))}
-            className="focus-ring grid h-full w-10 place-items-center rounded-md disabled:opacity-40"
+            className="focus-ring grid h-full w-11 place-items-center rounded-md disabled:opacity-40"
           >
             <Minus aria-hidden className="size-4" strokeWidth={2} />
           </button>
@@ -353,7 +337,7 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
             aria-label={c.market.more}
             disabled={d.quantity >= 10000}
             onClick={() => set("quantity", Math.min(10000, d.quantity + 1))}
-            className="focus-ring grid h-full w-10 place-items-center rounded-md disabled:opacity-40"
+            className="focus-ring grid h-full w-11 place-items-center rounded-md disabled:opacity-40"
           >
             <Plus aria-hidden className="size-4" strokeWidth={2} />
           </button>
@@ -361,7 +345,7 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
       </div>
       {d.acceptUsed && (
         <p className="m-0 text-[13px] text-muted-foreground">
-          {L("نخبر أيضًا بائعي سوق المستعمل الذين لديهم قطع مطابقة.", "We also tell used-market sellers with matching parts.")}
+          {c.form.usedHint}
         </p>
       )}
 
@@ -386,23 +370,23 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
 
           {!compact && (
             <label className={label}>
-              {L("تفاصيل إضافية (اختياري)", "More details (optional)")}
+              {c.form.moreDetails}
               <Textarea id="pr-desc" rows={3} maxLength={4000} value={d.description} onChange={(e) => set("description", e.target.value)} className="font-normal" />
               <ContactHint text={d.description} side="customer" />
             </label>
           )}
 
           <div className="flex flex-wrap gap-2">
-            {chip(d.agentOnly, L("وكيل فقط", "Authorised agent only"), () => set("agentOnly", !d.agentOnly))}
-            {chip(d.withInstallation, L("مع التركيب", "With installation"), () => set("withInstallation", !d.withInstallation))}
+            {chip(d.agentOnly, c.market.agentOnly, () => set("agentOnly", !d.agentOnly))}
+            {chip(d.withInstallation, c.market.withInstallation, () => set("withInstallation", !d.withInstallation))}
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <label className={cn(label, "sm:col-span-2")}>
-              {L("القسم", "Category")}
+              {c.form.category}
               <select className={control} value={d.categoryId} onChange={(e) => set("categoryId", e.target.value)}>
                 {/* Without a category the request reaches a limited number of top traders (server cap). */}
-                <option value="">{L("غير محدد — أرسل لأفضل التجار", "Not sure — send to top traders")}</option>
+                <option value="">{c.form.categoryAny}</option>
                 {categories.map((cat) =>
                   cat.children?.length ? (
                     <optgroup key={cat.id} label={name({ nameAr: cat.nameAr, nameEn: cat.name })}>
@@ -422,17 +406,17 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
               </select>
             </label>
             <label className={label}>
-              {L("الماركة", "Brand")}
+              {c.market.brand}
               <Input maxLength={100} value={d.brand} onChange={(e) => set("brand", e.target.value)} className="font-normal" />
             </label>
             {!compact && (
               <>
                 <label className={label}>
-                  {L("القدرة (حصان)", "Power (HP)")}
+                  {c.form.power}
                   <Input inputMode="decimal" dir="ltr" value={d.horsepower} onChange={(e) => set("horsepower", e.target.value)} className="font-normal" />
                 </label>
                 <label className={label}>
-                  {L("السرعة", "Speed")}
+                  {c.form.speed}
                   <Input maxLength={40} dir="ltr" placeholder="1 m/s" value={d.speed} onChange={(e) => set("speed", e.target.value)} className="font-normal" />
                 </label>
               </>
@@ -443,7 +427,7 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
 
           {!compact && (
             <div className="flex flex-col gap-2">
-              <span className="text-[13px] font-semibold">{L("ملفات (اختياري)", "Files (optional)")}</span>
+              <span className="text-[13px] font-semibold">{c.form.files}</span>
               <MarketFilePicker
                 files={d.files}
                 onChange={(files) => set("files", files)}
@@ -476,8 +460,11 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
         </button>
         <p className="m-0 text-center text-[13px] text-muted-foreground">{isPro ? c.market.proLine : c.market.freeLine}</p>
       </div>
+    </form>
 
-      <Sheet open={needLogin} onOpenChange={setNeedLogin} title={c.market.signInToSend} hideTitle closeLabel={c.nav.back}>
+      {/* Outside the <form>: the sheet portals out of the DOM, but React still
+          bubbles its submit events through the component tree. */}
+      <Sheet open={needLogin} onOpenChange={setNeedLogin} title={c.market.signInToSend} hideTitle closeLabel={c.nav.close}>
         <PhoneOtpLogin
           embedded
           onSuccess={() => {
@@ -486,6 +473,7 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
           }}
         />
       </Sheet>
-    </form>
+    </>
   );
 }
+

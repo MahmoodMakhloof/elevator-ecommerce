@@ -95,7 +95,7 @@ export function ContactSheet({
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={c.market.contact} closeLabel={c.nav.back}>
+    <Sheet open={open} onOpenChange={onOpenChange} title={c.market.contact} closeLabel={c.nav.close}>
       <div className="flex flex-col gap-4">
         <FloorIndicator current={floor} label={c.market.summary} className="px-2" />
 

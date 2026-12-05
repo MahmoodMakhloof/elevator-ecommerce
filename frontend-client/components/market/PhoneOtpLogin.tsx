@@ -17,7 +17,7 @@ import { useAuthStore } from "@/lib/store/auth.store";
 import type { Country } from "@/lib/market/types";
 import { useV2 } from "@/lib/i18n/v2";
 import { cn } from "@/lib/utils";
-import { apiError, flag, useMarket } from "./shared";
+import { apiError, useMarket } from "./shared";
 
 export type OtpStep = "phone" | "code" | "profile";
 
@@ -176,6 +176,9 @@ export function PhoneOtpLogin({
         className="flex flex-1 flex-col gap-5"
         onSubmit={(e) => {
           e.preventDefault();
+          // Rendered in a portal (Sheet) beside other forms: never let the
+          // submit bubble to a parent form through the React tree.
+          e.stopPropagation();
           if (!busy) void send();
         }}
       >
@@ -214,7 +217,7 @@ export function PhoneOtpLogin({
           </div>
           <p className="m-0 text-[13px] text-muted-foreground">
             {c.auth.countryHint}
-            {countries.length > 0 ? ` ${flag(countryCode)} ${name(countries.find((x) => x.code === countryCode))}` : ""}
+            {countries.length > 0 ? ` ${name(countries.find((x) => x.code === countryCode))}` : ""}
           </p>
         </div>
         <div className="flex items-center gap-3 rounded-lg bg-card px-4 py-3 text-[13px] leading-relaxed text-muted-foreground shadow-1">
@@ -235,6 +238,9 @@ export function PhoneOtpLogin({
         className="flex flex-1 flex-col gap-5"
         onSubmit={(e) => {
           e.preventDefault();
+          // Rendered in a portal (Sheet) beside other forms: never let the
+          // submit bubble to a parent form through the React tree.
+          e.stopPropagation();
           void verify();
         }}
       >
@@ -246,7 +252,7 @@ export function PhoneOtpLogin({
               {shown}
             </b>{" "}
             ·{" "}
-            <button type="button" onClick={() => setStep("phone")} className="focus-ring rounded-xs font-semibold text-action-text">
+            <button type="button" onClick={() => setStep("phone")} className="focus-ring -my-3 inline-flex min-h-11 items-center rounded-xs px-1 align-middle font-semibold text-action-text">
               {c.auth.edit}
             </button>
           </>,
@@ -326,6 +332,9 @@ export function PhoneOtpLogin({
       className="flex flex-1 flex-col gap-5"
       onSubmit={(e) => {
         e.preventDefault();
+        // Rendered in a portal (Sheet) beside other forms: never let the
+        // submit bubble to a parent form through the React tree.
+        e.stopPropagation();
         if (!busy) void saveName();
       }}
     >

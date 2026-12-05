@@ -12,9 +12,34 @@
 import { useI18n } from "./context";
 
 const ar = {
+  form: {
+    uploadPhotoFailed: "تعذّر رفع الصورة",
+    usedHint: "نخبر أيضًا بائعي سوق المستعمل الذين لديهم قطع مطابقة.",
+    moreDetails: "تفاصيل إضافية (اختياري)",
+    category: "القسم",
+    categoryAny: "غير محدد — أرسل لأفضل التجار",
+    power: "القدرة (حصان)",
+    speed: "السرعة",
+    files: "ملفات (اختياري)",
+    country: "الدولة",
+    region: "المحافظة / المنطقة",
+    select: "اختر",
+    city: "المدينة (اختياري)",
+    elsewhere: (place: string) => `يبدو أنك خارج ${place}، والطلب سيُرسل إلى تجار ${place}. تأكد أن هذا مكان التسليم.`,
+    showPassword: "إظهار كلمة المرور",
+    hidePassword: "إخفاء كلمة المرور",
+    capsLock: "مفتاح Caps Lock مفعّل",
+    rememberEmail: "تذكر بريدي على هذا الجهاز",
+  },
+  menu: {
+    contracts: "عقودي مع الفنيين والشركات",
+    serviceRequests: "طلبات الخدمة",
+    maintenance: "عقود الصيانة",
+    usedAds: "إعلاناتي في سوق المستعمل",
+  },
   nav: {
     home: "الرئيسية",
-    need: "محتاج إيه؟",
+    need: "ماذا تحتاج؟",
     orders: "طلباتي",
     inbox: "الرسائل",
     account: "حسابي",
@@ -28,6 +53,7 @@ const ar = {
     register: "إنشاء حساب",
     menu: "القائمة",
     back: "رجوع",
+    close: "إغلاق",
     search: "بحث",
     providerAccount: "حسابي كمقدّم خدمة",
     becomePro: "سجّل كفني أو شركة",
@@ -384,6 +410,31 @@ const ar = {
 type Dict = typeof ar;
 
 const en: Dict = {
+  form: {
+    uploadPhotoFailed: "Could not upload the photo",
+    usedHint: "We also tell used-market sellers with matching parts.",
+    moreDetails: "More details (optional)",
+    category: "Category",
+    categoryAny: "Not sure — send to top traders",
+    power: "Power (HP)",
+    speed: "Speed",
+    files: "Files (optional)",
+    country: "Country",
+    region: "Region",
+    select: "Select",
+    city: "City (optional)",
+    elsewhere: (place: string) => `You seem to be outside ${place}; the request goes to traders in ${place}. Make sure that is where it will be delivered.`,
+    showPassword: "Show password",
+    hidePassword: "Hide password",
+    capsLock: "Caps Lock is on",
+    rememberEmail: "Remember my email on this device",
+  },
+  menu: {
+    contracts: "My contracts with providers",
+    serviceRequests: "Service requests",
+    maintenance: "Maintenance contracts",
+    usedAds: "My used-market ads",
+  },
   nav: {
     home: "Home",
     need: "What do you need?",
@@ -400,6 +451,7 @@ const en: Dict = {
     register: "Sign up",
     menu: "Menu",
     back: "Back",
+    close: "Close",
     search: "Search",
     providerAccount: "My provider account",
     becomePro: "Register as a technician or company",

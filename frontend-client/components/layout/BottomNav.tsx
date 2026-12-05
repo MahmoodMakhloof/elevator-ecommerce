@@ -4,7 +4,7 @@
  * Mobile web bottom bar (docs/UX_IA.md §3, DESIGN_SYSTEM «الشريط السفلي»):
  * الرئيسية · طلباتي · «اطلب» · الرسائل · حسابي. The middle tab is the call
  * button: a 50px action circle raised 24px with a 4px white ring; it opens
- * «محتاج إيه؟». Hidden from lg up (the header carries the tabs) and on the
+ * «ماذا تحتاج؟». Hidden from lg up (the header carries the tabs) and on the
  * focused journeys, which own the bottom of the screen.
  */
 import Link from "next/link";

@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { MapPin } from "lucide-react";
 import { apiClient } from "@/lib/api/client";
 import type { Country, Region } from "@/lib/market/types";
-import { flag, useMarket } from "./shared";
+import { useMarket } from "./shared";
+import { useV2 } from "@/lib/i18n/v2";
 
 const LAST_COUNTRY_KEY = "montra.market.country";
 
@@ -32,7 +33,8 @@ export function CountryRegionPicker({
   /** The name traders are addressed by: the region if chosen, else the country (T-Request «أرسل لتجار القاهرة»). */
   onPlaceName?: (name: string) => void;
 }) {
-  const { L, name } = useMarket();
+  const { name } = useMarket();
+  const c2 = useV2();
   const [countries, setCountries] = useState<Country[]>([]);
   const [regions, setRegions] = useState<Region[]>([]);
   const [detected, setDetected] = useState<string | null>(null);
@@ -92,7 +94,7 @@ export function CountryRegionPicker({
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="flex flex-col gap-2 text-[13px] font-semibold">
-          <span>{L("الدولة", "Country")}</span>
+          <span>{c2.form.country}</span>
           <select
             className="focus-ring h-12 w-full rounded-md border-[1.5px] border-input bg-card px-3 text-[15px]"
             value={value.countryCode}
@@ -100,20 +102,20 @@ export function CountryRegionPicker({
           >
             {countries.map((c) => (
               <option key={c.code} value={c.code}>
-                {flag(c.code)} {name(c)}
+                {name(c)}
               </option>
             ))}
           </select>
         </label>
         {regions.length > 0 && (
           <label className="flex flex-col gap-2 text-[13px] font-semibold">
-            <span>{L("المحافظة / المنطقة", "Region")}</span>
+            <span>{c2.form.region}</span>
             <select
               className="focus-ring h-12 w-full rounded-md border-[1.5px] border-input bg-card px-3 text-[15px]"
               value={value.regionId}
               onChange={(e) => onChange({ ...value, regionId: e.target.value })}
             >
-              <option value="">{L("اختر", "Select")}</option>
+              <option value="">{c2.form.select}</option>
               {regions.map((r) => (
                 <option key={r.id} value={r.id}>
                   {name(r)}
@@ -123,7 +125,7 @@ export function CountryRegionPicker({
           </label>
         )}
         <label className="flex flex-col gap-2 text-[13px] font-semibold">
-          <span>{L("المدينة (اختياري)", "City (optional)")}</span>
+          <span>{c2.form.city}</span>
           <input
             className="focus-ring h-12 w-full rounded-md border-[1.5px] border-input bg-card px-3 text-[15px]"
             value={value.city}
@@ -135,10 +137,7 @@ export function CountryRegionPicker({
       {elsewhere && (
         <p className="m-0 flex items-start gap-2 rounded-md bg-signal-soft px-3 py-2 text-[13px] leading-relaxed text-signal-soft-foreground">
           <MapPin aria-hidden className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />
-          {L(
-            `يبدو أنك خارج ${name(selected)} — الطلب سيُرسل لتجار ${name(selected)}. تأكد أن هذا مكان التسليم.`,
-            `You seem to be outside ${name(selected)} — the request goes to traders in ${name(selected)}. Make sure that is where it will be delivered.`,
-          )}
+          {c2.form.elsewhere(name(selected))}
         </p>
       )}
     </div>
