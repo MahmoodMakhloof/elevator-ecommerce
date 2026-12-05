@@ -60,7 +60,7 @@ export function HomeHero({ banner = null }: { banner?: HeroBanner | null }) {
     <section
       aria-label={L("الواجهة الرئيسية", "Home hero")}
       className={cn(
-        "relative flex min-h-[calc(100dvh-var(--header-h))] flex-col justify-center overflow-hidden bg-ink text-ink-foreground",
+        "relative flex min-h-[420px] flex-col justify-center overflow-hidden bg-ink text-ink-foreground lg:min-h-[520px]",
         // A photo sits under a dark scrim in both themes, so the text tokens
         // flip to the scrim's light foreground.
         image && "[--ink-foreground:var(--scrim-foreground)]",
