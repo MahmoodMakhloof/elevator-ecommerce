@@ -27,6 +27,11 @@ export interface FloorIndicatorProps {
   /** Circle size: sm 28 (cards, sheets), md 30 (headers), lg 38 (hero). */
   size?: 'sm' | 'md' | 'lg';
   style?: StyleProp<ViewStyle>;
+  /**
+   * `latin` (0–9) per docs/DESIGN_PREMIUM.md rule 6; `locale` keeps the
+   * original locale digits. Default stays `locale` until every surface opts in.
+   */
+  digits?: 'latin' | 'locale';
 }
 
 const SIZES = { sm: 28, md: 30, lg: 38 } as const;
@@ -35,19 +40,20 @@ export function marketFloors(t: TFunction): string[] {
   return ['request', 'offers', 'contact', 'deal', 'rating'].map((k) => t(`common.floors.market.${k}`));
 }
 
-export function FloorIndicator({ steps, current, variant = 'light', size = 'sm', style }: FloorIndicatorProps) {
+export function FloorIndicator({ steps, current, variant = 'light', size = 'sm', style, digits = 'locale' }: FloorIndicatorProps) {
   const theme = useTheme();
   const { t, locale } = useI18n();
   const c = theme.colors;
   const d = SIZES[size];
   const dark = variant === 'dark';
   const total = steps.length;
+  const num = (n: number) => (digits === 'latin' ? String(n) : localDigits(n, locale));
   const a11y =
     current >= total
       ? t('common.floors.done')
       : t('common.floors.a11y', {
-          n: localDigits(Math.max(current, 0) + 1, locale),
-          total: localDigits(total, locale),
+          n: num(Math.max(current, 0) + 1),
+          total: num(total),
           label: steps[Math.max(current, 0)] ?? '',
         });
 
@@ -75,7 +81,7 @@ export function FloorIndicator({ steps, current, variant = 'light', size = 'sm',
                 }}
               >
                 <Text style={{ color: fg, fontWeight: '700', fontSize: size === 'lg' ? 15 : size === 'md' ? 13 : 12, lineHeight: d * 0.6 }}>
-                  {localDigits(i + 1, locale)}
+                  {num(i + 1)}
                 </Text>
               </View>
             </View>
