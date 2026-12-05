@@ -14,7 +14,10 @@ import {
   DEFAULT_RANGE,
   MAX_RANGES,
   NOTE_MAX,
+  clearedModel,
   fromApi,
+  isCleared,
+  normalizeModel,
   normalizeTime,
   toApi,
   validate,
@@ -53,13 +56,17 @@ export function OpeningHoursCard() {
 
   const save = async () => {
     if (!model) return;
-    if (Object.keys(errors).length) {
+    // Times typed without leaving the field («9:5») are normalized here too, not only on blur.
+    const ready = normalizeModel(model);
+    setModel(ready);
+    if (Object.keys(validate(ready)).length) {
       setShowErrors(true);
       return;
     }
     setSaving(true);
     try {
-      await apiClient.updateTraderProfile({ openingHours: toApi(model) });
+      // All days closed and no note → null: the schedule is cleared on the server.
+      await apiClient.updateTraderProfile({ openingHours: toApi(ready) });
       toast.success(h.saved);
     } catch (err) {
       const code = (err as { response?: { data?: { code?: string } } })?.response?.data?.code;
@@ -83,13 +90,17 @@ export function OpeningHoursCard() {
             void save();
           }}
         >
-          <ul className="divide-y divide-divider overflow-hidden rounded-2xl bg-card shadow-1">
+          {/* The Section is the card: the days are plain rows inside it (no card in a card). */}
+          <p id="opening-hours-time-hint" className="text-xs text-muted-foreground">
+            {h.timeHint}
+          </p>
+          <ul className="divide-y divide-divider border-y border-divider">
             {model.days.map((d) => {
               const name = h.days[d.day as 0 | 1 | 2 | 3 | 4 | 5 | 6];
               const open = d.ranges.length > 0;
               const err = showErrors ? errors[d.day] : undefined;
               return (
-                <li key={d.day} className="flex flex-col gap-2 px-4 py-3">
+                <li key={d.day} className="flex flex-col gap-2 py-3">
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                     <label className="flex min-h-11 min-w-32 cursor-pointer items-center gap-3 text-sm font-semibold">
                       <input
@@ -109,6 +120,8 @@ export function OpeningHoursCard() {
                           maxLength={5}
                           className="w-24 tabular"
                           aria-label={interpolate(h.fromA11y, { day: name, n: i + 1 })}
+                          placeholder="09:00"
+                          aria-describedby="opening-hours-time-hint"
                           value={r.open}
                           onChange={(e) => setDay(d.day, { ...d, ranges: d.ranges.map((x, j) => (j === i ? { ...x, open: e.target.value } : x)) })}
                           onBlur={() => setDay(d.day, { ...d, ranges: d.ranges.map((x, j) => (j === i ? { ...x, open: normalizeTime(x.open) } : x)) })}
@@ -120,6 +133,8 @@ export function OpeningHoursCard() {
                           maxLength={5}
                           className="w-24 tabular"
                           aria-label={interpolate(h.toA11y, { day: name, n: i + 1 })}
+                          placeholder="21:00"
+                          aria-describedby="opening-hours-time-hint"
                           value={r.close}
                           onChange={(e) => setDay(d.day, { ...d, ranges: d.ranges.map((x, j) => (j === i ? { ...x, close: e.target.value } : x)) })}
                           onBlur={() => setDay(d.day, { ...d, ranges: d.ranges.map((x, j) => (j === i ? { ...x, close: normalizeTime(x.close) } : x)) })}
@@ -150,9 +165,18 @@ export function OpeningHoursCard() {
             <span className="font-medium">{h.note}</span>
             <Input maxLength={NOTE_MAX} placeholder={h.notePlaceholder} value={model.note} onChange={(e) => setModel({ ...model, note: e.target.value })} />
           </label>
-          <Button type="submit" variant="electric" className="self-start" disabled={saving}>
-            {h.save}
-          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" variant="electric" disabled={saving} aria-busy={saving}>
+              {h.save}
+            </Button>
+            {isCleared(model) ? (
+              <span className="text-xs text-muted-foreground">{h.clearHint}</span>
+            ) : (
+              <Button type="button" variant="ghost" className="text-destructive" onClick={() => setModel(clearedModel(model))}>
+                {h.clear}
+              </Button>
+            )}
+          </div>
         </form>
       )}
     </Section>

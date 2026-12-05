@@ -48,12 +48,24 @@ export function fromApi(h: OpeningHours | null): HoursModel {
   };
 }
 
-export function toApi(m: HoursModel): OpeningHours {
+/** Every day closed and no note = nothing to show customers: null clears the schedule on the server. */
+export function isCleared(m: HoursModel): boolean {
+  return m.days.every((d) => d.ranges.length === 0) && !m.note.trim();
+}
+
+/** The PATCH body; null when the trader cleared the schedule (docs/API_V2.md §4: null clears). */
+export function toApi(m: HoursModel): OpeningHours | null {
+  if (isCleared(m)) return null;
   const note = m.note.trim();
   return {
     days: m.days.flatMap((d) => d.ranges.map((r) => ({ day: d.day, open: r.open.trim(), close: r.close.trim() }))),
     ...(note ? { note } : {}),
   };
+}
+
+/** Every day closed, no note (the «مسح المواعيد» action; saving it sends null). */
+export function clearedModel(m: HoursModel): HoursModel {
+  return { days: m.days.map((d) => ({ ...d, ranges: [] })), note: '' };
 }
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$|^24:00$/;
@@ -65,6 +77,11 @@ export function normalizeTime(raw: string): string {
   const m = compact ? /^(\d{1,2})(\d{2})$/.exec(compact[1]) : /^(\d{1,2}):(\d{1,2})$/.exec(latin);
   if (!m) return latin;
   return `${m[1].padStart(2, '0')}:${m[2].padStart(2, '0')}`;
+}
+
+/** Every time as the server expects it («9:5» → «09:05»), so a save right after typing (no blur) still passes. */
+export function normalizeModel(m: HoursModel): HoursModel {
+  return { ...m, days: m.days.map((d) => ({ ...d, ranges: d.ranges.map((r) => ({ open: normalizeTime(r.open), close: normalizeTime(r.close) })) })) };
 }
 
 const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));

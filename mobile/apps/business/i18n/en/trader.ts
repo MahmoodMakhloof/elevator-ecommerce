@@ -593,6 +593,8 @@ export const trader = {
     notePlaceholder: 'Example: Friday by appointment',
     save: 'Save the hours',
     saved: 'Opening hours saved',
+    clear: 'Clear hours',
+    clearHint: 'Save after clearing so customers see no hours.',
     saveFailed: 'Could not save the hours. Try again.',
     serverInvalid: 'Check the hours: a time is invalid or two periods overlap.',
     errors: {

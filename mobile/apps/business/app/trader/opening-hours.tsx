@@ -29,7 +29,10 @@ import {
   DEFAULT_RANGE,
   MAX_RANGES,
   NOTE_MAX,
+  clearedModel,
   fromApi,
+  isCleared,
+  normalizeModel,
   normalizeTime,
   toApi,
   validate,
@@ -59,13 +62,17 @@ function OpeningHoursScreen() {
 
   const save = async () => {
     if (!model) return;
-    if (Object.keys(errors).length) {
+    // Times typed without leaving the field («9:5») are normalized here too, not only on blur.
+    const ready = normalizeModel(model);
+    setModel(ready);
+    if (Object.keys(validate(ready)).length) {
       setShowErrors(true);
       return;
     }
     setSaving(true);
     try {
-      await traderApi.setOpeningHours(toApi(model));
+      // All days closed and no note → null: the schedule is cleared on the server.
+      await traderApi.setOpeningHours(toApi(ready));
       toast.success(t('trader.hours.saved'));
       if (router.canGoBack()) router.back();
     } catch (err) {
@@ -102,6 +109,22 @@ function OpeningHoursScreen() {
               maxLength={NOTE_MAX}
               onChangeText={(note: string) => setModel({ ...model, note })}
             />
+            {isCleared(model) ? (
+              <Text variant="small" tone="muted">
+                {t('trader.hours.clearHint')}
+              </Text>
+            ) : (
+              <Pressable
+                onPress={() => setModel(clearedModel(model))}
+                accessibilityRole="button"
+                accessibilityLabel={t('trader.hours.clear')}
+                style={styles.textAction}
+              >
+                <Text variant="label" tone="danger">
+                  {t('trader.hours.clear')}
+                </Text>
+              </Pressable>
+            )}
           </>
         ) : null}
       </ScreenState>
