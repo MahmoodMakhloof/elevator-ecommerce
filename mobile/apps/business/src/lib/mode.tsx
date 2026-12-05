@@ -9,10 +9,10 @@ import { businessModeFor, useSession, type BusinessMode } from '@montra/core';
 
 export const SIGN_IN_ROUTE = '/(auth)/sign-in' as Href;
 
-/** First screen of each mode. Use group-qualified paths: /finance exists in both groups. */
+/** First screen of each mode: «الصندوق». Use group-qualified paths: every tab name exists in both groups. */
 export const MODE_HOME: Record<BusinessMode, Href> = {
-  trader: '/(trader)/market' as Href,
-  factory: '/(factory)/cabin-orders' as Href,
+  trader: '/(trader)/inbox' as Href,
+  factory: '/(factory)/inbox' as Href,
   unsupported: '/unsupported' as Href,
 };
 

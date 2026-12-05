@@ -3,6 +3,8 @@ import type { Messages } from '@montra/core';
 
 export const trader = {
   screens: {
+    market: 'Quote requests',
+    orders: 'Shop orders',
     marketPlan: 'Open market plan',
     request: 'Part request',
     marketSettings: 'Request settings',

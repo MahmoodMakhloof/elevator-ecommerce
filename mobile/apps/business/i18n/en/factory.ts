@@ -3,6 +3,7 @@ import type { Messages } from '@montra/core';
 
 export const factory = {
   screens: {
+    cabinOrders: 'Cabin orders',
     cabinOrder: 'Cabin order details',
     catalogItem: 'Group prices',
     pricing: 'Basics & sizes',

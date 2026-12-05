@@ -6,13 +6,13 @@
  * factory screens (app/factory/**) live outside the guarded tab groups, so a
  * push for the other mode must not open them. A push without a screen, for
  * the other mode, or with a screen this version does not know opens the
- * notifications inbox. Every target exists under app/ (scripts/check-routes.js verifies them).
+ * notifications screen. Every target exists under app/ (scripts/check-routes.js verifies them).
  */
 
 import type { Href } from 'expo-router';
 import { businessModeFor, getSession, type BusinessMode, type NotificationResolver, type PushData } from '@montra/core';
 
-const INBOX = '/account/notifications' as Href;
+const NOTIFICATIONS = '/account/notifications' as Href;
 
 function str(v: unknown): string | null {
   return typeof v === 'string' && v.trim() ? v : null;
@@ -33,15 +33,15 @@ function detail(pathname: string, id: string | null, fallback: string): Href {
 function traderRoute(data: PushData): Href | null {
   switch (data.screen) {
     case 'trader-request':
-      return detail('/trader/request/[id]', pick(data, 'id'), '/(trader)/market');
+      return detail('/trader/request/[id]', pick(data, 'id'), '/trader/market');
     case 'trader-order':
       // id = sub-order id: a trader's order IS their sub-order.
-      return detail('/trader/orders/[id]', pick(data, 'id', 'subOrderId'), '/(trader)/orders');
+      return detail('/trader/orders/[id]', pick(data, 'id', 'subOrderId'), '/trader/orders');
     case 'trader-return':
       return detail('/trader/returns/[id]', pick(data, 'id', 'returnId'), '/trader/returns');
     case 'trader-project-order':
-      // Project orders are archived (docs/ARCHIVE.md): an old push opens the orders tab.
-      return '/(trader)/orders' as Href;
+      // Project orders are archived (docs/ARCHIVE.md): an old push opens the shop-order list.
+      return '/trader/orders' as Href;
     case 'market-plan':
       // Open-market subscription activated / rejected (profit switch).
       return '/trader/market-plan' as Href;
@@ -54,7 +54,7 @@ function factoryRoute(data: PushData): Href | null {
   switch (data.screen) {
     case 'cabin-offer': // an expiring offer: same screen, it shows the accept/decline actions
     case 'cabin-order':
-      return detail('/factory/cabin-orders/[id]', pick(data, 'id', 'cabinOrderId'), '/(factory)/cabin-orders');
+      return detail('/factory/cabin-orders/[id]', pick(data, 'id', 'cabinOrderId'), '/factory/cabin-orders');
     default:
       return null;
   }
@@ -91,5 +91,5 @@ export const resolveNotification: NotificationResolver = (data) => {
     if (screen === 'used-contacts') return '/used/contacts' as Href;
   }
   // No screen, an unknown one, or the other mode's (role changed, shared device…): the inbox.
-  return mode === 'unsupported' ? null : INBOX;
+  return mode === 'unsupported' ? null : NOTIFICATIONS;
 };

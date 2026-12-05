@@ -7,6 +7,7 @@ import type { Messages } from '@montra/core';
  */
 export const factory = {
   screens: {
+    cabinOrders: 'طلبات الكبائن',
     cabinOrder: 'تفاصيل طلب الكابينة',
     catalogItem: 'أسعار القسم',
     pricing: 'الأساسيات والمقاسات',

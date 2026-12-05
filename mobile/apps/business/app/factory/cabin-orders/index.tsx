@@ -1,5 +1,7 @@
 /**
- * OWNER: agent "business-factory-shared" — Cabin orders tab (factory home).
+ * OWNER: agent "business-factory-shared" — «طلبات الكبائن»: the full cabin-orders list.
+ * Reached from «الصندوق» (type filter → full list); lives outside the factory tab
+ * group, so it guards the mode itself.
  *
  * Two calls in parallel: offers awaiting my answer (GET …/orders/offered — these have
  * no manufacturerId yet, so they never appear in the orders list) and my accepted
@@ -10,9 +12,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, ScrollView, StyleSheet } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { Stack, router, useFocusEffect } from 'expo-router';
 import { Chip, cabinApi, EmptyState, ErrorState, Loading, Screen, useApi, useI18n, usePolling, useTheme } from '@montra/core';
-import { CabinOrderCard } from '../../src/features/factory/CabinOrderCard';
+import { CabinOrderCard } from '../../../src/features/factory/CabinOrderCard';
+import { useModeGuard } from '../../../src/lib/mode';
 
 type Tab = 'offers' | 'active' | 'shipped' | 'delivered' | 'cancelled' | 'all';
 const TABS: Tab[] = ['offers', 'active', 'shipped', 'delivered', 'cancelled', 'all'];
@@ -34,7 +37,12 @@ const TAB_LABEL: Record<Tab, string> = {
 
 type Row = { key: string; order: cabinApi.CabinOrder; respondBy?: string | null; yourPrice?: number };
 
-export default function FactoryCabinOrdersScreen() {
+export default function FactoryCabinOrdersRoute() {
+  const redirect = useModeGuard('factory');
+  return redirect ?? <FactoryCabinOrdersScreen />;
+}
+
+function FactoryCabinOrdersScreen() {
   const { t } = useI18n();
   const theme = useTheme();
   const [tab, setTab] = useState<Tab | null>(null);

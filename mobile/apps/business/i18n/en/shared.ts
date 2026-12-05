@@ -50,7 +50,7 @@ export const shared = {
     inUse: 'This number is linked to another account.',
   },
 
-  more: {
+  account: {
     company: 'Company',
     traderMode: 'Trader account',
     factoryMode: 'Cabin factory',
@@ -62,16 +62,19 @@ export const shared = {
     whatsapp: 'WhatsApp notifications',
     whatsappLinked: 'Linked',
     whatsappNotLinked: 'Not linked',
-    settings: 'Settings',
-    settingsHint: 'Profile, language and sign-in number',
-    settlements: 'Statement & invoices',
+    settings: 'Profile & language',
+    settingsHint: 'Name, language and sign-in number',
+    loginPhone: 'Sign-in number',
+    loginPhoneMissing: 'No number linked yet',
     portal: 'Open the trader portal',
     portalHint: 'For some advanced settings',
     signOut: 'Sign out',
   },
 
   finance: {
-    title: 'Account with Montra',
+    title: 'Money',
+    marketPlan: 'Market plan',
+    marketPlanHint: 'Your quote-request subscription and usage limits',
     loadError: 'Could not load your account. Try again.',
     positionLabel: 'Your account now',
     youOwe: 'You owe Montra {amount}',

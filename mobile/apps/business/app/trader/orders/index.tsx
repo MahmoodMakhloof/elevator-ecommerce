@@ -5,19 +5,21 @@
  * Server-paged infinite scroll (core useServerPagedList): search (order number, customer,
  * item) and the status tab are applied by the server; the tab counts come from the
  * server's per-status `counts`, so only the pages scrolled to are in memory.
- * Shortcuts to project orders and returns (the More tab belongs to another agent; see
- * CHANGE_REQUESTS.md). Lands on "to ship" when there is work there, otherwise on "all".
+ * Shortcut to returns. Lands on "to ship" when there is work there, otherwise on "all".
+ * «طلبات المتجر»: reached from «الصندوق» (type filter → full list); lives outside the
+ * trader tab group, so it guards the mode itself.
  */
 
 import { useCallback, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { Stack, router, useFocusEffect } from 'expo-router';
 import { Chip, EmptyState, ErrorState, Icon, listSeparator, Screen, Text, traderApi, type IconName, useApi, useI18n, useServerPagedList, useTheme } from '@montra/core';
-import { OrderRow } from '../../src/features/trader/orders/OrderRow';
-import { ORDER_TABS, landingTab, tabCounts, tabStatuses, type OrderTab } from '../../src/features/trader/orders/orderLogic';
-import { bucketStatuses } from '../../src/features/trader/returns/returnLogic';
-import { ListFooter, ListSkeleton } from '../../src/features/trader/shared/PagedListParts';
-import { SearchBar } from '../../src/features/trader/shared/SearchBar';
+import { OrderRow } from '../../../src/features/trader/orders/OrderRow';
+import { ORDER_TABS, landingTab, tabCounts, tabStatuses, type OrderTab } from '../../../src/features/trader/orders/orderLogic';
+import { bucketStatuses } from '../../../src/features/trader/returns/returnLogic';
+import { ListFooter, ListSkeleton } from '../../../src/features/trader/shared/PagedListParts';
+import { SearchBar } from '../../../src/features/trader/shared/SearchBar';
+import { useModeGuard } from '../../../src/lib/mode';
 
 function Shortcut({ icon, label, hint, onPress, highlight }: { icon: IconName; label: string; hint?: string; onPress: () => void; highlight?: boolean }) {
   const theme = useTheme();
@@ -56,7 +58,12 @@ function Shortcut({ icon, label, hint, onPress, highlight }: { icon: IconName; l
   );
 }
 
-export default function TraderOrdersScreen() {
+export default function TraderOrdersRoute() {
+  const redirect = useModeGuard('trader');
+  return redirect ?? <TraderOrdersScreen />;
+}
+
+function TraderOrdersScreen() {
   const { t } = useI18n();
   const theme = useTheme();
   const list = useServerPagedList<traderApi.TraderSubOrder, OrderTab>(
@@ -133,6 +140,7 @@ export default function TraderOrdersScreen() {
 
   return (
     <Screen padded={false}>
+      <Stack.Screen options={{ title: t('trader.screens.orders') }} />
       <FlatList
         data={list.items}
         keyExtractor={(o: traderApi.TraderSubOrder) => o.id}

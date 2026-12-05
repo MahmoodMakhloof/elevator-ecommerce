@@ -1,23 +1,31 @@
 /**
- * OWNER: agent "business-trader" — Open-market inbox: tabs new/offered/closed/history (marketApi.traderInbox), stats, polling, badge.
+ * OWNER: agent "business-trader" — «طلبات عرض سعر»: the full open-market list, tabs
+ * new/offered/closed/history (marketApi.traderInbox), stats, polling.
  *
- * The trader's home. Polls every 30 s while the tab is focused and the app is
- * in the foreground (usePolling pauses in the background), refreshes silently
- * when coming back from a request, and shows the unseen count on the tab.
- * A trader with no categories gets a banner: without them nothing arrives.
+ * Reached from «الصندوق» (type filter → full list); the new ones also appear in the
+ * unified inbox. Polls every 30 s while focused and the app is in the foreground
+ * (usePolling pauses in the background), refreshes silently when coming back from
+ * a request. A trader with no categories gets a banner: without them nothing arrives.
+ * Lives outside the trader tab group, so it guards the mode itself.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, View } from 'react-native';
-import { Tabs, router, useFocusEffect } from 'expo-router';
-import { Button, EmptyState, ErrorState, Icon, listSeparator, ListSkeleton, Loading, marketApi, Screen, SegmentedTabs, Stars, Text, type InboxItem, type InboxTab, type TraderMarketStats, useI18n, usePagedList, usePolling, useTheme } from '@montra/core';
+import { Stack, router, useFocusEffect } from 'expo-router';
+import { Button, EmptyState, ErrorState, Icon, ListSkeleton, Loading, marketApi, Screen, SegmentedTabs, Stars, Text, type InboxItem, type InboxTab, type TraderMarketStats, useI18n, usePagedList, usePolling, useTheme } from '@montra/core';
 import { InboxRow } from '../../src/features/trader/market/InboxRow';
 import { UsageMeter } from '../../src/features/trader/market/UsageMeter';
+import { useModeGuard } from '../../src/lib/mode';
 
 const POLL_MS = 30_000;
 const PAGE_SIZE = 20;
 
-export default function TraderMarketScreen() {
+export default function TraderMarketRoute() {
+  const redirect = useModeGuard('trader');
+  return redirect ?? <TraderMarketScreen />;
+}
+
+function TraderMarketScreen() {
   const { t } = useI18n();
   const theme = useTheme();
   const [tab, setTab] = useState<InboxTab>('new');
@@ -69,10 +77,9 @@ export default function TraderMarketScreen() {
   }, []);
 
   const header = (
-    <Tabs.Screen
+    <Stack.Screen
       options={{
-        tabBarBadge: unseen > 0 ? (unseen > 99 ? '99+' : unseen) : undefined,
-        tabBarAccessibilityLabel: unseen > 0 ? `${t('nav.tabs.market')}${listSeparator()}${t('trader.market.newCountA11y', { count: unseen })}` : undefined,
+        title: t('trader.screens.market'),
         headerRight: () => (
           <Pressable
             onPress={() => router.push('/trader/market-settings')}

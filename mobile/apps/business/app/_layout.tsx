@@ -61,7 +61,7 @@ function AppShell() {
   useNotificationRouting(resolveNotification);
   usePushRegistration();
   useUsageTracking();
-  // Unread count for the More tab badge and row (both modes).
+  // Unread count for the inbox header bell and the «حسابي» row (both modes).
   useUnreadNotificationsSync();
 
   return (

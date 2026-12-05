@@ -7,6 +7,8 @@ import type { Messages } from '@montra/core';
 
 export const trader = {
   screens: {
+    market: 'طلبات عرض سعر',
+    orders: 'طلبات المتجر',
     marketPlan: 'خطة السوق المفتوح',
     request: 'طلب قطعة',
     marketSettings: 'إعدادات الطلبات',

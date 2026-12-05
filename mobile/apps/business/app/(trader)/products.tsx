@@ -5,12 +5,14 @@
  * (item name, brand, category) and the status / low-stock chip are applied by the server,
  * whose `counts` label the chips. One row's quick editor is open at a time; saves patch
  * the row in place without refetching the list.
+ * «منتجاتي وأسعاري» tab: also the way to bulk pricing, item requests, coverage,
+ * quote-request (market) settings and the used market (docs/UX_IA.md §2).
  */
 
 import { useCallback, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { Tabs, router, useFocusEffect } from 'expo-router';
-import { Chip, EmptyState, ErrorState, Icon, Screen, Text, traderApi, useI18n, useServerPagedList, useTheme } from '@montra/core';
+import { Chip, EmptyState, ErrorState, Icon, Screen, traderApi, useI18n, useServerPagedList, useTheme } from '@montra/core';
 import { ListingRow } from '../../src/features/trader/products/ListingRow';
 import { LISTING_FILTERS, filterCounts, filterQuery, type ListingFilter } from '../../src/features/trader/products/listingLogic';
 import { ListFooter, ListSkeleton } from '../../src/features/trader/shared/PagedListParts';
@@ -78,14 +80,12 @@ export default function TraderProductsScreen() {
           />
         ))}
       </ScrollView>
-      <Pressable onPress={() => router.push('/trader/item-requests')} accessibilityRole="link" accessibilityLabel={t('trader.products.itemRequestsLink')} style={{ minHeight: 40, justifyContent: 'center' }}>
-        <Text variant="label" tone="electric">
-          {t('trader.products.itemRequestsLink')}
-        </Text>
-      </Pressable>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
         <Chip label={t('trader.bulk.link')} icon="pricetags-outline" onPress={() => router.push('/trader/products/bulk')} />
+        <Chip label={t('trader.screens.itemRequests')} icon="add-circle-outline" onPress={() => router.push('/trader/item-requests')} />
         <Chip label={t('trader.coverage.link')} icon="map-outline" onPress={() => router.push('/trader/coverage')} />
+        <Chip label={t('trader.screens.marketSettings')} icon="options-outline" onPress={() => router.push('/trader/market-settings')} />
+        <Chip label={t('used.hub.title')} icon="swap-horizontal-outline" onPress={() => router.push('/used')} />
       </View>
     </View>
   );
