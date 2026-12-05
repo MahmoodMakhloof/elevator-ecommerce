@@ -59,6 +59,8 @@ export interface TeamRoleInfo {
   role: TeamRole | null;
   /** What kinds of work the business receives; null until /business/me answers. */
   capabilities: businessApi.BusinessMe['capabilities'] | null;
+  /** The business's name (headers); null until /business/me answers. */
+  businessName: string | null;
 }
 
 export function useTeamRole(): TeamRoleInfo {
@@ -70,5 +72,5 @@ export function useTeamRole(): TeamRoleInfo {
     if (userId) load(userId);
   }, [userId, load]);
   const role: TeamRole | null = me?.role ?? (isBusiness(user) ? 'OWNER' : null);
-  return { role, capabilities: me?.capabilities ?? null };
+  return { role, capabilities: me?.capabilities ?? null, businessName: me?.business?.companyName ?? null };
 }

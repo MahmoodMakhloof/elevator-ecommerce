@@ -4,7 +4,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { Icon, Text, listSeparator, unreadBadgeLabel, useI18n, useTheme, useUnreadNotifications } from '@montra/core';
 
-export function NotificationsBell() {
+/** `tone="ink"` on the navy inbox header (white icon). */
+export function NotificationsBell({ tone = 'card' }: { tone?: 'card' | 'ink' } = {}) {
   const { t } = useI18n();
   const theme = useTheme();
   const count = useUnreadNotifications((s) => s.count);
@@ -17,7 +18,7 @@ export function NotificationsBell() {
       hitSlop={8}
       style={styles.button}
     >
-      <Icon name="notifications-outline" size={24} color={theme.colors.text} />
+      <Icon name="notifications-outline" size={24} color={tone === 'ink' ? theme.colors.onInk : theme.colors.text} />
       {label ? (
         <View style={[styles.badge, { backgroundColor: theme.colors.danger, borderRadius: theme.radius.full }]}>
           <Text variant="small" style={{ color: theme.colors.onDanger, fontWeight: '700' }}>
