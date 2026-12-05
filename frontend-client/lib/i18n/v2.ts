@@ -241,6 +241,8 @@ const ar = {
   },
   market: {
     requestTitle: "طلب سعر سريع",
+    seoH1: "اطلب أي قطعة غيار مصاعد واستلم عروض أسعار من التجار",
+    seoIntro: "صوّر القطعة أو سجّل رسالة صوتية، فيصل طلبك إلى تجار قطع غيار المصاعد في بلدك. قارن العروض وتواصل مع التاجر مباشرة، والطلب مجاني.",
     seconds: "30 ثانية",
     photos: "صور القطعة",
     addPhoto: "إضافة صورة",
@@ -644,6 +646,8 @@ const en: Dict = {
   },
   market: {
     requestTitle: "Quick price request",
+    seoH1: "Request any elevator part and get price offers from traders",
+    seoIntro: "Take a photo of the part or record a voice note, and your request reaches elevator-parts traders in your country. Compare the offers and contact the trader directly. Requests are free.",
     seconds: "30 seconds",
     photos: "Part photos",
     addPhoto: "Add a photo",

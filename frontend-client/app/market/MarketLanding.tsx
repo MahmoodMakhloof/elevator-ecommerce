@@ -5,6 +5,10 @@
  * («طلب سعر سريع» · «30 ثانية»), the photo hero, the voice note, the name,
  * the chips, and the send button pinned in the thumb zone. Desktop: the same
  * form in the main column, how the market works in the aside.
+ *
+ * SEO: the keyword h1 (MSA) and the intro are visible from lg up and stay in
+ * the page for phones (h1 visually hidden, the AppBar carries the short
+ * label); «كيف يعمل» follows the form on phones instead of being dropped.
  */
 import Link from "next/link";
 import { BadgeCheck, Camera, ClipboardList, MessagesSquare, Phone, Store } from "lucide-react";
@@ -33,17 +37,21 @@ export function MarketLanding() {
 
       <div className="mx-auto grid w-full max-w-6xl flex-1 gap-8 px-4 pt-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:px-8 lg:py-10">
         <section className="flex flex-col gap-4 lg:rounded-lg lg:bg-card lg:p-6 lg:shadow-1">
-          <div className="flex items-baseline justify-between gap-3">
-            <h1 className="m-0 text-[22px] font-bold leading-[1.35] max-lg:sr-only">{c.market.requestTitle}</h1>
-            <span className="hidden text-[13px] text-muted-foreground lg:inline">{c.market.seconds}</span>
+          <div className="flex flex-col gap-2 max-lg:sr-only">
+            <div className="flex items-baseline justify-between gap-3">
+              <h1 className="m-0 text-[22px] font-bold leading-[1.35]">{c.market.seoH1}</h1>
+              <span className="shrink-0 text-[13px] text-muted-foreground">{c.market.seconds}</span>
+            </div>
+            <p className="m-0 text-sm leading-[1.7] text-muted-foreground">{c.market.seoIntro}</p>
           </div>
           <OfflineBanner />
           <PartRequestForm sticky />
         </section>
 
-        <aside className="hidden flex-col gap-4 lg:flex">
+        <aside className="flex flex-col gap-4 pb-8 lg:pb-0">
           <section className="rounded-lg bg-card p-5 shadow-1">
             <h2 className="m-0 mb-4 text-base font-semibold">{c.market.howTitle}</h2>
+            <p className="m-0 mb-4 text-[13px] leading-[1.7] text-muted-foreground lg:hidden">{c.market.seoIntro}</p>
             <ol className="m-0 flex list-none flex-col gap-4 p-0">
               {c.market.how.map(([title, body], i) => {
                 const Icon = STEP_ICONS[i];
