@@ -113,6 +113,28 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-https://test.montralift.com,https://test-admin.montralift.com,https://test-trader.montralift.com,https://test-api.montralift.com}
       # Staging never connects a WhatsApp number.
       WHATSAPP_ENABLED: "false"
+      # Readiness: storage (uploads volumes / R2 buckets) is a required check;
+      # false turns a failure into "degraded" (only while fixing a volume).
+      READINESS_STORAGE_REQUIRED: ${READINESS_STORAGE_REQUIRED:-true}
+      # Optional knobs; empty = unset (the app's defaults apply, see
+      # docs/OPERATIONS.md). Contact reveals per user per window, JSON body
+      # cap, log format (json in production unless "pretty").
+      REVEAL_RATE_LIMIT: ${REVEAL_RATE_LIMIT:-}
+      REVEAL_RATE_LIMIT_TTL_MS: ${REVEAL_RATE_LIMIT_TTL_MS:-}
+      JSON_BODY_LIMIT: ${JSON_BODY_LIMIT:-}
+      LOG_FORMAT: ${LOG_FORMAT:-}
+      # Error reporting (off when SENTRY_DSN is empty; docs/MONITORING.md).
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-}
+      SENTRY_RELEASE: ${SENTRY_RELEASE:-}
+      SENTRY_MAX_EVENTS_PER_MINUTE: ${SENTRY_MAX_EVENTS_PER_MINUTE:-}
+      # Transactional e-mail (off when SMTP_HOST is empty; MailService).
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_SECURE: ${SMTP_SECURE:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-}
     depends_on:
       mysql:
         condition: service_healthy

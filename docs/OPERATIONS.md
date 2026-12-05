@@ -41,6 +41,17 @@ Messages name variables, never their values.
 
 The compose files already give production/staging a correct `CORS_ORIGINS` default.
 
+**Compose pass-through.** The backend container sees only the variables its compose file lists
+(there is no `env_file`). Both `docker-compose.yml` and `docker-compose.staging.yml` pass, from
+the VPS `.env`: `READINESS_STORAGE_REQUIRED` (default `true`), `REVEAL_RATE_LIMIT`,
+`REVEAL_RATE_LIMIT_TTL_MS`, `JSON_BODY_LIMIT`, `LOG_FORMAT`, `SENTRY_DSN`, `SENTRY_ENVIRONMENT`,
+`SENTRY_RELEASE`, `SENTRY_MAX_EVENTS_PER_MINUTE`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`,
+`SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`. They are passed as `${VAR:-}`, so a variable missing
+from `.env` arrives as an **empty string**, which the app treats exactly like unset (its default
+applies; boot validation never fails on an empty value). Before this change SMTP_* and
+SENTRY_* were not passed at all, so setting them in `.env` had no effect; staging now sends
+e-mail too if its `.env` sets `SMTP_HOST`.
+
 ## 2. Health and readiness
 
 | Endpoint | Use | Answer |

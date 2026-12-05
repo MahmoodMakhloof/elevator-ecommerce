@@ -55,6 +55,32 @@ describe('env validation', () => {
     expect(r.warnings.join('\n')).toContain('META_WA_ACCESS_TOKEN');
   });
 
+  it('empty strings (compose `${VAR:-}` pass-through) count as unset, never as errors', () => {
+    const empty = {
+      REVEAL_RATE_LIMIT: '',
+      REVEAL_RATE_LIMIT_TTL_MS: '',
+      JSON_BODY_LIMIT: '',
+      LOG_FORMAT: '',
+      SENTRY_DSN: '',
+      SENTRY_ENVIRONMENT: '',
+      SENTRY_RELEASE: '',
+      SENTRY_MAX_EVENTS_PER_MINUTE: '',
+      SMTP_HOST: '',
+      SMTP_PORT: '',
+      SMTP_SECURE: '',
+      SMTP_USER: '',
+      SMTP_PASS: '',
+      MAIL_FROM: '',
+      READINESS_STORAGE_REQUIRED: '',
+      STORAGE_DRIVER: '',
+    };
+    expect(validateEnv({ ...base, ...empty }).errors).toEqual([]);
+    const r = validateEnv({ ...prod, ...empty });
+    expect(r.errors).toEqual([]);
+    // Only the "not set in production" warnings, exactly as if the keys were absent.
+    expect(r.warnings).toEqual(validateEnv({ ...prod, SENTRY_DSN: undefined, SMTP_HOST: undefined }).warnings);
+  });
+
   it('validateEnvOrThrow throws with the list, returns the config otherwise', () => {
     const saved = { ...process.env };
     const err = console.error;

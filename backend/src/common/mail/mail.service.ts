@@ -43,13 +43,12 @@ export class MailService implements OnModuleInit {
       return;
     }
 
-    const port = parseInt(process.env.SMTP_PORT || '587', 10);
+    // Empty = unset: the compose files pass every SMTP_* as `${VAR:-}`.
+    const port = parseInt(process.env.SMTP_PORT?.trim() || '587', 10) || 587;
     // Implicit TLS is port 465; 587 and 2525 use STARTTLS. SMTP_SECURE
     // overrides for hosts that do not follow the convention.
-    const secure =
-      process.env.SMTP_SECURE !== undefined
-        ? process.env.SMTP_SECURE === 'true'
-        : port === 465;
+    const secureEnv = process.env.SMTP_SECURE?.trim();
+    const secure = secureEnv ? secureEnv === 'true' : port === 465;
 
     const user = process.env.SMTP_USER?.trim();
     const pass = process.env.SMTP_PASS;
