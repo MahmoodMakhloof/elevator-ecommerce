@@ -16,6 +16,7 @@ export function Stars({ rating, size = 16, onChange }: StarsProps) {
   const { t } = useI18n();
   const value = Math.max(0, Math.min(5, rating || 0));
   const stars = [1, 2, 3, 4, 5].map((i) => {
+    // Tappable stars are 44×44 each (touch ≥ 44), so they need no gap or hitSlop.
     // v2 (T-Deal): filled amber stars, empty ones filled #E1E4EB (not outlined).
     const name = value >= i ? 'star' : value >= i - 0.5 ? 'star-half' : 'star';
     const empty = value < i - 0.5;
@@ -26,11 +27,10 @@ export function Stars({ rating, size = 16, onChange }: StarsProps) {
       <Pressable
         key={i}
         onPress={() => onChange(i)}
-        hitSlop={6}
         accessibilityRole="button"
         accessibilityLabel={t('common.a11y.rate', { rating: i })}
         accessibilityState={{ selected: Math.round(value) === i }}
-        style={{ paddingHorizontal: 2, minHeight: 44, justifyContent: 'center' }}
+        style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
       >
         {icon}
       </Pressable>
@@ -38,7 +38,7 @@ export function Stars({ rating, size = 16, onChange }: StarsProps) {
   });
   return (
     <View
-      style={{ flexDirection: 'row', alignItems: 'center', gap: onChange ? 4 : 1 }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: onChange ? 0 : 1 }}
       accessible={!onChange}
       accessibilityLabel={onChange ? undefined : t('common.a11y.rating', { rating: value.toFixed(1) })}
     >

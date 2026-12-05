@@ -117,7 +117,7 @@ export function ListingCard({ item, showStatus }: { item: usedApi.Listing; showS
     <Card onPress={() => router.push({ pathname: '/used/[id]', params: { id: item.id } } as Href)} accessibilityLabel={item.title}>
       <View style={styles.cardRow}>
         {img ? (
-          <Image source={{ uri: assetUrl(img) ?? img }} style={[styles.thumb, { borderRadius: theme.radius.md, backgroundColor: theme.colors.muted }]} />
+          <Image source={{ uri: assetUrl(img) ?? img }} style={[styles.thumb, { borderRadius: theme.radius.sm, backgroundColor: theme.colors.muted }]} />
         ) : null}
         <View style={styles.flex}>
           <Text variant="bodyStrong" numberOfLines={2}>{item.title}</Text>

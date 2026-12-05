@@ -1,13 +1,13 @@
 /**
- * The eight Home sections (docs/UX_IA.md §1 «الأقسام الثمانية»): Home is the
- * gateway to every service. Tiles reuse the bordered-card look of the Home
- * shortcuts (RequestActions) and the Store category grid; no new styling.
+ * The eight Home sections (docs/UX_IA.md §1 «الأقسام الثمانية»): every role
+ * Home ends with them, so no service is more than one tap away. Premium
+ * surface: white tiles on shadow-1 (no border), radius 16, padding 16.
  * Guests open every section; sign-in is asked for only when sending.
  */
 
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router, type Href } from 'expo-router';
-import { Icon, SectionHeader, Text, listSeparator, useI18n, useTheme, type IconName } from '@montra/core';
+import { Icon, Text, elevation, listSeparator, useI18n, useTheme, type IconName } from '@montra/core';
 
 interface Section {
   key: 'market' | 'store' | 'technicians' | 'tenders' | 'used' | 'projects' | 'studio' | 'pro';
@@ -32,7 +32,9 @@ export function HomeSections() {
   const c = theme.colors;
   return (
     <View style={styles.gap}>
-      <SectionHeader title={t('nav.sections.title')} />
+      <Text variant="subheading" accessibilityRole="header">
+        {t('nav.sections.title')}
+      </Text>
       <View style={styles.grid}>
         {SECTIONS.map((s) => {
           const title = t(`nav.sections.${s.key}.title`);
@@ -45,14 +47,15 @@ export function HomeSections() {
               accessibilityLabel={`${title}${listSeparator()}${hint}`}
               style={({ pressed }) => [
                 styles.tile,
-                { borderColor: c.border, borderRadius: theme.radius.lg, backgroundColor: pressed ? c.muted : c.card },
+                { borderRadius: theme.radius.lg, backgroundColor: pressed ? c.background : c.card },
+                elevation(1),
               ]}
             >
-              <Icon name={s.icon} size={24} color={c.primary} />
+              <Icon name={s.icon} size={24} color={c.actionText} />
               <Text variant="label" numberOfLines={1}>
                 {title}
               </Text>
-              <Text variant="small" numberOfLines={2}>
+              <Text variant="small" tone="muted" numberOfLines={2}>
                 {hint}
               </Text>
             </Pressable>
@@ -64,7 +67,7 @@ export function HomeSections() {
 }
 
 const styles = StyleSheet.create({
-  gap: { gap: 8 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tile: { width: '48%', flexGrow: 1, borderWidth: 1, padding: 12, gap: 4, minHeight: 96 },
+  gap: { gap: 12 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  tile: { width: '46%', flexGrow: 1, padding: 16, gap: 4, minHeight: 104 },
 });

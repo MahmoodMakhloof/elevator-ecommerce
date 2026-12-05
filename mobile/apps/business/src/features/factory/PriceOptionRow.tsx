@@ -27,7 +27,7 @@ export function PriceOptionRow({ option, draft, errors, unit, onChange }: PriceO
   return (
     <View style={styles.wrap}>
       <View style={styles.head}>
-        {image ? <Image source={{ uri: image }} style={[styles.swatch, { borderRadius: theme.radius.md }]} accessibilityIgnoresInvertColors /> : null}
+        {image ? <Image source={{ uri: image }} style={[styles.swatch, { borderRadius: theme.radius.sm }]} accessibilityIgnoresInvertColors /> : null}
         <View style={styles.flex}>
           <Text variant="bodyStrong">{name}</Text>
           <Text variant="small" tone={draft.isOffered ? (errors.price ? 'danger' : 'muted') : 'muted'}>

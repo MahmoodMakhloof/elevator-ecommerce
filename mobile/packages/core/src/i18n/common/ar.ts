@@ -223,6 +223,7 @@ export const common = {
     permissionDenied: 'الإشعارات متوقفة. فعّلها من الإعدادات لتصلك العروض فوراً.',
   },
   // DESIGN v2: floor indicator (FloorIndicator) and the call tab.
+  steps: { of: 'الخطوة {n} من {total}' },
   floors: {
     a11y: 'المرحلة {n} من {total}: {label}',
     done: 'اكتملت كل المراحل',

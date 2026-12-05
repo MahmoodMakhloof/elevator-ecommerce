@@ -4,14 +4,18 @@
  * status card is always first.
  */
 
-import { Stack } from 'expo-router';
+import { Stack, router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import {
+  Badge,
+  Button,
+  DetailSkeleton,
   EmptyState,
   ErrorState,
-  Loading,
   Screen,
   Text,
+  elevation,
+  useTheme,
   isCustomer,
   useApi,
   useI18n,
@@ -24,6 +28,8 @@ import { VerificationStatus } from '../../src/features/account/VerificationStatu
 
 export default function SettingsVerificationScreen() {
   const { t } = useI18n();
+  const theme = useTheme();
+  const c = theme.colors;
   const signedIn = useSession((s) => s.status === 'signedIn');
   const user = useSession((s) => s.user);
   const customer = isCustomer(user);
@@ -53,7 +59,7 @@ export default function SettingsVerificationScreen() {
     return (
       <Screen padded={false}>
         {header}
-        <Loading />
+        <DetailSkeleton blocks={3} />
       </Screen>
     );
   }
@@ -70,15 +76,31 @@ export default function SettingsVerificationScreen() {
   return (
     <Screen scroll refreshing={refreshing} onRefresh={() => void refresh()}>
       {header}
-      <View style={styles.intro}>
-        <Text variant="heading" accessibilityRole="header">
-          {t('market.verification.title')}
-        </Text>
-        <Text variant="caption">{t('market.verification.intro')}</Text>
-      </View>
+      {!data.proType && !pending ? (
+        // A-Verify hero: the one ink surface of the screen.
+        <View style={[styles.hero, { backgroundColor: c.ink, borderRadius: theme.radius.xl }]}>
+          <Badge label={t('onboarding.pro')} tone="onInk" style={styles.pro} />
+          <View style={styles.flex}>
+            <Text variant="bodyStrong" style={{ color: c.onInk, fontSize: 16 }} accessibilityRole="header">
+              {t('market.verification.title')}
+            </Text>
+            <Text variant="small" style={{ color: c.onInkMuted }}>
+              {t('onboarding.verify.body')}
+            </Text>
+          </View>
+        </View>
+      ) : null}
       <VerificationStatus mine={data} />
-      {/* One application at a time; a verified user may re-apply (e.g. technician → company). */}
-      {!pending ? (
+      {pending ? (
+        <View style={[styles.card, { backgroundColor: c.card, borderRadius: theme.radius.lg }, elevation(1)]}>
+          <Text variant="bodyStrong">{t('onboarding.status.startTitle')}</Text>
+          <Text variant="small" tone="muted">
+            {t('onboarding.status.startBody')}
+          </Text>
+          <Button label={t('onboarding.status.start')} icon="camera-outline" fullWidth onPress={() => router.push({ pathname: '/request/new', params: { mode: 'camera' } })} />
+        </View>
+      ) : (
+        // One application at a time; a verified user may re-apply (e.g. technician → company).
         <VerificationForm
           mine={data}
           defaultCountry={user?.countryCode ?? null}
@@ -87,11 +109,14 @@ export default function SettingsVerificationScreen() {
             void useSession.getState().refreshMe().catch(() => undefined);
           }}
         />
-      ) : null}
+      )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  intro: { gap: 4 },
+  flex: { flex: 1, gap: 4 },
+  hero: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
+  pro: { paddingHorizontal: 12, paddingVertical: 8, alignSelf: 'center' },
+  card: { padding: 16, gap: 12 },
 });

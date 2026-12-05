@@ -1,0 +1,217 @@
+/**
+ * T-Deal «هل اشتريت؟» — bottom sheet (layer 3) that collects the deal answer
+ * (POST /market/requests/:id/deal, market-deals) and, when allowed, the
+ * trader's rating in the same tap. Options: «نعم، من <تاجر>» for every trader
+ * whose contact was revealed, «نعم، من تاجر آخر», «لم أشترِ بعد», «لم أعد
+ * أحتاجها». The price is prefilled with that trader's offer. Stars show only
+ * when that offer can be rated now (rateableAt passed, not rated yet).
+ * Changing an earlier answer preselects it (outcome, trader, amount). A price is only prefilled
+ * when it is a positive number (never «0»). Double taps send once (ref guard).
+ */
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import {
+  Button,
+  FloorIndicator,
+  Stars,
+  Text,
+  currencyLabel,
+  errorMessage,
+  marketApi,
+  marketFloors,
+  normalizeDigits,
+  toast,
+  useFontFamily,
+  useI18n,
+  useTheme,
+  Modal,
+  type DealOutcome,
+  type PartOffer,
+  type PartRequestDetail,
+} from '@montra/core';
+import { FLOOR } from './stage';
+
+type Choice = { key: string; outcome: DealOutcome; traderId?: string; label: string };
+
+interface Props {
+  visible: boolean;
+  onClose: () => void;
+  request: PartRequestDetail;
+  /** Preselect this trader (opened from their contact screen). */
+  traderId?: string | null;
+  onDone: () => void;
+}
+
+function rateableNow(o: PartOffer | undefined): boolean {
+  return !!o && !o.myReview && !!o.rateableAt && new Date(o.rateableAt).getTime() <= Date.now();
+}
+
+export function DealSheet({ visible, onClose, request, traderId, onDone }: Props) {
+  const theme = useTheme();
+  const { t, locale } = useI18n();
+  const c = theme.colors;
+  const fontFamily = useFontFamily()('700');
+  const traders = request.revealedTraders ?? [];
+  const choices: Choice[] = useMemo(
+    () => [
+      ...traders.map((x) => ({ key: `b:${x.id}`, outcome: 'BOUGHT' as const, traderId: x.id, label: t('journey.deal.boughtFrom', { name: x.companyName }) })),
+      { key: 'else', outcome: 'BOUGHT_ELSEWHERE' as const, label: t('journey.deal.elsewhere') },
+      { key: 'not', outcome: 'NOT_YET' as const, label: t('journey.deal.notYet') },
+      { key: 'gave', outcome: 'GAVE_UP' as const, label: t('journey.deal.gaveUp') },
+    ],
+    [traders, t],
+  );
+  // An earlier answer wins (the sheet is then «change my answer»), then the trader we were opened for.
+  const previous = request.deal ?? null;
+  const previousChoice = previous
+    ? choices.find((x) => (previous.outcome === 'BOUGHT' ? x.traderId === previous.traderId && !!x.traderId : x.outcome === previous.outcome && !x.traderId)) ?? null
+    : null;
+  const initial =
+    previousChoice || (traderId && choices.find((x) => x.traderId === traderId)) || (traders.length === 1 ? choices[0] : null);
+  const [choice, setChoice] = useState<Choice | null>(initial);
+  const [amount, setAmount] = useState('');
+  const sending = useRef(false);
+  const [rating, setRating] = useState(0);
+  const [busy, setBusy] = useState(false);
+
+  const offer = choice?.traderId ? request.offers.find((o) => o.trader.id === choice.traderId) : undefined;
+  const bought = choice?.outcome === 'BOUGHT' || choice?.outcome === 'BOUGHT_ELSEWHERE';
+  const canRate = choice?.outcome === 'BOUGHT' && rateableNow(offer);
+
+  // Prefill «بكم اشتريت؟»: the earlier answer's amount for the same choice, else that trader's
+  // offer (the customer corrects it if needed). Never a «0» or a non-number.
+  useEffect(() => {
+    const positive = (n: number | null | undefined) => (typeof n === 'number' && Number.isFinite(n) && n > 0 ? String(n) : '');
+    if (previousChoice && choice?.key === previousChoice.key && positive(previous?.amount)) setAmount(positive(previous?.amount));
+    else if (offer) setAmount(positive(offer.total ?? Number(offer.minPrice)));
+    else if (choice?.outcome !== 'BOUGHT_ELSEWHERE') setAmount('');
+    setRating(0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [choice?.key]);
+
+  useEffect(() => {
+    if (visible) setChoice(initial);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
+
+  const send = async () => {
+    if (!choice || sending.current) return;
+    sending.current = true;
+    const n = Number(normalizeDigits(amount).replace(/[,\s]/g, ''));
+    setBusy(true);
+    try {
+      await marketApi.answerDeal(request.id, {
+        outcome: choice.outcome,
+        traderId: choice.outcome === 'BOUGHT' ? choice.traderId : undefined,
+        amount: bought && n > 0 ? n : undefined,
+      });
+      if (canRate && rating > 0 && offer) {
+        await marketApi.rateOffer(offer.id, { rating }).catch(() => toast.info(t('journey.deal.rateLater')));
+      }
+      toast.success(t('market.deal.thanks'));
+      onDone();
+      onClose();
+    } catch (err) {
+      toast.error(errorMessage(err, t));
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      visible={visible}
+      onClose={onClose}
+      footer={<Button label={t('journey.deal.confirm')} size="lg" fullWidth loading={busy} disabled={!choice} onPress={() => void send()} />}
+    >
+      <FloorIndicator steps={marketFloors(t)} current={FLOOR.deal} />
+      <View style={styles.heading}>
+        <Text variant="title" accessibilityRole="header" style={styles.h1}>
+          {t('journey.deal.title', { title: request.title })}
+        </Text>
+        <Text variant="caption" tone="muted">
+          {t('journey.deal.subtitle')}
+        </Text>
+      </View>
+      <View style={styles.options} accessibilityRole="radiogroup">
+        {choices.map((x) => {
+          const on = choice?.key === x.key;
+          return (
+            <Pressable
+              key={x.key}
+              onPress={() => setChoice(x)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              style={[
+                styles.option,
+                {
+                  borderRadius: theme.radius.lg,
+                  borderColor: on ? c.action : c.border,
+                  borderWidth: on ? 2 : 1,
+                  backgroundColor: on ? c.actionSoft : c.card,
+                  paddingHorizontal: on ? 15 : 16,
+                },
+              ]}
+            >
+              <View style={[styles.radio, { borderColor: on ? c.action : c.iconFaint }]}>
+                {on ? <View style={[styles.dot, { backgroundColor: c.action }]} /> : null}
+              </View>
+              <Text variant="bodyStrong" numberOfLines={1} style={styles.flex}>
+                {x.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {bought ? (
+        <View style={styles.pair}>
+          <View style={styles.flexGap}>
+            <Text variant="label" nativeID="dealAmount">
+              {t('journey.deal.amount')}
+            </Text>
+            <View style={[styles.amount, { borderColor: c.borderStrong, borderRadius: theme.radius.md, backgroundColor: c.card }]}>
+              <TextInput
+                value={amount}
+                onChangeText={(v) => setAmount(normalizeDigits(v).replace(/[^\d.,]/g, ''))}
+                keyboardType="decimal-pad"
+                maxLength={12}
+                accessibilityLabelledBy="dealAmount"
+                accessibilityLabel={t('journey.deal.amount')}
+                style={[styles.amountInput, { color: c.text, fontFamily }]}
+              />
+              <Text variant="small" tone="muted">
+                {currencyLabel(request.country.currency, locale)}
+              </Text>
+            </View>
+          </View>
+          {canRate ? (
+            <View style={styles.flexGap}>
+              <Text variant="label">{t('journey.deal.rate')}</Text>
+              <View style={styles.stars}>
+                <Stars rating={rating} size={28} onChange={setRating} />
+              </View>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  heading: { gap: 4 },
+  h1: { fontSize: 22, lineHeight: 30 },
+  options: { gap: 8 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54 },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+  flex: { flex: 1 },
+  flexGap: { gap: 8 },
+  // Stacked: five 44 px stars (220 px) do not fit beside the amount on a phone.
+  pair: { gap: 16 },
+  amount: { height: 48, borderWidth: 1.5, flexDirection: 'row', direction: 'ltr', alignItems: 'center', paddingHorizontal: 12, gap: 8 },
+  amountInput: { flex: 1, fontSize: 17, writingDirection: 'ltr', textAlign: 'left', fontVariant: ['tabular-nums'] },
+  stars: { minHeight: 48, justifyContent: 'center' },
+});

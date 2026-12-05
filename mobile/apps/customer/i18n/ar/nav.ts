@@ -4,7 +4,8 @@ import type { Messages } from '@montra/core';
 export const nav = {
   tabs: {
     home: 'الرئيسية',
-    need: 'محتاج إيه؟',
+    need: 'ماذا تحتاج؟',
+    call: 'اطلب',
     requests: 'طلباتي',
     inbox: 'الرسائل',
     account: 'حسابي',

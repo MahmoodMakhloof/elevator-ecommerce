@@ -13,8 +13,11 @@ export interface CountryPickerProps {
   countries: Country[];
   value: string | null;
   onChange: (code: string) => void;
-  /** 'dial': compact "🇪🇬 +20" for phone fields; 'name': full country name. */
-  mode?: 'dial' | 'name';
+  /**
+   * 'dial': compact "🇪🇬 +20" for phone fields; 'name': full country name;
+   * 'code': "EG +20" without the flag emoji, drawn flush inside a phone field (v2 A-Phone).
+   */
+  mode?: 'dial' | 'name' | 'code';
   label?: string;
   disabled?: boolean;
 }
@@ -39,13 +42,15 @@ export function CountryPicker({ countries, value, onChange, mode = 'name', label
   }, [countries, query]);
 
   const display = selected
-    ? mode === 'dial'
+    ? mode === 'code'
+      ? `${selected.code} +${selected.dialCode}`
+      : mode === 'dial'
       ? `${flag(selected.code)} +${selected.dialCode}`
       : `${flag(selected.code)} ${localizedName(selected, locale)}`
     : t('common.selectCountry');
 
   const a11y =
-    mode === 'dial' && selected
+    (mode === 'dial' || mode === 'code') && selected
       ? t('common.auth.countryCodeA11y', { dial: selected.dialCode })
       : `${label ?? t('common.country')}: ${selected ? localizedName(selected, locale) : t('common.selectCountry')}`;
 
@@ -59,7 +64,9 @@ export function CountryPicker({ countries, value, onChange, mode = 'name', label
         accessibilityLabel={a11y}
         style={({ pressed }) => [
           styles.field,
-          {
+          mode === 'code' && styles.embedded,
+          mode === 'code' && { backgroundColor: pressed ? theme.colors.border : theme.colors.background, borderColor: theme.colors.border },
+          mode !== 'code' && {
             minHeight: theme.touchSize,
             borderColor: theme.colors.border,
             backgroundColor: pressed ? theme.colors.muted : theme.colors.card,
@@ -68,7 +75,12 @@ export function CountryPicker({ countries, value, onChange, mode = 'name', label
           },
         ]}
       >
-        <Text variant="body" numberOfLines={1} style={mode === 'name' ? styles.flex : undefined}>
+        <Text
+          variant={mode === 'code' ? 'label' : 'body'}
+          numberOfLines={1}
+          tabular={mode === 'code'}
+          style={mode === 'name' ? styles.flex : mode === 'code' ? styles.ltr : undefined}
+        >
           {display}
         </Text>
         <Icon name="chevron-down" size={16} color={theme.colors.textMuted} />
@@ -117,4 +129,7 @@ const styles = StyleSheet.create({
   list: { maxHeight: 420 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 4 },
   dial: { writingDirection: 'ltr' },
+  ltr: { writingDirection: 'ltr' },
+  // Flush inside the phone field: full height, sunken, one divider on the number's side.
+  embedded: { alignSelf: 'stretch', borderWidth: 0, borderEndWidth: 1, paddingHorizontal: 12, borderRadius: 0 },
 });

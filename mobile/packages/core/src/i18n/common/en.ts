@@ -183,6 +183,7 @@ export const common = {
     permissionDenied: 'Notifications are off. Turn them on in Settings to get offers instantly.',
   },
   // DESIGN v2: floor indicator (FloorIndicator) and the call tab.
+  steps: { of: 'Step {n} of {total}' },
   floors: {
     a11y: 'Step {n} of {total}: {label}',
     done: 'All steps complete',

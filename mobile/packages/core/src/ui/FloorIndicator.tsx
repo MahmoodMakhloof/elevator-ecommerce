@@ -1,11 +1,11 @@
 /**
  * مؤشر الطوابق — Montra's signature status: any request/deal/cabin shown as
- * numbered floors (Arabic-Indic digits). Done = action circle + white digit;
+ * numbered floors (Latin digits everywhere — docs/DESIGN_PREMIUM.md ق٦). Done = action circle + white digit;
  * current = signal circle + ink digit with the amber glow; upcoming = grey
  * (#E1E4EB fill on light, #3A5578 ring on navy). Open market stages:
  * الطلب، العروض، التواصل، الصفقة، التقييم (`marketFloors(t)`).
  *
- * The whole row is one accessible element: «المرحلة ٢ من ٥: العروض».
+ * The whole row is one accessible element: «المرحلة 2 من 5: العروض».
  */
 
 import { useEffect, useRef } from 'react';
@@ -13,7 +13,7 @@ import { Animated, Platform, StyleSheet, View, type StyleProp, type ViewStyle } 
 import { localDigits } from '../format';
 import { useI18n } from '../i18n/I18nProvider';
 import type { TFunction } from '../i18n/translate';
-import { useReducedMotion } from './motion';
+import { standardEasing, useReducedMotion } from './motion';
 import { Text } from './Text';
 import { signalGlow, useTheme } from './theme';
 
@@ -29,7 +29,7 @@ export interface FloorIndicatorProps {
   style?: StyleProp<ViewStyle>;
   /**
    * `latin` (0–9) per docs/DESIGN_PREMIUM.md rule 6; `locale` keeps the
-   * original locale digits. Default stays `locale` until every surface opts in.
+   * original locale digits. Default is `latin` (DESIGN_PREMIUM rule 6).
    */
   digits?: 'latin' | 'locale';
 }
@@ -40,7 +40,7 @@ export function marketFloors(t: TFunction): string[] {
   return ['request', 'offers', 'contact', 'deal', 'rating'].map((k) => t(`common.floors.market.${k}`));
 }
 
-export function FloorIndicator({ steps, current, variant = 'light', size = 'sm', style, digits = 'locale' }: FloorIndicatorProps) {
+export function FloorIndicator({ steps, current, variant = 'light', size = 'sm', style, digits = 'latin' }: FloorIndicatorProps) {
   const theme = useTheme();
   const { t, locale } = useI18n();
   const c = theme.colors;
@@ -103,6 +103,17 @@ function Glow({ size }: { size: number }) {
   const theme = useTheme();
   const reduce = useReducedMotion();
   const pulse = useRef(new Animated.Value(1)).current;
+  // ق١١: when the stage changes the glow "arrives" at the new floor (300 ms), then breathes.
+  const appear = useRef(new Animated.Value(reduce ? 1 : 0)).current;
+  useEffect(() => {
+    if (reduce) {
+      appear.setValue(1);
+      return;
+    }
+    const anim = Animated.timing(appear, { toValue: 1, duration: 300, easing: standardEasing, useNativeDriver: true });
+    anim.start();
+    return () => anim.stop();
+  }, [appear, reduce]);
   useEffect(() => {
     if (reduce) {
       pulse.setValue(1);
@@ -127,7 +138,8 @@ function Glow({ size }: { size: number }) {
         height: halo,
         borderRadius: halo / 2,
         backgroundColor: signalGlow.halo,
-        opacity: pulse,
+        opacity: Animated.multiply(pulse, appear),
+        transform: [{ scale: appear.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }],
         ...(Platform.OS === 'ios'
           ? { shadowColor: theme.colors.signal, shadowOpacity: 0.45, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } }
           : null),
