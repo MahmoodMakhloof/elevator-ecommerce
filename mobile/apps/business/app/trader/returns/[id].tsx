@@ -144,7 +144,7 @@ export default function TraderReturnScreen() {
           return (
             <View key={line.id} style={{ gap: 4 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md }}>
-                {image ? <Image source={{ uri: assetUrl(image) ?? image }} style={{ width: 48, height: 48, borderRadius: theme.radius.md, backgroundColor: theme.colors.muted }} contentFit="cover" /> : null}
+                {image ? <Image source={{ uri: assetUrl(image) ?? image }} style={{ width: 48, height: 48, borderRadius: theme.radius.sm, backgroundColor: theme.colors.muted }} contentFit="cover" /> : null}
                 <View style={{ flex: 1 }}>
                   <Text variant="body" numberOfLines={2}>{itemName(item, locale) || t('trader.common.notAvailable')}</Text>
                   <Text variant="small">{t('trader.common.qtyTimes', { count: line.quantity })}</Text>

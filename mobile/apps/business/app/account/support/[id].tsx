@@ -150,7 +150,7 @@ export default function SupportTicketScreen() {
                     accessibilityLabel={t('common.a11y.openImage', { index: i + 1 })}
                     onPress={() => void Linking.openURL(uri).catch(() => undefined)}
                   >
-                    <Image source={{ uri }} style={[styles.thumb, { borderRadius: theme.radius.md }]} />
+                    <Image source={{ uri }} style={[styles.thumb, { borderRadius: theme.radius.sm }]} />
                   </Pressable>
                 );
               })}

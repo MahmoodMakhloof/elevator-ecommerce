@@ -112,9 +112,9 @@ export const ListingRow = memo(function ListingRow({ listing, expanded, onToggle
         style={({ pressed }) => ({ flexDirection: 'row', gap: theme.spacing.md, padding: theme.spacing.md, backgroundColor: pressed ? c.muted : 'transparent' })}
       >
         {image ? (
-          <Image source={{ uri: assetUrl(image) ?? image }} style={{ width: 56, height: 56, borderRadius: theme.radius.md, backgroundColor: c.muted }} contentFit="cover" recyclingKey={image} />
+          <Image source={{ uri: assetUrl(image) ?? image }} style={{ width: 56, height: 56, borderRadius: theme.radius.sm, backgroundColor: c.muted }} contentFit="cover" recyclingKey={image} />
         ) : (
-          <View style={{ width: 56, height: 56, borderRadius: theme.radius.md, backgroundColor: c.muted, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 56, height: 56, borderRadius: theme.radius.sm, backgroundColor: c.muted, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="cube-outline" size={22} color={c.textMuted} />
           </View>
         )}

@@ -70,7 +70,7 @@ export default function ItemRequestsScreen() {
       <Card>
         <View style={{ gap: theme.spacing.sm }}>
           <View style={{ flexDirection: 'row', gap: theme.spacing.md }}>
-            {image ? <Image source={{ uri: assetUrl(image) ?? image }} style={{ width: 56, height: 56, borderRadius: theme.radius.md, backgroundColor: theme.colors.muted }} contentFit="cover" /> : null}
+            {image ? <Image source={{ uri: assetUrl(image) ?? image }} style={{ width: 56, height: 56, borderRadius: theme.radius.sm, backgroundColor: theme.colors.muted }} contentFit="cover" /> : null}
             <View style={{ flex: 1, gap: 4 }}>
               <Text variant="bodyStrong">{itemName(r, locale)}</Text>
               <Text variant="small">{[localizedName(r.category, locale), r.brand, formatDate(r.createdAt, locale)].filter(Boolean).join(' · ')}</Text>

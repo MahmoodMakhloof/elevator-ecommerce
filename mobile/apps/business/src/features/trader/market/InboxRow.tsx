@@ -66,13 +66,13 @@ export const InboxRow = memo(function InboxRow({ item, onPress }: { item: InboxI
       {thumb ? (
         <Image
           source={{ uri: assetUrl(thumb) ?? thumb }}
-          style={{ width: 72, height: 72, borderRadius: theme.radius.md, backgroundColor: c.muted }}
+          style={{ width: 72, height: 72, borderRadius: theme.radius.sm, backgroundColor: c.muted }}
           contentFit="cover"
           recyclingKey={thumb}
           transition={120}
         />
       ) : (
-        <View style={{ width: 72, height: 72, borderRadius: theme.radius.md, backgroundColor: c.muted, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 72, height: 72, borderRadius: theme.radius.sm, backgroundColor: c.muted, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name={item.images === null ? 'mic-outline' : 'image-outline'} size={24} color={c.textMuted} />
         </View>
       )}
