@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>التاجر — الصندوق</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0A5FC2;text-decoration:none}
+</style>
+</helmet>
+<div dir="rtl" style="width:390px;height:844px;box-sizing:border-box;background:#F3F4F7;font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;color:#0B1B3A;display:flex;flex-direction:column;overflow:hidden">
+
+<header style="background:#0B1B3A;color:#FFFFFF;padding:14px 16px 12px;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;align-items:center;justify-content:space-between">
+<span style="display:flex;flex-direction:column;gap:2px"><span style="font:700 17px 'IBM Plex Sans Arabic'">الصندوق</span><span style="font:400 12px 'IBM Plex Sans Arabic';color:#AFC0D8">مؤسسة النور للمصاعد · تاجر قطع</span></span>
+<span style="display:flex;align-items:center;gap:6px;background:#17305A;border-radius:10px;padding:6px 10px;font:600 12px 'IBM Plex Sans Arabic'"><span style="width:8px;height:8px;border-radius:4px;background:#3DD68C"></span>متاح لاستقبال الطلبات</span>
+</div>
+<div style="display:flex;gap:6px;overflow:hidden">
+<sc-for list="{{filters}}" as="f" hint-placeholder-count="4"><button style="height:34px;padding:0 12px;border-radius:8px;border:0;background:{{f.bg}};color:{{f.fg}};font:600 12px 'IBM Plex Sans Arabic';white-space:nowrap">{{f.t}}</button></sc-for>
+</div>
+</header>
+
+<main style="flex:1;overflow:hidden;display:flex;flex-direction:column">
+<sc-for list="{{items}}" as="r" hint-placeholder-count="6">
+<a href="#" style="background:#FFFFFF;border-bottom:1px solid #EEF0F4;padding:12px 16px;display:flex;gap:12px;align-items:flex-start;color:#0B1B3A;border-right:3px solid {{r.edge}}">
+<span style="width:52px;height:52px;border-radius:8px;background:#E9ECF1;display:flex;align-items:center;justify-content:center;font:400 9px 'IBM Plex Sans Arabic';color:#7A869A;flex-shrink:0">[صورة]</span>
+<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
+<span style="display:flex;justify-content:space-between;gap:8px"><span style="font:600 14px 'IBM Plex Sans Arabic'">{{r.t}}</span><span style="font:500 11px 'IBM Plex Sans Arabic';color:#7A869A;white-space:nowrap">{{r.when}}</span></span>
+<span style="font:400 12px 'IBM Plex Sans Arabic';color:#46546B">{{r.meta}}</span>
+<span style="display:flex;gap:6px;margin-top:2px"><span style="background:{{r.tagBg}};color:{{r.tagFg}};border-radius:6px;padding:1px 8px;font:600 11px 'IBM Plex Sans Arabic'">{{r.tag}}</span><span style="background:#EEF0F4;color:#46546B;border-radius:6px;padding:1px 8px;font:500 11px 'IBM Plex Sans Arabic'">{{r.who}}</span></span>
+</span>
+</a>
+</sc-for>
+</main>
+
+<nav aria-label="التنقل الرئيسي" style="height:64px;background:#FFFFFF;border-top:1px solid #E1E4EB;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="5">
+<a href="#" style="display:flex;flex-direction:column;align-items:center;gap:3px;font:{{t.weight}} 11px 'IBM Plex Sans Arabic';color:{{t.color}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{t.color}}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.icon}}"/></svg>{{t.label}}</a>
+</sc-for>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const tab = (label, icon, on) => ({ label, icon, color: on ? '#0A5FC2' : '#5D6A80', weight: on ? 600 : 500 });
+    const filt = (t, on) => ({ t, bg: on ? '#FFFFFF' : '#17305A', fg: on ? '#0B1B3A' : '#FFFFFF' });
+    const r = (t, meta, when, tag, kind, who) => ({ t, meta, when, tag, who,
+      tagBg: kind === 'new' ? '#F5A524' : kind === 'order' ? '#E7F0FB' : '#E6F4EA', tagFg: kind === 'new' ? '#0B1B3A' : kind === 'order' ? '#0A5FC2' : '#14652F', edge: kind === 'new' ? '#F5A524' : 'transparent' });
+    return {
+      filters: [filt('الكل · ١٢', true), filt('ينتظر سعرك · ٥', false), filt('طلبات المتجر · ٤', false), filt('مناقصات · ١', false)],
+      items: [
+        r('كارت كنترول ٨ وقفات', 'القاهرة · ١ قطعة · جديد', 'منذ ٤ د', 'سعّر الآن', 'new', 'فني PRO'),
+        r('موتور جرّ ٨ كيلو وات', 'الجيزة · ١ قطعة · أي حالة', 'منذ ١٥ د', 'سعّر الآن', 'new', 'شركة'),
+        r('برج النخيل — ١٢ بندًا', 'القاهرة · قائمة مرفقة', 'منذ ساعة', 'سعّر الآن', 'new', 'شركة'),
+        r('طلب متجر #4821', 'زر طلب مضيء × ٦ · مدفوع', 'منذ ساعتين', 'جهّز للشحن', 'order', 'عميل'),
+        r('طلب متجر #4817', 'حبل جرّ ١٠ مم × ٢', 'أمس', 'تم التسليم', 'done', 'فني'),
+        r('مناقصة: توريد ٣ مصاعد', 'مستشفى · تُغلق بعد يومين', 'أمس', 'قدّم عرضًا', 'order', 'مشروع')
+      ],
+      tabs: [tab('الصندوق', 'M4 13h4l2 3h4l2-3h4M4 13l2-8h12l2 8v6H4z', true), tab('منتجاتي وأسعاري', 'M4 9l1.5-5h13L20 9M4 9h16v11H4zM9 13h6', false), tab('الفلوس', 'M4 7h16v10H4zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z', false), tab('الفريق', 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c1-3 3-5 6-5s5 2 6 5M17 11a2.5 2.5 0 1 0 0-5M21 20c-.6-2.2-1.9-3.8-3.7-4.5', false), tab('حسابي', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1.5-4 4.5-6 8-6s6.5 2 8 6', false)]
+    };
+  }
+}
+</script>
+</body>
+</html>

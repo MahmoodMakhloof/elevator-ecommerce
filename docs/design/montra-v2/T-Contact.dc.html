@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>الفني — التواصل مع التاجر</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0A5FC2;text-decoration:none}
+</style>
+</helmet>
+<div dir="rtl" style="width:390px;height:844px;box-sizing:border-box;background:#F3F4F7;font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;color:#0B1B3A;display:flex;flex-direction:column;overflow:hidden">
+
+<header style="background:#FFFFFF;border-bottom:1px solid #E1E4EB;height:60px;padding:0 6px 0 16px;display:flex;align-items:center;gap:4px">
+<a href="T-Offer.dc.html" aria-label="رجوع" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0B1B3A" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+<h1 style="margin:0;flex:1;font:700 17px 'IBM Plex Sans Arabic'">تواصل مع التاجر</h1>
+</header>
+
+<main style="flex:1;overflow:hidden;padding:16px;display:flex;flex-direction:column;gap:14px">
+
+<div style="display:flex;padding:0 6px">
+<sc-for list="{{floors}}" as="f" hint-placeholder-count="5">
+<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:5px"><span style="width:30px;height:30px;border-radius:15px;background:{{f.bg}};color:{{f.fg}};box-shadow:{{f.glow}};font:700 13px 'IBM Plex Sans Arabic';display:flex;align-items:center;justify-content:center">{{f.n}}</span><span style="font:500 11px 'IBM Plex Sans Arabic';color:{{f.label}}">{{f.t}}</span></div>
+</sc-for>
+</div>
+
+<section style="background:#FFFFFF;border:1px solid #E1E4EB;border-radius:14px;padding:18px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center">
+<span style="width:64px;height:64px;border-radius:14px;background:#0B1B3A;color:#FFFFFF;font:700 24px 'IBM Plex Sans Arabic';display:flex;align-items:center;justify-content:center">ن</span>
+<span style="font:700 17px 'IBM Plex Sans Arabic'">مؤسسة النور للمصاعد</span>
+<span style="font:700 24px 'IBM Plex Sans Arabic';direction:ltr;letter-spacing:.5px">010 2345 6789</span>
+<span style="font:400 12px 'IBM Plex Sans Arabic';color:#46546B">مدينة نصر — شارع مكرم عبيد · مفتوح حتى ٩ م</span>
+</section>
+
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+<sc-for list="{{actions}}" as="a" hint-placeholder-count="3">
+<a href="#" style="height:80px;border-radius:12px;background:{{a.bg}};color:{{a.fg}};border:{{a.border}};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:600 13px 'IBM Plex Sans Arabic'"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="{{a.fg}}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{a.icon}}"/></svg>{{a.t}}</a>
+</sc-for>
+</div>
+
+<div style="background:#E7F0FB;border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:flex-start;font:400 13px/1.7 'IBM Plex Sans Arabic';color:#0B1B3A">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0A5FC2" stroke-width="1.8" aria-hidden="true" style="flex-shrink:0;margin-top:2px"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>
+<span>اذكر للتاجر أنك من <b>مونترا</b> وأن السعر <b>4,150 ج.م</b>. بعد يومين سنسألك: هل اشتريت؟ إجابتك تساعد الفنيين غيرك.</span>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const f = (n, t, s) => ({ n, t, bg: s === 'on' ? '#F5A524' : s === 'done' ? '#0A6FD8' : '#E1E4EB', fg: s === 'on' ? '#0B1B3A' : s === 'done' ? '#FFFFFF' : '#7A869A', glow: s === 'on' ? '0 0 0 3px rgba(245,165,36,.25),0 0 12px rgba(245,165,36,.45)' : 'none', label: s === 'off' ? '#7A869A' : '#0B1B3A' });
+    return {
+      floors: [f('١', 'الطلب', 'done'), f('٢', 'العروض', 'done'), f('٣', 'التواصل', 'on'), f('٤', 'الصفقة', 'off'), f('٥', 'التقييم', 'off')],
+      actions: [
+        { t: 'اتصال', bg: '#0A6FD8', fg: '#FFFFFF', border: '0', icon: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2' },
+        { t: 'واتساب', bg: '#FFFFFF', fg: '#0B1B3A', border: '1px solid #E1E4EB', icon: 'M4 20l1.3-4A8 8 0 1 1 8 19zM9 9c0 3 3 6 6 6l1-1.5-2-1-1 1c-1-.5-2-1.5-2.5-2.5l1-1-1-2z' },
+        { t: 'الموقع', bg: '#FFFFFF', fg: '#0B1B3A', border: '1px solid #E1E4EB', icon: 'M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
