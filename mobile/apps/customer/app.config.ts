@@ -11,7 +11,7 @@ const asset = (p: string): string | undefined => (fs.existsSync(path.join(__dirn
 /** Drops undefined keys so optional assets do not end up as `"icon": null`. */
 const compact = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
 
-const PROJECT_ID = process.env.EAS_PROJECT_ID ?? 'REPLACE_WITH_EAS_PROJECT_ID';
+const PROJECT_ID = process.env.EAS_PROJECT_ID ?? 'e5c804dc-1e01-46ca-b91b-c90fcd41c63a';
 
 /**
  * App links: storefront URLs that open in the app (rewritten to app routes by
@@ -143,6 +143,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
     ['expo-audio', { microphonePermission: 'تحتاج مونترا إلى الميكروفون لتسجيل رسالة صوتية تصف القطعة.' }],
+    './plugins/withAndroidLint',
   ],
   experiments: { typedRoutes: false },
   runtimeVersion: { policy: 'appVersion' },
@@ -151,6 +152,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ...config.extra,
     supportsRTL: true,
     router: {},
-    eas: { projectId: PROJECT_ID },
+    ...(hasProject ? { eas: { projectId: PROJECT_ID } } : {}),
   },
 });

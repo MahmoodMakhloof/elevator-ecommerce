@@ -1,0 +1,17 @@
+# EAS Build archives from the git root of this repository, which is far larger
+# than the Expo workspace (backend, frontends, catalog data…). Ship only mobile/
+# so the Android builds upload a few MB and start building quickly.
+/*
+!/.easignore
+!/mobile
+
+# Ignored inside mobile/ as well, because .easignore takes precedence over .gitignore.
+mobile/node_modules
+mobile/**/node_modules
+mobile/.expo
+mobile/.expo-shared
+mobile/dist
+mobile/apps/*/android
+mobile/apps/*/ios
+mobile/**/.env
+mobile/**/.env.local
