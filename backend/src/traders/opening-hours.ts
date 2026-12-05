@@ -9,7 +9,10 @@
  * - up to 2 ranges per day (split shifts), sorted by day then open time;
  * - close "24:00" = midnight; close <= open = the range runs past midnight
  *   (e.g. 18:00–02:00) and belongs to the day it opens;
- * - a day with no range is closed. `{ days: [] }` = no fixed hours (note only).
+ * - a day with no range is closed. `{ days: [] }` = no fixed hours (note only):
+ *   openingStatus is then null, like having no hours at all;
+ * - ranges never overlap, also across midnight (an overnight range must end
+ *   before the next day's first range opens).
  */
 
 export interface OpeningRange {
@@ -36,6 +39,16 @@ export const MAX_RANGES_PER_DAY = 2;
 export const MAX_NOTE_LENGTH = 120;
 
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+/** Error code → i18n key (traders.service answers 400 in the trader's language). */
+export const OPENING_HOURS_MESSAGE_KEYS = {
+  OPENING_HOURS_BAD_SHAPE: 'trader.openingHours.badShape',
+  OPENING_HOURS_BAD_DAY: 'trader.openingHours.badDay',
+  OPENING_HOURS_BAD_TIME: 'trader.openingHours.badTime',
+  OPENING_HOURS_EMPTY_RANGE: 'trader.openingHours.emptyRange',
+  OPENING_HOURS_TOO_MANY_RANGES: 'trader.openingHours.tooManyRanges',
+  OPENING_HOURS_OVERLAP: 'trader.openingHours.overlap',
+} as const;
 
 export class OpeningHoursError extends Error {
   constructor(public readonly code: string) {
@@ -79,6 +92,17 @@ export function normalizeOpeningHours(input: unknown): OpeningHours | null {
       if (minutes(ranges[i].open) < prevEnd) throw new OpeningHoursError('OPENING_HOURS_OVERLAP');
     }
   }
+  // A range running past midnight must end before the next day's first range
+  // opens (Saturday night wraps to Sunday).
+  for (let d = 0; d < 7; d++) {
+    const ranges = days.filter((r) => r.day === d);
+    const last = ranges[ranges.length - 1];
+    if (!last) continue;
+    const spill = endOf(last) - 24 * 60;
+    if (spill <= 0) continue;
+    const next = days.find((r) => r.day === (d + 1) % 7);
+    if (next && minutes(next.open) < spill) throw new OpeningHoursError('OPENING_HOURS_OVERLAP');
+  }
   const out: OpeningHours = { days };
   if (raw.note !== undefined && raw.note !== null) {
     if (typeof raw.note !== 'string') throw new OpeningHoursError('OPENING_HOURS_BAD_SHAPE');
@@ -121,10 +145,10 @@ export function localClock(now: Date, timeZone: string | null | undefined): { da
   return { day: day < 0 ? 0 : day, minute: hour * 60 + Number(get('minute')) };
 }
 
-/** Open now / closes at / next opening, in the trader's country time zone. */
+/** Open now / closes at / next opening, in the trader's country time zone; null without fixed hours. */
 export function openingStatus(hours: OpeningHours | null, timeZone: string | null | undefined, now: Date): OpeningStatus | null {
-  if (!hours) return null;
-  if (!hours.days.length) return { openNow: false, closesAt: null, opensAt: null };
+  // No schedule, or no fixed hours (`{ days: [] }`, note only): nothing to say.
+  if (!hours || !hours.days.length) return null;
   const { day, minute } = localClock(now, timeZone);
   // Minutes since the start of the week (Sunday 00:00), local.
   const t = day * 1440 + minute;

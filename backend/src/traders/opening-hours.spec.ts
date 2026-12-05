@@ -38,6 +38,25 @@ describe('opening hours: normalize', () => {
     expect(code({ days: [{ day: 1, open: '09:00', close: '24:00' }] })).toBe('ok');
   });
 
+  it('rejects overlaps across midnight, including Saturday night into Sunday', () => {
+    const code = (v: unknown) => {
+      try {
+        normalizeOpeningHours(v);
+        return 'ok';
+      } catch (e) {
+        return (e as { code: string }).code;
+      }
+    };
+    // Monday 18:00–03:00 runs into Tuesday 02:00–…
+    expect(code({ days: [{ day: 1, open: '18:00', close: '03:00' }, { day: 2, open: '02:00', close: '06:00' }] })).toBe('OPENING_HOURS_OVERLAP');
+    // Saturday 20:00–04:00 runs into Sunday 01:00.
+    expect(code({ days: [{ day: 6, open: '20:00', close: '04:00' }, { day: 0, open: '01:00', close: '05:00' }] })).toBe('OPENING_HOURS_OVERLAP');
+    // Touching is fine: Monday 18:00–03:00, Tuesday from 03:00.
+    expect(code({ days: [{ day: 1, open: '18:00', close: '03:00' }, { day: 2, open: '03:00', close: '09:00' }] })).toBe('ok');
+    // Closing exactly at midnight never spills.
+    expect(code({ days: [{ day: 1, open: '18:00', close: '24:00' }, { day: 2, open: '00:00', close: '09:00' }] })).toBe('ok');
+  });
+
   it('readOpeningHours tolerates odd stored JSON', () => {
     expect(readOpeningHours(undefined)).toBeNull();
     expect(readOpeningHours({ days: 'x' })).toBeNull();
@@ -69,8 +88,8 @@ describe('opening hours: status in the trader time zone', () => {
     expect(openingStatus(late, CAIRO, cairo('2026-12-06T01:00:00Z'))).toEqual({ openNow: false, closesAt: null, opensAt: { day: 6, time: '18:00' } });
   });
 
-  it('no hours → null; empty schedule → closed with no next opening', () => {
+  it('no hours → null; empty schedule (note only) → null too', () => {
     expect(openingStatus(null, CAIRO, new Date())).toBeNull();
-    expect(openingStatus({ days: [] }, CAIRO, new Date())).toEqual({ openNow: false, closesAt: null, opensAt: null });
+    expect(openingStatus({ days: [] }, CAIRO, new Date())).toBeNull();
   });
 });

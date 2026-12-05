@@ -9,7 +9,8 @@ import {
 import { PrismaService } from "../prisma/prisma.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { OrderStatus, Prisma } from "@prisma/client";
-import { OpeningHoursError, normalizeOpeningHours } from "./opening-hours";
+import { OPENING_HOURS_MESSAGE_KEYS, OpeningHoursError, normalizeOpeningHours } from "./opening-hours";
+import { t } from "../i18n/i18n";
 import { GeoService } from "../geo/geo.service";
 import { UpdateTraderDto } from "./dto/update-trader.dto";
 import {
@@ -232,7 +233,9 @@ export class TradersService {
         updateData.openingHours = hours === null ? Prisma.DbNull : hours;
       } catch (err) {
         if (err instanceof OpeningHoursError) {
-          throw new BadRequestException({ statusCode: 400, code: err.code, message: "Invalid opening hours" });
+          const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { locale: true } });
+          const key = OPENING_HOURS_MESSAGE_KEYS[err.code as keyof typeof OPENING_HOURS_MESSAGE_KEYS] ?? OPENING_HOURS_MESSAGE_KEYS.OPENING_HOURS_BAD_SHAPE;
+          throw new BadRequestException({ statusCode: 400, code: err.code, message: t(user?.locale, key) });
         }
         throw err;
       }
