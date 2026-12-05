@@ -4,7 +4,9 @@
  * the rating) happens on open. Shows the floors (التواصل), the trader card (big
  * LTR number, address, opening status), three actions (اتصال · واتساب ·
  * الموقع), one reassurance line with the price and when «هل اشتريت؟» will be
- * asked (dealAskDelayMs), then the rating (when open) and «هل اشتريت؟» (T-Deal).
+ * asked (the request's dealAskAt once known, else dealAskDelayMs), then the rating (when open) and «هل اشتريت؟» (T-Deal).
+ * A 429 on the reveal waits out the server's `retryAfter` before «إعادة المحاولة» comes back;
+ * a retry reloads only what failed.
  * Params: `offerId`, `requestId`.
  */
 
@@ -56,6 +58,27 @@ export default function ContactScreen() {
   const reveal = useApi(() => marketApi.revealContact(String(offerId)), [offerId], { enabled: signedIn && !!offerId });
   const [dealOpen, setDealOpen] = useState(false);
   const refreshedAfterReveal = useRef(false);
+  const err = reveal.error ?? req.error;
+  const limited = isApiError(err) && err.status === 429;
+  // 429 from the throttle guard: `{ retryAfter: <seconds> }` (also the Retry-After header).
+  const [retryAt, setRetryAt] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!limited) {
+      setRetryAt(null);
+      return;
+    }
+    const body = isApiError(err) ? (err.body as { retryAfter?: unknown } | null) : null;
+    const seconds = Number(body && typeof body === 'object' ? body.retryAfter : NaN);
+    setRetryAt(Number.isFinite(seconds) && seconds > 0 ? Date.now() + Math.min(seconds, 3600) * 1000 : null);
+    setNow(Date.now());
+  }, [limited, err]);
+  const waitSeconds = retryAt ? Math.max(0, Math.ceil((retryAt - now) / 1000)) : 0;
+  useEffect(() => {
+    if (waitSeconds <= 0) return;
+    const timer = setTimeout(() => setNow(Date.now()), 1000);
+    return () => clearTimeout(timer);
+  }, [waitSeconds, now]);
 
   // The reveal changes the request (contacted, rateableAt, deal card): reload it once.
   useEffect(() => {
@@ -83,16 +106,25 @@ export default function ContactScreen() {
       </Screen>
     );
   }
-  const err = reveal.error ?? req.error;
   if (err || !req.data || !reveal.data) {
-    const limited = isApiError(err) && err.status === 429;
+    // Retry only what failed: a loaded request is not fetched again.
+    const retry = () => {
+      if (reveal.error || !reveal.data) void reveal.reload();
+      if (req.error || !req.data) void req.reload();
+    };
     return (
       <Screen padded={false}>
         {header}
         <ErrorState
           error={limited ? undefined : err}
-          message={limited ? t('journey.contact.rateLimited') : undefined}
-          onRetry={() => void Promise.all([req.reload(), reveal.reload()])}
+          message={
+            limited
+              ? waitSeconds > 0
+                ? `${t('journey.contact.rateLimited')} ${t('journey.contact.retryIn', { count: waitSeconds })}`
+                : t('journey.contact.rateLimited')
+              : undefined
+          }
+          onRetry={waitSeconds > 0 ? undefined : retry}
         />
       </Screen>
     );
@@ -113,8 +145,16 @@ export default function ContactScreen() {
   const price = formatMoney(offer.total ?? Number(offer.minPrice), offer.currency, request.country.currencyDecimals, locale);
   const message = t('market.contact.whatsappMessage', { title: request.title, ref: request.reference });
   const where = [contact.trader.address, openingLine(contact.trader.openingStatus, t)].filter(Boolean).join(' · ');
+  // The server's ask time once the reveal is recorded; before that, the configured delay.
+  const askAt = request.dealAskAt ? new Date(request.dealAskAt).getTime() : NaN;
   const delayMs = contact.dealAskDelayMs ?? request.dealAskDelayMs;
-  const askLine = delayMs ? t('journey.contact.askIn', { when: relativeTime(Date.now() + delayMs, t) }) : t('journey.contact.askLater');
+  const askLine = Number.isFinite(askAt)
+    ? askAt > Date.now()
+      ? t('journey.contact.askIn', { when: relativeTime(askAt, t) })
+      : t('journey.contact.askLater')
+    : delayMs
+      ? t('journey.contact.askIn', { when: relativeTime(Date.now() + delayMs, t) })
+      : t('journey.contact.askLater');
   const answered = !!request.deal && request.deal.outcome !== 'NOT_YET';
   const rateOpen = !offer.myReview && !!offer.rateableAt && new Date(offer.rateableAt).getTime() <= Date.now();
 

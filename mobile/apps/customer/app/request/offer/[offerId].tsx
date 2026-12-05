@@ -1,6 +1,7 @@
 /**
  * OWNER: agent "customer-market" — T-Offer: one offer in full. The price is the
- * hero on the one ink card (trader, rating, confirmed deals, «سعر PRO»), then
+ * hero on the one ink card (trader, rating, confirmed deals, verified as text; «سعر PRO» is its
+ * one distinction), then
  * the facts (condition, availability, warranty, validity), the trader's note
  * and file, the per-line prices / options, and «تواصل مع التاجر» → T-Contact.
  * Rating (after contact) and «إبلاغ» stay here.
@@ -9,9 +10,9 @@
  * like the web /market/rate page.
  */
 
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import {
   Avatar,
   Badge,
@@ -55,6 +56,18 @@ export default function RequestOfferOfferIdScreen() {
     enabled: signedIn && !!requestId,
   });
   const [ratedAlone, setRatedAlone] = useState<number | null>(null);
+
+  // Back from T-Contact / T-Deal: the reveal, rating window and deal changed the offer; refresh quietly.
+  const focusedOnce = useRef(false);
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
+  const canLoad = signedIn && !!requestId;
+  useFocusEffect(
+    useCallback(() => {
+      if (focusedOnce.current && canLoad) void refreshRef.current();
+      focusedOnce.current = true;
+    }, [canLoad]),
+  );
 
   const header = <Stack.Screen options={{ title: t('market.screens.offer') }} />;
   if (!signedIn) {
@@ -132,6 +145,8 @@ export default function RequestOfferOfferIdScreen() {
   const traderMeta = [
     trader.rating > 0 ? `${formatNumber(trader.rating, 1)}${trader.ratingCount ? ` (${t('journey.offer.ratings', { count: trader.ratingCount })})` : ''}` : t('market.offer.newTrader'),
     trader.confirmedDeals ? t('journey.offer.confirmedDeals', { count: trader.confirmedDeals }) : null,
+    // Verified reads as text: the hero keeps one distinction only (the «سعر PRO» badge).
+    trader.isVerified ? t('market.offer.verified') : null,
     trader.city,
   ].filter(Boolean) as string[];
 
@@ -181,11 +196,6 @@ export default function RequestOfferOfferIdScreen() {
                 <Text variant="bodyStrong" numberOfLines={1} style={[styles.shrink, { color: c.onInk, fontSize: 16 }]}>
                   {trader.companyName}
                 </Text>
-                {trader.isVerified ? (
-                  <View accessible accessibilityLabel={t('market.offer.verified')}>
-                    <Icon name="checkmark-circle" size={18} color={c.onInkMuted} />
-                  </View>
-                ) : null}
               </View>
               <View style={styles.nameRow}>
                 {trader.rating > 0 ? <Icon name="star" size={13} color={c.star} /> : null}

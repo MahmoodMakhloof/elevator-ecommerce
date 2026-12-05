@@ -61,6 +61,7 @@ export const journey = {
     askLater: 'Later we will ask: did you buy? Your answer helps other technicians.',
     didYouBuy: 'Did you buy?',
     rateLimited: 'You asked for many contacts in a short time. Try again in a little while.',
+    retryIn: { one: 'You can try again in 1 second.', other: 'You can try again in {count} seconds.' },
     openNow: 'Open now',
     openUntil: 'Open until {time}',
     opensAt: 'Opens {day} {time}',
