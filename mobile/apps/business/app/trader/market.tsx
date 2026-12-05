@@ -10,12 +10,13 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { Stack, router, useFocusEffect } from 'expo-router';
 import { Button, EmptyState, ErrorState, Icon, Loading, marketApi, Screen, SegmentedTabs, Stars, Text, type InboxItem, type InboxTab, type TraderMarketStats, useI18n, usePagedList, usePolling, useTheme } from '@montra/core';
 import { InboxRow } from '../../src/features/trader/market/InboxRow';
 import { DenseRowSkeleton } from '../../src/features/business/dense/DenseRow';
 import { Enter } from '../../src/features/business/dense/Enter';
+import { radii, shadow, space } from '../../src/features/business/dense/tokens';
 import { UsageMeter } from '../../src/features/trader/market/UsageMeter';
 import { useModeGuard } from '../../src/lib/mode';
 
@@ -130,15 +131,16 @@ function TraderMarketScreen() {
       {/* Profit switch (phase ≠ OPEN): «استخدمت ٧ من ٢٠ عرضًا هذا الشهر» → plan / subscription. */}
       <UsageMeter />
       {stats ? (
-        <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
+        // v2 stat tiles: card radius 16, shadow-1; three per row so every label fits at 360 px.
+        <View style={styles.tiles}>
           {[
             { label: t('trader.market.statsOffers'), value: String(stats.offersSent) },
             { label: t('trader.market.statsResponse'), value: stats.responseRate == null ? '—' : `${stats.responseRate}%` },
             { label: t('trader.market.statsContacted'), value: String(stats.contacted) },
             ...(stats.confirmedDeals ? [{ label: t('trader.market.statsDeals'), value: String(stats.confirmedDeals) }] : []),
           ].map((x) => (
-            <View key={x.label} style={{ flex: 1, padding: 8, borderRadius: 12, backgroundColor: theme.colors.card }}>
-              <Text variant="small" numberOfLines={1}>
+            <View key={x.label} style={[styles.tile, { backgroundColor: theme.colors.card }, shadow(1, theme.colors.ink)]}>
+              <Text variant="small" numberOfLines={2}>
                 {x.label}
               </Text>
               <Text variant="bodyStrong" tabular>
@@ -146,8 +148,8 @@ function TraderMarketScreen() {
               </Text>
             </View>
           ))}
-          <View style={{ flex: 1, padding: 8, borderRadius: 12, backgroundColor: theme.colors.card }}>
-            <Text variant="small" numberOfLines={1}>
+          <View style={[styles.tile, { backgroundColor: theme.colors.card }, shadow(1, theme.colors.ink)]}>
+            <Text variant="small" numberOfLines={2}>
               {t('trader.market.statsRating')}
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -231,3 +233,8 @@ function TraderMarketScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s8 },
+  tile: { flexGrow: 1, flexBasis: '30%', minWidth: 96, padding: space.s12, gap: space.s4, borderRadius: radii.card },
+});

@@ -49,6 +49,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { apiClient } from "@/lib/api/client";
+import { byDueDate } from "@/lib/due-date";
 import { getErrorMessage } from "@/lib/api/errors";
 import { interpolate, useI18n } from "@/lib/i18n";
 import { useAuthStore } from "@/lib/store/auth.store";
@@ -190,7 +191,7 @@ export default function BalancePage() {
               position.unpaidInvoices.length
                 ? () =>
                     setOpenInvoiceId(
-                      [...position.unpaidInvoices].sort((a, b) => Date.parse(a.dueDate ?? "") - Date.parse(b.dueDate ?? ""))[0].id,
+                      [...position.unpaidInvoices].sort(byDueDate)[0].id,
                     )
                 : undefined
             }

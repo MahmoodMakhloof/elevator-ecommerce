@@ -16,6 +16,21 @@ import { Surface } from '../business/dense/Surface';
 import { space } from '../business/dense/tokens';
 import { usePlatformMoney } from './money';
 
+/** Oldest due date first; invoices without a due date last (never NaN in the comparator). */
+export function byDueDate(a: { dueDate: string | null }, b: { dueDate: string | null }): number {
+  const ta = a.dueDate ? Date.parse(a.dueDate) : NaN;
+  const tb = b.dueDate ? Date.parse(b.dueDate) : NaN;
+  const fa = Number.isFinite(ta);
+  const fb = Number.isFinite(tb);
+  if (fa && fb) return ta - tb;
+  return fa ? -1 : fb ? 1 : 0;
+}
+
+/** The hero's direction and number (shared with the breakdown so it does not repeat it). */
+export function heroAmount(p: cabinApi.AccountPosition): number {
+  return p.netDirection === 'YOU_OWE_PLATFORM' ? p.youOwePlatform : p.netDirection === 'PLATFORM_OWES_YOU' ? p.platformOwesYou : 0;
+}
+
 export function isNettedOut(p: cabinApi.AccountPosition): boolean {
   return p.youOwePlatform === 0 && p.duesOutstanding > 0;
 }
@@ -28,7 +43,7 @@ export function PositionHero({ position, isFactory, canPay = true }: { position:
   const dir = position.netDirection;
 
   const label = dir === 'YOU_OWE_PLATFORM' ? t('shared.finance.statYouOwe') : dir === 'PLATFORM_OWES_YOU' ? t('shared.finance.statOwedToYou') : t('shared.finance.settled');
-  const amount = dir === 'YOU_OWE_PLATFORM' ? position.youOwePlatform : dir === 'PLATFORM_OWES_YOU' ? position.platformOwesYou : 0;
+  const amount = heroAmount(position);
 
   const hint =
     dir === 'YOU_OWE_PLATFORM'
@@ -42,7 +57,7 @@ export function PositionHero({ position, isFactory, canPay = true }: { position:
           : t('shared.finance.settledHint');
 
   // Oldest due first: that is the one blocking new work.
-  const firstUnpaid = [...position.unpaidInvoices].sort((a, b) => Date.parse(a.dueDate ?? '') - Date.parse(b.dueDate ?? ''))[0];
+  const firstUnpaid = [...position.unpaidInvoices].sort(byDueDate)[0];
 
   return (
     <Surface level={2} style={styles.wrap}>

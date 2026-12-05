@@ -20,7 +20,6 @@ import {
   Icon,
   ListItem,
   Price,
-  Rise,
   Screen,
   Text,
   cabinApi,
@@ -32,11 +31,12 @@ import {
   useTheme,
 } from '@montra/core';
 import { Surface } from '../business/dense/Surface';
+import { Enter } from '../business/dense/Enter';
 import { space } from '../business/dense/tokens';
 import { InvoiceRow } from './InvoiceRow';
 import { usePlatformMoney } from './money';
 import { PaymentDetailsCard } from './PaymentDetailsCard';
-import { isNettedOut, PositionHero } from './PositionHero';
+import { heroAmount, isNettedOut, PositionHero } from './PositionHero';
 import { StatementEntryRow } from './StatementEntryRow';
 
 const RECENT_LINES = 5;
@@ -62,7 +62,7 @@ export default function FinanceScreen() {
   const payableNow = position.unpaidInvoices.reduce((sum, inv) => sum + (Number(inv.amount) || 0), 0);
   const recent = position.recentEntries.slice(0, RECENT_LINES);
 
-  const breakdown: Array<{ key: string; label: string; hint?: string; amount: number | null; text?: string }> = [
+  const allRows: Array<{ key: string; label: string; hint?: string; amount: number | null; text?: string }> = [
     { key: 'payable', label: t('shared.finance.statPayableNow'), hint: t('shared.finance.statPayableNowHint'), amount: payableNow },
     { key: 'owed', label: t('shared.finance.statOwedToYou'), amount: position.platformOwesYou },
     {
@@ -81,14 +81,18 @@ export default function FinanceScreen() {
         }
       : { key: 'last', label: t('shared.finance.statLastPayment'), amount: null, text: t('shared.finance.statNoPayment') },
   ];
+  // The hero already says «عليك» / «لك» with its number: the breakdown does not open by repeating it.
+  const hero = heroAmount(position);
+  const heroKey = position.netDirection === 'YOU_OWE_PLATFORM' ? 'owe' : position.netDirection === 'PLATFORM_OWES_YOU' ? 'owed' : null;
+  const breakdown = allRows.filter((row) => row.key !== heroKey && !(row.key === 'payable' && heroKey === 'owe' && row.amount === hero));
 
   return (
     <Screen scroll refreshing={refreshing} onRefresh={refresh}>
-      <Rise index={0}>
+      <Enter index={0}>
         <PositionHero position={position} isFactory={isFactory} />
-      </Rise>
+      </Enter>
 
-      <Rise index={1}>
+      <Enter index={1}>
         <Surface padded={false}>
           {breakdown.map((row, i) => (
             <View key={row.key}>
@@ -113,9 +117,9 @@ export default function FinanceScreen() {
             </View>
           ))}
         </Surface>
-      </Rise>
+      </Enter>
 
-      <Rise index={2}>
+      <Enter index={2}>
         <Surface style={styles.section}>
           <Text variant="subheading" accessibilityRole="header" style={styles.sectionTitle}>
             {t('shared.finance.unpaidTitle')}
@@ -133,7 +137,7 @@ export default function FinanceScreen() {
             ))
           )}
         </Surface>
-      </Rise>
+      </Enter>
 
       {position.unpaidInvoices.length > 0 || position.youOwePlatform > 0 ? <PaymentDetailsCard /> : null}
 

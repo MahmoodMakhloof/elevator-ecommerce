@@ -112,6 +112,8 @@ export const ListingRow = memo(function ListingRow({ listing, expanded, onToggle
         expanded ? { borderWidth: 1.5, borderColor: c.action } : shadow(1, c.ink),
       ]}
     >
+      {/* Clip the pressed fill and the editor to the card's corners; the shadow stays on the outer view (iOS). */}
+      <View style={{ borderRadius: radii.card, overflow: 'hidden' }}>
       <Pressable
         onPress={() => onOpen(listing.id)}
         accessibilityRole="button"
@@ -197,6 +199,7 @@ export const ListingRow = memo(function ListingRow({ listing, expanded, onToggle
           <Button label={t('trader.products.save')} icon="checkmark" variant="electric" loading={saving} onPress={() => void save()} />
         </View>
       ) : null}
+      </View>
     </View>
   );
 });
