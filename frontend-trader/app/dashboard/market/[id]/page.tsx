@@ -99,7 +99,7 @@ function MarketRequestView() {
       setWarranty(o.warrantyMonths != null ? String(o.warrantyMonths) : "");
       setDelivery(o.deliveryDays != null ? String(o.deliveryDays) : "");
       setNote(o.note ?? "");
-      setPro(o.isPro === true);
+      setPro(o.proPrice === true);
     } else if (r.specs?.agentOnly) {
       setIsAgent("yes");
     }
@@ -159,7 +159,7 @@ function MarketRequestView() {
         deliveryDays: delivery !== "" ? Number(delivery) : undefined,
         note: note.trim() || undefined,
         validUntil: new Date(Date.now() + validHours * 3_600_000).toISOString(),
-        ...(req.proOfferEnabled ? { isPro: pro } : {}),
+        ...(req.proPriceAllowed ? { proPrice: pro } : {}),
       });
       toast.success(hasOffer ? m.updated : m.sent);
       router.push("/dashboard/market");
@@ -387,7 +387,7 @@ function MarketRequestView() {
               )}
             </div>
             <OfferFilePicker file={file} onChange={setFile} />
-            {req.proOfferEnabled ? (
+            {req.proPriceAllowed ? (
               <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
                 <input type="checkbox" className="size-5 accent-[hsl(var(--action))]" checked={pro} onChange={(e) => setPro(e.target.checked)} />
                 <span className="flex flex-col">

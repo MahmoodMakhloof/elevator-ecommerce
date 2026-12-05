@@ -481,7 +481,7 @@ export interface MyOffer {
   deal?: { status: 'CONFIRMED'; amount: number | null; currency: string | null } | { status: 'LOST' } | null;
   dealConfirmed?: boolean;
   /** v2 (optional until the backend ships it): this offer is a «سعر PRO» for a verified technician/company. */
-  isPro?: boolean | null;
+  proPrice?: boolean | null;
 }
 
 export interface InboxItem extends PlaceInfo {
@@ -526,7 +526,7 @@ export interface TraderMarketRequest extends PlaceInfo {
   requester: Requester;
   myOffer: MyOffer | null;
   /** v2 (optional): the backend accepts a per-offer PRO flag for this request (verified requester). */
-  proOfferEnabled?: boolean;
+  proPriceAllowed?: boolean;
 }
 
 export interface SubmitOfferInput {
@@ -548,8 +548,8 @@ export interface SubmitOfferInput {
   note?: string;
   /** Defaults to 24 hours server-side; at most 7 days. */
   validUntil?: IsoDate;
-  /** v2: mark the offer as a «سعر PRO»; send only when the request has `proOfferEnabled`. */
-  isPro?: boolean;
+  /** v2: mark the offer as a «سعر PRO»; send only when the request has `proPriceAllowed`. */
+  proPrice?: boolean;
 }
 
 export interface TraderCategory extends CategoryRef {

@@ -51,7 +51,7 @@ export interface OfferFormState {
   delivery: string;
   note: string;
   validHours: number;
-  /** «سعر PRO»: sent only when the request allows it (`proOfferEnabled`). */
+  /** «سعر PRO»: sent only when the request allows it (`proPriceAllowed`). */
   pro: boolean;
 }
 
@@ -123,7 +123,7 @@ export function initialState(request: TraderMarketRequest): OfferFormState {
       delivery: o.deliveryDays != null ? String(o.deliveryDays) : '',
       note: o.note ?? '',
       validHours: validityFrom(o),
-      pro: o.isPro === true,
+      pro: o.proPrice === true,
     };
   }
   return {
@@ -221,7 +221,7 @@ export function buildOffer(
       deliveryDays: delivery,
       note: state.note.trim() || undefined,
       validUntil: new Date(now + state.validHours * 3_600_000).toISOString(),
-      ...(opts.proAllowed ? { isPro: state.pro } : {}),
+      ...(opts.proAllowed ? { proPrice: state.pro } : {}),
     },
   };
 }

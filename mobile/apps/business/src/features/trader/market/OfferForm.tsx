@@ -52,7 +52,7 @@ export function OfferForm({ request, state, onChange, errors }: OfferFormProps) 
       <LinePricesForm request={request} state={state} onChange={onChange} errors={errors} />
 
       {/* «سعر PRO»: only when the backend accepts the per-offer flag for this request. */}
-      {request.proOfferEnabled ? (
+      {request.proPriceAllowed ? (
         <Pressable
           onPress={() => set({ pro: !state.pro })}
           accessibilityRole="checkbox"

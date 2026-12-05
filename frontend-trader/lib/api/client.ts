@@ -19,6 +19,7 @@ import type {
 import { LOGIN_PATH, shouldRedirectToLogin } from "../auth-redirect";
 import type { ReturnStatus, TraderReturn, TraderReturnAction } from "../types/returns";
 import type {
+  BusinessHome,
   BusinessInboxPage,
   BusinessMember,
   InboxBucket,
@@ -681,6 +682,12 @@ class ApiClient {
     return response.data;
   }
 
+  /** GET /business/home (docs/API_V2.md §5): chip counts + kind × status matrix, same numbers as the inbox. */
+  async getBusinessHome(): Promise<BusinessHome> {
+    const response = await this.client.get("/business/home");
+    return response.data;
+  }
+
   async getBusinessTeam(): Promise<BusinessMember[]> {
     const response = await this.client.get("/business/team");
     return Array.isArray(response.data) ? response.data : [];
@@ -952,8 +959,8 @@ class ApiClient {
       deliveryDays?: number;
       note?: string;
       validUntil?: string;
-      /** v2 «سعر PRO»: send only when the request has `proOfferEnabled`. */
-      isPro?: boolean;
+      /** v2 «سعر PRO»: send only when the request has `proPriceAllowed`. */
+      proPrice?: boolean;
     },
   ) {
     return (await this.client.put(`/trader/market/requests/${encodeURIComponent(id)}/offer`, data)).data;

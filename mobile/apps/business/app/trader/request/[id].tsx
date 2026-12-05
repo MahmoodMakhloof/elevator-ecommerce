@@ -63,7 +63,7 @@ export default function TraderRequestScreen() {
 
   const send = async () => {
     const built = buildOffer(form, request.country.currency, request.country.currencyDecimals, t, Date.now(), requestLinesOf(request), {
-      proAllowed: request.proOfferEnabled === true,
+      proAllowed: request.proPriceAllowed === true,
     });
     if (!built.ok) {
       setErrors(built.errors);

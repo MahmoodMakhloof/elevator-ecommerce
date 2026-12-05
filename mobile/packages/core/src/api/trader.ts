@@ -668,3 +668,29 @@ export function setMyCoverage(sectionIds: string[]): Promise<TraderCoverage[]> {
 export function toggleMyCoverage(sectionId: string): Promise<TraderCoverage> {
   return http.patch(`/traders/me/sections/${encodeURIComponent(sectionId)}/toggle`);
 }
+
+// --------------------------------------------------------------- opening hours (docs/API_V2.md §4)
+
+/** One open range; day 0 = Sunday … 6 = Saturday; `HH:MM` 24 h, `close` may be "24:00"; close ≤ open runs past midnight. */
+export interface OpeningRange {
+  day: number;
+  open: string;
+  close: string;
+}
+
+/** Up to 2 ranges per day; a day without a range is closed; `days: []` = no fixed hours (note only). */
+export interface OpeningHours {
+  days: OpeningRange[];
+  note?: string | null;
+}
+
+/** GET /traders/me → `openingHours` (null = never set). Only this field is typed here. */
+export async function getOpeningHours(signal?: AbortSignal): Promise<OpeningHours | null> {
+  const me = await http.get<{ openingHours?: OpeningHours | null }>('/traders/me', undefined, { signal });
+  return me?.openingHours ?? null;
+}
+
+/** PATCH /traders/me { openingHours } (null clears). 400 codes: OPENING_HOURS_* (see docs/API_V2.md §4). */
+export function setOpeningHours(openingHours: OpeningHours | null): Promise<unknown> {
+  return http.patch('/traders/me', { openingHours });
+}

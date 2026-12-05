@@ -39,6 +39,8 @@ import { apiClient } from "@/lib/api/client";
 import { getErrorMessage, getErrorStatus } from "@/lib/api/errors";
 import { interpolate, useI18n, type Messages } from "@/lib/i18n";
 import type { CabinDesignLine, CabinOrderDetail, CabinOrderStatus } from "@/lib/types";
+import { FloorIndicator } from "@/components/portal/floor-indicator";
+import { CABIN_FLOORS, cabinFloor } from "@/lib/cabin-floors";
 import { cn, formatCurrency, formatDate, formatNumber } from "@/lib/utils";
 import { isDoorFrameFinish } from "@/lib/cabin-finish";
 import { handrailOnGlass, mainWallFinish, optionName, wallSpecs } from "@/lib/cabin-build-spec";
@@ -873,8 +875,19 @@ function TimelineSection({ order }: { order: CabinOrderDetail }) {
         ]
       : steps;
 
+  const floor = cabinFloor(order);
+  const floorLabels = CABIN_FLOORS.map((k) => d.floors[k]);
+
   return (
     <Section title={d.timeline} icon={<ListChecks />}>
+      {floor !== null ? (
+        <FloorIndicator
+          steps={floorLabels}
+          current={floor}
+          label={interpolate(d.floorsA11y, { n: floor + 1, total: floorLabels.length, label: floorLabels[floor] })}
+          className="mb-6"
+        />
+      ) : null}
       <ol aria-label={d.progressLabel} className="flex flex-col">
         {visibleSteps.map((step, index) => {
           const last = index === visibleSteps.length - 1;

@@ -109,14 +109,16 @@ export default function InboxPage() {
   // Waiting count per type for the filter labels.
   useEffect(() => {
     let cancelled = false;
-    Promise.all(
+    // One call on servers with GET /business/home; older servers: one limit=1 page per type.
+    const viaHome = apiClient.getBusinessHome().then((home) => kinds.map((k) => [k, home.byKind[k]?.NEW ?? 0] as const));
+    viaHome.catch(() => null).then((fromHome) => fromHome ?? Promise.all(
       kinds.map((k) =>
         apiClient
           .getBusinessInbox({ page: 1, limit: 1, status: "NEW", kind: k })
           .then((r) => [k, r.total] as const)
           .catch(() => null),
       ),
-    ).then((rows) => {
+    )).then((rows) => {
       if (cancelled) return;
       const next: Partial<Record<InboxKind, number>> = {};
       for (const row of rows) if (row) next[row[0]] = row[1];

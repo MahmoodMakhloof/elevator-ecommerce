@@ -148,8 +148,12 @@ export default function InboxScreen() {
   const summary = useApi(
     async (signal) => {
       const perKind: Partial<Record<InboxKind, number>> = {};
+      // GET /business/home gives every type's NEW count in one call; older servers: one limit=1 page per type.
+      const home = work ? await businessApi.home(undefined, signal).catch(() => null) : null;
       const [serverCounts, needReply, position] = await Promise.all([
-        work
+        work && home
+          ? serverKinds.map((k) => [k, home.byKind[k]?.NEW ?? 0] as const)
+          : work
           ? Promise.all(
               serverKinds.map((k) =>
                 businessApi

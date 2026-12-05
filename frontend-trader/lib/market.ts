@@ -75,7 +75,7 @@ export interface MyOffer {
   deal?: { status: "CONFIRMED"; amount: number | null; currency: string | null } | { status: "LOST" } | null;
   dealConfirmed?: boolean;
   /** v2 (optional until the backend ships it): a «سعر PRO» offer for a verified technician/company. */
-  isPro?: boolean | null;
+  proPrice?: boolean | null;
 }
 
 export type InboxTab = "new" | "offered" | "closed" | "history";
@@ -172,7 +172,7 @@ export interface MarketRequest extends Place {
   requester: Requester;
   myOffer: MyOffer | null;
   /** v2 (optional): the backend accepts the per-offer PRO flag for this request. */
-  proOfferEnabled?: boolean;
+  proPriceAllowed?: boolean;
 }
 
 export function localName(row: { nameAr?: string | null; nameEn?: string | null; name?: string | null } | null | undefined, locale: string): string {

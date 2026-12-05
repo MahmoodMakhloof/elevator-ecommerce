@@ -115,6 +115,8 @@ export const cabin: typeof Ar = {
   },
 
   detail: {
+    floors: { design: "Design", deposit: "Deposit", build: "Build", shipping: "Shipping", install: "Installation" },
+    floorsA11y: "Stage {n} of {total}: {label}",
     backToList: "Back to offers & orders",
     loadError: "Couldn't load this order. Try again.",
     notFoundTitle: "This order isn't available",
