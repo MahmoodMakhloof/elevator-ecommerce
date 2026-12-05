@@ -16,57 +16,57 @@ a{color:#0A5FC2;text-decoration:none}
 </helmet>
 <div dir="rtl" style="width:390px;height:844px;box-sizing:border-box;background:#F3F4F7;font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;color:#0B1B3A;display:flex;flex-direction:column;overflow:hidden">
 
-<header style="background:#FFFFFF;border-bottom:1px solid #E1E4EB;padding:14px 16px;display:flex;flex-direction:column;gap:14px">
+<header style="background:#FFFFFF;border-bottom:1px solid #E1E4EB;padding:16px 16px;display:flex;flex-direction:column;gap:16px">
 <div style="display:flex;align-items:center;gap:12px">
-<span style="width:44px;height:44px;border-radius:10px;background:#0B1B3A;color:#FFFFFF;font:700 16px 'IBM Plex Sans Arabic';display:flex;align-items:center;justify-content:center">ر</span>
-<span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font:700 16px 'IBM Plex Sans Arabic'">الرواد للمصاعد</span><span style="font:400 12px 'IBM Plex Sans Arabic';color:#46546B">شركة تركيب وصيانة · ٤ أعضاء في الفريق</span></span>
-<span style="background:#E7F0FB;color:#0A5FC2;border-radius:8px;padding:4px 10px;font:600 12px 'IBM Plex Sans Arabic'">موثّقة</span>
+<span style="width:44px;height:44px;border-radius:12px;background:#0B1B3A;color:#FFFFFF;font:600 16px 'IBM Plex Sans Arabic';display:flex;align-items:center;justify-content:center">ر</span>
+<span style="flex:1;display:flex;flex-direction:column;gap:4px"><span style="font:600 16px 'IBM Plex Sans Arabic'">الرواد للمصاعد</span><span style="font:400 12px 'IBM Plex Sans Arabic';color:#46546B">شركة تركيب وصيانة · 4 أعضاء في الفريق</span></span>
+<span style="background:#E7F0FB;color:#0A5FC2;border-radius:8px;padding:4px 12px;font:600 12px 'IBM Plex Sans Arabic'">موثّقة</span>
 </div>
 <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
 <sc-for list="{{kpis}}" as="k" hint-placeholder-count="3">
-<div style="background:#F3F4F7;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:2px"><span style="font:700 20px 'IBM Plex Sans Arabic';color:{{k.color}}">{{k.n}}</span><span style="font:500 11px 'IBM Plex Sans Arabic';color:#46546B">{{k.t}}</span></div>
+<div style="background:#F3F4F7;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:4px"><span style="font:700 20px 'IBM Plex Sans Arabic';color:{{k.color}}">{{k.n}}</span><span style="font:500 11px 'IBM Plex Sans Arabic';color:#46546B">{{k.t}}</span></div>
 </sc-for>
 </div>
 </header>
 
 <main style="flex:1;overflow:hidden;padding:16px;display:flex;flex-direction:column;gap:16px">
 
-<section style="display:flex;flex-direction:column;gap:10px">
-<div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="margin:0;font:700 16px 'IBM Plex Sans Arabic'">طلبات المشروعات</h2><a href="#" style="font:600 13px 'IBM Plex Sans Arabic'">طلب جديد بعدة بنود</a></div>
-<div style="background:#FFFFFF;border-radius:12px;border:1px solid #E1E4EB;overflow:hidden">
+<section style="display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="margin:0;font:600 16px 'IBM Plex Sans Arabic'">طلبات المشروعات</h2><a href="#" style="font:600 13px 'IBM Plex Sans Arabic'">طلب جديد بعدة بنود</a></div>
+<div style="background:#FFFFFF;border-radius:16px;box-shadow:0 1px 2px rgba(11,27,58,.06),0 1px 1px rgba(11,27,58,.04);overflow:hidden">
 <sc-for list="{{reqs}}" as="r" hint-placeholder-count="3">
-<a href="Offers.dc.html" style="display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-bottom:{{r.line}};color:#0B1B3A">
-<span style="display:flex;justify-content:space-between;gap:8px"><span style="font:600 14px 'IBM Plex Sans Arabic'">{{r.t}}</span><span style="background:{{r.badgeBg}};color:{{r.badgeFg}};border-radius:8px;padding:2px 8px;font:700 11px 'IBM Plex Sans Arabic';white-space:nowrap">{{r.badge}}</span></span>
-<span style="display:flex;align-items:center;gap:10px;font:400 12px 'IBM Plex Sans Arabic';color:#46546B"><span style="flex:1;height:6px;border-radius:3px;background:#EEF0F4;overflow:hidden"><span style="display:block;height:100%;width:{{r.pct}};background:{{r.bar}}"></span></span>{{r.meta}}</span>
+<a href="Offers.dc.html" style="display:flex;flex-direction:column;gap:8px;padding:12px 16px;border-bottom:{{r.line}};color:#0B1B3A">
+<span style="display:flex;justify-content:space-between;gap:8px"><span style="font:600 14px 'IBM Plex Sans Arabic'">{{r.t}}</span><span style="background:{{r.badgeBg}};color:{{r.badgeFg}};border-radius:8px;padding:4px 8px;font:600 11px 'IBM Plex Sans Arabic';white-space:nowrap">{{r.badge}}</span></span>
+<span style="display:flex;align-items:center;gap:12px;font:400 12px 'IBM Plex Sans Arabic';color:#46546B"><span style="flex:1;height:6px;border-radius:3px;background:#EEF0F4;overflow:hidden"><span style="display:block;height:100%;width:{{r.pct}};background:{{r.bar}}"></span></span>{{r.meta}}</span>
 </a>
 </sc-for>
 </div>
 </section>
 
-<section style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
-<a href="#" style="background:#0B1B3A;color:#FFFFFF;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:6px">
+<section style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+<a href="#" style="background:#0B1B3A;color:#FFFFFF;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:8px">
 <span style="font:500 12px 'IBM Plex Sans Arabic';color:#AFC0D8">مناقصة مفتوحة</span>
-<span style="font:700 15px/1.4 'IBM Plex Sans Arabic'">تركيب ٣ مصاعد — مستشفى</span>
-<span style="font:500 12px 'IBM Plex Sans Arabic';color:#F5A524">تُغلق بعد يومين · قدّمت عرضك</span>
+<span style="font:600 15px/1.4 'IBM Plex Sans Arabic'">تركيب 3 مصاعد — مستشفى</span>
+<span style="font:500 12px 'IBM Plex Sans Arabic';color:#FFFFFF">تُغلق بعد يومين · قدّمت عرضك</span>
 </a>
-<a href="#" style="background:#FFFFFF;border:1px solid #E1E4EB;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:6px;color:#0B1B3A">
+<a href="#" style="background:#FFFFFF;box-shadow:0 1px 2px rgba(11,27,58,.06),0 1px 1px rgba(11,27,58,.04);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px;color:#0B1B3A">
 <span style="font:500 12px 'IBM Plex Sans Arabic';color:#46546B">عقود الصيانة</span>
-<span style="font:700 15px/1.4 'IBM Plex Sans Arabic'">٥ زيارات هذا الأسبوع</span>
+<span style="font:600 15px/1.4 'IBM Plex Sans Arabic'">5 زيارات هذا الأسبوع</span>
 <span style="font:500 12px 'IBM Plex Sans Arabic';color:#0A5FC2">جدول الفريق</span>
 </a>
 </section>
 
-<section style="background:#FFFFFF;border:1px solid #E1E4EB;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:10px">
-<h2 style="margin:0;font:700 14px 'IBM Plex Sans Arabic'">نشاط الفريق</h2>
+<section style="background:#FFFFFF;box-shadow:0 1px 2px rgba(11,27,58,.06),0 1px 1px rgba(11,27,58,.04);border-radius:16px;padding:12px 16px;display:flex;flex-direction:column;gap:12px">
+<h2 style="margin:0;font:600 14px 'IBM Plex Sans Arabic'">نشاط الفريق</h2>
 <sc-for list="{{team}}" as="m" hint-placeholder-count="2">
-<div style="display:flex;align-items:center;gap:10px;font:400 13px 'IBM Plex Sans Arabic'"><span style="width:28px;height:28px;border-radius:14px;background:#E7F0FB;color:#0A5FC2;font:700 12px 'IBM Plex Sans Arabic';display:flex;align-items:center;justify-content:center">{{m.i}}</span><span style="flex:1"><b style="font-weight:600">{{m.n}}</b> {{m.a}}</span><span style="font:400 11px 'IBM Plex Sans Arabic';color:#7A869A">{{m.when}}</span></div>
+<div style="display:flex;align-items:center;gap:12px;font:400 13px 'IBM Plex Sans Arabic'"><span style="width:28px;height:28px;border-radius:20px;background:#E7F0FB;color:#0A5FC2;font:600 12px 'IBM Plex Sans Arabic';display:flex;align-items:center;justify-content:center">{{m.i}}</span><span style="flex:1"><b style="font-weight:600">{{m.n}}</b> {{m.a}}</span><span style="font:400 11px 'IBM Plex Sans Arabic';color:#46546B">{{m.when}}</span></div>
 </sc-for>
 </section>
 </main>
 
 <nav aria-label="التنقل الرئيسي" style="height:68px;background:#FFFFFF;border-top:1px solid #E1E4EB;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center">
 <sc-for list="{{tabs}}" as="t" hint-placeholder-count="5">
-<a href="#" style="display:flex;flex-direction:column;align-items:center;gap:3px;font:{{t.weight}} 11px 'IBM Plex Sans Arabic';color:{{t.color}}"><span style="width:{{t.size}};height:{{t.size}};border-radius:{{t.radius}};background:{{t.bg}};margin-top:{{t.lift}};box-shadow:{{t.ring}};display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{t.stroke}}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.icon}}"/></svg></span>{{t.label}}</a>
+<a href="#" style="display:flex;flex-direction:column;align-items:center;gap:4px;font:{{t.weight}} 11px 'IBM Plex Sans Arabic';color:{{t.color}}"><span style="width:{{t.size}};height:{{t.size}};border-radius:{{t.radius}};background:{{t.bg}};margin-top:{{t.lift}};box-shadow:{{t.ring}};display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{t.stroke}}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.icon}}"/></svg></span>{{t.label}}</a>
 </sc-for>
 </nav>
 </div>
@@ -76,15 +76,15 @@ class Component extends DCLogic {
   renderVals() {
     const tab = (label, icon, mode) => ({ label, icon, color: mode === 'on' ? '#0A5FC2' : '#5D6A80', weight: mode === 'on' ? 600 : 500, stroke: mode === 'call' ? '#FFFFFF' : mode === 'on' ? '#0A5FC2' : '#5D6A80', bg: mode === 'call' ? '#0A6FD8' : 'transparent', size: mode === 'call' ? '50px' : '28px', radius: mode === 'call' ? '25px' : '0', lift: mode === 'call' ? '-24px' : '0', ring: mode === 'call' ? '0 0 0 4px #FFFFFF,0 4px 14px rgba(10,111,216,.35)' : 'none' });
     const reqs = [
-      { t: 'برج النخيل — ١٢ بندًا', badge: '٥ عروض', badgeBg: '#F5A524', badgeFg: '#0B1B3A', pct: '60%', bar: '#0A6FD8', meta: 'العروض' },
-      { t: 'عمارة الزهراء — ٤ بنود', badge: 'تواصلت', badgeBg: '#E7F0FB', badgeFg: '#0A5FC2', pct: '80%', bar: '#0A6FD8', meta: 'الصفقة' },
+      { t: 'برج النخيل — 12 بندًا', badge: '5 عروض', badgeBg: '#F5A524', badgeFg: '#0B1B3A', pct: '60%', bar: '#0A6FD8', meta: 'العروض' },
+      { t: 'عمارة الزهراء — 4 بنود', badge: 'تواصلت', badgeBg: '#E7F0FB', badgeFg: '#0A5FC2', pct: '80%', bar: '#0A6FD8', meta: 'الصفقة' },
       { t: 'فيلا التجمع — كابينة', badge: 'في المصنع', badgeBg: '#E6F4EA', badgeFg: '#14652F', pct: '40%', bar: '#14652F', meta: 'التصنيع' }
     ];
     return {
-      kpis: [{ n: '٣', t: 'طلبات مفتوحة', color: '#0B1B3A' }, { n: '٧', t: 'عروض جديدة', color: '#B26B00' }, { n: '١', t: 'مناقصة', color: '#0B1B3A' }],
+      kpis: [{ n: '3', t: 'طلبات مفتوحة', color: '#0B1B3A' }, { n: '7', t: 'عروض جديدة', color: '#0B1B3A' }, { n: '1', t: 'مناقصة', color: '#0B1B3A' }],
       reqs: reqs.map((r, i) => ({ ...r, line: i < reqs.length - 1 ? '1px solid #EEF0F4' : '0' })),
-      team: [{ i: 'م', n: 'محمد', a: 'قبل عرض «الشرق لقطع الغيار»', when: '١٠ د' }, { i: 'س', n: 'سارة', a: 'أضافت بندين لبرج النخيل', when: '١ س' }],
-      tabs: [tab('الرئيسية', 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', 'on'), tab('طلباتي', 'M7 4h10v17H7zM10 8h4M10 12h4M10 16h2', 'off'), tab('اطلب', 'M12 5v14M5 12h14', 'call'), tab('الرسائل', 'M4 5h16v12H9l-5 4z', 'off'), tab('حسابي', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1.5-4 4.5-6 8-6s6.5 2 8 6', 'off')]
+      team: [{ i: 'م', n: 'محمد', a: 'قبل عرض «الشرق لقطع الغيار»', when: '10 د' }, { i: 'س', n: 'سارة', a: 'أضافت بندين لبرج النخيل', when: '1 س' }],
+      tabs: [tab('الرئيسية', 'm3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 22 L9 12 L15 12 L15 22', 'on'), tab('طلباتي', 'M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1zM16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M12 11h4M12 16h4M8 11h.01M8 16h.01', 'off'), tab('اطلب', 'M5 12h14M12 5v14', 'call'), tab('الرسائل', 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z', 'off'), tab('حسابي', 'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M8 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0', 'off')]
     };
   }
 }

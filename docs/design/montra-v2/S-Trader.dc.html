@@ -16,24 +16,24 @@ a{color:#0A5FC2;text-decoration:none}
 </helmet>
 <div dir="rtl" style="width:390px;height:844px;box-sizing:border-box;background:#F3F4F7;font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;color:#0B1B3A;display:flex;flex-direction:column;overflow:hidden">
 
-<header style="background:#0B1B3A;color:#FFFFFF;padding:14px 16px 12px;display:flex;flex-direction:column;gap:12px">
+<header style="background:#0B1B3A;color:#FFFFFF;padding:16px 16px 12px;display:flex;flex-direction:column;gap:12px">
 <div style="display:flex;align-items:center;justify-content:space-between">
-<span style="display:flex;flex-direction:column;gap:2px"><span style="font:700 17px 'IBM Plex Sans Arabic'">الصندوق</span><span style="font:400 12px 'IBM Plex Sans Arabic';color:#AFC0D8">مؤسسة النور للمصاعد · تاجر قطع</span></span>
-<span style="display:flex;align-items:center;gap:6px;background:#17305A;border-radius:10px;padding:6px 10px;font:600 12px 'IBM Plex Sans Arabic'"><span style="width:8px;height:8px;border-radius:4px;background:#3DD68C"></span>متاح لاستقبال الطلبات</span>
+<span style="display:flex;flex-direction:column;gap:4px"><span style="font:700 17px 'IBM Plex Sans Arabic'">الصندوق</span><span style="font:400 12px 'IBM Plex Sans Arabic';color:#AFC0D8">مؤسسة النور للمصاعد · تاجر قطع</span></span>
+<span style="display:flex;align-items:center;gap:8px;background:#17305A;border-radius:12px;padding:8px 12px;font:600 12px 'IBM Plex Sans Arabic'"><span style="width:8px;height:8px;border-radius:4px;background:#3DD68C"></span>متاح لاستقبال الطلبات</span>
 </div>
-<div style="display:flex;gap:6px;overflow:hidden">
-<sc-for list="{{filters}}" as="f" hint-placeholder-count="4"><button style="height:34px;padding:0 12px;border-radius:8px;border:0;background:{{f.bg}};color:{{f.fg}};font:600 12px 'IBM Plex Sans Arabic';white-space:nowrap">{{f.t}}</button></sc-for>
+<div style="display:flex;gap:8px;overflow:hidden">
+<sc-for list="{{filters}}" as="f" hint-placeholder-count="4"><button style="height:40px;padding:0 12px;border-radius:8px;border:0;background:{{f.bg}};color:{{f.fg}};font:600 12px 'IBM Plex Sans Arabic';white-space:nowrap">{{f.t}}</button></sc-for>
 </div>
 </header>
 
 <main style="flex:1;overflow:hidden;display:flex;flex-direction:column">
 <sc-for list="{{items}}" as="r" hint-placeholder-count="6">
 <a href="#" style="background:#FFFFFF;border-bottom:1px solid #EEF0F4;padding:12px 16px;display:flex;gap:12px;align-items:flex-start;color:#0B1B3A;border-right:3px solid {{r.edge}}">
-<span style="width:52px;height:52px;border-radius:8px;background:#E9ECF1;display:flex;align-items:center;justify-content:center;font:400 9px 'IBM Plex Sans Arabic';color:#7A869A;flex-shrink:0">[صورة]</span>
-<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
-<span style="display:flex;justify-content:space-between;gap:8px"><span style="font:600 14px 'IBM Plex Sans Arabic'">{{r.t}}</span><span style="font:500 11px 'IBM Plex Sans Arabic';color:#7A869A;white-space:nowrap">{{r.when}}</span></span>
+<span style="width:52px;height:52px;border-radius:8px;background:#EEF0F4;display:flex;align-items:center;justify-content:center;font:400 9px 'IBM Plex Sans Arabic';color:#46546B;flex-shrink:0"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#46546B" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 9.4 7.55 4.24M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.29 7 L12 12 L20.71 7M12 22L12 12"/></svg></span>
+<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px">
+<span style="display:flex;justify-content:space-between;gap:8px"><span style="font:600 14px 'IBM Plex Sans Arabic'">{{r.t}}</span><span style="font:500 11px 'IBM Plex Sans Arabic';color:#46546B;white-space:nowrap">{{r.when}}</span></span>
 <span style="font:400 12px 'IBM Plex Sans Arabic';color:#46546B">{{r.meta}}</span>
-<span style="display:flex;gap:6px;margin-top:2px"><span style="background:{{r.tagBg}};color:{{r.tagFg}};border-radius:6px;padding:1px 8px;font:600 11px 'IBM Plex Sans Arabic'">{{r.tag}}</span><span style="background:#EEF0F4;color:#46546B;border-radius:6px;padding:1px 8px;font:500 11px 'IBM Plex Sans Arabic'">{{r.who}}</span></span>
+<span style="display:flex;gap:8px;margin-top:4px"><span style="background:{{r.tagBg}};color:{{r.tagFg}};border-radius:6px;padding:1px 8px;font:600 11px 'IBM Plex Sans Arabic'">{{r.tag}}</span><span style="background:#EEF0F4;color:#46546B;border-radius:6px;padding:1px 8px;font:500 11px 'IBM Plex Sans Arabic'">{{r.who}}</span></span>
 </span>
 </a>
 </sc-for>
@@ -41,7 +41,7 @@ a{color:#0A5FC2;text-decoration:none}
 
 <nav aria-label="التنقل الرئيسي" style="height:64px;background:#FFFFFF;border-top:1px solid #E1E4EB;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center">
 <sc-for list="{{tabs}}" as="t" hint-placeholder-count="5">
-<a href="#" style="display:flex;flex-direction:column;align-items:center;gap:3px;font:{{t.weight}} 11px 'IBM Plex Sans Arabic';color:{{t.color}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{t.color}}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.icon}}"/></svg>{{t.label}}</a>
+<a href="#" style="display:flex;flex-direction:column;align-items:center;gap:4px;font:{{t.weight}} 11px 'IBM Plex Sans Arabic';color:{{t.color}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{t.color}}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.icon}}"/></svg>{{t.label}}</a>
 </sc-for>
 </nav>
 </div>
@@ -52,18 +52,18 @@ class Component extends DCLogic {
     const tab = (label, icon, on) => ({ label, icon, color: on ? '#0A5FC2' : '#5D6A80', weight: on ? 600 : 500 });
     const filt = (t, on) => ({ t, bg: on ? '#FFFFFF' : '#17305A', fg: on ? '#0B1B3A' : '#FFFFFF' });
     const r = (t, meta, when, tag, kind, who) => ({ t, meta, when, tag, who,
-      tagBg: kind === 'new' ? '#F5A524' : kind === 'order' ? '#E7F0FB' : '#E6F4EA', tagFg: kind === 'new' ? '#0B1B3A' : kind === 'order' ? '#0A5FC2' : '#14652F', edge: kind === 'new' ? '#F5A524' : 'transparent' });
+      tagBg: kind === 'new' ? '#0B1B3A' : kind === 'order' ? '#E7F0FB' : '#E6F4EA', tagFg: kind === 'new' ? '#FFFFFF' : kind === 'order' ? '#0A5FC2' : '#14652F', edge: kind === 'new' ? '#F5A524' : 'transparent' });
     return {
-      filters: [filt('الكل · ١٢', true), filt('ينتظر سعرك · ٥', false), filt('طلبات المتجر · ٤', false), filt('مناقصات · ١', false)],
+      filters: [filt('الكل · 12', true), filt('ينتظر سعرك · 5', false), filt('طلبات المتجر · 4', false), filt('مناقصات · 1', false)],
       items: [
-        r('كارت كنترول ٨ وقفات', 'القاهرة · ١ قطعة · جديد', 'منذ ٤ د', 'سعّر الآن', 'new', 'فني PRO'),
-        r('موتور جرّ ٨ كيلو وات', 'الجيزة · ١ قطعة · أي حالة', 'منذ ١٥ د', 'سعّر الآن', 'new', 'شركة'),
-        r('برج النخيل — ١٢ بندًا', 'القاهرة · قائمة مرفقة', 'منذ ساعة', 'سعّر الآن', 'new', 'شركة'),
-        r('طلب متجر #4821', 'زر طلب مضيء × ٦ · مدفوع', 'منذ ساعتين', 'جهّز للشحن', 'order', 'عميل'),
-        r('طلب متجر #4817', 'حبل جرّ ١٠ مم × ٢', 'أمس', 'تم التسليم', 'done', 'فني'),
-        r('مناقصة: توريد ٣ مصاعد', 'مستشفى · تُغلق بعد يومين', 'أمس', 'قدّم عرضًا', 'order', 'مشروع')
+        r('كارت كنترول 8 وقفات', 'القاهرة · 1 قطعة · جديد', 'منذ 4 د', 'سعّر الآن', 'new', 'فني PRO'),
+        r('موتور جرّ 8 كيلو وات', 'الجيزة · 1 قطعة · أي حالة', 'منذ 15 د', 'سعّر الآن', 'new', 'شركة'),
+        r('برج النخيل — 12 بندًا', 'القاهرة · قائمة مرفقة', 'منذ ساعة', 'سعّر الآن', 'new', 'شركة'),
+        r('طلب متجر #4821', 'زر طلب مضيء × 6 · مدفوع', 'منذ ساعتين', 'جهّز للشحن', 'order', 'عميل'),
+        r('طلب متجر #4817', 'حبل جرّ 10 مم × 2', 'أمس', 'تم التسليم', 'done', 'فني'),
+        r('مناقصة: توريد 3 مصاعد', 'مستشفى · تُغلق بعد يومين', 'أمس', 'قدّم عرضًا', 'order', 'مشروع')
       ],
-      tabs: [tab('الصندوق', 'M4 13h4l2 3h4l2-3h4M4 13l2-8h12l2 8v6H4z', true), tab('منتجاتي وأسعاري', 'M4 9l1.5-5h13L20 9M4 9h16v11H4zM9 13h6', false), tab('الفلوس', 'M4 7h16v10H4zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z', false), tab('الفريق', 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c1-3 3-5 6-5s5 2 6 5M17 11a2.5 2.5 0 1 0 0-5M21 20c-.6-2.2-1.9-3.8-3.7-4.5', false), tab('حسابي', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1.5-4 4.5-6 8-6s6.5 2 8 6', false)]
+      tabs: [tab('الصندوق', 'M22 12 L16 12 L14 15 L10 15 L8 12 L2 12M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z', true), tab('منتجاتي وأسعاري', 'M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4ZM3 6h18M16 10a4 4 0 0 1-8 0', false), tab('الفلوس', 'M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2zM10 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M6 12h.01M18 12h.01', false), tab('الفريق', 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75', false), tab('حسابي', 'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M8 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0', false)]
     };
   }
 }
