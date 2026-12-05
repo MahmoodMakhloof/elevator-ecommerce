@@ -16,7 +16,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import {
   Button,
   Chip,
@@ -53,6 +53,7 @@ import { SpecsFields } from '../../src/features/market/RequestFields';
 import { setLastCountry } from '../../src/features/market/storage';
 import { effectiveTitle, submitRequest, VoiceUploadError } from '../../src/features/market/submitRequest';
 import { usePhotoUploads } from '../../src/features/market/usePhotoUploads';
+import { useScreenFocused } from '../../src/features/market/useScreenFocused';
 import { VoiceNoteField } from '../../src/features/market/VoiceNoteField';
 import { LinesEditor } from '../../src/features/market/LinesEditor';
 import { AttachFiles } from '../../src/features/market/AttachFiles';
@@ -81,13 +82,7 @@ export default function RequestNewScreen() {
   // The sign-in modal stacks over this screen and stays up through A-Profile/A-Verify after
   // the session flips to signedIn; sending (router.replace) then would swap the modal away.
   // So the pending send only runs while this screen is focused, i.e. after the modal closed.
-  const [focused, setFocused] = useState(true);
-  useFocusEffect(
-    useCallback(() => {
-      setFocused(true);
-      return () => setFocused(false);
-    }, []),
-  );
+  const focused = useScreenFocused();
   const [moreOpen, setMoreOpen] = useState(false);
   const [qtyOpen, setQtyOpen] = useState(false);
   const user = useSession((s) => s.user);

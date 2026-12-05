@@ -12,19 +12,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router, Tabs, useFocusEffect, type Href } from 'expo-router';
-import { setStatusBarStyle } from 'expo-status-bar';
-import { useSession, useTheme } from '@montra/core';
+import { useSession } from '@montra/core';
 import { hasContent, loadDraft } from '../../src/features/market/draft';
 import { CompanyHome } from '../../src/features/home/CompanyHome';
 import { CustomerHome } from '../../src/features/home/CustomerHome';
 import { TechHome } from '../../src/features/home/TechHome';
 import { useRoleHome } from '../../src/features/home/useRoleHome';
+import { FocusedStatusBar } from '../../src/features/market/useScreenFocused';
 import { useAppRole } from '../../src/features/onboarding/role';
+import { launchedFromLink } from '../../src/features/onboarding/coldStart';
 import { cartCount, useCart } from '../../src/features/store/cart/cartStore';
 import { AssistantFab } from '../../src/components/AssistantFab';
 
 export default function HomeScreen() {
-  const theme = useTheme();
   const home = useRoleHome();
   const status = useSession((s) => s.status);
   const roleHydrated = useAppRole((s) => s.hydrated);
@@ -42,11 +42,18 @@ export default function HomeScreen() {
   }, []);
 
   // First launch as a guest: ask «من أنت؟» once (A-Welcome); «لاحقًا» keeps browsing.
+  // A cold start from a link or a push goes where it was sent: no welcome this launch (asked next time).
   useEffect(() => {
-    if (status === 'signedOut' && roleHydrated && !welcomeSeen) {
+    if (status !== 'signedOut' || !roleHydrated || welcomeSeen) return;
+    let live = true;
+    void launchedFromLink().then((fromLink) => {
+      if (!live || fromLink || useAppRole.getState().welcomeSeen) return;
       useAppRole.getState().markWelcomeSeen();
       router.push('/(auth)/welcome' as Href);
-    }
+    });
+    return () => {
+      live = false;
+    };
   }, [status, roleHydrated, welcomeSeen]);
 
   // Coming back: refresh the requests and the draft hint; the ink header wants light status-bar icons.
@@ -57,16 +64,13 @@ export default function HomeScreen() {
         .catch(() => undefined);
       if (focusedOnce.current && homeRef.current.signedIn) void homeRef.current.refresh();
       focusedOnce.current = true;
-      if (inkHeader) setStatusBarStyle('light');
-      return () => {
-        if (inkHeader) setStatusBarStyle(theme.dark ? 'light' : 'dark');
-      };
-    }, [inkHeader, theme.dark]),
+    }, []),
   );
 
   return (
     <View style={styles.flex}>
       <Tabs.Screen options={{ headerShown: false }} />
+      {inkHeader ? <FocusedStatusBar style="light" /> : null}
       {home.role === 'TECHNICIAN' ? (
         <TechHome home={home} hasDraft={hasDraft} />
       ) : home.role === 'COMPANY' ? (

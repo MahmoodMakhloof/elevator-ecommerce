@@ -12,7 +12,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { setStatusBarStyle } from 'expo-status-bar';
 import {
   Badge,
   Button,
@@ -51,6 +50,7 @@ import { useContactFlow } from '../../src/features/market/useContactFlow';
 import { ShareRequestButton } from '../../src/features/growth/ShareRequestButton';
 import { looksLikeContact } from '../../src/features/market/contactHint';
 import { Alternatives } from '../../src/features/market/Alternatives';
+import { FocusedStatusBar } from '../../src/features/market/useScreenFocused';
 
 /** Offers arrive within minutes; 30 s is live enough without draining data on 3G. */
 const POLL_MS = 30_000;
@@ -86,13 +86,6 @@ export default function RequestIdScreen() {
   const [dealOpen, setDealOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
 
-  // The navy header wants light status-bar icons while this screen is shown.
-  useFocusEffect(
-    useCallback(() => {
-      setStatusBarStyle('light');
-      return () => setStatusBarStyle(theme.dark ? 'light' : 'dark');
-    }, [theme.dark]),
-  );
 
   usePolling(refresh, POLL_MS, data?.status === 'OPEN');
 
@@ -192,9 +185,12 @@ export default function RequestIdScreen() {
     }
   };
 
-  // Same navy header in every state (the status bar is light while this screen is focused).
+  // Same navy header in every state; light status-bar icons while this screen is focused.
   const title = (
-    <Stack.Screen options={{ title: t('market.screens.request'), headerStyle: { backgroundColor: theme.colors.ink }, headerTintColor: theme.colors.onInk, headerShadowVisible: false }} />
+    <>
+      <FocusedStatusBar style="light" />
+      <Stack.Screen options={{ title: t('market.screens.request'), headerStyle: { backgroundColor: theme.colors.ink }, headerTintColor: theme.colors.onInk, headerShadowVisible: false }} />
+    </>
   );
   if (!signedIn) {
     return (
@@ -224,7 +220,10 @@ export default function RequestIdScreen() {
   const sheetOffer = flow.sheet ? data.offers.find((o) => o.id === flow.sheet!.offerId) ?? null : null;
 
   const c = theme.colors;
-  const prices = offers.filter((o) => o.status === 'ACTIVE').map((o) => Number(o.total ?? o.minPrice));
+  const prices = offers
+    .filter((o) => o.status === 'ACTIVE')
+    .map((o) => Number(o.total ?? o.minPrice))
+    .filter((n) => Number.isFinite(n));
   const spread = prices.length > 1 ? Math.max(...prices) - Math.min(...prices) : 0;
   const dealAnswered = !!data.deal && data.deal.outcome !== 'NOT_YET';
   const showDealRow = !!data.dealCard || !!data.deal;
@@ -232,6 +231,7 @@ export default function RequestIdScreen() {
 
   return (
     <Screen scroll refreshing={refreshing} onRefresh={() => void refresh()} padded={false}>
+      <FocusedStatusBar style="light" />
       <Stack.Screen
         options={{
           title: data.title,
@@ -309,6 +309,7 @@ export default function RequestIdScreen() {
           <Pressable
             onPress={() => setDealOpen(true)}
             accessibilityRole="button"
+            accessibilityLabel={dealAnswered ? t('journey.deal.answeredTitle') : t('market.deal.title')}
             style={({ pressed }) => [styles.dealRow, { backgroundColor: pressed ? c.background : c.card, borderRadius: theme.radius.lg }, elevation(1)]}
           >
             <Icon name={dealAnswered ? 'checkmark-done-outline' : 'bag-check-outline'} size={22} color={dealAnswered ? c.success : c.actionText} />
