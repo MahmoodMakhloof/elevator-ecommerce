@@ -4,7 +4,6 @@ export const business = {
     title: 'الصندوق',
     roleTrader: 'تاجر قطع',
     roleFactory: 'مصنع كبائن',
-    available: 'متاح لاستقبال الطلبات',
     filterLabel: 'نوع الطلب',
     freshA11y: 'جديد، لم تفتحه بعد',
     historyTitle: 'السجل الكامل',
@@ -13,7 +12,7 @@ export const business = {
     returnTitle: 'مرتجع على الطلب {number}',
     respondBy: 'رد قبل {date}',
     closesOn: 'تُغلق في {date}',
-    pieces: { zero: 'لا قطع', one: '1 قطعة', two: '2 قطعة', few: '{count} قطع', many: '{count} قطعة', other: '{count} قطعة' },
+    pieces: { zero: 'لا قطع', one: 'قطعة واحدة', two: 'قطعتان', few: '{count} قطع', many: '{count} قطعة', other: '{count} قطعة' },
     lines: { zero: 'لا بنود', one: 'بند واحد', two: 'بندان', few: '{count} بنود', many: '{count} بندًا', other: '{count} بند' },
     who: { technician: 'فني PRO', company: 'شركة', customer: 'عميل' },
     filters: {

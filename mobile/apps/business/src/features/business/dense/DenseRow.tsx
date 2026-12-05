@@ -2,7 +2,7 @@ import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Icon, SkeletonBox, Text, assetUrl, useTheme, type IconName } from '@montra/core';
-import { radii, space } from './tokens';
+import { radii, space, strongTag } from './tokens';
 
 /** What the row's tag says: NEW = ink (act now), ACTIVE = action-soft, DONE = success-soft, CLOSED = grey. */
 export type RowTone = 'new' | 'active' | 'done' | 'closed';
@@ -41,7 +41,7 @@ export const DenseRow = memo(function DenseRow(p: DenseRowProps) {
   const c = theme.colors;
   const tagColors =
     p.tone === 'new'
-      ? { bg: c.ink, fg: c.onInk }
+      ? strongTag(theme.dark)
       : p.tone === 'active'
         ? { bg: c.actionSoft, fg: c.actionText }
         : p.tone === 'done'

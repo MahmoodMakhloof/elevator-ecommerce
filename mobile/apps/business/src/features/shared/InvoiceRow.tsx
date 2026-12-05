@@ -56,7 +56,7 @@ export function InvoiceRow({ id, number, amount, status, dueDate }: InvoiceRowPr
         <Price amount={amount} currency={cabinApi.PLATFORM_CURRENCY} variant="bodyStrong" style={{ fontWeight: '700' }} currencyStyle={{ fontSize: 12 }} />
         <Badge label={statusLabel} tone={INVOICE_TONES[status] ?? 'neutral'} />
       </View>
-      <Icon name="chevron-forward" size={20} color={colors.iconFaint} flipRTL />
+      <Icon name="chevron-forward" size={18} color={colors.textMuted} flipRTL />
     </Pressable>
   );
 }

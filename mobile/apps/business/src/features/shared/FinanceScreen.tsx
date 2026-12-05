@@ -152,7 +152,7 @@ export default function FinanceScreen() {
             <Text variant="label" tone="link">
               {t('shared.finance.seeStatement')}
             </Text>
-            <Icon name="chevron-back" size={20} color={theme.colors.actionText} flipRTL />
+            <Icon name="chevron-forward" size={20} color={theme.colors.actionText} flipRTL />
           </Pressable>
         </View>
         {recent.length === 0 ? (

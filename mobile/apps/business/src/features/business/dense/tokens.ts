@@ -16,8 +16,19 @@ export const radii = { badge: 6, thumb: 8, control: 12, card: 16, hero: 20, shee
 /** Press 120 ms · state change 200 ms · screen/sheet 300 ms (rule 11). */
 export const durations = { press: 120, state: 200, enter: 300, stagger: 40, staggerMax: 6 } as const;
 
-/** Live dot on the navy header («متاح لاستقبال الطلبات»), as in S-Trader. */
-export const onInkLive = '#3DD68C';
+/**
+ * Fixed pair for the selected filter pill on the navy header: white pill, navy
+ * text, in both schemes (theme `card`/`ink` collapse to navy-on-navy in dark).
+ */
+export const onInkSelected = { bg: '#FFFFFF', fg: '#0B1B3A' } as const;
+
+/**
+ * The «act now» tag (tone 'new'): navy with white text on a white row; in dark the
+ * row itself is navy, so the tag inverts to light with navy text (≥ 4.5:1 both).
+ */
+export function strongTag(dark: boolean): { bg: string; fg: string } {
+  return dark ? { bg: '#E6ECF5', fg: '#0B1B3A' } : { bg: '#0B1B3A', fg: '#FFFFFF' };
+}
 
 const SHADOWS: Record<1 | 2 | 3, { opacity: number; radius: number; y: number; elevation: number }> = {
   1: { opacity: 0.06, radius: 8, y: 2, elevation: 1 },

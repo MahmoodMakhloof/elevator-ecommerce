@@ -4,7 +4,6 @@ export const business = {
     title: 'Inbox',
     roleTrader: 'Parts trader',
     roleFactory: 'Cabin manufacturer',
-    available: 'Receiving requests',
     filterLabel: 'Request type',
     freshA11y: 'New, not opened yet',
     historyTitle: 'Full history',

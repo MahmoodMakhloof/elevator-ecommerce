@@ -20,6 +20,7 @@ import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Tabs, router, useFocusEffect } from 'expo-router';
 import {
+  Button,
   EmptyState,
   ErrorState,
   Icon,
@@ -28,7 +29,9 @@ import {
   Text,
   businessApi,
   cabinApi,
+  errorMessage,
   formatDate,
+  formatMoney,
   joinList,
   marketApi,
   placeLabel,
@@ -49,8 +52,9 @@ import { NotificationsBell } from './NotificationsBell';
 import { StartChecklist } from './StartChecklist';
 import { DenseRow, DenseRowSkeleton } from './dense/DenseRow';
 import { Enter } from './dense/Enter';
-import { InkFilters, InkHeader, InkPill, type InkFilter } from './dense/InkHeader';
-import { onInkLive, space } from './dense/tokens';
+import { ListFooter } from '../trader/shared/PagedListParts';
+import { InkFilters, InkHeader, type InkFilter } from './dense/InkHeader';
+import { space } from './dense/tokens';
 import {
   FULL_LIST,
   RETURN_NEEDS_REPLY,
@@ -66,8 +70,24 @@ import {
 } from './inboxItems';
 import { rowView } from './inboxView';
 
+/** 'PART_REQUEST' is the «ينتظر سعرك» chip: unpriced quote requests only (status NEW). */
 type KindFilter = 'all' | InboxKind;
-type ListItem = { type: 'section'; key: string; label: string; count: number } | { type: 'row'; key: string; row: InboxRow; index: number };
+type ListItem =
+  | { type: 'section'; key: string; label: string; count: number | null }
+  | { type: 'row'; key: string; row: InboxRow; index: number }
+  | { type: 'error'; key: string; error: unknown; retry: () => void };
+
+/**
+ * The GET /business/home chip behind each server kind (docs/API_V2.md §5): counts are
+ * open work (NEW + ACTIVE), except «ينتظر سعرك» = quote requests not priced yet (NEW);
+ * priced, still-open requests (ACTIVE) are listed under «الكل» only. null = hide the chip.
+ */
+const HOME_FILTER: Record<businessApi.InboxKind, keyof businessApi.BusinessHome['filters']> = {
+  PART_REQUEST: 'awaitingPrice',
+  PART_ORDER: 'storeOrders',
+  CABIN_ORDER: 'cabinOrders',
+  TENDER: 'tenders',
+};
 
 const PAGE_SIZE = 20;
 const RETURNS_LIMIT = 50;
@@ -104,6 +124,8 @@ export default function InboxScreen() {
   const serverKinds = kinds.filter(isServerKind);
   const serverOn = work && (kind === 'all' ? serverKinds.length > 0 : isServerKind(kind) && kinds.includes(kind));
   const serverKind = kind !== 'all' && isServerKind(kind) ? kind : undefined;
+  // «ينتظر سعرك» lists unpriced requests only; every other chip lists NEW then ACTIVE.
+  const activeWanted = kind !== 'PART_REQUEST';
   const returnsOn = supplier && wants('RETURN');
   const invoicesOn = wants('INVOICE');
   const marketOn = work && supplier && wants('PART_REQUEST');
@@ -114,7 +136,7 @@ export default function InboxScreen() {
     [serverKind],
     { enabled: serverOn },
   );
-  const activeOn = serverOn && !waitingList.loading && !waitingList.error && !waitingList.hasMore;
+  const activeOn = serverOn && activeWanted && !waitingList.loading && !waitingList.error && !waitingList.hasMore;
   const activeList = usePagedList<businessApi.InboxItem>(
     (page, signal) => businessApi.inbox({ page, limit: PAGE_SIZE, status: 'ACTIVE', kind: serverKind }, undefined, signal),
     [serverKind, activeOn],
@@ -144,41 +166,72 @@ export default function InboxScreen() {
     [marketOn],
   );
 
-  // Waiting count per type (filter labels + the tab badge) and the unpaid invoices.
+  // Chip counts (GET /business/home `filters`, same numbers as the lists), the tab badge
+  // (waiting for you = NEW only) and the unpaid invoices.
   const summary = useApi(
     async (signal) => {
-      const perKind: Partial<Record<InboxKind, number>> = {};
-      // GET /business/home gives every type's NEW count in one call; older servers: one limit=1 page per type.
-      const home = work ? await businessApi.home(undefined, signal).catch(() => null) : null;
-      const [serverCounts, needReply, position] = await Promise.all([
-        work && home
-          ? serverKinds.map((k) => [k, home.byKind[k]?.NEW ?? 0] as const)
-          : work
-          ? Promise.all(
-              serverKinds.map((k) =>
-                businessApi
-                  .inbox({ page: 1, limit: 1, status: 'NEW', kind: k }, undefined, signal)
-                  .then((p) => [k, p.total] as const)
-                  .catch(() => null),
-              ),
-            )
+      const counts: Partial<Record<InboxKind, number>> = {};
+      const hidden: InboxKind[] = [];
+      let badge = 0;
+      let all = 0;
+      const home = work && serverKinds.length ? await businessApi.home(undefined, signal).catch(() => null) : null;
+      const totalOf = (k: businessApi.InboxKind, status: businessApi.InboxBucket) =>
+        businessApi.inbox({ page: 1, limit: 1, status, kind: k }, undefined, signal).then((p) => p.total);
+      const [fallback, returnTotals, position] = await Promise.all([
+        // Older servers without /business/home: one limit=1 page per type and status.
+        work && !home
+          ? Promise.all(serverKinds.map((k) => Promise.all([totalOf(k, 'NEW'), totalOf(k, 'ACTIVE')]).then(([n, a]) => ({ k, n, a })).catch(() => null)))
           : [],
-        work && supplier ? traderApi.listReturnsPage({ page: 1, limit: 1, status: RETURN_NEEDS_REPLY }, signal).catch(() => null) : null,
+        work && supplier
+          ? Promise.all([
+              traderApi.listReturnsPage({ page: 1, limit: 1, status: RETURN_NEEDS_REPLY }, signal),
+              traderApi.listReturnsPage({ page: 1, limit: 1, status: OPEN_RETURNS }, signal),
+            ]).catch(() => null)
+          : null,
         // Money-only (ACCOUNTS): a failed position is the screen's error, not an empty inbox.
         money ? cabinApi.getPosition(signal).catch((err) => (work ? null : Promise.reject(err))) : null,
       ]);
-      for (const entry of serverCounts) if (entry) perKind[entry[0]] = entry[1];
-      if (needReply) perKind.RETURN = needReply.total;
+      if (home) {
+        for (const k of serverKinds) {
+          const n = home.filters[HOME_FILTER[k]];
+          if (n === null || n === undefined) hidden.push(k);
+          else counts[k] = n;
+          badge += home.byKind[k]?.NEW ?? 0;
+        }
+        all += home.filters.all;
+      } else {
+        for (const e of fallback) {
+          if (!e) continue;
+          counts[e.k] = e.k === 'PART_REQUEST' ? e.n : e.n + e.a;
+          badge += e.n;
+          all += e.n + e.a;
+        }
+      }
+      if (returnTotals) {
+        counts.RETURN = returnTotals[1].total;
+        badge += returnTotals[0].total;
+        all += returnTotals[1].total;
+      }
       const invoices = position?.unpaidInvoices ?? [];
-      if (money) perKind.INVOICE = invoices.length;
-      const waiting = Object.values(perKind).reduce<number>((a, b) => a + (b ?? 0), 0);
-      return { perKind, waiting, invoices };
+      if (money) {
+        counts.INVOICE = invoices.length;
+        badge += invoices.length;
+        all += invoices.length;
+      }
+      return { counts, hidden, badge, all, invoices };
     },
     [work, money, supplier, serverKinds.join(',')],
   );
 
+  // Chips the server says this business does not have (null) are hidden.
+  const hiddenKinds = summary.data?.hidden;
+  const shownKinds = useMemo(() => (hiddenKinds ? kinds.filter((k) => !hiddenKinds.includes(k)) : kinds), [kinds, hiddenKinds]);
+  useEffect(() => {
+    if (kind !== 'all' && !shownKinds.includes(kind)) setKind('all');
+  }, [kind, shownKinds]);
+
   const setInboxCount = useInboxCount((s) => s.set);
-  const waiting = summary.data?.waiting;
+  const waiting = summary.data?.badge;
   useEffect(() => {
     if (waiting !== undefined) setInboxCount(waiting);
   }, [waiting, setInboxCount]);
@@ -208,36 +261,38 @@ export default function InboxScreen() {
   const items = useMemo<ListItem[]>(() => {
     const openReturns = (returns.data ?? []).map(returnRow);
     const invoices = invoicesOn ? (summary.data?.invoices ?? []).map(invoiceRow) : [];
-    const newRows = mergeRows(
-      serverOn ? waitingList.items.map(serverRow) : [],
-      [...openReturns.filter((r) => r.bucket === 'NEW'), ...invoices],
-      !serverOn || !waitingList.hasMore,
-    );
-    const activeRows = mergeRows(
-      activeOn ? activeList.items.map(serverRow) : [],
-      openReturns.filter((r) => r.bucket === 'ACTIVE'),
-      !activeOn || !activeList.hasMore,
-    );
+    const newExtra = [...openReturns.filter((r) => r.bucket === 'NEW'), ...invoices];
+    const activeExtra = openReturns.filter((r) => r.bucket === 'ACTIVE');
+    const newRows = mergeRows(serverOn ? waitingList.items.map(serverRow) : [], newExtra, !serverOn || !waitingList.hasMore);
+    const activeRows = mergeRows(activeOn ? activeList.items.map(serverRow) : [], activeExtra, !activeOn || !activeList.hasMore);
     const out: ListItem[] = [];
     let index = 0;
+    // Section counts are the lists' totals (server total + the app-side rows), not what is loaded so far.
     if (newRows.length) {
-      out.push({ type: 'section', key: 'sec-NEW', label: t('business.inbox.buckets.NEW'), count: newRows.length });
+      const count = (serverOn ? waitingList.total : 0) + newExtra.length;
+      out.push({ type: 'section', key: 'sec-NEW', label: t('business.inbox.buckets.NEW'), count });
       for (const row of newRows) out.push({ type: 'row', key: row.id, row, index: index++ });
     }
     // «قيد التنفيذ» only after the whole waiting list is on screen (no jumping order).
-    if (activeRows.length && (!serverOn || !waitingList.hasMore)) {
-      out.push({ type: 'section', key: 'sec-ACTIVE', label: t('business.inbox.buckets.ACTIVE'), count: activeRows.length });
-      for (const row of activeRows) out.push({ type: 'row', key: row.id, row, index: index++ });
+    if (!serverOn || !waitingList.hasMore) {
+      const activeError = activeOn ? activeList.error : null;
+      if (activeRows.length || activeError) {
+        const count = activeError ? null : (activeOn ? activeList.total : 0) + activeExtra.length;
+        out.push({ type: 'section', key: 'sec-ACTIVE', label: t('business.inbox.buckets.ACTIVE'), count });
+        for (const row of activeRows) out.push({ type: 'row', key: row.id, row, index: index++ });
+        if (activeError) out.push({ type: 'error', key: 'err-ACTIVE', error: activeError, retry: () => void activeList.reload() });
+      }
     }
     return out;
-  }, [returns.data, summary.data, invoicesOn, serverOn, activeOn, waitingList.items, waitingList.hasMore, activeList.items, activeList.hasMore, t]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [returns.data, summary.data, invoicesOn, serverOn, activeOn, waitingList.items, waitingList.hasMore, waitingList.total, activeList.items, activeList.hasMore, activeList.total, activeList.error, t]);
 
   const filters = useMemo<InkFilter<KindFilter>[]>(
     () => [
-      { key: 'all', label: t('business.inbox.all'), count: summary.data?.waiting },
-      ...kinds.map((k) => ({ key: k as KindFilter, label: t(`business.inbox.filters.${k}`), count: summary.data?.perKind[k] })),
+      { key: 'all', label: t('business.inbox.all'), count: summary.data?.all },
+      ...shownKinds.map((k) => ({ key: k as KindFilter, label: t(`business.inbox.filters.${k}`), count: summary.data?.counts[k] })),
     ],
-    [kinds, summary.data, t],
+    [shownKinds, summary.data, t],
   );
 
   const loading = (serverOn && waitingList.loading) || (returnsOn && returns.loading) || (invoicesOn && summary.loading);
@@ -263,8 +318,19 @@ export default function InboxScreen() {
       return (
         <View style={[styles.section, { backgroundColor: c.background }]} accessibilityRole="header">
           <Text variant="small" style={{ color: c.textMuted, fontWeight: '600' }} tabular>
-            {`${item.label} · ${item.count}`}
+            {item.count === null ? item.label : `${item.label} · ${item.count}`}
           </Text>
+        </View>
+      );
+    }
+    if (item.type === 'error') {
+      // «قيد التنفيذ» failed while «بانتظار ردّك» is on screen: say so in place, with a retry.
+      return (
+        <View style={[styles.inlineError, { backgroundColor: c.card, borderBottomColor: c.divider }]} accessibilityLiveRegion="polite">
+          <Text variant="small" style={{ color: c.textMuted, flex: 1 }}>
+            {errorMessage(item.error, t)}
+          </Text>
+          <Button label={t('common.retry')} size="sm" variant="outline" icon="refresh" onPress={item.retry} />
         </View>
       );
     }
@@ -272,6 +338,13 @@ export default function InboxScreen() {
     const m = row.kind === 'PART_REQUEST' ? market.data?.get(row.sourceId) : undefined;
     const v = rowView(row, m, viewDeps);
     const myPrice = m?.myOffer?.status === 'ACTIVE' ? m.myOffer : null;
+    const when = row.kind === 'INVOICE' ? null : relativeTime(row.createdAt, t);
+    const priceText =
+      row.kind === 'INVOICE' && row.amount !== undefined
+        ? formatMoney(row.amount, cabinApi.PLATFORM_CURRENCY, undefined, locale)
+        : myPrice && m
+          ? formatMoney(myPrice.minPrice, myPrice.currency, m.country.currencyDecimals, locale)
+          : null;
     const trailing =
       row.kind === 'INVOICE' && row.amount !== undefined ? (
         <Price amount={row.amount} currency={cabinApi.PLATFORM_CURRENCY} variant="label" style={{ fontWeight: '700' }} currencyStyle={{ fontSize: 12 }} />
@@ -282,7 +355,7 @@ export default function InboxScreen() {
       <Enter index={item.index}>
         <DenseRow
           title={v.title}
-          when={row.kind === 'INVOICE' ? null : relativeTime(row.createdAt, t)}
+          when={when}
           meta={v.meta}
           tag={v.tag}
           tone={v.tone}
@@ -292,14 +365,14 @@ export default function InboxScreen() {
           icon={v.icon}
           trailing={trailing}
           onPress={() => router.push(rowHref(row))}
-          accessibilityLabel={joinList([v.title, v.meta, v.tag, v.who])}
+          accessibilityLabel={joinList([v.title, when, v.meta, v.tag, v.who, priceText])}
           accessibilityHint={v.fresh ? t('business.inbox.freshA11y') : undefined}
         />
       </Enter>
     );
   };
 
-  const fullLists = (kind === 'all' ? kinds : kinds.filter((k) => k === kind)).map((k) => (
+  const fullLists = (kind === 'all' ? shownKinds : shownKinds.filter((k) => k === kind)).map((k) => (
     <Pressable
       key={k}
       onPress={() => router.push(FULL_LIST[k])}
@@ -310,13 +383,21 @@ export default function InboxScreen() {
       <Text variant="label" style={{ flex: 1, color: c.text }}>
         {t(`business.inbox.fullList.${k}`)}
       </Text>
-      <Icon name="chevron-back" size={20} color={c.iconFaint} flipRTL />
+      <Icon name="chevron-forward" size={20} color={c.iconFaint} flipRTL />
     </Pressable>
   ));
 
   const footer = (
     <View style={styles.footer}>
-      {waitingList.loadingMore || activeList.loadingMore ? <Loading inline /> : null}
+      {waitingList.loadingMore || activeList.loadingMore ? (
+        <Loading inline />
+      ) : waitingList.moreError || activeList.moreError ? (
+        <ListFooter
+          loadingMore={false}
+          moreError={waitingList.moreError ?? activeList.moreError}
+          onRetry={() => void (waitingList.moreError ? waitingList.loadMore() : activeList.loadMore())}
+        />
+      ) : null}
       {!waitingList.hasMore && !activeList.hasMore && fullLists.length ? (
         <View style={{ gap: space.s8 }}>
           <Text variant="small" style={[styles.footerTitle, { color: c.textMuted }]}>
@@ -335,14 +416,9 @@ export default function InboxScreen() {
       <InkHeader
         title={t('business.inbox.title')}
         subtitle={subtitle}
-        end={
-          <View style={styles.headerEnd}>
-            {profile?.isActive ? <InkPill label={t('business.inbox.available')} dot={onInkLive} /> : null}
-            <NotificationsBell tone="ink" />
-          </View>
-        }
+        end={<NotificationsBell tone="ink" />}
       >
-        {kinds.length > 1 ? <InkFilters options={filters} value={kind} onChange={setKind} label={t('business.inbox.filterLabel')} /> : null}
+        {shownKinds.length > 1 ? <InkFilters options={filters} value={kind} onChange={setKind} label={t('business.inbox.filterLabel')} /> : null}
       </InkHeader>
       {loading && items.length === 0 ? (
         <DenseRowSkeleton label={t('common.a11y.loading')} />
@@ -357,7 +433,7 @@ export default function InboxScreen() {
           ListHeaderComponent={role === 'OWNER' && mode && mode !== 'unsupported' ? <View style={styles.checklist}><StartChecklist mode={mode} /></View> : null}
           refreshing={waitingList.refreshing || returns.refreshing}
           onRefresh={retry}
-          onEndReached={() => void (waitingList.hasMore ? waitingList.loadMore() : activeList.loadMore())}
+          onEndReached={() => void (waitingList.hasMore ? waitingList.loadMore() : activeOn ? activeList.loadMore() : undefined)}
           onEndReachedThreshold={0.4}
           ListFooterComponent={footer}
           ListEmptyComponent={
@@ -376,11 +452,11 @@ export default function InboxScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  headerEnd: { flexDirection: 'row', alignItems: 'center', gap: space.s4, flexShrink: 1 },
   list: { flexGrow: 1, paddingBottom: space.s24 },
   checklist: { padding: space.s16 },
   section: { paddingHorizontal: space.s16, paddingTop: space.s16, paddingBottom: space.s8 },
   footer: { paddingTop: space.s24, gap: space.s16 },
   footerTitle: { paddingHorizontal: space.s16, fontWeight: '600' },
+  inlineError: { flexDirection: 'row', alignItems: 'center', gap: space.s12, paddingHorizontal: space.s16, paddingVertical: space.s12, borderBottomWidth: 1 },
   fullRow: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: space.s16, borderBottomWidth: 1, gap: space.s8 },
 });
