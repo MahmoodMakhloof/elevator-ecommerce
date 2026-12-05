@@ -22,6 +22,7 @@ export function SegmentedTabs<K extends string>({ options, value, onChange, styl
   return (
     <View
       accessibilityRole="tablist"
+      // v2: sunken #EEF0F4 track, radius 10; the active segment is a white card with the border token.
       style={[{ flexDirection: 'row', backgroundColor: c.muted, borderRadius: theme.radius.md, padding: 3, gap: 3 }, style]}
     >
       {options.map((o) => {
@@ -35,12 +36,14 @@ export function SegmentedTabs<K extends string>({ options, value, onChange, styl
             accessibilityState={{ selected: active }}
             style={{
               flex: 1,
-              minHeight: 40,
+              minHeight: 42,
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
               gap: 6,
               borderRadius: theme.radius.sm,
+              borderWidth: 1,
+              borderColor: active ? c.border : 'transparent',
               backgroundColor: active ? c.card : 'transparent',
             }}
           >
@@ -48,8 +51,8 @@ export function SegmentedTabs<K extends string>({ options, value, onChange, styl
               {o.label}
             </Text>
             {o.badge ? (
-              <View style={{ minWidth: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: c.electric, alignItems: 'center' }}>
-                <Text variant="small" style={{ color: c.onElectric, fontWeight: '700' }}>
+              <View style={{ minWidth: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: c.signal, alignItems: 'center' }}>
+                <Text variant="small" tabular style={{ color: c.onSignal, fontWeight: '700' }}>
                   {o.badge > 99 ? '99+' : String(o.badge)}
                 </Text>
               </View>

@@ -4,7 +4,7 @@ export { Text, toneColor, type TextProps, type TextVariant, type TextTone } from
 export { Button, type ButtonProps, type ButtonVariant, type ButtonSize } from './Button';
 export { Input, type InputProps } from './Input';
 export { Card, type CardProps } from './Card';
-export { Badge, type BadgeProps, type BadgeTone } from './Badge';
+export { Badge, StatusBadge, badgeColors, type BadgeProps, type BadgeTone, type StatusBadgeVariant } from './Badge';
 export { Chip, type ChipProps } from './Chip';
 export { ListItem, type ListItemProps } from './ListItem';
 export { Divider } from './Divider';
@@ -30,3 +30,9 @@ export { SkeletonBox, ListSkeleton, DetailSkeleton } from './Skeleton';
 export { OfflineBanner } from './OfflineBanner';
 export { NoPermission, type NoPermissionProps } from './NoPermission';
 export { ScreenState, type ScreenStateProps } from './ScreenState';
+// DESIGN v2 (identity 2026-12-05)
+export { FloorIndicator, marketFloors, type FloorIndicatorProps } from './FloorIndicator';
+export { CallTabButton, type CallTabButtonProps } from './CallTabButton';
+export { useRise, useReducedMotion, standardEasing } from './motion';
+export { Rise } from './Rise';
+export { loadMontraFonts, fontFamilyFor, useFontFamily, useHeaderTitleStyle, useTabLabelStyle, FONT_FAMILIES, FONT_URLS, type FontWeightKey } from './fonts';

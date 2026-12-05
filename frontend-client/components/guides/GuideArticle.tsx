@@ -44,7 +44,7 @@ export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
   return (
     <div dir="rtl" className="pb-20">
       <GuideJsonLd guide={guide} />
-      <header className="border-b border-border bg-ink">
+      <header className="border-b border-border bg-surface">
         <div className="container mx-auto grid grid-cols-1 max-w-6xl items-center gap-7 px-5 py-8 md:grid-cols-[1fr_230px] md:py-12 lg:px-8">
           <div>
             <nav

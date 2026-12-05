@@ -5,7 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 text-xs font-semibold transition-colors [&_svg]:size-3",
+  "inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-1 text-xs font-semibold leading-none transition-colors [&_svg]:size-3",
   {
     variants: {
       variant: {
@@ -17,7 +17,12 @@ const badgeVariants = cva(
         warning: "border-transparent bg-warning-soft text-warning",
         destructive: "border-transparent bg-destructive-soft text-destructive",
         info: "border-transparent bg-info-soft text-info",
-        electric: "border-transparent bg-electric/10 text-electric",
+        electric: "border-transparent bg-action-soft text-action-text",
+        // v2 status family (docs/DESIGN_SYSTEM.md «شارات»)
+        signal: "border-transparent bg-signal font-bold text-signal-foreground",
+        pro: "border-transparent bg-ink font-bold text-signal",
+        verified: "border-transparent bg-action-soft text-action-text",
+        "signal-soft": "border-transparent bg-signal-soft text-signal-soft-foreground",
       },
     },
     defaultVariants: {

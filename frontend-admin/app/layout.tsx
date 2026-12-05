@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Tajawal } from "next/font/google";
+import { IBM_Plex_Sans_Arabic } from "next/font/google";
 import { Toaster } from "react-hot-toast";
 import { AuthProvider } from "@/components/providers/auth-provider";
 import { ADMIN_DIRECTION } from "@/lib/i18n";
@@ -8,15 +8,12 @@ import "./globals.css";
 import { MonitoringInit } from "@/lib/monitoring";
 import { UsageTracker } from "@/lib/analytics/usage";
 
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-});
-
-const tajawal = Tajawal({
-  variable: "--font-tajawal",
+// Design v2: IBM Plex Sans Arabic for Arabic and Latin (same as frontend-client).
+const plexArabic = IBM_Plex_Sans_Arabic({
   subsets: ["arabic", "latin"],
-  weight: ["400", "500", "700"]
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-plex-arabic",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -37,7 +34,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body
-        className={`${tajawal.variable} ${inter.variable} ${tajawal.className} antialiased`}
+        className={`${plexArabic.variable} ${plexArabic.className} antialiased`}
       >
         <MonitoringInit />
         <UsageTracker />

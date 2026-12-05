@@ -6,138 +6,182 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ==========================================================================
-   MONTRA MARKETPLACE — Design Tokens (v2)
-   "Elevated Premium Industrial" · refined indigo-blue + electric accent on
-   engineered neutrals. Full light + dark. See MONTRA_REDESIGN_CONTRACT.md.
+   MONTRA — Design Tokens v2 «الهوية الموحّدة» (approved 2026-12-05)
+   Source of truth: docs/DESIGN_SYSTEM.md + docs/design/montra-v2/*.dc.html.
+   ink navy for structure · action blue for actions/links/selection only ·
+   signal amber for "needs attention now" only (text on it is always ink) ·
+   flat surfaces on #F3F4F7, hairline borders, almost no shadows.
    All values are HSL channels (no hsl() wrapper) so Tailwind v4 + opacity
-   modifiers (e.g. bg-primary/10) work. Consume via the @theme map below —
-   never hardcode hex/slate-* colors in components.
+   modifiers (e.g. bg-primary/10) work. The v1 names (primary, electric,
+   accent, muted, …) are kept and remapped onto the v2 palette so the whole
+   site restyles; new code should prefer the v2 names (ink, action, signal…).
+   Never hardcode hex in components.
    ========================================================================== */
 
 :root {
-  /* Canvas & Ink */
-  --background: 220 28% 98%;       /* #F7F8FC — off-white with a cool tint */
-  --foreground: 222 45% 10%;       /* #0F1629 — deep navy ink */
+  /* ── v2 palette ─────────────────────────────────────────────────────── */
+  --ink: 219.6 68.1% 13.5%;            /* #0B1B3A — كحلي مونترا: structure, dark bars */
+  --ink-foreground: 0 0% 100%;
+  --ink-2: 217.6 59.3% 22.2%;          /* #17305A — surfaces on navy */
+  --ink-3: 218.3 46.2% 30.6%;          /* #2A4472 — thumbnails/wells on navy */
+  --on-ink-muted: 215.1 34.5% 76.7%;   /* #AFC0D8 — secondary text on navy */
+  --on-ink-faint: 216.9 25.5% 60%;     /* #7F93B3 — placeholders/upcoming floors on navy */
+  --on-ink-line: 213.9 34.8% 34.9%;    /* #3A5578 — rings on navy */
+  --action-on-ink: 212 88% 74%;        /* #85B8F5 — link/label blue legible on navy */
 
-  /* Elevation Surfaces (low -> high) */
-  --surface: 220 24% 96%;          /* #EFF1F8 — recessed section bands */
-  --surface-raised: 220 20% 94%;   /* #E8EBF4 — one step above surface */
-  --card: 0 0% 100%;               /* #FFFFFF — raised cards */
-  --card-foreground: 222 45% 10%;
+  --action: 210.6 91.2% 44.3%;         /* #0A6FD8 — أزرق الفعل: buttons, links, selection */
+  --action-hover: 212.3 90.2% 40%;     /* #0A5FC2 */
+  --action-foreground: 0 0% 100%;
+  --action-text: 212.3 90.2% 40%;      /* #0A5FC2 — link text on white */
+  --action-soft: 213 71.4% 94.5%;      /* #E7F0FB — selected/verified wash */
+
+  --signal: 37 91.3% 55.1%;            /* #F5A524 — كهرماني الإشارة: attention only */
+  --signal-foreground: 219.6 68.1% 13.5%; /* always ink on amber */
+  --signal-soft: 39.4 100% 93.1%;      /* #FFF3DC */
+  --signal-soft-foreground: 36.4 100% 23.9%; /* #7A4A00 */
+  --signal-strong: 36.1 100% 34.9%;    /* #B26B00 — amber numbers on white (large only) */
+
+  --text-muted: 217.3 20.9% 34.7%;     /* #46546B — ≥4.5:1 on white */
+  --text-faint: 217.5 13.7% 54.1%;     /* #7A869A — dates/meta, 12px+ */
+  --text-subtle: 217.7 15.8% 43.3%;    /* #5D6A80 — inactive tab labels */
+  --divider: 220 21.4% 94.5%;          /* #EEF0F4 — list separators */
+  --well: 217.5 22.2% 92.9%;           /* #E9ECF1 — image placeholders */
+  --radio-ring: 216 17.4% 66.3%;       /* #9AA6B8 */
+
+  /* ── v1 names, remapped ─────────────────────────────────────────────── */
+  --background: 225 20% 96.1%;         /* #F3F4F7 */
+  --foreground: 219.6 68.1% 13.5%;     /* ink */
+  --surface: 220 21.4% 94.5%;          /* #EEF0F4 — recessed bands */
+  --surface-raised: 217.5 22.2% 92.9%; /* #E9ECF1 */
+  --card: 0 0% 100%;
+  --card-foreground: 219.6 68.1% 13.5%;
   --popover: 0 0% 100%;
-  --popover-foreground: 222 45% 10%;
+  --popover-foreground: 219.6 68.1% 13.5%;
 
-  /* Brand Primary — refined indigo-blue */
-  --primary: 224 62% 40%;          /* #2D55C8 — confident, not garish */
-  --primary-hover: 224 62% 33%;    /* #2445A8 */
+  --primary: 210.6 91.2% 44.3%;        /* = action */
+  --primary-hover: 212.3 90.2% 40%;
   --primary-foreground: 0 0% 100%;
 
-  /* "Ink" feature surface — light mode stays light (soft indigo wash);
-     dark mode keeps the deep navy (see .dark override) */
-  --ink: 222 41% 96%;              /* #F2F4F9 */
-  --ink-foreground: 222 47% 13%;   /* #121C31 */
-
   /* Scrim — fixed dark wash for text over photography (theme-independent) */
-  --scrim: 222 52% 14%;            /* #111C3E */
-  --scrim-foreground: 210 22% 94%; /* #EDF0F5 */
+  --scrim: 219.6 68.1% 13.5%;
+  --scrim-foreground: 0 0% 100%;
 
-  /* Electric Accent — RESERVED for primary CTAs, focus rings, price tags, "new" badges */
-  --electric: 213 94% 55%;         /* #1A8FFF */
-  --electric-hover: 213 94% 47%;   /* #0E7CE8 */
+  --electric: 210.6 91.2% 44.3%;       /* = action (v1 accent CTA) */
+  --electric-hover: 212.3 90.2% 40%;
   --electric-foreground: 0 0% 100%;
 
-  /* Soft Accent — chips, active nav, tonal highlights */
-  --accent: 222 66% 95%;           /* #EDF0FD */
-  --accent-foreground: 224 62% 32%; /* #1E3EA3 */
+  --accent: 213 71.4% 94.5%;           /* = action-soft */
+  --accent-foreground: 212.3 90.2% 40%;/* = action-text */
 
-  /* Neutrals */
-  --muted: 220 18% 94%;
-  --muted-foreground: 220 12% 44%;
-  --secondary: 220 20% 95%;
-  --secondary-foreground: 222 38% 18%;
+  --muted: 220 21.4% 94.5%;            /* #EEF0F4 */
+  --muted-foreground: 217.3 20.9% 34.7%; /* = text-muted */
+  --secondary: 220 21.4% 94.5%;
+  --secondary-foreground: 219.6 68.1% 13.5%;
 
-  /* Lines */
-  --border: 220 16% 88%;
-  --border-strong: 220 14% 78%;
-  --input: 220 16% 86%;
-  --ring: 213 94% 55%;             /* matches --electric */
+  --border: 222 20% 90.2%;             /* #E1E4EB */
+  --border-strong: 217.1 24.1% 82.9%;  /* #C9D1DE — fields, secondary buttons */
+  --input: 217.1 24.1% 82.9%;
+  --ring: 210.6 91.2% 44.3%;
 
-  /* Semantic signals */
-  --success: 152 52% 34%;
+  --success: 140 66.9% 23.7%;          /* #14652F */
   --success-foreground: 0 0% 100%;
-  --success-soft: 152 46% 94%;
-  --warning: 34 90% 44%;
+  --success-soft: 137.1 38.9% 92.9%;   /* #E6F4EA */
+  --warning: 36.4 100% 23.9%;          /* #7A4A00 — signal-soft text */
   --warning-foreground: 0 0% 100%;
-  --warning-soft: 38 90% 94%;
-  --destructive: 0 70% 46%;
+  --warning-soft: 39.4 100% 93.1%;     /* #FFF3DC */
+  --destructive: 0 60.2% 39.4%;        /* #A12828 */
   --destructive-foreground: 0 0% 100%;
-  --destructive-soft: 0 76% 95%;
-  --info: 205 78% 42%;
+  --destructive-soft: 0 81% 95.9%;     /* #FDECEC */
+  --info: 212.3 90.2% 40%;
   --info-foreground: 0 0% 100%;
-  --info-soft: 205 76% 94%;
+  --info-soft: 213 71.4% 94.5%;
 
-  /* Geometry */
-  --radius: 0.375rem;              /*  6px — default; inputs, buttons, chips (max radius is 6px) */
-  --radius-sm: 0.25rem;            /*  4px */
-  --radius-md: 0.375rem;           /*  6px — cards, dialogs */
-  --radius-lg: 0.375rem;           /*  6px — hero panels, feature cards */
-  --radius-xl: 0.375rem;           /*  6px — large media */
+  /* Geometry — buttons/inputs 10 · cards 12–14 · bottom sheet 20 · badges 6–8.
+     (Supersedes the v1 "6px max radius" rule.) */
+  --radius: 0.625rem;                  /* 10px — buttons, inputs, chips */
+  --radius-sm: 0.5rem;                 /*  8px — badges, small controls */
+  --radius-md: 0.625rem;               /* 10px */
+  --radius-lg: 0.75rem;                /* 12px — cards */
+  --radius-xl: 0.875rem;               /* 14px — feature cards, media */
+  --radius-2xl: 1rem;                  /* 16px — hero panels */
+  --radius-sheet: 1.25rem;             /* 20px — bottom sheets */
   --radius-full: 9999px;
 
-  /* Elevation — single light source, restrained */
-  --shadow-xs: 0 1px 2px 0 hsl(222 45% 10% / 0.04);
-  --shadow-sm: 0 1px 3px hsl(222 45% 10% / 0.06), 0 1px 2px hsl(222 45% 10% / 0.04);
-  --shadow-md: 0 4px 14px -2px hsl(222 45% 10% / 0.09), 0 2px 4px -2px hsl(222 45% 10% / 0.05);
-  --shadow-lg: 0 12px 32px -6px hsl(222 45% 10% / 0.13), 0 4px 10px -4px hsl(222 45% 10% / 0.07);
-  --shadow-primary: 0 6px 20px -4px hsl(var(--primary) / 0.35);
-  --shadow-electric: 0 4px 16px -4px hsl(var(--electric) / 0.28);
+  /* Elevation — nearly none; borders carry the structure. */
+  --shadow-xs: 0 1px 1px 0 hsl(219.6 68.1% 13.5% / 0.03);
+  --shadow-sm: 0 1px 2px hsl(219.6 68.1% 13.5% / 0.04);
+  --shadow-md: 0 4px 14px -4px hsl(219.6 68.1% 13.5% / 0.08);
+  --shadow-lg: 0 12px 32px -8px hsl(219.6 68.1% 13.5% / 0.14);
+  --shadow-primary: 0 4px 14px hsl(var(--action) / 0.30);
+  --shadow-electric: 0 4px 14px hsl(var(--action) / 0.30);
+  --shadow-signal: 0 0 0 3px hsl(var(--signal) / 0.25), 0 0 12px hsl(var(--signal) / 0.45);
+
+  /* Motion */
+  --ease-v2: cubic-bezier(.2, .8, .2, 1);
 }
 
+/* Dark theme — the v2 palette on a navy canvas (not specified by the doc;
+   derived: same hues, raised lightness for text/actions). */
 .dark {
-  --background: 222 34% 8%;         /* #0D1220 */
-  --foreground: 210 20% 92%;
-  --surface: 222 30% 12%;
-  --surface-raised: 222 26% 15%;
-  --card: 222 28% 11%;
-  --card-foreground: 210 20% 92%;
-  --popover: 222 28% 11%;
-  --popover-foreground: 210 20% 92%;
-  --primary: 217 84% 62%;          /* lighter, legible on dark */
-  --primary-hover: 217 84% 70%;
-  --primary-foreground: 222 48% 9%;
-  --ink: 222 34% 8%;
-  --ink-foreground: 210 20% 92%;
-  --electric: 213 90% 62%;
-  --electric-hover: 213 90% 70%;
-  --electric-foreground: 222 48% 9%;
-  --accent: 222 38% 18%;
-  --accent-foreground: 217 84% 74%;
-  --muted: 222 22% 16%;
-  --muted-foreground: 220 14% 62%;
-  --secondary: 222 24% 14%;
-  --secondary-foreground: 210 20% 88%;
-  --border: 222 18% 20%;
-  --border-strong: 222 16% 28%;
-  --input: 222 18% 22%;
-  --ring: 213 90% 62%;
-  --success: 152 46% 48%;
-  --success-foreground: 222 48% 9%;
-  --success-soft: 152 38% 14%;
-  --warning: 38 88% 55%;
-  --warning-foreground: 222 48% 9%;
-  --warning-soft: 38 55% 14%;
-  --destructive: 0 68% 58%;
-  --destructive-foreground: 0 0% 100%;
-  --destructive-soft: 0 46% 16%;
-  --info: 205 78% 58%;
-  --info-foreground: 222 48% 9%;
-  --info-soft: 205 46% 14%;
+  --ink: 219.6 68.1% 13.5%;
+  --ink-foreground: 0 0% 100%;
+  --ink-2: 217.6 59.3% 22.2%;
+  --ink-3: 218.3 46.2% 30.6%;
+  --action: 211 86% 60%;
+  --action-hover: 211 86% 68%;
+  --action-foreground: 220 60% 8%;
+  --action-text: 212 88% 74%;
+  --action-soft: 215 50% 18%;
+  --signal-soft: 37 50% 15%;
+  --signal-soft-foreground: 39 95% 72%;
+  --signal-strong: 37 91% 60%;
+  --text-muted: 215 25% 72%;
+  --text-faint: 216 18% 58%;
+  --text-subtle: 216 18% 62%;
+  --divider: 220 40% 16%;
+  --well: 220 40% 18%;
+  --radio-ring: 216 18% 50%;
+
+  --background: 221 62% 8%;            /* #08132A */
+  --foreground: 213 40% 94%;
+  --surface: 220 52% 11%;
+  --surface-raised: 219 46% 14%;
+  --card: 220 56% 11%;                 /* #0C1A38 */
+  --card-foreground: 213 40% 94%;
+  --popover: 220 56% 11%;
+  --popover-foreground: 213 40% 94%;
+  --primary: 211 86% 60%;
+  --primary-hover: 211 86% 68%;
+  --primary-foreground: 220 60% 8%;
+  --electric: 211 86% 60%;
+  --electric-hover: 211 86% 68%;
+  --electric-foreground: 220 60% 8%;
+  --accent: 215 50% 18%;
+  --accent-foreground: 212 88% 74%;
+  --muted: 220 40% 16%;
+  --muted-foreground: 215 25% 72%;
+  --secondary: 220 40% 16%;
+  --secondary-foreground: 213 40% 90%;
+  --border: 219 36% 21%;
+  --border-strong: 218 30% 30%;
+  --input: 218 30% 30%;
+  --ring: 211 86% 60%;
+  --success: 140 45% 55%;
+  --success-foreground: 220 60% 8%;
+  --success-soft: 140 40% 14%;
+  --warning: 39 95% 72%;
+  --warning-foreground: 220 60% 8%;
+  --warning-soft: 37 50% 15%;
+  --destructive: 0 70% 64%;
+  --destructive-foreground: 220 60% 8%;
+  --destructive-soft: 0 45% 17%;
+  --info: 212 88% 74%;
+  --info-foreground: 220 60% 8%;
+  --info-soft: 215 50% 18%;
   --shadow-xs: 0 1px 2px 0 hsl(0 0% 0% / 0.35);
-  --shadow-sm: 0 1px 3px hsl(0 0% 0% / 0.45), 0 1px 2px hsl(0 0% 0% / 0.35);
-  --shadow-md: 0 4px 14px -2px hsl(0 0% 0% / 0.50), 0 2px 4px -2px hsl(0 0% 0% / 0.35);
-  --shadow-lg: 0 12px 32px -6px hsl(0 0% 0% / 0.60), 0 4px 10px -4px hsl(0 0% 0% / 0.40);
-  --shadow-primary: 0 6px 20px -4px hsl(var(--primary) / 0.50);
-  --shadow-electric: 0 4px 16px -4px hsl(var(--electric) / 0.40);
+  --shadow-sm: 0 1px 3px hsl(0 0% 0% / 0.40);
+  --shadow-md: 0 4px 14px -2px hsl(0 0% 0% / 0.45);
+  --shadow-lg: 0 12px 32px -6px hsl(0 0% 0% / 0.55);
 }
 
 @theme inline {
@@ -149,11 +193,36 @@
   --color-card-foreground: hsl(var(--card-foreground));
   --color-popover: hsl(var(--popover));
   --color-popover-foreground: hsl(var(--popover-foreground));
-  --color-ink: hsl(var(--ink));
-  --color-ink-foreground: hsl(var(--ink-foreground));
   --color-scrim: hsl(var(--scrim));
   --color-scrim-foreground: hsl(var(--scrim-foreground));
 
+  /* v2 */
+  --color-ink: hsl(var(--ink));
+  --color-ink-foreground: hsl(var(--ink-foreground));
+  --color-ink-2: hsl(var(--ink-2));
+  --color-ink-3: hsl(var(--ink-3));
+  --color-on-ink-muted: hsl(var(--on-ink-muted));
+  --color-on-ink-faint: hsl(var(--on-ink-faint));
+  --color-on-ink-line: hsl(var(--on-ink-line));
+  --color-action-on-ink: hsl(var(--action-on-ink));
+  --color-action: hsl(var(--action));
+  --color-action-hover: hsl(var(--action-hover));
+  --color-action-foreground: hsl(var(--action-foreground));
+  --color-action-text: hsl(var(--action-text));
+  --color-action-soft: hsl(var(--action-soft));
+  --color-signal: hsl(var(--signal));
+  --color-signal-foreground: hsl(var(--signal-foreground));
+  --color-signal-soft: hsl(var(--signal-soft));
+  --color-signal-soft-foreground: hsl(var(--signal-soft-foreground));
+  --color-signal-strong: hsl(var(--signal-strong));
+  --color-text-muted: hsl(var(--text-muted));
+  --color-text-faint: hsl(var(--text-faint));
+  --color-text-subtle: hsl(var(--text-subtle));
+  --color-divider: hsl(var(--divider));
+  --color-well: hsl(var(--well));
+  --color-radio-ring: hsl(var(--radio-ring));
+
+  /* v1 names */
   --color-primary: hsl(var(--primary));
   --color-primary-hover: hsl(var(--primary-hover));
   --color-primary-foreground: hsl(var(--primary-foreground));
@@ -188,15 +257,17 @@
   --color-info-foreground: hsl(var(--info-foreground));
   --color-info-soft: hsl(var(--info-soft));
 
+  /* Bare `rounded` = 10px (buttons/inputs). */
+  --radius: var(--radius);
+  --radius-xs: 0.375rem;
   --radius-sm: var(--radius-sm);
-  --radius-DEFAULT: var(--radius);
   --radius-md: var(--radius-md);
   --radius-lg: var(--radius-lg);
   --radius-xl: var(--radius-xl);
-  /* Nothing on the site is rounder than 6px (owner's call, 2026-10-16). */
-  --radius-2xl: var(--radius-xl);
-  --radius-3xl: var(--radius-xl);
-  --radius-4xl: var(--radius-xl);
+  --radius-2xl: var(--radius-2xl);
+  --radius-3xl: var(--radius-sheet);
+  --radius-4xl: var(--radius-sheet);
+  --radius-sheet: var(--radius-sheet);
   --radius-full: var(--radius-full);
 
   --shadow-xs: var(--shadow-xs);
@@ -205,9 +276,13 @@
   --shadow-lg: var(--shadow-lg);
   --shadow-primary: var(--shadow-primary);
   --shadow-electric: var(--shadow-electric);
+  --shadow-signal: var(--shadow-signal);
 
-  --font-sans: var(--font-tajawal), var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", sans-serif;
+  --ease-v2: var(--ease-v2);
+
+  /* IBM Plex Sans Arabic (next/font, app/layout.tsx) for Arabic and Latin. */
+  --font-sans: var(--font-plex-arabic), system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Tahoma, sans-serif;
 }
 
 * {
@@ -230,11 +305,50 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/* Typography rhythm — confident headings, tight tracking */
+/* Typography rhythm — Arabic script must not be tracked tighter. */
 h1, h2, h3, h4 {
-  letter-spacing: -0.025em;
+  letter-spacing: 0;
   text-wrap: balance;
 }
+:lang(en) h1, :lang(en) h2, :lang(en) h3, :lang(en) h4 { letter-spacing: -0.01em; }
+
+/* ==========================================================================
+   v2 helpers
+   ========================================================================== */
+/* Prices and counts: same font, tabular figures. Prices read LTR. */
+.tabular { font-variant-numeric: tabular-nums; }
+.price-ltr { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
+
+/* Press feedback (scale .97) and v2 transitions. */
+.press { transition: transform 250ms var(--ease-v2), background-color 250ms var(--ease-v2), border-color 250ms var(--ease-v2), box-shadow 250ms var(--ease-v2), color 250ms var(--ease-v2); }
+.press:active:not(:disabled) { transform: scale(.97); }
+
+/* Entrance: opacity + 14px rise, 550ms; stagger with style="--i: n" (~60ms). */
+@keyframes v2-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.v2-rise { animation: v2-rise 550ms var(--ease-v2) both; animation-delay: calc(var(--i, 0) * 60ms); }
+
+/* Bottom sheet entrance. */
+@keyframes v2-sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+.v2-sheet { animation: v2-sheet-up 350ms var(--ease-v2) both; }
+
+/* Safe-area padding for fixed bottom bars. */
+.pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+
+/* Navy (ink) sections in light mode: v1 content written for a light wash
+   keeps its contrast — secondary text and accent text get the on-ink tones.
+   White cards nested inside keep their own colours. */
+.bg-ink .text-muted-foreground { color: hsl(var(--on-ink-muted)); }
+.bg-ink .text-electric,
+.bg-ink .text-primary,
+.bg-ink .text-accent-foreground,
+.bg-ink .text-action-text { color: hsl(var(--action-on-ink)); }
+.bg-ink .bg-card .text-muted-foreground { color: hsl(var(--muted-foreground)); }
+.bg-ink .bg-card .text-electric,
+.bg-ink .bg-card .text-primary,
+.bg-ink .bg-card .text-action-text { color: hsl(var(--action-text)); }
 
 /* ==========================================================================
    Directionality
@@ -531,3 +645,4 @@ h1, h2, h3, h4 {
   .clients-marquee-track { animation: none !important; flex-wrap: wrap; justify-content: center; width: auto; }
   .clients-marquee-track > [aria-hidden="true"] { display: none; }
 }
+

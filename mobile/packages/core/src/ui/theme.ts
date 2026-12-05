@@ -1,27 +1,44 @@
 /**
- * Design tokens mirrored from the web brand (frontend-client/app/globals.css):
- * deep navy ink, "confident" primary blue and the electric accent used for
- * the main call to action. Radii stay small (the brand caps them at 6 px).
+ * Design tokens — Montra identity v2 (docs/DESIGN_SYSTEM.md, approved 2026-12-05).
+ *
+ * One identity for every surface: navy «ink» for structure, «action» blue (from
+ * the logo) for buttons/links/selection only, amber «signal» only for what needs
+ * attention now (new offers, the current floor, PRO). Flat surfaces with
+ * #E1E4EB borders, radii 10 (buttons/inputs) / 12–14 (cards) / 20 (sheets).
+ *
+ * The v1 token NAMES (primary, electric, accent, muted…) stay and are mapped onto
+ * the v2 palette so every existing screen picks up the new look unchanged.
+ * Rules for new code:
+ *  - text on white: `text`, `textMuted` (≥ 4.5:1), `textFaint` (dates, 12px+), links `actionText`;
+ *  - navy surfaces (`ink`, `ink2`): text `onInk` / `onInkMuted`;
+ *  - `signal` is a background (its text is always `onSignal` = ink), never text on white.
  */
 
 import { useColorScheme } from 'react-native';
 
 export interface ColorTokens {
+  // ── v1 names (kept; mapped to v2) ─────────────────────────────────────
   background: string;
   card: string;
   text: string;
   textMuted: string;
+  /** = action. */
   primary: string;
   onPrimary: string;
+  /** = action (v1's CTA blue). */
   electric: string;
   onElectric: string;
+  /** = actionSoft. */
   accent: string;
+  /** = actionText. */
   accentText: string;
+  /** Sunken fills: skeletons, segmented-control track, pressed rows (= divider tone). */
   muted: string;
   border: string;
   borderStrong: string;
   success: string;
   successSoft: string;
+  /** Warning TEXT/ICON colour (readable on white and on warningSoft). */
   warning: string;
   warningSoft: string;
   danger: string;
@@ -30,67 +47,156 @@ export interface ColorTokens {
   overlay: string;
   whatsapp: string;
   star: string;
+  // ── v2 tokens ─────────────────────────────────────────────────────────
+  /** Montra navy: structure — dark headers, hero cards, selected chips. */
+  ink: string;
+  /** Secondary surface on ink (quick-action tiles, avatars on navy). */
+  ink2: string;
+  /** Text/icons on ink surfaces. */
+  onInk: string;
+  /** Secondary text on ink. */
+  onInkMuted: string;
+  /** Upcoming floor labels / placeholders on ink. */
+  onInkFaint: string;
+  /** Upcoming-floor ring on ink. */
+  inkRing: string;
+  /** Action blue: primary buttons, selection, the call tab. */
+  action: string;
+  onAction: string;
+  /** Link text on white. */
+  actionText: string;
+  /** Selected / verified backgrounds. */
+  actionSoft: string;
+  /** Amber: needs attention now. Background only. */
+  signal: string;
+  /** Text on signal (always ink). */
+  onSignal: string;
+  signalSoft: string;
+  signalSoftText: string;
+  /** Amber for large bold numbers on white (KPIs, ≥ 18px bold). */
+  signalStrong: string;
+  /** List separators inside cards. */
+  divider: string;
+  /** Dates and marginal info (12px+ only). */
+  textFaint: string;
+  /** Inactive tab label/icon. */
+  tabInactive: string;
+  /** Unchecked radio ring / inactive chevrons. */
+  iconFaint: string;
 }
 
+const NAVY = '#0B1B3A';
+
 export const lightColors: ColorTokens = {
-  background: '#F8F9FB',
+  background: '#F3F4F7',
   card: '#FFFFFF',
-  text: '#0E1525',
-  textMuted: '#636C7E',
-  primary: '#2748A5',
+  text: NAVY,
+  textMuted: '#46546B',
+  primary: '#0A6FD8',
   onPrimary: '#FFFFFF',
-  electric: '#2081F8',
+  electric: '#0A6FD8',
   onElectric: '#FFFFFF',
-  accent: '#EAEFFB',
-  accentText: '#1F3A84',
-  muted: '#EDEFF2',
-  border: '#DCDFE5',
-  borderStrong: '#BFC4CF',
-  success: '#2A845A',
-  successSoft: '#E9F7F0',
-  warning: '#D57E0B',
-  warningSoft: '#FDF3E2',
-  danger: '#C72323',
-  dangerSoft: '#FCE9E9',
+  accent: '#E7F0FB',
+  accentText: '#0A5FC2',
+  muted: '#EEF0F4',
+  border: '#E1E4EB',
+  borderStrong: '#C9D1DE',
+  success: '#14652F',
+  successSoft: '#E6F4EA',
+  warning: '#7A4A00',
+  warningSoft: '#FFF3DC',
+  danger: '#A12828',
+  dangerSoft: '#FDECEC',
   onDanger: '#FFFFFF',
-  overlay: 'rgba(14, 21, 37, 0.45)',
-  whatsapp: '#25D366',
+  overlay: 'rgba(11, 27, 58, 0.55)',
+  whatsapp: '#1FA855',
   star: '#F5A524',
+
+  ink: NAVY,
+  ink2: '#17305A',
+  onInk: '#FFFFFF',
+  onInkMuted: '#AFC0D8',
+  onInkFaint: '#7F93B3',
+  inkRing: '#3A5578',
+  action: '#0A6FD8',
+  onAction: '#FFFFFF',
+  actionText: '#0A5FC2',
+  actionSoft: '#E7F0FB',
+  signal: '#F5A524',
+  onSignal: NAVY,
+  signalSoft: '#FFF3DC',
+  signalSoftText: '#7A4A00',
+  signalStrong: '#B26B00',
+  divider: '#EEF0F4',
+  textFaint: '#7A869A',
+  tabInactive: '#5D6A80',
+  iconFaint: '#9AA6B8',
 };
 
+/**
+ * Dark scheme: the v2 doc defines the light identity; this keeps the same hues
+ * on a deep-navy canvas (ink surfaces stay navy, text flips to light).
+ */
 export const darkColors: ColorTokens = {
-  background: '#0D121B',
-  card: '#141924',
-  text: '#E7EBEF',
-  textMuted: '#919AAC',
-  primary: '#4D8BEF',
-  onPrimary: '#0C1322',
-  electric: '#4795F5',
-  onElectric: '#0C1322',
-  accent: '#1C273F',
-  accentText: '#85B0F4',
-  muted: '#202532',
-  border: '#2A2F3C',
-  borderStrong: '#3C4353',
-  success: '#42B37E',
-  successSoft: '#163125',
-  warning: '#F1A727',
-  warningSoft: '#372910',
-  danger: '#DD4B4B',
+  background: '#060E1F',
+  card: '#0E1A31',
+  text: '#E8EDF5',
+  textMuted: '#A9B6CA',
+  primary: '#2F7FE0',
+  onPrimary: '#FFFFFF',
+  electric: '#2F7FE0',
+  onElectric: '#FFFFFF',
+  accent: '#13294A',
+  accentText: '#86B6F4',
+  muted: '#172440',
+  border: '#22314D',
+  borderStrong: '#33456A',
+  success: '#5BC985',
+  successSoft: '#12321F',
+  warning: '#FFCF7A',
+  warningSoft: '#3A2A0C',
+  danger: '#F07575',
   dangerSoft: '#3C1616',
   onDanger: '#FFFFFF',
   overlay: 'rgba(0, 0, 0, 0.6)',
   whatsapp: '#25D366',
-  star: '#F5B83D',
+  star: '#F5A524',
+
+  ink: NAVY,
+  ink2: '#17305A',
+  onInk: '#FFFFFF',
+  onInkMuted: '#AFC0D8',
+  onInkFaint: '#7F93B3',
+  inkRing: '#3A5578',
+  action: '#2F7FE0',
+  onAction: '#FFFFFF',
+  actionText: '#86B6F4',
+  actionSoft: '#13294A',
+  signal: '#F5A524',
+  onSignal: NAVY,
+  signalSoft: '#3A2A0C',
+  signalSoftText: '#FFCF7A',
+  signalStrong: '#F5A524',
+  divider: '#1A2741',
+  textFaint: '#8494AD',
+  tabInactive: '#8D9AB0',
+  iconFaint: '#6C7A93',
 };
 
 export const spacing = { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
-export const radius = { sm: 4, md: 6, lg: 8, full: 999 } as const;
-/** Body text never goes below 14: cheap screens and outdoor use. */
-export const fontSize = { xs: 12, sm: 14, md: 16, lg: 18, xl: 22, xxl: 28 } as const;
+/** v2: badges 6–8, buttons/inputs 10, cards 12 (hero cards 14), bottom sheet 20. */
+export const radius = { xs: 6, sm: 8, md: 10, lg: 12, xl: 14, sheet: 20, full: 999 } as const;
+/** Body text never goes below 14 (11 is the floor for labels). `base` 15 = body copy. */
+export const fontSize = { xxs: 11, xs: 12, sm: 14, base: 15, md: 16, lg: 18, xl: 22, xxl: 28 } as const;
 export const fontWeight = { regular: '400', medium: '500', semibold: '600', bold: '700' } as const;
-/** Minimum touch target (Material 48dp). */
+/** Minimum touch target (Material 48dp; the doc's floor is 44). */
 export const touchSize = 48;
+
+/** Motion (doc «الحركة»): entry rise 550 ms / 14 px / 60 ms stagger; transitions 250–350 ms. */
+export const motion = { riseDuration: 550, riseDistance: 14, riseStagger: 60, transition: 300, pressScale: 0.97 } as const;
+
+/** The floor indicator's current-step glow (box-shadow 0 0 12px rgba(245,165,36,.45) + 3px halo). */
+export const signalGlow = { halo: 'rgba(245, 165, 36, 0.25)', shadow: 'rgba(245, 165, 36, 0.45)' } as const;
 
 export interface Theme {
   dark: boolean;
@@ -100,10 +206,11 @@ export interface Theme {
   fontSize: typeof fontSize;
   fontWeight: typeof fontWeight;
   touchSize: number;
+  motion: typeof motion;
 }
 
-export const lightTheme: Theme = { dark: false, colors: lightColors, spacing, radius, fontSize, fontWeight, touchSize };
-export const darkTheme: Theme = { dark: true, colors: darkColors, spacing, radius, fontSize, fontWeight, touchSize };
+export const lightTheme: Theme = { dark: false, colors: lightColors, spacing, radius, fontSize, fontWeight, touchSize, motion };
+export const darkTheme: Theme = { dark: true, colors: darkColors, spacing, radius, fontSize, fontWeight, touchSize, motion };
 
 /** Follows the system light/dark setting. */
 export function useTheme(): Theme {

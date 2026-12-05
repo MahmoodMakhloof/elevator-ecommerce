@@ -100,6 +100,19 @@ export function formatMoney(
   return locale === 'ar' ? `${number} ${label}` : `${label} ${number}`;
 }
 
+/** formatMoney split for big-number layouts (v2: «4,150 ج.م» with a smaller currency). */
+export function moneyParts(
+  amount: number | string | null | undefined,
+  currency: string,
+  decimals: number | null | undefined,
+  locale: Locale,
+): { number: string; currency: string } {
+  const n = toNumber(amount);
+  const d = currencyDecimals(currency, decimals);
+  const isWhole = Math.abs(n - Math.round(n)) < Math.pow(10, -d) / 2;
+  return { number: formatNumber(n, d, isWhole ? 0 : d), currency: currencyLabel(currency, locale) };
+}
+
 /** Row with any of the naming conventions the API uses. */
 export interface NamedRow {
   name?: string | null;
@@ -178,4 +191,14 @@ export function formatDate(date: string | number | Date, locale: Locale, withTim
 export function formatPhone(e164: string | null | undefined): string {
   if (!e164) return '';
   return `⁦${e164}⁩`;
+}
+
+/**
+ * Small counters in the reading script (v2: floor numbers, «٣ عروض» badges):
+ * Arabic-Indic digits in Arabic, Latin otherwise. Prices keep Latin digits (formatMoney).
+ */
+export function localDigits(value: number | string, locale: Locale): string {
+  const s = String(value);
+  if (locale !== 'ar') return s;
+  return s.replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]).replace(/\./g, '٫');
 }

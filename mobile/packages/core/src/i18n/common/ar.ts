@@ -222,6 +222,12 @@ export const common = {
   push: {
     permissionDenied: 'الإشعارات متوقفة. فعّلها من الإعدادات لتصلك العروض فوراً.',
   },
+  // DESIGN v2: floor indicator (FloorIndicator) and the call tab.
+  floors: {
+    a11y: 'المرحلة {n} من {total}: {label}',
+    done: 'اكتملت كل المراحل',
+    market: { request: 'الطلب', offers: 'العروض', contact: 'التواصل', deal: 'الصفقة', rating: 'التقييم' },
+  },
   units: {
     days: { one: 'يوم', two: 'يومان', few: '{count} أيام', many: '{count} يوماً', other: '{count} يوم' },
     months: { one: 'شهر', two: 'شهران', few: '{count} أشهر', many: '{count} شهراً', other: '{count} شهر' },

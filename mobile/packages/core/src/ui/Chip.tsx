@@ -12,11 +12,14 @@ export interface ChipProps {
   style?: StyleProp<ViewStyle>;
 }
 
-/** Toggle chip for quick answers (brand, speed, "وكيل"…) instead of typing. */
+/**
+ * Toggle chip for quick answers (جديد / مستعمل / الكمية…) instead of typing.
+ * v2 (T-Request): height 40, radius 10, 1.5 px #C9D1DE border; selected = ink fill.
+ */
 export function Chip({ label, selected = false, onPress, icon, disabled, style }: ChipProps) {
   const theme = useTheme();
   const c = theme.colors;
-  const fg = selected ? c.onPrimary : c.text;
+  const fg = selected ? c.onInk : c.text;
   return (
     <Pressable
       onPress={onPress}
@@ -31,18 +34,18 @@ export function Chip({ label, selected = false, onPress, icon, disabled, style }
           alignItems: 'center',
           gap: 6,
           minHeight: 40,
-          paddingHorizontal: theme.spacing.md,
-          borderRadius: theme.radius.full,
-          borderWidth: 1,
-          borderColor: selected ? c.primary : c.border,
-          backgroundColor: selected ? c.primary : c.card,
+          paddingHorizontal: 14,
+          borderRadius: theme.radius.md,
+          borderWidth: 1.5,
+          borderColor: selected ? c.ink : c.borderStrong,
+          backgroundColor: selected ? c.ink : c.card,
           opacity: disabled ? 0.5 : pressed ? 0.85 : 1,
         },
         style,
       ]}
     >
-      {selected ? <Icon name="checkmark" size={16} color={fg} /> : icon ? <Icon name={icon} size={16} color={fg} /> : null}
-      <Text variant="label" style={{ color: fg }}>
+      {icon ? <Icon name={icon} size={16} color={fg} /> : null}
+      <Text variant="label" style={{ color: fg, fontSize: 13 }}>
         {label}
       </Text>
     </Pressable>

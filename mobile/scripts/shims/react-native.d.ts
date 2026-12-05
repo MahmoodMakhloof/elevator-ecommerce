@@ -46,6 +46,12 @@ declare module 'react-native' {
   export const KeyboardAvoidingView: any;
   export const Switch: any;
   export const Animated: any;
+  export const Easing: any;
+  export const AccessibilityInfo: {
+    isReduceMotionEnabled: () => Promise<boolean>;
+    addEventListener: (type: 'reduceMotionChanged' | 'screenReaderChanged', listener: (enabled: boolean) => void) => { remove: () => void };
+    announceForAccessibility: (message: string) => void;
+  };
   export const Alert: { alert: (title: string, message?: string, buttons?: Array<Open>, options?: Open) => void };
   export const Linking: {
     openURL: (url: string) => Promise<void>;
