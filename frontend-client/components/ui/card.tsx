@@ -10,7 +10,9 @@ const Card = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "rounded-lg border border-border bg-card text-card-foreground",
+      // v2 premium (ق٢): a card is a surface with shadow-1 and no visible border.
+      // The border stays transparent so an explicit border colour still works.
+      "rounded-lg border border-transparent bg-card text-card-foreground shadow-1",
       className
     )}
     {...props}

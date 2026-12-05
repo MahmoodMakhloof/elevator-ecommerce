@@ -34,6 +34,8 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
     { label: locale === "ar" ? "الماركات" : "Brands", href: "/brands" },
     { label: locale === "ar" ? "استوديو الكبائن" : "Cabin Studio", href: "/studio" },
     { label: t.nav.projects, href: "/projects" },
+    // SEO price pages (docs/UX_IA.md §3 «الفوتر»).
+    { label: locale === "ar" ? "أسعار قطع المصاعد" : "Elevator part prices", href: "/prices" },
   ];
 
   // Mirrors the "خدماتنا" dropdown in the header — supply, installation and
@@ -98,8 +100,6 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
 
   return (
     <footer className="relative mt-8 overflow-hidden border-t border-border bg-surface md:mt-20">
-      {/* subtle top accent hairline */}
-      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-electric/40 to-transparent" />
 
       <div className="container mx-auto px-3 sm:px-5 lg:px-8">
         <div className="grid grid-cols-1 gap-4 py-8 sm:grid-cols-2 sm:gap-10 lg:grid-cols-12 lg:gap-5 lg:py-16">

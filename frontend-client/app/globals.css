@@ -96,18 +96,24 @@
   --info-foreground: 0 0% 100%;
   --info-soft: 213 71.4% 94.5%;
 
-  /* Geometry — buttons/inputs 10 · cards 12–14 · bottom sheet 20 · badges 6–8.
-     (Supersedes the v1 "6px max radius" rule.) */
-  --radius: 0.625rem;                  /* 10px — buttons, inputs, chips */
-  --radius-sm: 0.5rem;                 /*  8px — badges, small controls */
-  --radius-md: 0.625rem;               /* 10px */
-  --radius-lg: 0.75rem;                /* 12px — cards */
-  --radius-xl: 0.875rem;               /* 14px — feature cards, media */
-  --radius-2xl: 1rem;                  /* 16px — hero panels */
-  --radius-sheet: 1.25rem;             /* 20px — bottom sheets */
+  /* Geometry (docs/DESIGN_PREMIUM.md ق٣): badge 6 · thumbnail 8 · button and
+     field 12 · card 16 · hero 20 · sheet 24 · round. Nothing else. */
+  --radius: 0.75rem;                   /* 12px — buttons, inputs, chips */
+  --radius-sm: 0.5rem;                 /*  8px — thumbnails, small controls */
+  --radius-md: 0.75rem;                /* 12px */
+  --radius-lg: 1rem;                   /* 16px — cards */
+  --radius-xl: 1.25rem;                /* 20px — hero */
+  --radius-2xl: 1.25rem;               /* 20px — hero panels */
+  --radius-sheet: 1.5rem;              /* 24px — sheets and dialogs */
   --radius-full: 9999px;
 
-  /* Elevation — nearly none; borders carry the structure. */
+  /* Elevation — three layers (ق٢): surface, raised, floating. A card has a
+     shadow or a border, never both. */
+  --shadow-1: 0 1px 2px hsl(219.6 68.1% 13.5% / 0.06), 0 1px 1px hsl(219.6 68.1% 13.5% / 0.04);
+  --shadow-2: 0 4px 14px -2px hsl(219.6 68.1% 13.5% / 0.10), 0 1px 3px hsl(219.6 68.1% 13.5% / 0.06);
+  --shadow-3: 0 16px 40px -8px hsl(219.6 68.1% 13.5% / 0.22), 0 2px 6px hsl(219.6 68.1% 13.5% / 0.08);
+  --shadow-focus: 0 0 0 3px hsl(var(--action) / 0.28);
+  --shadow-call: 0 0 0 4px hsl(var(--card)), 0 4px 14px hsl(var(--action) / 0.35);
   --shadow-xs: 0 1px 1px 0 hsl(219.6 68.1% 13.5% / 0.03);
   --shadow-sm: 0 1px 2px hsl(219.6 68.1% 13.5% / 0.04);
   --shadow-md: 0 4px 14px -4px hsl(219.6 68.1% 13.5% / 0.08);
@@ -115,6 +121,10 @@
   --shadow-primary: 0 4px 14px hsl(var(--action) / 0.30);
   --shadow-electric: 0 4px 14px hsl(var(--action) / 0.30);
   --shadow-signal: 0 0 0 3px hsl(var(--signal) / 0.25), 0 0 12px hsl(var(--signal) / 0.45);
+
+  /* Mobile web bottom bar (components/layout/BottomNav.tsx): 68px + safe area,
+     0 from lg up. Floating buttons and page footers sit above it. */
+  --bottom-nav-h: 0px;
 
   /* Motion */
   --ease-v2: cubic-bezier(.2, .8, .2, 1);
@@ -182,6 +192,9 @@
   --shadow-sm: 0 1px 3px hsl(0 0% 0% / 0.40);
   --shadow-md: 0 4px 14px -2px hsl(0 0% 0% / 0.45);
   --shadow-lg: 0 12px 32px -6px hsl(0 0% 0% / 0.55);
+  --shadow-1: 0 1px 2px hsl(0 0% 0% / 0.40), 0 0 0 1px hsl(219 36% 21% / 0.6);
+  --shadow-2: 0 4px 14px -2px hsl(0 0% 0% / 0.50), 0 0 0 1px hsl(219 36% 21% / 0.6);
+  --shadow-3: 0 16px 40px -8px hsl(0 0% 0% / 0.60), 0 0 0 1px hsl(219 36% 21% / 0.6);
 }
 
 @theme inline {
@@ -257,7 +270,7 @@
   --color-info-foreground: hsl(var(--info-foreground));
   --color-info-soft: hsl(var(--info-soft));
 
-  /* Bare `rounded` = 10px (buttons/inputs). */
+  /* Bare `rounded` = 12px (buttons/inputs). */
   --radius: var(--radius);
   --radius-xs: 0.375rem;
   --radius-sm: var(--radius-sm);
@@ -277,6 +290,11 @@
   --shadow-primary: var(--shadow-primary);
   --shadow-electric: var(--shadow-electric);
   --shadow-signal: var(--shadow-signal);
+  --shadow-1: var(--shadow-1);
+  --shadow-2: var(--shadow-2);
+  --shadow-3: var(--shadow-3);
+  --shadow-focus: var(--shadow-focus);
+  --shadow-call: var(--shadow-call);
 
   --ease-v2: var(--ease-v2);
 
@@ -319,20 +337,41 @@ h1, h2, h3, h4 {
 .tabular { font-variant-numeric: tabular-nums; }
 .price-ltr { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
 
-/* Press feedback (scale .97) and v2 transitions. */
-.press { transition: transform 250ms var(--ease-v2), background-color 250ms var(--ease-v2), border-color 250ms var(--ease-v2), box-shadow 250ms var(--ease-v2), color 250ms var(--ease-v2); }
+/* Press feedback (ق١١): scale .97 in 120ms; state changes 200ms. */
+.press { transition: transform 120ms var(--ease-v2), background-color 200ms var(--ease-v2), border-color 200ms var(--ease-v2), box-shadow 200ms var(--ease-v2), color 200ms var(--ease-v2); }
 .press:active:not(:disabled) { transform: scale(.97); }
 
-/* Entrance: opacity + 14px rise, 550ms; stagger with style="--i: n" (~60ms). */
+/* Entrance (ق١١): opacity + 14px rise, 300ms; a list staggers 40ms over its
+   first 6 items only (style="--i: n"). */
 @keyframes v2-rise {
   from { opacity: 0; transform: translateY(14px); }
   to   { opacity: 1; transform: translateY(0); }
 }
-.v2-rise { animation: v2-rise 550ms var(--ease-v2) both; animation-delay: calc(var(--i, 0) * 60ms); }
+.v2-rise { animation: v2-rise 300ms var(--ease-v2) both; animation-delay: calc(min(var(--i, 0), 6) * 40ms); }
 
-/* Bottom sheet entrance. */
+/* Bottom sheet entrance (300ms) and its scrim. */
 @keyframes v2-sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
-.v2-sheet { animation: v2-sheet-up 350ms var(--ease-v2) both; }
+@keyframes v2-pop { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes v2-fade { from { opacity: 0; } to { opacity: 1; } }
+.v2-sheet { animation: v2-sheet-up 300ms var(--ease-v2) both; }
+.v2-pop { animation: v2-pop 300ms var(--ease-v2) both; }
+.v2-fade { animation: v2-fade 200ms var(--ease-v2) both; }
+/* Sheet: from below on phones, a short pop from sm up. */
+.v2-sheet-r { animation: v2-sheet-up 300ms var(--ease-v2) both; }
+@media (min-width: 640px) { .v2-sheet-r { animation-name: v2-pop; } }
+
+/* Images fade in once loaded (ق٧): the frame is reserved on surface-sunken. */
+.v2-img { opacity: 0; transition: opacity 200ms var(--ease-v2); }
+.v2-img[data-loaded="true"] { opacity: 1; }
+
+/* Visible focus on every interactive element (ق٩). */
+.focus-ring:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+
+@media (max-width: 1023.98px) {
+  :root { --bottom-nav-h: calc(68px + env(safe-area-inset-bottom, 0px)); }
+  /* Pages without the bottom bar (focused journeys) reset it. */
+  body[data-bottom-nav="off"] { --bottom-nav-h: 0px; }
+}
 
 /* Safe-area padding for fixed bottom bars. */
 .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
@@ -361,7 +400,7 @@ h1, h2, h3, h4 {
    row from lg up. Anything that sticks under the header reads this.
    ========================================================================== */
 :root { --header-h: 3.5rem; }
-@media (min-width: 1024px) { :root { --header-h: 6.5rem; } }
+@media (min-width: 1024px) { :root { --header-h: 4rem; } }
 
 /* ==========================================================================
    Layout container
@@ -440,6 +479,15 @@ h1, h2, h3, h4 {
 *:focus-visible {
   outline: 2px solid hsl(var(--ring));
   outline-offset: 2px;
+}
+/* v2 surfaces draw the focus as a soft action ring instead of an outline. */
+.focus-ring:focus-visible,
+[data-v2] a:focus-visible,
+[data-v2] button:focus-visible,
+[data-v2] [role="tab"]:focus-visible,
+[data-v2] [role="radio"]:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
 }
 ::selection {
   background: hsl(var(--primary) / 0.16);

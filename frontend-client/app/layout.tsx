@@ -12,6 +12,8 @@ import { LazyChatWidget } from "@/components/chat/LazyChatWidget";
 import { SiteJsonLd } from "@/components/seo/SiteJsonLd";
 import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
 import { SiteChrome } from "@/components/layout/SiteChrome";
+import { BottomNav } from "@/components/layout/BottomNav";
+import { FocusGate } from "@/components/layout/FocusGate";
 import { getSiteConfig } from "@/lib/site-config";
 import { fetchCompletedProjects, fetchReviewSummary } from "@/lib/trust/server";
 import { SiteConfigProvider } from "@/components/providers/site-config-provider";
@@ -142,7 +144,8 @@ export default async function RootLayout({
         <SiteConfigProvider config={siteConfig}>
         <AppProvider>
           <NotificationAlerts />
-          <div className="flex min-h-screen flex-col">
+          {/* The mobile bottom bar (BottomNav) overlays the page: pad for it. */}
+          <div className="flex min-h-screen flex-col pb-[var(--bottom-nav-h)]">
             {/* The studio is a full-screen app: no site header/footer there. */}
             <SiteChrome>
               <Header />
@@ -151,14 +154,19 @@ export default async function RootLayout({
               {children}
             </main>
             <SiteChrome>
-              <Footer showProjectsGallery={completedProjects.length > 0} />
+              <FocusGate>
+                <Footer showProjectsGallery={completedProjects.length > 0} />
+              </FocusGate>
             </SiteChrome>
           </div>
           <Toaster position="top-right" richColors />
           {/* Floating buttons would sit on the studio's canvas and inspector. */}
           <SiteChrome>
-            <LazyChatWidget />
-            <WhatsAppButton />
+            <FocusGate>
+              <LazyChatWidget />
+              <WhatsAppButton />
+            </FocusGate>
+            <BottomNav />
           </SiteChrome>
         </AppProvider>
         </SiteConfigProvider>

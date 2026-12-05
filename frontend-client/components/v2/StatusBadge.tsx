@@ -34,7 +34,7 @@ export function StatusBadge({
     <span
       className={cn(
         "inline-flex shrink-0 items-center gap-1 whitespace-nowrap",
-        size === "md" ? "rounded-sm px-2.5 py-1 text-xs leading-5" : "rounded-[6px] px-1.5 text-[10px] leading-4",
+        size === "md" ? "rounded-xs px-2 py-1 text-xs leading-4" : "rounded-xs px-2 text-xs leading-5",
         TONES[tone],
         className,
       )}
