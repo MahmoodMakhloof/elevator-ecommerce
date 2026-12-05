@@ -88,6 +88,8 @@ export const factory = {
     emptyHint: 'الطلبات التي تقبلها تظهر هنا.',
     goToPrices: 'مراجعة أسعار الكبائن',
     openOrderA11y: 'فتح الطلب {number}',
+    stage: 'المرحلة {n} من {total}: {label}',
+    stagesDone: 'اكتملت المراحل كلها',
     customDesign: 'تصميم خاص',
     yourPrice: 'سعرك',
   },

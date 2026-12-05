@@ -4,7 +4,8 @@
  *  - an offer not accepted yet → 0 (the factory reviews the design);
  *  - PENDING with the deposit still due / in review → 1; deposit settled → 2;
  *  - CONFIRMED / PROCESSING → 2; SHIPPED → 3;
- *  - DELIVERED → 4: the backend has no installation status yet, so the last floor stays current.
+ *  - DELIVERED → 5 = every floor done (the backend has no installation status, so nothing
+ *    is shown as still pending after delivery).
  * null = no progress to show (cancelled, failed delivery).
  */
 export const CABIN_FLOORS = ["design", "deposit", "build", "shipping", "install"] as const;
@@ -22,7 +23,7 @@ export function cabinFloor(order: { status: string; depositStatus?: string | nul
     case "SHIPPED":
       return 3;
     case "DELIVERED":
-      return 4;
+      return CABIN_FLOORS.length;
     default:
       return null;
   }

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cabinFloor } from '../cabin-floors'
+import { CABIN_FLOORS, cabinFloor } from '../cabin-floors'
 
 test('an offer sits on the design floor', () => {
   assert.equal(cabinFloor({ status: 'PENDING', depositStatus: 'PENDING' }, true), 0)
@@ -17,7 +17,11 @@ test('production, shipping and delivery', () => {
   assert.equal(cabinFloor({ status: 'CONFIRMED' }), 2)
   assert.equal(cabinFloor({ status: 'PROCESSING' }), 2)
   assert.equal(cabinFloor({ status: 'SHIPPED' }), 3)
-  assert.equal(cabinFloor({ status: 'DELIVERED' }), 4)
+})
+
+test('delivery completes every floor (no pending installation step)', () => {
+  assert.equal(cabinFloor({ status: 'DELIVERED' }), CABIN_FLOORS.length)
+  assert.equal(cabinFloor({ status: 'DELIVERED' }), 5)
 })
 
 test('cancelled orders have no floors', () => {

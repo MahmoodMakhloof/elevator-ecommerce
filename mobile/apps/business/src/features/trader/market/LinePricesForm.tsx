@@ -32,12 +32,19 @@ export function LinePricesForm({ request, state, onChange, errors }: Props) {
   const lines = requestLinesOf(request);
   const currency = request.country.currency;
   const decimals = request.country.currencyDecimals;
-  const [discountOpen, setDiscountOpen] = useState(!!state.total);
+  // Open while a total is set (also when the form is re-filled from an existing offer)
+  // or after the user opens it; collapsing clears the total so a hidden discount is never sent.
+  const [expanded, setExpanded] = useState(false);
   const setLine = (no: number, patch: Partial<LinePriceRow>) =>
     onChange({ ...state, linePrices: { ...state.linePrices, [String(no)]: { ...(state.linePrices[String(no)] ?? EMPTY), ...patch } } });
   const sum = linesSum(state, lines, decimals);
   const priced = lines.filter((l) => (state.linePrices[String(l.no)]?.price ?? '').trim()).length;
-  const showDiscount = discountOpen || !!errors.total;
+  const showDiscount = expanded || !!state.total.trim() || !!errors.total;
+  const toggleDiscount = () => {
+    if (!showDiscount) return setExpanded(true);
+    setExpanded(false);
+    if (state.total) onChange({ ...state, total: '' });
+  };
 
   return (
     <View style={styles.wrap}>
@@ -76,7 +83,7 @@ export function LinePricesForm({ request, state, onChange, errors }: Props) {
       ) : null}
       {priced > 0 ? (
         <Pressable
-          onPress={() => setDiscountOpen((o) => !o)}
+          onPress={toggleDiscount}
           accessibilityRole="button"
           accessibilityState={{ expanded: showDiscount }}
           accessibilityLabel={t('trader.lines.discountToggle')}

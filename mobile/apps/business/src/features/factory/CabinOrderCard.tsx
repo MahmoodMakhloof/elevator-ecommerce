@@ -1,13 +1,14 @@
 /**
  * One cabin order (or an offer) in the factory's list, v2 dense: model and
- * status, number · date, lift type · size · doors, delivery area, the five
- * floors (التصميم · العربون · التصنيع · الشحن · التركيب) and «سعرك» as the
- * card's one big number (Price, Latin digits, LTR). Offers show the countdown.
+ * status, number · date, lift type · size · doors, delivery area, one muted
+ * stage line («المرحلة 3 من 5: التصنيع» — the five floors stay on the detail, so the
+ * list keeps amber for what is new only) and «سعرك» as the card's one big number
+ * (Price, Latin digits, LTR). Offers show the countdown.
  */
 
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { FloorIndicator, Price, Text, formatDate, formatMoney, joinList, useI18n, type cabinApi } from '@montra/core';
+import { Price, Text, formatDate, formatMoney, joinList, useI18n, type cabinApi } from '@montra/core';
 import { Surface } from '../business/dense/Surface';
 import { space } from '../business/dense/tokens';
 import { deliveryAreaText, dimensionsText, doorsText, elevatorTypeText, modelName } from './format';
@@ -27,7 +28,13 @@ export function CabinOrderCard({ order, respondBy, yourPrice }: CabinOrderCardPr
   const isOffer = respondBy !== undefined;
   const amount = yourPrice ?? order.manufacturerPrice;
   const area = deliveryAreaText(order, locale);
-  const floor = cabinFloor(order, isOffer);
+  const floor = order.status === 'CANCELLED' ? null : cabinFloor(order, isOffer);
+  const stage =
+    floor === null
+      ? null
+      : floor >= CABIN_FLOORS.length
+        ? t('factory.orders.stagesDone')
+        : t('factory.orders.stage', { n: String(floor + 1), total: String(CABIN_FLOORS.length), label: t(`factory.floors.${CABIN_FLOORS[floor]}`) });
 
   return (
     <Surface
@@ -35,6 +42,7 @@ export function CabinOrderCard({ order, respondBy, yourPrice }: CabinOrderCardPr
       accessibilityLabel={joinList([
         t('factory.orders.openOrderA11y', { number: order.orderNumber }),
         modelName(order.design, t, locale),
+        stage,
         formatMoney(amount, order.currency, null, locale),
       ])}
     >
@@ -51,8 +59,10 @@ export function CabinOrderCard({ order, respondBy, yourPrice }: CabinOrderCardPr
         <Text variant="caption" tone="muted" numberOfLines={2}>
           {[elevatorTypeText(order.design, t), dimensionsText(order.design, t), doorsText(order.design, t), area].filter(Boolean).join(' · ')}
         </Text>
-        {floor !== null && order.status !== 'CANCELLED' ? (
-          <FloorIndicator steps={CABIN_FLOORS.map((k) => t(`factory.floors.${k}`))} current={floor} digits="latin" style={styles.floors} />
+        {stage ? (
+          <Text variant="small" tone="muted" tabular numberOfLines={1}>
+            {stage}
+          </Text>
         ) : null}
         <View style={styles.head}>
           <View style={styles.flex}>
@@ -72,5 +82,4 @@ const styles = StyleSheet.create({
   body: { gap: space.s8 },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.s8 },
   flex: { flex: 1 },
-  floors: { marginVertical: space.s4 },
 });

@@ -120,6 +120,7 @@ export const cabin = {
   detail: {
     floors: { design: "التصميم", deposit: "العربون", build: "التصنيع", shipping: "الشحن", install: "التركيب" },
     floorsA11y: "المرحلة {n} من {total}: {label}",
+    floorsDoneA11y: "اكتملت المراحل كلها",
     backToList: "رجوع للعروض والطلبات",
     loadError: "تعذّر تحميل الطلب. حاول مجددًا.",
     notFoundTitle: "هذا الطلب غير متاح",

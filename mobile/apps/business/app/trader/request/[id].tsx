@@ -10,7 +10,7 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { Pressable } from 'react-native';
+import { ActivityIndicator, Pressable } from 'react-native';
 import { Button, DetailSkeleton, ErrorState, formatMoney, isApiError, marketApi, Price, Screen, Text, toast, useApi, useI18n, useTheme } from '@montra/core';
 import { space } from '../../../src/features/business/dense/tokens';
 import { RequestDetails } from '../../../src/features/trader/market/RequestDetails';
@@ -133,7 +133,6 @@ export default function TraderRequestScreen() {
 
   const lines = requestLinesOf(request);
   const total = offerTotal(form, lines, request.country.currencyDecimals);
-  const pricedCount = lines.filter((l) => (form.linePrices[String(l.no)]?.price ?? '').trim()).length;
 
   // One primary action in the thumb zone: the total (the screen's hero number) and «أرسل العرض».
   const footer = open ? (
@@ -143,11 +142,6 @@ export default function TraderRequestScreen() {
           <Text variant="small" tone="muted">
             {t('trader.offer.totalLabel')}
           </Text>
-          {lines.length > 1 ? (
-            <Text variant="small" tone="muted" tabular>
-              {t('trader.lines.coverage', { priced: pricedCount, of: lines.length })}
-            </Text>
-          ) : null}
         </View>
         <Price
           amount={total}
@@ -182,8 +176,11 @@ export default function TraderRequestScreen() {
       accessibilityRole="button"
       accessibilityLabel={hasOffer ? t('trader.offer.withdraw') : t('trader.offer.decline')}
       accessibilityState={{ disabled: busy !== null, busy: busy === 'withdraw' || busy === 'decline' }}
-      style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center' }}
+      style={{ minHeight: 48, flexDirection: 'row', gap: space.s8, alignItems: 'center', justifyContent: 'center' }}
     >
+      {busy === 'withdraw' || busy === 'decline' ? (
+        <ActivityIndicator size="small" color={hasOffer ? theme.colors.danger : theme.colors.actionText} />
+      ) : null}
       <Text variant="label" tone={hasOffer ? 'danger' : 'link'}>
         {hasOffer ? t('trader.offer.withdraw') : t('trader.offer.decline')}
       </Text>

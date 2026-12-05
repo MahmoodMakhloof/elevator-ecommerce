@@ -5,8 +5,8 @@
  *  - PENDING, deposit still due/in review → floor 2 (العربون);
  *  - PENDING with the deposit settled, CONFIRMED, PROCESSING → floor 3 (التصنيع);
  *  - SHIPPED                            → floor 4 (الشحن);
- *  - DELIVERED                          → floor 5 (التركيب): the backend has no
- *    installation status yet, so delivery leaves the last floor current.
+ *  - DELIVERED                          → all five floors done (5): the backend
+ *    has no installation status, so nothing is shown as still pending after delivery.
  * Cancelled / failed orders show their banner instead (see the screen).
  */
 
@@ -19,7 +19,7 @@ const DEPOSIT_DONE: readonly cabinApi.CabinDepositStatus[] = ['CONFIRMED', 'SETT
 
 export const CABIN_FLOORS = ['design', 'deposit', 'build', 'shipping', 'install'] as const;
 
-/** 0-based current floor, or null when the order has no progress to show. */
+/** 0-based current floor (5 = every floor done), or null when the order has no progress to show. */
 export function cabinFloor(order: Pick<cabinApi.CabinOrder, 'status' | 'depositStatus'>, isOffer: boolean): number | null {
   if (isOffer) return 0;
   switch (order.status) {
@@ -31,7 +31,7 @@ export function cabinFloor(order: Pick<cabinApi.CabinOrder, 'status' | 'depositS
     case 'SHIPPED':
       return 3;
     case 'DELIVERED':
-      return 4;
+      return CABIN_FLOORS.length;
     default:
       return null;
   }

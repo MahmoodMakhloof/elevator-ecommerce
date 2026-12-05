@@ -884,7 +884,11 @@ function TimelineSection({ order }: { order: CabinOrderDetail }) {
         <FloorIndicator
           steps={floorLabels}
           current={floor}
-          label={interpolate(d.floorsA11y, { n: floor + 1, total: floorLabels.length, label: floorLabels[floor] })}
+          label={
+            floor >= floorLabels.length
+              ? d.floorsDoneA11y
+              : interpolate(d.floorsA11y, { n: floor + 1, total: floorLabels.length, label: floorLabels[floor] })
+          }
           className="mb-6"
         />
       ) : null}
