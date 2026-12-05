@@ -59,10 +59,27 @@ written (`uploads/0-0.txt`) in both buckets answers 200/404 (reachable, credenti
 Nothing is written to the object store. `READINESS_STORAGE_REQUIRED=false` turns a storage
 failure into `degraded` (use only while fixing a volume/bucket, then remove it).
 
-> If a deploy stops at "backend never became ready" right after this change, open
-> `/health/readiness/details` as an admin: a `storage` failure on the local driver usually
-> means the uploads volume is owned by root (`chown -R 1000:1000` the volume, see
-> `backend/Dockerfile`).
+### Storage readiness
+
+Both compose files set `READINESS_STORAGE_REQUIRED: ${READINESS_STORAGE_REQUIRED:-true}` on
+the backend, so storage is a **required** check unless the VPS `.env` says otherwise. With the
+local driver, an uploads volume the app user (`node`, uid 1000) cannot write makes readiness
+`unavailable` (503) and the deploy gate fails **after** the swap.
+
+To name that cause before anything is replaced, `deploy-release.sh` checks, with the NEW backend
+image and while the old release still serves, that `/app/uploads` and `/app/private-uploads` are
+writable (a temp file is created and removed). On failure it prints a clear
+`UPLOADS NOT WRITABLE by the backend user …` warning (also a GitHub Actions warning) and the fix:
+
+```bash
+docker compose -f docker-compose.yml run --rm -T --no-deps --user root --entrypoint sh backend \
+  -c 'chown -R 1000:1000 /app/uploads /app/private-uploads'
+```
+
+The check only warns (with `STORAGE_DRIVER=s3` those directories are unused); the readiness gate
+makes the final call. While a volume or bucket is being fixed, `READINESS_STORAGE_REQUIRED=false`
+in `.env` turns the failure into `degraded` — remove it afterwards. If a deploy stops at "backend
+never became ready", open `/health/readiness/details` as an admin to see which check failed.
 
 ## 3. Limits
 
@@ -117,9 +134,17 @@ Each deploy pulls four images. After a successful release `scripts/deploy/deploy
 1. `prune_superseded_images`: removes untagged Montra app images except the live release
    and the release it replaced (the rollback target). Tagged images (`rollback-prod`,
    `pre-redesign-*`, …) are never touched.
-2. `free_disk`: `docker image prune -f` (dangling layers only), build cache older than 7 days,
-   containers that exited more than a day ago; then logs `disk usage after cleanup: N%` and
-   warns (also as a GitHub Actions warning) at `DISK_WARN_PCT` (default 85).
+2. `free_disk`: build cache older than 7 days and **this stack's** containers that exited more
+   than a day ago (filtered by `label=com.docker.compose.project=<project>`, so the production
+   deploy never touches staging's containers and vice versa); then logs
+   `disk usage after cleanup: N%` and warns (also as a GitHub Actions warning) at
+   `DISK_WARN_PCT` (default 85).
+
+   There is deliberately **no `docker image prune`**: images pulled by digest are untagged, so
+   Docker cannot tell the rollback target from a superseded image, and a prune could delete the
+   image `scripts/rollback.sh` needs. Step 1 already removes every superseded app image by id.
+   Do not run `docker image prune -a` / `docker system prune -a` by hand on the VPS either; if
+   you must, tag the rollback images first (`docker tag <ref> elevator-<svc>:rollback-prod`).
 3. `.release/history` keeps the newest 30 manifests.
 
 Nothing deletes volumes (database, uploads) or backups. If the disk is still full:

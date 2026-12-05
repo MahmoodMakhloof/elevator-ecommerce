@@ -46,7 +46,7 @@ start() {
   mkdir -p "$SHIM_STATE"
   : >"$SHIM_LOG"
   unset SHIM_MYSQL_RUNNING SHIM_MIGRATE_RC SHIM_UP_RC SHIM_READINESS_BODY SHIM_READINESS_RC \
-    SHIM_FRONTEND_RC SHIM_NGINX_RC SHIM_BRANCH_HEAD SHIM_CI_ROW FORCE_REBUILD || true
+    SHIM_FRONTEND_RC SHIM_NGINX_RC SHIM_UPLOADS_RC SHIM_BRANCH_HEAD SHIM_CI_ROW FORCE_REBUILD || true
 }
 finish() {
   if $CASE_OK; then
@@ -134,10 +134,15 @@ assert_before "$L" "prisma migrate deploy" "cmd=\[up -d\]"
 assert_has "$L" "file=docker-compose.yml mark=prod-B cmd=\[up -d\] backend=$(ref backend b) client=$(ref client b)"
 assert_has "$L" "exec -T nginx nginx -t"
 assert_before "$L" "cmd=\[up -d\]" "docker images --no-trunc"
-assert_before "$L" "docker images --no-trunc" "docker image prune -f"
+# Never a blanket image prune: digest-pulled images are untagged, so it
+# could delete the rollback target. prune_superseded_images keeps it.
+assert_lacks "$L" "docker (image|system) prune"
 assert_has "$L" "docker builder prune -f --filter until=168h"
-assert_has "$L" "docker container prune -f --filter until=24h"
-assert_lacks "$L" "docker (image|system) prune .*-a"
+assert_has "$L" "docker container prune -f --filter until=24h --filter label=com.docker.compose.project=vps$"
+assert_before "$L" "docker images --no-trunc" "docker container prune"
+assert_has "$L" "cmd=\[run --rm -T --no-deps --entrypoint sh backend -c .*deploy-write-check.*\] backend=$(ref backend b)"
+assert_before "$L" "deploy-write-check" "cmd=\[up -d\]"
+assert_has "$T/out" "uploads volumes writable"
 assert_has "$T/out" "disk usage after cleanup"
 assert_before "$L" "nginx -t" "nginx -s reload"
 assert_has "$L" "exec -T backend wget .*health/readiness"
@@ -163,6 +168,41 @@ assert_lacks "$SHIM_LOG" "nginx"
 assert_has "$SHIM_LOG" "cmd=\[run --rm -T --no-deps backend npx prisma migrate deploy\]"
 assert_has "$VPS/.release/current.env" "^PREVIOUS_RELEASE_ID=$ID_A$"
 assert_has "$VPS/.release/current.env" "^RELEASE_ENV=test$"
+assert_has "$SHIM_LOG" "docker container prune .*--filter label=com.docker.compose.project=vps$"
+finish
+
+start "uploads volume not writable: clear warning before the swap, deploy still proceeds"
+make_vps
+git -C "$VPS" checkout -q --detach "$SHA_B"
+export SHIM_UPLOADS_RC=3
+deploy_b production none
+assert_eq "$?" 0 "exit"
+assert_has "$T/out" "UPLOADS NOT WRITABLE by the backend user .*/app/private-uploads"
+assert_has "$T/out" "READINESS_STORAGE_REQUIRED"
+assert_has "$T/out" "chown -R 1000:1000 /app/uploads /app/private-uploads"
+assert_has "$SHIM_LOG" "cmd=\[up -d\]"
+finish
+
+start "compose_project: COMPOSE_PROJECT_NAME, then the file's name:, then the directory"
+(
+  d="$T/My.Stack Dir"
+  mkdir -p "$d" && cd "$d" || exit 1
+  # shellcheck source=../lib.sh
+  . "$REPO/scripts/deploy/lib.sh"
+  COMPOSE_FILE=docker-compose.staging.yml
+  printf 'services: {}\n' >"$COMPOSE_FILE"
+  echo "dir=$(compose_project)"
+  printf '# x\nname: elevator-test\nservices: {}\n' >"$COMPOSE_FILE"
+  echo "name=$(compose_project)"
+  printf "name: 'quoted_one'\n" >"$COMPOSE_FILE"
+  echo "quoted=$(compose_project)"
+  COMPOSE_PROJECT_NAME=override
+  echo "env=$(compose_project)"
+) >"$T/out" 2>&1
+assert_has "$T/out" "^dir=mystackdir$"
+assert_has "$T/out" "^name=elevator-test$"
+assert_has "$T/out" "^quoted=quoted_one$"
+assert_has "$T/out" "^env=override$"
 finish
 
 start "migration failure: no container replaced, manifest unchanged, checkout restored"

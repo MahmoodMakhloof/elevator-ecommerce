@@ -148,12 +148,17 @@ prune_history() {
 }
 
 # Free disk after a successful deploy. Each deploy pulls four images by
-# digest; the superseded ones are left untagged but NOT "dangling", so
-# `docker image prune` never removes them and the 72 GB disk filled up twice
-# (2026-08-19, 2026-12-02), which made the next pull fail. Removes untagged
-# app images except the refs given (the live release and its rollback
-# target). Docker itself refuses images a container uses (no -f), and tagged
-# images (rollback-prod, pre-redesign-*, ...) are never touched. Non-fatal.
+# digest, so every app image on the VPS is untagged (`<none>`) and only
+# reachable through its digest: the live release, its rollback target and
+# every superseded release look the same to Docker. Superseded ones piled up
+# and filled the 72 GB disk twice (2026-08-19, 2026-12-02), making the next
+# pull fail. This removes untagged app images EXCEPT the refs given (the live
+# release and its rollback target), by id, one at a time. A blanket
+# `docker image prune` is deliberately NOT used anywhere in the release
+# scripts: it cannot tell the rollback target from a superseded image and
+# may delete it while no container uses it. Docker itself refuses images a
+# container uses (no -f), and tagged images (rollback-prod, pre-redesign-*,
+# ...) are never touched. Non-fatal.
 prune_superseded_images() { # prune_superseded_images <keep-ref>...
   local keep=" " ref id repo tag
   for ref in "$@"; do
@@ -171,17 +176,38 @@ prune_superseded_images() { # prune_superseded_images <keep-ref>...
   return 0
 }
 
-# More disk after the superseded images are gone (non-fatal, never touches a
-# tagged image, a volume or a running container):
-#   - dangling layers left by pulls (`image prune`, untagged + unreferenced),
+# Compose project name of $COMPOSE_FILE, as `docker compose` derives it:
+# COMPOSE_PROJECT_NAME, else the file's top-level `name:`, else the checkout
+# directory's name (lower-cased, only [a-z0-9_-]). Scopes cleanup to this
+# stack so a deploy never prunes another stack's containers on the same host
+# (production and staging share the VPS).
+compose_project() {
+  local name="${COMPOSE_PROJECT_NAME:-}"
+  if [ -z "$name" ] && [ -f "$COMPOSE_FILE" ]; then
+    name="$(sed -n 's/^name:[[:space:]]*["'\'']\{0,1\}\([A-Za-z0-9_-]*\).*/\1/p' "$COMPOSE_FILE" | head -1)"
+  fi
+  if [ -z "$name" ]; then
+    name="$(basename "$(pwd)" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-')"
+  fi
+  printf '%s\n' "$name"
+}
+
+# More disk after the superseded images are gone (non-fatal, never touches an
+# image, a volume or a running container):
 #   - build cache older than a week (only exists if something built on the VPS),
-#   - containers that exited more than a day ago (one-off `compose run`s).
+#   - THIS stack's containers that exited more than a day ago (one-off
+#     `compose run`s), filtered by the compose project label.
+# No `docker image prune` here: digest-pulled images are untagged, so a prune
+# could take the rollback target with it (see prune_superseded_images, which
+# already removes every superseded app image and keeps the rollback refs).
 # Then logs the disk usage and warns at DISK_WARN_PCT (default 85).
 free_disk() {
-  docker image prune -f >/dev/null 2>&1 || true
+  local project pct
+  project="$(compose_project)"
   docker builder prune -f --filter "until=168h" >/dev/null 2>&1 || true
-  docker container prune -f --filter "until=24h" >/dev/null 2>&1 || true
-  local pct
+  if [ -n "$project" ]; then
+    docker container prune -f --filter "until=24h" --filter "label=com.docker.compose.project=$project" >/dev/null 2>&1 || true
+  fi
   pct="$(df -P / 2>/dev/null | awk 'NR==2 { gsub("%", "", $5); print $5 }')"
   if [ -n "$pct" ]; then
     log "disk usage after cleanup: ${pct}%"

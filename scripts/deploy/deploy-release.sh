@@ -135,6 +135,13 @@ EOF
     exit 1
   fi
 
+  # --- 3b. uploads volumes writable by the NEW image's user (warn only) -----
+  # Readiness fails (503) when local storage is not writable and
+  # READINESS_STORAGE_REQUIRED is true (the default), which would fail the
+  # deploy AFTER the swap. Check the same volumes, with the new image, now —
+  # while the old release still serves — so the cause is named up front.
+  check_uploads_writable
+
   # --- 4. record the release, then swap ------------------------------------
   M_RELEASE_ID="$(new_release_id "$sha")"
   M_RELEASE_ENV="$ENVIRONMENT"
@@ -191,6 +198,28 @@ EOF
   # --- 8. free disk: drop superseded images, keep this release + rollback --
   prune_superseded_images "${img[@]}" "${prev_images[@]}"
   free_disk
+}
+
+# Each local upload directory must be writable by the backend image's user
+# (`node`, uid 1000). A volume created by an older image as root is the
+# classic cause (EPERM on every upload). Non-fatal: STORAGE_DRIVER=s3 does
+# not use these directories, and the readiness gate makes the final call.
+check_uploads_writable() {
+  local out
+  # shellcheck disable=SC2016 # expanded by the container's shell
+  if out="$(compose run --rm -T --no-deps --entrypoint sh backend -c \
+    'bad=""; for d in /app/uploads /app/private-uploads; do f="$d/.deploy-write-check.$$"; if ( : >"$f" ) 2>/dev/null; then rm -f "$f"; else bad="$bad $d"; fi; done; [ -z "$bad" ] || { echo "$bad"; exit 3; }' 2>&1)"; then
+    log "uploads volumes writable: /app/uploads /app/private-uploads"
+    return 0
+  fi
+  out="$(printf '%s' "$out" | tail -n 3 | tr '\n' ' ')"
+  warn "UPLOADS NOT WRITABLE by the backend user (node, uid 1000):${out:+ $out}"
+  warn "  with STORAGE_DRIVER=local every upload fails and readiness reports storage failed"
+  warn "  (503 when READINESS_STORAGE_REQUIRED=true, the default). Fix, then re-run:"
+  warn "    docker compose -f $COMPOSE_FILE run --rm -T --no-deps --user root --entrypoint sh backend -c 'chown -R 1000:1000 /app/uploads /app/private-uploads'"
+  warn "  (see docs/OPERATIONS.md, «Storage readiness»)"
+  if [ -n "${GITHUB_ACTIONS:-}${CI:-}" ]; then echo "::warning::uploads volumes are not writable by the backend user"; fi
+  return 0
 }
 
 pull_with_retry() {
