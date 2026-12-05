@@ -95,7 +95,7 @@ export default function ProviderJobsScreen() {
               <Divider />
               <ListItem leading="card-outline" title={t('provider.profile.subscription')} chevron onPress={() => router.push('/provider/subscription')} />
               <Divider />
-              <ListItem leading="notifications-outline" title={t('provider.hub.notifications')} chevron onPress={() => router.push('/notifications')} />
+              <ListItem leading="notifications-outline" title={t('provider.hub.notifications')} chevron onPress={() => router.push('/inbox')} />
             </Card>
             <QuotaBanner plan={me.data?.plan ?? null} />
             <SegmentedTabs options={TABS.map((k) => ({ key: k, label: t(`provider.inbox.tabs.${k}`) }))} value={tab} onChange={setTab} />

@@ -40,6 +40,11 @@ export const services = {
     EXPIRED: 'Expired',
     CANCELLED: 'Cancelled',
   },
+  montra: {
+    title: 'Installation or maintenance by Montra',
+    hint: 'An inspection visit, then a quote and contract from Montra, with the work under its guarantee.',
+    badge: 'Guaranteed by Montra',
+  },
   directory: {
     intro: 'Installation and maintenance technicians and companies verified by Montra. Contact one directly or get offers from several.',
     requestCta: 'Request a technician',

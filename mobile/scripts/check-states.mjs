@@ -23,7 +23,7 @@ const APPS = ['customer', 'business'];
 
 /** `app-relative path` -> reason it is exempt. Keep this list small. */
 const ALLOWLIST = {
-  'customer/(tabs)/store.tsx': 'sectioned storefront; empty rails are simply hidden, the categories request has its own ErrorState + retry',
+  'customer/shop/index.tsx': 'sectioned storefront; empty rails are simply hidden, the categories request has its own ErrorState + retry',
   'customer/project/assistant.tsx': 'chat transcript (FlatList of messages); a failed send shows an inline message and keeps the draft, an empty chat shows suggestions',
   'customer/project/services/new.tsx': 'form; the coverage lookup is advisory and a failure just hides the hint',
   'customer/project/tool.tsx': 'form/calculator; the estimate is advisory and a failure is shown inline by the estimate card',

@@ -1,5 +1,8 @@
 /**
- * OWNER: agent "customer-market" — Account tab: profile, verification, store + project shortcuts, language, country, notifications, support/WhatsApp, sign out (guest: sign-in + language).
+ * OWNER: agent "customer-market" — Account tab (docs/UX_IA.md §1): profile, verification,
+ * wallet, rewards, favorites, «حسابي كمقدّم خدمة» (verified providers only; others see
+ * «سجّل كفني أو شركة»), language, country, help and legal, sign out (guest: sign-in + language).
+ * Orders, requests and projects moved to «طلباتي»; notifications to «الرسائل».
  */
 
 import { useCallback, useState, type ReactNode } from 'react';
@@ -7,7 +10,6 @@ import { Alert, StyleSheet, View } from 'react-native';
 import Constants from 'expo-constants';
 import { router, useFocusEffect } from 'expo-router';
 import {
-  Badge,
   Card,
   Divider,
   ListItem,
@@ -19,11 +21,9 @@ import {
   isServiceProvider,
   localizedName,
   nativeName,
-  unreadBadgeLabel,
   useCountries,
   useI18n,
   useSession,
-  useUnreadNotifications,
   type IconName,
 } from '@montra/core';
 import { SignInPrompt } from '../../src/components/SignInPrompt';
@@ -62,7 +62,6 @@ export default function TabsAccountScreen() {
   const user = useSession((st) => st.user);
   const signOut = useSession((st) => st.signOut);
   const countries = useCountries(false);
-  const unread = useUnreadNotifications((st) => st.count);
   const [countryCode, setCountryCode] = useState<string | null>(null);
 
   // Refresh cheap things whenever the tab is shown (after reading notifications, changing country…).
@@ -70,7 +69,6 @@ export default function TabsAccountScreen() {
     useCallback(() => {
       void getLastCountry().then(setCountryCode);
       if (useSession.getState().status === 'signedIn') {
-        void useUnreadNotifications.getState().refresh();
         void useSession.getState().refreshMe().catch(() => undefined);
       }
     }, []),
@@ -96,9 +94,8 @@ export default function TabsAccountScreen() {
     },
   ];
 
-  const more: Row[] = [
-    // USED-MARKET: سوق المستعمل (guests browse; actions ask for sign-in)
-    { key: 'used', icon: 'pricetags-outline', title: t('used.hub.title'), subtitle: t('used.hub.intro'), onPress: () => router.push('/used') },
+  // Help and legal («المزيد» is banned as a label: docs/UX_IA.md §0.4).
+  const help: Row[] = [
     ...(supportWhatsapp() ? [{ key: 'help', icon: 'logo-whatsapp' as IconName, title: t('account.menu.help'), onPress: openSupport }] : []),
     { key: 'about', icon: 'information-circle-outline', title: t('account.menu.about'), onPress: () => void openWebPage('/about') },
     { key: 'terms', icon: 'document-text-outline', title: t('account.menu.terms'), onPress: () => void openWebPage('/terms') },
@@ -114,56 +111,13 @@ export default function TabsAccountScreen() {
           <SignInPrompt title={t('account.guest')} message={t('account.guestHint')} />
         </View>
         <Section title={t('account.sections.settings')} rows={settings} />
-        <Section title={t('account.sections.more')} rows={more} />
+        <Section title={t('account.sections.help')} rows={help} />
         {version ? <Text variant="small" center>{t('account.version', { version })}</Text> : null}
       </Screen>
     );
   }
 
-  // Shortcuts that duplicate the Store and Projects tabs on purpose: the account
-  // tab is where people look for "my orders" and "my wallet".
-  const purchases: Row[] = [
-    { key: 'orders', icon: 'receipt-outline', title: t('store.links.orders'), onPress: () => router.push('/shop/orders') },
-    { key: 'returns', icon: 'return-down-back-outline', title: t('store.links.returns'), onPress: () => router.push('/shop/returns') },
-    { key: 'wallet', icon: 'wallet-outline', title: t('store.links.wallet'), onPress: () => router.push('/shop/wallet') },
-    { key: 'loyalty', icon: 'ribbon-outline', title: t('store.links.loyalty'), onPress: () => router.push('/shop/loyalty') },
-    { key: 'favorites', icon: 'heart-outline', title: t('store.links.favorites'), onPress: () => router.push('/shop/favorites') },
-  ];
-
-  const projects: Row[] = [
-    { key: 'projects', icon: 'business-outline', title: t('projects.hub.projects'), onPress: () => router.push('/project/list') },
-    // Quote requests are retired for new use; earlier ones stay under projects.hub (history).
-    { key: 'cabin-orders', icon: 'cube-outline', title: t('projects.hub.cabinOrders'), onPress: () => router.push('/project/cabin-orders') },
-    { key: 'services', icon: 'construct-outline', title: t('projects.hub.services'), onPress: () => router.push('/project/services') },
-  ];
-
-  const activity: Row[] = [
-    { key: 'requests', icon: 'chatbubbles-outline', title: t('account.menu.myRequests'), onPress: () => router.push('/requests') },
-    // PROVIDERS: «اطلب فني» jobs
-    { key: 'service-jobs', icon: 'construct-outline', title: t('services.hub.mine'), onPress: () => router.push('/technicians/jobs') },
-    { key: 'service-contracts', icon: 'document-text-outline', title: t('contracts.action.myContracts'), onPress: () => router.push('/technicians/contracts') },
-    // PROVIDERS: «حسابي كمقدّم خدمة» (moved here from the business app). Unverified users land on the apply/status flow.
-    ...(isCustomer(user)
-      ? [
-          {
-            key: 'provider-account',
-            icon: 'briefcase-outline' as IconName,
-            title: t('account.menu.providerAccount'),
-            subtitle: isServiceProvider(user) ? t('account.menu.providerHintVerified') : t('account.menu.providerHintApply'),
-            onPress: () => router.push('/provider'),
-          },
-        ]
-      : []),
-    // TENDERS: my tenders (also in the Projects tab)
-    { key: 'tenders', icon: 'hammer-outline', title: t('tenders.hub.mine'), onPress: () => router.push('/tender') },
-    {
-      key: 'notifications',
-      icon: 'notifications-outline',
-      title: t('account.menu.notifications'),
-      subtitle: unread > 0 ? t('account.unread', { count: unread }) : undefined,
-      trailing: unread > 0 ? <Badge label={unreadBadgeLabel(unread) ?? ''} tone="electric" /> : undefined,
-      onPress: () => router.push('/notifications'),
-    },
+  const mine: Row[] = [
     // Verification applies to customer accounts only (the backend refuses other roles).
     ...(isCustomer(user)
       ? [
@@ -174,18 +128,36 @@ export default function TabsAccountScreen() {
             subtitle: user.proType ? t('account.menu.verificationDone') : t('account.menu.verificationHint'),
             onPress: () => router.push('/settings/verification'),
           },
+          // PROVIDERS: «حسابي كمقدّم خدمة» for verified technicians/companies only;
+          // everyone else gets the way in (verification) instead of a missing row.
+          isServiceProvider(user)
+            ? {
+                key: 'provider-account',
+                icon: 'briefcase-outline' as IconName,
+                title: t('account.menu.providerAccount'),
+                subtitle: t('account.menu.providerHintVerified'),
+                onPress: () => router.push('/provider'),
+              }
+            : {
+                key: 'provider-apply',
+                icon: 'briefcase-outline' as IconName,
+                title: t('account.menu.providerApply'),
+                subtitle: t('account.menu.providerHintApply'),
+                onPress: () => router.push('/settings/verification'),
+              },
         ]
       : []),
+    { key: 'wallet', icon: 'wallet-outline', title: t('store.links.wallet'), onPress: () => router.push('/shop/wallet') },
+    { key: 'loyalty', icon: 'ribbon-outline', title: t('store.links.loyalty'), onPress: () => router.push('/shop/loyalty') },
+    { key: 'favorites', icon: 'heart-outline', title: t('store.links.favorites'), onPress: () => router.push('/shop/favorites') },
   ];
 
   return (
     <Screen scroll>
       <ProfileHeader user={user} />
-      <Section title={t('account.sections.activity')} rows={activity} />
-      <Section title={t('account.sections.purchases')} rows={purchases} />
-      <Section title={t('account.sections.projects')} rows={projects} />
+      <Section title={t('account.sections.mine')} rows={mine} />
       <Section title={t('account.sections.settings')} rows={settings} />
-      <Section title={t('account.sections.more')} rows={more} />
+      <Section title={t('account.sections.help')} rows={help} />
       <Card padded={false}>
         <ListItem leading="log-out-outline" title={t('common.signOut')} destructive chevron={false} onPress={confirmSignOut} />
         <Divider />

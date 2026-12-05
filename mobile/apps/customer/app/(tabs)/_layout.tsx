@@ -1,7 +1,10 @@
 /**
  * OWNER: foundation — feature agents must not edit (use mobile/CHANGE_REQUESTS.md).
- * Five tabs; the row mirrors automatically in RTL (Home sits on the right in Arabic).
- * The Account tab carries the unread-notifications badge (shared store in core).
+ * Five tabs (docs/UX_IA.md §1, approved 2026-12-05): الرئيسية · محتاج إيه؟ · طلباتي ·
+ * الرسائل · حسابي. The row mirrors automatically in RTL (Home sits on the right in Arabic).
+ * The Store and Projects are Home sections now (`/shop`, `/project`; `/store` and
+ * `/projects` redirect). The «الرسائل» tab carries the unread-notifications badge
+ * (shared store in core).
  * A tab screen can still tweak its own header with <Tabs.Screen options={…} /> inside its file.
  */
 
@@ -26,7 +29,7 @@ export default function TabsLayout() {
   const { t } = useI18n();
   const theme = useTheme();
   const c = theme.colors;
-  // Unread notifications (new offers…) surface on the Account tab for users without push.
+  // Unread notifications (new offers…) surface on the «الرسائل» tab for users without push.
   useUnreadNotificationsSync();
   const unread = useUnreadNotifications((s) => s.count);
 
@@ -45,18 +48,18 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: t('nav.tabs.home'), tabBarIcon: tabIcon('home-outline', 'home') }} />
-      <Tabs.Screen name="requests" options={{ title: t('nav.tabs.requests'), tabBarIcon: tabIcon('chatbubbles-outline', 'chatbubbles') }} />
-      <Tabs.Screen name="store" options={{ title: t('nav.tabs.store'), tabBarIcon: tabIcon('storefront-outline', 'storefront') }} />
-      <Tabs.Screen name="projects" options={{ title: t('nav.tabs.projects'), tabBarIcon: tabIcon('business-outline', 'business') }} />
+      <Tabs.Screen name="need" options={{ title: t('nav.tabs.need'), tabBarIcon: tabIcon('compass-outline', 'compass') }} />
+      <Tabs.Screen name="requests" options={{ title: t('nav.tabs.requests'), tabBarIcon: tabIcon('receipt-outline', 'receipt') }} />
       <Tabs.Screen
-        name="account"
+        name="inbox"
         options={{
-          title: t('nav.tabs.account'),
-          tabBarIcon: tabIcon('person-outline', 'person'),
+          title: t('nav.tabs.inbox'),
+          tabBarIcon: tabIcon('chatbubbles-outline', 'chatbubbles'),
           tabBarBadge: unreadBadgeLabel(unread),
           tabBarBadgeStyle: { backgroundColor: c.electric, color: c.onElectric },
         }}
       />
+      <Tabs.Screen name="account" options={{ title: t('nav.tabs.account'), tabBarIcon: tabIcon('person-outline', 'person') }} />
     </Tabs>
   );
 }
