@@ -202,7 +202,7 @@ export default function TraderBulkPricingScreen() {
           const err = isChanged(r) ? rowError(r) : null;
           const name = names[r.itemId] ?? r.itemId;
           return (
-            <Card style={{ gap: theme.spacing.sm, borderColor: isChanged(r) ? theme.colors.electric : theme.colors.border }}>
+            <Card tone={isChanged(r) ? 'highlight' : 'default'} style={{ gap: theme.spacing.sm }}>
               <Text variant="bodyStrong" numberOfLines={2}>
                 {name}
               </Text>
