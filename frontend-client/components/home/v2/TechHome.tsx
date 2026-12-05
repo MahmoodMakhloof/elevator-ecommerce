@@ -97,7 +97,7 @@ export function TechHome({
                     <StatusBadge tone="neutral">{c.market.offersCount(r.offersCount)}</StatusBadge>
                   )}
                 </span>
-                <FloorIndicator current={FLOOR.offers} size="sm" offTone="divider" label={r.title} />
+                <FloorIndicator current={FLOOR.offers} size="sm" offTone="divider" calm label={r.title} />
                 <span className="flex items-center justify-between gap-2 text-[13px] font-medium">
                   {r.bestPrice != null ? (
                     <span className="flex items-baseline gap-1 text-muted-foreground">
@@ -117,7 +117,7 @@ export function TechHome({
           title={c.home.nearbyJobs}
           action={jobs ? { href: "/provider", label: c.home.all } : undefined}
           loading={!data && !error}
-          error={false}
+          error={error}
           onRetry={onRetry}
         >
           {data && !jobs ? (

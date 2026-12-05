@@ -119,13 +119,24 @@ export function RequestDetailClient() {
   useOnReconnect(useCallback(() => void load(), [load]));
 
   const openOffer = (o: PartOffer) => {
-    window.history.pushState(null, "", `?offer=${encodeURIComponent(o.id)}`);
+    // Mark the entry we push, so closing knows Back returns to this list.
+    window.history.pushState({ ...(window.history.state ?? {}), montraOffer: true }, "", `?offer=${encodeURIComponent(o.id)}`);
     setOfferId(o.id);
     window.scrollTo({ top: 0 });
   };
   const closeOffer = () => {
-    if (readOfferParam()) window.history.back();
-    else setOfferId(null);
+    if ((window.history.state as { montraOffer?: boolean } | null)?.montraOffer) {
+      window.history.back();
+      return;
+    }
+    // Landed straight on ?offer= (a link, a reload, a notification): going back
+    // would leave the site, so drop the parameter in place instead.
+    const url = new URL(window.location.href);
+    url.searchParams.delete("offer");
+    const { montraOffer: _drop, ...state } = (window.history.state ?? {}) as Record<string, unknown>;
+    void _drop;
+    window.history.replaceState(state, "", `${url.pathname}${url.search}${url.hash}`);
+    setOfferId(null);
   };
 
   const reveal = async (offer: PartOffer) => {
@@ -331,7 +342,7 @@ export function RequestDetailClient() {
             {c.market.live}
           </span>
         }
-        className="rounded-xl bg-card py-10 shadow-1"
+        className="rounded-lg bg-card py-10 shadow-1"
       />
     ) : req.offers.length === 0 ? (
       <StateView
@@ -339,7 +350,7 @@ export function RequestDetailClient() {
         icon={<Inbox strokeWidth={1.75} />}
         title={c.market.expiredTitle}
         body={c.market.expiredBody}
-        className="rounded-xl bg-card py-10 shadow-1"
+        className="rounded-lg bg-card py-10 shadow-1"
         action={
           req.canRepost ? (
             <button type="button" disabled={busy} onClick={() => void repost()} className="focus-ring press h-12 rounded-md bg-action px-5 text-[15px] font-semibold text-action-foreground">
@@ -519,7 +530,7 @@ function DetailSkeleton() {
         </div>
       </div>
       <div className="mx-auto grid max-w-6xl gap-8 px-4 pt-4 lg:grid-cols-[360px_minmax(0,1fr)] lg:px-8 lg:py-8">
-        <div className="skeleton hidden h-[420px] rounded-xl lg:block" />
+        <div className="skeleton hidden h-[420px] rounded-lg lg:block" />
         <div className="flex flex-col gap-2">
           <div className="skeleton mb-2 h-5 w-40 rounded-xs" />
           {[0, 1, 2, 3].map((i) => (

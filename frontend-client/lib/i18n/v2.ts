@@ -10,6 +10,11 @@
 "use client";
 
 import { useI18n } from "./context";
+import { arCount } from "./v2-count";
+
+
+const enCount = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const TRADERS: [string, string, string, string, string] = ["تاجر واحد", "تاجرَين", "تجار", "تاجرًا", "تاجر"];
 
 const ar = {
   form: {
@@ -188,7 +193,7 @@ const ar = {
     voice: "بالصوت",
     store: "المتجر",
     needsReply: "يحتاج ردك",
-    newOffers: (n: number) => (n === 1 ? "عرض جديد" : n === 2 ? "عرضان جديدان" : `${n} عروض`),
+    newOffers: (n: number) => (n === 1 ? "عرض جديد" : arCount(n, ["عرض واحد جديد", "عرضان جديدان", "عروض جديدة", "عرضًا جديدًا", "عرض جديد"])),
     lowestOffer: "أقل عرض",
     compare: "قارن العروض",
     waiting: "في انتظار العروض",
@@ -208,7 +213,10 @@ const ar = {
     myTenders: "مناقصاتي",
     newTender: "مناقصة جديدة",
     noTenders: "لا مناقصات لك بعد.",
-    tenderMeta: (d: string, bids: number, people: number) => `تُغلق ${d} · ${bids} عروض من ${people} مشاركين`,
+    tenderMeta: (d: string, bids: number, people: number) =>
+      bids > 0
+        ? `تُغلق ${d} · ${arCount(bids, ["عرض واحد", "عرضان", "عروض", "عرضًا", "عرض"])} من ${arCount(people, ["مشارك واحد", "مشاركَين", "مشاركين", "مشاركًا", "مشارك"])}`
+        : `تُغلق ${d} · لا عروض بعد`,
     company: "شركة تركيب وصيانة",
     verified: "موثّقة",
     guestTitle: "كيف نساعدك في مصعدك؟",
@@ -261,7 +269,7 @@ const ar = {
     sendGeneric: "أرسل الطلب للتجار",
     proLine: "يرى التجار شارة PRO، فيرسلون أسعار المحترفين.",
     freeLine: "مجاني. تصلك العروض هنا وعلى واتساب.",
-    sent: (n: number) => (n > 0 ? `أرسلنا طلبك إلى ${n} تاجر` : "استلمنا طلبك وسنوصله للتجار المناسبين"),
+    sent: (n: number) => (n > 0 ? `أرسلنا طلبك إلى ${arCount(n, TRADERS)}` : "استلمنا طلبك وسنوصله للتجار المناسبين"),
     sendFailed: "تعذّر إرسال الطلب. حاول مرة أخرى.",
     signInToSend: "ادخل برقم موبايلك لإرسال الطلب",
     signedIn: "أكمل طلبك",
@@ -274,17 +282,17 @@ const ar = {
     ] as Array<[string, string]>,
     myRequests: "طلباتي وعروضها",
     // Offers (T-Offers)
-    offersCount: (n: number) => (n === 0 ? "لا عروض بعد" : n === 1 ? "عرض واحد" : n === 2 ? "عرضان" : n <= 10 ? `${n} عروض` : `${n} عرضًا`),
+    offersCount: (n: number) => (n === 0 ? "لا عروض بعد" : arCount(n, ["عرض واحد", "عرضان", "عروض", "عرضًا", "عرض"])),
     sortedBy: { price: "مرتبة بالسعر", rating: "مرتبة بالتقييم", distance: "مرتبة بالمسافة" },
     sort: "ترتيب",
     sortBy: "رتّب العروض",
     proPrice: "سعر PRO",
-    deals: (n: number) => `${n} صفقة`,
+    deals: (n: number) => arCount(n, ["صفقة واحدة", "صفقتان", "صفقات", "صفقة", "صفقة"]),
     km: (n: number) => (n < 1 ? "أقل من 1 كم" : `${Math.round(n)} كم`),
     availableToday: "متوفر اليوم",
     withinDays: (n: number) => (n === 1 ? "خلال يوم" : n === 2 ? "خلال يومين" : `خلال ${n} أيام`),
     spread: (amount: string) => `الفرق بين أعلى وأقل سعر ${amount}. المقارنة وفّرت عليك.`,
-    waitingTitle: (n: number | null) => (n ? `وصل طلبك إلى ${n} تاجر` : "أرسلنا طلبك للتجار"),
+    waitingTitle: (n: number | null) => (n ? `وصل طلبك إلى ${arCount(n, TRADERS)}` : "أرسلنا طلبك للتجار"),
     waitingBody: "تصل العروض عادةً خلال دقائق. سنبلغك على واتساب فور وصول أول عرض.",
     waitingUntil: (d: string) => `يبقى الطلب مفتوحًا حتى ${d}.`,
     live: "يتحدّث تلقائيًا",
@@ -317,7 +325,7 @@ const ar = {
     extended: "مدّدنا الطلب",
     extendFailed: "تعذّر تمديد الطلب",
     repost: "أعد النشر كطلب جديد",
-    reposted: (n: number) => (n > 0 ? `أعدنا نشر الطلب وأرسلناه إلى ${n} تاجر` : "أعدنا نشر الطلب"),
+    reposted: (n: number) => (n > 0 ? `أعدنا نشر الطلب وأرسلناه إلى ${arCount(n, TRADERS)}` : "أعدنا نشر الطلب"),
     repostFailed: "تعذّر إعادة النشر",
     closeFound: "وجدت ما أحتاجه — أغلق الطلب",
     cancel: "ألغِ الطلب",
@@ -332,15 +340,15 @@ const ar = {
     backToOffers: "رجوع إلى العروض",
     price: "السعر",
     lowestTotal: "أقل إجمالي",
-    ratings: (n: number) => (n === 1 ? "تقييم واحد" : `${n} تقييمًا`),
-    confirmedDeals: (n: number) => `${n} صفقة مؤكدة`,
+    ratings: (n: number) => arCount(n, ["تقييم واحد", "تقييمان", "تقييمات", "تقييمًا", "تقييم"]),
+    confirmedDeals: (n: number) => arCount(n, ["صفقة مؤكدة واحدة", "صفقتان مؤكدتان", "صفقات مؤكدة", "صفقة مؤكدة", "صفقة مؤكدة"]),
     condition: "الحالة",
     agent: "وكيل معتمد",
     notAgent: "غير وكيل",
     origin: "المنشأ",
     availability: "التوفر",
     warranty: "الضمان",
-    months: (n: number) => (n === 1 ? "شهر واحد" : n === 2 ? "شهران" : n <= 10 ? `${n} أشهر` : `${n} شهرًا`),
+    months: (n: number) => arCount(n, ["شهر واحد", "شهران", "أشهر", "شهرًا", "شهر"]),
     validity: "صلاحية العرض",
     validUntil: (d: string) => `حتى ${d}`,
     noWarranty: "بدون ضمان",
@@ -403,7 +411,7 @@ const ar = {
     emptyTitle: "لم ترسل أي طلب بعد",
     emptyBody: "صوّر القطعة واطلب سعرها، وتصلك العروض من تجار منطقتك.",
     emptyCta: "اطلب أول قطعة",
-    items: (n: number) => `${n} بنود`,
+    items: (n: number) => arCount(n, ["بند واحد", "بندان", "بنود", "بندًا", "بند"]),
   },
 };
 
@@ -586,7 +594,7 @@ const en: Dict = {
     voice: "By voice",
     store: "Store",
     needsReply: "Needs your reply",
-    newOffers: (n) => (n === 1 ? "1 new offer" : `${n} offers`),
+    newOffers: (n) => enCount(n, "new offer", "new offers"),
     lowestOffer: "Lowest offer",
     compare: "Compare offers",
     waiting: "Waiting for offers",
@@ -606,7 +614,7 @@ const en: Dict = {
     myTenders: "My tenders",
     newTender: "New tender",
     noTenders: "You have no tenders yet.",
-    tenderMeta: (d, bids, people) => `Closes ${d} · ${bids} bids from ${people} participants`,
+    tenderMeta: (d, bids, people) => (bids > 0 ? `Closes ${d} · ${enCount(bids, "bid", "bids")} from ${enCount(people, "participant", "participants")}` : `Closes ${d} · no bids yet`),
     company: "Installation and maintenance company",
     verified: "Verified",
     guestTitle: "How can we help with your elevator?",
@@ -659,7 +667,7 @@ const en: Dict = {
     sendGeneric: "Send to traders",
     proLine: "Traders see your PRO badge and send pro prices.",
     freeLine: "Free. Offers reach you here and on WhatsApp.",
-    sent: (n) => (n > 0 ? `Sent to ${n} traders` : "Request received; we will get it to the right traders"),
+    sent: (n) => (n > 0 ? `Sent to ${enCount(n, "trader", "traders")}` : "Request received; we will get it to the right traders"),
     sendFailed: "Could not send the request. Try again.",
     signInToSend: "Sign in with your mobile to send the request",
     signedIn: "Finish your request",
@@ -676,12 +684,12 @@ const en: Dict = {
     sort: "Sort",
     sortBy: "Sort offers",
     proPrice: "PRO price",
-    deals: (n) => `${n} deals`,
+    deals: (n) => enCount(n, "deal", "deals"),
     km: (n) => (n < 1 ? "under 1 km" : `${Math.round(n)} km`),
     availableToday: "Available today",
     withinDays: (n) => (n === 1 ? "Within a day" : `Within ${n} days`),
     spread: (amount) => `The gap between the highest and lowest price is ${amount}. Comparing saved you that.`,
-    waitingTitle: (n) => (n ? `Your request reached ${n} traders` : "Your request went out to traders"),
+    waitingTitle: (n) => (n ? `Your request reached ${enCount(n, "trader", "traders")}` : "Your request went out to traders"),
     waitingBody: "Offers usually arrive within minutes. We will tell you on WhatsApp as soon as the first one lands.",
     waitingUntil: (d) => `The request stays open until ${d}.`,
     live: "Updates live",
@@ -713,7 +721,7 @@ const en: Dict = {
     extended: "Request extended",
     extendFailed: "Could not extend the request",
     repost: "Repost as a new request",
-    reposted: (n) => (n > 0 ? `Reposted and sent to ${n} traders` : "Request reposted"),
+    reposted: (n) => (n > 0 ? `Reposted and sent to ${enCount(n, "trader", "traders")}` : "Request reposted"),
     repostFailed: "Could not repost",
     closeFound: "Found it — close the request",
     cancel: "Cancel the request",
@@ -728,7 +736,7 @@ const en: Dict = {
     price: "Price",
     lowestTotal: "Lowest total",
     ratings: (n) => (n === 1 ? "1 rating" : `${n} ratings`),
-    confirmedDeals: (n) => `${n} confirmed deals`,
+    confirmedDeals: (n) => enCount(n, "confirmed deal", "confirmed deals"),
     condition: "Condition",
     agent: "Authorised agent",
     notAgent: "Not an agent",
@@ -795,7 +803,7 @@ const en: Dict = {
     emptyTitle: "You have not sent a request yet",
     emptyBody: "Snap the part and ask for its price; traders in your area send offers.",
     emptyCta: "Ask for your first part",
-    items: (n) => `${n} items`,
+    items: (n) => enCount(n, "item", "items"),
   },
 };
 

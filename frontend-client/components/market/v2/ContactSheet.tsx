@@ -99,7 +99,7 @@ export function ContactSheet({
       <div className="flex flex-col gap-4">
         <FloorIndicator current={floor} label={c.market.summary} className="px-2" />
 
-        <section className="flex flex-col items-center gap-3 rounded-xl bg-background p-5 text-center">
+        <section className="flex flex-col items-center gap-3 rounded-lg bg-background p-5 text-center">
           <Avatar name={t.companyName} src={t.logo} tone="ink" size="lg" />
           <span className="text-[17px] font-bold">{t.companyName}</span>
           {data.phone ? (

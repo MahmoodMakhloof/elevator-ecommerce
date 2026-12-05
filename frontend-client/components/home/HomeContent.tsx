@@ -54,13 +54,17 @@ export function HomeContent({
   clients = [],
 }: HomeContentProps) {
   // v2: the role home first (S-Customer for guests and crawlers). The
-  // marketing hero keeps the page's SEO heading for guests; a signed-in
-  // customer already has their own home above, so it steps aside.
-  const signedIn = useAuthStore((s) => s.sessionState === "authenticated");
+  // marketing hero (SEO copy) is in the server HTML for everyone and stays
+  // the same node for guests; a signed-in visitor already has their own home
+  // above, so it is hidden: before paint by the session hint when they were
+  // signed in last time (data-guest-only), and by `hidden` once known.
+  const sessionState = useAuthStore((s) => s.sessionState);
   return (
     <div className="bg-background">
       <RoleHome />
-      {!signedIn && <HomeHero banner={banner} />}
+      <div data-guest-only={sessionState === "unknown" ? "" : undefined} hidden={sessionState === "authenticated"}>
+        <HomeHero banner={banner} titleAs="h2" />
+      </div>
       <TrustStrip />
       <CategoriesSection initialCategories={categories} />
       <FeaturedProductsSection featuredItems={featuredItems} />

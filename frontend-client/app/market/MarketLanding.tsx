@@ -32,7 +32,7 @@ export function MarketLanding() {
       </div>
 
       <div className="mx-auto grid w-full max-w-6xl flex-1 gap-8 px-4 pt-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:px-8 lg:py-10">
-        <section className="flex flex-col gap-4 lg:rounded-xl lg:bg-card lg:p-6 lg:shadow-1">
+        <section className="flex flex-col gap-4 lg:rounded-lg lg:bg-card lg:p-6 lg:shadow-1">
           <div className="flex items-baseline justify-between gap-3">
             <h1 className="m-0 text-[22px] font-bold leading-[1.35] max-lg:sr-only">{c.market.requestTitle}</h1>
             <span className="hidden text-[13px] text-muted-foreground lg:inline">{c.market.seconds}</span>
@@ -42,7 +42,7 @@ export function MarketLanding() {
         </section>
 
         <aside className="hidden flex-col gap-4 lg:flex">
-          <section className="rounded-xl bg-card p-5 shadow-1">
+          <section className="rounded-lg bg-card p-5 shadow-1">
             <h2 className="m-0 mb-4 text-base font-semibold">{c.market.howTitle}</h2>
             <ol className="m-0 flex list-none flex-col gap-4 p-0">
               {c.market.how.map(([title, body], i) => {

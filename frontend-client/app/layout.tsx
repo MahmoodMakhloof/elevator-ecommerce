@@ -14,6 +14,8 @@ import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
 import { SiteChrome } from "@/components/layout/SiteChrome";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { FocusGate } from "@/components/layout/FocusGate";
+import { SessionHintSync } from "@/components/layout/SessionHintSync";
+import { SESSION_HINT_SCRIPT } from "@/lib/home/session-hint";
 import { getSiteConfig } from "@/lib/site-config";
 import { fetchCompletedProjects, fetchReviewSummary } from "@/lib/trust/server";
 import { SiteConfigProvider } from "@/components/providers/site-config-provider";
@@ -134,6 +136,8 @@ export default async function RootLayout({
               "(function(){try{var raw=localStorage.getItem('montra-theme');if(!raw)return;var dark=raw==='dark';try{var p=JSON.parse(raw);dark=!!(p&&p.state&&p.state.theme==='dark');}catch(e){}if(dark)document.documentElement.classList.add('dark');}catch(e){}})();",
           }}
         />
+        {/* Signed in last time? Hide the guest-only home blocks before paint (lib/home/session-hint). */}
+        <script dangerouslySetInnerHTML={{ __html: SESSION_HINT_SCRIPT }} />
         <Analytics />
       </head>
       <body className={`${plexArabic.variable} ${plexArabic.className}`}>
@@ -143,6 +147,7 @@ export default async function RootLayout({
         <SiteJsonLd config={siteConfig} reviewSummary={reviewSummary} />
         <SiteConfigProvider config={siteConfig}>
         <AppProvider>
+          <SessionHintSync />
           <NotificationAlerts />
           {/* The mobile bottom bar (BottomNav) overlays the page: pad for it. */}
           <div className="flex min-h-screen flex-col pb-[var(--bottom-nav-h)]">

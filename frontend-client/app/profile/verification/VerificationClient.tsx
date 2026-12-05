@@ -120,7 +120,7 @@ export function VerificationClient() {
       <div data-v2 className="mx-auto max-w-xl">
         {bar}
         <div className="flex flex-col gap-4 px-5 py-5 lg:py-10" aria-busy>
-          <div className="skeleton h-[88px] rounded-xl" />
+          <div className="skeleton h-[88px] rounded-lg" />
           <div className="skeleton h-6 w-1/2 rounded-xs" />
           {[0, 1, 2].map((i) => (
             <div key={i} className="skeleton h-[68px] rounded-lg" />
@@ -139,7 +139,7 @@ export function VerificationClient() {
         {bar}
         <div className="flex flex-col gap-4 px-5 pb-8 pt-3 lg:pt-10">
           <h1 className="m-0 hidden text-2xl font-bold lg:block">{c.verify.statusTitle}</h1>
-          <section role="status" className="v2-rise flex flex-col items-center gap-4 rounded-xl bg-card p-5 text-center shadow-1">
+          <section role="status" className="v2-rise flex flex-col items-center gap-4 rounded-lg bg-card p-5 text-center shadow-1">
             <span aria-hidden className="grid size-[72px] place-items-center rounded-full bg-signal-soft text-signal-strong">
               <Clock className="size-[34px]" strokeWidth={1.75} />
             </span>
@@ -157,7 +157,7 @@ export function VerificationClient() {
               className="mt-1"
             />
           </section>
-          <section className="v2-rise flex flex-col gap-3 rounded-xl bg-card p-4 shadow-1" style={{ ["--i" as string]: 1 }}>
+          <section className="v2-rise flex flex-col gap-3 rounded-lg bg-card p-4 shadow-1" style={{ ["--i" as string]: 1 }}>
             <p className="m-0 text-[15px] font-semibold">{c.verify.startNowTitle}</p>
             <p className="m-0 text-[13px] leading-[1.7] text-muted-foreground">{c.verify.startNowBody}</p>
             <Link href="/market" className="focus-ring press flex h-12 items-center justify-center gap-2 rounded-md bg-action text-[15px] font-semibold text-action-foreground hover:bg-action-hover">
@@ -182,7 +182,7 @@ export function VerificationClient() {
         <h1 className="sr-only lg:not-sr-only lg:m-0 lg:text-2xl lg:font-bold">{c.verify.title}</h1>
 
         {mine.proType ? (
-          <section className="flex items-center gap-3 rounded-xl bg-card p-4 shadow-1">
+          <section className="flex items-center gap-3 rounded-lg bg-card p-4 shadow-1">
             <span aria-hidden className="grid size-11 place-items-center rounded-full bg-success-soft text-success">
               <BadgeCheck className="size-6" strokeWidth={1.75} />
             </span>

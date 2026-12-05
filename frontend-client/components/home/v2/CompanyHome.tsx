@@ -88,7 +88,7 @@ export function CompanyHome({
                         {r.title} <span className="font-normal text-muted-foreground tabular">· {c.market.items(r.lineCount)}</span>
                       </span>
                       {r.newOffersCount > 0 ? (
-                        <StatusBadge tone="signal">{c.home.newOffers(r.newOffersCount)}</StatusBadge>
+                        <StatusBadge tone="verified">{c.home.newOffers(r.newOffersCount)}</StatusBadge>
                       ) : (
                         <StatusBadge tone="neutral">{c.market.offersCount(r.offersCount)}</StatusBadge>
                       )}
@@ -116,9 +116,9 @@ export function CompanyHome({
           )}
         </HomeSection>
 
-        <HomeSection title={c.home.tenders} action={{ href: "/tenders", label: c.home.all }} loading={!data && !error} error={false} onRetry={onRetry}>
+        <HomeSection title={c.home.tenders} action={{ href: "/tenders", label: c.home.all }} loading={!data && !error} error={error} onRetry={onRetry}>
           {tender ? (
-            <Link href={`/tenders/${tender.id}`} className="focus-ring press flex flex-col gap-2 rounded-md bg-ink p-4 text-white">
+            <Link href={`/tenders/${tender.id}`} className="focus-ring press flex flex-col gap-2 rounded-lg bg-ink p-4 text-white">
               <span className="text-xs font-medium text-on-ink-muted">{tender.reference}</span>
               <span className="text-[15px] font-semibold leading-[1.4]">{tender.title}</span>
               <span className="text-xs text-white tabular">

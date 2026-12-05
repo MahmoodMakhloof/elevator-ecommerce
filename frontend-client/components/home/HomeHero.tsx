@@ -39,7 +39,14 @@ const API_ORIGIN = (() => {
 })();
 const canOptimize = (src: string) => !!API_ORIGIN && src.startsWith(`${API_ORIGIN}/uploads/`);
 
-export function HomeHero({ banner = null }: { banner?: HeroBanner | null }) {
+export function HomeHero({
+  banner = null,
+  titleAs: Title = "h1",
+}: {
+  banner?: HeroBanner | null;
+  /** "h2" below the v2 role home, which carries the page's h1. */
+  titleAs?: "h1" | "h2";
+}) {
   const { t, locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
   const lang = locale === "ar" ? "ar" : "en";
@@ -106,9 +113,9 @@ export function HomeHero({ banner = null }: { banner?: HeroBanner | null }) {
             </Badge>
           )}
 
-          <h1 className="max-w-3xl text-balance text-[1.75rem] font-bold leading-[1.18] tracking-tight sm:text-4xl sm:leading-[1.12] lg:text-5xl">
+          <Title className="max-w-3xl text-balance text-[1.75rem] font-bold leading-[1.18] tracking-tight sm:text-4xl sm:leading-[1.12] lg:text-5xl">
             {copy.title}
-          </h1>
+          </Title>
           {copy.description && (
             <p className="mt-2.5 max-w-xl whitespace-pre-line text-balance text-sm leading-relaxed text-ink-foreground/75 sm:mt-4 sm:text-base lg:text-lg">
               {copy.description}

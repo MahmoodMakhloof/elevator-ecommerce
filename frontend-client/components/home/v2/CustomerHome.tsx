@@ -26,9 +26,10 @@ export function CustomerHome({ greeting, children }: { greeting?: string; childr
       <div className="mx-auto grid max-w-6xl gap-4 px-5 pb-8 pt-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-x-12 lg:px-8 lg:py-12">
         <div className="flex flex-col gap-2 lg:col-start-1">
           {greeting ? <p className="m-0 text-sm font-semibold text-muted-foreground">{greeting}</p> : null}
-          <h2 id="home-ask" className="m-0 text-[26px] font-bold leading-[1.35] lg:text-[32px]">
+          {/* The page's h1: the role home is the top of the home page (HomeHero follows as h2). */}
+          <h1 id="home-ask" className="m-0 text-[26px] font-bold leading-[1.35] lg:text-[32px]">
             {c.home.guestTitle}
-          </h2>
+          </h1>
           <p className="m-0 text-sm leading-[1.7] text-muted-foreground">{c.home.guestBody}</p>
         </div>
 
@@ -45,7 +46,7 @@ export function CustomerHome({ greeting, children }: { greeting?: string; childr
             const [title, body] = c.home.paths[key];
             return (
               <li key={key} className="v2-rise" style={{ ["--i" as string]: i }}>
-                <Link href={href} className="focus-ring press flex items-center gap-4 rounded-xl bg-card px-4 py-3 shadow-1">
+                <Link href={href} className="focus-ring press flex items-center gap-4 rounded-lg bg-card px-4 py-3 shadow-1">
                   <span className={`grid size-[68px] shrink-0 place-items-center overflow-hidden rounded-md ${bg}`}>
                     <Art />
                   </span>
@@ -61,7 +62,7 @@ export function CustomerHome({ greeting, children }: { greeting?: string; childr
         </ul>
 
         <div className="flex flex-col gap-3 lg:col-start-1">
-          <ul className="m-0 flex list-none flex-col gap-3 rounded-xl bg-card p-4 shadow-1">
+          <ul className="m-0 flex list-none flex-col gap-3 rounded-lg bg-card p-4 shadow-1">
             {c.home.trust.map((t) => (
               <li key={t} className="flex items-center gap-3 text-[13px] font-medium">
                 <CheckCircle2 aria-hidden className="size-[18px] shrink-0 fill-success-soft text-success" strokeWidth={1.75} />

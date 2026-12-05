@@ -58,7 +58,7 @@ export function RequestSummary({
 
   return (
     <div className="flex flex-col gap-4">
-      <section className="flex flex-col gap-4 rounded-xl bg-card p-4 shadow-1">
+      <section className="flex flex-col gap-4 rounded-lg bg-card p-4 shadow-1">
         {showHeading ? (
           <div className="flex flex-col gap-2">
             <div className="flex items-start justify-between gap-3">

@@ -91,7 +91,7 @@ export default function RegisterPage() {
         aria-checked={on}
         onClick={() => setRole(key)}
         className={cn(
-          "focus-ring press flex w-full items-center gap-4 rounded-xl p-4 text-start",
+          "focus-ring press flex w-full items-center gap-4 rounded-lg p-4 text-start",
           on ? "border-2 border-action bg-action-soft" : "border-[1.5px] border-border-strong bg-card",
         )}
       >

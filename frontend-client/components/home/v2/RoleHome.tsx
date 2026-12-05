@@ -26,10 +26,24 @@ import { greet } from "./parts";
 
 export function RoleHome() {
   const { user, sessionState } = useAuthStore();
-  const [hint, setHint] = useState<SignupRole | null>(null);
-  useEffect(() => setHint(readRoleHint()), []);
+  // Read on the first client render (not in an effect), so a technician never
+  // sees the customer home for a frame. Unused until the session is known.
+  const [hint] = useState<SignupRole | null>(() => (typeof window === "undefined" ? null : readRoleHint()));
 
-  if (sessionState !== "authenticated" || !user) return <CustomerHome />;
+  if (sessionState !== "authenticated" || !user) {
+    const pending = sessionState === "unknown";
+    // The guest home stays the same node from the server HTML on (crawlers,
+    // guests: nothing swaps). While the session loads, a visitor who was
+    // signed in last time sees a neutral skeleton instead (session hint CSS).
+    return (
+      <>
+        {pending ? <HomeSkeleton /> : null}
+        <div data-guest-only={pending ? "" : undefined}>
+          <CustomerHome />
+        </div>
+      </>
+    );
+  }
   const role = homeRole(user, hint);
   const verified = !!(user.proType && user.proVerifiedAt);
   if (role === "tech") return <TechLoader name={user.name} verified={verified} />;
@@ -98,5 +112,25 @@ function SignedInCustomer({ name }: { name: string }) {
         </section>
       ) : null}
     </CustomerHome>
+  );
+}
+
+/** Neutral placeholder of a role home (no role colours: the role is not known yet). */
+function HomeSkeleton() {
+  return (
+    <div data-session-skeleton aria-hidden className="bg-background">
+      <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 pb-5 pt-4 lg:px-8 lg:py-8">
+        <div className="skeleton h-6 w-40 rounded-xs" />
+        <div className="grid grid-cols-[2fr_1fr_1fr] gap-2 lg:w-[520px]">
+          <div className="skeleton h-[76px] rounded-md" />
+          <div className="skeleton h-[76px] rounded-md" />
+          <div className="skeleton h-[76px] rounded-md" />
+        </div>
+        <div className="grid gap-3 lg:grid-cols-2 lg:gap-8">
+          <div className="skeleton h-[120px] rounded-lg" />
+          <div className="skeleton h-[120px] rounded-lg" />
+        </div>
+      </div>
+    </div>
   );
 }

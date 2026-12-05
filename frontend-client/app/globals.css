@@ -377,6 +377,13 @@ h1, h2, h3, h4 {
   body:has([data-page-bar]) { --page-bar-h: 76px; }
 }
 
+/* Session hint (lib/home/session-hint.ts): signed in last time → while the
+   session loads, guest-only blocks give way to a neutral skeleton. The server
+   HTML keeps the guest content (crawlers never carry the cookie). */
+[data-session-skeleton] { display: none; }
+html[data-session="in"] [data-session-skeleton] { display: block; }
+html[data-session="in"] [data-guest-only] { display: none; }
+
 /* Safe-area padding for fixed bottom bars. */
 .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
 
