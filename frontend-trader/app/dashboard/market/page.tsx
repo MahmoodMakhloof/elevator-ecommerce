@@ -9,8 +9,9 @@ import { DataTable, DateText, EmptyState, ErrorState, FilterTabs, LoadingState, 
 import { Button } from "@/components/ui/button";
 import { UsageMeter } from "@/components/market/UsageMeter";
 import { apiClient } from "@/lib/api/client";
+import { pluralize } from "@/lib/catalog";
 import { interpolate, useI18n } from "@/lib/i18n";
-import { flag, formatMoney, placeLabel, type InboxItem, type InboxTab, type MarketStats } from "@/lib/market";
+import { formatMoney, placeLabel, type InboxItem, type InboxTab, type MarketStats } from "@/lib/market";
 
 const POLL_MS = 30_000;
 
@@ -150,11 +151,11 @@ function MarketInbox() {
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <span className="truncate font-semibold">{r.title}</span>
                     <span className="truncate text-xs font-normal text-muted-foreground">
-                      {flag(r.countryCode)} {placeLabel(r, locale)}
+                      {placeLabel(r, locale)}
                       {(r.lineCount ?? 1) > 1
-                        ? ` · ${interpolate(m.linesTitle, { count: r.lineCount ?? 1 })}`
+                        ? ` · ${pluralize(r.lineCount ?? 1, t.business.inbox.v2.lines, locale)}`
                         : r.quantity > 1
-                          ? ` · ${interpolate(m.quantity, { count: r.quantity })}`
+                          ? ` · ${pluralize(r.quantity, t.business.inbox.v2.pieces, locale)}`
                           : ""}
                     </span>
                   </span>

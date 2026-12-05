@@ -393,7 +393,7 @@ function MarketRequestView() {
                 <span className="flex flex-col">
                   <span className="flex items-center gap-2 font-medium">
                     {m.proPrice}
-                    <span className="rounded-md bg-ink px-1.5 text-[11px] font-bold text-signal">{m.proBadge}</span>
+                    <span className="rounded-md bg-ink px-1.5 text-xs font-bold text-signal">{m.proBadge}</span>
                   </span>
                   <span className="text-xs text-muted-foreground">{m.proPriceHint}</span>
                 </span>
