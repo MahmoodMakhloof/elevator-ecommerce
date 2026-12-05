@@ -5,7 +5,7 @@
 
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Badge, formatDate, Icon, Text, useI18n, useTheme, type BadgeTone, type cabinApi, listSeparator } from '@montra/core';
+import { Badge, cabinApi, formatDate, Icon, Price, Text, useI18n, useTheme, type BadgeTone, listSeparator } from '@montra/core';
 import { usePlatformMoney } from './money';
 
 export const INVOICE_TONES: Record<cabinApi.DuesInvoiceStatus, BadgeTone> = {
@@ -53,19 +53,16 @@ export function InvoiceRow({ id, number, amount, status, dueDate }: InvoiceRowPr
         ) : null}
       </View>
       <View style={styles.end}>
-        <Text variant="bodyStrong" style={styles.ltr}>
-          {money(amount)}
-        </Text>
+        <Price amount={amount} currency={cabinApi.PLATFORM_CURRENCY} variant="bodyStrong" style={{ fontWeight: '700' }} currencyStyle={{ fontSize: 12 }} />
         <Badge label={statusLabel} tone={INVOICE_TONES[status] ?? 'neutral'} />
       </View>
-      <Icon name="chevron-forward" size={18} color={colors.textMuted} flipRTL />
+      <Icon name="chevron-forward" size={20} color={colors.iconFaint} flipRTL />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, paddingVertical: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 8 },
   body: { flex: 1, gap: 2 },
   end: { alignItems: 'flex-end', gap: 4 },
-  ltr: { writingDirection: 'ltr' },
 });

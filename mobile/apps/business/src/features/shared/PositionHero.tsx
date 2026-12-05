@@ -1,32 +1,34 @@
 /**
  * OWNER: agent "business-factory-shared".
- * The one sentence that answers "where do I stand with Montra?" — mirrors the
- * trader portal's PositionHero. A zero balance is not always "nothing going
- * on": when held customer money covers the dues we say so, otherwise
- * «الفاتورة القادمة ٩٠٠» next to «مُسوّى» reads like a bug.
+ * «الفلوس» hero (v2, the screen's one raised surface): where I stand with Montra
+ * as one big number (Price, Latin, LTR), what it means, and — when invoiced dues
+ * are unpaid — the screen's one primary action «ادفع المستحقات», which opens the
+ * oldest unpaid invoice (receipt upload / pay from held money live there).
+ * A zero balance is not always "nothing going on": when held customer money
+ * covers the dues we say so, otherwise «الفاتورة القادمة 900» next to «مُسوّى»
+ * reads like a bug.
  */
 
 import { StyleSheet, View } from 'react-native';
-import { Icon, Text, useI18n, useTheme, type cabinApi } from '@montra/core';
+import { router } from 'expo-router';
+import { Button, Price, Text, cabinApi, useI18n, useTheme } from '@montra/core';
+import { Surface } from '../business/dense/Surface';
+import { space } from '../business/dense/tokens';
 import { usePlatformMoney } from './money';
 
 export function isNettedOut(p: cabinApi.AccountPosition): boolean {
   return p.youOwePlatform === 0 && p.duesOutstanding > 0;
 }
 
-export function PositionHero({ position, isFactory }: { position: cabinApi.AccountPosition; isFactory: boolean }) {
+export function PositionHero({ position, isFactory, canPay = true }: { position: cabinApi.AccountPosition; isFactory: boolean; canPay?: boolean }) {
   const { t } = useI18n();
-  const { colors, radius, spacing } = useTheme();
+  const { colors } = useTheme();
   const money = usePlatformMoney();
   const netted = isNettedOut(position);
   const dir = position.netDirection;
 
-  const sentence =
-    dir === 'YOU_OWE_PLATFORM'
-      ? t('shared.finance.youOwe', { amount: money(position.youOwePlatform) })
-      : dir === 'PLATFORM_OWES_YOU'
-        ? t('shared.finance.platformOwes', { amount: money(position.platformOwesYou) })
-        : t('shared.finance.settled');
+  const label = dir === 'YOU_OWE_PLATFORM' ? t('shared.finance.statYouOwe') : dir === 'PLATFORM_OWES_YOU' ? t('shared.finance.statOwedToYou') : t('shared.finance.settled');
+  const amount = dir === 'YOU_OWE_PLATFORM' ? position.youOwePlatform : dir === 'PLATFORM_OWES_YOU' ? position.platformOwesYou : 0;
 
   const hint =
     dir === 'YOU_OWE_PLATFORM'
@@ -39,41 +41,54 @@ export function PositionHero({ position, isFactory }: { position: cabinApi.Accou
           ? t('shared.finance.settledNettedHint', { dues: money(position.duesOutstanding), held: money(position.heldForYou) })
           : t('shared.finance.settledHint');
 
-  const palette =
-    dir === 'YOU_OWE_PLATFORM'
-      ? { bg: colors.warningSoft, fg: colors.warning }
-      : dir === 'PLATFORM_OWES_YOU'
-        ? { bg: colors.successSoft, fg: colors.success }
-        : { bg: colors.card, fg: colors.textMuted };
+  // Oldest due first: that is the one blocking new work.
+  const firstUnpaid = [...position.unpaidInvoices].sort((a, b) => Date.parse(a.dueDate ?? '') - Date.parse(b.dueDate ?? ''))[0];
 
   return (
-    <View
-      style={[styles.wrap, { backgroundColor: palette.bg, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.lg }]}
-      accessibilityLiveRegion="polite"
-    >
-      <View style={styles.head}>
-        <Icon name={dir === 'SETTLED' ? 'checkmark-circle-outline' : 'wallet-outline'} color={palette.fg} size={26} />
-        <Text variant="caption">{t('shared.finance.positionLabel')}</Text>
+    <Surface level={2} style={styles.wrap}>
+      <View style={styles.body} accessibilityLiveRegion="polite">
+        <Text variant="small" tone="muted">
+          {t('shared.finance.positionLabel')}
+        </Text>
+        <Text variant="bodyStrong" accessibilityRole="header">
+          {label}
+        </Text>
+        <Price
+          amount={amount}
+          currency={cabinApi.PLATFORM_CURRENCY}
+          variant="display"
+          style={{ color: dir === 'PLATFORM_OWES_YOU' ? colors.success : colors.text }}
+          currencyStyle={{ fontSize: 13 }}
+        />
+        <Text variant="caption" tone="muted">
+          {hint}
+        </Text>
+        {position.creditBlocked ? (
+          <Text variant="label" tone="danger" accessibilityRole="alert">
+            {t('shared.finance.creditBlocked')}
+          </Text>
+        ) : null}
+        {position.creditLimit !== null && position.creditLimit > 0 ? (
+          <Text variant="small" tone="muted" tabular>
+            {t('shared.finance.creditUsage', { percent: position.creditUsedPercent, limit: money(position.creditLimit) })}
+          </Text>
+        ) : null}
       </View>
-      <Text variant="title" accessibilityRole="header">
-        {sentence}
-      </Text>
-      <Text variant="body">{hint}</Text>
-      {position.creditBlocked ? (
-        <Text variant="bodyStrong" tone="danger">
-          {t('shared.finance.creditBlocked')}
-        </Text>
+      {canPay && firstUnpaid ? (
+        <Button
+          label={t('shared.finance.payDues')}
+          icon="card-outline"
+          variant="electric"
+          size="lg"
+          fullWidth
+          onPress={() => router.push({ pathname: '/account/invoices/[id]', params: { id: firstUnpaid.id } })}
+        />
       ) : null}
-      {position.creditLimit !== null && position.creditLimit > 0 ? (
-        <Text variant="caption">
-          {t('shared.finance.creditUsage', { percent: position.creditUsedPercent, limit: money(position.creditLimit) })}
-        </Text>
-      ) : null}
-    </View>
+    </Surface>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { borderWidth: 1, gap: 8 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  wrap: { gap: space.s16, padding: space.s20 },
+  body: { gap: space.s4 },
 });

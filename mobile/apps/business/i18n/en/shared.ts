@@ -72,6 +72,7 @@ export const shared = {
   },
 
   finance: {
+    payDues: 'Pay your dues',
     title: 'Money',
     marketPlan: 'Market plan',
     marketPlanHint: 'Your quote-request subscription and usage limits',
