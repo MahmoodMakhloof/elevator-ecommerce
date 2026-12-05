@@ -52,7 +52,7 @@ export function BottomNav() {
     <nav
       data-v2
       aria-label={c.nav.mainNav}
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] shadow-2 lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 bg-card pb-[env(safe-area-inset-bottom)] shadow-2 lg:hidden"
     >
       <div className="mx-auto grid h-[68px] max-w-xl grid-cols-5 items-center px-2">
         {tab("home", "/", c.nav.home, Home)}

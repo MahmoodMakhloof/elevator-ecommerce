@@ -608,7 +608,7 @@ export function ItemDetailClient({
 
       {/* Sticky mobile buy bar */}
       {unpriced ? (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 p-3 shadow-lg backdrop-blur-md lg:hidden">
+        <div data-page-bar className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-40 border-t border-border bg-card/95 p-3 shadow-lg backdrop-blur-md lg:hidden">
           <div className="container mx-auto flex items-center gap-3 px-1">
             <QuantityStepper
               value={quantity}
@@ -624,7 +624,7 @@ export function ItemDetailClient({
           </div>
         </div>
       ) : (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 p-3 shadow-lg backdrop-blur-md lg:hidden">
+        <div data-page-bar className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-40 border-t border-border bg-card/95 p-3 shadow-lg backdrop-blur-md lg:hidden">
           <div className="container mx-auto flex items-center gap-3 px-1">
             <div className="min-w-0">
               <p className="text-[11px] text-muted-foreground">{isAr ? "الإجمالي" : "Total"}</p>

@@ -33,7 +33,7 @@ export function WhatsAppButton() {
       rel="noopener noreferrer"
       aria-label={label}
       title={label}
-      className="group fixed bottom-[calc(var(--bottom-nav-h)+6rem)] start-6 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg shadow-black/20 transition-transform duration-200 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#25D366] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+      className="group fixed bottom-[calc(var(--bottom-nav-h)+var(--page-bar-h)+6rem)] start-6 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg shadow-black/20 transition-transform duration-200 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#25D366] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
     >
       <WhatsAppIcon className="h-7 w-7" />
     </a>

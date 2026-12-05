@@ -125,6 +125,9 @@
   /* Mobile web bottom bar (components/layout/BottomNav.tsx): 68px + safe area,
      0 from lg up. Floating buttons and page footers sit above it. */
   --bottom-nav-h: 0px;
+  /* A page's own fixed action bar (e.g. the product buy bar, [data-page-bar])
+     stacks on top of the bottom bar; floating buttons clear both. */
+  --page-bar-h: 0px;
 
   /* Motion */
   --ease-v2: cubic-bezier(.2, .8, .2, 1);
@@ -371,6 +374,7 @@ h1, h2, h3, h4 {
    and the focused journeys never do). */
 @media (max-width: 1023.98px) {
   body[data-bottom-nav="on"] { --bottom-nav-h: calc(68px + env(safe-area-inset-bottom, 0px)); }
+  body:has([data-page-bar]) { --page-bar-h: 76px; }
 }
 
 /* Safe-area padding for fixed bottom bars. */
