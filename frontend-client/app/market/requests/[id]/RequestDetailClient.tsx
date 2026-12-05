@@ -432,7 +432,8 @@ export function RequestDetailClient() {
       <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 pb-6 pt-3 lg:grid-cols-[360px_minmax(0,1fr)] lg:px-8 lg:py-8">
         {desktop && <aside className="flex flex-col gap-4 self-start lg:sticky lg:top-[calc(var(--header-h)+24px)]">{summary}</aside>}
 
-        <main className="flex min-h-[calc(100dvh-160px)] min-w-0 flex-col gap-4 lg:min-h-0">
+        {/* Not <main>: app/layout.tsx already wraps every page in one. */}
+        <div className="flex min-h-[calc(100dvh-160px)] min-w-0 flex-col gap-4 lg:min-h-0">
           <OfflineBanner />
           {selected ? (
             <>
@@ -456,11 +457,11 @@ export function RequestDetailClient() {
             listView
           )}
           {!selected && (
-            <Link href="/market" className="focus-ring self-center rounded-xs py-2 text-[13px] font-semibold text-action-text">
+            <Link href="/market" className="focus-ring flex min-h-11 items-center self-center rounded-xs px-2 text-[13px] font-semibold text-action-text">
               {c.market.newRequest}
             </Link>
           )}
-        </main>
+        </div>
       </div>
 
       <Sheet open={!!editing} onOpenChange={(o) => !o && setEditing(null)} title={c.market.editTitle} description={c.market.editHint} closeLabel={c.nav.close}

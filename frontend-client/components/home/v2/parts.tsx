@@ -70,7 +70,7 @@ export function VerifyBanner({ className }: { className?: string }) {
       <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-action-soft text-action-text">
         <BadgeCheck className="size-5" strokeWidth={1.75} />
       </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="text-[15px] font-semibold">{c.home.verifyBannerTitle}</span>
         <span className="text-[13px] text-muted-foreground">{c.home.verifyBannerBody}</span>
       </span>

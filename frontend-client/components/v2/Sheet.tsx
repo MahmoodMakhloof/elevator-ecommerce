@@ -62,7 +62,7 @@ export function Sheet({
           {footer ? <div className="shrink-0 border-t border-divider px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-3">{footer}</div> : null}
           <DialogPrimitive.Close
             aria-label={closeLabel}
-            className="focus-ring absolute end-2 top-2 grid size-11 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="focus-ring absolute end-2 top-2 grid size-11 place-items-center rounded-md text-muted-foreground transition-colors duration-200 hover:bg-muted hover:text-foreground"
           >
             <X className="size-5" strokeWidth={1.75} />
           </DialogPrimitive.Close>

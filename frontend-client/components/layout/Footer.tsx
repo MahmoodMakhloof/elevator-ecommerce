@@ -151,7 +151,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
                       <li key={link.href + link.label}>
                         <Link
                           href={link.href}
-                          className="group inline-flex min-h-9 items-center gap-1.5 py-1 text-muted-foreground transition-colors hover:text-primary"
+                          className="group inline-flex min-h-9 items-center gap-1.5 py-1 text-muted-foreground transition-colors duration-200 hover:text-primary"
                         >
                           <span className="h-1 w-0 rounded-full bg-electric transition-all duration-200 group-hover:w-2.5" />
                           {link.label}
@@ -174,7 +174,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
                 <li key={phone}>
                   <a
                     href={`tel:${phone.replace(/[^\d+]/g, "")}`}
-                    className="flex items-center gap-2.5 transition-colors hover:text-primary"
+                    className="flex items-center gap-2.5 transition-colors duration-200 hover:text-primary"
                   >
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-card text-primary shadow-xs">
                       <Phone className="h-4 w-4" />
@@ -187,7 +187,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
                 <li key={email}>
                   <a
                     href={`mailto:${email}`}
-                    className="flex items-center gap-2.5 transition-colors hover:text-primary"
+                    className="flex items-center gap-2.5 transition-colors duration-200 hover:text-primary"
                   >
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-card text-primary shadow-xs">
                       <Mail className="h-4 w-4" />
@@ -206,7 +206,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
                       href={mapsHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="pt-1.5 transition-colors hover:text-primary"
+                      className="pt-1.5 transition-colors duration-200 hover:text-primary"
                     >
                       {address}
                     </a>

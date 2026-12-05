@@ -147,7 +147,7 @@ export function Header() {
   const isPro = !!(user?.serviceProviderId || (user?.proType && user?.proVerifiedAt));
 
   const iconBtn =
-    "focus-ring relative grid size-11 shrink-0 place-items-center rounded-md text-foreground transition-colors hover:bg-muted";
+    "focus-ring relative grid size-11 shrink-0 place-items-center rounded-md text-foreground transition-colors duration-200 hover:bg-muted";
 
   const tabLink = (key: string, href: string, label: string, Icon: LucideIcon) => {
     const active = tab === key;
@@ -157,7 +157,7 @@ export function Header() {
         href={href}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "focus-ring relative flex h-11 shrink-0 items-center gap-2 rounded-md px-3 text-[15px] transition-colors",
+          "focus-ring relative flex h-11 shrink-0 items-center gap-2 rounded-md px-3 text-[15px] transition-colors duration-200",
           "after:absolute after:inset-x-3 after:-bottom-[10px] after:h-0.5 after:rounded-full after:bg-action after:transition-opacity after:duration-200",
           active ? "font-semibold text-foreground after:opacity-100" : "font-medium text-text-subtle after:opacity-0 hover:text-foreground",
         )}
@@ -186,20 +186,21 @@ export function Header() {
         <button
           type="button"
           data-testid="account-menu"
-          aria-label={user.name || c.nav.account}
-          className="focus-ring flex h-11 shrink-0 items-center gap-2 rounded-md px-1 text-start transition-colors hover:bg-muted lg:pe-2"
+          className="focus-ring flex h-11 shrink-0 items-center gap-2 rounded-md px-1 text-start transition-colors duration-200 hover:bg-muted lg:pe-2"
         >
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-action-soft text-sm font-bold text-action-text">
+          <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-action-soft text-sm font-bold text-action-text">
             {(user.name || "M").trim().charAt(0).toUpperCase()}
           </span>
+          {/* The accessible name is the visible label «حسابي» (label in name), on phones too. */}
+          <span className="sr-only lg:hidden">{c.nav.account}</span>
           <span className="hidden items-center gap-1 text-sm font-semibold lg:flex">
             {c.nav.account}
             <ChevronDown aria-hidden className="size-4 text-muted-foreground" strokeWidth={1.75} />
           </span>
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-64 rounded-lg p-1.5 shadow-3">
-        <DropdownMenuLabel className="flex flex-col gap-0.5 px-3 py-2 font-normal">
+      <DropdownMenuContent align="end" className="w-64 rounded-lg p-2 shadow-3">
+        <DropdownMenuLabel className="flex flex-col gap-1 px-3 py-2 font-normal">
           <span className="flex items-center gap-2 text-[15px] font-semibold">
             {firstName ? c.nav.hi(firstName) : user.name}
             {isPro ? <StatusBadge tone="pro" size="sm">PRO</StatusBadge> : null}
@@ -237,7 +238,7 @@ export function Header() {
       <Link
         href="/login"
         aria-label={c.nav.login}
-        className="focus-ring flex h-11 shrink-0 items-center gap-2 rounded-md px-1 transition-colors hover:bg-muted lg:px-3"
+        className="focus-ring flex h-11 shrink-0 items-center gap-2 rounded-md px-1 transition-colors duration-200 hover:bg-muted lg:px-3"
       >
         <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-foreground lg:hidden">
           <UserRound aria-hidden className="size-5" strokeWidth={1.75} />
@@ -258,7 +259,7 @@ export function Header() {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="focus-ring flex h-11 shrink-0 items-center gap-2 rounded-md px-3 text-[15px] font-medium text-text-subtle transition-colors hover:text-foreground data-[state=open]:text-foreground"
+          className="focus-ring flex h-11 shrink-0 items-center gap-2 rounded-md px-3 text-[15px] font-medium text-text-subtle transition-colors duration-200 hover:text-foreground data-[state=open]:text-foreground"
         >
           <LayoutGrid aria-hidden className="hidden size-5 xl:block" strokeWidth={1.75} />
           {c.nav.sections}
@@ -275,7 +276,7 @@ export function Header() {
                 <span className="grid size-10 shrink-0 place-items-center rounded-md bg-action-soft text-action-text">
                   <Icon aria-hidden className="size-5" strokeWidth={1.75} />
                 </span>
-                <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="flex min-w-0 flex-col gap-1">
                   <span className="text-[15px] font-semibold">{title}</span>
                   <span className="text-[13px] text-muted-foreground">{sub}</span>
                 </span>
@@ -301,14 +302,14 @@ export function Header() {
       >
         <div className="container mx-auto px-4 lg:px-8">
           <div className="flex h-14 items-center gap-2 lg:h-16 lg:gap-4">
-            <Link href="/" aria-label="Montra" className="focus-ring shrink-0 rounded-md">
+            <Link href="/" aria-label={c.ar ? "مونترا" : "Montra"} className="focus-ring flex min-h-11 min-w-11 shrink-0 items-center rounded-md">
               <MontraMark className="h-6 md:hidden" />
               <MontraLogo size="sm" className="hidden md:inline-flex lg:hidden" />
               <MontraLogo size="md" className="hidden lg:inline-flex" />
             </Link>
 
             {/* Desktop: the five tabs of the app (حسابي is the menu at the end) + the sections. */}
-            <nav aria-label={c.nav.mainNav} className="ms-2 hidden items-center gap-0.5 lg:flex xl:ms-4 xl:gap-1">
+            <nav aria-label={c.nav.mainNav} className="ms-2 hidden items-center gap-1 lg:flex xl:ms-4">
               {tabLink("home", "/", c.nav.home, Home)}
               {tabLink("need", "/need", c.nav.need, Compass)}
               {tabLink("orders", "/market/requests", c.nav.orders, ClipboardList)}

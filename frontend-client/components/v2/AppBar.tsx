@@ -17,7 +17,7 @@ export function BackButton({ href, onClick, label, tone = "light" }: { href?: st
   // Back points to the reading start: right in Arabic, left in English.
   const Icon = dir === "rtl" ? ChevronRight : ChevronLeft;
   const cls = cn(
-    "focus-ring grid size-11 shrink-0 place-items-center rounded-md transition-colors",
+    "focus-ring grid size-11 shrink-0 place-items-center rounded-md transition-colors duration-200",
     tone === "ink" ? "text-white hover:bg-ink-2" : "text-foreground hover:bg-muted",
   );
   const icon = <Icon aria-hidden className="size-[22px]" strokeWidth={1.75} />;

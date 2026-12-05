@@ -38,8 +38,33 @@ export function VoiceNoteRecorder({ value, onChange }: { value: Blob | null; onC
   const [progress, setProgress] = useState(0);
   const [duration, setDuration] = useState(0);
   const recorder = useRef<MediaRecorder | null>(null);
+  const stream = useRef<MediaStream | null>(null);
   const chunks = useRef<Blob[]>([]);
   const audio = useRef<HTMLAudioElement>(null);
+  // Screen readers hear the start and the end, not a tick every second.
+  const [announce, setAnnounce] = useState("");
+
+  // Leaving the page mid-recording: stop the recorder (without delivering a
+  // note to an unmounted form) and release the microphone.
+  useEffect(
+    () => () => {
+      const rec = recorder.current;
+      if (rec) {
+        rec.ondataavailable = null;
+        rec.onstop = null;
+        if (rec.state !== "inactive") {
+          try {
+            rec.stop();
+          } catch {
+            /* already stopped */
+          }
+        }
+      }
+      stream.current?.getTracks().forEach((t) => t.stop());
+      stream.current = null;
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!value) {
@@ -64,20 +89,23 @@ export function VoiceNoteRecorder({ value, onChange }: { value: Blob | null; onC
 
   const start = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const media = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.current = media;
       const mimeType = pickMime();
       // 32 kbps Opus is plenty for speech: about 240 KB a minute.
-      const rec = new MediaRecorder(stream, { ...(mimeType ? { mimeType } : {}), audioBitsPerSecond: 32_000 });
+      const rec = new MediaRecorder(media, { ...(mimeType ? { mimeType } : {}), audioBitsPerSecond: 32_000 });
       chunks.current = [];
       rec.ondataavailable = (e) => e.data.size && chunks.current.push(e.data);
       rec.onstop = () => {
-        stream.getTracks().forEach((t) => t.stop());
+        media.getTracks().forEach((t) => t.stop());
+        stream.current = null;
         onChange(new Blob(chunks.current, { type: rec.mimeType || "audio/webm" }));
       };
       recorder.current = rec;
       rec.start();
       setSeconds(0);
       setRecording(true);
+      setAnnounce(c.market.voiceRecording);
     } catch {
       setUnsupported(true);
     }
@@ -87,6 +115,7 @@ export function VoiceNoteRecorder({ value, onChange }: { value: Blob | null; onC
     recorder.current?.stop();
     setDuration(seconds);
     setRecording(false);
+    setAnnounce(c.market.voiceStopped(mmss(seconds)));
   };
 
   const toggle = () => {
@@ -97,6 +126,11 @@ export function VoiceNoteRecorder({ value, onChange }: { value: Blob | null; onC
   };
 
   const card = "flex min-h-[68px] items-center gap-3 rounded-lg bg-card p-3 shadow-1";
+  const live = (
+    <span role="status" className="sr-only">
+      {announce}
+    </span>
+  );
 
   if (unsupported) {
     return <p className="m-0 text-[13px] text-muted-foreground">{c.market.voiceUnavailable}</p>;
@@ -104,21 +138,26 @@ export function VoiceNoteRecorder({ value, onChange }: { value: Blob | null; onC
 
   if (!value && !recording) {
     return (
+      <>
+      {live}
       <button type="button" onClick={() => void start()} className={cn(card, "focus-ring press w-full text-start")}>
         <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-action-soft text-action-text">
           <Mic className="size-5" strokeWidth={1.75} />
         </span>
-        <span className="flex flex-col gap-0.5">
+        <span className="flex flex-col gap-1">
           <span className="text-[15px] font-semibold">{c.market.voiceRecord}</span>
           <span className="text-[13px] text-muted-foreground">{c.market.photoHintSub}</span>
         </span>
       </button>
+      </>
     );
   }
 
   if (recording) {
     return (
-      <div className={card} role="status">
+      <>
+      {live}
+      <div className={card}>
         <button
           type="button"
           onClick={stop}
@@ -136,11 +175,14 @@ export function VoiceNoteRecorder({ value, onChange }: { value: Blob | null; onC
           {mmss(seconds)}
         </span>
       </div>
+      </>
     );
   }
 
   const filled = duration > 0 ? Math.round((progress / duration) * BARS.length) : 0;
   return (
+    <>
+    {live}
     <div className={card}>
       {url && (
         <audio
@@ -161,7 +203,7 @@ export function VoiceNoteRecorder({ value, onChange }: { value: Blob | null; onC
         type="button"
         onClick={toggle}
         aria-label={playing ? c.market.voicePause : c.market.voicePlay}
-        className="focus-ring press grid size-11 shrink-0 place-items-center rounded-full bg-action text-action-foreground"
+        className="focus-ring press grid size-11 shrink-0 place-items-center rounded-full bg-action-soft text-action-text"
       >
         {playing ? <Pause aria-hidden className="size-[18px] fill-current" /> : <Play aria-hidden className="size-[18px] fill-current" />}
       </button>
@@ -182,5 +224,6 @@ export function VoiceNoteRecorder({ value, onChange }: { value: Blob | null; onC
         <Trash2 aria-hidden className="size-5" strokeWidth={1.75} />
       </button>
     </div>
+    </>
   );
 }

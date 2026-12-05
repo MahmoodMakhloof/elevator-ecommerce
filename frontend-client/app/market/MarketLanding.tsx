@@ -60,7 +60,7 @@ export function MarketLanding() {
                     <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-md bg-action-soft text-action-text">
                       <Icon className="size-5" strokeWidth={1.75} />
                     </span>
-                    <span className="flex flex-col gap-0.5">
+                    <span className="flex flex-col gap-1">
                       <span className="text-[15px] font-semibold">
                         <span className="tabular">{i + 1}.</span> {title}
                       </span>
@@ -80,7 +80,7 @@ export function MarketLanding() {
           {user && !user.proType && (
             <Link href="/profile/verification" className="focus-ring press flex items-center gap-3 rounded-lg bg-card p-4 shadow-1">
               <BadgeCheck aria-hidden className="size-5 shrink-0 text-action-text" strokeWidth={1.75} />
-              <span className="flex flex-col gap-0.5">
+              <span className="flex flex-col gap-1">
                 <span className="text-[15px] font-semibold">{c.home.verifyBannerTitle}</span>
                 <span className="text-[13px] text-muted-foreground">{c.home.verifyBannerBody}</span>
               </span>

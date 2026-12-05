@@ -77,8 +77,8 @@ export function RequestSummary({
 
         {req.images?.length ? (
           <div className="grid grid-cols-4 gap-2">
-            {req.images.map((src) => (
-              <a key={src} href={src} target="_blank" rel="noreferrer" className="focus-ring block rounded-sm">
+            {req.images.map((src, i, all) => (
+              <a key={src} href={src} target="_blank" rel="noreferrer" aria-label={c.market.openPhoto(i + 1, all.length)} className="focus-ring block rounded-sm">
                 <Img src={src} frameClassName="aspect-square rounded-sm" />
               </a>
             ))}

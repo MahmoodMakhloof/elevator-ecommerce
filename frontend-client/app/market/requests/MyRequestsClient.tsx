@@ -8,6 +8,7 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import { Camera, ChevronLeft, ChevronRight, ClipboardList, Plus } from "lucide-react";
 import { apiClient } from "@/lib/api/client";
@@ -60,7 +61,13 @@ export function MyRequestsClient() {
         <h1 className="m-0 text-[22px] font-bold leading-[1.35]">{c.market.listTitle}</h1>
         <Link
           href="/market"
-          className="focus-ring press flex h-11 items-center gap-2 rounded-md bg-action px-4 text-sm font-semibold text-action-foreground hover:bg-action-hover"
+          className={cn(
+            "focus-ring press flex h-11 items-center gap-2 rounded-md px-4 text-sm font-semibold",
+            // One filled primary per screen: the empty state's own CTA takes it when there is nothing yet.
+            items?.length === 0
+              ? "border-[1.5px] border-action text-action-text"
+              : "bg-action text-action-foreground hover:bg-action-hover",
+          )}
         >
           <Plus aria-hidden className="size-5" strokeWidth={1.75} />
           {c.market.newRequest}

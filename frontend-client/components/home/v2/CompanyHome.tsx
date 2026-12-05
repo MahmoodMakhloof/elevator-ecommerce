@@ -137,7 +137,7 @@ export function CompanyHome({
           ) : data ? (
             <Link href="/tenders/new" className="focus-ring press flex items-center gap-3 rounded-lg bg-card p-4 shadow-1">
               <Gavel aria-hidden className="size-5 text-action-text" strokeWidth={1.75} />
-              <span className="flex flex-col gap-0.5">
+              <span className="flex flex-col gap-1">
                 <span className="text-sm font-semibold">{c.home.newTender}</span>
                 <span className="text-[13px] text-muted-foreground">{c.home.noTenders}</span>
               </span>
