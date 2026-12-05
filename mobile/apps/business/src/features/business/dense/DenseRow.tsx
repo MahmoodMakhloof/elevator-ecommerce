@@ -18,6 +18,10 @@ export interface DenseRowProps {
   tone: RowTone;
   /** Who is asking («فني PRO», «شركة», «عميل»). */
   who?: string | null;
+  /** Verified requester (technician / company): a shield before `who`. */
+  whoVerified?: boolean;
+  /** Optional second muted line under `meta` (requester history, offers so far). */
+  note?: string | null;
   /** Amber side bar: only for items that are new to the user. */
   fresh?: boolean;
   /** Real photo (part request) — otherwise the kind icon on a sunken tile. */
@@ -86,6 +90,11 @@ export const DenseRow = memo(function DenseRow(p: DenseRowProps) {
             {p.meta}
           </Text>
         ) : null}
+        {p.note ? (
+          <Text variant="small" style={{ color: c.textMuted }} numberOfLines={1}>
+            {p.note}
+          </Text>
+        ) : null}
         {p.tag || p.who || p.trailing ? (
           <View style={styles.tags}>
             {p.tag ? (
@@ -96,8 +105,9 @@ export const DenseRow = memo(function DenseRow(p: DenseRowProps) {
               </View>
             ) : null}
             {p.who ? (
-              <View style={[styles.tag, { backgroundColor: c.muted }]}>
-                <Text style={[styles.tagText, { color: c.textMuted, fontWeight: '500' }]} numberOfLines={1}>
+              <View style={[styles.tag, styles.who, { backgroundColor: p.whoVerified ? c.successSoft : c.muted }]}>
+                {p.whoVerified ? <Icon name="shield-checkmark" size={12} color={c.success} /> : null}
+                <Text style={[styles.tagText, { color: p.whoVerified ? c.success : c.textMuted, fontWeight: '500' }]} numberOfLines={1}>
                   {p.who}
                 </Text>
               </View>
@@ -130,6 +140,7 @@ const styles = StyleSheet.create({
   when: { fontSize: 12, fontWeight: '500', lineHeight: 18 },
   tags: { flexDirection: 'row', alignItems: 'center', gap: space.s8, marginTop: space.s4 },
   tag: { borderRadius: radii.badge, paddingHorizontal: space.s8, paddingVertical: 2 },
+  who: { flexDirection: 'row', alignItems: 'center', gap: space.s4 },
   tagText: { fontSize: 12, fontWeight: '600', lineHeight: 18 },
   flex: { flex: 1 },
 });
