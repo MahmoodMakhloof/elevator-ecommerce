@@ -50,6 +50,28 @@ export function onBeforeSignOut(hook: SignOutHook): () => void {
   return () => signOutHooks.delete(hook);
 }
 
+/**
+ * > 0 while a credential change (email / password) is in flight. Those
+ * endpoints bump the user's tokenVersion, so the old token dies the moment
+ * they succeed, and a wrong current password on PATCH /auth/change-password
+ * answers 401. Neither must sign the user out: the caller signs in again with
+ * the new credentials (POST /auth/login, client 'app') inside the hold.
+ */
+let sessionHolds = 0;
+
+/**
+ * Runs `fn` without the automatic sign-out on 401. Use only around a
+ * credential change and the re-sign-in that follows it.
+ */
+export async function holdSessionWhile<T>(fn: () => Promise<T>): Promise<T> {
+  sessionHolds += 1;
+  try {
+    return await fn();
+  } finally {
+    sessionHolds -= 1;
+  }
+}
+
 let hydrating: Promise<void> | null = null;
 /** Guards against re-entry: a sign-out hook's request can itself 401. */
 let signingOut = false;
@@ -153,6 +175,7 @@ configureApi({
     void setItem(StorageKeys.token, token);
   },
   onUnauthorized: () => {
+    if (sessionHolds > 0) return; // credential change in flight (holdSessionWhile)
     if (useSession.getState().token) void useSession.getState().signOut();
   },
 });
