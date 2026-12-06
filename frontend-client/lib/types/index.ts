@@ -565,3 +565,19 @@ export interface SupportTicket {
     email: string;
   };
 }
+
+/** One reply on a support ticket (GET /support/tickets/:id/messages). */
+export interface SupportTicketMessage {
+  id: string;
+  ticketId: string;
+  authorUserId: string;
+  authorRole: string;
+  /** Admin replies arrive already renamed to the support team. */
+  authorName: string | null;
+  isMine: boolean;
+  body: string;
+  /** Up to 4 photo URLs sent with the reply. */
+  attachments?: string[];
+  createdAt: string;
+  ticketStatus: SupportStatus;
+}
