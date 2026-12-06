@@ -530,7 +530,7 @@ function Legend() {
     <div
       aria-label={t("plan.legend")}
       role="note"
-      className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-border bg-card/85 px-2 py-1 text-[10px] text-muted-foreground backdrop-blur"
+      className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-border bg-card/85 px-2 py-1 text-xs text-muted-foreground backdrop-blur"
     >
       {row(<line x1="0" y1="4" x2="16" y2="4" stroke="#bfe3ea" strokeWidth={5} />, t("plan.glass"))}
       {row(<rect x="1" y="1" width="14" height="6" fill="#dbe8ef" stroke="#7f98a6" strokeWidth={0.7} />, t("plan.mirror"))}

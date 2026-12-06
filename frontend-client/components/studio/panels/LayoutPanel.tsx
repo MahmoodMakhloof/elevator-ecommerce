@@ -72,7 +72,7 @@ export function LayoutPanel() {
           issues.map((issue, i) => <IssueRow key={`${issue.code}-${i}`} issue={issue} />)
         )}
         {custom && (
-          <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={store.resetLayout}>
+          <Button type="button" size="sm" variant="ghost" className="h-9 px-3 text-xs" onClick={store.resetLayout}>
             <RotateCcw aria-hidden className="size-3.5" />
             {t("layout.reset")}
           </Button>

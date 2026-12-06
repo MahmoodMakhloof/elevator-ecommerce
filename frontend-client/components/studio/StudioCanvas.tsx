@@ -242,7 +242,7 @@ export function StudioCanvas({
   const drawing = (sheet: typeof front, label: StudioKey) => (
     <figure className="flex h-full min-h-0 flex-col items-center justify-center gap-3 p-6 pt-16 max-lg:px-4 max-lg:pb-16 lg:p-12 lg:pt-20">
       <CabinDrawing sheet={sheet} highlightDoorId={selectedDoorId} className="min-h-0 w-full flex-1 text-foreground/85" />
-      <figcaption className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+      <figcaption className="text-[13px] font-medium text-text-muted">
         {t(label)}
       </figcaption>
     </figure>
@@ -336,7 +336,7 @@ export function StudioCanvas({
         >
           <AlertTriangle className="size-4 shrink-0" aria-hidden />
           <span>{t("canvas.catalogError")}</span>
-          <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => void loadCatalog()}>
+          <Button variant="ghost" size="sm" className="h-9 px-3 text-xs" onClick={() => void loadCatalog()}>
             <RefreshCw className="size-3.5" />
             {t("action.retry")}
           </Button>

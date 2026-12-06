@@ -41,9 +41,9 @@ export function EngineeringPanel() {
       <dl className="grid grid-cols-2 gap-2">
         {tiles.map((tile) => (
           <div key={tile.label} className="rounded-md border border-border bg-muted/40 px-3 py-2.5">
-            <dt className="flex items-center justify-between text-[11px] text-muted-foreground">
+            <dt className="flex items-center justify-between text-xs text-muted-foreground">
               {tile.label}
-              {tile.note && <span className="rounded bg-accent px-1 text-[10px] text-primary">{tile.note}</span>}
+              {tile.note && <span className="rounded bg-accent px-1 text-xs text-primary">{tile.note}</span>}
             </dt>
             <dd className={cn("mt-0.5 text-lg font-semibold tabular-nums text-foreground", tile.tone)} dir="ltr">
               {tile.value}
@@ -68,7 +68,7 @@ export function CheckList() {
 
   return (
     <div className="space-y-3">
-      <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{t("eng.checks")}</h3>
+      <h3 className="text-[13px] font-medium text-text-muted">{t("eng.checks")}</h3>
       <ul className="space-y-1.5">
         {checks.map((c, i) => {
           const { icon: Icon, className, soft } = LEVEL[c.level];
@@ -80,7 +80,7 @@ export function CheckList() {
               <span className="min-w-0 flex-1">
                 <span className="block text-xs leading-relaxed text-foreground">{c.message[locale]}</span>
                 {c.code !== "OK" && (
-                  <span className="mt-0.5 block font-mono text-[10px] text-muted-foreground" dir="ltr">
+                  <span className="mt-0.5 block font-mono text-xs text-muted-foreground" dir="ltr">
                     {c.code}
                   </span>
                 )}
@@ -96,7 +96,7 @@ export function CheckList() {
           <AlertDescription className="text-xs">{quoteError}</AlertDescription>
         </Alert>
       )}
-      <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-muted-foreground">
+      <p className="flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
         <Info className="mt-px size-3.5 shrink-0" aria-hidden />
         {t("eng.disclaimer")}
       </p>

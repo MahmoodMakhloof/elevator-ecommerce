@@ -57,6 +57,8 @@ const en = {
 
   // Studio shell (task 11)
   "studio.name": "Studio",
+  "studio.brand": "Montra Studio",
+  "studio.fullName": "Cabin Studio",
   "studio.home": "Montra home",
   "studio.type": "Elevator type",
   "studio.mode": "Workspace mode",
@@ -515,7 +517,9 @@ const ar: Record<keyof typeof en, string> = {
   "action.more": "إجراءات أخرى",
   "action.retry": "حاول مرة أخرى",
 
-  "studio.name": "ستوديو",
+  "studio.name": "استوديو",
+  "studio.brand": "استوديو مونترا",
+  "studio.fullName": "استوديو الكابينة",
   "studio.home": "الرئيسية في مونترا",
   "studio.type": "نوع المصعد",
   "studio.mode": "وضع مساحة العمل",

@@ -38,7 +38,7 @@ const SHEET_CSS = `
 .mcs-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 8mm;
   padding-bottom: 4mm; border-bottom: 0.6mm solid var(--ink); }
 .mcs-brand { display: flex; flex-direction: column; gap: 2.5mm; min-width: 0; }
-.mcs-kicker { font-size: 7.5pt; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--brand); }
+.mcs-kicker { font-size: 9pt; font-weight: 700; color: var(--brand); }
 .mcs-sheet[dir="rtl"] .mcs-kicker { letter-spacing: 0; font-size: 8.5pt; }
 .mcs-title { margin: 0; font-size: 17pt; line-height: 1.2; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
 .mcs-meta { display: grid; grid-template-columns: auto auto; gap: 1mm 5mm; margin: 0; font-size: 8.5pt; white-space: nowrap; }
@@ -46,7 +46,7 @@ const SHEET_CSS = `
 .mcs-meta dd { margin: 0; font-weight: 700; color: var(--ink); }
 .mcs-section { margin-top: 4.5mm; }
 .mcs-keep { break-inside: avoid; }
-.mcs-h2 { margin: 0 0 2mm; font-size: 8pt; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2);
+.mcs-h2 { margin: 0 0 2mm; font-size: 9pt; font-weight: 700; color: var(--ink-2);
   display: flex; align-items: center; gap: 3mm; }
 .mcs-sheet[dir="rtl"] .mcs-h2 { letter-spacing: 0; font-size: 9pt; }
 .mcs-h2::after { content: ""; flex: 1; height: 0.25mm; background: var(--rule); }
@@ -162,7 +162,7 @@ export function SpecSheet({ payload: p }: { payload: PrintPayload }) {
 
       <header className="mcs-head">
         <div className="mcs-brand">
-          <MontraLogo size="md" descriptor="Cabin Studio" wordmarkClassName="text-[#0b1220]" descriptorClassName="text-[#6b7485]" />
+          <MontraLogo size="md" descriptor={t("studio.fullName")} wordmarkClassName="text-[#0b1220]" descriptorClassName="text-[#6b7485]" />
           <div>
             <div className="mcs-kicker">{t("sheet.title")}</div>
             <h1 className="mcs-title">{name}</h1>

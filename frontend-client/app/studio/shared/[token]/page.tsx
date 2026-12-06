@@ -3,7 +3,7 @@ import SharedDesignClient from "./SharedDesignClient";
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: "Shared cabin design — Montra Studio",
+    title: "تصميم كابينة مُشارَك — استوديو مونترا",
     // A private link someone chose to pass on: never indexed, never followed.
     robots: { index: false, follow: false },
   };

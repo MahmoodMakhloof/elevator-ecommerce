@@ -70,7 +70,7 @@ export function StartScreen({ className }: { className?: string }) {
               {t("start.back")}
             </Button>
           ) : (
-            <p className="text-xs font-semibold uppercase tracking-wide text-electric">{t("start.label")}</p>
+            <p className="text-[13px] font-medium text-electric">{t("start.label")}</p>
           )}
           <div className="flex items-center gap-3">
             <span className="text-xs font-medium text-muted-foreground">

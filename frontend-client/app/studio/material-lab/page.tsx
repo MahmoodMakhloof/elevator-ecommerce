@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import MaterialLabClient from "./MaterialLabClient";
 
 export const metadata: Metadata = {
-  title: "Material lab — Montra Studio",
+  title: "مختبر الخامات — استوديو مونترا",
   // An admin preview tool: nothing here for search engines.
   robots: { index: false, follow: false },
 };

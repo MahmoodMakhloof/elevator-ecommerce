@@ -44,7 +44,7 @@ export function RecentFinishes({
 
   return (
     <div data-recent-finishes className="flex items-center gap-2">
-      <span className="flex shrink-0 items-center gap-1 text-[10px] font-medium text-muted-foreground">
+      <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground">
         <History className="size-3" aria-hidden />
         {t("recent.title")}
       </span>

@@ -40,7 +40,7 @@ export function LightingSection() {
         title={t("light.title")}
         aside={
           chosen && (
-            <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => store.setLayout({ lighting: null })}>
+            <Button type="button" size="sm" variant="ghost" className="h-9 px-3 text-xs" onClick={() => store.setLayout({ lighting: null })}>
               <RotateCcw aria-hidden className="size-3.5" />
               {t("light.reset")}
             </Button>
@@ -66,7 +66,7 @@ export function LightingSection() {
               }))}
             />
             {lighting && (
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 <bdi dir="ltr">{LIGHT_KELVIN[lighting.temperature]} K</bdi>
               </p>
             )}

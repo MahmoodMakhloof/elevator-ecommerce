@@ -49,7 +49,7 @@ export function NextSteps({ className }: { className?: string }) {
 
   return (
     <nav aria-label={t("next.title")} data-studio-next className={cn("border-b border-border bg-surface/60 px-5 py-2.5 max-lg:px-4 max-lg:py-2", className)}>
-      <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px]">
+      <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
         <span className="font-semibold text-foreground">{t("next.title")}</span>
         <span className="text-muted-foreground" aria-live="polite">
           {ready ? t("next.ready") : `${fill(t("next.progress"), { n: count })} · ${fill(t("next.go"), { step: t(next!.label) })}`}
@@ -68,7 +68,7 @@ export function NextSteps({ className }: { className?: string }) {
                 aria-current={here ? "step" : undefined}
                 aria-label={`${t(step.label)} — ${t(ok ? "next.done" : "next.todo")}`}
                 className={cn(
-                  "inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[11px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                  "inline-flex h-9 items-center gap-1 rounded-md border px-3 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                   here ? "border-primary bg-accent text-primary" : ok ? "border-success/30 bg-success-soft text-success" : "border-border bg-card text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -88,7 +88,7 @@ export function NextSteps({ className }: { className?: string }) {
             }}
             aria-disabled={worst === "error" || undefined}
             className={cn(
-              "inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-[11px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+              "inline-flex h-9 items-center gap-1 rounded-md px-3 text-xs font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
               ready && worst !== "error" ? "bg-electric text-white" : "border border-dashed border-border-strong text-muted-foreground",
             )}
           >
@@ -134,7 +134,7 @@ export function PanelTip({ tool }: { tool: StudioTool }) {
     }
   };
   return (
-    <p data-studio-tip={tool} className="mb-4 flex items-start gap-2 rounded-md bg-accent/60 px-3 py-2 text-[11px] leading-relaxed text-foreground">
+    <p data-studio-tip={tool} className="mb-4 flex items-start gap-2 rounded-md bg-accent/60 px-3 py-2 text-xs leading-relaxed text-foreground">
       <Lightbulb className="mt-px size-3.5 shrink-0 text-primary" aria-hidden />
       <span className="flex-1">{t(key)}</span>
       <button

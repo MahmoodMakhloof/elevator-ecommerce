@@ -130,7 +130,7 @@ export function CeilingProSection() {
         <div className="space-y-1.5">
           <span className="text-xs font-medium text-muted-foreground">{t("pro.ceiling.drop")}</span>
           <ValueSlider label={t("pro.ceiling.drop")} value={c?.dropMm ?? 0} min={0} max={maxDrop} unit={t("unit.mm")} onMove={moveDrop} />
-          <p className="text-[11px] text-muted-foreground">{fill(t("pro.ceiling.clear"), { n: dims.heightMm - (c?.dropMm ?? 0) })}</p>
+          <p className="text-xs text-muted-foreground">{fill(t("pro.ceiling.clear"), { n: dims.heightMm - (c?.dropMm ?? 0) })}</p>
         </div>
         {wallGroup && (
           <div className="space-y-1.5">
