@@ -6,9 +6,11 @@
 
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
 import { Chip, Icon, Input, Text, normalizeDigits, useI18n, useTheme } from '@montra/core';
 import type { RequestDraft } from './draft';
 import { looksLikeContact } from './contactHint';
+import { technicianRequestHref } from '../services/technicianRequest';
 
 type Update = (patch: Partial<RequestDraft>) => void;
 
@@ -42,6 +44,26 @@ export function TitleField({ value, onChange, error }: { value: string; onChange
   );
 }
 
+/**
+ * Installation is not a part-request option any more (owner 2026-12-06): it is an
+ * open-market technician request. A small text link sends the customer there.
+ */
+export function NeedInstallLink() {
+  const { t } = useI18n();
+  return (
+    <Pressable
+      onPress={() => router.push(technicianRequestHref({ service: 'installation' }))}
+      accessibilityRole="link"
+      accessibilityLabel={t('market.new.needInstall')}
+      style={styles.installLink}
+    >
+      <Text variant="small" tone="link">
+        {t('market.new.needInstall')}
+      </Text>
+    </Pressable>
+  );
+}
+
 export function QuickOptions({ draft, update }: { draft: RequestDraft; update: Update }) {
   const { t } = useI18n();
   return (
@@ -53,12 +75,6 @@ export function QuickOptions({ draft, update }: { draft: RequestDraft; update: U
           icon="shield-checkmark-outline"
           selected={draft.agentOnly}
           onPress={() => update({ agentOnly: !draft.agentOnly })}
-        />
-        <Chip
-          label={t('market.new.withInstallation')}
-          icon="construct-outline"
-          selected={draft.withInstallation}
-          onPress={() => update({ withInstallation: !draft.withInstallation })}
         />
         <Chip
           label={t('market.new.acceptUsed')}
@@ -137,6 +153,7 @@ export function SpecsFields({ draft, update }: { draft: RequestDraft; update: Up
 const styles = StyleSheet.create({
   gap: { gap: 10 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  installLink: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   toggle: { flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 8 },
   flex: { flex: 1 },
 });

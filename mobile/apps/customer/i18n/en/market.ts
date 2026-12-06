@@ -82,6 +82,7 @@ export const market = {
     detailsPlaceholder: 'Part number, size, elevator condition…',
     quickLabel: 'Quick options',
     agentOnly: 'Authorised agent only',
+    needInstall: 'Need it installed? Get offers from technicians',
     withInstallation: 'With installation',
     categoryLabel: 'Category',
     categoryAll: 'Not sure — send to all traders',

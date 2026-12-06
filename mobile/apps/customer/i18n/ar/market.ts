@@ -82,6 +82,7 @@ export const market = {
     detailsPlaceholder: 'رقم القطعة، المقاس، حالة المصعد…',
     quickLabel: 'اختيارات سريعة',
     agentOnly: 'وكيل فقط',
+    needInstall: 'تحتاج تركيبًا؟ اطلب عروض فنيين',
     withInstallation: 'مع التركيب',
     categoryLabel: 'القسم',
     categoryAll: 'غير متأكد — أرسل لكل التجار',
