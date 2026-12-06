@@ -3,7 +3,9 @@
 import axios from "axios";
 import { create } from "zustand";
 import { User, AuthResponse } from "../types";
-import { canUsePortal } from "../portal-access";
+import { canUsePortal, type PortalRole } from "../portal-access";
+import { ACTIVE_BUSINESS_KEY, pickActiveBusiness, portalRoleFor } from "../member-access";
+import type { MemberBusiness } from "../types/business";
 import { apiClient } from "@/lib/api/client";
 
 interface AuthState {
@@ -24,6 +26,48 @@ interface AuthState {
   isTrader: () => boolean;
   isCabinManufacturer: () => boolean;
   canAccessDashboard: () => boolean;
+  /**
+   * Team members (SALES / ACCOUNTS) keep a CUSTOMER account and enter through
+   * an ACTIVE membership: the businesses they may act for (most recent first)
+   * and the one they act for now. Empty / null for owners.
+   */
+  memberships: MemberBusiness[];
+  activeBusiness: MemberBusiness | null;
+  /** Switch the business a member acts for (persists the choice). */
+  setActiveBusiness: (id: string) => void;
+  /** Audience whose pages to show: the account role, or the member's business. */
+  portalRole: () => PortalRole | null;
+}
+
+function readStoredBusinessId(): string | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage.getItem(ACTIVE_BUSINESS_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function storeBusinessId(id: string | null) {
+  try {
+    if (typeof window === "undefined") return;
+    if (id) window.localStorage.setItem(ACTIVE_BUSINESS_KEY, id);
+    else window.localStorage.removeItem(ACTIVE_BUSINESS_KEY);
+  } catch {
+    /* private mode: the choice just isn't remembered */
+  }
+}
+
+/** Membership state for a signed-in user; owners never send X-Business-Id. */
+async function membershipsFor(user: User | null, fromSignIn?: MemberBusiness[]): Promise<Pick<AuthState, "memberships" | "activeBusiness">> {
+  if (!user || canUsePortal(user.role)) {
+    apiClient.setBusinessId(null);
+    return { memberships: [], activeBusiness: null };
+  }
+  let memberships = (fromSignIn ?? []).filter((m) => m.via === "MEMBER");
+  if (!fromSignIn) memberships = await apiClient.getBusinessAccess().catch(() => []);
+  const activeBusiness = pickActiveBusiness(memberships, readStoredBusinessId());
+  apiClient.setBusinessId(activeBusiness?.id ?? null);
+  return { memberships, activeBusiness };
 }
 
 /**
@@ -43,6 +87,8 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   user: null,
   isAuthenticated: false,
   isLoading: false,
+  memberships: [],
+  activeBusiness: null,
 
   login: async (email: string, password: string) => {
     set({ isLoading: true });
@@ -53,10 +99,12 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       })) as AuthResponse;
 
       const userData: User = response.user;
+      const access = await membershipsFor(userData);
 
       set({
         user: userData,
         isAuthenticated: true,
+        ...access,
         isLoading: false,
       });
     } catch (error) {
@@ -69,7 +117,8 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     set({ isLoading: true });
     try {
       const response = await apiClient.verifyPhoneOtp(input);
-      set({ user: response.user, isAuthenticated: true, isLoading: false });
+      const access = await membershipsFor(response.user, response.memberships);
+      set({ user: response.user, isAuthenticated: true, ...access, isLoading: false });
     } catch (error) {
       set({ isLoading: false });
       throw error;
@@ -80,7 +129,10 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     set({
       user: null,
       isAuthenticated: false,
+      memberships: [],
+      activeBusiness: null,
     });
+    apiClient.setBusinessId(null);
     // The httpOnly session cookie lives on the API host; only the server can
     // clear it, so wait for the answer instead of firing and forgetting.
     return endServerSession();
@@ -89,14 +141,19 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   checkAuth: async () => {
     try {
       const user = await apiClient.getCurrentUser();
+      const access = await membershipsFor(user);
       set({
         user,
         isAuthenticated: true,
+        ...access,
       });
     } catch {
+      apiClient.setBusinessId(null);
       set({
         user: null,
         isAuthenticated: false,
+        memberships: [],
+        activeBusiness: null,
       });
     }
   },
@@ -121,6 +178,19 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     return user?.role === "CABIN_MANUFACTURER";
   },
 
-  /** The portal-access rule. Single source of truth: lib/portal-access.ts. */
-  canAccessDashboard: () => canUsePortal(get().user?.role),
+  /**
+   * The portal-access rule: a portal account (lib/portal-access.ts), or an
+   * ACTIVE team member of a business (lib/member-access.ts).
+   */
+  canAccessDashboard: () => portalRoleFor(get().user?.role, get().activeBusiness) !== null,
+
+  portalRole: () => portalRoleFor(get().user?.role, get().activeBusiness),
+
+  setActiveBusiness: (id) => {
+    const next = get().memberships.find((m) => m.id === id);
+    if (!next) return;
+    storeBusinessId(next.id);
+    apiClient.setBusinessId(next.id);
+    set({ activeBusiness: next });
+  },
 }));

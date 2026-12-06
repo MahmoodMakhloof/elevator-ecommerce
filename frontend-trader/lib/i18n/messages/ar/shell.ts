@@ -3,6 +3,8 @@ export const shell = {
   brand: "مونترا",
   portalSupplier: "بوابة الموردين",
   portalCabin: "بوابة مصانع الكبائن",
+  actingFor: "تعمل لصالح",
+  switchBusiness: "اختر النشاط التجاري",
   home: "الرئيسية",
   inbox: "الصندوق",
   team: "الفريق",

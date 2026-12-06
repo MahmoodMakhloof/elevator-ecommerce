@@ -97,7 +97,16 @@ export function PhoneLoginForm({ onSignedIn }: { onSignedIn: () => Promise<void>
       await onSignedIn();
     } catch (err) {
       const status = getErrorStatus(err);
-      setError(status === 401 ? l.wrongCode : status === 404 ? l.phoneNoAccount : getErrorMessage(err, t, l.loginError));
+      const code = (err as { response?: { data?: { code?: unknown } } })?.response?.data?.code;
+      setError(
+        status === 401
+          ? l.wrongCode
+          : status === 404
+            ? l.phoneNoAccount
+            : status === 403 && code === "NO_BUSINESS_ACCESS"
+              ? l.phoneNoBusinessAccess
+              : getErrorMessage(err, t, l.loginError),
+      );
     } finally {
       setBusy(false);
     }

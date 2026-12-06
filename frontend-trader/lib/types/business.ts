@@ -63,3 +63,17 @@ export interface BusinessMe {
   via: "OWNER" | "MEMBER";
   capabilities: { supplier: boolean; cabinManufacturer: boolean };
 }
+
+/**
+ * A business the signed-in account may act for as a delegated team member
+ * (POST /auth/otp/verify with audience=business → `memberships`, or
+ * GET /business-invitations/access). Most recently joined first.
+ */
+export interface MemberBusiness {
+  id: string;
+  companyName: string;
+  logo: string | null;
+  role: MemberRole;
+  via: "OWNER" | "MEMBER";
+  capabilities: { supplier: boolean; cabinManufacturer: boolean };
+}

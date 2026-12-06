@@ -23,6 +23,7 @@ import type {
   BusinessHome,
   BusinessInboxPage,
   BusinessMe,
+  MemberBusiness,
   BusinessMember,
   InboxBucket,
   InboxKind,
@@ -170,6 +171,8 @@ const API_URL =
 
 class ApiClient {
   private client: AxiosInstance;
+  /** Business a delegated team member acts for (sent as X-Business-Id); null for owners. */
+  private businessId: string | null = null;
 
   constructor() {
     // Every caller is a client component that fetches in effects/handlers, so
@@ -188,6 +191,7 @@ class ApiClient {
       withCredentials: true,
     });
     this.client.interceptors.request.use((config) => {
+      if (this.businessId) config.headers.set("X-Business-Id", this.businessId);
       if (typeof FormData !== "undefined" && config.data instanceof FormData && config.timeout === REQUEST_TIMEOUT_MS) {
         config.timeout = UPLOAD_TIMEOUT_MS;
       }
@@ -702,6 +706,17 @@ class ApiClient {
   async getBusinessMe(): Promise<BusinessMe> {
     const response = await this.client.get("/business/me");
     return response.data;
+  }
+
+  /** Act for this business on every call (team members); null = the account's own business. */
+  setBusinessId(id: string | null) {
+    this.businessId = id;
+  }
+
+  /** GET /business-invitations/access: businesses I may act for as a team member, most recent first. */
+  async getBusinessAccess(): Promise<MemberBusiness[]> {
+    const response = await this.client.get("/business-invitations/access");
+    return Array.isArray(response.data?.memberships) ? response.data.memberships : [];
   }
 
   async getBusinessTeam(): Promise<BusinessMember[]> {

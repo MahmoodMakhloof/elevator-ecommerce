@@ -4,6 +4,8 @@ export const shell: typeof Ar = {
   brand: "Montra",
   portalSupplier: "Supplier portal",
   portalCabin: "Cabin factory portal",
+  actingFor: "Acting for",
+  switchBusiness: "Choose the business",
   home: "Home",
   inbox: "Inbox",
   team: "Team",

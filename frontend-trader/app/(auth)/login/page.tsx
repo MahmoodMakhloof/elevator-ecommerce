@@ -17,7 +17,6 @@ import { Label } from "@/components/ui/label";
 import { ButtonLoading } from "@/components/ui/loading";
 import { getErrorMessage } from "@/lib/api/errors";
 import { interpolate, useI18n } from "@/lib/i18n";
-import { canUsePortal } from "@/lib/portal-access";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { cn } from "@/lib/utils";
 
@@ -48,8 +47,9 @@ export default function LoginPage() {
   /** Same checks for both methods: portal role, welcome, then the dashboard. */
   const finishSignIn = async (): Promise<boolean> => {
     const { user } = useAuthStore.getState();
-    // canUsePortal, not a TRADER check: cabin factories sign in here too.
-    if (!canUsePortal(user?.role)) {
+    // canAccessDashboard, not a TRADER check: cabin factories and active team
+    // members (SALES / ACCOUNTS, plain customer accounts) sign in here too.
+    if (!useAuthStore.getState().canAccessDashboard()) {
       void useAuthStore.getState().logout();
       setError(t.auth.login.onlyTraders);
       return false;

@@ -41,6 +41,7 @@ export const auth: typeof Ar = {
     codeInvalid: "Enter the 6-digit code",
     wrongCode: "The code is wrong or has expired",
     phoneNoAccount: "No business account uses this number. Sign in with your email and link your number in Settings, or apply to join.",
+    phoneNoBusinessAccess: "This number is not an active member of any business team. Ask the account owner to invite you, or sign in with your email.",
     tooManyCodes: "Too many codes for this number. Wait a little and try again.",
   },
   forgotPassword: {
