@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight, MessageCircle, Phone } from "lucide-react";
 import { apiClient } from "@/lib/api/client";
 import { formatCurrency } from "@/lib/utils";
 import { cardHref, safeWhatsappUrl, telHref, useChatCopy } from "@/lib/chat/copy";
-import type { ChatActionResult, ChatCard, ChatCardLink, ChatCardTone, ChatConfirmCard } from "@/lib/chat/types";
+import type { ChatActionResult, ChatCard, ChatCardLink, ChatCardTone, ChatConfirmCard, ChatInfoCard } from "@/lib/chat/types";
 
 const TONE: Record<ChatCardTone, string> = {
   neutral: "bg-muted text-muted-foreground",
@@ -198,28 +198,29 @@ export function ChatCards({ cards, onActionResult }: { cards: ChatCard[]; onActi
             </div>
           );
         }
+        const info = card as ChatInfoCard;
         return (
-          <CardLink key={i} link={card.link} className="flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-3 py-2">
+          <CardLink key={i} link={info.link} className="flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-3 py-2">
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold">{card.title}</p>
-              {card.subtitle && <p className="text-[11px] text-muted-foreground">{card.subtitle}</p>}
-              {card.meta?.map((m, j) => (
+              <p className="text-sm font-semibold">{info.title}</p>
+              {info.subtitle && <p className="text-[11px] text-muted-foreground">{info.subtitle}</p>}
+              {info.meta?.map((m, j) => (
                 <p key={j} className="text-[11px] text-muted-foreground">
                   {m}
                 </p>
               ))}
-              {card.badge && (
+              {info.badge && (
                 <div className="mt-1">
-                  <Badge label={card.badge.label} tone={card.badge.tone} />
+                  <Badge label={info.badge.label} tone={info.badge.tone} />
                 </div>
               )}
             </div>
-            {card.amount && (
+            {info.amount && (
               <span className="text-sm">
-                <Money value={card.amount.value} currency={card.amount.currency} />
+                <Money value={info.amount.value} currency={info.amount.currency} />
               </span>
             )}
-            {cardHref(card.link) && <Chevron />}
+            {cardHref(info.link) && <Chevron />}
           </CardLink>
         );
       })}
