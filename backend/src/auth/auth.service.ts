@@ -1,6 +1,7 @@
 import {
   Injectable,
   Logger,
+  Optional,
   UnauthorizedException,
   ConflictException,
   NotFoundException,
@@ -24,6 +25,7 @@ import { emailChangedEmail, passwordResetEmail } from './password-reset.email';
 import { LoginLockoutService } from './login-lockout.service';
 import { SAFE_USER_SELECT } from '../common/safe-user.select';
 import { track } from '../analytics/track';
+import { EmailVerificationService, phoneLinkedAfterSignup } from './email-verification.service';
 
 @Injectable()
 export class AuthService {
@@ -34,6 +36,8 @@ export class AuthService {
     private jwtService: JwtService,
     private mail: MailService,
     private lockout: LoginLockoutService,
+    // Optional so unit tests that build AuthService alone keep working.
+    @Optional() private emailVerification?: EmailVerificationService,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -50,6 +54,9 @@ export class AuthService {
         },
       });
       track('auth.signed_up', { userId: user.id, props: { role: 'CUSTOMER', method: 'EMAIL' } });
+      // Security audit 2026-12-07: the address is unproven until the emailed
+      // code is entered (linking a sign-in phone waits for it).
+      if (this.emailVerification) void this.emailVerification.sendQuietly(user.id);
 
       const { password, ...userResult } = user;
       return {
@@ -62,6 +69,7 @@ export class AuthService {
           createdAt: userResult.createdAt,
           updatedAt: userResult.updatedAt,
           isActive: userResult.isActive,
+          emailVerifiedAt: userResult.emailVerifiedAt ?? null,
         },
         token: this.generateToken(user.id, user.email, user.role, user.tokenVersion ?? 0),
       };
@@ -116,6 +124,8 @@ export class AuthService {
           name: dto.name,
           phone: dto.phone,
           role: 'TRADER',
+          // Created by an admin, who vouches for the address (not self sign-up).
+          emailVerifiedAt: new Date(),
           traderProfile: {
             create: {
               companyName: dto.companyName,
@@ -196,6 +206,8 @@ export class AuthService {
           name: dto.name,
           phone: dto.phone,
           role: 'CABIN_MANUFACTURER',
+          // Created by an admin, who vouches for the address (not self sign-up).
+          emailVerifiedAt: new Date(),
           traderProfile: {
             create: {
               companyName: dto.companyName,
@@ -306,6 +318,7 @@ export class AuthService {
         createdAt: userResult.createdAt,
         updatedAt: userResult.updatedAt,
         isActive: userResult.isActive,
+        emailVerifiedAt: userResult.emailVerifiedAt ?? null,
       },
       traderProfile: userResult.traderProfile,
       token: this.generateToken(user.id, user.email, user.role, user.tokenVersion),
@@ -319,6 +332,7 @@ export class AuthService {
         id: true,
         name: true,
         email: true,
+        emailVerifiedAt: true,
         phone: true,
         loginPhone: true,
         locale: true,
@@ -384,6 +398,8 @@ export class AuthService {
       }
       updateData.email = dto.email;
       updateData.tokenVersion = { increment: 1 };
+      // The new address is unproven until its emailed code is entered.
+      updateData.emailVerifiedAt = null;
       emailChanged = true;
     }
     if (dto.phone !== undefined) updateData.phone = dto.phone;
@@ -399,6 +415,8 @@ export class AuthService {
     if (!emailChanged) {
       return { user: safeUser };
     }
+
+    if (this.emailVerification) void this.emailVerification.sendQuietly(userId);
 
     // Warn the previous address. Fire-and-forget: MailService never throws,
     // and a missing SMTP config must not fail the profile update.
@@ -520,26 +538,49 @@ export class AuthService {
   async resetPassword(dto: ResetPasswordDto) {
     const tokenHash = this.hashResetToken(dto.token);
     const hashedPassword = await bcrypt.hash(dto.newPassword, 10);
+    const now = new Date();
+
+    const user = await this.prisma.user.findFirst({
+      where: { passwordResetToken: tokenHash, passwordResetExpires: { gt: now } },
+      select: { id: true, createdAt: true, emailVerifiedAt: true, loginPhone: true, loginPhoneVerifiedAt: true },
+    });
+    if (!user) {
+      throw new BadRequestException('Invalid or expired reset token');
+    }
+
+    // Security audit 2026-12-07 (pre-account takeover): if the address was
+    // never verified, whoever registered it may have linked their own phone
+    // before the real owner showed up. The reset link proves the mailbox, so
+    // the owner wins: a phone linked after sign-up is removed (bumping
+    // tokenVersion signs everyone out), and the address counts as verified.
+    const dropPhone = !user.emailVerifiedAt && phoneLinkedAfterSignup(user);
 
     // Single use, atomically: the token match, the expiry check and the
     // clearing happen in one UPDATE, so two concurrent requests with the same
     // link cannot both succeed.
     const { count } = await this.prisma.user.updateMany({
       where: {
+        id: user.id,
         passwordResetToken: tokenHash,
-        passwordResetExpires: { gt: new Date() },
+        passwordResetExpires: { gt: now },
       },
       data: {
         password: hashedPassword,
         tokenVersion: { increment: 1 },
         passwordResetToken: null,
         passwordResetExpires: null,
+        ...(user.emailVerifiedAt ? {} : { emailVerifiedAt: now }),
+        ...(dropPhone ? { loginPhone: null, loginPhoneVerifiedAt: null } : {}),
       },
     });
 
     if (count !== 1) {
       throw new BadRequestException('Invalid or expired reset token');
     }
+    if (dropPhone) {
+      this.logger.warn(`[security] password reset on an unverified email: removed the sign-in phone linked to user ${user.id}`);
+    }
+    if (this.emailVerification) void this.emailVerification.notifySignInMethods(user.id, 'PASSWORD_RESET', { phoneRemoved: dropPhone });
 
     return { message: 'Password reset successfully. Please log in.' };
   }
@@ -571,6 +612,7 @@ export class AuthService {
   sessionFor(user: {
     id: string;
     email: string | null;
+    emailVerifiedAt?: Date | null;
     name: string;
     phone: string | null;
     loginPhone?: string | null;
@@ -591,6 +633,7 @@ export class AuthService {
       user: {
         id: user.id,
         email: user.email,
+        emailVerifiedAt: user.emailVerifiedAt ?? null,
         name: user.name,
         phone: user.phone,
         loginPhone: user.loginPhone ?? null,

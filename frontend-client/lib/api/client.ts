@@ -1090,6 +1090,16 @@ class ApiClient {
    * Attach a WhatsApp-verified phone to the signed-in (e.g. email-only) account so it can
    * sign in to the phone-only app. Send the code first with requestPhoneOtp. 409 = number taken.
    */
+  /** POST /auth/email/verify: the 6-digit code emailed at sign-up (security audit 2026-12-07). */
+  async verifyEmail(code: string): Promise<{ verified: true; emailVerifiedAt: string }> {
+    return (await this.client.post("/auth/email/verify", { code })).data;
+  }
+
+  /** POST /auth/email/resend: a new code (60 s apart, 5 an hour). */
+  async resendEmailCode(): Promise<{ sent: boolean; verified: boolean; resendInSeconds?: number }> {
+    return (await this.client.post("/auth/email/resend", {})).data;
+  }
+
   async linkPhone(input: { phone: string; countryCode: string; code: string }): Promise<{ linked: true; phone: string }> {
     return (await this.client.post("/auth/otp/link", input)).data;
   }

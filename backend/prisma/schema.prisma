@@ -376,6 +376,11 @@ model User {
   businessInvitesSent  BusinessMember[] @relation("BusinessMemberInviter")
   /// Null for phone-only accounts (WhatsApp OTP sign-in).
   email                String?          @unique
+  /// Set when the owner proved the address with a 6-digit emailed code
+  /// (EmailVerificationCode). Existing accounts were backfilled to createdAt.
+  /// Linking a sign-in phone (POST /auth/otp/link) requires it (security audit
+  /// 2026-12-07: pre-account takeover).
+  emailVerifiedAt      DateTime?
   /// Phone-only accounts get a random, unusable hash: they sign in by OTP.
   password             String
   name                 String
@@ -3697,6 +3702,24 @@ model PhoneOtp {
   @@index([requestIp, createdAt])
   @@index([country, deliveredAt])
   @@map("phone_otps")
+}
+
+/// A 6-digit code proving an email address (security audit 2026-12-07).
+/// Single use, 15 minutes, 5 attempts; only hashes are stored (the address as
+/// emailHash, so an anonymised account leaves no address behind).
+model EmailVerificationCode {
+  id         String    @id @default(uuid())
+  userId     String
+  /// sha256 of the lower-cased address the code was sent to.
+  emailHash  String    @db.Char(64)
+  codeHash   String    @db.Char(64)
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@map("email_verification_codes")
 }
 
 /// A push-notification device (Expo push token) of a signed-in user.

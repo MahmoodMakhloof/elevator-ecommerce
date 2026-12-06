@@ -33,6 +33,7 @@ import { finish, goStep, type FlowParams } from '../../src/features/onboarding/f
 import { OnboardingHeading, OnboardingLayout } from '../../src/features/onboarding/OnboardingLayout';
 import { isProRole, onboardingTotal, parseRole, useAppRole } from '../../src/features/onboarding/role';
 import { openWebPage } from '../../src/features/account/links';
+import { VerifyEmailForm } from '../../src/features/account/VerifyEmailForm';
 
 type Mode = 'signin' | 'signup';
 
@@ -57,6 +58,8 @@ export default function EmailSignInScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // After an email sign-up: «أدخل رمز التحقق المرسل لبريدك» (skippable), then the usual continuation.
+  const [verifyNext, setVerifyNext] = useState<null | (() => void)>(null);
   const inFlight = useRef(false);
   const emailRef = useRef<TextInput>(null);
   const passwordRef = useRef<TextInput>(null);
@@ -113,19 +116,26 @@ export default function EmailSignInScreen() {
       if (signup) void authApi.setLocale(locale).catch(() => undefined);
       const user = useSession.getState().user ?? session.user;
 
-      if (!user.name?.trim()) {
-        goStep('profile', flow, role);
-        return;
-      }
-      if (signup) {
-        // The name was given on this form: skip A-Profile, straight to PRO verification if chosen.
-        if (isProRole(role)) {
-          goStep('verify', flow, role);
+      const proceed = () => {
+        if (!user.name?.trim()) {
+          goStep('profile', flow, role);
           return;
         }
+        if (signup) {
+          // The name was given on this form: skip A-Profile, straight to PRO verification if chosen.
+          if (isProRole(role)) {
+            goStep('verify', flow, role);
+            return;
+          }
+        }
+        toast.success(t('common.auth.welcome', { name: user.name }));
+        finish(flow);
+      };
+      if (signup) {
+        setVerifyNext(() => proceed);
+        return;
       }
-      toast.success(t('common.auth.welcome', { name: user.name }));
-      finish(flow);
+      proceed();
     } catch (err) {
       // Account created but the follow-up sign-in failed: switch to sign-in with the fields kept.
       if (registered) {
@@ -150,6 +160,14 @@ export default function EmailSignInScreen() {
       <Icon name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={20} color={c.textMuted} />
     </Pressable>
   );
+
+  if (verifyNext) {
+    return (
+      <OnboardingLayout onBack={verifyNext} step={{ n: 1, total: onboardingTotal(role) }}>
+        <VerifyEmailForm onDone={verifyNext} onLater={verifyNext} />
+      </OnboardingLayout>
+    );
+  }
 
   return (
     <OnboardingLayout

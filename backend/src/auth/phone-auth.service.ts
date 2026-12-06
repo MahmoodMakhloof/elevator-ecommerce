@@ -33,6 +33,7 @@ import {
   otpMatches,
 } from './phone-otp.util';
 import { track } from '../analytics/track';
+import { EmailVerificationService } from './email-verification.service';
 
 /** Approved authentication template (copy-code button). */
 export { OTP_TEMPLATE } from './otp/otp-channel';
@@ -69,6 +70,7 @@ export class PhoneAuthService {
     @Inject(WHATSAPP_ENV) env: WhatsAppEnv,
     @Optional() private readonly sms?: SmsOtpChannel,
     @Optional() private readonly team?: BusinessTeamService,
+    @Optional() private readonly emailVerification?: EmailVerificationService,
   ) {
     this.whatsappChannel = new WhatsAppOtpChannel(whatsapp, env);
     if (this.reviewLogin) {
@@ -361,7 +363,10 @@ export class PhoneAuthService {
   }
 
   /** A signed-in user (e.g. a trader with an email account) proves a phone to sign in with it from the app. */
-  async link(userId: string, phone: string, code: string, now = new Date()) {
+  async link(userId: string, phone: string, code: string, now = new Date(), locale?: string | null) {
+    // Security audit 2026-12-07 (pre-account takeover): an email-registered
+    // account must prove its address before a phone can sign in to it.
+    if (this.emailVerification) await this.emailVerification.assertMayLinkPhone(userId, locale);
     const owner = await this.prisma.user.findUnique({ where: { loginPhone: phone }, select: { id: true } });
     if (owner && owner.id !== userId) {
       throw new ConflictException('This number is already used by another account');
@@ -376,6 +381,7 @@ export class PhoneAuthService {
       if (err?.code === 'P2002') throw new ConflictException('This number is already used by another account');
       throw err;
     }
+    if (this.emailVerification) void this.emailVerification.notifySignInMethods(userId, 'PHONE_LINKED');
     return { linked: true, phone };
   }
 
