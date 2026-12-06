@@ -259,6 +259,17 @@ jobs:
         # An API error fails the step.
         run: scripts/deploy/gate.sh
 
+      - name: Sync app secrets into the VPS .env
+        if: steps.recheck.outputs.deploy == 'true'
+        env:
+          VPS_DIR: ${{ steps.vars.outputs.VPS_DIR }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+        run: |
+          if [ -z "$LLM_API_KEY" ]; then echo "No app secrets to sync."; exit 0; fi
+          scripts/deploy/vps.sh env-script "$VPS_DIR" "$RUNNER_TEMP/remote-env.sh"
+          rc=0; scripts/deploy/vps.sh run "$RUNNER_TEMP/remote-env.sh" || rc=$?
+          rm -f "$RUNNER_TEMP/remote-env.sh"; exit "$rc"
+
       - name: Deploy to VPS
         if: steps.recheck.outputs.deploy == 'true'
         timeout-minutes: 45
