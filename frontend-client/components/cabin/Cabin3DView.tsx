@@ -56,6 +56,8 @@ import { installRealism } from "@/lib/cabin/three/realism";
 import { useImmersiveStore } from "@/lib/cabin/three/immersive.store";
 import { publishViewControls } from "@/lib/cabin/three/view-controls";
 import { decoratePhoto, decorateProcedural, releaseSurfaceTextures } from "@/lib/cabin/three/surface-textures";
+import { boxCorners, fitCamera, NO_INSETS, type FrameInsets } from "@/lib/cabin/three/camera-fit";
+import { finishResponse } from "@/lib/cabin/three/finish-response";
 // --- end immersive extensions ---
 
 /**
@@ -381,6 +383,11 @@ export interface Cabin3DViewProps {
    */
   toolbarClassName?: string;
   hintClassName?: string;
+  /**
+   * Canvas edges (CSS px) that the host covers with floating controls: the
+   * outside view frames the whole cabin inside what is left (see camera-fit).
+   */
+  frameInsets?: FrameInsets;
 }
 
 interface Studio {
@@ -421,11 +428,14 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
     landing = false,
     toolbarClassName,
     hintClassName,
+    frameInsets = NO_INSETS,
   },
   ref,
 ) {
   const host = useRef<HTMLDivElement>(null);
   const studio = useRef<Studio | null>(null);
+  /** A 2D copy of the last frame laid over the canvas, faded out after a finish change. */
+  const fadeLayer = useRef<HTMLCanvasElement | null>(null);
   const dimensions = useCabinDesignStore((s) => s.dimensions);
   const doors = useCabinDesignStore((s) => s.doors);
   const catalog = useCabinDesignStore((s) => s.catalog);
@@ -464,9 +474,9 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
   /** The design last built into the scene (immersive extensions read it). */
   const builtDesign = useRef<BuiltDesign | null>(null);
   // Latest values for the long-lived event handlers, without re-creating the studio.
-  const live = useRef({ addMode, onPlaceDoor, onSelect, doors, dimensions, selectDoor, xray, inside, exploded, compact, highlight, hover, landing });
+  const live = useRef({ addMode, onPlaceDoor, onSelect, doors, dimensions, selectDoor, xray, inside, exploded, compact, highlight, hover, landing, frameInsets });
   useEffect(() => {
-    live.current = { addMode, onPlaceDoor, onSelect, doors, dimensions, selectDoor, xray, inside, exploded, compact, highlight, hover, landing };
+    live.current = { addMode, onPlaceDoor, onSelect, doors, dimensions, selectDoor, xray, inside, exploded, compact, highlight, hover, landing, frameInsets };
   });
 
   useImperativeHandle(ref, () => ({
@@ -563,9 +573,12 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
     if (!container) return;
     let renderer: THREE.WebGLRenderer;
     const dpr = window.devicePixelRatio || 1;
+    // Phones (touch-first): 1.5× device pixels at most, with MSAA on, holds 50–60 fps on a
+    // mid-range Android GPU and looks sharper than 1.75× without antialiasing did.
+    const touch = window.matchMedia("(pointer: coarse)").matches;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: dpr < 2,
+        antialias: touch || dpr < 2,
         alpha: true,
         powerPreference: "high-performance",
       });
@@ -574,11 +587,18 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
       setFailed(true);
       return;
     }
-    renderer.setPixelRatio(Math.min(dpr, 1.75));
+    renderer.setPixelRatio(Math.min(dpr, touch ? 1.5 : 1.75));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
     renderer.domElement.style.display = "block";
     container.appendChild(renderer.domElement);
+    // Smooth finish changes: the previous frame is copied here and dissolved over the new one.
+    const fade = document.createElement("canvas");
+    fade.setAttribute("aria-hidden", "true");
+    Object.assign(fade.style, { position: "absolute", inset: "0", width: "100%", height: "100%", pointerEvents: "none", opacity: "0" });
+    if (getComputedStyle(container).position === "static") container.style.position = "relative";
+    container.appendChild(fade);
+    fadeLayer.current = fade;
 
     const scene = new THREE.Scene();
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -726,19 +746,32 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
       const radius = 0.5 * Math.hypot(w + spread + 0.2, h + spread, d + spread + 0.2);
       camera.fov = 38;
       camera.updateProjectionMatrix();
-      const vertical = THREE.MathUtils.degToRad(camera.fov / 2);
-      const horizontal = Math.atan(Math.tan(vertical) * camera.aspect);
-      // The studio floats its view tabs and camera pill over the frame: leave them room.
-      // v2: the lobby slice outside the entrance is wider than the car — step back to show it whole.
-      const snug = (live.current.compact ? 1.08 : 0.92) * (live.current.landing ? 1.45 : 1);
-      const distance = (radius / Math.sin(Math.min(vertical, horizontal))) * snug;
+      // Default: a slight 3/4 view from the door side, a little above eye height,
+      // so the floor, two walls and the ceiling light read at once.
       const direction = keepDirection
         ? camera.position.clone().sub(controls.target).normalize()
-        : new THREE.Vector3(-0.55, 0.12, 1).normalize();
+        : new THREE.Vector3(-0.45, 0.32, 1).normalize();
       if (!Number.isFinite(direction.x) || direction.lengthSq() === 0)
-        direction.set(-0.55, 0.12, 1).normalize();
+        direction.set(-0.45, 0.32, 1).normalize();
+      // Fit the cabin's own box (not its bounding sphere) inside what the floating
+      // controls leave free, so it shows whole and as large as it can.
+      const half = (v: number) => v / 2 + spread / 2 + 0.06;
+      const { width: cw, height: ch } = renderer.domElement.getBoundingClientRect();
+      const framed = fitCamera({
+        points: boxCorners([-half(w), -spread * 0.3, -half(d)], [half(w), h + spread * 0.55 + 0.03, half(d)]),
+        target: [0, h / 2, 0],
+        direction: [direction.x, direction.y, direction.z],
+        fovDeg: camera.fov,
+        width: cw || container.clientWidth,
+        height: ch || container.clientHeight,
+        insets: live.current.frameInsets,
+        padding: live.current.compact ? 0.05 : 0.08,
+      });
+      // v2: the lobby slice outside the entrance is wider than the car — step back to show it whole.
+      const distance = framed.distance * (live.current.landing ? 1.4 : 1);
+      target.set(...framed.target);
       controls.minDistance = Math.max(0.8, radius * 0.6);
-      controls.maxDistance = distance * 2.2;
+      controls.maxDistance = Math.max(distance * 2.2, radius * 3);
       controls.minPolarAngle = 0.12 * Math.PI;
       controls.maxPolarAngle = 0.58 * Math.PI;
       controls.target.copy(target);
@@ -991,15 +1024,24 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
       renderer.dispose();
       renderer.forceContextLoss();
       canvas.remove();
+      fade.remove();
+      fadeLayer.current = null;
       studio.current = null;
     };
   }, []);
 
   /* ---------------------------------------------------------- cabin build */
   const lastDims = useRef("");
+  /** What the last build was given, to tell a finish change (dissolve) from a shape change (instant). */
+  const lastShape = useRef<{ dimensions: Dimensions; doors: DoorPlacement[]; inside: boolean } | null>(null);
   useEffect(() => {
     const s = studio.current;
     if (!s) return;
+    const shape = lastShape.current;
+    // Only a change of finishes, lighting or fixtures dissolves; dragging a size or a door stays live.
+    if (shape && shape.dimensions === dimensions && shape.doors === doors && shape.inside === inside && !s.ext.takeover && !s.ext.suspended)
+      dissolveFrom(s, fadeLayer.current);
+    lastShape.current = { dimensions, doors, inside };
     buildCabin(s, dimensions, doors, catalog, selections, selectedDoorId, cop, elevatorType, layout, landing && !inside);
     // --- immersive extensions: realism pass and anything else dressing the build ---
     builtDesign.current = { dimensions, doors, elevatorType, layout };
@@ -1029,7 +1071,7 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
     landingShown.current = true;
     const out = OUTWARD[wall];
     s.camera.position.copy(s.controls.target).add(new THREE.Vector3(out.x * 5 + out.z * 1.2, 0.9, out.z * 5 - out.x * 1.2));
-    // fit() steps back further while the landing shows (see `snug`).
+    // fit() steps back further while the landing shows.
     s.fit(true);
     // Only when the tool opens: later door edits keep whatever view the customer turned to.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1061,6 +1103,15 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
     s.fit(true);
     return () => cancelAnimationFrame(raf);
   }, [exploded]);
+
+  /* ── the host's floating controls moved (sheet snap, rotation): frame the cabin again ── */
+  const insetKey = `${frameInsets.top}|${frameInsets.bottom}|${frameInsets.left}|${frameInsets.right}`;
+  const lastInsets = useRef(insetKey);
+  useEffect(() => {
+    if (lastInsets.current === insetKey) return;
+    lastInsets.current = insetKey;
+    studio.current?.fit(true);
+  }, [insetKey]);
 
   /* ---------------------------------------------- inside / x-ray / cursor */
   useEffect(() => {
@@ -1265,6 +1316,48 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
 
 export default Cabin3DView;
 
+/* ============================================================ transitions */
+
+let dissolveTimer = 0;
+/**
+ * Copies the frame on screen (the old finishes) into `layer` and fades it out
+ * over the rebuilt cabin: finish changes blend instead of snapping. Costs one
+ * extra render and a 2D copy, only when a finish changes. Skipped under
+ * reduced motion.
+ */
+function dissolveFrom(s: Studio, layer: HTMLCanvasElement | null) {
+  if (!layer || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const source = s.renderer.domElement;
+  if (!source.width || !source.height || s.renderer.getContext().isContextLost()) return;
+  try {
+    // Re-render the old scene so the drawing buffer is intact for the copy.
+    s.renderer.render(s.scene, s.camera);
+    if (layer.width !== source.width || layer.height !== source.height) {
+      layer.width = source.width;
+      layer.height = source.height;
+    }
+    const ctx = layer.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, layer.width, layer.height);
+    ctx.drawImage(source, 0, 0);
+  } catch {
+    return;
+  }
+  layer.style.transition = "none";
+  layer.style.opacity = "1";
+  window.clearTimeout(dissolveTimer);
+  // Two frames: the new cabin paints under the copy first, then the copy dissolves.
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      layer.style.transition = "opacity 280ms cubic-bezier(.2,.7,.3,1)";
+      layer.style.opacity = "0";
+    }),
+  );
+  dissolveTimer = window.setTimeout(() => {
+    layer.style.opacity = "0";
+  }, 600);
+}
+
 /* ================================================================ builder */
 
 export function buildCabin(
@@ -1300,11 +1393,13 @@ export function buildCabin(
     const look = materialAppearance(option);
     const key = JSON.stringify([look, tweak]);
     return s.material(key, () => {
+      // How this finish answers the light: mirror steel crisp, brushed satin, wood matt (lib/cabin/three/finish-response).
+      const response = finishResponse(look);
       const m = new THREE.MeshStandardMaterial({
         color: look.color,
         metalness: look.metalness,
-        roughness: look.roughness,
-        envMapIntensity: 0.9,
+        roughness: response.roughness,
+        envMapIntensity: response.envMapIntensity,
         ...tweak,
       });
       m.userData.fades = [];
@@ -1334,7 +1429,9 @@ export function buildCabin(
             t.map = texture;
             t.color.set("#ffffff");
             t.metalness = tweak?.metalness ?? generated.metalness;
-            t.roughness = tweak?.roughness ?? generated.roughness;
+            t.roughness =
+              tweak?.roughness ??
+              finishResponse({ ...look, metalness: generated.metalness, roughness: generated.roughness }).roughness;
             if (!faded && generated.transparent !== undefined) {
               t.transparent = true;
               t.opacity = generated.transparent;
@@ -1342,7 +1439,7 @@ export function buildCabin(
             }
             t.needsUpdate = true;
             // immersive extension: generated normal + roughness relief at the same tile scale.
-            decorateProcedural(t, spec, generated, tweak?.roughness ?? generated.roughness, s.requestRender);
+            decorateProcedural(t, spec, generated, t.roughness, s.requestRender);
           }
           s.requestRender();
         });
@@ -1920,6 +2017,20 @@ function buildControlPanel(
       if (details?.braille)
         for (const dy of [0.007, -0.007]) add([0.006, 0.006, 0.004], [x + side * 0.038, y + dy, faceZ - 0.008], dot);
     }
-  if (round) disc(0.022, 0.008, [centre, firstY - rows * pitch - 0.02, faceZ - 0.01], alarm);
-  else add([0.042, 0.042, 0.008], [centre, firstY - rows * pitch - 0.02, faceZ - 0.01], alarm);
+  // Door open / close: a pair below the floor buttons, each with a small arrow mark.
+  const doorY = firstY - rows * pitch - 0.005;
+  const mark = plain("cop-mark", { color: "#1b2026", metalness: 0.2, roughness: 0.5 });
+  for (const side of [-1, 1]) {
+    const x = centre + side * width * 0.2;
+    if (round) disc(0.02, 0.008, [x, doorY, faceZ - 0.01], key);
+    else add([0.036, 0.036, 0.008], [x, doorY, faceZ - 0.01], key);
+    // ◄► / ►◄ read as two short bars; enough at viewing distance.
+    for (const dx of [-0.006, 0.006]) add([0.004, 0.014, 0.002], [x + dx, doorY, faceZ - 0.0145], mark);
+  }
+  const alarmY = doorY - 0.07;
+  if (round) disc(0.022, 0.008, [centre, alarmY, faceZ - 0.01], alarm);
+  else add([0.042, 0.042, 0.008], [centre, alarmY, faceZ - 0.01], alarm);
+  // Intercom speaker grille: a few slots under the alarm (not on a column, where it sits higher already).
+  if (!column && !glassPanel)
+    for (let i = 0; i < 4; i++) add([width * 0.36, 0.003, 0.002], [centre, alarmY - 0.05 - i * 0.008, faceZ - 0.008], mark);
 }
