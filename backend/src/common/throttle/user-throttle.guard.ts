@@ -49,9 +49,14 @@ export const USER_THROTTLE_STORAGE = Symbol('USER_THROTTLE_STORAGE');
 /** Method or class level; the method rule wins. */
 export const UserThrottle = (rule: UserThrottleRule) => SetMetadata(USER_THROTTLE_KEY, rule);
 
-/** `u:<id>` for a signed-in user, `ip:<address>` otherwise. */
-export function userThrottleTracker(req: { user?: { id?: string } | null; ip?: string }): string {
-  const id = req?.user?.id;
+/**
+ * `u:<id>` for a signed-in user, `ip:<address>` otherwise. A team member acting
+ * for a business (req.user is then the owner, see business/member-access.ts)
+ * is counted on its own id: members never drain the owner's budget, nor each
+ * other's.
+ */
+export function userThrottleTracker(req: { user?: { id?: string; actingMember?: { userId?: string } | null } | null; ip?: string }): string {
+  const id = req?.user?.actingMember?.userId || req?.user?.id;
   if (id) return `u:${id}`;
   // Same address the global limiter uses (Express `trust proxy` decides it).
   return `ip:${req?.ip ?? 'unknown'}`;
