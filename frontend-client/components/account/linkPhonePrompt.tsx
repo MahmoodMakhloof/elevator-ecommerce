@@ -62,6 +62,6 @@ export function promptLinkPhone(user: User | null | undefined, isAr: boolean): v
         </button>
       </div>
     ),
-    { duration: 12_000, id: "link-phone-prompt" },
+    { duration: 8_000, id: "link-phone-prompt" },
   );
 }
