@@ -2,6 +2,7 @@
  * OWNER: agent "TENDERS". A bidder's tender (GET /bidder/tenders/:id): teaser →
  * entry fee (wallet, or transfer + receipt) → full file → sealed bid, editable
  * or withdrawable until the deadline → outcome (customer contact if won).
+ * v7 motion: the sealed-bid scene heads the screen until the bid is submitted.
  */
 import { useEffect, useState } from 'react';
 import { Alert, Linking, StyleSheet, View } from 'react-native';
@@ -13,6 +14,7 @@ import {
   Input,
   Loading,
   Screen,
+  SealedBidScene,
   SectionHeader,
   Text,
   apiErrorMessage,
@@ -127,6 +129,9 @@ export default function BidderTenderScreen() {
         {`${[localizedName(tz.region ?? null, locale), tz.countryCode].filter(Boolean).join(' · ')} · ${t('tenders.list.deadlineAt', { date: formatDate(tz.deadline, locale, true) })}`}
       </Text>
       <TeaserTrust teaser={tz} />
+      {/* v7 motion hero: how a sealed bid works (price → seal → submitted, opened at the deadline),
+          while the bidder can still join or bid and has not submitted yet. */}
+      {(!d.joined ? d.canJoin : d.canBid && d.myBid?.status !== 'SUBMITTED') ? <SealedBidScene /> : null}
 
       {!d.joined ? (
         <>

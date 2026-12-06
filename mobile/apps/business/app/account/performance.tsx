@@ -10,13 +10,16 @@
  * Factory: GET /cabin/manufacturer/orders/offered, /orders and /price-book → open offers,
  * in production, shipped, delivered, price-book completeness.
  * Reached from «الفلوس» (owner + ACCOUNTS: it shows money); other roles get no-permission.
+ * v7 motion: numbers count up and bars grow in once (CountText / GrowIn; reduce motion → static).
  */
 
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Stack, router } from 'expo-router';
 import {
+  CountText,
   ErrorState,
+  GrowIn,
   Icon,
   NoPermission,
   Screen,
@@ -329,9 +332,8 @@ function Stat({
       {loading && value === null ? (
         <SkeletonBox height={28} width={72} />
       ) : (
-        <Text variant="heading" tabular numberOfLines={1} adjustsFontSizeToFit>
-          {value ?? '—'}
-        </Text>
+        // v7 motion: the real value counts up once when it arrives (final value at once with reduce motion).
+        <CountText text={value ?? '—'} variant="heading" numberOfLines={1} adjustsFontSizeToFit />
       )}
       {hint ? (
         <Text variant="small" tone="muted" numberOfLines={2}>
@@ -364,9 +366,9 @@ function SalesBars({ points, periodName, money }: { points: SalesPoint[]; period
         {money(total)}
       </Text>
       <View style={styles.chart}>
-        {points.map((p) => (
+        {points.map((p, i) => (
           <View key={p.date.getTime()} style={styles.barSlot}>
-            <View style={[styles.bar, { height: `${Math.max(p.amount > 0 ? 4 : 1, (p.amount / max) * 100)}%`, backgroundColor: p.amount > 0 ? c.primary : c.divider }]} />
+            <GrowIn delay={Math.min(i, 30) * 20} style={[styles.bar, { height: `${Math.max(p.amount > 0 ? 4 : 1, (p.amount / max) * 100)}%`, backgroundColor: p.amount > 0 ? c.primary : c.divider }]} />
           </View>
         ))}
       </View>
@@ -390,7 +392,7 @@ function ShareRow({ rank, title, value, hint, share }: { rank: number; title: st
         </Text>
       </View>
       <View style={[styles.track, { backgroundColor: c.divider }]}>
-        <View style={[styles.fill, { width: `${share * 100}%`, backgroundColor: c.primary }]} />
+        <GrowIn axis="x" origin="start" delay={rank * 60} style={[styles.fill, { width: `${share * 100}%`, backgroundColor: c.primary }]} />
       </View>
       <Text variant="small" tone="muted">
         {hint}

@@ -25,6 +25,7 @@ import {
   EmptyState,
   ErrorState,
   Icon,
+  InboxLiveScene,
   Loading,
   Price,
   Text,
@@ -447,11 +448,15 @@ export default function InboxScreen() {
           onEndReachedThreshold={0.4}
           ListFooterComponent={footer}
           ListEmptyComponent={
-            <EmptyState
-              icon="checkmark-done-outline"
-              title={kind === 'all' ? t('business.inbox.emptyWaiting') : t('business.inbox.emptyFiltered')}
-              message={kind === 'all' ? t('business.inbox.emptyWaitingHint') : undefined}
-            />
+            kind === 'all' ? (
+              // v7 motion: nothing waiting — the live-requests scene shows how new requests land here.
+              <View style={styles.waiting}>
+                <InboxLiveScene />
+                <EmptyState icon="checkmark-done-outline" title={t('business.inbox.emptyWaiting')} message={t('business.inbox.emptyWaitingHint')} />
+              </View>
+            ) : (
+              <EmptyState icon="checkmark-done-outline" title={t('business.inbox.emptyFiltered')} />
+            )
           }
           renderItem={renderItem}
         />
@@ -466,6 +471,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   list: { flexGrow: 1, paddingBottom: space.s24 },
   checklist: { padding: space.s16, gap: space.s12 },
+  waiting: { paddingHorizontal: space.s16, paddingTop: space.s8 },
   section: { paddingHorizontal: space.s16, paddingTop: space.s16, paddingBottom: space.s8 },
   footer: { paddingTop: space.s24, gap: space.s16 },
   footerTitle: { paddingHorizontal: space.s16, fontWeight: '600' },

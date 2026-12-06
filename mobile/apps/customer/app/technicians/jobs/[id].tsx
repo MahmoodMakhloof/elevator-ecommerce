@@ -19,6 +19,7 @@ import {
   Screen,
   SectionHeader,
   Stars,
+  TechsScene,
   Text,
   VoiceNotePlayer,
   apiErrorMessage,
@@ -120,7 +121,13 @@ export default function MyJobScreen() {
 
         <DealBox deal={job.deal} submit={(input) => contractsApi.answerJobDeal(job.id, input)} onDone={(d) => setData((prev) => (prev ? { ...prev, deal: d } : prev))} />
         <SectionHeader title={t('services.job.offersTitle')} />
-        {!job.offers.length ? <Text tone="muted">{t('services.job.noOffers')}</Text> : null}
+        {!job.offers.length ? (
+          <>
+            {/* v7 motion: an open job with no offers yet shows the request reaching nearby technicians. */}
+            {job.status === 'OPEN' ? <TechsScene offers={false} /> : null}
+            <Text tone="muted">{t('services.job.noOffers')}</Text>
+          </>
+        ) : null}
         {job.offers.map((o) => (
           <Card key={o.id} style={rate === o.id ? { borderColor: theme.colors.electric, borderWidth: 2 } : undefined}>
             <View style={styles.gap}>

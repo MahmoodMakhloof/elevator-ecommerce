@@ -171,3 +171,6 @@ export { parseRichText, groupBlocks, type RichSpan, type RichBlock } from './cha
 
 // UI kit
 export * from './ui';
+
+// Motion: feature scenes (v7 showcase) — customer + business storyboards, carousel, count-up
+export * from './motion';

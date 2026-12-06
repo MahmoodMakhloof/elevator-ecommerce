@@ -38,6 +38,7 @@ import {
   usePolling,
   useSession,
   useTheme,
+  MarketScene,
 } from '@montra/core';
 import { SignInPrompt } from '../../src/components/SignInPrompt';
 import { ContactSheet } from '../../src/features/market/ContactSheet';
@@ -266,7 +267,12 @@ export default function RequestIdScreen() {
         {offers.length === 0 ? (
           <Card>
             <View style={styles.empty}>
-              <Icon name={data.status === 'OPEN' ? 'time-outline' : 'file-tray-outline'} size={28} color={c.textMuted} />
+              {/* v7 motion: while open and waiting, the request is shown radiating to the area's traders. */}
+              {data.status === 'OPEN' ? (
+                <MarketScene offers={false} style={styles.waitScene} />
+              ) : (
+                <Icon name="file-tray-outline" size={28} color={c.textMuted} />
+              )}
               <Text variant="body" center tone="muted">
                 {data.status === 'OPEN' ? t('market.detail.noOffersOpen') : t('market.detail.noOffersClosed')}
               </Text>
@@ -473,6 +479,7 @@ const styles = StyleSheet.create({
   band: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16 },
   body: { padding: 16, gap: 12 },
   listHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  waitScene: { alignSelf: 'stretch' },
   empty: { alignItems: 'center', gap: 12 },
   spread: { padding: 12 },
   dealRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, minHeight: 64 },

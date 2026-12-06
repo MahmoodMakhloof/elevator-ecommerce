@@ -1,0 +1,44 @@
+/**
+ * «ما يمكنك فعله» (v7 motion showcase, business app): what the account can
+ * do, as short scenes of the real flows; a tap opens the real screen.
+ * Trader: quick quote, sealed bid, order flow, team. Factory: cabin making,
+ * team. Only the slide in view plays; «reduce motion» shows final frames.
+ */
+
+import { router, type Href } from 'expo-router';
+import {
+  FactoryScene,
+  FeatureCarousel,
+  OrdersFlowScene,
+  QuickQuoteScene,
+  SealedBidScene,
+  TeamScene,
+  useI18n,
+  type FeatureSlide,
+} from '@montra/core';
+
+const H = 262;
+
+export function BusinessShowcase({ mode }: { mode: 'trader' | 'factory' }) {
+  const { t } = useI18n();
+  const slide = (key: string, href: Href, render: FeatureSlide['render']): FeatureSlide => ({
+    key,
+    tag: t(`common.motion.biz.${key}.tag`),
+    title: t(`common.motion.biz.${key}.title`),
+    render,
+    onPress: () => router.push(href),
+  });
+  const slides: FeatureSlide[] =
+    mode === 'factory'
+      ? [
+          slide('factory', '/factory/cabin-orders', (a) => <FactoryScene active={a} height={H} replayable={false} />),
+          slide('team', '/(factory)/team', (a) => <TeamScene active={a} height={H} replayable={false} />),
+        ]
+      : [
+          slide('quote', '/trader/market', (a) => <QuickQuoteScene active={a} height={H} replayable={false} />),
+          slide('bid', '/tenders', (a) => <SealedBidScene active={a} height={H} replayable={false} />),
+          slide('orders', '/trader/orders', (a) => <OrdersFlowScene active={a} height={H} replayable={false} />),
+          slide('team', '/(trader)/team', (a) => <TeamScene active={a} height={H} replayable={false} />),
+        ];
+  return <FeatureCarousel title={t('common.motion.biz.title')} slides={slides} inset={16} />;
+}
