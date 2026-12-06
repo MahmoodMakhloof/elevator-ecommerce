@@ -23,7 +23,7 @@ import type {
 } from "@/lib/cabin/types";
 import type { EstimateResponse } from "@/lib/calculator/types";
 import type { BomEstimate, BomPreviewLine, GuestBomLine, TenderPrefill } from "@/lib/projects/bom-tool";
-import type { ChatTurn, ChatResponse, RecentProduct } from "@/lib/chat/types";
+import type { ChatTurn, ChatResponse, ChatActionResult, ChatAgentContext, RecentProduct } from "@/lib/chat/types";
 import type { MaintenanceSubscription } from "@/lib/maintenance/types";
 import type {
   ServicesConfig,
@@ -276,6 +276,7 @@ class ApiClient {
     messages: ChatTurn[],
     conversationId?: string,
     memory?: { summary: string | null; recentProducts: RecentProduct[] },
+    agent?: ChatAgentContext,
   ): Promise<ChatResponse> {
     // `summary` is always present (null before the first one): it is how the
     // server knows this caller speaks the memory protocol and may summarize.
@@ -284,7 +285,21 @@ class ApiClient {
       conversationId,
       summary: memory?.summary ?? null,
       ...(memory?.recentProducts?.length ? { recentProducts: memory.recentProducts } : {}),
+      ...(agent?.locale ? { locale: agent.locale } : {}),
+      ...(agent?.cart?.length ? { cart: agent.cart.slice(0, 50) } : {}),
     });
+    return res.data;
+  }
+
+  /** «تأكيد» on an assistant confirm card: the only way such an action runs. */
+  async confirmChatAction(actionId: string): Promise<ChatActionResult> {
+    const res = await this.client.post(`/chat/actions/${encodeURIComponent(actionId)}/confirm`);
+    return res.data;
+  }
+
+  /** «إلغاء» on an assistant confirm card. */
+  async cancelChatAction(actionId: string): Promise<ChatActionResult> {
+    const res = await this.client.post(`/chat/actions/${encodeURIComponent(actionId)}/cancel`);
     return res.data;
   }
 
@@ -294,6 +309,7 @@ class ApiClient {
     history: ChatTurn[],
     conversationId?: string,
     memory?: { summary: string | null; recentProducts: RecentProduct[] },
+    agent?: ChatAgentContext,
   ): Promise<ChatResponse> {
     const form = new FormData();
     form.append("image", image, "part.jpg");
@@ -303,6 +319,8 @@ class ApiClient {
     // '' = opted in with no summary yet (server maps ''/'null' to null).
     form.append("summary", memory?.summary ?? "");
     if (memory?.recentProducts?.length) form.append("recentProducts", JSON.stringify(memory.recentProducts));
+    if (agent?.locale) form.append("locale", agent.locale);
+    if (agent?.cart?.length) form.append("cart", JSON.stringify(agent.cart.slice(0, 50)));
     const res = await this.client.post("/chat/image", form, {
       headers: { "Content-Type": "multipart/form-data" },
     });
