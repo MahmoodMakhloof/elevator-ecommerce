@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Boxes, Package } from "lucide-react";
+import { ArrowLeft, ArrowRight, Boxes, Package, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +21,9 @@ import { CabinDepositCard } from "@/components/cabin/CabinDepositCard";
 import { CabinDeliveryCard } from "@/components/cabin/CabinDeliveryCard";
 import { WalletPayCard } from "@/components/orders/WalletPayCard";
 import { cabinStatusLabel, cabinStatusVariant } from "@/lib/cabin/status";
+import { CABIN_FLOORS, cabinFloor, cabinNeedsInstaller } from "@/lib/cabin/floors";
+import { offerRequestHref } from "@/lib/services/offer-request";
+import { FloorIndicator } from "@/components/v2/FloorIndicator";
 import type { CabinOrder } from "@/lib/cabin/types";
 import type { DoorPlacement } from "@/lib/cabin/geometry";
 import { formatCurrency } from "@/lib/utils";
@@ -107,6 +110,14 @@ export default function CabinOrderPage() {
                 </p>
               </div>
               {st && <Badge variant={st.variant}>{st.label}</Badge>}
+              {cabinFloor(order) != null && (
+                <FloorIndicator
+                  current={cabinFloor(order) as number}
+                  floors={CABIN_FLOORS as unknown as { ar: string; en: string }[]}
+                  label={L("مراحل الطلب", "Order progress")}
+                  className="mt-2 basis-full"
+                />
+              )}
             </CardContent>
           </Card>
 
@@ -121,6 +132,35 @@ export default function CabinOrderPage() {
           )}
           <CabinDepositCard order={order} onUpdated={setOrder} />
           <CabinDeliveryCard orderId={order.id} status={order.status} onChanged={loadOrder} />
+
+          {/* The factory's job ends at delivery; the customer's own
+              technician or company installs the cabin (owner, 2026-12-06). */}
+          {cabinNeedsInstaller(order.status) && (
+            <Card>
+              <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-md bg-action-soft text-action-text">
+                    <Wrench className="size-5" strokeWidth={1.75} aria-hidden />
+                  </span>
+                  <div>
+                    <h2 className="text-[15px] font-semibold text-foreground">{L("تركيب الكابينة", "Installing the cabin")}</h2>
+                    <p className="mt-1 text-[13px] leading-relaxed text-text-muted">
+                      {L(
+                        "يصنّع المصنع الكابينة ويشحنها، ويركّبها فنيّك أو شركتك بعد الاستلام. ليس لديك فني؟ اطلب عروضًا من فنيين وشركات تركيب موثّقين.",
+                        "The factory builds and ships the cabin; your technician or company installs it on delivery. No technician? Get offers from verified installers.",
+                      )}
+                    </p>
+                  </div>
+                </div>
+                <Button asChild variant="outline" size="lg" className="w-full shrink-0 sm:w-auto">
+                  <Link href={offerRequestHref("installation", { title: L("تركيب كابينة مصعد", "Installing an elevator cabin") })}>
+                    {L("اطلب فني للتركيب", "Request an installer")}
+                    <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
+                  </Link>
+                </Button>
+              </CardContent>
+            </Card>
+          )}
 
           <Card>
             <CardContent className="p-5">
