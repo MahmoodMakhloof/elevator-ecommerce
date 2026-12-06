@@ -3,9 +3,7 @@
 import { useRef, useState } from "react";
 import { FileText, Loader2, Paperclip, Upload, Wallet, Landmark, X } from "lucide-react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { StatusBadge, type StatusTone } from "@/components/v2/StatusBadge";
 import { apiError, useMarket } from "@/components/market/shared";
 import { apiClient } from "@/lib/api/client";
 import { tendersApi } from "@/lib/tenders/api";
@@ -21,7 +19,7 @@ export function useTenders() {
   // Category names from GET /service-categories; SUPPLY / OTHER / legacy values have fixed labels.
   const serviceLabel: (s: TenderService) => string = useServiceLabel();
   const date = (iso: string | null | undefined) =>
-    iso ? new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso)) : "—";
+    iso ? new Intl.DateTimeFormat(ar ? "ar-EG-u-nu-latn" : "en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso)) : "—";
   const left = (iso: string) => {
     const ms = new Date(iso).getTime() - Date.now();
     if (ms <= 0) return L("انتهى الموعد", "Deadline passed");
@@ -34,27 +32,27 @@ export function useTenders() {
 
 export function TenderStatusBadge({ status }: { status: TenderStatus }) {
   const { L } = useMarket();
-  const map: Record<TenderStatus, [string, string, "success" | "secondary" | "warning" | "outline" | "info" | "electric"]> = {
-    DRAFT: ["مسودة", "Draft", "secondary"],
-    PENDING_PAYMENT: ["بانتظار الدفع", "Awaiting payment", "warning"],
+  const map: Record<TenderStatus, [string, string, StatusTone]> = {
+    DRAFT: ["مسودة", "Draft", "neutral"],
+    PENDING_PAYMENT: ["بانتظار الدفع", "Awaiting payment", "signal-soft"],
     OPEN: ["تستقبل العروض", "Receiving bids", "success"],
-    CLOSED: ["مغلقة — العروض ظاهرة", "Closed — bids open", "info"],
-    AWARDED: ["تمت الترسية", "Awarded", "electric"],
-    CANCELLED: ["ملغاة", "Cancelled", "outline"],
-    EXPIRED_NO_BIDS: ["انتهت دون عروض", "Ended without bids", "outline"],
+    CLOSED: ["مغلقة، العروض ظاهرة", "Closed, bids open", "verified"],
+    AWARDED: ["تمت الترسية", "Awarded", "verified"],
+    CANCELLED: ["ملغاة", "Cancelled", "neutral"],
+    EXPIRED_NO_BIDS: ["انتهت دون عروض", "Ended without bids", "neutral"],
   };
   const [ar, en, v] = map[status];
-  return <Badge variant={v}>{L(ar, en)}</Badge>;
+  return <StatusBadge tone={v}>{L(ar, en)}</StatusBadge>;
 }
 
 export function ServiceChips({ services }: { services: TenderService[] }) {
   const { serviceLabel } = useTenders();
   return (
-    <span className="flex flex-wrap gap-1">
+    <span className="flex flex-wrap gap-2">
       {services.map((s) => (
-        <Badge key={s} variant="outline">
+        <StatusBadge key={s} tone="neutral">
           {serviceLabel(s)}
-        </Badge>
+        </StatusBadge>
       ))}
     </span>
   );
@@ -79,13 +77,13 @@ export function FileList({ files }: { files: TenderFile[] }) {
     }
   };
   return (
-    <ul className="space-y-1">
+    <ul className="m-0 flex list-none flex-col p-0">
       {files.map((f) => (
         <li key={f.url}>
-          <button type="button" onClick={() => void open(f)} className="flex items-center gap-2 text-sm text-electric hover:underline">
-            {busy === f.url ? <Loader2 className="size-4 animate-spin" /> : <FileText className="size-4" />}
+          <button type="button" onClick={() => void open(f)} className="focus-ring flex min-h-11 max-w-full items-center gap-2 rounded-xs text-sm font-medium text-action-text">
+            {busy === f.url ? <Loader2 aria-hidden className="size-5 animate-spin" /> : <FileText aria-hidden className="size-5" strokeWidth={1.75} />}
             <span className="truncate">{f.name}</span>
-            <span className="text-xs text-muted-foreground">{kb(f.size)}</span>
+            <span dir="ltr" className="shrink-0 text-xs font-normal tabular text-muted-foreground">{kb(f.size)}</span>
           </button>
         </li>
       ))}
@@ -115,15 +113,15 @@ export function AttachmentsInput({ value, onChange, max = 15 }: { value: TenderF
     }
   };
   return (
-    <div className="space-y-2">
-      <ul className="space-y-1">
+    <div className="flex flex-col gap-2">
+      <ul className="m-0 flex list-none flex-col p-0">
         {value.map((f) => (
-          <li key={f.url} className="flex items-center gap-2 text-sm">
-            <Paperclip className="size-4 text-muted-foreground" />
-            <span className="truncate">{f.name}</span>
-            <span className="text-xs text-muted-foreground">{kb(f.size)}</span>
-            <button type="button" aria-label={L("حذف", "Remove")} onClick={() => onChange(value.filter((x) => x.url !== f.url))}>
-              <X className="size-4 text-muted-foreground hover:text-destructive" />
+          <li key={f.url} className="flex min-h-11 items-center gap-2 text-sm">
+            <Paperclip aria-hidden className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} />
+            <span className="min-w-0 flex-1 truncate">{f.name}</span>
+            <span dir="ltr" className="shrink-0 text-xs tabular text-muted-foreground">{kb(f.size)}</span>
+            <button type="button" aria-label={L("حذف", "Remove")} onClick={() => onChange(value.filter((x) => x.url !== f.url))} className="focus-ring grid size-11 shrink-0 place-items-center rounded-md text-muted-foreground hover:text-destructive">
+              <X aria-hidden className="size-5" strokeWidth={1.75} />
             </button>
           </li>
         ))}
@@ -136,12 +134,12 @@ export function AttachmentsInput({ value, onChange, max = 15 }: { value: TenderF
         accept=".pdf,.xlsx,.xls,.csv,.docx,.doc,.dwg,.dxf,.zip,.jpg,.jpeg,.png,.webp,.gif"
         onChange={(e) => void pick(e.target.files)}
       />
-      <Button type="button" variant="outline" size="sm" disabled={uploading || value.length >= max} onClick={() => ref.current?.click()}>
-        {uploading ? <Loader2 className="animate-spin" /> : <Upload />}
+      <button type="button" disabled={uploading || value.length >= max} onClick={() => ref.current?.click()} className="focus-ring press flex h-11 items-center justify-center gap-2 self-start rounded-md border-[1.5px] border-border-strong bg-card px-4 text-sm font-semibold disabled:opacity-60">
+        {uploading ? <Loader2 aria-hidden className="size-5 animate-spin" /> : <Upload aria-hidden className="size-5" strokeWidth={1.75} />}
         {L("إرفاق ملفات", "Attach files")}
-      </Button>
-      <p className="text-xs text-muted-foreground">
-        {L("PDF، Excel، Word، DWG، ZIP أو صور — حتى 15 ميجابايت للملف. الملفات خاصة ولا يراها إلا من يحق له.", "PDF, Excel, Word, DWG, ZIP or images — up to 15 MB each. Files are private.")}
+      </button>
+      <p className="m-0 text-xs text-muted-foreground">
+        {L("PDF، Excel، Word، DWG، ZIP أو صور، حتى 15 ميجابايت للملف. الملفات خاصة ولا يراها إلا من يحق له.", "PDF, Excel, Word, DWG, ZIP or images — up to 15 MB each. Files are private.")}
       </p>
     </div>
   );
@@ -205,69 +203,73 @@ export function FeePanel({
     }
   };
 
+  const PRIMARY = "focus-ring press flex h-12 items-center justify-center gap-2 rounded-md bg-action px-5 text-[15px] font-semibold text-action-foreground hover:bg-action-hover disabled:opacity-60";
+  const SECONDARY = "focus-ring press flex h-12 items-center justify-center gap-2 rounded-md border-[1.5px] border-border-strong bg-card px-5 text-[15px] font-semibold disabled:opacity-60";
+
   if (payment?.status === "RECEIPT_SUBMITTED") {
     return (
-      <Card className="p-4 text-sm">
+      <section role="status" className="rounded-lg bg-signal-soft p-4 text-sm leading-relaxed text-signal-soft-foreground">
         {L("إيصال التحويل قيد المراجعة. سنُعلمك فور تأكيده.", "Your transfer receipt is under review. We will notify you once confirmed.")}{" "}
-        <span className="text-muted-foreground">({payment.referenceCode})</span>
-      </Card>
+        <bdi dir="ltr" className="tabular">({payment.referenceCode})</bdi>
+      </section>
     );
   }
 
   if (amount <= 0) {
     return (
-      <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
-        <p className="font-semibold">{title}: {L("مجانًا", "Free")}</p>
-        <Button variant="electric" disabled={!!busy} onClick={() => void pay("WALLET")}>
-          {busy && <Loader2 className="animate-spin" />}
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-card p-4 shadow-1">
+        <p className="m-0 text-[15px] font-medium">{title}: {L("مجانًا", "Free")}</p>
+        <button type="button" className={PRIMARY} disabled={!!busy} onClick={() => void pay("WALLET")}>
+          {busy && <Loader2 aria-hidden className="size-5 animate-spin" />}
           {L("متابعة", "Continue")}
-        </Button>
-      </Card>
+        </button>
+      </section>
     );
   }
 
   return (
-    <Card className="space-y-3 p-4">
-      <p className="font-semibold">
-        {title}: {money(amount, currency, decimals)}
-      </p>
+    <section className="flex flex-col gap-4 rounded-lg bg-card p-4 shadow-1">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <p className="m-0 text-[15px] font-medium">{title}</p>
+        <bdi dir="ltr" className="text-[22px] font-bold tabular">{money(amount, currency, decimals)}</bdi>
+      </div>
       {payment?.status === "REJECTED" && payment.rejectionReason && (
-        <p className="text-sm text-destructive">{L("رُفض الإيصال السابق: ", "Previous receipt rejected: ")}{payment.rejectionReason}</p>
+        <p className="m-0 rounded-md bg-destructive-soft px-3 py-2 text-sm text-destructive">{L("رُفض الإيصال السابق: ", "Previous receipt rejected: ")}{payment.rejectionReason}</p>
       )}
-      <div className="flex flex-wrap gap-2">
-        <Button variant="electric" disabled={!!busy} onClick={() => void pay("WALLET")}>
-          {busy === "WALLET" ? <Loader2 className="animate-spin" /> : <Wallet />}
+      <div className="grid gap-2 sm:grid-cols-2">
+        <button type="button" className={PRIMARY} disabled={!!busy} onClick={() => void pay("WALLET")}>
+          {busy === "WALLET" ? <Loader2 aria-hidden className="size-5 animate-spin" /> : <Wallet aria-hidden className="size-5" strokeWidth={1.75} />}
           {L("الدفع من المحفظة", "Pay from wallet")}
-        </Button>
-        <Button variant="outline" disabled={!!busy} onClick={() => void pay("BANK_TRANSFER")}>
-          {busy === "BANK_TRANSFER" ? <Loader2 className="animate-spin" /> : <Landmark />}
+        </button>
+        <button type="button" className={SECONDARY} disabled={!!busy} onClick={() => void pay("BANK_TRANSFER")}>
+          {busy === "BANK_TRANSFER" ? <Loader2 aria-hidden className="size-5 animate-spin" /> : <Landmark aria-hidden className="size-5" strokeWidth={1.75} />}
           {L("تحويل بنكي", "Bank transfer")}
-        </Button>
+        </button>
       </div>
       {(bank || (payment && payment.status === "PENDING")) && (
-        <div className="space-y-2 rounded-md bg-muted/50 p-3 text-sm">
+        <div className="flex flex-col gap-3 border-t border-divider pt-4 text-sm">
           {bank && (
-            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-              {bank.bankName && (<><dt className="text-muted-foreground">{L("البنك", "Bank")}</dt><dd>{bank.bankName}</dd></>)}
-              {bank.accountName && (<><dt className="text-muted-foreground">{L("اسم الحساب", "Account name")}</dt><dd>{bank.accountName}</dd></>)}
-              {bank.accountNumber && (<><dt className="text-muted-foreground">{L("رقم الحساب", "Account no.")}</dt><dd dir="ltr">{bank.accountNumber}</dd></>)}
-              {bank.iban && (<><dt className="text-muted-foreground">IBAN</dt><dd dir="ltr">{bank.iban}</dd></>)}
-              {bank.instapay && (<><dt className="text-muted-foreground">InstaPay</dt><dd dir="ltr">{bank.instapay}</dd></>)}
+            <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+              {bank.bankName && (<><dt className="text-muted-foreground">{L("البنك", "Bank")}</dt><dd className="m-0">{bank.bankName}</dd></>)}
+              {bank.accountName && (<><dt className="text-muted-foreground">{L("اسم الحساب", "Account name")}</dt><dd className="m-0">{bank.accountName}</dd></>)}
+              {bank.accountNumber && (<><dt className="text-muted-foreground">{L("رقم الحساب", "Account no.")}</dt><dd dir="ltr" className="m-0 tabular rtl:text-right">{bank.accountNumber}</dd></>)}
+              {bank.iban && (<><dt className="text-muted-foreground">IBAN</dt><dd dir="ltr" className="m-0 tabular rtl:text-right">{bank.iban}</dd></>)}
+              {bank.instapay && (<><dt className="text-muted-foreground">InstaPay</dt><dd dir="ltr" className="m-0 rtl:text-right">{bank.instapay}</dd></>)}
             </dl>
           )}
           {payment && (
-            <p>
+            <p className="m-0">
               {L("اكتب هذا المرجع في ملاحظات التحويل: ", "Write this reference in the transfer note: ")}
-              <strong dir="ltr">{payment.referenceCode}</strong>
+              <strong dir="ltr" className="font-bold tabular">{payment.referenceCode}</strong>
             </p>
           )}
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => void receipt(e.target.files)} />
-          <Button size="sm" variant="outline" disabled={!payment || busy === "receipt"} onClick={() => fileRef.current?.click()}>
-            {busy === "receipt" ? <Loader2 className="animate-spin" /> : <Upload />}
+          <button type="button" className={SECONDARY} disabled={!payment || busy === "receipt"} onClick={() => fileRef.current?.click()}>
+            {busy === "receipt" ? <Loader2 aria-hidden className="size-5 animate-spin" /> : <Upload aria-hidden className="size-5" strokeWidth={1.75} />}
             {L("رفع صورة الإيصال", "Upload the receipt")}
-          </Button>
+          </button>
         </div>
       )}
-    </Card>
+    </section>
   );
 }

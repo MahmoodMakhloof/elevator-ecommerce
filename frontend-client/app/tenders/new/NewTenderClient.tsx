@@ -4,8 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -177,95 +175,96 @@ export function NewTenderClient() {
   };
 
   return (
-    <form onSubmit={submit} className="mx-auto max-w-3xl space-y-6 px-4 py-8">
-      <div>
-        <h1 className="text-2xl font-bold">{editId ? L("تعديل المناقصة", "Edit the tender") : L("مناقصة جديدة", "New tender")}</h1>
-        <p className="text-sm text-muted-foreground">
+    <form data-v2 onSubmit={submit} className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-6 lg:py-10">
+      <div className="flex flex-col gap-2">
+        <h1 className="m-0 text-2xl font-bold leading-[1.35]">{editId ? L("تعديل المناقصة", "Edit the tender") : L("مناقصة جديدة", "New tender")}</h1>
+        <p className="m-0 text-sm leading-relaxed text-muted-foreground">
           {L(
             "اكتب المطلوب وأرفق ملفاتك بأي صيغة (جدول كميات، مخططات، صور). تُحفظ المناقصة مسودة، ثم تُنشر بعد دفع رسوم الإنشاء.",
             "Describe the job and attach your files in any format (bill of quantities, drawings, photos). The tender is saved as a draft and published once the creation fee is paid.",
           )}
         </p>
-        {prefilling && <Loader2 className="mt-2 size-5 animate-spin text-muted-foreground" />}
+        {prefilling && <span aria-busy className="skeleton mt-2 block h-5 w-40 rounded-xs" />}
       </div>
 
-      <Card className="space-y-4 p-4">
-        <div className="space-y-1">
+      <section className="flex flex-col gap-4 rounded-lg bg-card p-4 shadow-1">
+        <div className="flex flex-col gap-2">
           <Label htmlFor="t-title">{L("اسم المشروع", "Project name")}</Label>
           <Input id="t-title" required minLength={3} maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
-        <div className="space-y-1">
+        <div className="flex flex-col gap-2">
           <Label htmlFor="t-desc">{L("الوصف", "Description")}</Label>
           <Textarea id="t-desc" rows={6} maxLength={10000} value={description} onChange={(e) => setDescription(e.target.value)}
             placeholder={L("عدد المصاعد، عدد الأدوار، الحمولة، السرعة، نوع المبنى، أي متطلبات خاصة…", "Number of elevators, floors, load, speed, building type, special requirements…")} />
-          <p className="text-xs text-muted-foreground">{L("لا تكتب أرقام هاتف: تُخفى عن الشركات، وتظهر بياناتك للشركة الفائزة فقط بعد الترسية.", "Do not type phone numbers: they are hidden; your contact goes to the winner only after the award.")}</p>
+          <p className="m-0 text-xs text-muted-foreground">{L("لا تكتب أرقام هاتف: تُخفى عن الشركات، وتظهر بياناتك للشركة الفائزة فقط بعد الترسية.", "Do not type phone numbers: they are hidden; your contact goes to the winner only after the award.")}</p>
         </div>
-        <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">{L("الخدمات المطلوبة", "Services wanted")}</legend>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 text-sm font-medium">{L("الخدمات المطلوبة", "Services wanted")}</legend>
           <TenderServicePicker countryCode={countryCode} value={services} onChange={setServices} />
           {services.includes("SUPPLY") && (
-            <p className="text-xs text-muted-foreground">{L("مناقصات التوريد تصل أيضًا إلى تجار قطع الغيار المعتمدين.", "Supply tenders also reach approved parts traders.")}</p>
+            <p className="m-0 text-xs text-muted-foreground">{L("مناقصات التوريد تصل أيضًا إلى تجار قطع الغيار المعتمدين.", "Supply tenders also reach approved parts traders.")}</p>
           )}
         </fieldset>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1">
+          <div className="flex flex-col gap-2">
             <Label htmlFor="t-country">{L("الدولة", "Country")}</Label>
-            <select id="t-country" className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={countryCode} onChange={(e) => setCountryCode(e.target.value)} required>
+            <select id="t-country" className="focus-ring h-12 w-full rounded-md border border-border-strong bg-card px-3 text-[15px]" value={countryCode} onChange={(e) => setCountryCode(e.target.value)} required>
               {countries.map((c) => (
                 <option key={c.code} value={c.code}>{name(c)}</option>
               ))}
             </select>
           </div>
-          <div className="space-y-1">
+          <div className="flex flex-col gap-2">
             <Label htmlFor="t-region">{L("المنطقة / المحافظة", "Region")}</Label>
-            <select id="t-region" className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={regionId} onChange={(e) => setRegionId(e.target.value)}>
-              <option value="">{L("— غير محددة —", "— any —")}</option>
+            <select id="t-region" className="focus-ring h-12 w-full rounded-md border border-border-strong bg-card px-3 text-[15px]" value={regionId} onChange={(e) => setRegionId(e.target.value)}>
+              <option value="">{L("غير محددة", "Any")}</option>
               {regions.map((r) => (
                 <option key={r.id} value={r.id}>{name(r)}</option>
               ))}
             </select>
           </div>
-          <div className="space-y-1">
+          <div className="flex flex-col gap-2">
             <Label htmlFor="t-deadline">{L("آخر موعد لتقديم العروض", "Bid deadline")}</Label>
             <Input id="t-deadline" type="datetime-local" required value={deadline} onChange={(e) => setDeadline(e.target.value)} />
           </div>
-          <div className="space-y-1">
+          <div className="flex flex-col gap-2">
             <Label htmlFor="t-visit">{L("معاينة الموقع (اختياري)", "Site visit (optional)")}</Label>
             <Input id="t-visit" maxLength={2000} value={siteVisitNote} onChange={(e) => setSiteVisitNote(e.target.value)}
               placeholder={L("مثال: المعاينة متاحة السبت والأحد صباحًا", "e.g. visits on Saturday and Sunday mornings")} />
           </div>
         </div>
         <ScaleFields value={scale} onChange={setScale} currency={fees?.currency} />
-      </Card>
+      </section>
 
-      <Card className="space-y-3 p-4">
-        <h2 className="font-semibold">{L("المرفقات", "Attachments")}</h2>
+      <section className="flex flex-col gap-3 rounded-lg bg-card p-4 shadow-1">
+        <h2 className="m-0 text-base font-bold">{L("المرفقات", "Attachments")}</h2>
         <AttachmentsInput value={files} onChange={setFiles} />
-      </Card>
+      </section>
 
-      <Card className="space-y-3 p-4">
+      <section className="flex flex-col gap-3 rounded-lg bg-card p-4 shadow-1">
         <div className="flex items-center justify-between">
-          <h2 className="font-semibold">{L("البنود (اختياري)", "Lines (optional)")}</h2>
-          <Button type="button" size="sm" variant="outline" onClick={() => setItems((c) => [...c, { name: "", quantity: 1, unit: "" }])}>
-            <Plus />
+          <h2 className="m-0 text-base font-bold">{L("البنود (اختياري)", "Lines (optional)")}</h2>
+          <button type="button" onClick={() => setItems((c) => [...c, { name: "", quantity: 1, unit: "" }])} className="focus-ring press flex h-11 items-center gap-2 rounded-md border-[1.5px] border-border-strong bg-card px-4 text-sm font-semibold">
+            <Plus aria-hidden className="size-5" strokeWidth={1.75} />
             {L("بند", "Line")}
-          </Button>
+          </button>
         </div>
         {items.length === 0 && <p className="text-sm text-muted-foreground">{L("يمكنك الاكتفاء بالوصف والمرفقات.", "The description and attachments are enough.")}</p>}
         {items.map((it, i) => (
-          <div key={i} className="grid grid-cols-[1fr_5rem_5rem_auto] gap-2">
+          <div key={i} className="grid grid-cols-[1fr_5rem_5rem_44px] items-center gap-2">
             <Input aria-label={L("البند", "Item")} value={it.name} maxLength={300} onChange={(e) => setItem(i, { name: e.target.value })} placeholder={L("البند", "Item")} />
             <Input aria-label={L("الكمية", "Qty")} type="number" min={0.001} step="any" value={it.quantity} onChange={(e) => setItem(i, { quantity: Number(e.target.value) })} />
             <Input aria-label={L("الوحدة", "Unit")} value={it.unit ?? ""} maxLength={30} onChange={(e) => setItem(i, { unit: e.target.value })} placeholder={L("الوحدة", "Unit")} />
-            <Button type="button" size="icon" variant="ghost" aria-label={L("حذف", "Remove")} onClick={() => setItems((c) => c.filter((_, j) => j !== i))}>
-              <Trash2 />
-            </Button>
+            <button type="button" aria-label={L("حذف", "Remove")} onClick={() => setItems((c) => c.filter((_, j) => j !== i))} className="focus-ring grid size-11 place-items-center rounded-md text-muted-foreground hover:text-destructive">
+              <Trash2 aria-hidden className="size-5" strokeWidth={1.75} />
+            </button>
           </div>
         ))}
-      </Card>
+      </section>
 
+      <div className="flex flex-col gap-3 max-lg:sticky max-lg:bottom-0 max-lg:-mx-4 max-lg:bg-card max-lg:px-4 max-lg:pb-[max(16px,env(safe-area-inset-bottom))] max-lg:pt-3 max-lg:shadow-2">
       {fees && (
-        <p className="text-sm text-muted-foreground">
+        <p className="m-0 text-[13px] leading-relaxed text-muted-foreground">
           {!fees.enabled
             ? L("المناقصات غير متاحة في هذه الدولة بعد.", "Tenders are not available in this country yet.")
             : fees.creationFee
@@ -275,10 +274,11 @@ export function NewTenderClient() {
         </p>
       )}
 
-      <Button type="submit" variant="electric" disabled={saving || !countryCode || fees?.enabled === false}>
-        {saving && <Loader2 className="animate-spin" />}
-        {L("حفظ ومتابعة", "Save and continue")}
-      </Button>
+      <button type="submit" disabled={saving || !countryCode || fees?.enabled === false} className="focus-ring press flex h-[54px] w-full items-center justify-center gap-2 rounded-md bg-action text-base font-semibold text-action-foreground hover:bg-action-hover disabled:opacity-60">
+        {saving && <Loader2 aria-hidden className="size-5 animate-spin" />}
+        {L("احفظ وتابع للنشر", "Save and continue to publish")}
+      </button>
+      </div>
     </form>
   );
 }
