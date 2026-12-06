@@ -32,7 +32,6 @@ export function SendUnpricedToMarket({ lines }: { lines: Line[] }) {
   const [notes, setNotes] = useState("");
   const [sending, setSending] = useState(false);
   const unpriced = lines.filter((l) => lineNeedsQuote(l));
-  const pricedLeft = lines.length - unpriced.length;
 
   const send = async () => {
     if (!user) {
@@ -61,28 +60,23 @@ export function SendUnpricedToMarket({ lines }: { lines: Line[] }) {
 
   return (
     <div className="space-y-3">
-      <ul className="space-y-1 text-sm">
+      <ul className="divide-y divide-divider text-[15px]">
         {unpriced.map((l) => (
-          <li key={l.item.id} className="flex justify-between gap-2">
+          <li key={l.item.id} className="flex justify-between gap-2 py-2">
             <span className="min-w-0 truncate">{(ar ? l.item.nameAr : null) || l.item.name}</span>
-            <span className="tabular-nums text-muted-foreground">× {l.quantity}</span>
+            <span dir="ltr" className="tabular-nums text-muted-foreground">× {l.quantity}</span>
           </li>
         ))}
       </ul>
       <textarea
-        className="w-full rounded-md border border-border bg-background p-2 text-sm"
+        className="w-full rounded border-[1.5px] border-input bg-card px-3 py-2 text-[15px] leading-relaxed placeholder:text-text-faint focus-visible:border-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action/25"
         rows={3}
         maxLength={1000}
         placeholder={ar ? "ملاحظات للتجار (اختياري)" : "Notes for traders (optional)"}
         value={notes}
         onChange={(e) => setNotes(e.target.value)}
       />
-      {pricedLeft > 0 && (
-        <p className="text-xs text-muted-foreground">
-          {ar ? "تبقى المنتجات المسعّرة في سلتك لإتمام شرائها." : "Priced products stay in your cart to buy."}
-        </p>
-      )}
-      <Button type="button" variant="electric" className="w-full" onClick={send} disabled={sending || unpriced.length === 0}>
+      <Button type="button" variant="electric" size="lg" className="w-full" onClick={send} disabled={sending || unpriced.length === 0}>
         <Megaphone className="h-4 w-4" />
         {user ? (ar ? "أرسل إلى السوق المفتوح" : "Post to the open market") : ar ? "سجّل الدخول للإرسال" : "Sign in to send"}
       </Button>
