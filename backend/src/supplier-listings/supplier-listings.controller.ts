@@ -1,3 +1,4 @@
+import { MemberAccess } from '../business/member-access';
 import {
   Controller,
   Get,
@@ -143,6 +144,7 @@ export function parseImportOptions(body: {
 export class SupplierListingsController {
   constructor(private readonly listingsService: SupplierListingsService) {}
 
+  @MemberAccess('catalog.write')
   @Post()
   @Roles("TRADER")
   @ApiOperation({ summary: "Create a new listing" })
@@ -153,6 +155,7 @@ export class SupplierListingsController {
     return this.listingsService.create(userId, createDto);
   }
 
+  @MemberAccess('catalog.write')
   @Get()
   @Roles("TRADER")
   @ApiOperation({ summary: "Get all listings for current supplier" })
@@ -179,6 +182,7 @@ export class SupplierListingsController {
     return this.listingsService.findAll(userId, paging, opts);
   }
 
+  @MemberAccess('catalog.write')
   @Get("available-items")
   @Roles("TRADER")
   @ApiOperation({ summary: "Get items not yet listed by current supplier" })
@@ -197,6 +201,7 @@ export class SupplierListingsController {
     });
   }
 
+  @MemberAccess('catalog.write')
   @Get(":id")
   @Roles("TRADER")
   @ApiOperation({ summary: "Get listing by ID" })
@@ -204,6 +209,7 @@ export class SupplierListingsController {
     return this.listingsService.findOne(userId, id);
   }
 
+  @MemberAccess('catalog.write')
   @Get(":id/price-history")
   @Roles("TRADER")
   @ApiOperation({ summary: "Price audit trail for own listing" })
@@ -211,6 +217,7 @@ export class SupplierListingsController {
     return this.listingsService.getPriceHistory(userId, id);
   }
 
+  @MemberAccess('catalog.write')
   @Patch(":id")
   @Roles("TRADER")
   @ApiOperation({ summary: "Update listing" })
@@ -222,6 +229,7 @@ export class SupplierListingsController {
     return this.listingsService.update(userId, id, updateDto);
   }
 
+  @MemberAccess('catalog.write')
   @Delete(":id")
   @Roles("TRADER")
   @ApiOperation({ summary: "Delete listing" })
@@ -229,6 +237,7 @@ export class SupplierListingsController {
     return this.listingsService.remove(userId, id);
   }
 
+  @MemberAccess('catalog.write')
   @Post("bulk")
   @Roles("TRADER")
   // Same budget as the Excel upload: a check per edit round, then the save.
@@ -248,6 +257,7 @@ export class SupplierListingsController {
     return this.listingsService.quickEdit(userId, dto.rows, false);
   }
 
+  @MemberAccess('catalog.write')
   @Get("export/excel")
   @Roles("TRADER")
   @ApiOperation({ summary: "Export all listings to Excel" })
@@ -262,6 +272,7 @@ export class SupplierListingsController {
     res.send(buffer);
   }
 
+  @MemberAccess('catalog.write')
   @Get("export/catalog")
   @Roles("TRADER")
   // Builds a sheet of the whole catalog; cheap enough, but not a polling target.
@@ -281,6 +292,7 @@ export class SupplierListingsController {
     res.send(buffer);
   }
 
+  @MemberAccess('catalog.write')
   @Post("upload/excel")
   @Roles("TRADER")
   // Parsing a workbook is the heaviest thing a supplier can trigger; 20/min

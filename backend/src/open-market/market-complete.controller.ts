@@ -1,3 +1,4 @@
+import { MemberAccess } from '../business/member-access';
 import { Body, Controller, Get, Header, Headers, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
@@ -83,6 +84,7 @@ export class MarketCompleteTraderController {
     private readonly market: OpenMarketService,
   ) {}
 
+  @MemberAccess('inbox.read')
   @Get('plan')
   @ApiOperation({ summary: 'Phase, usage meter (shown when phase ≠ OPEN), subscription price, methods, history' })
   plan(@CurrentUser('id') userId: string) {
@@ -110,6 +112,7 @@ export class MarketCompleteTraderController {
     return this.subs.cancel(userId, id);
   }
 
+  @MemberAccess('requests.respond')
   @Get('deals')
   @ApiOperation({ summary: 'Requests whose customer confirmed buying from me («صفقات مؤكدة»)' })
   async myDeals(@CurrentUser('id') userId: string, @Query() q: PageQueryDto) {

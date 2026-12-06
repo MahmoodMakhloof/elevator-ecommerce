@@ -1,3 +1,4 @@
+import { MemberAccess } from '../business/member-access';
 import {
   Controller,
   Get,
@@ -38,6 +39,7 @@ export class TraderCommissionController {
 
   // ── «سدّد المستحقات» (docs/STORE.md "Trader dues") ──
 
+  @MemberAccess('money.read')
   @Get('invoices/:id/pay-options')
   async payOptions(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string) {
     return this.payments.payOptions(await this.getTraderIdFromUser(user.id), id);
@@ -59,6 +61,7 @@ export class TraderCommissionController {
     return this.payments.payFromHeld(await this.getTraderIdFromUser(user.id), user.id, id);
   }
 
+  @MemberAccess('money.read')
   @Get('payments')
   async myPayments(@CurrentUser() user: any) {
     return this.payments.listForTrader(await this.getTraderIdFromUser(user.id));
@@ -86,6 +89,7 @@ export class TraderCommissionController {
   /**
    * Get my commission invoices
    */
+  @MemberAccess('money.read')
   @Get('invoices')
   async getMyInvoices(
     @CurrentUser() user: any,
@@ -101,6 +105,7 @@ export class TraderCommissionController {
   /**
    * Get specific invoice
    */
+  @MemberAccess('money.read')
   @Get('invoices/:id')
   async getInvoice(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string) {
     const traderId = await this.getTraderIdFromUser(user.id);
@@ -117,6 +122,7 @@ export class TraderCommissionController {
   /**
    * Download invoice PDF
    */
+  @MemberAccess('money.read')
   @Get('invoices/:id/pdf')
   // Each call spins up a headless-Chromium render; cap it per client.
   @Throttle({ default: { limit: 5, ttl: 60000 } })
@@ -149,6 +155,7 @@ export class TraderCommissionController {
   /**
    * Get my ledger history
    */
+  @MemberAccess('money.read')
   @Get('ledger')
   async getMyLedger(
     @CurrentUser() user: any,
@@ -179,6 +186,7 @@ export class TraderCommissionController {
    * Where I stand with the platform: what I owe, what I am owed, credit usage,
    * unpaid invoices and the latest statement lines. No margin or rates.
    */
+  @MemberAccess('money.read')
   @Get('position')
   async getMyPosition(@CurrentUser() user: any) {
     const traderId = await this.getTraderIdFromUser(user.id);
@@ -189,6 +197,7 @@ export class TraderCommissionController {
    * My statement in neutral wording (DUES_ADDED, DUES_REVERSED, DUES_WAIVED,
    * INVOICE_PAID, HELD_MONEY_CREDITED, PAYOUT), newest first, paginated.
    */
+  @MemberAccess('money.read')
   @Get('statement')
   async getMyStatement(
     @CurrentUser() user: any,

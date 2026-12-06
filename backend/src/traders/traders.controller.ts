@@ -1,3 +1,4 @@
+import { MemberAccess } from '../business/member-access';
 import {
   Controller,
   Get,
@@ -48,6 +49,7 @@ export class TradersController {
   }
 
   // The portal serves suppliers and cabin factories alike (TraderProfile).
+  @MemberAccess('inbox.read')
   @Get("me")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles("TRADER", "CABIN_MANUFACTURER")
@@ -66,6 +68,7 @@ export class TradersController {
     return this.tradersService.updateMyProfile(user.id, dto);
   }
 
+  @MemberAccess('inbox.read')
   @Get("me/analytics")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles("TRADER", "CABIN_MANUFACTURER")
@@ -75,6 +78,7 @@ export class TradersController {
     return this.tradersService.getMyAnalytics(user.id, query.days ?? 30);
   }
 
+  @MemberAccess('money.read')
   @Get("me/balance")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles("TRADER", "CABIN_MANUFACTURER")
@@ -85,6 +89,7 @@ export class TradersController {
     return this.financialService.getTraderBalance(trader.id);
   }
 
+  @MemberAccess('money.read')
   @Get("me/balance/breakdown")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles("TRADER", "CABIN_MANUFACTURER")
@@ -118,6 +123,7 @@ export class TradersController {
     };
   }
 
+  @MemberAccess('money.read')
   @Get("me/settlements/history")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles("TRADER")
@@ -203,6 +209,7 @@ export class TradersController {
   }
 
   // Sections endpoints
+  @MemberAccess('inbox.read')
   @Get("me/sections")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles("TRADER")
@@ -213,6 +220,7 @@ export class TradersController {
     return this.sectionsService.getTraderSections(trader.id);
   }
 
+  @MemberAccess('catalog.write')
   @Post("me/sections")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles("TRADER")
@@ -223,6 +231,7 @@ export class TradersController {
     return this.sectionsService.updateTraderSections(trader.id, dto.sectionIds);
   }
 
+  @MemberAccess('catalog.write')
   @Patch("me/sections/:sectionId/toggle")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles("TRADER")

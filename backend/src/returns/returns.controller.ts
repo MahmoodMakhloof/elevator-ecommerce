@@ -1,3 +1,4 @@
+import { MemberAccess } from '../business/member-access';
 import {
   Controller,
   Post,
@@ -50,6 +51,7 @@ export class ReturnsController {
     return this.returnsService.getCustomerReturns(userId);
   }
 
+  @MemberAccess('requests.respond')
   @Get("trader")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles("TRADER")
@@ -184,6 +186,7 @@ export class ReturnsController {
     return this.returnsService.getReturnById(id, userId);
   }
 
+  @MemberAccess('requests.respond')
   @Patch(":id/status")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles("TRADER")
