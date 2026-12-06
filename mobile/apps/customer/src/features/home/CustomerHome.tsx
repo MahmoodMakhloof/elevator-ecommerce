@@ -4,7 +4,9 @@
  * paths (broken elevator → «اطلب فني», a spare part → quick request, a new
  * elevator → projects), and the trust lines. Signed-in owners also see their
  * requests that need a reply. «تركيب وصيانة» (HomeServices) opens the open-market
- * technician request per service. Guests get «تسجيل الدخول» in the header.
+ * technician request per service. HomeDiscover (web home parity: categories, parts,
+ * Cabin Studio, projects, brands, clients, rating) loads after the first paint.
+ * Guests get «تسجيل الدخول» in the header.
  */
 
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -17,6 +19,7 @@ import { ElevatorArt } from './ElevatorArt';
 import { BellButton, NeedsReplySection } from './HomeParts';
 import { DraftBanner } from './HomeBanners';
 import { HomeSections } from './HomeSections';
+import { HomeDiscover } from './HomeDiscover';
 import { HomeServices } from './HomeServices';
 import type { RoleHome } from './useRoleHome';
 
@@ -129,6 +132,8 @@ export function CustomerHome({ home, hasDraft, inCart }: { home: RoleHome; hasDr
           </View>
         ))}
       </View>
+
+      <HomeDiscover spaced />
 
       <HomeSections />
     </ScrollView>

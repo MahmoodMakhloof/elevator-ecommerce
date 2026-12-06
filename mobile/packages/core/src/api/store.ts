@@ -846,6 +846,115 @@ export function reviewSummary(signal?: AbortSignal): Promise<ReviewSummary> {
   return http.get<ReviewSummary>('/client/reviews/summary', undefined, { signal });
 }
 
+// ── Invoices (backend/src/payments/invoice.controller.ts; same calls as the web /orders/[id]/invoice → /invoice/[id]) ──
+// A store order has one CLIENT invoice (orderId set) and one SHIPPING invoice per
+// shipment (subOrderId set, orderId null; also listed in order.subOrders[].invoices).
+// Amounts are VAT-inclusive; the documents show whole pounds (displayInvoiceTotals).
+
+export type InvoiceType = 'CLIENT' | 'SHIPPING' | 'SUPPLIER_INTERNAL' | 'COMMISSION';
+export type InvoiceStatus = 'DRAFT' | 'ISSUED' | 'PAID' | 'PENDING' | 'OVERDUE' | 'CANCELLED';
+
+/** One immutable line as captured on the invoice (legacy rows may carry `subtotal`). */
+export interface InvoiceLine {
+  name: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+}
+
+/** Row of GET /invoices (CUSTOMER: own invoices, newest first). */
+export interface InvoiceRow {
+  id: string;
+  invoiceNumber: string;
+  invoiceType: InvoiceType | string;
+  orderId: string | null;
+  subOrderId?: string | null;
+  status: InvoiceStatus | string;
+  total: Money;
+  issuedAt?: IsoDate | null;
+  createdAt: IsoDate;
+  order?: { orderNumber?: string | null; total?: Money } | null;
+}
+
+/** GET /invoices/public/:id `invoice` (owner view: no supplier identity, no internal costs). */
+export interface InvoiceDetail extends InvoiceRow {
+  subtotal: Money;
+  vatAmount: Money;
+  vatPercentage: number;
+  /** JSON column: an array, or a JSON string on legacy rows. Read with invoiceLines(). */
+  items: unknown;
+  clientName: string | null;
+  clientPhone: string | null;
+  clientAddress: string | null;
+  paidAt: IsoDate | null;
+  dueDate?: IsoDate | null;
+  notes: string | null;
+  order?: {
+    orderNumber?: string | null;
+    currency?: string | null;
+    paymentMethod?: PaymentMethod | string | null;
+    depositPercent?: Money | null;
+    depositStatus?: DepositStatus | string | null;
+    user?: { name?: string | null; email?: string | null; phone?: string | null } | null;
+  } | null;
+  user?: { name?: string | null; email?: string | null; phone?: string | null } | null;
+  subOrder?: { order?: { orderNumber?: string | null } | null } | null;
+}
+
+/** The invoice and its server-rendered A4 document (letterhead included), as the web viewer shows it. */
+export interface InvoiceDocument {
+  invoice: InvoiceDetail;
+  html: string;
+}
+
+export function listInvoices(signal?: AbortSignal): Promise<InvoiceRow[]> {
+  return http.get<InvoiceRow[]>('/invoices', undefined, { signal });
+}
+
+export function invoiceDocument(id: string, signal?: AbortSignal): Promise<InvoiceDocument> {
+  return http.get<InvoiceDocument>(`/invoices/public/${encodeURIComponent(id)}`, undefined, { signal });
+}
+
+/**
+ * The order payload carries no invoice id: find it in my invoices, preferring the
+ * customer-facing CLIENT invoice (same rule as the web /orders/[id]/invoice). Null when
+ * none is issued yet.
+ */
+export async function orderInvoiceId(orderId: string, signal?: AbortSignal): Promise<string | null> {
+  const rows = await listInvoices(signal);
+  const list = Array.isArray(rows) ? rows : [];
+  const hit = list.find((r) => r.orderId === orderId && r.invoiceType === 'CLIENT') ?? list.find((r) => r.orderId === orderId);
+  return hit?.id ?? null;
+}
+
+/** Tolerant read of the immutable items JSON (new `lineTotal` and legacy `subtotal` shapes), like the server. */
+export function invoiceLines(raw: unknown): InvoiceLine[] {
+  let parsed: unknown = raw;
+  if (typeof raw === 'string') {
+    try {
+      parsed = raw ? JSON.parse(raw) : [];
+    } catch {
+      parsed = [];
+    }
+  }
+  if (!Array.isArray(parsed)) return [];
+  return parsed.map((it: Record<string, unknown>) => {
+    const quantity = Number(it?.quantity) || 0;
+    const unitPrice = Number(it?.unitPrice) || 0;
+    const lineTotal = it?.lineTotal != null ? Number(it.lineTotal) : it?.subtotal != null ? Number(it.subtotal) : unitPrice * quantity;
+    return { name: String(it?.name ?? '—'), quantity, unitPrice, lineTotal: Number.isFinite(lineTotal) ? lineTotal : 0 };
+  });
+}
+
+/** Whole-unit totals exactly as the printed invoice shows them (backend displayVatBreakdown). */
+export function displayInvoiceTotals(total: Money, vatAmount: Money): { subtotal: number; vatAmount: number; total: number } {
+  const t = Number(total);
+  const v = Number(vatAmount);
+  const shownTotal = Math.round(Number.isFinite(t) ? t : 0);
+  const shownVat = Math.round(Number.isFinite(v) ? v : 0);
+  return { subtotal: shownTotal - shownVat, vatAmount: shownVat, total: shownTotal };
+}
+
 // ── Order updates on WhatsApp (customer) — backend/src/whatsapp/whatsapp-customer.controller.ts (CUSTOMER only) ──
 // Same flow as the web WhatsAppLinkCard: the customer sends a 15-minute code from their
 // own WhatsApp to the Montra number; the inbound message links the chat.
