@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ImageOff, Settings2, Star, Zap } from "lucide-react";
+import { ImageOff, Loader2, Settings2, Star, Zap } from "lucide-react";
 
 import { RoleGate } from "@/components/RoleGate";
 import { DataTable, DateText, EmptyState, ErrorState, FilterTabs, LoadingState, PageHeader } from "@/components/portal";
@@ -11,11 +11,17 @@ import { UsageMeter } from "@/components/market/UsageMeter";
 import { apiClient } from "@/lib/api/client";
 import { pluralize } from "@/lib/catalog";
 import { interpolate, useI18n } from "@/lib/i18n";
+import { appendPage, mergeFirstPage } from "@/lib/inbox";
 import { formatMoney, placeLabel, type InboxItem, type InboxTab, type MarketStats } from "@/lib/market";
 
 const POLL_MS = 30_000;
+/** Same page size as the business app's full list (trader/market.tsx). */
+const PAGE_SIZE = 20;
 
-/** Part requests sent to this trader, newest first; refreshes while open. */
+/**
+ * Part requests sent to this trader, newest first, paged like the app: page n of 20 on
+ * «عرض المزيد»; the live refresh re-reads page 1 only and merges it over what is shown.
+ */
 export default function MarketInboxPage() {
   return (
     <RoleGate allow={["TRADER"]}>
@@ -36,21 +42,61 @@ function MarketInbox() {
   const [hasCategories, setHasCategories] = React.useState(true);
   // Per-tab totals when the backend sends them (optional `counts`).
   const [counts, setCounts] = React.useState<Partial<Record<InboxTab, number>> | null>(null);
+  const [total, setTotal] = React.useState(0);
+  const [page, setPage] = React.useState(1);
+  const [loadingMore, setLoadingMore] = React.useState(false);
+  const [moreError, setMoreError] = React.useState<unknown>(null);
+  // Answers for a previous tab are dropped.
+  const generation = React.useRef(0);
 
-  const load = React.useCallback(async () => {
+  /** Page 1: replaces the list on the first load, merges over it on a poll. */
+  const load = React.useCallback(
+    async (initial = false) => {
+      const gen = generation.current;
+      try {
+        const r = await apiClient.getMarketInbox(tab, 1, PAGE_SIZE);
+        if (gen !== generation.current) return;
+        const fresh: InboxItem[] = r.items ?? [];
+        setItems((prev) => (initial ? fresh : mergeFirstPage(prev, fresh, PAGE_SIZE)));
+        setTotal(typeof r.total === "number" ? r.total : fresh.length);
+        if (r.counts) setCounts(r.counts);
+        setError(null);
+      } catch (err) {
+        if (gen === generation.current && initial) setError(err);
+      }
+    },
+    [tab],
+  );
+
+  const loadMore = async () => {
+    if (loadingMore) return;
+    const gen = generation.current;
+    const next = page + 1;
+    setLoadingMore(true);
+    setMoreError(null);
     try {
-      const r = await apiClient.getMarketInbox(tab);
-      setItems(r.items);
-      if (r.counts) setCounts(r.counts);
-      setError(null);
+      const r = await apiClient.getMarketInbox(tab, next, PAGE_SIZE);
+      if (gen !== generation.current) return;
+      setItems((prev) => appendPage(prev ?? [], r.items ?? []));
+      if (typeof r.total === "number") setTotal(r.total);
+      setPage(next);
     } catch (err) {
-      setError(err);
+      if (gen === generation.current) setMoreError(err);
+    } finally {
+      if (gen === generation.current) setLoadingMore(false);
     }
-  }, [tab]);
+  };
+
+  const hasMore = items !== null && items.length < total;
 
   React.useEffect(() => {
+    generation.current += 1;
     setItems(null);
-    void load();
+    setTotal(0);
+    setPage(1);
+    setMoreError(null);
+    setLoadingMore(false);
+    void load(true);
     // Ended requests and past offers do not change: no live refresh there.
     if (tab === "closed" || tab === "history") return;
     const timer = setInterval(() => void load(), POLL_MS);
@@ -117,7 +163,7 @@ function MarketInbox() {
       />
 
       {error ? (
-        <ErrorState error={error} onRetry={() => void load()} />
+        <ErrorState error={error} onRetry={() => void load(true)} />
       ) : !items ? (
         <LoadingState />
       ) : items.length === 0 ? (
@@ -225,6 +271,19 @@ function MarketInbox() {
           ]}
         />
       )}
+
+      {items && items.length > 0 ? (
+        moreError ? (
+          <ErrorState compact error={moreError} onRetry={() => void loadMore()} />
+        ) : hasMore ? (
+          <div className="flex justify-center">
+            <Button variant="ghost" onClick={() => void loadMore()} disabled={loadingMore} aria-busy={loadingMore}>
+              {loadingMore ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+              {t.common.showMore}
+            </Button>
+          </div>
+        ) : null
+      ) : null}
     </div>
   );
 }

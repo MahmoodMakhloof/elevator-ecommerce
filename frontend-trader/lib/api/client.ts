@@ -924,8 +924,9 @@ class ApiClient {
 
   // ── Open market (part requests answered with offers) ──────────────────────
 
-  async getMarketInbox(tab: "new" | "offered" | "closed" | "history", page = 1) {
-    return (await this.client.get("/trader/market/requests", { params: { tab, page } })).data;
+  /** One page (limit ≤ 50 on the server) with `total` and optional per-tab `counts`. */
+  async getMarketInbox(tab: "new" | "offered" | "closed" | "history", page = 1, limit?: number) {
+    return (await this.client.get("/trader/market/requests", { params: limit ? { tab, page, limit } : { tab, page } })).data;
   }
 
   async getMarketStats(): Promise<import("@/lib/market").MarketStats> {
