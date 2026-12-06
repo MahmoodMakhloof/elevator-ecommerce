@@ -25,6 +25,7 @@ const APPS = ['customer', 'business'];
 const ALLOWLIST = {
   'customer/shop/index.tsx': 'sectioned storefront; empty rails are simply hidden, the categories request has its own ErrorState + retry',
   'customer/project/assistant.tsx': 'chat transcript (FlatList of messages); a failed send shows an inline message and keeps the draft, an empty chat shows suggestions',
+  'business/assistant.tsx': 'chat transcript (FlatList of messages), same as the customer assistant: a failed send shows an inline message, an empty chat shows suggestions',
   'customer/project/tool.tsx': 'form/calculator; the estimate is advisory and a failure is shown inline by the estimate card',
   'customer/settings/country.tsx': 'static country picker; error with retry is handled, the list is never empty',
   'customer/shop/brand/[id].tsx': 'item list renders through ItemGrid, which owns the empty and error + retry states',

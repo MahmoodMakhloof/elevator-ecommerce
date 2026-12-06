@@ -18,9 +18,12 @@ const TONE: Record<projectsApi.ChatCardTone, BadgeTone> = {
   danger: 'danger',
 };
 
-/** Only in-app routes the server sent (never a URL). */
-const appHref = (link?: projectsApi.ChatCardLink): Href | null =>
-  link?.app && link.app.startsWith('/') && !link.app.startsWith('//') ? (link.app as Href) : null;
+/** Business-app screens (trader / factory) have no route here: those cards show without a link. */
+const BUSINESS_ROUTES = /^\/(\(trader\)|\(factory\)|trader|factory)(\/|$)/;
+
+/** Only in-app routes the server sent (never a URL), and only routes this app has. */
+export const appHref = (link?: projectsApi.ChatCardLink): Href | null =>
+  link?.app && link.app.startsWith('/') && !link.app.startsWith('//') && !BUSINESS_ROUTES.test(link.app) ? (link.app as Href) : null;
 
 const safeWhatsapp = (url: string | null) => (url && /^https:\/\/(wa\.me|api\.whatsapp\.com)\//.test(url) ? url : null);
 const telUrl = (phone: string | null) => {
