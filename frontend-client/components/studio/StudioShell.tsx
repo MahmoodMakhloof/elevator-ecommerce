@@ -9,7 +9,9 @@ import { useStudioUiStore } from "@/lib/store/studioUi.store";
 import { cn } from "@/lib/utils";
 import { Inspector } from "./Inspector";
 import { StartScreen } from "./StartScreen";
-import { StatusBar } from "./StatusBar";
+import { SheetStatus, StatusBar } from "./StatusBar";
+import { StudioSheet, useCompactLayout, useViewportHeight } from "./StudioSheet";
+import { PEEK, snapHeights, type SheetSnap } from "@/lib/studio/sheet-snap";
 import { StudioCanvas } from "./StudioCanvas";
 import { StudioTopBar } from "./StudioTopBar";
 import { ToolRail } from "./ToolRail";
@@ -42,9 +44,12 @@ function isTyping(target: EventTarget | null): boolean {
 
 /**
  * The Montra Cabin Studio workspace: top bar · tool rail · canvas · inspector ·
- * status bar. Desktop is a full-viewport app shell; below `lg` the canvas sits
- * on top, the rail becomes a chip strip and the inspector follows, all in one
- * scrolling column.
+ * status bar. Desktop is a full-viewport app shell (a three-column grid).
+ * Below `lg` (phones, and the customer app's WebView): one slim top row, the
+ * canvas on top with a single toolbar (MobileCanvasToolbar), and the editor in
+ * a bottom sheet (StudioSheet: peek / half / full) holding the status line,
+ * the tool chips and the inspector. The canvas is sized to the space above the
+ * sheet's settled peek/half height, so the cabin stays centred in what shows.
  *
  * The workspace reads persisted state (mode, the saved design), which only
  * exists on the client. Until both stores have rehydrated — on the server and
@@ -65,7 +70,7 @@ function Bone({ className }: { className?: string }) {
 export function StudioSkeleton({ readOnly = false }: { readOnly?: boolean }) {
   return (
     <div className="fixed inset-0 flex flex-col bg-background text-foreground" aria-busy="true">
-      <div className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-card px-3 lg:px-4">
+      <div className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-card px-3 max-lg:h-12 max-lg:px-2 lg:px-4">
         <MontraMark className="h-6" />
         <Bone className="h-9 w-14 lg:w-32" />
         <Bone className="h-9 w-28" />
@@ -81,14 +86,23 @@ export function StudioSkeleton({ readOnly = false }: { readOnly?: boolean }) {
         )}
       >
         {!readOnly && (
-          <div className="order-2 flex h-[70px] shrink-0 gap-1 border-y border-border bg-card px-2 py-1.5 lg:order-none lg:h-auto lg:flex-col lg:items-center lg:gap-1.5 lg:border-y-0 lg:border-e lg:py-3">
+          <div className="order-2 flex h-[70px] shrink-0 gap-1 border-y border-border bg-card px-2 py-1.5 max-lg:hidden lg:order-none lg:h-auto lg:flex-col lg:items-center lg:gap-1.5 lg:border-y-0 lg:border-e lg:py-3">
             {Array.from({ length: 8 }, (_, i) => (
               <Bone key={i} className="h-14 w-16 shrink-0 lg:size-11" />
             ))}
           </div>
         )}
-        <div className={cn("order-1 bg-surface lg:order-none lg:h-auto", readOnly ? "flex-1" : "h-[46dvh] min-h-[260px] shrink-0")} />
-        {!readOnly && <div className="order-3 flex-1 bg-card lg:order-none lg:border-s lg:border-border" />}
+        <div className={cn("order-1 bg-surface lg:order-none lg:h-auto", readOnly ? "flex-1" : "min-h-[140px] flex-1 lg:flex-none")} />
+        {!readOnly && (
+          // Phones: the sheet at its peek height, its tabs as chips.
+          <div className="order-3 bg-card max-lg:h-[50vh] max-lg:shrink-0 max-lg:rounded-t-sheet max-lg:shadow-3 lg:order-none lg:flex-1 lg:border-s lg:border-border">
+            <div className="flex gap-2 px-4 pt-6 pb-2 lg:hidden">
+              {Array.from({ length: 4 }, (_, i) => (
+                <Bone key={i} className="h-11 w-24 shrink-0 rounded-full" />
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -136,6 +150,12 @@ function StudioWorkspace({ readOnly = false, onOpenCopy, gateBackTo }: StudioShe
     }
     startWasShown.current = showStart;
   }, [showStart]);
+  // Phones: the editor sheet's snap and the canvas above it.
+  const compact = useCompactLayout();
+  const viewportH = useViewportHeight();
+  const heights = useMemo(() => snapHeights(viewportH), [viewportH]);
+  const [snap, setSnap] = useState<SheetSnap>(PEEK);
+  const sheetLayout = compact && !readOnly;
   const actions = useStudioActions();
   const { save, requireAuth, orderInApp } = actions;
   const inApp = useInMontraApp();
@@ -212,15 +232,15 @@ function StudioWorkspace({ readOnly = false, onOpenCopy, gateBackTo }: StudioShe
             ref={workspace}
             // The start screen covers the workspace; nothing behind it is reachable until it closes.
             inert={showStart || undefined}
+            // The canvas fills what the sheet leaves at its settled peek/half height (full covers it on purpose).
+            style={sheetLayout ? ({ "--studio-sheet": `${heights[Math.min(snap, 1)]}px` } as React.CSSProperties) : undefined}
             className={cn(
-              // Phones: the 3D view stays on screen and only the panel under it scrolls,
-              // so every change is seen as it is made.
-              "flex min-h-0 flex-1 flex-col overflow-hidden",
+              // Phones: the 3D view stays on screen above the editor sheet, so every change is seen as it is made.
+              "relative flex min-h-0 flex-1 flex-col overflow-hidden max-lg:bg-surface",
               "lg:grid",
               readOnly ? "lg:grid-cols-1" : "lg:grid-cols-[64px_minmax(0,1fr)_360px]",
             )}
           >
-            {!readOnly && <ToolRail className="order-2 shrink-0 lg:order-none" />}
             <StudioCanvas
               viewRef={view3d}
               readOnly={readOnly}
@@ -228,19 +248,32 @@ function StudioWorkspace({ readOnly = false, onOpenCopy, gateBackTo }: StudioShe
               onPhoto={() => requireAuth("export", () => useImmersiveStore.getState().setPhotoOpen(true))}
               onRequestShareLink={readOnly ? undefined : async () => (await actions.share())?.url ?? null}
               className={cn(
-                "order-1 lg:order-none lg:h-auto lg:min-h-0",
+                "lg:h-auto lg:min-h-0",
                 // Nothing follows the canvas in a shared view: let it fill the screen.
-                readOnly ? "min-h-[320px] flex-1" : "h-[46dvh] min-h-[260px] shrink-0",
+                readOnly
+                  ? "min-h-[320px] flex-1"
+                  : "h-[calc(100%-var(--studio-sheet,50dvh))] min-h-[140px] shrink-0 lg:col-start-2 lg:row-start-1",
               )}
             />
             {!readOnly && (
-              <Inspector className="order-3 min-h-0 flex-1 overflow-y-auto overscroll-contain lg:order-none lg:border-s lg:border-border" />
+              <StudioSheet
+                compact={sheetLayout}
+                snap={snap}
+                onSnap={setSnap}
+                heights={heights}
+                status={<SheetStatus className="mt-1 h-6" />}
+              >
+                {/* Desktop: the grid's first and last columns (the sheet is display: contents there). */}
+                <ToolRail className="shrink-0 lg:col-start-1 lg:row-start-1" />
+                <Inspector className="min-h-0 flex-1 overflow-y-auto overscroll-contain lg:col-start-3 lg:row-start-1 lg:border-s lg:border-border" />
+              </StudioSheet>
             )}
           </div>
           {showStart && <StartScreen />}
         </div>
 
-        {pro && !readOnly && <StatusBar />}
+        {/* Phones: the status sits in the editor sheet's header instead (SheetStatus). */}
+        {pro && !readOnly && <StatusBar className="max-lg:hidden" />}
 
         <AuthGateDialog
           open={actions.gate.open}

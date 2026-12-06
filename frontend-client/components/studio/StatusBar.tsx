@@ -101,3 +101,58 @@ export function StatusBar({ className }: { className?: string }) {
     </footer>
   );
 }
+
+/**
+ * The phone layout's status line, in the editor sheet's header: size and
+ * area on one small line; in Pro, the worst engineering check as a chip that
+ * opens the Engineering tool (what the desktop status bar's button does).
+ */
+export function SheetStatus({ className }: { className?: string }) {
+  const t = useStudioText();
+  const { locale } = useI18n();
+  const d = useCabinDesignStore((s) => s.dimensions);
+  const pro = useStudioUiStore((s) => s.mode === "pro");
+  const setTool = useStudioUiStore((s) => s.setTool);
+  const eng = useEngineering();
+  const count = eng.checks.filter((c) => c.level === eng.worst).length;
+  const [Icon, tone, key] =
+    eng.worst === "error"
+      ? [XCircle, "text-destructive", "status.errors" as StudioKey]
+      : eng.worst === "warning"
+        ? [AlertTriangle, "text-warning", "status.warnings" as StudioKey]
+        : [CheckCircle2, "text-success", "status.ok" as StudioKey];
+  const first = eng.checks.find((c) => c.level === eng.worst);
+
+  return (
+    <div className={cn("flex min-w-0 items-center gap-2 text-xs text-muted-foreground", className)}>
+      <p className="flex min-w-0 flex-1 items-center gap-1.5 truncate whitespace-nowrap">
+        <span>{t("status.size")}</span>
+        <span dir="ltr" className="font-medium tabular-nums text-foreground">
+          {d.widthMm}×{d.depthMm}×{d.heightMm}
+        </span>
+        <span>{t("unit.mm")}</span>
+        <span aria-hidden className="size-0.5 shrink-0 rounded-full bg-border-strong" />
+        <span>{t("status.area")}</span>
+        <span dir="ltr" className="font-medium tabular-nums text-foreground">
+          {eng.areaM2.toFixed(2)}
+        </span>
+        <span>{t("unit.m2")}</span>
+      </p>
+      {pro && (
+        <button
+          type="button"
+          onClick={() => setTool("engineering")}
+          title={first ? first.message[locale] : undefined}
+          className={cn(
+            // A small chip whose touch area reaches 44px.
+            "relative flex h-6 shrink-0 items-center gap-1 rounded-full px-2 font-semibold after:absolute after:-inset-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            tone,
+          )}
+        >
+          <Icon className="size-3.5" aria-hidden />
+          {fill(t(key), { n: count })}
+        </button>
+      )}
+    </div>
+  );
+}
