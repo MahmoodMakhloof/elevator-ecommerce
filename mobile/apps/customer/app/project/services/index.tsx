@@ -2,15 +2,18 @@
  * OWNER: agent "customer-projects" — My service/maintenance requests and maintenance contracts.
  * Requests: GET /service-requests (inspection-led bookings). Contracts:
  * GET /maintenance (monthly subscriptions born from an accepted maintenance quote).
+ * The managed booking takes no NEW requests (owner decision 2026-12-06): «طلب جديد»
+ * opens the open-market technician request; existing requests and contracts stay here.
  */
 
 import { useState } from 'react';
 import { router, Stack } from 'expo-router';
 import { FlatList, RefreshControl, View } from 'react-native';
-import { Button, EmptyState, ErrorState, Loading, Screen, SegmentedTabs, projectsApi, useApi, useI18n, useSession, useTheme } from '@montra/core';
+import { Button, EmptyState, ErrorState, Loading, Screen, SegmentedTabs, Text, projectsApi, useApi, useI18n, useSession, useTheme } from '@montra/core';
 import { SignInPrompt } from '../../../src/components/SignInPrompt';
 import { ServiceRequestCard } from '../../../src/features/projects/services/ServiceRequestCard';
 import { MaintenanceCard } from '../../../src/features/projects/services/MaintenanceCard';
+import { technicianRequestHref } from '../../../src/features/services/technicianRequest';
 
 type Tab = 'requests' | 'contracts';
 
@@ -26,7 +29,8 @@ export default function ProjectServicesScreen() {
   const title = <Stack.Screen options={{ title: t('projects.screens.services') }} />;
   if (!signedIn) return <Screen>{title}<SignInPrompt /></Screen>;
 
-  const newRequest = { label: t('projects.services.new'), onPress: () => router.push('/project/services/new'), icon: 'add' as const };
+  // New requests go to the open market (owner decision 2026-12-06); this screen keeps the existing ones.
+  const newRequest = { label: t('projects.services.new'), onPress: () => router.push(technicianRequestHref()), icon: 'add' as const };
   const refreshControl = <RefreshControl refreshing={active.refreshing} onRefresh={active.refresh} tintColor={theme.colors.electric} colors={[theme.colors.electric]} />;
   const listStyle = { padding: theme.spacing.lg, gap: theme.spacing.md, flexGrow: 1 };
 
@@ -42,6 +46,7 @@ export default function ProjectServicesScreen() {
           value={tab}
           onChange={setTab}
         />
+        <Text variant="caption" tone="muted">{t('projects.services.openMarketNote')}</Text>
         <Button label={newRequest.label} icon="add" size="sm" onPress={newRequest.onPress} />
       </View>
       {active.loading ? (
@@ -73,7 +78,7 @@ export default function ProjectServicesScreen() {
               icon="build-outline"
               title={t('projects.maintenance.empty')}
               message={t('projects.maintenance.emptyHint')}
-              action={{ label: t('projects.hub.requestMaintenance'), icon: 'add', onPress: () => router.push({ pathname: '/project/services/new', params: { type: 'MAINTENANCE_CONTRACT' } }) }}
+              action={{ label: t('projects.hub.requestMaintenance'), icon: 'add', onPress: () => router.push(technicianRequestHref({ service: 'maintenance' })) }}
             />
           }
         />

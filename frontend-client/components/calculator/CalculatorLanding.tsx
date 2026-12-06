@@ -93,8 +93,8 @@ export async function CalculatorLanding({
 
       <div className="mt-14 border-t pt-10">
         <CategoryGuide content={content} url={url} siblingNames={siblingNames} />
-        <nav aria-label="حسابات تانية" className="mx-auto mt-6 max-w-3xl">
-          <h2 className="mb-3 text-base font-bold">احسب حالات تانية</h2>
+        <nav aria-label="حسابات أخرى" className="mx-auto mt-6 max-w-3xl">
+          <h2 className="mb-3 text-base font-bold">احسب حالات أخرى</h2>
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {others.map((o) => (
               <li key={o.href}>
@@ -105,7 +105,7 @@ export async function CalculatorLanding({
             ))}
             <li>
               <Link href="/services/installation" className="block rounded-lg border p-3 text-primary hover:bg-muted/50">
-                خدمة تركيب أسانسير جديد
+                تركيب أسانسير جديد: عروض من شركات موثّقة
               </Link>
             </li>
             <li>

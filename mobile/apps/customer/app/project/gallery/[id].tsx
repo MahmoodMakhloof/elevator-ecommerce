@@ -6,6 +6,7 @@ import { Image } from 'expo-image';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { assetUrl, Button, ErrorState, ImageViewer, Loading, Screen, Text, formatDate, projectsApi, useApi, useI18n } from '@montra/core';
 import { galleryTitle } from '../../../src/features/projects/gallery/labels';
+import { technicianRequestHref } from '../../../src/features/services/technicianRequest';
 
 export default function ProjectGalleryItemScreen() {
   const { t, locale } = useI18n();
@@ -61,7 +62,7 @@ export default function ProjectGalleryItemScreen() {
         label={t('projects.gallery.cta')}
         variant="electric"
         icon="business-outline"
-        onPress={() => router.push('/project/services/new')}
+        onPress={() => router.push(technicianRequestHref({ service: 'installation' }))}
         fullWidth
       />
       <ImageViewer images={p.images} index={viewer} onClose={() => setViewer(null)} />

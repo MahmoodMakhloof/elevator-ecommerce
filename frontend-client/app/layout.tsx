@@ -1,6 +1,6 @@
 import { NotificationAlerts } from "@/components/NotificationAlerts";
 import type { Metadata } from "next";
-import { IBM_Plex_Sans_Arabic } from "next/font/google";
+import { Tajawal } from "next/font/google";
 import "./globals.css";
 import { MonitoringInit } from "@/lib/monitoring";
 import { UsageTracker } from "@/lib/analytics/usage";
@@ -26,12 +26,12 @@ import {
   GOOGLE_SITE_VERIFICATION,
 } from "@/lib/analytics/config";
 
-// Design v2: IBM Plex Sans Arabic for Arabic and Latin alike (its latin
-// subset covers digits and English), so one family is preloaded.
-const plexArabic = IBM_Plex_Sans_Arabic({
+// Arabic and Latin: Tajawal (the owner preferred it to IBM Plex Sans Arabic).
+// Tajawal has no 600, so semibold text renders at the nearest heavier weight (700).
+const appFont = Tajawal({
   subsets: ["arabic", "latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-plex-arabic",
+  weight: ["400", "500", "700", "800"],
+  variable: "--font-tajawal",
   display: "swap",
 });
 
@@ -140,7 +140,7 @@ export default async function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: SESSION_HINT_SCRIPT }} />
         <Analytics />
       </head>
-      <body className={`${plexArabic.variable} ${plexArabic.className}`}>
+      <body className={`${appFont.variable} ${appFont.className}`}>
         <AnalyticsNoScript />
         <MonitoringInit />
         <UsageTracker />

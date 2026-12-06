@@ -118,7 +118,7 @@ export const cabin = {
   },
 
   detail: {
-    floors: { design: "التصميم", deposit: "العربون", build: "التصنيع", shipping: "الشحن", install: "التركيب" },
+    floors: { design: "التصميم", deposit: "العربون", build: "التصنيع", shipping: "الشحن", delivered: "الاستلام" },
     floorsA11y: "المرحلة {n} من {total}: {label}",
     floorsDoneA11y: "اكتملت المراحل كلها",
     backToList: "رجوع للعروض والطلبات",

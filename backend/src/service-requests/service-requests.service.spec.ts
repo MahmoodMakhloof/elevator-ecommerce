@@ -1,6 +1,9 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, GoneException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ServiceRequestsService } from './service-requests.service';
+import { MANAGED_SERVICE_PAUSED_CODE, managedServicesEnabled } from './managed-services';
+
+const ON = { env: { MANAGED_SERVICES_ENABLED: 'true' } };
 
 const REQ = {
   id: 'r1',
@@ -28,6 +31,7 @@ function build(overrides: Partial<typeof REQ> = {}) {
     $transaction: jest.fn(async (fn: any) => fn(prisma)),
     $queryRaw: jest.fn(async () => [{ id: 'r1' }]),
     systemSetting: { findUnique: jest.fn(async () => null) },
+    user: { findUnique: jest.fn(async () => ({ locale: 'en' })) },
   };
   const facade: any = {
     getValues: jest.fn(async () => ({
@@ -55,10 +59,73 @@ const dto: any = {
   street: '12 شارع مكرم عبيد', contactName: 'أحمد', contactPhone: '01000000000',
 };
 
+describe('managed services pause (owner decision 2026-12-06)', () => {
+  it('flag is off when unset, empty or not a yes value', () => {
+    expect(managedServicesEnabled({})).toBe(false);
+    expect(managedServicesEnabled({ MANAGED_SERVICES_ENABLED: '' })).toBe(false);
+    expect(managedServicesEnabled({ MANAGED_SERVICES_ENABLED: '  ' })).toBe(false);
+    expect(managedServicesEnabled({ MANAGED_SERVICES_ENABLED: 'false' })).toBe(false);
+    expect(managedServicesEnabled({ MANAGED_SERVICES_ENABLED: '0' })).toBe(false);
+    expect(managedServicesEnabled({ MANAGED_SERVICES_ENABLED: 'true' })).toBe(true);
+    expect(managedServicesEnabled({ MANAGED_SERVICES_ENABLED: ' TRUE ' })).toBe(true);
+    expect(managedServicesEnabled({ MANAGED_SERVICES_ENABLED: '1' })).toBe(true);
+  });
+
+  it('a customer create answers 410 MANAGED_SERVICE_PAUSED in their language and writes nothing', async () => {
+    const { svc, prisma, coverage, notifier } = build();
+    let err: any = null;
+    try {
+      await svc.create('u1', dto, { env: {} });
+    } catch (e) {
+      err = e;
+    }
+    expect(err).toBeInstanceOf(GoneException);
+    expect(err.getStatus()).toBe(410);
+    const body = err.getResponse();
+    expect(body.code).toBe(MANAGED_SERVICE_PAUSED_CODE);
+    expect(body.message).toMatch(/Request a technician/);
+    expect(body.next.endpoint).toBe('POST /service-jobs');
+    expect(prisma.serviceRequest.create).toHaveBeenCalledTimes(0);
+    expect(coverage.resolveFee).toHaveBeenCalledTimes(0);
+    expect(notifier.toAdmin).toHaveBeenCalledTimes(0);
+  });
+
+  it('the paused message falls back to Arabic when the locale cannot be read', async () => {
+    const { svc, prisma } = build();
+    prisma.user.findUnique.mockRejectedValueOnce(new Error('db down'));
+    let err: any = null;
+    try {
+      await svc.create('u1', dto, { env: {} });
+    } catch (e) {
+      err = e;
+    }
+    expect(err.getResponse().code).toBe(MANAGED_SERVICE_PAUSED_CODE);
+    expect(err.getResponse().message).toMatch(/اطلب فنيًا/);
+  });
+
+  it('an admin-created request bypasses the pause', async () => {
+    const { svc, prisma } = build();
+    await svc.create('u1', dto, { createdByAdmin: true, env: {} });
+    expect(prisma.serviceRequest.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('existing requests keep working while paused (read + cancel)', async () => {
+    const { svc } = build();
+    const prev = process.env.MANAGED_SERVICES_ENABLED;
+    delete process.env.MANAGED_SERVICES_ENABLED;
+    try {
+      await expect(svc.getMine('u1', 'r1')).resolves.toBeDefined();
+      await expect(svc.listMine('u1')).resolves.toBeDefined();
+    } finally {
+      if (prev !== undefined) process.env.MANAGED_SERVICES_ENABLED = prev;
+    }
+  });
+});
+
 describe('ServiceRequestsService (customer)', () => {
   it('create snapshots the fee resolved by coverage for the section/type, and the section\'s Arabic name', async () => {
     const { svc, prisma, coverage, notifier } = build();
-    await svc.create('u1', dto);
+    await svc.create('u1', dto, ON);
     expect(coverage.resolveFee).toHaveBeenCalledWith('sec-1', 'REPAIR');
     const data = prisma.serviceRequest.create.mock.calls[0][0].data;
     expect(data.inspectionFee).toBe(650);
@@ -74,7 +141,7 @@ describe('ServiceRequestsService (customer)', () => {
     const { BadRequestException } = require('@nestjs/common');
     const { svc, coverage } = build();
     coverage.resolveFee.mockRejectedValueOnce(new BadRequestException('المحافظة دي مش متاحة للخدمة دي حالياً'));
-    await expect(svc.create('u1', dto)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(svc.create('u1', dto, ON)).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('getMine hides other customers\' requests behind 404', async () => {

@@ -41,6 +41,7 @@ import { ReportSheet } from '../../../src/features/services/ReportSheet';
 import { jobStatusTone } from '../../../src/features/services/status';
 import { DealBox } from '../../../src/features/services/ContractKit';
 import { GuestGate } from '../../../src/components/GuestGate';
+import { SHOW_MONTRA_BOOKING } from '../../../src/features/services/flags';
 
 export default function MyJobScreen() {
   const { id, rate } = useLocalSearchParams<{ id: string; rate?: string }>();
@@ -173,7 +174,8 @@ export default function MyJobScreen() {
                   onPress={() => router.push({ pathname: '/technicians/[id]', params: { id: o.provider.id } })}
                 />
               </View>
-              {o.bookingAvailable ? <Button label={t('services.job.bookSoon')} variant="outline" size="sm" disabled /> : null}
+              {/* Booking through Montra is hidden: Montra takes no money (src/features/services/flags.ts). */}
+              {SHOW_MONTRA_BOOKING && o.bookingAvailable ? <Button label={t('services.job.bookSoon')} variant="outline" size="sm" disabled /> : null}
               {o.contacted ? (
                 <RateBox
                   rateableAt={o.rateableAt}

@@ -14,7 +14,7 @@ export const nav = {
     title: 'Sections',
     market: { title: 'Open market', hint: 'One quote request to many traders' },
     store: { title: 'Store', hint: 'Fixed-price parts with delivery' },
-    technicians: { title: 'Request a technician', hint: 'Verified technicians and companies, plus Montra services' },
+    technicians: { title: 'Request a technician', hint: 'Verified technicians and companies send you offers' },
     tenders: { title: 'Tenders', hint: 'A full project with sealed offers' },
     used: { title: 'Used market', hint: 'Buy and sell used parts' },
     projects: { title: 'Projects', hint: 'Project bill of materials and the calculator' },

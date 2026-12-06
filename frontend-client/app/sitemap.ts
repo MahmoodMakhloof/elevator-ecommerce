@@ -17,9 +17,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const marketEntries = [{ url: `${SITE}/market`, changeFrequency: 'daily' as const, priority: 0.9 }]
   const staticEntries = staticPaths.map((p) => ({ url: `${SITE}${p}`, changeFrequency: 'weekly' as const, priority: p === '' ? 1 : 0.7 }))
 
-  // Service landing pages — the platform is supply + installation + maintenance,
-  // not just a parts store.
-  const servicePaths = ['/services', '/services/installation', '/services/maintenance']
+  // Service landing pages — parts, installation and maintenance as an open
+  // market (verified providers send offers), plus the offers request itself.
+  // /services/book is a redirect now and stays out.
+  const servicePaths = ['/services', '/services/installation', '/services/maintenance', '/technicians/request']
   const serviceEntries = servicePaths.map((p) => ({
     url: `${SITE}${p}`,
     changeFrequency: 'monthly' as const,

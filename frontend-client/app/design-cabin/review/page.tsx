@@ -154,7 +154,7 @@ function ReviewCabin() {
       else router.push(`/cabin-orders/${order.id}`);
     } catch (e: any) {
       toast.error(
-        e?.response?.data?.message || L("مانفعش نسجّل الطلب", "We could not place your order"),
+        e?.response?.data?.message || L("تعذّر تسجيل الطلب", "We could not place your order"),
       );
       setSubmitting(false);
     }
@@ -186,7 +186,7 @@ function ReviewCabin() {
               <AlertOctagon className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden />
               <div>
                 <p className="text-sm font-semibold text-destructive">
-                  {L("لازم تصحّح التصميم قبل الطلب", "Fix the design before ordering")}
+                  {L("صحّح التصميم قبل الطلب", "Fix the design before ordering")}
                 </p>
                 <ul className="mt-1.5 list-disc space-y-1 ps-4 text-sm text-foreground">
                   {errors.map((c) => (
@@ -294,8 +294,8 @@ function ReviewCabin() {
 
               <p className="mt-3 rounded-md bg-surface p-3 text-xs text-muted-foreground">
                 {L(
-                  "هذا السعر مثبّت. نحن من نختار المصنع الذي سينفّذ، وإن اعتذر نحوّلها إلى غيره دون أن يتغير سعرك أو موعدك.",
-                  "This price is locked. We choose the factory that builds it, and if one cannot take it we move it to another — your price and your date do not change.",
+                  "هذا السعر مثبّت ويشمل تصنيع الكابينة وتسليمها، ولا يشمل التركيب: يركّبها فنيّك أو شركتك بعد الاستلام. نسند الطلب إلى مصنع كبائن موثّق، وإن اعتذر نحوّله إلى غيره دون أن يتغير سعرك أو موعدك.",
+                  "This price is locked and covers building and delivering the cabin, not installing it: your technician or company installs it on delivery. We assign the order to a verified cabin factory, and if one cannot take it we move it to another; your price and date do not change.",
                 )}
               </p>
 
@@ -309,13 +309,13 @@ function ReviewCabin() {
                 {submitting ? (
                   <>
                     <Loader2 className="size-4 animate-spin" />
-                    {L("نسجّل…", "Placing…")}
+                    {L("جارٍ تسجيل الطلب…", "Placing…")}
                   </>
                 ) : (
                   <>
                     <CheckCircle2 className="size-4" />
                     {blocked
-                      ? L("صحّح التصميم الأول", "Fix the design first")
+                      ? L("صحّح التصميم أولًا", "Fix the design first")
                       : user
                         ? L("أكّد الطلب", "Place the order")
                         : L("سجّل الدخول لتأكيد الطلب", "Log in to place the order")}

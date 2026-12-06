@@ -4,20 +4,17 @@ import type { ComponentType, SVGProps } from "react";
 import Link from "next/link";
 import { ArrowRight, BookOpen, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { EmergencyCallout } from "@/components/services/EmergencyCallout";
 import {
   ContractArt,
   ModernizeArt,
   RepairArt,
 } from "@/components/home/illustrations/ServiceIllustrations";
+import { UrgentRequestCallout } from "@/components/services/UrgentRequestCallout";
 import { useI18n } from "@/lib/i18n";
-import { useSiteConfig } from "@/components/providers/site-config-provider";
-import { serviceMinFee } from "@/lib/services/labels";
-import type { ServiceType } from "@/lib/services/types";
-import { formatCurrency } from "@/lib/utils";
+import { offerRequestHref, type OfferService } from "@/lib/services/offer-request";
 
 interface Service {
-  type: ServiceType;
+  slug: OfferService;
   art: ComponentType<SVGProps<SVGSVGElement>>;
   title: string;
   /** Who this is for, in a few words: the picture says the rest. */
@@ -26,77 +23,46 @@ interface Service {
 }
 
 /**
- * One service on the home board: a picture that says what it is, the
- * situation it answers, two short facts, and the starting inspection fee
- * beside the booking link. Falls back to "السعر حسب المحافظة" when the type
- * has no governorate coverage yet (`serviceMinFee` is null).
+ * One kind of work on the home board: a picture, the situation it answers,
+ * two short facts, and «اطلب عروضًا» into the offers request with the
+ * category pre-selected. The whole card is the link (stretched), so the
+ * target is the card; the label is a text action, not a second primary.
  */
-function ServiceCard({ service }: { service: Service }) {
-  const { locale } = useI18n();
-  const config = useSiteConfig();
-  const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
-  const minFee = serviceMinFee(config, service.type);
+function ServiceCard({ service, cta }: { service: Service; cta: string }) {
   const Art = service.art;
-
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition-[border-color,box-shadow] hover:border-electric/40 hover:shadow-md">
-      {/* From md up the picture is a band on top; on a phone it is a small
-          tile beside the title, so three cards do not fill three screens. */}
-      <div className="hidden border-b border-border bg-background/60 px-8 pb-2 pt-6 md:block">
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-lg bg-card shadow-1 transition-shadow duration-200 hover:shadow-2">
+      {/* From md up the picture is a band on top; on a phone a tile beside the title. */}
+      <div className="hidden bg-background px-8 pb-2 pt-6 md:block">
         <Art className="mx-auto max-w-[12rem] transition-transform duration-300 motion-safe:group-hover:-translate-y-1" />
       </div>
-
-      <div className="flex flex-1 flex-col p-4 md:p-6">
+      <div className="flex flex-1 flex-col p-4">
         <div className="flex items-center gap-3">
-          <div className="grid size-16 shrink-0 place-items-center rounded-xl border border-border bg-background/60 p-1.5 md:hidden">
+          <div className="grid size-16 shrink-0 place-items-center rounded-sm bg-background p-1 md:hidden">
             <Art className="size-full" />
           </div>
           <div className="min-w-0">
-            <h3 className="text-lg font-bold text-foreground md:text-xl">{service.title}</h3>
-            <p className="mt-0.5 text-sm text-muted-foreground md:mt-1">{service.when}</p>
+            <h3 className="text-lg font-bold text-foreground">{service.title}</h3>
+            <p className="mt-1 text-[13px] text-text-muted">{service.when}</p>
           </div>
         </div>
-
-        <ul className="mt-3 flex flex-1 flex-col gap-1.5 md:mt-4 md:gap-2">
+        <ul className="mt-3 flex flex-1 flex-col gap-2">
           {service.points.map((point) => (
-            <li
-              key={point}
-              className="flex items-start gap-2 text-sm text-foreground"
-            >
-              <Check
-                className="mt-0.5 size-4 shrink-0 text-success"
-                aria-hidden
-              />
+            <li key={point} className="flex items-start gap-2 text-sm text-foreground">
+              <Check className="mt-0.5 size-4 shrink-0 text-success" strokeWidth={1.75} aria-hidden />
               {point}
             </li>
           ))}
         </ul>
-
-        <div className="mt-4 flex items-center justify-between gap-4 border-t border-border pt-3 md:mt-6 md:pt-5">
-          {minFee != null ? (
-            <p className="flex flex-col">
-              <span className="text-xs text-muted-foreground">
-                {L("المعاينة من", "Inspection from")}
-              </span>
-              <span className="text-lg font-bold tabular-nums text-foreground">
-                {formatCurrency(minFee)}
-              </span>
-            </p>
-          ) : (
-            <p className="text-sm font-medium text-muted-foreground">
-              {L("السعر حسب المحافظة", "Price depends on the governorate")}
-            </p>
-          )}
-          {/* The stretched link makes the whole card the booking target. */}
-          <Button asChild variant="electric" size="sm" className="shrink-0">
-            <Link
-              href={`/services/book?type=${service.type}`}
-              className="after:absolute after:inset-0 after:rounded-2xl after:content-['']"
-            >
-              {L("احجز", "Book")}
-              <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
-            </Link>
-          </Button>
+        <div className="mt-4 border-t border-divider pt-3">
+          <Link
+            href={offerRequestHref(service.slug)}
+            className="focus-ring inline-flex min-h-11 items-center gap-1 rounded-md text-[15px] font-semibold text-action-text after:absolute after:inset-0 after:rounded-lg after:content-['']"
+          >
+            {cta}
+            <span className="sr-only">: {service.title}</span>
+            <ArrowRight className="size-4 transition-transform duration-200 rtl:rotate-180 motion-safe:group-hover:translate-x-1 motion-safe:rtl:group-hover:-translate-x-1" aria-hidden />
+          </Link>
         </div>
       </div>
     </article>
@@ -104,9 +70,11 @@ function ServiceCard({ service }: { service: Service }) {
 }
 
 /**
- * Maintenance & repair pitch: the three non-installation service types as
- * illustrated cards, an emergency callout for urgent breakdowns, and a link
- * into the fault guides.
+ * Maintenance, repair and modernization as an open market (owner decision,
+ * 2026-12-06): the customer posts what is wrong, verified technicians and
+ * maintenance companies send offers (each with its visit fee and price), and
+ * the customer deals with them directly. Montra takes no fee and does not do
+ * the work. Urgent breakdowns go to the same request, flagged urgent.
  */
 export function MaintenanceSection() {
   const { locale } = useI18n();
@@ -114,76 +82,71 @@ export function MaintenanceSection() {
 
   const services: Service[] = [
     {
-      type: "REPAIR",
+      slug: "repair",
       art: RepairArt,
       title: L("إصلاح عطل", "Breakdown repair"),
-      when: L("متوقف، أو يصدر صوتًا أو يهتز", "Stopped, noisy or shaking"),
+      when: L("متوقف، أو يصدر صوتًا، أو يهتز", "Stopped, noisy or shaking"),
       points: [
-        L("مهندس يحدد العطل", "An engineer finds the fault"),
-        L("التكلفة قبل الإصلاح", "The cost before the fix"),
+        L("فنيون قريبون منك يرون طلبك", "Technicians near you see your request"),
+        L("كل عرض يذكر رسوم الزيارة", "Every offer states its visit fee"),
       ],
     },
     {
-      type: "MAINTENANCE_CONTRACT",
+      slug: "maintenance",
       art: ContractArt,
       title: L("عقد صيانة دورية", "Maintenance contract"),
       when: L("لكي لا يتعطّل فجأة", "So it never stops by surprise"),
       points: [
-        L("زيارة كل شهر", "A visit every month"),
-        L("أمان أعلى وأعطال أقل", "Safer, with fewer breakdowns"),
+        L("قارن أسعار العقود والتقييمات", "Compare contract prices and ratings"),
+        L("تعاقد مع الشركة التي تختارها", "Sign with the company you choose"),
       ],
     },
     {
-      type: "MODERNIZATION",
+      slug: "modernization",
       art: ModernizeArt,
       title: L("تحديث وتجديد", "Modernization"),
-      when: L(
-        "أسانسير قديم؟ جدّده بدلًا من استبداله",
-        "Old lift? Renew it, don't replace it",
-      ),
+      when: L("مصعد قديم؟ جدّده بدلًا من استبداله", "Old lift? Renew it, don't replace it"),
       points: [
-        L("كنترول أو كابينة أو أبواب", "Controller, cabin or doors"),
-        L("أوفر من تركيب جديد", "Costs less than a new one"),
+        L("لوحة تحكم أو كابينة أو أبواب", "Controller, cabin or doors"),
+        L("غالبًا أقل تكلفة من تركيب جديد", "Usually costs less than a new one"),
       ],
     },
   ];
 
   return (
-    <section
-      aria-labelledby="maintenance-title"
-      className="border-y border-border bg-surface py-9 md:py-14"
-    >
-      <div className="container mx-auto px-3 sm:px-5 lg:px-8">
-        <div className="mb-6 flex flex-col gap-3 md:mb-7 md:flex-row md:items-end md:justify-between md:gap-4">
+    <section aria-labelledby="maintenance-title" className="bg-surface py-12">
+      <div className="container mx-auto px-4 lg:px-8">
+        <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-end md:justify-between md:gap-4">
           <div className="max-w-2xl">
+            <p className="text-sm font-medium text-action-text">{L("صيانة وإصلاح", "Maintenance and repair")}</p>
             <h2
               id="maintenance-title"
-              className="text-2xl font-bold leading-tight tracking-tight text-foreground sm:text-3xl md:text-4xl"
+              className="mt-2 text-2xl font-bold leading-[1.35] text-foreground md:text-[28px]"
             >
-              {L("صيانة وإصلاح", "Maintenance and repair")}
+              {L("فنيون وشركات صيانة موثّقون، وأنت تختار", "Verified technicians and maintenance companies. You choose")}
             </h2>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground md:mt-3 md:text-base">
+            <p className="mt-3 text-[15px] leading-relaxed text-text-muted">
               {L(
-                "اختر ما تحتاجه — مهندس يعاين وبتعرف التكلفة قبل أي تنفيذ.",
-                "Pick what you need — an engineer inspects and you know the cost before any work.",
+                "اختر ما تحتاجه، فيصلك أكثر من عرض. قارن السعر والتقييمات، وتواصل مع من تختاره مباشرة.",
+                "Pick what you need and several offers arrive. Compare price and ratings, then contact the one you choose directly.",
               )}
             </p>
           </div>
           <Button asChild variant="ghost" className="self-start md:self-auto">
             <Link href="/guides">
-              <BookOpen className="size-4" aria-hidden />
+              <BookOpen className="size-4" strokeWidth={1.75} aria-hidden />
               {L("دليل الأعطال الشائعة", "Common fault guides")}
             </Link>
           </Button>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3 md:gap-5">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           {services.map((service) => (
-            <ServiceCard key={service.type} service={service} />
+            <ServiceCard key={service.slug} service={service} cta={L("اطلب عروضًا", "Get offers")} />
           ))}
         </div>
 
-        <EmergencyCallout className="mt-6" />
+        <UrgentRequestCallout className="mt-6" />
       </div>
     </section>
   );

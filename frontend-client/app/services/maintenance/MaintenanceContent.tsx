@@ -3,10 +3,14 @@
 import Link from "next/link";
 import { Wrench, BookOpen, ArrowRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { ServiceTypeCard } from "@/components/services/ServiceTypeCard";
-import { EmergencyCallout } from "@/components/services/EmergencyCallout";
+import { ServiceSteps } from "@/components/services/ServiceSteps";
+import { UrgentRequestCallout } from "@/components/services/UrgentRequestCallout";
 import { GuideFaq } from "@/components/guides/GuideFaq";
 import { useI18n } from "@/lib/i18n";
+import { getOfferSteps } from "@/lib/services/installationSteps";
+import { offerRequestHref } from "@/lib/services/offer-request";
 
 const FAQ = [
   {
@@ -15,15 +19,19 @@ const FAQ = [
   },
   {
     q: "كيف أطلب صيانة أو إصلاح عطل؟",
-    a: "تحجز معاينة من الموقع، مهندس يعاين الأسانسير ويحدد العطل، وبعدها تستلم عرض سعر للإصلاح قبل أي التزام.",
+    a: "ترسل طلبًا واحدًا تصف فيه المصعد والمشكلة، فيصلك أكثر من عرض من فنيين وشركات صيانة موثّقين. يذكر كل عرض رسوم الزيارة والسعر، فتقارن بينها وتتواصل مع من تختاره مباشرة.",
   },
   {
-    q: "الأسانسير لا يزال في الضمان، هل محتاج عقد صيانة؟",
+    q: "هل تأخذ مونترا رسومًا أو تنفّذ الصيانة بنفسها؟",
+    a: "لا. مونترا سوق يجمعك بفنيين وشركات موثّقين، والاتفاق والدفع والتنفيذ بينك وبين من تختاره. الطلب مجاني، ولا تدفع لمونترا أي رسوم.",
+  },
+  {
+    q: "الأسانسير ما زال في الضمان، فهل أحتاج إلى عقد صيانة؟",
     a: "الضمان يغطي عيوب التصنيع والتركيب، لكن الصيانة الدورية هي التي تحافظ على الأداء وتقلل الأعطال الناتجة عن الاستخدام اليومي.",
   },
   {
-    q: "ما المحافظات التي تغطّونها؟",
-    a: "المحافظات المتاحة تظهر لك في خطوة الحجز، وإن لم تكن محافظتك موجودة يمكنك التواصل معنا مباشرة.",
+    q: "هل يوجد فنيون في منطقتي؟",
+    a: "يصل طلبك إلى الفنيين والشركات الموثّقين الذين يعملون في منطقتك. ويمكنك أيضًا تصفح دليل الفنيين والشركات وتقييماتهم قبل أن ترسل الطلب.",
   },
 ];
 
@@ -53,10 +61,18 @@ export function MaintenanceContent() {
             </h1>
             <p className="mx-auto max-w-2xl text-lg leading-relaxed text-ink-foreground/75">
               {L(
-                "من إصلاح عطل مفاجئ لعقد صيانة دورية أو تحديث أسانسير قديم — مهندس يعاين الأول، وبعدين عرض السعر.",
-                "From a sudden breakdown to a periodic maintenance contract or modernizing an older lift — an engineer surveys first, then you get a quote."
+                "من إصلاح عطل مفاجئ إلى عقد صيانة دورية أو تحديث أسانسير قديم: اطلب مرة واحدة، فتصلك عروض من فنيين وشركات صيانة موثّقين، وتختار من تتعامل معه.",
+                "From a sudden breakdown to a maintenance contract or modernizing an older lift: ask once, verified technicians and maintenance companies send offers, and you choose who to work with."
               )}
             </p>
+            <div className="flex justify-center pt-2">
+              <Button asChild size="lg" variant="electric">
+                <Link href={offerRequestHref("maintenance")}>
+                  {L("اطلب عروض شركات الصيانة", "Get offers from maintenance companies")}
+                  <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
+                </Link>
+              </Button>
+            </div>
           </div>
         </div>
       </section>
@@ -71,9 +87,17 @@ export function MaintenanceContent() {
           </div>
         </section>
 
-        {/* ── EMERGENCY ──────────────────────────────────── */}
+        {/* ── URGENT ─────────────────────────────────────── */}
         <section className="mx-auto max-w-6xl">
-          <EmergencyCallout />
+          <UrgentRequestCallout />
+        </section>
+
+        {/* ── HOW IT WORKS ───────────────────────────────── */}
+        <section className="mx-auto max-w-6xl" aria-labelledby="maint-how-title">
+          <h2 id="maint-how-title" className="mb-4 text-xl font-bold text-foreground md:text-2xl">
+            {L("كيف تطلب صيانة مصاعد على مونترا", "How elevator maintenance works on Montra")}
+          </h2>
+          <ServiceSteps steps={getOfferSteps(L, "maintenance")} />
         </section>
 
         {/* ── GUIDES CTA ─────────────────────────────────── */}
@@ -86,7 +110,7 @@ export function MaintenanceContent() {
                   {L("دليل الصيانة", "Maintenance guides")}
                 </span>
                 <h2 className="mt-3 text-xl font-bold text-foreground md:text-2xl">
-                  {L("هل تريد أن تشخّص العطل بنفسك الأول؟", "Want to diagnose the fault yourself first?")}
+                  {L("هل تريد أن تشخّص العطل بنفسك أولًا؟", "Want to diagnose the fault yourself first?")}
                 </h2>
                 <p className="mt-1 max-w-xl text-muted-foreground">
                   {L(

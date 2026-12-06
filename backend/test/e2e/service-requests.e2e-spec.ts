@@ -30,7 +30,11 @@ describe('Service requests (e2e)', () => {
     contactPhone: '01012345678',
   });
 
+  // New managed bookings are paused by default (owner decision 2026-12-06);
+  // this suite drives the full flow, so it turns them on, and checks the pause below.
+  const prevManaged = process.env.MANAGED_SERVICES_ENABLED;
   beforeAll(async () => {
+    process.env.MANAGED_SERVICES_ENABLED = 'true';
     app = await createTestApp();
     prisma = getPrisma(app);
     await truncateAll(prisma);
@@ -58,6 +62,21 @@ describe('Service requests (e2e)', () => {
 
   afterAll(async () => {
     await app.close();
+    if (prevManaged === undefined) delete process.env.MANAGED_SERVICES_ENABLED;
+    else process.env.MANAGED_SERVICES_ENABLED = prevManaged;
+  });
+
+  it('answers 410 MANAGED_SERVICE_PAUSED to a new booking while the flag is off (empty = off)', async () => {
+    process.env.MANAGED_SERVICES_ENABLED = '';
+    try {
+      const res = await http().post(`${P}/service-requests`).set(auth(alice)).send(booking());
+      expect(res.status).toBe(410);
+      expect(res.body.code).toBe('MANAGED_SERVICE_PAUSED');
+      expect(typeof res.body.message).toBe('string');
+      expect(await prisma.serviceRequest.count({ where: { customerId: alice.id } })).toBe(0);
+    } finally {
+      process.env.MANAGED_SERVICES_ENABLED = 'true';
+    }
   });
 
   it('exposes the default fees, min fees and deposit percent publicly without a token', async () => {

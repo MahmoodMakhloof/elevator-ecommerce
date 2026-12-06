@@ -40,10 +40,9 @@ export const services = {
     EXPIRED: 'Expired',
     CANCELLED: 'Cancelled',
   },
-  montra: {
-    title: 'Installation or maintenance by Montra',
-    hint: 'An inspection visit, then a quote and contract from Montra, with the work under its guarantee.',
-    badge: 'Guaranteed by Montra',
+  quick: {
+    title: 'Installation or maintenance?',
+    hint: 'Describe what you need and verified technicians and companies send offers, each with its own visit fee and price. You deal with them directly; Montra charges nothing.',
   },
   directory: {
     intro: 'Installation and maintenance technicians and companies verified by Montra. Contact one directly or get offers from several.',
@@ -141,6 +140,12 @@ export const services = {
     failed: 'Could not send the request.',
     uploadFailed: 'Could not upload the file.',
     contactHint: 'Do not type your phone number: providers reach you through their offers.',
+    preset: {
+      installation: 'Elevator installation',
+      maintenance: 'Elevator maintenance',
+      repair: 'Elevator repair',
+      modernization: 'Elevator modernization',
+    },
   },
   jobs: {
     empty: 'You have not requested a technician yet.',

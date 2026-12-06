@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { MontraLogo } from "@/components/brand/MontraLogo";
-import { Badge } from "@/components/ui/badge";
 import { TikTokIcon, XIcon } from "@/components/brand/SocialIcons";
 import { externalHref } from "@/lib/site-config";
 import { useSiteConfig } from "@/components/providers/site-config-provider";
@@ -18,7 +17,6 @@ import {
   Linkedin,
   Instagram,
   Youtube,
-  ShieldCheck,
   ChevronDown,
 } from "lucide-react";
 
@@ -38,15 +36,16 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
     { label: locale === "ar" ? "أسعار قطع المصاعد" : "Elevator part prices", href: "/prices" },
   ];
 
-  // Mirrors the "خدماتنا" dropdown in the header — supply, installation and
-  // maintenance are the platform's three pillars now, not just parts.
+  // The market's services. Installation, maintenance and repair are an open
+  // market (owner decision, 2026-12-06): verified providers send offers;
+  // Montra does not do the work.
   const servicesLinks = [
     { label: locale === "ar" ? "توريد قطع الغيار" : "Spare parts supply", href: "/items" },
     { label: locale === "ar" ? "تركيب أسانسير" : "New installation", href: "/services/installation" },
     { label: locale === "ar" ? "تكلفة تركيب الأسانسير" : "Elevator installation cost", href: "/elevator-price-calculator" },
     { label: locale === "ar" ? "الصيانة والإصلاح" : "Maintenance & repair", href: "/services/maintenance" },
-    { label: locale === "ar" ? "احجز معاينة" : "Book an inspection", href: "/services/book" },
-    { label: locale === "ar" ? "اطلب فني أو شركة" : "Find a technician", href: "/technicians" },
+    { label: locale === "ar" ? "اطلب عروض فنيين وشركات" : "Get offers from technicians", href: "/technicians/request" },
+    { label: locale === "ar" ? "دليل الفنيين والشركات" : "Technician directory", href: "/technicians" },
     { label: locale === "ar" ? "المناقصات" : "Tenders", href: "/tenders" },
     { label: locale === "ar" ? "أداة قائمة المواد (مجانًا)" : "Free bill-of-materials tool", href: "/projects/tool" },
     { label: locale === "ar" ? "سوق المستعمل" : "Used market", href: "/used" },
@@ -93,26 +92,22 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
 
   const groups = [
     { id: "marketplace", title: t.footer.marketplace, links: marketplaceLinks },
-    { id: "services", title: locale === "ar" ? "خدماتنا" : "Our services", links: servicesLinks },
+    { id: "services", title: locale === "ar" ? "الخدمات" : "Services", links: servicesLinks },
     { id: "company", title: t.footer.company, links: companyLinks },
     { id: "trust", title: t.footer.trust, links: trustLinks },
   ];
 
   return (
-    <footer className="relative mt-8 overflow-hidden border-t border-border bg-surface md:mt-20">
+    <footer className="relative mt-8 overflow-hidden border-t border-border bg-surface md:mt-12">
 
       <div className="container mx-auto px-3 sm:px-5 lg:px-8">
-        <div className="grid grid-cols-1 gap-4 py-8 sm:grid-cols-2 sm:gap-10 lg:grid-cols-12 lg:gap-5 lg:py-16">
+        <div className="grid grid-cols-1 gap-4 py-6 sm:grid-cols-2 sm:gap-6 lg:grid-cols-12 lg:gap-5 lg:py-10">
           {/* brand */}
-          <div className="space-y-3 sm:col-span-2 lg:col-span-2 lg:space-y-4">
+          <div className="space-y-2 sm:col-span-2 lg:col-span-2">
             <MontraLogo size="md" />
             <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
               {t.footer.description}
             </p>
-            <Badge variant="success" className="hidden gap-1.5 px-3 py-1.5 lg:inline-flex">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              {locale === "ar" ? "مصادر معتمدة ومضمونة من مونترا" : "Sources verified & trusted by Montra"}
-            </Badge>
           </div>
 
           {/* Link groups: collapsible rows on phones and tablets, open
@@ -137,13 +132,13 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
                       )}
                     />
                   </button>
-                  <p className="mb-4 hidden text-xs font-semibold uppercase tracking-wider text-foreground/80 lg:block">
+                  <p className="mb-2 hidden text-xs font-semibold uppercase tracking-wider text-foreground/80 lg:block">
                     {group.title}
                   </p>
                   <ul
                     id={`footer-${group.id}`}
                     className={cn(
-                      "grid grid-cols-2 gap-x-4 pb-3 text-sm lg:block lg:space-y-3 lg:pb-0",
+                      "grid grid-cols-2 gap-x-4 pb-3 text-sm lg:block lg:space-y-0.5 lg:pb-0",
                       !open && "hidden",
                     )}
                   >
@@ -151,7 +146,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
                       <li key={link.href + link.label}>
                         <Link
                           href={link.href}
-                          className="group inline-flex min-h-9 items-center gap-1.5 py-1 text-muted-foreground transition-colors duration-200 hover:text-primary"
+                          className="group inline-flex min-h-11 items-center gap-1.5 text-muted-foreground transition-colors duration-200 hover:text-primary lg:min-h-8"
                         >
                           <span className="h-1 w-0 rounded-full bg-electric transition-all duration-200 group-hover:w-2.5" />
                           {link.label}
@@ -165,18 +160,18 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
           </div>
 
           {/* contact */}
-          <div className="space-y-3 sm:col-span-2 lg:col-span-2 lg:space-y-4">
+          <div className="space-y-2 sm:col-span-2 lg:col-span-2">
             <p className="hidden text-xs font-semibold uppercase tracking-wider text-foreground/80 lg:block">
               {t.footer.contactInfo}
             </p>
-            <ul className="space-y-2.5 text-sm text-muted-foreground lg:space-y-3">
+            <ul className="space-y-1.5 text-sm text-muted-foreground">
               {phones.map((phone) => (
                 <li key={phone}>
                   <a
                     href={`tel:${phone.replace(/[^\d+]/g, "")}`}
                     className="flex items-center gap-2.5 transition-colors duration-200 hover:text-primary"
                   >
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-card text-primary shadow-xs">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-card text-primary shadow-xs">
                       <Phone className="h-4 w-4" />
                     </span>
                     <span dir="ltr">{phone}</span>
@@ -189,7 +184,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
                     href={`mailto:${email}`}
                     className="flex items-center gap-2.5 transition-colors duration-200 hover:text-primary"
                   >
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-card text-primary shadow-xs">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-card text-primary shadow-xs">
                       <Mail className="h-4 w-4" />
                     </span>
                     <span dir="ltr">{email}</span>
@@ -198,7 +193,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
               ))}
               {address ? (
                 <li className="flex items-start gap-2.5">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-card text-primary shadow-xs">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-card text-primary shadow-xs">
                     <MapPin className="h-4 w-4" />
                   </span>
                   {mapsHref ? (
@@ -206,26 +201,26 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
                       href={mapsHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="pt-1.5 transition-colors duration-200 hover:text-primary"
+                      className="pt-1 transition-colors duration-200 hover:text-primary"
                     >
                       {address}
                     </a>
                   ) : (
-                    <span className="pt-1.5">{address}</span>
+                    <span className="pt-1">{address}</span>
                   )}
                 </li>
               ) : null}
               {contact.businessHours ? (
                 <li className="flex items-start gap-2.5">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-card text-primary shadow-xs">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-card text-primary shadow-xs">
                     <Clock className="h-4 w-4" />
                   </span>
-                  <span className="pt-1.5">{contact.businessHours}</span>
+                  <span className="pt-1">{contact.businessHours}</span>
                 </li>
               ) : null}
             </ul>
             {socials.length > 0 ? (
-              <div className="flex flex-wrap gap-2.5 pt-1">
+              <div className="flex flex-wrap gap-2 pt-1">
                 {socials.map(({ Icon, label, href }) => (
                   <a
                     key={label}
@@ -245,7 +240,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
       </div>
 
       <div className="border-t border-border bg-background/40">
-        <div className="container mx-auto flex flex-col items-center justify-between gap-1 px-3 py-4 text-xs text-muted-foreground sm:flex-row sm:px-5 lg:px-8">
+        <div className="container mx-auto flex flex-col items-center justify-between gap-1 px-3 py-3 text-xs text-muted-foreground sm:flex-row sm:px-5 lg:px-8">
           <p>
             © {new Date().getFullYear()} Montra Marketplace. {t.footer.allRightsReserved}
           </p>

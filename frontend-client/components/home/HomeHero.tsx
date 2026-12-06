@@ -134,7 +134,7 @@ export function HomeHero({
           {/* core services */}
           <div className="mt-6 w-full sm:mt-10">
             <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-foreground/60 sm:text-sm">
-              {L("خدماتنا الأساسية", "Our core services")}
+              {L("ما تجده في مونترا", "What you find on Montra")}
             </p>
             <ul className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-4">
               {CORE_SERVICES.map((service) => (

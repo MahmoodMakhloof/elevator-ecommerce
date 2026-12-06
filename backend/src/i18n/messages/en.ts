@@ -170,6 +170,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'services.rate.body': 'Rate the provider and help others choose.',
   'services.cap.jobs': 'You reached the daily limit of job requests ({limit}). Please try again tomorrow.',
   'services.quota.exceeded': 'You used all free answers for this month ({limit}). Subscribe to answer without limits.',
+  'services.managedPaused': 'Montra no longer takes managed installation or maintenance bookings. Request a technician to get offers from verified technicians and companies and deal with them directly.',
   'services.muted': 'Your account is paused from receiving and answering jobs.',
   'services.notProvider': 'This is available to verified technicians and companies only.',
   'services.subscription.active.title': 'Your Montra services subscription is active',
