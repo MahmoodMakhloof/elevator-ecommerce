@@ -1,6 +1,6 @@
 /**
  * OWNER: agent "business-factory-shared".
- * Secondary sign-in for business accounts that have no verified phone yet:
+ * Secondary sign-in (any business account with an email; phone + WhatsApp stays the default):
  * POST /auth/login with client:'app' (authApi.login) returns the token in the
  * body. The form does not store the session itself: the caller first asks
  * whether to link a phone (an Alert shown before the sign-in redirect fires),
@@ -43,7 +43,7 @@ export function EmailSignInForm({ onAuthenticated }: { onAuthenticated: (session
     } catch (err) {
       if (isApiError(err) && err.status === 401) setError(t('shared.signIn.invalidCredentials'));
       else if (isApiError(err) && err.status === 429) setError(t('shared.signIn.tooManyAttempts'));
-      else if (isApiError(err) && err.status === 0) setError(t('common.errors.network'));
+      else if (isApiError(err) && (err.status === 0 || err.isNetworkError || err.isTimeout)) setError(t('common.errors.network'));
       else setError(apiErrorMessage(err, t('shared.signIn.failed')));
     } finally {
       setBusy(false);

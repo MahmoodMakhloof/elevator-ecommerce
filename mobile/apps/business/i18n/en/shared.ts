@@ -33,7 +33,7 @@ export const shared = {
     invalidCredentials: 'Wrong email or password.',
     tooManyAttempts: 'Too many attempts. Wait a little and try again.',
     failed: 'Could not sign in. Try again.',
-    emailHint: 'For accounts without a linked phone. After signing in you can link your number and use it next time.',
+    emailHint: 'Works for every business account registered with an email. After signing in you can link your number to sign in with a WhatsApp code next time.',
     forgotPassword: 'Forgot your password?',
     linkPhoneTitle: 'Link your phone number',
     linkPhoneBody: 'Next time, sign in with a code sent on WhatsApp — no password.',
