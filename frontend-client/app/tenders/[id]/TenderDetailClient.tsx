@@ -157,7 +157,7 @@ export function TenderDetailClient() {
       )}
 
       {/* Before the deadline the API hides every bid: one sealed envelope per bid + the live countdown. */}
-      {t.status === "OPEN" && !t.bidsRevealed && <SealedBox deadline={t.deadline} bidsCount={t.bidsCount} L={L} />}
+      {t.status === "OPEN" && !t.bidsRevealed && <SealedBox deadline={t.deadline} bidsCount={t.bidsCount} envelopes={t.sealedBids} time={date} L={L} />}
 
       {t.bids && opening && (
         <BidsOpening

@@ -4,8 +4,10 @@
  * number shown comes from the caller's API data. «Reduce motion» = the final
  * state at once. React Native Animated, transform/opacity, native driver.
  *
- *  - SealedBox: the tender before its deadline (the API hides every bid):
- *    one sealed envelope per real bid + a live countdown to the opening.
+ *  - SealedBox: the tender before its deadline (the API hides every price):
+ *    one sealed envelope per real bid, with the bidder's name, verified badge
+ *    and submission time when the API sends `sealedBids` (owner decision
+ *    2026-12-07), + a live countdown to the opening.
  *  - Reveal: a revealed bid / new offer arriving (the envelope opens, the
  *    card rises), in order (`index`), once per `id` per app run.
  *  - WinnerStamp, LowestBadge: the stamp that lands, the badge that pops.
@@ -26,6 +28,7 @@ import { Text } from '../ui/Text';
 import { standardEasing, useReducedMotion } from '../ui/motion';
 import { elevation, useTheme } from '../ui/theme';
 import { Envelope } from './parts';
+import type { TenderSealedEnvelope } from '../api/tenders';
 
 const SPRING = Easing.bezier(0.34, 1.56, 0.64, 1);
 
@@ -72,11 +75,26 @@ function Drop({ index, children }: { index: number; children: ReactNode }) {
 }
 
 /** Before the deadline: a sealed envelope per real bid and the live countdown to the opening. */
-export function SealedBox({ deadline, count, style }: { deadline: string; count: number; style?: StyleProp<ViewStyle> }) {
+export function SealedBox({
+  deadline,
+  count,
+  envelopes,
+  formatTime,
+  style,
+}: {
+  deadline: string;
+  count: number;
+  /** Owner view: who submitted and when (API `sealedBids`); without it, anonymous envelopes per `count`. */
+  envelopes?: TenderSealedEnvelope[] | null;
+  formatTime?: (iso: string) => string;
+  style?: StyleProp<ViewStyle>;
+}) {
   const { t } = useI18n();
   const theme = useTheme();
   const cd = useCountdown(deadline);
   const shown = Math.min(count, 8);
+  const named = envelopes && envelopes.length > 0 ? envelopes : null;
+  const time = (iso: string) => (formatTime ? formatTime(iso) : iso);
   return (
     <View style={[styles.box, { backgroundColor: theme.colors.card, borderRadius: theme.radius.lg }, elevation(1), style]}>
       <View style={styles.between}>
@@ -93,7 +111,33 @@ export function SealedBox({ deadline, count, style }: { deadline: string; count:
           <Text variant="caption" tone="muted">{t('common.motion.live.sealedBids')}</Text>
         </View>
       </View>
-      {shown > 0 ? (
+      {named ? (
+        <View style={styles.named}>
+          {named.map((e, i) => (
+            <Drop key={`${e.submittedAt}-${i}`} index={i}>
+              <View
+                style={[styles.namedRow, { borderColor: theme.colors.border, borderRadius: theme.radius.md }]}
+                accessible
+                accessibilityLabel={t('common.motion.live.envelopeA11y', { name: e.companyName, time: time(e.submittedAt) })}
+              >
+                <Envelope width={56} />
+                <View style={styles.namedText}>
+                  <View style={styles.row}>
+                    <Text variant="label" numberOfLines={2} style={styles.shrink}>{e.companyName}</Text>
+                    {e.verified ? (
+                      <View style={[styles.pill, { backgroundColor: theme.colors.successSoft }]}>
+                        <Icon name="checkmark-circle" size={12} color={theme.colors.success} />
+                        <Text variant="tiny" style={{ color: theme.colors.success }}>{t('common.motion.live.verified')}</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                  <Text variant="caption" tone="muted">{t('common.motion.live.submittedAt', { time: time(e.submittedAt) })}</Text>
+                </View>
+              </View>
+            </Drop>
+          ))}
+        </View>
+      ) : shown > 0 ? (
         <View style={styles.envs} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
           {Array.from({ length: shown }, (_, i) => (
             <Drop key={i} index={i}>
@@ -193,6 +237,7 @@ export function SealedBid({ submittedAt, deadline, justSealed, formatTime }: { s
           {cd.days > 0 ? <Text variant="caption">{t('common.motion.live.days', { n: String(cd.days) })}</Text> : null}
           <Text variant="label" tabular style={styles.ltr}>{cd.text}</Text>
         </View>
+        <Text variant="tiny" tone="muted" style={styles.centerText}>{t('common.motion.live.ownerSeesName')}</Text>
       </Animated.View>
     </View>
   );
@@ -279,12 +324,17 @@ export function animateNextLayout(reduced: boolean) {
 const styles = StyleSheet.create({
   box: { padding: 16, gap: 12 },
   centerBox: { alignItems: 'center', gap: 8 },
+  centerText: { textAlign: 'center' },
   center: { alignItems: 'center', justifyContent: 'center' },
   between: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
   flex: { flex: 1 },
   ltr: { writingDirection: 'ltr' },
   envs: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  named: { gap: 8 },
+  namedRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: StyleSheet.hairlineWidth, padding: 10, minHeight: 56 },
+  namedText: { flex: 1, gap: 2 },
+  shrink: { flexShrink: 1 },
   stamp: { borderWidth: 2.5, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 1 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, alignSelf: 'flex-start' },
   success: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },

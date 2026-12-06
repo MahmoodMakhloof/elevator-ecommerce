@@ -190,6 +190,16 @@ export interface TenderItem {
   unit: string | null;
 }
 
+/**
+ * A sealed envelope (owner view, while the tender is OPEN): who submitted and
+ * when. Never a price, a line, a term, a note or a file.
+ */
+export interface TenderSealedEnvelope {
+  companyName: string;
+  verified: boolean;
+  submittedAt: string;
+}
+
 export interface OwnerTender {
   id: string;
   reference: string;
@@ -218,6 +228,8 @@ export interface OwnerTender {
   bidsCount: number;
   bidsRevealed: boolean;
   bids: OwnerTenderBid[] | null;
+  /** OPEN only: one envelope per submitted bid, earliest first (null once revealed; absent on older APIs). */
+  sealedBids?: TenderSealedEnvelope[] | null;
   winnerContact: TenderContact | null;
   payments: TenderPayment[];
   review: { rating: number; comment: string | null } | null;

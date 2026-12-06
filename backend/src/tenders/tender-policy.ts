@@ -398,6 +398,21 @@ export function bidsForOwner(status: TenderStatus, bids: BidRow[]):
   };
 }
 
+/**
+ * Sealed envelopes for the tender owner (or an admin) while bidding is open:
+ * WHO has submitted and WHEN, one entry per submitted bid, earliest first.
+ * Only the participant and the submission time leave here: no amount, no
+ * lines, no terms, no notes, no files. Empty in any other state (after close
+ * the full bids replace the envelopes).
+ */
+export function sealedEnvelopesForOwner(status: TenderStatus, bids: BidRow[]): Array<{ participantId: string; submittedAt: Date }> {
+  if (status !== 'OPEN' || bidsRevealed(status)) return [];
+  return bids
+    .filter((b) => b.status === 'SUBMITTED')
+    .map((b) => ({ participantId: b.participantId, submittedAt: b.submittedAt }))
+    .sort((a, b) => new Date(a.submittedAt).getTime() - new Date(b.submittedAt).getTime());
+}
+
 /** Teaser for a company that has not joined (or cannot): no file, no lines, no contact. */
 export function tenderTeaser(t: {
   id: string;
