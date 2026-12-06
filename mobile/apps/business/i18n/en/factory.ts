@@ -2,7 +2,7 @@
 import type { Messages } from '@montra/core';
 
 export const factory = {
-  floors: { design: 'Design', deposit: 'Deposit', build: 'Build', shipping: 'Shipping', install: 'Installation' },
+  floors: { design: 'Design', deposit: 'Deposit', build: 'Build', shipping: 'Shipping', delivered: 'Delivered' },
   screens: {
     cabinOrders: 'Cabin orders',
     cabinOrder: 'Cabin order details',

@@ -1,12 +1,13 @@
 /**
  * A cabin order as five floors (FloorIndicator): التصميم · العربون · التصنيع ·
- * الشحن · التركيب. Mapping from the real order fields (no invented state):
+ * الشحن · الاستلام. Mapping from the real order fields (no invented state):
  *  - offer not accepted yet            → floor 1 (the factory reviews the design);
  *  - PENDING, deposit still due/in review → floor 2 (العربون);
  *  - PENDING with the deposit settled, CONFIRMED, PROCESSING → floor 3 (التصنيع);
  *  - SHIPPED                            → floor 4 (الشحن);
- *  - DELIVERED                          → all five floors done (5): the backend
- *    has no installation status, so nothing is shown as still pending after delivery.
+ *  - DELIVERED                          → all five floors done (5): the factory's
+ *    job ends at delivery (owner decision 2026-12-06: installation is done by the
+ *    customer's own technician or company, never by the factory or Montra).
  * Cancelled / failed orders show their banner instead (see the screen).
  */
 
@@ -17,7 +18,7 @@ import { space } from '../business/dense/tokens';
 
 const DEPOSIT_DONE: readonly cabinApi.CabinDepositStatus[] = ['CONFIRMED', 'SETTLED', 'NOT_REQUIRED', 'WAIVED'];
 
-export const CABIN_FLOORS = ['design', 'deposit', 'build', 'shipping', 'install'] as const;
+export const CABIN_FLOORS = ['design', 'deposit', 'build', 'shipping', 'delivered'] as const;
 
 /** 0-based current floor (5 = every floor done), or null when the order has no progress to show. */
 export function cabinFloor(order: Pick<cabinApi.CabinOrder, 'status' | 'depositStatus'>, isOffer: boolean): number | null {
