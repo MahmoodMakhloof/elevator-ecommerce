@@ -307,4 +307,7 @@ export const listings: typeof Ar = {
   priceGuardWarnAbove: "Heads up: your price is about {pct}% above the market average. Make sure it's right.",
   priceGuardWarnBelow: "Heads up: your price is about {pct}% below the market average. Make sure it's right.",
   priceGuardWarnGeneric: "Heads up: your price is far from the market average. Make sure it's right.",
+  priceHistory: "Price history",
+  priceHistoryEmpty: "No earlier changes.",
+  priceHistoryVerdict: { OK: "Accepted", WARN: "Large gap", REVIEW: "For review" },
 };
