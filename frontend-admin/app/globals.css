@@ -545,3 +545,21 @@ body {
 .bg-ink .bg-card .text-electric,
 .bg-ink .bg-card .text-primary,
 .bg-ink .bg-card .text-action-text { color: hsl(var(--action-text)); }
+
+/* Touch target (docs/DESIGN_PREMIUM.md rule 9): a control drawn smaller than
+   44px (sm buttons are 40) keeps an invisible 44×44 hit area. Components
+   layer, so a utility like `absolute` on the same element still wins. */
+@layer components {
+  .hit-44 {
+    position: relative;
+  }
+  .hit-44::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}

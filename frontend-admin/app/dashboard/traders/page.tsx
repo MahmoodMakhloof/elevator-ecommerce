@@ -330,7 +330,7 @@ export default function TradersPage() {
                   setCurrentPage(1);
                 }}
               >
-                <SelectTrigger className="h-9 sm:w-[160px]" aria-label="تصفية التجار حسب الحالة">
+                <SelectTrigger className="h-10 sm:w-[160px]" aria-label="تصفية التجار حسب الحالة">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

@@ -33,7 +33,7 @@ export function Pagination({
       <div className="flex items-center gap-2">
         {onPageSizeChange && (
           <Select value={String(pageSize)} onValueChange={(v) => onPageSizeChange(Number(v))}>
-            <SelectTrigger className="h-9 w-[84px]" aria-label="عدد الصفوف في الصفحة"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-10 w-[84px]" aria-label="عدد الصفوف في الصفحة"><SelectValue /></SelectTrigger>
             <SelectContent>
               {pageSizeOptions.map((n) => <SelectItem key={n} value={String(n)}>{formatNumber(n)}</SelectItem>)}
             </SelectContent>

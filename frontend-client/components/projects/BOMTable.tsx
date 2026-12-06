@@ -351,7 +351,7 @@ export function BOMTable({
                             )
                           }
                         >
-                          <SelectTrigger className="h-9 w-24">
+                          <SelectTrigger className="h-11 w-24">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -461,7 +461,7 @@ export function BOMTable({
                         setAddForm((prev) => ({ ...prev, unit: value as BOMUnit }))
                       }
                     >
-                      <SelectTrigger className="h-9 w-24">
+                      <SelectTrigger className="h-11 w-24">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
