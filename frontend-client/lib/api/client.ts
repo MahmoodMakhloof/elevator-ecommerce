@@ -1050,6 +1050,14 @@ class ApiClient {
     return (await this.client.post("/auth/otp/verify", { ...input, client: "web" })).data;
   }
 
+  /**
+   * Attach a WhatsApp-verified phone to the signed-in (e.g. email-only) account so it can
+   * sign in to the phone-only app. Send the code first with requestPhoneOtp. 409 = number taken.
+   */
+  async linkPhone(input: { phone: string; countryCode: string; code: string }): Promise<{ linked: true; phone: string }> {
+    return (await this.client.post("/auth/otp/link", input)).data;
+  }
+
   async setMyLocale(locale: string) {
     return (await this.client.patch("/auth/me/locale", { locale })).data;
   }

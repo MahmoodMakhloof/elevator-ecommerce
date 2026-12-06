@@ -22,6 +22,7 @@ export const onboarding = {
     body: 'We will send your sign-in code on WhatsApp.',
     label: 'Mobile number',
     countryHint: 'The country decides which traders see your requests.',
+    emailHint: 'Signed up with email? Link your number on the website',
     privacy: 'No trader sees your number unless you choose to contact them.',
   },
   otp: {

@@ -5,6 +5,7 @@
  * number without losing it. After the code:
  *   new account → A-Profile (step 3) → A-Verify for technicians/companies (step 4);
  *   existing account → finishSignIn (back to the screen that asked, drafts kept).
+ * Email-only web accounts: «سجّلت بالبريد؟» link → web /profile#link-phone (link a number there first).
  * Params: `returnTo`, `from` (requireAuth), `role` (A-Welcome's answer).
  * Android back: the code step goes back to the number; on the number step it closes as the header does.
  * A-Phone carries one reassurance line (premium ق١٠), next to the button.
@@ -272,6 +273,18 @@ export default function SignInScreen() {
           {otp.error ?? t('onboarding.phone.countryHint')}
         </Text>
       </View>
+      {/* Email-only web accounts have no phone: they link one on the website first
+          (the customer app creates a new account for an unknown number). */}
+      <Pressable
+        onPress={() => void openWebPage('/profile#link-phone')}
+        accessibilityRole="link"
+        accessibilityLabel={t('onboarding.phone.emailHint')}
+        style={styles.linkBtn}
+      >
+        <Text variant="small" tone="link" style={styles.bold}>
+          {t('onboarding.phone.emailHint')}
+        </Text>
+      </Pressable>
     </OnboardingLayout>
   );
 }

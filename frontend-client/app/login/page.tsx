@@ -17,6 +17,7 @@ import { PhoneOtpLogin } from "@/components/market/PhoneOtpLogin";
 import { useI18n } from "@/lib/i18n";
 import { safeRedirectPath } from "@/lib/safe-redirect";
 import { toast } from "react-hot-toast";
+import { promptLinkPhone } from "@/components/account/linkPhonePrompt";
 import { AlertCircle, Check, Eye, EyeOff, Loader2 } from "lucide-react";
 
 const schema = z.object({
@@ -30,7 +31,7 @@ const REMEMBERED_EMAIL_KEY = "montra-remembered-email";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const c = useV2();
   const [otpStep, setOtpStep] = useState(1);
 
@@ -101,6 +102,8 @@ export default function LoginPage() {
         /* storage unavailable — skip */
       }
       toast.success(t.auth.login.loginSuccess);
+      // Email-only accounts cannot open the phone-only app: offer to link a number.
+      promptLinkPhone(useAuthStore.getState().user, locale === "ar");
       router.push(redirect);
     } catch (err: any) {
       setError(err?.response?.data?.message || t.auth.login.invalidCredentials);
