@@ -17,6 +17,7 @@ import type { Country, Region } from "@/lib/market/types";
 import { apiError, useMarket } from "@/components/market/shared";
 import { servicesApi, type Paged, type ProKind, type ProviderCard } from "./_lib/api";
 import { CategoryOptions, ProviderCardView, useCategories } from "./_ui/bits";
+import { FeatureScene } from "@/components/motion/FeatureScene";
 
 export function DirectoryClient() {
   const { L, name } = useMarket();
@@ -68,24 +69,28 @@ export function DirectoryClient() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">{L("الفنيون والشركات", "Technicians and companies")}</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            {L("فنيون وشركات تركيب وصيانة موثّقون من مونترا. تواصل مباشرة أو اطلب عروضًا من عدة فنيين.", "Installation and maintenance technicians and companies verified by Montra. Contact one directly or get offers from several.")}
-          </p>
+      <div className="mb-6 grid items-center gap-6 md:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="flex flex-col gap-4">
+          <div>
+            <h1 className="text-2xl font-bold">{L("الفنيون والشركات", "Technicians and companies")}</h1>
+            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+              {L("فنيون وشركات تركيب وصيانة موثّقون من مونترا. تواصل مباشرة أو اطلب عروضًا من عدة فنيين.", "Installation and maintenance technicians and companies verified by Montra. Contact one directly or get offers from several.")}
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <Button asChild variant="electric">
+              <Link href="/technicians/request">
+                <Wrench />
+                {L("اطلب فني", "Request a technician")}
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/technicians/jobs">{L("طلباتي", "My requests")}</Link>
+            </Button>
+          </div>
         </div>
-        <div className="flex gap-2">
-          <Button asChild variant="electric">
-            <Link href="/technicians/request">
-              <Wrench />
-              {L("اطلب فني", "Request a technician")}
-            </Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link href="/technicians/jobs">{L("طلباتي", "My requests")}</Link>
-          </Button>
-        </div>
+        {/* The «اطلب فني» flow in motion: urgent pulse → nearby verified technicians → visit-fee offers → on the way. */}
+        <FeatureScene scene="techs" className="max-md:hidden" />
       </div>
 
       <Card className="mb-6 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">

@@ -13,6 +13,8 @@ import { MaintenanceSection } from "@/components/home/sections/MaintenanceSectio
 import { CompletedProjectsSection } from "@/components/home/sections/CompletedProjectsSection";
 import { ClientsSection } from "@/components/home/sections/ClientsSection";
 import { BrandsStatsSection } from "@/components/home/sections/BrandsStatsSection";
+import { PowerNetworkSection } from "@/components/home/sections/PowerNetworkSection";
+import { MotionShowcaseSection } from "@/components/home/sections/MotionShowcaseSection";
 import type { HeroBanner } from "@/lib/home/hero-banner";
 import type { HomeStats } from "@/lib/home/home-data";
 import type { CompletedProject, ShowcaseClient } from "@/lib/trust/types";
@@ -66,6 +68,9 @@ export function HomeContent({
         <HomeHero banner={banner} titleAs="h2" />
       </div>
       <TrustStrip />
+      {/* v7 motion: the live network (with the real catalogue counts), then «مونترا في العمل». */}
+      <PowerNetworkSection stats={stats} />
+      <MotionShowcaseSection />
       <CategoriesSection initialCategories={categories} />
       <FeaturedProductsSection featuredItems={featuredItems} />
       <CabinShowcaseSection />
@@ -74,7 +79,7 @@ export function HomeContent({
       <MaintenanceSection />
       <ClientsSection clients={clients} />
       <CompletedProjectsSection projects={projects} />
-      <BrandsStatsSection stats={stats} brands={brands} />
+      <BrandsStatsSection stats={stats} brands={brands} numbers={false} />
     </div>
   );
 }

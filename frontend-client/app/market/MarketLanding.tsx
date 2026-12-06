@@ -13,6 +13,7 @@
 import Link from "next/link";
 import { BadgeCheck, Camera, ClipboardList, MessagesSquare, Phone, Store } from "lucide-react";
 import { PartRequestForm } from "@/components/market/PartRequestForm";
+import { FeatureScene } from "@/components/motion/FeatureScene";
 import { AppBar } from "@/components/v2/AppBar";
 import { OfflineBanner } from "@/components/v2/StateView";
 import { useAuthStore } from "@/lib/store/auth.store";
@@ -49,6 +50,7 @@ export function MarketLanding() {
         </section>
 
         <aside className="flex flex-col gap-4 pb-8 lg:pb-0">
+          <FeatureScene scene="market" />
           <section className="rounded-lg bg-card p-5 shadow-1">
             <h2 className="m-0 mb-4 text-base font-semibold">{c.market.howTitle}</h2>
             <p className="m-0 mb-4 text-[13px] leading-[1.7] text-muted-foreground lg:hidden">{c.market.seoIntro}</p>

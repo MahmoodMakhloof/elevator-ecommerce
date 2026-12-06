@@ -16,7 +16,16 @@ import { toArabicDigits } from "@/lib/utils";
  * name otherwise — most do not have a logo yet). Numbers that failed to load
  * are simply not shown; the brands row needs at least four brands.
  */
-export function BrandsStatsSection({ stats, brands }: { stats: HomeStats; brands: Brand[] }) {
+export function BrandsStatsSection({
+  stats,
+  brands,
+  numbers: showNumbers = true,
+}: {
+  stats: HomeStats;
+  brands: Brand[];
+  /** false on the home: the counts now live in PowerNetworkSection (shown once). */
+  numbers?: boolean;
+}) {
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
   const num = (n: number) => (locale === "ar" ? toArabicDigits(n) : n.toLocaleString("en-EG"));
@@ -27,7 +36,7 @@ export function BrandsStatsSection({ stats, brands }: { stats: HomeStats; brands
     { value: stats.categories, label: L("تصنيف رئيسي", "Main categories"), plus: false },
     { value: stats.brands, label: L("ماركة عالمية", "Global brands"), plus: true },
     { value: stats.governorates, label: L("محافظة نوصّلها", "Governorates we deliver to"), plus: false },
-  ].filter((n): n is { value: number; label: string; plus: boolean } => typeof n.value === "number");
+  ].filter((n): n is { value: number; label: string; plus: boolean } => showNumbers && typeof n.value === "number");
 
   const showBrands = brands.length >= 4;
   if (numbers.length === 0 && !showBrands) return null;

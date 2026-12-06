@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
+import { FeatureScene } from "@/components/motion/FeatureScene";
 import { apiClient } from "@/lib/api/client";
 import { useI18n } from "@/lib/i18n";
 import { useAuthStore } from "@/lib/store/auth.store";
@@ -160,17 +161,21 @@ export default function BomToolPage() {
   return (
     <div className="min-h-screen bg-background">
       <div className="container mx-auto max-w-5xl space-y-5 px-3 py-8 sm:px-5 lg:px-8 lg:py-14">
-        <PageHeader
-          className="mb-0"
-          breadcrumb={
-            <Badge variant="electric" className="uppercase tracking-wide">
-              <Wrench className="size-3.5" />
-              {b.badge}
-            </Badge>
-          }
-          title={b.title}
-          description={b.subtitle}
-        />
+        <div className="grid items-center gap-6 md:grid-cols-[minmax(0,1fr)_340px]">
+          <PageHeader
+            className="mb-0"
+            breadcrumb={
+              <Badge variant="electric" className="uppercase tracking-wide">
+                <Wrench className="size-3.5" />
+                {b.badge}
+              </Badge>
+            }
+            title={b.title}
+            description={b.subtitle}
+          />
+          {/* Before a draft exists: floors → bill of materials → price range, in motion. */}
+          {!draft ? <FeatureScene scene="bom" className="max-md:hidden" /> : null}
+        </div>
 
         {user && (
           <Card className="border-dashed">

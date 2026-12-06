@@ -9,7 +9,7 @@
  * `?side=sell` opens the sell side. Every used page is one click from here.
  * Same file in frontend-trader. Pages wrap it in <Suspense> (useSearchParams).
  */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { usedApi, usedError, type GeoCountry } from "@/lib/used/api";
@@ -17,7 +17,7 @@ import { usedRoutes, useUsedSession } from "@/lib/used/adapter";
 import type { Listing, ListingStatus, Page, UsedCondition } from "@/lib/used/types";
 import { CONDITIONS, Chip, ListingCard, Pager, UsedEmpty, UsedLinks, UsedSideSwitch, btn, input, useUsedCategories, useUsedCopy, type UsedSide } from "./kit";
 
-export function UsedBrowse() {
+export function UsedBrowse({ hero }: { hero?: ReactNode } = {}) {
   const c = useUsedCopy();
   const params = useSearchParams();
   const router = useRouter();
@@ -26,11 +26,15 @@ export function UsedBrowse() {
   const setSide = (s: UsedSide) => router.replace(s === "sell" ? `${pathname}?side=sell` : pathname, { scroll: false });
   return (
     <div className="mx-auto max-w-5xl space-y-5 px-4 py-8">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-bold">{c.L("سوق المستعمل", "Used market")}</h1>
-        <p className="text-sm text-gray-600">
-          {c.L("معدات وقطع مستعملة وفائض مخزون من البائعين مباشرة. مونترا ليست طرفًا في البيع.", "Used equipment, parts and surplus stock straight from sellers. Montra is not a party to the sale.")}
-        </p>
+      <div className={hero ? "grid items-center gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,360px)]" : undefined}>
+        <div className="space-y-1">
+          <h1 className="text-2xl font-bold">{c.L("سوق المستعمل", "Used market")}</h1>
+          <p className="text-sm text-gray-600">
+            {c.L("معدات وقطع مستعملة وفائض مخزون من البائعين مباشرة. مونترا ليست طرفًا في البيع.", "Used equipment, parts and surplus stock straight from sellers. Montra is not a party to the sale.")}
+          </p>
+        </div>
+        {/* Optional visual beside the title (the storefront passes its motion scene). */}
+        {hero}
       </div>
       <UsedSideSwitch value={side} onChange={setSide} />
       {side === "buy" ? <BuySide /> : <SellSide />}
