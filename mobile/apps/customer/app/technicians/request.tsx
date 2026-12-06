@@ -7,6 +7,9 @@
  * maintenance…: see src/features/services/technicianRequest.ts), `title` = a
  * one-line prefill. When the country does not offer that category, the title
  * is prefilled with the service name instead so the request keeps its intent.
+ * Also `urgent`, `floors`, `kind`, `buildingType`, `capacityKg`, `doorType` (same keys as the
+ * web parseOfferPrefill): urgent/floors/kind fill their fields; building, capacity and door
+ * become the first line of the details.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -36,15 +39,17 @@ import {
 } from '@montra/core';
 import { CategoryPicker } from '../../src/features/services/CategoryPicker';
 import { RegionChips } from '../../src/features/services/RegionChips';
-import { PRESET_TITLES, cleanServiceSlug, findCategoryBySlug } from '../../src/features/services/technicianRequest';
+import { PRESET_TITLES, findCategoryBySlug, parseTechnicianPrefill, prefillDetailParts } from '../../src/features/services/technicianRequest';
 import { useRequireAuth } from '../../src/lib/auth';
 
 const KINDS: servicesApi.ElevatorKind[] = ['PASSENGER', 'FREIGHT', 'HOME', 'HOSPITAL', 'ESCALATOR', 'OTHER'];
 
 export default function RequestTechnicianScreen() {
-  const params = useLocalSearchParams<{ service?: string; title?: string }>();
-  const presetSlug = cleanServiceSlug(params.service);
-  const presetTitle = typeof params.title === 'string' ? params.title.slice(0, 200) : '';
+  const params = useLocalSearchParams<Record<string, string | string[]>>();
+  // Read once: the same keys as the web parseOfferPrefill (calculator, cabin order, home…).
+  const [prefill] = useState(() => parseTechnicianPrefill(params));
+  const presetSlug = prefill.service;
+  const presetTitle = prefill.title ?? '';
   const { t } = useI18n();
   const user = useSession((s) => s.user);
   const requireAuth = useRequireAuth();
@@ -52,18 +57,22 @@ export default function RequestTechnicianScreen() {
   const rec = useVoiceRecorder();
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [title, setTitle] = useState(presetTitle);
-  const [description, setDescription] = useState('');
+  const [description, setDescription] = useState(() =>
+    prefillDetailParts(prefill)
+      .map((part) => t(part.key, part.params))
+      .join(' · '),
+  );
   const [images, setImages] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
   const [voiceUrl, setVoiceUrl] = useState<string | null>(null);
-  const [kind, setKind] = useState<servicesApi.ElevatorKind | null>(null);
-  const [floors, setFloors] = useState('');
+  const [kind, setKind] = useState<servicesApi.ElevatorKind | null>(prefill.kind ?? null);
+  const [floors, setFloors] = useState(prefill.floors ? String(prefill.floors) : '');
   const [brand, setBrand] = useState('');
   const [countryCode, setCountryCode] = useState(user?.countryCode ?? 'EG');
   const [regionId, setRegionId] = useState<string | null>(null);
   const [city, setCity] = useState('');
   const [preferredTime, setPreferredTime] = useState('');
-  const [urgent, setUrgent] = useState(false);
+  const [urgent, setUrgent] = useState(!!prefill.urgent);
   const [busy, setBusy] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<{ service?: string; title?: string; region?: string }>({});
   const [submitError, setSubmitError] = useState<string | null>(null);

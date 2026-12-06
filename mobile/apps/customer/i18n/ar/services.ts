@@ -140,6 +140,11 @@ export const services = {
     failed: 'تعذّر إرسال الطلب.',
     uploadFailed: 'تعذّر رفع الملف.',
     contactHint: 'لا تكتب رقم هاتفك: سيصلك التواصل عبر العروض.',
+    prefill: {
+      building: { RESIDENTIAL: 'مبنى سكني', VILLA: 'فيلا', COMMERCIAL: 'مبنى تجاري', HOSPITAL: 'مستشفى أو مبنى طبي', HOTEL: 'فندق' },
+      capacity: 'الحمولة {kg} كجم',
+      door: { AUTOMATIC: 'باب أوتوماتيك', SEMI_AUTOMATIC: 'باب نصف أوتوماتيك' },
+    },
     preset: {
       installation: 'تركيب مصعد',
       maintenance: 'صيانة مصعد',
