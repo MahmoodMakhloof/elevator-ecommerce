@@ -44,6 +44,7 @@ import type { ReviewSummary } from "@/lib/trust/types";
 import { StoreAvailabilityBanner } from "@/components/store/StoreAvailabilityBanner";
 import { useStoreAvailability } from "@/lib/store/store-availability";
 import { useAuthStore } from "@/lib/store/auth.store";
+import { storeItemRequestHref } from "@/lib/market/item-request";
 
 /**
  * Interactive product detail UI. The product itself is resolved server-side and
@@ -148,12 +149,9 @@ export function ItemDetailClient({
 
   const handleAddToCart = () => {
     if (!item) return;
-    if (isUnpriced(item)) {
-      // No supplier price: it rides in the cart and the cart becomes a quote request.
-      addItem(item, quantity, undefined, 0);
-      toast.success(locale === 'ar' ? 'أُضيف للسلة — سنسعّره لك في عرض سعر' : 'Added — we will price it in a quote');
-      return;
-    }
+    // Quote-only items are not added to the cart any more (owner 2026-12-07): their one
+    // action is the open-market request below. Lines already in carts keep working there.
+    if (isUnpriced(item)) return;
     const price = item.finalPrice || 0;
     addItem(item, quantity, undefined, price);
     toast.success(t.items.addedToCart);
@@ -181,6 +179,9 @@ export function ItemDetailClient({
   const totalStock = item.stockAvailability?.totalStock || 0;
   const leadTime = item.stockAvailability?.lowestLeadTime;
   const unpriced = isUnpriced(item);
+  // Quote-only: one action, the open-market request prefilled with this item and the quantity.
+  const requestHref = storeItemRequestHref(item, quantity);
+  const askLabel = locale === "ar" ? "اطلب عروض أسعار لهذه القطعة" : "Ask traders for prices on this part";
   const favorited = mounted && isFavorite(item.id);
   const isAr = locale === "ar";
   // Only specs the catalogue actually backs — the parser's name echo, brand
@@ -379,8 +380,8 @@ export function ItemDetailClient({
                   </p>
                   <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
                     {isAr
-                      ? "لا يوجد لهذا المنتج سعر معروض. أضِفه إلى السلة وأرسله إلى السوق المفتوح، فيرسل لك التجار عروض أسعارهم، ولا تدفع شيئًا الآن."
-                      : "It has no listed price. Add it to your cart and send it to the open market; traders will send you their prices. Nothing to pay now."}
+                      ? "تصلك عروض من التجار في منطقتك. الطلب مجاني."
+                      : "Traders in your area send you offers. The request is free."}
                   </p>
                 </div>
               </div>
@@ -391,14 +392,11 @@ export function ItemDetailClient({
                   isAr={isAr}
                   className="h-12 shrink-0"
                 />
-                <Button
-                  variant="electric"
-                  size="xl"
-                  className="min-w-0 flex-1 gap-2 px-4"
-                  onClick={handleAddToCart}
-                >
-                  <FileText className="h-5 w-5 shrink-0" />
-                  <span className="truncate">{isAr ? "أضِف إلى السلة للسوق المفتوح" : "Add to cart for the open market"}</span>
+                <Button variant="electric" size="xl" className="min-w-0 flex-1 gap-2 px-4" asChild>
+                  <Link href={requestHref}>
+                    <FileText className="h-5 w-5 shrink-0" />
+                    <span className="truncate">{askLabel}</span>
+                  </Link>
                 </Button>
               </div>
               {item.category?.id && (
@@ -617,9 +615,11 @@ export function ItemDetailClient({
               compact
               className="h-11 shrink-0"
             />
-            <Button variant="electric" size="lg" className="min-w-0 flex-1 gap-2" onClick={handleAddToCart}>
-              <FileText className="h-5 w-5" />
-              <span className="truncate">{isAr ? "أضِف إلى السلة للسوق المفتوح" : "Add to cart for the open market"}</span>
+            <Button variant="electric" size="lg" className="min-w-0 flex-1 gap-2" asChild>
+              <Link href={requestHref}>
+                <FileText className="h-5 w-5" />
+                <span className="truncate">{askLabel}</span>
+              </Link>
             </Button>
           </div>
         </div>

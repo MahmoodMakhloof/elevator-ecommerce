@@ -2,7 +2,7 @@
  * OWNER: agent "customer-store".
  * Product tile for the two-column grids. Fixed height so rows line up and
  * FlatList can recycle cells cheaply. Unpriced items say "price on request"
- * instead of showing 0 — they go to the team as a quote from the cart.
+ * instead of showing 0; their page offers the open-market request for them.
  */
 
 import { memo } from 'react';

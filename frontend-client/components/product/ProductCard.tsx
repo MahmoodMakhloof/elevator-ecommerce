@@ -13,6 +13,7 @@ import { useI18n } from "@/lib/i18n";
 import { productPath } from "@/lib/seo/site";
 import { trimmedSrc } from "@/lib/media/trimmed";
 import { formatCurrency, cn, isUnpriced } from "@/lib/utils";
+import { storeItemRequestHref } from "@/lib/market/item-request";
 import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
 import { ProPriceBadge } from "@/components/product/ProPriceBadge";
 import { useProPricedItem } from "@/lib/catalog/use-pro-prices";
@@ -51,12 +52,8 @@ export function ProductCard({
   const [imageError, setImageError] = useState(false);
 
   const handleAddToCart = () => {
-    if (isUnpriced(item)) {
-      // No supplier price: it rides in the cart and the cart becomes a quote request.
-      addItem(item, 1, undefined, 0);
-      toast.success(locale === 'ar' ? 'أُضيف للسلة — سنسعّره لك في عرض سعر' : 'Added — we will price it in a quote');
-      return;
-    }
+    // Quote-only items have the open-market request instead (owner 2026-12-07).
+    if (isUnpriced(item)) return;
     const price = item.finalPrice || 0;
     addItem(item, 1, undefined, price);
     toast.success(t.items.addedToCart);
@@ -180,12 +177,16 @@ export function ProductCard({
           <div className="border-t border-border pt-2.5">
             <Button
               variant="outline"
-              onClick={handleAddToCart}
+              asChild
               className="h-10 w-full gap-1.5 border-electric/40 px-2 text-electric hover:bg-electric/10 hover:text-electric"
-              aria-label={locale === 'ar' ? 'أضِف إلى السلة للسوق المفتوح' : 'Add to cart for the open market'}
             >
-              <FileText className="h-4 w-4 shrink-0" />
-              <span className="truncate">{locale === 'ar' ? 'اطلب عرض سعر' : 'Request a price'}</span>
+              <Link
+                href={storeItemRequestHref(item)}
+                aria-label={locale === 'ar' ? `اطلب عروض أسعار لهذه القطعة: ${itemName}` : `Ask traders for prices on this part: ${itemName}`}
+              >
+                <FileText className="h-4 w-4 shrink-0" />
+                <span className="truncate">{locale === 'ar' ? 'اطلب عروض أسعار' : 'Ask for prices'}</span>
+              </Link>
             </Button>
           </div>
         ) : (
