@@ -270,3 +270,33 @@ and the list always agree.
   surface's 30/minute write budget; provider and used reveals already had 30/hour buckets.
 - JSON bodies over `JSON_BODY_LIMIT` (default 100 KB, unchanged) → **413**.
 - `GET /api/v1/health/readiness` now also fails (503) when file storage is unusable.
+
+## 7. Managed service bookings paused (owner decision 2026-12-06)
+
+Montra does not install or maintain elevators itself. Installation, maintenance, repair and
+modernization are an open market: the customer posts a technician request
+(`POST /service-jobs`, «اطلب فني»), verified technicians/companies send offers (each with its own
+visit fee and price) and the customer deals with them directly. Montra takes no money.
+
+- `POST /service-requests` (customer, managed booking: inspection fee paid to Montra → visit →
+  quote → deposit) now answers **410**:
+  ```json
+  {
+    "statusCode": 410,
+    "error": "Gone",
+    "code": "MANAGED_SERVICE_PAUSED",
+    "message": "<localized, ar/en from the user's locale>",
+    "next": { "endpoint": "POST /service-jobs", "screen": "/technicians/request" }
+  }
+  ```
+  Nothing is written. Apps open the technician request with the service pre-selected
+  (category slugs `installation`, `maintenance`, `repair`, `modernization`).
+- **Existing requests are untouched**: `GET /service-requests`, `GET /service-requests/:id`,
+  receipt upload, quote accept/decline, deposit receipt, cancel, maintenance contracts, and every
+  `admin/service-requests/*` action (confirm/reject payment, schedule, report, quote, deposit,
+  start, complete) keep working.
+- Flag: `MANAGED_SERVICES_ENABLED` (env, passed through both compose files as
+  `${MANAGED_SERVICES_ENABLED:-}`). `true`/`1`/`yes` (any case) re-enables new bookings; unset,
+  empty or anything else = paused. The check applies to customer-created requests only
+  (`ServiceRequestsService.create(…, { createdByAdmin: true })` bypasses it; there is no admin
+  create route today).

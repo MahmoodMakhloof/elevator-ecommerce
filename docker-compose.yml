@@ -175,6 +175,8 @@ services:
       # cap, log format (json in production unless "pretty").
       REVEAL_RATE_LIMIT: ${REVEAL_RATE_LIMIT:-}
       REVEAL_RATE_LIMIT_TTL_MS: ${REVEAL_RATE_LIMIT_TTL_MS:-}
+      # Managed installation/maintenance bookings (POST /service-requests): off unless "true" (owner decision 2026-12-06).
+      MANAGED_SERVICES_ENABLED: ${MANAGED_SERVICES_ENABLED:-}
       JSON_BODY_LIMIT: ${JSON_BODY_LIMIT:-}
       LOG_FORMAT: ${LOG_FORMAT:-}
       # Error reporting (off when SENTRY_DSN is empty; docs/MONITORING.md).

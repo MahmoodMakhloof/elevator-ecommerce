@@ -18,6 +18,7 @@ import { CreateServiceRequestDto, ServiceReceiptDto } from './dto/service-reques
 import { UploadedAssetService } from '../upload/uploaded-asset.service';
 import { FinancialDispositionsService } from '../financial-dispositions/financial-dispositions.service';
 import { serviceMoneyAtCancel } from './service-request.state';
+import { managedServicePaused, managedServicesEnabled } from './managed-services';
 
 export const WITH_QUOTE = { quote: true } as const;
 
@@ -46,7 +47,17 @@ export class ServiceRequestsService {
     return getJsonSetting(this.prisma, POLICY_KEYS.PLATFORM_BANK_DETAILS);
   }
 
-  async create(userId: string, dto: CreateServiceRequestDto) {
+  /**
+   * New managed booking. Paused for customers unless MANAGED_SERVICES_ENABLED
+   * (managed-services.ts): 410 MANAGED_SERVICE_PAUSED points to POST /service-jobs.
+   * `createdByAdmin` bypasses the pause for a future admin-created request
+   * (no admin create route exists today).
+   */
+  async create(userId: string, dto: CreateServiceRequestDto, opts: { createdByAdmin?: boolean; env?: NodeJS.ProcessEnv } = {}) {
+    if (!opts.createdByAdmin && !managedServicesEnabled(opts.env)) {
+      const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { locale: true } }).catch(() => null);
+      throw managedServicePaused(user?.locale);
+    }
     // The governorate must be served for this service type, and the fee is
     // ALWAYS resolved server-side from coverage/settings — the client never
     // sends it, and a client-sent `governorate` string is ignored in favour
