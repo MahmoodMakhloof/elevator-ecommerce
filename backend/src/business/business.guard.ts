@@ -2,6 +2,7 @@ import { CanActivate, ExecutionContext, ForbiddenException, Injectable, SetMetad
 import { Reflector } from '@nestjs/core';
 import { PrismaService } from '../prisma/prisma.service';
 import { BusinessAction, BusinessRole, can } from './business-permissions';
+import { MEMBERSHIP_ORDER } from './member-sessions';
 
 export const BUSINESS_ACTION_KEY = 'businessAction';
 
@@ -26,7 +27,8 @@ export interface BusinessContext {
  *    holds with or without a business_members row, so existing single-user
  *    traders work untouched.
  *  - Anyone else acts through an ACTIVE membership, naming the business with
- *    `X-Business-Id` (defaults to the oldest active membership).
+ *    `X-Business-Id` (defaults to the most recently joined active membership,
+ *    the same one a business sign-in returns as `business`).
  *  - Role is read from the database on every request, never from the token:
  *    removing a member locks them out at once.
  *  - DEFAULT-DENY: missing action metadata, unknown action, unknown role,
@@ -83,7 +85,7 @@ export class BusinessGuard implements CanActivate {
         role: { in: ['SALES', 'ACCOUNTS'] },
         ...(requestedBusinessId ? { businessId: requestedBusinessId } : {}),
       },
-      orderBy: { createdAt: 'asc' },
+      orderBy: MEMBERSHIP_ORDER,
       include: { business: { select: { id: true, isActive: true, isSupplier: true, isCabinManufacturer: true } } },
     });
     if (!member || !member.business || member.business.isActive === false) return null;

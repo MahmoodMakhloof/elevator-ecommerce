@@ -1,4 +1,5 @@
 import { BusinessTeamService } from '../business/business-team.service';
+import { activeDelegatedMemberships, ownedBusiness } from '../business/member-sessions';
 import {
   ConflictException,
   ForbiddenException,
@@ -258,7 +259,27 @@ export class PhoneAuthService {
     if (this.team) {
       await this.team.bindInvites(user.id, phone).catch((e) => this.logger.warn(`Binding team invites failed: ${e?.message ?? e}`));
     }
-    return { ...this.auth.sessionFor(user), isNewUser: created };
+    if (audience !== 'business') return { ...this.auth.sessionFor(user), isNewUser: created };
+
+    // Business app / trader portal: the owner of a business, or an ACTIVE
+    // delegated member (SALES / ACCOUNTS) of one. A member's account stays a
+    // plain CUSTOMER: the session says which business it acts for and with
+    // which role; BusinessGuard re-reads the role from the database on every
+    // request, so owner-only actions stay closed and a removal locks them out.
+    const owns = !!user.traderProfile && (user.role === 'TRADER' || user.role === 'CABIN_MANUFACTURER');
+    if (owns) {
+      const business = ownedBusiness(user.traderProfile as any);
+      return { ...this.auth.sessionFor(user), isNewUser: created, business, memberships: [business] };
+    }
+    const memberships = await activeDelegatedMemberships(this.prisma as any, user.id);
+    if (!memberships.length) {
+      throw new ForbiddenException({
+        statusCode: HttpStatus.FORBIDDEN,
+        code: 'NO_BUSINESS_ACCESS',
+        message: t(locale ?? user.locale, 'auth.business.noAccess'),
+      });
+    }
+    return { ...this.auth.sessionFor(user), isNewUser: created, business: memberships[0], memberships };
   }
 
   /**
