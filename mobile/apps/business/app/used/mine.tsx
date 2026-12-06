@@ -3,8 +3,8 @@
  */
 import { useState } from 'react';
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
-import { Stack, router, type Href } from 'expo-router';
-import { Badge, Chip, EmptyState, ErrorState, Loading, useI18n, usePagedList, usedApi } from '@montra/core';
+import { Stack, router, useLocalSearchParams, type Href } from 'expo-router';
+import { Chip, EmptyState, ErrorState, ListSkeleton, useI18n, usePagedList, usedApi } from '@montra/core';
 import { ListingCard, OwnerQuickActions, useSignedInUser } from '../../src/features/used/kit';
 
 const TABS: Array<usedApi.ListingStatus | 'ALL'> = ['ALL', 'ACTIVE', 'PENDING_REVIEW', 'RESERVED', 'SOLD', 'EXPIRED', 'REJECTED'];
@@ -12,7 +12,9 @@ const TABS: Array<usedApi.ListingStatus | 'ALL'> = ['ALL', 'ACTIVE', 'PENDING_RE
 export default function MyUsedListingsScreen() {
   const { t } = useI18n();
   const user = useSignedInUser();
-  const [tab, setTab] = useState<usedApi.ListingStatus | 'ALL'>('ALL');
+  // ?status= from the sell side of the used-market home (status shortcuts).
+  const params = useLocalSearchParams<{ status?: string }>();
+  const [tab, setTab] = useState<usedApi.ListingStatus | 'ALL'>(TABS.includes(params.status as usedApi.ListingStatus) ? (params.status as usedApi.ListingStatus) : 'ALL');
   const [counts, setCounts] = useState<Partial<Record<usedApi.ListingStatus, number>>>({});
   const list = usePagedList(
     async (page, signal) => {
@@ -23,7 +25,7 @@ export default function MyUsedListingsScreen() {
     [tab, user?.id],
     { enabled: !!user },
   );
-  if (!user || (list.loading && !list.items.length)) return <Loading />;
+  if (!user || (list.loading && !list.items.length)) return <ListSkeleton />;
   if (list.error && !list.items.length) return <ErrorState error={list.error} onRetry={list.reload} />;
   return (
     <>
@@ -47,12 +49,13 @@ export default function MyUsedListingsScreen() {
             ))}
           </ScrollView>
         }
-        ListEmptyComponent={<EmptyState icon="pricetag-outline" title={t('used.mine.empty')} action={{ label: t('used.hub.new'), onPress: () => router.push('/used/new' as Href) }} />}
+        ListEmptyComponent={
+          <EmptyState icon="camera-outline" title={t('used.mine.empty')} message={t('used.mine.emptyHint')} action={{ label: t('used.hub.new'), icon: 'add', onPress: () => router.push('/used/new' as Href) }} />
+        }
         renderItem={({ item }) => (
           <View style={styles.item}>
-            <ListingCard item={item} showStatus />
-            {/* «مباع» + the buyers' confirmation (deal confirmation) */}
-            {item.confirmedBuyers ? <Badge label={t('used.deal.confirmedBuyers', { count: item.confirmedBuyers })} tone="success" /> : null}
+            {/* sellerView: views, contacts, and the buyers who confirmed buying (deal confirmation) */}
+            <ListingCard item={item} showStatus sellerView />
             <OwnerQuickActions item={item} onChanged={(l) => list.setItems((prev) => prev.map((x) => (x.id === l.id ? l : x)))} />
           </View>
         )}
