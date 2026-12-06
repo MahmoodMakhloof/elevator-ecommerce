@@ -13,7 +13,7 @@ describe('ChatController.sendImage', () => {
 
   beforeEach(() => {
     chatService = { sendMessage: jest.fn().mockResolvedValue({ ok: true }) };
-    controller = new ChatController(chatService as any, {} as any);
+    controller = new ChatController(chatService as any, {} as any, {} as any);
   });
 
   it('rejects a file whose bytes are not an image even if the client claims image/png', async () => {
@@ -152,7 +152,7 @@ describe('ChatController.sendMessage summary forwarding', () => {
 
   beforeEach(() => {
     chatService = { sendMessage: jest.fn().mockResolvedValue({ ok: true }) };
-    controller = new ChatController(chatService as any, {} as any);
+    controller = new ChatController(chatService as any, {} as any, {} as any);
   });
 
   it('forwards an omitted summary as undefined (not null)', async () => {
