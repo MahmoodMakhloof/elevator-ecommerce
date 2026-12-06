@@ -1,8 +1,7 @@
 "use client";
 
 import type { LucideIcon } from "lucide-react";
-import { toArabicDigits, cn } from "@/lib/utils";
-import { useI18n } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 export interface ServiceStep {
   title: string;
@@ -13,25 +12,25 @@ export interface ServiceStep {
 /**
  * Numbered horizontal stepper: stacks vertically on mobile (grid collapses to
  * one column), lays out horizontally from `sm` up. Mirrors the 5-step method
- * grid on `app/guides/page.tsx` but generic over any step list.
+ * grid on `app/guides/page.tsx` but generic over any step list. v2: cards
+ * on shadow-1 without a border, Latin step numbers (DESIGN_PREMIUM ق٢، ق٦).
  */
 export function ServiceSteps({ steps, className }: { steps: ServiceStep[]; className?: string }) {
-  const { locale } = useI18n();
   return (
-    <ol className={cn("grid gap-4 sm:grid-cols-2 lg:grid-cols-4", className)}>
+    <ol className={cn("grid gap-3 sm:grid-cols-2 lg:grid-cols-4", className)}>
       {steps.map((step, i) => {
         const Icon = step.icon;
-        const n = locale === "ar" ? toArabicDigits(i + 1) : String(i + 1);
+        const n = String(i + 1);
         return (
-          <li key={i} className="relative rounded-xl border border-border bg-card p-5 shadow-sm">
+          <li key={i} className="relative rounded-lg bg-card p-4 shadow-1">
             <div className="mb-3 flex items-center justify-between">
-              <span className="flex size-9 items-center justify-center rounded-lg bg-electric/10 text-electric">
-                <Icon className="size-5" />
+              <span className="flex size-10 items-center justify-center rounded-md bg-action-soft text-action-text">
+                <Icon className="size-5" strokeWidth={1.75} aria-hidden />
               </span>
-              <span className="text-2xl font-bold leading-none text-electric/25">{n}</span>
+              <span className="tabular text-2xl font-bold leading-none text-text-faint" aria-hidden>{n}</span>
             </div>
             <h3 className="font-bold text-foreground">{step.title}</h3>
-            <p className="mt-1 text-sm leading-6 text-muted-foreground">{step.body}</p>
+            <p className="mt-1 text-sm leading-relaxed text-text-muted">{step.body}</p>
           </li>
         );
       })}

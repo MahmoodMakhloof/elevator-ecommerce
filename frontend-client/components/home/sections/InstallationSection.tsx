@@ -1,170 +1,112 @@
 "use client";
 
-import type { ComponentType, SVGProps } from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  BadgePercent,
-  FileSignature,
-  ShieldCheck,
-} from "lucide-react";
+import { ArrowRight, Calculator } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  BookSurveyArt,
-  HandoverArt,
-  QuoteArt,
-  SiteSurveyArt,
-} from "@/components/home/illustrations/ServiceIllustrations";
 import { useI18n } from "@/lib/i18n";
-import { useSiteConfig } from "@/components/providers/site-config-provider";
-import { serviceMinFee } from "@/lib/services/labels";
-import { formatCurrency, toArabicDigits } from "@/lib/utils";
-
-interface Step {
-  art: ComponentType<SVGProps<SVGSVGElement>>;
-  title: string;
-  hint: string;
-}
+import { getOfferSteps } from "@/lib/services/installationSteps";
+import { offerRequestHref } from "@/lib/services/offer-request";
 
 /**
- * New-installation pitch built to be understood from the pictures alone: the
- * four-step journey as illustrated stations on one track, three short
- * guarantees, and the survey fee next to the booking button.
+ * New installation as an open market (owner decision, 2026-12-06): Montra
+ * does not install elevators. The customer describes the building once,
+ * verified installation companies send offers (each with its own inspection
+ * fee and price), and the customer contacts the one they choose directly.
  *
- * The full wording of each step lives in `lib/services/installationSteps.ts`
- * on the installation service page; the home page shows the short form.
+ * Layout: the pitch and the one primary action on the start side; on the end
+ * side the four steps as floors on a shaft (the hero of the section: one
+ * raised card, shadow-2). On a phone the pitch, then the floors, then the
+ * actions in the thumb zone.
  */
 export function InstallationSection() {
   const { locale } = useI18n();
-  const config = useSiteConfig();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
-  const num = (n: number) => (locale === "ar" ? toArabicDigits(n) : String(n));
-  const minFee = serviceMinFee(config, "NEW_INSTALLATION");
+  const steps = getOfferSteps(L, "installation");
 
-  const steps: Step[] = [
-    {
-      art: BookSurveyArt,
-      title: L("احجز المعاينة", "Book a survey"),
-      hint: L("أونلاين في دقيقة", "Online in a minute"),
-    },
-    {
-      art: SiteSurveyArt,
-      title: L("مهندس يقيس البئر", "An engineer measures"),
-      hint: L("زيارة في موقعك", "A visit to your site"),
-    },
-    {
-      art: QuoteArt,
-      title: L("تقرير وعرض سعر", "Report and quote"),
-      hint: L("واضح قبل أي تنفيذ", "Clear before any work"),
-    },
-    {
-      art: HandoverArt,
-      title: L("تركيب وتسليم", "Install and hand over"),
-      hint: L("تشغيل بضمان مكتوب", "Running, under warranty"),
-    },
-  ];
-
-  const promises = [
-    {
-      icon: BadgePercent,
-      text: L(
-        "رسوم المعاينة تُخصم من التنفيذ",
-        "Survey fee comes off the job",
-      ),
-    },
-    {
-      icon: FileSignature,
-      text: L("سعر ثابت في عقد", "A fixed price in a contract"),
-    },
-    { icon: ShieldCheck, text: L("ضمان مكتوب", "Written warranty") },
-  ];
+  const actions = (
+    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+      <Button size="lg" variant="electric" asChild className="w-full sm:w-auto">
+        <Link href={offerRequestHref("installation")}>
+          {L("اطلب عروض شركات التركيب", "Get offers from installers")}
+          <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
+        </Link>
+      </Button>
+      <Button size="lg" variant="outline" asChild className="w-full sm:w-auto">
+        <Link href="/elevator-price-calculator">
+          <Calculator className="size-4" strokeWidth={1.75} aria-hidden />
+          {L("احسب السعر التقريبي", "Estimate the price")}
+        </Link>
+      </Button>
+    </div>
+  );
 
   return (
-    <section
-      aria-labelledby="installation-title"
-      className="py-9 md:py-14"
-    >
-      <div className="container mx-auto px-3 sm:px-5 lg:px-8">
-        <div className="mx-auto mb-8 max-w-2xl text-center">
-          <h2
-            id="installation-title"
-            className="text-balance text-3xl font-bold leading-tight tracking-tight text-foreground md:text-4xl"
-          >
-            {L("أسانسير جديد في ٤ خطوات", "A new elevator in 4 steps")}
-          </h2>
-          <p className="mt-3 text-base leading-relaxed text-muted-foreground">
-            {L(
-              "من أول معاينة حتى تركب أول رحلة.",
-              "From the first survey to your first ride.",
-            )}
-          </p>
+    <section aria-labelledby="installation-title" className="py-12">
+      <div className="container mx-auto px-4 lg:px-8">
+        <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-12">
+          <div className="lg:col-span-5">
+            <p className="text-sm font-medium text-action-text">{L("تركيب أسانسير جديد", "New elevator installation")}</p>
+            <h2
+              id="installation-title"
+              className="mt-2 text-2xl font-bold leading-[1.35] text-foreground md:text-[28px]"
+            >
+              {L("اطلب مرة واحدة، وتتنافس شركات التركيب على مشروعك", "Ask once, and installers compete for your project")}
+            </h2>
+            <p className="mt-3 max-w-md text-[15px] leading-relaxed text-text-muted">
+              {L(
+                "صف مبناك في دقيقتين، فتصلك عروض من شركات تركيب موثّقة. تختار الأنسب وتتواصل معها مباشرة.",
+                "Describe your building in two minutes and verified installation companies send you offers. Pick the best and contact it directly.",
+              )}
+            </p>
+            <div className="mt-6 hidden lg:block">{actions}</div>
+            <p className="mt-3 hidden text-[13px] text-text-muted lg:block">
+              {L("الطلب مجاني، ولا تدفع لمونترا أي رسوم.", "Asking is free, and you pay Montra nothing.")}
+            </p>
+          </div>
+
+          {/* The floors: one shaft line through four numbered stops. */}
+          <div className="lg:col-span-7">
+            <ol className="relative rounded-xl bg-card p-4 shadow-2 sm:p-6" aria-label={L("كيف يعمل", "How it works")}>
+              <span
+                aria-hidden
+                className="pointer-events-none absolute inset-y-10 start-9 w-px bg-border sm:start-11"
+              />
+              {steps.map(({ icon: Icon, title, body }, i) => (
+                <li
+                  key={title}
+                  className="v2-rise relative flex items-start gap-4 py-3 first:pt-0 last:pb-0"
+                  style={{ ["--i" as string]: i }}
+                >
+                  <span className="tabular relative z-10 grid size-10 shrink-0 place-items-center rounded-full bg-action-soft text-[15px] font-bold text-action-text ring-4 ring-card">
+                    {i + 1}
+                  </span>
+                  <div className="min-w-0 flex-1 pt-1">
+                    <h3 className="text-[15px] font-semibold text-foreground">{title}</h3>
+                    <p className="mt-1 text-[13px] leading-relaxed text-text-muted">{body}</p>
+                  </div>
+                  <Icon aria-hidden strokeWidth={1.75} className="mt-2 hidden size-5 shrink-0 text-text-faint sm:block" />
+                </li>
+              ))}
+            </ol>
+          </div>
+
+          <div className="lg:hidden">
+            {actions}
+            <p className="mt-3 text-[13px] text-text-muted">
+              {L("الطلب مجاني، ولا تدفع لمونترا أي رسوم.", "Asking is free, and you pay Montra nothing.")}
+            </p>
+          </div>
         </div>
 
-        {/* The track: one line through every station, numbered because it is a sequence. */}
-        <ol className="relative grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4 md:gap-x-6">
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-x-[12.5%] top-4 hidden h-px bg-gradient-to-r from-electric/0 via-electric/50 to-electric/0 md:block"
-          />
-          {steps.map(({ art: Art, title, hint }, i) => (
-            <li
-              key={title}
-              className="relative flex flex-col items-center text-center"
-            >
-              <span className="relative z-10 mb-4 grid size-8 place-items-center rounded-full bg-electric text-sm font-bold text-electric-foreground ring-4 ring-surface">
-                {num(i + 1)}
-              </span>
-              <div className="w-full rounded-2xl border border-border bg-card px-3 pb-2 pt-4 shadow-xs">
-                <Art className="mx-auto max-w-[13.5rem]" />
-              </div>
-              <h3 className="mt-4 text-base font-bold text-foreground md:text-lg">
-                {title}
-              </h3>
-              <p className="mt-1 text-sm text-muted-foreground">{hint}</p>
-            </li>
-          ))}
-        </ol>
-
-        <ul className="mx-auto mt-8 flex max-w-3xl flex-wrap items-center justify-center gap-x-8 gap-y-3">
-          {promises.map(({ icon: Icon, text }) => (
-            <li
-              key={text}
-              className="flex items-center gap-2 text-sm font-semibold text-foreground"
-            >
-              <Icon className="size-5 text-success" aria-hidden />
-              {text}
-            </li>
-          ))}
-        </ul>
-
-        <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
-          <Button
-            size="lg"
-            variant="electric"
-            asChild
-            className="w-full sm:w-auto"
+        <p className="mt-6 text-center">
+          <Link
+            href="/services/installation"
+            className="focus-ring inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-medium text-action-text hover:underline"
           >
-            <Link href="/services/book?type=NEW_INSTALLATION">
-              {L("احجز معاينة", "Book a survey")}
-              {minFee != null ? (
-                <span className="rounded-md bg-electric-foreground/15 px-2 py-0.5 text-xs font-semibold tabular-nums">
-                  {L("من", "from")} {formatCurrency(minFee)}
-                </span>
-              ) : null}
-              <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
-            </Link>
-          </Button>
-          <Button
-            size="lg"
-            variant="ghost"
-            asChild
-            className="w-full sm:w-auto"
-          >
-            <Link href="/services/installation">
-              {L("تفاصيل الخدمة", "Service details")}
-            </Link>
-          </Button>
-        </div>
+            {L("تكلفة تركيب الأسانسير وخطواته", "Elevator installation cost and steps")}
+            <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
+          </Link>
+        </p>
       </div>
     </section>
   );

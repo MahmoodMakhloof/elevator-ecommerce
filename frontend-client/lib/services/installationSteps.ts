@@ -1,46 +1,54 @@
-import { CalendarCheck, Ruler, FileCheck2, Truck } from "lucide-react";
+import { ClipboardList, Inbox, Scale, MessageCircle } from "lucide-react";
 import type { ServiceStep } from "@/components/services/ServiceSteps";
 
 /**
- * The four-step new-installation journey (book & pay → survey → quote →
- * supply/install/handover). Shared between the installation service page
- * (`app/services/installation/InstallationContent.tsx`) and the home page's
- * `InstallationSection` so the copy can't drift between the two places it's
- * shown. `L` is the caller's own `(ar, en) => string` locale picker.
+ * How the open market for elevator work runs (owner decision, 2026-12-06):
+ * describe the elevator → verified companies and technicians send offers,
+ * each with its own inspection fee and price → compare → contact directly.
+ * Montra does not do the work and takes no money.
+ *
+ * Shared by the home sections and the service pages so the copy cannot
+ * drift. `L` is the caller's `(ar, en) => string` locale picker. The bodies
+ * stay short: the home page shows them under each step.
  */
-export function getInstallationSteps(L: (ar: string, en: string) => string): ServiceStep[] {
+export function getOfferSteps(
+  L: (ar: string, en: string) => string,
+  kind: "installation" | "maintenance" = "installation",
+): ServiceStep[] {
   return [
     {
-      icon: CalendarCheck,
-      title: L("احجز المعاينة وادفع رسومها", "Book the survey and pay its fee"),
+      icon: ClipboardList,
+      title: kind === "installation" ? L("صف المبنى والمصعد", "Describe the building") : L("صف المصعد والمشكلة", "Describe the elevator"),
+      body:
+        kind === "installation"
+          ? L("نوع المبنى وعدد الأدوار، وصور البئر إن وُجدت.", "Building type and floors, with photos of the shaft if you have them.")
+          : L("نوع المصعد وما يحدث له، بصورة أو رسالة صوتية.", "The elevator type and what is wrong, with a photo or a voice note."),
+    },
+    {
+      icon: Inbox,
+      title: L("تصلك العروض", "Offers arrive"),
       body: L(
-        "تحدد نوع الخدمة وتدفع رسوم المعاينة أونلاين.",
-        "Choose the service type and pay the inspection fee online."
+        "شركات وفنيون موثّقون، يذكر كلٌّ منهم رسوم المعاينة وسعره.",
+        "Verified companies and technicians, each stating its inspection fee and price.",
       ),
     },
     {
-      icon: Ruler,
-      title: L("مهندس يزور الموقع ويقيس البئر", "An engineer visits and measures the shaft"),
-      body: L(
-        "زيارة ميدانية لأخذ كل المقاسات والمتطلبات الفنية.",
-        "An on-site visit to take every measurement and technical requirement."
-      ),
+      icon: Scale,
+      title: L("قارن بينها", "Compare them"),
+      body: L("السعر والتقييمات والمسافة منك في مكان واحد.", "Price, ratings and distance, side by side."),
     },
     {
-      icon: FileCheck2,
-      title: L("تقرير فني وعرض سعر أونلاين", "A technical report and an online quote"),
+      icon: MessageCircle,
+      title: L("تواصل مباشرة", "Contact directly"),
       body: L(
-        "تقرير مفصّل وعرض سعر — رسوم المعاينة مخصومة منه.",
-        "A detailed report and a quote — with the inspection fee deducted from it."
-      ),
-    },
-    {
-      icon: Truck,
-      title: L("توريد وتركيب وتشغيل وتسليم بضمان", "Supply, install, commission and hand over — under warranty"),
-      body: L(
-        "من التوريد لحد التشغيل والتسليم، بضمان مكتوب.",
-        "From supply through to commissioning and handover, under a written warranty."
+        "تتفق مع من تختاره على الموعد والتنفيذ، دون وسيط.",
+        "Agree the visit and the work with the one you choose, with no middleman.",
       ),
     },
   ];
+}
+
+/** The installation form of the steps (kept for the existing imports). */
+export function getInstallationSteps(L: (ar: string, en: string) => string): ServiceStep[] {
+  return getOfferSteps(L, "installation");
 }

@@ -24,18 +24,18 @@ export const CORE_SERVICES: CoreService[] = [
     id: "installation",
     href: "/services/installation",
     title: { ar: "تركيب مصعد جديد", en: "New elevator installation" },
-    hint: { ar: "معاينة وعرض سعر وتركيب بضمان", en: "Survey, quote and install under warranty" },
+    hint: { ar: "عروض من شركات تركيب موثّقة", en: "Offers from verified installers" },
   },
   {
     id: "maintenance",
     href: "/services/maintenance",
     title: { ar: "الصيانة", en: "Maintenance" },
-    hint: { ar: "صيانة دورية وإصلاح أعطال", en: "Scheduled maintenance and repairs" },
+    hint: { ar: "عروض فنيين لصيانة أو إصلاح", en: "Technician offers for upkeep or repair" },
   },
   {
     id: "cabin",
     href: "/studio",
     title: { ar: "صمّم واطلب كابينتك", en: "Design and order your cabin" },
-    hint: { ar: "شوفها قدامك واعرف سعرها", en: "See it live and get its price" },
+    hint: { ar: "شاهدها أمامك واعرف سعرها", en: "See it live and get its price" },
   },
 ];
