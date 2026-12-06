@@ -159,7 +159,9 @@ export function returnBucket(status: ReturnStatus): InboxBucket {
 }
 
 /** «مرتجع على الطلب …»: the order number is the title, the customer's reason the subtitle. */
-export function returnRow(r: Pick<TraderReturn, "id" | "returnNumber" | "status" | "reason" | "requestedAt" | "order">): InboxRow {
+export function returnRow(
+  r: Pick<TraderReturn, "id" | "returnNumber" | "status" | "reason" | "requestedAt"> & { order?: { orderNumber?: string | null } | null },
+): InboxRow {
   return {
     id: `RETURN:${r.id}`,
     kind: "RETURN",
