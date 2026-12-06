@@ -825,3 +825,23 @@ export function shareCart(items: Array<{ itemId: string; quantity: number }>): P
 export function getSharedCart(token: string, signal?: AbortSignal): Promise<SharedCart> {
   return http.get(`/client/cart-shares/${encodeURIComponent(token)}`, undefined, { signal, auth: false });
 }
+
+// ── Public Montra rating (GET /client/reviews/summary, backend reviews-public.controller.ts) ──
+
+/** Montra's own rating from order reviews: never carries supplier identity. */
+export interface ReviewSummary {
+  average: number;
+  count: number;
+  recent: Array<{ rating: number; comment: string; name: string; governorate: string | null; date: string }>;
+}
+
+/** The rating only shows from this many reviews (same as the web lib/trust/types.ts). */
+export const MIN_PUBLIC_REVIEWS = 3;
+
+export function hasPublicRating(s: ReviewSummary | null | undefined): s is ReviewSummary {
+  return !!s && s.count >= MIN_PUBLIC_REVIEWS && s.average > 0;
+}
+
+export function reviewSummary(signal?: AbortSignal): Promise<ReviewSummary> {
+  return http.get<ReviewSummary>('/client/reviews/summary', undefined, { signal });
+}

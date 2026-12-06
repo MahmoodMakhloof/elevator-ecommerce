@@ -16,6 +16,7 @@
  *  - verified technicians/companies may get Montra's pro discount:
  *    `proDiscountType` → «سعر الفنيين»/«سعر الشركات» badge with the regular
  *    price struck through.
+ *  - «تقييم عملاء مونترا» line under the name and «منتجات مشابهة» (same category) at the end, as on the web.
  */
 
 import { useState } from 'react';
@@ -38,6 +39,8 @@ import { ProDiscountBadge } from '../../../src/features/store/components/ProDisc
 import { usePriceScope } from '../../../src/features/store/hooks/usePriceScope';
 import { UsedAlternatives } from '../../../src/features/used/StoreLink';
 import { QuoteFromTradersButton } from '../../../src/features/market/QuoteFromTradersButton';
+import { MontraRatingLine } from '../../../src/features/store/components/MontraRatingLine';
+import { RelatedItems } from '../../../src/features/store/components/RelatedItems';
 
 export default function ShopItemIdScreen() {
   const { t, locale } = useI18n();
@@ -138,6 +141,7 @@ export default function ShopItemIdScreen() {
           <Text variant="title" accessibilityRole="header">
             {name}
           </Text>
+          <MontraRatingLine />
           <View style={styles.metaRow}>
             {brandName && item.brandRef ? (
               <Button
@@ -216,12 +220,15 @@ export default function ShopItemIdScreen() {
           </Text>
         </View>
       </View>
+      <RelatedItems itemId={item.id} categoryId={item.category.id} />
+      <View style={styles.bottomSpace} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   body: { padding: 16, gap: 16 },
+  bottomSpace: { height: 16 },
   titleBlock: { gap: 4 },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
   priceCard: { gap: 8 },
