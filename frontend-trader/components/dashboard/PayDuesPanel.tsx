@@ -14,9 +14,12 @@ import { apiClient, type DuesPayOptions } from "@/lib/api/client";
 import { getErrorMessage } from "@/lib/api/errors";
 import { interpolate, useI18n } from "@/lib/i18n";
 import { formatCurrency } from "@/lib/utils";
+import { useBusinessRole } from "@/lib/business-role";
 
 export function PayDuesPanel({ invoiceId, onPaid }: { invoiceId: string; onPaid: () => void }) {
   const { t } = useI18n();
+  // Paying dues is owner-only on the API (money.write): team members see a note instead.
+  const isOwner = useBusinessRole() === "OWNER";
   const [opts, setOpts] = React.useState<DuesPayOptions | null>(null);
   const [receiptUrl, setReceiptUrl] = React.useState<string | null>(null);
   const [reference, setReference] = React.useState("");
@@ -28,6 +31,7 @@ export function PayDuesPanel({ invoiceId, onPaid }: { invoiceId: string; onPaid:
   React.useEffect(load, [load]);
 
   if (!opts || !opts.payable) return null;
+  if (!isOwner) return <p className="rounded-lg border border-border p-4 text-sm text-muted-foreground">{t.balance.payOwnerOnly}</p>;
   const money = (n: number) => formatCurrency(n);
 
   const upload = async (file: File | undefined) => {

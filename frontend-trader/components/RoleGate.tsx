@@ -12,8 +12,9 @@ import type { UserRole } from "@/lib/types";
  */
 export function RoleGate({ allow, children }: { allow: UserRole[]; children: React.ReactNode }) {
   const router = useRouter();
-  const user = useAuthStore((s) => s.user);
-  const role = user?.role;
+  // The business's audience: owners by their account role, team members by the
+  // business they act for (their own account role is CUSTOMER).
+  const role = useAuthStore((s) => s.portalRole() ?? s.user?.role);
 
   useEffect(() => {
     if (role && !allow.includes(role)) {

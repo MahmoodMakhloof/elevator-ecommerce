@@ -28,7 +28,7 @@ interface VerificationStatusBannerProps {
  */
 export function VerificationStatusBanner({ trader: traderProp }: VerificationStatusBannerProps) {
   const { t } = useI18n();
-  const isFactory = useAuthStore((s) => s.user?.role === "CABIN_MANUFACTURER");
+  const isFactory = useAuthStore((s) => s.portalRole() === "CABIN_MANUFACTURER");
   const selfFetch = traderProp === undefined;
   const [fetched, setFetched] = useState<Pick<TraderProfile, "isVerified"> | null>(null);
 

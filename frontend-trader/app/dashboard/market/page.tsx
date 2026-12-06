@@ -8,6 +8,7 @@ import { RoleGate } from "@/components/RoleGate";
 import { DataTable, DateText, EmptyState, ErrorState, FilterTabs, LoadingState, PageHeader } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { UsageMeter } from "@/components/market/UsageMeter";
+import { useBusinessRole } from "@/lib/business-role";
 import { apiClient } from "@/lib/api/client";
 import { pluralize } from "@/lib/catalog";
 import { interpolate, useI18n } from "@/lib/i18n";
@@ -31,6 +32,7 @@ export default function MarketInboxPage() {
 }
 
 function MarketInbox() {
+  const isOwner = useBusinessRole() === "OWNER";
   const { t, locale } = useI18n();
   const m = t.market;
   const statusLabel = (s: NonNullable<InboxItem["status"]>) =>
@@ -124,13 +126,16 @@ function MarketInbox() {
         description={m.subtitle}
         actions={
           // The plan page is reached from the usage meter below, which only
-          // shows when the profit switch is on (phase ≠ OPEN).
-          <Button asChild variant="outline">
-            <Link href="/dashboard/market/settings">
-              <Settings2 className="size-4" />
-              {m.settings}
-            </Link>
-          </Button>
+          // shows when the profit switch is on (phase ≠ OPEN). Categories and
+          // countries are the owner's (team members only answer requests).
+          isOwner ? (
+            <Button asChild variant="outline">
+              <Link href="/dashboard/market/settings">
+                <Settings2 className="size-4" />
+                {m.settings}
+              </Link>
+            </Button>
+          ) : undefined
         }
       />
 
@@ -143,9 +148,11 @@ function MarketInbox() {
             <p className="font-semibold">{m.noCategoriesTitle}</p>
             <p className="text-muted-foreground">{m.noCategoriesBody}</p>
           </div>
-          <Button asChild>
-            <Link href="/dashboard/market/settings">{m.chooseCategories}</Link>
-          </Button>
+          {isOwner ? (
+            <Button asChild>
+              <Link href="/dashboard/market/settings">{m.chooseCategories}</Link>
+            </Button>
+          ) : null}
         </div>
       )}
 

@@ -273,9 +273,14 @@ export class PhoneAuthService {
     }
     const memberships = await activeDelegatedMemberships(this.prisma as any, user.id);
     if (!memberships.length) {
+      // `accountKind` lets the apps show the right explanation: a verified
+      // technician/company (service provider) uses the customer app's provider
+      // area; anyone else is a customer account.
+      const provider = !!(user as any).serviceProviderProfile?.id || (!!(user as any).proType && !!(user as any).proVerifiedAt);
       throw new ForbiddenException({
         statusCode: HttpStatus.FORBIDDEN,
         code: 'NO_BUSINESS_ACCESS',
+        accountKind: provider ? 'PROVIDER' : 'CUSTOMER',
         message: t(locale ?? user.locale, 'auth.business.noAccess'),
       });
     }

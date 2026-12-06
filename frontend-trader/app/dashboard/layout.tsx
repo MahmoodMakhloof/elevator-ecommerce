@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { LogOut, Menu, X } from "lucide-react";
+import { Lock, LogOut, Menu, X } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 import { NotificationAlerts } from "@/components/NotificationAlerts";
@@ -12,7 +12,8 @@ import { MontraMark } from "@/components/brand/MontraLogo";
 import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
 import { NotificationBell } from "@/components/shell/NotificationBell";
 import { ThemeToggle } from "@/components/shell/ThemeToggle";
-import { getNavigation, isNavItemActive, type NavItem } from "@/components/shell/nav-config";
+import { getNavigation, isBlockedForRole, isNavItemActive, type NavItem } from "@/components/shell/nav-config";
+import { EmptyState } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { useBusinessRole } from "@/lib/business-role";
 import { useI18n } from "@/lib/i18n";
@@ -36,7 +37,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   // Owners: their account role. Team members: the audience of the business they act for.
   const audience = portalRole() ?? undefined;
-  const navigation = getNavigation(audience, t, teamRole);
+  const isMember = activeBusiness !== null;
+  const navigation = getNavigation(audience, t, teamRole, isMember);
+  // A hidden section or an owner-only page opened by URL: a clear note, never a page of 403s.
+  const blocked = isBlockedForRole(pathname, audience, t, teamRole, isMember);
   const portalName = audience === "CABIN_MANUFACTURER" ? t.shell.portalCabin : t.shell.portalSupplier;
 
   const handleLogout = async () => {
@@ -180,7 +184,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </header>
 
         <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 md:py-8 lg:px-8">
-          {children}
+          {blocked ? (
+            <EmptyState
+              icon={<Lock />}
+              title={t.shell.roleBlockedTitle}
+              description={t.shell.roleBlockedBody}
+              action={
+                <Button asChild variant="outline">
+                  <Link href="/dashboard">{t.shell.backHome}</Link>
+                </Button>
+              }
+            />
+          ) : (
+            children
+          )}
         </main>
       </div>
     </div>

@@ -177,8 +177,10 @@ export class ReturnsController {
     return this.returnsService.cancelReturnByCustomer(id, req.user?.id, dto?.notes);
   }
 
+  // A team member naming its business (X-Business-Id) reads the return as that business.
+  @MemberAccess('requests.respond')
   @Get(":id")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Get return by ID" })
   async getReturn(@Param("id") id: string, @Req() req: any) {

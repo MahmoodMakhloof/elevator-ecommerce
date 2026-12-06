@@ -122,9 +122,26 @@ describe('PhoneAuthService business sign-in for team members', () => {
     expect((err.getResponse?.() ?? err.response).code).toBe('NO_BUSINESS_ACCESS');
   });
 
-  it('refuses a customer with no membership at all', async () => {
+  it('refuses a customer with no membership at all (accountKind CUSTOMER)', async () => {
     prisma.user.findUnique.mockResolvedValue(customer());
-    await expect(make().verify(PHONE, '123456', undefined, NOW, undefined, 'business')).rejects.toBeInstanceOf(ForbiddenException);
+    const err: any = await make()
+      .verify(PHONE, '123456', undefined, NOW, undefined, 'business')
+      .then(() => null, (e: unknown) => e);
+    expect(err).toBeInstanceOf(ForbiddenException);
+    expect((err.getResponse?.() ?? err.response).accountKind).toBe('CUSTOMER');
+  });
+
+  it('a verified provider without a membership is refused with accountKind PROVIDER', async () => {
+    prisma.user.findUnique.mockResolvedValue(customer({ serviceProviderProfile: { id: 'sp1' } }));
+    const err: any = await make()
+      .verify(PHONE, '123456', undefined, NOW, undefined, 'business')
+      .then(() => null, (e: unknown) => e);
+    expect((err.getResponse?.() ?? err.response).accountKind).toBe('PROVIDER');
+    prisma.user.findUnique.mockResolvedValue(customer({ proType: 'TECHNICIAN', proVerifiedAt: NOW }));
+    const err2: any = await make()
+      .verify(PHONE, '123456', undefined, NOW, undefined, 'business')
+      .then(() => null, (e: unknown) => e);
+    expect((err2.getResponse?.() ?? err2.response).accountKind).toBe('PROVIDER');
   });
 
   it('refuses a member whose business is deactivated, and a still-pending invite', async () => {

@@ -167,16 +167,10 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
    * For access, use canAccessDashboard(); this is only for telling the two
    * audiences apart once they are already in.
    */
-  isTrader: () => {
-    const { user } = get();
-    return user?.role === "TRADER";
-  },
+  isTrader: () => get().portalRole() === "TRADER",
 
   /** Counterpart of isTrader(); same caveat — distinguishes, does not admit. */
-  isCabinManufacturer: () => {
-    const { user } = get();
-    return user?.role === "CABIN_MANUFACTURER";
-  },
+  isCabinManufacturer: () => get().portalRole() === "CABIN_MANUFACTURER",
 
   /**
    * The portal-access rule: a portal account (lib/portal-access.ts), or an
