@@ -103,8 +103,21 @@ services:
       # Readiness: Redis is optional (degraded) unless this is true.
       READINESS_REDIS_REQUIRED: ${READINESS_REDIS_REQUIRED:-false}
       JWT_SECRET: ${JWT_SECRET}
-      # Required: OpenAiLlmService throws at construction if unset.
-      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      # Required: LLM_API_KEY or OPENAI_API_KEY. OpenAiLlmService throws at
+      # construction when both are empty, which takes the whole backend down.
+      # OpenRouter key (sk-or-…) → OpenRouter + Qwen defaults (llm-config.ts).
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_API_URL: ${LLM_API_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_VISION_MODEL: ${LLM_VISION_MODEL:-}
+      LLM_SUMMARY_MODEL: ${LLM_SUMMARY_MODEL:-}
+      LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-}
+      LLM_TIMEOUT_MS: ${LLM_TIMEOUT_MS:-}
+      CHAT_RATE_LIMIT: ${CHAT_RATE_LIMIT:-}
+      CHAT_RATE_LIMIT_TTL_MS: ${CHAT_RATE_LIMIT_TTL_MS:-}
+      CHAT_ACTIONS_RATE_LIMIT: ${CHAT_ACTIONS_RATE_LIMIT:-}
+      CHAT_ACTIONS_RATE_LIMIT_TTL_MS: ${CHAT_ACTIONS_RATE_LIMIT_TTL_MS:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_API_URL: ${OPENAI_API_URL:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-}
       OPENAI_SUMMARY_MODEL: ${OPENAI_SUMMARY_MODEL:-}
