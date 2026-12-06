@@ -34,6 +34,7 @@ import {
   useSession,
   useTheme,
   type PickResult,
+  useFontStyle,
 } from '@montra/core';
 import { useCart } from '../../src/features/store/cart/cartStore';
 import { ChatBubble } from '../../src/features/projects/chat/ChatBubble';
@@ -47,6 +48,7 @@ const newId = () => `m${Date.now()}-${seq++}`;
 export default function ProjectAssistantScreen() {
   const { t, locale } = useI18n();
   const theme = useTheme();
+  const font = useFontStyle();
   const signedIn = useSession((s) => s.status === 'signedIn');
   const cartLines = useCart((s) => s.lines);
   const removeFromCart = useCart((s) => s.remove);
@@ -174,7 +176,7 @@ export default function ProjectAssistantScreen() {
         multiline
         maxLength={projectsApi.CHAT_TURN_MAX_CHARS}
         accessibilityLabel={t('projects.assistant.placeholder')}
-        style={[styles.input, { color: c.text, borderColor: c.border, backgroundColor: c.background, borderRadius: theme.radius.lg * 2, fontSize: theme.fontSize.md }]}
+        style={[styles.input, { color: c.text, borderColor: c.border, backgroundColor: c.background, borderRadius: theme.radius.lg * 2, fontSize: theme.fontSize.md, includeFontPadding: false }, font('400')]}
       />
       <Pressable
         onPress={() => void sendText(input)}

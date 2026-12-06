@@ -13,6 +13,7 @@ import {
   AppErrorBoundary,
   configureApi,
   loadMontraFonts,
+  useFontsReady,
   useHeaderTitleStyle,
   I18nProvider,
   configureUsage,
@@ -34,7 +35,7 @@ import { useDevicePreferences } from '../src/features/account/settings/soundPref
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 configureApi({ clientName: 'business-app' });
-// DESIGN v2: IBM Plex Sans Arabic (remote TTFs for now; silent system-font fallback).
+// Tajawal (bundled TTFs, same font as the website): registered before the first screen.
 void loadMontraFonts();
 // Crash/error reporting; a no-op unless EXPO_PUBLIC_SENTRY_DSN is set (docs/MONITORING.md).
 installMobileMonitoring({ app: 'business' });
@@ -63,10 +64,12 @@ function AppShell() {
   const theme = useTheme();
   const headerTitleStyle = useHeaderTitleStyle();
   const status = useSession((s) => s.status);
+  // Fonts are local and settle in ms (2.5 s cap): waiting avoids a system-font flash.
+  const fontsReady = useFontsReady();
 
   useEffect(() => {
-    if (status !== 'loading') SplashScreen.hideAsync().catch(() => undefined);
-  }, [status]);
+    if (status !== 'loading' && fontsReady) SplashScreen.hideAsync().catch(() => undefined);
+  }, [status, fontsReady]);
 
   useNotificationRouting(resolveNotification);
   usePushRegistration();

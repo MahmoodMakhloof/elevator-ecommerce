@@ -7,7 +7,7 @@ import { useTheme } from './theme';
 export interface ListItemProps {
   title: string;
   subtitle?: string;
-  /** Ionicons name or a custom element (Avatar, image). */
+  /** Icon name (core icon map) or a custom element (Avatar, image). */
   leading?: IconName | ReactNode;
   trailing?: ReactNode;
   onPress?: () => void;
@@ -36,7 +36,7 @@ export function ListItem({
   const showChevron = chevron ?? !!onPress;
   const leadingNode =
     typeof leading === 'string' ? (
-      <Icon name={leading as IconName} size={22} color={destructive ? c.danger : c.primary} />
+      <Icon name={leading as IconName} size={20} color={destructive ? c.danger : c.primary} />
     ) : isValidElement(leading) ? (
       leading
     ) : null;

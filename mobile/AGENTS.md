@@ -224,6 +224,10 @@ Import only from `'@montra/core'` (never deep paths). Highlights:
   ErrorState, Loading, Stars, Avatar, ImageGrid, ImageViewer, Price, SegmentedTabs, Modal (bottom sheet), CountryPicker, Icon, toast,
   CopyButton / copyToClipboard(value)` (expo-clipboard + toast).
   Theme via `useTheme()` (`colors`, `spacing`, `radius`, `fontSize`) — do not hard-code colors.
+- **Type & icons**: text goes through core `Text` (Tajawal, family picked by weight; never set `fontFamily` yourself).
+  A raw `TextInput` takes `useFontStyle()('400')`. `Icon` names come from `packages/core/src/ui/iconMap.ts`
+  (Feather line glyphs = the website's Lucide look; a few documented fallbacks); `npm run check:icons` fails on an
+  unmapped name. Sizes: 20 in rows/buttons, 24 in bars; chevrons `textMuted`. Arrows/chevrons/send mirror in RTL by themselves.
 - **Sign-in**: `<PhoneOtpForm onSignedIn askName/>` (already wired in both apps).
 
 ## 4. Conventions (review checklist)
@@ -249,6 +253,7 @@ node scripts/check-routes.js                  # every literal router/href/pathna
 node scripts/check-i18n.js                    # used keys exist in ar + en, ar/en parity, no hard-coded UI text
 node scripts/check-imports.js                 # @montra/core exports, package.json deps, expo-* pinned ~58.0.0
 node scripts/check-rtl.js                     # no left/right styles, row-reverse or scaleX mirroring
+node scripts/check-icons.js                   # every icon name is in the core icon map, every target is a real glyph
 bash scripts/typecheck-lite.sh customer       # or: business | core | all
 SHOW_NOISE=1 bash scripts/typecheck-lite.sh customer   # also list the filtered diagnostics
 ```

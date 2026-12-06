@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { Icon, Text, normalizeDigits, useI18n, useTheme } from '@montra/core';
+import { Icon, Text, normalizeDigits, useI18n, useTheme, useFontStyle } from '@montra/core';
 
 /**
  * Number field with − / + buttons. Counts (floors, elevators, quantities) are
@@ -28,6 +28,7 @@ export function Stepper({
   unit?: string;
 }) {
   const theme = useTheme();
+  const font = useFontStyle();
   const { t } = useI18n();
   const c = theme.colors;
   const [text, setText] = useState(String(value));
@@ -76,7 +77,7 @@ export function Stepper({
             onSubmitEditing={() => commit(text)}
             keyboardType={decimals > 0 ? 'decimal-pad' : 'number-pad'}
             accessibilityLabel={label}
-            style={[styles.input, { color: c.text, fontSize: theme.fontSize.md }]}
+            style={[styles.input, { color: c.text, fontSize: theme.fontSize.md, includeFontPadding: false }, font('700')]}
           />
           {unit ? <Text variant="caption">{unit}</Text> : null}
         </View>

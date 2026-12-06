@@ -94,5 +94,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  label: { fontSize: 11, fontWeight: '500', marginTop: 2 },
+  // Same type as the other tab labels (useTabLabelStyle: 11/16 Tajawal Medium).
+  label: { fontSize: 11, lineHeight: 16, fontWeight: '500', marginTop: 2 },
 });

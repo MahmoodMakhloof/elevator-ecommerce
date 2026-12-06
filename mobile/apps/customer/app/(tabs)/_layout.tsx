@@ -16,6 +16,8 @@ import {
   elevation,
   unreadBadgeLabel,
   useI18n,
+  useFontStyle,
+  useHeaderTitleStyle,
   useTabLabelStyle,
   useTheme,
   useUnreadNotifications,
@@ -46,6 +48,8 @@ export default function TabsLayout() {
   const theme = useTheme();
   const c = theme.colors;
   const labelStyle = useTabLabelStyle();
+  const headerTitleStyle = useHeaderTitleStyle();
+  const badgeFont = useFontStyle()('700');
   // Unread notifications (new offers…) surface on the «الرسائل» tab for users without push.
   useUnreadNotificationsSync();
   const unread = useUnreadNotifications((s) => s.count);
@@ -59,7 +63,7 @@ export default function TabsLayout() {
         tabBarLabelStyle: labelStyle,
         headerStyle: { backgroundColor: c.card },
         headerTintColor: c.text,
-        headerTitleStyle: { fontWeight: '700' },
+        headerTitleStyle,
         headerShadowVisible: false,
         sceneStyle: { backgroundColor: c.background },
       }}
@@ -91,7 +95,7 @@ export default function TabsLayout() {
           title: t('nav.tabs.inbox'),
           tabBarIcon: tabIcon('chatbubble-outline', 'chatbubble'),
           tabBarBadge: unreadBadgeLabel(unread),
-          tabBarBadgeStyle: { backgroundColor: c.action, color: c.onAction },
+          tabBarBadgeStyle: { backgroundColor: c.action, color: c.onAction, fontSize: 11, ...badgeFont },
         }}
       />
       <Tabs.Screen name="account" options={{ title: t('nav.tabs.account'), tabBarIcon: tabIcon('person-outline', 'person') }} />

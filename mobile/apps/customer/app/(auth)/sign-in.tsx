@@ -266,7 +266,7 @@ export default function SignInScreen() {
             accessibilityLabelledBy="phoneLabel"
             returnKeyType="send"
             onSubmitEditing={() => otp.canSend && void otp.send()}
-            style={[styles.phoneInput, { color: c.text, fontFamily }]}
+            style={[styles.phoneInput, { color: c.text, includeFontPadding: false }, fontFamily ? { fontFamily, fontWeight: 'normal' } : { fontWeight: '600' }]}
           />
         </Pressable>
         <Text variant="small" tone={otp.error ? 'danger' : 'muted'} accessibilityRole={otp.error ? 'alert' : undefined}>
