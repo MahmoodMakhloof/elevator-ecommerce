@@ -1,11 +1,12 @@
 "use client";
 
 import { Fragment, useEffect, useState } from "react";
-import { ChevronLeft, History, Loader2, Map as MapIcon } from "lucide-react";
+import { ChevronLeft, History, Map as MapIcon } from "lucide-react";
 import { apiClient, OrderTimeline, OrderTimelineEvent } from "@/lib/api/client";
 import { arabicLabel } from "@/lib/i18n";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { LoadingState } from "@/components/admin/loading-state";
 
 const ACTOR_LABEL: Record<OrderTimelineEvent["actor"]["kind"], string> = {
   ADMIN: "الأدمن",
@@ -133,8 +134,8 @@ export function OrderTimelineCard({ orderId, refreshKey }: { orderId: string; re
   if (!timeline) {
     return (
       <Card>
-        <CardContent className="py-6 flex justify-center">
-          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+        <CardContent className="py-6">
+          <LoadingState variant="list" count={3} />
         </CardContent>
       </Card>
     );

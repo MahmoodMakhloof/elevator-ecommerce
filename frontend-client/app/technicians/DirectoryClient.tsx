@@ -8,7 +8,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Loader2, Wrench } from "lucide-react";
+import { Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,7 @@ import { apiError, useMarket } from "@/components/market/shared";
 import { servicesApi, type Paged, type ProKind, type ProviderCard } from "./_lib/api";
 import { CategoryOptions, ProviderCardView, useCategories } from "./_ui/bits";
 import { FeatureScene } from "@/components/motion/FeatureScene";
+import { RowsSkeleton } from "@/components/ui/list-page-skeleton";
 
 export function DirectoryClient() {
   const { L, name } = useMarket();
@@ -125,7 +126,7 @@ export function DirectoryClient() {
       </Card>
 
       {error && <p className="text-sm text-destructive">{error}</p>}
-      {loading && !data && <Loader2 className="mx-auto size-6 animate-spin text-muted-foreground" />}
+      {loading && !data && <RowsSkeleton />}
       {data?.items.length === 0 && !loading && (
         <Card className="p-8 text-center">
           <p className="mb-4 text-muted-foreground">{L("لا يوجد مقدّمو خدمة مطابقون بعد.", "No matching providers yet.")}</p>

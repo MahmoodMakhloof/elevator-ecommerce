@@ -25,6 +25,7 @@ import { JobStatusBadge } from "../MyJobsClient";
 import { DealBox } from "../../_ui/trust";
 import { contractsApi } from "../../_lib/contracts";
 import { assetUrl } from "@/lib/used/asset";
+import { DetailPageSkeleton } from "@/components/ui/list-page-skeleton";
 
 export function JobDetailClient() {
   const { id } = useParams<{ id: string }>();
@@ -60,7 +61,7 @@ export function JobDetailClient() {
   }, [user, load]);
 
   if (error) return <p className="mx-auto max-w-3xl px-4 py-8 text-destructive">{error}</p>;
-  if (!job) return <Loader2 className="mx-auto my-16 size-6 animate-spin text-muted-foreground" />;
+  if (!job) return <DetailPageSkeleton />;
   const d = job.country.currencyDecimals;
 
   const onContact = async (o: JobOffer) => {

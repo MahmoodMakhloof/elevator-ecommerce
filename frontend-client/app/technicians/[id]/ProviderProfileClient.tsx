@@ -22,6 +22,7 @@ import { KIND_LABEL } from "../_lib/labels";
 import { ContactDialog, RateBox, ReportDialog, Stars } from "../_ui/bits";
 import { DealBox, TrustBadges } from "../_ui/trust";
 import { contractsApi } from "../_lib/contracts";
+import { DetailPageSkeleton } from "@/components/ui/list-page-skeleton";
 
 export function ProviderProfileClient() {
   const { id } = useParams<{ id: string }>();
@@ -60,7 +61,7 @@ export function ProviderProfileClient() {
   };
 
   if (error) return <p className="mx-auto max-w-3xl px-4 py-8 text-destructive">{error}</p>;
-  if (!p) return <Loader2 className="mx-auto my-16 size-6 animate-spin text-muted-foreground" />;
+  if (!p) return <DetailPageSkeleton />;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-8">

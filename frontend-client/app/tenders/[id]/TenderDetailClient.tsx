@@ -17,6 +17,7 @@ import type { OwnerBid, OwnerTender } from "@/lib/tenders/types";
 import { FollowUpBox, TeaserTrust } from "@/lib/tenders/trust";
 import { FeePanel, FileList, ServiceChips, TenderStatusBadge, apiError, useTenders } from "@/components/tenders/shared";
 import { BidsOpening, SealedBox, TenderMotionStyles, WinnerStamp, openingPending } from "@/components/tenders/TenderMotion";
+import { DetailPageSkeleton } from "@/components/ui/list-page-skeleton";
 
 /** The owner's tender: pay to publish, follow, close, compare the sealed bids after close, award, rate. */
 export function TenderDetailClient() {
@@ -71,7 +72,7 @@ export function TenderDetailClient() {
   };
 
   if (error) return <p className="mx-auto max-w-3xl px-4 py-8 text-destructive">{error}</p>;
-  if (!t) return <Loader2 className="mx-auto my-16 size-6 animate-spin text-muted-foreground" />;
+  if (!t) return <DetailPageSkeleton />;
 
   const pendingCreation = t.payments.find((p) => p.purpose === "CREATION" && ["PENDING", "RECEIPT_SUBMITTED", "REJECTED"].includes(p.status)) ?? null;
   const cur = (n: number) => money(n, t.currency, t.currencyDecimals);

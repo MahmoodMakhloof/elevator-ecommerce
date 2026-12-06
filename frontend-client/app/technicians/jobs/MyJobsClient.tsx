@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -13,6 +13,7 @@ import { useAuthStore } from "@/lib/store/auth.store";
 import { apiError, useMarket } from "@/components/market/shared";
 import { servicesApi, type JobStatus, type JobSummary } from "../_lib/api";
 import { STATUS_LABEL } from "../_lib/labels";
+import { RowsSkeleton } from "@/components/ui/list-page-skeleton";
 
 export function JobStatusBadge({ status }: { status: JobStatus }) {
   const { L } = useMarket();
@@ -55,7 +56,7 @@ export function MyJobsClient() {
         </div>
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
-      {!items && !error && <Loader2 className="mx-auto size-6 animate-spin text-muted-foreground" />}
+      {!items && !error && <RowsSkeleton />}
       {items?.length === 0 && <Card className="p-8 text-center text-muted-foreground">{L("لم ترسل أي طلب فني بعد.", "You have not requested a technician yet.")}</Card>}
       <ul className="space-y-3">
         {items?.map((j) => (

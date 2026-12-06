@@ -46,6 +46,7 @@ import { toast } from "react-hot-toast";
 import Image from "next/image";
 import { TraderMarketSection } from "@/components/market/trader-market-section";
 import { BusinessTeamSection } from "@/components/business/business-team-section";
+import { LoadingState } from "@/components/admin/loading-state";
 
 export default function TraderDetailsPage() {
   const params = useParams();
@@ -255,9 +256,7 @@ export default function TraderDetailsPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
+      <LoadingState variant="detail" />
     );
   }
 

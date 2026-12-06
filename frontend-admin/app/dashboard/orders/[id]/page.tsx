@@ -48,6 +48,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SubOrderControls } from "@/components/orders/SubOrderControls";
 import { OrderTimelineCard } from "@/components/orders/OrderTimelineCard";
+import { LoadingState } from "@/components/admin/loading-state";
 
 const SHIPPING_CLASS_AR = {
   SMALL: "صغيرة",
@@ -274,9 +275,7 @@ export default function OrderDetailsPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
+      <LoadingState variant="detail" />
     );
   }
 
@@ -636,9 +635,7 @@ export default function OrderDetailsPage() {
         </CardHeader>
         <CardContent>
           {loadingSubOrders ? (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-            </div>
+            <LoadingState variant="list" count={2} />
           ) : subOrders.length === 0 ? (
             <div className="text-center py-8">
               <Package className="h-12 w-12 text-muted-foreground mx-auto mb-3" />

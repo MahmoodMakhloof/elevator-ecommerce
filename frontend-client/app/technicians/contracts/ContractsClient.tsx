@@ -5,12 +5,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { apiError, useMarket } from "@/components/market/shared";
 import { contractsApi, type Contract } from "../_lib/contracts";
 import { ContractStatusBadge } from "../_ui/trust";
+import { RowsSkeleton } from "@/components/ui/list-page-skeleton";
 
 /** One line per contract (shared with the provider list). */
 export function ContractRow({ c, href, party }: { c: Contract; href: string; party: string }) {
@@ -69,7 +69,7 @@ export function ContractsClient() {
         )}
       </p>
       {error && <p className="text-sm text-destructive">{error}</p>}
-      {!items && !error && <Loader2 className="mx-auto size-6 animate-spin text-muted-foreground" />}
+      {!items && !error && <RowsSkeleton />}
       {items?.length === 0 && (
         <Card className="p-8 text-center text-muted-foreground">
           {L("لا توجد عقود بعد. اطلب فنيًا للصيانة، ويمكنه أن يعرض عليك عقدًا شهريًا.", "No contracts yet. Request a maintenance technician; they can offer you a monthly contract.")}{" "}

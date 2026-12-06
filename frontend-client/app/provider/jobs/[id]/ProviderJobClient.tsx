@@ -22,6 +22,7 @@ import { servicesApi, type OfferInput, type ProviderJob } from "../../../technic
 import { ELEVATOR_LABEL, STATUS_LABEL } from "../../../technicians/_lib/labels";
 import { ReportDialog } from "../../../technicians/_ui/bits";
 import { assetUrl } from "@/lib/used/asset";
+import { DetailPageSkeleton } from "@/components/ui/list-page-skeleton";
 
 const num = (s: string) => {
   const v = s.replace(/[,\s]/g, "");
@@ -60,7 +61,7 @@ export function ProviderJobClient() {
   }, [user, load]);
 
   if (error) return <p className="mx-auto max-w-3xl px-4 py-8 text-destructive">{error}</p>;
-  if (!job) return <Loader2 className="mx-auto my-16 size-6 animate-spin text-muted-foreground" />;
+  if (!job) return <DetailPageSkeleton />;
   const open = job.status === "OPEN";
   const offer = job.myOffer;
 

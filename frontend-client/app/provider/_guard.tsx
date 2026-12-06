@@ -5,12 +5,12 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { apiError, useMarket } from "@/components/market/shared";
 import { servicesApi, type MyProvider } from "../technicians/_lib/api";
+import { DetailPageSkeleton } from "@/components/ui/list-page-skeleton";
 
 export function useMyProvider(returnTo: string) {
   const router = useRouter();
@@ -37,7 +37,7 @@ export function useMyProvider(returnTo: string) {
 export function ProviderGate({ me, error, children, allowNoProfile }: { me: MyProvider | null; error: string | null; children: ReactNode; allowNoProfile?: boolean }) {
   const { L } = useMarket();
   if (error) return <p className="mx-auto max-w-3xl px-4 py-8 text-destructive">{error}</p>;
-  if (!me) return <Loader2 className="mx-auto my-16 size-6 animate-spin text-muted-foreground" />;
+  if (!me) return <DetailPageSkeleton />;
   if (!me.eligible) {
     return (
       <Card className="mx-auto my-8 max-w-xl space-y-3 p-6 text-center">

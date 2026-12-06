@@ -16,6 +16,7 @@ import { apiClient } from "@/lib/api/client";
 import { apiError, useMarket } from "@/components/market/shared";
 import { servicesApi, type Plan } from "../../technicians/_lib/api";
 import { ProviderGate, useMyProvider } from "../_guard";
+import { RowsSkeleton } from "@/components/ui/list-page-skeleton";
 
 const STATUS: Record<string, [string, string]> = {
   PENDING: ["بانتظار الإيصال", "Waiting for receipt"],
@@ -86,7 +87,7 @@ export function ProviderSubscriptionClient() {
         <h1 className="text-2xl font-bold">{L("الاشتراك", "Subscription")}</h1>
         <p className="text-sm text-muted-foreground">{L("المشتركون يردون على الطلبات بلا حدود ويظهرون أولًا في الدليل.", "Subscribers answer jobs without limits and appear first in the directory.")}</p>
         {!plan ? (
-          <Loader2 className="mx-auto size-6 animate-spin text-muted-foreground" />
+          <RowsSkeleton />
         ) : (
           <>
             {plan.subscribedUntil && plan.tier !== "FREE" && (
