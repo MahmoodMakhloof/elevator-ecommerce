@@ -30,6 +30,30 @@ export const SUPPORT_STATUSES: SupportStatus[] = ["OPEN", "PENDING", "RESOLVED",
 export const MESSAGE_MAX_LENGTH = 5000;
 export const SUBJECT_MAX_LENGTH = 150;
 
+/** Photos on a new ticket (same cap as the business app). */
+export const MAX_TICKET_PHOTOS = 4;
+/** Mirrors backend/src/upload (UploadService): 5 MB, raster images only. */
+export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+
+/** SupportTicket.attachments: a JSON array string (or, on old rows, a single URL). Same as the app. */
+export function parseAttachments(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed.filter((x): x is string => typeof x === "string");
+  } catch {
+    // not JSON: fall through
+  }
+  return /^https?:|^\//.test(raw) ? [raw] : [];
+}
+
+/** What the API stores: a JSON array string, or nothing when there are no photos. */
+export function serializeAttachments(urls: readonly string[]): string | undefined {
+  const clean = urls.filter((u) => typeof u === "string" && u.length > 0);
+  return clean.length ? JSON.stringify(clean) : undefined;
+}
+
 /** Replies are refused once a ticket is CLOSED. */
 export function canReply(status: string | null | undefined): boolean {
   return status !== "CLOSED";

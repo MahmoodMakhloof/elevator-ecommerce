@@ -25,8 +25,10 @@ import {
   canReply,
   isSupportCategory,
   mergeThread,
+  parseAttachments,
   type ThreadMessage,
 } from "@/lib/support";
+import { resolveAssetUrl } from "@/lib/asset-url";
 import type { SupportStatus, SupportTicket } from "@/lib/types/support";
 import { cn, formatDate, formatNumber } from "@/lib/utils";
 
@@ -204,6 +206,7 @@ function Thread({
         author={t.support.originalMessage}
         body={ticket.message}
         createdAt={ticket.createdAt}
+        attachments={parseAttachments(ticket.attachments)}
       />
 
       {messages === null ? (
@@ -250,6 +253,7 @@ function Bubble({
   createdAt,
   pending,
   failed,
+  attachments = [],
 }: {
   mine: boolean;
   author: string;
@@ -257,6 +261,8 @@ function Bubble({
   createdAt: string;
   pending?: boolean;
   failed?: boolean;
+  /** Photos sent with the ticket (SupportTicket.attachments). */
+  attachments?: string[];
 }) {
   const { t } = useI18n();
   return (
@@ -275,6 +281,27 @@ function Bubble({
         >
           {body}
         </div>
+        {attachments.length ? (
+          <ul className="flex flex-wrap gap-2" aria-label={t.support.attachments}>
+            {attachments.map((url, i) => {
+              const src = resolveAssetUrl(url) ?? url;
+              return (
+                <li key={`${url}-${i}`}>
+                  <a
+                    href={src}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block size-20 overflow-hidden rounded-md border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    aria-label={interpolate(t.support.attachmentOpen, { n: i + 1 })}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element -- API-hosted uploads */}
+                    <img src={src} alt="" loading="lazy" className="size-full object-cover" />
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
         <span className="px-1 text-xs text-muted-foreground">
           {failed ? (
             <span className="font-medium text-destructive">{t.support.notSent}</span>

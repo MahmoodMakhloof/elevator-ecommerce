@@ -34,4 +34,6 @@ export interface CreateTicketInput {
   title: string;
   message: string;
   category?: string;
+  /** JSON array string of uploaded image URLs (lib/support serializeAttachments). */
+  attachments?: string;
 }

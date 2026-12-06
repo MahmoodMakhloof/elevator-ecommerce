@@ -1,10 +1,10 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
-import { Send } from "lucide-react";
+import { ImagePlus, Send, X } from "lucide-react";
 
 import { PageHeader, Section } from "@/components/portal";
 import { Button } from "@/components/ui/button";
@@ -17,11 +17,20 @@ import { apiClient } from "@/lib/api/client";
 import { getErrorMessage } from "@/lib/api/errors";
 import { interpolate, useI18n } from "@/lib/i18n";
 import {
+  MAX_TICKET_PHOTOS,
   MESSAGE_MAX_LENGTH,
+  PHOTO_MAX_BYTES,
+  PHOTO_TYPES,
   SUBJECT_MAX_LENGTH,
   SUPPORT_CATEGORIES,
+  serializeAttachments,
   type SupportCategory,
 } from "@/lib/support";
+
+interface Photo {
+  file: File;
+  preview: string;
+}
 
 const SUBJECT_MIN_LENGTH = 5;
 const MESSAGE_MIN_LENGTH = 10;
@@ -37,6 +46,46 @@ export default function NewTicketPage() {
   const [message, setMessage] = useState("");
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
   const [submitting, setSubmitting] = useState(false);
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const photoInputId = useId();
+
+  // Free the object URLs of removed photos and on leaving.
+  const photosRef = useRef<Photo[]>([]);
+  photosRef.current = photos;
+  useEffect(() => () => photosRef.current.forEach((p) => URL.revokeObjectURL(p.preview)), []);
+
+  const addPhotos = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = [...(event.target.files ?? [])];
+    event.target.value = "";
+    setPhotoError(null);
+    const room = MAX_TICKET_PHOTOS - photos.length;
+    const next: Photo[] = [];
+    for (const file of files) {
+      if (!PHOTO_TYPES.includes(file.type)) {
+        setPhotoError(t.support.photoInvalidType);
+        continue;
+      }
+      if (file.size > PHOTO_MAX_BYTES) {
+        setPhotoError(t.support.photoTooLarge);
+        continue;
+      }
+      if (next.length >= room) {
+        setPhotoError(interpolate(t.support.photoMax, { max: MAX_TICKET_PHOTOS }));
+        break;
+      }
+      next.push({ file, preview: URL.createObjectURL(file) });
+    }
+    if (next.length) setPhotos((prev) => [...prev, ...next]);
+  };
+
+  const removePhoto = (index: number) =>
+    setPhotos((prev) => {
+      const gone = prev[index];
+      if (gone) URL.revokeObjectURL(gone.preview);
+      return prev.filter((_, i) => i !== index);
+    });
 
   const lengthError = (value: string, min: number, max: number) => {
     const v = value.trim();
@@ -58,11 +107,27 @@ export default function NewTicketPage() {
     setTouched({ title: true, category: true, message: true });
     if (errors.title || errors.category || errors.message || !category) return;
     setSubmitting(true);
+    let urls: string[] = [];
+    try {
+      urls = await Promise.all(
+        photos.map(async (p) => {
+          const result = await apiClient.uploadImage(p.file);
+          const url = typeof result === "string" ? result : result?.url;
+          if (!url) throw new Error("upload returned no url");
+          return url as string;
+        }),
+      );
+    } catch (err) {
+      setPhotoError(getErrorMessage(err, t, t.support.photoUploadFailed));
+      setSubmitting(false);
+      return;
+    }
     try {
       const ticket = await apiClient.createTicket({
         title: title.trim(),
         category,
         message: message.trim(),
+        attachments: serializeAttachments(urls),
       });
       toast.success(t.support.created);
       router.push(ticket?.id ? `/dashboard/support/${ticket.id}` : "/dashboard/support");
@@ -145,6 +210,59 @@ export default function NewTicketPage() {
               disabled={submitting}
             />
             <FieldError id={`${ids.message}-error`} message={shown("message")} />
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={photoInputId}>{t.support.photos}</Label>
+            <p id={`${photoInputId}-hint`} className="text-xs text-muted-foreground">
+              {interpolate(t.support.photosHint, { max: MAX_TICKET_PHOTOS })}
+            </p>
+            <input
+              ref={fileInput}
+              id={photoInputId}
+              type="file"
+              accept={PHOTO_TYPES.join(",")}
+              multiple
+              className="sr-only"
+              onChange={addPhotos}
+              aria-describedby={`${photoInputId}-hint`}
+              disabled={submitting}
+            />
+            <ul className="flex flex-wrap gap-2">
+              {photos.map((p, i) => (
+                <li key={p.preview} className="relative size-20 overflow-hidden rounded-md border border-border bg-card">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- local blob: preview */}
+                  <img src={p.preview} alt="" className="size-full object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => removePhoto(i)}
+                    disabled={submitting}
+                    aria-label={interpolate(t.support.photoRemove, { n: i + 1 })}
+                    className="absolute end-1 top-1 flex size-6 items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <X className="size-3.5" aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+              {photos.length < MAX_TICKET_PHOTOS ? (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => fileInput.current?.click()}
+                    disabled={submitting}
+                    className="flex size-20 flex-col items-center justify-center gap-1 rounded-md border border-dashed border-border text-xs text-muted-foreground transition-colors duration-200 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <ImagePlus className="size-5" aria-hidden="true" />
+                    {t.support.photoAdd}
+                  </button>
+                </li>
+              ) : null}
+            </ul>
+            {photoError ? (
+              <p role="alert" className="text-xs font-medium text-destructive">
+                {photoError}
+              </p>
+            ) : null}
           </div>
 
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
