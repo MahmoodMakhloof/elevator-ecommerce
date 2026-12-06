@@ -36,6 +36,7 @@ import {
 } from '@montra/core';
 import { useState } from 'react';
 import { SignInPrompt } from '../../../src/components/SignInPrompt';
+import { openWebPage } from '../../../src/features/account/links';
 import { OrderItemRow } from '../../../src/features/store/components/OrderItemRow';
 import { OrderPaymentCard } from '../../../src/features/store/components/OrderPaymentCard';
 import { OrderTimeline } from '../../../src/features/store/components/OrderTimeline';
@@ -266,6 +267,15 @@ export default function ShopOrdersIdScreen() {
           ) : null}
         </>
       ) : null}
+
+      {/* The invoice is the web viewer (print / PDF): it opens in an in-app browser tab. */}
+      <Button
+        label={t('store.order.viewInvoice')}
+        variant="outline"
+        icon="receipt-outline"
+        onPress={() => void openWebPage(`/orders/${encodeURIComponent(order.id)}/invoice`)}
+        fullWidth
+      />
 
       {canCancelOrder(order.status) ? (
         <Button label={t('store.order.cancel')} variant="destructive" icon="close-circle-outline" loading={cancelling} onPress={cancel} fullWidth />

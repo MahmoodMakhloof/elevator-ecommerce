@@ -267,6 +267,7 @@ export const store = {
     },
   },
   order: {
+    viewInvoice: 'View invoice',
     placedTitle: 'Your order was created',
     placedHint: 'Transfer the amount to the Montra account and upload the receipt below. We start preparing as soon as the transfer is confirmed.',
     deliveryFailed: 'Delivery failed. Our team will contact you to set a new time.',
