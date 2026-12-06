@@ -443,9 +443,15 @@ class ApiClient {
     return Array.isArray(response.data) ? response.data : [];
   }
 
-  /** Reply (1–5000 chars). 400 when the ticket is CLOSED. */
-  async addTicketMessage(id: string, body: string): Promise<SupportTicketMessage> {
-    const response = await this.client.post(`/support/tickets/${id}/messages`, { body });
+  /**
+   * Reply (up to 5000 chars) with up to 4 photo URLs from /upload/image; text
+   * may be empty when photos are attached. 400 when the ticket is CLOSED.
+   */
+  async addTicketMessage(id: string, body: string, attachments: string[] = []): Promise<SupportTicketMessage> {
+    const response = await this.client.post(`/support/tickets/${id}/messages`, {
+      body,
+      ...(attachments.length ? { attachments } : {}),
+    });
     return response.data;
   }
 

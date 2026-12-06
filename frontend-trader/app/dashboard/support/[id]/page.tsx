@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
-import { AlertCircle, CheckCircle2, Lock, RotateCcw, Send } from "lucide-react";
+import { AlertCircle, CheckCircle2, ImagePlus, Lock, RotateCcw, Send, X } from "lucide-react";
 
 import {
   DateText,
@@ -21,7 +21,10 @@ import { getBackendMessage, getErrorMessage, getErrorStatus } from "@/lib/api/er
 import { interpolate, useI18n } from "@/lib/i18n";
 import { useAuthStore } from "@/lib/store/auth.store";
 import {
+  MAX_TICKET_PHOTOS,
   MESSAGE_MAX_LENGTH,
+  PHOTO_MAX_BYTES,
+  PHOTO_TYPES,
   canReply,
   isSupportCategory,
   mergeThread,
@@ -224,6 +227,7 @@ function Thread({
             createdAt={m.createdAt}
             pending={m.pending}
             failed={m.failed}
+            attachments={m.attachments ?? []}
           />
         ))
       )}
@@ -261,7 +265,7 @@ function Bubble({
   createdAt: string;
   pending?: boolean;
   failed?: boolean;
-  /** Photos sent with the ticket (SupportTicket.attachments). */
+  /** Photos sent with the ticket or with this reply. */
   attachments?: string[];
 }) {
   const { t } = useI18n();
@@ -269,20 +273,25 @@ function Bubble({
     <div className={cn("flex w-full", mine ? "justify-end" : "justify-start")}>
       <div className={cn("flex max-w-[85%] flex-col gap-1 sm:max-w-[75%]", mine ? "items-end" : "items-start")}>
         <span className="px-1 text-xs font-medium text-muted-foreground">{author}</span>
-        <div
-          className={cn(
-            "whitespace-pre-wrap break-words rounded-md px-3.5 py-2.5 text-sm leading-relaxed shadow-xs",
-            mine
-              ? "rounded-ee-sm bg-primary text-primary-foreground"
-              : "rounded-es-sm border border-border bg-card text-card-foreground",
-            pending && "opacity-70",
-            failed && "border border-destructive bg-destructive-soft text-foreground",
-          )}
-        >
-          {body}
-        </div>
+        {body ? (
+          <div
+            className={cn(
+              "whitespace-pre-wrap break-words rounded-md px-3.5 py-2.5 text-sm leading-relaxed shadow-xs",
+              mine
+                ? "rounded-ee-sm bg-primary text-primary-foreground"
+                : "rounded-es-sm border border-border bg-card text-card-foreground",
+              pending && "opacity-70",
+              failed && "border border-destructive bg-destructive-soft text-foreground",
+            )}
+          >
+            {body}
+          </div>
+        ) : null}
         {attachments.length ? (
-          <ul className="flex flex-wrap gap-2" aria-label={t.support.attachments}>
+          <ul
+            className={cn("flex flex-wrap gap-2", mine && "justify-end", pending && "opacity-70")}
+            aria-label={t.support.attachments}
+          >
             {attachments.map((url, i) => {
               const src = resolveAssetUrl(url) ?? url;
               return (
@@ -336,6 +345,15 @@ function Composer({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastFailed, setLastFailed] = useState<ThreadMessage | null>(null);
+  const [photos, setPhotos] = useState<ReplyPhoto[]>([]);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const photoInputId = useId();
+
+  // Free the local previews when leaving the page.
+  const photosRef = useRef<ReplyPhoto[]>([]);
+  photosRef.current = photos;
+  useEffect(() => () => photosRef.current.forEach((p) => URL.revokeObjectURL(p.preview)), []);
 
   if (!canReply(status)) {
     return (
@@ -348,8 +366,40 @@ function Composer({
 
   const trimmed = body.trim();
   const tooLong = trimmed.length > MESSAGE_MAX_LENGTH;
+  const canSend = (trimmed.length > 0 || photos.length > 0) && !tooLong && !sending;
 
-  const send = async (text: string, retryOf?: ThreadMessage) => {
+  const addPhotos = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = [...(event.target.files ?? [])];
+    event.target.value = "";
+    setPhotoError(null);
+    const room = MAX_TICKET_PHOTOS - photos.length;
+    const next: ReplyPhoto[] = [];
+    for (const file of files) {
+      if (!PHOTO_TYPES.includes(file.type)) {
+        setPhotoError(t.support.photoInvalidType);
+        continue;
+      }
+      if (file.size > PHOTO_MAX_BYTES) {
+        setPhotoError(t.support.photoTooLarge);
+        continue;
+      }
+      if (next.length >= room) {
+        setPhotoError(interpolate(t.support.photoMax, { max: MAX_TICKET_PHOTOS }));
+        break;
+      }
+      next.push({ file, preview: URL.createObjectURL(file) });
+    }
+    if (next.length) setPhotos((prev) => [...prev, ...next]);
+  };
+
+  const removePhoto = (index: number) =>
+    setPhotos((prev) => {
+      const gone = prev[index];
+      if (gone) URL.revokeObjectURL(gone.preview);
+      return prev.filter((_, i) => i !== index);
+    });
+
+  const send = async (text: string, urls: string[], retryOf?: ThreadMessage) => {
     const tempId = retryOf?.id ?? `local-${Date.now()}`;
     const optimistic: ThreadMessage = {
       id: tempId,
@@ -359,6 +409,7 @@ function Composer({
       authorName: user?.name ?? null,
       isMine: true,
       body: text,
+      attachments: urls,
       createdAt: new Date().toISOString(),
       ticketStatus: status,
       pending: true,
@@ -368,7 +419,7 @@ function Composer({
     setSending(true);
     setError(null);
     try {
-      const saved = await apiClient.addTicketMessage(ticketId, text);
+      const saved = await apiClient.addTicketMessage(ticketId, text, urls);
       onSettled(tempId, { ...saved, isMine: true });
       setLastFailed(null);
     } catch (err) {
@@ -385,10 +436,32 @@ function Composer({
     }
   };
 
-  const submit = () => {
-    if (!trimmed || tooLong || sending) return;
+  const submit = async () => {
+    if (!canSend) return;
+    // Upload the photos first; on failure keep the draft so nothing is lost.
+    let urls: string[] = [];
+    if (photos.length) {
+      setSending(true);
+      setPhotoError(null);
+      try {
+        urls = await Promise.all(
+          photos.map(async (p) => {
+            const result = await apiClient.uploadImage(p.file);
+            const url = typeof result === "string" ? result : result?.url;
+            if (!url) throw new Error("upload returned no url");
+            return url as string;
+          }),
+        );
+      } catch (err) {
+        setPhotoError(getErrorMessage(err, t, t.support.photoUploadFailed));
+        setSending(false);
+        return;
+      }
+      photos.forEach((p) => URL.revokeObjectURL(p.preview));
+      setPhotos([]);
+    }
     setBody("");
-    void send(trimmed);
+    void send(trimmed, urls);
   };
 
   return (
@@ -409,13 +482,49 @@ function Composer({
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
             e.preventDefault();
-            submit();
+            void submit();
           }
         }}
         placeholder={t.support.replyPlaceholder}
         rows={3}
         aria-invalid={tooLong}
       />
+      <input
+        ref={fileInput}
+        id={photoInputId}
+        type="file"
+        accept={PHOTO_TYPES.join(",")}
+        multiple
+        className="sr-only"
+        onChange={addPhotos}
+        disabled={sending}
+        tabIndex={-1}
+        aria-hidden="true"
+      />
+      {photos.length ? (
+        <ul className="flex flex-wrap gap-2" aria-label={t.support.photos}>
+          {photos.map((p, i) => (
+            <li key={p.preview} className="relative size-16 overflow-hidden rounded-md border border-border bg-card">
+              {/* eslint-disable-next-line @next/next/no-img-element -- local blob: preview */}
+              <img src={p.preview} alt="" className="size-full object-cover" />
+              <button
+                type="button"
+                onClick={() => removePhoto(i)}
+                disabled={sending}
+                aria-label={interpolate(t.support.photoRemove, { n: i + 1 })}
+                className="absolute end-1 top-1 flex size-6 items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <X className="size-3.5" aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {photoError ? (
+        <p role="alert" className="text-xs font-medium text-destructive">
+          {photoError}
+        </p>
+      ) : null}
       {error ? (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
           <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
@@ -425,7 +534,7 @@ function Composer({
               variant="ghost"
               size="sm"
               disabled={sending}
-              onClick={() => void send(lastFailed.body, lastFailed)}
+              onClick={() => void send(lastFailed.body, lastFailed.attachments ?? [], lastFailed)}
             >
               <RotateCcw aria-hidden="true" />
               {t.support.retrySend}
@@ -443,13 +552,31 @@ function Composer({
             })}
           </bdi>
         </span>
-        <Button variant="electric" onClick={submit} disabled={!trimmed || tooLong || sending}>
-          {sending ? <ButtonLoading /> : <Send className="rtl:-scale-x-100" aria-hidden="true" />}
-          {t.support.send}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-lg"
+            onClick={() => fileInput.current?.click()}
+            disabled={sending || photos.length >= MAX_TICKET_PHOTOS}
+            aria-label={t.support.photoAdd}
+            title={interpolate(t.support.photoMax, { max: MAX_TICKET_PHOTOS })}
+          >
+            <ImagePlus aria-hidden="true" />
+          </Button>
+          <Button variant="electric" onClick={() => void submit()} disabled={!canSend}>
+            {sending ? <ButtonLoading /> : <Send className="rtl:-scale-x-100" aria-hidden="true" />}
+            {t.support.send}
+          </Button>
+        </div>
       </div>
     </div>
   );
+}
+
+interface ReplyPhoto {
+  file: File;
+  preview: string;
 }
 
 function TicketSkeleton() {

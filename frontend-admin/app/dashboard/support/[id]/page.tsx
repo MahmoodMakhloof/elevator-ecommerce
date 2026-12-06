@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
-import { Loader2, MessageSquare, MessagesSquare, Send, Ticket, User } from "lucide-react";
+import { ImagePlus, Loader2, MessageSquare, MessagesSquare, Send, Ticket, User, X } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 import { arabicErrorMessage, arabicLabel } from "@/lib/i18n";
 import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
+import { fullImageUrl } from "@/lib/content";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -35,6 +36,8 @@ interface SupportTicket {
   title: string;
   message: string;
   status: string;
+  /** JSON string of photo URLs sent with the ticket. */
+  attachments?: string | null;
   user: {
     id: string;
     name: string;
@@ -49,7 +52,54 @@ interface TicketMessage {
   authorName: string | null;
   isMine: boolean;
   body: string;
+  attachments?: string[];
   createdAt: string;
+}
+
+/** Same limits as POST /upload/image and the reply endpoint. */
+const MAX_REPLY_PHOTOS = 4;
+const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+
+function parseTicketAttachments(raw?: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const list = JSON.parse(raw);
+    return Array.isArray(list) ? list.filter((u): u is string => typeof u === "string" && !!u) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Photo thumbnails; each opens the full image in a new tab. */
+function AttachmentThumbs({ urls }: { urls: string[] }) {
+  if (!urls.length) return null;
+  return (
+    <ul className="mt-2 flex flex-wrap gap-2" aria-label="الصور المرفقة">
+      {urls.map((url, i) => {
+        const src = fullImageUrl(url) ?? url;
+        return (
+          <li key={`${url}-${i}`}>
+            <a
+              href={src}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`افتح الصورة ${i + 1}`}
+              className="block size-20 overflow-hidden rounded-md border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- API-hosted uploads */}
+              <img src={src} alt="" loading="lazy" className="size-full object-cover" />
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+interface ReplyPhoto {
+  file: File;
+  preview: string;
 }
 
 type ApiError = { response?: { data?: { message?: unknown }; status?: number }; message?: string };
@@ -67,6 +117,41 @@ export default function TicketDetailsPage() {
   const [messages, setMessages] = useState<TicketMessage[]>([]);
   const [reply, setReply] = useState("");
   const [sending, setSending] = useState(false);
+  const [photos, setPhotos] = useState<ReplyPhoto[]>([]);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const photosRef = useRef<ReplyPhoto[]>([]);
+  photosRef.current = photos;
+  useEffect(() => () => photosRef.current.forEach((p) => URL.revokeObjectURL(p.preview)), []);
+
+  const addPhotos = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = [...(event.target.files ?? [])];
+    event.target.value = "";
+    const room = MAX_REPLY_PHOTOS - photos.length;
+    const next: ReplyPhoto[] = [];
+    for (const file of files) {
+      if (!PHOTO_TYPES.includes(file.type)) {
+        toast.error("الملف ليس صورة مدعومة. استخدم PNG أو JPG أو WebP.");
+        continue;
+      }
+      if (file.size > PHOTO_MAX_BYTES) {
+        toast.error("الصورة أكبر من 5 ميجا.");
+        continue;
+      }
+      if (next.length >= room) {
+        toast.error(`يمكن إرفاق ${MAX_REPLY_PHOTOS} صور كحد أقصى`);
+        break;
+      }
+      next.push({ file, preview: URL.createObjectURL(file) });
+    }
+    if (next.length) setPhotos((prev) => [...prev, ...next]);
+  };
+
+  const removePhoto = (index: number) =>
+    setPhotos((prev) => {
+      const gone = prev[index];
+      if (gone) URL.revokeObjectURL(gone.preview);
+      return prev.filter((_, i) => i !== index);
+    });
 
   const {
     data: ticket,
@@ -96,14 +181,31 @@ export default function TicketDetailsPage() {
 
   const handleSendReply = async () => {
     const body = reply.trim();
-    if (!body) {
-      toast.error("اكتب نص الرد أولًا");
+    if (!body && photos.length === 0) {
+      toast.error("اكتب نص الرد أو أرفق صورة أولًا");
       return;
     }
     setSending(true);
+    let urls: string[] = [];
     try {
-      await apiClient.addSupportTicketMessage(id, body);
+      urls = await Promise.all(
+        photos.map(async (p) => {
+          const result = await apiClient.uploadImage(p.file);
+          const url = typeof result === "string" ? result : result?.url;
+          if (!url) throw new Error("upload returned no url");
+          return url as string;
+        }),
+      );
+    } catch {
+      toast.error("تعذّر رفع الصور. حاول مجددًا.");
+      setSending(false);
+      return;
+    }
+    try {
+      await apiClient.addSupportTicketMessage(id, body, urls);
       setReply("");
+      photos.forEach((p) => URL.revokeObjectURL(p.preview));
+      setPhotos([]);
       toast.success("تم إرسال الرد وإشعار صاحب التذكرة");
       await loadMessages();
     } catch (e) {
@@ -191,6 +293,7 @@ export default function TicketDetailsPage() {
 
       <Section title="الرسالة" icon={<MessageSquare />}>
         <p className="whitespace-pre-wrap text-sm leading-relaxed">{ticket.message}</p>
+        <AttachmentThumbs urls={parseTicketAttachments(ticket.attachments)} />
       </Section>
 
       <Section title="المحادثة" icon={<MessagesSquare />}>
@@ -216,7 +319,8 @@ export default function TicketDetailsPage() {
                       </span>
                       <DateText value={m.createdAt} withTime />
                     </div>
-                    <p className="whitespace-pre-wrap text-sm">{m.body}</p>
+                    {m.body ? <p className="whitespace-pre-wrap text-sm">{m.body}</p> : null}
+                    <AttachmentThumbs urls={m.attachments ?? []} />
                   </li>
                 );
               })}
@@ -235,8 +339,51 @@ export default function TicketDetailsPage() {
                 maxLength={5000}
                 rows={4}
               />
-              <div className="flex justify-end">
-                <Button variant="electric" onClick={handleSendReply} disabled={sending || !reply.trim()}>
+              <input
+                ref={fileInput}
+                type="file"
+                accept={PHOTO_TYPES.join(",")}
+                multiple
+                className="sr-only"
+                onChange={addPhotos}
+                disabled={sending}
+                tabIndex={-1}
+                aria-hidden="true"
+              />
+              {photos.length ? (
+                <ul className="flex flex-wrap gap-2" aria-label="صور الرد">
+                  {photos.map((p, i) => (
+                    <li key={p.preview} className="relative size-16 overflow-hidden rounded-md border border-border bg-card">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- local blob: preview */}
+                      <img src={p.preview} alt="" className="size-full object-cover" />
+                      <button
+                        type="button"
+                        onClick={() => removePhoto(i)}
+                        disabled={sending}
+                        aria-label={`احذف الصورة ${i + 1}`}
+                        className="absolute end-1 top-1 flex size-6 items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <X className="size-3.5" aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              <div className="flex items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => fileInput.current?.click()}
+                  disabled={sending || photos.length >= MAX_REPLY_PHOTOS}
+                >
+                  <ImagePlus aria-hidden="true" />
+                  {`إرفاق صورة (${photos.length}/${MAX_REPLY_PHOTOS})`}
+                </Button>
+                <Button
+                  variant="electric"
+                  onClick={handleSendReply}
+                  disabled={sending || (!reply.trim() && photos.length === 0)}
+                >
                   {sending ? (
                     <Loader2 className="animate-spin" aria-hidden="true" />
                   ) : (

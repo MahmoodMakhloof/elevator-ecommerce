@@ -891,8 +891,12 @@ class ApiClient {
     return response.data;
   }
 
-  async addSupportTicketMessage(id: string, body: string) {
-    const response = await this.client.post(`/support/tickets/${id}/messages`, { body });
+  /** Reply with text and/or up to 4 photo URLs from /upload/image. */
+  async addSupportTicketMessage(id: string, body: string, attachments: string[] = []) {
+    const response = await this.client.post(`/support/tickets/${id}/messages`, {
+      body,
+      ...(attachments.length ? { attachments } : {}),
+    });
     return response.data;
   }
 
