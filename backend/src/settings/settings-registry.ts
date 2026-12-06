@@ -1951,6 +1951,19 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
 
   // ================================================================ identity
   {
+    key: "partners.autoApproveSuppliers",
+    store: "system",
+    type: "boolean",
+    domain: "identity",
+    label: "قبول طلبات الموردين الموثّقة الرقم تلقائيًا",
+    description:
+      "عند التفعيل يُفتح حساب المورد فور إرسال طلب انضمام برقم موبايل موثّق، ويبدأ الحساب «غير موثّق» حتى تراجعه الإدارة. مصانع الكبائن تبقى بموافقة يدوية دائمًا.",
+    labelEn: "Auto-approve phone-verified supplier applications",
+    descriptionEn:
+      "When on, a supplier application sent with a verified mobile number opens the trader account at once, as UNVERIFIED until an admin reviews it. Cabin factories always stay manual.",
+    defaultValue: "1",
+  },
+  {
     key: "customer_failed_warning_threshold",
     store: "system",
     type: "number",

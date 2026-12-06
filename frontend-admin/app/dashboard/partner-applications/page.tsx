@@ -40,7 +40,6 @@ import {
   Pagination,
   StatusBadge,
   usePrompt,
-  useConfirm,
 } from "@/components/admin";
 
 const ALL = "ALL";
@@ -55,7 +54,6 @@ export default function PartnerApplicationsPage() {
   const [countryCode, setCountryCode] = useState("");
   const countries = useCountries();
   const categories = useFlatCategories();
-  const { confirm, confirmDialog } = useConfirm();
   const [page, setPage] = useState(1);
   /** Unsaved admin-notes edits, by application id. */
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -130,18 +128,35 @@ export default function PartnerApplicationsPage() {
     );
   };
 
-  /** Creates the trader account straight from the application (phone sign-in, its country and categories). */
+  /**
+   * Creates the trader account straight from the application (phone sign-in, its country and categories).
+   * The email is optional: when given (or already on the application) the account also gets that email and a
+   * random temporary password, emailed to the applicant, so they can sign in to the trader portal even while
+   * the WhatsApp/SMS code channel is down.
+   */
   const approve = async (app: PartnerApplication) => {
-    const c = await confirm({
+    const countryName = countries.find((x) => x.code === (app.countryCode ?? "EG"))?.nameAr ?? app.countryCode ?? "مصر";
+    const email = await prompt({
       title: `قبول ${app.companyName} وإنشاء حسابه؟`,
-      description: `يُنشأ حساب تاجر في ${countries.find((x) => x.code === (app.countryCode ?? "EG"))?.nameAr ?? app.countryCode ?? "مصر"} يدخل به المالك إلى تطبيق الأعمال برقم ${app.phone} (رمز واتساب)، بالأقسام والدول المذكورة في الطلب. لتعديل البيانات قبل الإنشاء استخدم «إنشاء الحساب».`,
+      description: `يُنشأ حساب تاجر في ${countryName} يدخل به المالك إلى تطبيق الأعمال برقم ${app.phone} (رمز التحقق)، بالأقسام والدول المذكورة في الطلب. إذا أدخلت بريدًا إلكترونيًا تُرسَل إليه كلمة مرور مؤقتة للدخول إلى بوابة التجار، وهو مفيد عندما تتعطل رموز التحقق. لتعديل البيانات قبل الإنشاء استخدم «إنشاء الحساب».`,
+      label: "البريد الإلكتروني للدخول (اختياري)",
+      placeholder: "name@company.com",
+      defaultValue: app.email ?? "",
+      dir: "ltr",
+      inputMode: "email",
+      required: false,
       confirmLabel: "قبول وإنشاء الحساب",
+      validate: (v) => (!v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? null : "أدخل بريدًا إلكترونيًا صحيحًا"),
     });
-    if (!c.confirmed) return;
+    if (email === null) return;
     setActingId(app.id);
     try {
-      const res = await apiClient.approvePartnerApplication(app.id);
+      const res = await apiClient.approvePartnerApplication(app.id, email ? { email } : {});
       toast.success(`تم إنشاء الحساب — الدخول برقم ${res.loginPhone ?? app.phone}`);
+      if (res.loginEmail) {
+        if (res.temporaryPasswordEmailed) toast.success(`أُرسلت كلمة مرور مؤقتة إلى ${res.loginEmail}`, { duration: 8000 });
+        else toast.error(`تعذّر إرسال كلمة المرور المؤقتة إلى ${res.loginEmail}؛ يمكن للتاجر استخدام «نسيت كلمة المرور» في بوابة التجار.`, { duration: 10000 });
+      }
       for (const w of res.warnings ?? []) toast(TRADER_WARNING[w] ?? w, { icon: "⚠️", duration: 8000 });
       await reload();
     } catch (e) {
@@ -160,7 +175,7 @@ export default function PartnerApplicationsPage() {
     <div>
       <PageHeader
         title="طلبات الانضمام"
-        description="موردين ومصانع كبائن قدّموا من الموقع وعايزين ينضموا للمنصة"
+        description="موردون ومصانع كبائن تقدّموا للانضمام إلى المنصة. طلبات الموردين بأرقام موثّقة تُقبل تلقائيًا عند تفعيل ذلك في الإعدادات، ويبقى الحساب «غير موثّق» حتى تراجعه."
       />
 
       <FilterTabs
@@ -376,7 +391,6 @@ export default function PartnerApplicationsPage() {
       )}
 
       {dialog}
-      {confirmDialog}
     </div>
   );
 }
