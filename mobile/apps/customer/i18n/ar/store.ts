@@ -35,6 +35,7 @@ export const store = {
     },
   },
   links: {
+    prices: 'دليل الأسعار',
     orders: 'طلبات الشراء',
     returns: 'المرتجعات والاستبدال',
     wallet: 'المحفظة',
@@ -80,6 +81,9 @@ export const store = {
     empty: 'لا توجد ماركات',
   },
   item: {
+    montraRating: 'تقييم عملاء مونترا ({count} تقييم)',
+    montraRatingA11y: 'تقييم عملاء مونترا {rating} من 5، {count} تقييم',
+    related: 'منتجات مشابهة',
     priceOnRequest: 'السعر عند الطلب',
     quoteBadge: 'متاح بعرض سعر',
     quoteHint: 'ليس له سعر على الإنترنت. أضفه إلى السلة وأرسلها كطلب عرض سعر، وسيتصل بك فريق مونترا بالسعر. لا دفع الآن.',
@@ -267,6 +271,7 @@ export const store = {
     },
   },
   order: {
+    viewInvoice: 'عرض الفاتورة',
     placedTitle: 'تم إنشاء طلبك',
     placedHint: 'حوّل المبلغ إلى حساب مونترا وارفع الإيصال بالأسفل. نبدأ التجهيز فور تأكيد التحويل.',
     deliveryFailed: 'تعذّر التسليم. سيتواصل معك فريقنا لتحديد موعد جديد.',

@@ -28,7 +28,19 @@ const LINK_HOSTS = [WEB_HOST, `www.${WEB_HOST}`];
 // Not /market/r/<id>: that share link is opened mostly by people who are not the
 // request's owner (traders, other customers); the web teaser serves them, while
 // the app's /request/<id> is owner-only and would show an error.
-const LINK_PATH_PREFIXES = ['/items/', '/market/requests', '/market/rate/', '/cart/share/'];
+const LINK_PATH_PREFIXES = [
+  '/items/',
+  '/market/requests',
+  '/market/rate/',
+  '/cart/share/',
+  // Customer pages sent by WhatsApp/notifications (+native-intent maps them to app routes).
+  '/technicians/jobs/',
+  '/tenders/',
+  '/orders/',
+  '/cabin-orders/',
+  '/used/',
+  '/support/',
+];
 const hasProject = !PROJECT_ID.startsWith('REPLACE_');
 
 /**
@@ -107,7 +119,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     package: 'com.montralift.app',
     ...compact({
       adaptiveIcon: asset('./assets/adaptive-icon.png')
-        ? { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#2748A5' }
+        ? { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#FFFFFF' }
         : undefined,
     }),
     intentFilters: [
@@ -133,7 +145,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         dark: { backgroundColor: '#0D121B' },
       }),
     ],
-    ['expo-notifications', compact({ icon: asset('./assets/notification-icon.png'), color: '#2748A5', defaultChannel: 'default' })],
+    ['expo-notifications', compact({ icon: asset('./assets/notification-icon.png'), color: '#0A6FD8', defaultChannel: 'default' })],
     [
       'expo-image-picker',
       {

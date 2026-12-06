@@ -19,7 +19,7 @@ const SECTIONS: Section[] = [
   { key: 'market', icon: 'pricetag-outline', href: '/request/new' },
   { key: 'store', icon: 'storefront-outline', href: '/shop' },
   { key: 'technicians', icon: 'construct-outline', href: '/technicians' },
-  { key: 'tenders', icon: 'hammer-outline', href: '/tender/new' },
+  { key: 'tenders', icon: 'hammer-outline', href: '/tender' },
   { key: 'used', icon: 'pricetags-outline', href: '/used' },
   { key: 'projects', icon: 'business-outline', href: '/project' },
   { key: 'studio', icon: 'cube-outline', href: '/project/studio' },

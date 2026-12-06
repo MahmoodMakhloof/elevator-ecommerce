@@ -38,17 +38,123 @@ export function findCategoryBySlug(list: readonly servicesApi.ServiceCategory[] 
   return list.find((c) => c.slug === slug);
 }
 
+/** Elevator kinds the request form offers (servicesApi.ElevatorKind). */
+export const ELEVATOR_KINDS = ['PASSENGER', 'FREIGHT', 'HOME', 'HOSPITAL', 'ESCALATOR', 'OTHER'] as const;
+/** Building types the calculator (and the web's old booking links) send. */
+export const BUILDING_TYPES = ['RESIDENTIAL', 'VILLA', 'COMMERCIAL', 'MEDICAL', 'HOSPITAL', 'HOTEL', 'OTHER'] as const;
+export type DoorType = 'AUTOMATIC' | 'SEMI_AUTOMATIC';
+
 export interface TechnicianRequestOptions {
   /** Category slug to pre-select (`installation`, `maintenance`…). */
   service?: string;
   /** A one-line title to prefill (used when no category matches, or to add context). */
   title?: string;
+  urgent?: boolean;
+  floors?: number;
+  /** One of ELEVATOR_KINDS. */
+  kind?: string;
+  /** One of BUILDING_TYPES. */
+  buildingType?: string;
+  capacityKg?: number;
+  doorType?: DoorType;
 }
 
-/** Href of the technician request with the given service pre-selected. */
+function intIn(raw: unknown, min: number, max: number): number | undefined {
+  const v = Array.isArray(raw) ? raw[0] : raw;
+  if (v == null || String(v).trim() === '') return undefined;
+  const n = Number(v);
+  return Number.isInteger(n) && n >= min && n <= max ? n : undefined;
+}
+
+function oneOf<T extends string>(raw: unknown, list: readonly T[]): T | undefined {
+  const v = Array.isArray(raw) ? raw[0] : raw;
+  if (typeof v !== 'string') return undefined;
+  const up = v.trim().toUpperCase();
+  return (list as readonly string[]).includes(up) ? (up as T) : undefined;
+}
+
+/** Door codes only (the web also reads the Arabic words of its retired booking links; the app never gets those). */
+function doorFrom(raw: unknown): DoorType | undefined {
+  return oneOf(raw, ['AUTOMATIC', 'SEMI_AUTOMATIC'] as const);
+}
+
+/**
+ * Href of the technician request, pre-filled. Same query keys as the web
+ * `offerRequestHref` (frontend-client/lib/services/offer-request.ts); unknown or
+ * out-of-range values are left out.
+ */
 export function technicianRequestHref(opts: TechnicianRequestOptions = {}) {
   const params: Record<string, string> = {};
-  if (opts.service) params.service = opts.service;
-  if (opts.title) params.title = opts.title;
+  const service = cleanServiceSlug(opts.service);
+  if (service) params.service = service;
+  const title = opts.title?.trim();
+  if (title) params.title = title.slice(0, 200);
+  if (opts.urgent) params.urgent = '1';
+  const floors = intIn(opts.floors, 1, 200);
+  if (floors !== undefined) params.floors = String(floors);
+  const kind = oneOf(opts.kind, ELEVATOR_KINDS);
+  if (kind) params.kind = kind;
+  const building = oneOf(opts.buildingType, BUILDING_TYPES);
+  if (building) params.buildingType = building;
+  const capacity = intIn(opts.capacityKg, 100, 5000);
+  if (capacity !== undefined) params.capacityKg = String(capacity);
+  const door = doorFrom(opts.doorType);
+  if (door) params.doorType = door;
   return { pathname: '/technicians/request' as const, params };
+}
+
+export interface TechnicianPrefill {
+  service?: string;
+  title?: string;
+  urgent?: boolean;
+  floors?: number;
+  kind?: (typeof ELEVATOR_KINDS)[number];
+  buildingType?: (typeof BUILDING_TYPES)[number];
+  capacityKg?: number;
+  doorType?: DoorType;
+}
+
+type RawParams = Record<string, string | string[] | undefined>;
+
+/**
+ * Reads what technicianRequestHref (or a web link through +native-intent) put in
+ * the route params — the app twin of the web parseOfferPrefill. A building type
+ * without a kind picks the matching kind (hospital → HOSPITAL, villa → HOME, else PASSENGER).
+ */
+export function parseTechnicianPrefill(params: RawParams): TechnicianPrefill {
+  const out: TechnicianPrefill = {};
+  const service = cleanServiceSlug(typeof params.service === 'string' ? params.service.trim().toLowerCase() : params.service);
+  if (service) out.service = service;
+  const title = (Array.isArray(params.title) ? params.title[0] : params.title)?.trim();
+  if (title) out.title = title.slice(0, 200);
+  const urgent = Array.isArray(params.urgent) ? params.urgent[0] : params.urgent;
+  if (urgent === '1' || urgent === 'true') out.urgent = true;
+  const floors = intIn(params.floors, 1, 200);
+  if (floors !== undefined) out.floors = floors;
+  const kind = oneOf(params.kind, ELEVATOR_KINDS);
+  if (kind) out.kind = kind;
+  const building = oneOf(params.buildingType, BUILDING_TYPES);
+  if (building) {
+    out.buildingType = building;
+    if (!out.kind) out.kind = building === 'MEDICAL' || building === 'HOSPITAL' ? 'HOSPITAL' : building === 'VILLA' ? 'HOME' : 'PASSENGER';
+  }
+  const capacity = intIn(params.capacityKg, 100, 5000);
+  if (capacity !== undefined) out.capacityKg = capacity;
+  const door = doorFrom(params.doorType);
+  if (door) out.doorType = door;
+  return out;
+}
+
+/**
+ * The facts the calculator already knows, as i18n parts for the details box
+ * (`services.request.prefill.*`); the screen joins them with « · ».
+ */
+export function prefillDetailParts(p: TechnicianPrefill): Array<{ key: string; params?: Record<string, number> }> {
+  const parts: Array<{ key: string; params?: Record<string, number> }> = [];
+  if (p.buildingType && p.buildingType !== 'OTHER') {
+    parts.push({ key: `services.request.prefill.building.${p.buildingType === 'MEDICAL' ? 'HOSPITAL' : p.buildingType}` });
+  }
+  if (p.capacityKg) parts.push({ key: 'services.request.prefill.capacity', params: { kg: p.capacityKg } });
+  if (p.doorType) parts.push({ key: `services.request.prefill.door.${p.doorType}` });
+  return parts;
 }

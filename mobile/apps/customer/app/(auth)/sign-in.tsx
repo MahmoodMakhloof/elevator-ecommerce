@@ -5,10 +5,11 @@
  * number without losing it. After the code:
  *   new account → A-Profile (step 3) → A-Verify for technicians/companies (step 4);
  *   existing account → finishSignIn (back to the screen that asked, drafts kept).
+ * Secondary method: «الدخول بالبريد الإلكتروني» (text button under the number) → (auth)/sign-in-email
+ * (email + password sign-in or sign-up, same continuation). Phone stays the default.
  * Params: `returnTo`, `from` (requireAuth), `role` (A-Welcome's answer).
  * Android back: the code step goes back to the number; on the number step it closes as the header does.
  * A-Phone carries one reassurance line (premium ق١٠), next to the button.
- * Phone sign-in is the customer app's only method (the business app keeps email + password).
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -272,6 +273,19 @@ export default function SignInScreen() {
           {otp.error ?? t('onboarding.phone.countryHint')}
         </Text>
       </View>
+      {/* Secondary method: email + password (sign in or sign up) on its own screen.
+          A text button, so «أرسل الرمز» stays the only primary action here. */}
+      <Pressable
+        onPress={() => goStep('sign-in-email', flow, parseRole(params.role))}
+        accessibilityRole="button"
+        accessibilityLabel={t('onboarding.phone.useEmail')}
+        style={[styles.linkBtn, styles.emailRow]}
+      >
+        <Icon name="mail-outline" size={20} color={c.actionText} />
+        <Text variant="label" tone="link" style={styles.bold}>
+          {t('onboarding.phone.useEmail')}
+        </Text>
+      </Pressable>
     </OnboardingLayout>
   );
 }
@@ -290,5 +304,6 @@ const styles = StyleSheet.create({
   privacy: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   resendRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 },
   linkBtn: { minHeight: 44, justifyContent: 'center' },
+  emailRow: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start' },
   note: { padding: 12 },
 });

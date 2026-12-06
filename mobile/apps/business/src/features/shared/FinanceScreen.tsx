@@ -7,8 +7,8 @@
  * opens with a single request on a weak network. Layout: the position hero (one big
  * number + «ادفع المستحقات» when invoiced dues are unpaid), the breakdown as one list
  * with every amount on the same vertical line, unpaid invoices, how to pay, the latest
- * statement lines (full statement and invoices in /account/settlements) and, for
- * traders, the market plan.
+ * statement lines (full statement and invoices in /account/settlements), «الأداء»
+ * (/account/performance) and, for traders, the market plan.
  */
 
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -171,6 +171,16 @@ export default function FinanceScreen() {
             </View>
           ))
         )}
+      </Surface>
+
+      <Surface padded={false}>
+        <ListItem
+          leading="stats-chart-outline"
+          title={t('business.performance.title')}
+          subtitle={t('business.performance.rowHint')}
+          chevron
+          onPress={() => router.push('/account/performance')}
+        />
       </Surface>
 
       {isFactory ? null : (

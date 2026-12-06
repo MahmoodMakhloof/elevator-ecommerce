@@ -1,6 +1,6 @@
 # Assets to add before a store build — مونترا للأعمال (Montra Business)
 
-**These need the final brand design: nothing here is generated.** The app runs
+**Generated 2026-12-06 from `branding/v2/montra-mark.svg`** (customer: white background; business: ink #0B1B3A background). Regenerate from the SVG if the mark changes.
 without them (`app.config.ts` only references a file that exists), but a store
 build without `icon.png` gets Expo's default icon and **will be rejected**.
 

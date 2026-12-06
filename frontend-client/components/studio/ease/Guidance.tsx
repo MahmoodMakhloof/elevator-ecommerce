@@ -48,14 +48,15 @@ export function NextSteps({ className }: { className?: string }) {
   const ready = !next;
 
   return (
-    <nav aria-label={t("next.title")} data-studio-next className={cn("border-b border-border bg-surface/60 px-5 py-2.5", className)}>
+    <nav aria-label={t("next.title")} data-studio-next className={cn("border-b border-border bg-surface/60 px-5 py-2.5 max-lg:px-4 max-lg:py-2", className)}>
       <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px]">
         <span className="font-semibold text-foreground">{t("next.title")}</span>
         <span className="text-muted-foreground" aria-live="polite">
           {ready ? t("next.ready") : `${fill(t("next.progress"), { n: count })} · ${fill(t("next.go"), { step: t(next!.label) })}`}
         </span>
       </div>
-      <ol className="flex flex-wrap items-center gap-1">
+      {/* Phones: one scrolling row, so the steps never push the panel down by more than a line. */}
+      <ol className="flex flex-wrap items-center gap-1 max-lg:flex-nowrap max-lg:overflow-x-auto max-lg:[scrollbar-width:none]">
         {STEPS.map((step, i) => {
           const ok = done[step.tool];
           const here = tool === step.tool;

@@ -28,13 +28,13 @@ export function CompletedProjectsSection({ projects }: { projects: CompletedProj
       <div className="container relative mx-auto px-3 sm:px-5 lg:px-8">
         <div className="mx-auto mb-8 max-w-2xl text-center md:mb-8">
           <p className="text-sm font-semibold text-electric md:text-base">
-            {L("أهم أعمالنا في توريد وتركيب وصيانة المصاعد", "Our key elevator supply, installation and maintenance work")}
+            {L("مصاعد في مشاريع حقيقية", "Elevators in real projects")}
           </p>
           <h2 id="latest-works-title" className="mt-2 text-3xl font-bold tracking-tight md:text-4xl">
-            {L("أحدث أعمالنا", "Our latest work")}
+            {L("مشاريع منفّذة", "Completed projects")}
           </h2>
           <p className="mt-3 text-scrim-foreground/70">
-            {L("مصاعد شغّالة فعلاً في مشاريع حقيقية في مصر.", "Elevators running today in real projects across Egypt.")}
+            {L("صور ومواصفات مصاعد تعمل اليوم في مبانٍ في مصر.", "Photos and specs of elevators running today in buildings across Egypt.")}
           </p>
         </div>
 
@@ -49,7 +49,7 @@ export function CompletedProjectsSection({ projects }: { projects: CompletedProj
         <div className="pt-8 text-center md:pt-12">
           <Button size="lg" variant="electric" asChild>
             <Link href="/projects-gallery">
-              {L("شاهد كل أعمالنا", "See all our work")}
+              {L("كل المشاريع", "All projects")}
               <ArrowRight className="h-4 w-4 rtl:rotate-180" />
             </Link>
           </Button>

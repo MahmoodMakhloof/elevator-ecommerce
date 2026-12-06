@@ -3,6 +3,7 @@ import { cabinCarriesDoorLeaves, type DoorOpening } from "./geometry";
 import type { ElevatorType } from "./types";
 import { EASE_AR, EASE_EN } from "./studio-i18n-ease";
 import { IMMERSIVE_AR, IMMERSIVE_EN } from "./studio-i18n-immersive";
+import { MOBILE_AR, MOBILE_EN } from "./studio-i18n-mobile";
 import { PRO_AR, PRO_EN } from "./studio-i18n-pro";
 
 /**
@@ -477,6 +478,7 @@ const en = {
   "sheet.missingHint": "Open a design in Montra Cabin Studio and choose Export → PDF spec sheet.",
   ...EASE_EN, // ease of use (studio-i18n-ease.ts)
   ...IMMERSIVE_EN,
+  ...MOBILE_EN, // phone layout (studio-i18n-mobile.ts)
 } as const;
 
 const ar: Record<keyof typeof en, string> = {
@@ -930,6 +932,7 @@ const ar: Record<keyof typeof en, string> = {
   "sheet.missingHint": "افتح تصميمًا في استوديو مونترا واختر تصدير ← ملف مواصفات PDF.",
   ...EASE_AR, // ease of use (studio-i18n-ease.ts)
   ...IMMERSIVE_AR,
+  ...MOBILE_AR,
 };
 
 export type StudioKey = keyof typeof en | keyof typeof PRO_EN;

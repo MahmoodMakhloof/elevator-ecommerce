@@ -113,6 +113,8 @@ export default function InboxScreen() {
         subtitle={t('nav.inbox.assistantHint')}
         onPress={() => router.push('/project/assistant')}
       />
+      <Divider />
+      <ListItem leading="chatbubbles-outline" title={t('account.support.title')} subtitle={t('account.support.menuHint')} onPress={() => router.push('/support')} />
       {supportWhatsapp() ? (
         <>
           <Divider />

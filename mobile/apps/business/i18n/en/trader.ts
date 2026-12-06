@@ -34,6 +34,7 @@ export const trader = {
     actionFailed: 'That did not work. Please try again.',
     confirmIrreversible: 'This step cannot be undone.',
     openPortal: 'Open the order in the trader portal',
+    printOrderDetails: 'Print order details',
     printDeliveryNote: 'Print delivery note',
     printInvoice: 'Print invoice',
     printFailed: 'Could not prepare the document for printing.',
@@ -201,7 +202,6 @@ export const trader = {
     yourOfferTitle: 'Your offer',
     editOfferTitle: 'Edit your offer',
     prices: 'Prices',
-    pricesHint: 'Add more than one price if there are options (single speed / two speeds / with installation).',
     optionLabel: 'Description (optional)',
     optionLabelPlaceholder: 'e.g. Two speeds',
     price: 'Price ({currency})',
@@ -366,6 +366,7 @@ export const trader = {
   },
 
   products: {
+    excelPortal: 'Excel import / export (portal)',
     title: 'My products',
     add: 'Add product',
     searchPlaceholder: 'Search by item name, brand or category…',
@@ -613,7 +614,6 @@ export const trader = {
     qty: 'Qty: {count}',
     service: 'Service',
     pricesTitle: 'Price the items',
-    pricesHint: 'Enter a unit price for each item you can supply and leave the rest empty. Subtotals are price × quantity.',
     unitPrice: 'Unit price ({currency})',
     unitPriceA11y: 'Unit price of item {no}',
     notPriced: 'Not priced',

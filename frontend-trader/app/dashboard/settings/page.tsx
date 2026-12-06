@@ -22,6 +22,7 @@ import {
 
 import { useLoad, type LoadState } from "@/components/dashboard/use-load";
 import { ErrorState, LoadingState, PageHeader, Section, SegmentedControl } from "@/components/portal";
+import { CoverageCard } from "@/components/settings/CoverageCard";
 import { OpeningHoursCard } from "@/components/settings/OpeningHoursCard";
 import { WhatsAppNotificationsCard } from "@/components/settings/WhatsAppNotificationsCard";
 import { MobilePhoneCard } from "@/components/settings/MobilePhoneCard";
@@ -931,6 +932,8 @@ export default function SettingsPage() {
           <ProfileGate profile={profile}>{(data) => <CompanyForm profile={data} />}</ProfileGate>
           {/* Opening hours are a parts-trader profile field (customers see them after «تواصل»). */}
           {isTraderRole ? <div className="mt-6"><OpeningHoursCard /></div> : null}
+          {/* Store-order coverage (governorates), as the app's trader/coverage screen. */}
+          {isTraderRole ? <div className="mt-6"><CoverageCard /></div> : null}
         </TabsContent>
         <TabsContent value="account">
           <ProfileGate profile={profile}>{(data) => <AccountForm profile={data} />}</ProfileGate>

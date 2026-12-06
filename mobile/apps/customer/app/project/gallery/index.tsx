@@ -1,5 +1,5 @@
 /**
- * Projects gallery («مشاريع نفذناها», web /projects-gallery): elevators
+ * Projects gallery («مشاريع منفّذة», web /projects-gallery): elevators
  * Montra delivered, published by the admin (GET /client/completed-projects,
  * public). Each card opens /project/gallery/[id].
  */

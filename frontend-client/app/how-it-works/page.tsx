@@ -889,8 +889,8 @@ export default function HowItWorksPage() {
               "Complete Platform for Elevator Spare Parts Supply"
             )}
             description={L(
-              "مونترا توفّر لك القطع والخدمة من شبكة معتمدة، لأفضل خدمة في مجال صيانة وتركيب المصاعد والأسانسيرات في مصر. جودة مضمونة، أسعار تنافسية، وخدمة عملاء متميزة.",
-              "Montra brings you parts and service from a vetted network, for the best elevator maintenance and installation service in Egypt. Guaranteed quality, competitive prices, and excellent customer service."
+              "مونترا سوق مفتوح: تجار القطع يرسلون لك عروضهم، وفنيون وشركات موثّقون يرسلون عروض التركيب والصيانة. تقارن وتختار وتتعامل معهم مباشرة، والطلب مجاني.",
+              "Montra is an open market: parts traders send you their offers, and verified technicians and companies send installation and maintenance offers. You compare, choose and deal with them directly, and asking is free."
             )}
           />
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -902,16 +902,16 @@ export default function HowItWorksPage() {
                       <Shield className="size-5 text-primary" />
                     </div>
                     <h4 className="text-lg font-semibold tracking-tight">
-                      {L("خدمات الصيانة", "Maintenance Services")}
+                      {L("عروض الصيانة من فنيين موثّقين", "Maintenance offers from verified technicians")}
                     </h4>
                   </div>
                   <ul className="space-y-3">
                     {[
-                      L("صيانة دورية للمصاعد", "Periodic elevator maintenance"),
-                      L("فحص أنظمة السلامة", "Safety system inspection"),
-                      L("تغيير الكابلات والحبال", "Cable and rope replacement"),
-                      L("صيانة المحركات", "Motor maintenance"),
-                      L("تحديث لوحات التحكم", "Control panel updates"),
+                      L("اطلب عقد صيانة دورية، وتصلك عروض من شركات موثّقة", "Ask for a maintenance contract and get offers from verified companies"),
+                      L("إصلاح الأعطال: كل عرض يذكر رسوم الزيارة", "Breakdown repair: every offer states its visit fee"),
+                      L("تحديث لوحة التحكم أو الكابينة أو الأبواب", "Modernize the controller, cabin or doors"),
+                      L("قارن الأسعار والتقييمات قبل أن تختار", "Compare prices and ratings before you choose"),
+                      L("تتعامل مع الفني مباشرة، ولا تدفع لمونترا أي رسوم", "You deal with the technician directly and pay Montra nothing"),
                     ].map((item, idx) => (
                       <li
                         key={idx}

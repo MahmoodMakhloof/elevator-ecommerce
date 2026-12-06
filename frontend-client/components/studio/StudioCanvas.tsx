@@ -21,6 +21,7 @@ import {
 } from "@/lib/store/studioUi.store";
 import { cn } from "@/lib/utils";
 import { ImmersiveLayer } from "./immersive/ImmersiveLayer";
+import { MobileCanvasToolbar } from "./MobileCanvasToolbar";
 import { useImmersiveStore } from "@/lib/cabin/three/immersive.store";
 
 function Loading3D() {
@@ -40,12 +41,13 @@ const Cabin3DView = dynamic(() => import("@/components/cabin/Cabin3DView"), {
   loading: () => <Loading3D />,
 });
 
-const VIEWS: Array<{ id: StudioView; label: StudioKey; pro?: boolean }> = [
-  { id: "3d", label: "view.3d" },
-  { id: "plan", label: "view.top" },
-  { id: "front", label: "view.front" },
-  { id: "side", label: "view.side" },
-  { id: "split", label: "view.split", pro: true },
+/** `short`: the phone layout's segmented control (the full name stays the tab's accessible name). */
+const VIEWS: Array<{ id: StudioView; label: StudioKey; short: StudioKey; pro?: boolean }> = [
+  { id: "3d", label: "view.3d", short: "m.view.3d" },
+  { id: "plan", label: "view.top", short: "m.view.top" },
+  { id: "front", label: "view.front", short: "m.view.front" },
+  { id: "side", label: "view.side", short: "m.view.side" },
+  { id: "split", label: "view.split", short: "m.view.split", pro: true },
 ];
 
 /** A click on the model opens the tool that edits what was clicked (and the section, for a fixture). */
@@ -207,11 +209,14 @@ export function StudioCanvas({
       onSelect={onSelect3D}
       onUnavailable={onUnavailable}
       landing={!readOnly && tool === "landing"}
+      // Phones: the camera toggles live in MobileCanvasToolbar; the hint clears the view switch.
+      toolbarClassName="max-lg:hidden"
+      hintClassName="max-lg:top-14"
     />
   );
 
   const plan = (
-    <div className="flex h-full min-h-0 items-center justify-center p-6 pt-16 text-foreground lg:p-10 lg:pt-16">
+    <div className="flex h-full min-h-0 items-center justify-center p-6 pt-16 text-foreground max-lg:px-4 max-lg:pb-16 lg:p-10 lg:pt-16">
       {/* The interactive plan: fixtures, click-a-wall, keyboard and measurements (components/studio/ease). */}
       <StudioPlan
         readOnly={readOnly}
@@ -222,7 +227,7 @@ export function StudioCanvas({
   );
 
   const drawing = (sheet: typeof front, label: StudioKey) => (
-    <figure className="flex h-full min-h-0 flex-col items-center justify-center gap-3 p-6 pt-16 lg:p-12 lg:pt-20">
+    <figure className="flex h-full min-h-0 flex-col items-center justify-center gap-3 p-6 pt-16 max-lg:px-4 max-lg:pb-16 lg:p-12 lg:pt-20">
       <CabinDrawing sheet={sheet} highlightDoorId={selectedDoorId} className="min-h-0 w-full flex-1 text-foreground/85" />
       <figcaption className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
         {t(label)}
@@ -253,8 +258,8 @@ export function StudioCanvas({
         )}
       </div>
 
-      {/* Montra badge: screenshots of the studio and of shared designs carry the name. */}
-      <StudioBrandBadge />
+      {/* Montra badge: screenshots of the studio and of shared designs carry the name (desktop; phones keep the canvas clear). */}
+      <StudioBrandBadge className="max-lg:hidden" />
 
       {/* Walk-in, photo mode and AR (components/studio/immersive). */}
       <ImmersiveLayer
@@ -264,12 +269,20 @@ export function StudioCanvas({
         onRequestShareLink={onRequestShareLink}
       />
 
-      {/* view tabs (out of the way while standing inside the car) */}
-      <div className={cn("pointer-events-none absolute inset-x-0 top-3 flex justify-center px-3", walkIn && "hidden")}>
+      {/* Phones: one toolbar for the camera, photo and the rest (in its «المزيد» sheet). */}
+      <MobileCanvasToolbar show3d={active === "3d" && !defer3D} readOnly={readOnly} onPhoto={onPhoto} />
+
+      {/* view tabs (out of the way while standing inside the car). Phones: a compact segmented control in the top start corner. */}
+      <div
+        className={cn(
+          "pointer-events-none absolute inset-x-0 top-3 flex justify-center px-3 max-lg:top-2 max-lg:justify-start max-lg:px-2",
+          walkIn && "hidden",
+        )}
+      >
         <div
           role="tablist"
           aria-label={t("studio.views")}
-          className="pointer-events-auto flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg border border-border bg-card/90 p-1 shadow-xs backdrop-blur [scrollbar-width:none]"
+          className="pointer-events-auto flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg border border-border bg-card/90 p-1 shadow-xs backdrop-blur [scrollbar-width:none] max-lg:rounded-full max-lg:border-0 max-lg:shadow-2"
         >
           {VIEWS.filter((v) => !v.pro || pro).map((v) => {
             const on = active === v.id;
@@ -279,13 +292,17 @@ export function StudioCanvas({
                 type="button"
                 role="tab"
                 aria-selected={on}
+                aria-label={t(v.label)}
                 onClick={() => setView(v.id)}
                 className={cn(
                   "h-7 shrink-0 whitespace-nowrap rounded-md px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  // Phones: a 36px pill; with the bar's padding its touch area is 44px tall.
+                  "max-lg:relative max-lg:h-9 max-lg:rounded-full max-lg:after:absolute max-lg:after:-inset-y-1 max-lg:after:inset-x-0",
                   on ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
-                {t(v.label)}
+                <span className="max-lg:hidden">{t(v.label)}</span>
+                <span className="lg:hidden">{t(v.short)}</span>
               </button>
             );
           })}

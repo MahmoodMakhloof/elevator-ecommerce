@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ClipboardList, Inbox, Loader2, Package, ShoppingBag, SquareStack } from "lucide-react";
+import { ChevronLeft, ClipboardList, Inbox, Loader2, Package, Receipt, RotateCcw, ShoppingBag, SquareStack } from "lucide-react";
 
 import {
   DataTable,
@@ -23,33 +23,47 @@ import {
   appendPage,
   chipCounts,
   inboxTag,
+  invoiceRow,
+  isServerKind,
   listsActive,
   mergeFirstPage,
+  mergeRows,
+  returnBucket,
+  returnRow,
   visibleKinds,
   type InboxFilter,
+  type InboxRow,
   type InboxTone,
+  type RowKind,
 } from "@/lib/inbox";
 import { formatMoney, placeLabel, type InboxItem as MarketItem } from "@/lib/market";
+import { canSeeMoney, canSeeWork, useBusinessRole } from "@/lib/business-role";
 import { useAuthStore } from "@/lib/store/auth.store";
-import { INBOX_KINDS, type BusinessHome, type InboxBucket, type InboxItem, type InboxKind } from "@/lib/types/business";
-import { cn } from "@/lib/utils";
+import type { UnpaidInvoice } from "@/lib/types/balance";
+import type { BusinessHome, InboxBucket, InboxItem, InboxKind } from "@/lib/types/business";
+import type { TraderReturn } from "@/lib/types/returns";
+import { cn, formatCurrency, formatDate } from "@/lib/utils";
 
 const PAGE_SIZE = 20;
 const POLL_MS = 30_000;
 type Kind = InboxFilter;
 
-const KIND_ICON: Record<InboxKind, typeof Inbox> = {
+const KIND_ICON: Record<RowKind, typeof Inbox> = {
   PART_REQUEST: Package,
   PART_ORDER: ShoppingBag,
   CABIN_ORDER: SquareStack,
   TENDER: ClipboardList,
+  RETURN: RotateCcw,
+  INVOICE: Receipt,
 };
 
-const FULL_LIST: Record<InboxKind, string> = {
+const FULL_LIST: Record<RowKind, string> = {
   PART_REQUEST: "/dashboard/market",
   PART_ORDER: "/dashboard/orders",
   CABIN_ORDER: "/dashboard/cabin-orders",
   TENDER: "/dashboard/tenders",
+  RETURN: "/dashboard/returns",
+  INVOICE: "/dashboard/balance",
 };
 
 const TONE_CLASS: Record<InboxTone, string> = {
@@ -59,12 +73,24 @@ const TONE_CLASS: Record<InboxTone, string> = {
   closed: "bg-muted text-muted-foreground",
 };
 
-/** Kinds this account receives (the server decides too; /business/home hides the rest). */
-function kindsFor(role: string | undefined): InboxKind[] {
-  if (role === "TRADER") return ["PART_REQUEST", "PART_ORDER", "TENDER"];
-  if (role === "CABIN_MANUFACTURER") return ["CABIN_ORDER"];
-  return [...INBOX_KINDS];
+/**
+ * Kinds this account receives (the server decides too; /business/home hides the rest), in the
+ * app's order. The team role narrows it like the app: ACCOUNTS only the money, SALES no money.
+ */
+function kindsFor(role: string | undefined, teamRole: ReturnType<typeof useBusinessRole>): RowKind[] {
+  const work = canSeeWork(teamRole);
+  const money = canSeeMoney(teamRole);
+  const out: RowKind[] = [];
+  if (work && role === "TRADER") out.push("PART_REQUEST", "PART_ORDER", "RETURN", "TENDER");
+  if (work && role === "CABIN_MANUFACTURER") out.push("CABIN_ORDER");
+  if (money) out.push("INVOICE");
+  return out;
 }
+
+const OPEN_RETURN = (r: TraderReturn) => {
+  const b = returnBucket(r.status);
+  return b === "NEW" || b === "ACTIVE";
+};
 
 /**
  * One paged section of the unified inbox (status NEW or ACTIVE): page-based append
@@ -78,7 +104,7 @@ function useSection(status: InboxBucket, kind: Kind, attempt: number, enabled: b
   const [error, setError] = useState<unknown>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const generation = useRef(0);
-  const apiKind = kind === "all" ? undefined : kind;
+  const apiKind: InboxKind | undefined = kind !== "all" && isServerKind(kind) ? kind : undefined;
 
   useEffect(() => {
     const gen = ++generation.current;
@@ -140,20 +166,61 @@ export default function InboxPage() {
   const { t, locale } = useI18n();
   const v = t.business.inbox.v2;
   const user = useAuthStore((s) => s.user);
-  const roleKinds = useMemo(() => kindsFor(user?.role), [user?.role]);
+  const teamRole = useBusinessRole();
+  const roleKinds = useMemo(() => kindsFor(user?.role, teamRole), [user?.role, teamRole]);
+  const serverRoleKinds = useMemo(() => roleKinds.filter(isServerKind), [roleKinds]);
   const [kind, setKind] = useState<Kind>("all");
   const [attempt, setAttempt] = useState(0);
   const [home, setHome] = useState<BusinessHome | null>(null);
   const [fallback, setFallback] = useState<Partial<Record<InboxKind, { NEW: number; ACTIVE: number }>>>({});
   const [market, setMarket] = useState<Map<string, MarketItem>>(new Map());
 
-  const kinds = useMemo(() => visibleKinds(roleKinds, home), [roleKinds, home]);
+  const kinds = useMemo<RowKind[]>(() => {
+    const server = visibleKinds(serverRoleKinds, home);
+    return roleKinds.filter((k) => !isServerKind(k) || server.includes(k));
+  }, [roleKinds, serverRoleKinds, home]);
   useEffect(() => {
     if (kind !== "all" && !kinds.includes(kind)) setKind("all");
   }, [kind, kinds]);
 
-  const waiting = useSection("NEW", kind, attempt, true);
-  const active = useSection("ACTIVE", kind, attempt, listsActive(kind) && waiting.items !== null && !waiting.hasMore);
+  // Server sections run for «الكل» and the server kinds; returns and invoices come from their own endpoints.
+  const serverOn = serverRoleKinds.length > 0 && (kind === "all" || isServerKind(kind));
+  const waiting = useSection("NEW", kind, attempt, serverOn);
+  const waitingItems = serverOn ? waiting.items : [];
+  const waitingMore = serverOn && waiting.hasMore;
+  const activeOn = serverOn && listsActive(kind) && waiting.items !== null && !waiting.hasMore;
+  const active = useSection("ACTIVE", kind, attempt, activeOn);
+
+  // Open returns on my orders and unpaid dues invoices (as the app's inbox), polled with the rest.
+  const wantsReturns = roleKinds.includes("RETURN") && (kind === "all" || kind === "RETURN");
+  const wantsInvoices = roleKinds.includes("INVOICE");
+  const [returns, setReturns] = useState<TraderReturn[] | null>(null);
+  const [invoices, setInvoices] = useState<UnpaidInvoice[] | null>(null);
+  const [extraError, setExtraError] = useState<unknown>(null);
+  useEffect(() => {
+    let cancelled = false;
+    const load = (initial: boolean) => {
+      if (roleKinds.includes("RETURN"))
+        apiClient.getTraderReturns().then(
+          (rows) => !cancelled && setReturns(rows.filter(OPEN_RETURN)),
+          (err: unknown) => !cancelled && initial && setExtraError(err),
+        );
+      else setReturns([]);
+      if (wantsInvoices)
+        apiClient.getMyPosition().then(
+          (p) => !cancelled && setInvoices(p?.unpaidInvoices ?? []),
+          (err: unknown) => !cancelled && initial && setExtraError(err),
+        );
+      else setInvoices([]);
+    };
+    setExtraError(null);
+    load(true);
+    const timer = setInterval(() => load(false), POLL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [roleKinds, wantsInvoices, attempt]);
 
   // Chip counts: GET /business/home (polled; counts only, not the lists). Older servers: limit=1 per type and status.
   useEffect(() => {
@@ -163,7 +230,7 @@ export default function InboxPage() {
         (h) => !cancelled && setHome(h),
         () =>
           Promise.all(
-            roleKinds.map((k) =>
+            serverRoleKinds.map((k) =>
               Promise.all(
                 (["NEW", "ACTIVE"] as const).map((status) => apiClient.getBusinessInbox({ page: 1, limit: 1, status, kind: k }).then((r) => r.total)),
               )
@@ -183,7 +250,7 @@ export default function InboxPage() {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [roleKinds, attempt]);
+  }, [serverRoleKinds, attempt]);
 
   // Photo, place, quantity, requester type, «seen» and my price for quote requests.
   const loadMarket = useCallback(() => {
@@ -200,16 +267,41 @@ export default function InboxPage() {
     return () => clearInterval(timer);
   }, [loadMarket, attempt]);
 
-  const counts = chipCounts(kinds, home, fallback);
+  const counts = chipCounts(kinds.filter(isServerKind), home, fallback);
+  const returnCount = roleKinds.includes("RETURN") && returns ? returns.length : 0;
+  const invoiceCount = wantsInvoices && invoices ? invoices.length : 0;
+  const byKind: Partial<Record<RowKind, number | undefined>> = {
+    ...counts.byKind,
+    RETURN: returns ? returnCount : undefined,
+    INVOICE: invoices ? invoiceCount : undefined,
+  };
   const filterOptions: FilterOption<Kind>[] = [
-    { value: "all", label: v.filters.all, count: counts.all },
-    ...kinds.map((k) => ({ value: k as Kind, label: v.filters[k], count: counts.byKind[k] })),
+    { value: "all", label: v.filters.all, count: counts.all + returnCount + invoiceCount },
+    ...kinds.map((k) => ({ value: k as Kind, label: v.filters[k], count: byKind[k] })),
   ];
 
-  const titleOf = (i: InboxItem) =>
-    i.kind === "PART_ORDER" || i.kind === "CABIN_ORDER" ? interpolate(v.titles[i.kind], { number: i.reference ?? i.title }) : i.title;
+  // Rows: server pages + the added sources, merged without jumping (lib/inbox mergeRows).
+  const openReturns = wantsReturns ? (returns ?? []).map(returnRow) : [];
+  const newExtra = [...openReturns.filter((r) => r.bucket === "NEW"), ...(wantsInvoices && (kind === "all" || kind === "INVOICE") ? (invoices ?? []).map(invoiceRow) : [])];
+  const activeExtra = listsActive(kind) ? openReturns.filter((r) => r.bucket === "ACTIVE") : [];
+  const waitingRows = waitingItems ? mergeRows(waitingItems, newExtra, !waitingMore) : null;
+  const activeRows = mergeRows(activeOn ? (active.items ?? []) : [], activeExtra, !activeOn || !active.hasMore);
+  const extrasLoading = (wantsReturns && returns === null) || (wantsInvoices && invoices === null);
 
-  const columns: ResponsiveColumn<InboxItem>[] = [
+  const titleOf = (i: InboxRow) => {
+    if (i.kind === "PART_ORDER" || i.kind === "CABIN_ORDER" || i.kind === "RETURN" || i.kind === "INVOICE")
+      return interpolate(v.titles[i.kind], { number: i.kind === "RETURN" || i.kind === "INVOICE" ? i.title : (i.reference ?? i.title) });
+    return i.title;
+  };
+  const metaOf = (i: InboxRow, m: MarketItem | undefined) => {
+    if (i.kind === "RETURN") return i.reference ?? v.kinds.RETURN;
+    if (i.kind === "INVOICE") return i.deadline ? interpolate(v.invoiceDue, { date: formatDate(i.deadline, { locale }) }) : v.kinds.INVOICE;
+    if (!m) return t.business.inbox.kinds[i.kind];
+    const lines = m.lineCount ?? 1;
+    return [placeLabel(m, locale), lines > 1 ? pluralize(lines, v.lines, locale) : pluralize(m.quantity, v.pieces, locale)].filter(Boolean).join(" · ");
+  };
+
+  const columns: ResponsiveColumn<InboxRow>[] = [
     {
       key: "item",
       header: v.columns.item,
@@ -217,12 +309,7 @@ export default function InboxPage() {
       cell: (i) => {
         const m = i.kind === "PART_REQUEST" ? market.get(i.sourceId) : undefined;
         const Icon = KIND_ICON[i.kind];
-        const lines = m?.lineCount ?? 1;
-        const meta = m
-          ? [placeLabel(m, locale), lines > 1 ? pluralize(lines, v.lines, locale) : pluralize(m.quantity, v.pieces, locale)]
-              .filter(Boolean)
-              .join(" · ")
-          : t.business.inbox.kinds[i.kind];
+        const meta = metaOf(i, m);
         return (
           <span className="flex items-center gap-3">
             {m?.images?.[0] ? (
@@ -264,7 +351,7 @@ export default function InboxPage() {
     {
       key: "received",
       header: v.columns.received,
-      cell: (i) => <DateText value={i.createdAt} relative className="text-muted-foreground tabular" />,
+      cell: (i) => (i.kind === "INVOICE" ? <span className="text-muted-foreground">—</span> : <DateText value={i.createdAt} relative className="text-muted-foreground tabular" />),
     },
     {
       key: "deadline",
@@ -277,6 +364,7 @@ export default function InboxPage() {
       header: v.columns.price,
       className: "text-end",
       cell: (i) => {
+        if (i.kind === "INVOICE" && i.amount !== undefined) return <span className="price-ltr font-bold">{formatCurrency(i.amount, locale)}</span>;
         const m = i.kind === "PART_REQUEST" ? market.get(i.sourceId) : undefined;
         const offer = m?.myOffer?.status === "ACTIVE" ? m.myOffer : null;
         if (!offer || !m) return <span className="text-muted-foreground">—</span>;
@@ -285,7 +373,7 @@ export default function InboxPage() {
     },
   ];
 
-  const isFresh = (i: InboxItem) => {
+  const isFresh = (i: InboxRow) => {
     if (i.bucket !== "NEW") return false;
     const m = i.kind === "PART_REQUEST" ? market.get(i.sourceId) : undefined;
     return m ? !m.seen : true;
@@ -293,25 +381,26 @@ export default function InboxPage() {
 
   const retry = () => setAttempt((n) => n + 1);
   const subtitle = user?.role === "CABIN_MANUFACTURER" ? v.roleFactory : user?.role === "TRADER" ? v.roleTrader : "";
-  const firstError = waiting.error && !waiting.items ? waiting.error : null;
-  const activeError = active.error && !active.items ? active.error : null;
-  const activeSettled = !listsActive(kind) || active.items !== null || activeError !== null;
-  const nothing = waiting.items !== null && waiting.items.length === 0 && activeSettled && !activeError && (active.items?.length ?? 0) === 0;
+  const firstError = (serverOn && waiting.error && !waiting.items ? waiting.error : null) ?? (!serverOn ? extraError : null);
+  const activeError = activeOn && active.error && !active.items ? active.error : null;
+  const activeSettled = !activeOn || active.items !== null || activeError !== null;
+  const nothing =
+    waitingRows !== null && waitingRows.length === 0 && !extrasLoading && activeSettled && !activeError && activeRows.length === 0;
 
-  const section = (label: string, s: ReturnType<typeof useSection>, accent: boolean) =>
-    s.items && s.items.length ? (
+  const section = (label: string, rows: InboxRow[], total: number, s: ReturnType<typeof useSection>, sOn: boolean, accent: boolean) =>
+    rows.length ? (
       <section className="flex flex-col gap-3" aria-label={label}>
-        <h2 className="text-sm font-semibold text-muted-foreground tabular">{`${label} · ${s.total}`}</h2>
+        <h2 className="text-sm font-semibold text-muted-foreground tabular">{`${label} · ${total}`}</h2>
         <DataTable
           caption={interpolate(v.caption, { section: label })}
-          data={s.items}
+          data={rows}
           columns={columns}
           getRowKey={(i) => i.id}
           rowHref={(i) => i.link}
           rowAccent={accent ? isFresh : undefined}
         />
-        {s.error && s.items ? <ErrorState compact error={s.error} onRetry={s.more} /> : null}
-        {s.hasMore && !s.error ? (
+        {sOn && s.error && s.items ? <ErrorState compact error={s.error} onRetry={s.more} /> : null}
+        {sOn && s.hasMore && !s.error ? (
           <Button variant="ghost" className="self-center" onClick={s.more} disabled={s.loadingMore} aria-busy={s.loadingMore}>
             {s.loadingMore ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
             {v.showMore}
@@ -328,14 +417,14 @@ export default function InboxPage() {
 
       {firstError ? (
         <ErrorState title={t.business.inbox.loadError} error={firstError} onRetry={retry} />
-      ) : waiting.items === null || (waiting.items.length === 0 && !activeSettled) ? (
+      ) : waitingRows === null || (waitingRows.length === 0 && (!activeSettled || extrasLoading)) ? (
         <LoadingState variant="page" />
       ) : nothing ? (
         <EmptyState icon={<Inbox />} title={kind === "all" ? v.emptyTitle : t.business.inbox.emptyFiltered} description={kind === "all" ? v.emptyDescription : undefined} />
       ) : (
         <>
-          {section(v.waiting, waiting, true)}
-          {section(v.active, active, false)}
+          {section(v.waiting, waitingRows, (serverOn ? waiting.total : 0) + newExtra.length, waiting, serverOn, true)}
+          {waitingMore ? null : section(v.active, activeRows, (activeOn ? active.total : 0) + activeExtra.length, active, activeOn, false)}
           {activeError ? <ErrorState compact title={v.activeError} error={activeError} onRetry={retry} /> : null}
         </>
       )}

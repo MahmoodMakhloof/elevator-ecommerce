@@ -56,6 +56,15 @@ export const roleHome = {
     setupProvider: 'Activate your service-provider account',
     setupProviderHint: 'To receive maintenance jobs and contracts',
   },
+  services: {
+    title: 'Installation and maintenance',
+    subtitle: 'Ask once and get offers from verified technicians and companies.',
+    installation: { title: 'New elevator installation', hint: 'Installers compete for your project' },
+    repair: { title: 'Breakdown repair', hint: 'Stopped, noisy or shaking' },
+    maintenance: { title: 'Maintenance contract', hint: 'So it never stops by surprise' },
+    modernization: { title: 'Modernization', hint: "Old lift? Renew it, don't replace it" },
+    free: 'Asking is free, and you pay Montra nothing.',
+  },
   customer: {
     signIn: 'Sign in',
     title: 'How can we help with your elevator?',

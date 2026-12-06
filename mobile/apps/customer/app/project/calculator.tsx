@@ -219,7 +219,17 @@ export default function ProjectCalculatorScreen() {
             label={t('projects.calculator.getQuote')}
             variant="outline"
             icon="document-text-outline"
-            onPress={() => router.push(technicianRequestHref({ service: mode === 'installation' ? 'installation' : 'maintenance' }))}
+            onPress={() =>
+              router.push(
+                technicianRequestHref({
+                  service: mode === 'installation' ? 'installation' : 'maintenance',
+                  floors,
+                  buildingType: building,
+                  // Capacity and door only describe a new installation.
+                  ...(mode === 'installation' ? { capacityKg: capacity, doorType: door } : {}),
+                }),
+              )
+            }
             fullWidth
           />
         </Card>

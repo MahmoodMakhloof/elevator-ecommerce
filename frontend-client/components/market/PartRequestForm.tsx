@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { offerRequestHref } from "@/lib/services/offer-request";
 import { Camera, ChevronDown, Loader2, Minus, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
@@ -168,7 +170,7 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
           ...(Number.isFinite(hp) && hp > 0 ? { horsepower: hp } : {}),
           ...(d.speed.trim() ? { speed: d.speed.trim() } : {}),
           ...(d.agentOnly ? { agentOnly: true } : {}),
-          ...(d.withInstallation ? { withInstallation: true } : {}),
+          // «مع التركيب» is no longer asked (owner 2026-12-06): installation is a technician request.
         },
         countryCode: place.countryCode,
         regionId: place.regionId || undefined,
@@ -378,8 +380,13 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
 
           <div className="flex flex-wrap gap-2">
             {chip(d.agentOnly, c.market.agentOnly, () => set("agentOnly", !d.agentOnly))}
-            {chip(d.withInstallation, c.market.withInstallation, () => set("withInstallation", !d.withInstallation))}
           </div>
+          <Link
+            href={offerRequestHref("installation")}
+            className="focus-ring inline-flex min-h-11 items-center self-start text-sm font-semibold text-action-text hover:underline"
+          >
+            {c.market.needInstall}
+          </Link>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <label className={cn(label, "sm:col-span-2")}>

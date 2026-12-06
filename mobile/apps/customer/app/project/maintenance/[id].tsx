@@ -4,12 +4,13 @@
  *
  * GET /maintenance/:id: contract terms, monthly invoices (transfer + receipt
  * via POST …/invoices/:invoiceId/receipt), visits with technician reports,
- * and a renewal request (Montra arranges the new contract).
+ * and «اطلب عروض صيانة» for a new contract: Montra no longer runs maintenance
+ * contracts (owner 2026-12-06), so it opens the open-market technician request
+ * (service=maintenance) instead of the old managed renewal.
  */
 
-import { useState } from 'react';
-import { Stack, useLocalSearchParams } from 'expo-router';
-import { Alert, View } from 'react-native';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { View } from 'react-native';
 import {
   Button,
   Card,
@@ -19,10 +20,8 @@ import {
   Screen,
   SectionHeader,
   Text,
-  apiErrorMessage,
   formatDate,
   projectsApi,
-  toast,
   useApi,
   useI18n,
   useTheme,
@@ -34,12 +33,12 @@ import { InfoRow } from '../../../src/features/projects/shared/InfoRow';
 import { BankDetailsCard } from '../../../src/features/projects/shared/BankDetailsCard';
 import { InvoiceCard } from '../../../src/features/projects/services/InvoiceCard';
 import { GuestGate } from '../../../src/components/GuestGate';
+import { technicianRequestHref } from '../../../src/features/services/technicianRequest';
 
 export default function MaintenanceContractScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useI18n();
   const theme = useTheme();
-  const [renewing, setRenewing] = useState(false);
   const signedIn = useSession((s) => s.status === 'signedIn');
   const { data: m, error, loading, refreshing, refresh, reload, setData } = useApi((signal) => projectsApi.maintenanceContract(id, signal), [id], { enabled: signedIn && !!id });
 
@@ -51,25 +50,6 @@ export default function MaintenanceContractScreen() {
   const invoices = [...m.invoices].sort((a, b) => b.periodIndex - a.periodIndex);
   const visits = [...m.visits].sort((a, b) => new Date(b.scheduledFor).getTime() - new Date(a.scheduledFor).getTime());
   const hasPayable = invoices.some((i) => i.status === 'UNPAID' || i.status === 'RECEIPT_SUBMITTED');
-
-  const renew = () =>
-    Alert.alert(t('projects.maintenance.renewTitle'), t('projects.maintenance.renewMessage'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('projects.maintenance.renew'),
-        onPress: async () => {
-          setRenewing(true);
-          try {
-            setData(await projectsApi.requestMaintenanceRenewal(id));
-            toast.success(t('projects.maintenance.renewSent'));
-          } catch (err) {
-            toast.error(apiErrorMessage(err, t('projects.services.actionFailed')));
-          } finally {
-            setRenewing(false);
-          }
-        },
-      },
-    ]);
 
   return (
     <Screen scroll refreshing={refreshing} onRefresh={refresh}>
@@ -90,11 +70,16 @@ export default function MaintenanceContractScreen() {
       </Card>
 
       {m.status !== 'CANCELLED' ? (
-        m.autoRenew ? (
-          <Text variant="caption" tone="success">{t('projects.maintenance.renewRequested')}</Text>
-        ) : (
-          <Button label={t('projects.maintenance.renew')} variant="outline" icon="refresh-outline" onPress={renew} loading={renewing} fullWidth />
-        )
+        <View style={{ gap: theme.spacing.sm }}>
+          <Text variant="caption">{t('projects.maintenance.newContractHint')}</Text>
+          <Button
+            label={t('projects.maintenance.getOffers')}
+            variant="outline"
+            icon="refresh-outline"
+            onPress={() => router.push(technicianRequestHref({ service: 'maintenance' }))}
+            fullWidth
+          />
+        </View>
       ) : null}
 
       <SectionHeader title={t('projects.maintenance.invoices')} />

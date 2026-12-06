@@ -26,6 +26,9 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -172,6 +175,8 @@ export function StudioTopBar({
             onClick={() => setMode(m)}
             className={cn(
               "h-8 rounded-[calc(var(--radius)-2px)] px-3 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              // Phones: the touch area reaches 44px tall.
+              "max-lg:relative max-lg:after:absolute max-lg:after:-inset-y-1.5 max-lg:after:inset-x-0",
               on ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
             )}
           >
@@ -216,9 +221,14 @@ export function StudioTopBar({
       </span>
     );
 
+  // Phones keep the row for what is there: no amount and nothing in flight → no chip (no «⚠ —» placeholder).
+  const priceEmpty = !quote && !quoteLoading;
   const price = (
     <div
-      className="flex h-9 shrink-0 items-center gap-2 rounded-full border border-border bg-surface ps-3 pe-3.5"
+      className={cn(
+        "flex h-9 shrink-0 items-center gap-2 rounded-full border border-border bg-surface ps-3 pe-3.5",
+        priceEmpty && "max-lg:hidden",
+      )}
       aria-live="polite"
     >
       <span className="text-[11px] font-medium text-muted-foreground max-sm:sr-only">{t("price.label")}</span>
@@ -321,10 +331,17 @@ export function StudioTopBar({
   /* ---------------------------------------------------------------- layout */
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-card px-3 lg:gap-3 lg:px-4">
-      {/* In the Montra app the mark is not a way out: the app's own header has the close button. */}
+    <header
+      className={cn(
+        "flex h-14 shrink-0 items-center gap-2 border-b border-border bg-card px-3 lg:gap-3 lg:px-4",
+        // Phones: one slim row (48px) under the notch.
+        "max-lg:h-[calc(3rem+env(safe-area-inset-top))] max-lg:px-2 max-lg:pt-[env(safe-area-inset-top)]",
+      )}
+    >
+      {/* In the Montra app the mark is not a way out: the app's own header has the close button
+          and already names the studio, so on phones the mark is dropped altogether. */}
       {inApp ? (
-        <span dir="ltr" className="flex shrink-0 items-center gap-2">
+        <span dir="ltr" className="flex shrink-0 items-center gap-2 max-lg:hidden">
           <MontraMark className="h-6" />
           <StudioWordmark className="hidden h-[15px] text-foreground lg:inline-block" />
           <span className="sr-only">Montra {t("studio.name")}</span>
@@ -334,7 +351,7 @@ export function StudioTopBar({
           href="/"
           aria-label={t("studio.home")}
           dir="ltr"
-          className="flex shrink-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex shrink-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:size-11 max-lg:justify-center"
         >
           <MontraMark className="h-6" />
           <StudioWordmark className="hidden h-[15px] text-foreground lg:inline-block" />
@@ -343,7 +360,8 @@ export function StudioTopBar({
       )}
 
       <Divider className="max-lg:hidden" />
-      {typeSelect}
+      {/* Phones: the type moves into the «…» menu (a shared view shows none). */}
+      <div className="max-lg:hidden">{typeSelect}</div>
       {!readOnly && modeSwitch}
 
       {!readOnly && (
@@ -396,11 +414,15 @@ export function StudioTopBar({
       {!readOnly && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="size-9 lg:hidden" aria-label={t("action.more")}>
+            <Button variant="ghost" size="icon" className="size-11 lg:hidden" aria-label={t("action.more")}>
               <Ellipsis />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-48">
+          <DropdownMenuContent
+            align="end"
+            // Touch rows (44px) and a scroll when the phone is short.
+            className="max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-56 overflow-y-auto [&_[role^=menuitem]]:min-h-11"
+          >
             <DropdownMenuItem disabled={blocked} onSelect={goOrder} className="font-semibold text-electric">
               <ArrowRight className="me-2 size-4 rtl:rotate-180" />
               {t("action.order")}
@@ -431,6 +453,16 @@ export function StudioTopBar({
                 {t("action.myDesigns")}
               </Link>
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="text-xs font-semibold text-muted-foreground">{t("studio.type")}</DropdownMenuLabel>
+            <DropdownMenuRadioGroup value={elevatorType} onValueChange={(v) => setElevatorType(v as ElevatorType)}>
+              {ELEVATOR_TYPES.map(({ id, icon: Icon, label }) => (
+                <DropdownMenuRadioItem key={id} value={id}>
+                  <Icon className="me-2 size-4 text-muted-foreground" aria-hidden />
+                  {t(label)}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={toggleLocale} aria-label={t("pref.language")}>
               <Languages className="me-2 size-4" />

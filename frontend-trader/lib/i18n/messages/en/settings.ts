@@ -1,6 +1,16 @@
 import type { settings as Ar } from "../ar/settings";
 
 export const settings: typeof Ar = {
+  coverage: {
+    title: "Coverage areas",
+    intro: "The governorates you serve for store orders. The open market is not affected.",
+    all: "No governorates chosen: you get orders from every governorate.",
+    count: "Selected: {count} governorates",
+    search: "Search a governorate",
+    save: "Save ({count})",
+    saved: "Coverage areas saved",
+    closed: "Closed for orders",
+  },
   hours: {
     title: "Opening hours",
     intro: "Customers see «Open now» or the next opening time when they choose to contact you.",

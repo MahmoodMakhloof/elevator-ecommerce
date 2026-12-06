@@ -23,7 +23,7 @@ function clean(p: FlowParams): Record<string, string> {
   return out;
 }
 
-export function goStep(step: 'welcome' | 'sign-in' | 'profile' | 'verify' | 'status', p: FlowParams, role?: AppRole | null): void {
+export function goStep(step: 'welcome' | 'sign-in' | 'sign-in-email' | 'profile' | 'verify' | 'status', p: FlowParams, role?: AppRole | null): void {
   router.replace({ pathname: `/(auth)/${step}`, params: clean({ ...p, ...(role ? { role } : {}) }) } as Href);
 }
 

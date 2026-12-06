@@ -49,7 +49,7 @@ import { PhotoStage } from '../../src/features/market/PhotoStage';
 import { looksLikeContact } from '../../src/features/market/contactHint';
 import { PlacePicker } from '../../src/features/market/PlacePicker';
 import { QuantityStepper } from '../../src/features/market/QuantityStepper';
-import { SpecsFields } from '../../src/features/market/RequestFields';
+import { NeedInstallLink, SpecsFields } from '../../src/features/market/RequestFields';
 import { setLastCountry } from '../../src/features/market/storage';
 import { effectiveTitle, submitRequest, VoiceUploadError } from '../../src/features/market/submitRequest';
 import { usePhotoUploads } from '../../src/features/market/usePhotoUploads';
@@ -204,7 +204,7 @@ export default function RequestNewScreen() {
   const region = regions.data?.find((r) => r.id === draft.regionId) ?? null;
   const placeName = region ? localizedName(region, locale) : draft.city.trim() || (country ? localizedName(country, locale) : '');
   const sendLabel = placeName ? t('journey.request.sendTo', { place: placeName }) : t('market.new.submit');
-  const extras = [draft.description.trim(), draft.categoryId, draft.brand.trim(), draft.horsepower, draft.speed, draft.agentOnly, draft.withInstallation, draft.lines.length, draft.files.length].filter(Boolean).length;
+  const extras = [draft.description.trim(), draft.categoryId, draft.brand.trim(), draft.horsepower, draft.speed, draft.agentOnly, draft.lines.length, draft.files.length].filter(Boolean).length;
 
   return (
     <Screen
@@ -319,8 +319,8 @@ export default function RequestNewScreen() {
           />
           <View style={styles.chipsWrap}>
             <Chip label={t('market.new.agentOnly')} icon="shield-checkmark-outline" selected={draft.agentOnly} onPress={() => update({ agentOnly: !draft.agentOnly })} />
-            <Chip label={t('market.new.withInstallation')} icon="construct-outline" selected={draft.withInstallation} onPress={() => update({ withInstallation: !draft.withInstallation })} />
           </View>
+          <NeedInstallLink />
           <CategoryPicker value={draft.categoryId} onChange={(categoryId) => update({ categoryId })} />
           <SpecsFields draft={draft} update={update} />
           <LinesEditor lines={draft.lines} onChange={(lines) => update({ lines })} />

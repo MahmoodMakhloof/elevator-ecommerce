@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 
 import type { Messages } from "@/lib/i18n";
+import { canSeeNav } from "@/lib/team-access";
+import type { MemberRole } from "@/lib/types/business";
 import type { UserRole } from "@/lib/types";
 
 export interface NavItem {
@@ -34,13 +36,19 @@ export interface NavItem {
 }
 
 /**
- * Sidebar per audience. Gate the portal itself with canUsePortal(); this only
- * picks which pages each audience sees.
+ * Sidebar per audience and team role. Gate the portal itself with canUsePortal(); this
+ * picks which pages each audience sees, then hides what the team role may not use
+ * (lib/team-access.ts, same rules as the business app's teamRole.ts: SALES no money and
+ * no team, ACCOUNTS no work and no team). `teamRole` defaults to OWNER: a portal account
+ * is the owner of its own business.
  */
-export function getNavigation(role: UserRole | undefined, t: Messages): NavItem[] {
+export function getNavigation(role: UserRole | undefined, t: Messages, teamRole: MemberRole | null = "OWNER"): NavItem[] {
+  return audienceNavigation(role, t).filter((item) => canSeeNav(teamRole, item.key));
+}
+
+function audienceNavigation(role: UserRole | undefined, t: Messages): NavItem[] {
   const home: NavItem = { key: "home", href: "/dashboard", label: t.shell.home, icon: LayoutDashboard, exact: true };
-  // Unified inbox (all four sources) and the team, for both audiences. The portal
-  // signs in with e-mail + password: that is always the account owner, who manages the team.
+  // Unified inbox and the team, for both audiences; the team role trims the list (getNavigation).
   const inbox: NavItem = { key: "inbox", href: "/dashboard/inbox", label: t.shell.inbox, icon: Inbox };
   const shared: NavItem[] = [
     { key: "team", href: "/dashboard/team", label: t.shell.team, icon: Users },

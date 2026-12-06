@@ -18,7 +18,16 @@
  *   /dashboard/tenders[/<id>]       → /tenders[/<id>]
  *   /dashboard/used[/<id>]          → /used[/<id>]
  *   /dashboard/notifications        → /account/notifications
- *   /dashboard/support              → /account/support
+ *   /dashboard/support[/new|/<id>]  → /account/support[/new|/<id>]
+ *   /dashboard/cabin-orders[/<id>]  → /factory/cabin-orders[/<id>]   (factory mode)
+ *   /dashboard/cabin-catalog        → the factory «الكتالوج» tab
+ *   /dashboard/balance              → «الفلوس» tab of the account's mode
+ *   /dashboard/team                 → «الفريق» tab of the account's mode
+ *   /dashboard/item-requests        → /trader/item-requests
+ *   /dashboard/market/plan          → /trader/market-plan
+ *   /dashboard/trust                → /account/trust
+ *   /dashboard/settings             → /account/company      (the portal's Settings opens on the company profile)
+ * Tabs go through /account/open/<tab>, which picks the mode's group once the session is known.
  *   /dashboard/inbox                → /   (home = «الصندوق» of the account's mode)
  *   /dashboard                      → /
  * (/provider/… links are not handled: the «خدمات» mode moved to the customer app, so they open the
@@ -44,6 +53,7 @@ export function appPathForTraderPath(webPath: string): string | null {
     case 'market':
       if (p.length === 2) return '/trader/market';
       if (p[2] === 'settings' && p.length === 3) return '/trader/market-settings';
+      if (p[2] === 'plan' && p.length === 3) return '/trader/market-plan';
       return id(2) ? `/trader/request/${p[2]}` : null;
     case 'orders':
       if (p.length === 2) return '/trader/orders';
@@ -70,7 +80,24 @@ export function appPathForTraderPath(webPath: string): string | null {
     case 'notifications':
       return p.length === 2 ? '/account/notifications' : null;
     case 'support':
-      return p.length === 2 ? '/account/support' : null;
+      if (p.length === 2) return '/account/support';
+      if (p[2] === 'new' && p.length === 3) return '/account/support/new';
+      return id(2) ? `/account/support/${p[2]}` : null;
+    case 'cabin-orders':
+      if (p.length === 2) return '/factory/cabin-orders';
+      return id(2) ? `/factory/cabin-orders/${p[2]}` : null;
+    case 'cabin-catalog':
+      return p.length === 2 ? '/account/open/catalog' : null;
+    case 'balance':
+      return p.length === 2 ? '/account/open/finance' : null;
+    case 'team':
+      return p.length === 2 ? '/account/open/team' : null;
+    case 'item-requests':
+      return p.length === 2 ? '/trader/item-requests' : null;
+    case 'trust':
+      return p.length === 2 ? '/account/trust' : null;
+    case 'settings':
+      return p.length === 2 ? '/account/company' : null;
     default:
       return null;
   }

@@ -18,7 +18,8 @@ function specsOf(d: RequestDraft): PartRequestSpecs | undefined {
     ...(Number.isFinite(hp) && hp > 0 && hp <= 1000 ? { horsepower: hp } : {}),
     ...(d.speed.trim() ? { speed: d.speed.trim().slice(0, 40) } : {}),
     ...(d.agentOnly ? { agentOnly: true } : {}),
-    ...(d.withInstallation ? { withInstallation: true } : {}),
+    // «مع التركيب» is no longer asked (owner 2026-12-06: installation is a technician request);
+    // an old saved draft with it set is not sent either.
   };
   return Object.keys(specs).length ? specs : undefined;
 }

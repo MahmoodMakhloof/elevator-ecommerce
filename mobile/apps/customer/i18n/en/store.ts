@@ -35,6 +35,7 @@ export const store = {
     },
   },
   links: {
+    prices: 'Price guide',
     orders: 'Orders',
     returns: 'Returns & exchanges',
     wallet: 'Wallet',
@@ -80,6 +81,9 @@ export const store = {
     empty: 'No brands',
   },
   item: {
+    montraRating: 'Montra customer rating ({count} reviews)',
+    montraRatingA11y: 'Montra customer rating {rating} out of 5, {count} reviews',
+    related: 'Related products',
     priceOnRequest: 'Price on request',
     quoteBadge: 'Available on quote',
     quoteHint: 'It has no online price. Add it to your cart and send it as a quote request — the Montra team will call you with a price. Nothing to pay now.',
@@ -267,6 +271,7 @@ export const store = {
     },
   },
   order: {
+    viewInvoice: 'View invoice',
     placedTitle: 'Your order was created',
     placedHint: 'Transfer the amount to the Montra account and upload the receipt below. We start preparing as soon as the transfer is confirmed.',
     deliveryFailed: 'Delivery failed. Our team will contact you to set a new time.',

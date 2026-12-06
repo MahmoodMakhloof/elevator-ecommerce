@@ -1,5 +1,6 @@
 /**
- * OWNER: agent "customer-market" — Name and phone (read-only phone).
+ * OWNER: agent "customer-market" — Name, read-only phone and email, and the
+ * «متابعة الطلبات على واتساب» card (web WhatsAppLinkCard twin).
  * Only the name is editable from the app: changing the email revokes every
  * session server-side (see authApi.updateProfile), and the login phone is
  * WhatsApp-verified.
@@ -9,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { Stack, router } from 'expo-router';
 import { Button, Input, Screen, authApi, errorMessage, formatPhone, toast, useI18n, useSession } from '@montra/core';
 import { SignInPrompt } from '../../src/components/SignInPrompt';
+import { WhatsAppUpdatesCard } from '../../src/features/account/WhatsAppUpdatesCard';
 
 export default function SettingsProfileScreen() {
   const { t } = useI18n();
@@ -86,6 +88,11 @@ export default function SettingsProfileScreen() {
       {phone ? (
         <Input label={t('account.profile.phoneLabel')} hint={t('account.profile.phoneHint')} value={formatPhone(phone)} editable={false} ltr />
       ) : null}
+      {/* Web/email accounts: shown read-only (changing it revokes every session; done on the website). */}
+      {user.email ? (
+        <Input label={t('account.profile.emailLabel')} hint={t('account.profile.emailHint')} value={user.email} editable={false} ltr />
+      ) : null}
+      <WhatsAppUpdatesCard />
     </Screen>
   );
 }

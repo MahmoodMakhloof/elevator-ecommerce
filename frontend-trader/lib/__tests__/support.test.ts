@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { canReply, isSupportCategory, matchesTicketSearch, mergeThread } from '../support'
+import { canReply, isSupportCategory, matchesTicketSearch, mergeThread, parseAttachments, serializeAttachments } from '../support'
 
 const msg = (id: string, createdAt: string, extra: Record<string, unknown> = {}) =>
   ({
@@ -46,4 +46,15 @@ test('merging a polled thread keeps unconfirmed local messages last', () => {
     merged.map((m: { id: string }) => m.id),
     ['a', 'b', 'local-1', 'local-2'],
   )
+})
+
+test('attachments: JSON array, legacy single URL, junk', () => {
+  assert.deepEqual(parseAttachments('["https://a/1.jpg","/uploads/2.png"]'), ['https://a/1.jpg', '/uploads/2.png'])
+  assert.deepEqual(parseAttachments('https://a/1.jpg'), ['https://a/1.jpg'])
+  assert.deepEqual(parseAttachments('/uploads/x.jpg'), ['/uploads/x.jpg'])
+  assert.deepEqual(parseAttachments('hello'), [])
+  assert.deepEqual(parseAttachments(null), [])
+  assert.deepEqual(parseAttachments('[1,"/u/a.jpg"]'), ['/u/a.jpg'])
+  assert.equal(serializeAttachments([]), undefined)
+  assert.equal(serializeAttachments(['/u/a.jpg', '']), '["/u/a.jpg"]')
 })

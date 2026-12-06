@@ -63,7 +63,7 @@ export function ClientsSection({ clients }: { clients: ShowcaseClient[] }) {
             {L("أهم عملائنا", "Our key clients")}
           </h2>
           <p className="mt-3 text-muted-foreground">
-            {L("جهات وشركات كبيرة اختارت مونترا لمصاعد مشاريعها.", "Major institutions and developers chose Montra for their elevators.")}
+            {L("جهات وشركات وثقت في مونترا.", "Organizations and companies that trust Montra.")}
           </p>
         </div>
       </div>

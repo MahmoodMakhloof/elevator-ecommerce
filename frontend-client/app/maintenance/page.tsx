@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   CalendarClock,
-  CheckCircle2,
   ChevronDown,
   FileText,
   MapPin,
@@ -163,7 +162,6 @@ function SubscriptionCard({
   const { locale } = useI18n();
   const ar = locale === "ar";
   const status = SUB_STATUS[sub.status];
-  const [renewing, setRenewing] = useState(false);
 
   const nextVisit = useMemo(
     () => sub.visits.find((v) => v.status === "SCHEDULED"),
@@ -174,15 +172,6 @@ function SubscriptionCard({
   const endsSoon =
     (sub.status === "ACTIVE" || sub.status === "PAUSED") &&
     new Date(sub.endDate).getTime() - Date.now() < 30 * 86_400_000;
-
-  const renew = async () => {
-    setRenewing(true);
-    try {
-      onChange(await apiClient.requestMaintenanceRenewal(sub.id));
-    } finally {
-      setRenewing(false);
-    }
-  };
 
   return (
     <Card className="overflow-hidden">
@@ -298,26 +287,19 @@ function SubscriptionCard({
 
         {(endsSoon || sub.status === "EXPIRED") && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-4">
+            {/* Montra no longer runs maintenance contracts (owner 2026-12-06): a new
+                contract is an open-market request to verified maintenance companies. */}
             <p className="text-sm text-muted-foreground">
-              {sub.autoRenew
-                ? ar
-                  ? "استلمنا طلب التجديد، وفريقنا سيتواصل معك لترتيب العقد الجديد."
-                  : "We got your renewal request; our team will contact you."
-                : ar
-                  ? "عقدك على وشك الانتهاء. جدّده ليبقى المصعد تحت الصيانة دون انقطاع."
-                  : "Your contract is ending soon. Renew it to keep your elevator maintained."}
+              {ar
+                ? "لعقد جديد، اطلب عروضًا من شركات صيانة موثّقة وتعاقد مع من تختاره مباشرة."
+                : "For a new contract, get offers from verified maintenance companies and sign with the one you choose."}
             </p>
-            {sub.autoRenew ? (
-              <span className="inline-flex items-center gap-1.5 text-sm font-medium text-success">
-                <CheckCircle2 className="size-4" />
-                {ar ? "تم طلب التجديد" : "Renewal requested"}
-              </span>
-            ) : (
-              <Button variant="electric" size="sm" disabled={renewing} onClick={renew}>
+            <Button variant="electric" size="sm" asChild>
+              <Link href={offerRequestHref("maintenance")}>
                 <RefreshCw className="size-4" />
-                {ar ? "اطلب التجديد" : "Request renewal"}
-              </Button>
-            )}
+                {ar ? "اطلب عروض صيانة" : "Get maintenance offers"}
+              </Link>
+            </Button>
           </div>
         )}
 

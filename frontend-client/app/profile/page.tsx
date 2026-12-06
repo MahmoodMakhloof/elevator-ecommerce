@@ -14,6 +14,7 @@ import { PageContainer } from "@/components/layout/PageContainer";
 import { LoyaltyCard } from "@/components/loyalty/LoyaltyCard";
 import { WhatsAppLinkCard } from "@/components/whatsapp/WhatsAppLinkCard";
 import { DeleteAccountCard } from "@/components/account/DeleteAccountCard";
+import { LinkPhoneCard } from "@/components/account/LinkPhoneCard";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useI18n } from "@/lib/i18n";
 import { apiClient } from "@/lib/api/client";
@@ -184,6 +185,9 @@ export default function ProfilePage() {
             <ChevronLeft className="size-5 text-muted-foreground ltr:rotate-180" />
           </Link>
         )}
+
+        {/* Email-only accounts: prove a phone to sign in to the phone-only app */}
+        <LinkPhoneCard />
 
         {/* Montra Rewards — loyalty status */}
         <LoyaltyCard />

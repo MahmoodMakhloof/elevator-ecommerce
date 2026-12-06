@@ -8,8 +8,8 @@ import { Tip } from "./Tip";
 
 /**
  * The tool list. Desktop: a 64px icon column with hover labels, the Pro-only
- * tools set apart at the bottom. Below lg: a horizontally scrolling strip of
- * icon + label chips under the canvas.
+ * tools set apart at the bottom. Below lg: a horizontally scrolling row of
+ * icon + label chips pinned at the top of the editor sheet (StudioSheet).
  */
 export function ToolRail({ className }: { className?: string }) {
   const t = useStudioText();
@@ -27,7 +27,7 @@ export function ToolRail({ className }: { className?: string }) {
     const name = t(d.label);
     return (
       <li key={d.id} className="shrink-0">
-        {/* Desktop: icon + hover label beside it. Mobile: icon over a visible label. */}
+        {/* Desktop: icon + hover label beside it. Mobile: a 44px chip, icon beside a visible label. */}
         <Tip label={name} side="end" className="max-lg:[&>[role=tooltip]]:hidden">
           <button
             type="button"
@@ -36,8 +36,10 @@ export function ToolRail({ className }: { className?: string }) {
             onClick={() => setTool(d.id)}
             className={cn(
               "relative flex flex-col items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              "h-14 min-w-16 gap-1 px-2.5 text-[11px] font-medium lg:size-11 lg:min-w-0 lg:gap-0 lg:px-0",
-              on ? "bg-accent text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              "h-11 flex-row gap-1.5 rounded-full px-4 text-[13px] font-medium lg:size-11 lg:min-w-0 lg:flex-col lg:gap-0 lg:rounded-md lg:px-0",
+              on
+                ? "bg-accent text-primary max-lg:bg-primary max-lg:text-primary-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground max-lg:bg-muted/60",
             )}
           >
             <Icon className="size-5" strokeWidth={on ? 2 : 1.75} aria-hidden />
@@ -57,16 +59,16 @@ export function ToolRail({ className }: { className?: string }) {
       aria-label={t("studio.tools")}
       className={cn(
         "flex bg-card",
-        "max-lg:overflow-x-auto max-lg:border-y max-lg:border-border max-lg:px-2 max-lg:py-1.5 max-lg:[scrollbar-width:none]",
+        "max-lg:overflow-x-auto max-lg:overscroll-x-contain max-lg:border-b max-lg:border-border max-lg:px-4 max-lg:pb-2 max-lg:[scrollbar-width:none]",
         "lg:flex-col lg:items-center lg:border-e lg:border-border lg:py-3",
         className,
       )}
     >
-      <ul className="flex gap-1 lg:flex-col lg:gap-1.5">{main.map(item)}</ul>
+      <ul className="flex gap-2 lg:flex-col lg:gap-1.5">{main.map(item)}</ul>
       {extra.length > 0 && (
         <>
           <span aria-hidden className="mx-1 w-px shrink-0 self-stretch bg-border lg:mx-0 lg:my-3 lg:h-px lg:w-8 lg:self-center" />
-          <ul className="flex gap-1 lg:flex-col lg:gap-1.5">{extra.map(item)}</ul>
+          <ul className="flex gap-2 lg:flex-col lg:gap-1.5">{extra.map(item)}</ul>
         </>
       )}
     </nav>

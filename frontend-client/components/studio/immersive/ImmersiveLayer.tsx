@@ -90,6 +90,15 @@ export function ImmersiveLayer({ showControls, readOnly = false, onPhoto, onRequ
     [readOnly, studio],
   );
 
+  // A walk-in asked for elsewhere (the phone toolbar's "More" sheet).
+  const walkInRequests = useImmersiveStore((s) => s.walkInRequests);
+  const seenRequests = useRef(walkInRequests);
+  useEffect(() => {
+    if (walkInRequests === seenRequests.current) return;
+    seenRequests.current = walkInRequests;
+    if (!controller.current) void enterRef.current();
+  }, [walkInRequests]);
+
   // The 3D view went away (another view, lost context): drop walk-in with it.
   useEffect(() => {
     if (!studio && controller.current) {
@@ -118,7 +127,8 @@ export function ImmersiveLayer({ showControls, readOnly = false, onPhoto, onRequ
           role="group"
           aria-label={t("imm.tools")}
           data-immersive-tools
-          className="pointer-events-none absolute top-3 start-3 z-10 flex flex-col gap-1.5 max-sm:top-16 sm:flex-row sm:items-center"
+          // Phones: these live in the canvas toolbar and its "More" sheet (MobileCanvasToolbar).
+          className="pointer-events-none absolute top-3 start-3 z-10 flex flex-row items-center gap-1.5 max-lg:hidden"
         >
           <button
             type="button"

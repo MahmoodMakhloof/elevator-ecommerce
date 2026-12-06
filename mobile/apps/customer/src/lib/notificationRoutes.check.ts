@@ -39,4 +39,9 @@ assert.equal(resolveNotification({ screen: 'request', action: 'deal' }), '/reque
 // Unknown screens open the inbox.
 assert.equal(resolveNotification({ screen: 'nope' }), '/inbox');
 
+
+// Support replies open the ticket thread (the customer app has its own support screens).
+assert.deepEqual(resolveNotification({ screen: 'support-ticket', id: 't1' }), { pathname: '/support/[id]', params: { id: 't1' } });
+assert.equal(resolveNotification({ screen: 'support-ticket' }), '/support');
+
 console.log('notificationRoutes.check: ok');

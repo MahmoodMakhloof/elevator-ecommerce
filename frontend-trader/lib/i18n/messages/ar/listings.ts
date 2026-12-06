@@ -311,4 +311,7 @@ export const listings = {
   priceGuardWarnAbove: "تنبيه: سعرك أعلى من متوسط السوق بحوالي {pct}%. تأكد من صحته.",
   priceGuardWarnBelow: "تنبيه: سعرك أقل من متوسط السوق بحوالي {pct}%. تأكد من صحته.",
   priceGuardWarnGeneric: "تنبيه: سعرك بعيد عن متوسط السوق. تأكد من صحته.",
+  priceHistory: "سجل الأسعار",
+  priceHistoryEmpty: "لا توجد تغييرات سابقة.",
+  priceHistoryVerdict: { OK: "مقبول", WARN: "فرق كبير", REVIEW: "للمراجعة" },
 };

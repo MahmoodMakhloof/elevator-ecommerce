@@ -14,6 +14,9 @@ export interface ImmersiveState {
   setWalkIn: (on: boolean) => void;
   setPhotoOpen: (open: boolean) => void;
   setArOpen: (open: boolean) => void;
+  /** Bumped to ask the immersive layer to step inside (the phone toolbar's "More" sheet). */
+  walkInRequests: number;
+  requestWalkIn: () => void;
 }
 
 export const useImmersiveStore = create<ImmersiveState>()((set) => ({
@@ -23,4 +26,6 @@ export const useImmersiveStore = create<ImmersiveState>()((set) => ({
   setWalkIn: (walkIn) => set({ walkIn }),
   setPhotoOpen: (photoOpen) => set({ photoOpen }),
   setArOpen: (arOpen) => set({ arOpen }),
+  walkInRequests: 0,
+  requestWalkIn: () => set((s) => ({ walkInRequests: s.walkInRequests + 1 })),
 }));

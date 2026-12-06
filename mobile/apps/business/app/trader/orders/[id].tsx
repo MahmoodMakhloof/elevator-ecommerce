@@ -252,12 +252,16 @@ export default function TraderOrderScreen() {
 
       <PortalLink
         path={`/dashboard/orders/${encodeURIComponent(order.id)}`}
-        docs={
+        docs={[
+          // Order details (no prices) to prepare the parcel before shipping, as on the portal.
+          ...(order.status !== 'CANCELLED' && order.status !== 'REJECTED'
+            ? [{ key: 'details', label: t('trader.common.printOrderDetails'), load: () => traderApi.subOrderDetailsHtml(order.id) }]
+            : []),
           // The backend creates a delivery note only once the sub-order has shipped.
-          order.status === 'SHIPPED' || order.status === 'DELIVERED'
+          ...(order.status === 'SHIPPED' || order.status === 'DELIVERED'
             ? [{ key: 'note', label: t('trader.common.printDeliveryNote'), load: () => traderApi.subOrderDeliveryNoteHtml(order.id) }]
-            : []
-        }
+            : []),
+        ]}
       />
 
       <ShipSheet visible={sheet === 'ship' || sheet === 'repick'} subOrderId={order.id} current={order.shippingClass} mode={sheet === 'repick' ? 'repick' : 'ship'} onClose={() => setSheet(null)} onSubmit={sheet === 'repick' ? repick : ship} />

@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
-import { AlertTriangle, Clock, SearchX } from "lucide-react";
+import { AlertTriangle, Clock, History, SearchX } from "lucide-react";
 
 import { RoleGate } from "@/components/RoleGate";
 import { ItemThumb } from "@/components/listings/item-thumb";
@@ -16,10 +16,12 @@ import {
 } from "@/components/listings/listing-fields";
 import {
   EmptyState,
+  DateText,
   ErrorState,
   InfoList,
   InfoRow,
   LoadingState,
+  Money,
   PageHeader,
   Section,
   StatusBadge,
@@ -28,7 +30,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { ButtonLoading } from "@/components/ui/loading";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { apiClient } from "@/lib/api/client";
+import { apiClient, type ListingPriceHistoryEntry } from "@/lib/api/client";
 import { getErrorMessage, getErrorStatus } from "@/lib/api/errors";
 import { localizedBrand, localizedDescription, localizedName, secondaryName } from "@/lib/catalog";
 import { useI18n } from "@/lib/i18n";
@@ -303,7 +305,8 @@ function EditListingContent() {
           </form>
         </div>
 
-        <Section title={t.listings.itemInformation} className="order-1 h-fit lg:order-2">
+        <div className="order-1 flex h-fit flex-col gap-5 lg:order-2">
+        <Section title={t.listings.itemInformation} className="h-fit">
           <div className="flex flex-col gap-4">
             <div className="flex items-center gap-3">
               <ItemThumb images={listing.item.images} alt={itemName} fit="contain" className="size-20 bg-card" />
@@ -324,7 +327,69 @@ function EditListingContent() {
             </InfoList>
           </div>
         </Section>
+
+        <PriceHistory listingId={listingId} className="h-fit" />
+        </div>
       </div>
     </div>
+  );
+}
+
+const HISTORY_LIMIT = 15;
+const VERDICT_CLASS: Record<string, string> = {
+  OK: "text-success",
+  WARN: "text-warning",
+  REVIEW: "text-destructive",
+};
+
+/**
+ * «سجل الأسعار»: the last price changes of this listing with the price-guard verdict
+ * (GET /supplier/listings/:id/price-history), as in the business app's product screen.
+ */
+function PriceHistory({ listingId, className }: { listingId: string; className?: string }) {
+  const { t } = useI18n();
+  const [rows, setRows] = React.useState<ListingPriceHistoryEntry[] | null>(null);
+  const [error, setError] = React.useState<unknown>(null);
+  const [attempt, setAttempt] = React.useState(0);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    setError(null);
+    apiClient.getListingPriceHistory(listingId).then(
+      (data) => !cancelled && setRows(Array.isArray(data) ? data : []),
+      (err: unknown) => !cancelled && setError(err),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [listingId, attempt]);
+
+  return (
+    <Section title={t.listings.priceHistory} icon={<History />} className={className} flush>
+      {error ? (
+        <ErrorState compact className="m-4 sm:m-5" error={error} onRetry={() => setAttempt((n) => n + 1)} />
+      ) : rows === null ? (
+        <LoadingState variant="list" count={3} className="p-4 sm:p-5" />
+      ) : rows.length === 0 ? (
+        <p className="px-4 py-6 text-sm text-muted-foreground sm:px-5">{t.listings.priceHistoryEmpty}</p>
+      ) : (
+        <ul className="divide-y divide-border">
+          {rows.slice(0, HISTORY_LIMIT).map((h) => (
+            <li key={h.id} className="flex items-center gap-3 px-4 py-2.5 text-sm sm:px-5">
+              <DateText value={h.createdAt} withTime className="flex-1 text-xs text-muted-foreground" />
+              <span className="flex items-baseline gap-1.5">
+                {h.oldPrice !== null && h.oldPrice !== undefined ? (
+                  <Money amount={h.oldPrice} className="text-xs text-muted-foreground line-through" />
+                ) : null}
+                <Money amount={h.newPrice} className="font-semibold" />
+              </span>
+              <span className={`w-20 text-end text-xs font-medium ${VERDICT_CLASS[h.verdict] ?? "text-muted-foreground"}`}>
+                {t.listings.priceHistoryVerdict[h.verdict as keyof typeof t.listings.priceHistoryVerdict] ?? h.verdict}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
   );
 }

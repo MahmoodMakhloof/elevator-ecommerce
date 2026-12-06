@@ -58,7 +58,7 @@ export default async function CompletedProjectPage({ params }: { params: Promise
       <BreadcrumbJsonLd
         trail={[
           { name: "الرئيسية", url: SITE_URL },
-          { name: "مشاريع نفذناها", url: `${SITE_URL}/projects-gallery` },
+          { name: "مشاريع منفّذة", url: `${SITE_URL}/projects-gallery` },
           { name: title, url },
         ]}
       />

@@ -96,12 +96,24 @@ export default function TabsAccountScreen() {
 
   // Help and legal («المزيد» is banned as a label: docs/UX_IA.md §0.4).
   const help: Row[] = [
+    // Support tickets (same as the web /support); guests are asked to sign in there.
+    { key: 'tickets', icon: 'chatbubbles-outline', title: t('account.support.title'), subtitle: t('account.support.menuHint'), onPress: () => router.push('/support') },
     ...(supportWhatsapp() ? [{ key: 'help', icon: 'logo-whatsapp' as IconName, title: t('account.menu.help'), onPress: openSupport }] : []),
     { key: 'about', icon: 'information-circle-outline', title: t('account.menu.about'), onPress: () => void openWebPage('/about') },
     { key: 'terms', icon: 'document-text-outline', title: t('account.menu.terms'), onPress: () => void openWebPage('/terms') },
     { key: 'privacy', icon: 'lock-closed-outline', title: t('account.menu.privacy'), onPress: () => void openWebPage('/privacy') },
     // Public page (Google Play asks for one): how deletion works and what is kept.
     ...(signedIn ? [] : [{ key: 'deletion-info', icon: 'information-circle-outline' as IconName, title: t('common.legal.deletion'), onPress: () => void openWebPage('/account/delete') }]),
+  ];
+
+  // Guides and service pages live on the website (in-app browser tab).
+  const learn: Row[] = [
+    { key: 'how', icon: 'help-circle-outline', title: t('account.learn.howItWorks'), onPress: () => void openWebPage('/how-it-works') },
+    { key: 'installation', icon: 'business-outline', title: t('account.learn.installation'), onPress: () => void openWebPage('/services/installation') },
+    { key: 'maintenance', icon: 'construct-outline', title: t('account.learn.maintenance'), onPress: () => void openWebPage('/services/maintenance') },
+    { key: 'guides', icon: 'book-outline', title: t('account.learn.guides'), onPress: () => void openWebPage('/guides') },
+    { key: 'blog', icon: 'newspaper-outline', title: t('account.learn.blog'), onPress: () => void openWebPage('/blog') },
+    { key: 'warranty', icon: 'shield-checkmark-outline', title: t('account.learn.warranty'), onPress: () => void openWebPage('/warranty') },
   ];
 
   if (!signedIn || !user) {
@@ -111,6 +123,7 @@ export default function TabsAccountScreen() {
           <SignInPrompt title={t('account.guest')} message={t('account.guestHint')} />
         </View>
         <Section title={t('account.sections.settings')} rows={settings} />
+        <Section title={t('account.sections.learn')} rows={learn} />
         <Section title={t('account.sections.help')} rows={help} />
         {version ? <Text variant="small" center>{t('account.version', { version })}</Text> : null}
       </Screen>
@@ -157,6 +170,7 @@ export default function TabsAccountScreen() {
       <ProfileHeader user={user} />
       <Section title={t('account.sections.mine')} rows={mine} />
       <Section title={t('account.sections.settings')} rows={settings} />
+      <Section title={t('account.sections.learn')} rows={learn} />
       <Section title={t('account.sections.help')} rows={help} />
       <Card padded={false}>
         <ListItem leading="log-out-outline" title={t('common.signOut')} destructive chevron={false} onPress={confirmSignOut} />

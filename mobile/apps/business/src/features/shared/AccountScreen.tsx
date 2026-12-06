@@ -1,6 +1,7 @@
 /**
  * OWNER: agent "business-factory-shared" — «حسابي» tab body shared by both modes
- * (docs/UX_IA.md §2): profile header, settings (profile + language), notifications
+ * (docs/UX_IA.md §2): profile header, settings (profile + language), company profile
+ * (owner only, /account/company), notifications
  * (unread count), WhatsApp link status, sign-in phone, support, trust, trader
  * portal, account deletion, sign out. Work screens live in the other tabs
  * (الصندوق، منتجاتي وأسعاري، الفلوس، الفريق).
@@ -94,6 +95,18 @@ export default function AccountScreen() {
           chevron
           onPress={() => router.push('/account/settings')}
         />
+        {role === 'OWNER' ? (
+          <>
+            <Divider inset={48} />
+            <ListItem
+              leading="business-outline"
+              title={t('business.company.title')}
+              subtitle={t('business.company.rowHint')}
+              chevron
+              onPress={() => router.push('/account/company')}
+            />
+          </>
+        ) : null}
         {mode === 'trader' ? (
           <>
             <Divider inset={48} />

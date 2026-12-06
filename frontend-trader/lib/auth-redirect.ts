@@ -20,6 +20,7 @@ export const CREDENTIAL_CHECK_ENDPOINTS = [
   "/auth/change-password",
   "/auth/forgot-password",
   "/auth/reset-password",
+  "/auth/otp/verify",
 ] as const;
 
 export function isCredentialCheckRequest(url: string | null | undefined): boolean {

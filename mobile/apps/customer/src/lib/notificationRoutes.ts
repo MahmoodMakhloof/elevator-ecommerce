@@ -107,8 +107,8 @@ export const resolveNotification: NotificationResolver = (data) => {
       // Abandoned-design reminder: the designs tab («اطلب الآن» / «اطلب عروض من مصانع»).
       return { pathname: '/project/cabin-orders', params: { tab: 'designs' } } as Href;
 
-    // The customer app has no support screens: the inbox shows the reply.
     case 'support-ticket':
+      return detail('/support/[id]', pick(data, 'id', 'ticketId'), '/support');
     default:
       return '/inbox' as Href;
   }

@@ -140,6 +140,11 @@ export const services = {
     failed: 'Could not send the request.',
     uploadFailed: 'Could not upload the file.',
     contactHint: 'Do not type your phone number: providers reach you through their offers.',
+    prefill: {
+      building: { RESIDENTIAL: 'Residential building', VILLA: 'Villa', COMMERCIAL: 'Commercial building', HOSPITAL: 'Hospital or medical building', HOTEL: 'Hotel' },
+      capacity: 'Capacity {kg} kg',
+      door: { AUTOMATIC: 'Automatic door', SEMI_AUTOMATIC: 'Semi-automatic door' },
+    },
     preset: {
       installation: 'Elevator installation',
       maintenance: 'Elevator maintenance',

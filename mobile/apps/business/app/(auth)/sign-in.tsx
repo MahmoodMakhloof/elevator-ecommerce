@@ -8,6 +8,8 @@
  * a phone so next time is passwordless. Business accounts are created after a join
  * application on the storefront (`/join`), so a link to it is always visible.
  * The entry gate (app/index.tsx) then picks trader or factory mode from the role.
+ * One primary button per screen (premium ق١): the method switch is a ghost button
+ * and the join CTA an outline one, so only the form's own submit is filled.
  */
 
 import { useState } from 'react';
@@ -60,7 +62,7 @@ export default function BusinessSignInScreen() {
       <Button
         label={method === 'phone' ? t('shared.signIn.useEmail') : t('shared.signIn.usePhone')}
         icon={method === 'phone' ? 'mail-outline' : 'logo-whatsapp'}
-        variant="outline"
+        variant="ghost"
         onPress={() => setMethod(method === 'phone' ? 'email' : 'phone')}
         fullWidth
       />
@@ -73,7 +75,7 @@ export default function BusinessSignInScreen() {
           label={t('shared.join.cta')}
           accessibilityLabel={t('shared.join.cta')}
           icon="storefront-outline"
-          variant="electric"
+          variant="outline"
           onPress={() => router.push('/(auth)/join')}
         />
       </Card>
