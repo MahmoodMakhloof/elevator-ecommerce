@@ -26,6 +26,7 @@ import {
 } from '@montra/core';
 import { ChoiceChips } from '../../src/features/projects/shared/ChoiceChips';
 import { QuantityStepper } from '../../src/features/store/components/QuantityStepper';
+import { technicianRequestHref } from '../../src/features/services/technicianRequest';
 
 type Mode = 'installation' | 'maintenance';
 type Tier = projectsApi.CalcTier;
@@ -218,7 +219,7 @@ export default function ProjectCalculatorScreen() {
             label={t('projects.calculator.getQuote')}
             variant="outline"
             icon="document-text-outline"
-            onPress={() => router.push('/project/services/new')}
+            onPress={() => router.push(technicianRequestHref({ service: mode === 'installation' ? 'installation' : 'maintenance' }))}
             fullWidth
           />
         </Card>

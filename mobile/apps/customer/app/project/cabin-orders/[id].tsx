@@ -6,12 +6,15 @@
  * deposit card (bank details + receipt upload while pending/under review),
  * and the frozen design snapshot (both the new `lines` and legacy `selections` shapes).
  * Also: pay the deposit from the wallet, and «استلمت الكابينة» / report a problem
- * (CabinDeliveryCard) once shipped.
+ * (CabinDeliveryCard) once shipped. After delivery: «اطلب فني للتركيب» opens the
+ * open-market technician request (installation pre-selected): the factory makes
+ * and ships; installation is done by the customer's own technician or company.
  */
 
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import {
+  Button,
   Card,
   Divider,
   ErrorState,
@@ -34,6 +37,7 @@ import { snapshotRows } from '../../../src/features/projects/cabin/snapshot';
 import { CabinDeliveryCard } from '../../../src/features/projects/cabin/CabinDeliveryCard';
 import { WalletPayButton } from '../../../src/features/store/components/WalletPayButton';
 import { GuestGate } from '../../../src/components/GuestGate';
+import { technicianRequestHref } from '../../../src/features/services/technicianRequest';
 
 export default function ProjectCabinOrdersIdScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -88,6 +92,25 @@ export default function ProjectCabinOrdersIdScreen() {
       ) : null}
       <CabinDepositCard order={order} onUpdated={(o) => setData(o)} />
       <CabinDeliveryCard order={order} onChanged={() => void refresh()} />
+
+      {/* The factory's job ends at delivery; installation is open market (owner decision 2026-12-06). */}
+      {order.status === 'DELIVERED' ? (
+        <Card>
+          <View style={{ gap: theme.spacing.sm }}>
+            <Text variant="subheading" accessibilityRole="header">{t('projects.cabin.install.title')}</Text>
+            <Text variant="caption">{t('projects.cabin.install.hint')}</Text>
+            <Button
+              label={t('projects.cabin.install.cta')}
+              variant="electric"
+              icon="construct-outline"
+              onPress={() =>
+                router.push(technicianRequestHref({ service: 'installation', title: t('projects.cabin.install.prefill', { number: order.orderNumber }) }))
+              }
+              fullWidth
+            />
+          </View>
+        </Card>
+      ) : null}
 
       <Card>
         <View style={{ gap: theme.spacing.sm }}>
