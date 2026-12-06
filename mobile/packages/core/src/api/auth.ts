@@ -135,6 +135,16 @@ export function login(email: string, password: string): Promise<Omit<AuthSession
   return http.post('/auth/login', { email, password, client: 'app' }, { auth: false });
 }
 
+/**
+ * Email + password sign-up (customer accounts, same endpoint as the website's
+ * /register email tab). The API answers with a cookie only (RegisterDto has no
+ * `client` field and rejects unknown ones), so call `login` right after it to
+ * get the token. 409: the email already has an account.
+ */
+export function register(input: { name: string; email: string; password: string; phone?: string }): Promise<{ user: Partial<User> }> {
+  return http.post('/auth/register', input, { auth: false });
+}
+
 export function me(): Promise<User> {
   return http.get('/auth/me');
 }
