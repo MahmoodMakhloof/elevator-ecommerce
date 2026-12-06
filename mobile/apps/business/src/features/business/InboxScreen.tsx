@@ -70,6 +70,7 @@ import {
   type InboxKind,
   type InboxRow,
 } from './inboxItems';
+import { AssistantFab } from '../assistant/AssistantFab';
 import { rowView } from './inboxView';
 
 /** 'PART_REQUEST' is the «ينتظر سعرك» chip: unpriced quote requests only (status NEW). */
@@ -455,6 +456,8 @@ export default function InboxScreen() {
           renderItem={renderItem}
         />
       )}
+      {/* «مساعد مونترا»: inbox summaries, offers (after «تأكيد»), shop and cabin orders. */}
+      <AssistantFab />
     </View>
   );
 }

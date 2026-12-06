@@ -20,6 +20,8 @@ export interface ChatMessage {
   role: 'user' | 'model';
   text: string;
   parts?: projectsApi.ChatPart[];
+  /** Assistant cards (orders, offers, confirm «تأكيد / إلغاء»…); display only, never sent back. */
+  cards?: projectsApi.ChatCard[];
   imageUri?: string;
   /** Client-only bubble (failed send): never sent to the server. */
   isError?: boolean;

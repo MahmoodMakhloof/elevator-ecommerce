@@ -10,10 +10,16 @@ import type { Item } from "@/lib/types";
 import { EMPTY_CHAT_MEMORY, nextMemory, sendableTurns, sendStart, type ChatMemory } from "@/lib/chat/memory";
 import { downscaleImage } from "@/lib/chat/image";
 import { OPEN_CHAT_EVENT, takePendingOpen } from "@/lib/chat/open";
+import { useAuthStore } from "@/lib/store/auth.store";
+import { useChatCopy } from "@/lib/chat/copy";
+import type { ChatActionResult, ChatCard } from "@/lib/chat/types";
+import { ChatCards } from "./ChatCards";
+import { RichText } from "./RichText";
 
 interface DisplayMessage extends ChatTurn {
   parts?: ChatPart[];
   actions?: ChatAction[];
+  cards?: ChatCard[];
   imagePreview?: string;
   /** Client-only failure bubble; never sent to the server. */
   isError?: true;
@@ -29,6 +35,21 @@ export function ChatWidget() {
   const addItem = useCartStore((s) => s.addItem);
   const [confirmed, setConfirmed] = useState<Record<string, boolean>>({});
   const fileRef = useRef<HTMLInputElement>(null);
+  const copy = useChatCopy();
+  const signedIn = useAuthStore((s) => !!s.user);
+  const cartItems = useCartStore((s) => s.items);
+  const removeItem = useCartStore((s) => s.removeItem);
+  const endRef = useRef<HTMLDivElement>(null);
+
+  // What the assistant may act on: UI language + this device's cart (re-priced on the server).
+  const agentContext = () => ({
+    locale: copy.locale,
+    cart: signedIn ? cartItems.map((ci) => ({ itemId: ci.item.id, quantity: ci.quantity })) : [],
+  });
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "end" });
+  }, [messages, loading]);
 
   // "اسأل مساعد مونترا" buttons elsewhere on the page open the panel through
   // a window event; a click before this widget mounted is picked up here.
@@ -48,8 +69,21 @@ export function ChatWidget() {
     setConfirmed((c) => ({ ...c, [action.itemId]: true }));
   };
 
-  const send = async () => {
-    const text = input.trim();
+  // add_to_cart is a low-risk write the user asked for: applied at once and reported on the card.
+  const applyActions = (actions?: ChatAction[]) => {
+    for (const a of actions ?? []) {
+      if (a.type === "add_to_cart") void applyAction(a).catch(() => undefined);
+    }
+  };
+
+  /** A confirm card was answered: show the server's result as a new assistant bubble. */
+  const onActionResult = (r: ChatActionResult) => {
+    for (const id of r.cart?.removeItemIds ?? []) removeItem(id);
+    if (r.status === "DONE") setMessages((prev) => [...prev, { role: "model", text: r.message, cards: r.cards }]);
+  };
+
+  const send = async (preset?: string) => {
+    const text = (preset ?? input).trim();
     if (!text || loading) return;
     const all: ChatTurn[] = [...sendableTurns(messages), { role: "user", text }];
     // Turns the server's summary already covers are not sent again.
@@ -58,12 +92,13 @@ export function ChatWidget() {
     setInput("");
     setLoading(true);
     try {
-      const res = await apiClient.sendChatMessage(all.slice(sentFrom), conversationId, memory);
-      setMessages((prev) => [...prev, { role: "model", text: res.reply, parts: res.parts, actions: res.actions }]);
+      const res = await apiClient.sendChatMessage(all.slice(sentFrom), conversationId, memory, agentContext());
+      setMessages((prev) => [...prev, { role: "model", text: res.reply, parts: res.parts, actions: res.actions, cards: res.cards }]);
+      applyActions(res.actions);
       setConversationId(res.conversationId);
       setMemory((m) => nextMemory(m, sentFrom, res));
     } catch {
-      setMessages((prev) => [...prev, { role: "model", text: "حصل خطأ، حاول مرة أخرى.", isError: true }]);
+      setMessages((prev) => [...prev, { role: "model", text: copy.error, isError: true }]);
     } finally {
       setLoading(false);
     }
@@ -78,17 +113,18 @@ export function ChatWidget() {
     const all: ChatTurn[] = [...sendableTurns(messages), { role: "user", text: caption }];
     const sentFrom = sendStart(all.length, memory);
     const history = all.slice(sentFrom, -1);
-    setMessages((prev) => [...prev, { role: "user", text: caption || "📷 صورة قطعة", imagePreview: preview }]);
+    setMessages((prev) => [...prev, { role: "user", text: caption || copy.photo, imagePreview: preview }]);
     setInput("");
     setLoading(true);
     try {
       const blob = await downscaleImage(file);
-      const res = await apiClient.sendChatImage(blob, caption, history, conversationId, memory);
-      setMessages((prev) => [...prev, { role: "model", text: res.reply, parts: res.parts, actions: res.actions }]);
+      const res = await apiClient.sendChatImage(blob, caption, history, conversationId, memory, agentContext());
+      setMessages((prev) => [...prev, { role: "model", text: res.reply, parts: res.parts, actions: res.actions, cards: res.cards }]);
+      applyActions(res.actions);
       setConversationId(res.conversationId);
       setMemory((m) => nextMemory(m, sentFrom, res));
     } catch {
-      setMessages((prev) => [...prev, { role: "model", text: "حصل خطأ في تحليل الصورة، حاول مرة أخرى.", isError: true }]);
+      setMessages((prev) => [...prev, { role: "model", text: copy.imageError, isError: true }]);
     } finally {
       setLoading(false);
     }
@@ -103,7 +139,7 @@ export function ChatWidget() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label="افتح المساعد"
+        aria-label={copy.open}
         className="group fixed bottom-[calc(var(--bottom-nav-h)+var(--page-bar-h)+1.5rem)] start-6 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/25 ring-1 ring-primary/20 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >
         <span className="absolute -end-0.5 -top-0.5 flex h-3 w-3">
@@ -116,14 +152,14 @@ export function ChatWidget() {
   }
 
   return (
-    <div dir="rtl" className="fixed bottom-[calc(var(--bottom-nav-h)+var(--page-bar-h)+1.5rem)] start-6 z-30 flex h-[min(32rem,calc(100dvh-7rem))] w-[min(20rem,calc(100vw-3rem))] flex-col rounded-xl border border-border bg-popover text-popover-foreground shadow-lg">
+    <div dir={copy.dir} role="dialog" aria-label={copy.title} className="fixed bottom-[calc(var(--bottom-nav-h)+var(--page-bar-h)+1.5rem)] start-6 z-30 flex h-[min(36rem,calc(100dvh-7rem))] w-[min(24rem,calc(100vw-3rem))] flex-col rounded-xl border border-border bg-popover text-popover-foreground shadow-lg">
       <div className="flex items-center justify-between border-b border-border p-3">
-        <span className="font-semibold">مساعد قطع الغيار</span>
+        <span className="font-semibold">{copy.title}</span>
         <button
           type="button"
           onClick={() => setOpen(false)}
-          aria-label="إغلاق"
-          className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          aria-label={copy.close}
+          className="flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
           <X className="h-4 w-4" />
         </button>
@@ -131,15 +167,31 @@ export function ChatWidget() {
 
       <div className="flex-1 space-y-3 overflow-y-auto p-3">
         {messages.length === 0 && (
-          <p className="text-sm text-muted-foreground">اوصف العطل أو القطعة التي محتاجها وأنا هساعدك.</p>
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">{signedIn ? copy.empty : copy.emptyGuest}</p>
+            {signedIn && (
+              <div className="flex flex-wrap gap-2">
+                {copy.quick.map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    onClick={() => send(q)}
+                    className="min-h-11 rounded-full border border-border px-3 text-xs font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         )}
         {messages.map((m, i) => (
-          <div key={i} className={m.role === "user" ? "text-left" : "text-right"}>
-            <div className={`inline-block max-w-[85%] rounded-lg px-3 py-2 text-sm ${m.role === "user" ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
-              {m.text}
+          <div key={i} className={m.role === "user" ? "text-end" : "text-start"}>
+            <div className={`inline-block max-w-[85%] whitespace-pre-line rounded-lg px-3 py-2 text-start text-sm ${m.role === "user" ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
+              {m.role === "model" && !m.isError ? <RichText text={m.text} /> : m.text}
             </div>
             {m.imagePreview && (
-              <img src={m.imagePreview} alt="صورة مرفوعة" className="mt-1 max-h-32 rounded-md border border-border" />
+              <img src={m.imagePreview} alt={copy.photo} className="mt-1 max-h-32 rounded-md border border-border" />
             )}
             {m.parts && m.parts.length > 0 && (
               <div className="mt-2 space-y-2">
@@ -154,16 +206,22 @@ export function ChatWidget() {
                     type="button"
                     disabled={confirmed[a.itemId]}
                     onClick={() => applyAction(a)}
-                    className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-50"
+                    className="min-h-11 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground disabled:opacity-50"
                   >
-                    {confirmed[a.itemId] ? "تمت الإضافة ✓" : "أكّد الإضافة للسلة"}
+                    {confirmed[a.itemId] ? copy.addedToCart : copy.addToCart}
                   </button>
                 ))}
               </div>
             )}
+            {m.cards && m.cards.length > 0 && <ChatCards cards={m.cards} onActionResult={onActionResult} />}
           </div>
         ))}
-        {loading && <p className="text-xs text-muted-foreground">يكتب...</p>}
+        {loading && (
+          <p className="text-xs text-muted-foreground" aria-live="polite">
+            {copy.typing}
+          </p>
+        )}
+        <div ref={endRef} />
       </div>
 
       <div className="flex gap-2 border-t border-border p-3">
@@ -172,8 +230,8 @@ export function ChatWidget() {
           type="button"
           onClick={() => fileRef.current?.click()}
           disabled={loading}
-          aria-label="ارفع صورة"
-          className="rounded-md border border-border px-2 text-sm disabled:opacity-50"
+          aria-label={copy.attach}
+          className="min-h-11 min-w-11 rounded-md border border-border px-2 text-sm disabled:opacity-50"
         >
           🖼️
         </button>
@@ -181,11 +239,12 @@ export function ChatWidget() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && send()}
-          placeholder="اكتب رسالتك..."
-          className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
+          placeholder={copy.placeholder}
+          aria-label={copy.placeholder}
+          className="min-h-11 min-w-0 flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
         />
-        <button type="button" onClick={send} disabled={loading} className="rounded-md bg-primary px-3 text-sm text-primary-foreground disabled:opacity-50">
-          إرسال
+        <button type="button" onClick={() => send()} disabled={loading} className="min-h-11 rounded-md bg-primary px-3 text-sm text-primary-foreground disabled:opacity-50">
+          {copy.send}
         </button>
       </div>
     </div>

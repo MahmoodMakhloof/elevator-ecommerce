@@ -6,6 +6,12 @@
  * carry suggested parts, shown as cards that open the store item. Memory
  * follows the web widget's protocol (chatMemory.ts) so long chats stay within
  * the 50-turn limit without losing context.
+ *
+ * Signed in, «مساعد مونترا» acts for the user: replies carry cards (orders,
+ * offers compared, links into the right screens) and confirm cards; nothing
+ * that spends money or cannot be undone runs until the user taps «تأكيد»
+ * (ChatCards → POST /chat/actions/:id/confirm). The UI language and this
+ * device's cart go with each message (the server re-prices the cart).
  */
 
 import { useCallback, useRef, useState } from 'react';
@@ -19,23 +25,31 @@ import {
   Text,
   compressImage,
   pickImages,
+  localizedName,
   projectsApi,
+  storeApi,
   takePhoto,
   toast,
   useI18n,
+  useSession,
   useTheme,
   type PickResult,
 } from '@montra/core';
+import { useCart } from '../../src/features/store/cart/cartStore';
 import { ChatBubble } from '../../src/features/projects/chat/ChatBubble';
 import { EMPTY_MEMORY, nextMemory, sendStart, sendableTurns, type ChatMemory, type ChatMessage } from '../../src/features/projects/chat/chatMemory';
 
 const SUGGESTIONS = ['s1', 's2', 's3'] as const;
+const ACCOUNT_SUGGESTIONS = ['a1', 'a2', 'a3'] as const;
 let seq = 0;
 const newId = () => `m${Date.now()}-${seq++}`;
 
 export default function ProjectAssistantScreen() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const theme = useTheme();
+  const signedIn = useSession((s) => s.status === 'signedIn');
+  const cartLines = useCart((s) => s.lines);
+  const removeFromCart = useCart((s) => s.remove);
   const c = theme.colors;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [memory, setMemory] = useState<ChatMemory>(EMPTY_MEMORY);
@@ -45,6 +59,35 @@ export default function ProjectAssistantScreen() {
 
   const append = (m: ChatMessage) => setMessages((prev) => [...prev, m]);
   const scrollToEnd = () => setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 50);
+
+  // What the assistant may act on: UI language + this device's cart (signed-in only; re-priced on the server).
+  const withAgent = (m: ChatMemory): projectsApi.ChatMemoryInput => ({
+    ...m,
+    locale: locale === 'en' ? 'en' : 'ar',
+    cart: signedIn ? cartLines.map((l) => ({ itemId: l.itemId, quantity: l.quantity })) : undefined,
+  });
+
+  // add_to_cart is a low-risk write the user asked for: applied at once and reported.
+  const applyActions = (actions: projectsApi.ChatAction[] | undefined) => {
+    for (const a of actions ?? []) {
+      if (a.type !== 'add_to_cart') continue;
+      void storeApi
+        .getItem(a.itemId)
+        .then((item) => {
+          if (useCart.getState().add(item, a.quantity) !== 'full') toast.success(t('projects.assistant.addedToCart', { name: localizedName(item, locale) }));
+        })
+        .catch(() => undefined);
+    }
+  };
+
+  /** A confirm card was answered: show the server's result as a new assistant turn. */
+  const onActionResult = (r: projectsApi.ChatActionResult) => {
+    for (const id of r.cart?.removeItemIds ?? []) removeFromCart(id);
+    if (r.status === 'DONE') {
+      append({ id: newId(), role: 'model', text: r.message, cards: r.cards });
+      scrollToEnd();
+    }
+  };
 
   const sendText = useCallback(
     async (raw: string) => {
@@ -57,8 +100,9 @@ export default function ProjectAssistantScreen() {
       setSending(true);
       scrollToEnd();
       try {
-        const res = await projectsApi.sendChatMessage(all.slice(from), memory);
-        append({ id: newId(), role: 'model', text: res.reply, parts: res.parts });
+        const res = await projectsApi.sendChatMessage(all.slice(from), withAgent(memory));
+        append({ id: newId(), role: 'model', text: res.reply, parts: res.parts, cards: res.cards });
+        applyActions(res.actions);
         setMemory((m) => nextMemory(m, from, res));
       } catch {
         append({ id: newId(), role: 'model', text: t('projects.assistant.error'), isError: true });
@@ -67,7 +111,7 @@ export default function ProjectAssistantScreen() {
         scrollToEnd();
       }
     },
-    [messages, memory, sending, t],
+    [messages, memory, sending, t, locale, signedIn, cartLines],
   );
 
   const sendImage = useCallback(
@@ -88,8 +132,9 @@ export default function ProjectAssistantScreen() {
       try {
         // The chat endpoint caps images at 6 MB; the standard photo compression keeps it far below.
         const file = await compressImage(picked, 'photo');
-        const reply = await projectsApi.sendChatImage(file, caption, all.slice(from, -1), memory);
-        append({ id: newId(), role: 'model', text: reply.reply, parts: reply.parts });
+        const reply = await projectsApi.sendChatImage(file, caption, all.slice(from, -1), withAgent(memory));
+        append({ id: newId(), role: 'model', text: reply.reply, parts: reply.parts, cards: reply.cards });
+        applyActions(reply.actions);
         setMemory((m) => nextMemory(m, from, reply));
       } catch {
         append({ id: newId(), role: 'model', text: t('projects.assistant.imageError'), isError: true });
@@ -98,7 +143,7 @@ export default function ProjectAssistantScreen() {
         scrollToEnd();
       }
     },
-    [input, messages, memory, sending, t],
+    [input, messages, memory, sending, t, locale, signedIn, cartLines],
   );
 
   const attach = () =>
@@ -154,14 +199,14 @@ export default function ProjectAssistantScreen() {
         contentContainerStyle={{ padding: theme.spacing.lg, gap: theme.spacing.md, flexGrow: 1 }}
         keyboardShouldPersistTaps="handled"
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
-        renderItem={({ item }: { item: ChatMessage }) => <ChatBubble message={item} />}
+        renderItem={({ item }: { item: ChatMessage }) => <ChatBubble message={item} onActionResult={onActionResult} />}
         ListEmptyComponent={
           <View style={{ gap: theme.spacing.md, paddingTop: theme.spacing.xl }}>
             <Icon name="sparkles-outline" size={40} color={c.electric} />
             <Text variant="heading">{t('projects.assistant.welcomeTitle')}</Text>
-            <Text variant="caption">{t('projects.assistant.welcome')}</Text>
+            <Text variant="caption">{t(signedIn ? 'projects.assistant.welcomeSignedIn' : 'projects.assistant.welcome')}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
-              {SUGGESTIONS.map((k) => (
+              {(signedIn ? ACCOUNT_SUGGESTIONS : SUGGESTIONS).map((k) => (
                 <Chip key={k} label={t(`projects.assistant.${k}`)} onPress={() => void sendText(t(`projects.assistant.${k}`))} />
               ))}
             </View>

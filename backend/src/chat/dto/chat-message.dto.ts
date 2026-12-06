@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsArray, IsIn, IsOptional, IsString, ValidateNested, ArrayMinSize, ArrayMaxSize, MaxLength } from 'class-validator';
+import { IsArray, IsIn, IsInt, IsOptional, IsString, ValidateNested, ArrayMinSize, ArrayMaxSize, MaxLength, Max, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 
 /** One text contract for every chat turn, JSON (/chat/message) or multipart (/chat/image). */
@@ -32,6 +32,22 @@ export class RecentProductDto {
   slug?: string | null;
 }
 
+/** Lines of the device cart (web/app carts live on the device); re-priced on the server. */
+export const CHAT_CART_MAX_LINES = 50;
+
+export class ChatCartLineDto {
+  @ApiProperty({ example: 'item-uuid' })
+  @IsString()
+  @MaxLength(64)
+  itemId: string;
+
+  @ApiProperty({ example: 2 })
+  @IsInt()
+  @Min(1)
+  @Max(10000)
+  quantity: number;
+}
+
 export class ChatMessageDto {
   @ApiProperty({ required: false, description: 'معرّف المحادثة لاستكمالها (اختياري)' })
   @IsOptional()
@@ -62,4 +78,17 @@ export class ChatMessageDto {
   @ValidateNested({ each: true })
   @Type(() => RecentProductDto)
   recentProducts?: RecentProductDto[];
+
+  @ApiProperty({ required: false, enum: ['ar', 'en'], description: 'لغة الواجهة (الافتراضي العربية)' })
+  @IsOptional()
+  @IsIn(['ar', 'en'])
+  locale?: 'ar' | 'en';
+
+  @ApiProperty({ required: false, type: [ChatCartLineDto], description: 'سلة الجهاز (للمستخدم المسجّل): يعاد تسعيرها على الخادم' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(CHAT_CART_MAX_LINES)
+  @ValidateNested({ each: true })
+  @Type(() => ChatCartLineDto)
+  cart?: ChatCartLineDto[];
 }

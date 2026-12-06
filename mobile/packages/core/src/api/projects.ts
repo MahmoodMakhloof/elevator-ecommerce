@@ -872,10 +872,78 @@ export interface RecentProduct {
   slug: string | null;
 }
 
+/**
+ * «مساعد مونترا» cards (backend/src/chat/agent/chat-cards.ts). Labels arrive
+ * localized; `link.app` is the expo-router path of the screen to open.
+ */
+export interface ChatCardLink {
+  web?: string;
+  portal?: string;
+  app?: string;
+}
+export type ChatCardTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
+export interface ChatInfoCard {
+  kind: 'order' | 'request' | 'job' | 'cabin_order' | 'ticket' | 'wallet' | 'rewards' | 'cart' | 'inbox' | 'done' | 'link';
+  id?: string;
+  title: string;
+  subtitle?: string;
+  badge?: { label: string; tone: ChatCardTone };
+  amount?: { value: number; currency: string };
+  meta?: string[];
+  link?: ChatCardLink;
+}
+export interface ChatListRow {
+  id: string;
+  title: string;
+  subtitle?: string;
+  amount?: { value: number; currency: string };
+  badges?: { label: string; tone: ChatCardTone }[];
+  link?: ChatCardLink;
+}
+export interface ChatListCard {
+  kind: 'offers' | 'list';
+  id?: string;
+  title: string;
+  subtitle?: string;
+  rows: ChatListRow[];
+  link?: ChatCardLink;
+}
+export interface ChatContactCard {
+  kind: 'contact';
+  title: string;
+  subtitle?: string;
+  phone: string | null;
+  whatsappUrl: string | null;
+  link?: ChatCardLink;
+}
+export interface ChatConfirmCard {
+  kind: 'confirm';
+  actionId: string;
+  action: string;
+  title: string;
+  lines: string[];
+  amount?: { value: number; currency: string };
+  note?: string;
+  expiresAt: string;
+  confirmLabel: string;
+  cancelLabel: string;
+}
+export type ChatCard = ChatInfoCard | ChatListCard | ChatContactCard | ChatConfirmCard;
+
+/** POST /chat/actions/:id/confirm | cancel */
+export interface ChatActionResult {
+  status: 'DONE' | 'CANCELLED';
+  message: string;
+  cards: ChatCard[];
+  cart?: { removeItemIds: string[] };
+}
+
 export interface ChatResponse {
   reply: string;
   parts: ChatPart[];
   actions: ChatAction[];
+  /** Absent on older servers. */
+  cards?: ChatCard[];
   conversationId: string;
   /** Server summary to send back next turn. */
   summary?: string | null;
@@ -889,6 +957,10 @@ export interface ChatMemoryInput {
   /** Always sent (null before the first one): it opts in to server summaries. */
   summary: string | null;
   recentProducts?: RecentProduct[];
+  /** UI language, so cards and replies come back in it. */
+  locale?: 'ar' | 'en';
+  /** The device cart (signed-in only), re-priced on the server before any order. */
+  cart?: { itemId: string; quantity: number }[];
 }
 
 export function sendChatMessage(messages: ChatTurn[], memory: ChatMemoryInput): Promise<ChatResponse> {
@@ -897,7 +969,19 @@ export function sendChatMessage(messages: ChatTurn[], memory: ChatMemoryInput): 
     conversationId: memory.conversationId,
     summary: memory.summary,
     ...(memory.recentProducts?.length ? { recentProducts: memory.recentProducts } : {}),
+    ...(memory.locale ? { locale: memory.locale } : {}),
+    ...(memory.cart?.length ? { cart: memory.cart.slice(0, 50) } : {}),
   });
+}
+
+/** «تأكيد» on an assistant confirm card: the only way such an action runs. */
+export function confirmChatAction(actionId: string): Promise<ChatActionResult> {
+  return http.post(`/chat/actions/${encodeURIComponent(actionId)}/confirm`);
+}
+
+/** «إلغاء» on an assistant confirm card. */
+export function cancelChatAction(actionId: string): Promise<ChatActionResult> {
+  return http.post(`/chat/actions/${encodeURIComponent(actionId)}/cancel`);
 }
 
 /** A part photo plus optional caption; `history` excludes the new turn. Field name is "image". */
@@ -916,6 +1000,8 @@ export function sendChatImage(
   // '' = opted in with no summary yet (the server maps '' to null).
   form.append('summary', memory.summary ?? '');
   if (memory.recentProducts?.length) form.append('recentProducts', JSON.stringify(memory.recentProducts));
+  if (memory.locale) form.append('locale', memory.locale);
+  if (memory.cart?.length) form.append('cart', JSON.stringify(memory.cart.slice(0, 50)));
   return http.post('/chat/image', form, { timeoutMs: 120_000 });
 }
 

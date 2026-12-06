@@ -6,6 +6,8 @@
 #   vps.sh deploy-script <out>        render the remote deploy script
 #   vps.sh rollback-script <out>      render the remote rollback script
 #   vps.sh run <script>               run a rendered script on the VPS (stdin)
+#   vps.sh env-script <dir> <out>     render a script that upserts optional app
+#                                     secrets (ENV_SCRIPT_VARS) into <dir>/.env
 #
 # Environment: VPS_HOST, VPS_USER, VPS_SSH_KEY, optional VPS_KNOWN_HOSTS
 # (recommended: `ssh-keyscan <host>` output stored as a secret) and VPS_PORT.
@@ -53,6 +55,37 @@ cmd_setup() {
 cmd_read_manifest() {
   local dir="$1" outfile="$2"
   ssh_cmd "cat $(q "$dir/.release/current.env") 2>/dev/null || true" >"$outfile"
+}
+
+# Optional app secrets that env-script syncs from the runner env into the VPS
+# .env. Add a name here (and pass it in deploy.yml) to sync another one.
+ENV_SCRIPT_VARS=(LLM_API_KEY)
+
+# Upserts optional app secrets from the runner env into the VPS .env (mode 600).
+# Only variables that are set are written; values travel inside the rendered
+# script on stdin, never on a command line.
+cmd_env_script() {
+  local dir="$1" out="$2" name val
+  (
+    umask 077
+    {
+      printf 'set -euo pipefail\nf=%s\n' "$(q "$dir/.env")"
+      cat <<'EOS'
+touch "$f"; chmod 600 "$f"
+EOS
+      for name in "${ENV_SCRIPT_VARS[@]}"; do
+        val="${!name:-}"
+        [ -n "$val" ] || continue
+        [[ "$val" != *$'\n'* ]] || die "$name must be a single line"
+        cat <<EOS
+tmp=\$(mktemp); grep -v $(q "^$name=") "\$f" >"\$tmp" || true
+printf '%s=%s\\n' $(q "$name") $(q "$val") >>"\$tmp"; cat "\$tmp" >"\$f"; rm -f "\$tmp"
+echo $(q "updated $name in .env")
+EOS
+      done
+    } >"$out"
+  )
+  chmod 600 "$out"
 }
 
 cmd_run() {
@@ -123,5 +156,6 @@ case "${1:-}" in
   deploy-script) cmd_deploy_script "$2" ;;
   rollback-script) cmd_rollback_script "$2" ;;
   run) cmd_run "$2" ;;
+  env-script) cmd_env_script "$2" "$3" ;;
   *) DIE_CODE=64 die "usage: vps.sh setup|read-manifest|deploy-script|rollback-script|run" ;;
 esac

@@ -2,34 +2,24 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
 import { LlmService, LlmGenerateParams, LlmTurn } from './llm.service';
+import { LlmConfig, llmHeaders, modelFor, resolveLlmConfig } from './llm-config';
 
 /**
- * OpenAI-compatible LLM provider.
+ * OpenAI-compatible LLM provider (OpenRouter, OpenAI or any compatible gateway).
  *
- * Reads OPENAI_API_KEY from the environment. OPENAI_API_URL defaults to the
- * official OpenAI endpoint; OPENAI_MODEL defaults to gpt-4o-mini.
- * No API keys are hardcoded — a missing key is a fatal configuration error.
+ * Configuration: llm-config.ts — LLM_API_KEY / LLM_API_URL / LLM_MODEL with the
+ * older OPENAI_* names as fallbacks. With an OpenRouter key the endpoint and a
+ * cheap Qwen model are the defaults and the OpenRouter attribution headers are
+ * sent. No API keys are hardcoded — a missing key is a fatal configuration error.
  */
 @Injectable()
 export class OpenAiLlmService extends LlmService {
   private readonly logger = new Logger(OpenAiLlmService.name);
-  private readonly apiKey: string;
-  private readonly apiUrl: string;
-  private readonly model: string;
+  private readonly cfg: LlmConfig;
 
   constructor(private readonly config: ConfigService) {
     super();
-
-    const apiKey = this.config.get<string>('OPENAI_API_KEY');
-    if (!apiKey) {
-      throw new Error('OPENAI_API_KEY is required');
-    }
-
-    this.apiKey = apiKey;
-    this.apiUrl =
-      this.config.get<string>('OPENAI_API_URL') ||
-      'https://api.openai.com/v1/chat/completions';
-    this.model = this.config.get<string>('OPENAI_MODEL') || 'gpt-4o-mini';
+    this.cfg = resolveLlmConfig((k) => this.config.get<string>(k));
   }
 
   async generate(params: LlmGenerateParams): Promise<LlmTurn> {
@@ -111,27 +101,29 @@ export class OpenAiLlmService extends LlmService {
       },
     }));
 
+    const hasImage = params.history.some((m) => !!m.image);
     try {
       const response = await axios.post(
-        this.apiUrl,
+        this.cfg.apiUrl,
         {
-          model: params.model || this.model,
+          model: modelFor(this.cfg, { override: params.model, hasImage }),
           messages,
+          max_tokens: params.maxTokens ?? this.cfg.maxTokens,
           ...(tools.length > 0 ? { tools } : {}),
+          ...(tools.length > 0 && params.toolChoice ? { tool_choice: params.toolChoice } : {}),
+          // OpenRouter: only route to hosts that honour every parameter sent (tools included).
+          ...(tools.length > 0 && this.cfg.provider === 'openrouter' ? { provider: { require_parameters: true } } : {}),
         },
         {
-          headers: {
-            Authorization: `Bearer ${this.apiKey}`,
-            'Content-Type': 'application/json',
-          },
+          headers: llmHeaders(this.cfg),
           // A hung upstream call must not block the request indefinitely.
-          timeout: 30_000,
+          timeout: this.cfg.timeoutMs,
         },
       );
 
       const choice = response.data?.choices?.[0];
       if (!choice) {
-        throw new Error('No choices returned from OpenAI completions API');
+        throw new Error('No choices returned from the completions API');
       }
 
       const message = choice.message;
@@ -145,10 +137,8 @@ export class OpenAiLlmService extends LlmService {
                   ? JSON.parse(tc.function.arguments)
                   : tc.function.arguments;
             } catch (e) {
-              this.logger.error(
-                `Failed to parse tool arguments: ${tc.function.arguments}`,
-                e,
-              );
+              // Never log the arguments: they can carry the customer's text.
+              this.logger.warn(`Unparseable tool arguments for ${tc.function?.name}`);
             }
             return {
               id: tc.id,
@@ -165,10 +155,8 @@ export class OpenAiLlmService extends LlmService {
 
       return { text };
     } catch (error) {
-      this.logger.error(
-        `Error generating completion from OpenAI: ${error.message}`,
-        error.stack,
-      );
+      // Status only: the upstream body can echo the prompt (customer text).
+      this.logger.error(`LLM completion failed (${this.cfg.provider}): ${error?.response?.status ?? error?.code ?? error?.message}`);
       throw error;
     }
   }

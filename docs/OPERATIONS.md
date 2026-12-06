@@ -46,7 +46,8 @@ The compose files already give production/staging a correct `CORS_ORIGINS` defau
 the VPS `.env`: `READINESS_STORAGE_REQUIRED` (default `true`), `REVEAL_RATE_LIMIT`,
 `REVEAL_RATE_LIMIT_TTL_MS`, `JSON_BODY_LIMIT`, `LOG_FORMAT`, `SENTRY_DSN`, `SENTRY_ENVIRONMENT`,
 `SENTRY_RELEASE`, `SENTRY_MAX_EVENTS_PER_MINUTE`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`,
-`SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`. They are passed as `${VAR:-}`, so a variable missing
+`SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, and the assistant's `LLM_*` / `CHAT_*RATE_LIMIT*` /
+`OPENAI_*` variables (§3 «Assistant LLM»). They are passed as `${VAR:-}`, so a variable missing
 from `.env` arrives as an **empty string**, which the app treats exactly like unset (its default
 applies; boot validation never fails on an empty value). Before this change SMTP_* and
 SENTRY_* were not passed at all, so setting them in `.env` had no effect; staging now sends
@@ -102,11 +103,48 @@ never became ready", open `/health/readiness/details` as an admin to see which c
 | Login lockout | per account (LoginLockoutService) | — |
 | **Contact reveal («تواصل»)**: market offers, «اطلب فني» offers, provider profiles, used listings + wanted replies (one bucket) | **60 NEW reveals / hour per user** per bucket; re-opening a contact already revealed is free (checked first, one indexed read) | `REVEAL_RATE_LIMIT`, `REVEAL_RATE_LIMIT_TTL_MS` |
 | Market reads / writes / posts | 120/min, 30/min, 20/hour per user | code (`open-market.controller.ts`) |
+| Assistant chat turns (`POST /chat/message`, `/chat/image`) | 20 / min per user (guests: per IP), on top of 10 / min per IP | `CHAT_RATE_LIMIT`, `CHAT_RATE_LIMIT_TTL_MS` |
+| Assistant confirm/cancel taps (`POST /chat/actions/:id/confirm\|cancel`) | 10 / min per user; a reveal confirmed in the chat spends the same reveal budget as «تواصل» | `CHAT_ACTIONS_RATE_LIMIT`, `CHAT_ACTIONS_RATE_LIMIT_TTL_MS` |
 | JSON body | 100kb (body-parser default) | `JSON_BODY_LIMIT` |
 | Uploads | per route (multer) + daily caps | code |
 
 Per-user limits count in Redis (shared by every instance) and fall back to memory.
 A 429 carries `Retry-After` and `code: "RATE_LIMITED"`.
+
+### Assistant LLM («مساعد مونترا»)
+
+The chat assistant talks to any OpenAI-compatible `/chat/completions` endpoint
+(`backend/src/chat/llm/llm-config.ts`). Production uses **OpenRouter** with a cheap
+Qwen model that supports tool calling.
+
+| Variable | Default | Notes |
+|---|---|---|
+| `LLM_API_KEY` | — (falls back to `OPENAI_API_KEY`) | **Required** (one of the two). The backend does not start without a key. Keep it in the VPS `.env` only — never in the repo, docs, tests or commit messages. |
+| `LLM_API_URL` | `OPENAI_API_URL`, else OpenRouter for an `sk-or-` key, else OpenAI | |
+| `LLM_MODEL` | `OPENAI_MODEL`, else `qwen/qwen3-30b-a3b-instruct-2507` on OpenRouter (`gpt-4o-mini` elsewhere) | must support tool calling |
+| `LLM_VISION_MODEL` | `qwen/qwen3-vl-30b-a3b-instruct` with the default OpenRouter model | used for part-photo turns (the default model is text-only) |
+| `LLM_SUMMARY_MODEL` | `OPENAI_SUMMARY_MODEL`, else `LLM_MODEL` | conversation summaries |
+| `LLM_MAX_TOKENS` | 900 | reply cap per model call |
+| `LLM_TIMEOUT_MS` | 30000 | per model call |
+
+With OpenRouter the backend sends `HTTP-Referer: https://montralift.com` and `X-Title: Montra`,
+and `provider.require_parameters` when tools are offered (only hosts that honour tool calling).
+
+**What the assistant may do.** For a signed-in CUSTOMER / TRADER / CABIN_MANUFACTURER it calls
+the same services as the REST endpoints, as that user (`chat/agent/account-tools.ts` lists the
+tools, their roles and risk). Reads run at once; anything that spends money, notifies other
+people or cannot be undone (place/cancel order, post/close request, reveal a trader, technician
+request/cancel, support ticket, send offer) only creates a **pending action** (10 minutes, bound
+to the user, stored in `chat_market_drafts` with kind `ACTION`) and a confirm card; it runs only
+on `POST /chat/actions/:id/confirm` by that user. ADMIN/FINANCE get no account tools in chat.
+
+**Turn limits:** ≤ 5 model↔tool steps, ≤ 10 tool calls, 60 s per turn; tool results are capped
+before they reach the model. **LLM down:** web replies fall back to catalog matches + links
+(no 500); WhatsApp keeps its staff hand-over.
+
+**Audit:** every tool call / confirm logs one `ChatToolAudit` line —
+`chat.<event> tool=… user=<12-char hash> outcome=… risk=… role=… ms=…` — never arguments,
+results, names, phones or addresses.
 
 ## 4. Security headers and CORS
 

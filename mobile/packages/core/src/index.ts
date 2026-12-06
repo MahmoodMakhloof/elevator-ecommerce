@@ -166,5 +166,8 @@ export {
   type UsageSurface,
 } from './analytics';
 
+// «مساعد مونترا»: safe reply formatting (bold, line breaks, lists) — both apps
+export { parseRichText, groupBlocks, type RichSpan, type RichBlock } from './chat/richText';
+
 // UI kit
 export * from './ui';

@@ -8,6 +8,7 @@ import { Lock, LogOut, Menu, X } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 import { NotificationAlerts } from "@/components/NotificationAlerts";
+import { AssistantWidget } from "@/components/assistant/AssistantWidget";
 import { MontraMark } from "@/components/brand/MontraLogo";
 import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
 import { NotificationBell } from "@/components/shell/NotificationBell";
@@ -122,6 +123,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         {t.shell.skipToContent}
       </a>
       <NotificationAlerts />
+      {/* «مساعد مونترا»: acts for this business within the member's role. */}
+      <AssistantWidget />
 
       {/* Desktop sidebar */}
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-e border-border bg-card lg:flex">
