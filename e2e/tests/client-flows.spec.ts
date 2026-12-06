@@ -69,13 +69,18 @@ test.describe("client critical flows", () => {
     const searchBox = page.getByPlaceholder("ابحث عن قطع الغيار...");
     await searchBox.fill(term);
 
-    // Results should narrow to entries matching the term.
+    // Results narrow to the matches, best match first. The catalogue search
+    // also matches descriptions, brands and words that sound alike (ranked
+    // after name matches), so e.g. «باب» rightly also finds the light curtain
+    // whose description mentions doors — not every name has to contain the
+    // term. The first card is arbitrary on a fresh seed (ranking ties), so the
+    // assertions must hold for any seeded product.
     await expect(async () => {
-      const names = await productNames.allInnerTexts();
+      const names = (await productNames.allInnerTexts()).map((n) => n.trim());
       expect(names.length).toBeGreaterThan(0);
-      expect(
-        names.every((n) => n.toLowerCase().includes(term.toLowerCase())),
-      ).toBeTruthy();
+      expect(names.length).toBeLessThan(initialCount);
+      expect(names).toContain(firstName);
+      expect(names[0].toLowerCase()).toContain(term.toLowerCase());
     }).toPass({ timeout: 10_000 });
   });
 

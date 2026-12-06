@@ -187,7 +187,9 @@ export class AccountToolsService {
           return { ok: false, code: 'NOT_ALLOWED', message: 'هذه الأداة غير متاحة لهذا الحساب.' };
         }
         const checked = checkArgs<Record<string, any>>(def.parameters, rawArgs);
-        if (!checked.ok) {
+        // `=== false` (not `!checked.ok`): strictNullChecks is off, so only an explicit
+        // literal comparison narrows the ArgCheck union to its error branch.
+        if (checked.ok === false) {
           this.audit({ event: 'tool', tool: name, risk: def.risk, userId: actorId(user), role: user.member ? `member:${user.member.role}` : user.role, outcome: 'INVALID_ARGS' });
           return { ok: false, code: 'INVALID_ARGS', errors: checked.errors };
         }

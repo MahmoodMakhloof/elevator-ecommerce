@@ -1,9 +1,14 @@
 /** Pure helpers for the assistant cards (tested in links.test.ts). */
 
+import type { ChatCardLink } from "./types";
+
 const TRADER_WEB = (process.env.NEXT_PUBLIC_TRADER_URL || "https://trader.montralift.com").replace(/\/+$/, "");
 
-/** Where a card opens on this site: its own path, or the trader portal for business screens. */
-export function cardHref(link?: { web?: string; portal?: string } | null): string | null {
+/**
+ * Where a card opens on this site: its own path, or the trader portal for business screens.
+ * Takes the full card link (web / portal / app); the app route is ignored on the web.
+ */
+export function cardHref(link?: ChatCardLink | null): string | null {
   if (!link) return null;
   if (link.web && link.web.startsWith("/") && !link.web.startsWith("//")) return link.web;
   if (link.portal && link.portal.startsWith("/") && !link.portal.startsWith("//")) return `${TRADER_WEB}${link.portal}`;

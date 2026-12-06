@@ -7,7 +7,7 @@
 #   vps.sh rollback-script <out>      render the remote rollback script
 #   vps.sh run <script>               run a rendered script on the VPS (stdin)
 #   vps.sh env-script <dir> <out>     render a script that upserts optional app
-#                                     secrets (LLM_API_KEY) into <dir>/.env
+#                                     secrets (ENV_SCRIPT_VARS) into <dir>/.env
 #
 # Environment: VPS_HOST, VPS_USER, VPS_SSH_KEY, optional VPS_KNOWN_HOSTS
 # (recommended: `ssh-keyscan <host>` output stored as a secret) and VPS_PORT.
@@ -57,23 +57,34 @@ cmd_read_manifest() {
   ssh_cmd "cat $(q "$dir/.release/current.env") 2>/dev/null || true" >"$outfile"
 }
 
+# Optional app secrets that env-script syncs from the runner env into the VPS
+# .env. Add a name here (and pass it in deploy.yml) to sync another one.
+ENV_SCRIPT_VARS=(LLM_API_KEY)
+
 # Upserts optional app secrets from the runner env into the VPS .env (mode 600).
 # Only variables that are set are written; values travel inside the rendered
 # script on stdin, never on a command line.
 cmd_env_script() {
   local dir="$1" out="$2" name val
-  {
-    echo 'set -euo pipefail'
-    echo "f=$(q "$dir/.env")"
-    echo 'touch "$f"; chmod 600 "$f"'
-    for name in LLM_API_KEY; do
-      val="${!name:-}"
-      [ -n "$val" ] || continue
-      echo "tmp=\$(mktemp); grep -v $(q "^$name=") \"\$f\" >\"\$tmp\" || true"
-      echo "printf '%s=%s\n' $(q "$name") $(q "$val") >>\"\$tmp\"; cat \"\$tmp\" >\"\$f\"; rm -f \"\$tmp\""
-      echo "echo $(q "updated $name in .env")"
-    done
-  } >"$out"
+  (
+    umask 077
+    {
+      printf 'set -euo pipefail\nf=%s\n' "$(q "$dir/.env")"
+      cat <<'EOS'
+touch "$f"; chmod 600 "$f"
+EOS
+      for name in "${ENV_SCRIPT_VARS[@]}"; do
+        val="${!name:-}"
+        [ -n "$val" ] || continue
+        [[ "$val" != *$'\n'* ]] || die "$name must be a single line"
+        cat <<EOS
+tmp=\$(mktemp); grep -v $(q "^$name=") "\$f" >"\$tmp" || true
+printf '%s=%s\\n' $(q "$name") $(q "$val") >>"\$tmp"; cat "\$tmp" >"\$f"; rm -f "\$tmp"
+echo $(q "updated $name in .env")
+EOS
+      done
+    } >"$out"
+  )
   chmod 600 "$out"
 }
 

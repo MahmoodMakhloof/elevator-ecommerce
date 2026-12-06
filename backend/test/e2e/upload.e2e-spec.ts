@@ -49,7 +49,8 @@ describe('Upload (e2e)', () => {
         .post(`${P}/upload/image`)
         .set(auth(customer))
         .expect(400);
-      expect(JSON.stringify(res.body)).toMatch(/no file/i);
+      // Errors are localized now (Arabic by default): «لم يصل أي ملف» / "No file".
+      expect(JSON.stringify(res.body)).toMatch(/no file|لم يصل أي ملف/i);
     });
 
     it('201: any authenticated user uploads an image; file is written to local disk', async () => {
