@@ -201,6 +201,10 @@
 }
 
 @theme inline {
+  /* Tajawal ships 400/500/700/800 only, so a real 600 renders as 700 and every
+     «semibold» label shouted like a title. docs/DESIGN_PREMIUM.md rule 5: 700 is
+     for titles and prices only, so `font-semibold` is the 500 (Medium) cut. */
+  --font-weight-semibold: 500;
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
   --color-surface: hsl(var(--surface));

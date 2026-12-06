@@ -13,7 +13,8 @@
  * Family names = the files' PostScript names (iOS registers embedded fonts by
  * PostScript name, Android by file name — both are `Tajawal-<Style>`).
  *
- * Tajawal has no 600: semibold renders Bold (docs/DESIGN_PREMIUM.md, same on web).
+ * Tajawal has no 600: a literal '600' renders Medium, like `font-semibold` on the web
+ * (docs/DESIGN_PREMIUM.md rule 5 keeps 700 for titles and prices).
  * On Android a custom family ignores `fontWeight` (or fakes bold), so each weight is
  * its own family: `fontFamilyFor(weight)` picks it and callers set fontWeight 'normal'.
  */
@@ -26,12 +27,12 @@ export type FontWeightKey = '400' | '500' | '600' | '700' | '800';
 export const FONT_FAMILIES: Record<FontWeightKey, string> = {
   '400': 'Tajawal-Regular',
   '500': 'Tajawal-Medium',
-  '600': 'Tajawal-Bold',
+  '600': 'Tajawal-Medium',
   '700': 'Tajawal-Bold',
   '800': 'Tajawal-ExtraBold',
 };
 
-/** One source per family (600 shares Bold). Paths are relative to this file. */
+/** One source per family (600 shares Medium). Paths are relative to this file. */
 const FONT_SOURCES: Record<string, number> = {
   'Tajawal-Regular': require('../../assets/fonts/Tajawal-Regular.ttf'),
   'Tajawal-Medium': require('../../assets/fonts/Tajawal-Medium.ttf'),

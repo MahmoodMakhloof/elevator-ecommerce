@@ -32,9 +32,9 @@ export function Chip({ label, selected = false, onPress, icon, disabled, style }
         {
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 6,
+          gap: theme.spacing.sm,
           minHeight: 40,
-          paddingHorizontal: 14,
+          paddingHorizontal: theme.spacing.lg,
           borderRadius: theme.radius.md,
           borderWidth: 1.5,
           borderColor: selected ? c.ink : c.borderStrong,

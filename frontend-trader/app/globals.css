@@ -87,11 +87,13 @@
   --info-soft: 213 71.4% 94.5%;
 
   /* Geometry */
-  --radius: 0.625rem;
-  --radius-sm: 0.5rem;
-  --radius-md: 0.75rem;
-  --radius-lg: 0.875rem;
-  --radius-xl: 1rem;
+  /* docs/DESIGN_PREMIUM.md ق٣: badge 6 · thumbnail 8 · button and field 12 ·
+     card 16 · hero 20 · sheet 24 · round. Nothing else. */
+  --radius: 0.75rem;                   /* 12px — buttons, inputs, chips */
+  --radius-sm: 0.5rem;                 /*  8px — thumbnails */
+  --radius-md: 0.75rem;                /* 12px */
+  --radius-lg: 1rem;                   /* 16px — cards */
+  --radius-xl: 1.25rem;                /* 20px — hero */
   --radius-full: 9999px;
 
   /* Elevation — single light source, restrained */
@@ -203,6 +205,10 @@
 }
 
 @theme inline {
+  /* Tajawal ships 400/500/700/800 only, so a real 600 renders as 700 and every
+     «semibold» label shouted like a title. docs/DESIGN_PREMIUM.md rule 5: 700 is
+     for titles and prices only, so `font-semibold` is the 500 (Medium) cut. */
+  --font-weight-semibold: 500;
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
   --color-surface: hsl(var(--surface));
@@ -286,8 +292,9 @@
   --color-chart-4: hsl(var(--warning));
   --color-chart-5: hsl(var(--muted-foreground));
 
+  --radius-xs: 0.375rem;               /* 6px — badges */
   --radius-sm: var(--radius-sm);
-  /* Bare `rounded` = 10px (buttons/inputs). */
+  /* Bare `rounded` = 12px (buttons/inputs). */
   --radius: var(--radius);
   --radius-md: var(--radius-md);
   --radius-lg: var(--radius-lg);
