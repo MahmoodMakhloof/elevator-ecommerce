@@ -10,6 +10,12 @@
  *   https://montralift.com/market/rate/<offerId> → /request/offer/<offerId>  (WhatsApp template montra_rate_trader)
  *   https://montralift.com/market/r/<id>         → /request/<id>       (only if one arrives: not claimed as an app link, the web teaser serves non-owners)
  *   https://montralift.com/cart/share/<token>    → /shop/cart-share/<token>  (ready cart link)
+ *   https://montralift.com/technicians/jobs/<id> → /technicians/jobs/<id>     (deeper paths: the same job)
+ *   https://montralift.com/tenders/<id|new>      → /tender/<id|new>
+ *   https://montralift.com/orders/<id>[/invoice|/review] → /shop/orders/<id>
+ *   https://montralift.com/cabin-orders/<id>     → /project/cabin-orders/<id>
+ *   https://montralift.com/used/<id|new|mine…>   → /used/<…>  (same routes in the app, incl. seller/<id>, wanted/<id>)
+ *   https://montralift.com/support/<id|new>      → /support/<id|new>
  *
  * Anything else passes through unchanged (montra:// links already use app routes).
  * Parsed with a regex: React Native's URL polyfill does not implement pathname/hostname everywhere.
@@ -25,6 +31,16 @@ export function appPathForWebPath(webPath: string): string | null {
   if (parts[0] === 'market' && parts[1] === 'rate' && parts.length === 3 && SEGMENT.test(parts[2])) return `/request/offer/${parts[2]}`;
   if (parts[0] === 'market' && parts[1] === 'r' && parts.length === 3 && SEGMENT.test(parts[2])) return `/request/${parts[2]}`;
   if (parts[0] === 'cart' && parts[1] === 'share' && parts.length === 3 && SEGMENT.test(parts[2])) return `/shop/cart-share/${parts[2]}`;
+  // Customer pages shared or sent by WhatsApp/push: the first id segment wins, deeper web tabs land on it.
+  const id = (i: number) => (parts.length > i && SEGMENT.test(parts[i]) ? parts[i] : null);
+  if (parts[0] === 'technicians' && parts[1] === 'jobs' && id(2)) return `/technicians/jobs/${parts[2]}`;
+  if (parts[0] === 'tenders' && id(1)) return `/tender/${parts[1]}`;
+  if (parts[0] === 'orders' && id(1)) return `/shop/orders/${parts[1]}`;
+  if (parts[0] === 'cabin-orders' && id(1)) return `/project/cabin-orders/${parts[1]}`;
+  if (parts[0] === 'support' && id(1) && parts.length === 2) return `/support/${parts[1]}`;
+  if (parts[0] === 'used' && (parts.length === 2 || parts.length === 3) && parts.slice(1).every((x) => SEGMENT.test(x))) {
+    return `/${parts.join('/')}`;
+  }
   if (parts[0] === 'market' && parts[1] === 'requests') {
     if (parts.length === 2) return '/requests';
     if (parts.length === 3 && SEGMENT.test(parts[2])) return `/request/${parts[2]}`;

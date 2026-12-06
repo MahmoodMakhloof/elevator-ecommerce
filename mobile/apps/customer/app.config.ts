@@ -28,7 +28,19 @@ const LINK_HOSTS = [WEB_HOST, `www.${WEB_HOST}`];
 // Not /market/r/<id>: that share link is opened mostly by people who are not the
 // request's owner (traders, other customers); the web teaser serves them, while
 // the app's /request/<id> is owner-only and would show an error.
-const LINK_PATH_PREFIXES = ['/items/', '/market/requests', '/market/rate/', '/cart/share/'];
+const LINK_PATH_PREFIXES = [
+  '/items/',
+  '/market/requests',
+  '/market/rate/',
+  '/cart/share/',
+  // Customer pages sent by WhatsApp/notifications (+native-intent maps them to app routes).
+  '/technicians/jobs/',
+  '/tenders/',
+  '/orders/',
+  '/cabin-orders/',
+  '/used/',
+  '/support/',
+];
 const hasProject = !PROJECT_ID.startsWith('REPLACE_');
 
 /**

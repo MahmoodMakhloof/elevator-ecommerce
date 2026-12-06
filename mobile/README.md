@@ -74,6 +74,12 @@ Storefront links shared on WhatsApp open in the app when it is installed:
 | `https://montralift.com/market/requests` | `/requests` |
 | `https://montralift.com/market/rate/<offerId>` | `/request/offer/<offerId>` (WhatsApp template `montra_rate_trader`) |
 | `https://montralift.com/cart/share/<token>` | `/shop/cart-share/<token>` (ready cart link) |
+| `https://montralift.com/technicians/jobs/<id>` | `/technicians/jobs/<id>` |
+| `https://montralift.com/tenders/<id>` | `/tender/<id>` |
+| `https://montralift.com/orders/<id>` (also `…/invoice`, `…/review`) | `/shop/orders/<id>` |
+| `https://montralift.com/cabin-orders/<id>` | `/project/cabin-orders/<id>` |
+| `https://montralift.com/used/<id>` (and `new`, `mine`, `seller/<id>`, `wanted/<id>`…) | same path |
+| `https://montralift.com/support/<id>` | `/support/<id>` |
 
 `apps/customer/app.config.ts` declares `ios.associatedDomains` (`applinks:montralift.com`, `applinks:www.montralift.com`)
 and an Android `intentFilters` entry with `autoVerify` for those path prefixes; `app/+native-intent.tsx` rewrites the
@@ -94,7 +100,13 @@ HTTPS from both hosts with `Content-Type: application/json` and **no redirect**:
           { "/": "/market/requests" },
           { "/": "/market/requests/*" },
           { "/": "/market/rate/*" },
-          { "/": "/cart/share/*" }
+          { "/": "/cart/share/*" },
+          { "/": "/technicians/jobs/*" },
+          { "/": "/tenders/*" },
+          { "/": "/orders/*" },
+          { "/": "/cabin-orders/*" },
+          { "/": "/used/*" },
+          { "/": "/support/*" }
         ]
       }
     ]
