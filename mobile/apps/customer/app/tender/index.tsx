@@ -1,9 +1,11 @@
 /**
- * OWNER: agent "TENDERS". My tenders (GET /tenders/mine), newest first.
+ * OWNER: agent "TENDERS". My tenders (GET /tenders/mine), newest first, with
+ * «مناقصة جديدة» on top (like the web /tenders). The Home «المناقصات» tile lands
+ * here; guests see the intro and «مناقصة جديدة» (sign-in is asked when sending).
  */
 import { FlatList, StyleSheet, View } from 'react-native';
 import { Stack, router, type Href } from 'expo-router';
-import { Card, EmptyState, ErrorState, Loading, Text, formatDate, tendersApi, useApi, useI18n, useSession } from '@montra/core';
+import { Button, Card, EmptyState, ErrorState, Loading, Screen, Text, formatDate, tendersApi, useApi, useI18n, useSession } from '@montra/core';
 import { ServiceBadges, TenderStatusBadge } from '../../src/features/tenders/kit';
 import { GuestGate } from '../../src/components/GuestGate';
 
@@ -12,7 +14,23 @@ export default function MyTendersScreen() {
   const signedIn = useSession((s) => s.status === 'signedIn');
   const { data, error, loading, refreshing, refresh, reload } = useApi(() => tendersApi.mine(), [], { enabled: signedIn });
 
-  if (!signedIn) return <GuestGate />;
+  const newTender = () => router.push('/tender/new' as Href);
+  const intro = (
+    <View style={styles.intro}>
+      <Text variant="caption" tone="muted">{t('tenders.hub.hint')}</Text>
+      <Button label={t('tenders.hub.new')} icon="add" variant="electric" fullWidth onPress={newTender} />
+    </View>
+  );
+
+  if (!signedIn) {
+    return (
+      <Screen scroll>
+        <Stack.Screen options={{ title: t('tenders.hub.title') }} />
+        {intro}
+        <GuestGate />
+      </Screen>
+    );
+  }
   if (loading && !data) return <Loading />;
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
 
@@ -25,12 +43,12 @@ export default function MyTendersScreen() {
         keyExtractor={(x) => x.id}
         refreshing={refreshing}
         onRefresh={refresh}
-        ListHeaderComponent={<Text variant="caption" tone="muted">{t('tenders.hub.hint')}</Text>}
+        ListHeaderComponent={(data?.items.length ?? 0) > 0 ? intro : <Text variant="caption" tone="muted">{t('tenders.hub.hint')}</Text>}
         ListEmptyComponent={
           <EmptyState
             icon="hammer-outline"
             title={t('tenders.list.empty')}
-            action={{ label: t('tenders.hub.new'), onPress: () => router.push('/tender/new' as Href) }}
+            action={{ label: t('tenders.hub.new'), onPress: newTender }}
           />
         }
         renderItem={({ item }) => (
@@ -54,4 +72,5 @@ const styles = StyleSheet.create({
   list: { padding: 16, gap: 12 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   flex: { flex: 1 },
+  intro: { gap: 12 },
 });
