@@ -311,6 +311,8 @@ export default function ProjectStudioScreen() {
   const header = (
     <Stack.Screen
       options={{
+        // «استوديو الكابينة» / «Cabin Studio» in the app's language; the page follows the same
+        // language (it reads __MONTRA_APP__.locale), so header and studio always agree.
         title: t('projects.screens.studio'),
         gestureEnabled: !canGoBack,
         headerRight: () => (
@@ -387,6 +389,11 @@ export default function ProjectStudioScreen() {
         pullToRefreshEnabled={false}
         setBuiltInZoomControls={false}
         allowsInlineMediaPlayback
+        // The native header already sits under the status bar and the WebView starts below
+        // it: no automatic insets on iOS (the page also drops its own safe-area padding in
+        // the app), so the studio's top row sits right under the header with no gap.
+        contentInsetAdjustmentBehavior="never"
+        automaticallyAdjustContentInsets={false}
         style={{ flex: 1, backgroundColor: theme.colors.background }}
       />
       <OrderDesignSheet designId={orderDesignId} onClose={() => setOrderDesignId(null)} />
