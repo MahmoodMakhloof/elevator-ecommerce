@@ -6,9 +6,9 @@ function toNumber(v: number | string | null | undefined): number {
 }
 
 /**
- * Whole Egyptian pounds ("١٬٥٧٥ ج.م."), never decimals (owner rule).
+ * Whole Egyptian pounds ("1,575 ج.م."), never decimals (owner rule).
  * `decimals` is an opt-in for reconciliation / exact-amount contexts only
- * (e.g. a ledger discrepancy of 0.37 must not read "٠ ج.م.").
+ * (e.g. a ledger discrepancy of 0.37 must not read "0 ج.م.").
  */
 export function formatMoney(
   v: number | string | null | undefined,
@@ -29,7 +29,7 @@ function toDate(v: string | number | Date | null | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-/** "٥ أكتوبر ٢٠٢٦" (+ time). "" for empty/invalid so tables never show "Invalid Date". */
+/** "5 أكتوبر 2026" (+ time). "" for empty/invalid so tables never show "Invalid Date". */
 export function formatDateText(
   v: string | number | Date | null | undefined,
   { withTime = false }: { withTime?: boolean } = {},
@@ -41,7 +41,7 @@ export function formatDateText(
   }).format(d);
 }
 
-/** "منذ ٥ دقائق" under a week, else formatDateText(). */
+/** "منذ 5 دقائق" under a week, else formatDateText(). */
 export function formatRelativeTime(v: string | number | Date | null | undefined, now: Date = new Date()): string {
   const d = toDate(v);
   if (!d) return "";
@@ -56,7 +56,7 @@ export function formatRelativeTime(v: string | number | Date | null | undefined,
 }
 
 /**
- * Whole-point change with an explicit sign ("+٣٥٪", "-١٢٪", "٠٪"); "—" when
+ * Whole-point change with an explicit sign ("+35٪", "-12٪", "0٪"); "—" when
  * unknown. Render inside <bdi dir="ltr"> so the sign stays in front.
  */
 export function formatSignedPercent(points: number | null | undefined): string {

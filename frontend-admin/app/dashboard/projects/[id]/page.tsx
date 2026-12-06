@@ -1,6 +1,6 @@
 "use client";
 
-import { arabicLabel, arabicName } from "@/lib/i18n";
+import { arabicLabel, arabicName, ADMIN_LOCALE } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -58,13 +58,13 @@ export default function AdminProjectDetailsPage() {
 
   const getStatusColor = (status: string) => {
     const colors: Record<string, string> = {
-      DRAFT: "bg-gray-500",
-      PENDING_QUOTES: "bg-yellow-500",
-      QUOTED: "bg-blue-500",
-      ORDERED: "bg-green-500",
-      CANCELLED: "bg-red-500",
+      DRAFT: "bg-muted-foreground",
+      PENDING_QUOTES: "bg-warning",
+      QUOTED: "bg-info",
+      ORDERED: "bg-success",
+      CANCELLED: "bg-destructive",
     };
-    return colors[status] || "bg-gray-500";
+    return colors[status] || "bg-muted-foreground";
   };
 
   const getStatusLabel = (status: string) => {
@@ -121,7 +121,7 @@ export default function AdminProjectDetailsPage() {
                 {getStatusLabel(project.status)}
               </Badge>
               {project.bomConfirmedAt && (
-                <Badge variant="outline" className="bg-green-50 text-green-700 border-green-300">
+                <Badge variant="outline" className="bg-success-soft text-success border-success/30">
                   <CheckCircle2 className="h-3 w-3 me-1" />
                   قائمة مواد مؤكدة
                 </Badge>
@@ -151,63 +151,63 @@ export default function AdminProjectDetailsPage() {
 
       {/* Project Info */}
       <div className="grid md:grid-cols-4 gap-4">
-        <Card className="bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-950 dark:to-blue-900 border-blue-200">
+        <Card className="border-info/30">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm flex items-center gap-2 text-blue-700 dark:text-blue-300">
+            <CardTitle className="text-sm flex items-center gap-2 text-info">
               <Building2 className="h-4 w-4" />
               المباني
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold text-blue-900 dark:text-blue-100">{project.buildingsCount}</p>
-            <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">عدد المباني</p>
+            <p className="text-3xl font-bold text-info">{project.buildingsCount}</p>
+            <p className="text-xs text-info mt-1">عدد المباني</p>
           </CardContent>
         </Card>
-        <Card className="bg-gradient-to-br from-purple-50 to-purple-100 dark:from-purple-950 dark:to-purple-900 border-purple-200">
+        <Card className="border-primary/30">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm flex items-center gap-2 text-purple-700 dark:text-purple-300">
+            <CardTitle className="text-sm flex items-center gap-2 text-primary">
               <Layers className="h-4 w-4" />
               الأدوار
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold text-purple-900 dark:text-purple-100">{project.floorsPerBuilding}</p>
-            <p className="text-xs text-purple-600 dark:text-purple-400 mt-1">لكل مبنى</p>
+            <p className="text-3xl font-bold text-primary">{project.floorsPerBuilding}</p>
+            <p className="text-xs text-primary mt-1">لكل مبنى</p>
           </CardContent>
         </Card>
-        <Card className="bg-gradient-to-br from-green-50 to-green-100 dark:from-green-950 dark:to-green-900 border-green-200">
+        <Card className="border-success/30">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm flex items-center gap-2 text-green-700 dark:text-green-300">
+            <CardTitle className="text-sm flex items-center gap-2 text-success">
               <Package className="h-4 w-4" />
               المصاعد
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold text-green-900 dark:text-green-100">{project.elevatorsCount}</p>
-            <p className="text-xs text-green-600 dark:text-green-400 mt-1">إجمالي المصاعد</p>
+            <p className="text-3xl font-bold text-success">{project.elevatorsCount}</p>
+            <p className="text-xs text-success mt-1">إجمالي المصاعد</p>
           </CardContent>
         </Card>
-        <Card className="bg-gradient-to-br from-orange-50 to-orange-100 dark:from-orange-950 dark:to-orange-900 border-orange-200">
+        <Card className="border-warning/30">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm flex items-center gap-2 text-orange-700 dark:text-orange-300">
+            <CardTitle className="text-sm flex items-center gap-2 text-warning-text">
               <FileText className="h-4 w-4" />
               البنود
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold text-orange-900 dark:text-orange-100">{project.bomItems?.length || 0}</p>
-            <p className="text-xs text-orange-600 dark:text-orange-400 mt-1">بنود قائمة المواد</p>
+            <p className="text-3xl font-bold text-warning-text">{project.bomItems?.length || 0}</p>
+            <p className="text-xs text-warning-text mt-1">بنود قائمة المواد</p>
           </CardContent>
         </Card>
       </div>
 
       <div className="grid md:grid-cols-2 gap-6">
         {/* Customer Info */}
-        <Card className="border-blue-200 dark:border-blue-800">
-          <CardHeader className="bg-gradient-to-r from-blue-50 to-blue-100/50 dark:from-blue-950 dark:to-blue-900/50">
-            <CardTitle className="flex items-center gap-2 text-blue-900 dark:text-blue-100">
-              <div className="p-2 bg-blue-100 dark:bg-blue-900 rounded-full">
-                <User className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+        <Card className="border-info/30">
+          <CardHeader className="">
+            <CardTitle className="flex items-center gap-2 text-info">
+              <div className="p-2 bg-info-soft rounded-full">
+                <User className="h-5 w-5 text-info" />
               </div>
               معلومات العميل
             </CardTitle>
@@ -225,7 +225,7 @@ export default function AdminProjectDetailsPage() {
               <Mail className="h-5 w-5 text-muted-foreground mt-0.5" />
               <div className="flex-1">
                 <p className="text-xs text-muted-foreground mb-1">البريد الإلكتروني</p>
-                <p className="font-medium text-blue-600 dark:text-blue-400">{project.customer.email}</p>
+                <p className="font-medium text-info">{project.customer.email}</p>
               </div>
             </div>
             {project.customer.phone && (
@@ -246,7 +246,7 @@ export default function AdminProjectDetailsPage() {
               <div className="flex-1">
                 <p className="text-xs text-muted-foreground mb-1">تاريخ الإنشاء</p>
                 <p className="font-medium">
-                  {new Date(project.createdAt).toLocaleDateString("ar-EG", {
+                  {new Date(project.createdAt).toLocaleDateString(ADMIN_LOCALE, {
                     year: "numeric",
                     month: "long",
                     day: "numeric",
@@ -259,11 +259,11 @@ export default function AdminProjectDetailsPage() {
 
         {/* Supplier of a legacy award (Montra-managed awarding is archived, docs/ARCHIVE.md) */}
         {project.assignedTrader ? (
-          <Card className="border-purple-200 dark:border-purple-800">
-            <CardHeader className="bg-gradient-to-r from-purple-50 to-purple-100/50 dark:from-purple-950 dark:to-purple-900/50">
-              <CardTitle className="flex items-center gap-2 text-purple-900 dark:text-purple-100">
-                <div className="p-2 bg-purple-100 dark:bg-purple-900 rounded-full">
-                  <Package className="h-5 w-5 text-purple-600 dark:text-purple-400" />
+          <Card className="border-primary/30">
+            <CardHeader className="">
+              <CardTitle className="flex items-center gap-2 text-primary">
+                <div className="p-2 bg-primary/10 rounded-full">
+                  <Package className="h-5 w-5 text-primary" />
                 </div>
                 المورد المُرسّى عليه (النظام القديم)
               </CardTitle>
@@ -295,7 +295,7 @@ export default function AdminProjectDetailsPage() {
                     <Mail className="h-5 w-5 text-muted-foreground mt-0.5" />
                     <div className="flex-1">
                       <p className="text-xs text-muted-foreground mb-1">البريد الإلكتروني</p>
-                      <p className="font-medium text-purple-600 dark:text-purple-400">
+                      <p className="font-medium text-primary">
                         {project.assignedTrader.user.email}
                       </p>
                     </div>
@@ -332,7 +332,7 @@ export default function AdminProjectDetailsPage() {
             {project.bomItems.map((bomItem: any, index: number) => (
               <div
                 key={bomItem.id}
-                className="flex items-center justify-between p-4 bg-gradient-to-r from-muted/50 to-muted/30 rounded-lg border hover:border-primary/50 transition-colors"
+                className="flex items-center justify-between p-4 bg-muted/40 rounded-lg border hover:border-primary/50 transition-colors"
               >
                 <div className="flex items-center gap-4 flex-1">
                   <div className="flex items-center justify-center w-10 h-10 bg-primary/10 rounded-full">
@@ -406,17 +406,17 @@ export default function AdminProjectDetailsPage() {
                   </h4>
                 )}
                 <div className="grid md:grid-cols-3 gap-4">
-                  <div className="p-4 bg-gradient-to-br from-blue-50 to-blue-100/50 dark:from-blue-950 dark:to-blue-900/50 rounded-lg border border-blue-200 dark:border-blue-800">
-                    <p className="text-xs text-blue-700 dark:text-blue-300 mb-1 font-medium">الحمولة</p>
-                    <p className="text-2xl font-bold text-blue-900 dark:text-blue-100">{spec.capacityKg} <span className="text-sm">كجم</span></p>
+                  <div className="p-4 rounded-lg border border-info/30">
+                    <p className="text-xs text-info mb-1 font-medium">الحمولة</p>
+                    <p className="text-2xl font-bold text-info">{spec.capacityKg} <span className="text-sm">كجم</span></p>
                   </div>
-                  <div className="p-4 bg-gradient-to-br from-purple-50 to-purple-100/50 dark:from-purple-950 dark:to-purple-900/50 rounded-lg border border-purple-200 dark:border-purple-800">
-                    <p className="text-xs text-purple-700 dark:text-purple-300 mb-1 font-medium">السرعة</p>
-                    <p className="text-2xl font-bold text-purple-900 dark:text-purple-100">{spec.speedMps} <span className="text-sm">م/ث</span></p>
+                  <div className="p-4 rounded-lg border border-primary/30">
+                    <p className="text-xs text-primary mb-1 font-medium">السرعة</p>
+                    <p className="text-2xl font-bold text-primary">{spec.speedMps} <span className="text-sm">م/ث</span></p>
                   </div>
-                  <div className="p-4 bg-gradient-to-br from-green-50 to-green-100/50 dark:from-green-950 dark:to-green-900/50 rounded-lg border border-green-200 dark:border-green-800">
-                    <p className="text-xs text-green-700 dark:text-green-300 mb-1 font-medium">عدد الوقفات</p>
-                    <p className="text-2xl font-bold text-green-900 dark:text-green-100">{spec.stops}</p>
+                  <div className="p-4 rounded-lg border border-success/30">
+                    <p className="text-xs text-success mb-1 font-medium">عدد الوقفات</p>
+                    <p className="text-2xl font-bold text-success">{spec.stops}</p>
                   </div>
                   <div className="p-4 bg-muted/50 rounded-lg border">
                     <p className="text-xs text-muted-foreground mb-1 font-medium">نوع الباب</p>

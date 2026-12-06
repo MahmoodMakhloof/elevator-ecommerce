@@ -1,6 +1,6 @@
 "use client";
 
-import { arabicLabel } from "@/lib/i18n";
+import { arabicLabel, ADMIN_LOCALE } from "@/lib/i18n";
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { apiClient } from "@/lib/api/client";
@@ -183,7 +183,7 @@ export default function AnalyticsPage() {
   };
 
   const formatCurrency = (amount: number) =>
-    new Intl.NumberFormat("ar-EG", {
+    new Intl.NumberFormat(ADMIN_LOCALE, {
       style: "currency",
       currency: "EGP",
       maximumFractionDigits: 0,
@@ -221,7 +221,7 @@ export default function AnalyticsPage() {
   const dailyRevenueData = Object.entries(analytics.trends?.salesByDay || {})
     .sort()
     .map(([date, revenue]) => ({
-      date: new Date(date).toLocaleDateString("ar-EG", { month: "short", day: "numeric" }),
+      date: new Date(date).toLocaleDateString(ADMIN_LOCALE, { month: "short", day: "numeric" }),
       revenue,
       orders: analytics.trends?.ordersByDay?.[date] || 0,
       commission: analytics.trends?.commissionByDay?.[date] || 0,
@@ -241,7 +241,7 @@ export default function AnalyticsPage() {
   );
 
   const ratingData = [5, 4, 3, 2, 1].map((rating) => ({
-    rating: `${rating} ★`,
+    rating: `${rating}/5`,
     count: analytics.reviews?.byRating?.[rating] || 0,
   }));
 
@@ -260,16 +260,16 @@ export default function AnalyticsPage() {
         <Card className="border-2 shadow-lg hover:shadow-xl transition-all">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <ShoppingBag className="h-4 w-4 text-blue-600" />
+              <ShoppingBag className="h-4 w-4 text-info" />
               إجمالي الطلبات
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-blue-600">
+            <div className="text-3xl font-bold text-info">
               {analytics.platformSummary?.totalOrders || 0}
             </div>
             <div className="flex items-center gap-2 mt-1">
-              <span className="text-xs text-green-600 font-medium">
+              <span className="text-xs text-success font-medium">
                 {analytics.platformSummary?.paidOrders || 0} مدفوع
               </span>
               {(analytics.platformSummary?.ordersGrowth || 0) !== 0 && (
@@ -289,15 +289,15 @@ export default function AnalyticsPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-2 shadow-lg hover:shadow-xl transition-all bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-950/30">
+        <Card className="border-2 shadow-lg hover:shadow-xl transition-all">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <DollarSign className="h-4 w-4 text-green-600" />
+              <DollarSign className="h-4 w-4 text-success" />
               إجمالي الإيرادات
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-green-600">
+            <div className="text-3xl font-bold text-success">
               {formatCurrency(analytics.platformSummary?.totalRevenue || 0)}
             </div>
             <div className="flex items-center gap-2 mt-1">
@@ -321,22 +321,22 @@ export default function AnalyticsPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-2 shadow-lg hover:shadow-xl transition-all bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-950/30">
+        <Card className="border-2 shadow-lg hover:shadow-xl transition-all">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <Target className="h-4 w-4 text-purple-600" />
+              <Target className="h-4 w-4 text-primary" />
               العمولة
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-purple-600">
+            <div className="text-3xl font-bold text-primary">
               {formatCurrency(analytics.platformSummary?.totalCommissionAccrued || 0)}
             </div>
             <div className="flex items-center gap-2 mt-1 text-xs">
-              <span className="text-green-600 font-medium">
+              <span className="text-success font-medium">
                 {formatCurrency(analytics.platformSummary?.totalCommissionPaid || 0)} مدفوع
               </span>
-              <span className="text-orange-600 font-medium">
+              <span className="text-warning-text font-medium">
                 {formatCurrency(analytics.platformSummary?.totalCommissionPending || 0)} قيد الانتظار
               </span>
             </div>
@@ -350,7 +350,7 @@ export default function AnalyticsPage() {
         <Card className="border-2 shadow-lg">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <TrendingUp className="h-5 w-5 text-green-600" />
+              <TrendingUp className="h-5 w-5 text-success" />
               تطور الإيرادات والطلبات
             </CardTitle>
           </CardHeader>
@@ -387,7 +387,7 @@ export default function AnalyticsPage() {
         <Card className="border-2 shadow-lg">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Target className="h-5 w-5 text-purple-600" />
+              <Target className="h-5 w-5 text-primary" />
               تطور العمولات
             </CardTitle>
           </CardHeader>
@@ -421,7 +421,7 @@ export default function AnalyticsPage() {
         <Card className="border-2 shadow-lg">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <ShoppingBag className="h-5 w-5 text-blue-600" />
+              <ShoppingBag className="h-5 w-5 text-info" />
               الطلبات حسب الحالة
             </CardTitle>
           </CardHeader>
@@ -451,7 +451,7 @@ export default function AnalyticsPage() {
         <Card className="border-2 shadow-lg">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Target className="h-5 w-5 text-purple-600" />
+              <Target className="h-5 w-5 text-primary" />
               العمولات حسب الحالة
             </CardTitle>
           </CardHeader>
@@ -477,7 +477,7 @@ export default function AnalyticsPage() {
         <Card className="border-2 shadow-lg">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Store className="h-5 w-5 text-indigo-600" />
+              <Store className="h-5 w-5 text-info" />
               التجار الأعلى إيرادًا
             </CardTitle>
           </CardHeader>
@@ -489,7 +489,7 @@ export default function AnalyticsPage() {
                   className="flex items-center justify-between p-3 rounded-lg bg-muted/50 hover:bg-muted transition-colors"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-500/10 text-indigo-600 font-bold">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-info/10 text-info font-bold">
                       {index + 1}
                     </div>
                     <div>
@@ -498,10 +498,10 @@ export default function AnalyticsPage() {
                     </div>
                   </div>
                   <div className="text-end">
-                    <p className="font-bold text-indigo-600">
+                    <p className="font-bold text-info">
                       {formatCurrency(trader.totalRevenue)}
                     </p>
-                    <p className="text-xs text-green-600">
+                    <p className="text-xs text-success">
                       +{formatCurrency(trader.totalCommission)}
                     </p>
                   </div>
@@ -514,7 +514,7 @@ export default function AnalyticsPage() {
         <Card className="border-2 shadow-lg">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Package className="h-5 w-5 text-purple-600" />
+              <Package className="h-5 w-5 text-primary" />
               المنتجات الأعلى إيرادًا
             </CardTitle>
           </CardHeader>
@@ -546,7 +546,7 @@ export default function AnalyticsPage() {
         <Card className="border-2 shadow-lg">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Package className="h-5 w-5 text-cyan-600" />
+              <Package className="h-5 w-5 text-info" />
               أبرز التصنيفات
             </CardTitle>
           </CardHeader>
@@ -569,7 +569,7 @@ export default function AnalyticsPage() {
         <Card className="border-2 shadow-lg">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Users className="h-5 w-5 text-pink-600" />
+              <Users className="h-5 w-5 text-primary" />
               أبرز العملاء
             </CardTitle>
           </CardHeader>
@@ -581,7 +581,7 @@ export default function AnalyticsPage() {
                   className="flex items-center justify-between p-3 rounded-lg bg-muted/50 hover:bg-muted transition-colors"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-pink-500/10 text-pink-600 font-bold">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary font-bold">
                       {index + 1}
                     </div>
                     <div>
@@ -592,7 +592,7 @@ export default function AnalyticsPage() {
                     </div>
                   </div>
                   <div className="text-end">
-                    <p className="font-bold text-pink-600">
+                    <p className="font-bold text-primary">
                       {formatCurrency(customer.totalSpent)}
                     </p>
                     <p className="text-xs text-muted-foreground">
@@ -611,26 +611,26 @@ export default function AnalyticsPage() {
         <Card className="border-2 shadow-lg">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-orange-600" />
+              <AlertTriangle className="h-5 w-5 text-warning-text" />
               حالة المخزون
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-3 gap-4 mb-6">
-              <div className="text-center p-4 rounded-lg bg-red-50 dark:bg-red-950/20">
-                <div className="text-3xl font-bold text-red-600">
+              <div className="text-center p-4 rounded-lg bg-destructive-soft">
+                <div className="text-3xl font-bold text-destructive">
                   {analytics.stock?.summary?.outOfStock || 0}
                 </div>
                 <p className="text-sm text-muted-foreground mt-1">نفد المخزون</p>
               </div>
-              <div className="text-center p-4 rounded-lg bg-orange-50 dark:bg-orange-950/20">
-                <div className="text-3xl font-bold text-orange-600">
+              <div className="text-center p-4 rounded-lg bg-warning-soft">
+                <div className="text-3xl font-bold text-warning-text">
                   {analytics.stock?.summary?.lowStock || 0}
                 </div>
                 <p className="text-sm text-muted-foreground mt-1">مخزون منخفض</p>
               </div>
-              <div className="text-center p-4 rounded-lg bg-green-50 dark:bg-green-950/20">
-                <div className="text-3xl font-bold text-green-600">
+              <div className="text-center p-4 rounded-lg bg-success-soft">
+                <div className="text-3xl font-bold text-success">
                   {analytics.stock?.summary?.ok || 0}
                 </div>
                 <p className="text-sm text-muted-foreground mt-1">جيد</p>
@@ -659,13 +659,13 @@ export default function AnalyticsPage() {
         <Card className="border-2 shadow-lg">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Star className="h-5 w-5 text-yellow-600" />
+              <Star className="h-5 w-5 text-warning-text" />
               التقييمات والمراجعات
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-center mb-6">
-              <div className="text-5xl font-bold text-yellow-600">
+              <div className="text-5xl font-bold text-warning-text">
                 {(analytics.reviews?.averageRating || 0).toFixed(1)}
               </div>
               <div className="flex items-center justify-center gap-1 mt-2">
@@ -674,8 +674,8 @@ export default function AnalyticsPage() {
                     key={star}
                     className={`h-5 w-5 ${
                       star <= Math.round(analytics.reviews?.averageRating || 0)
-                        ? "fill-yellow-600 text-yellow-600"
-                        : "text-gray-300"
+                        ? "fill-yellow-600 text-warning-text"
+                        : "text-muted-foreground"
                     }`}
                   />
                 ))}
@@ -704,13 +704,13 @@ export default function AnalyticsPage() {
         <Card className="border-2 shadow-lg">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <MapPin className="h-5 w-5 text-blue-600" />
+              <MapPin className="h-5 w-5 text-info" />
               المناطق والتغطية
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="mb-4">
-              <div className="text-3xl font-bold text-blue-600">
+              <div className="text-3xl font-bold text-info">
                 {analytics.sections?.total || 0}
               </div>
               <p className="text-sm text-muted-foreground">المناطق النشطة</p>
@@ -737,7 +737,7 @@ export default function AnalyticsPage() {
       <OperationsAnalytics />
 
       {/* Financial Summary */}
-      <Card className="border-2 shadow-lg bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950/50">
+      <Card className="border-2 shadow-lg">
         <CardHeader>
           <CardTitle className="text-xl">الملخص المالي</CardTitle>
         </CardHeader>
@@ -745,7 +745,7 @@ export default function AnalyticsPage() {
           <div className="grid gap-6 md:grid-cols-4">
             <div>
               <p className="text-sm text-muted-foreground">إجمالي الإيرادات</p>
-              <p className="text-2xl font-bold text-green-600">
+              <p className="text-2xl font-bold text-success">
                 {formatCurrency(analytics.platformSummary?.totalRevenue || 0)}
               </p>
               <p className="text-xs text-muted-foreground mt-1">
@@ -754,7 +754,7 @@ export default function AnalyticsPage() {
             </div>
             <div>
               <p className="text-sm text-muted-foreground">العمولات المكتسبة</p>
-              <p className="text-2xl font-bold text-purple-600">
+              <p className="text-2xl font-bold text-primary">
                 {formatCurrency(analytics.platformSummary?.totalCommissionAccrued || 0)}
               </p>
               <p className="text-xs text-muted-foreground mt-1">
@@ -763,14 +763,14 @@ export default function AnalyticsPage() {
             </div>
             <div>
               <p className="text-sm text-muted-foreground">متوسط قيمة الطلب</p>
-              <p className="text-2xl font-bold text-blue-600">
+              <p className="text-2xl font-bold text-info">
                 {formatCurrency(analytics.platformSummary?.averageOrderValue || 0)}
               </p>
               <p className="text-xs text-muted-foreground mt-1">لكل طلب</p>
             </div>
             <div>
               <p className="text-sm text-muted-foreground">التجار النشطون</p>
-              <p className="text-2xl font-bold text-indigo-600">{analytics.traders?.total || 0}</p>
+              <p className="text-2xl font-bold text-info">{analytics.traders?.total || 0}</p>
               <p className="text-xs text-muted-foreground mt-1">الموردون</p>
             </div>
           </div>
