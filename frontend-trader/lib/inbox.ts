@@ -3,13 +3,26 @@
  * (mobile/apps/business/src/features/business/{inboxItems,inboxView}.ts):
  *  - which chips show and their counts (GET /business/home `filters`, docs/API_V2.md §5);
  *  - what each row asks of the user, from the item's real status (same tags as the app);
- *  - page-based paging helpers (append page n, merge a polled page 1 without jumping).
+ *  - page-based paging helpers (append page n, merge a polled page 1 without jumping);
+ *  - the two sources the page adds itself, like the app: returns on my orders
+ *    (GET /returns/trader) and unpaid dues invoices (GET /trader/commissions/position).
  * Pure: unit-tested in __tests__/inbox.test.ts.
  */
+import type { UnpaidInvoice } from "./types/balance";
 import type { BusinessHome, InboxBucket, InboxItem, InboxKind } from "./types/business";
+import type { ReturnStatus, TraderReturn } from "./types/returns";
+
+/** Server kinds plus the two the page adds (same as the app's inboxItems.ts). */
+export type RowKind = InboxKind | "RETURN" | "INVOICE";
+
+/** One row of the page: a server item, a return or an unpaid invoice. */
+export type InboxRow = Omit<InboxItem, "kind"> & { kind: RowKind; amount?: number };
+
+export const SERVER_KINDS: readonly InboxKind[] = ["PART_REQUEST", "PART_ORDER", "CABIN_ORDER", "TENDER"];
+export const isServerKind = (k: RowKind): k is InboxKind => (SERVER_KINDS as readonly string[]).includes(k);
 
 /** 'PART_REQUEST' is the «ينتظر سعرك» chip: unpriced quote requests only (status NEW). */
-export type InboxFilter = "all" | InboxKind;
+export type InboxFilter = "all" | RowKind;
 
 /** The /business/home chip behind each kind; null there = the business has no such capability. */
 export const HOME_FILTER: Record<InboxKind, keyof BusinessHome["filters"]> = {
@@ -60,13 +73,21 @@ export function listsActive(filter: InboxFilter): boolean {
   return filter !== "PART_REQUEST";
 }
 
-export type InboxAction = "price" | "accept" | "ship" | "confirmDelivery" | "updateStatus";
+export type InboxAction =
+  | "price"
+  | "accept"
+  | "ship"
+  | "confirmDelivery"
+  | "updateStatus"
+  | "reply"
+  | "confirmReceipt"
+  | "uploadReceipt";
 export type InboxTone = "new" | "active" | "done" | "closed";
 
 const SHIP = ["ASSIGNED", "ACCEPTED", "RE_SCHEDULED"];
 
 /** What the row asks of the user, from the source's real status (as the app's serverAction). */
-export function inboxAction(item: Pick<InboxItem, "kind" | "bucket" | "status">): InboxAction | null {
+export function inboxAction(item: Pick<InboxRow, "kind" | "bucket" | "status">): InboxAction | null {
   switch (item.kind) {
     case "PART_REQUEST":
       return item.bucket === "NEW" ? "price" : null;
@@ -81,6 +102,11 @@ export function inboxAction(item: Pick<InboxItem, "kind" | "bucket" | "status">)
       return "updateStatus";
     case "TENDER":
       return item.status === "OPEN" ? "price" : null;
+    case "RETURN":
+      if (item.status === "REQUESTED" || item.status === "UNDER_REVIEW") return "reply";
+      return item.status === "APPROVED" ? "confirmReceipt" : null;
+    case "INVOICE":
+      return "uploadReceipt";
     default:
       return null;
   }
@@ -93,7 +119,7 @@ const BUCKET_TONE: Record<InboxBucket, InboxTone> = { NEW: "new", ACTIVE: "activ
  * on a quote request is active. Tone: an action on a NEW item = «new» (ink), else the bucket's.
  */
 export function inboxTag(
-  item: Pick<InboxItem, "kind" | "bucket" | "status">,
+  item: Pick<InboxRow, "kind" | "bucket" | "status">,
   myOfferActive = false,
 ): { key: InboxAction | "offerSent" | InboxBucket; tone: InboxTone } {
   if (item.kind === "PART_REQUEST" && myOfferActive) return { key: "offerSent", tone: "active" };
@@ -114,4 +140,72 @@ export function mergeFirstPage<T extends { id: string }>(prev: readonly T[] | nu
   const ids = new Set(fresh.map((i) => i.id));
   const tail = prev.slice(pageSize).filter((i) => !ids.has(i.id));
   return [...fresh, ...tail];
+}
+
+// ── returns and unpaid invoices (the page adds them, like the app) ─────────────
+
+const RETURN_BUCKET: Record<ReturnStatus, InboxBucket> = {
+  REQUESTED: "NEW",
+  UNDER_REVIEW: "NEW",
+  APPROVED: "ACTIVE",
+  PROCESSING: "ACTIVE",
+  COMPLETED: "DONE",
+  REJECTED: "CLOSED",
+  CANCELLED: "CLOSED",
+};
+
+export function returnBucket(status: ReturnStatus): InboxBucket {
+  return RETURN_BUCKET[status] ?? "CLOSED";
+}
+
+/** «مرتجع على الطلب …»: the order number is the title, the customer's reason the subtitle. */
+export function returnRow(r: Pick<TraderReturn, "id" | "returnNumber" | "status" | "reason" | "requestedAt" | "order">): InboxRow {
+  return {
+    id: `RETURN:${r.id}`,
+    kind: "RETURN",
+    sourceId: r.id,
+    title: r.order?.orderNumber ?? r.returnNumber,
+    reference: r.reason || null,
+    status: r.status,
+    bucket: returnBucket(r.status),
+    createdAt: r.requestedAt,
+    deadline: null,
+    link: `/dashboard/returns/${r.id}`,
+  };
+}
+
+/** An unpaid dues invoice: always «بانتظار ردّك», pinned on top; opens «الحساب مع المنصة». */
+export function invoiceRow(inv: Pick<UnpaidInvoice, "id" | "number" | "amount" | "dueDate" | "status">): InboxRow {
+  return {
+    id: `INVOICE:${inv.id}`,
+    kind: "INVOICE",
+    sourceId: inv.id,
+    title: inv.number,
+    reference: null,
+    status: inv.status,
+    bucket: "NEW",
+    createdAt: inv.dueDate ?? "",
+    deadline: inv.dueDate ?? null,
+    link: "/dashboard/balance",
+    amount: Number(inv.amount) || 0,
+  };
+}
+
+const rowTime = (iso: string) => {
+  const n = Date.parse(iso);
+  return Number.isFinite(n) ? n : 0;
+};
+
+/**
+ * Newest first, unpaid invoices pinned on top (money due blocks new work). The server list
+ * is paged: added rows older than the last loaded server row wait until that page is shown
+ * (or the list is complete), so the order never jumps. Same rule as the app's mergeRows.
+ */
+export function mergeRows(server: readonly InboxRow[], extra: readonly InboxRow[], serverComplete: boolean): InboxRow[] {
+  const invoices = extra.filter((r) => r.kind === "INVOICE");
+  const rest = extra.filter((r) => r.kind !== "INVOICE");
+  const oldest = server.length ? rowTime(server[server.length - 1].createdAt) : null;
+  const visible = serverComplete || oldest === null ? rest : rest.filter((r) => rowTime(r.createdAt) >= oldest);
+  const sorted = [...server, ...visible].sort((a, b) => rowTime(b.createdAt) - rowTime(a.createdAt) || a.id.localeCompare(b.id));
+  return [...invoices, ...sorted];
 }

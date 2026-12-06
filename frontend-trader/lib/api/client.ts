@@ -3,6 +3,7 @@ import type { SaveRow } from "@/lib/quick-edit";
 import type {
   ApiError,
   AppNotification,
+  AuthResponse,
   CabinOffer,
   CabinOptionPriceInput,
   CabinOrder,
@@ -21,6 +22,7 @@ import type { ReturnStatus, TraderReturn, TraderReturnAction } from "../types/re
 import type {
   BusinessHome,
   BusinessInboxPage,
+  BusinessMe,
   BusinessMember,
   InboxBucket,
   InboxKind,
@@ -690,6 +692,12 @@ class ApiClient {
     return response.data;
   }
 
+  /** GET /business/me: my role (OWNER / SALES / ACCOUNTS) and the business's capabilities. */
+  async getBusinessMe(): Promise<BusinessMe> {
+    const response = await this.client.get("/business/me");
+    return response.data;
+  }
+
   async getBusinessTeam(): Promise<BusinessMember[]> {
     const response = await this.client.get("/business/team");
     return Array.isArray(response.data) ? response.data : [];
@@ -1021,8 +1029,23 @@ class ApiClient {
     return (await this.client.put("/trader/market/countries", { countryCodes })).data;
   }
 
-  async requestPhoneOtp(phone: string, countryCode: string) {
-    return (await this.client.post("/auth/otp/request", { phone, countryCode })).data as { sent: true; resendInSeconds: number };
+  async requestPhoneOtp(phone: string, countryCode: string, channel?: "whatsapp" | "sms") {
+    return (await this.client.post("/auth/otp/request", channel ? { phone, countryCode, channel } : { phone, countryCode })).data as {
+      sent: true;
+      resendInSeconds: number;
+      expiresInSeconds?: number;
+      channel?: "whatsapp" | "sms";
+      smsAvailable?: boolean;
+    };
+  }
+
+  /**
+   * Sign in with a phone and its WhatsApp code (POST /auth/otp/verify, the app's sign-in).
+   * `audience: business`: an unknown number gets 404 instead of a new customer account.
+   * Web client: the session goes in the httpOnly cookie; the body carries the user.
+   */
+  async verifyPhoneOtp(input: { phone: string; countryCode: string; code: string; locale?: string }) {
+    return (await this.client.post("/auth/otp/verify", { ...input, audience: "business" })).data as AuthResponse;
   }
 
   // ── Account deletion (self-service; backend: auth.controller me/deletion) ──
