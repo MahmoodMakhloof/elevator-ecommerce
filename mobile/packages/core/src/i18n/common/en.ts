@@ -169,6 +169,8 @@ export const common = {
     permissionGallery: 'We need photo access to choose part pictures.',
     permissionMic: 'We need microphone access to record a voice note.',
     openSettings: 'Open settings',
+    permissionTitle: 'Permission needed',
+    recordFailed: 'Could not start recording. Close any app using the microphone and try again.',
     recordVoice: 'Record a voice note',
     recording: 'Recording… {seconds}s',
     stopRecording: 'Stop recording',

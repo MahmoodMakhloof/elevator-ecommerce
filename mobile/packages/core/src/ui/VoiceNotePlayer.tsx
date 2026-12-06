@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { assetUrl } from '../config';
 import { useI18n } from '../i18n/I18nProvider';
 import { Icon } from './Icon';
@@ -33,7 +33,10 @@ export function VoiceNotePlayer({ uri, onDelete }: VoiceNotePlayerProps) {
       return;
     }
     if (duration > 0 && status.currentTime >= duration - 0.2) void player.seekTo(0);
-    player.play();
+    // Audible with the iPhone silent switch on, and out of the loudspeaker (not the earpiece) after a recording.
+    void setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false })
+      .catch(() => undefined)
+      .then(() => player.play());
   };
 
   return (

@@ -7,8 +7,7 @@
 
 import { useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Icon, MAX_VOICE_SECONDS, Text, elevation, useI18n, useTheme, useVoiceRecorder, VoiceNotePlayer } from '@montra/core';
-import { explainDenied } from './permissions';
+import { Icon, MAX_VOICE_SECONDS, Text, elevation, explainPermissionDenied, toast, useI18n, useTheme, useVoiceRecorder, VoiceNotePlayer } from '@montra/core';
 
 interface Props {
   uri: string | null;
@@ -29,12 +28,9 @@ export function VoiceNoteField({ uri, onChange, autoStart }: Props) {
   const started = useRef(false);
 
   const start = async () => {
-    try {
-      const ok = await rec.start();
-      if (!ok) explainDenied('mic');
-    } catch {
-      explainDenied('mic');
-    }
+    const result = await rec.start();
+    if (result === 'denied') explainPermissionDenied('mic');
+    else if (result === 'failed') toast.error(t('common.media.recordFailed'));
   };
 
   const stop = async () => {
