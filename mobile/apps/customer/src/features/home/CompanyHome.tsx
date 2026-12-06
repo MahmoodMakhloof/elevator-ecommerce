@@ -34,6 +34,7 @@ import { summaryFloor } from '../market/stage';
 import { BellButton, SectionTitle } from './HomeParts';
 import { DraftBanner, VerifyBanner } from './HomeBanners';
 import { HomeSections } from './HomeSections';
+import { HomeDiscover } from './HomeDiscover';
 import { HomeServices } from './HomeServices';
 import type { RoleHome } from './useRoleHome';
 
@@ -172,6 +173,8 @@ export function CompanyHome({ home, hasDraft }: { home: RoleHome; hasDraft: bool
 
         {!home.verified && !home.pending ? <VerifyBanner /> : null}
         <HomeServices />
+        {/* A company buys parts and cabins: the shopping and proof blocks, not the owner's reviews. */}
+        <HomeDiscover blocks={['categories', 'featured', 'studio', 'brands', 'clients']} inset={16} />
         <HomeSections />
       </View>
     </ScrollView>

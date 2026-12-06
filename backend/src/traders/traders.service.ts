@@ -11,6 +11,7 @@ import { NotificationsService } from "../notifications/notifications.service";
 import { OrderStatus, Prisma } from "@prisma/client";
 import { OPENING_HOURS_MESSAGE_KEYS, OpeningHoursError, normalizeOpeningHours } from "./opening-hours";
 import { t } from "../i18n/i18n";
+import { memberProfileView, ownerProfileView } from "./profile-view";
 import { GeoService } from "../geo/geo.service";
 import { UpdateTraderDto } from "./dto/update-trader.dto";
 import {
@@ -184,15 +185,16 @@ export class TradersService {
   /**
    * GET /traders/me: the profile plus the credit limit that actually applies
    * (the trader's own, else the platform default; null = unlimited). The legacy
-   * commission-rate fields are dropped — suppliers never see platform rates.
+   * commission-rate fields and the WhatsApp link code are dropped for everyone
+   * (suppliers never see platform rates; the code has its own endpoint). A team
+   * member acting for the business gets the member-safe projection
+   * (profile-view.ts): nothing private to the owner.
    */
-  async getMyProfileView(userId: string) {
+  async getMyProfileView(userId: string, actingMember?: { role?: string | null } | null) {
     const trader = await this.getMyProfile(userId);
-    const { defaultCommissionRate, customCommissionRate, ...safe } = trader as any;
-    return {
-      ...safe,
-      effectiveCreditLimit: await resolveEffectiveCreditLimit(this.prisma, trader.creditLimit),
-    };
+    const effective = await resolveEffectiveCreditLimit(this.prisma, trader.creditLimit);
+    if (actingMember) return memberProfileView(trader as any, effective, actingMember.role);
+    return ownerProfileView(trader as any, effective);
   }
 
   async updateMyProfile(

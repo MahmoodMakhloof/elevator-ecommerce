@@ -26,6 +26,8 @@ export interface SupportTicketMessage {
   authorName: string | null;
   isMine: boolean;
   body: string;
+  /** Up to 4 photo URLs sent with this reply (empty when none). */
+  attachments?: string[];
   createdAt: string;
   ticketStatus: SupportStatus;
 }

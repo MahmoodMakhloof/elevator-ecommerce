@@ -9,6 +9,7 @@ import { CommissionInvoiceService } from '../commissions/commission-invoice.serv
 import { PrismaService } from '../prisma/prisma.service';
 import { BusinessGuard, BusinessActionRequired, BusinessContext } from './business.guard';
 import { BusinessTeamService } from './business-team.service';
+import { MemberActionAuditService } from './member-action-audit';
 import { BusinessInboxService, parseInboxFilters } from './business-inbox.service';
 import { ChangeMemberRoleDto, InviteMemberDto } from './business.dto';
 import { capabilitiesOf } from './business-permissions';
@@ -31,6 +32,7 @@ export class BusinessController {
     private readonly inbox: BusinessInboxService,
     private readonly commissionInvoices: CommissionInvoiceService,
     private readonly prisma: PrismaService,
+    private readonly memberActions: MemberActionAuditService,
   ) {}
 
   @Get('me')
@@ -93,6 +95,14 @@ export class BusinessController {
   @ApiOperation({ summary: 'Members of the business (owner first)' })
   teamList(@Req() req: any) {
     return this.team.list(biz(req).businessId);
+  }
+
+  @Get('team/activity')
+  @BusinessActionRequired('team.manage')
+  @ApiOperation({ summary: 'Owner only: what team members did through the owner endpoints, newest first (page, limit<=50)' })
+  teamActivity(@Req() req: any, @Query('page') page?: string, @Query('limit') limit?: string) {
+    const pg = parsePageQuery(page ?? '1', limit ?? '20');
+    return this.memberActions.list(biz(req).businessId, pg.page, Math.min(pg.limit, 50));
   }
 
   @Post('team/invite')
@@ -161,6 +171,18 @@ export class BusinessInvitationsController {
   @ApiOperation({ summary: 'Businesses I belong to as a member' })
   memberships(@CurrentUser('id') userId: string) {
     return this.team.myBusinesses(userId);
+  }
+
+  /**
+   * The businesses a delegated member may act for (same shape as `memberships`
+   * in a business sign-in): ACTIVE SALES/ACCOUNTS rows in active businesses,
+   * most recently joined first. Empty for plain customers. The portal and the
+   * business app read it on reload to admit members and pick X-Business-Id.
+   */
+  @Get('access')
+  @ApiOperation({ summary: 'Businesses I may act for as a team member (most recent first)' })
+  async access(@CurrentUser('id') userId: string) {
+    return { memberships: await this.team.myAccess(userId) };
   }
 
   @Post(':id/accept')

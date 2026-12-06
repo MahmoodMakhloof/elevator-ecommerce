@@ -1,3 +1,5 @@
+import { MemberAccess } from '../business/member-access';
+import { ActorId } from "../common/decorators/actor-id.decorator";
 import {
   Controller,
   Get,
@@ -143,16 +145,19 @@ export function parseImportOptions(body: {
 export class SupplierListingsController {
   constructor(private readonly listingsService: SupplierListingsService) {}
 
+  @MemberAccess('catalog.write')
   @Post()
   @Roles("TRADER")
   @ApiOperation({ summary: "Create a new listing" })
   create(
     @CurrentUser("id") userId: string,
-    @Body() createDto: CreateSupplierListingDto
+    @Body() createDto: CreateSupplierListingDto,
+    @ActorId() actorId?: string
   ) {
-    return this.listingsService.create(userId, createDto);
+    return this.listingsService.create(userId, createDto, actorId);
   }
 
+  @MemberAccess('catalog.write')
   @Get()
   @Roles("TRADER")
   @ApiOperation({ summary: "Get all listings for current supplier" })
@@ -179,6 +184,7 @@ export class SupplierListingsController {
     return this.listingsService.findAll(userId, paging, opts);
   }
 
+  @MemberAccess('catalog.write')
   @Get("available-items")
   @Roles("TRADER")
   @ApiOperation({ summary: "Get items not yet listed by current supplier" })
@@ -197,6 +203,7 @@ export class SupplierListingsController {
     });
   }
 
+  @MemberAccess('catalog.write')
   @Get(":id")
   @Roles("TRADER")
   @ApiOperation({ summary: "Get listing by ID" })
@@ -204,6 +211,7 @@ export class SupplierListingsController {
     return this.listingsService.findOne(userId, id);
   }
 
+  @MemberAccess('catalog.write')
   @Get(":id/price-history")
   @Roles("TRADER")
   @ApiOperation({ summary: "Price audit trail for own listing" })
@@ -211,17 +219,20 @@ export class SupplierListingsController {
     return this.listingsService.getPriceHistory(userId, id);
   }
 
+  @MemberAccess('catalog.write')
   @Patch(":id")
   @Roles("TRADER")
   @ApiOperation({ summary: "Update listing" })
   update(
     @CurrentUser("id") userId: string,
     @Param("id") id: string,
-    @Body() updateDto: UpdateSupplierListingDto
+    @Body() updateDto: UpdateSupplierListingDto,
+    @ActorId() actorId?: string
   ) {
-    return this.listingsService.update(userId, id, updateDto);
+    return this.listingsService.update(userId, id, updateDto, actorId);
   }
 
+  @MemberAccess('catalog.write')
   @Delete(":id")
   @Roles("TRADER")
   @ApiOperation({ summary: "Delete listing" })
@@ -229,6 +240,7 @@ export class SupplierListingsController {
     return this.listingsService.remove(userId, id);
   }
 
+  @MemberAccess('catalog.write')
   @Post("bulk")
   @Roles("TRADER")
   // Same budget as the Excel upload: a check per edit round, then the save.
@@ -240,14 +252,16 @@ export class SupplierListingsController {
   quickEdit(
     @CurrentUser("id") userId: string,
     @Body() dto: QuickEditListingsDto,
-    @Query("dryRun") dryRun?: string
+    @Query("dryRun") dryRun?: string,
+    @ActorId() actorId?: string
   ) {
     if (dryRun === "true") {
       return this.listingsService.quickEdit(userId, dto.rows, true);
     }
-    return this.listingsService.quickEdit(userId, dto.rows, false);
+    return this.listingsService.quickEdit(userId, dto.rows, false, actorId);
   }
 
+  @MemberAccess('catalog.write')
   @Get("export/excel")
   @Roles("TRADER")
   @ApiOperation({ summary: "Export all listings to Excel" })
@@ -262,6 +276,7 @@ export class SupplierListingsController {
     res.send(buffer);
   }
 
+  @MemberAccess('catalog.write')
   @Get("export/catalog")
   @Roles("TRADER")
   // Builds a sheet of the whole catalog; cheap enough, but not a polling target.
@@ -281,6 +296,7 @@ export class SupplierListingsController {
     res.send(buffer);
   }
 
+  @MemberAccess('catalog.write')
   @Post("upload/excel")
   @Roles("TRADER")
   // Parsing a workbook is the heaviest thing a supplier can trigger; 20/min
@@ -301,7 +317,8 @@ export class SupplierListingsController {
     @CurrentUser("id") userId: string,
     @UploadedFile() file: Express.Multer.File,
     @Body() body: { exclude?: unknown; overrides?: unknown },
-    @Query("dryRun") dryRun?: string
+    @Query("dryRun") dryRun?: string,
+    @ActorId() actorId?: string
   ) {
     if (!file) {
       throw new BadRequestException("No file uploaded");
@@ -311,6 +328,6 @@ export class SupplierListingsController {
     if (dryRun === "true") {
       return this.listingsService.importFromExcel(userId, file.buffer, true, options);
     }
-    return this.listingsService.importFromExcel(userId, file.buffer, false, options);
+    return this.listingsService.importFromExcel(userId, file.buffer, false, { ...options, actorId });
   }
 }

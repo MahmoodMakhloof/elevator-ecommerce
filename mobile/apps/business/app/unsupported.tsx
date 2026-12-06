@@ -1,7 +1,11 @@
-/** OWNER: foundation. Shown to signed-in users whose role has no business mode (e.g. CUSTOMER). */
+/**
+ * OWNER: foundation. Shown to signed-in users whose role has no business mode (e.g. CUSTOMER),
+ * and, signed out, after a phone sign-in the API refused with NO_BUSINESS_ACCESS
+ * (`kind=provider|customer`, from the business sign-in screen).
+ */
 
 import { Linking } from 'react-native';
-import { Redirect, router } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { Button, config, EmptyState, isServiceProvider, Screen, useI18n, useSession } from '@montra/core';
 import { MODE_HOME, SIGN_IN_ROUTE, useBusinessMode } from '../src/lib/mode';
 
@@ -20,8 +24,10 @@ export default function UnsupportedRoleScreen() {
   const signOut = useSession((s) => s.signOut);
   const mode = useBusinessMode();
   const user = useSession((s) => s.user);
+  const status = useSession((s) => s.status);
+  const { kind } = useLocalSearchParams<{ kind?: string }>();
   // «خدمات» moved to the customer app: verified technicians/companies are told where their account lives now.
-  const provider = isServiceProvider(user);
+  const provider = kind === 'provider' || isServiceProvider(user);
 
   if (mode && mode !== 'unsupported') return <Redirect href={MODE_HOME[mode]} />;
 
@@ -41,7 +47,7 @@ export default function UnsupportedRoleScreen() {
         label={t('nav.unsupported.useAnotherAccount')}
         variant="ghost"
         onPress={async () => {
-          await signOut();
+          if (status === 'signedIn') await signOut();
           router.replace(SIGN_IN_ROUTE);
         }}
       />

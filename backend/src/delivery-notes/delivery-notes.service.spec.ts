@@ -388,6 +388,34 @@ describe('DeliveryNotesService', () => {
       expect(prisma.subOrder.update).not.toHaveBeenCalled();
       expect(result.commissionRecord.id).toBe('cr-1');
     });
+
+    it('a team member confirming for the business: access as the owner, confirmedBy = the member', async () => {
+      prisma.deliveryNote.findUnique.mockResolvedValue({
+        id: 'dn-1',
+        deliveryNoteNumber: 'DN-2026-000001',
+        status: 'PENDING',
+        subOrderId: 'so-1',
+        projectOrderId: null,
+        deliveredBy: 'trader-1',
+        notes: null,
+        subOrder: { id: 'so-1', trader: { id: 'trader-1' } },
+      });
+      prisma.traderProfile.findUnique.mockResolvedValue({ id: 'trader-1' });
+      prisma.deliveryNote.update.mockResolvedValue({ id: 'dn-1', status: 'CONFIRMED' });
+      prisma.subOrder.findUnique
+        .mockResolvedValueOnce({ status: 'SHIPPED', traderId: 'trader-1' })
+        .mockResolvedValueOnce({ status: 'DELIVERED' });
+      prisma.commissionRecord.findFirst.mockResolvedValue({ id: 'cr-1', traderId: 'trader-1', margin: 300 });
+      prisma.commissionLedgerEntry.findFirst.mockResolvedValue({ id: 'le-1' });
+
+      await service.confirmDelivery('dn-1', 'VENDOR_CLICK' as any, { id: 'owner-1', role: 'TRADER', actorId: 'member-1' });
+
+      // Access is checked for the business owner...
+      expect(prisma.traderProfile.findUnique).toHaveBeenCalledWith({ where: { userId: 'owner-1' }, select: { id: true } });
+      // ...but the history records who really confirmed.
+      expect(subOrdersService.updateSubOrderStatus).toHaveBeenCalledWith('so-1', 'trader-1', 'DELIVERED', 'member-1');
+      expect(prisma.deliveryNote.update.mock.calls[0][0].data.confirmedBy).toBe('member-1');
+    });
   });
 
   // ---------------- supplier-facing money on the delivery note ----------------

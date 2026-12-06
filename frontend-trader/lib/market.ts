@@ -114,10 +114,12 @@ export interface TraderMarketPlan {
   currency: string | null;
   currencyDecimals: number;
   methods: { wallet: boolean; bankTransfer: boolean };
-  walletBalance: number;
-  walletCurrency: string;
-  bankDetails: Record<string, string | null> | null;
-  history: Array<{
+  /** Owner only: absent for a team member (the owner's personal wallet). */
+  walletBalance?: number;
+  walletCurrency?: string;
+  bankDetails?: Record<string, string | null> | null;
+  /** Owner only: absent for a team member (the owner's payment history). */
+  history?: Array<{
     id: string;
     months: number;
     amount: number;

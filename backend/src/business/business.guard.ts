@@ -2,6 +2,7 @@ import { CanActivate, ExecutionContext, ForbiddenException, Injectable, SetMetad
 import { Reflector } from '@nestjs/core';
 import { PrismaService } from '../prisma/prisma.service';
 import { BusinessAction, BusinessRole, can } from './business-permissions';
+import { MEMBERSHIP_ORDER } from './member-sessions';
 
 export const BUSINESS_ACTION_KEY = 'businessAction';
 
@@ -26,7 +27,8 @@ export interface BusinessContext {
  *    holds with or without a business_members row, so existing single-user
  *    traders work untouched.
  *  - Anyone else acts through an ACTIVE membership, naming the business with
- *    `X-Business-Id` (defaults to the oldest active membership).
+ *    `X-Business-Id` (defaults to the most recently joined active membership,
+ *    the same one a business sign-in returns as `business`).
  *  - Role is read from the database on every request, never from the token:
  *    removing a member locks them out at once.
  *  - DEFAULT-DENY: missing action metadata, unknown action, unknown role,
@@ -44,6 +46,19 @@ export class BusinessGuard implements CanActivate {
     const req = context.switchToHttp().getRequest();
     const user = req.user;
     if (!action || !user || user.isActive === false) throw new ForbiddenException('Forbidden resource');
+
+    // RolesGuard already let a team member in through @MemberAccess and swapped
+    // req.user to the business owner. Re-resolving here would see the owner's
+    // traderProfile and answer OWNER (escalation): keep the member context it
+    // resolved and check this action against the member's own role.
+    if (user.actingMember) {
+      const held: BusinessContext | undefined = req.business;
+      const own = user.traderProfile?.id;
+      if (!held || held.via !== 'MEMBER' || !own || held.businessId !== own || !can(held.role, action)) {
+        throw new ForbiddenException('Forbidden resource');
+      }
+      return true;
+    }
 
     const ctx = await this.resolve(user, headerValue(req.headers?.['x-business-id']));
     if (!ctx || !can(ctx.role, action)) throw new ForbiddenException('Forbidden resource');
@@ -81,9 +96,12 @@ export class BusinessGuard implements CanActivate {
         // OWNER rows belong to the owner path above; a non-owner naming another
         // business can only ever act through a delegated role.
         role: { in: ['SALES', 'ACCOUNTS'] },
+        // Filtered before ordering: a deactivated business must never shadow
+        // the member's next active one (default business = most recent ACTIVE).
+        business: { isActive: true },
         ...(requestedBusinessId ? { businessId: requestedBusinessId } : {}),
       },
-      orderBy: { createdAt: 'asc' },
+      orderBy: MEMBERSHIP_ORDER,
       include: { business: { select: { id: true, isActive: true, isSupplier: true, isCabinManufacturer: true } } },
     });
     if (!member || !member.business || member.business.isActive === false) return null;

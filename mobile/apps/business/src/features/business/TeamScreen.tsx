@@ -3,7 +3,8 @@
  * (SALES | ACCOUNTS), switches their role and removes them. The server
  * enforces owner-only on every call (403 otherwise); a delegated member who
  * opens this screen sees the list but the actions fail with that 403.
- * The «الفريق» tab of both modes, shown to the owner only (src/lib/teamRole.ts).
+ * The «الفريق» tab of both modes, shown to the owner only (src/lib/teamRole.ts),
+ * ending with «سجل نشاط الفريق» (TeamActivity.tsx).
  */
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -23,11 +24,13 @@ import {
   toast,
   useApi,
   useI18n,
+  usePagedList,
   type BadgeTone,
   type TFunction,
 } from '@montra/core';
 import { confirmAction } from '../shared/confirm';
 import { Surface } from './dense/Surface';
+import { TeamActivity } from './TeamActivity';
 import { space } from './dense/tokens';
 
 const STATUS_TONE: Record<businessApi.MemberStatus, BadgeTone> = { ACTIVE: 'success', INVITED: 'warning', REMOVED: 'neutral' };
@@ -45,6 +48,11 @@ function teamError(err: unknown, t: TFunction): string {
 export default function TeamScreen() {
   const { t } = useI18n();
   const team = useApi((signal) => businessApi.team(undefined, signal), []);
+  // «سجل نشاط الفريق»: what members did as the business (owner only).
+  const activity = usePagedList((page, signal) => businessApi.teamActivity({ page, limit: 20 }, signal), []);
+  const refreshAll = async () => {
+    await Promise.all([team.refresh(), activity.refresh()]);
+  };
   const [phone, setPhone] = useState('');
   const [role, setRole] = useState<businessApi.TeamRole>('SALES');
   const [busy, setBusy] = useState(false);
@@ -97,7 +105,7 @@ export default function TeamScreen() {
   const others = members.filter((m) => m.role !== 'OWNER');
 
   return (
-    <Screen scroll refreshing={team.refreshing} onRefresh={team.refresh}>
+    <Screen scroll refreshing={team.refreshing || activity.refreshing} onRefresh={refreshAll}>
       <Text variant="caption" tone="muted">
         {t('business.team.intro')}
       </Text>
@@ -196,6 +204,8 @@ export default function TeamScreen() {
         </Text>
         <Button label={t('business.team.invite')} icon="person-add-outline" variant="electric" size="lg" fullWidth onPress={invite} loading={busy} disabled={!phone.trim()} />
       </Surface>
+
+      <TeamActivity list={activity} />
     </Screen>
   );
 }

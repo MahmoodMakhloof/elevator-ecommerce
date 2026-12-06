@@ -36,7 +36,6 @@ import {
 } from '@montra/core';
 import { useState } from 'react';
 import { SignInPrompt } from '../../../src/components/SignInPrompt';
-import { openWebPage } from '../../../src/features/account/links';
 import { OrderItemRow } from '../../../src/features/store/components/OrderItemRow';
 import { OrderPaymentCard } from '../../../src/features/store/components/OrderPaymentCard';
 import { OrderTimeline } from '../../../src/features/store/components/OrderTimeline';
@@ -189,6 +188,16 @@ export default function ShopOrdersIdScreen() {
                   <Text variant="caption">{t('store.order.feePending')}</Text>
                 )}
                 {so.deliveredAt ? <Text variant="small">{t('store.order.deliveredOn', { date: formatDate(so.deliveredAt, locale) })}</Text> : null}
+                {so.invoices?.[0] ? (
+                  <Button
+                    label={t('store.invoice.shippingInvoice')}
+                    variant="ghost"
+                    size="sm"
+                    icon="receipt-outline"
+                    onPress={() => router.push({ pathname: '/shop/invoice/[id]', params: { id: so.invoices![0].id } })}
+                    style={styles.start}
+                  />
+                ) : null}
                 {idx < shipments.length - 1 ? <Divider /> : null}
               </View>
             ))}
@@ -268,12 +277,12 @@ export default function ShopOrdersIdScreen() {
         </>
       ) : null}
 
-      {/* The invoice is the web viewer (print / PDF): it opens in an in-app browser tab. */}
+      {/* Native invoice (PDF share); the web viewer is its secondary link. */}
       <Button
         label={t('store.order.viewInvoice')}
         variant="outline"
         icon="receipt-outline"
-        onPress={() => void openWebPage(`/orders/${encodeURIComponent(order.id)}/invoice`)}
+        onPress={() => router.push({ pathname: '/shop/invoice/[id]', params: { id: order.id, order: '1' } })}
         fullWidth
       />
 
@@ -291,4 +300,5 @@ const styles = StyleSheet.create({
   success: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   shipment: { gap: 4 },
   ltr: { writingDirection: 'ltr', alignSelf: 'flex-start' },
+  start: { alignSelf: 'flex-start' },
 });

@@ -109,7 +109,7 @@ export type { AppNotification, NotificationType } from './api/notifications';
 export type { DevicePlatform } from './api/devices';
 
 // Session & roles
-export { useSession, getSession, isSignedIn, onBeforeSignOut, type SessionState, type SessionStatus } from './auth/session';
+export { useSession, getSession, isSignedIn, onBeforeSignOut, holdSessionWhile, type SessionState, type SessionStatus } from './auth/session';
 export * from './auth/roles';
 export { PhoneOtpForm, type PhoneOtpFormProps } from './auth/PhoneOtpForm';
 export { usePhoneOtp, OTP_CODE_LENGTH, type PhoneOtp, type UsePhoneOtpOptions } from './auth/usePhoneOtp';
@@ -123,6 +123,7 @@ export * from './format';
 
 // Device features
 export * from './push';
+export * from './appearance';
 export * from './media';
 export { pickDocuments, uploadDocument, guessMime, type PickedDocument, type PickDocumentsOptions, type PickDocumentsResult } from './media/documents';
 export { StorageKeys, getItem, setItem, getJson, setJson } from './storage';

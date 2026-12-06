@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { canEditProfile, canSeeMoney, canSeeNav, canSeeWork } from '../team-access'
+import { canEditProfile, canSeeMoney, canSeeNav, canSeeWork, isOwnerOnlyPath } from '../team-access'
 import { getNavigation } from '../../components/shell/nav-config'
 import { ar } from '../i18n/messages/ar'
 
@@ -40,4 +40,20 @@ test('navigation is trimmed by the team role', () => {
   assert.ok(accounts.includes('balance') && !accounts.includes('orders') && !accounts.includes('listings'))
   const factoryAccounts = getNavigation('CABIN_MANUFACTURER', ar, 'ACCOUNTS').map((i) => i.key)
   assert.ok(!factoryAccounts.includes('cabin-orders') && factoryAccounts.includes('balance'))
+})
+
+test('members never see used market, tenders or settings; owners keep them', () => {
+  assert.equal(canSeeNav('SALES', 'used', true), false)
+  assert.equal(canSeeNav('SALES', 'tenders', true), false)
+  assert.equal(canSeeNav('ACCOUNTS', 'settings', true), false)
+  assert.equal(canSeeNav('SALES', 'listings', true), true)
+  assert.equal(canSeeNav('OWNER', 'used'), true)
+})
+
+test('owner-only pages inside visible sections', () => {
+  assert.equal(isOwnerOnlyPath('/dashboard/market/settings'), true)
+  assert.equal(isOwnerOnlyPath('/dashboard/market/plan'), true)
+  assert.equal(isOwnerOnlyPath('/dashboard/settings'), true)
+  assert.equal(isOwnerOnlyPath('/dashboard/market/abc'), false)
+  assert.equal(isOwnerOnlyPath('/dashboard/settings-x'), false)
 })

@@ -686,6 +686,24 @@ class ApiClient {
     return response.data;
   }
 
+  /** Ticket conversation, oldest first. */
+  async getTicketMessages(id: string) {
+    const response = await this.client.get(`/support/tickets/${id}/messages`);
+    return Array.isArray(response.data) ? response.data : [];
+  }
+
+  /**
+   * Reply with text and/or up to 4 photo URLs from /upload/image.
+   * 400 when the ticket is CLOSED.
+   */
+  async addTicketMessage(id: string, body: string, attachments: string[] = []) {
+    const response = await this.client.post(`/support/tickets/${id}/messages`, {
+      body,
+      ...(attachments.length ? { attachments } : {}),
+    });
+    return response.data;
+  }
+
   async updateTicketStatus(id: string, status: string) {
     const response = await this.client.patch(`/support/tickets/${id}/status`, {
       status,

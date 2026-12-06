@@ -4,7 +4,6 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 
-import { canUsePortal } from "@/lib/portal-access";
 import { useAuthStore } from "@/lib/store/auth.store";
 
 /**
@@ -17,11 +16,13 @@ export default function Home() {
   const router = useRouter();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const role = useAuthStore((s) => s.user?.role);
+  const activeBusinessId = useAuthStore((s) => s.activeBusiness?.id);
+  const canAccessDashboard = useAuthStore((s) => s.canAccessDashboard);
 
   useEffect(() => {
-    // canUsePortal, not a TRADER check: cabin factories use this portal too.
-    router.replace(isAuthenticated && canUsePortal(role) ? "/dashboard" : "/login");
-  }, [isAuthenticated, role, router]);
+    // Not a TRADER check: cabin factories and active team members use this portal too.
+    router.replace(isAuthenticated && canAccessDashboard() ? "/dashboard" : "/login");
+  }, [isAuthenticated, role, activeBusinessId, canAccessDashboard, router]);
 
   return (
     <div className="flex min-h-dvh items-center justify-center bg-background">

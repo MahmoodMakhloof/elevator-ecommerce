@@ -128,7 +128,8 @@ async function saveBlob(blob: Blob, filename: string) {
 
 export default function BalancePage() {
   const { t, locale } = useI18n();
-  const isFactory = useAuthStore((s) => s.user?.role === "CABIN_MANUFACTURER");
+  // The business's audience: a team member's own account role is CUSTOMER.
+  const isFactory = useAuthStore((s) => s.portalRole() === "CABIN_MANUFACTURER");
 
   const [position, setPosition] = React.useState<TraderPosition | null>(null);
   const [positionError, setPositionError] = React.useState<unknown>(null);

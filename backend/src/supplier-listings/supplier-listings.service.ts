@@ -92,6 +92,8 @@ export interface ImportOptions {
   exclude?: number[];
   /** Edited price/stock per row number. */
   overrides?: Record<number, { supplierPrice?: number; stock?: number }>;
+  /** Who really made the change (a team member acting for the business); price history only. */
+  actorId?: string;
 }
 
 interface PlannedRow {
@@ -176,7 +178,8 @@ export class SupplierListingsService {
     });
   }
 
-  async create(userId: string, dto: CreateSupplierListingDto) {
+  /** `actorId`: who really made the change (a team member), for the price history; defaults to userId. */
+  async create(userId: string, dto: CreateSupplierListingDto, actorId?: string) {
     // Get user's trader profile
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -239,7 +242,7 @@ export class SupplierListingsService {
       listingId: listing.id,
       itemId: dto.itemId,
       supplierId: user.traderProfile.id,
-      changedById: userId,
+      changedById: actorId || userId,
       source: "MANUAL",
       oldPrice: null,
       newPrice: dto.supplierPrice,
@@ -404,7 +407,7 @@ export class SupplierListingsService {
     return listing;
   }
 
-  async update(userId: string, id: string, dto: UpdateSupplierListingDto) {
+  async update(userId: string, id: string, dto: UpdateSupplierListingDto, actorId?: string) {
     const listing = await this.findOne(userId, id);
 
     // A listing held for admin price review stays held: the supplier may fix
@@ -489,7 +492,7 @@ export class SupplierListingsService {
         listingId: id,
         itemId: listing.itemId,
         supplierId: listing.supplierId,
-        changedById: userId,
+        changedById: actorId || userId,
         source: "MANUAL",
         oldPrice: listing.supplierPrice,
         newPrice: dto.supplierPrice,
@@ -646,7 +649,7 @@ export class SupplierListingsService {
       return this.previewImport(plan, await this.priceGuard.thresholds());
     }
 
-    return this.applyPlan(userId, supplierId, plan, "EXCEL");
+    return this.applyPlan(userId, supplierId, plan, "EXCEL", options.actorId);
   }
 
   /**
@@ -656,11 +659,12 @@ export class SupplierListingsService {
    * Row numbers are positions in `rows`, 1-based.
    */
   async quickEdit(userId: string, rows: QuickEditRowDto[], dryRun: true): Promise<ImportPreview>;
-  async quickEdit(userId: string, rows: QuickEditRowDto[], dryRun?: false): Promise<ImportResults>;
+  async quickEdit(userId: string, rows: QuickEditRowDto[], dryRun?: false, actorId?: string): Promise<ImportResults>;
   async quickEdit(
     userId: string,
     rows: QuickEditRowDto[],
-    dryRun = false
+    dryRun = false,
+    actorId?: string
   ): Promise<ImportPreview | ImportResults> {
     const supplierId = await this.requireSupplierId(userId, "Only suppliers can edit listings");
 
@@ -688,7 +692,7 @@ export class SupplierListingsService {
     if (dryRun) {
       return this.previewImport(plan, await this.priceGuard.thresholds());
     }
-    return this.applyPlan(userId, supplierId, plan, "QUICK_EDIT");
+    return this.applyPlan(userId, supplierId, plan, "QUICK_EDIT", actorId);
   }
 
   /** Writes a checked plan: creates, guarded updates, price history, one notification pair. */
@@ -696,7 +700,9 @@ export class SupplierListingsService {
     userId: string,
     supplierId: string,
     plan: ImportPlan,
-    source: "EXCEL" | "QUICK_EDIT"
+    source: "EXCEL" | "QUICK_EDIT",
+    /** Who really made the change (a team member); defaults to userId. */
+    actorId?: string
   ): Promise<ImportResults> {
     const results: ImportResults = {
       created: 0,
@@ -785,7 +791,7 @@ export class SupplierListingsService {
             listingId,
             itemId: row.item_id,
             supplierId,
-            changedById: userId,
+            changedById: actorId || userId,
             source,
             oldPrice: existing?.supplierPrice ?? null,
             newPrice: row.supplier_price,

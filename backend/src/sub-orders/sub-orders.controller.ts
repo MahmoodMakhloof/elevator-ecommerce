@@ -1,3 +1,4 @@
+import { MemberAccess, actorIdOf } from '../business/member-access';
 import {
   Controller,
   Get,
@@ -47,6 +48,7 @@ export class SubOrdersController {
     private readonly orderDetailsService: OrderDetailsService
   ) {}
 
+  @MemberAccess('requests.respond')
   @Get("trader/accepted")
   @Roles("TRADER")
   @ApiOperation({ summary: "Get accepted SubOrders for current trader" })
@@ -61,6 +63,7 @@ export class SubOrdersController {
     return this.subOrdersService.getAcceptedSubOrdersForTrader(trader.id);
   }
 
+  @MemberAccess('requests.respond')
   @Get("trader")
   @Roles("TRADER")
   @ApiOperation({ summary: "Get all SubOrders for current trader with optional status filter" })
@@ -89,6 +92,7 @@ export class SubOrdersController {
     return this.subOrdersService.getSubOrdersForTrader(trader.id, statuses, paging, { search: words });
   }
 
+  @MemberAccess('requests.respond')
   @Get("order/:orderId")
   @Roles("ADMIN", "TRADER", "CUSTOMER")
   @ApiOperation({ summary: "Get all SubOrders for an order" })
@@ -100,6 +104,7 @@ export class SubOrdersController {
     return this.subOrdersService.getSubOrdersByOrder(orderId, user.id, user.role);
   }
 
+  @MemberAccess('requests.respond')
   @Get(":id")
   @Roles("ADMIN", "TRADER", "CUSTOMER")
   @ApiOperation({ summary: "Get SubOrder by ID" })
@@ -112,6 +117,7 @@ export class SubOrdersController {
     return this.subOrdersService.getSubOrderById(id, user.id, user.role);
   }
 
+  @MemberAccess('requests.respond')
   @Get(":id/shipping-quotes")
   @Roles("TRADER", "ADMIN")
   @ApiOperation({ summary: "Price each shipment size for this sub-order" })
@@ -122,6 +128,7 @@ export class SubOrdersController {
     return this.subOrdersService.getShippingQuotes(id, { traderId: trader.id, isAdmin: false });
   }
 
+  @MemberAccess('requests.respond')
   @Patch(":id/delivery-fee")
   @Roles("TRADER")
   @ApiOperation({ summary: "Correct the shipment size (and fee) before delivery" })
@@ -208,6 +215,7 @@ export class SubOrdersController {
   // Accept/Reject endpoints removed - forced assignment automatically accepts when stock is available
   // Traders cannot manually accept or reject orders
 
+  @MemberAccess('requests.respond')
   @Patch(":id/status")
   @Roles("TRADER")
   @ApiOperation({ summary: "Update SubOrder status (trader only)" })
@@ -232,12 +240,15 @@ export class SubOrdersController {
       id,
       trader.id,
       dto.status,
-      user.id,
+      // Status history records who really changed it (a team member or the owner).
+      actorIdOf(user),
       { shippingClass: dto.shippingClass }
     );
     return { message: "SubOrder status updated successfully" };
   }
 
+  // Money, not sales work: OWNER and ACCOUNTS (business-permissions.ts).
+  @MemberAccess('money.confirm')
   @Post(":id/confirm-cash-payment")
   @Roles("TRADER")
   @ApiOperation({ summary: "DEPRECATED: Confirm cash payment for SubOrder (payment now auto-logged on DELIVERED)" })
@@ -257,9 +268,10 @@ export class SubOrdersController {
     }
 
     // DEPRECATED: Payment is now automatically logged when status becomes DELIVERED
-    return this.subOrdersService.confirmCashPaymentForSubOrder(id, trader.id, user.id);
+    return this.subOrdersService.confirmCashPaymentForSubOrder(id, trader.id, actorIdOf(user) ?? user.id);
   }
 
+  @MemberAccess('requests.respond')
   @Post(":id/delivery-failed")
   @Roles("TRADER", "ADMIN")
   @ApiOperation({ summary: "Report delivery failure for SubOrder (trader only)" })
@@ -341,6 +353,7 @@ export class SubOrdersController {
     );
   }
 
+  @MemberAccess('requests.respond')
   @Get(":id/delivery-note")
   @Roles("TRADER", "ADMIN")
   @ApiOperation({ summary: "Get delivery note for SubOrder" })
@@ -372,6 +385,7 @@ export class SubOrdersController {
       : note;
   }
 
+  @MemberAccess('requests.respond')
   @Get(":id/delivery-note/html")
   @Roles("TRADER", "ADMIN")
   @ApiOperation({ summary: "Get delivery note HTML for printing" })
@@ -417,6 +431,7 @@ export class SubOrdersController {
     return { html };
   }
 
+  @MemberAccess('requests.respond')
   @Post(":id/delivery-note/generate")
   @Roles("TRADER")
   @ApiOperation({ summary: "Generate delivery note for SubOrder (trader only)" })
@@ -457,6 +472,7 @@ export class SubOrdersController {
     };
   }
 
+  @MemberAccess('requests.respond')
   @Get(":id/order-details-html")
   @Roles("TRADER", "ADMIN")
   @ApiOperation({ summary: "Get order details HTML for printing (simple, no pricing)" })

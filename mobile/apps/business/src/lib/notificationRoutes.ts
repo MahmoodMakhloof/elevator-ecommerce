@@ -11,6 +11,7 @@
 
 import type { Href } from 'expo-router';
 import { businessModeFor, getSession, type BusinessMode, type NotificationResolver, type PushData } from '@montra/core';
+import { memberMode, useMembershipStore } from './membership';
 
 const NOTIFICATIONS = '/account/notifications' as Href;
 
@@ -72,7 +73,10 @@ export const resolveNotification: NotificationResolver = (data) => {
     return detail('/account/support/[id]', pick(data, 'id', 'ticketId'), '/account/support');
   }
   const user = getSession().user;
-  const mode: BusinessMode | null = user ? businessModeFor(user) : null;
+  const own: BusinessMode | null = user ? businessModeFor(user) : null;
+  // A team member's mode follows the business it acts for (membership.ts).
+  const active = useMembershipStore.getState().active;
+  const mode: BusinessMode | null = own === 'unsupported' && active ? memberMode(active) : own;
   if (mode === 'trader') {
     if (TRADER_SCREENS.has(screen)) return traderRoute(data);
   } else if (mode === 'factory') {

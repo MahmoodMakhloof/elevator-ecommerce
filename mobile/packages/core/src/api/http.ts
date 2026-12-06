@@ -43,6 +43,11 @@ interface ApiContext {
   clientName: string;
   /** The API renewed an ageing session token (X-Session-Token response header). */
   onTokenRenewed: (token: string) => void;
+  /**
+   * Headers added to every request (a call's own headers win). The business
+   * app uses it to send X-Business-Id for a delegated team member.
+   */
+  getDefaultHeaders: () => Record<string, string>;
 }
 
 const context: ApiContext = {
@@ -51,6 +56,7 @@ const context: ApiContext = {
   onUnauthorized: () => undefined,
   clientName: 'montra-app',
   onTokenRenewed: () => undefined,
+  getDefaultHeaders: () => ({}),
 };
 
 /** Called once by the session store, the i18n provider and each app's root layout. */
@@ -158,6 +164,7 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
     Accept: 'application/json',
     'Accept-Language': context.getLocale(),
     'X-Montra-Client': context.clientName,
+    ...context.getDefaultHeaders(),
     ...headers,
   };
   // FormData must not get a Content-Type: fetch adds it with the boundary.

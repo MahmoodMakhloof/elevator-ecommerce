@@ -37,7 +37,8 @@ describe('DeliveryNotesController', () => {
     expect(service.confirmDelivery).toHaveBeenCalledWith(
       'dn-1',
       DeliveryConfirmationType.VENDOR_CLICK,
-      { id: 'u-1', role: 'TRADER' },
+      // actorId names who really acted (the team member when one acts for the business).
+      { id: 'u-1', role: 'TRADER', actorId: 'u-1' },
       undefined,
     );
   });

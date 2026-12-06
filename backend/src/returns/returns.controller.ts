@@ -1,3 +1,4 @@
+import { MemberAccess } from '../business/member-access';
 import {
   Controller,
   Post,
@@ -50,6 +51,7 @@ export class ReturnsController {
     return this.returnsService.getCustomerReturns(userId);
   }
 
+  @MemberAccess('requests.respond')
   @Get("trader")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles("TRADER")
@@ -175,8 +177,10 @@ export class ReturnsController {
     return this.returnsService.cancelReturnByCustomer(id, req.user?.id, dto?.notes);
   }
 
+  // A team member naming its business (X-Business-Id) reads the return as that business.
+  @MemberAccess('requests.respond')
   @Get(":id")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Get return by ID" })
   async getReturn(@Param("id") id: string, @Req() req: any) {
@@ -184,6 +188,7 @@ export class ReturnsController {
     return this.returnsService.getReturnById(id, userId);
   }
 
+  @MemberAccess('requests.respond')
   @Patch(":id/status")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles("TRADER")

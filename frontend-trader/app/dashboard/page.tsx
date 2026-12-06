@@ -13,6 +13,11 @@ import { resolveAssetUrl } from "@/lib/asset-url";
 import { PERIOD_OPTIONS, type PeriodDays } from "@/lib/dashboard-metrics";
 import { useI18n } from "@/lib/i18n";
 import { useAuthStore } from "@/lib/store/auth.store";
+import { canSeeWork, useBusinessRole } from "@/lib/business-role";
+import Link from "next/link";
+import { Wallet } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/portal";
 
 type HomeProfile = CreditProfile & {
   isVerified?: boolean;
@@ -25,7 +30,9 @@ const loadProfile = () => apiClient.getMyTraderProfile() as Promise<HomeProfile>
 export default function DashboardHomePage() {
   const { t } = useI18n();
   const user = useAuthStore((s) => s.user);
-  const isFactory = user?.role === "CABIN_MANUFACTURER";
+  // The business's audience (a team member acts for a business, its own role is CUSTOMER).
+  const isFactory = useAuthStore((s) => s.portalRole() === "CABIN_MANUFACTURER");
+  const teamRole = useBusinessRole();
   const [period, setPeriod] = useState<PeriodDays>(30);
   // The profile only feeds the greeting and banners: if it fails the rest of
   // the page still loads (the banners just stay hidden).
@@ -86,7 +93,23 @@ export default function DashboardHomePage() {
         </div>
       ) : null}
 
-      {isFactory ? <FactoryHome period={period} /> : <SupplierHome period={period} />}
+      {!canSeeWork(teamRole) ? (
+        // ACCOUNTS: the work widgets would only answer 403; point at the money instead.
+        <EmptyState
+          icon={<Wallet />}
+          title={t.shell.accountsHomeTitle}
+          description={t.shell.accountsHomeBody}
+          action={
+            <Button asChild variant="electric">
+              <Link href="/dashboard/balance">{t.shell.accountsHomeCta}</Link>
+            </Button>
+          }
+        />
+      ) : isFactory ? (
+        <FactoryHome period={period} />
+      ) : (
+        <SupplierHome period={period} />
+      )}
     </div>
   );
 }

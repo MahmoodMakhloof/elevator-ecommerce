@@ -23,7 +23,9 @@ import type {
   BusinessHome,
   BusinessInboxPage,
   BusinessMe,
+  MemberBusiness,
   BusinessMember,
+  TeamActivityPage,
   InboxBucket,
   InboxKind,
   TeamRole,
@@ -170,6 +172,8 @@ const API_URL =
 
 class ApiClient {
   private client: AxiosInstance;
+  /** Business a delegated team member acts for (sent as X-Business-Id); null for owners. */
+  private businessId: string | null = null;
 
   constructor() {
     // Every caller is a client component that fetches in effects/handlers, so
@@ -188,6 +192,7 @@ class ApiClient {
       withCredentials: true,
     });
     this.client.interceptors.request.use((config) => {
+      if (this.businessId) config.headers.set("X-Business-Id", this.businessId);
       if (typeof FormData !== "undefined" && config.data instanceof FormData && config.timeout === REQUEST_TIMEOUT_MS) {
         config.timeout = UPLOAD_TIMEOUT_MS;
       }
@@ -443,9 +448,15 @@ class ApiClient {
     return Array.isArray(response.data) ? response.data : [];
   }
 
-  /** Reply (1–5000 chars). 400 when the ticket is CLOSED. */
-  async addTicketMessage(id: string, body: string): Promise<SupportTicketMessage> {
-    const response = await this.client.post(`/support/tickets/${id}/messages`, { body });
+  /**
+   * Reply (up to 5000 chars) with up to 4 photo URLs from /upload/image; text
+   * may be empty when photos are attached. 400 when the ticket is CLOSED.
+   */
+  async addTicketMessage(id: string, body: string, attachments: string[] = []): Promise<SupportTicketMessage> {
+    const response = await this.client.post(`/support/tickets/${id}/messages`, {
+      body,
+      ...(attachments.length ? { attachments } : {}),
+    });
     return response.data;
   }
 
@@ -698,9 +709,27 @@ class ApiClient {
     return response.data;
   }
 
+  /** Act for this business on every call (team members); null = the account's own business. */
+  setBusinessId(id: string | null) {
+    this.businessId = id;
+  }
+
+  /** GET /business-invitations/access: businesses I may act for as a team member, most recent first. */
+  async getBusinessAccess(): Promise<MemberBusiness[]> {
+    const response = await this.client.get("/business-invitations/access");
+    return Array.isArray(response.data?.memberships) ? response.data.memberships : [];
+  }
+
   async getBusinessTeam(): Promise<BusinessMember[]> {
     const response = await this.client.get("/business/team");
     return Array.isArray(response.data) ? response.data : [];
+  }
+
+  /** GET /business/team/activity (owner only): what team members did for the business, newest first. */
+  async getTeamActivity(page = 1, limit = 20): Promise<TeamActivityPage> {
+    const response = await this.client.get("/business/team/activity", { params: { page, limit } });
+    const d = response.data ?? {};
+    return { items: Array.isArray(d.items) ? d.items : [], total: Number(d.total) || 0, page: Number(d.page) || page, limit: Number(d.limit) || limit };
   }
 
   async inviteBusinessMember(data: { phone: string; role: TeamRole }): Promise<BusinessMember> {

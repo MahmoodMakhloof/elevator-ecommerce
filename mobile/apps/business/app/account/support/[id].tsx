@@ -19,6 +19,8 @@ import {
   cabinApi,
   ErrorState,
   formatDate,
+  Icon,
+  ImageGrid,
   Input,
   Loading,
   Screen,
@@ -28,8 +30,10 @@ import {
   useI18n,
   usePolling,
   useTheme,
+  uploadCompressedImage,
   listSeparator,
 } from '@montra/core';
+import { pickPhoto } from '../../../src/features/shared/pickPhoto';
 import { TicketStatusBadge } from '../../../src/features/shared/TicketStatusBadge';
 
 export default function SupportTicketScreen() {
@@ -39,6 +43,9 @@ export default function SupportTicketScreen() {
   const theme = useTheme();
   const [reply, setReply] = useState('');
   const [sending, setSending] = useState(false);
+  /** Reply photos: local URI while uploading, then the uploaded URL. */
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [uploading, setUploading] = useState<string[]>([]);
 
   const { data, error, loading, refreshing, refresh, reload, setData } = useApi(
     async (signal) => {
@@ -50,13 +57,36 @@ export default function SupportTicketScreen() {
   );
   usePolling(refresh, 20_000, !!data && data.ticket.status !== 'CLOSED');
 
+  const addPhoto = async () => {
+    if (photos.length >= cabinApi.SUPPORT_REPLY_MAX_PHOTOS) {
+      toast.info(t('common.media.maxImages', { max: cabinApi.SUPPORT_REPLY_MAX_PHOTOS }));
+      return;
+    }
+    const picked = await pickPhoto(t('shared.support.photoSource'));
+    if (!picked) return;
+    const local = picked.uri;
+    setPhotos((p) => [...p, local]); // local preview while uploading
+    setUploading((u) => [...u, local]);
+    try {
+      const url = await uploadCompressedImage(picked);
+      setPhotos((p) => p.map((x) => (x === local ? url : x)));
+    } catch {
+      setPhotos((p) => p.filter((x) => x !== local));
+      toast.error(t('common.media.uploadFailed'));
+    } finally {
+      setUploading((u) => u.filter((x) => x !== local));
+    }
+  };
+
   const send = async () => {
     const body = reply.trim();
-    if (!body || sending) return;
+    const urls = photos.filter((p) => /^https?:/.test(p));
+    if ((!body && urls.length === 0) || sending || uploading.length) return;
     setSending(true);
     try {
-      const msg = await cabinApi.replyToTicket(ticketId, body);
+      const msg = await cabinApi.replyToTicket(ticketId, body, urls);
       setReply('');
+      setPhotos([]);
       setData((prev) =>
         prev
           ? {
@@ -100,25 +130,53 @@ export default function SupportTicketScreen() {
               {t('shared.support.closedNote')}
             </Text>
           ) : (
-            <View style={[styles.composer, { padding: theme.spacing.md }]}>
-              <Input
-                containerStyle={styles.flex}
-                value={reply}
-                onChangeText={setReply}
-                placeholder={t('shared.support.replyPlaceholder')}
-                accessibilityLabel={t('shared.support.replyPlaceholder')}
-                multiline
-                maxLength={cabinApi.SUPPORT_MESSAGE_MAX}
-              />
-              <Button
-                label={t('common.send')}
-                accessibilityLabel={t('shared.support.sendReply')}
-                icon="send"
-                variant="electric"
-                loading={sending}
-                disabled={!reply.trim()}
-                onPress={send}
-              />
+            <View style={{ padding: theme.spacing.md, gap: theme.spacing.sm }}>
+              {photos.length ? (
+                <ImageGrid
+                  images={photos}
+                  size={64}
+                  busyIndexes={photos.flatMap((p, i) => (uploading.includes(p) ? [i] : []))}
+                  onRemove={(i) => setPhotos((p) => p.filter((_, idx) => idx !== i))}
+                />
+              ) : null}
+              <View style={styles.composer}>
+                <Pressable
+                  onPress={() => void addPhoto()}
+                  disabled={sending || photos.length >= cabinApi.SUPPORT_REPLY_MAX_PHOTOS}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('shared.support.addPhoto')}
+                  accessibilityState={{ disabled: sending || photos.length >= cabinApi.SUPPORT_REPLY_MAX_PHOTOS }}
+                  hitSlop={4}
+                  style={[
+                    styles.attach,
+                    {
+                      borderColor: theme.colors.border,
+                      borderRadius: theme.radius.md,
+                      opacity: sending || photos.length >= cabinApi.SUPPORT_REPLY_MAX_PHOTOS ? 0.5 : 1,
+                    },
+                  ]}
+                >
+                  <Icon name="camera-outline" size={22} color={theme.colors.text} />
+                </Pressable>
+                <Input
+                  containerStyle={styles.flex}
+                  value={reply}
+                  onChangeText={setReply}
+                  placeholder={t('shared.support.replyPlaceholder')}
+                  accessibilityLabel={t('shared.support.replyPlaceholder')}
+                  multiline
+                  maxLength={cabinApi.SUPPORT_MESSAGE_MAX}
+                />
+                <Button
+                  label={t('common.send')}
+                  accessibilityLabel={t('shared.support.sendReply')}
+                  icon="send"
+                  variant="electric"
+                  loading={sending}
+                  disabled={(!reply.trim() && !photos.some((p) => /^https?:/.test(p))) || uploading.length > 0}
+                  onPress={send}
+                />
+              </View>
             </View>
           )
         }
@@ -166,7 +224,9 @@ export default function SupportTicketScreen() {
             author={m.isMine ? t('shared.support.you') : m.authorName || t('shared.support.supportTeam')}
             body={m.body}
             date={formatDate(m.createdAt, locale, true)}
-          />
+          >
+            {m.attachments?.length ? <AttachmentThumbs urls={m.attachments} label={t('shared.support.attachments')} /> : null}
+          </Bubble>
         ))}
       </Screen>
     </KeyboardAvoidingView>
@@ -187,13 +247,37 @@ function Bubble({ mine, author, body, date, children }: { mine: boolean; author:
           padding: spacing.md,
         },
       ]}
-      accessible
-      accessibilityLabel={`${author}: ${body}${listSeparator()}${date}`}
+      // Grouped for screen readers unless it holds photos, which must stay tappable on their own.
+      accessible={!children}
+      accessibilityLabel={children ? undefined : `${author}: ${body}${listSeparator()}${date}`}
     >
       <Text variant="label">{author}</Text>
-      <Text variant="body">{body}</Text>
+      {body ? <Text variant="body">{body}</Text> : null}
       {children}
       <Text variant="small">{date}</Text>
+    </View>
+  );
+}
+
+/** Reply photos: thumbnails that open the full image. */
+function AttachmentThumbs({ urls, label }: { urls: string[]; label: string }) {
+  const { t } = useI18n();
+  const theme = useTheme();
+  return (
+    <View style={styles.attachments} accessibilityLabel={label}>
+      {urls.map((url, i) => {
+        const uri = assetUrl(url) ?? url;
+        return (
+          <Pressable
+            key={`${url}-${i}`}
+            accessibilityRole="imagebutton"
+            accessibilityLabel={t('common.a11y.openImage', { index: i + 1 })}
+            onPress={() => void Linking.openURL(uri).catch(() => undefined)}
+          >
+            <Image source={{ uri }} style={[styles.thumb, { borderRadius: theme.radius.sm }]} />
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -205,4 +289,5 @@ const styles = StyleSheet.create({
   bubble: { maxWidth: '88%', borderWidth: 1, gap: 4 },
   attachments: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
   thumb: { width: 88, height: 88 },
+  attach: { width: 48, height: 48, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

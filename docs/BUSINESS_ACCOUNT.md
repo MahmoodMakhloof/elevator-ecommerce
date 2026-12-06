@@ -43,8 +43,16 @@ row on first team access (`ensureOwner`); the guard never depends on the row (th
 | `requests.respond` (requests, offers, orders) | ✓ | ✓ | |
 | `catalog.write` (listings, prices) | ✓ | ✓ | |
 | `money.read` (dues, invoices) | ✓ | | ✓ |
+| `money.confirm` (record cash received for an order) | ✓ | | ✓ |
 | `money.write` (pay dues, bank details, payouts, withdrawals) | ✓ | | |
 | `profile.write` | ✓ | | |
+
+Member access on the owner endpoints (`@MemberAccess`, security review 2026-12-06): `POST /sub-orders/:id/confirm-cash-payment`
+is `money.confirm` (not SALES); `POST /traders/me/sections` and `PATCH /traders/me/sections/:id/toggle` (coverage) are owner-only like the rest of the profile;
+`GET /traders/me/analytics` drops every revenue/amount figure for a member without `money.read` (SALES);
+`GET /traders/me` and `GET /trader/market/plan` answer members with a member-safe projection (no WhatsApp link,
+tax ids, owner contact, wallet balance or subscription payments). Every non-GET a member makes through an owner
+endpoint is recorded in `business_member_actions`; the owner reads it at `GET /business/team/activity`.
 
 Money writes stay owner-only by construction: the existing money endpoints (`/trader/commissions/invoices/:id/pay`,
 `pay-from-held`, `PATCH /traders/me`) are role-gated to `TRADER`/`CABIN_MANUFACTURER`, and a member's own account
@@ -71,6 +79,7 @@ withdrawal endpoints today (the wallet is the customer's).
 | `GET /business/inbox/counts` | inbox.read |
 | `GET /business/money/invoices` | money.read |
 | `GET /business/team`, `POST /business/team/invite`, `PATCH|DELETE /business/team/:memberId` | team.read / team.manage |
+| `GET /business/team/activity?page&limit<=50` | team.manage (owner): members' writes through owner endpoints, newest first, `{items:[{member:{userId,name,phone,role,status}, kind, action, method, path, entityId, createdAt}], total, page, limit}` |
 | `GET /business-invitations`, `GET /business-invitations/memberships`, `POST /business-invitations/:id/accept` | signed-in user |
 | `GET /admin/business/:id/team` | ADMIN, read-only, includes removed members |
 

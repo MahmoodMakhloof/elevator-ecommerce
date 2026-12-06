@@ -5,13 +5,16 @@
  *
  * Until it answers (or when it fails) a TRADER / CABIN_MANUFACTURER account is
  * treated as OWNER: such an account is the owner of its own business by
- * construction (delegated members sign in as customer accounts). Hiding a tab
- * is only navigation: the server enforces every permission on its own (403).
+ * construction. Delegated members sign in with customer accounts: they fall
+ * back to the role of the membership they act for (membership.ts), and
+ * /business/me is refetched when that business changes. Never OWNER for them.
+ * Hiding a tab is only navigation: the server enforces every permission on its own (403).
  */
 
 import { useEffect } from 'react';
 import { create } from 'zustand';
 import { businessApi, isBusiness, useSession } from '@montra/core';
+import { useMembership } from './membership';
 
 export type BusinessTab = 'inbox' | 'products' | 'finance' | 'team' | 'account';
 export type TeamRole = businessApi.MemberRole;
@@ -35,21 +38,22 @@ export const canSeeMoney = (role: TeamRole | null) => role === 'OWNER' || role =
 export const canSeeWork = (role: TeamRole | null) => role === 'OWNER' || role === 'SALES';
 
 interface TeamRoleState {
-  userId: string | null;
+  /** `${userId}:${businessId}` /business/me was fetched for (empty business = own). */
+  key: string | null;
   me: businessApi.BusinessMe | null;
-  load: (userId: string) => void;
+  load: (key: string, businessId?: string) => void;
 }
 
 const useTeamRoleStore = create<TeamRoleState>()((set, get) => ({
-  userId: null,
+  key: null,
   me: null,
-  load: (userId) => {
-    if (get().userId === userId) return;
-    set({ userId, me: null });
+  load: (key, businessId) => {
+    if (get().key === key) return;
+    set({ key, me: null });
     businessApi
-      .me()
+      .me(businessId)
       .then((me) => {
-        if (get().userId === userId) set({ me });
+        if (get().key === key) set({ me });
       })
       .catch(() => undefined);
   },
@@ -63,14 +67,35 @@ export interface TeamRoleInfo {
   businessName: string | null;
 }
 
+/**
+ * Whether the business acts as a cabin factory (not a parts supplier): from
+ * its capabilities (/business/me, or a member's membership), never from the
+ * account role, which is CUSTOMER for team members. Falls back to the mode.
+ */
+export function useBusinessIsFactory(): boolean {
+  const { capabilities } = useTeamRole();
+  const user = useSession((s) => (s.status === 'signedIn' ? s.user : null));
+  if (capabilities) return capabilities.cabinManufacturer && !capabilities.supplier;
+  return user?.role === 'CABIN_MANUFACTURER';
+}
+
 export function useTeamRole(): TeamRoleInfo {
   const user = useSession((s) => (s.status === 'signedIn' ? s.user : null));
-  const me = useTeamRoleStore((s) => (user && s.userId === user.id ? s.me : null));
+  const membership = useMembership();
+  const owner = isBusiness(user);
+  const memberBusinessId = !owner ? membership.active?.id : undefined;
+  // A member's role is only asked for once it is known which business it acts for.
+  const key = user && (owner || memberBusinessId) ? `${user.id}:${memberBusinessId ?? ''}` : null;
+  const me = useTeamRoleStore((s) => (key && s.key === key ? s.me : null));
   const load = useTeamRoleStore((s) => s.load);
-  const userId = user?.id ?? null;
   useEffect(() => {
-    if (userId) load(userId);
-  }, [userId, load]);
-  const role: TeamRole | null = me?.role ?? (isBusiness(user) ? 'OWNER' : null);
-  return { role, capabilities: me?.capabilities ?? null, businessName: me?.business?.companyName ?? null };
+    if (key) load(key, memberBusinessId);
+  }, [key, memberBusinessId, load]);
+  const fallback: TeamRole | null = owner ? 'OWNER' : (membership.active?.role ?? null);
+  const role: TeamRole | null = me?.role ?? fallback;
+  return {
+    role,
+    capabilities: me?.capabilities ?? (!owner ? (membership.active?.capabilities ?? null) : null),
+    businessName: me?.business?.companyName ?? (!owner ? (membership.active?.companyName ?? null) : null),
+  };
 }

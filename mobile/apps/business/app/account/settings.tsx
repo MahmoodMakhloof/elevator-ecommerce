@@ -1,22 +1,24 @@
 /**
- * OWNER: agent "business-factory-shared" — Profile, language, sign-in phone, sign out.
- *
- * Only the display name is editable here: an email change revokes every session
- * and its replacement token is sent as a cookie the app never sees (see
- * authApi.updateProfile), so email changes stay on the trader portal.
+ * OWNER: agent "business-factory-shared" — Account › الإعدادات, in the trader
+ * portal's order (Settings: account · security · preferences):
+ *   profile (name) · email (change, password-confirmed) · sign-in phone ·
+ *   security (change password) · preferences (language, appearance,
+ *   notification sound) · Excel (trader mode, owner + SALES) · legal / delete ·
+ *   sign out.
+ * Email and password changes revoke every session server-side; the cards sign
+ * in again with the new credentials (src/features/account/settings/renewSession.ts).
  * Switching between Arabic and English flips the layout direction, which
  * restarts the app (handled by core's setLocale).
  */
 
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { router, Stack } from 'expo-router';
 import {
   apiErrorMessage,
   authApi,
   Button,
   Card,
-  Chip,
   formatPhone,
   Input,
   Screen,
@@ -29,9 +31,17 @@ import {
 import { InfoRow } from '../../src/features/shared/InfoRow';
 import { confirmSignOut } from '../../src/features/shared/signOut';
 import { LegalLinks } from '../../src/features/account/LegalLinks';
+import { EmailCard } from '../../src/features/account/settings/EmailCard';
+import { PasswordCard } from '../../src/features/account/settings/PasswordCard';
+import { PreferencesCard } from '../../src/features/account/settings/PreferencesCard';
+import { ExcelCard } from '../../src/features/account/settings/ExcelCard';
+import { useBusinessMode } from '../../src/lib/mode';
+import { canSeeWork, useTeamRole } from '../../src/lib/teamRole';
 
 export default function AccountSettingsScreen() {
-  const { t, locale, locales, setLocale } = useI18n();
+  const { t } = useI18n();
+  const mode = useBusinessMode();
+  const { role } = useTeamRole();
   const user = useSession((s) => s.user);
   const profile = useSession((s) => s.traderProfile);
   const refreshMe = useSession((s) => s.refreshMe);
@@ -77,13 +87,9 @@ export default function AccountSettingsScreen() {
           onPress={saveName}
         />
         {profile?.companyName ? <InfoRow label={t('shared.settings.company')} value={profile.companyName} /> : null}
-        {user?.email ? (
-          <View>
-            <InfoRow label={t('shared.settings.email')} value={user.email} ltr />
-            <Text variant="small">{t('shared.settings.emailHint')}</Text>
-          </View>
-        ) : null}
       </Card>
+
+      <EmailCard />
 
       <Card style={styles.card}>
         <SectionHeader title={t('shared.settings.loginPhone')} />
@@ -98,22 +104,11 @@ export default function AccountSettingsScreen() {
         />
       </Card>
 
-      <Card style={styles.card}>
-        <SectionHeader title={t('shared.settings.language')} />
-        <Text variant="caption">{t('shared.settings.languageHint')}</Text>
-        <View style={styles.chips}>
-          {locales.map((l) => (
-            <Chip
-              key={l.code}
-              label={l.name}
-              selected={l.code === locale}
-              onPress={() => {
-                if (l.code !== locale) void setLocale(l.code);
-              }}
-            />
-          ))}
-        </View>
-      </Card>
+      <PasswordCard />
+
+      <PreferencesCard />
+
+      {mode === 'trader' && canSeeWork(role) ? <ExcelCard /> : null}
 
       {/* Legal + self-service deletion (App Store 5.1.1(v) / Google Play) — owner: ACCOUNT */}
       <Card style={styles.card}>
@@ -135,6 +130,5 @@ export default function AccountSettingsScreen() {
 
 const styles = StyleSheet.create({
   card: { gap: 10 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   ltr: { writingDirection: 'ltr', textAlign: 'auto' },
 });

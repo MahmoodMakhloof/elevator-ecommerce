@@ -1,3 +1,4 @@
+import { MemberAccess } from '../business/member-access';
 import {
   BadRequestException,
   Body,
@@ -76,6 +77,8 @@ const FILE_UPLOAD_THROTTLE = { limit: 30, ttl: 3_600_000, name: 'market-file' };
 export class MarketFilesController {
   constructor(private readonly files: MarketFilesService) {}
 
+  // A team member naming its business (X-Business-Id) uploads and opens offer files as that business.
+  @MemberAccess('requests.respond')
   @Post()
   @Roles('CUSTOMER', 'TRADER', 'CABIN_MANUFACTURER')
   @UserThrottle(FILE_UPLOAD_THROTTLE)
@@ -86,12 +89,16 @@ export class MarketFilesController {
     return this.files.upload(user, file);
   }
 
+  // A team member naming its business (X-Business-Id) uploads and opens offer files as that business.
+  @MemberAccess('requests.respond')
   @Get(':filename')
   @ApiOperation({ summary: 'Download a market file (uploader, admin, request owner, traders it was sent to)' })
   async download(@Param('filename') filename: string, @CurrentUser() user: { id: string; role?: string }, @Res() res: Response) {
     return sendMarketFile(res, await this.files.open(filename, user));
   }
 
+  // A team member naming its business (X-Business-Id) uploads and opens offer files as that business.
+  @MemberAccess('requests.respond')
   @Post(':filename/link')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'A 5-minute plain download link (apps and browsers open it without the token)' })
@@ -224,6 +231,7 @@ export class OpenMarketCustomerController {
 export class OpenMarketTraderController {
   constructor(private readonly market: OpenMarketService) {}
 
+  @MemberAccess('inbox.read')
   @Get('categories')
   @ApiOperation({ summary: 'Categories I receive requests for' })
   async categories(@CurrentUser('id') userId: string) {
@@ -236,6 +244,7 @@ export class OpenMarketTraderController {
     return this.market.setTraderCategories(await this.market.traderIdFor(userId), dto.categoryIds);
   }
 
+  @MemberAccess('inbox.read')
   @Get('countries')
   @ApiOperation({ summary: 'My country and the countries I export to' })
   async countries(@CurrentUser('id') userId: string) {
@@ -248,24 +257,28 @@ export class OpenMarketTraderController {
     return this.market.setServedCountries(await this.market.traderIdFor(userId), dto.countryCodes);
   }
 
+  @MemberAccess('inbox.read')
   @Get('stats')
   @ApiOperation({ summary: 'My market numbers: requests received, offers sent, contacted, response rate, rating' })
   async stats(@CurrentUser('id') userId: string) {
     return this.market.traderStats(await this.market.traderIdFor(userId));
   }
 
+  @MemberAccess('requests.respond')
   @Get('requests')
   @ApiOperation({ summary: 'Requests sent to me (tab: new | offered | closed | history)' })
   async inbox(@CurrentUser('id') userId: string, @Query() q: TraderInboxQueryDto) {
     return this.market.traderInbox(await this.market.traderIdFor(userId), q);
   }
 
+  @MemberAccess('requests.respond')
   @Get('requests/:id')
   @ApiOperation({ summary: 'One request (marks it seen)' })
   async get(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string) {
     return this.market.traderGetRequest(await this.market.traderIdFor(userId), id);
   }
 
+  @MemberAccess('requests.respond')
   @Put('requests/:id/offer')
   @UserThrottle(MARKET_WRITE_THROTTLE)
   @ApiOperation({ summary: 'Send or update my offer (one or more prices)' })
@@ -273,12 +286,14 @@ export class OpenMarketTraderController {
     return this.market.submitOffer(await this.market.traderIdFor(userId), id, dto);
   }
 
+  @MemberAccess('requests.respond')
   @Delete('requests/:id/offer')
   @ApiOperation({ summary: 'Withdraw my offer' })
   async withdraw(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string) {
     return this.market.withdrawOffer(await this.market.traderIdFor(userId), id);
   }
 
+  @MemberAccess('requests.respond')
   @Post('requests/:id/decline')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Not available: hide it and stop reminders' })

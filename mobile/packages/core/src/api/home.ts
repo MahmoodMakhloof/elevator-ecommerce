@@ -93,5 +93,20 @@ async function optional<T>(path: string, signal?: AbortSignal): Promise<T | null
   }
 }
 
-export const technicianHome = (signal?: AbortSignal) => optional<TechnicianHome>('/home/technician', signal);
+/** «أهم عملائنا» logo published by the admin (GET /client/showcase-clients, public; web ClientsSection). */
+export interface ShowcaseClient {
+  id: string;
+  name: string;
+  nameAr: string | null;
+  logo: string;
+  website: string | null;
+}
+
+/** Published client logos; rows without a logo are dropped (as on the web). */
+export async function showcaseClients(signal?: AbortSignal): Promise<ShowcaseClient[]> {
+  const res = await http.get<{ items?: ShowcaseClient[] }>('/client/showcase-clients', undefined, { signal, auth: false });
+  return Array.isArray(res?.items) ? res.items.filter((c) => typeof c.logo === 'string' && !!c.logo) : [];
+}
+
+export const technicianHome =(signal?: AbortSignal) => optional<TechnicianHome>('/home/technician', signal);
 export const companyHome = (signal?: AbortSignal) => optional<CompanyHome>('/home/company', signal);

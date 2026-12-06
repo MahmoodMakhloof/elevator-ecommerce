@@ -448,6 +448,8 @@ export interface RegisterTraderDto extends RegisterDto {
 export interface AuthResponse {
   user: User;
   traderProfile?: TraderProfile;
+  /** Business sign-in (audience=business): the businesses a team member may act for, most recent first. */
+  memberships?: import("./business").MemberBusiness[];
 }
 
 // Supplier Listing types

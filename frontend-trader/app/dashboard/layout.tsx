@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { LogOut, Menu, X } from "lucide-react";
+import { Lock, LogOut, Menu, X } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 import { NotificationAlerts } from "@/components/NotificationAlerts";
@@ -12,7 +12,8 @@ import { MontraMark } from "@/components/brand/MontraLogo";
 import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
 import { NotificationBell } from "@/components/shell/NotificationBell";
 import { ThemeToggle } from "@/components/shell/ThemeToggle";
-import { getNavigation, isNavItemActive, type NavItem } from "@/components/shell/nav-config";
+import { getNavigation, isBlockedForRole, isNavItemActive, type NavItem } from "@/components/shell/nav-config";
+import { EmptyState } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { useBusinessRole } from "@/lib/business-role";
 import { useI18n } from "@/lib/i18n";
@@ -22,7 +23,8 @@ import { cn } from "@/lib/utils";
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { isAuthenticated, canAccessDashboard, logout, user } = useAuthStore();
+  const { isAuthenticated, canAccessDashboard, logout, user, portalRole, memberships, activeBusiness, setActiveBusiness } =
+    useAuthStore();
   const { t } = useI18n();
   const [mobileOpen, setMobileOpen] = useState(false);
   // Team role (GET /business/me): trims the sidebar like the app's tabs.
@@ -33,9 +35,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     return null;
   }
 
-  const navigation = getNavigation(user?.role, t, teamRole);
-  const portalName =
-    user?.role === "CABIN_MANUFACTURER" ? t.shell.portalCabin : t.shell.portalSupplier;
+  // Owners: their account role. Team members: the audience of the business they act for.
+  const audience = portalRole() ?? undefined;
+  const isMember = activeBusiness !== null;
+  const navigation = getNavigation(audience, t, teamRole, isMember);
+  // A hidden section or an owner-only page opened by URL: a clear note, never a page of 403s.
+  const blocked = isBlockedForRole(pathname, audience, t, teamRole, isMember);
+  const portalName = audience === "CABIN_MANUFACTURER" ? t.shell.portalCabin : t.shell.portalSupplier;
 
   const handleLogout = async () => {
     const serverEnded = logout();
@@ -79,6 +85,34 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     </div>
   );
 
+  // Team members see which business they act for, and pick another when they belong to several.
+  const businessCard = activeBusiness ? (
+    <div className="mb-2 flex flex-col gap-1.5 rounded-md border border-border bg-surface px-3 py-2.5">
+      <span className="text-xs text-muted-foreground">
+        {t.shell.actingFor} · {t.business.team.roles[activeBusiness.role]}
+      </span>
+      {memberships.length > 1 ? (
+        <select
+          value={activeBusiness.id}
+          onChange={(e) => {
+            setActiveBusiness(e.target.value);
+            router.push("/dashboard");
+          }}
+          aria-label={t.shell.switchBusiness}
+          className="min-h-11 w-full rounded-md border border-border bg-card px-2 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {memberships.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.companyName} · {t.business.team.roles[m.role]}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <span className="truncate text-sm font-medium text-foreground">{activeBusiness.companyName}</span>
+      )}
+    </div>
+  ) : null;
+
   return (
     <div className="flex min-h-dvh bg-background">
       <a
@@ -93,7 +127,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-e border-border bg-card lg:flex">
         <div className="flex h-16 items-center border-b border-border px-5">{brand}</div>
         <SidebarNav items={navigation} pathname={pathname} label={t.shell.mainNav} />
-        <div className="border-t border-border p-3">{userCard}</div>
+        <div className="border-t border-border p-3">
+          {businessCard}
+          {userCard}
+        </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -128,7 +165,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   label={t.shell.mainNav}
                   onNavigate={() => setMobileOpen(false)}
                 />
-                <div className="border-t border-border p-3">{userCard}</div>
+                <div className="border-t border-border p-3">
+                  {businessCard}
+                  {userCard}
+                </div>
               </DialogPrimitive.Content>
             </DialogPrimitive.Portal>
           </DialogPrimitive.Root>
@@ -144,7 +184,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </header>
 
         <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 md:py-8 lg:px-8">
-          {children}
+          {blocked ? (
+            <EmptyState
+              icon={<Lock />}
+              title={t.shell.roleBlockedTitle}
+              description={t.shell.roleBlockedBody}
+              action={
+                <Button asChild variant="outline">
+                  <Link href="/dashboard">{t.shell.backHome}</Link>
+                </Button>
+              }
+            />
+          ) : (
+            children
+          )}
         </main>
       </div>
     </div>

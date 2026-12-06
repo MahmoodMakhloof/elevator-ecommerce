@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { ROLES_KEY } from '../common/decorators/roles.decorator';
+import { MEMBER_ACTION_KEY } from '../business/member-access';
 import { TradersController } from './traders.controller';
 import { TraderAnalyticsQueryDto, TraderListQueryDto, UpdateTraderSectionsDto, DeprecatedSettlementDto } from './dto/traders-query.dto';
 import { dtoErrors, validateAs } from '../../test/helpers/validate-dto';
@@ -25,6 +26,19 @@ describe('TradersController authorization', () => {
     '%s serves both portal audiences (supplier + cabin factory) and nobody else',
     (h) => expect([...roles(h)].sort()).toEqual([...PORTAL].sort()),
   );
+
+  // Team members (SALES / ACCOUNTS) reach a handler only through @MemberAccess.
+  const memberAction = (h: string) => Reflect.getMetadata(MEMBER_ACTION_KEY, proto[h]);
+  it('profile edits and settlements stay owner-only; reads are opened by role', () => {
+    expect(memberAction('updateMyProfile')).toBeUndefined();
+    expect(memberAction('initiateMySettlement')).toBeUndefined();
+    expect(memberAction('getMyProfile')).toBe('inbox.read');
+    expect(memberAction('getMyBalance')).toBe('money.read');
+    // Coverage areas are company settings: owner-only.
+    expect(memberAction('updateMySections')).toBeUndefined();
+    expect(memberAction('toggleMySection')).toBeUndefined();
+    expect(memberAction('getMyAnalytics')).toBe('inbox.read');
+  });
 });
 
 describe('TradersController query/body DTOs', () => {

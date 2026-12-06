@@ -1,3 +1,4 @@
+import { MemberAccess } from '../business/member-access';
 import {
   Body,
   Controller,
@@ -28,6 +29,7 @@ export class ItemRequestsController {
 
   // ---- Trader endpoints ----
 
+  @MemberAccess('catalog.write')
   @Post()
   @Roles("TRADER")
   @ApiOperation({ summary: "Request a new catalog item" })
@@ -35,6 +37,7 @@ export class ItemRequestsController {
     return this.itemRequestsService.create(userId, dto);
   }
 
+  @MemberAccess('catalog.write')
   @Get("mine")
   @Roles("TRADER")
   @ApiOperation({ summary: "List my item requests" })
@@ -42,6 +45,7 @@ export class ItemRequestsController {
     return this.itemRequestsService.findMine(userId);
   }
 
+  @MemberAccess('catalog.write')
   @Get("similar")
   @Roles("TRADER")
   @ApiOperation({
@@ -51,6 +55,7 @@ export class ItemRequestsController {
     return this.itemRequestsService.findSimilarItems(userId, q);
   }
 
+  @MemberAccess('catalog.write')
   @Patch(":id/cancel")
   @Roles("TRADER")
   @ApiOperation({ summary: "Cancel my pending item request" })

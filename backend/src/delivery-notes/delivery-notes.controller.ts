@@ -1,3 +1,4 @@
+import { MemberAccess, actorIdOf } from '../business/member-access';
 import {
   Controller,
   Get,
@@ -44,6 +45,7 @@ export class DeliveryNotesController {
   // TRADER ENDPOINTS
   // ============================================
 
+  @MemberAccess('requests.respond')
   @Post("sub-orders/:subOrderId/create")
   @Roles("TRADER")
   @ApiOperation({ summary: "Create delivery note for SubOrder (trader only)" })
@@ -77,6 +79,7 @@ export class DeliveryNotesController {
     return this.deliveryNotesService.toTraderDeliveryNoteView(note);
   }
 
+  @MemberAccess('requests.respond')
   @Post(":id/confirm")
   @Roles("TRADER", "ADMIN")
   @ApiOperation({ summary: "Confirm delivery (triggers commission accrual)" })
@@ -114,7 +117,8 @@ export class DeliveryNotesController {
     const result = await this.deliveryNotesService.confirmDelivery(
       id,
       confirmationType,
-      { id: user.id, role: user.role },
+      // id/role decide access (the business); actorId is who really confirmed.
+      { id: user.id, role: user.role, actorId: actorIdOf(user) },
       body?.notes
     );
     if (user.role === "TRADER") {
@@ -148,6 +152,7 @@ export class DeliveryNotesController {
     );
   }
 
+  @MemberAccess('requests.respond')
   @Get("sub-orders/:subOrderId")
   @Roles("TRADER", "ADMIN", "CUSTOMER")
   @ApiOperation({ summary: "Get delivery note for SubOrder" })
@@ -183,6 +188,7 @@ export class DeliveryNotesController {
     return this.deliveryNotesService.getDeliveryNoteBySubOrder(subOrderId, user.role);
   }
 
+  @MemberAccess('requests.respond')
   @Get(":id")
   @Roles("TRADER", "ADMIN", "CUSTOMER")
   @ApiOperation({ summary: "Get delivery note by ID" })
@@ -201,6 +207,7 @@ export class DeliveryNotesController {
     );
   }
 
+  @MemberAccess('requests.respond')
   @Get(":id/html")
   @Roles("TRADER", "ADMIN", "CUSTOMER")
   @ApiOperation({ summary: "Get delivery note HTML for printing" })
@@ -337,6 +344,7 @@ export class DeliveryNotesController {
     );
   }
 
+  @MemberAccess('requests.respond')
   @Get("traders/:traderId/summary")
   @Roles("ADMIN", "TRADER")
   @ApiOperation({ summary: "Get trader delivery summary" })

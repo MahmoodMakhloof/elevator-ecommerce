@@ -77,11 +77,12 @@ const TONE_CLASS: Record<InboxTone, string> = {
  * Kinds this account receives (the server decides too; /business/home hides the rest), in the
  * app's order. The team role narrows it like the app: ACCOUNTS only the money, SALES no money.
  */
-function kindsFor(role: string | undefined, teamRole: ReturnType<typeof useBusinessRole>): RowKind[] {
+function kindsFor(role: string | undefined, teamRole: ReturnType<typeof useBusinessRole>, isMember = false): RowKind[] {
   const work = canSeeWork(teamRole);
   const money = canSeeMoney(teamRole);
   const out: RowKind[] = [];
-  if (work && role === "TRADER") out.push("PART_REQUEST", "PART_ORDER", "RETURN", "TENDER");
+  // Tender bids are personal to the account: a team member does not get them.
+  if (work && role === "TRADER") out.push("PART_REQUEST", "PART_ORDER", "RETURN", ...(isMember ? [] : (["TENDER"] as RowKind[])));
   if (work && role === "CABIN_MANUFACTURER") out.push("CABIN_ORDER");
   if (money) out.push("INVOICE");
   return out;
@@ -165,9 +166,10 @@ function useSection(status: InboxBucket, kind: Kind, attempt: number, enabled: b
 export default function InboxPage() {
   const { t, locale } = useI18n();
   const v = t.business.inbox.v2;
-  const user = useAuthStore((s) => s.user);
   const teamRole = useBusinessRole();
-  const roleKinds = useMemo(() => kindsFor(user?.role, teamRole), [user?.role, teamRole]);
+  const audience = useAuthStore((s) => s.portalRole()) ?? undefined;
+  const isMember = useAuthStore((s) => s.activeBusiness !== null);
+  const roleKinds = useMemo(() => kindsFor(audience, teamRole, isMember), [audience, teamRole, isMember]);
   const serverRoleKinds = useMemo(() => roleKinds.filter(isServerKind), [roleKinds]);
   const [kind, setKind] = useState<Kind>("all");
   const [attempt, setAttempt] = useState(0);
@@ -380,7 +382,7 @@ export default function InboxPage() {
   };
 
   const retry = () => setAttempt((n) => n + 1);
-  const subtitle = user?.role === "CABIN_MANUFACTURER" ? v.roleFactory : user?.role === "TRADER" ? v.roleTrader : "";
+  const subtitle = audience === "CABIN_MANUFACTURER" ? v.roleFactory : audience === "TRADER" ? v.roleTrader : "";
   const firstError = (serverOn && waiting.error && !waiting.items ? waiting.error : null) ?? (!serverOn ? extraError : null);
   const activeError = activeOn && active.error && !active.items ? active.error : null;
   const activeSettled = !activeOn || active.items !== null || activeError !== null;

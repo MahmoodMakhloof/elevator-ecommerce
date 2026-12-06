@@ -63,3 +63,38 @@ export interface BusinessMe {
   via: "OWNER" | "MEMBER";
   capabilities: { supplier: boolean; cabinManufacturer: boolean };
 }
+
+/**
+ * A business the signed-in account may act for as a delegated team member
+ * (POST /auth/otp/verify with audience=business → `memberships`, or
+ * GET /business-invitations/access). Most recently joined first.
+ */
+export interface MemberBusiness {
+  id: string;
+  companyName: string;
+  logo: string | null;
+  role: MemberRole;
+  via: "OWNER" | "MEMBER";
+  capabilities: { supplier: boolean; cabinManufacturer: boolean };
+}
+
+/** One row of GET /business/team/activity (owner only): a write a team member made for the business. */
+export interface TeamActivityItem {
+  id: string;
+  member: { userId: string; name: string | null; phone: string | null; role: MemberRole | null; status: MemberStatus | null };
+  /** Stable key translated by t.business.team.activity.kinds (unknown keys fall back to "other"). */
+  kind: string;
+  /** Matrix action the endpoint required, e.g. requests.respond. */
+  action: string;
+  method: string;
+  path: string;
+  entityId: string | null;
+  createdAt: string;
+}
+
+export interface TeamActivityPage {
+  items: TeamActivityItem[];
+  total: number;
+  page: number;
+  limit: number;
+}

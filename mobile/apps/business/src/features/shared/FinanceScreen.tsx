@@ -24,10 +24,8 @@ import {
   Text,
   cabinApi,
   formatDate,
-  isCabinManufacturer,
   useApi,
   useI18n,
-  useSession,
   useTheme,
 } from '@montra/core';
 import { Surface } from '../business/dense/Surface';
@@ -35,6 +33,7 @@ import { Enter } from '../business/dense/Enter';
 import { space } from '../business/dense/tokens';
 import { InvoiceRow } from './InvoiceRow';
 import { usePlatformMoney } from './money';
+import { useBusinessIsFactory } from '../../lib/teamRole';
 import { PaymentDetailsCard } from './PaymentDetailsCard';
 import { heroAmount, isNettedOut, PositionHero } from './PositionHero';
 import { StatementEntryRow } from './StatementEntryRow';
@@ -45,7 +44,8 @@ export default function FinanceScreen() {
   const { t, locale } = useI18n();
   const theme = useTheme();
   const money = usePlatformMoney();
-  const isFactory = useSession((s) => isCabinManufacturer(s.user));
+  // From the business's capabilities (a team member's own role is CUSTOMER).
+  const isFactory = useBusinessIsFactory();
   const { data: position, error, loading, refreshing, refresh, reload } = useApi((signal) => cabinApi.getPosition(signal), []);
 
   if (loading) return <DetailSkeleton blocks={3} />;

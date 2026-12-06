@@ -49,6 +49,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'market.edit.locked': 'The request cannot be edited once an offer arrived. Close it and post a new one.',
   'market.extend.used': 'This request cannot be extended again: one extension is allowed.',
   'auth.otp.phoneDailyCap': 'Too many codes were requested for this number today. Try again tomorrow.',
+  'auth.business.noAccess': 'This number does not own a business account and is not an active member of a business team. Ask the account owner to invite you, or register your business on the trader portal.',
   'auth.otp.globalDailyCap': 'Phone sign-in is paused for a moment. Try again shortly or sign in with your email.',
   'verification.submitted.title': 'New verification request',
   'verification.submitted.body': '{name} — {type}',

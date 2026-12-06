@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 
 import type { Messages } from "@/lib/i18n";
-import { canSeeNav } from "@/lib/team-access";
+import { canSeeNav, isOwnerOnlyPath } from "@/lib/team-access";
 import type { MemberRole } from "@/lib/types/business";
 import type { UserRole } from "@/lib/types";
 
@@ -42,8 +42,36 @@ export interface NavItem {
  * no team, ACCOUNTS no work and no team). `teamRole` defaults to OWNER: a portal account
  * is the owner of its own business.
  */
-export function getNavigation(role: UserRole | undefined, t: Messages, teamRole: MemberRole | null = "OWNER"): NavItem[] {
-  return audienceNavigation(role, t).filter((item) => canSeeNav(teamRole, item.key));
+export function getNavigation(
+  role: UserRole | undefined,
+  t: Messages,
+  teamRole: MemberRole | null = "OWNER",
+  isMember = false,
+): NavItem[] {
+  return audienceNavigation(role, t).filter((item) => canSeeNav(teamRole, item.key, isMember));
+}
+
+/**
+ * True when `pathname` belongs to a section of this audience that the team role
+ * (or membership) hides, or to an owner-only page: the layout shows a "not for
+ * your role" screen there instead of a page whose calls would all answer 403.
+ */
+export function isBlockedForRole(
+  pathname: string | null,
+  role: UserRole | undefined,
+  t: Messages,
+  teamRole: MemberRole | null,
+  isMember: boolean,
+): boolean {
+  if (!pathname) return false;
+  if (teamRole !== "OWNER" && isOwnerOnlyPath(pathname)) return true;
+  const all = audienceNavigation(role, t);
+  const visible = getNavigation(role, t, teamRole, isMember);
+  // The most specific section the path falls in (home is exact, so it never swallows the rest).
+  const section = all
+    .filter((item) => isNavItemActive(item, pathname))
+    .sort((a, b) => b.href.length - a.href.length)[0];
+  return !!section && !visible.some((item) => item.key === section.key);
 }
 
 function audienceNavigation(role: UserRole | undefined, t: Messages): NavItem[] {

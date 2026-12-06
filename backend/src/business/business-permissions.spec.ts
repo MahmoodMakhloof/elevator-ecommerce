@@ -17,6 +17,7 @@ const EXPECTED: Record<string, Record<BusinessRole, boolean>> = {
   'requests.respond': { OWNER: true, SALES: true, ACCOUNTS: false },
   'catalog.write': { OWNER: true, SALES: true, ACCOUNTS: false },
   'money.read': { OWNER: true, SALES: false, ACCOUNTS: true },
+  'money.confirm': { OWNER: true, SALES: false, ACCOUNTS: true },
   'money.write': { OWNER: true, SALES: false, ACCOUNTS: false },
   'profile.write': { OWNER: true, SALES: false, ACCOUNTS: false },
 };

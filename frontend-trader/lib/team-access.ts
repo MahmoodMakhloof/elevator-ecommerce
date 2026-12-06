@@ -36,11 +36,28 @@ export const NAV_ROLES: Record<string, readonly MemberRole[]> = {
   settings: ALL,
 };
 
+/**
+ * Sections a delegated team member never gets, whatever its role: used-market
+ * listings and tender bids are personal to an account, and settings edit the
+ * company profile and notification links (owner-only on the API).
+ */
+export const MEMBER_HIDDEN_NAV: readonly string[] = ["used", "tenders", "settings"];
+
+/** Pages inside a visible section that only the owner may use (the API refuses the rest). */
+export const OWNER_ONLY_PATHS: readonly string[] = ["/dashboard/market/settings", "/dashboard/market/plan", "/dashboard/settings"];
+
 /** Default-deny like the app: no role yet → only what every role sees. */
-export function canSeeNav(role: MemberRole | null, key: string): boolean {
+export function canSeeNav(role: MemberRole | null, key: string, isMember = false): boolean {
+  if (isMember && MEMBER_HIDDEN_NAV.includes(key)) return false;
   const roles = NAV_ROLES[key] ?? OWNER;
   if (!role) return roles === ALL;
   return roles.includes(role);
+}
+
+/** A page a non-owner must not land on (it would only answer 403). */
+export function isOwnerOnlyPath(pathname: string | null | undefined): boolean {
+  if (!pathname) return false;
+  return OWNER_ONLY_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
 export const canSeeMoney = (role: MemberRole | null) => role === "OWNER" || role === "ACCOUNTS";
