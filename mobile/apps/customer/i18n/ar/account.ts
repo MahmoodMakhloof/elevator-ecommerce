@@ -26,6 +26,8 @@ export const account = {
     warranty: 'ضمان مونترا',
   },
   menu: {
+    info: 'المساعدة والمعلومات',
+    infoHint: 'الأدلة، الضمان، الشروط والخصوصية',
     verification: 'توثيق الحساب',
     providerAccount: 'حسابي كمقدّم خدمة',
     providerApply: 'سجّل كفني أو شركة',
@@ -35,7 +37,7 @@ export const account = {
     verificationHint: 'للفنيين والشركات: أسعار أفضل من التجار',
     language: 'اللغة',
     country: 'دولة التسليم الافتراضية',
-    countryUnset: 'تُحدد تلقائياً',
+    countryUnset: 'تُحدَّد تلقائيًا',
     help: 'المساعدة عبر واتساب',
     about: 'عن مونترا',
     terms: 'الشروط والأحكام',

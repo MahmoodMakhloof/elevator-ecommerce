@@ -67,7 +67,7 @@ export function PreferencesCard() {
 const styles = StyleSheet.create({
   card: { gap: 12 },
   block: { gap: 8 },
-  divided: { borderTopWidth: 1, paddingTop: 12 },
+  divided: { borderTopWidth: 1, paddingTop: 16 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
   flex: { flex: 1, minWidth: 0 },

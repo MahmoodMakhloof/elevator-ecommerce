@@ -6,6 +6,8 @@
  * (the returned wa.me link pre-fills the message), and that inbound message links
  * the chat. So this screen opens WhatsApp, then polls the status every 15 s until
  * `linked` flips or the code expires — the same as the portal card.
+ * One blue primary per state (link · open WhatsApp · new code); copy, cancel and
+ * unlink are secondary (docs/DESIGN_PREMIUM.md ق١).
  */
 
 import { useEffect, useState } from 'react';
@@ -17,11 +19,11 @@ import {
   Button,
   Card,
   cabinApi,
+  DetailSkeleton,
   ErrorState,
   formatDate,
   formatPhone,
   Icon,
-  Loading,
   Screen,
   SectionHeader,
   Text,
@@ -121,7 +123,14 @@ export default function WhatsAppLinkScreen() {
     }
   };
 
-  if (loading) return <Loading />;
+  if (loading) {
+    return (
+      <Screen>
+        <Stack.Screen options={{ title: t('shared.screens.whatsapp') }} />
+        <DetailSkeleton blocks={2} />
+      </Screen>
+    );
+  }
   if (error && !status) {
     return (
       <Screen>
@@ -144,7 +153,7 @@ export default function WhatsAppLinkScreen() {
       {status.linked ? (
         <Card style={styles.card}>
           <View style={styles.row}>
-            <Icon name="logo-whatsapp" size={28} color={theme.colors.whatsapp} />
+            <Icon name="logo-whatsapp" size={24} color={theme.colors.whatsapp} />
             <View style={styles.flex}>
               <Text variant="bodyStrong">{t('shared.whatsapp.linkedTo', { phone: formatPhone(status.phone ? `+${status.phone.replace(/^\+/, '')}` : '') })}</Text>
               {status.linkedAt ? <Text variant="caption">{t('shared.whatsapp.linkedSince', { date: formatDate(status.linkedAt, locale) })}</Text> : null}
@@ -165,7 +174,7 @@ export default function WhatsAppLinkScreen() {
             />
           </View>
           <Text variant="small">{t('shared.whatsapp.stopHint')}</Text>
-          <Button label={t('shared.whatsapp.unlink')} variant="destructive" loading={busy === 'unlink'} onPress={unlink} />
+          <Button label={t('shared.whatsapp.unlink')} variant="outline" icon="close-circle-outline" loading={busy === 'unlink'} onPress={unlink} />
         </Card>
       ) : !status.available ? (
         <Card style={styles.card}>
@@ -183,14 +192,14 @@ export default function WhatsAppLinkScreen() {
               <Text variant="bodyStrong" tone="danger" center>
                 {t('shared.whatsapp.expired')}
               </Text>
-              <Button label={t('shared.whatsapp.regenerate')} variant="electric" loading={busy === 'code'} onPress={requestCode} fullWidth />
+              <Button label={t('shared.whatsapp.regenerate')} variant="primary" size="lg" loading={busy === 'code'} onPress={requestCode} fullWidth />
             </>
           ) : (
             <>
               <Text variant="caption" center accessibilityLiveRegion="polite">
                 {t('shared.whatsapp.waiting')} • {t('shared.whatsapp.expiresIn', { time: timeLeft })}
               </Text>
-              <Button label={t('shared.whatsapp.openWhatsApp')} variant="whatsapp" icon="logo-whatsapp" onPress={() => void openWhatsApp(code.waLink)} fullWidth />
+              <Button label={t('shared.whatsapp.openWhatsApp')} variant="primary" size="lg" icon="logo-whatsapp" onPress={() => void openWhatsApp(code.waLink)} fullWidth />
               <Button
                 label={t('shared.whatsapp.copyCode')}
                 variant="outline"
@@ -210,14 +219,14 @@ export default function WhatsAppLinkScreen() {
           <Button label={t('shared.whatsapp.cancel')} variant="ghost" onPress={() => setCode(null)} />
         </Card>
       ) : (
-        <Button label={t('shared.whatsapp.link')} variant="whatsapp" icon="logo-whatsapp" size="lg" loading={busy === 'code'} onPress={requestCode} fullWidth />
+        <Button label={t('shared.whatsapp.link')} variant="primary" icon="logo-whatsapp" size="lg" loading={busy === 'code'} onPress={requestCode} fullWidth />
       )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 12 },
+  card: { gap: 16 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   flex: { flex: 1 },
   code: { letterSpacing: 4, writingDirection: 'ltr' },

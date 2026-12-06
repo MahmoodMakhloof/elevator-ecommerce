@@ -26,6 +26,8 @@ export const account = {
     warranty: 'Montra warranty',
   },
   menu: {
+    info: 'Help and information',
+    infoHint: 'Guides, warranty, terms and privacy',
     verification: 'Account verification',
     providerAccount: 'My provider account',
     providerApply: 'Join as a technician or company',
