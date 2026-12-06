@@ -9,14 +9,14 @@ import { projectTitle } from "@/lib/trust/types";
 
 export const revalidate = 300;
 
-const TITLE = "مشاريع نفذناها — مصاعد ركبناها في مصر";
+const TITLE = "مشاريع منفّذة — مصاعد في مشاريع حقيقية في مصر";
 const DESCRIPTION =
-  "صور ومواصفات مشاريع مصاعد نفذتها مونترا: المحافظة، نوع المبنى، عدد الأدوار وعدد المصاعد.";
+  "صور ومواصفات مشاريع مصاعد منفّذة في مصر: المحافظة، نوع المبنى، عدد الأدوار وعدد المصاعد.";
 const URL = `${SITE_URL}/projects-gallery`;
 
 export async function generateMetadata(): Promise<Metadata> {
   const projects = await fetchCompletedProjects();
-  if (projects.length === 0) return { title: "مشاريع نفذناها", robots: { index: false, follow: true } };
+  if (projects.length === 0) return { title: "مشاريع منفّذة", robots: { index: false, follow: true } };
   return {
     title: TITLE,
     description: DESCRIPTION,
@@ -43,7 +43,7 @@ export default async function ProjectsGalleryPage() {
           "@context": "https://schema.org",
           "@type": ["CollectionPage", "ImageGallery"],
           "@id": `${URL}#gallery`,
-          name: "مشاريع نفذناها",
+          name: "مشاريع منفّذة",
           description: DESCRIPTION,
           url: URL,
           inLanguage: "ar",
@@ -63,13 +63,13 @@ export default async function ProjectsGalleryPage() {
       <BreadcrumbJsonLd
         trail={[
           { name: "الرئيسية", url: SITE_URL },
-          { name: "مشاريع نفذناها", url: URL },
+          { name: "مشاريع منفّذة", url: URL },
         ]}
       />
       <section className="relative overflow-hidden bg-ink py-9 text-ink-foreground md:py-14">
         <div className="blueprint-grid pointer-events-none absolute inset-0" />
         <div className="container relative z-10 mx-auto px-3 text-center md:px-6">
-          <h1 className="text-3xl font-bold tracking-tight md:text-4xl">مشاريع نفذناها</h1>
+          <h1 className="text-3xl font-bold tracking-tight md:text-4xl">مشاريع منفّذة</h1>
           <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-ink-foreground/80 md:text-base">
             {DESCRIPTION}
           </p>
