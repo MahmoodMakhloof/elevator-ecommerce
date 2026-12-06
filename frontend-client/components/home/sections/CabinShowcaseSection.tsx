@@ -3,26 +3,28 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Eye, Factory, Palette, Truck, Wrench, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CABIN_SHOTS } from "@/lib/home/cabin-shots";
+import { offerRequestHref } from "@/lib/services/offer-request";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 /**
- * Montra Cabin Studio on the home page, kept to one idea: a finished cabin in
- * a dark showroom panel, a one-line promise, and a way in. Style chips sit on
- * the photo and swap it with a short crossfade.
+ * Montra Cabin Studio on the home page (redesign, 2026-12-06): a showroom.
  *
- * The live three.js cabin that used to sit here was replaced with photos on
- * 2026-10-08 at the owner's request. The photos are listed in
- * `lib/home/cabin-shots.ts`; the home page no longer loads three.js at all.
+ * One ink panel (the section's hero, the only navy surface here) holds the
+ * pitch and a large photo stage with a style switcher; under both, the
+ * journey as a four-step strip (design · see the price · order from a
+ * verified factory · track manufacturing and shipping). One primary action
+ * («ابدأ التصميم»), one secondary («تصميمات جاهزة»), and the single
+ * reassurance line: the factory makes and ships the cabin, the customer's
+ * own technician installs it, with a link to request one.
  *
- * The panel stays dark in both themes (it is a showroom, not a surface), so
- * it uses fixed navy values rather than the theme tokens.
- *
- * Layout: copy and actions on the start side, the photo on the end side on
- * desktop; on a phone the headline, then the photo, then the actions.
+ * Photos only (lib/home/cabin-shots.ts); no three.js on the home page. The
+ * switcher crossfades in 300ms; reduced motion makes it instant (globals.css).
+ * Desktop: pitch on the start side, stage on the end side. Phone: pitch,
+ * stage, switcher, steps, then the actions in the thumb zone.
  */
 export function CabinShowcaseSection() {
   const { locale } = useI18n();
@@ -30,51 +32,74 @@ export function CabinShowcaseSection() {
   const lang = locale === "ar" ? "ar" : "en";
   const [activeId, setActiveId] = useState(CABIN_SHOTS[0].id);
 
-  return (
-    <section
-      id="cabin-studio"
-      aria-labelledby="cabin-studio-title"
-      className="py-9 md:py-14"
-    >
-      <div className="container mx-auto px-3 sm:px-5 lg:px-8">
-        <div className="relative isolate overflow-hidden rounded-3xl bg-[#0B1226] text-white">
-          {/* One soft pool of showroom light behind the photo. */}
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60%_60%_at_70%_50%,rgba(26,143,255,0.22),transparent_70%)] rtl:bg-[radial-gradient(60%_60%_at_30%_50%,rgba(26,143,255,0.22),transparent_70%)]"
-          />
+  const steps: { icon: LucideIcon; title: string }[] = [
+    { icon: Palette, title: L("صمّم", "Design") },
+    { icon: Eye, title: L("شاهد السعر", "See the price") },
+    { icon: Factory, title: L("اطلب من مصنع موثّق", "Order from a verified factory") },
+    { icon: Truck, title: L("تتبّع التصنيع والشحن", "Track manufacturing and shipping") },
+  ];
 
-          <div className="grid grid-cols-1 items-center gap-5 p-5 sm:p-5 lg:grid-cols-12 lg:gap-6 lg:p-8">
-            {/* Copy */}
+  const actions = (
+    <div className="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap">
+      <Button size="lg" variant="electric" asChild className="w-full sm:w-auto">
+        <Link href="/studio">
+          {L("ابدأ التصميم", "Start designing")}
+          <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
+        </Link>
+      </Button>
+      <Button
+        size="lg"
+        variant="outline"
+        asChild
+        className="w-full border-on-ink-line bg-transparent text-ink-foreground hover:border-on-ink-muted hover:bg-ink-2 sm:w-auto"
+      >
+        <Link href="/studio?tool=references">{L("تصميمات جاهزة", "Ready designs")}</Link>
+      </Button>
+    </div>
+  );
+
+  const installNote = (
+    <p className="flex items-start gap-2 text-[13px] leading-relaxed text-on-ink-muted">
+      <Wrench className="mt-1 size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+      <span>
+        {L(
+          "يصنّع المصنع الكابينة ويشحنها إليك، ويركّبها فنيّك أو شركتك بعد الاستلام.",
+          "The factory builds and ships the cabin; your technician or company installs it on delivery.",
+        )}{" "}
+        <Link
+          href={offerRequestHref("installation", { title: L("تركيب كابينة مصعد", "Installing an elevator cabin") })}
+          className="focus-ring inline-flex min-h-11 items-center rounded-sm font-medium text-action-on-ink underline underline-offset-4 hover:text-ink-foreground"
+        >
+          {L("اطلب فني للتركيب", "Request an installer")}
+        </Link>
+      </span>
+    </p>
+  );
+
+  return (
+    <section id="cabin-studio" aria-labelledby="cabin-studio-title" className="py-12">
+      <div className="container mx-auto px-4 lg:px-8">
+        <div className="overflow-hidden rounded-xl bg-ink text-ink-foreground shadow-2">
+          <div className="grid grid-cols-1 gap-6 p-4 sm:p-6 lg:grid-cols-12 lg:items-center lg:gap-12 lg:p-12">
+            {/* Pitch */}
             <div className="lg:col-span-5">
-              <p className="text-sm font-semibold text-[#6FB6FF]">
-                {L("استوديو الكبائن", "Cabin Studio")}
-              </p>
-              <h2
-                id="cabin-studio-title"
-                className="mt-1.5 text-[1.6rem] font-bold leading-snug tracking-tight sm:text-balance sm:text-3xl md:text-4xl"
-              >
-                {/* A phone gets the short form, so the headline fits one line. */}
-                <span className="sm:hidden">{L("صمّم كابينتك بنفسك", "Design your cabin yourself")}</span>
-                <span className="hidden sm:inline">
-                  {L("صمّم كابينة أسانسيرك بنفسك", "Design your elevator cabin yourself")}
-                </span>
+              <p className="text-sm font-medium text-action-on-ink">{L("استوديو مونترا للكبائن", "Montra Cabin Studio")}</p>
+              <h2 id="cabin-studio-title" className="mt-2 text-2xl font-bold leading-[1.35] md:text-[28px]">
+                {L("صمّم كابينة مصعدك، واطلبها من مصنع موثّق", "Design your elevator cabin, then order it from a verified factory")}
               </h2>
-              <p className="mt-2 max-w-md text-sm leading-relaxed text-white/70 md:text-base">
+              <p className="mt-3 max-w-md text-[15px] leading-relaxed text-on-ink-muted">
                 {L(
-                  "اختر النمط والخامات وشاهد السعر أمامك.",
-                  "Pick the style and finishes and see the price as you go.",
+                  "اختر النمط والخامات وشاهد السعر يتغيّر أمامك، ثم اطلبها من مصانع الكبائن الموثّقة على مونترا وتابع تصنيعها وشحنها.",
+                  "Pick the style and finishes and watch the price update, then order from verified cabin factories on Montra and follow its manufacturing and shipping.",
                 )}
               </p>
-
-              <div className="mt-8 hidden items-center gap-3 lg:flex">
-                <StudioActions L={L} />
-              </div>
+              <div className="mt-8 hidden lg:block">{actions}</div>
+              <div className="mt-4 hidden lg:block">{installNote}</div>
             </div>
 
-            {/* Photo; the style chips sit under it on a phone and over its foot from sm up. */}
-            <div className="relative flex flex-col gap-3 lg:col-span-7">
-              <div className="relative aspect-[16/11] overflow-hidden rounded-2xl bg-[#101a36] lg:aspect-[4/3]">
+            {/* Stage: the photo is the hero; the switcher sits over its foot from sm up. */}
+            <div className="lg:col-span-7">
+              <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-ink-2 sm:aspect-[16/11]">
                 {CABIN_SHOTS.map((shot, index) => {
                   const active = shot.id === activeId;
                   return (
@@ -84,50 +109,53 @@ export function CabinShowcaseSection() {
                       alt={active ? shot.alt[lang] : ""}
                       fill
                       sizes="(min-width: 1024px) 55vw, 100vw"
-                      priority={false}
                       loading={index === 0 ? "eager" : "lazy"}
                       aria-hidden={!active}
                       className={cn(
-                        "object-cover transition-opacity duration-500 ease-out",
+                        "object-cover transition-opacity duration-300 ease-out",
                         active ? "opacity-100" : "opacity-0",
                       )}
                     />
                   );
                 })}
                 <div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-1/3 bg-gradient-to-t from-black/50 to-transparent sm:block"
-                />
+                  role="group"
+                  aria-label={L("جرّب نمطًا", "Try a style")}
+                  className="absolute inset-x-4 bottom-4 hidden gap-1 rounded-md bg-ink/70 p-1 backdrop-blur-md sm:flex"
+                >
+                  <StyleButtons activeId={activeId} onPick={setActiveId} lang={lang} />
+                </div>
               </div>
-
               <div
-                className="flex gap-1 overflow-x-auto rounded-full bg-white/10 p-1 [scrollbar-width:none] sm:absolute sm:bottom-3 sm:start-1/2 sm:-translate-x-1/2 sm:bg-black/40 sm:backdrop-blur-md rtl:sm:translate-x-1/2"
                 role="group"
-                aria-label={L("جرّب نمط", "Try a style")}
+                aria-label={L("جرّب نمطًا", "Try a style")}
+                className="mt-3 flex gap-1 rounded-md bg-ink-2 p-1 sm:hidden"
               >
-                {CABIN_SHOTS.map((shot) => {
-                  const active = shot.id === activeId;
-                  return (
-                    <button
-                      key={shot.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setActiveId(shot.id)}
-                      className={cn(
-                        "flex min-h-9 flex-1 shrink-0 items-center justify-center whitespace-nowrap rounded-md px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6FB6FF] sm:px-4 sm:text-sm",
-                        active ? "bg-white text-[#0B1226]" : "text-white/80 hover:text-white",
-                      )}
-                    >
-                      {shot.label[lang]}
-                    </button>
-                  );
-                })}
+                <StyleButtons activeId={activeId} onPick={setActiveId} lang={lang} />
               </div>
             </div>
 
-            {/* Phone actions sit under the photo, side by side. */}
-            <div className="grid grid-cols-2 gap-2 lg:hidden">
-              <StudioActions L={L} />
+            {/* The journey, under both columns. */}
+            <ol
+              aria-label={L("كيف يعمل الاستوديو", "How the studio works")}
+              className="grid grid-cols-2 gap-4 border-t border-on-ink-line pt-6 sm:grid-cols-4 lg:col-span-12"
+            >
+              {steps.map(({ icon: Icon, title }, i) => (
+                <li key={title} className="flex items-center gap-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-md bg-ink-2 text-action-on-ink">
+                    <Icon className="size-5" strokeWidth={1.75} aria-hidden />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="tabular block text-xs text-on-ink-muted">{i + 1}</span>
+                    <span className="block text-sm font-semibold leading-snug">{title}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+
+            <div className="lg:hidden">
+              {actions}
+              <div className="mt-4">{installNote}</div>
             </div>
           </div>
         </div>
@@ -136,23 +164,34 @@ export function CabinShowcaseSection() {
   );
 }
 
-function StudioActions({ L }: { L: (ar: string, en: string) => string }) {
+function StyleButtons({
+  activeId,
+  onPick,
+  lang,
+}: {
+  activeId: string;
+  onPick: (id: string) => void;
+  lang: "ar" | "en";
+}) {
   return (
     <>
-      <Button size="lg" asChild className="bg-white text-[#0B1226] hover:bg-white/90">
-        <Link href="/studio">
-          {L("ابدأ التصميم", "Start designing")}
-          <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
-        </Link>
-      </Button>
-      <Button
-        size="lg"
-        variant="ghost"
-        asChild
-        className="border border-white/20 text-white hover:bg-white/10 hover:text-white"
-      >
-        <Link href="/studio?tool=references">{L("تصميمات جاهزة", "Ready designs")}</Link>
-      </Button>
+      {CABIN_SHOTS.map((shot) => {
+        const active = shot.id === activeId;
+        return (
+          <button
+            key={shot.id}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onPick(shot.id)}
+            className={cn(
+              "press focus-ring flex min-h-11 flex-1 items-center justify-center whitespace-nowrap rounded-sm px-3 text-sm font-semibold",
+              active ? "bg-card text-ink" : "text-on-ink-muted hover:text-ink-foreground",
+            )}
+          >
+            {shot.label[lang]}
+          </button>
+        );
+      })}
     </>
   );
 }
