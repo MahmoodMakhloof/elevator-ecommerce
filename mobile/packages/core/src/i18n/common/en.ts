@@ -198,6 +198,22 @@ export const common = {
   // MOTION (v7 showcase): feature scenes in both apps (packages/core/src/motion).
   motion: {
     replay: 'Replay the scene',
+    live: {
+      opensIn: 'The box opens in',
+      sealedBids: 'sealed bids',
+      noBids: 'No bid has arrived yet.',
+      nobodySees: 'Nobody sees prices or company names before the deadline, not even you.',
+      days: '{n} d +',
+      winner: 'Winner',
+      lowest: 'Lowest price',
+      sealedTitle: 'Your bid is sealed',
+      submittedAt: 'Submitted · {time}',
+      opensWithOthers: 'Opens with the other bids in',
+      won: 'You won the tender',
+      lost: 'The tender was awarded to another bidder. Thank you for taking part.',
+      reachedTraders: 'Your request reached {n} traders',
+      sent: 'Sent',
+    },
     tender: {
       a11y: 'Illustration: the tender is published, sealed bids arrive, they open at the deadline and the winner is chosen.',
       floors: { publish: 'Published', sealed: 'Sealed', open: 'Opened', award: 'Award' },

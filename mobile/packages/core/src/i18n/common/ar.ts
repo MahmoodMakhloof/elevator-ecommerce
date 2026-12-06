@@ -239,6 +239,22 @@ export const common = {
   // Names and numbers drawn inside the scenes are illustrative examples.
   motion: {
     replay: 'أعد تشغيل المشهد',
+    live: {
+      opensIn: 'يُفتح الصندوق بعد',
+      sealedBids: 'عطاءات مختومة',
+      noBids: 'لم يصل أي عطاء بعد.',
+      nobodySees: 'لا يرى أحد الأسعار ولا أسماء الشركات قبل الموعد، ولا أنت.',
+      days: '{n} يوم و',
+      winner: 'الفائز',
+      lowest: 'أقل سعر',
+      sealedTitle: 'عرضك مختوم',
+      submittedAt: 'تم التقديم · {time}',
+      opensWithOthers: 'يُفتح مع باقي العطاءات بعد',
+      won: 'فزت بالمناقصة',
+      lost: 'رست المناقصة على مشارك آخر. شكرًا لمشاركتك.',
+      reachedTraders: 'وصل طلبك إلى {n} تاجر',
+      sent: 'تم الإرسال',
+    },
     tender: {
       a11y: 'مشهد توضيحي: تُنشر المناقصة، وتصل عطاءات مختومة، ثم تُفتح عند الموعد ويُختار الفائز.',
       floors: { publish: 'النشر', sealed: 'مختومة', open: 'الفتح', award: 'الترسية' },

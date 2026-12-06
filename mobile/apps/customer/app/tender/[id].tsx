@@ -3,6 +3,9 @@
  * creation fee, follow (counts only while bids are sealed), close early,
  * cancel (refund rules shown first), compare bids after close, award one
  * company (contacts are revealed both ways), and rate it.
+ * v7 motion (visual only): sealed envelopes per real bid + countdown before
+ * the deadline; envelopes open one by one into the comparison; «أقل سعر» on
+ * the cheapest (the API sorts cheapest first); the «الفائز» stamp lands on award.
  */
 import { useState } from 'react';
 import { Alert, Linking, StyleSheet, View } from 'react-native';
@@ -14,10 +17,14 @@ import {
   ErrorState,
   Input,
   Loading,
+  LowestBadge,
+  Reveal,
+  SealedBox,
   Screen,
   SectionHeader,
   Stars,
   Text,
+  WinnerStamp,
   apiErrorMessage,
   formatDate,
   formatMoney,
@@ -42,6 +49,7 @@ export default function TenderScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
+  const [justAwarded, setJustAwarded] = useState(false);
 
   if (!signedIn) return <Screen><GuestGate /></Screen>;
   if (loading && !tender) return <Loading />;
@@ -136,17 +144,19 @@ export default function TenderScreen() {
           ) : null}
         </Card>
       ) : null}
+      {tn.status === 'OPEN' && !tn.bidsRevealed ? <SealedBox deadline={tn.deadline} count={tn.bidsCount} /> : null}
 
       {tn.bids ? (
         <>
           <SectionHeader title={t('tenders.detail.compare')} />
           <Text variant="caption" tone="muted">{t('tenders.detail.compareHint')}</Text>
-          {tn.bids.map((b) => (
-            <Card key={b.id} style={styles.gap}>
+          {tn.bids.map((b, i) => (
+            <Reveal key={b.id} id={b.id} index={i}>
+            <Card style={styles.gap}>
               <View style={styles.head}>
                 <Text variant="bodyStrong" style={styles.flex}>{b.bidder?.name ?? '—'}</Text>
                 {b.bidder?.verified ? <Badge label={t('tenders.detail.verified')} tone="success" icon="checkmark-circle" /> : null}
-                {b.isWinner ? <Badge label={t('tenders.detail.winner')} tone="electric" icon="trophy-outline" /> : null}
+                {b.isWinner ? <WinnerStamp animate={justAwarded} /> : null}
               </View>
               {b.bidder ? (
                 <View style={styles.head}>
@@ -154,7 +164,10 @@ export default function TenderScreen() {
                   <Text variant="caption" tone="muted">{`${b.bidder.rating.toFixed(1)} (${b.bidder.ratingCount}) · ${t(`tenders.bidderKind.${b.bidder.kind}`)}`}</Text>
                 </View>
               ) : null}
-              <Text variant="heading">{money(b.totalAmount)}</Text>
+              <View style={styles.head}>
+                <Text variant="heading">{money(b.totalAmount)}</Text>
+                {i === 0 && (tn.bids?.length ?? 0) > 1 ? <LowestBadge /> : null}
+              </View>
               {b.breakdown.map((x) => (
                 <Text key={x.service} variant="small">{`${serviceLabel(x.service)}: ${money(x.amount)}`}</Text>
               ))}
@@ -169,10 +182,11 @@ export default function TenderScreen() {
                   variant="electric"
                   loading={busy === `award-${b.id}`}
                   disabled={!!busy}
-                  onPress={() => ask(t('tenders.detail.award'), t('tenders.detail.awardConfirm', { name: b.bidder?.name ?? '' }), () => void act(`award-${b.id}`, () => tendersApi.award(tn.id, b.id), t('tenders.detail.awarded')))}
+                  onPress={() => ask(t('tenders.detail.award'), t('tenders.detail.awardConfirm', { name: b.bidder?.name ?? '' }), () => void act(`award-${b.id}`, () => tendersApi.award(tn.id, b.id), t('tenders.detail.awarded')).then(() => setJustAwarded(true)))}
                 />
               ) : null}
             </Card>
+            </Reveal>
           ))}
         </>
       ) : null}

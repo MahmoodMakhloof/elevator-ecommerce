@@ -13,6 +13,8 @@ import {
   ErrorState,
   Input,
   Loading,
+  OutcomeBanner,
+  SealedBid,
   Screen,
   SealedBidScene,
   SectionHeader,
@@ -49,6 +51,7 @@ export default function BidderTenderScreen() {
   const { data: d, error, loading, refreshing, refresh, reload, setData } = useApi(() => tendersApi.bidderGet(String(id)), [id]);
   const [form, setForm] = useState<Form>(EMPTY);
   const [busy, setBusy] = useState<string | null>(null);
+  const [justSealed, setJustSealed] = useState(false);
 
   useEffect(() => {
     if (d?.joined && d.myBid) {
@@ -90,6 +93,7 @@ export default function BidderTenderScreen() {
           attachments: form.files,
         }),
       );
+      setJustSealed(true);
       toast.success(t('tenders.bidder.saved'));
     } catch (err) {
       toast.error(apiErrorMessage(err, t('tenders.bidder.saveFailed')));
@@ -161,6 +165,7 @@ export default function BidderTenderScreen() {
         </>
       ) : (
         <>
+          {d.outcome === 'WON' || d.outcome === 'LOST' ? <OutcomeBanner outcome={d.outcome} /> : null}
           {d.outcome === 'WON' && d.customerContact ? (
             <Card style={styles.gap}>
               <Text variant="bodyStrong">{t('tenders.bidder.won')}</Text>
@@ -182,7 +187,6 @@ export default function BidderTenderScreen() {
               rate={{ allowed: !!d.canRateCustomer, done: d.myCustomerReview ?? null, submit: async (r, c) => setData(await tendersApi.rateCustomer(tz.id, r, c)) }}
             />
           ) : null}
-          {d.outcome === 'LOST' ? <Card><Text>{t('tenders.bidder.lost')}</Text></Card> : null}
           {d.outcome === 'CANCELLED' ? (
             <Card><Text>{d.participantStatus === 'REFUNDED' ? `${t('tenders.bidder.cancelled')} ${t('tenders.bidder.refunded')}` : t('tenders.bidder.cancelled')}</Text></Card>
           ) : null}
@@ -195,6 +199,17 @@ export default function BidderTenderScreen() {
           {d.tender.items.map((it) => (
             <Text key={it.id} variant="small">{`${it.name} — ${it.quantity} ${it.unit ?? ''}`}</Text>
           ))}
+
+          {/* v7 motion: the submitted bid, sealed (real submitted time + countdown); seals with motion right after saving. */}
+          {d.myBid?.status === 'SUBMITTED' && !d.outcome && tz.status === 'OPEN' ? (
+            <SealedBid
+              key={d.myBid.updatedAt}
+              submittedAt={d.myBid.updatedAt}
+              deadline={tz.deadline}
+              justSealed={justSealed}
+              formatTime={(iso) => formatDate(iso, locale, true)}
+            />
+          ) : null}
 
           {d.canBid ? (
             <Card style={styles.gap}>
