@@ -572,3 +572,14 @@ body {
     transform: translate(-50%, -50%);
   }
 }
+
+/* Arabic copy (docs/DESIGN_PREMIUM.md rule 5, audit item 10): capitals and
+   letter-spacing break Arabic joining and read as shouting. Unlayered, so it
+   overrides the `uppercase` / `tracking-*` utilities wherever the page is RTL
+   or Arabic; English pages keep them. */
+:where(html[lang="ar"], [dir="rtl"]) .uppercase {
+  text-transform: none;
+}
+:where(html[lang="ar"], [dir="rtl"]) [class*="tracking-"] {
+  letter-spacing: normal;
+}

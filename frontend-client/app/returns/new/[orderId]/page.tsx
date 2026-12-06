@@ -278,9 +278,7 @@ export default function CreateReturnPage() {
                 {L("لا يمكن طلب إرجاع", "Returns not available")}
               </h3>
               <p className="mt-1 text-sm text-muted-foreground">
-                {locale === "ar"
-                  ? `الإرجاع والاستبدال متاحين فقط بعد تسليم الطلب. حالة الطلب الحالية: ${order.status}`
-                  : `Returns and exchanges are only available after delivery. Current status: ${order.status}`}
+                {L("الإرجاع والاستبدال متاحان فقط بعد تسليم الطلب.", "Returns and exchanges are only available after delivery.")}
               </p>
               <Button variant="outline" className="mt-4" asChild>
                 <Link href={`/orders/${order.id}`}>{L("العودة للطلب", "Back to order")}</Link>

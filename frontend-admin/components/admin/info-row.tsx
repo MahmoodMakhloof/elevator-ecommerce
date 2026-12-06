@@ -51,7 +51,7 @@ export function InfoRow({
   return (
     <div
       className={cn(
-        "flex gap-1 py-2.5 text-sm",
+        "flex gap-1 py-3 text-sm",
         stacked ? "flex-col" : "flex-col sm:flex-row sm:items-center sm:justify-between sm:gap-4",
         className
       )}

@@ -74,7 +74,7 @@ export function GuidancePanel({
           <ol className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             {steps.map((step, i) => (
               <li key={i} className="flex items-start gap-2.5 text-sm text-foreground/85">
-                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-info/15 text-[11px] font-bold text-info">
+                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-info/15 text-xs font-bold text-info">
                   {i + 1}
                 </span>
                 <span className="leading-snug">{step}</span>
