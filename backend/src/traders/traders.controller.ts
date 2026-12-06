@@ -56,7 +56,8 @@ export class TradersController {
   @ApiBearerAuth()
   @ApiOperation({ summary: "Get my trader profile" })
   getMyProfile(@CurrentUser() user: any) {
-    return this.tradersService.getMyProfileView(user.id);
+    // A team member gets the member-safe projection (traders/profile-view.ts).
+    return this.tradersService.getMyProfileView(user.id, user.actingMember ?? null);
   }
 
   @Patch("me")
