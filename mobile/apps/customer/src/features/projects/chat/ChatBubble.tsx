@@ -2,9 +2,11 @@ import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, useI18n, useTheme } from '@montra/core';
 import type { ChatMessage } from './chatMemory';
 import { PartSuggestionCard } from './PartSuggestionCard';
+import { ChatCards } from './ChatCards';
+import type { projectsApi } from '@montra/core';
 
-/** One chat turn: user bubbles at the end side, assistant at the start, part cards under replies. */
-export function ChatBubble({ message }: { message: ChatMessage }) {
+/** One chat turn: user bubbles at the end side, assistant at the start, part cards and action cards under replies. */
+export function ChatBubble({ message, onActionResult }: { message: ChatMessage; onActionResult?: (r: projectsApi.ChatActionResult) => void }) {
   const { t } = useI18n();
   const theme = useTheme();
   const c = theme.colors;
@@ -39,6 +41,7 @@ export function ChatBubble({ message }: { message: ChatMessage }) {
           ))}
         </ScrollView>
       ) : null}
+      {message.cards?.length ? <ChatCards cards={message.cards} onActionResult={(r) => onActionResult?.(r)} /> : null}
     </View>
   );
 }
