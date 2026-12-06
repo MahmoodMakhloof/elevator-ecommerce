@@ -845,3 +845,34 @@ export function hasPublicRating(s: ReviewSummary | null | undefined): s is Revie
 export function reviewSummary(signal?: AbortSignal): Promise<ReviewSummary> {
   return http.get<ReviewSummary>('/client/reviews/summary', undefined, { signal });
 }
+
+// ── Order updates on WhatsApp (customer) — backend/src/whatsapp/whatsapp-customer.controller.ts (CUSTOMER only) ──
+// Same flow as the web WhatsAppLinkCard: the customer sends a 15-minute code from their
+// own WhatsApp to the Montra number; the inbound message links the chat.
+
+export interface CustomerWhatsAppStatus {
+  /** Channel switched on by the admin AND the Montra number connected. */
+  available: boolean;
+  montraNumber: string | null;
+  linked: boolean;
+  phone: string | null;
+  notify: boolean;
+  linkedAt: IsoDate | null;
+}
+
+export function customerWhatsApp(signal?: AbortSignal): Promise<CustomerWhatsAppStatus> {
+  return http.get('/client/whatsapp', undefined, { signal });
+}
+
+/** 409 when WhatsApp is not available right now. */
+export function createCustomerWhatsAppLinkCode(): Promise<{ code: string; expiresAt: IsoDate; waLink: string }> {
+  return http.post('/client/whatsapp/link-code', {});
+}
+
+export function setCustomerWhatsAppNotify(notify: boolean): Promise<CustomerWhatsAppStatus> {
+  return http.patch('/client/whatsapp', { notify });
+}
+
+export function unlinkCustomerWhatsApp(): Promise<CustomerWhatsAppStatus> {
+  return http.delete('/client/whatsapp');
+}
