@@ -12,6 +12,7 @@
  * the current floor. When the stage changes the glow moves to the new floor
  * (300ms, ق١١); reduced motion makes it instant (globals.css).
  */
+import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 import { MARKET_FLOORS } from "@/lib/market/floors";
@@ -57,6 +58,12 @@ export function FloorIndicator({
   const ar = locale === "ar";
   const total = floors.length;
   const at = Math.max(0, Math.min(current, total));
+  // v7 motion: when the stage advances while on screen (polling / an action), the new floor pops (mx-pop).
+  const seen = useRef(at);
+  const advanced = at > seen.current;
+  useEffect(() => {
+    seen.current = at;
+  }, [at]);
   const name = (f: Floor) => (ar ? f.ar : f.en);
   const summary =
     at >= total
@@ -79,8 +86,10 @@ export function FloorIndicator({
           >
             <span
               aria-hidden
+              key={state === "on" && advanced ? `on-${at}` : "dot"}
               className={cn(
                 "flex items-center justify-center rounded-full font-bold tabular transition-[background-color,box-shadow] duration-300 ease-v2",
+                state === "on" && advanced && "mx-pop [animation-delay:0ms]",
                 DOT[size],
                 state === "done" && "bg-action text-white",
                 state === "on" &&

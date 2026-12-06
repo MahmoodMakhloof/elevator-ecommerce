@@ -6,7 +6,7 @@
  * `?rate=<offerId>` (rating reminder) highlights that offer.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Flag, Loader2, MessageCircle } from "lucide-react";
@@ -18,6 +18,8 @@ import { useAuthStore } from "@/lib/store/auth.store";
 import { apiError, useMarket } from "@/components/market/shared";
 import { servicesApi, type Contact, type JobDetail, type JobOffer } from "../../_lib/api";
 import { KIND_LABEL } from "../../_lib/labels";
+import { Radiating } from "@/components/market/v2/Radiating";
+import { useFlip } from "@/components/motion/useFlip";
 import { ContactDialog, RateBox, ReportDialog, Stars } from "../../_ui/bits";
 import { JobStatusBadge } from "../MyJobsClient";
 import { DealBox } from "../../_ui/trust";
@@ -31,6 +33,11 @@ export function JobDetailClient() {
   const { L, name, money, place, ago } = useMarket();
   const { user, sessionState } = useAuthStore();
   const [job, setJob] = useState<JobDetail | null>(null);
+  // v7 motion (visual only): the reach passed as ?sent= after sending, and offers that polling brings drop in.
+  const sentParam = Number(useSearchParams().get("sent"));
+  const reach = Number.isFinite(sentParam) && sentParam > 0 ? sentParam : null;
+  const offersRef = useRef<HTMLDivElement>(null);
+  useFlip(offersRef, (job?.offers ?? []).map((o) => o.id).join(","));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [contact, setContact] = useState<{ name: string; c: Contact } | null>(null);
@@ -107,9 +114,17 @@ export function JobDetailClient() {
 
       <DealBox deal={job.deal ?? null} submit={(b) => contractsApi.answerJobDeal(job.id, b)} onDone={(d) => setJob((prev) => (prev ? { ...prev, deal: d } : prev))} />
       <h2 className="font-semibold">{L("العروض", "Offers")}</h2>
+      {job.offers.length === 0 && job.status === "OPEN" && (
+        // v7 motion: the request reaching nearby providers; the real reach (providersNotified) when we have it.
+        <div className="flex flex-col items-center gap-2 rounded-lg bg-card py-6 shadow-1">
+          <Radiating />
+          {reach ? <p className="m-0 text-sm font-semibold">{L(`أُرسل طلبك إلى ${reach} مقدّم خدمة.`, `Your request was sent to ${reach} providers.`)}</p> : null}
+        </div>
+      )}
       {job.offers.length === 0 && <p className="text-sm text-muted-foreground">{L("لم تصل عروض بعد. سنبلغك فور وصول أول عرض.", "No offers yet. We will tell you as soon as the first one arrives.")}</p>}
+      <div ref={offersRef} className="contents">
       {job.offers.map((o) => (
-        <Card key={o.id} className={`space-y-2 p-4 ${rate === o.id ? "border-2 border-electric" : ""}`}>
+        <Card key={o.id} data-flip={o.id} className={`space-y-2 p-4 ${rate === o.id ? "border-2 border-electric" : ""}`}>
           <div className="flex items-center justify-between gap-2">
             <Link href={`/technicians/${o.provider.id}`} className="font-semibold hover:underline">{o.provider.displayName}</Link>
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -151,6 +166,7 @@ export function JobDetailClient() {
           )}
         </Card>
       ))}
+      </div>
 
       {job.canClose && (
         <div className="flex flex-wrap gap-2">

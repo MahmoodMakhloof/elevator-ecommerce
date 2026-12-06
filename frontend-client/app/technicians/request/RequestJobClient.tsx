@@ -135,7 +135,7 @@ export function RequestJobClient() {
           ? L(`أُرسل طلبك إلى ${job.providersNotified} مقدّم خدمة.`, `Your request was sent to ${job.providersNotified} providers.`)
           : L("استلمنا طلبك، وسنرسله إلى الفنيين المناسبين فور توفرهم.", "We got your request and will send it to suitable technicians."),
       );
-      router.push(`/technicians/jobs/${job.id}`);
+      router.push(`/technicians/jobs/${job.id}${job.providersNotified ? `?sent=${job.providersNotified}` : ""}`);
     } catch (err) {
       toast.error(apiError(err, L("تعذّر إرسال الطلب", "Could not send the request")));
     } finally {
