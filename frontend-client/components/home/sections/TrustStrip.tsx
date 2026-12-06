@@ -23,9 +23,9 @@ export function TrustStrip() {
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
 
   const trust = [
-    { icon: ShieldCheck, label: L("قطع أصلية ومضمونة", "Genuine, guaranteed parts") },
+    { icon: ShieldCheck, label: L("ضمان مونترا على طلبات المتجر", "Montra guarantee on store orders") },
     { icon: Truck, label: L("توصيل لكل محافظات مصر", "Delivery across Egypt") },
-    { icon: Headset, label: L("دعم مهندسين متخصصين", "Specialist engineer support") },
+    { icon: Headset, label: L("دعم سريع على واتساب", "Fast support on WhatsApp") },
   ];
 
   return (

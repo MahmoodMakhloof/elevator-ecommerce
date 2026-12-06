@@ -135,11 +135,6 @@ export function JobDetailClient() {
               {busy === o.id ? <Loader2 className="animate-spin" /> : <MessageCircle />}
               {o.contacted ? L("تم التواصل", "Contacted") : L("تواصل", "Contact")}
             </Button>
-            {o.bookingAvailable && (
-              <Button size="sm" variant="outline" disabled>
-                {L("الحجز عبر مونترا قريبًا", "Booking through Montra is coming soon")}
-              </Button>
-            )}
             <Button size="sm" variant="ghost" onClick={() => setReport(o.id)}>
               <Flag />
               {L("إبلاغ", "Report")}
