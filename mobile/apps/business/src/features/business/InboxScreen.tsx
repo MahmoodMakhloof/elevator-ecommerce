@@ -23,9 +23,11 @@ import { Tabs, router, useFocusEffect } from 'expo-router';
 import {
   Button,
   EmptyState,
+  Arrive,
   ErrorState,
   Icon,
   InboxLiveScene,
+  useArrivals,
   Loading,
   Price,
   Text,
@@ -317,6 +319,12 @@ export default function InboxScreen() {
     [t, locale],
   );
 
+  // v7 motion (visual only): rows that polling brings after the first load slide in.
+  const isNew = useArrivals(
+    items.filter((x) => x.type === 'row').map((x) => x.key),
+    !loading,
+  );
+
   const renderItem = ({ item }: { item: ListItem }) => {
     if (item.type === 'section') {
       return (
@@ -357,6 +365,7 @@ export default function InboxScreen() {
       ) : undefined;
     return (
       <Enter index={item.index}>
+        <Arrive animate={isNew(item.key)}>
         <DenseRow
           title={v.title}
           when={when}
@@ -372,6 +381,7 @@ export default function InboxScreen() {
           accessibilityLabel={joinList([v.title, when, v.meta, v.tag, v.who, priceText])}
           accessibilityHint={v.fresh ? t('business.inbox.freshA11y') : undefined}
         />
+        </Arrive>
       </Enter>
     );
   };
