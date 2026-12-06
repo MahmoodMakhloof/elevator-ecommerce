@@ -96,6 +96,8 @@ export default function TabsAccountScreen() {
 
   // Help and legal («المزيد» is banned as a label: docs/UX_IA.md §0.4).
   const help: Row[] = [
+    // Support tickets (same as the web /support); guests are asked to sign in there.
+    { key: 'tickets', icon: 'chatbubbles-outline', title: t('account.support.title'), subtitle: t('account.support.menuHint'), onPress: () => router.push('/support') },
     ...(supportWhatsapp() ? [{ key: 'help', icon: 'logo-whatsapp' as IconName, title: t('account.menu.help'), onPress: openSupport }] : []),
     { key: 'about', icon: 'information-circle-outline', title: t('account.menu.about'), onPress: () => void openWebPage('/about') },
     { key: 'terms', icon: 'document-text-outline', title: t('account.menu.terms'), onPress: () => void openWebPage('/terms') },
