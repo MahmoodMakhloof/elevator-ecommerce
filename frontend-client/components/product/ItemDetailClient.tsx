@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Item } from "@/lib/types";
@@ -10,7 +10,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useCartStore } from "@/lib/store/cart.store";
 import { useFavoritesStore } from "@/lib/store/favorites.store";
 import { useI18n } from "@/lib/i18n";
-import { formatCurrency, cn, isUnpriced } from "@/lib/utils";
+import { cn, isUnpriced } from "@/lib/utils";
+import { Price } from "@/components/v2/Price";
+import { shopCopy, useShopCopy } from "@/lib/i18n/shop";
 import { toast } from "react-hot-toast";
 import {
   Heart,
@@ -18,17 +20,12 @@ import {
   ShoppingCart,
   Minus,
   Plus,
-  ShieldCheck,
   Truck,
+  ChevronLeft,
   ChevronRight,
   RotateCcw,
   FileText,
-  Tag,
   BadgeCheck,
-  Handshake,
-  Clock,
-  Receipt,
-  MapPin,
 } from "lucide-react";
 import { ProductCard } from "@/components/product/ProductCard";
 import { ProPriceBadge } from "@/components/product/ProPriceBadge";
@@ -55,13 +52,17 @@ export function ItemDetailClient({
   initialItem,
   governorateCount = null,
   montraRating,
+  belowBuy,
 }: {
   initialItem: Item;
+  /** Secondary routes rendered under the buy panel (used alternatives, ask other traders). */
+  belowBuy?: ReactNode;
   /** Governorates accepting parts orders (checkout's list); null = unknown. */
   governorateCount?: number | null;
   montraRating?: ReviewSummary | null;
 }) {
   const { t, locale } = useI18n();
+  const copy = useShopCopy();
   const [item, setItem] = useState<Item>(initialItem);
   // Pro badge only when the backend returned a lower price for this account.
   const proDiscount =
@@ -75,6 +76,8 @@ export function ItemDetailClient({
   const [mounted, setMounted] = useState(false);
   // Src of the gallery image that failed to load (swaps to the placeholder)
   const [brokenSrc, setBrokenSrc] = useState<string | null>(null);
+  // Src of the gallery image that finished loading (fades it in, ق٧)
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const { addItem } = useCartStore();
   const { isFavorite, toggleFavorite } = useFavoritesStore();
   const store = useStoreAvailability();
@@ -161,8 +164,12 @@ export function ItemDetailClient({
 
   const handleFavorite = async () => {
     if (!item) return;
-    const added = await toggleFavorite(item.id);
-    toast.success(added ? (locale === 'ar' ? 'تمت الإضافة للمفضلة' : 'Added to favorites') : (locale === 'ar' ? 'تمت الإزالة من المفضلة' : 'Removed from favorites'));
+    try {
+      const added = await toggleFavorite(item.id);
+      toast.success(added ? copy.product.favoriteAdded : copy.product.favoriteRemoved);
+    } catch {
+      toast.error(copy.product.favoriteFailed);
+    }
   };
 
   const images: string[] =
@@ -183,76 +190,47 @@ export function ItemDetailClient({
   const unpriced = isUnpriced(item);
   const favorited = mounted && isFavorite(item.id);
   const isAr = locale === "ar";
-  // Only specs the catalogue actually backs — the parser's name echo, brand
-  // duplicate and unitless "variant" never reach the table.
   // The manufacturer, in the reader's language. Only a linked brand is shown:
   // the bare `brand` text of an unlinked product may still be the name of the
   // shop it was sourced from.
   const brandLabel = item.brandRef
     ? (isAr ? item.brandRef.nameAr || item.brandRef.name : item.brandRef.name)
     : null;
+  // Only specs the catalogue actually backs — the parser's name echo, brand
+  // duplicate and unitless "variant" never reach the table.
   const specRows = realSpecs(item.specifications, item, isAr ? "ar" : "en");
   // 999 is the backend's "no supplier listing" sentinel, not a real lead time.
   const hasLeadTime =
     !unpriced && typeof leadTime === "number" && leadTime > 0 && leadTime < 999;
 
-  // "ضمان مونترا" — exactly the three commitments published on /warranty,
-  // including its exclusion for installed parts.
-  const guarantees = [
-    { icon: RotateCcw, title: t.guarantee.returnsTitle, sub: t.guarantee.productReturnsSub },
-    { icon: BadgeCheck, title: t.guarantee.productAuthenticityTitle, sub: t.guarantee.productAuthenticitySub },
-    { icon: Handshake, title: t.guarantee.mediationTitle, sub: t.guarantee.productMediationSub },
-  ];
-
-  // Delivery: only facts the platform holds. No day count is promised for the
-  // courier leg — the only real timing field is the supplier's lead time.
-  const delivery = [
-    ...(governorateCount
-      ? [
-          {
-            icon: MapPin,
-            text: t.productDelivery.coverage.replace(
-              "{count}",
-              isAr ? formatGovernoratesAr(governorateCount) : `${governorateCount} governorates`
-            ),
-          },
-        ]
-      : []),
-    ...(hasLeadTime
-      ? [
-          {
-            icon: Clock,
-            text: t.productDelivery.shipsIn.replace(
-              "{days}",
-              isAr ? formatDaysAr(leadTime!) : `${leadTime} business day${leadTime === 1 ? "" : "s"}`
-            ),
-          },
-        ]
-      : []),
-    { icon: Receipt, text: t.productDelivery.shippingCost },
+  // «ضمان مونترا» and delivery in one card, three rows — only what /warranty
+  // commits to and the facts the platform holds (no promised courier days).
+  const assurances = [
+    { icon: RotateCcw, title: copy.product.returnsTitle, sub: copy.product.returnsSub },
+    { icon: BadgeCheck, title: copy.product.genuineTitle, sub: copy.product.genuineSub },
+    {
+      icon: Truck,
+      title: governorateCount ? copy.product.deliveryTo(governorateCount) : copy.product.deliveryTitle,
+      sub: `${hasLeadTime ? `${copy.product.shipsIn(leadTime!)} ` : ""}${copy.product.shippingSub}`,
+    },
   ];
 
   return (
-    <div
-      className={cn(
-        "container mx-auto px-3 py-6 sm:px-5 lg:px-8 lg:pb-12",
-        "pb-28"
-      )}
-    >
+    <div className="container mx-auto px-4 pb-28 pt-4 sm:px-6 lg:px-8 lg:pb-12 lg:pt-8">
       {/* Breadcrumb */}
       <nav
-        aria-label={isAr ? "مسار التصفح" : "Breadcrumb"}
-        className="mb-4 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground lg:mb-8"
+        aria-label={copy.product.breadcrumb}
+        className="mb-2 flex min-w-0 items-center gap-1 text-[13px] text-muted-foreground lg:mb-6"
       >
-        <Link href="/items" className="shrink-0 transition-colors hover:text-foreground">
+        <Link href="/items" className="focus-ring inline-flex min-h-11 shrink-0 items-center rounded-sm hover:text-foreground">
           {t.items.title}
         </Link>
         {categoryName && item.category && (
           <>
-            <ChevronRight className="h-3.5 w-3.5 shrink-0 rtl:rotate-180" />
+            <ChevronRight className="h-4 w-4 shrink-0 rtl:rotate-180" strokeWidth={1.75} aria-hidden />
             <Link
               href={categoryPath(item.category)}
-              className="max-w-[45%] shrink-0 truncate font-medium text-foreground/80 transition-colors hover:text-foreground sm:max-w-none"
+              className="focus-ring inline-flex min-h-11 max-w-[60%] shrink-0 items-center truncate rounded-sm hover:text-foreground sm:max-w-none"
             >
               {categoryName}
             </Link>
@@ -260,40 +238,45 @@ export function ItemDetailClient({
         )}
         {/* Phones show the trail up to the category; the product name is the
             <h1> right below, so repeating it here only crowds the row. */}
-        <ChevronRight className="hidden h-3.5 w-3.5 shrink-0 rtl:rotate-180 sm:block" />
-        <span className="hidden min-w-0 truncate text-foreground sm:block">{itemName}</span>
+        <ChevronRight className="hidden h-4 w-4 shrink-0 rtl:rotate-180 sm:block" strokeWidth={1.75} aria-hidden />
+        <span className="hidden min-w-0 truncate text-foreground sm:block" aria-current="page">{itemName}</span>
       </nav>
 
       {/* grid-cols-1 (minmax(0,1fr)) on phones: an auto column would grow to
           its widest child and push the page past the screen edge. */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14">
-        {/* Gallery */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-12">
+        {/* Gallery — 1:1 on the sunken well, the frame reserved before load (ق٧) */}
         <div className="min-w-0 space-y-3 lg:sticky lg:top-24 lg:self-start">
-          <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-border bg-card">
+          <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-well">
             {showActiveImage ? (
               <Image
+                key={activeSrc}
                 src={trimmedSrc(activeSrc)}
                 alt={itemName}
                 fill
                 sizes="(max-width: 1024px) 100vw, 55vw"
-                className="object-cover"
+                className="v2-img object-contain p-[10%]"
+                data-loaded={loadedSrc === activeSrc}
                 priority
+                onLoad={() => setLoadedSrc(activeSrc)}
                 onError={() => setBrokenSrc(activeSrc)}
               />
             ) : (
-              <ProductImagePlaceholder iconClassName="h-16 w-16" />
+              <ProductImagePlaceholder className="bg-well" iconClassName="h-16 w-16" />
             )}
             <button
-              className="absolute top-4 grid h-10 w-10 place-items-center rounded-full border border-border bg-card/90 shadow-sm backdrop-blur-md transition-all hover:scale-105 hover:border-border-strong end-4"
+              type="button"
+              className="focus-ring absolute end-2 top-2 grid h-11 w-11 place-items-center rounded-full bg-card shadow-1"
               onClick={handleFavorite}
-              aria-label={isAr ? "إضافة للمفضلة" : "Toggle favorite"}
+              aria-label={favorited ? copy.product.favoriteRemove : copy.product.favoriteAdd}
               aria-pressed={favorited}
             >
               <Heart
                 className={cn(
-                  "h-5 w-5 transition-colors",
+                  "h-5 w-5 transition-colors duration-200",
                   favorited ? "fill-destructive text-destructive" : "text-muted-foreground"
                 )}
+                strokeWidth={1.75}
               />
             </button>
           </div>
@@ -302,22 +285,22 @@ export function ItemDetailClient({
             <div className="grid grid-cols-5 gap-2">
               {images.map((img, index) => (
                 <button
+                  type="button"
                   key={img + index}
                   className={cn(
-                    "relative aspect-square overflow-hidden rounded-lg border bg-card transition-all",
-                    index === activeImage
-                      ? "border-electric ring-2 ring-electric/30"
-                      : "border-border hover:border-border-strong"
+                    "focus-ring relative aspect-square min-h-11 overflow-hidden rounded-sm bg-well transition-opacity duration-200",
+                    index === activeImage ? "ring-2 ring-action" : "opacity-80 hover:opacity-100"
                   )}
                   onClick={() => setActiveImage(index)}
-                  aria-label={`${itemName} ${index + 1}`}
+                  aria-label={copy.product.image(index + 1)}
+                  aria-current={index === activeImage}
                 >
                   <Image
                     src={trimmedSrc(img)}
-                    alt={`${itemName} ${index + 1}`}
+                    alt=""
                     fill
                     sizes="(max-width: 768px) 20vw, 100px"
-                    className="object-cover"
+                    className="object-contain p-1"
                   />
                 </button>
               ))}
@@ -326,51 +309,46 @@ export function ItemDetailClient({
         </div>
 
         {/* Info */}
-        <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-6">
           {/* Title block */}
-          <div className="space-y-3">
+          <div className="space-y-2">
             {(brandLabel || categoryName) && (
-              <p className="flex flex-wrap items-center gap-x-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <p className="flex flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground">
                 {brandLabel &&
                   (item.brandRef ? (
-                    <Link href={brandPath(item.brandRef)} className="text-foreground hover:text-primary hover:underline">
+                    <Link href={brandPath(item.brandRef)} className="focus-ring rounded-sm text-action-text hover:underline">
                       {brandLabel}
                     </Link>
                   ) : (
-                    <span className="text-foreground">{brandLabel}</span>
+                    <span>{brandLabel}</span>
                   ))}
                 {brandLabel && categoryName && <span aria-hidden>·</span>}
                 {categoryName && <span>{categoryName}</span>}
               </p>
             )}
-            <h1 className="text-2xl font-bold leading-tight tracking-tight text-foreground md:text-3xl">
+            <h1 className="text-2xl font-bold leading-[1.35] text-foreground md:text-[26px]">
               {itemName}
             </h1>
             <MontraRatingLine summary={montraRating} />
             {!unpriced && (
-              <p className="flex items-center gap-2 text-sm">
+              <p className="flex items-center gap-2 text-[13px]">
                 <span
-                  className={cn(
-                    "h-2 w-2 rounded-full",
-                    inStock ? "bg-success" : "bg-destructive"
-                  )}
+                  className={cn("h-2 w-2 rounded-full", inStock ? "bg-success" : "bg-destructive")}
                   aria-hidden
                 />
                 <span className={cn("font-medium", inStock ? "text-success" : "text-destructive")}>
-                  {inStock ? t.items.inStock : t.items.outOfStock}
+                  {inStock ? copy.product.inStock : copy.product.outOfStock}
                 </span>
                 {inStock && totalStock > 0 && (
-                  <span className="text-muted-foreground">
-                    · {totalStock} {isAr ? "قطعة متاحة" : "available"}
-                  </span>
+                  <span className="text-muted-foreground tabular-nums">· {copy.product.available(totalStock)}</span>
                 )}
               </p>
             )}
           </div>
 
-          {/* Buy box — price hidden entirely while no supplier lists this item */}
+          {/* Buy panel — the hero (ق١); no price at all while no supplier lists this item */}
           {unpriced ? (
-            <div className="rounded-2xl border border-dashed border-border-strong bg-surface p-5">
+            <div className="rounded-xl bg-card p-5 shadow-2">
               <div className="flex items-start gap-3">
                 <FileText className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
                 <div className="min-w-0">
@@ -416,109 +394,72 @@ export function ItemDetailClient({
               )}
             </div>
           ) : (
-            <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
+            <div className="rounded-xl bg-card p-5 shadow-2">
               {proDiscount && item.proDiscountType && typeof item.regularPrice === "number" ? (
-                <ProPriceBadge type={item.proDiscountType} regularPrice={item.regularPrice} className="mb-1" />
+                <ProPriceBadge type={item.proDiscountType} regularPrice={item.regularPrice} className="mb-2" />
               ) : null}
-              <p className="text-3xl font-bold tracking-tight text-foreground tabular-nums md:text-4xl">
-                {formatCurrency(item.finalPrice || 0)}
-              </p>
-              <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Tag className="h-3.5 w-3.5 shrink-0" />
-                {proDiscount
-                  ? isAr
-                    ? "شامل ضريبة القيمة المضافة · سعر خاص بحسابك الموثّق"
-                    : "VAT included · a special price for your verified account"
-                  : isAr
-                    ? "شامل ضريبة القيمة المضافة · سعر واحد للجميع"
-                    : "VAT included · one fair price for everyone"}
+              <Price
+                amount={item.finalPrice || 0}
+                currency="EGP"
+                size="xl"
+                className="text-[32px] text-foreground"
+                currencyClassName="text-xs"
+              />
+              {/* The one reassurance line (ق١٠) */}
+              <p className="mt-2 text-[13px] text-muted-foreground">
+                {proDiscount ? copy.product.vatIncludedPro : copy.product.vatIncluded}
               </p>
 
               {!store.available ? (
                 <StoreAvailabilityBanner className="mt-5" />
               ) : (
-              <div className="mt-5 flex items-center gap-3">
-                <QuantityStepper
-                  value={quantity}
-                  onChange={setQuantity}
-                  isAr={isAr}
-                  className="h-12 shrink-0"
-                />
-                <Button
-                  variant="electric"
-                  size="xl"
-                  className="min-w-0 flex-1 gap-2 px-4"
-                  onClick={handleAddToCart}
-                  disabled={!inStock}
-                >
-                  <ShoppingCart className="h-5 w-5 shrink-0" />
-                  <span className="truncate">{t.items.addToCart}</span>
-                </Button>
-              </div>
+                <div className="mt-5 flex items-center gap-3">
+                  <QuantityStepper value={quantity} onChange={setQuantity} isAr={isAr} className="h-12 shrink-0" />
+                  <Button
+                    variant="electric"
+                    size="xl"
+                    className="min-w-0 flex-1 gap-2 px-4"
+                    onClick={handleAddToCart}
+                    disabled={!inStock}
+                  >
+                    <ShoppingCart className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+                    <span className="truncate">{t.items.addToCart}</span>
+                  </Button>
+                </div>
               )}
             </div>
           )}
 
-          {/* ضمان مونترا — links to the full policy on /warranty */}
-          <section
-            aria-labelledby="montra-guarantee-title"
-            className="overflow-hidden rounded-2xl border border-border bg-card"
-          >
-            <div className="flex items-center justify-between gap-3 border-b border-border bg-surface px-4 py-3">
-              <h2
-                id="montra-guarantee-title"
-                className="flex items-center gap-2 text-sm font-semibold text-foreground"
-              >
-                <span className="grid h-7 w-7 place-items-center rounded-full bg-primary/10 text-primary">
-                  <ShieldCheck className="h-4 w-4" strokeWidth={2} />
-                </span>
-                {t.guarantee.title}
+          {/* Secondary routes: used alternatives, ask other traders (page-level slots) */}
+          {belowBuy ? (
+            <div className="flex flex-col gap-3 empty:hidden [&>div]:m-0 [&>div]:max-w-none [&>div]:p-0 [&>section]:m-0 [&>section]:max-w-none [&>section]:p-0">
+              {belowBuy}
+            </div>
+          ) : null}
+
+          {/* ضمان مونترا + delivery — one surface, three rows */}
+          <section aria-labelledby="montra-guarantee-title" className="rounded-lg bg-card shadow-1">
+            <div className="flex items-center justify-between gap-3 pe-2 ps-4 pt-2">
+              <h2 id="montra-guarantee-title" className="text-[15px] font-medium text-foreground">
+                {copy.product.guaranteeTitle}
               </h2>
               <Link
                 href="/warranty"
-                className="shrink-0 text-xs font-medium text-primary hover:underline"
+                className="focus-ring inline-flex min-h-11 shrink-0 items-center rounded-sm px-2 text-[13px] font-medium text-action-text hover:underline"
               >
-                {t.guarantee.details}
+                {copy.product.guaranteeDetails}
               </Link>
             </div>
-            <ul className="divide-y divide-border">
-              {guarantees.map((g) => {
+            <ul className="divide-y divide-divider">
+              {assurances.map((g) => {
                 const Icon = g.icon;
                 return (
-                  <li key={g.title} className="flex items-start gap-3.5 px-4 py-3.5">
-                    <Icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" strokeWidth={1.75} />
+                  <li key={g.title} className="flex items-start gap-3 px-4 py-3">
+                    <Icon className="mt-0.5 h-5 w-5 shrink-0 text-action" strokeWidth={1.75} aria-hidden />
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-foreground">{g.title}</p>
-                      <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{g.sub}</p>
+                      <p className="text-[15px] font-medium text-foreground">{g.title}</p>
+                      <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{g.sub}</p>
                     </div>
-                  </li>
-                );
-              })}
-            </ul>
-            <p className="border-t border-border px-4 py-2.5 text-[11px] text-muted-foreground">
-              {t.guarantee.onPlatformOnly}
-            </p>
-          </section>
-
-          {/* Delivery — coverage, supplier lead time, how shipping is priced */}
-          <section
-            aria-labelledby="delivery-info-title"
-            className="rounded-2xl border border-border bg-card px-4 py-3.5"
-          >
-            <h2
-              id="delivery-info-title"
-              className="flex items-center gap-2 text-sm font-semibold text-foreground"
-            >
-              <Truck className="h-5 w-5 text-primary" strokeWidth={1.75} />
-              {t.productDelivery.title}
-            </h2>
-            <ul className="mt-3 space-y-2">
-              {delivery.map((d) => {
-                const Icon = d.icon;
-                return (
-                  <li key={d.text} className="flex items-start gap-2.5 text-xs leading-relaxed text-muted-foreground">
-                    <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                    <span>{d.text}</span>
                   </li>
                 );
               })}
@@ -527,42 +468,39 @@ export function ItemDetailClient({
         </div>
       </div>
 
-      {/* Details — description, plus a specs table only when real specs exist */}
+      {/* Details — description, plus a specs card only when real specs exist */}
       <section
         className={cn(
-          "mt-14 grid grid-cols-1 gap-4 border-t border-border pt-10",
-          specRows.length > 0 && "lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-14"
+          "mt-12 grid grid-cols-1 gap-8",
+          specRows.length > 0 && "lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-12"
         )}
       >
         <div>
-          <h2 className="mb-4 text-lg font-semibold tracking-tight">{t.items.description}</h2>
+          <h2 className="mb-3 text-base font-bold text-foreground">{copy.product.description}</h2>
           {itemDescription ? (
-            <p className="whitespace-pre-line text-[15px] leading-8 text-muted-foreground">
+            <p className="max-w-prose whitespace-pre-line text-[15px] leading-[1.8] text-foreground">
               {itemDescription}
             </p>
           ) : (
-            <p className="text-sm text-muted-foreground">
-              {isAr ? "لا يتوفر وصف لهذا المنتج." : "No description available for this product."}
-            </p>
+            <p className="text-[15px] text-muted-foreground">{copy.product.noDescription}</p>
           )}
           {item.brandRef && brandLabel && (
             <Link
               href={brandPath(item.brandRef)}
-              className="mt-5 inline-flex text-sm font-medium text-primary hover:underline"
+              className="focus-ring mt-4 inline-flex min-h-11 items-center gap-1 rounded-sm text-[15px] font-medium text-action-text hover:underline"
             >
-              {isAr ? `كل منتجات ${brandLabel} وأسعارها ←` : `All ${brandLabel} products →`}
+              {copy.product.allBrand(brandLabel)}
+              <ChevronLeft className="h-4 w-4 ltr:rotate-180" strokeWidth={1.75} aria-hidden />
             </Link>
           )}
         </div>
 
         {specRows.length > 0 && (
           <div>
-            <h2 className="mb-4 text-lg font-semibold tracking-tight">{t.items.specifications}</h2>
-            <dl className="divide-y divide-border overflow-hidden rounded-xl border border-border text-sm">
-              {categoryName && <SpecRow label={t.items.category} value={categoryName} />}
-              {brandLabel && (
-                <SpecRow label={isAr ? "العلامة التجارية" : "Brand"} value={brandLabel} />
-              )}
+            <h2 className="mb-3 text-base font-bold text-foreground">{copy.product.specs}</h2>
+            <dl className="divide-y divide-divider rounded-lg bg-card px-4 shadow-1">
+              {categoryName && <SpecRow label={copy.product.category} value={categoryName} />}
+              {brandLabel && <SpecRow label={copy.product.brand} value={brandLabel} />}
               {specRows.map((row) => (
                 <SpecRow key={row.key} label={row.label} value={row.value} />
               ))}
@@ -573,32 +511,37 @@ export function ItemDetailClient({
 
       {/* Related Products */}
       {(loadingRelated || relatedItems.length > 0) && (
-        <section className="mt-14 border-t border-border pt-10">
-          <div className="mb-6 flex items-end justify-between gap-4">
-            <h2 className="text-lg font-semibold tracking-tight md:text-xl">
-              {t.items.relatedItems}
-            </h2>
+        <section className="mt-12">
+          <div className="mb-3 flex items-center justify-between gap-4">
+            <h2 className="text-base font-bold text-foreground">{copy.product.related}</h2>
             {item.category?.id && (
-              <Button variant="ghost" size="sm" asChild className="gap-1.5">
-                <Link href={categoryPath(item.category)}>
-                  {t.common.viewAll}
-                  <ChevronRight className="h-4 w-4 rtl:rotate-180" />
-                </Link>
-              </Button>
+              <Link
+                href={categoryPath(item.category)}
+                className="focus-ring inline-flex min-h-11 items-center gap-1 rounded-sm text-[13px] font-medium text-action-text hover:underline"
+              >
+                {copy.product.viewAll}
+                <ChevronLeft className="h-4 w-4 ltr:rotate-180" strokeWidth={1.75} aria-hidden />
+              </Link>
             )}
           </div>
 
           {loadingRelated ? (
-            <div className="flex gap-5 overflow-x-auto pb-4">
+            <div className="flex gap-3 overflow-hidden pb-4" aria-hidden>
               {Array.from({ length: 4 }).map((_, i) => (
-                <Skeleton key={i} className="h-80 w-[260px] flex-shrink-0 rounded-lg" />
+                <div key={i} className="w-[220px] shrink-0 overflow-hidden rounded-lg bg-card shadow-1">
+                  <Skeleton className="aspect-square w-full rounded-none" />
+                  <div className="space-y-2 p-3">
+                    <Skeleton className="h-4 w-3/4" />
+                    <Skeleton className="h-5 w-1/2" />
+                  </div>
+                </div>
               ))}
             </div>
           ) : (
-            <div className="flex gap-5 overflow-x-auto pb-4 scrollbar-hide">
+            <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-4 scrollbar-hide sm:mx-0 sm:px-0">
               {relatedItems.map((relatedItem) => (
-                <div key={relatedItem.id} className="w-[260px] flex-shrink-0">
-                  <ProductCard item={relatedItem} />
+                <div key={relatedItem.id} className="w-[220px] shrink-0 snap-start">
+                  <ProductCard item={relatedItem} sizes="220px" />
                 </div>
               ))}
             </div>
@@ -606,9 +549,9 @@ export function ItemDetailClient({
         </section>
       )}
 
-      {/* Sticky mobile buy bar */}
+      {/* Sticky mobile buy bar — the price and the one action */}
       {unpriced ? (
-        <div data-page-bar className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-40 border-t border-border bg-card/95 p-3 shadow-lg backdrop-blur-md lg:hidden">
+        <div data-page-bar className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-40 bg-card p-3 shadow-2 lg:hidden">
           <div className="container mx-auto flex items-center gap-3 px-1">
             <QuantityStepper
               value={quantity}
@@ -624,58 +567,37 @@ export function ItemDetailClient({
           </div>
         </div>
       ) : (
-        <div data-page-bar className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-40 border-t border-border bg-card/95 p-3 shadow-lg backdrop-blur-md lg:hidden">
-          <div className="container mx-auto flex items-center gap-3 px-1">
-            <div className="min-w-0">
-              <p className="text-[11px] text-muted-foreground">{isAr ? "الإجمالي" : "Total"}</p>
-              <p className="text-lg font-bold tracking-tight text-foreground tabular-nums">
-                {formatCurrency((item.finalPrice || 0) * quantity)}
-              </p>
+        store.available && (
+          <div data-page-bar className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-40 bg-card p-3 shadow-2 lg:hidden">
+            <div className="container mx-auto flex items-center gap-3 px-1">
+              <Price
+                amount={(item.finalPrice || 0) * quantity}
+                currency="EGP"
+                size="md"
+                className="shrink-0 text-foreground"
+              />
+              <Button
+                variant="electric"
+                size="lg"
+                className="min-w-0 flex-1 gap-2"
+                onClick={handleAddToCart}
+                disabled={!inStock}
+              >
+                <ShoppingCart className="h-5 w-5" strokeWidth={1.75} />
+                <span className="truncate">{t.items.addToCart}</span>
+              </Button>
             </div>
-            <QuantityStepper
-              value={quantity}
-              onChange={setQuantity}
-              isAr={isAr}
-              compact
-              className="h-11 shrink-0"
-            />
-            <Button
-              variant="electric"
-              size="lg"
-              className="min-w-0 flex-1 gap-2"
-              onClick={handleAddToCart}
-              disabled={!inStock}
-            >
-              <ShoppingCart className="h-5 w-5" />
-              <span className="truncate">{t.items.addToCart}</span>
-            </Button>
           </div>
-        </div>
+        )
       )}
     </div>
   );
 }
 
-/** "27 محافظة" / "محافظتين" / "5 محافظات" — Arabic counted-noun agreement. */
-function formatGovernoratesAr(n: number): string {
-  if (n === 1) return "محافظة واحدة";
-  if (n === 2) return "محافظتين";
-  if (n <= 10) return `${n} محافظات`;
-  return `${n} محافظة`;
-}
-
-/** "3 أيام عمل" / "يومين عمل" / "15 يوم عمل" — Arabic counted-noun agreement. */
-function formatDaysAr(n: number): string {
-  if (n === 1) return "يوم عمل واحد";
-  if (n === 2) return "يومين عمل";
-  if (n <= 10) return `${n} أيام عمل`;
-  return `${n} يوم عمل`;
-}
-
 function SpecRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-start justify-between gap-4 px-4 py-3 odd:bg-surface/60">
-      <dt className="capitalize text-muted-foreground">{label}</dt>
+    <div className="flex items-start justify-between gap-4 py-3 text-[15px]">
+      <dt className="text-muted-foreground">{label}</dt>
       {/* dir=auto keeps Latin values like "1 m/s" from flipping in RTL */}
       <dd dir="auto" className="text-end font-medium text-foreground">{value}</dd>
     </div>
@@ -695,23 +617,27 @@ function QuantityStepper({
   compact?: boolean;
   className?: string;
 }) {
-  const btn = cn(
-    // 44px wide in both sizes (touch target); compact only narrows the value.
-    "grid h-full min-h-11 w-11 place-items-center text-muted-foreground transition-colors duration-200 hover:text-foreground disabled:opacity-40"
-  );
+  const copy = isAr ? shopCopy.ar : shopCopy.en;
+  // 44px wide in both sizes (touch target); compact only narrows the value.
+  const btn =
+    "focus-ring grid h-full min-h-11 w-11 place-items-center rounded text-muted-foreground transition-colors duration-200 hover:text-foreground disabled:opacity-40";
   return (
-    <div className={cn("inline-flex items-center rounded-lg border border-border bg-surface", className)}>
+    <div
+      role="group"
+      aria-label={copy.product.quantity}
+      className={cn("inline-flex items-center rounded border-[1.5px] border-input bg-card", className)}
+    >
       <button
         type="button"
         onClick={() => onChange((q) => Math.max(1, q - 1))}
         disabled={value <= 1}
         className={btn}
-        aria-label={isAr ? "إنقاص" : "Decrease"}
+        aria-label={copy.product.decrease}
       >
-        <Minus className="h-4 w-4" />
+        <Minus className="h-4 w-4" strokeWidth={1.75} />
       </button>
       <span
-        className={cn("text-center text-sm font-semibold tabular-nums", compact ? "w-7" : "w-10")}
+        className={cn("text-center text-[15px] font-medium tabular-nums", compact ? "w-8" : "w-10")}
         aria-live="polite"
       >
         {value}
@@ -720,9 +646,9 @@ function QuantityStepper({
         type="button"
         onClick={() => onChange((q) => q + 1)}
         className={btn}
-        aria-label={isAr ? "زيادة" : "Increase"}
+        aria-label={copy.product.increase}
       >
-        <Plus className="h-4 w-4" />
+        <Plus className="h-4 w-4" strokeWidth={1.75} />
       </button>
     </div>
   );
