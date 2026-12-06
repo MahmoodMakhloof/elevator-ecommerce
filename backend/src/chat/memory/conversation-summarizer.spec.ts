@@ -83,6 +83,15 @@ describe('ConversationSummarizer', () => {
     expect(llm.generate.mock.calls[0][0].model).toBe('cheap-model');
   });
 
+  it('prefers LLM_SUMMARY_MODEL over OPENAI_SUMMARY_MODEL', async () => {
+    config.get.mockImplementation((k: string) => (k === 'LLM_SUMMARY_MODEL' ? 'qwen-small' : k === 'OPENAI_SUMMARY_MODEL' ? 'old' : undefined));
+    llm.generate.mockResolvedValue({ text: 'ملخص' });
+
+    await summarizer.summarize(null, [{ role: 'user', text: 'سلام' }]);
+
+    expect(llm.generate.mock.calls[0][0].model).toBe('qwen-small');
+  });
+
   it('cleans the model output before returning it', async () => {
     llm.generate.mockResolvedValue({ text: '<p>العميل رقمه 01012345678</p>' });
     expect(await summarizer.summarize(null, [{ role: 'user', text: 'x' }])).toBe('العميل رقمه');

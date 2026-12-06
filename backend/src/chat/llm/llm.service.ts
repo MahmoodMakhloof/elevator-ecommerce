@@ -24,6 +24,8 @@ export interface LlmGenerateParams {
   tools: { name: string; description: string; parameters: any }[];
   /** Overrides the provider's default model for this one call (the summarizer uses it). */
   model?: string;
+  /** Overrides the reply-token cap for this call. */
+  maxTokens?: number;
 }
 
 export abstract class LlmService {

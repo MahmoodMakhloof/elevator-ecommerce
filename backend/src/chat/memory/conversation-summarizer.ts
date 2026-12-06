@@ -83,7 +83,8 @@ export class ConversationSummarizer {
           },
         ],
         tools: [],
-        model: this.config.get<string>('OPENAI_SUMMARY_MODEL') || undefined,
+        model: this.config.get<string>('LLM_SUMMARY_MODEL') || this.config.get<string>('OPENAI_SUMMARY_MODEL') || undefined,
+        maxTokens: 300,
       });
       const summary = cleanSummary(turn.text ?? '');
       return summary || null;

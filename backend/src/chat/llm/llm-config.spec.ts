@@ -1,0 +1,82 @@
+import {
+  OPENAI_URL,
+  OPENROUTER_DEFAULT_MODEL,
+  OPENROUTER_DEFAULT_VISION_MODEL,
+  OPENROUTER_URL,
+  isOpenRouter,
+  llmHeaders,
+  modelFor,
+  resolveLlmConfig,
+} from './llm-config';
+
+const env = (vars: Record<string, string>) => (k: string) => vars[k];
+
+describe('resolveLlmConfig', () => {
+  it('requires a key', () => {
+    expect(() => resolveLlmConfig(env({}))).toThrow('LLM_API_KEY (or OPENAI_API_KEY) is required');
+  });
+
+  it('defaults to OpenRouter + a cheap Qwen model for an OpenRouter key', () => {
+    const cfg = resolveLlmConfig(env({ LLM_API_KEY: 'sk-or-v1-placeholder' }));
+    expect(cfg.provider).toBe('openrouter');
+    expect(cfg.apiUrl).toBe(OPENROUTER_URL);
+    expect(cfg.model).toBe(OPENROUTER_DEFAULT_MODEL);
+    expect(cfg.model.startsWith('qwen/')).toBe(true);
+    expect(cfg.visionModel).toBe(OPENROUTER_DEFAULT_VISION_MODEL);
+    expect(cfg.extraHeaders).toEqual({ 'HTTP-Referer': 'https://montralift.com', 'X-Title': 'Montra' });
+  });
+
+  it('treats an explicit openrouter.ai URL as OpenRouter whatever the key looks like', () => {
+    const cfg = resolveLlmConfig(env({ LLM_API_KEY: 'k', LLM_API_URL: 'https://openrouter.ai/api/v1/chat/completions' }));
+    expect(cfg.provider).toBe('openrouter');
+    expect(cfg.extraHeaders['X-Title']).toBe('Montra');
+  });
+
+  it('keeps the OPENAI_* names as fallbacks (existing deployments keep working)', () => {
+    const cfg = resolveLlmConfig(env({ OPENAI_API_KEY: 'sk-test', OPENAI_MODEL: 'gpt-4o-mini', OPENAI_SUMMARY_MODEL: 'small' }));
+    expect(cfg.provider).toBe('openai-compatible');
+    expect(cfg.apiUrl).toBe(OPENAI_URL);
+    expect(cfg.model).toBe('gpt-4o-mini');
+    expect(cfg.summaryModel).toBe('small');
+    expect(cfg.visionModel).toBeNull();
+    expect(cfg.extraHeaders).toEqual({});
+  });
+
+  it('LLM_* wins over OPENAI_*', () => {
+    const cfg = resolveLlmConfig(
+      env({ LLM_API_KEY: 'sk-or-a', OPENAI_API_KEY: 'sk-b', LLM_MODEL: 'qwen/qwen-2.5-72b-instruct', OPENAI_MODEL: 'gpt-4o-mini' }),
+    );
+    expect(cfg.apiKey).toBe('sk-or-a');
+    expect(cfg.model).toBe('qwen/qwen-2.5-72b-instruct');
+    // A custom model gets no implicit vision model: set LLM_VISION_MODEL explicitly.
+    expect(cfg.visionModel).toBeNull();
+  });
+
+  it('bounds the token cap and timeout', () => {
+    expect(resolveLlmConfig(env({ LLM_API_KEY: 'k', LLM_MAX_TOKENS: '999999', LLM_TIMEOUT_MS: '5' })).maxTokens).toBe(900);
+    const cfg = resolveLlmConfig(env({ LLM_API_KEY: 'k', LLM_MAX_TOKENS: '400', LLM_TIMEOUT_MS: '15000' }));
+    expect(cfg.maxTokens).toBe(400);
+    expect(cfg.timeoutMs).toBe(15000);
+  });
+});
+
+describe('llm helpers', () => {
+  it('isOpenRouter: key prefix or host', () => {
+    expect(isOpenRouter('sk-or-v1-x', '')).toBe(true);
+    expect(isOpenRouter('sk-x', 'https://api.openai.com/v1/chat/completions')).toBe(false);
+    expect(isOpenRouter('x', 'https://evil.example/openrouter.ai')).toBe(false);
+  });
+
+  it('llmHeaders puts the key only in Authorization', () => {
+    const h = llmHeaders({ apiKey: 'secret', extraHeaders: { 'X-Title': 'Montra' } });
+    expect(h).toEqual({ Authorization: 'Bearer secret', 'Content-Type': 'application/json', 'X-Title': 'Montra' });
+  });
+
+  it('modelFor: override > vision (photo) > default', () => {
+    const cfg = { model: 'm', visionModel: 'v' };
+    expect(modelFor(cfg, {})).toBe('m');
+    expect(modelFor(cfg, { hasImage: true })).toBe('v');
+    expect(modelFor(cfg, { hasImage: true, override: 'o' })).toBe('o');
+    expect(modelFor({ model: 'm', visionModel: null }, { hasImage: true })).toBe('m');
+  });
+});
