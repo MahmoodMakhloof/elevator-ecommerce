@@ -322,7 +322,7 @@ class ApiClient {
     if (agent?.locale) form.append("locale", agent.locale);
     if (agent?.cart?.length) form.append("cart", JSON.stringify(agent.cart.slice(0, 50)));
     const res = await this.client.post("/chat/image", form, {
-      headers: { "Content-Type": "multipart/form-data" },
+      headers: { "Content-Type": undefined } /* browser sets the boundary */,
     });
     return res.data;
   }

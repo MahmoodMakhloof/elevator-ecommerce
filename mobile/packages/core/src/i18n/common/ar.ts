@@ -209,6 +209,8 @@ export const common = {
     permissionGallery: 'نحتاج إذن الوصول إلى الصور لاختيار صور القطع.',
     permissionMic: 'نحتاج إذن الميكروفون لتسجيل رسالة صوتية.',
     openSettings: 'فتح الإعدادات',
+    permissionTitle: 'الإذن مطلوب',
+    recordFailed: 'تعذّر بدء التسجيل. أغلق أي تطبيق يستخدم الميكروفون ثم حاول مرة أخرى.',
     recordVoice: 'سجّل رسالة صوتية',
     recording: 'جارٍ التسجيل… {seconds} ث',
     stopRecording: 'إيقاف التسجيل',

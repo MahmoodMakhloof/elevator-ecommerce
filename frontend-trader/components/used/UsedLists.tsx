@@ -5,10 +5,11 @@
 import { TrustCard } from "@/components/trust/TrustCard";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { usedApi, usedError } from "@/lib/used/api";
 import { notify, usedRoutes, useUsedSession } from "@/lib/used/adapter";
 import type { ContactRow, Listing, ListingStatus, Page, SellerPage, UsedDealOutcome } from "@/lib/used/types";
-import { Chip, ListingCard, OwnerQuickActions, Pager, RateDialog, ReportDialog, SellerLine, StarsView, btn, card, useUsedCopy, type ReportTarget } from "./kit";
+import { BackToUsed, Chip, ListingCard, OwnerQuickActions, Pager, RateDialog, ReportDialog, SellerLine, StarsView, UsedEmpty, UsedPrice, btn, card, useUsedCopy, type ReportTarget } from "./kit";
 
 function useSignedInOnly() {
   const session = useUsedSession();
@@ -21,10 +22,12 @@ function useSignedInOnly() {
 
 const STATUSES: Array<ListingStatus | ""> = ["", "ACTIVE", "PENDING_REVIEW", "RESERVED", "SOLD", "EXPIRED", "REJECTED"];
 
+/** «إعلاناتي» (sell side). `?status=` comes from the status shortcuts on the home; pages wrap it in <Suspense>. */
 export function UsedMine() {
   const c = useUsedCopy();
   const ok = useSignedInOnly();
-  const [status, setStatus] = useState<ListingStatus | "">("");
+  const initial = useSearchParams().get("status") as ListingStatus | null;
+  const [status, setStatus] = useState<ListingStatus | "">(initial && STATUSES.includes(initial) ? initial : "");
   const [page, setPage] = useState(1);
   const [data, setData] = useState<(Page<Listing> & { counts: Partial<Record<ListingStatus, number>> }) | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -35,9 +38,10 @@ export function UsedMine() {
   }, [ok, status, page]);
   return (
     <div className="mx-auto max-w-5xl space-y-4 px-4 py-8">
+      <BackToUsed side="sell" />
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold">{c.L("إعلاناتي في سوق المستعمل", "My used-market listings")}</h1>
-        <Link href={usedRoutes.create} className={btn.primary}>+ {c.L("بيع شيء", "Sell something")}</Link>
+        <h1 className="text-2xl font-bold">{c.L("إعلاناتي", "My listings")}</h1>
+        <Link href={usedRoutes.create} className={btn.primary}>{c.L("اعرض قطعتك", "List your part")}</Link>
       </div>
       <div className="flex gap-2 overflow-x-auto">
         {STATUSES.map((s) => (
@@ -47,14 +51,14 @@ export function UsedMine() {
         ))}
       </div>
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
-      {data && !data.items.length ? <p className="rounded-xl border border-dashed p-8 text-center text-gray-600">{c.L("لم تنشر أي إعلان بعد", "No listings yet")}</p> : null}
+      {data && !data.items.length ? (
+        <UsedEmpty title={c.L("اعرض قطعتك في دقيقة", "List your part in a minute")} body={c.L("صوّر القطعة وحدّد السعر، ويتواصل معك المشترون مباشرة.", "Take a photo, set the price, and buyers contact you directly.")} />
+      ) : null}
       <div className="grid gap-3 md:grid-cols-2">
         {data?.items.map((l) => (
           <div key={l.id} className="space-y-2">
-            <ListingCard item={l} showStatus />
-            {l.confirmedBuyers ? (
-              <p className="text-xs font-medium text-green-700">{c.L(`أكّد ${l.confirmedBuyers} مشترٍ الشراء`, `${l.confirmedBuyers} buyer(s) confirmed buying`)}</p>
-            ) : null}
+            {/* sellerView: views, contacts and the buyers who confirmed buying (deal confirmation) */}
+            <ListingCard item={l} showStatus sellerView />
             <OwnerQuickActions item={l} onChanged={(n) => setData((d) => (d ? { ...d, items: d.items.map((x) => (x.id === n.id ? n : x)) } : d))} />
           </div>
         ))}
@@ -74,8 +78,15 @@ export function UsedFavorites() {
   }, [ok, page]);
   return (
     <div className="mx-auto max-w-5xl space-y-4 px-4 py-8">
-      <h1 className="text-2xl font-bold">{c.L("الإعلانات المحفوظة", "Saved listings")}</h1>
-      {data && !data.items.length ? <p className="rounded-xl border border-dashed p-8 text-center text-gray-600">{c.L("لم تحفظ أي إعلان بعد", "Nothing saved yet")}</p> : null}
+      <BackToUsed />
+      <h1 className="text-2xl font-bold">{c.L("المحفوظة", "Saved")}</h1>
+      {data && !data.items.length ? (
+        <UsedEmpty
+          title={c.L("لم تحفظ أي قطعة بعد", "You have not saved a part yet")}
+          body={c.L("اضغط «حفظ» في صفحة أي إعلان لتجده هنا.", "Click «Save» on any listing to find it here.")}
+          action={<Link href={usedRoutes.home} className={btn.outline}>{c.L("تصفّح القطع", "Browse parts")}</Link>}
+        />
+      ) : null}
       <div className="grid gap-3 md:grid-cols-2">{data?.items.map((l) => <ListingCard key={l.id} item={l} showStatus />)}</div>
       {data ? <Pager page={data.page} total={data.total} limit={data.limit} onPage={setPage} /> : null}
     </div>
@@ -96,8 +107,15 @@ export function UsedContacts() {
   }, [ok, load]);
   return (
     <div className="mx-auto max-w-3xl space-y-4 px-4 py-8">
+      <BackToUsed />
       <h1 className="text-2xl font-bold">{c.L("بائعون تواصلت معهم", "Sellers you contacted")}</h1>
-      {data && !data.items.length ? <p className="rounded-xl border border-dashed p-8 text-center text-gray-600">{c.L("لم تتواصل مع أي بائع بعد", "No contacts yet")}</p> : null}
+      {data && !data.items.length ? (
+        <UsedEmpty
+          title={c.L("لم تتواصل مع أي بائع بعد", "You have not contacted a seller yet")}
+          body={c.L("اضغط «تواصل» في صفحة أي إعلان، وستجد البائع هنا لتقييمه.", "Click «Contact» on any listing; the seller appears here so you can rate them.")}
+          action={<Link href={usedRoutes.home} className={btn.outline}>{c.L("تصفّح القطع", "Browse parts")}</Link>}
+        />
+      ) : null}
       <ul className="space-y-3">
         {data?.items.map((r) => {
           const open = new Date(r.rateableAt).getTime() <= Date.now();
@@ -108,7 +126,7 @@ export function UsedContacts() {
               ) : (
                 <p className="font-semibold">{c.L("رد على إعلان «مطلوب»", "Reply to a wanted ad")}</p>
               )}
-              {r.listing ? <p className="text-sm text-[#0B3B60]">{c.price(r.listing)}</p> : null}
+              {r.listing ? <UsedPrice item={r.listing} /> : null}
               <SellerLine seller={r.seller} />
               <p className="text-xs text-gray-500">{c.date(r.createdAt)}</p>
               <UsedDealRow row={r} onDone={load} />
@@ -193,6 +211,7 @@ export function UsedSeller({ userId, initial }: { userId: string; initial?: Sell
   if (!data) return <div className="px-4 py-10 text-center text-gray-600">{error ?? "…"}</div>;
   return (
     <div className="mx-auto max-w-5xl space-y-5 px-4 py-8">
+      <BackToUsed />
       <div className={`${card} space-y-2`}>
         <h1 className="text-2xl font-bold">{data.seller.name}</h1>
         <SellerLine seller={data.seller} link={false} />

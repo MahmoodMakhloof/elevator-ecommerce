@@ -4,11 +4,31 @@ import { createHash, randomBytes } from "crypto";
 import { UploadedAssetService, canonicalReceiptUrl } from "./uploaded-asset.service";
 import { StorageService, type Visibility } from "../storage/storage.service";
 import { verificationDocPathFor } from "./files-receipt-url";
+import { t } from "../i18n/i18n";
 
 /** Who is uploading: the asset row records them and the quota is theirs. */
 export interface Uploader {
   id: string;
   role?: string;
+  /** Language of the error messages (from Accept-Language); Arabic by default. */
+  locale?: string | null;
+}
+
+/**
+ * Declared types we accept for an image upload. The bytes decide what is
+ * stored (extension and Content-Type come from the detected format), so the
+ * declared type only has to be plausible: some Android pickers say
+ * "image/jpg", some clients send "application/octet-stream" or nothing.
+ */
+export function isPlausibleImageDeclaration(mime: string | undefined | null): boolean {
+  const m = String(mime ?? "").trim().toLowerCase().split(";")[0];
+  return m === "" || m === "application/octet-stream" || m.startsWith("image/");
+}
+
+/** HEIC/HEIF (iPhone camera default): ISO-BMFF with a heic/heix/mif1/msf1 brand. */
+export function isHeic(b: Buffer): boolean {
+  if (!b || b.length < 12 || b.toString("latin1", 4, 8) !== "ftyp") return false;
+  return /^(heic|heix|hevc|hevx|heim|heis|mif1|msf1)$/.test(b.toString("latin1", 8, 12));
 }
 
 @Injectable()
@@ -69,12 +89,13 @@ export class UploadService {
    * play it; the format is checked from the bytes, not the declared type.
    */
   async uploadVoiceNote(file: Express.Multer.File, uploader: Uploader) {
-    if (!file?.buffer) throw new BadRequestException("No file provided");
+    const locale = uploader.locale;
+    if (!file?.buffer?.length) throw new BadRequestException(t(locale, "upload.none"));
     if (file.buffer.length > UploadService.MAX_FILE_SIZE_BYTES) {
-      throw new BadRequestException("Voice note too large (5 MB max, about 5 minutes)");
+      throw new BadRequestException(t(locale, "upload.voiceTooLarge", { mb: UploadService.MAX_FILE_SIZE_BYTES / 1024 / 1024 }));
     }
     const detected = detectAudio(file.buffer);
-    if (!detected) throw new BadRequestException("Unsupported audio. Allowed: WebM, Ogg, M4A/MP4, MP3.");
+    if (!detected) throw new BadRequestException(t(locale, "upload.voiceType"));
     await this.assets.assertWithinQuota(uploader, "AUDIO", file.buffer.length);
     const filename = `${Date.now()}-${randomBytes(6).toString("hex")}.${detected.ext}`;
     const key = `uploads/voice/${filename}`;
@@ -115,35 +136,29 @@ export class UploadService {
     },
   ) {
     try {
-      // Validate file exists
-      if (!file || !file.buffer) {
-        throw new BadRequestException('No file provided or file has no buffer');
+      const locale = uploader.locale;
+      if (!file || !file.buffer || !file.buffer.length) {
+        throw new BadRequestException(t(locale, "upload.none"));
       }
 
       if (file.buffer.length > UploadService.MAX_FILE_SIZE_BYTES) {
         throw new BadRequestException(
-          `File too large. Maximum size is ${UploadService.MAX_FILE_SIZE_BYTES / 1024 / 1024} MB.`
+          t(locale, "upload.imageTooLarge", { mb: UploadService.MAX_FILE_SIZE_BYTES / 1024 / 1024 }),
         );
       }
 
-      const ext = UploadService.ALLOWED_IMAGE_TYPES[file.mimetype];
-      if (!ext) {
-        throw new BadRequestException(
-          "Unsupported file type. Allowed: JPEG, PNG, WebP, GIF."
-        );
+      // A declared non-image type (text/html, image/svg+xml…) is refused outright.
+      if (!isPlausibleImageDeclaration(file.mimetype) || file.mimetype === "image/svg+xml") {
+        throw new BadRequestException(t(locale, "upload.imageType"));
       }
 
+      // The bytes are authoritative: the stored extension and Content-Type come
+      // from the detected format, never from the declared type or the name.
       const detectedMime = this.detectImageMimeFromBuffer(file.buffer);
       if (!detectedMime) {
-        throw new BadRequestException(
-          "Uploaded file content does not match a known image format."
-        );
+        throw new BadRequestException(t(locale, isHeic(file.buffer) ? "upload.heic" : "upload.imageType"));
       }
-      if (detectedMime !== file.mimetype) {
-        throw new BadRequestException(
-          `File content (${detectedMime}) does not match the declared MIME type (${file.mimetype}).`
-        );
-      }
+      const ext = UploadService.ALLOWED_IMAGE_TYPES[detectedMime];
 
       await this.assets.assertWithinQuota(uploader, target.kind, file.buffer.length);
 
@@ -240,15 +255,29 @@ export class UploadService {
   }
 }
 
-/** Audio container from magic bytes: what browsers and phones record. */
+/**
+ * Audio container from magic bytes: what browsers and phones record.
+ * expo-audio (the apps) writes AAC in MPEG-4 (.m4a) on both platforms; older
+ * Android recorders write 3GP or raw ADTS AAC; browsers WebM/Ogg (Chrome,
+ * Firefox) or MP4 (Safari).
+ */
 export function detectAudio(b: Buffer): { mime: string; ext: string } | null {
-  if (b.length < 12) return null;
+  if (!b || b.length < 12) return null;
   // WebM/Matroska: 1A 45 DF A3 (Chrome, Android)
   if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return { mime: "audio/webm", ext: "webm" };
   // Ogg: "OggS" (Firefox, WhatsApp-style Opus)
   if (b.toString("latin1", 0, 4) === "OggS") return { mime: "audio/ogg", ext: "ogg" };
-  // MP4/M4A: "ftyp" at offset 4 (Safari, iOS, Expo recordings)
-  if (b.toString("latin1", 4, 8) === "ftyp") return { mime: "audio/mp4", ext: "m4a" };
+  // ISO-BMFF: "ftyp" at offset 4. 3GP brands (3gp4, 3gp5, 3g2a…) → 3gpp; HEIC is an image, not audio.
+  if (b.toString("latin1", 4, 8) === "ftyp") {
+    if (isHeic(b)) return null;
+    const brand = b.toString("latin1", 8, 12);
+    if (/^3g[p2]/.test(brand)) return { mime: "audio/3gpp", ext: "3gp" };
+    return { mime: "audio/mp4", ext: "m4a" }; // M4A, mp42, isom… (iOS, expo-audio, Safari)
+  }
+  // WAV: "RIFF"…"WAVE" (iOS linear PCM)
+  if (b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 8, 12) === "WAVE") return { mime: "audio/wav", ext: "wav" };
+  // Raw AAC (ADTS): sync 0xFFF, layer bits 00 — checked before MP3, whose frame sync overlaps.
+  if (b[0] === 0xff && (b[1] & 0xf6) === 0xf0) return { mime: "audio/aac", ext: "aac" };
   // MP3: ID3 tag or an MPEG frame sync
   if (b.toString("latin1", 0, 3) === "ID3" || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0)) return { mime: "audio/mpeg", ext: "mp3" };
   return null;

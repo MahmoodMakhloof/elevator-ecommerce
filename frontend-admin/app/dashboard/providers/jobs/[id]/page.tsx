@@ -12,6 +12,7 @@ import { apiErrorText } from "@/lib/i18n";
 import { money } from "@/lib/market";
 import { JOB_STATUS_AR, providersAdmin } from "@/lib/providers";
 import { useAsync } from "@/lib/use-async";
+import { fullImageUrl } from "@/lib/content";
 
 export default function ServiceJobAdminPage() {
   const { id } = useParams<{ id: string }>();
@@ -63,7 +64,7 @@ export default function ServiceJobAdminPage() {
             ))}
           </div>
         )}
-        {v.voiceNoteUrl && <audio controls src={v.voiceNoteUrl} className="mt-2 w-full" />}
+        {v.voiceNoteUrl && <audio controls src={fullImageUrl(v.voiceNoteUrl) ?? undefined} className="mt-2 w-full" />}
       </Section>
       <Section title={`العروض (${v.offers.length})`}>
         {!v.offers.length ? <p className="text-sm text-muted-foreground">لا توجد عروض.</p> : (

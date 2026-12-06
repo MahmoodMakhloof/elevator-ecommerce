@@ -6,18 +6,20 @@ import {
   UploadedFile,
   UseGuards,
   BadRequestException,
+  Headers,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes } from '@nestjs/swagger';
 import { UploadService } from './upload.service';
+import { imageFileFilter } from './upload-filters';
+import { localeFromHeader, t } from '../i18n/i18n';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { UploadedAssetService } from './uploaded-asset.service';
 
-const ALLOWED_UPLOAD_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
 /**
  * 5 MB, matching UploadService's own cap. These disagreed: multer accepted up
@@ -55,13 +57,7 @@ export class UploadController {
   @UseInterceptors(
     FileInterceptor('file', {
       limits: { fileSize: MAX_UPLOAD_SIZE_BYTES, files: 1 },
-      fileFilter: (_req, file, cb) => {
-        if (ALLOWED_UPLOAD_MIMES.includes(file.mimetype)) {
-          cb(null, true);
-        } else {
-          cb(new BadRequestException(`Only ${ALLOWED_UPLOAD_MIMES.join(', ')} images are allowed`), false);
-        }
-      },
+      fileFilter: imageFileFilter,
     }),
   )
   @ApiConsumes('multipart/form-data')
@@ -69,11 +65,13 @@ export class UploadController {
   async uploadImage(
     @UploadedFile() file: Express.Multer.File,
     @CurrentUser() user: { id: string; role: string },
+    @Headers('accept-language') acceptLanguage?: string,
   ) {
+    const locale = localeFromHeader(acceptLanguage);
     if (!file) {
-      throw new BadRequestException('No file uploaded');
+      throw new BadRequestException(t(locale, 'upload.none'));
     }
-    const url = await this.uploadService.uploadImage(file, user);
+    const url = await this.uploadService.uploadImage(file, { ...user, locale });
     return { url };
   }
 
@@ -82,13 +80,7 @@ export class UploadController {
   @UseInterceptors(
     FileInterceptor('file', {
       limits: { fileSize: MAX_UPLOAD_SIZE_BYTES, files: 1 },
-      fileFilter: (_req, file, cb) => {
-        if (ALLOWED_UPLOAD_MIMES.includes(file.mimetype)) {
-          cb(null, true);
-        } else {
-          cb(new BadRequestException(`Only ${ALLOWED_UPLOAD_MIMES.join(', ')} images are allowed`), false);
-        }
-      },
+      fileFilter: imageFileFilter,
     }),
   )
   @ApiConsumes('multipart/form-data')
@@ -99,11 +91,13 @@ export class UploadController {
   async uploadReceipt(
     @UploadedFile() file: Express.Multer.File,
     @CurrentUser() user: { id: string; role: string },
+    @Headers('accept-language') acceptLanguage?: string,
   ) {
+    const locale = localeFromHeader(acceptLanguage);
     if (!file) {
-      throw new BadRequestException('No file uploaded');
+      throw new BadRequestException(t(locale, 'upload.none'));
     }
-    const url = await this.uploadService.uploadReceipt(file, user);
+    const url = await this.uploadService.uploadReceipt(file, { ...user, locale });
     return { url };
   }
 
@@ -111,15 +105,17 @@ export class UploadController {
   @Throttle(UPLOAD_THROTTLE)
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_SIZE_BYTES, files: 1 } }))
   @ApiConsumes('multipart/form-data')
-  @ApiOperation({ summary: 'Upload a voice note for a part request (WebM, Ogg, M4A or MP3)' })
+  @ApiOperation({ summary: 'Upload a voice note for a part request (M4A/MP4, AAC, 3GP, WebM, Ogg, MP3 or WAV; 5 MB; format read from the bytes)' })
   async uploadVoiceNote(
     @UploadedFile() file: Express.Multer.File,
     @CurrentUser() user: { id: string; role: string },
+    @Headers('accept-language') acceptLanguage?: string,
   ) {
+    const locale = localeFromHeader(acceptLanguage);
     if (!file) {
-      throw new BadRequestException('No file uploaded');
+      throw new BadRequestException(t(locale, 'upload.none'));
     }
-    const url = await this.uploadService.uploadVoiceNote(file, user);
+    const url = await this.uploadService.uploadVoiceNote(file, { ...user, locale });
     return { url };
   }
 
@@ -128,13 +124,7 @@ export class UploadController {
   @UseInterceptors(
     FileInterceptor('file', {
       limits: { fileSize: MAX_UPLOAD_SIZE_BYTES, files: 1 },
-      fileFilter: (_req, file, cb) => {
-        if (ALLOWED_UPLOAD_MIMES.includes(file.mimetype)) {
-          cb(null, true);
-        } else {
-          cb(new BadRequestException(`Only ${ALLOWED_UPLOAD_MIMES.join(', ')} images are allowed`), false);
-        }
-      },
+      fileFilter: imageFileFilter,
     }),
   )
   @ApiConsumes('multipart/form-data')
@@ -145,11 +135,13 @@ export class UploadController {
   async uploadVerificationDoc(
     @UploadedFile() file: Express.Multer.File,
     @CurrentUser() user: { id: string; role: string },
+    @Headers('accept-language') acceptLanguage?: string,
   ) {
+    const locale = localeFromHeader(acceptLanguage);
     if (!file) {
-      throw new BadRequestException('No file uploaded');
+      throw new BadRequestException(t(locale, 'upload.none'));
     }
-    const url = await this.uploadService.uploadVerificationDoc(file, user);
+    const url = await this.uploadService.uploadVerificationDoc(file, { ...user, locale });
     return { url };
   }
 
