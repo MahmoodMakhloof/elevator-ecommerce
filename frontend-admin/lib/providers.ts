@@ -17,12 +17,12 @@ const http = axios.create({
 const d = <T = any>(p: Promise<{ data: T }>) => p.then((r) => r.data);
 type Q = Record<string, string | number | boolean | undefined>;
 
-export type Phase = "OPEN" | "SUBSCRIPTION" | "BOOKING";
+/** BOOKING was removed (year-1 model: no bookings or fees through Montra); a stored BOOKING reads as OPEN. */
+export type Phase = "OPEN" | "SUBSCRIPTION";
 export interface ProviderSettings {
   phase: Phase;
   freeJobsPerMonth: number;
   subscriptionPrices: Record<string, number>;
-  bookingCommissionPercent: number;
   jobTtlDays: number;
   /** Profit switch (default off): maintenance contracts billed in-app. */
   contractBilling: boolean;
@@ -114,7 +114,6 @@ export const TIER_AR: Record<string, string> = { FREE: "مجاني", SUBSCRIBED:
 export const PHASE_AR: Record<Phase, string> = {
   OPEN: "المرحلة 1: مفتوح ومجاني للجميع",
   SUBSCRIPTION: "المرحلة 2: اشتراكات (ردود مجانية محدودة شهريًا)",
-  BOOKING: "المرحلة 3: الحجز عبر مونترا (قيد التطوير)",
 };
 export const JOB_STATUS_AR: Record<string, string> = { OPEN: "مفتوح", CLOSED: "مغلق", EXPIRED: "انتهى", CANCELLED: "ملغى" };
 export const SUB_STATUS_AR: Record<string, string> = {

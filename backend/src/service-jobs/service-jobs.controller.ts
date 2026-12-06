@@ -101,7 +101,7 @@ export class ServiceJobsController {
   @Post('offers/:offerId/book')
   @HttpCode(HttpStatus.OK)
   @UserThrottle(WRITE)
-  @ApiOperation({ summary: 'Phase 3 «احجز عبر مونترا»: 409 BOOKING_OFF unless the phase is BOOKING; payment flow not built yet (501)' })
+  @ApiOperation({ summary: '«احجز عبر مونترا» is not part of the year-1 model: always 409 BOOKING_OFF (kept for old clients)' })
   book(@CurrentUser('id') userId: string, @Param('offerId', ParseUUIDPipe) offerId: string) {
     return this.jobs.bookOffer(userId, offerId);
   }
