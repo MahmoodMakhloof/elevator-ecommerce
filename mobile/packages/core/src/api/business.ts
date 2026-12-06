@@ -92,6 +92,25 @@ export function team(businessId?: string, signal?: AbortSignal): Promise<Busines
   return http.get('/business/team', undefined, { signal, headers: biz(businessId) });
 }
 
+/** One row of GET /business/team/activity (owner only): a write a team member made for the business. */
+export interface TeamActivityItem {
+  id: string;
+  member: { userId: string; name: string | null; phone: string | null; role: MemberRole | null; status: MemberStatus | null };
+  /** Stable key, e.g. `offer.send` (backend business/member-action-audit.ts); unknown keys read as `other`. */
+  kind: string;
+  /** Matrix action the endpoint required, e.g. requests.respond. */
+  action: string;
+  method: string;
+  path: string;
+  entityId: string | null;
+  createdAt: IsoDate;
+}
+
+/** GET /business/team/activity?page&limit (owner only, newest first). */
+export function teamActivity(query: { page: number; limit?: number }, signal?: AbortSignal): Promise<Paged<TeamActivityItem>> {
+  return http.get('/business/team/activity', { page: query.page, limit: query.limit ?? 20 }, { signal });
+}
+
 export function invite(input: { phone: string; role: TeamRole }, businessId?: string): Promise<BusinessMember> {
   return http.post('/business/team/invite', input, { headers: biz(businessId) });
 }
