@@ -14,6 +14,7 @@
  * quantity and requester type. Finished / closed items live in each type's full
  * list (search, history, every status), linked under the list.
  * The team role narrows it: ACCOUNTS sees only the money, SALES everything but the money.
+ * Above the list: the unverified / credit banners (StatusBanners, portal parity).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
@@ -50,6 +51,7 @@ import { useInboxCount } from '../../lib/tabs';
 import { canSeeMoney, canSeeWork, useTeamRole } from '../../lib/teamRole';
 import { NotificationsBell } from './NotificationsBell';
 import { StartChecklist } from './StartChecklist';
+import { StatusBanners } from './StatusBanners';
 import { DenseRow, DenseRowSkeleton } from './dense/DenseRow';
 import { Enter } from './dense/Enter';
 import { ListFooter } from '../trader/shared/PagedListParts';
@@ -430,7 +432,14 @@ export default function InboxScreen() {
           contentContainerStyle={styles.list}
           data={items}
           keyExtractor={(x) => x.key}
-          ListHeaderComponent={role === 'OWNER' && mode && mode !== 'unsupported' ? <View style={styles.checklist}><StartChecklist mode={mode} /></View> : null}
+          ListHeaderComponent={
+            mode && mode !== 'unsupported' ? (
+              <View style={styles.checklist}>
+                <StatusBanners factory={mode === 'factory'} money={money} />
+                {role === 'OWNER' ? <StartChecklist mode={mode} /> : null}
+              </View>
+            ) : null
+          }
           refreshing={waitingList.refreshing || returns.refreshing}
           onRefresh={retry}
           onEndReached={() => void (waitingList.hasMore ? waitingList.loadMore() : activeOn ? activeList.loadMore() : undefined)}
@@ -453,7 +462,7 @@ export default function InboxScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   list: { flexGrow: 1, paddingBottom: space.s24 },
-  checklist: { padding: space.s16 },
+  checklist: { padding: space.s16, gap: space.s12 },
   section: { paddingHorizontal: space.s16, paddingTop: space.s16, paddingBottom: space.s8 },
   footer: { paddingTop: space.s24, gap: space.s16 },
   footerTitle: { paddingHorizontal: space.s16, fontWeight: '600' },
