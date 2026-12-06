@@ -20,9 +20,9 @@
  */
 
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Badge, Button, Card, DetailSkeleton, ErrorState, Icon, Screen, SectionHeader, storeApi, Text, toast, useApi, useI18n, useTheme } from '@montra/core';
+import { Badge, Button, Card, DetailSkeleton, ErrorState, Icon, Price, Screen, SectionHeader, storeApi, Text, toast, useApi, useI18n, useTheme } from '@montra/core';
 import { MAX_LINE_QUANTITY, useCart } from '../../../src/features/store/cart/cartStore';
 import { CartButton } from '../../../src/features/store/components/CartButton';
 import { ImageGallery } from '../../../src/features/store/components/ImageGallery';
@@ -138,48 +138,66 @@ export default function ShopItemIdScreen() {
 
       <View style={styles.body}>
         <View style={styles.titleBlock}>
+          {/* Brand · category: 13 muted links, 44 tall (no uppercase, no chips) */}
+          <View style={styles.eyebrow}>
+            {brandName && item.brandRef ? (
+              <>
+                <Pressable
+                  onPress={() => router.push({ pathname: '/shop/brand/[id]', params: { id: item.brandRef?.slug ?? '' } })}
+                  accessibilityRole="link"
+                  style={styles.eyebrowLink}
+                >
+                  <Text variant="small" style={{ color: theme.colors.actionText }}>
+                    {brandName}
+                  </Text>
+                </Pressable>
+                <Text variant="small" tone="muted" importantForAccessibility="no">
+                  ·
+                </Text>
+              </>
+            ) : null}
+            <Pressable
+              onPress={() => router.push({ pathname: '/shop/category/[id]', params: { id: item.category.id } })}
+              accessibilityRole="link"
+              style={styles.eyebrowLink}
+            >
+              <Text variant="small" tone="muted">
+                {productName(item.category, locale)}
+              </Text>
+            </Pressable>
+          </View>
           <Text variant="title" accessibilityRole="header">
             {name}
           </Text>
           <MontraRatingLine />
-          <View style={styles.metaRow}>
-            {brandName && item.brandRef ? (
-              <Button
-                label={brandName}
-                variant="ghost"
-                size="sm"
-                icon="pricetag-outline"
-                onPress={() => router.push({ pathname: '/shop/brand/[id]', params: { id: item.brandRef?.slug ?? '' } })}
-              />
-            ) : null}
-            <Button
-              label={productName(item.category, locale)}
-              variant="ghost"
-              size="sm"
-              icon="grid-outline"
-              onPress={() => router.push({ pathname: '/shop/category/[id]', params: { id: item.category.id } })}
-            />
-          </View>
         </View>
 
-        <Card style={styles.priceCard}>
+        {/* The hero (ق١): the price, by size alone — radius 20, padding 20, shadow-1 */}
+        <Card style={[styles.priceCard, { borderRadius: theme.radius.xl, padding: theme.spacing.lg + 4 }]}>
           {priced ? (
             <>
               {item.proDiscountType && item.regularPrice && item.regularPrice > item.finalPrice ? (
                 <ProDiscountBadge regularPrice={item.regularPrice} type={item.proDiscountType} />
               ) : null}
-              <Text variant="title" tone="primary">
-                {money(item.finalPrice)}
-              </Text>
-              <View style={styles.metaRow}>
-                <Badge
-                  label={inStock ? t('store.item.inStockCount', { count: stock.totalStock }) : t('store.item.outOfStock')}
-                  tone={inStock ? 'success' : 'neutral'}
-                  icon={inStock ? 'checkmark-circle' : 'close-circle'}
-                />
-                {hasLeadTime ? <Badge label={t('store.item.shipsIn', { count: leadTime })} tone="primary" icon="time-outline" /> : null}
+              <Price
+                amount={item.finalPrice}
+                currency={storeApi.STORE_CURRENCY}
+                variant="display"
+                style={styles.heroPrice}
+                currencyStyle={styles.heroCurrency}
+              />
+              <View style={styles.stockRow}>
+                <View style={[styles.dot, { backgroundColor: inStock ? theme.colors.success : theme.colors.danger }]} />
+                <Text variant="small" tone={inStock ? 'success' : 'danger'} tabular>
+                  {inStock ? t('store.item.inStockCount', { count: stock.totalStock }) : t('store.item.outOfStock')}
+                </Text>
+                {hasLeadTime ? (
+                  <Text variant="small" tone="muted" tabular>
+                    · {t('store.item.shipsIn', { count: leadTime })}
+                  </Text>
+                ) : null}
               </View>
-              {inCart > 0 ? <Text variant="caption">{t('store.item.inCart', { count: inCart })}</Text> : null}
+              {inCart > 0 ? <Text variant="small" tone="muted">{t('store.item.inCart', { count: inCart })}</Text> : null}
             </>
           ) : (
             <>
@@ -189,7 +207,7 @@ export default function ShopItemIdScreen() {
           )}
         </Card>
 
-        <Button label={t('store.item.shareWhatsapp')} variant="whatsapp" icon="logo-whatsapp" onPress={share} fullWidth />
+        <Button label={t('store.item.shareWhatsapp')} variant="outline" icon="logo-whatsapp" onPress={share} fullWidth />
         {/* COMPLETE-MARKET: compare traders' prices in the open market (prefilled request). */}
         <QuoteFromTradersButton name={name} brand={item.brand} />
 
@@ -213,12 +231,12 @@ export default function ShopItemIdScreen() {
           </View>
         ) : null}
 
-        <View style={[styles.guarantee, { borderColor: theme.colors.border, borderRadius: theme.radius.md }]}>
-          <Icon name="shield-checkmark-outline" size={22} color={theme.colors.success} />
-          <Text variant="caption" style={styles.flex}>
+        <Card style={styles.guarantee}>
+          <Icon name="shield-checkmark-outline" size={20} color={theme.colors.action} />
+          <Text variant="caption" tone="muted" style={styles.flex}>
             {t('store.item.guarantee')}
           </Text>
-        </View>
+        </Card>
       </View>
       <RelatedItems itemId={item.id} categoryId={item.category.id} />
       <View style={styles.bottomSpace} />
@@ -229,12 +247,17 @@ export default function ShopItemIdScreen() {
 const styles = StyleSheet.create({
   body: { padding: 16, gap: 16 },
   bottomSpace: { height: 16 },
-  titleBlock: { gap: 4 },
-  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
+  titleBlock: { gap: 8 },
+  eyebrow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: -8 },
+  eyebrowLink: { minHeight: 44, justifyContent: 'center' },
   priceCard: { gap: 8 },
-  section: { gap: 8 },
+  heroPrice: { fontSize: 32, lineHeight: 42 },
+  heroCurrency: { fontSize: 12 },
+  stockRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  section: { gap: 12 },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   flex: { flex: 1 },
   headerActions: { flexDirection: 'row', alignItems: 'center' },
-  guarantee: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderWidth: 1 },
+  guarantee: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 });
