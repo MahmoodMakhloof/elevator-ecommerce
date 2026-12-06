@@ -53,7 +53,18 @@ export default function BusinessSignInScreen() {
       </View>
 
       {method === 'phone' ? (
-        <PhoneOtpForm askName={false} audience="business" noAccountMessage={t('shared.signIn.noAccount')} onSignedIn={() => router.replace('/')} />
+        <PhoneOtpForm
+          askName={false}
+          audience="business"
+          noAccountMessage={t('shared.signIn.noAccount')}
+          onSignedIn={() => router.replace('/')}
+          // An account with no business access (403 NO_BUSINESS_ACCESS) gets the same friendly
+          // screens as before: providers → "your account is in the Montra app", customers →
+          // "this app is for businesses".
+          onNoBusinessAccess={(kind) =>
+            router.push({ pathname: '/unsupported', params: { kind: kind === 'PROVIDER' ? 'provider' : 'customer' } })
+          }
+        />
       ) : (
         <EmailSignInForm onAuthenticated={afterPassword} />
       )}

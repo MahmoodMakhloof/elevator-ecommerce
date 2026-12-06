@@ -9,7 +9,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { Stack, router, type Href } from 'expo-router';
-import { Button, cabinApi, Divider, EmptyState, isCabinManufacturer, Screen, ScreenState, SegmentedTabs, toast, useApi, useI18n, useSession, useTheme } from '@montra/core';
+import { Button, cabinApi, Divider, EmptyState, Screen, ScreenState, SegmentedTabs, toast, useApi, useI18n, useTheme } from '@montra/core';
+import { useBusinessIsFactory } from '../../src/lib/teamRole';
 import { InvoiceRow } from '../../src/features/shared/InvoiceRow';
 import { StatementEntryRow } from '../../src/features/shared/StatementEntryRow';
 
@@ -40,7 +41,7 @@ export default function AccountSettlementsScreen() {
 function StatementList() {
   const { t } = useI18n();
   const theme = useTheme();
-  const isFactory = useSession((s) => isCabinManufacturer(s.user));
+  const isFactory = useBusinessIsFactory();
   const first = useApi((signal) => cabinApi.getStatement(1, PAGE_SIZE, signal), []);
   const [extra, setExtra] = useState<cabinApi.StatementEntry[]>([]);
   const [page, setPage] = useState(1);

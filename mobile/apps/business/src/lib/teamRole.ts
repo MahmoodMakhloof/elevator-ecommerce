@@ -67,6 +67,18 @@ export interface TeamRoleInfo {
   businessName: string | null;
 }
 
+/**
+ * Whether the business acts as a cabin factory (not a parts supplier): from
+ * its capabilities (/business/me, or a member's membership), never from the
+ * account role, which is CUSTOMER for team members. Falls back to the mode.
+ */
+export function useBusinessIsFactory(): boolean {
+  const { capabilities } = useTeamRole();
+  const user = useSession((s) => (s.status === 'signedIn' ? s.user : null));
+  if (capabilities) return capabilities.cabinManufacturer && !capabilities.supplier;
+  return user?.role === 'CABIN_MANUFACTURER';
+}
+
 export function useTeamRole(): TeamRoleInfo {
   const user = useSession((s) => (s.status === 'signedIn' ? s.user : null));
   const membership = useMembership();

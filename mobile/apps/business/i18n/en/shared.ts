@@ -158,6 +158,7 @@ export const shared = {
   },
 
   dues: {
+    ownerOnly: 'Dues are paid by the account owner. You can follow the invoice and its status here.',
     pendingConflict: 'A transfer for this invoice is already under review by finance. Wait for the review before sending another receipt.',
     notPayable: 'This invoice can no longer be paid (it was paid or cancelled).',
     title: 'Pay your dues',

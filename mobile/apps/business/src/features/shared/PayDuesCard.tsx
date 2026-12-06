@@ -28,10 +28,13 @@ import {
 import { pickPhoto } from './pickPhoto';
 import { usePlatformMoney } from './money';
 import { confirmAction } from './confirm';
+import { useTeamRole } from '../../lib/teamRole';
 
 export function PayDuesCard({ invoiceId, onPaid }: { invoiceId: string; onPaid?: () => void }) {
   const { t } = useI18n();
   const money = usePlatformMoney();
+  // Paying dues is owner-only on the API (money.write): team members see a note.
+  const isOwner = useTeamRole().role === 'OWNER';
   const opts = useApi((signal) => cabinApi.duesPayOptions(invoiceId, signal), [invoiceId]);
   const [receipt, setReceipt] = useState<{ url: string; uri: string } | null>(null);
   const [reference, setReference] = useState('');
@@ -39,6 +42,13 @@ export function PayDuesCard({ invoiceId, onPaid }: { invoiceId: string; onPaid?:
 
   const data = opts.data;
   if (!data || !data.payable) return null;
+  if (!isOwner) {
+    return (
+      <Card>
+        <Text variant="caption">{t('shared.dues.ownerOnly')}</Text>
+      </Card>
+    );
+  }
 
   const pick = async () => {
     const photo = await pickPhoto(t('shared.dues.receiptTitle'));

@@ -23,6 +23,13 @@ export interface UsePhoneOtpOptions {
   audience?: 'customer' | 'business';
   /** Message for the business-app 404 (no account with this number). */
   noAccountMessage?: string;
+  /**
+   * Business app: the number has an account but no business access (403
+   * NO_BUSINESS_ACCESS). `kind` says whether it is a service provider's or a
+   * customer's account, so the app can show the matching explanation screen.
+   * When set, no inline error is shown.
+   */
+  onNoBusinessAccess?: (kind: 'PROVIDER' | 'CUSTOMER') => void;
 }
 
 export interface PhoneOtp {
@@ -51,7 +58,7 @@ export interface PhoneOtp {
   verify: (opts?: { name?: string; code?: string }) => Promise<AuthSession | null>;
 }
 
-export function usePhoneOtp({ defaultCountry = 'EG', audience, noAccountMessage }: UsePhoneOtpOptions = {}): PhoneOtp {
+export function usePhoneOtp({ defaultCountry = 'EG', audience, noAccountMessage, onNoBusinessAccess }: UsePhoneOtpOptions = {}): PhoneOtp {
   const { t, locale } = useI18n();
   const signIn = useSession((s) => s.signIn);
   const [countries, setCountries] = useState<Country[]>([]);
@@ -138,6 +145,11 @@ export function usePhoneOtp({ defaultCountry = 'EG', audience, noAccountMessage 
         await signIn(session);
         return session;
       } catch (err) {
+        const body = isApiError(err) ? (err.body as { code?: unknown; accountKind?: unknown } | undefined) : undefined;
+        if (audience === 'business' && onNoBusinessAccess && isApiError(err) && err.status === 403 && body?.code === 'NO_BUSINESS_ACCESS') {
+          onNoBusinessAccess(body.accountKind === 'PROVIDER' ? 'PROVIDER' : 'CUSTOMER');
+          return null;
+        }
         if (audience === 'business' && isApiError(err) && err.status === 404 && noAccountMessage) {
           setError(noAccountMessage);
           return null;
@@ -149,7 +161,7 @@ export function usePhoneOtp({ defaultCountry = 'EG', audience, noAccountMessage 
         setBusy(false);
       }
     },
-    [cleanPhone, countryCode, code, locale, audience, noAccountMessage, signIn, t],
+    [cleanPhone, countryCode, code, locale, audience, noAccountMessage, onNoBusinessAccess, signIn, t],
   );
 
   return {

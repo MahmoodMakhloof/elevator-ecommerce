@@ -41,12 +41,17 @@ export default function AccountScreen() {
   const user = useSession((s) => s.user);
   const profile = useSession((s) => s.traderProfile);
   const mode = useBusinessMode();
-  const { role } = useTeamRole();
+  const { role, businessName } = useTeamRole();
+  // Opening hours and the WhatsApp link are the owner's (owner-only on the API).
+  const isOwner = role === 'OWNER';
 
   const unreadCount = useUnreadNotifications((s) => s.count);
-  const whatsapp = useApi((signal) => cabinApi.getWhatsAppStatus(signal), []);
+  const whatsapp = useApi((signal) => cabinApi.getWhatsAppStatus(signal), [], { enabled: isOwner });
   const refreshUnread = useCallback(() => useUnreadNotifications.getState().refresh(true), []);
-  const refreshWhatsApp = whatsapp.refresh;
+  const whatsappRefresh = whatsapp.refresh;
+  const refreshWhatsApp = useCallback(async () => {
+    if (isOwner) await whatsappRefresh();
+  }, [isOwner, whatsappRefresh]);
 
   useFocusEffect(
     useCallback(() => {
@@ -68,12 +73,12 @@ export default function AccountScreen() {
     >
       <Card>
         <View style={styles.header}>
-          <Avatar name={profile?.companyName ?? user?.name} uri={assetUrl(profile?.logo ?? null)} size={56} />
+          <Avatar name={profile?.companyName ?? businessName ?? user?.name} uri={assetUrl(profile?.logo ?? null)} size={56} />
           <View style={styles.flex}>
             <Text variant="heading" numberOfLines={2}>
-              {profile?.companyName ?? user?.name ?? ''}
+              {profile?.companyName ?? businessName ?? user?.name ?? ''}
             </Text>
-            {profile?.companyName && user?.name ? <Text variant="caption">{user.name}</Text> : null}
+            {(profile?.companyName ?? businessName) && user?.name ? <Text variant="caption">{user.name}</Text> : null}
             <View style={styles.badges}>
               <Badge
                 label={mode === 'factory' ? t('shared.account.factoryMode') : t('shared.account.traderMode')}
@@ -107,7 +112,7 @@ export default function AccountScreen() {
             />
           </>
         ) : null}
-        {mode === 'trader' ? (
+        {mode === 'trader' && isOwner ? (
           <>
             <Divider inset={48} />
             <ListItem
@@ -128,18 +133,22 @@ export default function AccountScreen() {
           chevron
           onPress={() => router.push('/account/notifications')}
         />
-        <Divider inset={48} />
-        <ListItem
-          leading="logo-whatsapp"
-          title={t('shared.account.whatsapp')}
-          trailing={
-            linked === undefined ? undefined : (
-              <Badge label={linked ? t('shared.account.whatsappLinked') : t('shared.account.whatsappNotLinked')} tone={linked ? 'success' : 'warning'} />
-            )
-          }
-          chevron
-          onPress={() => router.push('/account/whatsapp')}
-        />
+        {isOwner ? (
+          <>
+            <Divider inset={48} />
+            <ListItem
+              leading="logo-whatsapp"
+              title={t('shared.account.whatsapp')}
+              trailing={
+                linked === undefined ? undefined : (
+                  <Badge label={linked ? t('shared.account.whatsappLinked') : t('shared.account.whatsappNotLinked')} tone={linked ? 'success' : 'warning'} />
+                )
+              }
+              chevron
+              onPress={() => router.push('/account/whatsapp')}
+            />
+          </>
+        ) : null}
         <Divider inset={48} />
         <ListItem
           leading="call-outline"

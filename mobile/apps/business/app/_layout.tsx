@@ -28,6 +28,7 @@ import {
 } from '@montra/core';
 import { catalogs } from '../i18n';
 import { resolveNotification } from '../src/lib/notificationRoutes';
+import { useMemberRouteGuard } from '../src/lib/memberRouteGuard';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 configureApi({ clientName: 'business-app' });
@@ -68,6 +69,8 @@ function AppShell() {
   useUsageTracking();
   // Unread count for the inbox header bell and the «حسابي» row (both modes).
   useUnreadNotificationsSync();
+  // Team members never land on a screen their role may not use.
+  useMemberRouteGuard();
 
   return (
     <>
@@ -88,6 +91,7 @@ function AppShell() {
         <Stack.Screen name="(factory)" options={{ headerShown: false }} />
         <Stack.Screen name="unsupported" options={{ headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="choose-business" options={{ headerShown: false, gestureEnabled: false }} />
+        <Stack.Screen name="role-blocked" options={{ headerShown: false }} />
       </Stack>
       <OfflineBanner />
       <ToastHost />

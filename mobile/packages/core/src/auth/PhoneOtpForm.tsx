@@ -32,6 +32,8 @@ export interface PhoneOtpFormProps {
    * Defaults to the API's message.
    */
   noAccountMessage?: string;
+  /** Business app: 403 NO_BUSINESS_ACCESS (see usePhoneOtp). */
+  onNoBusinessAccess?: (kind: 'PROVIDER' | 'CUSTOMER') => void;
 }
 
 export function PhoneOtpForm({
@@ -40,9 +42,10 @@ export function PhoneOtpForm({
   defaultCountry = 'EG',
   audience,
   noAccountMessage,
+  onNoBusinessAccess,
 }: PhoneOtpFormProps) {
   const { t } = useI18n();
-  const otp = usePhoneOtp({ defaultCountry, audience, noAccountMessage });
+  const otp = usePhoneOtp({ defaultCountry, audience, noAccountMessage, onNoBusinessAccess });
   const { countries, countryCode, setCountryCode, phone, setPhone, code, setCode, step, setStep, busy, error, resendIn, smsAvailable, sentBy, dial, cleanPhone, send } = otp;
   const [name, setName] = useState('');
 
