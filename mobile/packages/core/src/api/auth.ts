@@ -171,6 +171,28 @@ export function updateProfile(input: { name: string }): Promise<User> {
   return http.patch('/auth/me', input);
 }
 
+/**
+ * Change the sign-in email (PATCH /auth/me, same call as the trader portal's
+ * Settings › Account). The current password is required. 400: password missing
+ * or wrong; 409: the email belongs to another account. Success bumps the
+ * user's tokenVersion: every session (this one too) is revoked and the
+ * replacement is sent as a cookie only, so sign in again right after with
+ * `login(newEmail, currentPassword)` inside `holdSessionWhile`.
+ */
+export function changeEmail(input: { email: string; currentPassword: string }): Promise<User> {
+  return http.patch('/auth/me', input);
+}
+
+/**
+ * Change the password (PATCH /auth/change-password, the portal's Settings ›
+ * Security). 401: the current password is wrong (call it inside
+ * `holdSessionWhile` so that 401 does not sign the user out). Success revokes
+ * every session like `changeEmail`: sign in again with the new password.
+ */
+export function changePassword(input: { currentPassword: string; newPassword: string }): Promise<{ message: string }> {
+  return http.patch('/auth/change-password', input);
+}
+
 /** Attach a WhatsApp-verified phone to the signed-in account (send the code with requestOtp first). */
 export function linkPhone(input: { phone: string; countryCode: string; code: string }): Promise<{ linked: true; phone: string }> {
   return http.post('/auth/otp/link', input);

@@ -62,11 +62,22 @@ export type NotificationResolver = (data: PushData) => Href | null | undefined;
 
 // Show notifications while the app is open too: an offer arriving while the
 // technician is on another screen is exactly what they wait for.
+//
+// The sound is the user's choice (business app Settings › Preferences, like the
+// trader portal's «صوت الإشعارات»): it applies while the app is open; when the
+// app is closed the OS notification settings decide.
+let inAppNotificationSound = true;
+
+/** Play (or not) the sound of a notification that arrives while the app is open. */
+export function setInAppNotificationSound(enabled: boolean): void {
+  inAppNotificationSound = enabled;
+}
+
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowBanner: true,
     shouldShowList: true,
-    shouldPlaySound: true,
+    shouldPlaySound: inAppNotificationSound,
     shouldSetBadge: false,
   }),
 });
