@@ -35,6 +35,7 @@ export const store = {
     },
   },
   links: {
+    prices: 'دليل الأسعار',
     orders: 'طلبات الشراء',
     returns: 'المرتجعات والاستبدال',
     wallet: 'المحفظة',

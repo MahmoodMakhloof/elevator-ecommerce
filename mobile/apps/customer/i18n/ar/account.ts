@@ -12,9 +12,18 @@ export const account = {
   editProfile: 'تعديل الملف الشخصي',
   verifiedBadge: 'موثّق',
   sections: {
+    learn: 'دليلك إلى المصاعد',
     mine: 'حسابي ومزاياه',
     settings: 'الإعدادات',
     help: 'المساعدة والشروط',
+  },
+  learn: {
+    howItWorks: 'كيف تعمل مونترا',
+    installation: 'تركيب المصاعد',
+    maintenance: 'صيانة المصاعد',
+    guides: 'أدلة الأعطال والقطع',
+    blog: 'المدونة',
+    warranty: 'ضمان مونترا',
   },
   menu: {
     verification: 'توثيق الحساب',

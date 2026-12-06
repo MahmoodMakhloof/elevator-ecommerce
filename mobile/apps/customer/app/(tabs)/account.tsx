@@ -106,6 +106,16 @@ export default function TabsAccountScreen() {
     ...(signedIn ? [] : [{ key: 'deletion-info', icon: 'information-circle-outline' as IconName, title: t('common.legal.deletion'), onPress: () => void openWebPage('/account/delete') }]),
   ];
 
+  // Guides and service pages live on the website (in-app browser tab).
+  const learn: Row[] = [
+    { key: 'how', icon: 'help-circle-outline', title: t('account.learn.howItWorks'), onPress: () => void openWebPage('/how-it-works') },
+    { key: 'installation', icon: 'business-outline', title: t('account.learn.installation'), onPress: () => void openWebPage('/services/installation') },
+    { key: 'maintenance', icon: 'construct-outline', title: t('account.learn.maintenance'), onPress: () => void openWebPage('/services/maintenance') },
+    { key: 'guides', icon: 'book-outline', title: t('account.learn.guides'), onPress: () => void openWebPage('/guides') },
+    { key: 'blog', icon: 'newspaper-outline', title: t('account.learn.blog'), onPress: () => void openWebPage('/blog') },
+    { key: 'warranty', icon: 'shield-checkmark-outline', title: t('account.learn.warranty'), onPress: () => void openWebPage('/warranty') },
+  ];
+
   if (!signedIn || !user) {
     return (
       <Screen scroll>
@@ -113,6 +123,7 @@ export default function TabsAccountScreen() {
           <SignInPrompt title={t('account.guest')} message={t('account.guestHint')} />
         </View>
         <Section title={t('account.sections.settings')} rows={settings} />
+        <Section title={t('account.sections.learn')} rows={learn} />
         <Section title={t('account.sections.help')} rows={help} />
         {version ? <Text variant="small" center>{t('account.version', { version })}</Text> : null}
       </Screen>
@@ -159,6 +170,7 @@ export default function TabsAccountScreen() {
       <ProfileHeader user={user} />
       <Section title={t('account.sections.mine')} rows={mine} />
       <Section title={t('account.sections.settings')} rows={settings} />
+      <Section title={t('account.sections.learn')} rows={learn} />
       <Section title={t('account.sections.help')} rows={help} />
       <Card padded={false}>
         <ListItem leading="log-out-outline" title={t('common.signOut')} destructive chevron={false} onPress={confirmSignOut} />

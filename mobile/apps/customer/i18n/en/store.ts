@@ -35,6 +35,7 @@ export const store = {
     },
   },
   links: {
+    prices: 'Price guide',
     orders: 'Orders',
     returns: 'Returns & exchanges',
     wallet: 'Wallet',

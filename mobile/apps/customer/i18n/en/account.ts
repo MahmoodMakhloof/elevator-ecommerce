@@ -12,9 +12,18 @@ export const account = {
   editProfile: 'Edit profile',
   verifiedBadge: 'Verified',
   sections: {
+    learn: 'Your elevator guide',
     mine: 'My account and perks',
     settings: 'Settings',
     help: 'Help and terms',
+  },
+  learn: {
+    howItWorks: 'How Montra works',
+    installation: 'Elevator installation',
+    maintenance: 'Elevator maintenance',
+    guides: 'Fault and parts guides',
+    blog: 'Blog',
+    warranty: 'Montra warranty',
   },
   menu: {
     verification: 'Account verification',

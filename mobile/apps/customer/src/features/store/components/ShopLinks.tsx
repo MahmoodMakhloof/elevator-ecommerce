@@ -3,12 +3,14 @@
  * Shortcuts to the buyer's own store pages (orders, returns, wallet,
  * rewards). They need an account, so a guest gets the sign-in sheet first
  * and then continues to the page they tapped (Back returns to the Store tab).
+ * «دليل الأسعار» opens the web /prices page.
  */
 
 import { StyleSheet, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { Card, ListItem, useI18n, type IconName } from '@montra/core';
 import { requireAuth } from '../../../lib/auth';
+import { openWebPage } from '../../account/links';
 
 const LINKS: Array<{ path: string; icon: IconName; key: string }> = [
   { path: '/shop/orders', icon: 'receipt-outline', key: 'store.links.orders' },
@@ -33,6 +35,8 @@ export function ShopLinks() {
             }}
           />
         ))}
+        {/* Public price guide on the website (no account needed). */}
+        <ListItem title={t('store.links.prices')} leading="pricetags-outline" onPress={() => void openWebPage('/prices')} />
       </View>
     </Card>
   );
