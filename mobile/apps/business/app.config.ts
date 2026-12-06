@@ -106,7 +106,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     package: 'com.montralift.business',
     ...compact({
       adaptiveIcon: asset('./assets/adaptive-icon.png')
-        ? { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#2748A5' }
+        ? { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#0B1B3A' }
         : undefined,
     }),
     blockedPermissions: BLOCKED_ANDROID_PERMISSIONS,
@@ -132,7 +132,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         dark: { backgroundColor: '#0D121B' },
       }),
     ],
-    ['expo-notifications', compact({ icon: asset('./assets/notification-icon.png'), color: '#2748A5', defaultChannel: 'default' })],
+    ['expo-notifications', compact({ icon: asset('./assets/notification-icon.png'), color: '#0A6FD8', defaultChannel: 'default' })],
     [
       'expo-image-picker',
       {

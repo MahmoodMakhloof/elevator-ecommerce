@@ -119,7 +119,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     package: 'com.montralift.app',
     ...compact({
       adaptiveIcon: asset('./assets/adaptive-icon.png')
-        ? { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#2748A5' }
+        ? { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#FFFFFF' }
         : undefined,
     }),
     intentFilters: [
@@ -145,7 +145,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         dark: { backgroundColor: '#0D121B' },
       }),
     ],
-    ['expo-notifications', compact({ icon: asset('./assets/notification-icon.png'), color: '#2748A5', defaultChannel: 'default' })],
+    ['expo-notifications', compact({ icon: asset('./assets/notification-icon.png'), color: '#0A6FD8', defaultChannel: 'default' })],
     [
       'expo-image-picker',
       {
