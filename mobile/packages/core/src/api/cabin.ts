@@ -550,6 +550,8 @@ export type SupportStatus = 'OPEN' | 'PENDING' | 'RESOLVED' | 'CLOSED';
 export const SUPPORT_CATEGORIES = ['orders', 'payments', 'listings', 'cabin', 'technical', 'other'] as const;
 export type SupportCategory = (typeof SUPPORT_CATEGORIES)[number];
 export const SUPPORT_MESSAGE_MAX = 5000;
+/** Most photos one support reply may carry (server-enforced). */
+export const SUPPORT_REPLY_MAX_PHOTOS = 4;
 export const SUPPORT_SUBJECT_MAX = 150;
 
 export interface SupportTicket {
@@ -574,6 +576,8 @@ export interface SupportMessage {
   authorName: string | null;
   isMine: boolean;
   body: string;
+  /** Up to 4 photo URLs sent with the reply (empty when none). */
+  attachments?: string[];
   createdAt: IsoDate;
   ticketStatus: SupportStatus;
 }
@@ -606,9 +610,15 @@ export function listTicketMessages(id: string, signal?: AbortSignal): Promise<Su
   return http.get(`/support/tickets/${id}/messages`, undefined, { signal });
 }
 
-/** Refused by the API once the ticket is CLOSED. */
-export function replyToTicket(id: string, body: string): Promise<SupportMessage> {
-  return http.post(`/support/tickets/${id}/messages`, { body });
+/**
+ * Text and/or up to 4 photo URLs from /upload/image (text may be empty when
+ * photos are attached). Refused by the API once the ticket is CLOSED.
+ */
+export function replyToTicket(id: string, body: string, attachments: string[] = []): Promise<SupportMessage> {
+  return http.post(`/support/tickets/${id}/messages`, {
+    body,
+    ...(attachments.length ? { attachments } : {}),
+  });
 }
 
 /** `attachments` is a JSON array string (or, on old rows, a single URL). */
