@@ -12,21 +12,24 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { BadgeCheck, Flag, Loader2, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Avatar } from "@/components/v2/Avatar";
+import { Img } from "@/components/v2/Img";
+import { Rating } from "@/components/v2/Rating";
+import { StatusBadge } from "@/components/v2/StatusBadge";
+import { ErrorState, OfflineBanner } from "@/components/v2/StateView";
+import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { apiError, useMarket } from "@/components/market/shared";
 import { servicesApi, type Contact, type ProviderProfile } from "../_lib/api";
 import { KIND_LABEL } from "../_lib/labels";
-import { ContactDialog, RateBox, ReportDialog, Stars } from "../_ui/bits";
+import { ContactDialog, RateBox, ReportDialog } from "../_ui/bits";
 import { DealBox, TrustBadges } from "../_ui/trust";
 import { contractsApi } from "../_lib/contracts";
 
 export function ProviderProfileClient() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { L, name } = useMarket();
+  const { L, ar, name } = useMarket();
   const { user, sessionState } = useAuthStore();
   const [p, setP] = useState<ProviderProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -59,59 +62,72 @@ export function ProviderProfileClient() {
     }
   };
 
-  if (error) return <p className="mx-auto max-w-3xl px-4 py-8 text-destructive">{error}</p>;
-  if (!p) return <Loader2 className="mx-auto my-16 size-6 animate-spin text-muted-foreground" />;
+  if (error && !p) {
+    return (
+      <div data-v2 className="mx-auto max-w-xl">
+        <OfflineBanner className="mx-4 mt-4" />
+        <ErrorState message={error} onRetry={() => { setError(null); load(); }} />
+      </div>
+    );
+  }
+  if (!p) return <ProfileSkeleton />;
+
+  const CARD = "flex flex-col gap-3 rounded-lg bg-card p-4 shadow-1";
+  const H2 = "m-0 text-base font-bold";
+  const meta = [
+    p.responseRate != null ? L(`معدل الرد ${p.responseRate}%`, `${p.responseRate}% response rate`) : null,
+    p.yearsExperience ? L(`خبرة ${p.yearsExperience} سنة`, `${p.yearsExperience} years`) : null,
+  ].filter(Boolean);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 px-4 py-8">
-      <div className="flex items-center gap-4">
-        {p.logo ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={p.logo} alt="" className="size-20 rounded-full object-cover" />
-        ) : (
-          <span className="flex size-20 items-center justify-center rounded-full bg-muted text-2xl font-bold">{p.displayName.slice(0, 1)}</span>
-        )}
-        <div className="space-y-1">
-          <h1 className="text-2xl font-bold">{p.displayName}</h1>
-          <p className="flex items-center gap-1 text-sm text-success">
-            <BadgeCheck className="size-4" />
+    <div data-v2 className="mx-auto flex max-w-3xl flex-col gap-4 px-4 pb-8 pt-6 lg:pt-10">
+      <OfflineBanner />
+      {/* Hero: who they are, one trust signal, the rating. */}
+      <header className="flex items-center gap-4 rounded-xl bg-card p-4 shadow-2 sm:p-6">
+        <Avatar name={p.displayName} src={p.logo} shape="round" size="lg" />
+        <div className="flex min-w-0 flex-col gap-1">
+          <h1 className="m-0 text-[22px] font-bold leading-[1.35]">{p.displayName}</h1>
+          <p className="m-0 flex items-center gap-1 text-[13px] font-medium text-action-text">
+            <BadgeCheck aria-hidden className="size-4" strokeWidth={1.75} />
             {L(...KIND_LABEL[p.kind])} · {L("موثّق من مونترا", "Verified by Montra")}
           </p>
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            {p.ratingCount > 0 ? (
-              <>
-                <Stars value={p.rating} /> {p.rating.toFixed(1)} ({p.ratingCount})
-              </>
-            ) : (
-              L("بدون تقييمات بعد", "No reviews yet")
-            )}
-            {p.responseRate != null && <span>· {L(`معدل الرد ${p.responseRate}%`, `${p.responseRate}% response rate`)}</span>}
-            {p.yearsExperience ? <span>· {L(`خبرة ${p.yearsExperience} سنة`, `${p.yearsExperience} years`)}</span> : null}
+          <p className="m-0 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
+            {p.ratingCount > 0 ? <Rating value={p.rating} count={p.ratingCount} /> : L("بدون تقييمات بعد", "No reviews yet")}
+            {meta.length > 0 && <span>· {meta.join(" · ")}</span>}
           </p>
         </div>
-      </div>
+      </header>
 
-      <TrustBadges trust={p.trust} full />
-      <TrustCard target={{ by: "provider", id: p.id }} />
-      {p.bio && <p className="whitespace-pre-line">{p.bio}</p>}
-      {!p.acceptingJobs && <Badge variant="warning">{L("لا يستقبل طلبات جديدة حاليًا", "Not taking new jobs right now")}</Badge>}
+      {!p.acceptingJobs && (
+        <p role="status" className="m-0 rounded-md bg-signal-soft px-4 py-3 text-sm text-signal-soft-foreground">
+          {L("لا يستقبل طلبات جديدة حاليًا", "Not taking new jobs right now")}
+        </p>
+      )}
 
       {p.me?.isOwner ? (
-        <p className="text-sm text-muted-foreground">
-          {L("هذا ملفك.", "This is your profile.")} <Link className="text-primary underline" href="/provider">{L("لوحة مقدّم الخدمة", "Provider dashboard")}</Link>
+        <p className="m-0 text-sm text-muted-foreground">
+          {L("هذا ملفك.", "This is your profile.")}{" "}
+          <Link className="font-semibold text-action-text underline-offset-4 hover:underline" href="/provider">
+            {L("لوحة مقدّم الخدمة", "Provider dashboard")}
+          </Link>
         </p>
       ) : (
-        <Card className="space-y-3 p-4">
-          <div className="flex flex-wrap gap-2">
-            <Button variant="success" onClick={onContact} disabled={busy}>
-              {busy ? <Loader2 className="animate-spin" /> : <MessageCircle />}
-              {L("تواصل", "Contact")}
-            </Button>
-            <Button asChild variant="outline">
-              <Link href="/technicians/request">{L("اطلب عروضًا من عدة فنيين", "Get offers from several technicians")}</Link>
-            </Button>
-          </div>
-          <p className="text-xs text-muted-foreground">{L("لا تُعرض الأرقام للعامة. يُسجَّل التواصل ويمكنك التقييم بعده.", "Numbers are never public. The contact is recorded and you can rate afterwards.")}</p>
+        <section className={cn(CARD, "max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mx-4 max-lg:rounded-none max-lg:shadow-2")}>
+          <button type="button" onClick={() => void onContact()} disabled={busy} className="focus-ring press flex h-[54px] w-full items-center justify-center gap-2 rounded-md bg-action text-base font-semibold text-action-foreground hover:bg-action-hover disabled:opacity-60">
+            {busy ? <Loader2 aria-hidden className="size-5 animate-spin" /> : <MessageCircle aria-hidden className="size-5" strokeWidth={1.75} />}
+            {L("تواصل مع الفني", "Contact the technician")}
+          </button>
+          <p className="m-0 text-center text-xs text-muted-foreground">
+            {L("لا تُعرض الأرقام للعامة. يُسجَّل التواصل ويمكنك التقييم بعده.", "Numbers are never public. The contact is recorded and you can rate afterwards.")}
+          </p>
+          <Link href="/technicians/request" className="focus-ring flex min-h-11 items-center justify-center rounded-md text-sm font-semibold text-action-text">
+            {L("أو اطلب عروضًا من عدة فنيين", "Or get offers from several technicians")}
+          </Link>
+        </section>
+      )}
+
+      {!p.me?.isOwner && (p.me?.revealId || p.me?.deal?.revealId) && (
+        <section className={CARD}>
           {p.me?.revealId && (
             <RateBox
               rateableAt={p.me.rateableAt}
@@ -127,59 +143,85 @@ export function ProviderProfileClient() {
               onDone={(d) => setP((prev) => (prev && prev.me ? { ...prev, me: { ...prev.me, deal: { ...d, revealId: prev.me.deal?.revealId } } } : prev))}
             />
           )}
-        </Card>
-      )}
-
-      <section className="space-y-2">
-        <h2 className="font-semibold">{L("الخدمات", "Services")}</h2>
-        <div className="flex flex-wrap gap-2">
-          {p.categories.map((c) => (
-            <Badge key={c.id} variant="primary">{name(c)}</Badge>
-          ))}
-        </div>
-      </section>
-      <section className="space-y-2">
-        <h2 className="font-semibold">{L("مناطق العمل", "Coverage")}</h2>
-        <p className="text-sm">{p.coversWholeCountry ? L(`كل مناطق ${name(p.country)}`, `All of ${name(p.country)}`) : p.regions.map((r) => name(r)).join(" · ")}</p>
-      </section>
-      {p.brands.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="font-semibold">{L("الماركات", "Brands")}</h2>
-          <p className="text-sm">{p.brands.join(" · ")}</p>
         </section>
       )}
+
+      <section className={CARD}>
+        <TrustBadges trust={p.trust} full />
+        {p.bio && <p className="m-0 whitespace-pre-line border-t border-divider pt-3 text-[15px] leading-relaxed">{p.bio}</p>}
+      </section>
+      <TrustCard target={{ by: "provider", id: p.id }} />
+
+      <section className={CARD}>
+        <h2 className={H2}>{L("الخدمات", "Services")}</h2>
+        <div className="flex flex-wrap gap-2">
+          {p.categories.map((c) => (
+            <StatusBadge key={c.id} tone="verified">{name(c)}</StatusBadge>
+          ))}
+        </div>
+        <dl className="m-0 flex flex-col divide-y divide-divider border-t border-divider text-sm">
+          <div className="flex items-baseline justify-between gap-4 py-2">
+            <dt className="shrink-0 text-muted-foreground">{L("مناطق العمل", "Coverage")}</dt>
+            <dd className="m-0 text-end">{p.coversWholeCountry ? L(`كل مناطق ${name(p.country)}`, `All of ${name(p.country)}`) : p.regions.map((r) => name(r)).join(" · ")}</dd>
+          </div>
+          {p.brands.length > 0 && (
+            <div className="flex items-baseline justify-between gap-4 py-2">
+              <dt className="shrink-0 text-muted-foreground">{L("الماركات", "Brands")}</dt>
+              <dd className="m-0 text-end">{p.brands.join(" · ")}</dd>
+            </div>
+          )}
+        </dl>
+      </section>
+
       {p.portfolio.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="font-semibold">{L("أعمال سابقة", "Past work")}</h2>
+        <section className={CARD}>
+          <h2 className={H2}>{L("أعمال سابقة", "Past work")}</h2>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {p.portfolio.map((u) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img key={u} src={u} alt="" className="aspect-[4/3] w-full rounded-md object-cover" />
+              <Img key={u} src={u} frameClassName="aspect-square rounded-sm" />
             ))}
           </div>
         </section>
       )}
-      <section className="space-y-2">
-        <h2 className="font-semibold">{L("التقييمات", "Reviews")}</h2>
-        {p.reviews.items.length === 0 && <p className="text-sm text-muted-foreground">{L("بدون تقييمات بعد", "No reviews yet")}</p>}
-        {p.reviews.items.map((r) => (
-          <Card key={r.id} className="space-y-1 p-3">
-            <p className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Stars value={r.rating} size={3} /> {r.authorName ?? ""} · {new Date(r.createdAt).toLocaleDateString()}
-              {r.confirmedDeal && <Badge variant="success">{L("صفقة مؤكدة", "Confirmed deal")}</Badge>}
-            </p>
-            {r.comment && <p className="text-sm">{r.comment}</p>}
-          </Card>
-        ))}
+
+      <section className={CARD}>
+        <h2 className={H2}>{L("التقييمات", "Reviews")}</h2>
+        {p.reviews.items.length === 0 ? (
+          <p className="m-0 text-sm text-muted-foreground">{L("بدون تقييمات بعد", "No reviews yet")}</p>
+        ) : (
+          <ul className="m-0 flex list-none flex-col divide-y divide-divider p-0">
+            {p.reviews.items.map((r) => (
+              <li key={r.id} className="flex flex-col gap-1 py-3 first:pt-0">
+                <p className="m-0 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
+                  <Rating value={r.rating} />
+                  {r.authorName ? <span>{r.authorName}</span> : null}
+                  <span>· {new Date(r.createdAt).toLocaleDateString(ar ? "ar-EG-u-nu-latn" : "en-GB")}</span>
+                  {r.confirmedDeal && <StatusBadge tone="success">{L("صفقة مؤكدة", "Confirmed deal")}</StatusBadge>}
+                </p>
+                {r.comment && <p className="m-0 text-sm">{r.comment}</p>}
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
       {!p.me?.isOwner && (
-        <Button variant="ghost" size="sm" onClick={() => (user ? setReporting(true) : login())}>
-          <Flag />
+        <button type="button" onClick={() => (user ? setReporting(true) : login())} className="focus-ring flex min-h-11 items-center gap-2 self-start rounded-md px-2 text-sm font-semibold text-muted-foreground hover:text-foreground">
+          <Flag aria-hidden className="size-5" strokeWidth={1.75} />
           {L("إبلاغ", "Report")}
-        </Button>
+        </button>
       )}
       <ContactDialog contact={contact} name={p.displayName} onClose={() => setContact(null)} />
       <ReportDialog target={reporting ? { targetType: "PROVIDER", providerId: p.id } : null} onClose={() => setReporting(false)} />
+    </div>
+  );
+}
+
+function ProfileSkeleton() {
+  return (
+    <div aria-busy className="mx-auto flex max-w-3xl flex-col gap-4 px-4 pt-6 lg:pt-10">
+      <div className="skeleton h-28 rounded-xl" />
+      <div className="skeleton h-36 rounded-lg" />
+      <div className="skeleton h-48 rounded-lg" />
     </div>
   );
 }

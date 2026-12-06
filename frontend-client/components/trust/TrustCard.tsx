@@ -9,7 +9,7 @@
  */
 import { useEffect, useState } from "react";
 import { usedHttp, useUsedLocale } from "@/lib/used/adapter";
-import { Pill, StarsView, card } from "@/components/used/kit";
+import { BadgeCheck, Star } from "lucide-react";
 
 interface Rating { average: number; count: number }
 export interface PublicTrust {
@@ -56,7 +56,7 @@ export function TrustCard({ target, title = true }: { target: TrustTarget; title
   const ar = useUsedLocale() === "ar";
   const L = (a: string, e: string) => (ar ? a : e);
   const { data: t, state } = useTrust(target);
-  if (state === "loading") return null;
+  if (state === "loading") return <div aria-busy className="skeleton h-40 rounded-lg" />;
   if (state === "none" || !t) return null;
   const rows: Array<[string, Rating]> = [
     [L("السوق المفتوح", "Open market"), t.ratings.openMarket],
@@ -69,37 +69,70 @@ export function TrustCard({ target, title = true }: { target: TrustTarget; title
     [L("المستعمل", "Used market"), t.deals.used],
     [L("المناقصات", "Tenders"), t.deals.tenders],
   ];
+  const chips: string[] = [
+    ...t.badges.filter((b) => b !== "VERIFIED").map((b) => (ar ? BADGE[b][0] : BADGE[b][1])),
+    ...(t.verifications.phone ? [L("رقم موبايل مؤكَّد", "Phone confirmed")] : []),
+    ...(t.verifications.business ? [L("نشاط تجاري موثّق", "Verified business")] : []),
+  ];
+  const verified = t.badges.includes("VERIFIED") || !!t.verifications.professional;
+  const since = new Intl.DateTimeFormat(ar ? "ar-EG-u-nu-latn" : "en-GB", { dateStyle: "medium" }).format(new Date(t.memberSince));
   return (
-    <section className={`${card} space-y-3`} aria-label={L("ملف الثقة", "Trust profile")}>
-      {title ? <h2 className="text-lg font-bold">{L("ملف الثقة", "Trust profile")}</h2> : null}
-      <div className="flex flex-wrap items-center gap-2">
-        {t.badges.map((b) => (
-          <Pill key={b} tone="bg-emerald-100 text-emerald-800">✓ {ar ? BADGE[b][0] : BADGE[b][1]}</Pill>
-        ))}
-        {t.verifications.phone ? <Pill>{L("رقم موبايل مؤكَّد", "Phone confirmed")}</Pill> : null}
-        {t.verifications.business ? <Pill>{L("نشاط تجاري موثّق", "Verified business")}</Pill> : null}
-        {t.verifications.professional ? <Pill>{t.verifications.professional === "COMPANY" ? L("شركة موثّقة", "Verified company") : L("فني موثّق", "Verified technician")}</Pill> : null}
-      </div>
-      <div className="text-sm">
-        {t.ratings.overall.count ? (
-          <span>
-            <StarsView rating={t.ratings.overall.average} /> {t.ratings.overall.average.toFixed(1)} ({t.ratings.overall.count}) {L("تقييمًا من كل الأسواق", "ratings across all markets")}
-          </span>
-        ) : (
-          <span className="text-gray-500">{L("لا تقييمات بعد", "No ratings yet")}</span>
-        )}
-      </div>
-      <ul className="grid gap-1 text-xs text-gray-600 sm:grid-cols-3">
-        {rows.filter(([, r]) => r.count > 0).map(([label, r]) => (
-          <li key={label}>{label}: {r.average.toFixed(1)} ({r.count})</li>
-        ))}
-      </ul>
-      <p className="text-sm">
-        {L("صفقات مؤكدة", "Confirmed deals")}: <strong>{t.deals.total}</strong>
-        {t.deals.total > 0 ? <span className="text-xs text-gray-500"> — {dealRows.filter(([, n]) => n > 0).map(([l, n]) => `${l} ${n}`).join("، ")}</span> : null}
-      </p>
-      <p className="text-xs text-gray-500">
-        {L("بلاغات مؤكَّدة من الإدارة", "Reports upheld by admins")}: {t.reports.count} · {L("عضو منذ", "Member since")} {new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", { dateStyle: "medium" }).format(new Date(t.memberSince))}
+    <section className="flex flex-col gap-3 rounded-lg bg-card p-4 shadow-1" aria-label={L("ملف الثقة", "Trust profile")}>
+      {title ? <h2 className="m-0 text-base font-bold">{L("ملف الثقة", "Trust profile")}</h2> : null}
+      {verified && (
+        <p className="m-0 flex items-center gap-2 text-[15px] font-medium text-action-text">
+          <BadgeCheck aria-hidden className="size-5" strokeWidth={1.75} />
+          {t.verifications.professional === "COMPANY"
+            ? L("شركة موثّقة", "Verified company")
+            : t.verifications.professional === "TECHNICIAN"
+              ? L("فني موثّق", "Verified technician")
+              : L("موثّق", "Verified")}
+        </p>
+      )}
+      {chips.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {chips.map((c) => (
+            <span key={c} className="rounded-xs bg-divider px-2 py-1 text-xs font-medium text-muted-foreground">
+              {c}
+            </span>
+          ))}
+        </div>
+      )}
+      <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-divider pt-3 text-sm sm:grid-cols-3">
+        <div className="flex flex-col gap-1">
+          <dt className="text-xs text-muted-foreground">{L("التقييم في كل الأسواق", "Rating across markets")}</dt>
+          <dd className="m-0 flex items-center gap-1 text-[15px] font-bold tabular">
+            {t.ratings.overall.count ? (
+              <>
+                <Star aria-hidden className="size-4 fill-signal text-signal" strokeWidth={1.5} />
+                <bdi dir="ltr">{t.ratings.overall.average.toFixed(1)}</bdi>
+                <bdi dir="ltr" className="text-[13px] font-normal text-muted-foreground">({t.ratings.overall.count})</bdi>
+              </>
+            ) : (
+              <span className="text-[13px] font-normal text-muted-foreground">{L("لا تقييمات بعد", "No ratings yet")}</span>
+            )}
+          </dd>
+        </div>
+        <div className="flex flex-col gap-1">
+          <dt className="text-xs text-muted-foreground">{L("صفقات مؤكدة", "Confirmed deals")}</dt>
+          <dd className="m-0 text-[15px] font-bold tabular">{t.deals.total}</dd>
+        </div>
+        <div className="flex flex-col gap-1">
+          <dt className="text-xs text-muted-foreground">{L("عضو منذ", "Member since")}</dt>
+          <dd className="m-0 text-[15px] font-medium">{since}</dd>
+        </div>
+      </dl>
+      {(rows.some(([, r]) => r.count > 0) || t.deals.total > 0) && (
+        <p className="m-0 text-[13px] leading-relaxed text-muted-foreground">
+          {rows
+            .filter(([, r]) => r.count > 0)
+            .map(([label, r]) => `${label} ${r.average.toFixed(1)} (${r.count})`)
+            .concat(dealRows.filter(([, n]) => n > 0).map(([l, n]) => `${L("صفقات", "Deals")} ${l} ${n}`))
+            .join(" · ")}
+        </p>
+      )}
+      <p className="m-0 text-xs text-muted-foreground">
+        {L("بلاغات أكّدتها الإدارة", "Reports upheld by admins")}: <span className="tabular">{t.reports.count}</span>
       </p>
     </section>
   );
