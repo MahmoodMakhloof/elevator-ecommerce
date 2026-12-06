@@ -30,7 +30,6 @@ export const market: typeof Ar = {
   yourOfferTitle: "Your offer",
   editOfferTitle: "Edit your offer",
   prices: "Prices",
-  pricesHint: "Add several prices when there are options (single speed / two-speed / installed).",
   optionLabel: "Label (optional)",
   optionLabelPlaceholder: "e.g. Two-speed",
   price: "Price ({currency})",
