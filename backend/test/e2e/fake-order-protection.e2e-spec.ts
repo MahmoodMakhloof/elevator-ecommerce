@@ -149,7 +149,7 @@ describe('Fake-order protection (e2e)', () => {
 
     const deposit = await placeOrder(customer, item.id, 1, 'DEPOSIT');
     expect(deposit.status).toBe(400);
-    expect(JSON.stringify(deposit.body.message)).toContain('مقفول');
+    expect(JSON.stringify(deposit.body.message)).toContain('غير متاح حاليًا');
 
     const full = await placeOrder(customer, item.id, 1, 'FULL');
     expect(full.status).toBe(201);
