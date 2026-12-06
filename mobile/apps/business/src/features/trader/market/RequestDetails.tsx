@@ -5,7 +5,6 @@ import {
   ImageGrid,
   Text,
   VoiceNotePlayer,
-  flag,
   formatDate,
   localizedName,
   placeLabel,
@@ -40,7 +39,7 @@ export function RequestDetails({ request }: { request: TraderMarketRequest }) {
   return (
     <Section title={t('trader.request.details')} icon="document-text-outline">
       <Text variant="small" selectable>
-        {`${request.reference} · ${flag(request.countryCode)} ${placeLabel(request, locale)} · ${relativeTime(request.createdAt, t)}`}
+        {`${request.reference} · ${placeLabel(request, locale)} · ${relativeTime(request.createdAt, t)}`}
       </Text>
       <RequesterBadge requester={request.requester} />
       {images.length ? <ImageGrid images={images} size={96} onPressImage={setViewerIndex} /> : null}

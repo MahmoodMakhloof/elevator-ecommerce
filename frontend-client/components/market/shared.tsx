@@ -72,11 +72,6 @@ export function apiError(err: unknown, fallback: string): string {
   return fallback;
 }
 
-/** Country flag emoji from an ISO code (🇪🇬). */
-export function flag(code: string): string {
-  if (!/^[A-Za-z]{2}$/.test(code)) return "";
-  return String.fromCodePoint(...code.toUpperCase().split("").map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
-}
 
 export const DOC_LABELS: Record<string, [string, string]> = {
   NATIONAL_ID: ["البطاقة الشخصية / الهوية", "National ID"],

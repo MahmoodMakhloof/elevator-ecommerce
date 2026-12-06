@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { BadgeCheck, Loader2, Lock, MessageCircle, Phone, Trophy } from "lucide-react";
+import { Rating, StarPicker } from "@/components/v2/Rating";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -258,11 +259,7 @@ export function TenderDetailClient() {
             <p className="text-sm text-muted-foreground">{L("يمكنك التقييم بعد ", "You can rate after ")}{date(t.rateableAt)}</p>
           ) : (
             <>
-              <div className="flex gap-1">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <button key={n} type="button" onClick={() => setRating(n)} aria-label={`${n}`} className={`text-2xl ${n <= rating ? "text-warning" : "text-muted-foreground"}`}>★</button>
-                ))}
-              </div>
+              <StarPicker value={rating} onChange={setRating} label={L("التقييم", "Rating")} starLabel={(n) => L(`${n} من 5`, `${n} of 5`)} />
               <Textarea rows={3} maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} placeholder={L("تعليقك (اختياري)", "Your comment (optional)")} />
               <Button size="sm" variant="electric" disabled={!rating || !!busy} onClick={() => void act("rate", () => tendersApi.review(t.id, rating, comment.trim() || undefined), L("شكرًا لتقييمك", "Thanks for rating"))}>
                 {L("إرسال التقييم", "Send rating")}
@@ -271,7 +268,7 @@ export function TenderDetailClient() {
           )}
         </Card>
       )}
-      {t.review && <p className="text-sm text-muted-foreground">{L("تقييمك: ", "Your rating: ")}{"★".repeat(t.review.rating)}</p>}
+      {t.review && <p className="text-sm text-muted-foreground">{L("تقييمك: ", "Your rating: ")}<Rating value={t.review.rating} /></p>}
 
       {t.status === "AWARDED" && t.followUp && (
         <FollowUpBox
@@ -282,7 +279,7 @@ export function TenderDetailClient() {
         />
       )}
       {t.companyReview && (
-        <p className="text-sm text-muted-foreground">{L("تقييم الشركة لجديتك: ", "The company rated your reliability: ")}{"★".repeat(t.companyReview.rating)}</p>
+        <p className="text-sm text-muted-foreground">{L("تقييم الشركة لجديتك: ", "The company rated your reliability: ")}<Rating value={t.companyReview.rating} /></p>
       )}
 
       <Card className="space-y-3 p-4">

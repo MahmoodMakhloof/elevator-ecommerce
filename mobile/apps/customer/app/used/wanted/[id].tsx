@@ -19,7 +19,6 @@ import {
   SectionHeader,
   Text,
   apiErrorMessage,
-  flag,
   formatDate,
   formatMoney,
   toast,
@@ -74,7 +73,7 @@ export default function WantedDetailScreen() {
         </View>
         {w.description ? <Text>{w.description}</Text> : null}
         <Text variant="caption" tone="muted">
-          {flag(w.countryCode)} {w.maxBudget ? `${t('used.wanted.budgetLine', { amount: formatMoney(w.maxBudget, w.currency, 2, locale) })} · ` : ''}
+          {w.maxBudget ? `${t('used.wanted.budgetLine', { amount: formatMoney(w.maxBudget, w.currency, 2, locale) })} · ` : ''}
           {t('used.wanted.expires', { date: formatDate(w.expiresAt, locale) })}
         </Text>
       </View>

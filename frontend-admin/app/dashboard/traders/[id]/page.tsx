@@ -575,7 +575,7 @@ export default function TraderDetailsPage() {
                   {listingsCount > 0 && (
                     <span className="block mt-3 p-3 bg-destructive/10 border border-destructive/20 rounded-md">
                       <span className="font-semibold text-destructive block mb-1">
-                        ⚠️ سيؤدي هذا أيضًا إلى حذف:
+                        سيؤدي هذا أيضًا إلى حذف:
                       </span>
                       <ul className="text-sm space-y-1 ms-4 list-disc">
                         <li>

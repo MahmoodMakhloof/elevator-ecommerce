@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import toast from "react-hot-toast";
-import { BadgeCheck, Handshake, Loader2, MessageCircle, Phone, PhoneCall, Save, UserPlus, XCircle } from "lucide-react";
+import { BadgeCheck, Handshake, Loader2, MessageCircle, Phone, PhoneCall, Save, UserPlus, XCircle, AlertTriangle } from "lucide-react";
 import { CountrySelect, useCountries, useFlatCategories } from "@/components/market/pickers";
-import { flag, TRADER_WARNING } from "@/lib/market";
+import { TRADER_WARNING } from "@/lib/market";
 
 import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
@@ -142,7 +142,7 @@ export default function PartnerApplicationsPage() {
     try {
       const res = await apiClient.approvePartnerApplication(app.id);
       toast.success(`تم إنشاء الحساب — الدخول برقم ${res.loginPhone ?? app.phone}`);
-      for (const w of res.warnings ?? []) toast(TRADER_WARNING[w] ?? w, { icon: "⚠️", duration: 8000 });
+      for (const w of res.warnings ?? []) toast(TRADER_WARNING[w] ?? w, { icon: <AlertTriangle aria-hidden className="size-4 shrink-0 text-warning" strokeWidth={1.75} />, duration: 8000 });
       await reload();
     } catch (e) {
       toast.error(`تعذّر إنشاء الحساب: ${apiErrorText(e)}`);
@@ -301,7 +301,7 @@ export default function PartnerApplicationsPage() {
                     <InfoRow label="البريد الإلكتروني" value={app.email} ltr />
                     <InfoRow
                       label="الدولة / المحافظة / المدينة"
-                      value={[`${flag(app.countryCode ?? "EG")} ${countries.find((x) => x.code === (app.countryCode ?? "EG"))?.nameAr ?? app.countryCode ?? ""}`, app.governorate, app.city].filter(Boolean).join(" — ")}
+                      value={[`${countries.find((x) => x.code === (app.countryCode ?? "EG"))?.nameAr ?? app.countryCode ?? ""}`, app.governorate, app.city].filter(Boolean).join(" — ")}
                     />
                     {!!app.categoryIds?.length && (
                       <InfoRow
@@ -310,7 +310,7 @@ export default function PartnerApplicationsPage() {
                       />
                     )}
                     {!!app.servedCountries?.length && (
-                      <InfoRow label="يصدّر إلى" value={app.servedCountries.map((c) => `${flag(c)} ${c}`).join(" ")} />
+                      <InfoRow label="يصدّر إلى" value={app.servedCountries.join(" · ")} />
                     )}
                     <InfoRow label="السجل التجاري" value={app.commercialRecord} ltr copyable />
                     {app.reviewedAt && (

@@ -17,6 +17,8 @@ import { apiErrorText } from "@/lib/i18n";
 import { useAsync } from "@/lib/use-async";
 import { DEAL_OUTCOME_AR } from "@/lib/market-complete";
 import { USED_CONDITION, USED_SELLER_KIND, USED_STATUS, assetSrc, usedAdminApi, usedPrice, type UsedAdminListing } from "@/lib/used-market";
+import { RatingStars } from "@/components/ui/rating-stars";
+import { FileText } from "lucide-react";
 
 interface Detail extends UsedAdminListing {
   sellerAccount: { id: string; name: string; loginPhone: string | null; phone: string | null; email: string | null; role: string } | null;
@@ -150,8 +152,9 @@ export default function UsedListingAdminPage() {
           <p className="font-semibold">المستندات الخاصة {l.safetyCritical ? "(شهادة الفحص اختيارية ومُستحسنة)" : ""}</p>
           {l.documents.length ? (
             l.documents.map((d) => (
-              <button key={d.url} type="button" className="block text-start underline" onClick={() => void openDoc(d.url)}>
-                📄 {d.name}
+              <button key={d.url} type="button" className="flex min-h-11 items-center gap-2 text-start underline" onClick={() => void openDoc(d.url)}>
+                <FileText aria-hidden className="size-4 shrink-0" strokeWidth={1.75} />
+                {d.name}
               </button>
             ))
           ) : (
@@ -160,7 +163,7 @@ export default function UsedListingAdminPage() {
           <p className="pt-2 font-semibold">البائع</p>
           {l.seller ? (
             <p>
-              {l.seller.name} · {USED_SELLER_KIND[l.seller.kind] ?? l.seller.kind} {l.seller.verified ? "· موثّق" : ""} · ★ {l.seller.rating.toFixed(1)} ({l.seller.ratingCount})
+              {l.seller.name} · {USED_SELLER_KIND[l.seller.kind] ?? l.seller.kind} {l.seller.verified ? "· موثّق" : ""} · <RatingStars compact value={l.seller.rating} count={l.seller.ratingCount} />
             </p>
           ) : null}
           {l.sellerAccount ? (

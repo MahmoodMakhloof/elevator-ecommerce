@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Store } from "lucide-react";
+import { Store, AlertTriangle } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 import { Button } from "@/components/ui/button";
@@ -106,7 +106,7 @@ function NewTraderForm() {
         partnerApplicationId: prefill.applicationId ?? undefined,
       });
       toast.success("تم إنشاء التاجر بنجاح");
-      for (const w of res.warnings ?? []) toast(TRADER_WARNING[w] ?? w, { icon: "⚠️", duration: 8000 });
+      for (const w of res.warnings ?? []) toast(TRADER_WARNING[w] ?? w, { icon: <AlertTriangle aria-hidden className="size-4 shrink-0 text-warning" strokeWidth={1.75} />, duration: 8000 });
       await markPartnerApplicationApproved(prefill.applicationId);
       router.push(res.traderProfile ? `/dashboard/traders/${res.traderProfile.id}` : "/dashboard/traders");
     } catch (e) {

@@ -7,7 +7,6 @@ import {
   ImageGrid,
   Text,
   VoiceNotePlayer,
-  flag,
   placeLabel,
   relativeTime,
   useI18n,
@@ -34,7 +33,7 @@ export function RequestSummary({ request }: { request: PartRequestDetail }) {
           <StatusBadge status={request.status} />
         </View>
         <Text variant="caption">
-          {`${t('market.detail.reference', { ref: request.reference })} · ${flag(request.countryCode)} ${placeLabel(request, locale)} · ${relativeTime(request.createdAt, t)}`}
+          {`${t('market.detail.reference', { ref: request.reference })} · ${placeLabel(request, locale)} · ${relativeTime(request.createdAt, t)}`}
         </Text>
         {request.status === 'OPEN' ? (
           <Text variant="small" tone="muted">

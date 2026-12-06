@@ -21,7 +21,6 @@ import { Switch } from "@/components/ui/switch";
 import { EmptyState, ErrorState, LoadingState, PageHeader, Section, useConfirm } from "@/components/admin";
 import { useCountries } from "@/components/market/pickers";
 import { apiErrorText } from "@/lib/i18n";
-import { flag } from "@/lib/market";
 import { GROUP_AR, providersAdmin, type AdminServiceCategory, type CategoryGroup, type CategoryInput } from "@/lib/providers";
 import { useAsync } from "@/lib/use-async";
 import { ServicesNav } from "../_nav";
@@ -179,7 +178,7 @@ export default function ServiceCategoriesPage() {
                     onClick={() => toggleCountry(c.code)}
                     className={`rounded-full border px-3 py-1 text-sm ${form.countries.includes(c.code) ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted"}`}
                   >
-                    {flag(c.code)} {c.nameAr}
+                    {c.nameAr}
                   </button>
                 ))}
               </div>
@@ -209,7 +208,7 @@ export default function ServiceCategoriesPage() {
                       {c.nameAr} <span className="text-sm font-normal text-muted-foreground" dir="ltr">· {c.nameEn} · {c.slug}</span>
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {c.countries?.length ? c.countries.map((x) => `${flag(x)} ${x}`).join("  ") : "كل الدول"} · مقدّمو خدمة {c.providersCount} · طلبات {c.jobsCount}
+                      {c.countries?.length ? c.countries.join(" · ") : "كل الدول"} · مقدّمو خدمة {c.providersCount} · طلبات {c.jobsCount}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">

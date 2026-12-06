@@ -14,7 +14,6 @@ import {
   Loading,
   Screen,
   Text,
-  flag,
   localizedName,
   toast,
   useCountries,
@@ -72,7 +71,7 @@ export default function SettingsCountryScreen() {
                   { paddingHorizontal: theme.spacing.lg, backgroundColor: pressed ? theme.colors.muted : theme.colors.card },
                 ]}
               >
-                <Text variant="body" style={styles.flex}>{`${flag(item.code)}  ${name}`}</Text>
+                <Text variant="body" style={styles.flex}>{name}</Text>
                 {active ? <Icon name="checkmark-circle" size={22} color={theme.colors.electric} /> : null}
               </Pressable>
             );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { MessageCircle, X } from "lucide-react";
+import { Check, Image as ImageIcon, MessageCircle, X } from "lucide-react";
 import { apiClient } from "@/lib/api/client";
 import { PartCard } from "./PartCard";
 import { useCartStore } from "@/lib/store/cart.store";
@@ -208,7 +208,7 @@ export function ChatWidget() {
                     onClick={() => applyAction(a)}
                     className="min-h-11 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground disabled:opacity-50"
                   >
-                    {confirmed[a.itemId] ? copy.addedToCart : copy.addToCart}
+                    {confirmed[a.itemId] ? <><Check aria-hidden className="size-4" strokeWidth={1.75} />{copy.addedToCart}</> : copy.addToCart}
                   </button>
                 ))}
               </div>
@@ -231,9 +231,9 @@ export function ChatWidget() {
           onClick={() => fileRef.current?.click()}
           disabled={loading}
           aria-label={copy.attach}
-          className="min-h-11 min-w-11 rounded-md border border-border px-2 text-sm disabled:opacity-50"
+          className="grid min-h-11 min-w-11 place-items-center rounded-md border border-border px-2 text-sm disabled:opacity-50"
         >
-          🖼️
+          <ImageIcon aria-hidden className="size-5" strokeWidth={1.75} />
         </button>
         <input
           value={input}

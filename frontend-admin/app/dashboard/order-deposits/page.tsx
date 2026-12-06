@@ -113,7 +113,7 @@ export default function OrderDepositsPage() {
       } else {
         toast(
           `تم تأكيد العربون، لكن ${f.awaitingAssignment} طلب فرعي بانتظار الإسناد (لا يوجد تاجر متاح). افتح الطلب وأسنده يدويًا.`,
-          { icon: "⚠️", duration: 8000 },
+          { icon: <AlertTriangle aria-hidden className="size-4 shrink-0 text-warning" strokeWidth={1.75} />, duration: 8000 },
         );
       }
       void reload();

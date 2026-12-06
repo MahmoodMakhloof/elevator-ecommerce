@@ -16,7 +16,6 @@ import {
   Screen,
   SectionHeader,
   Text,
-  flag,
   isCustomer,
   isServiceProvider,
   localizedName,
@@ -89,7 +88,7 @@ export default function TabsAccountScreen() {
       key: 'country',
       icon: 'location-outline',
       title: t('account.menu.country'),
-      subtitle: country ? `${flag(country.code)} ${localizedName(country, locale)}` : t('account.menu.countryUnset'),
+      subtitle: country ? localizedName(country, locale) : t('account.menu.countryUnset'),
       onPress: () => router.push('/settings/country'),
     },
   ];

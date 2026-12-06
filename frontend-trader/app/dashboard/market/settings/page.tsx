@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { apiClient } from "@/lib/api/client";
 import { getErrorMessage } from "@/lib/api/errors";
 import { interpolate, useI18n } from "@/lib/i18n";
-import { flag, localName } from "@/lib/market";
+import { localName } from "@/lib/market";
 
 interface Category {
   id: string;
@@ -134,7 +134,7 @@ function MarketSettings() {
       <Section title={m.countriesTitle} description={m.countriesHint}>
         {homeCountry && (
           <p className="mb-3 text-sm font-medium">
-            {interpolate(m.homeCountry, { country: `${flag(homeCountry.code)} ${localName(homeCountry, locale)}` })}
+            {interpolate(m.homeCountry, { country: localName(homeCountry, locale) })}
           </p>
         )}
         <div className="grid gap-2 sm:grid-cols-3">
@@ -143,7 +143,7 @@ function MarketSettings() {
             .map((c) => (
               <label key={c.code} className="flex cursor-pointer items-center gap-2 rounded-md border p-2 text-sm">
                 <input type="checkbox" className="size-4" checked={exportsTo.has(c.code)} onChange={() => setExportsTo((s) => toggle(s, c.code))} />
-                {flag(c.code)} {localName(c, locale)}
+                {localName(c, locale)}
               </label>
             ))}
         </div>

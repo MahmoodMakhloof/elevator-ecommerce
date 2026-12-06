@@ -9,7 +9,6 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DateText, EmptyState, ErrorState, FilterTabs, LoadingState, PageHeader, Pagination, SearchInput } from "@/components/admin";
 import { CountrySelect, useCountries } from "@/components/market/pickers";
-import { flag } from "@/lib/market";
 import { JOB_STATUS_AR, providersAdmin } from "@/lib/providers";
 import { useAsync } from "@/lib/use-async";
 import { ServicesNav } from "../_nav";
@@ -87,7 +86,7 @@ export default function ServiceJobsAdminPage() {
                     </div>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {j.category?.nameAr} · {flag(j.countryCode)} {j.region?.nameAr ?? j.country?.nameAr} · أُرسل إلى {j.providersNotified} · {j.offersCount} عرض · {j.user?.name} · <DateText value={j.createdAt} relative />
+                    {j.category?.nameAr} · {j.region?.nameAr ?? j.country?.nameAr} · أُرسل إلى {j.providersNotified} · {j.offersCount} عرض · {j.user?.name} · <DateText value={j.createdAt} relative />
                   </p>
                 </Link>
               </li>

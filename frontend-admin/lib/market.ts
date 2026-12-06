@@ -26,9 +26,13 @@ export const DOC_KIND: Record<string, string> = {
   OTHER: "مستند آخر",
 };
 
+/**
+ * Country as its ISO code ("EG"). docs/DESIGN_PREMIUM.md rule 8: no emoji, so
+ * no flag glyphs; where a country name is shown next to it, drop this.
+ */
 export function flag(code: string | null | undefined): string {
   if (!code || !/^[A-Za-z]{2}$/.test(code)) return "";
-  return String.fromCodePoint(...code.toUpperCase().split("").map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
+  return code.toUpperCase();
 }
 
 export function money(amount: number | string | null | undefined, currency: string, decimals = 2): string {

@@ -241,7 +241,7 @@ export default function AnalyticsPage() {
   );
 
   const ratingData = [5, 4, 3, 2, 1].map((rating) => ({
-    rating: `${rating} ★`,
+    rating: `${rating}/5`,
     count: analytics.reviews?.byRating?.[rating] || 0,
   }));
 

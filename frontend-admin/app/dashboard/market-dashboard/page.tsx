@@ -13,6 +13,7 @@ import { apiClient } from "@/lib/api/client";
 import { durationText, flag, isoDay, percentText } from "@/lib/market";
 import { useAsync } from "@/lib/use-async";
 import { marketCompleteAdmin } from "@/lib/market-complete";
+import { RatingStars } from "@/components/ui/rating-stars";
 
 interface Kpis {
   window: { from: string; to: string; days: number; countryCode: string | null };
@@ -189,7 +190,7 @@ export default function MarketDashboardPage() {
                           {t.trader.companyName ?? "—"}
                         </Link>{" "}
                         {flag(t.trader.countryCode)}
-                        {t.trader.rating ? <span className="ms-1 text-xs text-muted-foreground">★ {t.trader.rating.toFixed(1)}</span> : null}
+                        {t.trader.rating ? <RatingStars compact value={t.trader.rating} className="ms-1 text-xs text-muted-foreground" /> : null}
                       </TableCell>
                       <TableCell className="p-3">{n(t.offers)}</TableCell>
                       <TableCell className="p-3">{n(t.reveals)}</TableCell>
@@ -277,7 +278,7 @@ function CountryTable({ days, countries }: { days: Kpis["perDay"]["days"]; count
     <div className="mt-4 flex flex-wrap gap-2 text-sm">
       {totals.map(({ c, total }) => (
         <span key={c} className="rounded-full border px-3 py-1">
-          {flag(c)} {c}: <span className="font-semibold">{n(total)}</span>
+          {c}: <span className="font-semibold">{n(total)}</span>
         </span>
       ))}
     </div>

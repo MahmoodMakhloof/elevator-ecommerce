@@ -149,10 +149,12 @@ export function placeLabel(place: PlaceLike | null | undefined, locale: Locale):
   return unique.join(listSeparator(locale));
 }
 
-/** ISO2 → flag emoji ("EG" → 🇪🇬). Empty for invalid codes. */
-export function flag(code: string | null | undefined): string {
-  if (!code || !/^[A-Za-z]{2}$/.test(code)) return '';
-  return String.fromCodePoint(...code.toUpperCase().split('').map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
+/**
+ * @deprecated docs/DESIGN_PREMIUM.md rule 8 bans emoji, so flag glyphs are gone:
+ * show the country name instead. Always returns ''. Kept so stray callers compile.
+ */
+export function flag(_code: string | null | undefined): string {
+  return '';
 }
 
 /** "منذ 5 دقائق" / "in 2 days", using the common.time catalog. */
