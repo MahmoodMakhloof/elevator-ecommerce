@@ -1,5 +1,6 @@
 "use client";
 
+import { SentPill, TweenMoney } from "@/components/portal/tween-money";
 import * as React from "react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
@@ -76,6 +77,7 @@ function MarketRequestView() {
   const [saving, setSaving] = React.useState(false);
   const [lineRows, setLineRows] = React.useState<Record<number, LineRow>>({});
   const [total, setTotal] = React.useState("");
+  const [sent, setSent] = React.useState(false);
   const [file, setFile] = React.useState<MarketFileRef | null>(null);
   const [pro, setPro] = React.useState(false);
 
@@ -163,7 +165,9 @@ function MarketRequestView() {
         ...(req.proPriceAllowed ? { proPrice: pro } : {}),
       });
       toast.success(hasOffer ? m.updated : m.sent);
-      router.push("/dashboard/market");
+      // v7 motion: «تم الإرسال» replaces the button for a moment, then back to the inbox.
+      setSent(true);
+      window.setTimeout(() => router.push("/dashboard/market"), window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 750);
     } catch (err) {
       // Profit switch: monthly quota of new offers used up (402) → upsell on the plan page.
       if ((err as { response?: { status?: number } })?.response?.status === 402) {
@@ -422,14 +426,18 @@ function MarketRequestView() {
                   {lineMode ? <> · <span className="tabular">{interpolate(m.lineCoverage, { priced: pricedLines.length, of: lines.length })}</span></> : null}
                 </span>
                 <span className="price-ltr text-2xl font-bold" aria-live="polite">
-                  {formatMoney(offerTotal, cur, req.country.currencyDecimals, locale)}
+                  <TweenMoney value={offerTotal} format={(n) => formatMoney(n, cur, req.country.currencyDecimals, locale)} />
                 </span>
                 <span className="text-xs text-muted-foreground">{m.reassure}</span>
               </div>
-              <Button type="submit" variant="electric" size="lg" disabled={!canSend || saving}>
-                <Send className="size-4 rtl:-scale-x-100" />
-                {hasOffer ? m.updateOffer : m.sendOfferToCustomer}
-              </Button>
+              {sent ? (
+                <SentPill label={hasOffer ? m.updated : m.sent} />
+              ) : (
+                <Button type="submit" variant="electric" size="lg" disabled={!canSend || saving}>
+                  <Send className="size-4 rtl:-scale-x-100" />
+                  {hasOffer ? m.updateOffer : m.sendOfferToCustomer}
+                </Button>
+              )}
             </div>
 
             <div className="flex flex-wrap gap-3">

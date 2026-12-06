@@ -252,6 +252,22 @@ export function Arrive({ animate, children, style }: { animate: boolean; childre
   );
 }
 
+/** «تم الإرسال»: a success bar that pops in where the primary button was (after a real send succeeded). */
+export function SuccessPop({ label }: { label?: string }) {
+  const { t } = useI18n();
+  const theme = useTheme();
+  const v = useEnter(0, 360, SPRING);
+  return (
+    <Animated.View
+      accessibilityLiveRegion="polite"
+      style={[styles.success, { backgroundColor: theme.colors.success, borderRadius: theme.radius.md }, { opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] }]}
+    >
+      <Icon name="checkmark-circle" size={20} color={theme.colors.onAction} />
+      <Text variant="bodyStrong" style={{ color: theme.colors.onAction }}>{label ?? t('common.motion.live.sent')}</Text>
+    </Animated.View>
+  );
+}
+
 /** Animate the next re-order of a list (offers re-ranked when a cheaper one lands). */
 export function animateNextLayout(reduced: boolean) {
   // React Native's LayoutAnimation (typed loosely: the lite typecheck shim does not declare it).
@@ -271,5 +287,6 @@ const styles = StyleSheet.create({
   envs: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   stamp: { borderWidth: 2.5, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 1 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, alignSelf: 'flex-start' },
+  success: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   trophy: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
 });
