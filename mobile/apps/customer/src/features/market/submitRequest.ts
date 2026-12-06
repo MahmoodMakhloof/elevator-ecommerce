@@ -1,6 +1,6 @@
 /** Turns a ready draft into POST /market/requests (photos already uploaded; voice uploaded here). */
 
-import { marketApi, uploadVoice, type CreatePartRequestInput, type PartRequestSpecs, type RequestLineInput } from '@montra/core';
+import { isApiError, marketApi, uploadVoice, type CreatePartRequestInput, type PartRequestSpecs, type RequestLineInput } from '@montra/core';
 import type { RequestDraft } from './draft';
 
 export class VoiceUploadError extends Error {}
@@ -59,10 +59,13 @@ export async function submitRequest(d: RequestDraft, autoTitle: string) {
   }
   const images = d.photos.map((p) => p.url).filter((u): u is string => !!u);
   const lines = requestLinesOf(d, autoTitle);
+  // API v2: with photos or a voice note (and no lines) the title may be left out; the
+  // server stores a neutral MSA title. An older API answers 400 → resend with ours.
+  const untitled = !lines && d.title.trim().length < 2 && (images.length > 0 || !!voiceNoteUrl);
   const input: CreatePartRequestInput = {
     ...(lines ? { lines } : {}),
     ...(d.files?.length ? { attachments: d.files.map((f) => f.url) } : {}),
-    title: effectiveTitle(d, autoTitle),
+    ...(untitled ? {} : { title: effectiveTitle(d, autoTitle) }),
     description: d.description.trim() || undefined,
     images: images.length ? images : undefined,
     voiceNoteUrl,
@@ -75,5 +78,23 @@ export async function submitRequest(d: RequestDraft, autoTitle: string) {
     city: d.city.trim() || undefined,
     ...(d.acceptUsed ? { acceptUsed: true } : {}),
   };
-  return marketApi.createRequest(input);
+  try {
+    return await marketApi.createRequest(input);
+  } catch (err) {
+    if (untitled && isApiError(err) && err.status === 400 && isTitleValidation(err.body, err.message)) {
+      return marketApi.createRequest({ ...input, title: autoTitle });
+    }
+    throw err;
+  }
+}
+
+/**
+ * Is a 400 about the missing title (an older API's class-validator answer, e.g.
+ * `{ message: ['title must be longer than or equal to 2 characters'] }`)? Any other
+ * validation error must surface as is, not be retried with our title.
+ */
+export function isTitleValidation(body: unknown, fallback?: string): boolean {
+  const raw = body && typeof body === 'object' ? (body as { message?: unknown }).message : undefined;
+  const messages = (Array.isArray(raw) ? raw : [raw ?? fallback]).filter((m): m is string => typeof m === 'string');
+  return messages.length > 0 && messages.every((m) => /\btitle\b/i.test(m));
 }

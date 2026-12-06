@@ -117,9 +117,12 @@ export class PartRequestLineDto {
 }
 
 export class CreatePartRequestDto {
-  /** Optional when `lines` are given (defaults to the first line's name). */
+  /**
+   * Optional when `lines` are given (defaults to the first line's name) or when a photo
+   * or voice note is attached (the server then sets a neutral MSA title, see API_V2.md).
+   */
   @ApiPropertyOptional({ example: 'ماكينة مونتناري 10 حصان' })
-  @ValidateIf((o: CreatePartRequestDto) => !o.lines?.length || o.title !== undefined)
+  @ValidateIf((o: CreatePartRequestDto) => (!o.lines?.length && !o.images?.length && !o.voiceNoteUrl) || o.title !== undefined)
   @Transform(trim)
   @IsString()
   @MinLength(2)
@@ -452,6 +455,16 @@ export class SubmitOfferDto {
   @IsOptional()
   @IsDateString()
   validUntil?: string;
+
+  /**
+   * «سعر PRO»: these prices are professional prices. Only for a requester who is a
+   * verified technician/company (`requester.proType` set), else 400 PRO_PRICE_NOT_ALLOWED.
+   * On an edit, omitted keeps the current value (docs/API_V2.md).
+   */
+  @ApiPropertyOptional({ example: true })
+  @IsOptional()
+  @IsBoolean()
+  proPrice?: boolean;
 }
 
 export class SetServedCountriesDto {

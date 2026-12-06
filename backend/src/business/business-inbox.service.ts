@@ -38,6 +38,23 @@ export interface InboxCaps {
   cabinManufacturer: boolean;
 }
 
+export type KindCounts = Partial<Record<InboxKind, Record<InboxBucket, number>>>;
+
+/** GET /business/home is polled: the per-kind counts are reused this long per business. */
+export const KIND_COUNTS_TTL_MS = 15_000;
+const KIND_COUNTS_CACHE_MAX = 2_000;
+/** Count queries in flight at once for one countsByKind computation. */
+export const COUNTS_CONCURRENCY = 4;
+
+/** Runs the jobs, at most `limit` at a time; rejects with the first error. */
+export async function runLimited(jobs: Array<() => Promise<void>>, limit: number): Promise<void> {
+  let next = 0;
+  const worker = async () => {
+    while (next < jobs.length) await jobs[next++]();
+  };
+  await Promise.all(Array.from({ length: Math.min(Math.max(1, limit), jobs.length) }, worker));
+}
+
 // ---- status -> bucket maps (exported for tests) -------------------------------
 
 const SUB_ORDER_BUCKET: Record<string, InboxBucket> = {
@@ -142,6 +159,67 @@ export class BusinessInboxService {
     return { items: merged.slice(start, start + q.limit), total, page: q.page, limit: q.limit };
   }
 
+  /** Per-business countsByKind results (key: business + capabilities). */
+  private readonly kindCountsCache = new Map<string, { at: number; value: Promise<KindCounts> }>();
+
+  /**
+   * Counts per kind × bucket over the capability-scoped sources (the home chips,
+   * docs/API_V2.md). A kind the business has no capability for is absent.
+   *
+   * Cheap on purpose (the home screen polls it): store orders are one
+   * `groupBy(status)`; the other kinds filter on a relation, so they are one
+   * `count` per bucket — at most 13 queries, run COUNTS_CONCURRENCY at a time
+   * (never 16+ list queries in parallel). The result is cached per business
+   * for KIND_COUNTS_TTL_MS (concurrent callers share one computation); a
+   * failed computation is not cached.
+   */
+  async countsByKind(businessId: string, caps: InboxCaps, now = Date.now()): Promise<KindCounts> {
+    const key = `${businessId}|${caps.supplier ? 1 : 0}${caps.cabinManufacturer ? 1 : 0}`;
+    const hit = this.kindCountsCache.get(key);
+    if (hit && now - hit.at < KIND_COUNTS_TTL_MS) return hit.value;
+    const value = this.computeCountsByKind(businessId, caps);
+    this.kindCountsCache.set(key, { at: now, value });
+    value.catch(() => {
+      if (this.kindCountsCache.get(key)?.value === value) this.kindCountsCache.delete(key);
+    });
+    if (this.kindCountsCache.size > KIND_COUNTS_CACHE_MAX) {
+      // Drop expired entries, then the oldest ones (Map keeps insertion order).
+      for (const [k, v] of this.kindCountsCache) if (now - v.at >= KIND_COUNTS_TTL_MS) this.kindCountsCache.delete(k);
+      for (const k of this.kindCountsCache.keys()) {
+        if (this.kindCountsCache.size <= KIND_COUNTS_CACHE_MAX) break;
+        this.kindCountsCache.delete(k);
+      }
+    }
+    return value;
+  }
+
+  private async computeCountsByKind(businessId: string, caps: InboxCaps): Promise<KindCounts> {
+    const zero = (): Record<InboxBucket, number> => ({ NEW: 0, ACTIVE: 0, DONE: 0, CLOSED: 0 });
+    const out: KindCounts = {};
+    const jobs: Array<() => Promise<void>> = [];
+    const perBucket = (kind: InboxKind, count: (bucket: InboxBucket) => Promise<number>) => {
+      const cell = (out[kind] = zero());
+      for (const bucket of INBOX_BUCKETS) jobs.push(async () => void (cell[bucket] = await count(bucket)));
+    };
+    if (caps.supplier) {
+      const orders = (out.PART_ORDER = zero());
+      jobs.push(async () => {
+        const rows = await this.prisma.subOrder.groupBy({ by: ['status'], where: this.partOrdersWhere(businessId), _count: { _all: true } });
+        // Only statuses the list maps (same as its bucket filters).
+        for (const r of rows) if (SUB_ORDER_BUCKET[r.status]) orders[SUB_ORDER_BUCKET[r.status]] += r._count._all;
+      });
+      perBucket('PART_REQUEST', (b) => this.prisma.partRequestDispatch.count({ where: this.partRequestsWhere(businessId, b) }));
+    }
+    if (caps.cabinManufacturer) {
+      perBucket('CABIN_ORDER', (b) => this.prisma.cabinOrderAssignment.count({ where: this.cabinOrdersWhere(businessId, b) }));
+    }
+    if (caps.supplier) {
+      perBucket('TENDER', (b) => this.prisma.tenderParticipant.count({ where: this.tendersWhere(businessId, b) }));
+    }
+    await runLimited(jobs, COUNTS_CONCURRENCY);
+    return out;
+  }
+
   /** Counts per bucket for the tabs, over the same capability-scoped sources. */
   async counts(businessId: string, caps: InboxCaps): Promise<Record<InboxBucket | 'all', number>> {
     const out: Record<string, number> = { all: 0 };
@@ -155,11 +233,52 @@ export class BusinessInboxService {
 
   // ---- sources ----
 
-  private async partOrders(traderId: string, bucket: InboxBucket | undefined, take: number) {
-    const where: Prisma.SubOrderWhereInput = {
+  private partOrdersWhere(traderId: string, bucket?: InboxBucket): Prisma.SubOrderWhereInput {
+    return {
       traderId,
       ...(bucket ? { status: { in: statusesIn(SUB_ORDER_BUCKET, bucket) as any } } : {}),
     };
+  }
+
+  private partRequestsWhere(traderId: string, bucket?: InboxBucket): Prisma.PartRequestDispatchWhereInput {
+    const base: Prisma.PartRequestDispatchWhereInput = { traderId, declinedAt: null };
+    if (bucket === 'NEW') return { ...base, request: { status: 'OPEN', offers: { none: { traderId, status: 'ACTIVE' } } } };
+    if (bucket === 'ACTIVE') return { ...base, request: { status: 'OPEN', offers: { some: { traderId, status: 'ACTIVE' } } } };
+    if (bucket === 'DONE') return { ...base, request: { status: 'CLOSED' } };
+    if (bucket === 'CLOSED') return { ...base, request: { status: { in: ['EXPIRED', 'CANCELLED'] } } };
+    return base;
+  }
+
+  private cabinOrdersWhere(manufacturerId: string, bucket?: InboxBucket): Prisma.CabinOrderAssignmentWhereInput {
+    // PENDING = a live offer; ACCEPTED = mine; the rest are refusals / skips (CLOSED).
+    const base: Prisma.CabinOrderAssignmentWhereInput = { manufacturerId };
+    if (bucket === 'NEW') return { ...base, status: 'PENDING' };
+    if (bucket === 'ACTIVE') return { ...base, status: 'ACCEPTED', cabinOrder: { manufacturerId, status: { notIn: ['DELIVERED', 'CANCELLED'] } } };
+    if (bucket === 'DONE') return { ...base, status: 'ACCEPTED', cabinOrder: { manufacturerId, status: 'DELIVERED' } };
+    if (bucket === 'CLOSED') {
+      return {
+        ...base,
+        OR: [
+          { status: { in: ['REJECTED', 'TIMEOUT', 'SKIPPED'] } },
+          { status: 'ACCEPTED', cabinOrder: { OR: [{ manufacturerId: { not: manufacturerId } }, { status: 'CANCELLED' }] } },
+        ],
+      };
+    }
+    return base;
+  }
+
+  private tendersWhere(traderId: string, bucket?: InboxBucket): Prisma.TenderParticipantWhereInput {
+    const base: Prisma.TenderParticipantWhereInput = {
+      traderId,
+      kind: 'TRADER',
+      status: 'JOINED',
+      tender: { hiddenAt: null },
+    };
+    return bucket ? { ...base, tender: { hiddenAt: null, status: { in: statusesIn(TENDER_BUCKET, bucket) as any } } } : base;
+  }
+
+  private async partOrders(traderId: string, bucket: InboxBucket | undefined, take: number) {
+    const where = this.partOrdersWhere(traderId, bucket);
     const [rows, total] = await Promise.all([
       this.prisma.subOrder.findMany({
         where,
@@ -185,13 +304,7 @@ export class BusinessInboxService {
   }
 
   private async partRequests(traderId: string, bucket: InboxBucket | undefined, take: number) {
-    const mineOffer = { some: { traderId, status: 'ACTIVE' as const } };
-    const base: Prisma.PartRequestDispatchWhereInput = { traderId, declinedAt: null };
-    let where: Prisma.PartRequestDispatchWhereInput = base;
-    if (bucket === 'NEW') where = { ...base, request: { status: 'OPEN', offers: { none: { traderId, status: 'ACTIVE' } } } };
-    else if (bucket === 'ACTIVE') where = { ...base, request: { status: 'OPEN', offers: mineOffer } };
-    else if (bucket === 'DONE') where = { ...base, request: { status: 'CLOSED' } };
-    else if (bucket === 'CLOSED') where = { ...base, request: { status: { in: ['EXPIRED', 'CANCELLED'] } } };
+    const where = this.partRequestsWhere(traderId, bucket);
 
     const [rows, total] = await Promise.all([
       this.prisma.partRequestDispatch.findMany({
@@ -231,21 +344,7 @@ export class BusinessInboxService {
   }
 
   private async cabinOrders(manufacturerId: string, bucket: InboxBucket | undefined, take: number) {
-    // PENDING = a live offer; ACCEPTED = mine; the rest are refusals / skips (CLOSED).
-    const base: Prisma.CabinOrderAssignmentWhereInput = { manufacturerId };
-    let where: Prisma.CabinOrderAssignmentWhereInput = base;
-    if (bucket === 'NEW') where = { ...base, status: 'PENDING' };
-    else if (bucket === 'ACTIVE') where = { ...base, status: 'ACCEPTED', cabinOrder: { manufacturerId, status: { notIn: ['DELIVERED', 'CANCELLED'] } } };
-    else if (bucket === 'DONE') where = { ...base, status: 'ACCEPTED', cabinOrder: { manufacturerId, status: 'DELIVERED' } };
-    else if (bucket === 'CLOSED') {
-      where = {
-        ...base,
-        OR: [
-          { status: { in: ['REJECTED', 'TIMEOUT', 'SKIPPED'] } },
-          { status: 'ACCEPTED', cabinOrder: { OR: [{ manufacturerId: { not: manufacturerId } }, { status: 'CANCELLED' }] } },
-        ],
-      };
-    }
+    const where = this.cabinOrdersWhere(manufacturerId, bucket);
     const [rows, total] = await Promise.all([
       this.prisma.cabinOrderAssignment.findMany({
         where,
@@ -277,15 +376,7 @@ export class BusinessInboxService {
   }
 
   private async tenders(traderId: string, bucket: InboxBucket | undefined, take: number) {
-    const base: Prisma.TenderParticipantWhereInput = {
-      traderId,
-      kind: 'TRADER',
-      status: 'JOINED',
-      tender: { hiddenAt: null },
-    };
-    const where: Prisma.TenderParticipantWhereInput = bucket
-      ? { ...base, tender: { hiddenAt: null, status: { in: statusesIn(TENDER_BUCKET, bucket) as any } } }
-      : base;
+    const where = this.tendersWhere(traderId, bucket);
     const [rows, total] = await Promise.all([
       this.prisma.tenderParticipant.findMany({
         where,

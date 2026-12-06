@@ -43,8 +43,8 @@ export function Modal({ visible, onClose, title, children, scroll = true, footer
               styles.sheet,
               {
                 backgroundColor: c.card,
-                borderTopStartRadius: theme.radius.lg * 2,
-                borderTopEndRadius: theme.radius.lg * 2,
+                borderTopStartRadius: theme.radius.sheet,
+                borderTopEndRadius: theme.radius.sheet,
                 paddingBottom: Math.max(insets.bottom, theme.spacing.lg),
               },
             ]}
@@ -80,7 +80,7 @@ export function Modal({ visible, onClose, title, children, scroll = true, footer
 const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },
   sheet: { maxHeight: '88%' },
-  handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginTop: 8, marginBottom: 4 },
+  handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, marginTop: 10, marginBottom: 4 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
   title: { flex: 1 },
   body: { flexGrow: 0 },

@@ -349,6 +349,8 @@ export interface ProviderInboxItem extends PlaceInfo {
   requester: Requester;
   seen: boolean;
   declined: boolean;
+  /** V2 (optional): distance from the provider's base to the job, km («شغل قريب منك»). */
+  distanceKm?: number | null;
   myOffer: { id: string; status: ServiceOfferStatus; createdAt: IsoDate; visitFee: Money | null; estimateMin: Money | null; currency: string; hidden: boolean; contacted: boolean } | null;
 }
 

@@ -1,0 +1,248 @@
+# Operations — running Montra in production
+
+What an operator needs on the VPS (montralift.com and test.montralift.com): boot checks,
+health, limits, logs, errors, disk, and the database backup/restore runbook.
+Related: `GO_LIVE.md` (first install), `docs/MONITORING.md` (error reporting detail),
+`scripts/deploy/*` (release scripts), `docs/runbooks/`.
+
+---
+
+## 1. Environment (checked at boot)
+
+The backend validates its environment before any module starts
+(`backend/src/common/config/env.validation.ts`, hooked into `ConfigModule.forRoot({ validate })`).
+On a problem it prints **one list** and refuses to start:
+
+```
+[env] Refusing to start: 2 environment problem(s):
+  - JWT_SECRET must be set and at least 32 characters
+  - CORS_ORIGINS="*" is not allowed in production (it disables cookie sign-in); list the site origins
+```
+
+Messages name variables, never their values.
+
+| Fatal (process does not start) | Rule |
+|---|---|
+| `DATABASE_URL` | set, `mysql://…` |
+| `JWT_SECRET` | at least 32 characters |
+| `PORT`, `RATE_LIMIT_*`, `AUTH_RATE_LIMIT*`, `ORDER_CREATE_RATE_*`, `OTP_MAX_*`, `REVEAL_RATE_LIMIT*` | positive whole numbers when set |
+| `JSON_BODY_LIMIT` | `100kb` / `1mb` / a byte count when set |
+| `CORS_ORIGINS` (or `CORS_ORIGIN`) | **production only**: set, and not `*` |
+| `STORAGE_DRIVER=s3` | all of `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PUBLIC_BUCKET`, `S3_PRIVATE_BUCKET`, `STORAGE_PUBLIC_URL` |
+
+| Warning only (feature stays off, as before) | When |
+|---|---|
+| `SENTRY_DSN` | set but not a DSN; or missing in production |
+| `SMS_PROVIDER` | set but its settings are incomplete |
+| `WHATSAPP_ENABLED=true` | without `META_WA_ACCESS_TOKEN` / `META_WA_PHONE_NUMBER_ID` / `META_WA_APP_SECRET` |
+| `SMTP_HOST` | missing in production |
+| `REVIEW_LOGIN_PHONES` | set in production (store-review sign-in is on) |
+| `CORS_ORIGINS` entries | not `scheme://host[:port]` (e.g. a trailing slash never matches) |
+
+The compose files already give production/staging a correct `CORS_ORIGINS` default.
+
+**Compose pass-through.** The backend container sees only the variables its compose file lists
+(there is no `env_file`). Both `docker-compose.yml` and `docker-compose.staging.yml` pass, from
+the VPS `.env`: `READINESS_STORAGE_REQUIRED` (default `true`), `REVEAL_RATE_LIMIT`,
+`REVEAL_RATE_LIMIT_TTL_MS`, `JSON_BODY_LIMIT`, `LOG_FORMAT`, `SENTRY_DSN`, `SENTRY_ENVIRONMENT`,
+`SENTRY_RELEASE`, `SENTRY_MAX_EVENTS_PER_MINUTE`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`,
+`SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`. They are passed as `${VAR:-}`, so a variable missing
+from `.env` arrives as an **empty string**, which the app treats exactly like unset (its default
+applies; boot validation never fails on an empty value). Before this change SMTP_* and
+SENTRY_* were not passed at all, so setting them in `.env` had no effect; staging now sends
+e-mail too if its `.env` sets `SMTP_HOST`.
+
+## 2. Health and readiness
+
+| Endpoint | Use | Answer |
+|---|---|---|
+| `GET /health` | container liveness (compose healthcheck) | `{status:"ok"}`, no dependencies |
+| `GET /api/v1/health/readiness` | deploy gate, uptime monitor (nginx: internal only) | `ok` / `degraded` (200) / `unavailable` (**503**) |
+| `GET /api/v1/health/readiness/details` | admin only | each check with a fixed text |
+
+Checks: **database** (`SELECT 1`, mandatory), **storage** (mandatory by default), redis
+(optional unless `READINESS_REDIS_REQUIRED=true`), redis links, email config, cabin catalog
+(degrade only).
+
+Storage check (`StorageService.probe`): local driver — `./uploads` and `./private-uploads`
+exist and are writable by the app user; S3/R2 — a signed `HEAD` of a fixed key that is never
+written (`uploads/0-0.txt`) in both buckets answers 200/404 (reachable, credentials accepted).
+Nothing is written to the object store. `READINESS_STORAGE_REQUIRED=false` turns a storage
+failure into `degraded` (use only while fixing a volume/bucket, then remove it).
+
+### Storage readiness
+
+Both compose files set `READINESS_STORAGE_REQUIRED: ${READINESS_STORAGE_REQUIRED:-true}` on
+the backend, so storage is a **required** check unless the VPS `.env` says otherwise. With the
+local driver, an uploads volume the app user (`node`, uid 1000) cannot write makes readiness
+`unavailable` (503) and the deploy gate fails **after** the swap.
+
+To name that cause before anything is replaced, `deploy-release.sh` checks, with the NEW backend
+image and while the old release still serves, that `/app/uploads` and `/app/private-uploads` are
+writable (a temp file is created and removed). On failure it prints a clear
+`UPLOADS NOT WRITABLE by the backend user …` warning (also a GitHub Actions warning) and the fix:
+
+```bash
+docker compose -f docker-compose.yml run --rm -T --no-deps --user root --entrypoint sh backend \
+  -c 'chown -R 1000:1000 /app/uploads /app/private-uploads'
+```
+
+The check only warns (with `STORAGE_DRIVER=s3` those directories are unused); the readiness gate
+makes the final call. While a volume or bucket is being fixed, `READINESS_STORAGE_REQUIRED=false`
+in `.env` turns the failure into `degraded` — remove it afterwards. If a deploy stops at "backend
+never became ready", open `/health/readiness/details` as an admin to see which check failed.
+
+## 3. Limits
+
+| What | Default | Env |
+|---|---|---|
+| Global per-IP limit | 100 / min | `RATE_LIMIT_LIMIT`, `RATE_LIMIT_TTL_MS` |
+| Auth: login, register, OTP request/verify/proof, password reset, account deletion | 5 / min per IP | `AUTH_RATE_LIMIT`, `AUTH_RATE_LIMIT_TTL_MS` |
+| OTP sends | per phone / global per day | `OTP_MAX_PER_PHONE_PER_DAY`, `OTP_MAX_GLOBAL_PER_DAY` |
+| Login lockout | per account (LoginLockoutService) | — |
+| **Contact reveal («تواصل»)**: market offers, «اطلب فني» offers, provider profiles, used listings + wanted replies (one bucket) | **60 NEW reveals / hour per user** per bucket; re-opening a contact already revealed is free (checked first, one indexed read) | `REVEAL_RATE_LIMIT`, `REVEAL_RATE_LIMIT_TTL_MS` |
+| Market reads / writes / posts | 120/min, 30/min, 20/hour per user | code (`open-market.controller.ts`) |
+| JSON body | 100kb (body-parser default) | `JSON_BODY_LIMIT` |
+| Uploads | per route (multer) + daily caps | code |
+
+Per-user limits count in Redis (shared by every instance) and fall back to memory.
+A 429 carries `Retry-After` and `code: "RATE_LIMITED"`.
+
+## 4. Security headers and CORS
+
+- `helmet` on every response: HSTS, `X-Content-Type-Options`, `X-Frame-Options`,
+  `Referrer-Policy`, no `X-Powered-By`, etc. CORP is `cross-origin` on purpose (the
+  storefront embeds images served by the API host); COEP off.
+- CORS: only the origins in `CORS_ORIGINS` (localhost twins added in dev), credentials on.
+  `*` is refused in production at boot. Requests without an `Origin` (SSR, probes) pass
+  without CORS headers.
+- Cookie-authenticated writes must also come from an allow-listed Origin/Referer
+  (`origin-check.middleware.ts`).
+- Swagger is off unless `ENABLE_SWAGGER=true`.
+
+## 5. Logs
+
+- Every line the Nest logger prints is scrubbed: phone numbers, e-mails, bearer/JWT/push
+  tokens and secret query parameters become `[phone]`, `[email]`, `[Filtered]`
+  (`backend/src/monitoring/log-format.ts`, same rules as error reports). Object fields named
+  like `phone`, `email`, `token`, `password`, `otp`, `code` are `[Filtered]`.
+  Upload keys (`uploads/…`, `private-uploads/…`) and UUIDs are kept intact; a bare 8+ digit number
+  elsewhere in a log text may show as `[phone]` (log UUIDs or PR-/SJ- references).
+- `LOG_FORMAT=json` (default when `NODE_ENV=production`) prints one JSON object per line:
+  `{"time","level","context","msg","pid","stack?"}`. `LOG_FORMAT=pretty` keeps Nest's lines.
+- Container logs are capped by compose (`json-file`, 10 MB × 3 per service).
+- Read: `docker compose logs --tail 200 backend` (add `| jq -r .msg` in json mode).
+
+## 6. Error reporting (Sentry)
+
+Off unless `SENTRY_DSN` is set; no SDK (plain HTTP, `monitoring/sentry-lite.ts`). Reports
+5xx answers, `Logger.error` lines, unhandled rejections and crashes, PII scrubbed and rate
+limited (`SENTRY_MAX_EVENTS_PER_MINUTE`, default 20). Details: `docs/MONITORING.md`.
+
+## 7. Disk
+
+Each deploy pulls four images. After a successful release `scripts/deploy/deploy-release.sh`:
+
+1. `prune_superseded_images`: removes untagged Montra app images except the live release
+   and the release it replaced (the rollback target). Tagged images (`rollback-prod`,
+   `pre-redesign-*`, …) are never touched.
+2. `free_disk`: build cache older than 7 days and **this stack's** containers that exited more
+   than a day ago (filtered by `label=com.docker.compose.project=<project>`, so the production
+   deploy never touches staging's containers and vice versa); then logs
+   `disk usage after cleanup: N%` and warns (also as a GitHub Actions warning) at
+   `DISK_WARN_PCT` (default 85).
+
+   There is deliberately **no `docker image prune`**: images pulled by digest are untagged, so
+   Docker cannot tell the rollback target from a superseded image, and a prune could delete the
+   image `scripts/rollback.sh` needs. Step 1 already removes every superseded app image by id.
+   Do not run `docker image prune -a` / `docker system prune -a` by hand on the VPS either; if
+   you must, tag the rollback images first (`docker tag <ref> elevator-<svc>:rollback-prod`).
+3. `.release/history` keeps the newest 30 manifests.
+
+Nothing deletes volumes (database, uploads) or backups. If the disk is still full:
+`docker system df`, `du -sh /var/backups/montra`, `journalctl --vacuum-size=200M`.
+
+## 8. Database backups — runbook
+
+Script: `scripts/backup-db.sh` (consistent `mysqldump --single-transaction`, gzip, encrypted,
+rotated, optional off-site copy with rclone). Read its header for every option.
+
+### 8.1 One-time setup (VPS, as root)
+
+```bash
+apt install -y age rclone
+# Encryption key: generate on YOUR machine, keep the private key OFF the VPS.
+age-keygen -o montra-backup.key          # prints the public key: age1...
+# Off-site remote (Backblaze B2 / S3 / R2):
+rclone config                            # name it e.g. b2
+
+cat >/root/montra-backup.env <<'EOF'
+MYSQL_CONTAINER=elevator-mysql
+DB_NAME=elevator
+BACKUP_DIR=/var/backups/montra
+KEEP_DAYS=14
+RCLONE_REMOTE=b2:montra-backups
+RCLONE_KEEP_DAYS=60
+BACKUP_AGE_RECIPIENT=age1...your-public-key...
+EOF
+chmod 600 /root/montra-backup.env
+
+# Daily 02:30 Cairo
+crontab -e
+30 2 * * * set -a; . /root/montra-backup.env; set +a; /opt/elevator/scripts/backup-db.sh >> /var/log/montra-backup.log 2>&1
+```
+
+Use the real container and database names of the stack (`docker ps`, `MYSQL_DATABASE` in `.env`).
+
+### 8.2 Daily check (1 minute)
+
+```bash
+tail -5 /var/log/montra-backup.log                 # "Local backup OK (…)" today
+ls -lh /var/backups/montra | tail -3                # today's file, size close to yesterday's
+rclone ls b2:montra-backups | tail -3               # same file off-site
+```
+
+A run fails loudly (non-zero exit, `ERROR:` line) on a dump under 10 KB, a missing tool or
+a failed upload. Put the log line into the uptime monitor if it supports it.
+
+### 8.3 Before a risky change (manual backup)
+
+Deploys apply migrations automatically. Before a deploy with a data migration, or before any
+manual SQL:
+
+```bash
+set -a; . /root/montra-backup.env; set +a
+/opt/elevator/scripts/backup-db.sh                  # note the file name it prints
+```
+
+### 8.4 Restore (drill monthly on staging; for real only after deciding to lose newer data)
+
+1. Stop writers so nothing changes under the restore:
+   `docker compose stop backend` (frontends may stay up; they will show errors).
+2. Take a backup of the current state first (8.3), even if it is broken.
+3. Fetch the file (local `/var/backups/montra/` or `rclone copy b2:montra-backups/<file> .`).
+4. Restore into the database (password read from the container, never typed on the command line):
+
+   ```bash
+   FILE=montra-YYYYMMDD-HHMMSS.sql.gz.age
+   age -d -i montra-backup.key "$FILE" | gunzip | \
+     docker exec -i elevator-mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$0"' elevator
+   ```
+
+   (openssl backups: `openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BACKUP_ENCRYPTION_PASSPHRASE -in "$FILE" | gunzip | …`)
+5. Bring the app back: `docker compose up -d backend`. Startup applies nothing by itself;
+   if the backup is older than the current release's migrations, run
+   `docker compose run --rm -T backend npx prisma migrate deploy`.
+6. Check: `/api/v1/health/readiness` is `ok`, sign in as admin, open the commission ledger
+   reconcile (`GET /admin/commissions/ledger/reconcile`) — zero differences expected.
+7. Write what happened and the data window lost in the ops log.
+
+Restoring into a scratch database for a drill: create `montra_restore_test`, restore into it
+with the same pipe, compare row counts of `orders`, `commission_ledger_entries`, `users`,
+then drop it.
+
+### 8.5 Retention
+
+14 days on the VPS, 60 days off-site (`KEEP_DAYS`, `RCLONE_KEEP_DAYS`). Archive tables
+(`archive_*`) contain personal data; deletion requests are handled by hand (`docs/ARCHIVE.md`),
+and old backups age out within the retention window.

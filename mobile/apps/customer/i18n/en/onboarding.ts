@@ -1,0 +1,72 @@
+/** V2 onboarding (A-Welcome → A-Phone → A-Otp → A-Profile → A-Verify → A-Status). */
+import type { Messages } from '@montra/core';
+
+export const onboarding = {
+  brand: 'Montra',
+  pro: 'PRO',
+  roles: {
+    TECHNICIAN: { title: 'Elevator technician', hint: 'Maintenance and installation; you order parts often' },
+    COMPANY: { title: 'Installation or maintenance company', hint: 'Team, projects and tenders' },
+    OWNER: { title: 'Building or project owner', hint: 'I have an elevator or I am building one' },
+  },
+  welcome: {
+    title: 'Welcome to the open elevator market',
+    body: 'Parts, technicians, cabins and projects from verified providers.',
+    question: 'Who are you? We will set up the app for you',
+    business: 'I am a trader or a cabin factory → Montra Business app',
+    continue: 'Continue',
+    later: 'Later',
+  },
+  phone: {
+    title: 'Your mobile number',
+    body: 'We will send your sign-in code on WhatsApp.',
+    label: 'Mobile number',
+    countryHint: 'The country decides which traders see your requests.',
+    privacy: 'No trader sees your number unless you choose to contact them.',
+  },
+  otp: {
+    title: 'Enter the code',
+    sentWhatsapp: 'We sent a 6-digit code on WhatsApp to',
+    sentSms: 'We sent a 6-digit code by SMS to',
+    edit: 'Edit',
+    resendIn: 'Didn’t get it? Resend in',
+    resend: 'Resend the code',
+    bySms: 'By SMS',
+    autofill: 'The code fills in automatically when it arrives, if you allow it.',
+    confirm: 'Confirm',
+  },
+  profile: {
+    title: 'Tell us about you',
+    body: 'Traders see your name only when you contact them.',
+    nameLabel: 'Name',
+    backTitle: 'Add your name first',
+    backBody: 'Your account is ready. Traders need your name when you contact them, so type it and tap “Continue”.',
+    continue: 'Continue',
+  },
+  verify: {
+    titleTECHNICIAN: 'Verify your account as a technician',
+    titleCOMPANY: 'Verify your account as a company',
+    body: 'Traders see your badge and send pro prices, and you get a discount in the store.',
+    docsTitle: 'Upload the required documents',
+    upload: 'Upload',
+    later: 'Later',
+    submit: 'Send for review',
+    privacy: 'Documents are private; only the review team sees them.',
+    hints: {
+      NATIONAL_ID: 'A clear photo of both sides',
+      PROFESSION_PROOF: 'Syndicate card or experience certificate',
+      COMMERCIAL_REGISTER: 'For companies',
+      TAX_CARD: 'For companies',
+      OTHER: 'A photo of your work: inside a shaft or at a control panel',
+    },
+  },
+  status: {
+    title: 'Verification status',
+    pendingTitle: 'Your request is under review',
+    pendingBody: 'We will notify you as soon as the review is done.',
+    floors: { sent: 'Sent', review: 'Review', verified: 'Verified' },
+    startTitle: 'You can start now',
+    startBody: 'Ask for prices now. The PRO badge appears on your requests automatically once verified.',
+    start: 'Snap and ask for a price',
+  },
+} satisfies Messages;

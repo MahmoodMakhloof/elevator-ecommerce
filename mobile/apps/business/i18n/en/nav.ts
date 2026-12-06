@@ -3,13 +3,11 @@ import type { Messages } from '@montra/core';
 
 export const nav = {
   tabs: {
-    market: 'Part requests',
-    orders: 'Orders',
-    products: 'My products',
-    finance: 'Finance',
-    more: 'More',
-    cabinOrders: 'Cabin orders',
-    catalog: 'Cabin catalog',
+    inbox: 'Inbox',
+    products: 'Products & prices',
+    finance: 'Money',
+    team: 'Team',
+    account: 'My account',
   },
   notFound: {
     title: 'Page not found',

@@ -16,6 +16,7 @@ import {
   useI18n,
   useTheme,
 } from '@montra/core';
+import { radii, shadow } from '../../business/dense/tokens';
 import { StatusBadge } from '../shared/StatusBadge';
 import { actionErrorMessage } from '../shared/errors';
 import { firstImage, itemName, parseDecimal, parseWhole, sanitizeDecimalInput, sanitizeWholeInput, toAmount } from '../shared/format';
@@ -104,17 +105,25 @@ export const ListingRow = memo(function ListingRow({ listing, expanded, onToggle
   const underReview = listing.status === 'PENDING_REVIEW';
 
   return (
-    <View style={{ borderRadius: theme.radius.lg, borderWidth: 1, borderColor: expanded ? c.electric : c.border, backgroundColor: c.card, overflow: 'hidden' }}>
+    <View
+      style={[
+        { borderRadius: radii.card, backgroundColor: c.card },
+        // v2: a shadow, or (while quick-editing) the action border — never both.
+        expanded ? { borderWidth: 1.5, borderColor: c.action } : shadow(1, c.ink),
+      ]}
+    >
+      {/* Clip the pressed fill and the editor to the card's corners; the shadow stays on the outer view (iOS). */}
+      <View style={{ borderRadius: radii.card, overflow: 'hidden' }}>
       <Pressable
         onPress={() => onOpen(listing.id)}
         accessibilityRole="button"
         accessibilityLabel={name}
-        style={({ pressed }) => ({ flexDirection: 'row', gap: theme.spacing.md, padding: theme.spacing.md, backgroundColor: pressed ? c.muted : 'transparent' })}
+        style={({ pressed }) => ({ flexDirection: 'row', gap: theme.spacing.md, padding: theme.spacing.md, backgroundColor: pressed ? c.background : 'transparent', borderTopStartRadius: radii.card, borderTopEndRadius: radii.card })}
       >
         {image ? (
-          <Image source={{ uri: assetUrl(image) ?? image }} style={{ width: 56, height: 56, borderRadius: theme.radius.md, backgroundColor: c.muted }} contentFit="cover" recyclingKey={image} />
+          <Image source={{ uri: assetUrl(image) ?? image }} style={{ width: 56, height: 56, borderRadius: radii.thumb, backgroundColor: c.muted }} contentFit="cover" recyclingKey={image} />
         ) : (
-          <View style={{ width: 56, height: 56, borderRadius: theme.radius.md, backgroundColor: c.muted, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 56, height: 56, borderRadius: radii.thumb, backgroundColor: c.muted, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="cube-outline" size={22} color={c.textMuted} />
           </View>
         )}
@@ -126,7 +135,7 @@ export const ListingRow = memo(function ListingRow({ listing, expanded, onToggle
             {[localizedName(listing.item?.category, locale), listing.item?.brand].filter(Boolean).join(' · ')}
           </Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: theme.spacing.sm }}>
-            <Price amount={listing.supplierPrice} currency={traderApi.STORE_CURRENCY} variant="label" tone="primary" />
+            <Price amount={listing.supplierPrice} currency={traderApi.STORE_CURRENCY} variant="label" style={{ fontWeight: '700' }} currencyStyle={{ fontSize: 12 }} />
             <Text variant="small" tone={lowStock ? 'warning' : 'muted'}>
               {t('trader.products.stockValue', { count: listing.stock })}
             </Text>
@@ -160,7 +169,7 @@ export const ListingRow = memo(function ListingRow({ listing, expanded, onToggle
       </View>
 
       {expanded ? (
-        <View style={{ gap: theme.spacing.md, padding: theme.spacing.md, borderTopWidth: 1, borderTopColor: c.border, backgroundColor: c.background }}>
+        <View style={{ gap: theme.spacing.md, padding: theme.spacing.md, borderTopWidth: 1, borderTopColor: c.divider, backgroundColor: c.background, borderBottomStartRadius: radii.card, borderBottomEndRadius: radii.card }}>
           {underReview ? <Text variant="caption" tone="warning">{t('trader.products.reviewLocked')}</Text> : null}
           <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
             <Input
@@ -190,6 +199,7 @@ export const ListingRow = memo(function ListingRow({ listing, expanded, onToggle
           <Button label={t('trader.products.save')} icon="checkmark" variant="electric" loading={saving} onPress={() => void save()} />
         </View>
       ) : null}
+      </View>
     </View>
   );
 });

@@ -7,7 +7,7 @@
 
 import { useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Icon, MAX_VOICE_SECONDS, Text, useI18n, useTheme, useVoiceRecorder, VoiceNotePlayer } from '@montra/core';
+import { Icon, MAX_VOICE_SECONDS, Text, elevation, useI18n, useTheme, useVoiceRecorder, VoiceNotePlayer } from '@montra/core';
 import { explainDenied } from './permissions';
 
 interface Props {
@@ -63,7 +63,7 @@ export function VoiceNoteField({ uri, onChange, autoStart }: Props) {
         accessibilityRole="button"
         accessibilityLabel={t('common.media.stopRecording')}
         accessibilityHint={t('common.media.recording', { seconds: rec.durationSec })}
-        style={[styles.row, { backgroundColor: c.dangerSoft, borderColor: c.danger, borderRadius: theme.radius.lg }]}
+        style={[styles.row, { backgroundColor: c.dangerSoft, borderRadius: theme.radius.lg }]}
       >
         <View style={[styles.circle, { backgroundColor: c.danger }]}>
           <Icon name="stop" size={22} color={c.onDanger} />
@@ -72,7 +72,7 @@ export function VoiceNoteField({ uri, onChange, autoStart }: Props) {
           <Text variant="bodyStrong" tone="danger">
             {t('market.new.recordingNow')}
           </Text>
-          <Text variant="caption">{`${mmss(rec.durationSec)} / ${mmss(MAX_VOICE_SECONDS)}`}</Text>
+          <Text variant="caption" tabular>{`${mmss(rec.durationSec)} / ${mmss(MAX_VOICE_SECONDS)}`}</Text>
         </View>
         <Text variant="label" tone="danger">
           {t('common.media.stopRecording')}
@@ -100,22 +100,23 @@ export function VoiceNoteField({ uri, onChange, autoStart }: Props) {
       accessibilityLabel={t('common.media.recordVoice')}
       style={({ pressed }) => [
         styles.row,
-        { backgroundColor: pressed ? c.muted : c.card, borderColor: c.border, borderRadius: theme.radius.lg },
+        { backgroundColor: pressed ? c.background : c.card, borderRadius: theme.radius.lg },
+        elevation(1),
       ]}
     >
-      <View style={[styles.circle, { backgroundColor: c.accent }]}>
-        <Icon name="mic" size={22} color={c.accentText} />
+      <View style={[styles.circle, { backgroundColor: c.actionSoft }]}>
+        <Icon name="mic-outline" size={22} color={c.actionText} />
       </View>
       <View style={styles.flex}>
-        <Text variant="bodyStrong">{t('common.media.recordVoice')}</Text>
-        <Text variant="caption">{t('market.new.voiceHint')}</Text>
+        <Text variant="label">{t('common.media.recordVoice')}</Text>
+        <Text variant="small" tone="muted">{t('market.new.voiceHint')}</Text>
       </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderWidth: 1, minHeight: 64 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, minHeight: 68 },
   circle: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  flex: { flex: 1, gap: 2 },
+  flex: { flex: 1, gap: 4 },
 });

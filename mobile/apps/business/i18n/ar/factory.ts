@@ -6,7 +6,9 @@ import type { Messages } from '@montra/core';
  * «طلب كابينة», «أسعار الكبائن», «العربون». Never show the platform margin or the customer total.
  */
 export const factory = {
+  floors: { design: 'التصميم', deposit: 'العربون', build: 'التصنيع', shipping: 'الشحن', install: 'التركيب' },
   screens: {
+    cabinOrders: 'طلبات الكبائن',
     cabinOrder: 'تفاصيل طلب الكابينة',
     catalogItem: 'أسعار القسم',
     pricing: 'الأساسيات والمقاسات',
@@ -86,6 +88,8 @@ export const factory = {
     emptyHint: 'الطلبات التي تقبلها تظهر هنا.',
     goToPrices: 'مراجعة أسعار الكبائن',
     openOrderA11y: 'فتح الطلب {number}',
+    stage: 'المرحلة {n} من {total}: {label}',
+    stagesDone: 'اكتملت المراحل كلها',
     customDesign: 'تصميم خاص',
     yourPrice: 'سعرك',
   },

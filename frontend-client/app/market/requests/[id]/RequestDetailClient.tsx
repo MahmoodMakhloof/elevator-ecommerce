@@ -1,69 +1,104 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+/**
+ * One request and every offer on it — the open-market journey v2:
+ *   T-Offers (list, sort, spread) → T-Offer (one offer, «تواصل مع التاجر»)
+ *   → T-Contact (sheet: call, WhatsApp, location) → T-Deal («هل اشتريت؟»).
+ *
+ * Phones match the references: the navy header with the floors over the
+ * offers; an offer opens as its own screen (?offer=<id>, so Back works).
+ * Desktop: two columns — the request (summary, floors, actions) in the aside,
+ * the offers or the open offer in the main column.
+ *
+ * "Contact" reveals the trader's phone and WhatsApp (and is how Montra knows
+ * who won the deal). Offers refresh every 30s while the request is open.
+ */
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { BadgeCheck, CalendarPlus, Clock, Globe2, Loader2, MessageCircle, Pencil, Phone, RefreshCw, Share2, ShieldCheck, Truck } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Clock, Inbox, MessageCircleQuestion } from "lucide-react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Stars } from "@/components/trust/Stars";
-import { RateTrader } from "@/components/market/RateTrader";
-import { ReportButton } from "@/components/market/ReportButton";
-import { ContactHint } from "@/components/market/ContactHint";
-import { CompareOffersTable, OfferLinesTable, RequestLinesTable, useCoverageLabel } from "@/components/market/QuoteLines";
-import { MarketFileList } from "@/components/market/MarketFiles";
-import { DealCard } from "@/components/market/DealCard";
-import { Alternatives } from "@/components/market/Alternatives";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { apiError, flag, useMarket } from "@/components/market/shared";
+import { Alternatives } from "@/components/market/Alternatives";
+import { ContactHint } from "@/components/market/ContactHint";
+import { CompareOffersTable } from "@/components/market/QuoteLines";
+import { apiError, useMarket } from "@/components/market/shared";
+import { ContactSheet } from "@/components/market/v2/ContactSheet";
+import { DealSheet } from "@/components/market/v2/DealSheet";
+import { OfferDetail } from "@/components/market/v2/OfferDetail";
+import { OffersList } from "@/components/market/v2/OffersList";
+import { RequestSummary } from "@/components/market/v2/RequestSummary";
+import { AppBar, BackButton } from "@/components/v2/AppBar";
+import { FloorIndicator } from "@/components/v2/FloorIndicator";
+import { Sheet } from "@/components/v2/Sheet";
+import { ErrorState, OfflineBanner, SignInState, StateView, useOnReconnect } from "@/components/v2/StateView";
 import { apiClient } from "@/lib/api/client";
-import { useAuthStore } from "@/lib/store/auth.store";
+import { useIsDesktop } from "@/lib/hooks/useMediaQuery";
+import { useV2 } from "@/lib/i18n/v2";
+import { marketFloor } from "@/lib/market/floors";
+import { bestOfferId, savedContact, type OfferSort } from "@/lib/market/offers";
 import type { PartOffer, PartRequestDetail, TraderContact } from "@/lib/market/types";
-import { StatusBadge } from "../MyRequestsClient";
+import { useAuthStore } from "@/lib/store/auth.store";
 
 const POLL_MS = 30_000;
 
-/** Ratings open a while after the contact reveal (server: MARKET_RATING_MIN_DELAY_HOURS). */
-function rateLater(o: PartOffer): boolean {
-  if (!o.contactedAt) return true; // contacted just now
-  return !!o.rateableAt && new Date(o.rateableAt).getTime() > Date.now();
+/** ?offer=<id> in the address bar: the open offer survives reload and Back. */
+function readOfferParam(): string | null {
+  try {
+    return new URLSearchParams(window.location.search).get("offer");
+  } catch {
+    return null;
+  }
 }
 
-/**
- * One request and every offer on it, cheapest first. "Contact" reveals the
- * trader's phone and WhatsApp (and is how Montra knows who won the deal).
- */
 export function RequestDetailClient() {
-  const { L, money, place, ago } = useMarket();
+  const { place, ago } = useMarket();
+  const c = useV2();
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const desktop = useIsDesktop();
   const { user, sessionState } = useAuthStore();
   const [req, setReq] = useState<PartRequestDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [offerId, setOfferId] = useState<string | null>(null);
+  const [sort, setSort] = useState<OfferSort>("price");
   const [contact, setContact] = useState<{ offer: PartOffer; data: TraderContact } | null>(null);
   const [revealing, setRevealing] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ title: string; description: string; brand: string; quantity: number } | null>(null);
+  const [dealOpen, setDealOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [comparing, setComparing] = useState(false);
   // How many traders the request reached, passed once by the form right after sending.
   const [sentTo, setSentTo] = useState<number | null>(null);
-  const coverageLabel = useCoverageLabel();
+
+  const fmtDate = useCallback(
+    (iso: string) => new Date(iso).toLocaleDateString(c.ar ? "ar-EG-u-nu-latn" : "en-GB", { day: "numeric", month: "short" }),
+    [c.ar],
+  );
+  const fmtDateTime = useCallback(
+    (iso: string) =>
+      new Date(iso).toLocaleString(c.ar ? "ar-EG-u-nu-latn" : "en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }),
+    [c.ar],
+  );
 
   const load = useCallback(async () => {
     try {
       setReq(await apiClient.getMyPartRequest(id));
+      setError(null);
     } catch (err) {
-      setError(apiError(err, L("تعذّر تحميل الطلب", "Could not load the request")));
+      setError(apiError(err, c.market.loadFailed));
     }
-  }, [id, L]);
+  }, [id, c.market.loadFailed]);
 
   useEffect(() => {
     const n = Number(new URLSearchParams(window.location.search).get("sent"));
     if (Number.isFinite(n) && n > 0) setSentTo(n);
+    setOfferId(readOfferParam());
+    if (window.location.hash === "#deal") setDealOpen(true);
+    const onPop = () => setOfferId(readOfferParam());
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
   }, []);
 
   useEffect(() => {
@@ -75,18 +110,45 @@ export function RequestDetailClient() {
     void load();
   }, [user, load]);
 
-  // New offers arrive while the customer watches.
+  // New offers arrive while the customer watches; reconnecting refreshes too.
   useEffect(() => {
     if (req?.status !== "OPEN") return;
     const t = setInterval(() => void load(), POLL_MS);
     return () => clearInterval(t);
   }, [req?.status, load]);
+  useOnReconnect(useCallback(() => void load(), [load]));
+
+  const openOffer = (o: PartOffer) => {
+    // Mark the entry we push, so closing knows Back returns to this list.
+    window.history.pushState({ ...(window.history.state ?? {}), montraOffer: true }, "", `?offer=${encodeURIComponent(o.id)}`);
+    setOfferId(o.id);
+    window.scrollTo({ top: 0 });
+  };
+  const closeOffer = () => {
+    if ((window.history.state as { montraOffer?: boolean } | null)?.montraOffer) {
+      window.history.back();
+      return;
+    }
+    // Landed straight on ?offer= (a link, a reload, a notification): going back
+    // would leave the site, so drop the parameter in place instead.
+    const url = new URL(window.location.href);
+    url.searchParams.delete("offer");
+    const { montraOffer: _drop, ...state } = (window.history.state ?? {}) as Record<string, unknown>;
+    void _drop;
+    window.history.replaceState(state, "", `${url.pathname}${url.search}${url.hash}`);
+    setOfferId(null);
+  };
 
   const reveal = async (offer: PartOffer) => {
+    // Already revealed: the request carries the contact, so no new reveal (POST …/contact).
+    const saved = savedContact(offer);
+    if (saved) {
+      setContact({ offer, data: saved });
+      return;
+    }
     setRevealing(offer.id);
     try {
       const data = await apiClient.revealOfferContact(offer.id);
-      setContact({ offer, data });
       // The reveal returns the offer text unmasked (phones in the note were hidden until now).
       const unmasked = {
         contacted: true,
@@ -96,22 +158,44 @@ export function RequestDetailClient() {
         ...(data.options ? { options: data.options } : {}),
         ...(data.lineItems !== undefined ? { lineItems: data.lineItems } : {}),
         ...(data.attachment !== undefined ? { attachment: data.attachment } : {}),
+        // Kept on the offer so reopening the sheet needs no second reveal.
+        contact: {
+          phone: data.phone,
+          whatsapp: data.whatsapp,
+          whatsappUrl: data.whatsappUrl,
+          address: data.trader.address,
+          openingHours: data.trader.openingHours,
+          openingStatus: data.trader.openingStatus,
+        },
       };
-      setReq((r) => (r ? { ...r, offers: r.offers.map((o) => (o.id === offer.id ? { ...o, ...unmasked, contactedAt: o.contactedAt ?? new Date().toISOString() } : o)) } : r));
+      const updated = { ...offer, ...unmasked, contactedAt: offer.contactedAt ?? new Date().toISOString() };
+      setContact({ offer: updated, data });
+      setReq((r) => {
+        if (!r) return r;
+        const revealed = r.revealedTraders ?? [];
+        return {
+          ...r,
+          offers: r.offers.map((o) => (o.id === offer.id ? { ...o, ...unmasked, contactedAt: o.contactedAt ?? new Date().toISOString() } : o)),
+          revealedTraders: revealed.some((t) => t.id === offer.trader.id) ? revealed : [...revealed, { id: offer.trader.id, companyName: offer.trader.companyName }],
+        };
+      });
     } catch (err) {
-      toast.error(apiError(err, L("تعذّر جلب بيانات التاجر", "Could not get the trader's details")));
+      toast.error(apiError(err, c.market.revealFailed));
     } finally {
       setRevealing(null);
     }
   };
 
   const close = async (how: "close" | "cancel") => {
+    setBusy(true);
     try {
       await apiClient.closePartRequest(id, how);
       await load();
-      toast.success(how === "close" ? L("تم إغلاق الطلب", "Request closed") : L("تم إلغاء الطلب", "Request cancelled"));
+      toast.success(how === "close" ? c.market.closed : c.market.cancelled);
     } catch (err) {
-      toast.error(apiError(err, L("حدث خطأ", "Something went wrong")));
+      toast.error(apiError(err, c.market.actionFailed));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -120,9 +204,9 @@ export function RequestDetailClient() {
     try {
       await apiClient.extendPartRequest(id);
       await load();
-      toast.success(L("تم تمديد الطلب", "Request extended"));
+      toast.success(c.market.extended);
     } catch (err) {
-      toast.error(apiError(err, L("تعذّر تمديد الطلب", "Could not extend the request")));
+      toast.error(apiError(err, c.market.extendFailed));
     } finally {
       setBusy(false);
     }
@@ -132,14 +216,10 @@ export function RequestDetailClient() {
     setBusy(true);
     try {
       const created = await apiClient.repostPartRequest(id);
-      toast.success(
-        created.tradersNotified > 0
-          ? L(`تمت إعادة النشر وإرساله إلى ${created.tradersNotified} تاجر`, `Reposted and sent to ${created.tradersNotified} traders`)
-          : L("تمت إعادة نشر الطلب", "Request reposted"),
-      );
+      toast.success(c.market.reposted(Number(created.tradersNotified) || 0));
       router.push(`/market/requests/${created.id}`);
     } catch (err) {
-      toast.error(apiError(err, L("تعذّر إعادة النشر", "Could not repost")));
+      toast.error(apiError(err, c.market.repostFailed));
     } finally {
       setBusy(false);
     }
@@ -158,394 +238,323 @@ export function RequestDetailClient() {
         }),
       );
       setEditing(null);
-      toast.success(L("تم حفظ التعديلات", "Changes saved"));
+      toast.success(c.market.saved);
     } catch (err) {
-      toast.error(apiError(err, L("تعذّر حفظ التعديلات", "Could not save the changes")));
+      toast.error(apiError(err, c.market.saveFailed));
     } finally {
       setBusy(false);
     }
   };
 
-  if (error) return <p className="mx-auto max-w-3xl px-4 py-10 text-destructive">{error}</p>;
-  if (!req) return <Loader2 className="mx-auto my-16 size-6 animate-spin text-muted-foreground" />;
+  const floor = useMemo(() => (req ? marketFloor(req) : 1), [req]);
+  const selected = req && offerId ? req.offers.find((o) => o.id === offerId) ?? null : null;
+
+  // ── States ───────────────────────────────────────────────────────────────
+  if (sessionState === "anonymous") return <SignInState redirect={`/market/requests/${id}`} />;
+  if (error && !req) {
+    return (
+      <div data-v2 className="mx-auto max-w-xl">
+        <div className="lg:hidden">
+          <AppBar back={{ href: "/market/requests", label: c.nav.back }} as="p" />
+        </div>
+        <OfflineBanner className="mx-4 mt-4" />
+        <ErrorState message={error} onRetry={() => void load()} />
+      </div>
+    );
+  }
+  if (!req) return <DetailSkeleton />;
 
   const cur = req.country.currency;
   const dec = req.country.currencyDecimals;
   const active = req.offers.filter((o) => o.status === "ACTIVE");
-  const best = active[0]?.id;
   const lines = req.lines ?? [];
   const multi = lines.length > 1;
+  const best = bestOfferId(req.offers);
+  const meta = [req.reference, place(req), ago(req.createdAt)].filter(Boolean).join(" · ");
+  const Chevron = c.ar ? ChevronRight : ChevronLeft;
 
-  // Public-safe teaser link (/market/r/:id shows reference, category, country, offer count only).
   const shareRequest = async () => {
     const url = `${window.location.origin}/market/r/${req.id}`;
-    const text = L(`ساعدني في العثور على هذه القطعة على مونترا (${req.reference})`, `Help me find this part on Montra (${req.reference})`);
     try {
       if (navigator.share) {
-        await navigator.share({ title: req.title, text, url });
+        await navigator.share({ title: req.title, text: c.market.shareText(req.reference), url });
         return;
       }
       await navigator.clipboard.writeText(url);
-      toast.success(L("تم نسخ رابط الطلب", "Request link copied"));
+      toast.success(c.market.linkCopied);
     } catch (err) {
-      if ((err as Error)?.name !== "AbortError") toast.error(L("تعذّرت مشاركة الرابط", "Could not share the link"));
+      if ((err as Error)?.name !== "AbortError") toast.error(c.market.shareFailed);
     }
   };
 
-  return (
-    <div className="mx-auto max-w-4xl space-y-6 px-4 py-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <Link href="/market/requests" className="text-sm text-muted-foreground hover:underline">
-            {L("→ كل الطلبات", "← All requests")}
-          </Link>
-          <h1 className="text-2xl font-bold">{req.title}</h1>
-          <p className="text-sm text-muted-foreground">
-            {req.reference} · {flag(req.countryCode)} {place(req)} · {ago(req.createdAt)}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => void shareRequest()}>
-            <Share2 className="h-4 w-4" />
-            {L("شارك الطلب", "Share request")}
-          </Button>
-          <StatusBadge status={req.status} />
-        </div>
-      </div>
+  const summary = (
+    <RequestSummary
+      req={req}
+      floor={floor}
+      meta={meta}
+      busy={busy}
+      showHeading={desktop}
+      onShare={() => void shareRequest()}
+      onEdit={() => setEditing({ title: req.title, description: req.description ?? "", brand: req.brand ?? "", quantity: req.quantity })}
+      onExtend={() => void extend()}
+      onRepost={() => void repost()}
+      onClose={(how) => void close(how)}
+    />
+  );
 
-      <Card className="flex flex-wrap gap-4 p-4">
-        {req.images?.map((src) => (
-          <a key={src} href={src} target="_blank" rel="noreferrer">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={src} alt="" className="size-20 rounded-md object-cover" />
-          </a>
-        ))}
-        <div className="min-w-0 flex-1 space-y-2 text-sm">
-          {req.description && <p className="whitespace-pre-line">{req.description}</p>}
-          {req.voiceNoteUrl && <audio controls src={req.voiceNoteUrl} className="h-10 max-w-full" />}
-          <div className="flex flex-wrap gap-2">
-            {req.brand && <Badge variant="outline">{req.brand}</Badge>}
-            {req.quantity > 1 && <Badge variant="outline">{L(`الكمية ${req.quantity}`, `Qty ${req.quantity}`)}</Badge>}
-            {req.specs?.horsepower && <Badge variant="outline">{req.specs.horsepower} HP</Badge>}
-            {req.specs?.speed && <Badge variant="outline">{req.specs.speed}</Badge>}
-            {req.specs?.agentOnly && <Badge variant="outline">{L("وكيل فقط", "Agent only")}</Badge>}
-            {req.specs?.withInstallation && <Badge variant="outline">{L("مع التركيب", "With installation")}</Badge>}
-          </div>
-          {multi && <RequestLinesTable lines={lines} />}
-          {!!req.attachments?.length && <MarketFileList files={req.attachments} />}
-        </div>
-      </Card>
+  // «هل اشتريت؟» — prompt until a final answer; the saved answer after.
+  const deal = req.deal;
+  const dealFinal = deal && deal.outcome !== "NOT_YET";
+  const dealWho = deal?.traderId ? req.revealedTraders?.find((t) => t.id === deal.traderId)?.companyName : null;
+  const dealLabel = deal
+    ? deal.outcome === "BOUGHT"
+      ? dealWho
+        ? c.market.boughtFrom(dealWho)
+        : c.market.boughtHere
+      : deal.outcome === "BOUGHT_ELSEWHERE"
+        ? c.market.boughtElsewhere
+        : deal.outcome === "NOT_YET"
+          ? c.market.notYet
+          : c.market.gaveUp
+    : "";
+  const dealBlock =
+    req.dealCard && !dealFinal ? (
+      <section id="deal" className="v2-rise flex items-center gap-3 rounded-lg bg-card p-4 shadow-1">
+        <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-action-soft text-action-text">
+          <MessageCircleQuestion className="size-5" strokeWidth={1.75} />
+        </span>
+        <p className="m-0 min-w-0 flex-1 text-sm font-semibold">{c.market.dealPrompt}</p>
+        <button
+          type="button"
+          onClick={() => setDealOpen(true)}
+          className="focus-ring press h-11 shrink-0 rounded-md border-[1.5px] border-action px-4 text-[13px] font-semibold text-action-text"
+        >
+          {c.market.answer}
+        </button>
+      </section>
+    ) : dealFinal ? (
+      <p id="deal" className="m-0 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
+        {c.market.yourAnswer}: <b className="font-semibold text-foreground">{dealLabel}</b>
+        <button type="button" onClick={() => setDealOpen(true)} className="focus-ring min-h-11 rounded-xs px-1 font-semibold text-action-text">
+          {c.market.change}
+        </button>
+      </p>
+    ) : null;
 
-      {/* «هل اشتريت؟ ممّن؟ وبكم تقريبًا؟» after a contact reveal (deal confirmation). */}
-      <DealCard req={req} onAnswered={() => void load()} />
+  const waiting =
+    req.offers.length === 0 && req.status === "OPEN" ? (
+      <StateView
+        icon={<Clock strokeWidth={1.75} />}
+        title={c.market.waitingTitle(sentTo)}
+        body={
+          <>
+            {c.market.waitingBody} {c.market.waitingUntil(fmtDate(req.expiresAt))}
+          </>
+        }
+        action={
+          <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
+            <span aria-hidden className="size-2 rounded-full bg-success motion-safe:animate-pulse" />
+            {c.market.live}
+          </span>
+        }
+        className="rounded-lg bg-card py-10 shadow-1"
+      />
+    ) : req.offers.length === 0 ? (
+      <StateView
+        tone="signal"
+        icon={<Inbox strokeWidth={1.75} />}
+        title={c.market.expiredTitle}
+        body={c.market.expiredBody}
+        className="rounded-lg bg-card py-10 shadow-1"
+        action={
+          req.canRepost ? (
+            <button type="button" disabled={busy} onClick={() => void repost()} className="focus-ring press h-12 rounded-md bg-action px-5 text-[15px] font-semibold text-action-foreground">
+              {c.market.repost}
+            </button>
+          ) : null
+        }
+      />
+    ) : null;
 
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold">
-            {L(`عروض الأسعار (${active.length})`, `Offers (${active.length})`)}
-          </h2>
-          {req.status === "OPEN" && (
-            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span className="size-2 animate-pulse rounded-full bg-success" />
-              {L("يتم التحديث تلقائياً", "Updating live")}
-            </span>
+  const listView = (
+    <>
+      {dealBlock}
+      {waiting ?? (
+        <OffersList offers={req.offers} decimals={dec} currency={cur} onOpen={openOffer} sort={sort} onSort={setSort} />
+      )}
+      {multi && active.length > 1 && (
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={() => setComparing((v) => !v)}
+            aria-expanded={comparing}
+            className="focus-ring press flex h-11 items-center justify-center gap-2 self-start rounded-md border-[1.5px] border-border-strong bg-card px-4 text-[13px] font-semibold"
+          >
+            {comparing ? c.market.hideCompare : c.market.compareLines}
+          </button>
+          {comparing && (
+            <div className="overflow-x-auto rounded-lg bg-card p-4 shadow-1">
+              <CompareOffersTable offers={active} lines={lines} decimals={dec} />
+            </div>
           )}
         </div>
-
-        {multi && active.length > 1 && (
-          <div className="space-y-2">
-            <Button variant="outline" size="sm" onClick={() => setComparing((v) => !v)} aria-expanded={comparing}>
-              {comparing ? L("إخفاء المقارنة", "Hide comparison") : L("قارن العروض بندًا بندًا", "Compare offers line by line")}
-            </Button>
-            {comparing && <CompareOffersTable offers={active} lines={lines} decimals={dec} />}
-          </div>
-        )}
-
-        {req.offers.length === 0 && req.status === "OPEN" && (
-          <Card className="space-y-3 p-6 text-sm">
-            <p className="font-semibold text-foreground">
-              {sentTo
-                ? L(`وصل طلبك إلى ${sentTo} تاجر`, `Your request reached ${sentTo} traders`)
-                : L("أرسلنا طلبك للتجار", "Your request went out to traders")}
-            </p>
-            <ol className="list-decimal space-y-1.5 ps-5 text-muted-foreground">
-              <li>{L("يراجع التجار طلبك ويرسلون أسعارهم — عادةً خلال دقائق.", "Traders review your request and send their prices, usually within minutes.")}</li>
-              <li>{L("سنبلغك عبر واتساب وبإشعار فور وصول أول عرض، وستجد العروض هنا.", "We notify you on WhatsApp and by notification as soon as the first offer arrives; offers also appear here.")}</li>
-              <li>
-                {L("يظل الطلب مفتوحًا حتى ", "The request stays open until ")}
-                {new Date(req.expiresAt).toLocaleDateString()}
-                {L(". بعد مقارنة العروض يمكنك إظهار رقم التاجر والتواصل معه.", ". After comparing the offers you can reveal the trader's number and contact them.")}
-              </li>
-            </ol>
-            <Link href="/market/requests" className="inline-block text-electric underline-offset-4 hover:underline">
-              {L("عرض كل طلباتي", "See all my requests")}
-            </Link>
-          </Card>
-        )}
-
-        {req.offers.map((o) => {
-          const expired = o.status !== "ACTIVE";
-          return (
-            <Card key={o.id} className={`space-y-3 p-4 ${o.id === best ? "border-electric ring-1 ring-electric/30" : ""} ${expired ? "opacity-60" : ""}`}>
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="flex items-center gap-1.5 font-semibold">
-                    {o.trader.companyName}
-                    {o.trader.isVerified && <BadgeCheck className="size-4 text-success" aria-label={L("تاجر موثّق", "Verified trader")} />}
-                    {o.trader.countryCode !== req.countryCode && (
-                      <span className="inline-flex items-center gap-1 text-xs font-normal text-muted-foreground">
-                        <Globe2 className="size-3" /> {flag(o.trader.countryCode)}
-                      </span>
-                    )}
-                  </p>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    {o.trader.rating > 0 && (
-                      <span className="inline-flex items-center gap-1">
-                        <Stars value={o.trader.rating} />
-                        {o.trader.ratingCount ? <span>({o.trader.ratingCount})</span> : null}
-                      </span>
-                    )}
-                    <span>{ago(o.createdAt)}</span>
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {o.id === best && <Badge variant="success">{multi ? L("أقل إجمالي", "Lowest total") : L("أقل سعر", "Best price")}</Badge>}
-                  {o.subscriber && <Badge variant="electric">{L("تاجر مشترك", "Subscribed trader")}</Badge>}
-                  {!!o.trader.confirmedDeals && (
-                    <Badge variant="success">{L(`${o.trader.confirmedDeals} صفقات مؤكدة`, `${o.trader.confirmedDeals} confirmed deals`)}</Badge>
-                  )}
-                  {!!o.marketHints?.length && (
-                    <Badge variant="secondary" title={L(`بناءً على ${o.marketHints[0].count} سعرًا في السوق`, `Based on ${o.marketHints[0].count} market prices`)}>
-                      {L("السعر قريب من متوسط السوق", "Close to the market average")}
-                    </Badge>
-                  )}
-                  {coverageLabel(o) && <Badge variant={o.coverage?.full ? "success" : "warning"}>{coverageLabel(o)}</Badge>}
-                  {o.priceUpdatedAt && (
-                    <Badge variant="warning" title={new Date(o.priceUpdatedAt).toLocaleString()}>
-                      {L("السعر محدَّث", "Price updated")}
-                      {o.previousMinPrice != null && (
-                        <span className="ms-1 font-normal">
-                          · {L("كان", "was")} <s>{money(o.previousMinPrice, o.currency, dec)}</s>
-                        </span>
-                      )}
-                    </Badge>
-                  )}
-                </div>
-                {expired && <Badge variant="outline">{L("انتهت صلاحيته", "Expired")}</Badge>}
-              </div>
-
-              {o.lineItems && lines.length ? (
-                <OfferLinesTable offer={o} lines={lines} decimals={dec} />
-              ) : (
-                // Older offers (legacy per-offer «options») read as one price: the total.
-                <div className="flex items-center justify-between rounded-md border px-3 py-2 text-sm">
-                  <span>{L("السعر", "Price")}</span>
-                  <span className="font-bold">{money(o.total ?? Number(o.minPrice), o.currency, dec)}</span>
-                </div>
-              )}
-
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                {o.isAgent !== null && (
-                  <span className="flex items-center gap-1">
-                    <ShieldCheck className="size-3.5" />
-                    {o.isAgent ? L("وكيل", "Authorised agent") : L("غير وكيل", "Not agent")}
-                  </span>
-                )}
-                {o.origin && <span>{L("المنشأ:", "Origin:")} {o.origin}</span>}
-                {o.warrantyMonths != null && o.warrantyMonths > 0 && (
-                  <span>{L(`ضمان ${o.warrantyMonths} شهر`, `${o.warrantyMonths}-month warranty`)}</span>
-                )}
-                {o.deliveryDays != null && (
-                  <span className="flex items-center gap-1">
-                    <Truck className="size-3.5" />
-                    {o.deliveryDays === 0 ? L("متوفر فوراً", "Available now") : L(`التسليم خلال ${o.deliveryDays} يوم`, `Delivery in ${o.deliveryDays} days`)}
-                  </span>
-                )}
-                <span className="flex items-center gap-1">
-                  <Clock className="size-3.5" />
-                  {L("صالح حتى", "Valid until")} {new Date(o.validUntil).toLocaleString()}
-                </span>
-              </div>
-              {o.note && <p className="whitespace-pre-line rounded-md bg-muted/50 p-2 text-sm">{o.note}</p>}
-              {o.attachment && <MarketFileList files={[o.attachment]} />}
-              {o.contactMasked && (
-                <p className="text-xs text-muted-foreground">
-                  {L("أخفينا بيانات التواصل المكتوبة في العرض. اضغط «تواصل مع التاجر» لتظهر.", "Contact details typed in the offer are hidden. Tap “Contact the trader” to see them.")}
-                </p>
-              )}
-
-              <div className="flex flex-wrap items-center gap-2">
-                <Button variant={o.id === best ? "electric" : "outline"} disabled={revealing === o.id} onClick={() => void reveal(o)}>
-                  {revealing === o.id ? <Loader2 className="animate-spin" /> : <Phone />}
-                  {o.contacted ? L("بيانات التواصل", "Contact details") : L("تواصل مع التاجر", "Contact the trader")}
-                </Button>
-                {o.contacted && !o.myReview && (
-                  <span className="text-xs text-muted-foreground">{L("اشتريت منه؟ قيّمه من بيانات التواصل.", "Bought from them? Rate them in contact details.")}</span>
-                )}
-                {o.myReview && <Stars value={o.myReview.rating} />}
-                {o.myReview && o.confirmedDeal && <Badge variant="success">{L("صفقة مؤكدة", "Confirmed deal")}</Badge>}
-                <ReportButton offerId={o.id} traderName={o.trader.companyName} />
-              </div>
-            </Card>
-          );
-        })}
-      </div>
-
+      )}
       {/* Store link + used listings (alternatives / no-response rescue). */}
       <Alternatives req={req} />
-
-      {req.status === "EXPIRED" && req.offers.length === 0 && (
-        <Card className="space-y-2 border-amber-300 p-4 text-sm">
-          <p className="font-semibold">{L("انتهت مدة طلبك دون عروض", "Your request expired without offers")}</p>
-          <p className="text-muted-foreground">
-            {L(
-              "أعد نشره ليصل إلى التجار من جديد، ويُفضَّل اختيار القسم وإضافة صورة واضحة.",
-              "Repost it to reach traders again; choosing a category and adding a clear photo helps.",
-            )}
-          </p>
-        </Card>
+      {!desktop && (
+        <details className="group rounded-lg bg-card shadow-1 [&_summary::-webkit-details-marker]:hidden">
+          <summary className="focus-ring flex min-h-[52px] cursor-pointer list-none items-center justify-between rounded-lg px-4 text-[15px] font-semibold">
+            {c.market.summary}
+            <ChevronDown aria-hidden className="size-5 text-muted-foreground transition-transform duration-200 group-open:rotate-180" strokeWidth={1.75} />
+          </summary>
+          <div className="border-t border-divider p-3 [&>div>section:first-child]:shadow-none">{summary}</div>
+        </details>
       )}
+    </>
+  );
 
-      {(req.canEdit || req.canExtend || req.canRepost) && (
-        <div className="flex flex-wrap gap-3">
-          {req.canEdit && (
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={() =>
-                setEditing({ title: req.title, description: req.description ?? "", brand: req.brand ?? "", quantity: req.quantity })
-              }
-            >
-              <Pencil /> {L("تعديل التفاصيل", "Edit details")}
-            </Button>
-          )}
-          {req.canExtend && (
-            <Button variant="outline" disabled={busy} onClick={() => void extend()}>
-              <CalendarPlus /> {req.status === "OPEN" ? L("تمديد المدة (مرة واحدة)", "Extend (once)") : L("إعادة فتح الطلب", "Reopen the request")}
-            </Button>
-          )}
-          {req.canRepost && (
-            <Button variant="electric" disabled={busy} onClick={() => void repost()}>
-              <RefreshCw /> {L("إعادة نشر كطلب جديد", "Repost as a new request")}
-            </Button>
-          )}
-        </div>
-      )}
+  return (
+    <div data-v2 className="min-h-[100dvh] bg-background lg:min-h-0">
+      {/* Phone headers: T-Offers (navy + floors) or T-Offer (white, back to the offers). */}
+      {!desktop &&
+        (selected ? (
+          <AppBar back={{ onClick: closeOffer, label: c.market.backToOffers }} title={selected.id === best ? c.market.bestOffer : c.market.offer} as="p" />
+        ) : (
+          <header className="bg-ink pb-4 text-white">
+            <div className="flex h-[52px] items-center gap-1 pe-4 ps-2 pt-2">
+              <BackButton href="/market/requests" label={c.market.allRequests} tone="ink" />
+              <h1 className="m-0 min-w-0 flex-1 truncate text-[17px] font-bold">{req.title}</h1>
+            </div>
+            <FloorIndicator current={floor} tone="dark" label={c.market.summary} className="mt-3 px-3" />
+          </header>
+        ))}
 
-      {req.status === "OPEN" && (
-        <div className="flex flex-wrap gap-3 border-t pt-4">
-          <Button variant="outline" onClick={() => void close("close")}>
-            {L("وجدت ما أحتاجه — أغلق الطلب", "Found it — close the request")}
-          </Button>
-          <Button variant="ghost" onClick={() => void close("cancel")}>
-            {L("إلغاء الطلب", "Cancel request")}
-          </Button>
-        </div>
-      )}
+      <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 pb-6 pt-3 lg:grid-cols-[360px_minmax(0,1fr)] lg:px-8 lg:py-8">
+        {desktop && <aside className="flex flex-col gap-4 self-start lg:sticky lg:top-[calc(var(--header-h)+24px)]">{summary}</aside>}
 
-      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{L("تعديل تفاصيل الطلب", "Edit request details")}</DialogTitle>
-          </DialogHeader>
-          {editing && (
-            <div className="space-y-3">
-              <Input value={editing.title} maxLength={200} onChange={(e) => setEditing({ ...editing, title: e.target.value })} />
-              <Textarea
-                rows={4}
-                maxLength={4000}
-                placeholder={L("تفاصيل إضافية", "More details")}
-                value={editing.description}
-                onChange={(e) => setEditing({ ...editing, description: e.target.value })}
+        {/* Not <main>: app/layout.tsx already wraps every page in one. */}
+        <div className="flex min-h-[calc(100dvh-160px)] min-w-0 flex-col gap-4 lg:min-h-0">
+          <OfflineBanner />
+          {selected ? (
+            <>
+              {desktop && (
+                <button type="button" onClick={closeOffer} className="focus-ring flex min-h-11 items-center gap-1 self-start rounded-md pe-3 text-sm font-semibold text-action-text">
+                  <Chevron aria-hidden className="size-5" strokeWidth={1.75} />
+                  {c.market.backToOffers}
+                </button>
+              )}
+              <OfferDetail
+                offer={selected}
+                lines={lines}
+                decimals={dec}
+                revealing={revealing === selected.id}
+                onContact={() => void reveal(selected)}
+                fmtDate={fmtDate}
+                sticky
               />
+            </>
+          ) : (
+            listView
+          )}
+          {!selected && (
+            <Link href="/market" className="focus-ring flex min-h-11 items-center self-center rounded-xs px-2 text-[13px] font-semibold text-action-text">
+              {c.market.newRequest}
+            </Link>
+          )}
+        </div>
+      </div>
+
+      <Sheet open={!!editing} onOpenChange={(o) => !o && setEditing(null)} title={c.market.editTitle} description={c.market.editHint} closeLabel={c.nav.close}
+        footer={
+          <button
+            type="button"
+            disabled={busy || !editing || editing.title.trim().length < 2}
+            onClick={() => void saveEdit()}
+            className="focus-ring press flex h-[52px] w-full items-center justify-center rounded-md bg-action text-base font-semibold text-action-foreground disabled:opacity-50"
+          >
+            {c.market.save}
+          </button>
+        }
+      >
+        {editing && (
+          <div className="flex flex-col gap-4">
+            <label className="flex flex-col gap-2 text-[13px] font-semibold">
+              {c.market.partName}
+              <Input value={editing.title} maxLength={200} onChange={(e) => setEditing({ ...editing, title: e.target.value })} className="font-normal" />
+            </label>
+            <label className="flex flex-col gap-2 text-[13px] font-semibold">
+              {c.market.moreDetails}
+              <Textarea rows={4} maxLength={4000} value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} className="font-normal" />
               <ContactHint text={editing.description} side="customer" />
-              <div className="grid grid-cols-2 gap-3">
-                <Input
-                  placeholder={L("الماركة", "Brand")}
-                  value={editing.brand}
-                  maxLength={100}
-                  onChange={(e) => setEditing({ ...editing, brand: e.target.value })}
-                />
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="flex flex-col gap-2 text-[13px] font-semibold">
+                {c.market.brand}
+                <Input value={editing.brand} maxLength={100} onChange={(e) => setEditing({ ...editing, brand: e.target.value })} className="font-normal" />
+              </label>
+              <label className="flex flex-col gap-2 text-[13px] font-semibold">
+                {c.market.quantityLabel}
                 <Input
                   type="number"
                   min={1}
                   max={10000}
+                  dir="ltr"
                   value={editing.quantity}
                   onChange={(e) => setEditing({ ...editing, quantity: Math.min(10000, Math.max(1, Number(e.target.value) || 1)) })}
+                  className="font-normal tabular"
                 />
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {L("يمكن التعديل حتى وصول أول عرض. لتغيير القسم أو الدولة أعد نشر الطلب.", "Editable until the first offer. To change category or country, repost.")}
-              </p>
-              <Button variant="electric" className="w-full" disabled={busy || editing.title.trim().length < 2} onClick={() => void saveEdit()}>
-                {busy && <Loader2 className="animate-spin" />}
-                {L("حفظ", "Save")}
-              </Button>
+              </label>
             </div>
-          )}
-        </DialogContent>
-      </Dialog>
+          </div>
+        )}
+      </Sheet>
 
-      <Dialog open={!!contact} onOpenChange={(o) => !o && setContact(null)}>
-        <DialogContent>
-          {contact && (
-            <>
-              <DialogHeader>
-                <DialogTitle>{contact.data.trader.companyName}</DialogTitle>
-              </DialogHeader>
-              <div className="space-y-3">
-                {contact.data.whatsappUrl && (
-                  <Button asChild variant="electric" size="lg" className="w-full">
-                    <a
-                      href={`${contact.data.whatsappUrl}?text=${encodeURIComponent(
-                        L(`السلام عليكم، بخصوص عرضكم على مونترا لطلب: ${req.title} (${req.reference})`, `Hello, about your Montra offer for: ${req.title} (${req.reference})`),
-                      )}`}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      <MessageCircle />
-                      {L("راسله على واتساب", "Message on WhatsApp")}
-                    </a>
-                  </Button>
-                )}
-                {contact.data.phone && (
-                  <Button asChild variant="outline" size="lg" className="w-full">
-                    <a href={`tel:${contact.data.phone}`}>
-                      <Phone />
-                      <span dir="ltr">{contact.data.phone}</span>
-                    </a>
-                  </Button>
-                )}
-                {contact.data.trader.address && <p className="text-sm text-muted-foreground">{contact.data.trader.address}</p>}
-                {!contact.offer.myReview && rateLater(contact.offer) && (
-                  <p className="border-t pt-3 text-xs text-muted-foreground">
-                    {contact.offer.rateableAt
-                      ? L(
-                          `يمكنك تقييم التاجر بعد التعامل معه، ابتداءً من ${new Date(contact.offer.rateableAt).toLocaleString("ar-EG")}.`,
-                          `You can rate the trader after dealing with them, from ${new Date(contact.offer.rateableAt).toLocaleString("en-US")}.`,
-                        )
-                      : L("يمكنك تقييم التاجر لاحقًا، بعد التعامل معه. سنذكّرك بذلك.", "You can rate the trader later, after dealing with them. We will remind you.")}
-                  </p>
-                )}
-                {!contact.offer.myReview && !rateLater(contact.offer) && (
-                  <div className="border-t pt-3">
-                    <RateTrader
-                      offerId={contact.offer.id}
-                      traderName={contact.data.trader.companyName}
-                      onDone={(rating) => {
-                        setReq((r) =>
-                          r ? { ...r, offers: r.offers.map((x) => (x.id === contact.offer.id ? { ...x, myReview: { rating, comment: null } } : x)) } : r,
-                        );
-                        setContact(null);
-                      }}
-                    />
-                  </div>
-                )}
-              </div>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+      {contact && (
+        <ContactSheet
+          open={!!contact}
+          onOpenChange={(o) => !o && setContact(null)}
+          offer={contact.offer}
+          data={contact.data}
+          floor={floor}
+          decimals={dec}
+          requestTitle={req.title}
+          reference={req.reference}
+          fmtDateTime={fmtDateTime}
+          dealAskDelayMs={req.dealAskDelayMs}
+          dealAnswered={!!dealFinal}
+          onRated={(rating) => {
+            setReq((r) => (r ? { ...r, offers: r.offers.map((x) => (x.id === contact.offer.id ? { ...x, myReview: { rating, comment: null } } : x)) } : r));
+            setContact(null);
+          }}
+        />
+      )}
+
+      <DealSheet open={dealOpen} onOpenChange={setDealOpen} req={req} onAnswered={() => void load()} />
+    </div>
+  );
+}
+
+/** The shape of the page while it loads (ق١٢): header, floors, offer rows. */
+function DetailSkeleton() {
+  return (
+    <div aria-busy className="min-h-[100dvh] bg-background lg:min-h-0">
+      <div className="bg-ink px-4 pb-4 pt-3 lg:hidden">
+        <div className="h-11" />
+        <div className="mt-3 flex justify-between px-3">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <span key={i} className="size-[30px] rounded-full bg-ink-2" />
+          ))}
+        </div>
+      </div>
+      <div className="mx-auto grid max-w-6xl gap-8 px-4 pt-4 lg:grid-cols-[360px_minmax(0,1fr)] lg:px-8 lg:py-8">
+        <div className="skeleton hidden h-[420px] rounded-lg lg:block" />
+        <div className="flex flex-col gap-2">
+          <div className="skeleton mb-2 h-5 w-40 rounded-xs" />
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="skeleton h-[76px] rounded-lg" />
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

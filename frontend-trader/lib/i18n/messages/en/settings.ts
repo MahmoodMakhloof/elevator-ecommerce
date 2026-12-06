@@ -1,6 +1,29 @@
 import type { settings as Ar } from "../ar/settings";
 
 export const settings: typeof Ar = {
+  hours: {
+    title: "Opening hours",
+    intro: "Customers see «Open now» or the next opening time when they choose to contact you.",
+    days: { 0: "Sunday", 1: "Monday", 2: "Tuesday", 3: "Wednesday", 4: "Thursday", 5: "Friday", 6: "Saturday" },
+    closed: "Closed",
+    fromA11y: "Period {n} start on {day}",
+    toA11y: "Period {n} end on {day}",
+    addPeriod: "Add a second period",
+    remove: "Remove",
+    note: "Note for customers (optional)",
+    notePlaceholder: "Example: Friday by appointment",
+    save: "Save the hours",
+    saved: "Opening hours saved",
+    clear: "Clear hours",
+    clearHint: "Save after clearing so customers see no hours.",
+    timeHint: "Use the 24-hour clock, e.g. 09:00 or 21:30.",
+    serverInvalid: "Check the hours: a time is invalid or two periods overlap.",
+    errors: {
+      time: "Write the time as 09:00 (00:00 to 24:00).",
+      empty: "The period starts and ends at the same time.",
+      overlap: "The two periods overlap. Start the second after the first ends.",
+    },
+  },
   title: "Settings",
   description: "Your company, account and preferences.",
 

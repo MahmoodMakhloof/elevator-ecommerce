@@ -161,7 +161,7 @@ export default function ProjectStudioScreen() {
   const leave = useCallback(() => {
     leavingRef.current = true;
     if (router.canGoBack()) router.back();
-    else router.replace('/(tabs)/projects' as Href);
+    else router.replace('/' as Href);
   }, []);
 
   // Back = browser back inside the studio first, then leave the screen.

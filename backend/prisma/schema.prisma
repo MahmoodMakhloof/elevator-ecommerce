@@ -494,6 +494,9 @@ model TraderProfile {
   countryCode         String    @default("EG") @db.Char(2)
   /// Geo region (governorate) of the trader; replaces the `governorate` text (docs/GEOGRAPHY.md).
   regionId            String?
+  /// Optional weekly opening hours, shown on contact reveal (traders/opening-hours.ts):
+  /// { days: [{ day: 0..6 (0 = Sunday), open: "HH:MM", close: "HH:MM" }], note? }.
+  openingHours        Json?
   pickupSectionId     String? // Primary pickup/warehouse location section for shipping calculations
   isVerified          Boolean   @default(false)
   isActive            Boolean   @default(true)
@@ -3881,6 +3884,9 @@ model PartOffer {
   lineItems      Json?
   /// Optional private file (e.g. the customer's sheet with prices): { url, name, size, mime }.
   attachment     Json?
+  /// «سعر PRO»: the trader marked these prices as professional prices. Only accepted when the
+  /// requester is a verified technician/company at the time of sending (docs/API_V2.md).
+  proPrice       Boolean         @default(false)
   /// Admin moderation: hidden from the customer; the trader sees "hidden by moderation".
   hiddenAt       DateTime?
   hiddenReason   String?         @db.Text

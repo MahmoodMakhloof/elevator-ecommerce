@@ -1,27 +1,32 @@
-/** Small cards on the home screen: continue an unsent draft, and the verification invitation. */
+/** Small tinted rows on the Home: continue an unsent draft, and the verification invitation. */
 
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Card, Icon, Text, useI18n, useTheme, type IconName } from '@montra/core';
+import { Icon, Text, useI18n, useTheme, type IconName } from '@montra/core';
 
 function Banner({ icon, title, body, onPress, tone }: { icon: IconName; title: string; body: string; onPress: () => void; tone: 'accent' | 'warning' }) {
   const theme = useTheme();
   const c = theme.colors;
-  const bg = tone === 'warning' ? c.warningSoft : c.accent;
-  const fg = tone === 'warning' ? c.warning : c.accentText;
+  const bg = tone === 'warning' ? c.signalSoft : c.actionSoft;
+  const fg = tone === 'warning' ? c.signalSoftText : c.actionText;
   return (
-    <Card onPress={onPress} accessibilityLabel={`${title}. ${body}`} style={{ backgroundColor: bg, borderColor: bg }}>
-      <View style={styles.row}>
-        <Icon name={icon} size={26} color={fg} />
-        <View style={styles.flex}>
-          <Text variant="bodyStrong" style={{ color: fg }}>
-            {title}
-          </Text>
-          <Text variant="caption">{body}</Text>
-        </View>
-        <Icon name="chevron-forward" size={18} color={fg} flipRTL />
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. ${body}`}
+      style={({ pressed }) => [styles.row, { backgroundColor: bg, borderRadius: theme.radius.lg, opacity: pressed ? 0.85 : 1 }]}
+    >
+      <Icon name={icon} size={24} color={fg} />
+      <View style={styles.flex}>
+        <Text variant="label" style={{ color: fg }}>
+          {title}
+        </Text>
+        <Text variant="small" tone="muted">
+          {body}
+        </Text>
       </View>
-    </Card>
+      <Icon name="chevron-forward" size={20} color={fg} flipRTL />
+    </Pressable>
   );
 }
 
@@ -53,6 +58,6 @@ export function VerifyBanner() {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  flex: { flex: 1, gap: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, minHeight: 56 },
+  flex: { flex: 1, gap: 4 },
 });

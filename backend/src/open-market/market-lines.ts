@@ -121,6 +121,25 @@ export function autoTitle(lines: RequestLine[]): string {
   return (lines[0]?.name ?? '').slice(0, 200);
 }
 
+/**
+ * Neutral MSA title for a request posted with only a photo and/or a voice note
+ * (no title, no lines). Stored as data, so it is Arabic for every reader, like
+ * a title the customer typed. '' when there is no media (the caller then asks
+ * for a title). docs/API_V2.md «Part request title».
+ */
+export const MEDIA_TITLES = {
+  photos: 'طلب قطعة غيار (مرفق صور)',
+  voice: 'طلب قطعة غيار (رسالة صوتية)',
+  both: 'طلب قطعة غيار (صور ورسالة صوتية)',
+} as const;
+
+export function mediaTitle(hasPhotos: boolean, hasVoice: boolean): string {
+  if (hasPhotos && hasVoice) return MEDIA_TITLES.both;
+  if (hasPhotos) return MEDIA_TITLES.photos;
+  if (hasVoice) return MEDIA_TITLES.voice;
+  return '';
+}
+
 /** Every photo URL of the lines (for the media allow-list). */
 export function lineImages(lines: RequestLine[]): string[] {
   return lines.flatMap((l) => l.images);

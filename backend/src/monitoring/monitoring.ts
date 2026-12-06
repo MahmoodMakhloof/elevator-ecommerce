@@ -1,6 +1,7 @@
 import { ConsoleLogger, LogLevel } from '@nestjs/common';
 import { hostname } from 'os';
-import { CaptureContext, LiteReporter, LiteTransport } from './sentry-lite';
+import { CaptureContext, LiteReporter, LiteTransport, scrubString } from './sentry-lite';
+import { LogFormat, formatJsonLine, logFormat, scrubLogMessage } from './log-format';
 
 /**
  * Backend error reporting (Sentry envelope API over plain fetch, no SDK).
@@ -74,9 +75,33 @@ export function reportServerError(
  * skipped: the filter reports those itself, with the real exception.
  */
 export class MonitoringLogger extends ConsoleLogger {
-  constructor(levels: LogLevel[] = ['error', 'warn', 'log']) {
+  /** json (one object per line) or Nest's pretty lines; both scrubbed of PII (log-format.ts). */
+  private readonly format: LogFormat;
+
+  constructor(levels: LogLevel[] = ['error', 'warn', 'log'], env: NodeJS.ProcessEnv = process.env) {
     super();
     this.setLogLevels(levels);
+    this.format = logFormat(env);
+  }
+
+  protected override printMessages(messages: unknown[], context = '', logLevel: LogLevel = 'log', writeStreamType?: 'stdout' | 'stderr'): void {
+    const clean = messages.map(scrubLogMessage);
+    if (this.format !== 'json') {
+      super.printMessages(clean, context, logLevel, writeStreamType);
+      return;
+    }
+    const stream = (writeStreamType ?? (logLevel === 'error' || logLevel === 'fatal' ? 'stderr' : 'stdout')) === 'stderr' ? process.stderr : process.stdout;
+    for (const message of clean) stream.write(formatJsonLine({ level: logLevel, context: context || undefined, message }));
+  }
+
+  protected override printStackTrace(stack: string): void {
+    if (!stack) return;
+    const clean = scrubString(stack, 8000);
+    if (this.format !== 'json') {
+      super.printStackTrace(clean);
+      return;
+    }
+    process.stderr.write(formatJsonLine({ level: 'error', message: 'stack', stack: clean }));
   }
 
   override error(message: any, ...optional: any[]): void {

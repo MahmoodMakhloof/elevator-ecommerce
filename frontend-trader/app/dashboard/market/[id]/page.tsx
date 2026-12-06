@@ -76,6 +76,7 @@ function MarketRequestView() {
   const [lineRows, setLineRows] = React.useState<Record<number, LineRow>>({});
   const [total, setTotal] = React.useState("");
   const [file, setFile] = React.useState<MarketFileRef | null>(null);
+  const [pro, setPro] = React.useState(false);
 
   const fill = React.useCallback((r: MarketRequest) => {
     const o = r.myOffer;
@@ -98,6 +99,7 @@ function MarketRequestView() {
       setWarranty(o.warrantyMonths != null ? String(o.warrantyMonths) : "");
       setDelivery(o.deliveryDays != null ? String(o.deliveryDays) : "");
       setNote(o.note ?? "");
+      setPro(o.proPrice === true);
     } else if (r.specs?.agentOnly) {
       setIsAgent("yes");
     }
@@ -130,6 +132,8 @@ function MarketRequestView() {
   const totalNum = total.trim() ? Number(total) : null;
   const totalError = totalNum != null && (!(totalNum > 0) || totalNum > linesTotal) ? m.lineTotalAboveSum : null;
   const canSend = pricedLines.length > 0 && !totalError;
+  // What the customer will see: a valid lower total (bundle discount), else the sum.
+  const offerTotal = totalNum != null && totalNum > 0 && totalNum < linesTotal ? totalNum : linesTotal;
   const setLine = (no: number, patch: Partial<LineRow>) => setLineRows((r) => ({ ...r, [no]: { ...(r[no] ?? EMPTY_LINE), ...patch } }));
 
   const send = async () => {
@@ -155,6 +159,7 @@ function MarketRequestView() {
         deliveryDays: delivery !== "" ? Number(delivery) : undefined,
         note: note.trim() || undefined,
         validUntil: new Date(Date.now() + validHours * 3_600_000).toISOString(),
+        ...(req.proPriceAllowed ? { proPrice: pro } : {}),
       });
       toast.success(hasOffer ? m.updated : m.sent);
       router.push("/dashboard/market");
@@ -260,7 +265,7 @@ function MarketRequestView() {
             </div>
           )}
           <p className="text-xs text-muted-foreground">
-            {interpolate(m.offers, { count: req.offersCount })} · {interpolate(m.expires, { date: new Date(req.expiresAt).toLocaleString(locale === "ar" ? "ar-EG" : "en-US") })}
+            {interpolate(m.offers, { count: req.offersCount })} · {interpolate(m.expires, { date: new Date(req.expiresAt).toLocaleString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-US") })}
           </p>
         </div>
       </Section>
@@ -382,6 +387,18 @@ function MarketRequestView() {
               )}
             </div>
             <OfferFilePicker file={file} onChange={setFile} />
+            {req.proPriceAllowed ? (
+              <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+                <input type="checkbox" className="size-5 accent-[hsl(var(--action))]" checked={pro} onChange={(e) => setPro(e.target.checked)} />
+                <span className="flex flex-col">
+                  <span className="flex items-center gap-2 font-medium">
+                    {m.proPrice}
+                    <span className="rounded-md bg-ink px-1.5 text-xs font-bold text-signal">{m.proBadge}</span>
+                  </span>
+                  <span className="text-xs text-muted-foreground">{m.proPriceHint}</span>
+                </span>
+              </label>
+            ) : null}
             {hasOffer && (
               <p className="text-xs text-muted-foreground">
                 {m.priceUpdatedNote}
@@ -396,11 +413,25 @@ function MarketRequestView() {
               </p>
             )}
 
-            <div className="flex flex-wrap gap-3">
-              <Button type="submit" variant="electric" disabled={!canSend || saving}>
+            {/* Sticky total bar: the offer total is the page's hero number; one primary action. */}
+            <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-t-2xl bg-card px-4 py-4 shadow-2 sm:-mx-6 sm:px-6">
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="text-xs text-muted-foreground">
+                  {m.totalLabel}
+                  {lineMode ? <> · <span className="tabular">{interpolate(m.lineCoverage, { priced: pricedLines.length, of: lines.length })}</span></> : null}
+                </span>
+                <span className="price-ltr text-2xl font-bold" aria-live="polite">
+                  {formatMoney(offerTotal, cur, req.country.currencyDecimals, locale)}
+                </span>
+                <span className="text-xs text-muted-foreground">{m.reassure}</span>
+              </div>
+              <Button type="submit" variant="electric" size="lg" disabled={!canSend || saving}>
                 <Send className="size-4 rtl:-scale-x-100" />
-                {hasOffer ? m.updateOffer : m.sendOffer}
+                {hasOffer ? m.updateOffer : m.sendOfferToCustomer}
               </Button>
+            </div>
+
+            <div className="flex flex-wrap gap-3">
               {hasOffer ? (
                 <Button type="button" variant="ghost" onClick={() => void withdraw()}>
                   <Trash2 className="size-4" />

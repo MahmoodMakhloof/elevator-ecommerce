@@ -17,17 +17,17 @@ export function EmptyState({ icon = 'file-tray-outline', title, message, action 
   const { t } = useI18n();
   return (
     <View style={styles.wrap}>
-      <View style={[styles.iconWrap, { backgroundColor: theme.colors.accent }]}>
-        <Icon name={icon} size={36} color={theme.colors.accentText} />
+      <View style={[styles.iconWrap, { backgroundColor: theme.colors.actionSoft, borderRadius: theme.radius.xl }]}>
+        <Icon name={icon} size={34} color={theme.colors.actionText} />
       </View>
-      <Text variant="heading" center accessibilityRole="header">
+      <Text variant="subheading" center accessibilityRole="header" style={{ fontSize: 17 }}>
         {title ?? t('common.empty.title')}
       </Text>
       <Text variant="caption" center>
         {message ?? t('common.empty.hint')}
       </Text>
       {action ? (
-        <Button label={action.label} onPress={action.onPress} variant={action.variant ?? 'electric'} icon={action.icon} style={styles.action} />
+        <Button label={action.label} onPress={action.onPress} variant={action.variant ?? 'primary'} icon={action.icon} style={styles.action} />
       ) : null}
     </View>
   );
@@ -41,6 +41,6 @@ export function ComingSoon({ title }: { title?: string }) {
 
 const styles = StyleSheet.create({
   wrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 10 },
-  iconWrap: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+  iconWrap: { width: 72, height: 72, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
   action: { marginTop: 12, minWidth: 180 },
 });

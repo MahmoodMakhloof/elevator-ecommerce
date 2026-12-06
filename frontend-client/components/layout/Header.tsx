@@ -4,30 +4,37 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  ShoppingCart,
-  Menu,
-  Heart,
-  LogOut,
-  Phone,
-  FileText,
-  LifeBuoy,
-  ChevronDown,
-  Building2,
+  BadgeCheck,
   Boxes,
-  BookOpen,
-  Newspaper,
-  Wrench,
-  UserRound,
-  Truck,
-  Calculator,
+  Building2,
+  ChevronDown,
+  ClipboardList,
+  Compass,
+  FileText,
   Gavel,
+  Home,
+  LayoutGrid,
+  LifeBuoy,
   ListChecks,
+  LogOut,
+  Menu,
+  MessageSquare,
+  Newspaper,
+  BookOpen,
+  Package,
+  Recycle,
+  Search,
+  ShoppingCart,
+  UserRound,
+  Wrench,
+  Zap,
+  type LucideIcon,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -37,32 +44,45 @@ import { useAuthStore } from "@/lib/store/auth.store";
 import { useCartStore } from "@/lib/store/cart.store";
 import { useMounted } from "@/lib/hooks/useMounted";
 import { useI18n } from "@/lib/i18n";
+import { useV2 } from "@/lib/i18n/v2";
 import { useSiteConfig } from "@/components/providers/site-config-provider";
+import { StatusBadge } from "@/components/v2/StatusBadge";
 import { cn } from "@/lib/utils";
-import { CategoriesMenu } from "./CategoriesMenu";
 import { HeaderSearch } from "./HeaderSearch";
 import { MobileDrawer } from "./MobileDrawer";
 import { UtilityBar } from "./UtilityBar";
+import { SECTIONS, activeTab, isFocusRoute } from "./chrome";
+
+const SECTION_ICONS: Record<(typeof SECTIONS)[number]["key"], LucideIcon> = {
+  market: Zap,
+  store: Package,
+  technicians: Wrench,
+  tenders: Gavel,
+  used: Recycle,
+  projects: ListChecks,
+  studio: Boxes,
+  pro: BadgeCheck,
+};
 
 /**
- * Storefront header. Three tiers on desktop:
+ * Customer-site header, v2 (docs/UX_IA.md §3).
  *
- *   utility strip  — contact, company pages, language, theme (scrolls away)
- *   main bar       — logo · search (scope + keyword) · favourites, cart, account
- *   navigation row — all-categories mega menu · sections · request-a-quote
+ * Desktop (lg+): the utility strip (contact, language, theme), then one
+ * sticky bar — logo · the app's tabs (الرئيسية، ماذا تحتاج؟، طلباتي، الرسائل)
+ * · «الأقسام» (the eight sections) · search · cart · حسابي (menu).
  *
- * The main bar and the navigation row are one sticky block; its height is
- * published as `--header-h` in globals.css for anything else that sticks
- * under it. On phones the bar is the mark at the inline start, then
- * a search box filling the middle, then cart, account and the menu at the
- * inline end.
+ * Phones and tablets: logo mark · search · cart · account · menu. The tabs
+ * live in the bottom bar (BottomNav). On the focused journeys (auth, the
+ * open-market request and its offers) the page draws its own screen header
+ * below lg, so this one steps aside there.
  */
 export function Header() {
   const pathname = usePathname();
   const router = useRouter();
   const { user, logout, sessionState } = useAuthStore();
   const { items } = useCartStore();
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
+  const c = useV2();
   const salesPhone = useSiteConfig().contact.phonePrimary;
   const mounted = useMounted();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -71,66 +91,27 @@ export function Header() {
   const mobileSearchRef = useRef<HTMLInputElement>(null);
   const desktopSearchRef = useRef<HTMLInputElement>(null);
   const closeMobile = useCallback(() => setMobileOpen(false), []);
-  const ar = locale === "ar";
-
-  const servicesLinks = [
-    {
-      href: "/services/installation",
-      label: ar ? "تركيب أسانسير جديد" : "New installation",
-      icon: Building2,
-    },
-    {
-      href: "/services/maintenance",
-      label: ar ? "الصيانة والإصلاح" : "Maintenance & repair",
-      icon: Wrench,
-    },
-    {
-      href: "/elevator-price-calculator",
-      label: ar ? "حاسبة سعر الأسانسير" : "Elevator price calculator",
-      icon: Calculator,
-    },
-    // BOM tool (free, guests too) and tenders (any signed-in customer creates one).
-    { href: "/projects/tool", label: ar ? "أداة قائمة المواد (مجانًا)" : "Free bill-of-materials tool", icon: ListChecks },
-    { href: "/tenders", label: ar ? "المناقصات" : "Tenders", icon: Gavel },
-    {
-      href: "/studio",
-      label: ar ? "استوديو الكبائن" : "Cabin Studio",
-      icon: Boxes,
-    },
-  ];
-
-  const navLinks = [
-    { href: "/need", label: t.needs.nav },
-    { href: "/market", label: ar ? "اطلب قطعة" : "Request a part" },
-    { href: "/items", label: t.nav.items },
-    { href: "/used", label: ar ? "سوق المستعمل" : "Used market" },
-    { href: "/technicians", label: ar ? "اطلب فني" : "Find a technician" },
-    { href: "/studio", label: ar ? "استوديو الكبائن" : "Cabin Studio" },
-    { href: "/guides", label: ar ? "دليل الصيانة" : "Maintenance guides" },
-    { href: "/blog", label: t.nav.blog },
-    { href: "/rewards", label: t.loyalty.navLink },
-    ...(user ? [{ href: "/projects", label: t.nav.projects }] : []),
-  ];
+  const focus = isFocusRoute(pathname);
+  const tab = activeTab(pathname);
 
   // The drawer's collapsed "company" group.
   const companyLinks = [
     { href: "/blog", label: t.nav.blog, icon: Newspaper },
-    { href: "/guides", label: ar ? "دليل الصيانة" : "Maintenance Guides", icon: BookOpen },
+    { href: "/guides", label: c.footer.guides, icon: BookOpen },
     { href: "/how-it-works", label: t.nav.howItWorks, icon: FileText },
     { href: "/about", label: t.nav.about, icon: Building2 },
     { href: "/support", label: t.nav.support, icon: LifeBuoy },
   ];
 
-  // Navigating closes the drawer. Adjusting state
-  // while rendering (the "previous prop" pattern) avoids a flash of the
-  // old overlay on the new page that an effect would leave.
+  // Navigating closes the drawer (the "previous prop" pattern avoids a flash
+  // of the old overlay on the new page that an effect would leave).
   const [lastPath, setLastPath] = useState(pathname);
   if (lastPath !== pathname) {
     setLastPath(pathname);
     setMobileOpen(false);
   }
 
-  // Elevate the bar only once content scrolls under it.
+  // Raise the bar (shadow-2) only once content scrolls under it.
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 4);
     onScroll();
@@ -145,16 +126,14 @@ export function Header() {
       const el = e.target as HTMLElement | null;
       if (el?.closest("input, textarea, select, [contenteditable='true']")) return;
       e.preventDefault();
-      const wide = window.matchMedia("(min-width: 768px)").matches;
+      const wide = window.matchMedia("(min-width: 1280px)").matches;
       (wide ? desktopSearchRef : mobileSearchRef).current?.focus();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const itemCount = mounted
-    ? items.reduce((count, cartItem) => count + cartItem.quantity, 0)
-    : 0;
+  const itemCount = mounted ? items.reduce((count, cartItem) => count + cartItem.quantity, 0) : 0;
 
   const handleLogout = async () => {
     const serverEnded = logout();
@@ -162,29 +141,43 @@ export function Header() {
     if (!(await serverEnded)) toast.error(t.nav.logoutServerFailed);
   };
 
-  const isActive = (href: string) =>
-    href === "/" ? pathname === "/" : pathname.startsWith(href);
+  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
   const firstName = (user?.name || "").trim().split(/\s+/)[0];
-  const accountLine = ar ? "الحساب والطلبات" : "Account & orders";
+  const isPro = !!(user?.serviceProviderId || (user?.proType && user?.proVerifiedAt));
 
   const iconBtn =
-    "relative grid h-10 w-10 shrink-0 place-items-center rounded-lg text-foreground/80 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+    "focus-ring relative grid size-11 shrink-0 place-items-center rounded-md text-foreground transition-colors duration-200 hover:bg-muted";
 
-  // Active section: a 2px electric rule at the bottom of the row.
-  const navItem = (active: boolean) =>
-    cn(
-      "relative flex h-10 shrink-0 items-center gap-1 px-3 text-[13px] font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md",
-      "after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-electric after:transition-opacity",
-      active
-        ? "text-foreground after:opacity-100"
-        : "text-foreground/70 after:opacity-0 hover:text-foreground",
+  const tabLink = (key: string, href: string, label: string, Icon: LucideIcon) => {
+    const active = tab === key;
+    return (
+      <Link
+        key={key}
+        href={href}
+        aria-current={active ? "page" : undefined}
+        className={cn(
+          "focus-ring relative flex h-11 shrink-0 items-center gap-2 rounded-md px-3 text-[15px] transition-colors duration-200",
+          "after:absolute after:inset-x-3 after:-bottom-[10px] after:h-0.5 after:rounded-full after:bg-action after:transition-opacity after:duration-200",
+          active ? "font-semibold text-foreground after:opacity-100" : "font-medium text-text-subtle after:opacity-0 hover:text-foreground",
+        )}
+      >
+        <Icon aria-hidden className="hidden size-5 xl:block" strokeWidth={1.75} />
+        {label}
+      </Link>
     );
+  };
 
   const cartBadge = itemCount > 0 && (
-    <span className="absolute -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-electric px-1 text-[10px] font-bold leading-none text-electric-foreground ring-2 ring-background -end-1">
+    <span className="absolute -end-0.5 top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-action px-1 text-xs font-semibold leading-none text-action-foreground ring-2 ring-card tabular">
       {itemCount > 99 ? "99+" : itemCount}
     </span>
+  );
+
+  const menuLink = (href: string, label: string) => (
+    <DropdownMenuItem asChild className="min-h-11 px-3 text-sm">
+      <Link href={href}>{label}</Link>
+    </DropdownMenuItem>
   );
 
   const accountMenu = user ? (
@@ -193,105 +186,109 @@ export function Header() {
         <button
           type="button"
           data-testid="account-menu"
-          aria-label={user.name || t.nav.profile}
-          className="flex h-10 shrink-0 items-center gap-2.5 rounded-lg px-1.5 text-start transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:pe-2.5"
+          className="focus-ring flex h-11 shrink-0 items-center gap-2 rounded-md px-1 text-start transition-colors duration-200 hover:bg-muted lg:pe-2"
         >
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-electric to-primary text-xs font-bold text-primary-foreground">
-            {(user.name || "U").charAt(0).toUpperCase()}
+          <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-action-soft text-sm font-bold text-action-text">
+            {(user.name || "M").trim().charAt(0).toUpperCase()}
           </span>
-          <span className="hidden min-w-0 leading-tight lg:block">
-            <span className="block max-w-[8rem] truncate text-[11px] text-muted-foreground">
-              {ar ? `أهلاً، ${firstName}` : `Hi, ${firstName}`}
-            </span>
-            <span className="flex items-center gap-1 text-[13px] font-semibold text-foreground">
-              {accountLine}
-              <ChevronDown className="h-3 w-3 text-muted-foreground" />
-            </span>
+          {/* The accessible name is the visible label «حسابي» (label in name), on phones too. */}
+          <span className="sr-only lg:hidden">{c.nav.account}</span>
+          <span className="hidden items-center gap-1 text-sm font-semibold lg:flex">
+            {c.nav.account}
+            <ChevronDown aria-hidden className="size-4 text-muted-foreground" strokeWidth={1.75} />
           </span>
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60">
-        <div className="px-2 py-2">
-          <p className="text-sm font-semibold">{user.name}</p>
-          <p className="truncate text-xs text-muted-foreground" dir="ltr">
+      <DropdownMenuContent align="end" collisionPadding={8} className="w-64 rounded-lg p-0 shadow-3">
+        {/* The menu is taller than short viewports; scroll inside it so «تسجيل الخروج» stays reachable. */}
+        <div className="max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto overscroll-contain p-2">
+        <DropdownMenuLabel className="flex flex-col gap-1 px-3 py-2 font-normal">
+          <span className="flex items-center gap-2 text-[15px] font-semibold">
+            {firstName ? c.nav.hi(firstName) : user.name}
+            {isPro ? <StatusBadge tone="pro" size="sm">PRO</StatusBadge> : null}
+          </span>
+          <span className="truncate text-[13px] text-muted-foreground" dir="ltr">
             {user.email ?? user.loginPhone}
-          </p>
+          </span>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {menuLink("/market/requests", c.market.myRequests)}
+        {menuLink("/orders", t.nav.orders)}
+        {menuLink("/projects", t.nav.projects)}
+        {menuLink("/tenders", c.home.myTenders)}
+        {menuLink("/technicians/jobs", c.sections.technicians[0])}
+        {menuLink("/technicians/contracts", c.menu.contracts)}
+        {menuLink("/service-requests", c.menu.serviceRequests)}
+        {menuLink("/maintenance", c.menu.maintenance)}
+        {menuLink("/used/mine", c.menu.usedAds)}
+        <DropdownMenuSeparator />
+        {menuLink("/notifications", c.nav.inbox)}
+        {menuLink("/wallet", t.nav.wallet)}
+        {menuLink("/favorites", t.nav.favorites)}
+        {menuLink("/rewards", t.loyalty.navLink)}
+        {menuLink("/profile", t.nav.profile)}
+        {isPro ? menuLink("/provider", c.nav.providerAccount) : menuLink("/profile/verification", c.nav.becomePro)}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={handleLogout} className="min-h-11 gap-2 px-3 text-sm text-destructive focus:text-destructive">
+          <LogOut aria-hidden className="size-4" strokeWidth={1.75} />
+          {c.nav.logout}
+        </DropdownMenuItem>
         </div>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link href="/orders">{t.nav.orders}</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href="/market/requests">{ar ? "طلبات القطع وعروضها" : "Part requests & offers"}</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href="/projects">{t.nav.projects}</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href="/notifications">{ar ? "الإشعارات" : "Notifications"}</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href="/tenders">{ar ? "مناقصاتي" : "My tenders"}</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href="/technicians/jobs">{ar ? "طلبات الفنيين" : "Technician requests"}</Link>
-        </DropdownMenuItem>
-        {(user.serviceProviderId || (user.proType && user.proVerifiedAt)) && (
-          <DropdownMenuItem asChild>
-            <Link href="/provider">{ar ? "لوحة مقدّم الخدمة" : "Provider dashboard"}</Link>
-          </DropdownMenuItem>
-        )}
-        <DropdownMenuItem asChild>
-          <Link href="/used/mine">{ar ? "إعلاناتي في سوق المستعمل" : "My used-market ads"}</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href="/service-requests">{ar ? "طلبات الخدمة" : "Service requests"}</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href="/maintenance">{ar ? "عقود الصيانة" : "Maintenance contracts"}</Link>
-        </DropdownMenuItem>
-        {/* COMPLETE-SERVICES: contracts with technicians/companies («عقودي») */}
-        <DropdownMenuItem asChild>
-          <Link href="/technicians/contracts">{ar ? "عقودي مع الفنيين والشركات" : "My contracts with providers"}</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href="/wallet">{t.nav.wallet}</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href="/favorites">{t.nav.favorites}</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href="/profile">{t.nav.profile}</Link>
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={handleLogout} className="text-destructive focus:text-destructive">
-          <LogOut className="h-4 w-4 ltr:mr-2 rtl:ml-2" />
-          {t.nav.logout}
-        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   ) : (
     <>
       <Link
         href="/login"
-        className="flex h-10 shrink-0 items-center gap-2.5 rounded-lg px-1.5 text-start transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:pe-2.5"
+        aria-label={c.nav.login}
+        className="focus-ring flex h-11 shrink-0 items-center gap-2 rounded-md px-1 transition-colors duration-200 hover:bg-muted lg:px-3"
       >
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-muted text-foreground/70">
-          <UserRound className="h-[18px] w-[18px]" />
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-foreground lg:hidden">
+          <UserRound aria-hidden className="size-5" strokeWidth={1.75} />
         </span>
-        <span className="hidden leading-tight lg:block">
-          <span className="block text-[11px] text-muted-foreground">{accountLine}</span>
-          <span className="block text-[13px] font-semibold text-foreground">{t.nav.login}</span>
-        </span>
+        <span className="hidden text-sm font-semibold lg:inline">{c.nav.login}</span>
       </Link>
-      <Button
-        size="sm"
-        asChild
-        className="hidden h-9 shrink-0 rounded-lg bg-electric px-4 font-semibold text-electric-foreground shadow-electric hover:bg-electric-hover lg:inline-flex"
+      <Link
+        href="/register"
+        className="focus-ring press hidden h-11 shrink-0 items-center rounded-md bg-action px-4 text-sm font-semibold text-action-foreground hover:bg-action-hover lg:inline-flex"
       >
-        <Link href="/register">{t.nav.register}</Link>
-      </Button>
+        {c.nav.register}
+      </Link>
     </>
+  );
+
+  const sectionsMenu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className="focus-ring flex h-11 shrink-0 items-center gap-2 rounded-md px-3 text-[15px] font-medium text-text-subtle transition-colors duration-200 hover:text-foreground data-[state=open]:text-foreground"
+        >
+          <LayoutGrid aria-hidden className="hidden size-5 xl:block" strokeWidth={1.75} />
+          {c.nav.sections}
+          <ChevronDown aria-hidden className="size-4" strokeWidth={1.75} />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="grid w-[560px] grid-cols-2 gap-1 rounded-lg p-2 shadow-3">
+        {SECTIONS.map((s) => {
+          const Icon = SECTION_ICONS[s.key];
+          const [title, sub] = c.sections[s.key];
+          return (
+            <DropdownMenuItem key={s.key} asChild className="items-start gap-3 rounded-md p-3">
+              <Link href={s.href}>
+                <span className="grid size-10 shrink-0 place-items-center rounded-md bg-action-soft text-action-text">
+                  <Icon aria-hidden className="size-5" strokeWidth={1.75} />
+                </span>
+                <span className="flex min-w-0 flex-col gap-1">
+                  <span className="text-[15px] font-semibold">{title}</span>
+                  <span className="text-[13px] text-muted-foreground">{sub}</span>
+                </span>
+              </Link>
+            </DropdownMenuItem>
+          );
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 
   return (
@@ -299,61 +296,47 @@ export function Header() {
       <UtilityBar className="hidden lg:block" />
 
       <header
+        data-v2
         className={cn(
-          "sticky top-0 z-50 border-b bg-background transition-[border-color,box-shadow] duration-300",
-          scrolled ? "border-border shadow-md" : "border-border/70",
+          "sticky top-0 z-50 bg-card transition-shadow duration-200",
+          scrolled ? "shadow-2" : "shadow-[0_1px_0_hsl(var(--border))]",
+          focus && "max-lg:hidden",
         )}
       >
-        {/* main bar */}
-        <div className="container mx-auto px-3 sm:px-5 lg:px-8">
-          {/* Phones: the mark at the inline start (as in the Cabin Studio
-              bar), the search box filling the middle, then the actions and
-              the menu. Tablets and up show the full lockup. */}
-          <div className="flex h-14 items-center gap-2 md:gap-4 lg:h-16 lg:gap-6">
-            <Link
-              href="/"
-              aria-label="Montra"
-              className="shrink-0 rounded-md outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-            >
+        <div className="container mx-auto px-4 lg:px-8">
+          <div className="flex h-14 items-center gap-2 lg:h-16 lg:gap-4">
+            <Link href="/" aria-label={c.ar ? "مونترا" : "Montra"} className="focus-ring flex min-h-11 min-w-11 shrink-0 items-center rounded-md">
               <MontraMark className="h-6 md:hidden" />
               <MontraLogo size="sm" className="hidden md:inline-flex lg:hidden" />
               <MontraLogo size="md" className="hidden lg:inline-flex" />
             </Link>
 
-            {/* Phones: the search box takes all the room between the mark
-                and the icons. */}
-            <HeaderSearch
-              ref={mobileSearchRef}
-              id="header-search-mobile"
-              compact
-              className="min-w-0 flex-1 md:hidden"
-            />
-            <HeaderSearch
-              ref={desktopSearchRef}
-              className="mx-auto hidden max-w-2xl flex-1 md:flex"
-            />
+            {/* Desktop: the five tabs of the app (حسابي is the menu at the end) + the sections. */}
+            <nav aria-label={c.nav.mainNav} className="ms-2 hidden items-center gap-1 lg:flex xl:ms-4">
+              {tabLink("home", "/", c.nav.home, Home)}
+              {tabLink("need", "/need", c.nav.need, Compass)}
+              {tabLink("orders", "/market/requests", c.nav.orders, ClipboardList)}
+              {tabLink("inbox", "/notifications", c.nav.inbox, MessageSquare)}
+              {sectionsMenu}
+            </nav>
 
-            <div className="flex shrink-0 items-center gap-0.5 sm:gap-1 md:ms-auto lg:ms-0">
-              <Link
-                href="/favorites"
-                aria-label={t.nav.favorites}
-                title={t.nav.favorites}
-                className={cn(iconBtn, "hidden sm:grid")}
-              >
-                <Heart className="h-5 w-5" />
-              </Link>
+            <HeaderSearch ref={mobileSearchRef} id="header-search-mobile" compact className="min-w-0 flex-1 lg:hidden" />
+            <HeaderSearch ref={desktopSearchRef} className="ms-auto hidden min-w-0 max-w-md flex-1 xl:flex" />
+            {/* lg–xl: no room for the box beside the tabs; the catalogue search page instead. */}
+            <Link href="/items" aria-label={c.nav.search} className={cn(iconBtn, "ms-auto hidden lg:grid xl:hidden")}>
+              <Search aria-hidden className="size-[22px]" strokeWidth={1.75} />
+            </Link>
 
-              <Link href="/cart" aria-label={t.nav.cart} title={t.nav.cart} className={iconBtn}>
-                <ShoppingCart className="h-5 w-5" />
+            <div className="flex shrink-0 items-center gap-1">
+              <Link href="/cart" aria-label={c.nav.cart} title={c.nav.cart} className={iconBtn}>
+                <ShoppingCart aria-hidden className="size-[22px]" strokeWidth={1.75} />
                 {cartBadge}
               </Link>
-
-              <span aria-hidden className="mx-1 hidden h-6 w-px bg-border sm:block" />
 
               {sessionState === "unknown" ? (
                 // Session not resolved yet: reserve the space instead of
                 // flashing "Login" at a signed-in customer on every load.
-                <span className="inline-block h-10 w-10 rounded-lg bg-muted/60 lg:w-36" aria-hidden />
+                <span className="inline-block size-11 rounded-md bg-muted/60 lg:w-32" aria-hidden />
               ) : (
                 accountMenu
               )}
@@ -361,92 +344,17 @@ export function Header() {
               <button
                 type="button"
                 ref={menuButtonRef}
-                aria-label={ar ? "القائمة" : "Menu"}
+                aria-label={c.nav.menu}
                 aria-expanded={mobileOpen}
                 aria-haspopup="dialog"
                 onClick={() => setMobileOpen(true)}
                 className={cn(iconBtn, "-me-2 lg:hidden")}
               >
-                <Menu className="h-5 w-5" />
+                <Menu aria-hidden className="size-[22px]" strokeWidth={1.75} />
               </button>
             </div>
           </div>
-
-          {/* navigation row */}
-          <nav
-            aria-label={ar ? "أقسام الموقع" : "Site sections"}
-            className="hidden h-10 items-center gap-1 border-t border-border/60 lg:flex"
-          >
-            <CategoriesMenu />
-            <span aria-hidden className="mx-2 h-5 w-px bg-border" />
-            {navLinks.slice(0, 1).map((link) => (
-              <Link key={link.href} href={link.href} className={navItem(isActive(link.href))}>
-                {link.label}
-              </Link>
-            ))}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className={navItem(servicesLinks.some((l) => l.href.startsWith("/services") && isActive(l.href)))}
-                >
-                  {ar ? "خدماتنا" : "Services"}
-                  <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-64 p-1.5">
-                {servicesLinks.map((link) => (
-                  <DropdownMenuItem key={link.href} asChild className="gap-2.5 py-2">
-                    <Link href={link.href}>
-                      <span className="grid h-7 w-7 place-items-center rounded-md bg-electric/10 text-electric">
-                        <link.icon className="h-4 w-4" />
-                      </span>
-                      {link.label}
-                    </Link>
-                  </DropdownMenuItem>
-                ))}
-                {salesPhone ? (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem asChild className="gap-2.5 py-2 text-muted-foreground">
-                      <a href={`tel:${salesPhone.replace(/[^\d+]/g, "")}`}>
-                        <Phone className="h-4 w-4" />
-                        {ar ? "أو تواصل معنا مباشرة" : "Or call us"}
-                        <span dir="ltr" className="ms-auto text-xs font-semibold text-foreground">
-                          {salesPhone}
-                        </span>
-                      </a>
-                    </DropdownMenuItem>
-                  </>
-                ) : null}
-              </DropdownMenuContent>
-            </DropdownMenu>
-            {navLinks.slice(1).map((link) => (
-              <Link key={link.href} href={link.href} className={navItem(isActive(link.href))}>
-                {link.label}
-              </Link>
-            ))}
-
-            <div className="ms-auto flex items-center gap-4">
-              <p className="hidden items-center gap-1.5 text-xs text-muted-foreground xl:flex">
-                <Truck className="h-3.5 w-3.5" />
-                {ar ? "توصيل لكل محافظات مصر" : "Delivery across Egypt"}
-              </p>
-              <Button
-                variant="outline"
-                size="sm"
-                asChild
-                className="h-8 rounded-lg px-3 text-[13px] font-semibold"
-              >
-                <Link href="/projects/new">
-                  <FileText className="h-3.5 w-3.5" />
-                  {ar ? "اطلب عرض سعر لمشروعك" : "Request a project quote"}
-                </Link>
-              </Button>
-            </div>
-          </nav>
         </div>
-
       </header>
 
       {mounted && (

@@ -12,6 +12,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
   AppErrorBoundary,
   configureApi,
+  loadMontraFonts,
+  useHeaderTitleStyle,
   I18nProvider,
   configureUsage,
   installMobileMonitoring,
@@ -29,6 +31,8 @@ import { resolveNotification } from '../src/lib/notificationRoutes';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 configureApi({ clientName: 'business-app' });
+// DESIGN v2: IBM Plex Sans Arabic (remote TTFs for now; silent system-font fallback).
+void loadMontraFonts();
 // Crash/error reporting; a no-op unless EXPO_PUBLIC_SENTRY_DSN is set (docs/MONITORING.md).
 installMobileMonitoring({ app: 'business' });
 // Usage tracking (docs/ANALYTICS.md); EXPO_PUBLIC_USAGE_TRACKING=0 turns it off.
@@ -52,6 +56,7 @@ export default function RootLayout() {
 
 function AppShell() {
   const theme = useTheme();
+  const headerTitleStyle = useHeaderTitleStyle();
   const status = useSession((s) => s.status);
 
   useEffect(() => {
@@ -61,7 +66,7 @@ function AppShell() {
   useNotificationRouting(resolveNotification);
   usePushRegistration();
   useUsageTracking();
-  // Unread count for the More tab badge and row (both modes).
+  // Unread count for the inbox header bell and the «حسابي» row (both modes).
   useUnreadNotificationsSync();
 
   return (
@@ -71,7 +76,7 @@ function AppShell() {
         screenOptions={{
           headerStyle: { backgroundColor: theme.colors.card },
           headerTintColor: theme.colors.text,
-          headerTitleStyle: { fontWeight: '700' },
+          headerTitleStyle,
           headerShadowVisible: false,
           headerBackButtonDisplayMode: 'minimal',
           contentStyle: { backgroundColor: theme.colors.background },

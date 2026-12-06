@@ -1,6 +1,6 @@
 import { NotificationAlerts } from "@/components/NotificationAlerts";
 import type { Metadata } from "next";
-import { Inter, Tajawal } from "next/font/google";
+import { IBM_Plex_Sans_Arabic } from "next/font/google";
 import "./globals.css";
 import { MonitoringInit } from "@/lib/monitoring";
 import { UsageTracker } from "@/lib/analytics/usage";
@@ -12,6 +12,10 @@ import { LazyChatWidget } from "@/components/chat/LazyChatWidget";
 import { SiteJsonLd } from "@/components/seo/SiteJsonLd";
 import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
 import { SiteChrome } from "@/components/layout/SiteChrome";
+import { BottomNav } from "@/components/layout/BottomNav";
+import { FocusGate } from "@/components/layout/FocusGate";
+import { SessionHintSync } from "@/components/layout/SessionHintSync";
+import { SESSION_HINT_SCRIPT } from "@/lib/home/session-hint";
 import { getSiteConfig } from "@/lib/site-config";
 import { fetchCompletedProjects, fetchReviewSummary } from "@/lib/trust/server";
 import { SiteConfigProvider } from "@/components/providers/site-config-provider";
@@ -22,14 +26,13 @@ import {
   GOOGLE_SITE_VERIFICATION,
 } from "@/lib/analytics/config";
 
-// Tajawal's own latin subset already covers digits and Latin text, so Inter
-// is a fallback that almost never renders: not worth a high-priority preload
-// competing with the stylesheet on a phone connection.
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter", preload: false });
-const tajawal = Tajawal({
+// Design v2: IBM Plex Sans Arabic for Arabic and Latin alike (its latin
+// subset covers digits and English), so one family is preloaded.
+const plexArabic = IBM_Plex_Sans_Arabic({
   subsets: ["arabic", "latin"],
-  variable: "--font-tajawal",
-  weight: ["400", "500", "700"]
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-plex-arabic",
+  display: "swap",
 });
 
 /**
@@ -133,17 +136,21 @@ export default async function RootLayout({
               "(function(){try{var raw=localStorage.getItem('montra-theme');if(!raw)return;var dark=raw==='dark';try{var p=JSON.parse(raw);dark=!!(p&&p.state&&p.state.theme==='dark');}catch(e){}if(dark)document.documentElement.classList.add('dark');}catch(e){}})();",
           }}
         />
+        {/* Signed in last time? Hide the guest-only home blocks before paint (lib/home/session-hint). */}
+        <script dangerouslySetInnerHTML={{ __html: SESSION_HINT_SCRIPT }} />
         <Analytics />
       </head>
-      <body className={`${tajawal.variable} ${inter.variable} ${tajawal.className}`}>
+      <body className={`${plexArabic.variable} ${plexArabic.className}`}>
         <AnalyticsNoScript />
         <MonitoringInit />
         <UsageTracker />
         <SiteJsonLd config={siteConfig} reviewSummary={reviewSummary} />
         <SiteConfigProvider config={siteConfig}>
         <AppProvider>
+          <SessionHintSync />
           <NotificationAlerts />
-          <div className="flex min-h-screen flex-col">
+          {/* The mobile bottom bar (BottomNav) overlays the page: pad for it. */}
+          <div className="flex min-h-screen flex-col pb-[var(--bottom-nav-h)]">
             {/* The studio is a full-screen app: no site header/footer there. */}
             <SiteChrome>
               <Header />
@@ -152,14 +159,19 @@ export default async function RootLayout({
               {children}
             </main>
             <SiteChrome>
-              <Footer showProjectsGallery={completedProjects.length > 0} />
+              <FocusGate>
+                <Footer showProjectsGallery={completedProjects.length > 0} />
+              </FocusGate>
             </SiteChrome>
           </div>
           <Toaster position="top-right" richColors />
           {/* Floating buttons would sit on the studio's canvas and inspector. */}
           <SiteChrome>
-            <LazyChatWidget />
-            <WhatsAppButton />
+            <FocusGate>
+              <LazyChatWidget />
+              <WhatsAppButton />
+            </FocusGate>
+            <BottomNav />
           </SiteChrome>
         </AppProvider>
         </SiteConfigProvider>

@@ -48,6 +48,11 @@ scrubbed before sending:
   x-montra-app, referer (scrubbed), x-request-id`. Never `Authorization` or `Cookie`.
   Request bodies are never sent, and no user identity is attached.
 
+## Server logs
+
+Log lines are scrubbed with the same rules before they are printed, and are JSON (one object
+per line) in production (`LOG_FORMAT`). See `docs/OPERATIONS.md` §5.
+
 ## Volume
 
 Each process / browser tab / app sends at most **20 events a minute** (backend,

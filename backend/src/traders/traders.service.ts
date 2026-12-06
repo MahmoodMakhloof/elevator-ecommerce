@@ -8,7 +8,9 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { NotificationsService } from "../notifications/notifications.service";
-import { OrderStatus } from "@prisma/client";
+import { OrderStatus, Prisma } from "@prisma/client";
+import { OPENING_HOURS_MESSAGE_KEYS, OpeningHoursError, normalizeOpeningHours } from "./opening-hours";
+import { t } from "../i18n/i18n";
 import { GeoService } from "../geo/geo.service";
 import { UpdateTraderDto } from "./dto/update-trader.dto";
 import {
@@ -225,6 +227,19 @@ export class TradersService {
     }
     if (data.phone !== undefined) updateData.phone = data.phone;
     if (data.logo !== undefined) updateData.logo = data.logo;
+    if (data.openingHours !== undefined) {
+      try {
+        const hours = normalizeOpeningHours(data.openingHours);
+        updateData.openingHours = hours === null ? Prisma.DbNull : hours;
+      } catch (err) {
+        if (err instanceof OpeningHoursError) {
+          const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { locale: true } });
+          const key = OPENING_HOURS_MESSAGE_KEYS[err.code as keyof typeof OPENING_HOURS_MESSAGE_KEYS] ?? OPENING_HOURS_MESSAGE_KEYS.OPENING_HOURS_BAD_SHAPE;
+          throw new BadRequestException({ statusCode: 400, code: err.code, message: t(user?.locale, key) });
+        }
+        throw err;
+      }
+    }
     if (data.pickupSectionId !== undefined) {
       // Verify section exists if provided
       if (data.pickupSectionId) {

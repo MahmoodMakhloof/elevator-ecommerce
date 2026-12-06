@@ -3,16 +3,18 @@
  * (GET /providers): filters by service, region (the user's country), brand,
  * rating and kind; ranked by the server. CTA «اطلب فني» posts a job to all
  * matching providers. Guests browse freely; contact needs sign-in.
+ * Also the home of Montra's own installation / maintenance service (owner decision
+ * 2026-12-05, docs/UX_IA.md §1: one «اطلب فني» path, with a «مضمونة من مونترا» badge).
  */
 
 import { useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
-import { Stack, router } from 'expo-router';
-import { Button, Chip, EmptyState, ErrorState, Input, ListSkeleton, Screen, servicesApi, Text, useI18n, usePagedList, useSession, useTheme } from '@montra/core';
+import { Stack, router, type Href } from 'expo-router';
+import { Badge, Button, Card, Chip, EmptyState, ErrorState, Input, ListSkeleton, Screen, servicesApi, Text, useI18n, usePagedList, useSession, useTheme } from '@montra/core';
 import { CategoryPicker } from '../../src/features/services/CategoryPicker';
 import { ProviderRow } from '../../src/features/services/ProviderRow';
 import { RegionChips } from '../../src/features/services/RegionChips';
-import { useRequireAuth } from '../../src/lib/auth';
+import { hrefToPath, useRequireAuth } from '../../src/lib/auth';
 
 const PAGE = 20;
 
@@ -50,9 +52,44 @@ export default function TechniciansDirectoryScreen() {
     [countryCode, categoryId, regionId, query, brand, topRated, companies],
   );
 
+  /** Account-only destinations open sign-in first, then continue there. */
+  const authed = (href: unknown) => () => {
+    if (requireAuth(hrefToPath(href))) router.push(href as Href);
+  };
+
   const header = (
     <View style={[styles.gap, { padding: theme.spacing.lg }]}>
       <Text tone="muted">{t('services.directory.intro')}</Text>
+      {/* Montra's own installation / maintenance (inspection visit + contract), guaranteed by Montra. */}
+      <Card>
+        <View style={styles.gap}>
+          <View style={styles.titleRow}>
+            <Text variant="bodyStrong" style={styles.flex}>
+              {t('services.montra.title')}
+            </Text>
+            <Badge label={t('services.montra.badge')} tone="success" icon="shield-checkmark-outline" />
+          </View>
+          <Text variant="caption" tone="muted">
+            {t('services.montra.hint')}
+          </Text>
+          <View style={styles.row}>
+            <Button
+              label={t('projects.hub.requestInstall')}
+              size="sm"
+              variant="outline"
+              style={styles.flex}
+              onPress={authed({ pathname: '/project/services/new', params: { type: 'NEW_INSTALLATION' } })}
+            />
+            <Button
+              label={t('projects.hub.requestMaintenance')}
+              size="sm"
+              variant="outline"
+              style={styles.flex}
+              onPress={authed({ pathname: '/project/services/new', params: { type: 'MAINTENANCE_CONTRACT' } })}
+            />
+          </View>
+        </View>
+      </Card>
       <View style={styles.row}>
         <Button
           label={t('services.directory.requestCta')}
@@ -143,6 +180,7 @@ export default function TechniciansDirectoryScreen() {
 const styles = StyleSheet.create({
   gap: { gap: 12 },
   row: { flexDirection: 'row', gap: 8 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   flex: { flex: 1 },
   chips: { gap: 8, paddingVertical: 2 },
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

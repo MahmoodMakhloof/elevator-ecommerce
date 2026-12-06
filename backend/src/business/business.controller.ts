@@ -12,6 +12,7 @@ import { BusinessTeamService } from './business-team.service';
 import { BusinessInboxService, parseInboxFilters } from './business-inbox.service';
 import { ChangeMemberRoleDto, InviteMemberDto } from './business.dto';
 import { capabilitiesOf } from './business-permissions';
+import { traderFilters } from '../home/home-summary';
 
 const biz = (req: any): BusinessContext => req.business;
 
@@ -63,6 +64,15 @@ export class BusinessController {
   inboxCounts(@Req() req: any) {
     const b = biz(req);
     return this.inbox.counts(b.businessId, { supplier: b.isSupplier, cabinManufacturer: b.isCabinManufacturer });
+  }
+
+  @Get('home')
+  @BusinessActionRequired('inbox.read')
+  @ApiOperation({ summary: 'Trader/factory home: inbox chip counts (open work per filter) and per kind × status (docs/API_V2.md)' })
+  async home(@Req() req: any) {
+    const b = biz(req);
+    const byKind = await this.inbox.countsByKind(b.businessId, { supplier: b.isSupplier, cabinManufacturer: b.isCabinManufacturer });
+    return { filters: traderFilters(byKind), byKind };
   }
 
   // ---- money (read only here; paying is owner-only and lives on the trader endpoints) ----

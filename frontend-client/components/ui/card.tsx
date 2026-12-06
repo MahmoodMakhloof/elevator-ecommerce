@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { hasColouredBorder } from "@/lib/ui/card-border";
 
 const Card = React.forwardRef<
   HTMLDivElement,
@@ -10,7 +11,11 @@ const Card = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "rounded-md border border-border bg-card text-card-foreground shadow-sm",
+      // v2 premium (ق٢): a card is a surface with shadow-1 and no visible border.
+      // The border stays transparent so an explicit border colour still works,
+      // and then the shadow steps aside: one treatment, never both.
+      "rounded-lg border border-transparent bg-card text-card-foreground",
+      !hasColouredBorder(className) && "shadow-1",
       className
     )}
     {...props}
@@ -36,7 +41,7 @@ const CardTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <h3
     ref={ref}
-    className={cn("text-lg font-semibold leading-tight tracking-tight", className)}
+    className={cn("text-base font-bold leading-tight", className)}
     {...props}
   />
 ));

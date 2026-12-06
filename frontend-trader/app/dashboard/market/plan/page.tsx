@@ -48,7 +48,7 @@ function MarketPlanView() {
 
   const cur = plan.currency ?? "";
   const money = (v: number) => formatMoney(v, cur, plan.currencyDecimals, locale);
-  const date = (v: string) => new Date(v).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-US");
+  const date = (v: string) => new Date(v).toLocaleDateString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-US");
   const run = async (key: string, fn: () => Promise<unknown>, ok?: string) => {
     setBusy(key);
     try {
@@ -118,7 +118,7 @@ function MarketPlanView() {
                   <span className="font-semibold">
                     {formatMoney(s.amount, s.currency, plan.currencyDecimals, locale)} · {s.months}
                   </span>
-                  <span className="rounded-full border px-2 py-0.5 text-xs">{(m as Record<string, string>)[`planStatus${s.status}`]}</span>
+                  <span className="rounded-full border px-2 py-0.5 text-xs">{(m as unknown as Record<string, string>)[`planStatus${s.status}`]}</span>
                 </div>
                 <p className="text-xs text-muted-foreground">
                   {s.referenceCode} · {date(s.createdAt)}

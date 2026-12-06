@@ -160,7 +160,7 @@ export function marketFileLink(url: string): Promise<{ path: string; expiresAt: 
 // ---------------------------------------------------------------- customer
 
 export interface CreatePartRequestInput {
-  /** Optional with `lines` (defaults to the first line's name). */
+  /** Optional with `lines`, and (API v2) with images or a voice note: the server stores a neutral title. */
   title?: string;
   /** 1..MAX_REQUEST_LINES parts/services; omit for a single-part request. */
   lines?: RequestLineInput[];
@@ -270,6 +270,29 @@ export interface PartOffer {
   /** I confirmed buying from this trader: my rating carries «صفقة مؤكدة». */
   confirmedDeal?: boolean;
   marketHints?: MarketHint[];
+  /**
+   * V2 (API_V2 §1): the trader marked this offer as a PRO price for a verified
+   * technician/company → «سعر PRO» tag. Hidden when absent/false.
+   */
+  proPrice?: boolean;
+  /** V2 (API_V2 §2): whole km between the request's and the trader's region centres; null = hide. */
+  distanceKm?: number | null;
+  /**
+   * V2: the trader's contact, already revealed by this customer (null / absent otherwise or on an
+   * older API). When present, screens show it directly and do not POST …/contact again.
+   */
+  contact?: OfferContact | null;
+}
+
+/** GET /market/requests/:id offers[].contact (after a reveal). */
+export interface OfferContact {
+  phone: string | null;
+  whatsapp: string | null;
+  whatsappUrl: string | null;
+  address: string | null;
+  openingHours?: TraderOpeningHours | null;
+  /** Null when the trader set no hours: hide the open/closed line. */
+  openingStatus?: TraderOpeningStatus | null;
 }
 
 export type DealOutcome = 'BOUGHT' | 'NOT_YET' | 'BOUGHT_ELSEWHERE' | 'GAVE_UP';
@@ -319,6 +342,10 @@ export interface PartRequestDetail extends PlaceInfo {
   acceptUsed?: boolean;
   /** Set when the no-response rescue ran (show the alternatives prominently). */
   rescueAt?: IsoDate | null;
+  /** V2 (API_V2 §4): first contact reveal + delay; the app opens the deal sheet once it has passed. */
+  dealAskAt?: IsoDate | null;
+  /** V2: delay between the first contact and «هل اشتريت؟» (build the sentence from it). */
+  dealAskDelayMs?: number | null;
 }
 
 export interface StoreMatch {
@@ -367,6 +394,19 @@ export interface UpdatePartRequestInput {
   attachments?: string[];
 }
 
+export interface TraderOpeningHours {
+  days: Array<{ day: number; open: string; close: string }>;
+  note?: string | null;
+}
+
+export interface TraderOpeningStatus {
+  openNow: boolean;
+  /** «HH:MM» when open. */
+  closesAt: string | null;
+  /** When closed: next opening. */
+  opensAt: { day: number; time: string } | null;
+}
+
 export interface TraderContact {
   trader: {
     id: string;
@@ -376,7 +416,13 @@ export interface TraderContact {
     isVerified: boolean;
     countryCode?: string;
     address: string | null;
+    /** V2 (API_V2 §4): weekly hours as set by the trader (0 = Sunday … 6 = Saturday). */
+    openingHours?: TraderOpeningHours | null;
+    /** V2: computed in the trader's time zone at the reveal; null without hours. */
+    openingStatus?: TraderOpeningStatus | null;
   };
+  /** V2: delay before «هل اشتريت؟» (ms). */
+  dealAskDelayMs?: number | null;
   /** E.164 — the customer may call across borders. */
   phone: string | null;
   whatsapp: string | null;
@@ -480,6 +526,8 @@ export interface MyOffer {
   /** History: the customer confirmed buying from me (CONFIRMED) or from someone else / gave up (LOST). */
   deal?: { status: 'CONFIRMED'; amount: number | null; currency: string | null } | { status: 'LOST' } | null;
   dealConfirmed?: boolean;
+  /** v2 (optional until the backend ships it): this offer is a «سعر PRO» for a verified technician/company. */
+  proPrice?: boolean | null;
 }
 
 export interface InboxItem extends PlaceInfo {
@@ -523,6 +571,8 @@ export interface TraderMarketRequest extends PlaceInfo {
   attachments?: MarketFileRef[];
   requester: Requester;
   myOffer: MyOffer | null;
+  /** v2 (optional): the backend accepts a per-offer PRO flag for this request (verified requester). */
+  proPriceAllowed?: boolean;
 }
 
 export interface SubmitOfferInput {
@@ -544,6 +594,8 @@ export interface SubmitOfferInput {
   note?: string;
   /** Defaults to 24 hours server-side; at most 7 days. */
   validUntil?: IsoDate;
+  /** v2: mark the offer as a «سعر PRO»; send only when the request has `proPriceAllowed`. */
+  proPrice?: boolean;
 }
 
 export interface TraderCategory extends CategoryRef {
@@ -644,7 +696,10 @@ export function traderStats(): Promise<TraderMarketStats> {
   return http.get('/trader/market/stats');
 }
 
-export function traderInbox(q: PageQuery & { tab?: InboxTab } = {}): Promise<Paged<InboxItem>> {
+/** v2 (optional until the backend ships it): per-tab totals for the tab labels. */
+export type TraderInboxPage = Paged<InboxItem> & { counts?: Partial<Record<InboxTab, number>> };
+
+export function traderInbox(q: PageQuery & { tab?: InboxTab } = {}): Promise<TraderInboxPage> {
   return http.get('/trader/market/requests', { tab: q.tab, page: q.page, limit: q.limit });
 }
 

@@ -13,6 +13,7 @@
 #   SHIM_READINESS_RC        exit code of the readiness probe
 #   SHIM_FRONTEND_RC         exit code of frontend probes
 #   SHIM_NGINX_RC            exit code of `nginx -t`
+#   SHIM_UPLOADS_RC          exit code of the uploads writability check
 set -u
 : "${SHIM_LOG:?}" "${SHIM_STATE:?}"
 
@@ -26,6 +27,12 @@ unlist() { [ -f "$SHIM_STATE/$1" ] && grep -vxF -- "$2" "$SHIM_STATE/$1" >"$SHIM
 
 case "${1:-}" in
   image)
+    if [ "${2:-}" = prune ]; then
+      # The release scripts must never run this (see lib.sh); logged so the
+      # tests can assert its absence.
+      echo "docker $*" >>"$SHIM_LOG"
+      exit 0
+    fi
     # docker image inspect <ref>
     echo "docker image inspect $3" >>"$SHIM_LOG"
     listed missing "$3" && exit 1
@@ -58,6 +65,11 @@ case "${1:-}" in
         exit 0
         ;;
       run*"prisma migrate deploy"*) exit "${SHIM_MIGRATE_RC:-0}" ;;
+      run*"--entrypoint sh backend"*deploy-write-check*)
+        rc="${SHIM_UPLOADS_RC:-0}"
+        [ "$rc" = 0 ] || echo " /app/private-uploads"
+        exit "$rc"
+        ;;
       "up -d"*) exit "${SHIM_UP_RC:-0}" ;;
       *"exec -T backend wget"*readiness*)
         rc="${SHIM_READINESS_RC:-0}"

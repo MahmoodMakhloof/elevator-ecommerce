@@ -2,7 +2,9 @@
 import type { Messages } from '@montra/core';
 
 export const factory = {
+  floors: { design: 'Design', deposit: 'Deposit', build: 'Build', shipping: 'Shipping', install: 'Installation' },
   screens: {
+    cabinOrders: 'Cabin orders',
     cabinOrder: 'Cabin order details',
     catalogItem: 'Group prices',
     pricing: 'Basics & sizes',
@@ -82,6 +84,8 @@ export const factory = {
     emptyHint: 'Orders you accept appear here.',
     goToPrices: 'Review cabin prices',
     openOrderA11y: 'Open order {number}',
+    stage: 'Stage {n} of {total}: {label}',
+    stagesDone: 'All stages done',
     customDesign: 'Custom design',
     yourPrice: 'Your price',
   },

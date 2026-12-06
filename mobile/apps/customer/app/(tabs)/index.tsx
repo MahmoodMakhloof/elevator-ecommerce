@@ -1,87 +1,88 @@
 /**
- * OWNER: agent "customer-market" — Home tab: camera-first "اطلب قطعة" entry (photo/voice/chips) + shortcuts.
- * Order matters on a small screen: the camera button is reachable without
- * scrolling; then the user's open requests (signed in), a pending draft,
- * the 3-step explanation, and the verification invitation.
- * Guests see everything; sign-in is only asked when sending a request.
+ * OWNER: agent "customer-market" — Home tab, role-aware (docs/design/montra-v2 S-*):
+ *   technician → S-Tech (TechHome), company → S-Company (CompanyHome),
+ *   building owner / guest → S-Customer (CustomerHome).
+ * The role is the verified PRO type, else a pending application's type, else
+ * the A-Welcome answer kept on the device (src/features/onboarding/role.ts).
+ * Every Home ends with the eight sections (docs/UX_IA.md §1), keeps the unsent
+ * draft banner and the floating assistant. First launch (guest, never asked)
+ * opens A-Welcome once.
  */
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
-import { ListItem, Screen, Text, isCustomer, marketApi, useApi, useI18n, useSession } from '@montra/core';
+import { router, Tabs, useFocusEffect, type Href } from 'expo-router';
+import { useSession } from '@montra/core';
 import { hasContent, loadDraft } from '../../src/features/market/draft';
-import { DraftBanner, VerifyBanner } from '../../src/features/home/HomeBanners';
-import { HowItWorks } from '../../src/features/home/HowItWorks';
-import { LatestRequests } from '../../src/features/home/LatestRequests';
-import { RequestActions } from '../../src/features/home/RequestActions';
+import { CompanyHome } from '../../src/features/home/CompanyHome';
+import { CustomerHome } from '../../src/features/home/CustomerHome';
+import { TechHome } from '../../src/features/home/TechHome';
+import { useRoleHome } from '../../src/features/home/useRoleHome';
+import { FocusedStatusBar } from '../../src/features/market/useScreenFocused';
+import { useAppRole } from '../../src/features/onboarding/role';
+import { launchedFromLink } from '../../src/features/onboarding/coldStart';
+import { cartCount, useCart } from '../../src/features/store/cart/cartStore';
+import { AssistantFab } from '../../src/components/AssistantFab';
 
 export default function HomeScreen() {
-  const { t } = useI18n();
-  const user = useSession((s) => s.user);
-  const signedIn = useSession((s) => s.status === 'signedIn');
-  const latest = useApi(() => marketApi.listMyRequests({ page: 1, limit: 10 }), [], { enabled: signedIn });
+  const home = useRoleHome();
+  const status = useSession((s) => s.status);
+  const roleHydrated = useAppRole((s) => s.hydrated);
+  const welcomeSeen = useAppRole((s) => s.welcomeSeen);
+  const inCart = useCart((s) => cartCount(s.lines));
   const [hasDraft, setHasDraft] = useState(false);
   const focusedOnce = useRef(false);
-  const latestRef = useRef(latest);
-  latestRef.current = latest;
-  const signedInRef = useRef(signedIn);
-  signedInRef.current = signedIn;
+  const homeRef = useRef(home);
+  homeRef.current = home;
+  const inkHeader = home.role === 'TECHNICIAN';
 
-  // Coming back from a request or the form: refresh counts and the draft hint.
+  // The header cart icon appears only with items, so load the device cart here.
+  useEffect(() => {
+    void useCart.getState().hydrate();
+  }, []);
+
+  // First launch as a guest: ask «من أنت؟» once (A-Welcome); «لاحقًا» keeps browsing.
+  // A cold start from a link or a push goes where it was sent: no welcome this launch (asked next time).
+  useEffect(() => {
+    if (status !== 'signedOut' || !roleHydrated || welcomeSeen) return;
+    let live = true;
+    void launchedFromLink().then((fromLink) => {
+      if (!live || fromLink || useAppRole.getState().welcomeSeen) return;
+      useAppRole.getState().markWelcomeSeen();
+      router.push('/(auth)/welcome' as Href);
+    });
+    return () => {
+      live = false;
+    };
+  }, [status, roleHydrated, welcomeSeen]);
+
+  // Coming back: refresh the requests and the draft hint; the ink header wants light status-bar icons.
   useFocusEffect(
     useCallback(() => {
       loadDraft()
         .then((d) => setHasDraft(hasContent(d)))
         .catch(() => undefined);
-      if (focusedOnce.current && signedInRef.current) void latestRef.current.refresh();
+      if (focusedOnce.current && homeRef.current.signedIn) void homeRef.current.refresh();
       focusedOnce.current = true;
     }, []),
   );
 
-  // Guests and unverified customers (TRADER accounts cannot apply).
-  const showVerify = !signedIn || (isCustomer(user) && !user?.proType);
-
   return (
-    <Screen scroll refreshing={latest.refreshing} onRefresh={signedIn ? () => void latest.refresh() : undefined}>
-      <View style={styles.hero}>
-        <Text variant="title" accessibilityRole="header">
-          {t('home.heroTitle')}
-        </Text>
-        <Text variant="caption">{t('home.heroSubtitle')}</Text>
-      </View>
-      {/* «محتاج إيه؟»: one entry that routes to a quote, «اطلب فني» or a tender (no tab change: tabs are foundation-owned) */}
-      <ListItem
-        leading="compass-outline"
-        title={t('need.homeTitle')}
-        subtitle={t('need.homeHint')}
-        chevron
-        onPress={() => router.push('/need')}
-      />
-      <RequestActions />
-      {/* PROVIDERS: «اطلب فني» — the directory of verified technicians and companies */}
-      <ListItem
-        leading="construct-outline"
-        title={t('services.hub.title')}
-        subtitle={t('services.hub.browse')}
-        chevron
-        onPress={() => router.push('/technicians')}
-      />
-      {hasDraft ? <DraftBanner /> : null}
-      {signedIn ? (
-        <LatestRequests
-          items={latest.data?.items}
-          loading={latest.loading}
-          error={latest.error}
-          onRetry={() => void latest.reload()}
-        />
-      ) : null}
-      <HowItWorks />
-      {showVerify ? <VerifyBanner /> : null}
-    </Screen>
+    <View style={styles.flex}>
+      <Tabs.Screen options={{ headerShown: false }} />
+      {inkHeader ? <FocusedStatusBar style="light" /> : null}
+      {home.role === 'TECHNICIAN' ? (
+        <TechHome home={home} hasDraft={hasDraft} />
+      ) : home.role === 'COMPANY' ? (
+        <CompanyHome home={home} hasDraft={hasDraft} />
+      ) : (
+        <CustomerHome home={home} hasDraft={hasDraft} inCart={inCart} />
+      )}
+      <AssistantFab />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: { gap: 4 },
+  flex: { flex: 1 },
 });

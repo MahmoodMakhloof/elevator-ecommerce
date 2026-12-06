@@ -1,5 +1,10 @@
 /**
- * OWNER: agent "customer-market" — Create a part request: photos, voice note, quick chips, category, country/region, quantity.
+ * OWNER: agent "customer-market" — T-Request «طلب سعر سريع»: the photo stage is the
+ * hero (camera first), then the voice note, an optional part name (the photo and
+ * voice are enough), condition and quantity chips, and «أرسل لتجار <المكان>».
+ * Everything else the request supports (details, agent/installation, category,
+ * specs, extra lines, files) stays one tap away under «تفاصيل أكثر»; the place
+ * is always visible because the button names it.
  * Params:
  *   `mode`  — 'camera' | 'gallery' | 'voice': run that input once on open (home shortcuts)
  *   `photo` — optional local uri to add (kept for links that already carry a photo)
@@ -10,20 +15,27 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import {
   Button,
+  Chip,
+  Icon,
   Input,
   MAX_REQUEST_FILES,
   MAX_REQUEST_IMAGES,
+  Modal,
+  Rise,
   Screen,
   Text,
   errorMessage,
+  localizedName,
   pickImages,
   takePhoto,
   toast,
+  useCountries,
   useI18n,
+  useRegions,
   useSession,
   useTheme,
   type PickedImage,
@@ -33,13 +45,15 @@ import { useRequireAuth } from '../../src/lib/auth';
 import { CategoryPicker } from '../../src/features/market/CategoryPicker';
 import { hasContent, newPhotoKey, useRequestDraft } from '../../src/features/market/draft';
 import { explainDenied } from '../../src/features/market/permissions';
-import { PhotoTiles } from '../../src/features/market/PhotoTiles';
+import { PhotoStage } from '../../src/features/market/PhotoStage';
+import { looksLikeContact } from '../../src/features/market/contactHint';
 import { PlacePicker } from '../../src/features/market/PlacePicker';
 import { QuantityStepper } from '../../src/features/market/QuantityStepper';
-import { QuickOptions, SpecsFields, TitleField } from '../../src/features/market/RequestFields';
+import { SpecsFields } from '../../src/features/market/RequestFields';
 import { setLastCountry } from '../../src/features/market/storage';
 import { effectiveTitle, submitRequest, VoiceUploadError } from '../../src/features/market/submitRequest';
 import { usePhotoUploads } from '../../src/features/market/usePhotoUploads';
+import { useScreenFocused } from '../../src/features/market/useScreenFocused';
 import { VoiceNoteField } from '../../src/features/market/VoiceNoteField';
 import { LinesEditor } from '../../src/features/market/LinesEditor';
 import { AttachFiles } from '../../src/features/market/AttachFiles';
@@ -65,6 +79,16 @@ export default function RequestNewScreen() {
   /** "Send" was pressed but we are waiting for sign-in or photo uploads. */
   const [sendWhenReady, setSendWhenReady] = useState(false);
   const modeHandled = useRef(false);
+  // The sign-in modal stacks over this screen and stays up through A-Profile/A-Verify after
+  // the session flips to signedIn; sending (router.replace) then would swap the modal away.
+  // So the pending send only runs while this screen is focused, i.e. after the modal closed.
+  const focused = useScreenFocused();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [qtyOpen, setQtyOpen] = useState(false);
+  const user = useSession((s) => s.user);
+  const { locale } = useI18n();
+  const countries = useCountries(false);
+  const regions = useRegions(draft.countryCode || null);
 
   const addPicked = useCallback(
     (images: PickedImage[]) => {
@@ -137,14 +161,14 @@ export default function RequestNewScreen() {
 
   // Continue a pending "send" once signed in and every photo is uploaded.
   useEffect(() => {
-    if (!sendWhenReady || !signedIn || submitting || uploads.pending > 0) return;
+    if (!sendWhenReady || !signedIn || !focused || submitting || uploads.pending > 0) return;
     if (uploads.failed > 0) {
       setSendWhenReady(false);
       toast.error(t('market.new.uploadsFailed'));
       return;
     }
     void doSubmit();
-  }, [sendWhenReady, signedIn, submitting, uploads.pending, uploads.failed, doSubmit, t]);
+  }, [sendWhenReady, signedIn, focused, submitting, uploads.pending, uploads.failed, doSubmit, t]);
 
   const onSend = () => {
     if (effectiveTitle(draft, t('market.new.autoTitle')).length < 2) {
@@ -174,38 +198,39 @@ export default function RequestNewScreen() {
     ]);
 
   const busy = submitting || (sendWhenReady && signedIn);
+  const hasMedia = draft.photos.length > 0 || !!draft.voiceUri;
+  // «أرسل لتجار القاهرة»: the region, else the city, else the country the request goes to.
+  const country = countries.data?.find((x) => x.code === draft.countryCode) ?? null;
+  const region = regions.data?.find((r) => r.id === draft.regionId) ?? null;
+  const placeName = region ? localizedName(region, locale) : draft.city.trim() || (country ? localizedName(country, locale) : '');
+  const sendLabel = placeName ? t('journey.request.sendTo', { place: placeName }) : t('market.new.submit');
+  const extras = [draft.description.trim(), draft.categoryId, draft.brand.trim(), draft.horsepower, draft.speed, draft.agentOnly, draft.withInstallation, draft.lines.length, draft.files.length].filter(Boolean).length;
 
   return (
     <Screen
       scroll
       footer={
         <View style={styles.footer}>
-          <Button label={t('market.new.submit')} variant="electric" size="lg" icon="send" fullWidth loading={busy} onPress={onSend} />
-          <Text variant="small" center>
-            {signedIn ? t('market.new.submitHint') : t('market.new.guestHint')}
+          <Button label={sendLabel} size="lg" fullWidth loading={busy} onPress={onSend} />
+          <Text variant="small" tone="muted" center>
+            {user?.proType ? t('journey.request.proHint') : signedIn ? t('market.new.submitHint') : t('market.new.guestHint')}
           </Text>
         </View>
       }
     >
       <Stack.Screen
         options={{
-          title: t('market.screens.newRequest'),
-          headerRight: hasContent(draft)
-            ? () => (
-                <Pressable onPress={confirmClear} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('market.new.clearDraft')} style={styles.headerBtn}>
-                  <Text variant="label" tone="danger">
-                    {t('market.new.clearDraft')}
-                  </Text>
-                </Pressable>
-              )
-            : undefined,
+          title: t('journey.request.title'),
+          headerRight: () => (
+            <Text variant="small" tone="muted" style={styles.headerHint}>
+              {t('journey.request.duration')}
+            </Text>
+          ),
         }}
       />
 
-      <View style={styles.section}>
-        <Text variant="subheading">{t('market.new.photosLabel')}</Text>
-        <Text variant="caption">{t('market.new.photosHint', { max: MAX_REQUEST_IMAGES })}</Text>
-        <PhotoTiles
+      <Rise>
+        <PhotoStage
           photos={draft.photos}
           statusOf={uploads.statusOf}
           onRetry={uploads.retry}
@@ -214,60 +239,119 @@ export default function RequestNewScreen() {
           onCamera={() => void onCamera()}
           onGallery={() => void onGallery()}
         />
-        {draft.photos.length > 0 && !signedIn ? <Text variant="small">{t('market.new.photosAfterSignIn')}</Text> : null}
-        {signedIn && uploads.pending > 0 ? <Text variant="small" tone="electric">{t('market.new.photosUploading')}</Text> : null}
-        {uploads.failed > 0 ? <Text variant="small" tone="danger">{t('market.new.uploadsFailed')}</Text> : null}
-      </View>
+      </Rise>
+      {draft.photos.length > 0 && !signedIn ? <Text variant="small" tone="muted">{t('market.new.photosAfterSignIn')}</Text> : null}
+      {signedIn && uploads.pending > 0 ? <Text variant="small" tone="link">{t('market.new.photosUploading')}</Text> : null}
+      {uploads.failed > 0 ? <Text variant="small" tone="danger" accessibilityRole="alert">{t('market.new.uploadsFailed')}</Text> : null}
+
+      <Rise index={1}>
+        <VoiceNoteField uri={draft.voiceUri} onChange={(voiceUri) => update({ voiceUri })} autoStart={ready && mode === 'voice'} />
+      </Rise>
 
       <View style={styles.section}>
-        <Text variant="label">{t('market.new.voiceLabel')}</Text>
-        <VoiceNoteField uri={draft.voiceUri} onChange={(voiceUri) => update({ voiceUri })} autoStart={ready && mode === 'voice'} />
+        <Input
+          label={t('journey.request.nameLabel')}
+          hint={looksLikeContact(draft.title) ? t('market.new.contactHint') : hasMedia ? t('journey.request.nameOptional') : t('market.new.titleHint')}
+          placeholder={t('market.new.titlePlaceholder')}
+          value={draft.title}
+          maxLength={200}
+          error={titleError}
+          returnKeyType="done"
+          onChangeText={(title) => {
+            update({ title });
+            if (titleError) setTitleError(null);
+          }}
+        />
+        {!draft.title.trim() ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} keyboardShouldPersistTaps="handled">
+            {SUGGESTIONS.map((k) => {
+              const label = t(`market.new.suggestions.${k}`);
+              return <Chip key={k} label={label} onPress={() => update({ title: label })} />;
+            })}
+          </ScrollView>
+        ) : null}
       </View>
 
-      <TitleField
-        value={draft.title}
-        error={titleError}
-        onChange={(title) => {
-          update({ title });
-          if (titleError) setTitleError(null);
-        }}
-      />
+      {/* Condition is the radio group; the quantity chip opens a stepper, so it sits outside it. */}
+      <View style={styles.chipsWrap}>
+        <View style={styles.chipsRow} accessibilityRole="radiogroup">
+          <Chip label={t('journey.request.conditionNew')} selected={!draft.acceptUsed} onPress={() => update({ acceptUsed: false })} />
+          <Chip label={t('journey.request.conditionUsed')} selected={!!draft.acceptUsed} onPress={() => update({ acceptUsed: true })} />
+        </View>
+        <Chip label={t('journey.request.quantity', { count: draft.quantity })} icon="layers-outline" onPress={() => setQtyOpen(true)} />
+      </View>
+      {draft.acceptUsed ? <Text variant="small" tone="muted">{t('market.new.acceptUsedHint')}</Text> : null}
 
-      <Input
-        label={t('market.new.detailsLabel')}
-        placeholder={t('market.new.detailsPlaceholder')}
-        value={draft.description}
-        onChangeText={(description) => update({ description })}
-        multiline
-        maxLength={4000}
-      />
-
-      <QuickOptions draft={draft} update={update} />
-      <CategoryPicker value={draft.categoryId} onChange={(categoryId) => update({ categoryId })} />
-      <QuantityStepper value={draft.quantity} onChange={(quantity) => update({ quantity })} />
-      <SpecsFields draft={draft} update={update} />
-      <LinesEditor lines={draft.lines} onChange={(lines) => update({ lines })} />
-      <AttachFiles value={draft.files} onChange={(files) => update({ files })} max={MAX_REQUEST_FILES} beforePick={() => requireAuth()} />
-
-      <View style={[styles.section, styles.place, { borderTopColor: theme.colors.border }]}>
-        <Text variant="subheading">{t('market.new.placeLabel')}</Text>
+      <View style={styles.section}>
+        <Text variant="label">{t('market.new.placeLabel')}</Text>
         <PlacePicker
           value={{ countryCode: draft.countryCode, regionId: draft.regionId, city: draft.city }}
           onChange={(p) => { update(p); setCountryError(null); }}
           canPreselect={ready}
         />
         {countryError ? <Text variant="caption" tone="danger" accessibilityRole="alert">{countryError}</Text> : null}
-        {sendError ? <Text variant="caption" tone="danger" accessibilityRole="alert">{sendError}</Text> : null}
       </View>
+
+      <Pressable
+        onPress={() => setMoreOpen((o) => !o)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: moreOpen }}
+        style={[styles.more, { borderTopColor: theme.colors.divider }]}
+      >
+        <View style={styles.flex}>
+          <Text variant="label">{t('journey.request.more')}</Text>
+          <Text variant="small" tone="muted">
+            {extras ? t('journey.request.moreCount', { count: extras }) : t('journey.request.moreHint')}
+          </Text>
+        </View>
+        <Icon name={moreOpen ? 'chevron-up' : 'chevron-down'} size={20} color={theme.colors.textMuted} />
+      </Pressable>
+
+      {moreOpen ? (
+        <View style={styles.section}>
+          <Input
+            label={t('market.new.detailsLabel')}
+            placeholder={t('market.new.detailsPlaceholder')}
+            value={draft.description}
+            onChangeText={(description) => update({ description })}
+            multiline
+            maxLength={4000}
+          />
+          <View style={styles.chipsWrap}>
+            <Chip label={t('market.new.agentOnly')} icon="shield-checkmark-outline" selected={draft.agentOnly} onPress={() => update({ agentOnly: !draft.agentOnly })} />
+            <Chip label={t('market.new.withInstallation')} icon="construct-outline" selected={draft.withInstallation} onPress={() => update({ withInstallation: !draft.withInstallation })} />
+          </View>
+          <CategoryPicker value={draft.categoryId} onChange={(categoryId) => update({ categoryId })} />
+          <SpecsFields draft={draft} update={update} />
+          <LinesEditor lines={draft.lines} onChange={(lines) => update({ lines })} />
+          <AttachFiles value={draft.files} onChange={(files) => update({ files })} max={MAX_REQUEST_FILES} beforePick={() => requireAuth()} />
+          {hasContent(draft) ? (
+            <Button label={t('market.new.clearDraft')} variant="ghost" icon="trash-outline" onPress={confirmClear} />
+          ) : null}
+        </View>
+      ) : null}
+
+      {sendError ? <Text variant="caption" tone="danger" accessibilityRole="alert">{sendError}</Text> : null}
+
+      <Modal visible={qtyOpen} onClose={() => setQtyOpen(false)} title={t('market.new.quantityLabel')} scroll={false}
+        footer={<Button label={t('common.done')} fullWidth onPress={() => setQtyOpen(false)} />}>
+        <QuantityStepper value={draft.quantity} onChange={(quantity) => update({ quantity })} />
+      </Modal>
 
       <ImageViewer images={draft.photos.map((p) => p.localUri)} index={viewerIndex} onClose={() => setViewerIndex(null)} />
     </Screen>
   );
 }
 
+const SUGGESTIONS = ['controller', 'machine', 'inverter', 'door', 'ropes', 'buttons', 'limitSwitch', 'brake'] as const;
+
 const styles = StyleSheet.create({
+  flex: { flex: 1, gap: 4 },
   section: { gap: 8 },
-  place: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 16 },
-  footer: { gap: 6 },
-  headerBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
+  chips: { gap: 8, paddingVertical: 4 },
+  chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chipsRow: { flexDirection: 'row', gap: 8 },
+  more: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, borderTopWidth: 1, paddingTop: 12 },
+  footer: { gap: 8 },
+  headerHint: { paddingHorizontal: 8 },
 });

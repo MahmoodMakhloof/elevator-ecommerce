@@ -28,6 +28,19 @@ export interface BusinessInboxPage {
   limit: number;
 }
 
+/** GET /business/home. `filters` = open work (NEW + ACTIVE); null = no such capability. */
+export interface BusinessHome {
+  filters: {
+    all: number;
+    awaitingPrice: number | null;
+    partRequests: number | null;
+    storeOrders: number | null;
+    tenders: number | null;
+    cabinOrders: number | null;
+  };
+  byKind: Partial<Record<InboxKind, Partial<Record<InboxBucket, number>>>>;
+}
+
 export type TeamRole = "SALES" | "ACCOUNTS";
 export type MemberRole = "OWNER" | TeamRole;
 export type MemberStatus = "INVITED" | "ACTIVE" | "REMOVED";

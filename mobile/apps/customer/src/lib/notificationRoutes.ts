@@ -34,6 +34,10 @@ export const resolveNotification: NotificationResolver = (data) => {
   switch (data.screen) {
     // Open market
     case 'request':
+      // «هل اشتريت؟» (market.deal, action 'deal') opens the request with the T-Deal sheet.
+      if (data.action === 'deal' && pick(data, 'id', 'requestId')) {
+        return { pathname: '/request/[id]', params: { id: pick(data, 'id', 'requestId')!, deal: '1' } } as Href;
+      }
       return detail('/request/[id]', pick(data, 'id', 'requestId'), '/requests');
     case 'rate-offer':
       // `id` is the offer; its request page opens the rating sheet for it.
@@ -106,6 +110,6 @@ export const resolveNotification: NotificationResolver = (data) => {
     // The customer app has no support screens: the inbox shows the reply.
     case 'support-ticket':
     default:
-      return '/notifications' as Href;
+      return '/inbox' as Href;
   }
 };

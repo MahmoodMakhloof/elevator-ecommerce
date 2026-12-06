@@ -19,7 +19,7 @@ export { Money, type MoneyProps } from "./money";
 export { DateText, type DateTextProps } from "./date-text";
 export { FilterTabs, SegmentedControl, type FilterTabsProps, type FilterOption } from "./filter-tabs";
 export { SearchInput, type SearchInputProps } from "./search-input";
-export { ResponsiveTable, type ResponsiveTableProps, type ResponsiveColumn } from "./responsive-table";
+export { ResponsiveTable, DataTable, type ResponsiveTableProps, type ResponsiveColumn } from "./responsive-table";
 export {
   ConfirmDialog,
   useConfirm,

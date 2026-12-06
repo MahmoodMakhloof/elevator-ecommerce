@@ -86,7 +86,7 @@ function StatementList() {
           icon="receipt-outline"
           title={t('shared.statement.empty')}
           message={t('shared.statement.emptyHint')}
-          action={{ label: t('shared.statement.emptyAction'), onPress: () => router.push((isFactory ? '/(factory)/cabin-orders' : '/(trader)/orders') as Href), icon: 'list-outline' }}
+          action={{ label: t('shared.statement.emptyAction'), onPress: () => router.push((isFactory ? '/factory/cabin-orders' : '/trader/orders') as Href), icon: 'list-outline' }}
         />
       }
       ListFooterComponent={

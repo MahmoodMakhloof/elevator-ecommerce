@@ -5,13 +5,13 @@ import Link from "next/link";
 import { ImageOff, Settings2, Star, Zap } from "lucide-react";
 
 import { RoleGate } from "@/components/RoleGate";
-import { DateText, EmptyState, ErrorState, FilterTabs, LoadingState, PageHeader } from "@/components/portal";
+import { DataTable, DateText, EmptyState, ErrorState, FilterTabs, LoadingState, PageHeader } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { UsageMeter } from "@/components/market/UsageMeter";
-import { RequesterBadge } from "@/components/market/RequesterBadge";
 import { apiClient } from "@/lib/api/client";
+import { pluralize } from "@/lib/catalog";
 import { interpolate, useI18n } from "@/lib/i18n";
-import { flag, formatMoney, placeLabel, type InboxItem, type InboxTab, type MarketStats } from "@/lib/market";
+import { formatMoney, placeLabel, type InboxItem, type InboxTab, type MarketStats } from "@/lib/market";
 
 const POLL_MS = 30_000;
 
@@ -34,11 +34,14 @@ function MarketInbox() {
   const [items, setItems] = React.useState<InboxItem[] | null>(null);
   const [error, setError] = React.useState<unknown>(null);
   const [hasCategories, setHasCategories] = React.useState(true);
+  // Per-tab totals when the backend sends them (optional `counts`).
+  const [counts, setCounts] = React.useState<Partial<Record<InboxTab, number>> | null>(null);
 
   const load = React.useCallback(async () => {
     try {
       const r = await apiClient.getMarketInbox(tab);
       setItems(r.items);
+      if (r.counts) setCounts(r.counts);
       setError(null);
     } catch (err) {
       setError(err);
@@ -106,10 +109,10 @@ function MarketInbox() {
         value={tab}
         onChange={setTab}
         options={[
-          { value: "new", label: m.tabNew },
-          { value: "offered", label: m.tabOffered },
-          { value: "closed", label: m.tabClosed },
-          { value: "history", label: m.tabHistory },
+          { value: "new", label: m.tabNew, count: counts?.new },
+          { value: "offered", label: m.tabOffered, count: counts?.offered },
+          { value: "closed", label: m.tabClosed, count: counts?.closed },
+          { value: "history", label: m.tabHistory, count: counts?.history },
         ]}
       />
 
@@ -124,78 +127,103 @@ function MarketInbox() {
           description={tab === "new" ? m.emptyNewHint : undefined}
         />
       ) : (
-        <ul className="space-y-3">
-          {items.map((r) => (
-            <li key={r.id}>
-              <Link
-                href={`/dashboard/market/${r.id}`}
-                className={`flex gap-4 rounded-lg border bg-card p-4 transition-colors hover:bg-muted/40 ${!r.seen ? "border-primary/50" : ""}`}
-              >
-                {r.images?.[0] ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={r.images[0]} alt="" className="size-16 shrink-0 rounded-md object-cover" />
-                ) : (
-                  <span className="flex size-16 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-                    <ImageOff className="size-5" />
+        <DataTable
+          caption={m.title}
+          data={items}
+          getRowKey={(r) => r.id}
+          rowHref={(r) => `/dashboard/market/${r.id}`}
+          rowAccent={(r) => !r.seen && (!r.status || r.status === "OPEN") && !r.myOffer}
+          columns={[
+            {
+              key: "request",
+              header: m.requestColumn,
+              mobile: "title",
+              cell: (r) => (
+                <span className="flex items-center gap-3">
+                  {r.images?.[0] ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={r.images[0]} alt="" className="size-10 shrink-0 rounded-lg bg-muted object-cover" loading="lazy" />
+                  ) : (
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                      <ImageOff className="size-5" strokeWidth={1.75} aria-hidden="true" />
+                    </span>
+                  )}
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="truncate font-semibold">{r.title}</span>
+                    <span className="truncate text-xs font-normal text-muted-foreground">
+                      {placeLabel(r, locale)}
+                      {(r.lineCount ?? 1) > 1
+                        ? ` · ${pluralize(r.lineCount ?? 1, t.business.inbox.v2.lines, locale)}`
+                        : r.quantity > 1
+                          ? ` · ${pluralize(r.quantity, t.business.inbox.v2.pieces, locale)}`
+                          : ""}
+                    </span>
                   </span>
-                )}
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="font-semibold">{r.title}</p>
-                    {r.status && r.status !== "OPEN" ? (
-                      <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{statusLabel(r.status)}</span>
-                    ) : (
-                      !r.seen && <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">{m.newBadge}</span>
-                    )}
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    {flag(r.countryCode)} {placeLabel(r, locale)} · <DateText value={r.createdAt} relative />
-                    {(r.lineCount ?? 1) > 1 ? (
-                      <> · {interpolate(m.linesTitle, { count: r.lineCount ?? 1 })}</>
-                    ) : (
-                      r.quantity > 1 && <> · {interpolate(m.quantity, { count: r.quantity })}</>
-                    )}
-                  </p>
-                  <RequesterBadge requester={r.requester} />
-                  <p className="text-sm">
-                    {r.myOffer?.contacted && (
-                      <span className="me-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
-                        {m.contactedBadge}
-                      </span>
-                    )}
-                    {/* Deal confirmation: the customer said they bought from me / elsewhere. */}
-                    {r.myOffer?.deal?.status === "CONFIRMED" && (
-                      <span className="me-2 rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-semibold text-white">
-                        {r.myOffer.deal.amount != null
-                          ? interpolate(m.dealConfirmedAmount, { amount: formatMoney(r.myOffer.deal.amount, r.myOffer.deal.currency ?? r.myOffer.currency, r.country.currencyDecimals, locale) })
-                          : m.dealConfirmed}
-                      </span>
-                    )}
-                    {r.myOffer?.deal?.status === "LOST" && <span className="me-2 text-xs text-muted-foreground">{m.dealLost}</span>}
-                    {r.myOffer && r.myOffer.status !== "ACTIVE" && (tab === "history" || tab === "closed") ? (
-                      <span className="text-muted-foreground">
-                        {interpolate(m.yourOffer, {
-                          price: formatMoney(r.myOffer.minPrice, r.myOffer.currency, r.country.currencyDecimals, locale),
-                        })}{" "}
-                        · {r.myOffer.status === "WITHDRAWN" ? m.offerStatusWithdrawn : m.offerStatusExpired}
-                      </span>
-                    ) : r.myOffer && r.myOffer.status === "ACTIVE" ? (
-                      <span className="font-semibold text-primary">
-                        {interpolate(m.yourOffer, {
-                          price: formatMoney(r.myOffer.minPrice, r.myOffer.currency, r.country.currencyDecimals, locale),
-                        })}
-                      </span>
-                    ) : r.offersCount > 0 ? (
-                      <span className="text-muted-foreground">{interpolate(m.offers, { count: r.offersCount })}</span>
-                    ) : (
-                      <span className="font-medium text-emerald-600">{m.noOffersYet}</span>
-                    )}
-                  </p>
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
+                </span>
+              ),
+            },
+            {
+              key: "needed",
+              header: m.neededColumn,
+              mobile: "badge",
+              cell: (r) => {
+                const ended = r.status && r.status !== "OPEN";
+                const deal = r.myOffer?.deal;
+                const [label, tone] = deal?.status === "CONFIRMED"
+                  ? [m.dealConfirmed, "bg-success-soft text-success"]
+                  : deal?.status === "LOST"
+                    ? [m.dealLost, "bg-muted text-muted-foreground"]
+                    : ended
+                      ? [statusLabel(r.status!), "bg-muted text-muted-foreground"]
+                      : r.myOffer?.status === "ACTIVE"
+                        ? [r.myOffer.contacted ? m.contactedBadge : m.offerSent, r.myOffer.contacted ? "bg-success-soft text-success" : "bg-action-soft text-action-text"]
+                        : r.myOffer
+                          ? [r.myOffer.status === "WITHDRAWN" ? m.offerStatusWithdrawn : m.offerStatusExpired, "bg-muted text-muted-foreground"]
+                          : [m.priceNow, "bg-ink text-ink-foreground"];
+                return <span className={`inline-flex whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold ${tone}`}>{label}</span>;
+              },
+            },
+            {
+              key: "who",
+              header: m.whoTitle,
+              cell: (r) => (
+                <span className="inline-flex flex-col gap-0.5">
+                  <span className="inline-flex w-fit whitespace-nowrap rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                    {r.requester?.proType === "TECHNICIAN" ? m.who.TECHNICIAN : r.requester?.proType === "COMPANY" ? m.who.COMPANY : m.who.CUSTOMER}
+                  </span>
+                </span>
+              ),
+            },
+            {
+              key: "received",
+              header: m.receivedColumn,
+              cell: (r) => <DateText value={r.createdAt} relative className="text-muted-foreground tabular" />,
+            },
+            {
+              key: "offers",
+              header: m.offersColumn,
+              mobile: "hidden",
+              className: "text-end",
+              cell: (r) => <span className="tabular text-muted-foreground">{r.offersCount}</span>,
+            },
+            {
+              key: "price",
+              header: m.priceColumn,
+              className: "text-end",
+              cell: (r) => {
+                const deal = r.myOffer?.deal;
+                if (deal?.status === "CONFIRMED" && deal.amount != null)
+                  return <span className="price-ltr font-bold text-success">{formatMoney(deal.amount, deal.currency ?? r.myOffer!.currency, r.country.currencyDecimals, locale)}</span>;
+                if (!r.myOffer) return <span className="text-muted-foreground">—</span>;
+                return (
+                  <span className={`price-ltr font-bold ${r.myOffer.status === "ACTIVE" ? "" : "text-muted-foreground line-through"}`}>
+                    {formatMoney(r.myOffer.minPrice, r.myOffer.currency, r.country.currencyDecimals, locale)}
+                  </span>
+                );
+              },
+            },
+          ]}
+        />
       )}
     </div>
   );
@@ -225,9 +253,9 @@ function StatsRow({ stats }: { stats: MarketStats }) {
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
       {cells.map((c) => (
-        <div key={c.label} className="rounded-lg border bg-card p-3">
+        <div key={c.label} className="rounded-2xl bg-card p-4 shadow-1">
           <p className="text-xs text-muted-foreground">{c.label}</p>
-          <p className="text-lg font-bold">{c.value}</p>
+          <p className="text-lg font-bold tabular">{c.value}</p>
           {c.hint && <p className="text-xs text-muted-foreground">{c.hint}</p>}
         </div>
       ))}

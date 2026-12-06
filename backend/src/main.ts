@@ -9,6 +9,7 @@ import { StorageService } from "./storage/storage.service";
 import { configureApp } from "./common/configure-app";
 import { originCheckMiddleware } from "./common/origin-check.middleware";
 import { MonitoringLogger, initMonitoring } from "./monitoring/monitoring";
+import { jsonBodyLimit, resolveCorsOrigins } from "./common/config/http-config";
 
 // Use require for compression to handle CommonJS module
 const compression = require("compression");
@@ -29,9 +30,11 @@ async function bootstrap() {
   // Error reporting (no-op unless SENTRY_DSN is set; see docs/MONITORING.md).
   if (initMonitoring()) console.log("🛰️  Error reporting enabled (SENTRY_DSN)");
 
-  // Re-register JSON parsing (same defaults as Nest's built-in; rawBody is
-  // honoured from the option above).
-  app.useBodyParser("json");
+  // Re-register JSON parsing (rawBody is honoured from the option above).
+  // Size cap: JSON_BODY_LIMIT, default 100kb = body-parser's own default, so
+  // nothing changes unless ops raise/lower it. Uploads go through multer with
+  // their own per-route limits.
+  app.useBodyParser("json", { limit: jsonBodyLimit() });
 
   // Security
   app.use(
@@ -48,44 +51,10 @@ async function bootstrap() {
   );
   app.use(compression());
 
-  // CORS
-  // Support multiple origins (comma-separated) and localhost/127.0.0.1 by default
-  const corsOriginsEnv =
-    process.env.CORS_ORIGINS ||
-    process.env.CORS_ORIGIN ||
-    "http://localhost:3001,http://127.0.0.1:3001,http://localhost:3002,http://127.0.0.1:3002,http://localhost:3003,http://127.0.0.1:3003,http://localhost:3000,http://127.0.0.1:3000";
-  
-  // Handle wildcard "*" for development
-  const allowAllOrigins = corsOriginsEnv.trim() === "*";
-  
-  // Start with provided origins (comma-separated)
-  const baseOrigins = allowAllOrigins
-    ? []
-    : corsOriginsEnv
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-
-  // Expand localhost <-> 127.0.0.1 equivalents to avoid common dev mismatches
-  const expanded = new Set<string>();
-  for (const origin of baseOrigins) {
-    expanded.add(origin);
-    try {
-      const u = new URL(origin);
-      const proto = u.protocol; // include trailing ':' from URL, so keep as-is when reconstructing
-      const protocol = proto.endsWith(":") ? proto.slice(0, -1) : proto;
-      const port = u.port ? `:${u.port}` : "";
-      if (u.hostname === "localhost") {
-        expanded.add(`${protocol}://127.0.0.1${port}`);
-      }
-      if (u.hostname === "127.0.0.1") {
-        expanded.add(`${protocol}://localhost${port}`);
-      }
-    } catch (_) {
-      // Ignore malformed entries
-    }
-  }
-  const allowedOrigins = Array.from(expanded);
+  // CORS: origins from CORS_ORIGINS (or CORS_ORIGIN), comma-separated; local
+  // dev defaults when unset. Production refuses to boot without an explicit
+  // list or with "*" (common/config/env.validation.ts).
+  const { allowAll: allowAllOrigins, origins: allowedOrigins } = resolveCorsOrigins();
 
   // Log allowed origins for debugging
   if (allowAllOrigins) {

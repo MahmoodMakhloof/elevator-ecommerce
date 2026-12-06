@@ -11,12 +11,12 @@ export function useMarket() {
   const ar = locale === "ar";
   const L = useCallback((arText: string, enText: string) => (ar ? arText : enText), [ar]);
 
-  /** Any currency with its own minor units (KWD 3, IQD 0); never more digits than it has. */
+  /** Any currency with its own minor units (KWD 3, IQD 0); never more digits than it has. Latin digits (ق٦). */
   const money = useCallback(
     (amount: number | string | null | undefined, currency: string, decimals = 2) => {
       const n = typeof amount === "string" ? Number(amount) : amount ?? 0;
       try {
-        return new Intl.NumberFormat(ar ? "ar-EG" : "en-US", {
+        return new Intl.NumberFormat(ar ? "ar-EG-u-nu-latn" : "en-US", {
           style: "currency",
           currency,
           minimumFractionDigits: 0,
@@ -46,11 +46,11 @@ export function useMarket() {
     [L],
   );
 
-  /** "منذ 5 دقائق" / "5 minutes ago". */
+  /** "منذ 5 دقائق" / "5 minutes ago" — Latin digits in Arabic too (DESIGN_PREMIUM ق٦). */
   const ago = useCallback(
     (iso: string) => {
       const diff = (Date.now() - new Date(iso).getTime()) / 1000;
-      const rtf = new Intl.RelativeTimeFormat(ar ? "ar" : "en", { numeric: "auto" });
+      const rtf = new Intl.RelativeTimeFormat(ar ? "ar-u-nu-latn" : "en", { numeric: "auto" });
       if (diff < 60) return rtf.format(-Math.round(diff), "second");
       if (diff < 3600) return rtf.format(-Math.round(diff / 60), "minute");
       if (diff < 86400) return rtf.format(-Math.round(diff / 3600), "hour");

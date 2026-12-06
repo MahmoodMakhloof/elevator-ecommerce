@@ -3,13 +3,11 @@ import type { Messages } from '@montra/core';
 
 export const nav = {
   tabs: {
-    market: 'طلبات القطع',
-    orders: 'الطلبات',
-    products: 'منتجاتي',
-    finance: 'الحسابات',
-    more: 'المزيد',
-    cabinOrders: 'طلبات الكباين',
-    catalog: 'كتالوج الكباين',
+    inbox: 'الصندوق',
+    products: 'منتجاتي وأسعاري',
+    finance: 'الفلوس',
+    team: 'الفريق',
+    account: 'حسابي',
   },
   notFound: {
     title: 'الصفحة غير موجودة',

@@ -15,7 +15,7 @@ interface ChartRow {
   orders: number;
 }
 
-const DATE_LOCALE: Record<Locale, string> = { ar: "ar-EG", en: "en-GB" };
+const DATE_LOCALE: Record<Locale, string> = { ar: "ar-EG-u-nu-latn", en: "en-GB" };
 
 function bucketLabels(date: Date, granularity: Granularity, locale: Locale) {
   const tag = DATE_LOCALE[locale];

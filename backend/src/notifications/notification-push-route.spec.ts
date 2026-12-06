@@ -74,6 +74,20 @@ describe('pushRouteFor — trader / factory', () => {
 });
 
 describe('pushDataFor', () => {
+  it('carries action=deal for the «اشتريت؟» question (open market deal prompt)', () => {
+    const n = {
+      id: 'n7',
+      type: 'SYSTEM_ALERT',
+      link: '/market/requests/r1#deal',
+      metadata: { kind: 'market.deal', partRequestId: 'r1', reference: 'PR-1', action: 'deal' },
+    };
+    expect(pushDataFor(n, 'customer')).toEqual({ screen: 'request', id: 'r1', action: 'deal', notificationId: 'n7' });
+    // Other notices of the same request: no action.
+    expect(pushDataFor({ ...n, metadata: { partRequestId: 'r1' } }, 'customer')).toEqual({ screen: 'request', id: 'r1', notificationId: 'n7' });
+    // Unrouted: nothing to open, so no action either.
+    expect(pushDataFor({ id: 'n8', type: 'SYSTEM_ALERT', metadata: { action: 'deal' } }, 'customer')).toEqual({ notificationId: 'n8' });
+  });
+
   it('opens the project for an archived project-quote notice', () => {
     expect(
       pushDataFor({ id: 'n9', type: 'QUOTE_REQUEST_ANSWERED', metadata: { projectId: 'p1', quoteId: 'pq1' } }, 'customer'),

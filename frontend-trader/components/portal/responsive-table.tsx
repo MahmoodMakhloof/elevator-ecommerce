@@ -46,12 +46,21 @@ export interface ResponsiveTableProps<T> {
   renderMobileCard?: (row: T) => React.ReactNode;
   /** Rendered instead of the table when data is empty (e.g. <EmptyState>). */
   empty?: React.ReactNode;
+  /**
+   * v2 DataTable: rows that are new to the user get the amber 3 px start bar
+   * (the only amber in the list). Keep it for unseen / needs-reply rows.
+   */
+  rowAccent?: (row: T) => boolean;
+  /** Accessible name of the table (screen readers announce it). */
+  caption?: string;
   className?: string;
 }
 
 /**
- * Table on md+ and stacked cards below md, from one column definition — no
- * horizontal page scroll on phones.
+ * The portal's DataTable (v2 «dense»): table on md+ and stacked cards below md,
+ * from one column definition — no horizontal page scroll on phones. Money
+ * columns use `className: "text-end"` + <Money/> so prices sit on one vertical
+ * line; `rowAccent` marks new rows with the amber start bar.
  *
  *   <ResponsiveTable
  *     data={orders}
@@ -72,6 +81,8 @@ export function ResponsiveTable<T>({
   onRowClick,
   renderMobileCard,
   empty,
+  rowAccent,
+  caption,
   className,
 }: ResponsiveTableProps<T>) {
   if (data.length === 0 && empty) return <>{empty}</>;
@@ -85,8 +96,9 @@ export function ResponsiveTable<T>({
   return (
     <div className={className}>
       {/* md+ : table */}
-      <div className="hidden overflow-hidden rounded-md border border-border bg-card shadow-sm md:block">
-        <Table>
+      {/* v2 DataTable: one shadow-1 surface (no border), radius 16, quiet header, dividers inside. */}
+      <div className="hidden overflow-hidden rounded-2xl bg-card shadow-1 md:block">
+        <Table aria-label={caption}>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               {columns.map((col) => (
@@ -100,14 +112,23 @@ export function ResponsiveTable<T>({
           <TableBody>
             {data.map((row) => {
               const href = rowHref?.(row);
+              const accent = rowAccent?.(row) ?? false;
               return (
                 <TableRow
                   key={getRowKey(row)}
-                  className={cn(interactive && "cursor-pointer", href && "relative")}
+                  data-accent={accent || undefined}
+                  className={cn("border-divider", interactive && "cursor-pointer", href && "relative")}
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
                 >
                   {columns.map((col, index) => (
-                    <TableCell key={col.key} className={col.className}>
+                    <TableCell
+                      key={col.key}
+                      className={cn(
+                        col.className,
+                        index === 0 && "border-s-[3px] border-s-transparent",
+                        index === 0 && accent && "border-s-signal",
+                      )}
+                    >
                       {href && index === 0 ? (
                         <Link
                           href={href}
@@ -139,7 +160,12 @@ export function ResponsiveTable<T>({
           if (renderMobileCard) return <li key={key}>{renderMobileCard(row)}</li>;
           const href = rowHref?.(row);
           const card = (
-            <div className="flex flex-col gap-3 rounded-md border border-border bg-card p-4 shadow-sm">
+            <div
+              className={cn(
+                "flex flex-col gap-3 rounded-2xl border-s-[3px] border-s-transparent bg-card p-4 shadow-1",
+                rowAccent?.(row) && "border-s-signal",
+              )}
+            >
               {(titleCol || badgeCol) && (
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 flex-col gap-0.5">
@@ -170,7 +196,7 @@ export function ResponsiveTable<T>({
               {href ? (
                 <Link
                   href={href}
-                  className="block rounded-md transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="block rounded-2xl transition-shadow duration-200 ease-[var(--ease-v2)] hover:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {card}
                 </Link>
@@ -188,3 +214,6 @@ export function ResponsiveTable<T>({
     </div>
   );
 }
+
+/** v2 name for the same component (docs/DESIGN_PREMIUM.md, «DataTable pattern»). */
+export { ResponsiveTable as DataTable };

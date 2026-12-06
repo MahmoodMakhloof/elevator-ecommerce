@@ -8,6 +8,7 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { UserThrottle, UserThrottleGuard } from '../common/throttle/user-throttle.guard';
+import { revealThrottle } from '../common/throttle/reveal-throttle';
 import {
   AdminFeatureDto,
   AdminFraudDto,
@@ -45,7 +46,7 @@ import { UsedStoreLinkService } from './used-store-link.service';
 const READ = { limit: 120, ttl: 60_000, name: 'used-read' };
 const WRITE = { limit: 30, ttl: 60_000, name: 'used-write' };
 const POST = { limit: 20, ttl: 3_600_000, name: 'used-post' };
-const REVEAL = { limit: 30, ttl: 3_600_000, name: 'used-reveal' };
+const REVEAL = revealThrottle('used-reveal');
 
 type Me = { id: string; role: string } | undefined;
 

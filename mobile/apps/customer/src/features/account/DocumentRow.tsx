@@ -8,8 +8,10 @@
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import {
+  Badge,
   Icon,
   Text,
+  elevation,
   compressImage,
   errorMessage,
   getT,
@@ -19,6 +21,7 @@ import {
   uploadsApi,
   useI18n,
   useTheme,
+  type IconName,
   type PickedImage,
 } from '@montra/core';
 import { explainDenied } from '../market/permissions';
@@ -58,12 +61,20 @@ async function uploadDoc(picked: PickedImage): Promise<{ url: string; localUri: 
 
 interface Props {
   label: string;
+  /** One line under the label (what a good photo shows). */
+  hint?: string;
+  icon?: IconName;
   state: DocState | undefined;
   onChange: (s: DocState | undefined) => void;
   optional?: boolean;
 }
 
-export function DocumentRow({ label, state, onChange, optional }: Props) {
+/**
+ * A-Verify row: 44 px icon tile (the photo once taken), label + one hint line,
+ * and «رفع» / «تم الرفع». Uploaded rows carry the 2 px action border instead of
+ * the shadow (premium ق٢: border OR shadow).
+ */
+export function DocumentRow({ label, hint, icon = 'document-text-outline', state, onChange, optional }: Props) {
   const theme = useTheme();
   const { t } = useI18n();
   const c = theme.colors;
@@ -85,53 +96,62 @@ export function DocumentRow({ label, state, onChange, optional }: Props) {
   };
 
   const status = state?.uploading ? t('market.verification.uploading') : done ? t('market.verification.uploaded') : t('market.verification.missing');
+  const sub = hint ?? (optional ? t('common.optional') : status);
 
   return (
     <Pressable
       onPress={() => void press()}
       accessibilityRole="button"
       accessibilityLabel={t('market.verification.docA11y', { doc: label, status })}
+      accessibilityHint={hint}
       accessibilityState={{ busy: !!state?.uploading }}
       style={({ pressed }) => [
         styles.row,
         {
-          borderColor: done ? c.success : c.border,
-          borderRadius: theme.radius.md,
-          backgroundColor: pressed ? c.muted : c.card,
+          borderRadius: theme.radius.lg,
+          backgroundColor: pressed ? c.background : c.card,
+          borderColor: done ? c.action : 'transparent',
+          borderWidth: done ? 2 : 0,
+          // Keep the outer size identical in both states.
+          paddingVertical: done ? 10 : 12,
+          paddingHorizontal: done ? 14 : 16,
         },
+        done ? null : elevation(1),
       ]}
     >
       {state?.localUri ? (
-        <Image source={{ uri: state.localUri }} style={[styles.thumb, { borderRadius: theme.radius.sm, backgroundColor: c.muted }]} contentFit="cover" />
+        <Image source={{ uri: state.localUri }} style={[styles.thumb, { borderRadius: theme.radius.md, backgroundColor: c.muted }]} contentFit="cover" transition={200} />
       ) : (
-        <View style={[styles.thumb, styles.center, { borderRadius: theme.radius.sm, backgroundColor: c.accent }]}>
-          <Icon name="document-outline" size={22} color={c.accentText} />
+        <View style={[styles.thumb, styles.center, { borderRadius: theme.radius.md, backgroundColor: done ? c.actionSoft : c.muted }]}>
+          <Icon name={icon} size={22} color={done ? c.actionText : c.textMuted} />
         </View>
       )}
       <View style={styles.flex}>
-        <Text variant="body">{label}</Text>
-        <Text variant="small" tone={done ? 'success' : optional ? 'muted' : 'default'}>
-          {optional && !done ? t('common.optional') : status}
+        <Text variant="label" style={styles.title}>
+          {label}
+        </Text>
+        <Text variant="small" tone="muted">
+          {sub}
         </Text>
       </View>
       {state?.uploading ? (
-        <ActivityIndicator color={c.electric} />
+        <ActivityIndicator color={c.action} />
+      ) : done ? (
+        <Badge label={t('market.verification.uploaded')} tone="success" />
       ) : (
-        <View style={styles.action}>
-          <Icon name={done ? 'checkmark-circle' : 'camera-outline'} size={22} color={done ? c.success : c.primary} />
-          <Text variant="label" tone={done ? 'success' : 'primary'}>
-            {done ? t('market.verification.replace') : t('market.verification.add')}
-          </Text>
-        </View>
+        <Text variant="label" tone="link" style={styles.action}>
+          {t('onboarding.verify.upload')}
+        </Text>
       )}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, padding: 10, minHeight: 64 },
-  thumb: { width: 48, height: 48 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68 },
+  thumb: { width: 44, height: 44 },
   center: { alignItems: 'center', justifyContent: 'center' },
-  flex: { flex: 1, gap: 2 },
-  action: { alignItems: 'center', gap: 2, minWidth: 48 },
+  flex: { flex: 1, gap: 4 },
+  title: { fontSize: 14 },
+  action: { fontSize: 13, minWidth: 44, textAlign: 'center' },
 });

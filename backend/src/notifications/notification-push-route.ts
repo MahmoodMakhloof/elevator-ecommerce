@@ -16,6 +16,9 @@
  *   business app  — trader-order, trader-return,
  *                   cabin-offer, cabin-order, support-ticket, trader-request, market-plan
  *
+ * `action: 'deal'` (from metadata.action) rides along on a routed push: the
+ * «اشتريت؟» deal question, e.g. `{ screen: 'request', id, action: 'deal' }`.
+ *
  * `id` is always the id the app route needs. A few screens also carry the
  * same id under a descriptive key (orderId, returnId, projectId…) for
  * resolvers that read those.
@@ -193,7 +196,7 @@ export function pushRouteFor(n: RoutableNotification, audience: PushAudience): P
   return audience === 'trader' ? traderRoute(n) : customerRoute(n);
 }
 
-/** Push `data` for a notification: `{ screen, id, ...extra, notificationId }` (screen/id only when routed). */
+/** Push `data` for a notification: `{ screen, id, ...extra, action?, notificationId }` (screen/id/action only when routed). */
 export function pushDataFor(
   n: RoutableNotification & { id?: string | null },
   audience: PushAudience,
@@ -204,6 +207,9 @@ export function pushDataFor(
     Object.assign(data, route.extra ?? {});
     data.screen = route.screen;
     if (route.id) data.id = route.id;
+    // «اشتريت؟» (open-market/market-deals.service.ts): the app opens the screen
+    // with the deal sheet up instead of just the page.
+    if (meta(n).action === 'deal') data.action = 'deal';
   }
   if (n.id) data.notificationId = n.id;
   return data;

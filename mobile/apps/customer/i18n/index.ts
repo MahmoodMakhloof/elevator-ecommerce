@@ -22,6 +22,9 @@ import { used as usedAr } from './ar/used';
 import { contracts as contractsAr } from './ar/contracts';
 import { provider as providerAr } from './ar/provider';
 import { bids as bidsAr } from './ar/bids';
+import { onboarding as onboardingAr } from './ar/onboarding';
+import { roleHome as roleHomeAr } from './ar/roleHome';
+import { journey as journeyAr } from './ar/journey';
 
 import { account as accountEn } from './en/account';
 import { home as homeEn } from './en/home';
@@ -37,8 +40,11 @@ import { used as usedEn } from './en/used';
 import { contracts as contractsEn } from './en/contracts';
 import { provider as providerEn } from './en/provider';
 import { bids as bidsEn } from './en/bids';
+import { onboarding as onboardingEn } from './en/onboarding';
+import { roleHome as roleHomeEn } from './en/roleHome';
+import { journey as journeyEn } from './en/journey';
 
 export const catalogs: Catalogs = {
-  ar: { nav: navAr, need: needAr, home: homeAr, market: marketAr, account: accountAr, store: storeAr, projects: projectsAr, growth: growthAr, services: servicesAr, tenders: tendersAr, used: usedAr, contracts: contractsAr, provider: providerAr, bids: bidsAr },
-  en: { nav: navEn, need: needEn, home: homeEn, market: marketEn, account: accountEn, store: storeEn, projects: projectsEn, growth: growthEn, services: servicesEn, tenders: tendersEn, used: usedEn, contracts: contractsEn, provider: providerEn, bids: bidsEn },
+  ar: { nav: navAr, need: needAr, home: homeAr, market: marketAr, account: accountAr, store: storeAr, projects: projectsAr, growth: growthAr, services: servicesAr, tenders: tendersAr, used: usedAr, contracts: contractsAr, provider: providerAr, bids: bidsAr, onboarding: onboardingAr, roleHome: roleHomeAr, journey: journeyAr },
+  en: { nav: navEn, need: needEn, home: homeEn, market: marketEn, account: accountEn, store: storeEn, projects: projectsEn, growth: growthEn, services: servicesEn, tenders: tendersEn, used: usedEn, contracts: contractsEn, provider: providerEn, bids: bidsEn, onboarding: onboardingEn, roleHome: roleHomeEn, journey: journeyEn },
 };

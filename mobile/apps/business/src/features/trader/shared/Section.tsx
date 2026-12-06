@@ -1,17 +1,18 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import { Card, Icon, Text, useTheme, type IconName } from '@montra/core';
+import { Icon, Text, useTheme, type IconName } from '@montra/core';
+import { Surface } from '../../business/dense/Surface';
 
-/** Titled card used to group a detail screen into scannable blocks. */
+/** Titled card used to group a detail screen into scannable blocks (v2: shadow-1 surface, no border, radius 16). */
 export function Section({ title, icon, children, action }: { title?: string; icon?: IconName; children: ReactNode; action?: ReactNode }) {
   const theme = useTheme();
   return (
-    <Card>
+    <Surface>
       <View style={{ gap: theme.spacing.md }}>
         {title ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
-            {icon ? <Icon name={icon} size={18} color={theme.colors.primary} /> : null}
-            <Text variant="subheading" accessibilityRole="header" style={{ flex: 1 }}>
+            {icon ? <Icon name={icon} size={20} color={theme.colors.textMuted} /> : null}
+            <Text variant="subheading" accessibilityRole="header" style={{ flex: 1, fontWeight: '600' }}>
               {title}
             </Text>
             {action}
@@ -19,7 +20,7 @@ export function Section({ title, icon, children, action }: { title?: string; ico
         ) : null}
         {children}
       </View>
-    </Card>
+    </Surface>
   );
 }
 

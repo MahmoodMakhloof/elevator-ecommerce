@@ -12,7 +12,8 @@ import { apiLogin, loginTraderAs, ok, TRADER_PASSWORD } from "./money-flow-helpe
  * or touches the seeded supplier other tests rely on.
  */
 /** Counts as the Arabic portal shows them (Arabic-Indic digits). */
-const n = (x: number) => new Intl.NumberFormat("ar-EG").format(x);
+// Latin digits everywhere (DESIGN_PREMIUM rule 6; portal INTL_LOCALE.ar = ar-EG-u-nu-latn).
+const n = (x: number) => new Intl.NumberFormat("ar-EG-u-nu-latn").format(x);
 
 test("quick edit: add a catalog category, price items, warnings for half-filled rows, save", async ({ page }) => {
   test.setTimeout(120_000);

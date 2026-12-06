@@ -22,6 +22,7 @@ import { Response } from 'express';
 import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
 import { UserThrottle, UserThrottleGuard } from '../common/throttle/user-throttle.guard';
+import { revealThrottle } from '../common/throttle/reveal-throttle';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -52,6 +53,8 @@ import {
  */
 const MARKET_READ_THROTTLE = { limit: 120, ttl: 60_000, name: 'market-read' };
 const MARKET_WRITE_THROTTLE = { limit: 30, ttl: 60_000, name: 'market-write' };
+/** «تواصل» hands out a phone number: its own hourly budget (common/throttle/reveal-throttle.ts). */
+const REVEAL_THROTTLE = revealThrottle('market-reveal');
 /** Posting requests: generous for a technician on a busy day, tight enough to stop bursts. */
 const CREATE_THROTTLE = { limit: 20, ttl: 3_600_000, name: 'market-create' };
 
@@ -192,7 +195,7 @@ export class OpenMarketCustomerController {
 
   @Post('offers/:offerId/contact')
   @HttpCode(HttpStatus.OK)
-  @UserThrottle(MARKET_WRITE_THROTTLE)
+  @UserThrottle(REVEAL_THROTTLE)
   @ApiOperation({ summary: "The trader's phone and WhatsApp for an offer on my request" })
   contact(@CurrentUser('id') userId: string, @Param('offerId', ParseUUIDPipe) offerId: string) {
     return this.market.revealContact(userId, offerId);

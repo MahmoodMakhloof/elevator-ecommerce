@@ -13,7 +13,7 @@ export const shared = {
     newTicket: 'تذكرة جديدة',
     ticket: 'تذكرة دعم',
     settings: 'الإعدادات',
-    settlements: 'حركة الحساب والفواتير',
+    settlements: 'كشف الحساب والفواتير',
     invoice: 'فاتورة المستحقات',
     whatsapp: 'ربط واتساب',
     linkPhone: 'ربط رقم الهاتف',
@@ -55,7 +55,7 @@ export const shared = {
     inUse: 'هذا الرقم مربوط بحساب آخر.',
   },
 
-  more: {
+  account: {
     company: 'الشركة',
     traderMode: 'حساب تاجر',
     factoryMode: 'مصنع كبائن',
@@ -67,16 +67,20 @@ export const shared = {
     whatsapp: 'إشعارات واتساب',
     whatsappLinked: 'مربوط',
     whatsappNotLinked: 'غير مربوط',
-    settings: 'الإعدادات',
-    settingsHint: 'الملف الشخصي واللغة ورقم الدخول',
-    settlements: 'حركة الحساب والفواتير',
+    settings: 'الملف الشخصي واللغة',
+    settingsHint: 'الاسم واللغة ورقم الدخول',
+    loginPhone: 'رقم الدخول',
+    loginPhoneMissing: 'لم يتم ربط رقم بعد',
     portal: 'فتح بوابة التجار',
     portalHint: 'لبعض الإعدادات المتقدمة',
     signOut: 'تسجيل الخروج',
   },
 
   finance: {
-    title: 'الحساب مع المنصة',
+    payDues: 'ادفع المستحقات',
+    title: 'الفلوس',
+    marketPlan: 'خطة السوق',
+    marketPlanHint: 'اشتراكك في طلبات عرض السعر وحدود الاستخدام',
     loadError: 'تعذّر تحميل حسابك. حاول مرة أخرى.',
     positionLabel: 'وضع حسابك الآن',
     youOwe: 'عليك للمنصة {amount}',

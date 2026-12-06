@@ -131,7 +131,7 @@ export default function TraderProductScreen() {
       {title}
       <Section>
         <View style={{ flexDirection: 'row', gap: theme.spacing.md, alignItems: 'center' }}>
-          {image ? <Image source={{ uri: assetUrl(image) ?? image }} style={{ width: 72, height: 72, borderRadius: theme.radius.md, backgroundColor: theme.colors.muted }} contentFit="cover" /> : null}
+          {image ? <Image source={{ uri: assetUrl(image) ?? image }} style={{ width: 72, height: 72, borderRadius: theme.radius.sm, backgroundColor: theme.colors.muted }} contentFit="cover" /> : null}
           <View style={{ flex: 1, gap: 4 }}>
             <Text variant="subheading">{name}</Text>
             <StatusBadge kind="listing" status={listing.status} />

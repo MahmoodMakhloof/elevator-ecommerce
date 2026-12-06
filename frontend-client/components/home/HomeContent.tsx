@@ -1,8 +1,8 @@
 "use client";
 
 import { HomeHero } from "@/components/home/HomeHero";
-import { NeedEntrySection } from "@/components/home/sections/NeedEntrySection";
-import { MarketRequestSection } from "@/components/home/sections/MarketRequestSection";
+import { RoleHome } from "@/components/home/v2/RoleHome";
+import { useAuthStore } from "@/lib/store/auth.store";
 import { TrustStrip } from "@/components/home/sections/TrustStrip";
 import { CategoriesSection } from "@/components/home/sections/CategoriesSection";
 import { PriceToolsSection } from "@/components/home/sections/PriceToolsSection";
@@ -33,7 +33,8 @@ interface HomeContentProps {
 }
 
 /**
- * Home page composer, in the order of the customer journey: arrive (hero +
+ * Home page composer (v2: RoleHome on top, see components/home/v2), then in
+ * the order of the customer journey: arrive (hero +
  * trust), shop (categories, then the most requested parts), design a cabin,
  * get a price, install, maintain, then proof (clients, our work, brands and
  * numbers). Re-ordered on 2026-10-16 at the owner's request. The
@@ -52,11 +53,18 @@ export function HomeContent({
   projects = [],
   clients = [],
 }: HomeContentProps) {
+  // v2: the role home first (S-Customer for guests and crawlers). The
+  // marketing hero (SEO copy) is in the server HTML for everyone and stays
+  // the same node for guests; a signed-in visitor already has their own home
+  // above, so it is hidden: before paint by the session hint when they were
+  // signed in last time (data-guest-only), and by `hidden` once known.
+  const sessionState = useAuthStore((s) => s.sessionState);
   return (
     <div className="bg-background">
-      <NeedEntrySection />
-      <MarketRequestSection />
-      <HomeHero banner={banner} />
+      <RoleHome />
+      <div data-guest-only={sessionState === "unknown" ? "" : undefined} hidden={sessionState === "authenticated"}>
+        <HomeHero banner={banner} titleAs="h2" />
+      </div>
       <TrustStrip />
       <CategoriesSection initialCategories={categories} />
       <FeaturedProductsSection featuredItems={featuredItems} />

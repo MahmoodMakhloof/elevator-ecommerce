@@ -5,10 +5,10 @@
  * with the WEB path; this maps them to app routes:
  *
  *   /market/<id>                    → /trader/request/<id>   (WhatsApp template montra_part_request)
- *   /dashboard/market               → /(trader)/market
+ *   /dashboard/market               → /trader/market         (full quote-request list)
  *   /dashboard/market/settings      → /trader/market-settings
  *   /dashboard/market/<id>          → /trader/request/<id>
- *   /dashboard/orders               → /(trader)/orders
+ *   /dashboard/orders               → /trader/orders         (full shop-order list)
  *   /dashboard/orders/<subOrderId>  → /trader/orders/<subOrderId>   (the web page takes a sub-order id too)
  *   /dashboard/sub-orders/<id>      → /trader/orders/<id>
  *   /dashboard/returns[/<id>]       → /trader/returns[/<id>]
@@ -19,6 +19,7 @@
  *   /dashboard/used[/<id>]          → /used[/<id>]
  *   /dashboard/notifications        → /account/notifications
  *   /dashboard/support              → /account/support
+ *   /dashboard/inbox                → /   (home = «الصندوق» of the account's mode)
  *   /dashboard                      → /
  * (/provider/… links are not handled: the «خدمات» mode moved to the customer app, so they open the
  *  home screen, which shows providers where their account lives now.)
@@ -41,11 +42,11 @@ export function appPathForTraderPath(webPath: string): string | null {
   if (p.length === 1) return '/';
   switch (p[1]) {
     case 'market':
-      if (p.length === 2) return '/(trader)/market';
+      if (p.length === 2) return '/trader/market';
       if (p[2] === 'settings' && p.length === 3) return '/trader/market-settings';
       return id(2) ? `/trader/request/${p[2]}` : null;
     case 'orders':
-      if (p.length === 2) return '/(trader)/orders';
+      if (p.length === 2) return '/trader/orders';
       return id(2) ? `/trader/orders/${p[2]}` : null;
     case 'sub-orders':
       return id(2) ? `/trader/orders/${p[2]}` : null;
@@ -64,6 +65,8 @@ export function appPathForTraderPath(webPath: string): string | null {
     case 'used':
       if (p.length === 2) return '/used';
       return id(2) ? `/used/${p[2]}` : null;
+    case 'inbox':
+      return p.length === 2 ? '/' : null;
     case 'notifications':
       return p.length === 2 ? '/account/notifications' : null;
     case 'support':

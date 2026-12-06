@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>هوية مونترا الموحّدة</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div dir="rtl" style="width:1040px;height:1000px;box-sizing:border-box;background:#F3F4F7;font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;color:#0B1B3A;padding:48px;display:flex;flex-direction:column;gap:32px">
+
+<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:24px">
+<div style="display:flex;flex-direction:column;gap:8px">
+<img src="/_blob/72fa96e960df7b411ad3975860945b3e" alt="مونترا" style="height:30px;width:auto;align-self:flex-start">
+<h1 style="margin:8px 0 0;font:700 36px 'IBM Plex Sans Arabic'">هوية واحدة، ثلاث كثافات</h1>
+<p style="margin:0;font:400 15px/1.7 'IBM Plex Sans Arabic';color:#46546B;max-width:620px">الألوان والخط والأزرار ومؤشر الحالة واحدة في كل مكان. الذي يتغير هو الكثافة: عملية للفني، منظّمة للشركة، هادئة للعميل، وكثيفة للتاجر والمصنع.</p>
+</div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">
+<sc-for list="{{colors}}" as="c" hint-placeholder-count="4">
+<div style="background:#FFFFFF;border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(11,27,58,.06),0 1px 1px rgba(11,27,58,.04)"><div style="height:84px;background:{{c.hex}}"></div><div style="padding:12px;display:flex;flex-direction:column;gap:4px"><b style="font:600 15px 'IBM Plex Sans Arabic'">{{c.name}}</b><span style="font:500 12px 'IBM Plex Sans Arabic';color:#46546B;direction:ltr;text-align:right">{{c.hex}}</span><span style="font:400 12px/1.6 'IBM Plex Sans Arabic';color:#46546B">{{c.use}}</span></div></div>
+</sc-for>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px">
+<div style="background:#FFFFFF;box-shadow:0 1px 2px rgba(11,27,58,.06),0 1px 1px rgba(11,27,58,.04);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px">
+<div style="font:600 13px 'IBM Plex Sans Arabic';color:#46546B">الخط: IBM Plex Sans Arabic — واضح على الشاشات الضعيفة وبالأحجام الصغيرة</div>
+<div style="font:700 28px 'IBM Plex Sans Arabic'">عنوان الصفحة 28</div>
+<div style="font:600 18px 'IBM Plex Sans Arabic'">عنوان قسم 18</div>
+<div style="font:400 15px/1.7 'IBM Plex Sans Arabic'">نص أساسي 15 — لا يقل النص عن 14 في التطبيقات.</div>
+<div style="font:700 26px 'IBM Plex Sans Arabic';font-variant-numeric:tabular-nums;direction:ltr;text-align:right">38,500 <span style="font:500 13px 'IBM Plex Sans Arabic';color:#46546B">ج.م</span></div>
+</div>
+<div style="background:#FFFFFF;box-shadow:0 1px 2px rgba(11,27,58,.06),0 1px 1px rgba(11,27,58,.04);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px">
+<div style="font:600 13px 'IBM Plex Sans Arabic';color:#46546B">الأزرار والشارات — زوايا 12، ارتفاع 48 على الأقل</div>
+<div style="display:flex;gap:12px">
+<button style="flex:1;height:48px;border:0;border-radius:12px;background:#0A6FD8;color:#FFFFFF;font:600 15px 'IBM Plex Sans Arabic'">اطلب عرض سعر</button>
+<button style="flex:1;height:48px;border-radius:12px;border:1.5px solid #C9D1DE;background:#FFFFFF;color:#0B1B3A;font:600 15px 'IBM Plex Sans Arabic'">إلغاء</button>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px">
+<span style="background:#F5A524;color:#0B1B3A;border-radius:8px;padding:4px 12px;font:600 12px 'IBM Plex Sans Arabic'">3 عروض جديدة</span>
+<span style="background:#0B1B3A;color:#F5A524;border-radius:8px;padding:4px 12px;font:600 12px 'IBM Plex Sans Arabic'">PRO</span>
+<span style="background:#E7F0FB;color:#0A5FC2;border-radius:8px;padding:4px 12px;font:600 12px 'IBM Plex Sans Arabic'">موثّق</span>
+<span style="background:#E6F4EA;color:#14652F;border-radius:8px;padding:4px 12px;font:600 12px 'IBM Plex Sans Arabic'">مكتمل</span>
+<span style="background:#FDECEC;color:#A12828;border-radius:8px;padding:4px 12px;font:600 12px 'IBM Plex Sans Arabic'">متأخر</span>
+</div>
+<div style="display:flex;align-items:center;gap:12px;height:48px;border:1.5px solid #C9D1DE;border-radius:12px;padding:0 12px;font:400 15px 'IBM Plex Sans Arabic';color:#46546B">حقل إدخال بعنوان واضح فوقه</div>
+</div>
+</div>
+
+<div style="background:#0B1B3A;border-radius:12px;padding:24px;color:#FFFFFF;display:flex;gap:32px;align-items:center">
+<div style="flex:0 0 260px;display:flex;flex-direction:column;gap:8px"><div style="font:700 17px 'IBM Plex Sans Arabic'">مؤشر الطوابق</div><div style="font:400 13px/1.7 'IBM Plex Sans Arabic';color:#AFC0D8">العنصر المميّز لمونترا: حالة أي طلب أو صفقة أو كابينة تظهر كطوابق. الطابق الكهرماني هو الذي ينتظر شيئًا الآن.</div></div>
+<div style="flex:1;display:flex">
+<sc-for list="{{floors}}" as="f" hint-placeholder-count="5">
+<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:8px"><span style="width:38px;height:38px;border-radius:19px;background:{{f.bg}};color:{{f.fg}};box-shadow:{{f.glow}};font:600 15px 'IBM Plex Sans Arabic';display:flex;align-items:center;justify-content:center">{{f.n}}</span><span style="font:500 12px 'IBM Plex Sans Arabic';color:{{f.label}}">{{f.t}}</span></div>
+</sc-for>
+</div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">
+<sc-for list="{{densities}}" as="d" hint-placeholder-count="4">
+<div style="background:#FFFFFF;box-shadow:0 1px 2px rgba(11,27,58,.06),0 1px 1px rgba(11,27,58,.04);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px"><b style="font:600 15px 'IBM Plex Sans Arabic'">{{d.who}}</b><span style="font:500 12px 'IBM Plex Sans Arabic';color:#0A5FC2">{{d.mode}}</span><span style="font:400 12px/1.7 'IBM Plex Sans Arabic';color:#46546B">{{d.how}}</span></div>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1040,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const f = (n, t, s) => ({ n, t, bg: s === 'on' ? '#F5A524' : s === 'done' ? '#0A6FD8' : 'transparent', fg: s === 'on' ? '#0B1B3A' : s === 'done' ? '#FFFFFF' : '#7F93B3', glow: s === 'on' ? '0 0 0 4px rgba(245,165,36,.25),0 0 16px rgba(245,165,36,.5)' : s === 'off' ? 'inset 0 0 0 1.5px #3A5578' : 'none', label: s === 'off' ? '#7F93B3' : '#FFFFFF' });
+    return {
+      colors: [
+        { name: 'كحلي مونترا', hex: '#0B1B3A', use: 'الهيكل: العناوين والشريط العلوي والنصوص.' },
+        { name: 'أزرق الفعل', hex: '#0A6FD8', use: 'من الشعار: الأزرار والروابط والتحديد فقط.' },
+        { name: 'كهرماني الإشارة', hex: '#F5A524', use: 'ما يحتاج انتباهك الآن. قليل دائمًا.' },
+        { name: 'رمادي الخلفية', hex: '#F3F4F7', use: 'خلفية مريحة للاستخدام الطويل، والكروت بيضاء.' }
+      ],
+      floors: [f('1', 'الطلب', 'done'), f('2', 'العروض', 'done'), f('3', 'التواصل', 'on'), f('4', 'الصفقة', 'off'), f('5', 'التقييم', 'off')],
+      densities: [
+        { who: 'الفني', mode: 'عملي — الأولوية الأولى', how: 'أزرار كبيرة، طلب بالصورة أو الصوت بلمسة، أقل كلام.' },
+        { who: 'الشركة', mode: 'منظّم', how: 'بنود متعددة، فريق، مناقصات وعقود، مقارنة.' },
+        { who: 'العميل', mode: 'هادئ بخطوات', how: 'يسأله النظام خطوة بخطوة ويطمئنه.' },
+        { who: 'التاجر والمصنع', mode: 'كثيف', how: 'صندوق سريع الرد، جداول، أرقام، إشعارات.' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -108,7 +108,7 @@
 - ✅ `FactoryDemo.tsx` بيعرض عمولة الكابينة 4%.
 - ✅ كل endpoints كتابة الإعدادات بتتحقق من السجل (`settings/settings-write-guard.ts`)، وأي كتابة قديمة بترجع 409 `SETTINGS_STALE`. الكتابة من غير نسخة لسه مقبولة ومتسجّلة.
 - ✅ ساعات الهدوء إعداد واحد `notifications.quietStartHour`/`quietEndHour` (الافتراضي 22–08، فواتساب اتغيّر من 23 لـ 22). `common/quiet-hours.ts`.
-- لسه: `FinancialService.getPlatformCommissionSummary` بيجمع `adminMargin` من غير طرح المرتجعات. ومحرّرات إعدادات السوق والخدمات مفيهاش حماية من الكتابة القديمة.
+- ✅ (اتدمجوا مع `reorg/phase-2c-gaps`): `FinancialService.getPlatformCommissionSummary` بقى بيطرح المرتجعات (والعمولة المعفاة مابقتش مستحقة)، ومحرّرات إعدادات السوق والخدمات عليها حماية من الكتابة القديمة. مراجعة 2026-12-06: كل commits فروع `reorg/2c-*` موجودة في master (بنفس المحتوى)، ومفيش حاجة فاضلة من 2C.
 
 ## 4) الخطة من هنا لحد منصة كاملة
 
@@ -269,7 +269,7 @@
   - `bash mobile/scripts/typecheck-lite.sh all`
   - `frontend-admin`: `tsx --test lib/*/__tests__/*.test.ts`
 - **ملاحظة:** `strictNullChecks` مقفول في السيرفر، فاستخدم `r.ok === false` بدل `!r.ok` علشان الـ union يضيق صح.
-- **وثائق مهمة:** `ARCHITECTURE.md`، `OPEN_MARKET.md`، `SERVICES.md`، `TENDERS.md`، `USED_MARKET.md`، `BOM_TOOL.md`، `STORE.md`، `PRO_PRICING.md`، `GEOGRAPHY.md`، `ANALYTICS.md`، `SETTINGS.md`، `ARCHIVE.md`، `MONITORING.md`، `FEATURE_MATRIX.md`، `mobile/AGENTS.md`.
+- **وثائق مهمة:** `ARCHITECTURE.md`، `OPEN_MARKET.md`، `SERVICES.md`، `TENDERS.md`، `USED_MARKET.md`، `BOM_TOOL.md`، `STORE.md`، `PRO_PRICING.md`، `GEOGRAPHY.md`، `ANALYTICS.md`، `SETTINGS.md`، `ARCHIVE.md`، `MONITORING.md`، `OPERATIONS.md` (التشغيل والنسخ الاحتياطي)، `API_V2.md` (عقود API لتصميمات v2)، `FEATURE_MATRIX.md`، `mobile/AGENTS.md`.
 
 ## 7) أول خطوة للجلسة الجاية
 1. اقرا الملف ده و`docs/FEATURE_MATRIX.md`.

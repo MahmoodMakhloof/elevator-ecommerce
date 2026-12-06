@@ -1,6 +1,7 @@
 import type { balance as Ar } from "../ar/balance";
 
 export const balance: typeof Ar = {
+  payDues: "Pay your dues",
   title: "Account with the platform",
   description: "What you owe the platform, what it owes you, and every movement on your account.",
   loadError: "Couldn't load your account. Try again.",

@@ -182,6 +182,13 @@ export const common = {
   push: {
     permissionDenied: 'Notifications are off. Turn them on in Settings to get offers instantly.',
   },
+  // DESIGN v2: floor indicator (FloorIndicator) and the call tab.
+  steps: { of: 'Step {n} of {total}' },
+  floors: {
+    a11y: 'Step {n} of {total}: {label}',
+    done: 'All steps complete',
+    market: { request: 'Request', offers: 'Offers', contact: 'Contact', deal: 'Deal', rating: 'Rating' },
+  },
   units: {
     days: { one: '1 day', other: '{count} days' },
     months: { one: '1 month', other: '{count} months' },
