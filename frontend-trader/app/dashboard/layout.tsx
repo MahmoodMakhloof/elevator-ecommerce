@@ -14,6 +14,7 @@ import { NotificationBell } from "@/components/shell/NotificationBell";
 import { ThemeToggle } from "@/components/shell/ThemeToggle";
 import { getNavigation, isNavItemActive, type NavItem } from "@/components/shell/nav-config";
 import { Button } from "@/components/ui/button";
+import { useBusinessRole } from "@/lib/business-role";
 import { useI18n } from "@/lib/i18n";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { cn } from "@/lib/utils";
@@ -24,13 +25,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const { isAuthenticated, canAccessDashboard, logout, user } = useAuthStore();
   const { t } = useI18n();
   const [mobileOpen, setMobileOpen] = useState(false);
+  // Team role (GET /business/me): trims the sidebar like the app's tabs.
+  const teamRole = useBusinessRole();
 
   // AuthProvider owns the redirect once checkAuth() has resolved.
   if (!isAuthenticated || !canAccessDashboard()) {
     return null;
   }
 
-  const navigation = getNavigation(user?.role, t);
+  const navigation = getNavigation(user?.role, t, teamRole);
   const portalName =
     user?.role === "CABIN_MANUFACTURER" ? t.shell.portalCabin : t.shell.portalSupplier;
 

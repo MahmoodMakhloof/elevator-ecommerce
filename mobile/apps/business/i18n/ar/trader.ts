@@ -38,6 +38,7 @@ export const trader = {
     actionFailed: 'تعذّر تنفيذ العملية. حاول مرة أخرى.',
     confirmIrreversible: 'لا يمكن التراجع عن هذه الخطوة.',
     openPortal: 'فتح الطلب في بوابة التجار',
+    printOrderDetails: 'طباعة تفاصيل الطلب',
     printDeliveryNote: 'طباعة إذن التسليم',
     printInvoice: 'طباعة الفاتورة',
     printFailed: 'تعذّر تجهيز المستند للطباعة.',
@@ -206,7 +207,6 @@ export const trader = {
     yourOfferTitle: 'عرض سعرك',
     editOfferTitle: 'تعديل عرضك',
     prices: 'الأسعار',
-    pricesHint: 'أضف أكثر من سعر إذا كانت هناك خيارات (سرعة واحدة / سرعتان / مع التركيب).',
     optionLabel: 'الوصف (اختياري)',
     optionLabelPlaceholder: 'مثال: سرعتان',
     price: 'السعر ({currency})',
@@ -374,6 +374,7 @@ export const trader = {
 
   // ---------------------------------------------------------------- products
   products: {
+    excelPortal: 'استيراد وتصدير Excel (البوابة)',
     title: 'منتجاتي',
     add: 'إضافة منتج',
     searchPlaceholder: 'ابحث باسم الصنف أو الماركة أو الفئة…',
@@ -624,7 +625,6 @@ export const trader = {
     qty: 'الكمية: {count}',
     service: 'خدمة',
     pricesTitle: 'سعّر البنود',
-    pricesHint: 'اكتب سعر الوحدة لكل بند تستطيع توفيره، واترك الباقي فارغًا. يُحسب المجموع بضرب السعر في الكمية.',
     unitPrice: 'سعر الوحدة ({currency})',
     unitPriceA11y: 'سعر وحدة البند {no}',
     notPriced: 'غير مسعّر',

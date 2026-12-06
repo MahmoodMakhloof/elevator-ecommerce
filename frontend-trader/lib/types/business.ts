@@ -55,3 +55,11 @@ export interface BusinessMember {
   joinedAt: string | null;
   removedAt: string | null;
 }
+
+/** GET /business/me: the business, my role in it and what it receives. */
+export interface BusinessMe {
+  business: { id: string; companyName: string; logo: string | null; isSupplier: boolean; isCabinManufacturer: boolean } | null;
+  role: MemberRole;
+  via: "OWNER" | "MEMBER";
+  capabilities: { supplier: boolean; cabinManufacturer: boolean };
+}

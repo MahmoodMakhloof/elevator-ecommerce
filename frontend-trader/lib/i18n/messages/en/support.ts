@@ -1,6 +1,16 @@
 import type { support as Ar } from "../ar/support";
 
 export const support: typeof Ar = {
+  photos: "Photos (optional)",
+  photosHint: "Up to {max} photos that show the problem: a screenshot or the part. PNG, JPG or WebP, up to 5 MB each.",
+  photoAdd: "Add photo",
+  photoRemove: "Remove photo {n}",
+  photoMax: "You can attach up to {max} photos",
+  photoInvalidType: "This file is not a supported image. Use PNG, JPG or WebP.",
+  photoTooLarge: "The photo is larger than 5 MB. Make it smaller and try again.",
+  photoUploadFailed: "Could not upload the photos. Please try again.",
+  attachments: "Attachments",
+  attachmentOpen: "Open attachment {n}",
   title: "Support",
   description: "Reach the Montra team about anything to do with your orders or account.",
   newTicket: "New ticket",

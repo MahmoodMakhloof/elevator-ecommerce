@@ -204,7 +204,7 @@ export async function adminContext(browser: Browser): Promise<BrowserContext> {
 
 /** Trader portal login through the real UI, for any seeded supplier. */
 export async function loginTraderAs(page: Page, email: string) {
-  await page.goto(`${TRADER_URL}/login`);
+  await page.goto(`${TRADER_URL}/login?method=email`);
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(TRADER_PASSWORD);
   // The supplier portal's submit reads "دخول".

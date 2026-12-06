@@ -580,6 +580,11 @@ export function subOrderDeliveryNoteHtml(subOrderId: string): Promise<{ html: st
   return http.get(`/sub-orders/${encodeURIComponent(subOrderId)}/delivery-note/html`);
 }
 
+/** Order details sheet for preparing the shipment (no prices), printable before shipping (portal «طباعة تفاصيل الطلب»). */
+export function subOrderDetailsHtml(subOrderId: string): Promise<{ html: string }> {
+  return http.get(`/sub-orders/${encodeURIComponent(subOrderId)}/order-details-html`);
+}
+
 export function similarItems(q: string): Promise<CatalogItem[]> {
   return http.get('/item-requests/similar', { q });
 }
@@ -693,4 +698,57 @@ export async function getOpeningHours(signal?: AbortSignal): Promise<OpeningHour
 /** PATCH /traders/me { openingHours } (null clears). 400 codes: OPENING_HOURS_* (see docs/API_V2.md §4). */
 export function setOpeningHours(openingHours: OpeningHours | null): Promise<unknown> {
   return http.patch('/traders/me', { openingHours });
+}
+
+// --------------------------------------------------------------- company profile (GET/PATCH /traders/me)
+
+/**
+ * The /traders/me fields the «بيانات الشركة» form and the inbox banners read (portal
+ * settings CompanyForm and Verification/CreditStatusBanner read the same).
+ */
+export interface CompanyProfile {
+  id: string;
+  companyName: string;
+  description?: string | null;
+  descriptionAr?: string | null;
+  commercialRecord?: string | null;
+  taxId?: string | null;
+  address?: string | null;
+  city?: string | null;
+  governorate?: string | null;
+  phone?: string | null;
+  logo?: string | null;
+  pickupSectionId?: string | null;
+  isVerified?: boolean;
+  creditBlocked?: boolean;
+  /** What the account owes the platform (Decimal string). */
+  commissionBalance?: Money | null;
+  creditLimit?: Money | null;
+  /** creditLimit after the global default; preferred when present. */
+  effectiveCreditLimit?: Money | null;
+  user?: { name?: string | null; email?: string | null; phone?: string | null } | null;
+}
+
+/** Fields the owner may change (UpdateTraderDto); `logo: null` clears the logo. */
+export interface CompanyProfileInput {
+  companyName?: string;
+  phone?: string;
+  description?: string;
+  descriptionAr?: string;
+  commercialRecord?: string;
+  taxId?: string;
+  address?: string;
+  city?: string;
+  governorate?: string;
+  pickupSectionId?: string;
+  logo?: string | null;
+}
+
+export function getCompanyProfile(signal?: AbortSignal): Promise<CompanyProfile> {
+  return http.get('/traders/me', undefined, { signal });
+}
+
+/** PATCH /traders/me (TRADER / CABIN_MANUFACTURER = the business owner; members get 403). */
+export function updateCompanyProfile(input: CompanyProfileInput): Promise<CompanyProfile> {
+  return http.patch('/traders/me', input);
 }

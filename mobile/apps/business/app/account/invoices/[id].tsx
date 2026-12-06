@@ -1,16 +1,23 @@
 /**
  * OWNER: agent "business-factory-shared" — One dues invoice: totals and the orders in it.
  * Params: `id`. Supplier-safe payload (no selling prices or margin), see
- * CommissionInvoiceService.toTraderInvoiceDetail. The PDF stays on the trader portal:
- * downloading a blob needs a file-system module the app does not ship.
+ * CommissionInvoiceService.toTraderInvoiceDetail. «تنزيل الفاتورة PDF» fetches the same PDF as the
+ * portal (GET /trader/commissions/invoices/:id/pdf) and hands it to expo-print, whose system sheet
+ * saves it as a file or shares it (no file-system module needed); the portal link stays as a fallback.
  * «سدّد المستحقات» (PayDuesCard): receipt for finance, or settle from held money.
  */
 
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import * as Print from 'expo-print';
+import * as WebBrowser from 'expo-web-browser';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import {
+  apiErrorMessage,
   Badge,
+  Button,
   Card,
+  config,
   cabinApi,
   Divider,
   ErrorState,
@@ -19,6 +26,7 @@ import {
   Screen,
   SectionHeader,
   Text,
+  toast,
   useApi,
   useI18n,
 } from '@montra/core';
@@ -35,6 +43,20 @@ export default function InvoiceDetailScreen() {
   const { data, error, loading, refreshing, refresh, reload } = useApi((signal) => cabinApi.getInvoice(String(id), signal), [id], {
     enabled: !!id,
   });
+
+  const [downloading, setDownloading] = useState(false);
+  const downloadPdf = async () => {
+    if (!data || downloading) return;
+    setDownloading(true);
+    try {
+      const uri = await cabinApi.invoicePdfDataUri(data.id);
+      await Print.printAsync({ uri });
+    } catch (err) {
+      toast.error(apiErrorMessage(err, t('shared.invoices.pdfFailed')));
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   const title = data ? t('shared.invoices.number', { number: data.number || data.invoiceNumber }) : t('shared.screens.invoice');
 
@@ -68,6 +90,24 @@ export default function InvoiceDetailScreen() {
                 {t('shared.invoices.overdue')}
               </Text>
             ) : null}
+            <View style={styles.actions}>
+              <Button
+                label={t('shared.invoices.downloadPdf')}
+                icon="document-text-outline"
+                variant="outline"
+                size="sm"
+                loading={downloading}
+                onPress={() => void downloadPdf()}
+                accessibilityHint={t('shared.invoices.downloadPdfHint')}
+              />
+              <Button
+                label={t('shared.invoices.openInPortal')}
+                icon="open-outline"
+                variant="ghost"
+                size="sm"
+                onPress={() => void WebBrowser.openBrowserAsync(`${config.traderWebUrl}/dashboard/balance`).catch(() => undefined)}
+              />
+            </View>
           </Card>
 
           <Card style={styles.card}>
@@ -113,4 +153,5 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   flex: { flex: 1 },
   line: { gap: 4, paddingVertical: 6 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
 });

@@ -181,6 +181,10 @@ export const shared = {
     failed: 'Could not complete the payment',
   },
   invoices: {
+    downloadPdf: 'Download PDF',
+    downloadPdfHint: 'Opens a sheet to save or share the file',
+    openInPortal: 'Open in the trader portal',
+    pdfFailed: 'Could not download the invoice. Please try again.',
     empty: 'No invoices yet',
     emptyHint: 'Dues invoices appear here once issued.',
     emptyAction: 'View statement',

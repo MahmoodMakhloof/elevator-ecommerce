@@ -213,6 +213,36 @@ export const http = {
   delete: <T>(path: string, opts?: Omit<RequestOptions, 'method'>) => request<T>(path, { ...opts, method: 'DELETE' }),
 };
 
+/**
+ * GET a binary file (PDF…) with the session token and return it as a base64 data URI
+ * (`data:<type>;base64,…`): expo-print opens it in the system print / share sheet
+ * («Save as PDF», share) without a file-system module. Small files only (invoices).
+ */
+export async function getDataUri(path: string, accept = 'application/pdf'): Promise<string> {
+  const token = context.getToken();
+  const headers: Record<string, string> = { Accept: accept, 'Accept-Language': context.getLocale(), 'X-Montra-Client': context.clientName };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  let res: Response;
+  try {
+    res = await fetch(`${config.apiUrl}${path}`, { headers });
+  } catch {
+    markOffline(true);
+    throw new ApiError('network', 0, { isNetworkError: true });
+  }
+  markOffline(false);
+  if (!res.ok) {
+    const data = await parseBody(res);
+    if (res.status === 401 && token) context.onUnauthorized();
+    throw new ApiError(messageFrom(data, res.status), res.status, { body: data });
+  }
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  let binary = '';
+  const CHUNK = 0x8000;
+  for (let i = 0; i < bytes.length; i += CHUNK) binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+  const type = (res.headers.get('content-type') ?? accept).split(';')[0];
+  return `data:${type};base64,${btoa(binary)}`;
+}
+
 /** Multipart upload of one device file under the field name the API expects ("file"). */
 export function upload<T = { url: string }>(
   path: string,

@@ -30,7 +30,6 @@ export const market = {
   yourOfferTitle: "عرض سعرك",
   editOfferTitle: "تعديل عرضك",
   prices: "الأسعار",
-  pricesHint: "أضف أكثر من سعر إذا كان هناك خيارات (سرعة واحدة / سرعتين / بالتركيب).",
   optionLabel: "الوصف (اختياري)",
   optionLabelPlaceholder: "مثال: سرعتين",
   price: "السعر ({currency})",

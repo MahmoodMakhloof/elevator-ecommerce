@@ -71,7 +71,7 @@ test("trader inbox (desktop)", async ({ browser }) => {
   test.setTimeout(120_000);
   const ctx = await browser.newContext({ locale: "ar-EG", viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
-  await page.goto(`${TRADER_URL}/login`);
+  await page.goto(`${TRADER_URL}/login?method=email`);
   await page.locator("#email").fill(CREDS.trader.email).catch(() => undefined);
   await page.locator("#password").fill(CREDS.trader.password).catch(() => undefined);
   await page.keyboard.press("Enter");
