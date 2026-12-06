@@ -1,5 +1,6 @@
 import axios, { AxiosError, AxiosInstance, type AxiosRequestConfig } from "axios";
 import type { SaveRow } from "@/lib/quick-edit";
+import type { ChatActionResult, ChatResponse, ChatTurn } from "@/lib/chat/types";
 import type {
   ApiError,
   AppNotification,
@@ -1109,6 +1110,22 @@ class ApiClient {
 
   async getGeoCountries(all = true): Promise<Array<{ code: string; nameAr: string; nameEn: string; dialCode: string; currency: string; currencyDecimals: number; isEnabled: boolean }>> {
     return (await this.client.get("/geo/countries", { params: all ? { all: "true" } : {} })).data;
+  }
+
+  // ── «مساعد مونترا» (backend/src/chat): acts for this business; members send X-Business-Id ──
+
+  async sendChatMessage(messages: ChatTurn[], conversationId: string | undefined, locale: "ar" | "en"): Promise<ChatResponse> {
+    return (await this.client.post("/chat/message", { messages, conversationId, locale }, { timeout: 90_000 })).data;
+  }
+
+  /** «تأكيد» on an assistant confirm card: the only way such an action runs. */
+  async confirmChatAction(actionId: string): Promise<ChatActionResult> {
+    return (await this.client.post(`/chat/actions/${encodeURIComponent(actionId)}/confirm`)).data;
+  }
+
+  /** «إلغاء» on an assistant confirm card. */
+  async cancelChatAction(actionId: string): Promise<ChatActionResult> {
+    return (await this.client.post(`/chat/actions/${encodeURIComponent(actionId)}/cancel`)).data;
   }
 }
 
