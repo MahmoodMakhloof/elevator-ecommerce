@@ -31,17 +31,22 @@ export class SupportService {
     @Optional() private storage?: StorageService,
   ) {}
 
-  /** Hosts our public uploads are served from (storage base and the API host). */
-  private uploadOrigins(): string[] {
-    const origins: string[] = [];
+  /**
+   * Full public bases our uploads are served from (storage public base and the
+   * API host), matched as string prefixes `<base>/uploads/` by
+   * normalizeReplyAttachments.
+   */
+  private uploadBases(): string[] {
+    const bases: string[] = [];
     try {
-      if (this.storage) origins.push(this.storage.publicUrl("uploads/x"));
+      // `<base>/uploads/x` → `<base>` (S3: the public base URL; local: the API host).
+      if (this.storage) bases.push(this.storage.publicUrl("uploads/x").replace(/\/uploads\/x$/, ""));
     } catch {
       /* storage misconfigured: fall back to the API host */
     }
-    if (process.env.BACKEND_URL) origins.push(process.env.BACKEND_URL);
-    if (process.env.STORAGE_PUBLIC_URL) origins.push(process.env.STORAGE_PUBLIC_URL);
-    return origins;
+    if (process.env.BACKEND_URL) bases.push(process.env.BACKEND_URL);
+    if (process.env.STORAGE_PUBLIC_URL) bases.push(process.env.STORAGE_PUBLIC_URL);
+    return bases;
   }
 
   async createTicket(userId: string, dto: CreateTicketDto) {
@@ -181,7 +186,7 @@ export class SupportService {
   ) {
     const ticket = await this.getTicket(ticketId, userId, role);
     const text = (body ?? "").trim();
-    const attachments = normalizeReplyAttachments(attachmentsInput, this.uploadOrigins());
+    const attachments = normalizeReplyAttachments(attachmentsInput, this.uploadBases());
     if (!text && attachments.length === 0) throw new BadRequestException("body must not be empty");
     if (ticket.status === "CLOSED") {
       throw new BadRequestException("This ticket is closed. Open a new ticket to continue.");
