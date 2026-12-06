@@ -205,6 +205,15 @@
      «semibold» label shouted like a title. docs/DESIGN_PREMIUM.md rule 5: 700 is
      for titles and prices only, so `font-semibold` is the 500 (Medium) cut. */
   --font-weight-semibold: 500;
+  /* Semantic status tokens (dark-mode safe; docs/DESIGN_PREMIUM.md). Use these
+     instead of raw palette classes (gray/amber/emerald/sky/red-*, bg-white),
+     which scripts/ci/check-ui-tokens.mjs bans: success|warning|danger|info
+     (+ -soft wash, warning-text for amber text), surface-sunken for image wells. */
+  --color-danger: hsl(var(--destructive));
+  --color-danger-foreground: hsl(var(--destructive-foreground));
+  --color-danger-soft: hsl(var(--destructive-soft));
+  --color-warning-text: hsl(var(--warning));
+  --color-surface-sunken: hsl(var(--well));
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
   --color-surface: hsl(var(--surface));

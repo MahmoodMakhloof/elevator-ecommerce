@@ -102,6 +102,7 @@
   --radius-md: 0.75rem;                /* 12px */
   --radius-lg: 1rem;                   /* 16px — cards */
   --radius-xl: 1.25rem;                /* 20px — hero */
+  --radius-sheet: 1.5rem;              /* 24px — sheets and dialogs */
   --radius-full: 9999px;
 
   /* Elevation — single light source, restrained */
@@ -211,6 +212,11 @@
      «semibold» label shouted like a title. docs/DESIGN_PREMIUM.md rule 5: 700 is
      for titles and prices only, so `font-semibold` is the 500 (Medium) cut. */
   --font-weight-semibold: 500;
+  /* Semantic status tokens (dark-mode safe; docs/DESIGN_PREMIUM.md). Use these
+     instead of raw palette classes (gray/amber/emerald/sky/red-*, bg-white),
+     which scripts/ci/check-ui-tokens.mjs bans: success|warning|danger|info
+     (+ -soft wash, warning-text for amber text), surface-sunken for image wells. */
+  --color-surface-sunken: hsl(var(--well));
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
   --color-surface: hsl(var(--surface));
@@ -297,6 +303,7 @@
   --color-chart-5: hsl(var(--muted-foreground));
 
   --radius-xs: 0.375rem;               /* 6px — badges */
+  --radius-sheet: var(--radius-sheet);
   --radius-sm: var(--radius-sm);
   /* Bare `rounded` = 12px (buttons/inputs). */
   --radius: var(--radius);
