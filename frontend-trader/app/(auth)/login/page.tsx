@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -10,6 +10,7 @@ import * as z from "zod";
 
 import { AuthAlert, AuthCard, FieldError } from "@/components/auth/AuthCard";
 import { PasswordInput } from "@/components/auth/PasswordInput";
+import { PhoneLoginForm } from "@/components/auth/PhoneLoginForm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,6 +19,7 @@ import { getErrorMessage } from "@/lib/api/errors";
 import { interpolate, useI18n } from "@/lib/i18n";
 import { canUsePortal } from "@/lib/portal-access";
 import { useAuthStore } from "@/lib/store/auth.store";
+import { cn } from "@/lib/utils";
 
 const PASSWORD_MIN = 6;
 
@@ -25,11 +27,38 @@ const PASSWORD_MIN = 6;
 /** The storefront hosts the join form and the legal pages. */
 const STOREFRONT_URL = (process.env.NEXT_PUBLIC_STOREFRONT_URL || "https://montralift.com").replace(/\/+$/, "");
 
+type Method = "phone" | "email";
+
+/**
+ * Sign-in: phone + WhatsApp code (as in the «مونترا للأعمال» app; default) or e-mail +
+ * password (accounts without a linked phone). `?method=email` opens the e-mail form.
+ */
 export default function LoginPage() {
   const router = useRouter();
   const login = useAuthStore((s) => s.login);
   const { t } = useI18n();
   const [error, setError] = useState<string | null>(null);
+  const [method, setMethod] = useState<Method>("phone");
+
+  useEffect(() => {
+    // Read after mount (no useSearchParams: keeps the page statically renderable).
+    if (new URLSearchParams(window.location.search).get("method") === "email") setMethod("email");
+  }, []);
+
+  /** Same checks for both methods: portal role, welcome, then the dashboard. */
+  const finishSignIn = async (): Promise<boolean> => {
+    const { user } = useAuthStore.getState();
+    // canUsePortal, not a TRADER check: cabin factories sign in here too.
+    if (!canUsePortal(user?.role)) {
+      void useAuthStore.getState().logout();
+      setError(t.auth.login.onlyTraders);
+      return false;
+    }
+    toast.success(interpolate(t.auth.login.loginSuccess, { name: user?.name ?? "" }));
+    // Client navigation: the authenticated user lives in (non-persisted) store state.
+    router.push("/dashboard");
+    return true;
+  };
 
   const schema = useMemo(
     () =>
@@ -59,18 +88,7 @@ export default function LoginPage() {
     setError(null);
     try {
       await login(data.email, data.password);
-      const { user } = useAuthStore.getState();
-
-      // canUsePortal, not a TRADER check: cabin factories sign in here too.
-      if (!canUsePortal(user?.role)) {
-        void useAuthStore.getState().logout();
-        setError(t.auth.login.onlyTraders);
-        return;
-      }
-
-      toast.success(interpolate(t.auth.login.loginSuccess, { name: user?.name ?? "" }));
-      // Client navigation: the authenticated user lives in (non-persisted) store state.
-      router.push("/dashboard");
+      await finishSignIn();
     } catch (err) {
       setError(getErrorMessage(err, t, t.auth.login.loginError));
     }
@@ -97,6 +115,34 @@ export default function LoginPage() {
         </div>
       }
     >
+      <div role="tablist" aria-label={t.auth.login.methodLabel} className="mb-5 grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
+        {(["phone", "email"] as const).map((m) => (
+          <button
+            key={m}
+            id={`login-method-${m}`}
+            type="button"
+            role="tab"
+            aria-selected={method === m}
+            onClick={() => {
+              setError(null);
+              setMethod(m);
+            }}
+            className={cn(
+              "min-h-10 rounded-md px-3 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              method === m ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {m === "phone" ? t.auth.login.methodPhone : t.auth.login.methodEmail}
+          </button>
+        ))}
+      </div>
+
+      {method === "phone" ? (
+        <>
+          {error ? <div className="mb-5"><AuthAlert>{error}</AuthAlert></div> : null}
+          <PhoneLoginForm onSignedIn={async () => void (await finishSignIn())} />
+        </>
+      ) : (
       <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5" noValidate>
         {error ? <AuthAlert>{error}</AuthAlert> : null}
 
@@ -149,6 +195,7 @@ export default function LoginPage() {
           )}
         </Button>
       </form>
+      )}
     </AuthCard>
   );
 }

@@ -11,6 +11,8 @@ interface AuthState {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  /** Phone + WhatsApp code (same sign-in as the business app). */
+  loginWithPhone: (input: { phone: string; countryCode: string; code: string; locale?: string }) => Promise<void>;
   /**
    * Clears the local session immediately, then waits for the server to end
    * it. Resolves false when the server could not confirm (network error,
@@ -57,6 +59,17 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
         isAuthenticated: true,
         isLoading: false,
       });
+    } catch (error) {
+      set({ isLoading: false });
+      throw error;
+    }
+  },
+
+  loginWithPhone: async (input) => {
+    set({ isLoading: true });
+    try {
+      const response = await apiClient.verifyPhoneOtp(input);
+      set({ user: response.user, isAuthenticated: true, isLoading: false });
     } catch (error) {
       set({ isLoading: false });
       throw error;

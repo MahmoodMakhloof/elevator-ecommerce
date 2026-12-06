@@ -58,7 +58,7 @@ export async function loginAdmin(page: Page) {
  * the dashboard layout guards on canAccessDashboard().
  */
 export async function loginTrader(page: Page) {
-  await page.goto(`${TRADER_URL}/login`);
+  await page.goto(`${TRADER_URL}/login?method=email`);
   await page.locator("#email").fill(CREDS.trader.email);
   await page.locator("#password").fill(CREDS.trader.password);
   // The supplier portal's submit reads "دخول" (lib/i18n/messages/ar/auth.ts).
