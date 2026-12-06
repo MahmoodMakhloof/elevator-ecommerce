@@ -38,6 +38,7 @@ export const trader = {
     actionFailed: 'تعذّر تنفيذ العملية. حاول مرة أخرى.',
     confirmIrreversible: 'لا يمكن التراجع عن هذه الخطوة.',
     openPortal: 'فتح الطلب في بوابة التجار',
+    printOrderDetails: 'طباعة تفاصيل الطلب',
     printDeliveryNote: 'طباعة إذن التسليم',
     printInvoice: 'طباعة الفاتورة',
     printFailed: 'تعذّر تجهيز المستند للطباعة.',
@@ -373,6 +374,7 @@ export const trader = {
 
   // ---------------------------------------------------------------- products
   products: {
+    excelPortal: 'استيراد وتصدير Excel (البوابة)',
     title: 'منتجاتي',
     add: 'إضافة منتج',
     searchPlaceholder: 'ابحث باسم الصنف أو الماركة أو الفئة…',

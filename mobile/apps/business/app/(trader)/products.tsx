@@ -6,13 +6,15 @@
  * whose `counts` label the chips. One row's quick editor is open at a time; saves patch
  * the row in place without refetching the list.
  * «منتجاتي وأسعاري» tab: also the way to bulk pricing, item requests, coverage,
- * quote-request (market) settings and the used market (docs/UX_IA.md §2).
+ * quote-request (market) settings, the used market (docs/UX_IA.md §2) and the portal's
+ * Excel import / export (opens /dashboard/listings in the browser).
  */
 
 import { useCallback, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { Tabs, router, useFocusEffect } from 'expo-router';
-import { Chip, EmptyState, ErrorState, Icon, Screen, traderApi, useI18n, useServerPagedList, useTheme } from '@montra/core';
+import * as WebBrowser from 'expo-web-browser';
+import { Chip, EmptyState, ErrorState, Icon, Screen, config, traderApi, useI18n, useServerPagedList, useTheme } from '@montra/core';
 import { ListingRow } from '../../src/features/trader/products/ListingRow';
 import { LISTING_FILTERS, filterCounts, filterQuery, type ListingFilter } from '../../src/features/trader/products/listingLogic';
 import { ListFooter, ListSkeleton } from '../../src/features/trader/shared/PagedListParts';
@@ -86,6 +88,12 @@ export default function TraderProductsScreen() {
         <Chip label={t('trader.coverage.link')} icon="map-outline" onPress={() => router.push('/trader/coverage')} />
         <Chip label={t('trader.screens.marketSettings')} icon="options-outline" onPress={() => router.push('/trader/market-settings')} />
         <Chip label={t('used.hub.title')} icon="swap-horizontal-outline" onPress={() => router.push('/used')} />
+        {/* Excel import / export lives on the portal (desktop file work): open it there. */}
+        <Chip
+          label={t('trader.products.excelPortal')}
+          icon="open-outline"
+          onPress={() => void WebBrowser.openBrowserAsync(`${config.traderWebUrl}/dashboard/listings`).catch(() => undefined)}
+        />
       </View>
     </View>
   );

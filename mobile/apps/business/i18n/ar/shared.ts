@@ -186,6 +186,10 @@ export const shared = {
     failed: 'تعذّر إتمام السداد',
   },
   invoices: {
+    downloadPdf: 'تنزيل الفاتورة PDF',
+    downloadPdfHint: 'تفتح نافذة تتيح حفظ الملف أو مشاركته',
+    openInPortal: 'فتح في بوابة التجار',
+    pdfFailed: 'تعذّر تنزيل الفاتورة. حاول مرة أخرى.',
     empty: 'لا توجد فواتير بعد',
     emptyHint: 'عند صدور فاتورة مستحقات تظهر هنا.',
     emptyAction: 'عرض حركة الحساب',

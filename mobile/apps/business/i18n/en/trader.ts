@@ -34,6 +34,7 @@ export const trader = {
     actionFailed: 'That did not work. Please try again.',
     confirmIrreversible: 'This step cannot be undone.',
     openPortal: 'Open the order in the trader portal',
+    printOrderDetails: 'Print order details',
     printDeliveryNote: 'Print delivery note',
     printInvoice: 'Print invoice',
     printFailed: 'Could not prepare the document for printing.',
@@ -365,6 +366,7 @@ export const trader = {
   },
 
   products: {
+    excelPortal: 'Excel import / export (portal)',
     title: 'My products',
     add: 'Add product',
     searchPlaceholder: 'Search by item name, brand or category…',

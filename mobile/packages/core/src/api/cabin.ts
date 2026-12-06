@@ -15,7 +15,7 @@
  * the statement, exactly like the trader portal's «الحساب مع المنصة» page.
  */
 
-import { http } from './http';
+import { getDataUri, http } from './http';
 import type { IsoDate } from './types';
 
 // ───────────────────────── cabin orders ─────────────────────────
@@ -481,6 +481,11 @@ export function listInvoices(status?: DuesInvoiceStatus, signal?: AbortSignal): 
 
 export function getInvoice(id: string, signal?: AbortSignal): Promise<InvoiceDetail> {
   return http.get(`/trader/commissions/invoices/${id}`, undefined, { signal });
+}
+
+/** The invoice PDF (same endpoint as the portal's download) as a data URI for expo-print's share sheet. */
+export function invoicePdfDataUri(id: string): Promise<string> {
+  return getDataUri(`/trader/commissions/invoices/${encodeURIComponent(id)}/pdf`);
 }
 
 // ───────────────────────── «سدّد المستحقات» (docs/STORE.md "Trader dues") ─────────────────────────
