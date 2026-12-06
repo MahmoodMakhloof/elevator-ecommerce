@@ -48,7 +48,11 @@ describe('Maintenance subscriptions (e2e)', () => {
     return id as string;
   }
 
+  // Contracts are built through the managed booking, which is paused by default
+  // (owner decision 2026-12-06); existing contracts keep working, so the suite turns it on.
+  const prevManaged = process.env.MANAGED_SERVICES_ENABLED;
   beforeAll(async () => {
+    process.env.MANAGED_SERVICES_ENABLED = 'true';
     app = await createTestApp();
     prisma = getPrisma(app);
     await truncateAll(prisma);
@@ -64,6 +68,8 @@ describe('Maintenance subscriptions (e2e)', () => {
 
   afterAll(async () => {
     await app.close();
+    if (prevManaged === undefined) delete process.env.MANAGED_SERVICES_ENABLED;
+    else process.env.MANAGED_SERVICES_ENABLED = prevManaged;
   });
 
   it('creates the subscription only once the deposit is confirmed', async () => {
