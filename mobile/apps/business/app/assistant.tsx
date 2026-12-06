@@ -13,7 +13,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { Stack } from 'expo-router';
 import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { Chip, Icon, Loading, Screen, Text, projectsApi, useI18n, useTheme } from '@montra/core';
+import { Chip, Icon, Loading, Screen, Text, projectsApi, useI18n, useTheme, useFontStyle } from '@montra/core';
 import { ChatCards } from '../src/features/assistant/ChatCards';
 import { RichText } from '../src/features/assistant/RichText';
 
@@ -33,6 +33,7 @@ const newId = () => `b${Date.now()}-${seq++}`;
 export default function BusinessAssistantScreen() {
   const { t, locale } = useI18n();
   const theme = useTheme();
+  const font = useFontStyle();
   const c = theme.colors;
   const [messages, setMessages] = useState<Msg[]>([]);
   const [conversationId, setConversationId] = useState<string | undefined>(undefined);
@@ -86,7 +87,7 @@ export default function BusinessAssistantScreen() {
         multiline
         maxLength={projectsApi.CHAT_TURN_MAX_CHARS}
         accessibilityLabel={t('shared.assistant.placeholder')}
-        style={[styles.input, { color: c.text, borderColor: c.border, backgroundColor: c.background, borderRadius: theme.radius.lg * 2, fontSize: theme.fontSize.md }]}
+        style={[styles.input, { color: c.text, borderColor: c.border, backgroundColor: c.background, borderRadius: theme.radius.lg * 2, fontSize: theme.fontSize.md, includeFontPadding: false }, font('400')]}
       />
       <Pressable
         onPress={() => void send(input)}

@@ -179,7 +179,7 @@ export function DealSheet({ visible, onClose, request, traderId, onDone }: Props
                 maxLength={12}
                 accessibilityLabelledBy="dealAmount"
                 accessibilityLabel={t('journey.deal.amount')}
-                style={[styles.amountInput, { color: c.text, fontFamily }]}
+                style={[styles.amountInput, { color: c.text, includeFontPadding: false }, fontFamily ? { fontFamily, fontWeight: 'normal' } : { fontWeight: '700' }]}
               />
               <Text variant="small" tone="muted">
                 {currencyLabel(request.country.currency, locale)}

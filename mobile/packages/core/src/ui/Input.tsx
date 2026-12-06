@@ -63,7 +63,12 @@ export const Input = forwardRef<TextInput, InputProps>(function Input(
             borderColor: error ? c.danger : focused ? c.action : c.borderStrong,
             borderRadius: theme.radius.md,
             fontSize: theme.fontSize.base,
-            fontFamily: family,
+            // Tajawal by family (Android ignores fontWeight on custom fonts); no font
+            // padding so the text and placeholder sit centred, marks kept by the
+            // field's own height / the multiline line height.
+            ...(family ? { fontFamily: family, fontWeight: 'normal' as const } : null),
+            includeFontPadding: false,
+            ...(multiline ? { lineHeight: Math.round(theme.fontSize.base * 1.6) } : null),
             minHeight: multiline ? 96 : theme.touchSize,
             textAlign: alignRight ? 'right' : 'left',
             writingDirection: ltr ? 'ltr' : alignRight ? 'rtl' : 'ltr',

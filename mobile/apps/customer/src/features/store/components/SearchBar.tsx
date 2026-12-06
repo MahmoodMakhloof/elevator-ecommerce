@@ -7,7 +7,7 @@
 
 import { forwardRef } from 'react';
 import { I18nManager, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { Icon, Text, useI18n, useTheme } from '@montra/core';
+import { Icon, Text, useI18n, useTheme, useFontStyle } from '@montra/core';
 
 export function SearchLauncher({ onPress }: { onPress: () => void }) {
   const { t } = useI18n();
@@ -40,6 +40,7 @@ export interface SearchInputProps {
 export const SearchInput = forwardRef<TextInput, SearchInputProps>(function SearchInput({ value, onChangeText, onSubmit, autoFocus }, ref) {
   const { t } = useI18n();
   const theme = useTheme();
+  const font = useFontStyle();
   return (
     <View style={[styles.box, { backgroundColor: theme.colors.card, borderColor: theme.colors.electric, borderRadius: theme.radius.md }]}>
       <Icon name="search" size={20} color={theme.colors.textMuted} />
@@ -54,7 +55,7 @@ export const SearchInput = forwardRef<TextInput, SearchInputProps>(function Sear
         autoFocus={autoFocus}
         autoCorrect={false}
         accessibilityLabel={t('store.search.placeholder')}
-        style={[styles.flex, styles.input, { color: theme.colors.text, textAlign: I18nManager.isRTL ? 'right' : 'left' }]}
+        style={[styles.flex, styles.input, { color: theme.colors.text, textAlign: I18nManager.isRTL ? 'right' : 'left', includeFontPadding: false }, font('400')]}
       />
       {value ? (
         <Pressable onPress={() => onChangeText('')} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('store.search.clear')}>

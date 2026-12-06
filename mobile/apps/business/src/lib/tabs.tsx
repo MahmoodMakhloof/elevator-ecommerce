@@ -1,12 +1,13 @@
 /** OWNER: foundation. Shared tab-bar styling for the trader and factory groups. */
 
 import { create } from 'zustand';
-import { Icon, onBeforeSignOut, unreadBadgeLabel, useHeaderTitleStyle, useTabLabelStyle, useTheme, type IconName } from '@montra/core';
+import { Icon, onBeforeSignOut, unreadBadgeLabel, useFontStyle, useHeaderTitleStyle, useTabLabelStyle, useTheme, type IconName } from '@montra/core';
 
 export function tabIcon(outline: IconName, filled: IconName) {
-  // The tab bar passes a ColorValue; ours are always theme strings.
-  return ({ color, size, focused }: { color: unknown; size: number; focused: boolean }) => (
-    <Icon name={focused ? filled : outline} color={typeof color === 'string' ? color : undefined} size={size} />
+  // The tab bar passes a ColorValue; ours are always theme strings. 24 = premium bar size
+  // (the bar's own `size` is 25 on iOS / 24 on Android). Line glyphs: focus shows by colour.
+  return ({ color, focused }: { color: unknown; size: number; focused: boolean }) => (
+    <Icon name={focused ? filled : outline} color={typeof color === 'string' ? color : undefined} size={24} />
   );
 }
 
@@ -39,5 +40,6 @@ onBeforeSignOut(() => useInboxCount.getState().set(0));
 export function useInboxTabBadge() {
   const { colors: c } = useTheme();
   const count = useInboxCount((s) => s.count);
-  return { tabBarBadge: unreadBadgeLabel(count), tabBarBadgeStyle: { backgroundColor: c.signal, color: c.onSignal } };
+  const badgeFont = useFontStyle()('700');
+  return { tabBarBadge: unreadBadgeLabel(count), tabBarBadgeStyle: { backgroundColor: c.signal, color: c.onSignal, fontSize: 11, ...badgeFont } };
 }

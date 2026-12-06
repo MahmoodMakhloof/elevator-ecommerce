@@ -37,4 +37,5 @@ export { useRise, useReducedMotion, standardEasing } from './motion';
 export { Rise } from './Rise';
 export { StepProgress, type StepProgressProps } from './StepProgress';
 export { OtpInput, type OtpInputProps } from './OtpInput';
-export { loadMontraFonts, fontFamilyFor, useFontFamily, useHeaderTitleStyle, useTabLabelStyle, FONT_FAMILIES, FONT_URLS, type FontWeightKey } from './fonts';
+export { loadMontraFonts, fontFamilyFor, useFontFamily, useFontStyle, useFontsReady, useHeaderTitleStyle, useTabLabelStyle, FONT_FAMILIES, type FontWeightKey } from './fonts';
+export { ICON_MAP, resolveIcon, type IconSet, type IconTarget } from './iconMap';
