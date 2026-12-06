@@ -163,6 +163,18 @@ export class BusinessInvitationsController {
     return this.team.myBusinesses(userId);
   }
 
+  /**
+   * The businesses a delegated member may act for (same shape as `memberships`
+   * in a business sign-in): ACTIVE SALES/ACCOUNTS rows in active businesses,
+   * most recently joined first. Empty for plain customers. The portal and the
+   * business app read it on reload to admit members and pick X-Business-Id.
+   */
+  @Get('access')
+  @ApiOperation({ summary: 'Businesses I may act for as a team member (most recent first)' })
+  async access(@CurrentUser('id') userId: string) {
+    return { memberships: await this.team.myAccess(userId) };
+  }
+
   @Post(':id/accept')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Accept an invite addressed to my verified phone' })

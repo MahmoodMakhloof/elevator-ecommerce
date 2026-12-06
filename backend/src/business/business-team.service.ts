@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { PrismaService } from '../prisma/prisma.service';
 import { parsePhone } from '../common/phone/international-phone';
 import { ASSIGNABLE_ROLES } from './business-permissions';
+import { MEMBERSHIP_ORDER, activeDelegatedMemberships, type MemberBusiness } from './member-sessions';
 
 /** A business is a small shop, not an enterprise: bound the team so an invite loop cannot grow forever. */
 export const MAX_TEAM_SIZE = 10;
@@ -195,12 +196,17 @@ export class BusinessTeamService {
     return { accepted: true };
   }
 
+  /** Businesses a delegated member may act for (SALES/ACCOUNTS, active), most recent first. */
+  myAccess(userId: string): Promise<MemberBusiness[]> {
+    return activeDelegatedMemberships(this.prisma as any, userId);
+  }
+
   /** The businesses this user belongs to as a member (not as owner): for the app's business switcher. */
   async myBusinesses(userId: string) {
     const rows = await this.prisma.businessMember.findMany({
       where: { userId, status: 'ACTIVE' },
       select: { role: true, business: { select: { id: true, companyName: true, logo: true, isSupplier: true, isCabinManufacturer: true, isActive: true } } },
-      orderBy: { createdAt: 'asc' },
+      orderBy: MEMBERSHIP_ORDER,
     });
     return rows.filter((r) => r.business?.isActive !== false).map((r) => ({ role: r.role, business: r.business }));
   }
