@@ -90,7 +90,8 @@ export class AuthController {
   @ApiResponse({ status: 200, description: 'Code sent; `channel` says where, `smsAvailable` whether SMS can be offered' })
   @ApiResponse({ status: 429, description: 'Too many codes for this number' })
   requestOtp(@Body() dto: RequestPhoneOtpDto, @Req() req: Request) {
-    return this.phoneAuth.requestCode(dto.phone, new Date(), localeFromHeader(req.headers['accept-language']), dto.channel);
+    // req.ip is the client address nginx saw (trust proxy 1): per-IP daily OTP cap.
+    return this.phoneAuth.requestCode(dto.phone, new Date(), localeFromHeader(req.headers['accept-language']), dto.channel, req.ip);
   }
 
   @Public()

@@ -3682,10 +3682,20 @@ model PhoneOtp {
   attempts   Int       @default(0)
   consumedAt DateTime?
   createdAt  DateTime  @default(now())
+  /// Set once WhatsApp/SMS accepted the message. Only delivered codes count
+  /// toward the global and per-country daily caps (security audit 2026-12-07).
+  deliveredAt DateTime?
+  /// Client address that asked for the code (per-IP daily cap).
+  requestIp  String?   @db.VarChar(45)
+  /// ISO country of the destination number (per-country daily cap).
+  country    String?   @db.Char(2)
 
   @@index([phone, createdAt])
   /// Global daily OTP cap.
   @@index([createdAt])
+  @@index([deliveredAt])
+  @@index([requestIp, createdAt])
+  @@index([country, deliveredAt])
   @@map("phone_otps")
 }
 

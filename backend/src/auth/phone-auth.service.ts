@@ -20,7 +20,7 @@ import { WhatsAppProvider } from '../whatsapp/providers/whatsapp.provider';
 import { WHATSAPP_ENV, WhatsAppEnv } from '../whatsapp/whatsapp.env';
 import { AuthService } from './auth.service';
 import { normalizeLocale, t } from '../i18n/i18n';
-import { otpCapHit, otpCaps } from '../common/throttle/otp-caps';
+import { countryAllowed, countryCap, otpCapHit, otpCaps, phoneCountry } from '../common/throttle/otp-caps';
 import { OtpChannel, OtpChannelName, SmsOtpChannel, WhatsAppOtpChannel } from './otp/otp-channel';
 import { ReviewLogin, isReviewPhone, maskPhone, readReviewLogin } from './otp/review-login';
 import {
@@ -92,7 +92,18 @@ export class PhoneAuthService {
     now = new Date(),
     locale?: string | null,
     channel: OtpChannelName = 'whatsapp',
+    /** Client address (req.ip behind nginx); per-IP daily cap. Absent for server-side callers. */
+    ip?: string | null,
   ): Promise<OtpRequestResult> {
+    const review = await this.reviewFor(phone);
+    const country = phoneCountry(phone);
+    if (!review && !countryAllowed(otpCaps(), country)) {
+      this.logger.warn(`OTP refused for an unsupported destination country (${country ?? 'unknown'}): ${maskPhone(phone)}`);
+      throw new HttpException(
+        { statusCode: HttpStatus.BAD_REQUEST, code: 'OTP_COUNTRY_NOT_SUPPORTED', message: t(locale, 'auth.otp.countryNotSupported') },
+        HttpStatus.BAD_REQUEST,
+      );
+    }
     const recent = await this.prisma.phoneOtp.findMany({
       where: { phone, createdAt: { gte: new Date(now.getTime() - 3_600_000) } },
       orderBy: { createdAt: 'desc' },
@@ -104,15 +115,20 @@ export class PhoneAuthService {
     if (recent.length >= OTP_MAX_PER_HOUR) {
       throw new HttpException('Too many codes requested for this number. Try again later.', HttpStatus.TOO_MANY_REQUESTS);
     }
-    await this.assertOtpDailyCaps(phone, now, locale);
+    await this.assertOtpDailyCaps(phone, now, locale, { ip: ip ?? null, country });
 
     if (channel === 'sms' && !this.smsAvailable) {
       throw new ServiceUnavailableException('Sending the code by SMS is not available. Use WhatsApp.');
     }
-    const review = isReviewPhone(this.reviewLogin, phone);
     const code = review ? this.reviewLogin!.code : generateOtp();
-    await this.prisma.phoneOtp.create({
-      data: { phone, codeHash: hashOtp(phone, code), expiresAt: new Date(now.getTime() + OTP_TTL_MS) },
+    const row = await this.prisma.phoneOtp.create({
+      data: {
+        phone,
+        codeHash: hashOtp(phone, code),
+        expiresAt: new Date(now.getTime() + OTP_TTL_MS),
+        requestIp: ip ? String(ip).slice(0, 45) : null,
+        country,
+      },
     });
 
     const result = (sentBy: OtpChannelName): OtpRequestResult => ({
@@ -128,7 +144,52 @@ export class PhoneAuthService {
       this.logger.warn(`[review-login] code requested for review number ${maskPhone(phone)}`);
       return result(channel);
     }
-    return result(await this.deliver(phone, code, locale, channel));
+    let sentBy: OtpChannelName;
+    try {
+      sentBy = await this.deliver(phone, code, locale, channel);
+    } catch (err) {
+      // Never delivered: the code is dead (nobody can have it) and it does not
+      // count toward the global/country caps (only deliveredAt rows do).
+      if (row?.id) {
+        try {
+          await this.prisma.phoneOtp.update({ where: { id: row.id }, data: { expiresAt: now } });
+        } catch {
+          /* best effort: the code was never sent anyway */
+        }
+      }
+      throw err;
+    }
+    if (row?.id) {
+      try {
+        await this.prisma.phoneOtp.update({ where: { id: row.id }, data: { deliveredAt: new Date() } });
+      } catch (e) {
+        this.logger.warn(`Could not mark the OTP delivered: ${(e as Error).message}`);
+      }
+    }
+    return result(sentBy);
+  }
+
+  /**
+   * Whether `phone` is a store-review number that may use the fixed code.
+   * A review number that belongs to a real account other than a plain
+   * CUSTOMER (a trader, factory, staff, superadmin) is NEVER honoured: a
+   * misconfigured REVIEW_LOGIN_PHONES must not turn a known code into a key to
+   * a privileged account. Logged loudly; the number then gets a real code.
+   */
+  private async reviewFor(phone: string): Promise<boolean> {
+    if (!isReviewPhone(this.reviewLogin, phone)) return false;
+    const owner = await this.prisma.user.findUnique({
+      where: { loginPhone: phone },
+      select: { id: true, role: true, isSuperAdmin: true, traderProfile: { select: { id: true } } },
+    });
+    if (owner && (owner.role !== 'CUSTOMER' || owner.isSuperAdmin || owner.traderProfile)) {
+      this.logger.error(
+        `[SECURITY][review-login] REVIEW_LOGIN_PHONES contains ${maskPhone(phone)}, which signs in to a ${owner.isSuperAdmin ? 'SUPERADMIN ' : ''}${owner.role} account (${owner.id}). ` +
+          'The fixed review code is refused for it and a real code is sent instead. Remove the number from REVIEW_LOGIN_PHONES (docs/OPERATIONS.md).',
+      );
+      return false;
+    }
+    return true;
   }
 
   /** Sends through the asked channel, falling back WhatsApp → SMS. Returns the channel that delivered. */
@@ -319,27 +380,44 @@ export class PhoneAuthService {
   }
 
   /**
-   * MARKET-CORE: daily per-phone and global caps (WhatsApp cost protection,
-   * env OTP_MAX_PER_PHONE_PER_DAY / OTP_MAX_GLOBAL_PER_DAY; see common/throttle/otp-caps.ts).
+   * MARKET-CORE: daily caps per phone, per client IP, per destination country
+   * and global (WhatsApp cost protection; env in common/throttle/otp-caps.ts).
+   * Country and global count DELIVERED codes only and skip known numbers.
    * Throws 429 with a message in the caller's language.
    */
-  private async assertOtpDailyCaps(phone: string, now: Date, locale?: string | null): Promise<void> {
+  private async assertOtpDailyCaps(
+    phone: string,
+    now: Date,
+    locale: string | null | undefined,
+    ctx: { ip: string | null; country: string | null },
+  ): Promise<void> {
     const caps = otpCaps();
-    if (!caps.perPhonePerDay && !caps.globalPerDay) return;
+    const perCountry = countryCap(caps, ctx.country);
+    if (!caps.perPhonePerDay && !caps.globalPerDay && !caps.perIpPerDay && !perCountry) return;
     const since = new Date(now.getTime() - 86_400_000);
-    const [phoneCount, globalCount] = await Promise.all([
+    // A number that already signs in to an account is exempt from the global
+    // and country caps (they only stop new-number abuse).
+    const known = !!(await this.prisma.user.findUnique({ where: { loginPhone: phone }, select: { id: true } }));
+    const delivered = { deliveredAt: { not: null, gte: since } };
+    const [phoneCount, ipCount, countryCount, globalCount] = await Promise.all([
       caps.perPhonePerDay ? this.prisma.phoneOtp.count({ where: { phone, createdAt: { gte: since } } }) : 0,
-      caps.globalPerDay ? this.prisma.phoneOtp.count({ where: { createdAt: { gte: since } } }) : 0,
+      caps.perIpPerDay && ctx.ip ? this.prisma.phoneOtp.count({ where: { requestIp: String(ctx.ip).slice(0, 45), createdAt: { gte: since } } }) : 0,
+      !known && perCountry && ctx.country ? this.prisma.phoneOtp.count({ where: { country: ctx.country, ...delivered } }) : 0,
+      !known && caps.globalPerDay ? this.prisma.phoneOtp.count({ where: delivered }) : 0,
     ]);
-    const hit = otpCapHit({ phone: phoneCount, global: globalCount }, caps);
+    const hit = otpCapHit({ phone: phoneCount, ip: ipCount, country: countryCount, global: globalCount }, caps, { known, country: ctx.country });
     if (!hit) return;
-    if (hit === 'GLOBAL') this.logger.error(`Global OTP daily cap reached (${globalCount}/${caps.globalPerDay}); phone sign-in paused`);
+    if (hit === 'GLOBAL') this.logger.error(`Global OTP daily cap reached (${globalCount}/${caps.globalPerDay} delivered); sign-in paused for NEW numbers`);
+    if (hit === 'COUNTRY') this.logger.error(`OTP daily cap for ${ctx.country} reached (${countryCount}/${perCountry} delivered); paused for new numbers there`);
+    if (hit === 'IP') this.logger.warn(`OTP daily cap for one client address reached (${ipCount}/${caps.perIpPerDay})`);
+    const key = {
+      PHONE: ['OTP_PHONE_DAILY_CAP', 'auth.otp.phoneDailyCap'],
+      IP: ['OTP_IP_DAILY_CAP', 'auth.otp.ipDailyCap'],
+      COUNTRY: ['OTP_COUNTRY_DAILY_CAP', 'auth.otp.globalDailyCap'],
+      GLOBAL: ['OTP_GLOBAL_DAILY_CAP', 'auth.otp.globalDailyCap'],
+    }[hit];
     throw new HttpException(
-      {
-        statusCode: HttpStatus.TOO_MANY_REQUESTS,
-        code: hit === 'PHONE' ? 'OTP_PHONE_DAILY_CAP' : 'OTP_GLOBAL_DAILY_CAP',
-        message: t(locale, hit === 'PHONE' ? 'auth.otp.phoneDailyCap' : 'auth.otp.globalDailyCap'),
-      },
+      { statusCode: HttpStatus.TOO_MANY_REQUESTS, code: key[0], message: t(locale, key[1]) },
       HttpStatus.TOO_MANY_REQUESTS,
     );
   }
