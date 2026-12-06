@@ -267,7 +267,7 @@ export function CategoryButtons({ list, selected, onToggle }: { list: ServiceCat
             <p className="text-xs text-muted-foreground">{L(...GROUP_LABEL[g])}</p>
             <div className="flex flex-wrap gap-2">
               {items.map((c) => (
-                <Button key={c.id} type="button" size="sm" variant={selected.includes(c.id) ? "default" : "outline"} onClick={() => onToggle(c.id)}>
+                <Button key={c.id} type="button" size="sm" aria-pressed={selected.includes(c.id)} variant={selected.includes(c.id) ? "default" : "outline"} onClick={() => onToggle(c.id)}>
                   {name(c)}
                 </Button>
               ))}
