@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdtempSync, rmSync } from "fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { STORAGE_PROBE_KEY, StorageService, assertKey } from "./storage.service";
@@ -56,6 +56,25 @@ describe("StorageService.probe (readiness)", () => {
       });
     } finally {
       chmodSync(dir, 0o700);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("local: fails when an existing sub-folder (voice notes) is not writable", async () => {
+    if (process.getuid && process.getuid() === 0) return; // root ignores permissions
+    const dir = mkdtempSync(join(tmpdir(), "montra-probe-"));
+    const voice = join(dir, "uploads", "voice");
+    try {
+      mkdirSync(voice, { recursive: true });
+      chmodSync(voice, 0o500);
+      await withEnv({ STORAGE_DRIVER: "local" }, async () => {
+        const s = new StorageService();
+        (s as any).config.publicRoot = dir;
+        (s as any).config.privateRoot = join(dir, "private-uploads");
+        await expect(s.probe()).rejects.toThrow();
+      });
+    } finally {
+      chmodSync(voice, 0o700);
       rmSync(dir, { recursive: true, force: true });
     }
   });

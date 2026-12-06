@@ -62,6 +62,15 @@ export function assertKey(key: string): void {
   if (!KEY.test(key)) throw new Error(`Refusing storage key ${JSON.stringify(key)}`);
 }
 
+/** Folders the local driver writes into (beside the two roots). */
+const LOCAL_SUBDIRS: Array<[Visibility, string]> = [
+  ["public", "uploads/voice"],
+  ["private", "receipts"],
+  ["private", "verification"],
+  ["private", "tenders"],
+  ["private", "market-files"],
+];
+
 /** A key of the right shape that is never written: HEAD on it answers 404 when the bucket is reachable. */
 export const STORAGE_PROBE_KEY = "uploads/0-0.txt";
 
@@ -214,6 +223,13 @@ export class StorageService {
       for (const dir of [join(this.config.publicRoot, "uploads"), this.config.privateRoot]) {
         await mkdir(dir, { recursive: true });
         await access(dir, fsConstants.W_OK);
+      }
+      // Sub-folders made by an older root-running image stay root-owned even
+      // after the roots are fixed: voice notes, receipts, documents… then fail
+      // with EPERM (a 500) while images still work. Check the ones that exist.
+      for (const dir of LOCAL_SUBDIRS.map(([vis, sub]) => join(vis === "public" ? this.config.publicRoot : this.config.privateRoot, sub))) {
+        const exists = await stat(dir).then((st) => st.isDirectory(), () => false);
+        if (exists) await access(dir, fsConstants.W_OK);
       }
       return;
     }

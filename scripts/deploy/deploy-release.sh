@@ -207,7 +207,8 @@ EOF
   free_disk
 }
 
-# Each local upload directory must be writable by the backend image's user
+# Each local upload directory (and its sub-folders: uploads/voice, receipts,
+# verification, tenders, market-files) must be writable by the backend image's user
 # (`node`, uid 1000). A volume created by an older image as root is the
 # classic cause (EPERM on every upload). Non-fatal: STORAGE_DRIVER=s3 does
 # not use these directories, and the readiness gate makes the final call.
@@ -215,7 +216,7 @@ check_uploads_writable() {
   local out
   # shellcheck disable=SC2016 # expanded by the container's shell
   if out="$(compose run --rm -T --no-deps --entrypoint sh backend -c \
-    'bad=""; for d in /app/uploads /app/private-uploads; do f="$d/.deploy-write-check.$$"; if ( : >"$f" ) 2>/dev/null; then rm -f "$f"; else bad="$bad $d"; fi; done; [ -z "$bad" ] || { echo "$bad"; exit 3; }' 2>&1)"; then
+    'bad=""; for d in /app/uploads /app/private-uploads $(find /app/uploads /app/private-uploads -mindepth 1 -maxdepth 2 -type d 2>/dev/null); do f="$d/.deploy-write-check.$$"; if ( : >"$f" ) 2>/dev/null; then rm -f "$f"; else bad="$bad $d"; fi; done; [ -z "$bad" ] || { echo "$bad"; exit 3; }' 2>&1)"; then
     log "uploads volumes writable: /app/uploads /app/private-uploads"
     return 0
   fi
