@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans_Arabic } from "next/font/google";
+import { Tajawal } from "next/font/google";
 import { Toaster } from "react-hot-toast";
 import { AuthProvider } from "@/components/providers/auth-provider";
 import { ADMIN_DIRECTION } from "@/lib/i18n";
@@ -8,11 +8,12 @@ import "./globals.css";
 import { MonitoringInit } from "@/lib/monitoring";
 import { UsageTracker } from "@/lib/analytics/usage";
 
-// Design v2: IBM Plex Sans Arabic for Arabic and Latin (same as frontend-client).
-const plexArabic = IBM_Plex_Sans_Arabic({
+// Arabic and Latin: Tajawal (the owner preferred it to IBM Plex Sans Arabic).
+// Tajawal has no 600, so semibold text renders at the nearest heavier weight (700).
+const appFont = Tajawal({
   subsets: ["arabic", "latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-plex-arabic",
+  weight: ["400", "500", "700", "800"],
+  variable: "--font-tajawal",
   display: "swap",
 });
 
@@ -34,7 +35,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body
-        className={`${plexArabic.variable} ${plexArabic.className} antialiased`}
+        className={`${appFont.variable} ${appFont.className} antialiased`}
       >
         <MonitoringInit />
         <UsageTracker />

@@ -301,8 +301,8 @@
 
   --ease-v2: var(--ease-v2);
 
-  /* IBM Plex Sans Arabic (next/font, app/layout.tsx) for Arabic and Latin. */
-  --font-sans: var(--font-plex-arabic), system-ui, -apple-system, BlinkMacSystemFont,
+  /* Tajawal (next/font, app/layout.tsx) for Arabic and Latin. */
+  --font-sans: var(--font-tajawal), system-ui, -apple-system, BlinkMacSystemFont,
     "Segoe UI", Tahoma, sans-serif;
 }
 
