@@ -28,6 +28,7 @@ import {
   toast,
   useI18n,
   useTheme,
+  type IconName,
 } from '@montra/core';
 import { useCart } from '../../store/cart/cartStore';
 import { useStoreAvailability } from '../../store/availability/useStoreAvailability';
@@ -226,13 +227,13 @@ export function BomOutputsCard({ lines, estimate, estimateLoading, name, onExpor
   );
 }
 
-function Output({ icon, title, hint, badge, children }: { icon: string; title: string; hint: string; badge: ReactNode; children: ReactNode }) {
+function Output({ icon, title, hint, badge, children }: { icon: IconName; title: string; hint: string; badge: ReactNode; children: ReactNode }) {
   const theme = useTheme();
   return (
     <Card>
       <View style={{ gap: theme.spacing.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
-          <Icon name={icon as never} size={20} color={theme.colors.electric} />
+          <Icon name={icon} size={20} color={theme.colors.electric} />
           <Text variant="bodyStrong" style={{ flex: 1 }}>
             {title}
           </Text>
