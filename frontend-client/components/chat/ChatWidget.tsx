@@ -14,6 +14,7 @@ import { useAuthStore } from "@/lib/store/auth.store";
 import { useChatCopy } from "@/lib/chat/copy";
 import type { ChatActionResult, ChatCard } from "@/lib/chat/types";
 import { ChatCards } from "./ChatCards";
+import { RichText } from "./RichText";
 
 interface DisplayMessage extends ChatTurn {
   parts?: ChatPart[];
@@ -187,7 +188,7 @@ export function ChatWidget() {
         {messages.map((m, i) => (
           <div key={i} className={m.role === "user" ? "text-end" : "text-start"}>
             <div className={`inline-block max-w-[85%] whitespace-pre-line rounded-lg px-3 py-2 text-start text-sm ${m.role === "user" ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
-              {m.text}
+              {m.role === "model" && !m.isError ? <RichText text={m.text} /> : m.text}
             </div>
             {m.imagePreview && (
               <img src={m.imagePreview} alt={copy.photo} className="mt-1 max-h-32 rounded-md border border-border" />
