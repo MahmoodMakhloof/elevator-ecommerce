@@ -11,9 +11,13 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Flag, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { BackButton } from "@/components/v2/AppBar";
+import { FloorIndicator } from "@/components/v2/FloorIndicator";
+import { Img } from "@/components/v2/Img";
+import { StatusBadge } from "@/components/v2/StatusBadge";
+import { ErrorState, OfflineBanner, SignInState } from "@/components/v2/StateView";
+import { useFlows } from "@/lib/i18n/flows";
+import { RowsSkeleton } from "../../../technicians/_ui/list";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuthStore } from "@/lib/store/auth.store";
@@ -35,6 +39,7 @@ export function ProviderJobClient() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { L, name, place, ago } = useMarket();
+  const fl = useFlows();
   const { user, sessionState } = useAuthStore();
   const [job, setJob] = useState<ProviderJob | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -59,8 +64,16 @@ export function ProviderJobClient() {
     if (user) load();
   }, [user, load]);
 
-  if (error) return <p className="mx-auto max-w-3xl px-4 py-8 text-destructive">{error}</p>;
-  if (!job) return <Loader2 className="mx-auto my-16 size-6 animate-spin text-muted-foreground" />;
+  if (sessionState === "anonymous") return <SignInState redirect={`/provider/jobs/${id}`} />;
+  if (error && !job) {
+    return (
+      <div data-v2 className="mx-auto max-w-xl">
+        <OfflineBanner className="mx-4 mt-4" />
+        <ErrorState message={error} onRetry={() => { setError(null); load(); }} />
+      </div>
+    );
+  }
+  if (!job) return <div aria-busy className="mx-auto flex max-w-3xl flex-col gap-3 px-4 py-6"><div className="skeleton h-40 rounded-xl" /><RowsSkeleton rows={2} height="h-48" /></div>;
   const open = job.status === "OPEN";
   const offer = job.myOffer;
 
@@ -99,85 +112,132 @@ export function ProviderJobClient() {
   };
   const e = job.elevator;
 
+  // Floors from the provider's side: request → offers → contact → work → rating.
+  const floor = !offer || offer.status !== "ACTIVE" ? 1 : offer.contacted ? 3 : 2;
+  const FIELD = "flex flex-col gap-2 text-sm";
   return (
-    <div className="mx-auto max-w-3xl space-y-5 px-4 py-8">
-      <Link href="/provider" className="text-sm text-primary">{L("← كل الطلبات", "← All jobs")}</Link>
-      <div className="space-y-1">
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="text-xl font-bold">{job.title}</h1>
-          <div className="flex gap-1">
-            {job.urgent && <Badge variant="destructive">{L("عاجل", "Urgent")}</Badge>}
-            <Badge variant={open ? "success" : "outline"}>{L(...STATUS_LABEL[job.status])}</Badge>
+    <div data-v2 className="min-h-[100dvh] bg-background pb-8 lg:min-h-0">
+      <header className="bg-ink text-white">
+        <div className="mx-auto w-full max-w-3xl px-2 pb-6 pt-2 lg:px-8 lg:pt-6">
+          <div className="flex min-h-[52px] items-start gap-1">
+            <BackButton href="/provider" label={L("كل الطلبات", "All jobs")} tone="ink" />
+            <div className="flex min-w-0 flex-1 flex-col gap-1 pe-2 pt-2">
+              <h1 className="m-0 text-[22px] font-bold leading-[1.35]">{job.title}</h1>
+              <p className="m-0 flex flex-wrap items-center gap-2 text-[13px] text-on-ink-muted">
+                {job.urgent && <StatusBadge tone="danger">{L("عاجل", "Urgent")}</StatusBadge>}
+                <StatusBadge tone={open ? "success" : "neutral"}>{L(...STATUS_LABEL[job.status])}</StatusBadge>
+                <span>{[name(job.category), job.reference, place(job), ago(job.createdAt)].filter(Boolean).join(" · ")}</span>
+              </p>
+            </div>
           </div>
+          {open && <FloorIndicator current={floor} floors={fl.provider.jobFloors} tone="dark" label={fl.provider.floorsLabel} className="mt-4 px-2 lg:px-0" />}
         </div>
-        <p className="text-xs text-muted-foreground">
-          {name(job.category)} · {job.reference} · {place(job)} · {ago(job.createdAt)}
-        </p>
-        {job.description && <p className="whitespace-pre-line pt-2">{job.description}</p>}
-        {job.images?.length ? (
-          <div className="flex flex-wrap gap-2 pt-2">
-            {job.images.map((u) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img key={u} src={u} alt="" className="size-24 rounded-md object-cover" />
-            ))}
-          </div>
-        ) : null}
-        {job.voiceNoteUrl && <audio controls src={assetUrl(job.voiceNoteUrl)} className="mt-2 w-full" />}
-        {(e?.type || e?.floors || job.brand) && (
-          <p className="text-sm">
-            {L("المصعد", "Elevator")}: {[e?.type && ELEVATOR_LABEL[e.type] ? L(...ELEVATOR_LABEL[e.type]) : null, e?.floors ? L(`${e.floors} أدوار`, `${e.floors} floors`) : null, job.brand].filter(Boolean).join(" · ")}
-          </p>
-        )}
-        {job.preferredTime && <p className="text-sm">{L("الموعد المناسب", "Preferred time")}: {job.preferredTime}</p>}
-        <p className="text-xs text-muted-foreground">
-          {L("العميل", "Customer")}: {job.requester.proType === "COMPANY" ? `${L("شركة", "Company")}${job.requester.companyName ? ` · ${job.requester.companyName}` : ""}` : job.requester.proType === "TECHNICIAN" ? L("فني", "Technician") : L("فرد", "Individual")} ·{" "}
-          {L(`${job.requester.jobsCount} طلبات على مونترا`, `${job.requester.jobsCount} requests on Montra`)}
-        </p>
-      </div>
+      </header>
 
-      <Card className="space-y-3 p-4">
-        <h2 className="font-semibold">{L("عرضك", "Your offer")}</h2>
-        {offer?.hiddenAt && <Badge variant="warning">{L(`أخفت الإدارة عرضك: ${offer.hiddenReason ?? ""}`, `Montra hid your offer: ${offer.hiddenReason ?? ""}`)}</Badge>}
-        {offer?.contacted && <Badge variant="success">{L("تواصل معك العميل", "The customer contacted you")}</Badge>}
-        {offer?.contacted && (
-          <Link className="text-sm text-primary underline" href={`/provider/contracts?jobId=${job.id}`}>
-            {L("اعرض عليه عقد صيانة شهريًا", "Offer them a monthly maintenance contract")}
-          </Link>
-        )}
-        {!open && <p className="text-sm text-muted-foreground">{L("هذا الطلب لم يعد يستقبل عروضًا.", "This job no longer accepts offers.")}</p>}
-        {open && !job.canOffer && !offer && (
-          <div className="space-y-2 text-sm">
-            <p>{L(`استخدمت كل الردود المجانية لهذا الشهر (${job.quota.limit ?? 0}).`, `You used all free answers this month (${job.quota.limit ?? 0}).`)}</p>
-            <Button asChild size="sm" variant="electric"><Link href="/provider/subscription">{L("اشترك للرد بلا حدود", "Subscribe for unlimited answers")}</Link></Button>
-          </div>
-        )}
-        {open && (job.canOffer || offer) && (
-          <div className="space-y-3">
-            <p className="text-xs text-muted-foreground">{L(`المبالغ بعملة ${job.country.currency}`, `Amounts in ${job.country.currency}`)}</p>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Input dir="ltr" inputMode="decimal" value={f.visitFee} onChange={(ev) => setF({ ...f, visitFee: ev.target.value })} placeholder={L("رسوم المعاينة (0 = مجانية)", "Visit fee (0 = free)")} />
-              <Input dir="ltr" inputMode="decimal" value={f.estimateMin} onChange={(ev) => setF({ ...f, estimateMin: ev.target.value })} placeholder={L("التكلفة التقديرية من", "Estimate from")} />
-              <Input dir="ltr" inputMode="decimal" value={f.estimateMax} onChange={(ev) => setF({ ...f, estimateMax: ev.target.value })} placeholder={L("إلى (اختياري)", "To (optional)")} />
-            </div>
-            <Input value={f.availability} maxLength={200} onChange={(ev) => setF({ ...f, availability: ev.target.value })} placeholder={L("المواعيد المتاحة (مثال: غدًا بعد العصر)", "Availability (e.g. tomorrow afternoon)")} />
-            <Textarea value={f.note} maxLength={2000} onChange={(ev) => setF({ ...f, note: ev.target.value })} placeholder={L("ملاحظة للعميل", "Note to the customer")} />
-            <p className="text-xs text-muted-foreground">{L("لا تكتب رقمك: سيظهر للعميل عندما يختار التواصل معك.", "Do not type your number: the customer sees it when they choose to contact you.")}</p>
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pt-4 lg:px-8 lg:pt-8">
+        <OfflineBanner />
+        <section className="flex flex-col gap-3 rounded-lg bg-card p-4 shadow-1">
+          <h2 className="m-0 text-base font-bold">{L("تفاصيل الطلب", "Job details")}</h2>
+          {job.description && <p className="m-0 whitespace-pre-line text-[15px] leading-relaxed">{job.description}</p>}
+          {job.images?.length ? (
             <div className="flex flex-wrap gap-2">
-              <Button variant="electric" onClick={send} disabled={!!busy}>
-                {busy === "send" && <Loader2 className="animate-spin" />}
-                {offer?.status === "ACTIVE" ? L("تحديث العرض", "Update offer") : L("إرسال العرض", "Send offer")}
-              </Button>
-              {offer?.status === "ACTIVE" && <Button variant="ghost" onClick={() => act("withdraw")} disabled={!!busy}>{L("سحب العرض", "Withdraw offer")}</Button>}
+              {job.images.map((u) => (
+                <Img key={u} src={u} frameClassName="size-24 rounded-sm" />
+              ))}
             </div>
-          </div>
-        )}
-      </Card>
-      <div className="flex flex-wrap gap-2">
-        {open && !offer && <Button variant="outline" onClick={() => act("decline")} disabled={!!busy}>{L("غير متاح لهذا الطلب", "Not available for this job")}</Button>}
-        <Button variant="ghost" onClick={() => setReporting(true)}>
-          <Flag />
-          {L("إبلاغ عن الطلب", "Report job")}
-        </Button>
+          ) : null}
+          {job.voiceNoteUrl && <audio controls src={assetUrl(job.voiceNoteUrl)} className="h-11 w-full" />}
+          <dl className="m-0 flex flex-col divide-y divide-divider border-t border-divider text-sm">
+            {(e?.type || e?.floors || job.brand) && (
+              <div className="flex items-baseline justify-between gap-4 py-2">
+                <dt className="shrink-0 text-muted-foreground">{L("المصعد", "Elevator")}</dt>
+                <dd className="m-0 text-end">{[e?.type && ELEVATOR_LABEL[e.type] ? L(...ELEVATOR_LABEL[e.type]) : null, e?.floors ? L(`${e.floors} أدوار`, `${e.floors} floors`) : null, job.brand].filter(Boolean).join(" · ")}</dd>
+              </div>
+            )}
+            {job.preferredTime && (
+              <div className="flex items-baseline justify-between gap-4 py-2">
+                <dt className="shrink-0 text-muted-foreground">{L("الموعد المناسب", "Preferred time")}</dt>
+                <dd className="m-0 text-end">{job.preferredTime}</dd>
+              </div>
+            )}
+            <div className="flex items-baseline justify-between gap-4 py-2">
+              <dt className="shrink-0 text-muted-foreground">{L("العميل", "Customer")}</dt>
+              <dd className="m-0 text-end">
+                {job.requester.proType === "COMPANY" ? `${L("شركة", "Company")}${job.requester.companyName ? ` · ${job.requester.companyName}` : ""}` : job.requester.proType === "TECHNICIAN" ? L("فني", "Technician") : L("فرد", "Individual")} ·{" "}
+                {L(`${job.requester.jobsCount} طلبات على مونترا`, `${job.requester.jobsCount} requests on Montra`)}
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        <section className="flex flex-col gap-4 rounded-lg bg-card p-4 shadow-1">
+          <h2 className="m-0 text-base font-bold">{L("عرضك", "Your offer")}</h2>
+          {offer?.hiddenAt && <p className="m-0 rounded-md bg-signal-soft px-3 py-2 text-sm text-signal-soft-foreground">{L(`أخفت الإدارة عرضك: ${offer.hiddenReason ?? ""}`, `Montra hid your offer: ${offer.hiddenReason ?? ""}`)}</p>}
+          {offer?.contacted && (
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge tone="success">{L("تواصل معك العميل", "The customer contacted you")}</StatusBadge>
+              <Link className="focus-ring flex min-h-11 items-center rounded-xs text-sm font-semibold text-action-text" href={`/provider/contracts?jobId=${job.id}`}>
+                {L("اعرض عليه عقد صيانة شهريًا", "Offer them a monthly maintenance contract")}
+              </Link>
+            </div>
+          )}
+          {!open && <p className="m-0 text-sm text-muted-foreground">{L("هذا الطلب لم يعد يستقبل عروضًا.", "This job no longer accepts offers.")}</p>}
+          {open && !job.canOffer && !offer && (
+            <div className="flex flex-col gap-3 text-sm">
+              <p className="m-0">{L(`استخدمت كل الردود المجانية لهذا الشهر (${job.quota.limit ?? 0}).`, `You used all free answers this month (${job.quota.limit ?? 0}).`)}</p>
+              <Link href="/provider/subscription" className="focus-ring press flex h-12 items-center justify-center rounded-md bg-action px-5 text-[15px] font-semibold text-action-foreground">{L("اشترك للرد بلا حدود", "Subscribe for unlimited answers")}</Link>
+            </div>
+          )}
+          {open && (job.canOffer || offer) && (
+            <>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className={FIELD}>
+                  <span className="font-medium">{L(`رسوم المعاينة (${job.country.currency})`, `Visit fee (${job.country.currency})`)}</span>
+                  <Input dir="ltr" inputMode="decimal" className="h-12 tabular" value={f.visitFee} onChange={(ev) => setF({ ...f, visitFee: ev.target.value })} placeholder={L("0 = مجانية", "0 = free")} />
+                </label>
+                <label className={FIELD}>
+                  <span className="font-medium">{L("التكلفة التقديرية من", "Estimate from")}</span>
+                  <Input dir="ltr" inputMode="decimal" className="h-12 tabular" value={f.estimateMin} onChange={(ev) => setF({ ...f, estimateMin: ev.target.value })} />
+                </label>
+                <label className={FIELD}>
+                  <span className="font-medium">{L("إلى (اختياري)", "To (optional)")}</span>
+                  <Input dir="ltr" inputMode="decimal" className="h-12 tabular" value={f.estimateMax} onChange={(ev) => setF({ ...f, estimateMax: ev.target.value })} />
+                </label>
+              </div>
+              <label className={FIELD}>
+                <span className="font-medium">{L("المواعيد المتاحة", "Availability")}</span>
+                <Input className="h-12" value={f.availability} maxLength={200} onChange={(ev) => setF({ ...f, availability: ev.target.value })} placeholder={L("مثال: غدًا بعد العصر", "e.g. tomorrow afternoon")} />
+              </label>
+              <label className={FIELD}>
+                <span className="font-medium">{L("ملاحظة للعميل", "Note to the customer")}</span>
+                <Textarea value={f.note} maxLength={2000} onChange={(ev) => setF({ ...f, note: ev.target.value })} />
+              </label>
+              <div className="flex flex-col gap-2 border-t border-divider pt-4">
+                <p className="m-0 text-center text-[13px] text-muted-foreground">{L("لا تكتب رقمك: سيظهر للعميل عندما يختار التواصل معك.", "Do not type your number: the customer sees it when they choose to contact you.")}</p>
+                <button type="button" onClick={() => void send()} disabled={!!busy} className="focus-ring press flex h-[54px] w-full items-center justify-center gap-2 rounded-md bg-action text-base font-semibold text-action-foreground hover:bg-action-hover disabled:opacity-60">
+                  {busy === "send" && <Loader2 aria-hidden className="size-5 animate-spin" />}
+                  {offer?.status === "ACTIVE" ? L("حدّث العرض", "Update offer") : L("أرسل العرض", "Send offer")}
+                </button>
+                {offer?.status === "ACTIVE" && (
+                  <button type="button" onClick={() => void act("withdraw")} disabled={!!busy} className="focus-ring flex min-h-11 items-center justify-center rounded-md text-sm font-semibold text-destructive disabled:opacity-50">
+                    {L("اسحب العرض", "Withdraw offer")}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </section>
+        <div className="flex flex-wrap items-center gap-2">
+          {open && !offer && (
+            <button type="button" onClick={() => void act("decline")} disabled={!!busy} className="focus-ring flex min-h-11 items-center rounded-md px-3 text-sm font-semibold text-muted-foreground hover:text-foreground disabled:opacity-50">
+              {L("غير متاح لهذا الطلب", "Not available for this job")}
+            </button>
+          )}
+          <button type="button" onClick={() => setReporting(true)} className="focus-ring flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-semibold text-muted-foreground hover:text-foreground">
+            <Flag aria-hidden className="size-5" strokeWidth={1.75} />
+            {L("إبلاغ عن الطلب", "Report job")}
+          </button>
+        </div>
       </div>
       <ReportDialog target={reporting ? { targetType: "JOB", jobId: job.id } : null} onClose={() => setReporting(false)} />
     </div>

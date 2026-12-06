@@ -11,7 +11,6 @@ import { useRouter } from "next/navigation";
 import { ImagePlus, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { apiClient } from "@/lib/api/client";
@@ -154,7 +153,7 @@ export function RequestJobClient() {
           )}
         </p>
       </div>
-      <Card className="space-y-5 p-5">
+      <section className="rounded-lg bg-card shadow-1 flex flex-col gap-4 p-4">
         <div className="space-y-2">
           <p className="text-sm font-semibold">{L("ما الخدمة التي تحتاجها؟", "What service do you need?")}</p>
           <CategoryButtons list={categories} selected={categoryId ? [categoryId] : []} onToggle={setCategoryId} />
@@ -212,7 +211,7 @@ export function RequestJobClient() {
           {busy && <Loader2 className="animate-spin" />}
           {L("أرسل الطلب", "Send request")}
         </Button>
-      </Card>
+      </section>
     </div>
   );
 }

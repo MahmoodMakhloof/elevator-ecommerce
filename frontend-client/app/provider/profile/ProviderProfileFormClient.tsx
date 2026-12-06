@@ -10,7 +10,6 @@ import { useRouter } from "next/navigation";
 import { ImagePlus, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { apiClient } from "@/lib/api/client";
@@ -119,7 +118,7 @@ export function ProviderProfileFormClient() {
     <ProviderGate me={me} error={error} allowNoProfile>
       <div className="mx-auto max-w-2xl space-y-5 px-4 py-8">
         <h1 className="text-2xl font-bold">{L("ملف مقدّم الخدمة", "Provider profile")}</h1>
-        <Card className="space-y-5 p-5">
+        <section className="rounded-lg bg-card shadow-1 flex flex-col gap-4 p-4">
           <div className="flex items-center gap-4">
             {logo ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -202,7 +201,7 @@ export function ProviderProfileFormClient() {
             {busy && <Loader2 className="animate-spin" />}
             {L("حفظ", "Save")}
           </Button>
-        </Card>
+        </section>
       </div>
     </ProviderGate>
   );

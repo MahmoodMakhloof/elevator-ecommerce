@@ -11,11 +11,11 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { apiClient } from "@/lib/api/client";
 import { apiError, useMarket } from "@/components/market/shared";
 import { servicesApi, type Plan } from "../../technicians/_lib/api";
 import { ProviderGate, useMyProvider } from "../_guard";
+import { RowsSkeleton } from "../../technicians/_ui/list";
 
 const STATUS: Record<string, [string, string]> = {
   PENDING: ["بانتظار الإيصال", "Waiting for receipt"],
@@ -86,18 +86,18 @@ export function ProviderSubscriptionClient() {
         <h1 className="text-2xl font-bold">{L("الاشتراك", "Subscription")}</h1>
         <p className="text-sm text-muted-foreground">{L("المشتركون يردون على الطلبات بلا حدود ويظهرون أولًا في الدليل.", "Subscribers answer jobs without limits and appear first in the directory.")}</p>
         {!plan ? (
-          <Loader2 className="mx-auto size-6 animate-spin text-muted-foreground" />
+          <RowsSkeleton rows={3} />
         ) : (
           <>
             {plan.subscribedUntil && plan.tier !== "FREE" && (
               <Badge variant="success">{L(`اشتراكك ساري حتى ${new Date(plan.subscribedUntil).toLocaleDateString()}`, `Subscribed until ${new Date(plan.subscribedUntil).toLocaleDateString()}`)}</Badge>
             )}
             {plan.phase === "OPEN" ? (
-              <Card className="p-4 text-sm">{L("الاشتراكات غير مفعّلة حاليًا: الرد على الطلبات مجاني.", "Subscriptions are off for now: answering jobs is free.")}</Card>
+              <section className="rounded-lg bg-card shadow-1 p-4 text-sm">{L("الاشتراكات غير مفعّلة حاليًا: الرد على الطلبات مجاني.", "Subscriptions are off for now: answering jobs is free.")}</section>
             ) : !plan.available ? (
-              <Card className="p-4 text-sm">{L("الاشتراك غير متاح في دولتك بعد.", "Subscriptions are not available in your country yet.")}</Card>
+              <section className="rounded-lg bg-card shadow-1 p-4 text-sm">{L("الاشتراك غير متاح في دولتك بعد.", "Subscriptions are not available in your country yet.")}</section>
             ) : (
-              <Card className="space-y-3 p-4">
+              <section className="rounded-lg bg-card shadow-1 flex flex-col gap-4 p-4">
                 <p className="text-lg font-bold">{L(`${money(plan.monthlyPrice ?? 0, cur, d)} شهريًا`, `${money(plan.monthlyPrice ?? 0, cur, d)} per month`)}</p>
                 <p className="text-sm text-muted-foreground">{L(`الخطة المجانية: ${plan.freeJobsPerMonth} ردود شهريًا`, `Free plan: ${plan.freeJobsPerMonth} answers per month`)}</p>
                 <div className="flex flex-wrap gap-2">
@@ -120,11 +120,11 @@ export function ProviderSubscriptionClient() {
                     {L("تحويل بنكي", "Bank transfer")}
                   </Button>
                 </div>
-              </Card>
+              </section>
             )}
             {plan.history.length > 0 && <h2 className="font-semibold">{L("المدفوعات", "Payments")}</h2>}
             {plan.history.map((s) => (
-              <Card key={s.id} className="space-y-2 p-4">
+              <section key={s.id} className="rounded-lg bg-card shadow-1 flex flex-col gap-2 p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="font-semibold">
                     {money(s.amount, s.currency, d)} · {L(`${s.months} شهر`, `${s.months} mo`)}
@@ -149,7 +149,7 @@ export function ProviderSubscriptionClient() {
                     </div>
                   </div>
                 )}
-              </Card>
+              </section>
             ))}
           </>
         )}
