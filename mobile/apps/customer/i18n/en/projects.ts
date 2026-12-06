@@ -345,6 +345,7 @@ export const projects = {
     payment: 'Payment',
     shippedOn: 'Shipped',
     deliveredOn: 'Delivered',
+    floors: { design: 'Design', deposit: 'Deposit', build: 'Manufacturing', shipping: 'Shipping', delivered: 'Delivered' },
     install: {
       title: 'Installation',
       hint: "The factory's job ends when the cabin is delivered. Request a technician or company to install it: verified technicians send offers and you deal with them directly.",

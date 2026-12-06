@@ -6,7 +6,8 @@
  * deposit card (bank details + receipt upload while pending/under review),
  * and the frozen design snapshot (both the new `lines` and legacy `selections` shapes).
  * Also: pay the deposit from the wallet, and «استلمت الكابينة» / report a problem
- * (CabinDeliveryCard) once shipped. After delivery: «اطلب فني للتركيب» opens the
+ * (CabinDeliveryCard) once shipped. Progress as five floors ending «الاستلام»
+ * (features/projects/cabin/floors.ts, port of the web lib/cabin/floors.ts). From shipping on: «اطلب فني للتركيب» opens the
  * open-market technician request (installation pre-selected): the factory makes
  * and ships; installation is done by the customer's own technician or company.
  */
@@ -18,6 +19,7 @@ import {
   Card,
   Divider,
   ErrorState,
+  FloorIndicator,
   Loading,
   Price,
   Screen,
@@ -38,6 +40,7 @@ import { CabinDeliveryCard } from '../../../src/features/projects/cabin/CabinDel
 import { WalletPayButton } from '../../../src/features/store/components/WalletPayButton';
 import { GuestGate } from '../../../src/components/GuestGate';
 import { technicianRequestHref } from '../../../src/features/services/technicianRequest';
+import { CABIN_FLOOR_KEYS, cabinFloor, cabinNeedsInstaller } from '../../../src/features/projects/cabin/floors';
 
 export default function ProjectCabinOrdersIdScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -54,6 +57,7 @@ export default function ProjectCabinOrdersIdScreen() {
   const snap = order.configSnapshot ?? {};
   const dims = snap.dimensions;
   const rows = snapshotRows(snap, locale);
+  const floor = cabinFloor(order);
 
   return (
     <Screen scroll refreshing={refreshing} onRefresh={refresh}>
@@ -66,6 +70,9 @@ export default function ProjectCabinOrdersIdScreen() {
             </Text>
             <StatusBadge kind="order" status={order.status} />
           </View>
+          {floor !== null ? (
+            <FloorIndicator steps={CABIN_FLOOR_KEYS.map((k) => t(`projects.cabin.floors.${k}`))} current={floor} digits="latin" />
+          ) : null}
           <InfoRow label={t('projects.cabin.orderedOn')} value={formatDate(order.createdAt, locale)} />
           <InfoRow label={t('projects.orders.total')} value={<Price amount={order.total} currency={order.currency} />} />
           <InfoRow label={t('projects.cabin.payment')} value={t(`projects.status.payment.${order.paymentStatus}`)} />
@@ -94,7 +101,7 @@ export default function ProjectCabinOrdersIdScreen() {
       <CabinDeliveryCard order={order} onChanged={() => void refresh()} />
 
       {/* The factory's job ends at delivery; installation is open market (owner decision 2026-12-06). */}
-      {order.status === 'DELIVERED' ? (
+      {cabinNeedsInstaller(order.status) ? (
         <Card>
           <View style={{ gap: theme.spacing.sm }}>
             <Text variant="subheading" accessibilityRole="header">{t('projects.cabin.install.title')}</Text>

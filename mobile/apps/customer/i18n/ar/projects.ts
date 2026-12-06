@@ -345,6 +345,7 @@ export const projects = {
     payment: 'الدفع',
     shippedOn: 'تاريخ الشحن',
     deliveredOn: 'تاريخ التسليم',
+    floors: { design: 'التصميم', deposit: 'العربون', build: 'التصنيع', shipping: 'الشحن', delivered: 'الاستلام' },
     install: {
       title: 'التركيب',
       hint: 'ينتهي دور المصنع عند تسليم الكابينة. اطلب فنيًا أو شركة للتركيب، وتصلك عروض من فنيين موثّقين وتتعامل معهم مباشرة.',
