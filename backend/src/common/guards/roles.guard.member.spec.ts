@@ -118,7 +118,7 @@ describe('owner-only endpoints carry no @MemberAccess', () => {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const path = require('path');
   const ownerOnly: Record<string, string[]> = {
-    'traders/traders.controller.ts': ['updateMyProfile', 'initiateMySettlement'],
+    'traders/traders.controller.ts': ['updateMyProfile', 'initiateMySettlement', 'updateMySections', 'toggleMySection'],
     'commissions/trader-commission.controller.ts': ['payByTransfer', 'payFromHeld'],
     'open-market/open-market.controller.ts': ['setCategories', 'setCountries'],
     'open-market/market-complete.controller.ts': ['subscribe', 'receipt', 'cancel'],
@@ -136,6 +136,15 @@ describe('owner-only endpoints carry no @MemberAccess', () => {
     });
     return out.flat();
   };
+  /** Reclassified by the team-access security review: a money action, never SALES work. */
+  const memberActionOf = (file: string, name: string): string | null => {
+    const src = fs.readFileSync(path.join(__dirname, '../..', file), 'utf8');
+    const line = decoratorsOf(src, name).find((l) => l.includes('@MemberAccess'));
+    return line ? (/@MemberAccess\('([^']+)'\)/.exec(line)?.[1] ?? null) : null;
+  };
+  it('confirm-cash-payment is money.confirm (OWNER / ACCOUNTS), not requests.respond', () => {
+    expect(memberActionOf('sub-orders/sub-orders.controller.ts', 'confirmCashPayment')).toBe('money.confirm');
+  });
   for (const [file, names] of Object.entries(ownerOnly)) {
     for (const name of names) {
       it(`${file} ${name}`, () => {

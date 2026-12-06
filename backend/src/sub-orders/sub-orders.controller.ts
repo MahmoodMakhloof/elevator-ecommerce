@@ -246,7 +246,8 @@ export class SubOrdersController {
     return { message: "SubOrder status updated successfully" };
   }
 
-  @MemberAccess('requests.respond')
+  // Money, not sales work: OWNER and ACCOUNTS (business-permissions.ts).
+  @MemberAccess('money.confirm')
   @Post(":id/confirm-cash-payment")
   @Roles("TRADER")
   @ApiOperation({ summary: "DEPRECATED: Confirm cash payment for SubOrder (payment now auto-logged on DELIVERED)" })

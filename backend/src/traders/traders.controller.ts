@@ -1,4 +1,6 @@
 import { MemberAccess } from '../business/member-access';
+import { can } from '../business/business-permissions';
+import { withoutRevenue } from './analytics-view';
 import {
   Controller,
   Get,
@@ -75,8 +77,11 @@ export class TradersController {
   @Roles("TRADER", "CABIN_MANUFACTURER")
   @ApiBearerAuth()
   @ApiOperation({ summary: "Get analytics for my trader profile" })
-  getMyAnalytics(@CurrentUser() user: any, @Query() query: TraderAnalyticsQueryDto) {
-    return this.tradersService.getMyAnalytics(user.id, query.days ?? 30);
+  async getMyAnalytics(@CurrentUser() user: any, @Query() query: TraderAnalyticsQueryDto) {
+    const analytics = await this.tradersService.getMyAnalytics(user.id, query.days ?? 30);
+    // Revenue is money: a member whose role may not read money (SALES) gets the
+    // non-revenue analytics only (traders/analytics-view.ts).
+    return user.actingMember && !can(user.actingMember.role, 'money.read') ? withoutRevenue(analytics) : analytics;
   }
 
   @MemberAccess('money.read')
@@ -221,7 +226,7 @@ export class TradersController {
     return this.sectionsService.getTraderSections(trader.id);
   }
 
-  @MemberAccess('catalog.write')
+  // Coverage areas are company settings: owner-only (profile.write), no member access.
   @Post("me/sections")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles("TRADER")
@@ -232,7 +237,7 @@ export class TradersController {
     return this.sectionsService.updateTraderSections(trader.id, dto.sectionIds);
   }
 
-  @MemberAccess('catalog.write')
+  // Same coverage settings as POST me/sections: owner-only.
   @Patch("me/sections/:sectionId/toggle")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles("TRADER")

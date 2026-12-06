@@ -21,6 +21,8 @@ export const BUSINESS_ACTIONS = [
   'catalog.write',
   /** See dues, invoices, statements. */
   'money.read',
+  /** Record money received for an order (cash collected on delivery). */
+  'money.confirm',
   /** Pay dues, bank details, payouts, withdrawals. */
   'money.write',
   /** Company profile and capability settings. */
@@ -36,6 +38,7 @@ export const BUSINESS_PERMISSIONS: Readonly<Record<BusinessAction, readonly Busi
   'requests.respond': ['OWNER', 'SALES'],
   'catalog.write': ['OWNER', 'SALES'],
   'money.read': ['OWNER', 'ACCOUNTS'],
+  'money.confirm': ['OWNER', 'ACCOUNTS'],
   'money.write': ['OWNER'],
   'profile.write': ['OWNER'],
 };

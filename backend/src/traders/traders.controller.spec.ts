@@ -34,7 +34,10 @@ describe('TradersController authorization', () => {
     expect(memberAction('initiateMySettlement')).toBeUndefined();
     expect(memberAction('getMyProfile')).toBe('inbox.read');
     expect(memberAction('getMyBalance')).toBe('money.read');
-    expect(memberAction('updateMySections')).toBe('catalog.write');
+    // Coverage areas are company settings: owner-only.
+    expect(memberAction('updateMySections')).toBeUndefined();
+    expect(memberAction('toggleMySection')).toBeUndefined();
+    expect(memberAction('getMyAnalytics')).toBe('inbox.read');
   });
 });
 
