@@ -54,6 +54,7 @@ import { cn } from "@/lib/utils";
 import { attachStudio, createStudioExt, type BuiltDesign, type StudioExt } from "@/lib/cabin/three/studio-bridge";
 import { installRealism } from "@/lib/cabin/three/realism";
 import { useImmersiveStore } from "@/lib/cabin/three/immersive.store";
+import { publishViewControls } from "@/lib/cabin/three/view-controls";
 import { decoratePhoto, decorateProcedural, releaseSurfaceTextures } from "@/lib/cabin/three/surface-textures";
 // --- end immersive extensions ---
 
@@ -373,6 +374,13 @@ export interface Cabin3DViewProps {
   onUnavailable?: () => void;
   /** Show the landing outside each entrance (the Landing tool is open) and look at it from the lobby. */
   landing?: boolean;
+  /**
+   * Compact only: extra classes for the floating camera pill (the studio hides
+   * it on phones, where its toolbar drives the same toggles through
+   * lib/cabin/three/view-controls), and for the door-placement hint.
+   */
+  toolbarClassName?: string;
+  hintClassName?: string;
 }
 
 interface Studio {
@@ -401,7 +409,19 @@ export type CabinBuildTarget = Pick<Studio, "parts" | "material" | "requestRende
   Partial<Pick<Studio, "ambient">>;
 
 const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3DView(
-  { addMode = false, highlight = null, hover = false, onPlaceDoor, onSelect, className, compact = false, onUnavailable, landing = false },
+  {
+    addMode = false,
+    highlight = null,
+    hover = false,
+    onPlaceDoor,
+    onSelect,
+    className,
+    compact = false,
+    onUnavailable,
+    landing = false,
+    toolbarClassName,
+    hintClassName,
+  },
   ref,
 ) {
   const host = useRef<HTMLDivElement>(null);
@@ -1059,6 +1079,27 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
     }
   }, [addMode]);
 
+  // Compact (the studio): mirror the camera toggles for the phone toolbar while the view is up.
+  useEffect(() => {
+    if (!compact || failed) return;
+    publishViewControls({
+      inside,
+      xray,
+      exploded,
+      setInside: (on) => {
+        if (on) setExploded(false);
+        setInside(on);
+      },
+      toggleXray: () => setXray((v) => !v),
+      toggleExploded: () => {
+        setInside(false);
+        setExploded((v) => !v);
+      },
+      reset: () => studio.current?.fit(false),
+    });
+    return () => publishViewControls(null);
+  }, [compact, failed, inside, xray, exploded]);
+
   const toggle = (on: boolean) =>
     compact
       ? cn(
@@ -1077,7 +1118,10 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
     <div
       className={
         compact
-          ? "absolute inset-x-0 bottom-3 mx-auto flex w-fit items-center gap-0.5 rounded-full border border-border bg-card/90 p-1 shadow-sm backdrop-blur"
+          ? cn(
+              "absolute inset-x-0 bottom-3 mx-auto flex w-fit items-center gap-0.5 rounded-full border border-border bg-card/90 p-1 shadow-sm backdrop-blur",
+              toolbarClassName,
+            )
           : "flex flex-wrap items-center gap-1 rounded-lg bg-white/50 p-1 backdrop-blur"
       }
     >
@@ -1184,6 +1228,7 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
               className={cn(
                 "pointer-events-none absolute inset-x-0 top-3 mx-auto w-fit rounded-md px-3 py-1 text-xs font-medium",
                 compact ? "bg-foreground/85 text-background" : "bg-slate-900/85 text-white",
+                compact && hintClassName,
               )}
             >
               {L(
