@@ -53,13 +53,21 @@ export interface PendingPayload {
   type: string;
   args: Record<string, unknown>;
   locale: 'ar' | 'en';
+  /** Prepared by a team member for a business: the owner account it runs as. */
+  asBusiness?: { ownerId: string; ownerRole: string };
 }
 
 export function readPayload(raw: unknown): PendingPayload | null {
   if (!raw || typeof raw !== 'object') return null;
   const p = raw as Record<string, unknown>;
   if (typeof p.type !== 'string' || !p.args || typeof p.args !== 'object') return null;
-  return { type: p.type, args: p.args as Record<string, unknown>, locale: p.locale === 'en' ? 'en' : 'ar' };
+  const biz = p.asBusiness as { ownerId?: unknown; ownerRole?: unknown } | undefined;
+  return {
+    type: p.type,
+    args: p.args as Record<string, unknown>,
+    locale: p.locale === 'en' ? 'en' : 'ar',
+    ...(biz && typeof biz.ownerId === 'string' && typeof biz.ownerRole === 'string' ? { asBusiness: { ownerId: biz.ownerId, ownerRole: biz.ownerRole } } : {}),
+  };
 }
 
 /** Minimal Prisma surface (keeps the store testable without PrismaService). */

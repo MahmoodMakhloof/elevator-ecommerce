@@ -1,7 +1,8 @@
 import { AccountToolsService, toolError } from './account-tools.service';
 import { OrdersService } from '../../orders/orders.service';
 import { OpenMarketService } from '../../open-market/open-market.service';
-import { ACCOUNT_TOOLS, declarationsForRole, toolsForRole } from './account-tools';
+import { CabinOrdersService } from '../../cabin/cabin-orders.service';
+import { ACCOUNT_TOOLS, declarationsForMember, declarationsForRole, toolsForMember, toolsForRole } from './account-tools';
 import { PENDING_ACTION_TTL_MS, pendingChatId } from './pending-actions';
 import { auditLine } from './tool-audit';
 
@@ -32,7 +33,9 @@ function fakeDb() {
     orders,
     drafts,
     order: { findFirst: jest.fn(async ({ where }: any) => orders.find((o) => matches(o, where)) ?? null) },
-    partRequest: { findFirst: jest.fn(async () => null) },
+    // Customer lookups carry userId (none of A's); the trader-side lookup does not.
+    partRequest: { findFirst: jest.fn(async ({ where }: any) => (where.userId ? null : { id: 'r1', reference: 'PR-1' })) },
+    traderProfile: { findUnique: jest.fn(async ({ where }: any) => (where.userId === 'factory-owner' ? { id: 'tp-f', isCabinManufacturer: true } : null)) },
     serviceJob: { findFirst: jest.fn(async () => null) },
     item: { findMany: jest.fn(async ({ where }: any) => where.id.in.map((id: string) => ({ id, name: `Item ${id}`, nameAr: `قطعة ${id}` }))) },
     address: {
@@ -74,11 +77,21 @@ function setup() {
     }),
     create: jest.fn(async () => ({ id: 'o-new', orderNumber: 'MO-NEW', status: 'PENDING', total: 300, currency: 'EGP', orderItems: [] })),
   };
-  const services = new Map<any, any>([[OrdersService, orders], [OpenMarketService, { traderIdFor: jest.fn(async () => { throw Object.assign(new Error('Trader profile not found'), { status: 404 }); }) }]]);
+  const market = {
+    traderIdFor: jest.fn(async (userId: string) => {
+      if (userId === 'trader-owner') return 'tp-1';
+      throw Object.assign(new Error('Trader profile not found'), { status: 404 });
+    }),
+    traderGetRequest: jest.fn(async () => ({ title: 'كالون', lines: [{ no: 1, name: 'كالون', quantity: 1 }], country: { currency: 'EGP' }, myOffer: null })),
+    traderInbox: jest.fn(async () => ({ items: [], total: 0 })),
+    submitOffer: jest.fn(async () => ({ ok: true })),
+  };
+  const cabin = { listManufacturerOrders: jest.fn(async () => [{ id: 'co1', orderNumber: 'CAB-1', status: 'CONFIRMED', createdAt: new Date() }]) };
+  const services = new Map<any, any>([[OrdersService, orders], [OpenMarketService, market], [CabinOrdersService, cabin]]);
   const moduleRef = { get: jest.fn((cls: any) => services.get(cls)) };
   const pricing = { getItemPrice: jest.fn(async () => ({ finalPrice: 150, stockAvailability: { totalStock: 99 } })) };
   const svc = new AccountToolsService(db as any, pricing as any, moduleRef as any);
-  return { db, orders, svc, pricing };
+  return { db, orders, svc, pricing, market, cabin };
 }
 
 const ctx = { locale: 'ar' as const, cart: [] as { itemId: string; quantity: number }[] };
@@ -301,5 +314,78 @@ describe('toolError / auditLine', () => {
     const line = auditLine({ event: 'tool', tool: 'cancel_order', risk: 'confirm', userId: 'user-a', role: 'CUSTOMER', outcome: 'OK', ms: 12 });
     expect(line).toContain('tool=cancel_order');
     expect(line.includes('user-a')).toBe(false);
+  });
+});
+
+describe('account tools — team members acting for a business', () => {
+  const owner = { id: 'trader-owner', role: 'TRADER' };
+  const sales = { ...owner, member: { userId: 'member-s', role: 'SALES', businessId: 'tp-1' } };
+  const accounts = { ...owner, member: { userId: 'member-a', role: 'ACCOUNTS', businessId: 'tp-1' } };
+
+  it('members only get business tools their role allows (default deny)', () => {
+    const s = toolsForMember('TRADER', 'SALES').map((t) => t.name);
+    expect(s).toContain('send_offer');
+    expect(s).toContain('get_business_inbox');
+    expect(s.includes('get_my_orders')).toBe(false);
+    expect(s.includes('place_order')).toBe(false);
+    const a = declarationsForMember('TRADER', 'ACCOUNTS').map((t) => t.name);
+    expect(a).toContain('get_business_inbox');
+    expect(a.includes('send_offer')).toBe(false);
+    expect(toolsForMember('TRADER', 'UNKNOWN')).toEqual([]);
+  });
+
+  it("a member cannot reach the owner's personal tools, nor a tool its role refuses", async () => {
+    const { svc, orders, market } = setup();
+    expect(await svc.forUser(sales, ctx).execute('get_my_requests', {})).toMatchObject({ code: 'NOT_ALLOWED' });
+    expect(await svc.forUser(accounts, ctx).execute('send_offer', { request: 'PR-1', price: 100 })).toMatchObject({ code: 'NOT_ALLOWED' });
+    expect(orders.findAll).not.toHaveBeenCalled();
+    expect(market.submitOffer).not.toHaveBeenCalled();
+  });
+
+  it('SALES prepares an offer for the business; only that member confirms it, and it runs as the business', async () => {
+    const { svc, market, db } = setup();
+    const s = svc.forUser(sales, ctx);
+    expect(((await s.execute('send_offer', { request: 'PR-1', price: 950 })) as any).pendingConfirmation).toBe(true);
+    const { actionId } = s.drainCards()[0] as any;
+    expect(db.drafts[0].userId).toBe('member-s');
+
+    let status = 0;
+    await svc.confirmAction(owner, actionId).catch((e: any) => (status = e.status));
+    expect(status).toBe(404); // the owner did not ask for it
+    await svc.confirmAction({ id: 'member-s', role: 'CUSTOMER' }, actionId).catch((e: any) => (status = e.status));
+    expect(status).toBe(403); // no longer acting for the business
+    await svc.confirmAction({ ...owner, member: { userId: 'member-s', role: 'ACCOUNTS', businessId: 'tp-1' } }, actionId).catch((e: any) => (status = e.status));
+    expect(status).toBe(403); // role lost the right
+    expect(market.submitOffer).not.toHaveBeenCalled();
+
+    expect((await svc.confirmAction(sales, actionId)).status).toBe('DONE');
+    expect(market.traderIdFor).toHaveBeenCalledWith('trader-owner');
+    expect(market.submitOffer).toHaveBeenCalledWith('tp-1', 'r1', { options: [{ price: 950 }] });
+  });
+
+  it('get_factory_cabin_orders lists the factory orders with business-app and portal links', async () => {
+    const { svc, cabin } = setup();
+    const s = svc.forUser({ id: 'factory-owner', role: 'CABIN_MANUFACTURER' }, ctx);
+    const out: any = await s.execute('get_factory_cabin_orders', {});
+    expect(cabin.listManufacturerOrders).toHaveBeenCalledWith('tp-f', undefined);
+    expect(out.orders[0].orderNumber).toBe('CAB-1');
+    const card: any = s.drainCards()[0];
+    expect(card.rows[0].link).toEqual({ portal: '/dashboard/cabin-orders/co1', app: '/factory/cabin-orders/co1' });
+    expect(await svc.forUser({ id: 't', role: 'TRADER' }, ctx).execute('get_factory_cabin_orders', {})).toMatchObject({ code: 'NOT_ALLOWED' });
+  });
+});
+
+describe('account tools — resolveActor', () => {
+  it('owners and requests without X-Business-Id act as themselves', async () => {
+    const { svc } = setup();
+    expect(await svc.resolveActor({ id: 't1', role: 'TRADER' }, 'biz-1')).toEqual({ id: 't1', role: 'TRADER' });
+    expect(await svc.resolveActor({ id: 'c1', role: 'CUSTOMER' }, undefined)).toEqual({ id: 'c1', role: 'CUSTOMER' });
+    expect(await svc.resolveActor(undefined, 'biz-1')).toBeNull();
+  });
+
+  it('a header naming a business the user is not a member of is ignored (personal tools only)', async () => {
+    const { svc, db } = setup();
+    (db as any).businessMember = { findFirst: jest.fn(async () => null) };
+    expect(await svc.resolveActor({ id: 'c1', role: 'CUSTOMER', isActive: true }, 'biz-1')).toEqual({ id: 'c1', role: 'CUSTOMER' });
   });
 });

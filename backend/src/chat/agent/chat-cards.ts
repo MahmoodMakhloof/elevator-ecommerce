@@ -100,6 +100,8 @@ export const links = {
   traderInbox: (): CardLink => ({ portal: '/dashboard/market', app: '/trader/market' }),
   traderOrder: (id: string): CardLink => ({ portal: `/dashboard/orders/${enc(id)}`, app: `/trader/orders/${enc(id)}` }),
   traderOrders: (): CardLink => ({ portal: '/dashboard/orders', app: '/trader/orders' }),
+  factoryCabinOrder: (id: string): CardLink => ({ portal: `/dashboard/cabin-orders/${enc(id)}`, app: `/factory/cabin-orders/${enc(id)}` }),
+  factoryCabinOrders: (): CardLink => ({ portal: '/dashboard/cabin-orders', app: '/factory/cabin-orders' }),
 };
 
 /** Keeps a reply's cards bounded and drops malformed ones. */

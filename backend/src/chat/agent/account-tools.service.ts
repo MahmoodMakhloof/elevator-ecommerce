@@ -32,7 +32,8 @@ import { listActiveServiceCategories } from '../../providers/service-categories'
 import { USER_THROTTLE_STORAGE } from '../../common/throttle/user-throttle.guard';
 import { revealThrottle } from '../../common/throttle/reveal-throttle';
 import { cleanCountry, cleanQuoteLines, pickByName } from '../tools/market-chat-tools';
-import { ACCOUNT_TOOL_BY_NAME, AccountToolDef, declarationsForRole, isAccountRole } from './account-tools';
+import { ACCOUNT_TOOL_BY_NAME, AccountToolDef, declarationsForMember, declarationsForRole, toolAllowed } from './account-tools';
+import { resolveActingMember } from '../../business/member-access';
 import { checkArgs } from './tool-schema';
 import { AgentLocale, copyFor, money, orderStatusLabel, requestStatusLabel, ticketStatusLabel, tierLabel } from './agent-copy';
 import { CardTone, ChatCard, ConfirmCard, InfoCard, ListRow, links } from './chat-cards';
@@ -40,9 +41,15 @@ import { MAX_PENDING_PER_TURN, PendingActionStore, PendingPayload, pendingState,
 import { auditLine } from './tool-audit';
 
 export interface AccountUser {
+  /** Whose data the tools act on: the user, or — for a team member — the business owner's account. */
   id: string;
   role: string;
+  /** Set when a delegated team member acts for a business (X-Business-Id, business/member-access.ts). */
+  member?: { userId: string; role: string; businessId: string } | null;
 }
+
+/** The person who really acts (audit, pending-action binding). */
+const actorId = (u: AccountUser) => u.member?.userId ?? u.id;
 
 export interface CartLine {
   itemId: string;
@@ -142,6 +149,27 @@ export class AccountToolsService {
     throw new HttpException({ statusCode: 503, code: 'UNAVAILABLE', message: 'unavailable' }, HttpStatus.SERVICE_UNAVAILABLE);
   }
 
+  // ── Who is acting ───────────────────────────────────────────────────────────
+
+  /**
+   * The chat actor for a request. With X-Business-Id, a CUSTOMER account that
+   * is an ACTIVE delegated member of that business acts for it exactly as
+   * RolesGuard + @MemberAccess would (same resolver; the membership and role are
+   * re-read from the database on every request). Owners and everyone else act
+   * as themselves; a header naming a business the user is not a member of is
+   * ignored (they keep their own, personal tools).
+   */
+  async resolveActor(jwtUser: { id: string; role?: string; traderProfile?: unknown; isActive?: boolean } | undefined, businessId: string | undefined): Promise<AccountUser | null> {
+    if (!jwtUser?.id) return null;
+    const self: AccountUser = { id: jwtUser.id, role: String(jwtUser.role ?? '') };
+    const header = typeof businessId === 'string' && businessId.trim() ? businessId.trim().slice(0, 64) : undefined;
+    if (!header || jwtUser.traderProfile || jwtUser.role === 'TRADER' || jwtUser.role === 'CABIN_MANUFACTURER') return self;
+    const acting = await resolveActingMember(this.prisma as any, jwtUser, header, 'inbox.read', ['TRADER', 'CABIN_MANUFACTURER']).catch(() => null);
+    const owner = acting?.user as { id?: string; role?: string; actingMember?: { role?: string } } | undefined;
+    if (!acting || !owner?.id || !owner.role) return self;
+    return { id: owner.id, role: owner.role, member: { userId: jwtUser.id, role: String(acting.business.role), businessId: String(acting.business.businessId) } };
+  }
+
   // ── Session ─────────────────────────────────────────────────────────────────
 
   /** Tools bound to one signed-in user for one chat turn. Empty for roles without account tools. */
@@ -149,18 +177,18 @@ export class AccountToolsService {
     const cards: ChatCard[] = [];
     let prepared = 0;
     return {
-      declarations: declarationsForRole(user.role),
+      declarations: user.member ? declarationsForMember(user.role, user.member.role) : declarationsForRole(user.role),
       drainCards: () => cards.splice(0),
       execute: async (name: string, rawArgs: unknown) => {
         const started = Date.now();
         const def = ACCOUNT_TOOL_BY_NAME.get(name);
-        if (!def || !isAccountRole(user.role) || !def.roles.includes(user.role)) {
-          this.audit({ event: 'tool', tool: name, userId: user.id, role: user.role, outcome: 'NOT_ALLOWED' });
+        if (!def || !toolAllowed(def, user.role, user.member?.role ?? null)) {
+          this.audit({ event: 'tool', tool: name, userId: actorId(user), role: user.member ? `member:${user.member.role}` : user.role, outcome: 'NOT_ALLOWED' });
           return { ok: false, code: 'NOT_ALLOWED', message: 'هذه الأداة غير متاحة لهذا الحساب.' };
         }
         const checked = checkArgs<Record<string, any>>(def.parameters, rawArgs);
         if (!checked.ok) {
-          this.audit({ event: 'tool', tool: name, risk: def.risk, userId: user.id, role: user.role, outcome: 'INVALID_ARGS' });
+          this.audit({ event: 'tool', tool: name, risk: def.risk, userId: actorId(user), role: user.member ? `member:${user.member.role}` : user.role, outcome: 'INVALID_ARGS' });
           return { ok: false, code: 'INVALID_ARGS', errors: checked.errors };
         }
         if (def.risk === 'confirm' && prepared >= MAX_PENDING_PER_TURN) {
@@ -170,11 +198,11 @@ export class AccountToolsService {
           const out = await this.run(def, user, checked.value, ctx);
           if (def.risk === 'confirm' && out.cards?.some((c) => c.kind === 'confirm')) prepared++;
           cards.push(...(out.cards ?? []));
-          this.audit({ event: def.risk === 'confirm' && out.cards?.some((c) => c.kind === 'confirm') ? 'action.prepared' : 'tool', tool: name, risk: def.risk, userId: user.id, role: user.role, outcome: 'OK', ms: Date.now() - started });
+          this.audit({ event: def.risk === 'confirm' && out.cards?.some((c) => c.kind === 'confirm') ? 'action.prepared' : 'tool', tool: name, risk: def.risk, userId: actorId(user), role: user.member ? `member:${user.member.role}` : user.role, outcome: 'OK', ms: Date.now() - started });
           return out.data;
         } catch (err) {
           const mapped = toolError(err);
-          this.audit({ event: 'tool', tool: name, risk: def.risk, userId: user.id, role: user.role, outcome: mapped.code, ms: Date.now() - started });
+          this.audit({ event: 'tool', tool: name, risk: def.risk, userId: actorId(user), role: user.member ? `member:${user.member.role}` : user.role, outcome: mapped.code, ms: Date.now() - started });
           return mapped;
         }
       },
@@ -238,6 +266,8 @@ export class AccountToolsService {
         return this.prepareOffer(user, a, l);
       case 'get_business_orders':
         return this.businessOrders(user, l);
+      case 'get_factory_cabin_orders':
+        return this.factoryCabinOrders(user, a, l);
       default:
         return Promise.resolve({ data: { ok: false, code: 'UNKNOWN_TOOL' } });
     }
@@ -246,8 +276,9 @@ export class AccountToolsService {
   // ── Pending actions ─────────────────────────────────────────────────────────
 
   private async pending(user: AccountUser, type: string, args: Record<string, unknown>, locale: AgentLocale, card: Omit<ConfirmCard, 'kind' | 'actionId' | 'action' | 'expiresAt' | 'confirmLabel' | 'cancelLabel'>): Promise<ToolOutcome> {
-    const payload: PendingPayload = { type, args, locale };
-    const { id, expiresAt } = await this.store.create(user.id, payload);
+    const payload: PendingPayload = { type, args, locale, ...(user.member ? { asBusiness: { ownerId: user.id, ownerRole: user.role } } : {}) };
+    // Bound to the person who asked: a member's card can only be confirmed by that member.
+    const { id, expiresAt } = await this.store.create(actorId(user), payload);
     const c = copyFor(locale);
     const confirm: ConfirmCard = { kind: 'confirm', actionId: id, action: type, expiresAt: expiresAt.toISOString(), confirmLabel: c.confirm, cancelLabel: c.cancel, ...card };
     return {
@@ -265,11 +296,11 @@ export class AccountToolsService {
   /** POST /chat/actions/:id/confirm — the only path that executes a confirm-required action. */
   async confirmAction(user: AccountUser, actionId: string, now = new Date()): Promise<ActionResult> {
     const row = await this.store.load(actionId);
-    const state = pendingState(row, user.id, now);
+    const state = pendingState(row, actorId(user), now);
     const locale = readPayload(row?.payload)?.locale ?? 'ar';
     const c = copyFor(locale);
     if (state !== 'OK') {
-      this.audit({ event: 'action.refused', tool: readPayload(row?.payload)?.type ?? '-', userId: user.id, role: user.role, outcome: state });
+      this.audit({ event: 'action.refused', tool: readPayload(row?.payload)?.type ?? '-', userId: actorId(user), role: user.member ? `member:${user.member.role}` : user.role, outcome: state });
       if (state === 'NOT_FOUND') throw new NotFoundException({ statusCode: 404, code: 'ACTION_NOT_FOUND', message: c.actionFailed });
       if (state === 'EXPIRED') throw new GoneException({ statusCode: 410, code: 'ACTION_EXPIRED', message: c.actionExpired });
       throw new ConflictException({ statusCode: 409, code: state === 'CANCELLED' ? 'ACTION_CANCELLED' : 'ACTION_DONE', message: state === 'CANCELLED' ? c.actionCancelled : c.actionDone });
@@ -277,24 +308,25 @@ export class AccountToolsService {
     const payload = readPayload(row!.payload);
     const def = payload ? ACCOUNT_TOOL_BY_NAME.get(payload.type) : undefined;
     const exec = payload ? this.executors[payload.type] : undefined;
-    // The role is re-read from this request's JWT: a role change since the card was shown is honoured.
-    if (!payload || !def || def.risk !== 'confirm' || !exec || !isAccountRole(user.role) || !def.roles.includes(user.role)) {
-      this.audit({ event: 'action.refused', tool: payload?.type ?? '-', userId: user.id, role: user.role, outcome: 'NOT_ALLOWED' });
+    // The role (and a member's business role) is re-read on this request: a change since the card was shown is honoured.
+    const sameBusiness = payload?.asBusiness ? !!user.member && payload.asBusiness.ownerId === user.id : !user.member;
+    if (!payload || !def || def.risk !== 'confirm' || !exec || !sameBusiness || !toolAllowed(def, user.role, user.member?.role ?? null)) {
+      this.audit({ event: 'action.refused', tool: payload?.type ?? '-', userId: actorId(user), role: user.member ? `member:${user.member.role}` : user.role, outcome: 'NOT_ALLOWED' });
       throw new ForbiddenException({ statusCode: 403, code: 'ACTION_NOT_ALLOWED', message: c.actionFailed });
     }
-    if (!(await this.store.claim(row!.id, user.id, now))) {
+    if (!(await this.store.claim(row!.id, actorId(user), now))) {
       throw new ConflictException({ statusCode: 409, code: 'ACTION_DONE', message: c.actionDone });
     }
     const started = Date.now();
     try {
       const { resultId, ...result } = await exec(user, payload.args, row!.id, locale);
       await this.store.markDone(row!.id, resultId);
-      this.audit({ event: 'action.confirmed', tool: payload.type, userId: user.id, role: user.role, outcome: 'OK', ms: Date.now() - started });
+      this.audit({ event: 'action.confirmed', tool: payload.type, userId: actorId(user), role: user.member ? `member:${user.member.role}` : user.role, outcome: 'OK', ms: Date.now() - started });
       return result;
     } catch (err) {
       await this.store.release(row!.id);
       const mapped = toolError(err);
-      this.audit({ event: 'action.confirmed', tool: payload.type, userId: user.id, role: user.role, outcome: mapped.code, ms: Date.now() - started });
+      this.audit({ event: 'action.confirmed', tool: payload.type, userId: actorId(user), role: user.member ? `member:${user.member.role}` : user.role, outcome: mapped.code, ms: Date.now() - started });
       if (mapped.code === 'RATE_LIMITED') throw new HttpException({ statusCode: 429, code: 'RATE_LIMITED', message: c.actionFailed }, HttpStatus.TOO_MANY_REQUESTS);
       if (mapped.code === 'NOT_FOUND') throw new NotFoundException({ statusCode: 404, code: 'NOT_FOUND', message: c.actionFailed });
       throw new BadRequestException({ statusCode: 400, code: mapped.code, message: mapped.message ?? c.actionFailed });
@@ -304,12 +336,12 @@ export class AccountToolsService {
   /** POST /chat/actions/:id/cancel — nothing is executed. */
   async cancelAction(user: AccountUser, actionId: string, now = new Date()): Promise<ActionResult> {
     const row = await this.store.load(actionId);
-    const state = pendingState(row, user.id, now);
+    const state = pendingState(row, actorId(user), now);
     const c = copyFor(readPayload(row?.payload)?.locale ?? 'ar');
     if (state === 'NOT_FOUND') throw new NotFoundException({ statusCode: 404, code: 'ACTION_NOT_FOUND', message: c.actionFailed });
     if (state === 'DONE') throw new ConflictException({ statusCode: 409, code: 'ACTION_DONE', message: c.actionDone });
-    if (state === 'OK' || state === 'EXPIRED') await this.store.cancel(row!.id, user.id, now);
-    this.audit({ event: 'action.cancelled', tool: readPayload(row?.payload)?.type ?? '-', userId: user.id, role: user.role, outcome: 'OK' });
+    if (state === 'OK' || state === 'EXPIRED') await this.store.cancel(row!.id, actorId(user), now);
+    this.audit({ event: 'action.cancelled', tool: readPayload(row?.payload)?.type ?? '-', userId: actorId(user), role: user.member ? `member:${user.member.role}` : user.role, outcome: 'OK' });
     return { status: 'CANCELLED', message: c.actionCancelled, cards: [] };
   }
 
@@ -1076,10 +1108,55 @@ export class AccountToolsService {
   private async businessOrders(user: AccountUser, l: AgentLocale): Promise<ToolOutcome> {
     const list: any[] = ((await this.svc(OrdersService).findAll(user.id, 'TRADER')) ?? []).slice(0, 10);
     const c = copyFor(l);
+    // The trader screens open a sub-order (the trader's own part of the order).
+    const part = (o: any) => (Array.isArray(o.subOrders) ? o.subOrders[0] : null);
+    return {
+      data: {
+        orders: list.map((o) => ({
+          id: o.id,
+          orderNumber: o.orderNumber,
+          status: part(o)?.status ?? o.status,
+          statusLabel: orderStatusLabel(l, part(o)?.status ?? o.status),
+          createdAt: o.createdAt,
+        })),
+      },
+      cards: list.length
+        ? [
+            {
+              kind: 'list',
+              title: l === 'en' ? 'Shop orders' : 'طلبات المتجر',
+              rows: list.map((o): ListRow => {
+                const status = String(part(o)?.status ?? o.status);
+                return { id: o.id, title: c.order(String(o.orderNumber ?? '')), badges: [{ label: orderStatusLabel(l, status), tone: this.orderTone(status) }], link: part(o)?.id ? links.traderOrder(String(part(o).id)) : undefined };
+              }),
+              link: links.traderOrders(),
+            },
+          ]
+        : [],
+    };
+  }
+
+  /** Same lookup as CabinManufacturerController.manufacturerId. */
+  private async manufacturerId(userId: string): Promise<string> {
+    const profile = await this.prisma.traderProfile.findUnique({ where: { userId }, select: { id: true, isCabinManufacturer: true } });
+    if (!profile || !profile.isCabinManufacturer) throw new NotFoundException('Cabin manufacturer profile not found');
+    return profile.id;
+  }
+
+  private async factoryCabinOrders(user: AccountUser, a: Record<string, any>, l: AgentLocale): Promise<ToolOutcome> {
+    const list: any[] = ((await this.svc(CabinOrdersService).listManufacturerOrders(await this.manufacturerId(user.id), a.status)) ?? []).slice(0, 10);
+    const c = copyFor(l);
     return {
       data: { orders: list.map((o) => ({ id: o.id, orderNumber: o.orderNumber, status: o.status, statusLabel: orderStatusLabel(l, o.status), createdAt: o.createdAt })) },
       cards: list.length
-        ? [{ kind: 'list', title: l === 'en' ? 'Shop orders' : 'طلبات المتجر', rows: list.map((o): ListRow => ({ id: o.id, title: c.order(String(o.orderNumber ?? '')), badges: [{ label: orderStatusLabel(l, o.status), tone: this.orderTone(o.status) }], link: links.traderOrder(o.id) })), link: links.traderOrders() }]
+        ? [
+            {
+              kind: 'list',
+              title: l === 'en' ? 'Cabin orders' : 'طلبات الكبائن',
+              rows: list.map((o): ListRow => ({ id: o.id, title: c.cabinOrder(String(o.orderNumber ?? '')), badges: [{ label: orderStatusLabel(l, o.status), tone: this.orderTone(o.status) }], link: links.factoryCabinOrder(o.id) })),
+              link: links.factoryCabinOrders(),
+            },
+          ]
         : [],
     };
   }

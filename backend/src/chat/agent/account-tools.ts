@@ -22,9 +22,12 @@
  * CABIN_MANUFACTURER; shop orders of a supplier are TRADER only. ADMIN and
  * FINANCE get no account tools (their scope is the whole platform: never
  * through a chat). Team members acting for a business are not supported in
- * the chat (no X-Business-Id); they use the business app.
+ * the chat only through the business tools: with X-Business-Id the session
+ * acts for that business (as RolesGuard/@MemberAccess would), and each tool
+ * needs the member's role to allow its `memberAction` (business-permissions.ts).
  */
 import type { ArgSchema } from './tool-schema';
+import { can, type BusinessAction } from '../../business/business-permissions';
 
 export type ToolRisk = 'read' | 'write' | 'confirm';
 export type AccountRole = 'CUSTOMER' | 'TRADER' | 'CABIN_MANUFACTURER';
@@ -37,6 +40,8 @@ export interface AccountToolDef {
   parameters: ArgSchema & { type: 'object'; properties: Record<string, ArgSchema> };
   risk: ToolRisk;
   roles: readonly AccountRole[];
+  /** Business tools: what a delegated team member's role must allow (same action as the REST endpoint). */
+  memberAction?: BusinessAction;
 }
 
 const SHOPPER: readonly AccountRole[] = ['CUSTOMER'];
@@ -281,6 +286,7 @@ export const ACCOUNT_TOOLS: AccountToolDef[] = [
     parameters: { type: 'object', properties: { tab: { type: 'string', enum: ['new', 'offered', 'closed', 'history'] } } },
     risk: 'read',
     roles: BUSINESS,
+    memberAction: 'inbox.read',
   },
   {
     name: 'get_business_request',
@@ -288,6 +294,7 @@ export const ACCOUNT_TOOLS: AccountToolDef[] = [
     parameters: { type: 'object', properties: { request: ref('الطلب') }, required: ['request'] },
     risk: 'read',
     roles: BUSINESS,
+    memberAction: 'inbox.read',
   },
   {
     name: 'send_offer',
@@ -309,6 +316,7 @@ export const ACCOUNT_TOOLS: AccountToolDef[] = [
     },
     risk: 'confirm',
     roles: BUSINESS,
+    memberAction: 'requests.respond',
   },
   {
     name: 'get_business_orders',
@@ -316,6 +324,15 @@ export const ACCOUNT_TOOLS: AccountToolDef[] = [
     parameters: none,
     risk: 'read',
     roles: ['TRADER'],
+    memberAction: 'requests.respond',
+  },
+  {
+    name: 'get_factory_cabin_orders',
+    description: 'طلبات الكبائن الواردة للمصنع وحالتها (للتجهيز والمتابعة). يمكن التصفية بالحالة.',
+    parameters: { type: 'object', properties: { status: { type: 'string', enum: ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'] } } },
+    risk: 'read',
+    roles: ['CABIN_MANUFACTURER'],
+    memberAction: 'requests.respond',
   },
 ];
 
@@ -331,9 +348,32 @@ export function toolsForRole(role: unknown): AccountToolDef[] {
   return ACCOUNT_TOOLS.filter((t) => t.roles.includes(role));
 }
 
+/**
+ * A delegated team member acting for a business: only business tools of the
+ * owner's account role, and only those the member's role may perform.
+ * Default-deny: a tool without `memberAction` is never offered to a member.
+ */
+export function toolsForMember(ownerRole: unknown, memberRole: unknown): AccountToolDef[] {
+  if (!isAccountRole(ownerRole)) return [];
+  return ACCOUNT_TOOLS.filter((t) => t.roles.includes(ownerRole) && !!t.memberAction && can(String(memberRole ?? ''), t.memberAction));
+}
+
+/** Whether a tool may run for this caller (owner/customer, or member via the permission matrix). */
+export function toolAllowed(def: AccountToolDef, role: unknown, memberRole?: string | null): boolean {
+  if (!isAccountRole(role) || !def.roles.includes(role)) return false;
+  if (memberRole === undefined || memberRole === null) return true;
+  return !!def.memberAction && can(memberRole, def.memberAction);
+}
+
+const toDeclarations = (defs: AccountToolDef[]) => defs.map(({ name, description, parameters }) => ({ name, description, parameters: parameters as any }));
+
 /** The OpenAI `tools` declaration for a role (risk/roles stay server-side). */
 export function declarationsForRole(role: unknown) {
-  return toolsForRole(role).map(({ name, description, parameters }) => ({ name, description, parameters: parameters as any }));
+  return toDeclarations(toolsForRole(role));
+}
+
+export function declarationsForMember(ownerRole: unknown, memberRole: unknown) {
+  return toDeclarations(toolsForMember(ownerRole, memberRole));
 }
 
 /** Confirm-required tool names, for the prompt and the audit. */

@@ -50,15 +50,19 @@ const ACCOUNT_RULES = `
 - إن أعادت أداة NOT_FOUND فقل إنك لم تجد ذلك في حسابه، دون تخمين السبب.`;
 
 const BUSINESS_RULES = `
-- المستخدم تاجر أو مصنع: get_business_inbox للطلبات الواردة وتلخيصها، get_business_request لتفاصيل طلب، وsend_offer لعرض سعر بالأسعار التي يحددها التاجر بنفسه فقط (لا تقترح سعرًا من عندك). طلبه كمشترٍ في السوق يعمل بأدوات العميل نفسها.`;
+- المستخدم تاجر أو مصنع: get_business_inbox للطلبات الواردة وتلخيصها، get_business_request لتفاصيل طلب، get_business_orders وget_factory_cabin_orders لطلبات المتجر والكبائن، وsend_offer لعرض سعر بالأسعار التي يحددها التاجر بنفسه فقط (لا تقترح سعرًا من عندك). طلبه كمشترٍ في السوق يعمل بأدوات العميل نفسها.`;
 
-export function agentPromptFor(opts: { signedIn: boolean; role?: string | null; locale: AgentLocale }): string {
+const MEMBER_RULES = (role: string) => `
+- المستخدم عضو في فريق هذا النشاط التجاري بدور ${role}: يعمل باسم النشاط بأدوات النشاط المسموحة لدوره فقط. لا تعرض أي بيانات شخصية للمالك، وما لا يسمح به دوره (المال، الإعدادات، الفريق) يبقى لصاحب الحساب.`;
+
+export function agentPromptFor(opts: { signedIn: boolean; role?: string | null; memberRole?: string | null; locale: AgentLocale }): string {
   const parts: string[] = [WEB_LANGUAGE_RULE[opts.locale]];
   if (!opts.signedIn) parts.push(GUEST_RULES);
   else if (!isAccountRole(opts.role) || !toolsForRole(opts.role).length) parts.push(NO_ACCOUNT_TOOLS_RULES);
   else {
     parts.push(ACCOUNT_RULES);
     if (opts.role === 'TRADER' || opts.role === 'CABIN_MANUFACTURER') parts.push(BUSINESS_RULES);
+    if (opts.memberRole) parts.push(MEMBER_RULES(opts.memberRole));
   }
   return parts.join('\n').trim();
 }

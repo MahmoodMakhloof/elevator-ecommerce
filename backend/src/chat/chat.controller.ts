@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Body, Param, HttpCode, HttpStatus, UseGuards, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
+import { Controller, Post, Get, Body, Headers, Param, HttpCode, HttpStatus, UseGuards, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -16,10 +16,11 @@ import { MAX_INCOMING_SUMMARY_CHARS, sanitizeRecentProducts } from './memory/mem
 import { UserThrottle, UserThrottleGuard } from '../common/throttle/user-throttle.guard';
 import { AccountToolsService, CartLine } from './agent/account-tools.service';
 import { isAccountRole } from './agent/account-tools';
+import type { AccountUser } from './agent/account-tools.service';
 import { agentLocale } from './agent/agent-copy';
 import { CHAT_ACTIONS_THROTTLE, CHAT_USER_THROTTLE, parseCartField } from './agent/chat-request';
 
-type ChatUser = { id: string; role?: string } | undefined;
+type ChatUser = { id: string; role?: string; traderProfile?: unknown; isActive?: boolean } | undefined;
 
 @ApiTags('Chat')
 @Controller('chat')
@@ -34,11 +35,19 @@ export class ChatController {
    * The signed-in user's account tools for this turn (none for guests and for
    * roles without account tools). Bound to the JWT user: the model never names whose data.
    */
-  private agentFor(user: ChatUser, locale: 'ar' | 'en', cart: CartLine[]) {
+  private async agentFor(user: ChatUser, locale: 'ar' | 'en', cart: CartLine[], businessId?: string) {
     if (!user?.id) return {};
-    const account = { role: String(user.role ?? '') };
-    if (!isAccountRole(user.role)) return { account, locale };
-    return { account, locale, channelTools: this.accountTools.forUser({ id: user.id, role: account.role }, { locale, cart }) };
+    const actor = await this.accountTools.resolveActor(user, businessId);
+    if (!actor) return {};
+    const account = { role: actor.role, memberRole: actor.member?.role ?? null };
+    if (!isAccountRole(actor.role)) return { account, locale };
+    // A member acting for a business never sends the device cart (business tools only).
+    return { account, locale, channelTools: this.accountTools.forUser(actor, { locale, cart: actor.member ? [] : cart }) };
+  }
+
+  /** The confirming actor: same resolution as the chat turn (X-Business-Id for team members). */
+  private async actorOrThrow(user: { id: string; role: string }, businessId?: string): Promise<AccountUser> {
+    return (await this.accountTools.resolveActor(user, businessId)) ?? { id: user.id, role: user.role };
   }
 
   @Post('message')
@@ -47,14 +56,14 @@ export class ChatController {
   @Throttle({ default: { limit: 10, ttl: 60000 } })
   @UserThrottle(CHAT_USER_THROTTLE)
   @ApiOperation({ summary: 'Send a chat message; get a reply with recommended parts, cards and proposed actions' })
-  sendMessage(@CurrentUser() user: ChatUser, @Body() dto: ChatMessageDto) {
+  async sendMessage(@CurrentUser() user: ChatUser, @Body() dto: ChatMessageDto, @Headers('x-business-id') businessId?: string) {
     return this.chatService.sendMessage({
       userId: user?.id,
       conversationId: dto.conversationId,
       messages: dto.messages,
       summary: dto.summary,
       recentProducts: dto.recentProducts?.map((p) => ({ name: p.name, slug: p.slug ?? null })),
-      ...this.agentFor(user, agentLocale(dto.locale), dto.cart ?? []),
+      ...(await this.agentFor(user, agentLocale(dto.locale), dto.cart ?? [], businessId)),
     });
   }
 
@@ -66,8 +75,8 @@ export class ChatController {
   @UserThrottle(CHAT_ACTIONS_THROTTLE)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Confirm an action the assistant prepared (place order, cancel, post request, reveal, send offer…)' })
-  confirmAction(@CurrentUser() user: { id: string; role: string }, @Param('id') id: string) {
-    return this.accountTools.confirmAction({ id: user.id, role: user.role }, id);
+  async confirmAction(@CurrentUser() user: { id: string; role: string }, @Param('id') id: string, @Headers('x-business-id') businessId?: string) {
+    return this.accountTools.confirmAction(await this.actorOrThrow(user, businessId), id);
   }
 
   /** «إلغاء» on a confirm card: nothing is executed. */
@@ -77,8 +86,8 @@ export class ChatController {
   @UserThrottle(CHAT_ACTIONS_THROTTLE)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Dismiss an action the assistant prepared' })
-  cancelAction(@CurrentUser() user: { id: string; role: string }, @Param('id') id: string) {
-    return this.accountTools.cancelAction({ id: user.id, role: user.role }, id);
+  async cancelAction(@CurrentUser() user: { id: string; role: string }, @Param('id') id: string, @Headers('x-business-id') businessId?: string) {
+    return this.accountTools.cancelAction(await this.actorOrThrow(user, businessId), id);
   }
 
   @Post('image')
@@ -119,6 +128,7 @@ export class ChatController {
     @Body('recentProducts') recentProductsRaw?: string,
     @Body('locale') localeRaw?: string,
     @Body('cart') cartRaw?: string,
+    @Headers('x-business-id') businessId?: string,
   ) {
     const userId = user?.id;
     const cart = parseCartField(cartRaw);
@@ -209,7 +219,7 @@ export class ChatController {
       messages,
       summary: summaryForService,
       recentProducts,
-      ...this.agentFor(user, agentLocale(localeRaw), cart),
+      ...(await this.agentFor(user, agentLocale(localeRaw), cart, businessId)),
     });
   }
 

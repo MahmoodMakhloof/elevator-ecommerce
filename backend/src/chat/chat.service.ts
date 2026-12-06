@@ -158,7 +158,7 @@ export class ChatService {
     recentProducts?: RecentProduct[];
     channelTools?: ChannelTools;
     /** Web: the signed-in account (role from the JWT) — picks the per-request rules. */
-    account?: { role: string } | null;
+    account?: { role: string; memberRole?: string | null } | null;
     /** Web: the interface language the client sent. */
     locale?: AgentLocale;
   }): Promise<ChatResult> {
@@ -232,7 +232,7 @@ export class ChatService {
     });
     const siteUrl = recentProducts.length ? await this.companyCard.getSiteUrl().catch(() => undefined) : undefined;
     // Web: language + guest/account rules (per role, so still cache-friendly after the static part).
-    const agentRules = channel === 'web' ? agentPromptFor({ signedIn: !!params.userId, role: params.account?.role, locale }) : '';
+    const agentRules = channel === 'web' ? agentPromptFor({ signedIn: !!params.userId, role: params.account?.role, memberRole: params.account?.memberRole ?? null, locale }) : '';
     const system = [staticPromptFor(channel), agentRules, card, buildMemoryBlock(summary, recentProducts, siteUrl, previousUserQuestion(history))]
       .filter(Boolean)
       .join('\n\n');
