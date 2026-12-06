@@ -3,7 +3,8 @@
  * question as the hero («كيف نساعدك في مصعدك؟»), the illustrated ink card, three
  * paths (broken elevator → «اطلب فني», a spare part → quick request, a new
  * elevator → projects), and the trust lines. Signed-in owners also see their
- * requests that need a reply. Guests get «تسجيل الدخول» in the header.
+ * requests that need a reply. «تركيب وصيانة» (HomeServices) opens the open-market
+ * technician request per service. Guests get «تسجيل الدخول» in the header.
  */
 
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -16,6 +17,7 @@ import { ElevatorArt } from './ElevatorArt';
 import { BellButton, NeedsReplySection } from './HomeParts';
 import { DraftBanner } from './HomeBanners';
 import { HomeSections } from './HomeSections';
+import { HomeServices } from './HomeServices';
 import type { RoleHome } from './useRoleHome';
 
 interface Path {
@@ -114,6 +116,8 @@ export function CustomerHome({ home, hasDraft, inCart }: { home: RoleHome; hasDr
           </Rise>
         );
       })}
+
+      <HomeServices />
 
       <View style={[styles.trust, { backgroundColor: c.card, borderRadius: theme.radius.lg }, elevation(1)]}>
         {TRUST.map((k) => (

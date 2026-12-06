@@ -34,6 +34,7 @@ import { summaryFloor } from '../market/stage';
 import { BellButton, SectionTitle } from './HomeParts';
 import { DraftBanner, VerifyBanner } from './HomeBanners';
 import { HomeSections } from './HomeSections';
+import { HomeServices } from './HomeServices';
 import type { RoleHome } from './useRoleHome';
 
 const LIVE_TENDER = new Set(['OPEN', 'PENDING_PAYMENT', 'CLOSED']);
@@ -170,6 +171,7 @@ export function CompanyHome({ home, hasDraft }: { home: RoleHome; hasDraft: bool
         </View>
 
         {!home.verified && !home.pending ? <VerifyBanner /> : null}
+        <HomeServices />
         <HomeSections />
       </View>
     </ScrollView>
