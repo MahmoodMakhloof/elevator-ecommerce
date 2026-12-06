@@ -29,4 +29,9 @@ export const nav = {
     emailAccountHint: 'Is your account registered with email only? Contact Montra support to add your phone number, then sign in with it here.',
   },
   loadProfileFailed: 'Could not load your account.',
+  chooseBusiness: {
+    title: 'Choose the business',
+    hint: 'You are on the team of more than one business. Choose the one you are working for now; to change it later, sign out and sign in again.',
+    roleLine: 'Your role: {role}',
+  },
 } satisfies Messages;

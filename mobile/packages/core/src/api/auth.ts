@@ -76,6 +76,11 @@ export interface AuthSession {
   traderProfile: TraderProfile | null;
   token: string;
   isNewUser: boolean;
+  /**
+   * audience 'business' only: the businesses this account may act for, most
+   * recent first (the owner's own, or a team member's SALES/ACCOUNTS ones).
+   */
+  memberships?: import('./business').MemberBusiness[];
 }
 
 export function requestOtp(phone: string, countryCode: string, channel?: OtpChannel): Promise<OtpRequestResult> {
