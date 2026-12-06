@@ -19,6 +19,7 @@ import { interpolate, useI18n } from "@/lib/i18n";
 import { flag, formatMoney, localName, placeLabel, type MarketFileRef, type MarketRequest } from "@/lib/market";
 import { MarketFileList, OfferFilePicker } from "@/components/market/MarketFiles";
 import { UsageMeter } from "@/components/market/UsageMeter";
+import { resolveAssetUrl } from "@/lib/asset-url";
 
 const VALIDITY = [
   { hours: 24, key: "hours24" },
@@ -228,7 +229,7 @@ function MarketRequestView() {
           {req.voiceNoteUrl && (
             <div className="space-y-1">
               <p className="text-sm font-medium">{m.voiceNote}</p>
-              <audio controls src={req.voiceNoteUrl} className="h-10 max-w-full" />
+              <audio controls src={resolveAssetUrl(req.voiceNoteUrl) ?? undefined} className="h-10 max-w-full" />
             </div>
           )}
           {req.description && <p className="whitespace-pre-line text-sm">{req.description}</p>}

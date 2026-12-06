@@ -34,6 +34,8 @@ export function VoiceNoteRecorder({ value, onChange }: { value: Blob | null; onC
   const [seconds, setSeconds] = useState(0);
   const [url, setUrl] = useState<string | null>(null);
   const [unsupported, setUnsupported] = useState(false);
+  // Refused (by the user, a browser setting or a Permissions-Policy): retryable, unlike "unsupported".
+  const [denied, setDenied] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -88,8 +90,21 @@ export function VoiceNoteRecorder({ value, onChange }: { value: Blob | null; onC
   }, [seconds, recording]);
 
   const start = async () => {
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setUnsupported(true);
+      return;
+    }
+    let media: MediaStream;
     try {
-      const media = await navigator.mediaDevices.getUserMedia({ audio: true });
+      media = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (err) {
+      const name = (err as { name?: string })?.name;
+      if (name === "NotAllowedError" || name === "SecurityError") setDenied(true);
+      else setUnsupported(true);
+      return;
+    }
+    setDenied(false);
+    try {
       stream.current = media;
       const mimeType = pickMime();
       // 32 kbps Opus is plenty for speech: about 240 KB a minute.
@@ -107,6 +122,8 @@ export function VoiceNoteRecorder({ value, onChange }: { value: Blob | null; onC
       setRecording(true);
       setAnnounce(c.market.voiceRecording);
     } catch {
+      media.getTracks().forEach((t) => t.stop());
+      stream.current = null;
       setUnsupported(true);
     }
   };
@@ -134,6 +151,17 @@ export function VoiceNoteRecorder({ value, onChange }: { value: Blob | null; onC
 
   if (unsupported) {
     return <p className="m-0 text-[13px] text-muted-foreground">{c.market.voiceUnavailable}</p>;
+  }
+
+  if (denied) {
+    return (
+      <div role="alert" className="flex flex-col items-start gap-2 rounded-lg bg-card p-3 shadow-1">
+        <p className="m-0 text-[13px] text-muted-foreground">{c.market.voiceDenied}</p>
+        <button type="button" onClick={() => void start()} className="focus-ring press min-h-[44px] rounded-md px-3 text-[14px] font-semibold text-action-text">
+          {c.market.voiceRetry}
+        </button>
+      </div>
+    );
   }
 
   if (!value && !recording) {

@@ -8,6 +8,7 @@
  */
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { BadgeCheck, Box, Heart, MapPin, Megaphone, MessagesSquare, ShoppingBag, Star, Tag, Tags, ChevronLeft, ChevronRight } from "lucide-react";
 import { assetUrl, usedApi, usedError } from "@/lib/used/api";
 import { notify, usedRoutes, useUsedLocale } from "@/lib/used/adapter";
 import type { Contact, Listing, ListingStatus, PriceMode, ReportReason, Seller, UsedCategory, UsedFile, Wanted } from "@/lib/used/types";
@@ -76,6 +77,8 @@ export function useUsedCopy() {
     money,
     date,
     price,
+    /** Only the amount (render it LTR); null when the price is on request. */
+    amount: (l: { price: number | null; currency: string; currencyDecimals: number }) => (l.price == null ? null : money(l.price, l.currency, l.currencyDecimals)),
     cat: (c: { nameAr: string; nameEn: string } | null | undefined) => (c ? (ar ? c.nameAr : c.nameEn || c.nameAr) : ""),
     condition: (k: string | null | undefined) => pick(CONDITION, k),
     priceMode: (k: string) => pick(PRICE_MODE, k),
@@ -196,31 +199,184 @@ export function SellerLine({ seller, link = true }: { seller: Seller | null; lin
   );
 }
 
-export function ListingCard({ item, showStatus }: { item: Listing; showStatus?: boolean }) {
+/** «مستعمل — تعمل ومجرّبة» (surplus stock is new, so it keeps its own label). */
+export function ConditionPill({ condition }: { condition: string | null }) {
+  const c = useUsedCopy();
+  if (!condition) return null;
+  return <Pill>{condition === "NEW_SURPLUS" ? c.condition(condition) : `${c.L("مستعمل", "Used")} — ${c.condition(condition)}`}</Pill>;
+}
+
+/** Price: the amount LTR with Latin tabular digits, «قابل للتفاوض» beside it. */
+export function UsedPrice({ item, big }: { item: { priceMode: PriceMode; price: number | null; currency: string; currencyDecimals: number }; big?: boolean }) {
+  const c = useUsedCopy();
+  const amount = c.amount(item);
+  if (!amount) return <p className="text-sm text-gray-600">{c.L("السعر عند الطلب", "Price on request")}</p>;
+  return (
+    <p className="flex flex-wrap items-baseline gap-2">
+      <span dir="ltr" className={`font-bold tabular-nums text-gray-900 ${big ? "text-2xl" : "text-base"}`}>{amount}</span>
+      {item.priceMode === "NEGOTIABLE" ? <span className="text-xs text-gray-600">{c.priceMode("NEGOTIABLE")}</span> : null}
+    </p>
+  );
+}
+
+/** Seller name + one trust signal: «بائع موثّق», else the rating, else the seller kind. */
+export function SellerTrust({ seller }: { seller: Seller | null }) {
+  const c = useUsedCopy();
+  if (!seller) return null;
+  return (
+    <span className="flex min-w-0 items-center gap-2 text-xs text-gray-600">
+      <span className="truncate">{seller.name}</span>
+      {seller.verified ? (
+        <Pill tone="bg-emerald-50 text-emerald-800">
+          <BadgeCheck aria-hidden className="me-1 h-3.5 w-3.5" strokeWidth={1.75} />
+          {c.L("بائع موثّق", "Verified seller")}
+        </Pill>
+      ) : seller.ratingCount ? (
+        <span className="inline-flex items-center gap-1" aria-label={c.L(`التقييم ${seller.rating.toFixed(1)} من ${seller.ratingCount}`, `Rated ${seller.rating.toFixed(1)} by ${seller.ratingCount}`)}>
+          <Star aria-hidden className="h-3.5 w-3.5 fill-amber-400 text-amber-400" strokeWidth={1.75} />
+          <span dir="ltr" className="tabular-nums">{seller.rating.toFixed(1)} ({seller.ratingCount})</span>
+        </span>
+      ) : (
+        <Pill>{c.sellerKind(seller.kind)}</Pill>
+      )}
+    </span>
+  );
+}
+
+/**
+ * The one listing card of سوق المستعمل: photo, title, price (LTR, Latin digits),
+ * condition chip, location, seller trust. `sellerView` swaps the seller line for
+ * the seller's own numbers (views, contacts, buyers who confirmed).
+ */
+export function ListingCard({ item, showStatus, sellerView }: { item: Listing; showStatus?: boolean; sellerView?: boolean }) {
   const c = useUsedCopy();
   const img = item.images[0];
+  const place = [item.city, item.region ? (c.ar ? item.region.nameAr : item.region.nameEn) : null, item.country ? (c.ar ? item.country.nameAr : item.country.nameEn) : null]
+    .filter(Boolean)
+    .join(" · ");
   return (
-    <Link href={usedRoutes.listing(item.id)} className={`${card} flex gap-3 transition-colors hover:bg-gray-50`}>
+    <Link href={usedRoutes.listing(item.id)} className={`${card} flex gap-3 transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A6FD8]`}>
       {img ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={assetUrl(img)} alt={item.title} className="h-24 w-24 shrink-0 rounded-lg bg-gray-100 object-cover" loading="lazy" />
-      ) : null}
+      ) : (
+        <span className="flex h-24 w-24 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-500" role="img" aria-label={c.L("لا توجد صورة", "No photo")}>
+          <Box aria-hidden className="h-7 w-7" strokeWidth={1.75} />
+        </span>
+      )}
       <div className="min-w-0 flex-1 space-y-1">
         <p className="line-clamp-2 font-semibold">{item.title}</p>
-        <p className="font-medium text-[#0B3B60]">{c.price(item)}</p>
+        <UsedPrice item={item} />
         <div className="flex flex-wrap gap-1">
-          {item.category ? <Pill>{c.cat(item.category)}</Pill> : null}
-          {item.condition ? <Pill>{c.condition(item.condition)}</Pill> : null}
+          {showStatus ? <StatusPill status={item.status} /> : null}
+          <ConditionPill condition={item.condition} />
           {item.safetyCritical ? <Pill tone="bg-amber-100 text-amber-800">{c.L("قطعة أمان", "Safety part")}</Pill> : null}
           {item.featured ? <Pill tone="bg-sky-100 text-sky-800">{c.L("مميز", "Featured")}</Pill> : null}
-          {showStatus ? <StatusPill status={item.status} /> : null}
         </div>
-        <p className="truncate text-xs text-gray-500">
-          {flag(item.countryCode)} {[item.city, item.region ? (c.ar ? item.region.nameAr : item.region.nameEn) : null].filter(Boolean).join(" · ")}
-          {item.seller ? ` · ${item.seller.name}` : ""} · {c.date(item.createdAt)}
-        </p>
+        {place ? (
+          <p className="flex items-center gap-1 truncate text-xs text-gray-600">
+            <MapPin aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+            <span className="truncate">{place}</span>
+          </p>
+        ) : null}
+        {sellerView ? (
+          <p className="flex flex-wrap items-center gap-2 text-xs text-gray-600">
+            <span className="tabular-nums">
+              {c.L(`مشاهدة ${item.viewsCount ?? 0} · تواصل ${item.revealsCount ?? 0}`, `${item.viewsCount ?? 0} views · ${item.revealsCount ?? 0} contacts`)}
+            </span>
+            {item.confirmedBuyers ? (
+              <Pill tone="bg-emerald-50 text-emerald-800">{c.L(`أكّد ${item.confirmedBuyers} مشترٍ الشراء`, `${item.confirmedBuyers} buyer(s) confirmed buying`)}</Pill>
+            ) : null}
+          </p>
+        ) : (
+          <SellerTrust seller={item.seller} />
+        )}
       </div>
     </Link>
+  );
+}
+
+// ── the used-market home: two equal paths ──────────────────────────────────
+
+export type UsedSide = "buy" | "sell";
+
+/** «اشترِ مستعملًا» / «بِع قطعتك»: two big equal tabs at the top of the home. */
+export function UsedSideSwitch({ value, onChange }: { value: UsedSide; onChange: (s: UsedSide) => void }) {
+  const c = useUsedCopy();
+  const sides = [
+    { key: "buy" as const, Icon: ShoppingBag, title: c.L("اشترِ مستعملًا", "Buy used"), hint: c.L("ابحث وقارن واحفظ ما يناسبك", "Search, compare and save what suits you") },
+    { key: "sell" as const, Icon: Tag, title: c.L("بِع قطعتك", "Sell your part"), hint: c.L("اعرض قطعتك ويتواصل معك المشترون", "List your part and buyers contact you") },
+  ];
+  return (
+    <div role="tablist" aria-label={c.L("شراء أو بيع", "Buy or sell")} className="grid grid-cols-2 gap-3">
+      {sides.map(({ key, Icon, title, hint }) => {
+        const active = value === key;
+        return (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(key)}
+            className={`flex min-h-28 flex-col items-start gap-1 rounded-2xl border-2 p-4 text-start transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A6FD8] ${
+              active ? "border-[#0A6FD8] bg-[#E7F0FB] text-[#0A5FC2]" : "border-gray-200 bg-white text-gray-900 hover:bg-gray-50"
+            }`}
+          >
+            <Icon aria-hidden className="h-6 w-6" strokeWidth={1.75} />
+            <span className="text-base font-semibold">{title}</span>
+            <span className="text-sm text-gray-600">{hint}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+const LINK_ICONS = { heart: Heart, megaphone: Megaphone, chats: MessagesSquare, tags: Tags };
+
+/** The side's own screens, one row each (a single card, rows inside). */
+export function UsedLinks({ links }: { links: Array<{ href: string; icon: keyof typeof LINK_ICONS; title: string; subtitle?: string; onClick?: (e: React.MouseEvent) => void }> }) {
+  const c = useUsedCopy();
+  const Chevron = c.ar ? ChevronLeft : ChevronRight;
+  return (
+    <nav className="divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-200 bg-white">
+      {links.map((l) => {
+        const Icon = LINK_ICONS[l.icon];
+        return (
+          <Link key={l.href} href={l.href} onClick={l.onClick} className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0A6FD8]">
+            <Icon aria-hidden className="h-5 w-5 shrink-0 text-[#0A6FD8]" strokeWidth={1.75} />
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">{l.title}</span>
+              {l.subtitle ? <span className="block text-sm text-gray-600">{l.subtitle}</span> : null}
+            </span>
+            <Chevron aria-hidden className="h-4 w-4 shrink-0 text-gray-500" strokeWidth={1.75} />
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** «سوق المستعمل» back link on every used page (to the side the page belongs to). */
+export function BackToUsed({ side }: { side?: UsedSide }) {
+  const c = useUsedCopy();
+  const Chevron = c.ar ? ChevronRight : ChevronLeft;
+  return (
+    <Link href={side === "sell" ? `${usedRoutes.home}?side=sell` : usedRoutes.home} className="inline-flex min-h-11 items-center gap-1 text-sm text-gray-600 hover:underline">
+      <Chevron aria-hidden className="h-4 w-4" strokeWidth={1.75} />
+      {c.L("سوق المستعمل", "Used market")}
+    </Link>
+  );
+}
+
+/** Empty state that teaches the next step (one action). */
+export function UsedEmpty({ title, body, action }: { title: string; body: string; action?: React.ReactNode }) {
+  return (
+    <div className="space-y-2 rounded-2xl border border-dashed border-gray-300 p-8 text-center">
+      <p className="text-lg font-semibold">{title}</p>
+      <p className="text-sm text-gray-600">{body}</p>
+      {action ? <div className="pt-2">{action}</div> : null}
+    </div>
   );
 }
 

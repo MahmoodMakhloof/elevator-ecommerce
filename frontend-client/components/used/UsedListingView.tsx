@@ -23,7 +23,9 @@ import {
   SafetyNotice,
   SellerLine,
   StatusPill,
+  ConditionPill,
   UsedFiles,
+  UsedPrice,
   btn,
   card,
   flag,
@@ -109,7 +111,7 @@ export function UsedListingView({ id, initial }: { id: string; initial?: Listing
   return (
     <div className="mx-auto max-w-4xl space-y-5 px-4 py-8">
       <nav className="text-sm text-gray-500">
-        <Link href={usedRoutes.home} className="hover:underline">{c.L("سوق المستعمل", "Used market")}</Link> / {l.reference}
+        <Link href={l.isMine ? `${usedRoutes.home}?side=sell` : usedRoutes.home} className="hover:underline">{c.L("سوق المستعمل", "Used market")}</Link> / {l.reference}
       </nav>
       <div className="grid gap-6 md:grid-cols-2">
         <div className="space-y-2">
@@ -128,11 +130,11 @@ export function UsedListingView({ id, initial }: { id: string; initial?: Listing
         </div>
         <div className="space-y-3">
           <h1 className="text-2xl font-bold">{l.title}</h1>
-          <p className="text-xl font-semibold text-[#0B3B60]">{c.price(l)}</p>
+          <UsedPrice item={l} big />
           <div className="flex flex-wrap gap-1">
             <StatusPill status={l.status} />
             {l.category ? <Pill tone={l.safetyCritical ? "bg-amber-100 text-amber-800" : undefined}>{c.cat(l.category)}</Pill> : null}
-            {l.condition ? <Pill>{c.condition(l.condition)}</Pill> : null}
+            <ConditionPill condition={l.condition} />
             {l.featured ? <Pill tone="bg-sky-100 text-sky-800">{c.L("مميز", "Featured")}</Pill> : null}
           </div>
           {l.safetyCritical ? <SafetyNotice /> : null}

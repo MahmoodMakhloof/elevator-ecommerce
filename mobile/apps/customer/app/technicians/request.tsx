@@ -36,6 +36,7 @@ import {
   useI18n,
   useSession,
   useVoiceRecorder,
+  explainPermissionDenied,
 } from '@montra/core';
 import { CategoryPicker } from '../../src/features/services/CategoryPicker';
 import { RegionChips } from '../../src/features/services/RegionChips';
@@ -125,7 +126,9 @@ export default function RequestTechnicianScreen() {
         toast.error(apiErrorMessage(err, t('services.request.uploadFailed')));
       }
     } else {
-      await rec.start();
+      const result = await rec.start();
+      if (result === 'denied') explainPermissionDenied('mic');
+      else if (result === 'failed') toast.error(t('common.media.recordFailed'));
     }
   };
 

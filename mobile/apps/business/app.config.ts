@@ -109,6 +109,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         ? { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#0B1B3A' }
         : undefined,
     }),
+    // Voice notes (expo-audio). Declared here too so no plugin can drop it.
+    permissions: ['android.permission.RECORD_AUDIO'],
     blockedPermissions: BLOCKED_ANDROID_PERMISSIONS,
     intentFilters: [
       {
@@ -138,10 +140,14 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         photosPermission: 'تحتاج مونترا للأعمال إلى الوصول إلى صورك لإضافة صور منتجاتك وعروضك.',
         cameraPermission: 'تحتاج مونترا للأعمال إلى الكاميرا لتصوير منتجاتك.',
-        microphonePermission: false,
+        // NOT false: expo-image-picker turns `false` into a *blocked* RECORD_AUDIO
+        // (tools:node="remove" in the merged manifest), which silently disabled
+        // voice notes on Android — the permission request answered "denied" without
+        // a prompt. Same text as expo-audio's below.
+        microphonePermission: 'تحتاج مونترا للأعمال إلى الميكروفون لتسجيل رسالة صوتية.',
       },
     ],
-    ['expo-audio', { microphonePermission: 'تحتاج مونترا للأعمال إلى الميكروفون لتسجيل رسالة صوتية.' }],
+    ['expo-audio', { recordAudioAndroid: true, microphonePermission: 'تحتاج مونترا للأعمال إلى الميكروفون لتسجيل رسالة صوتية.' }],
     './plugins/withAndroidLint',
   ],
   experiments: { typedRoutes: false },

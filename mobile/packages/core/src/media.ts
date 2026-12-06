@@ -6,7 +6,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform } from 'react-native';
+import { Alert, Linking, Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import {
@@ -19,6 +19,7 @@ import {
   type RecordingOptions,
 } from 'expo-audio';
 import { uploadImage, uploadVerificationDoc, uploadVoiceNote } from './api/uploads';
+import { getT } from './i18n/I18nProvider';
 
 export interface PickedImage {
   uri: string;
@@ -147,9 +148,16 @@ const SPEECH_RECORDING: RecordingOptions = {
   ios: { ...RecordingPresets.HIGH_QUALITY.ios, audioQuality: AudioQuality.MEDIUM },
 };
 
+/**
+ * started: recording now · denied: the microphone permission was refused
+ * (call explainPermissionDenied('mic')) · failed: the recorder could not start
+ * (another app holds the microphone, the OS refused the audio session…).
+ */
+export type VoiceStartResult = 'started' | 'denied' | 'failed';
+
 export interface VoiceRecorder {
-  /** Asks for the microphone if needed; resolves false when refused. */
-  start: () => Promise<boolean>;
+  /** Asks for the microphone if needed, then records. Never throws. */
+  start: () => Promise<VoiceStartResult>;
   stop: () => Promise<string | null>;
   /** Discards the recording. */
   reset: () => void;
@@ -186,19 +194,33 @@ export function useVoiceRecorder(maxSeconds = MAX_VOICE_SECONDS): VoiceRecorder 
     }
   }, [recorder, state.durationMillis]);
 
-  const start = useCallback(async () => {
-    const perm = await AudioModule.requestRecordingPermissionsAsync();
-    if (!perm.granted) {
+  const start = useCallback(async (): Promise<VoiceStartResult> => {
+    // Android: RECORD_AUDIO must be in the manifest (app.config.ts) or this answers
+    // "denied" without ever showing the system prompt.
+    let granted = false;
+    try {
+      const perm = await AudioModule.requestRecordingPermissionsAsync();
+      granted = !!perm.granted;
+    } catch {
+      granted = false;
+    }
+    if (!granted) {
       setPermissionDenied(true);
-      return false;
+      return 'denied';
     }
     setPermissionDenied(false);
     setUri(null);
     setFinalDuration(0);
-    await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-    await recorder.prepareToRecordAsync();
-    recorder.record();
-    return true;
+    try {
+      // iOS records only with allowsRecording; playsInSilentMode keeps playback audible afterwards.
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      return 'started';
+    } catch {
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => undefined);
+      return 'failed';
+    }
   }, [recorder]);
 
   const reset = useCallback(() => {
@@ -221,8 +243,34 @@ export function useVoiceRecorder(maxSeconds = MAX_VOICE_SECONDS): VoiceRecorder 
   };
 }
 
-/** POST /upload/voice-note → URL. */
+/**
+ * POST /upload/voice-note → URL. The recorder writes AAC in an MPEG-4
+ * container (.m4a) on both platforms; the server identifies the format from
+ * the bytes, so the declared type only has to be a valid audio type.
+ */
 export async function uploadVoice(uri: string): Promise<string> {
-  const res = await uploadVoiceNote({ uri, name: `voice-${Date.now()}.m4a`, type: 'audio/mp4' });
+  const ext = /\.([a-z0-9]{2,4})$/i.exec(uri)?.[1]?.toLowerCase() ?? 'm4a';
+  const type = ext === '3gp' ? 'audio/3gpp' : ext === 'aac' ? 'audio/aac' : ext === 'webm' ? 'audio/webm' : 'audio/mp4';
+  const res = await uploadVoiceNote({ uri, name: `voice-${Date.now()}.${ext}`, type });
   return res.url;
+}
+
+export type MediaPermission = 'camera' | 'gallery' | 'mic';
+
+const PERMISSION_MESSAGE: Record<MediaPermission, string> = {
+  camera: 'common.media.permissionCamera',
+  gallery: 'common.media.permissionGallery',
+  mic: 'common.media.permissionMic',
+};
+
+/**
+ * A refused permission must not be a dead end: once refused the OS stops
+ * asking, so explain why it is needed and offer «فتح الإعدادات».
+ */
+export function explainPermissionDenied(kind: MediaPermission): void {
+  const t = getT();
+  Alert.alert(t('common.media.permissionTitle'), t(PERMISSION_MESSAGE[kind]), [
+    { text: t('common.cancel'), style: 'cancel' },
+    { text: t('common.media.openSettings'), onPress: () => void Linking.openSettings().catch(() => undefined) },
+  ]);
 }

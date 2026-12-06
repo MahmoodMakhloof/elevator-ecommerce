@@ -12,6 +12,9 @@
 
 import { config } from '../config';
 import { markOffline } from './connectivity';
+import { buildUploadForm, sendXhr, TransportError, type RawResponse, type UploadFile, type XhrLike } from './multipart';
+
+export type { UploadFile };
 
 export type QueryValue = string | number | boolean | null | undefined;
 export type Query = Record<string, QueryValue | QueryValue[]>;
@@ -26,13 +29,8 @@ export interface RequestOptions {
   signal?: AbortSignal;
   /** Send the Bearer token when there is one. Default true. */
   auth?: boolean;
-}
-
-/** A file picked on the device, in the shape RN's FormData expects. */
-export interface UploadFile {
-  uri: string;
-  name: string;
-  type: string;
+  /** FormData bodies only: 0…1 while the body is sent. */
+  onUploadProgress?: (fraction: number) => void;
 }
 
 interface ApiContext {
@@ -97,7 +95,8 @@ export function isApiError(err: unknown): err is ApiError {
  */
 export function apiErrorMessage(err: unknown, fallback: string): string {
   if (err instanceof ApiError) {
-    if (err.isNetworkError || err.isTimeout || err.status >= 500 || err.status === 0) return fallback;
+    // 413 comes from multer/nginx in English ("File too large"): the caller's localized text reads better.
+    if (err.isNetworkError || err.isTimeout || err.status >= 500 || err.status === 0 || err.status === 413) return fallback;
     return err.message || fallback;
   }
   return fallback;
@@ -129,9 +128,11 @@ function messageFrom(body: unknown, status: number): string {
 
 async function parseBody(res: Response): Promise<unknown> {
   if (res.status === 204) return undefined;
-  const text = await res.text();
+  return parseText(await res.text(), res.headers.get('content-type') ?? '');
+}
+
+function parseText(text: string, type: string): unknown {
   if (!text) return undefined;
-  const type = res.headers.get('content-type') ?? '';
   if (type.includes('application/json')) {
     try {
       return JSON.parse(text);
@@ -143,8 +144,66 @@ async function parseBody(res: Response): Promise<unknown> {
 }
 
 export async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, query, headers = {}, timeoutMs = config.requestTimeoutMs, signal, auth = true } = opts;
+  const { method = 'GET', body, query, headers = {}, timeoutMs = config.requestTimeoutMs, signal, auth = true, onUploadProgress } = opts;
 
+  const token = auth ? context.getToken() : null;
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+  const finalHeaders: Record<string, string> = {
+    Accept: 'application/json',
+    'Accept-Language': context.getLocale(),
+    'X-Montra-Client': context.clientName,
+    ...context.getDefaultHeaders(),
+    ...headers,
+  };
+  // FormData must not get a Content-Type: the platform adds it with the boundary.
+  if (body !== undefined && !isForm) finalHeaders['Content-Type'] = 'application/json';
+  if (isForm) delete finalHeaders['Content-Type'];
+  if (token) finalHeaders.Authorization = `Bearer ${token}`;
+  const url = `${config.apiUrl}${path}${buildQuery(query)}`;
+
+  let res: RawResponse;
+  if (isForm) {
+    // expo/fetch (the global fetch since SDK 57) cannot send RN file parts: see multipart.ts.
+    try {
+      res = await sendXhr(
+        { method, url, headers: finalHeaders, body, timeoutMs, signal, onProgress: onUploadProgress },
+        () => new XMLHttpRequest() as unknown as XhrLike,
+      );
+    } catch (err) {
+      const kind = err instanceof TransportError ? err.kind : 'network';
+      if (kind === 'aborted' && signal?.aborted) throw err; // caller cancelled
+      markOffline(true);
+      if (kind === 'timeout') throw new ApiError('timeout', 0, { isTimeout: true });
+      throw new ApiError('network', 0, { isNetworkError: true });
+    }
+  } else {
+    res = await sendFetch(url, method, finalHeaders, body, timeoutMs, signal);
+  }
+
+  markOffline(false); // any answer from the server proves we are connected
+
+  // Sliding session: the API sends a fresh token once ours is past half-life.
+  const renewed = token ? res.header('x-session-token') : null;
+  if (renewed && renewed !== token) context.onTokenRenewed(renewed);
+
+  const data = res.status === 204 ? undefined : parseText(res.text, res.header('content-type') ?? '');
+  if (res.status < 200 || res.status >= 300) {
+    // Only a request that carried a token can prove the session died; a 401
+    // from sign-in itself just means "wrong code".
+    if (res.status === 401 && token) context.onUnauthorized();
+    throw new ApiError(messageFrom(data, res.status), res.status, { body: data });
+  }
+  return data as T;
+}
+
+async function sendFetch(
+  url: string,
+  method: string,
+  headers: Record<string, string>,
+  body: unknown,
+  timeoutMs: number,
+  signal?: AbortSignal,
+): Promise<RawResponse> {
   const controller = new AbortController();
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -157,28 +216,17 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
     if (signal.aborted) controller.abort();
     else signal.addEventListener('abort', onCallerAbort);
   }
-
-  const token = auth ? context.getToken() : null;
-  const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
-  const finalHeaders: Record<string, string> = {
-    Accept: 'application/json',
-    'Accept-Language': context.getLocale(),
-    'X-Montra-Client': context.clientName,
-    ...context.getDefaultHeaders(),
-    ...headers,
-  };
-  // FormData must not get a Content-Type: fetch adds it with the boundary.
-  if (body !== undefined && !isForm) finalHeaders['Content-Type'] = 'application/json';
-  if (token) finalHeaders.Authorization = `Bearer ${token}`;
-
-  let res: Response;
   try {
-    res = await fetch(`${config.apiUrl}${path}${buildQuery(query)}`, {
+    const res = await fetch(url, {
       method,
-      headers: finalHeaders,
-      body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
+      // Bearer-token client: never send cookies (Android shares the WebView cookie jar).
+      credentials: 'omit',
     });
+    const text = res.status === 204 ? '' : await res.text();
+    return { status: res.status, header: (name) => res.headers.get(name), text };
   } catch (err) {
     if (timedOut) {
       markOffline(true);
@@ -191,21 +239,6 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
     clearTimeout(timer);
     signal?.removeEventListener('abort', onCallerAbort);
   }
-
-  markOffline(false); // any answer from the server proves we are connected
-
-  // Sliding session: the API sends a fresh token once ours is past half-life.
-  const renewed = token ? res.headers.get('x-session-token') : null;
-  if (renewed && renewed !== token) context.onTokenRenewed(renewed);
-
-  const data = await parseBody(res);
-  if (!res.ok) {
-    // Only a request that carried a token can prove the session died; a 401
-    // from sign-in itself just means "wrong code".
-    if (res.status === 401 && token) context.onUnauthorized();
-    throw new ApiError(messageFrom(data, res.status), res.status, { body: data });
-  }
-  return data as T;
 }
 
 export const http = {
@@ -231,7 +264,7 @@ export async function getDataUri(path: string, accept = 'application/pdf'): Prom
   if (token) headers.Authorization = `Bearer ${token}`;
   let res: Response;
   try {
-    res = await fetch(`${config.apiUrl}${path}`, { headers });
+    res = await fetch(`${config.apiUrl}${path}`, { headers, credentials: 'omit' });
   } catch {
     markOffline(true);
     throw new ApiError('network', 0, { isNetworkError: true });
@@ -250,16 +283,17 @@ export async function getDataUri(path: string, accept = 'application/pdf'): Prom
   return `data:${type};base64,${btoa(binary)}`;
 }
 
-/** Multipart upload of one device file under the field name the API expects ("file"). */
+/**
+ * Multipart upload of one device file under the field name the API expects
+ * ("file"). The file is normalised first (scheme, MIME aliases, extension)
+ * and sent with XMLHttpRequest (multipart.ts explains why not fetch).
+ */
 export function upload<T = { url: string }>(
   path: string,
   file: UploadFile,
   fields: Record<string, string> = {},
   opts: Omit<RequestOptions, 'method' | 'body'> = {},
 ): Promise<T> {
-  const form = new FormData();
-  for (const [k, v] of Object.entries(fields)) form.append(k, v);
-  // RN's FormData accepts this object as a file part; the DOM typings don't know it.
-  form.append('file', { uri: file.uri, name: file.name, type: file.type } as unknown as Blob);
+  const form = buildUploadForm(new FormData() as unknown as { append(name: string, value: unknown): void }, file, fields);
   return request<T>(path, { timeoutMs: config.uploadTimeoutMs, ...opts, method: 'POST', body: form });
 }
