@@ -18,6 +18,7 @@ import {
   configureUsage,
   installMobileMonitoring,
   OfflineBanner,
+  restoreThemePreference,
   ToastHost,
   useNotificationRouting,
   usePushRegistration,
@@ -28,6 +29,7 @@ import {
 } from '@montra/core';
 import { catalogs } from '../i18n';
 import { resolveNotification } from '../src/lib/notificationRoutes';
+import { useDevicePreferences } from '../src/features/account/settings/soundPreference';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 configureApi({ clientName: 'business-app' });
@@ -37,6 +39,8 @@ void loadMontraFonts();
 installMobileMonitoring({ app: 'business' });
 // Usage tracking (docs/ANALYTICS.md); EXPO_PUBLIC_USAGE_TRACKING=0 turns it off.
 configureUsage({ surface: 'BUSINESS_APP' });
+// Appearance chosen in Settings (light / dark / system), applied before the first frame where possible.
+void restoreThemePreference();
 
 export default function RootLayout() {
   useEffect(() => {
@@ -68,6 +72,8 @@ function AppShell() {
   useUsageTracking();
   // Unread count for the inbox header bell and the «حسابي» row (both modes).
   useUnreadNotificationsSync();
+  // Settings › Preferences: appearance override + in-app notification sound for this user.
+  useDevicePreferences();
 
   return (
     <>
