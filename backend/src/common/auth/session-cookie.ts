@@ -95,7 +95,28 @@ export interface ExtractedSession {
  * Pulls the caller's token from (in order) this app's cookie, the legacy shared
  * cookie, then the Authorization header.
  */
+/**
+ * A request from the Montra mobile apps carrying its own Bearer token
+ * (X-Montra-Client: customer-app / business-app). Browsers cannot send that
+ * header cross-site without a CORS preflight, and it is not in the API's
+ * allowed headers, so it cannot be forged by another site.
+ */
+export function isAppBearerRequest(req: Request): boolean {
+  const client = req?.headers?.['x-montra-client'];
+  const name = Array.isArray(client) ? client[0] : client;
+  if (typeof name !== 'string' || !/^[a-z]+-app$/.test(name)) return false;
+  return !!ExtractJwt.fromAuthHeaderAsBearerToken()(req);
+}
+
 export function extractSession(req: Request): ExtractedSession | null {
+  // The apps authenticate with their Bearer token. On Android the WebView
+  // cookie jar (Cabin Studio signs a studio-scoped storefront cookie) is shared
+  // with native networking, so such a cookie can ride along on an app request;
+  // reading it first made every app call anonymous (401 → signed out) once the
+  // studio had been opened. For an app request the header wins.
+  if (isAppBearerRequest(req)) {
+    return { token: ExtractJwt.fromAuthHeaderAsBearerToken()(req) as string, cookieName: null };
+  }
   const cookies = (req as any)?.cookies ?? {};
 
   // Only this app's own cookie. The shared pre-split name is the storefront's

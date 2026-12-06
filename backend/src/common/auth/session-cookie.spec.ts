@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import {
   clearSessionCookie,
   extractSession,
+  isAppBearerRequest,
   resolveAudience,
   sessionCookieName,
   sessionTtlMs,
@@ -124,6 +125,33 @@ describe('extractSession', () => {
 
   it('returns null when there is nothing to read', () => {
     expect(extractSession(req({ headers }))).toBeNull();
+  });
+
+  // Android shares the WebView cookie jar (Cabin Studio) with native networking.
+  it("a mobile app's Bearer token wins over a stray storefront cookie", () => {
+    const session = extractSession(
+      req({
+        headers: { 'x-montra-client': 'customer-app', authorization: 'Bearer app-token' },
+        cookies: { montra_access_token: 'studio-scoped' },
+      }),
+    );
+    expect(session).toEqual({ token: 'app-token', cookieName: null });
+  });
+
+  it('a browser still uses its cookie even if it sends a Bearer header', () => {
+    const session = extractSession(
+      req({
+        headers: { 'x-montra-app': 'client', authorization: 'Bearer other' },
+        cookies: { montra_access_token: 'customer' },
+      }),
+    );
+    expect(session).toEqual({ token: 'customer', cookieName: 'montra_access_token' });
+  });
+
+  it('isAppBearerRequest needs both the app header and a Bearer token', () => {
+    expect(isAppBearerRequest(req({ headers: { 'x-montra-client': 'business-app', authorization: 'Bearer t' } }))).toBe(true);
+    expect(isAppBearerRequest(req({ headers: { 'x-montra-client': 'business-app' } }))).toBe(false);
+    expect(isAppBearerRequest(req({ headers: { 'x-montra-client': 'evil', authorization: 'Bearer t' } }))).toBe(false);
   });
 });
 

@@ -49,4 +49,11 @@ describe('originCheckMiddleware (CSRF defence in depth)', () => {
     expect(run({ cookies: session, originalUrl: '/api/v1/whatsapp/webhook' }).next).toHaveBeenCalled();
     expect(run({ cookies: session, originalUrl: '/api/v1/health/readiness' }).next).toHaveBeenCalled();
   });
+
+  it('lets a mobile app request through when a WebView cookie rides along (Bearer authenticates it)', () => {
+    const appHeaders = { 'x-montra-client': 'customer-app', authorization: 'Bearer t' };
+    expect(run({ cookies: session, headers: appHeaders, originalUrl: '/api/v1/upload/image' }).next).toHaveBeenCalled();
+    // Without the Bearer token the cookie is what authenticates: still checked.
+    expect(run({ cookies: session, headers: { 'x-montra-client': 'customer-app' } }).res.status).toHaveBeenCalledWith(403);
+  });
 });
