@@ -19,8 +19,11 @@ export function StateView({
   action,
   tone = "neutral",
   className,
+  visual,
 }: {
   icon: React.ReactNode;
+  /** Replaces the icon disc with a larger illustration (e.g. the waiting request's motion). */
+  visual?: React.ReactNode;
   title: React.ReactNode;
   body?: React.ReactNode;
   action?: React.ReactNode;
@@ -29,7 +32,7 @@ export function StateView({
 }) {
   return (
     <div role={tone === "danger" ? "alert" : "status"} className={cn("v2-rise flex flex-col items-center gap-4 px-4 py-12 text-center", className)}>
-      <span
+      {visual ?? <span
         aria-hidden
         className={cn(
           "grid size-16 place-items-center rounded-full [&_svg]:size-7",
@@ -37,7 +40,7 @@ export function StateView({
         )}
       >
         {icon}
-      </span>
+      </span>}
       <div className="flex max-w-sm flex-col gap-2">
         <p className="text-base font-semibold">{title}</p>
         {body ? <p className="text-sm leading-relaxed text-muted-foreground">{body}</p> : null}

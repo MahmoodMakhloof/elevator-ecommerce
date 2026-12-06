@@ -35,6 +35,7 @@ import {
 import { useBusinessMode } from '../../lib/mode';
 import { useTeamRole } from '../../lib/teamRole';
 import { confirmSignOut } from './signOut';
+import { BusinessShowcase } from '../business/BusinessShowcase';
 
 export default function AccountScreen() {
   const { t } = useI18n();
@@ -91,6 +92,9 @@ export default function AccountScreen() {
           </View>
         </View>
       </Card>
+
+      {/* v7 motion: «ما يمكنك فعله» — the account's features as scenes, a tap opens each. */}
+      {mode === 'trader' || mode === 'factory' ? <BusinessShowcase mode={mode} /> : null}
 
       <Card padded={false}>
         <ListItem

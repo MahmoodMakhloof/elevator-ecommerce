@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import {
+  Arrive,
   Avatar,
   Badge,
   Button,
@@ -19,6 +20,7 @@ import {
   Screen,
   SectionHeader,
   Stars,
+  TechsScene,
   Text,
   VoiceNotePlayer,
   apiErrorMessage,
@@ -34,6 +36,7 @@ import {
   usePolling,
   useTheme,
   useSession,
+  useArrivals,
 } from '@montra/core';
 import { ContactSheet } from '../../../src/features/services/ContactSheet';
 import { RateBox } from '../../../src/features/services/RateBox';
@@ -44,12 +47,15 @@ import { GuestGate } from '../../../src/components/GuestGate';
 import { SHOW_MONTRA_BOOKING } from '../../../src/features/services/flags';
 
 export default function MyJobScreen() {
-  const { id, rate } = useLocalSearchParams<{ id: string; rate?: string }>();
+  const { id, rate, sent } = useLocalSearchParams<{ id: string; rate?: string; sent?: string }>();
+  const reach = Number(sent) > 0 ? Number(sent) : null;
   const { t, locale } = useI18n();
   const theme = useTheme();
   const signedIn = useSession((s) => s.status === 'signedIn');
   const { data: job, error, loading, refreshing, refresh, reload, setData } = useApi((signal) => servicesApi.getMyJob(String(id), signal), [id], { enabled: signedIn });
   usePolling(refresh, 30_000, job?.status === 'OPEN');
+  // v7 motion (visual only): offers that polling brings slide in.
+  const isNew = useArrivals((job?.offers ?? []).map((o) => o.id), !!job);
   const [contact, setContact] = useState<{ name: string; c: servicesApi.ProviderContact } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [reportOffer, setReportOffer] = useState<string | null>(null);
@@ -120,9 +126,17 @@ export default function MyJobScreen() {
 
         <DealBox deal={job.deal} submit={(input) => contractsApi.answerJobDeal(job.id, input)} onDone={(d) => setData((prev) => (prev ? { ...prev, deal: d } : prev))} />
         <SectionHeader title={t('services.job.offersTitle')} />
-        {!job.offers.length ? <Text tone="muted">{t('services.job.noOffers')}</Text> : null}
+        {!job.offers.length ? (
+          <>
+            {/* v7 motion: an open job with no offers yet shows the request reaching nearby technicians. */}
+            {job.status === 'OPEN' ? <TechsScene offers={false} /> : null}
+            {job.status === 'OPEN' && reach ? <Text variant="label" center>{t('services.request.sent', { count: reach })}</Text> : null}
+            <Text tone="muted">{t('services.job.noOffers')}</Text>
+          </>
+        ) : null}
         {job.offers.map((o) => (
-          <Card key={o.id} style={rate === o.id ? { borderColor: theme.colors.electric, borderWidth: 2 } : undefined}>
+          <Arrive key={o.id} animate={isNew(o.id)}>
+          <Card style={rate === o.id ? { borderColor: theme.colors.electric, borderWidth: 2 } : undefined}>
             <View style={styles.gap}>
               <View style={styles.row}>
                 <Avatar name={o.provider.displayName} uri={o.provider.logo} size={40} />
@@ -189,6 +203,7 @@ export default function MyJobScreen() {
               <Button label={t('services.job.report')} variant="ghost" size="sm" icon="flag-outline" onPress={() => setReportOffer(o.id)} />
             </View>
           </Card>
+          </Arrive>
         ))}
 
         {job.canClose ? (

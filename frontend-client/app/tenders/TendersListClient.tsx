@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { tendersApi } from "@/lib/tenders/api";
 import type { MyTenderRow } from "@/lib/tenders/types";
+import { FeatureScene } from "@/components/motion/FeatureScene";
 import { ServiceChips, TenderStatusBadge, apiError, useTenders } from "@/components/tenders/shared";
 
 /** The customer's tenders, newest first. */
@@ -54,6 +55,9 @@ export function TendersListClient() {
           {L("هل أنت شركة؟ تصفّح المناقصات المفتوحة", "A company? Browse open tenders")}
         </Link>
       </p>
+
+      {/* The flagship scene: publish → sealed bids → open → rank → award. */}
+      <FeatureScene scene="tenders" className="mb-6" />
 
       {error && <p className="text-sm text-destructive">{error}</p>}
       {!items && !error && <Loader2 className="mx-auto size-6 animate-spin text-muted-foreground" />}

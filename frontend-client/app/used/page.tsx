@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { UsedBrowse } from "@/components/used/UsedBrowse";
 import { SITE_URL } from "@/lib/seo/site";
 import { Suspense } from "react";
+import { FeatureScene } from "@/components/motion/FeatureScene";
 
 export const metadata: Metadata = {
   title: "سوق المستعمل — معدات وقطع مصاعد مستعملة وفائض مخزون | مونترا",
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
 export default function UsedMarketPage() {
   return (
     <Suspense>
-      <UsedBrowse />
+      <UsedBrowse hero={<FeatureScene scene="used" className="max-md:hidden" />} />
     </Suspense>
   );
 }

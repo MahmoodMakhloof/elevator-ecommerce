@@ -21,6 +21,7 @@ import { tendersApi } from "@/lib/tenders/api";
 import type { BidderTender, TenderFile, TenderService } from "@/lib/tenders/types";
 import { FollowUpBox, TeaserTrust } from "@/components/tenders/trust";
 import { AttachmentsInput, FeePanel, FileList, ServiceChips, TenderStatusBadge, apiError, useTenders } from "@/components/tenders/kit";
+import { OutcomeBanner, SealedBid } from "@/components/tenders/BidMotion";
 
 interface BidForm {
   totalAmount: string;
@@ -41,6 +42,8 @@ function TraderTender() {
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState<BidForm>(emptyForm);
   const [busy, setBusy] = useState(false);
+  // v7 motion (visual only): the envelope seals with motion right after a submit.
+  const [justSealed, setJustSealed] = useState(false);
 
   const fill = useCallback((v: BidderTender) => {
     setD(v);
@@ -98,6 +101,7 @@ function TraderTender() {
           attachments: form.files,
         }),
       );
+      setJustSealed(true);
       toast.success(L("حُفظ عرضك (مغلق حتى الموعد النهائي)", "Bid saved (sealed until the deadline)"));
     } catch (err) {
       toast.error(apiError(err, L("تعذّر حفظ العرض", "Could not save the bid")));
@@ -167,6 +171,7 @@ function TraderTender() {
 
       {d.joined && (
         <>
+          {d.outcome === "WON" && <OutcomeBanner outcome="WON" L={L} />}
           {d.outcome === "WON" && d.customerContact && (
             <Card className="space-y-2 border-electric p-4">
               <h2 className="font-semibold">{L("رست عليك المناقصة — تواصل مع العميل", "You won — contact the customer")}</h2>
@@ -185,7 +190,7 @@ function TraderTender() {
               rate={{ allowed: !!d.canRateCustomer, done: d.myCustomerReview ?? null, submit: async (r, c) => setD(await tendersApi.rateCustomer(t.id, r, c)) }}
             />
           )}
-          {d.outcome === "LOST" && <Card className="p-4 text-sm">{L("رست المناقصة على مشارك آخر. شكرًا لمشاركتك.", "The tender was awarded to another bidder. Thank you for taking part.")}</Card>}
+          {d.outcome === "LOST" && <OutcomeBanner outcome="LOST" L={L} />}
           {d.outcome === "CANCELLED" && <Card className="p-4 text-sm">{L("أُلغيت المناقصة.", "The tender was cancelled.")}{d.participantStatus === "REFUNDED" && L(" أُعيدت رسوم الدخول إلى محفظتك.", " Your entry fee went back to your wallet.")}</Card>}
 
           <Card className="space-y-3 p-4">
@@ -206,6 +211,11 @@ function TraderTender() {
               </table>
             )}
           </Card>
+
+          {/* The submitted bid, sealed: real submitted time + live countdown to the opening. */}
+          {d.myBid?.status === "SUBMITTED" && !d.outcome && t.status === "OPEN" && (
+            <SealedBid key={d.myBid.updatedAt} submittedAt={d.myBid.updatedAt ?? d.myBid.submittedAt} deadline={t.deadline} justSealed={justSealed} L={L} time={(iso) => date(iso) ?? ""} />
+          )}
 
           {d.canBid ? (
             <form onSubmit={submit}>

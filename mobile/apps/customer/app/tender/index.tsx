@@ -2,10 +2,12 @@
  * OWNER: agent "TENDERS". My tenders (GET /tenders/mine), newest first, with
  * «مناقصة جديدة» on top (like the web /tenders). The Home «المناقصات» tile lands
  * here; guests see the intro and «مناقصة جديدة» (sign-in is asked when sending).
+ * v7 motion: the flagship tender scene (publish → sealed bids → open → award)
+ * heads the screen; it plays while the screen is focused.
  */
 import { FlatList, StyleSheet, View } from 'react-native';
 import { Stack, router, type Href } from 'expo-router';
-import { Button, Card, EmptyState, ErrorState, Loading, Screen, Text, formatDate, tendersApi, useApi, useI18n, useSession } from '@montra/core';
+import { Button, Card, EmptyState, ErrorState, Loading, Screen, TenderScene, Text, formatDate, tendersApi, useApi, useI18n, useSession } from '@montra/core';
 import { ServiceBadges, TenderStatusBadge } from '../../src/features/tenders/kit';
 import { GuestGate } from '../../src/components/GuestGate';
 
@@ -17,6 +19,7 @@ export default function MyTendersScreen() {
   const newTender = () => router.push('/tender/new' as Href);
   const intro = (
     <View style={styles.intro}>
+      <TenderScene />
       <Text variant="caption" tone="muted">{t('tenders.hub.hint')}</Text>
       <Button label={t('tenders.hub.new')} icon="add" variant="electric" fullWidth onPress={newTender} />
     </View>
@@ -43,7 +46,16 @@ export default function MyTendersScreen() {
         keyExtractor={(x) => x.id}
         refreshing={refreshing}
         onRefresh={refresh}
-        ListHeaderComponent={(data?.items.length ?? 0) > 0 ? intro : <Text variant="caption" tone="muted">{t('tenders.hub.hint')}</Text>}
+        ListHeaderComponent={
+          (data?.items.length ?? 0) > 0 ? (
+            intro
+          ) : (
+            <View style={styles.intro}>
+              <TenderScene />
+              <Text variant="caption" tone="muted">{t('tenders.hub.hint')}</Text>
+            </View>
+          )
+        }
         ListEmptyComponent={
           <EmptyState
             icon="hammer-outline"

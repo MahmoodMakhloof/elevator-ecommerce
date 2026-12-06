@@ -6,6 +6,7 @@ import { ImageOff, Loader2, Settings2, Star, Zap } from "lucide-react";
 
 import { RoleGate } from "@/components/RoleGate";
 import { DataTable, DateText, EmptyState, ErrorState, FilterTabs, LoadingState, PageHeader } from "@/components/portal";
+import { useFlip } from "@/components/portal/use-flip";
 import { Button } from "@/components/ui/button";
 import { UsageMeter } from "@/components/market/UsageMeter";
 import { useBusinessRole } from "@/lib/business-role";
@@ -44,6 +45,8 @@ function MarketInbox() {
   const [hasCategories, setHasCategories] = React.useState(true);
   // Per-tab totals when the backend sends them (optional `counts`).
   const [counts, setCounts] = React.useState<Partial<Record<InboxTab, number>> | null>(null);
+  const listRef = React.useRef<HTMLDivElement>(null);
+  useFlip(listRef, (items ?? []).map((r) => r.id).join(","));
   const [total, setTotal] = React.useState(0);
   const [page, setPage] = React.useState(1);
   const [loadingMore, setLoadingMore] = React.useState(false);
@@ -180,6 +183,8 @@ function MarketInbox() {
           description={tab === "new" ? m.emptyNewHint : undefined}
         />
       ) : (
+        // v7 motion: requests brought by polling drop in, re-ordered rows glide (useFlip; visual only).
+        <div ref={listRef}>
         <DataTable
           caption={m.title}
           data={items}
@@ -277,6 +282,7 @@ function MarketInbox() {
             },
           ]}
         />
+        </div>
       )}
 
       {items && items.length > 0 ? (

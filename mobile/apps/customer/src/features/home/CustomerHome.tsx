@@ -6,7 +6,8 @@
  * requests that need a reply. «تركيب وصيانة» (HomeServices) opens the open-market
  * technician request per service. HomeDiscover (web home parity: categories, parts,
  * Cabin Studio, projects, brands, clients, rating) loads after the first paint.
- * Guests get «تسجيل الدخول» in the header.
+ * Guests get «تسجيل الدخول» in the header. «جرّب مونترا» (HomeShowcase) follows
+ * the paths: the features as scenes (v7 motion).
  */
 
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -21,6 +22,7 @@ import { DraftBanner } from './HomeBanners';
 import { HomeSections } from './HomeSections';
 import { HomeDiscover } from './HomeDiscover';
 import { HomeServices } from './HomeServices';
+import { HomeShowcase } from './HomeShowcase';
 import type { RoleHome } from './useRoleHome';
 
 interface Path {
@@ -119,6 +121,9 @@ export function CustomerHome({ home, hasDraft, inCart }: { home: RoleHome; hasDr
           </Rise>
         );
       })}
+
+      {/* v7 motion: «جرّب مونترا» — each feature as a short scene, a tap opens it. */}
+      <HomeShowcase />
 
       <HomeServices />
 

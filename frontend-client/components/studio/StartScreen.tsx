@@ -9,6 +9,7 @@ import type { ElevatorType } from "@/lib/cabin/types";
 import { FALLBACK_PROFILES, useCabinDesignStore } from "@/lib/store/cabinDesign.store";
 import { useStudioUiStore } from "@/lib/store/studioUi.store";
 import { cn } from "@/lib/utils";
+import { FeatureScene } from "@/components/motion/FeatureScene";
 import { ReferenceGrid } from "./panels/ReferenceGrid";
 import { useLocalizedName } from "./panels/shared";
 import { ELEVATOR_TYPES, fill } from "./tools";
@@ -83,7 +84,8 @@ export function StartScreen({ className }: { className?: string }) {
 
         {step === "type" ? (
           <>
-            <header className="mt-6 max-w-2xl lg:mt-10">
+            <header className="mt-6 grid items-center gap-6 lg:mt-10 lg:grid-cols-[minmax(0,1fr)_380px]">
+              <div className="max-w-2xl">
               <h1
                 id="studio-start-title"
                 ref={heading}
@@ -95,6 +97,9 @@ export function StartScreen({ className }: { className?: string }) {
                 {t("start.title")}
               </h1>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground sm:text-base">{t("start.subtitle")}</p>
+              </div>
+              {/* Desktop only: on phones the four type cards must fit one screen. */}
+              <FeatureScene scene="cabin" className="max-lg:hidden" />
             </header>
 
             <TypeCards onPick={chooseType} />

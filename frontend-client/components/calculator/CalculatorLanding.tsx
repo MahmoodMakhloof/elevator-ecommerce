@@ -4,6 +4,7 @@ import { CategoryGuide } from "@/components/catalog/CategoryGuide";
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { PageContainer } from "@/components/layout/PageContainer";
+import { FeatureScene } from "@/components/motion/FeatureScene";
 import { PRICE_SCENARIOS, calculatorPage, scenarioPath } from "@/content/calculator";
 import type { CalculatorPageContent } from "@/content/calculator/types";
 import { SITE_URL } from "@/lib/seo/site";
@@ -82,11 +83,15 @@ export async function CalculatorLanding({
         </ol>
       </nav>
 
-      <header className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight md:text-4xl">
-          {content.h1Ar} {year}
-        </h1>
-        <p className="mt-3 max-w-3xl text-muted-foreground">{content.leadAr}</p>
+      <header className="mb-6 grid items-center gap-6 md:grid-cols-[minmax(0,1fr)_340px]">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight md:text-4xl">
+            {content.h1Ar} {year}
+          </h1>
+          <p className="mt-3 max-w-3xl text-muted-foreground">{content.leadAr}</p>
+        </div>
+        {/* Client island, lazy: the floors → materials → price range scene. */}
+        <FeatureScene scene="bom" className="max-md:hidden" />
       </header>
 
       <ElevatorCalculator config={config} preset={content.preset} initial={initial} />

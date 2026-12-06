@@ -38,6 +38,12 @@ import {
   usePolling,
   useSession,
   useTheme,
+  MarketScene,
+  Arrive,
+  LowestBadge,
+  animateNextLayout,
+  useArrivals,
+  useReducedMotion,
 } from '@montra/core';
 import { SignInPrompt } from '../../src/components/SignInPrompt';
 import { ContactSheet } from '../../src/features/market/ContactSheet';
@@ -71,7 +77,8 @@ function sortOffers(offers: PartOffer[]): PartOffer[] {
 export default function RequestIdScreen() {
   const theme = useTheme();
   const { t } = useI18n();
-  const { id, rate, deal } = useLocalSearchParams<{ id: string; rate?: string; deal?: string }>();
+  const { id, rate, deal, sent } = useLocalSearchParams<{ id: string; rate?: string; deal?: string; sent?: string }>();
+  const reach = Number(sent) > 0 ? Number(sent) : null;
   const signedIn = useSession((s) => s.status === 'signedIn');
   const { data, error, loading, refreshing, refresh, reload, setData } = useApi(() => marketApi.getMyRequest(String(id)), [id], {
     enabled: signedIn && !!id,
@@ -94,6 +101,15 @@ export default function RequestIdScreen() {
   const activeCount = offers.filter((o) => o.status === 'ACTIVE').length;
   const bestId = activeCount > 1 ? cheapestId : null;
   const hasDistance = offers.some((o) => o.distanceKm !== null && o.distanceKm !== undefined);
+  // v7 motion (visual only): offers brought by polling slide in; a re-order glides (LayoutAnimation).
+  const reduced = useReducedMotion();
+  const isNew = useArrivals(offers.map((o) => o.id), !!data);
+  const order = offers.map((o) => o.id).join(',');
+  const lastOrder = useRef(order);
+  if (lastOrder.current !== order) {
+    if (lastOrder.current) animateNextLayout(reduced);
+    lastOrder.current = order;
+  }
 
   // «هل اشتريت؟»: from the push (deal=1), or once the server's ask time has passed.
   useEffect(() => {
@@ -266,7 +282,15 @@ export default function RequestIdScreen() {
         {offers.length === 0 ? (
           <Card>
             <View style={styles.empty}>
-              <Icon name={data.status === 'OPEN' ? 'time-outline' : 'file-tray-outline'} size={28} color={c.textMuted} />
+              {/* v7 motion: while open and waiting, the request is shown radiating to the area's traders. */}
+              {data.status === 'OPEN' ? (
+                <>
+                  <MarketScene offers={false} style={styles.waitScene} />
+                  {reach ? <Text variant="label" center>{t('common.motion.live.reachedTraders', { n: String(reach) })}</Text> : null}
+                </>
+              ) : (
+                <Icon name="file-tray-outline" size={28} color={c.textMuted} />
+              )}
               <Text variant="body" center tone="muted">
                 {data.status === 'OPEN' ? t('market.detail.noOffersOpen') : t('market.detail.noOffersClosed')}
               </Text>
@@ -282,12 +306,19 @@ export default function RequestIdScreen() {
 
         {offers.map((o, i) => (
           <Rise key={o.id} index={Math.min(i, 6)}>
-            <OfferRow
-              offer={o}
-              decimals={data.country.currencyDecimals}
-              best={o.id === bestId}
-              onPress={() => router.push({ pathname: '/request/offer/[offerId]', params: { offerId: o.id, requestId: data.id } })}
-            />
+            <Arrive animate={isNew(o.id)}>
+              <OfferRow
+                offer={o}
+                decimals={data.country.currencyDecimals}
+                best={o.id === bestId}
+                onPress={() => router.push({ pathname: '/request/offer/[offerId]', params: { offerId: o.id, requestId: data.id } })}
+              />
+              {o.id === bestId ? (
+                <View pointerEvents="none" style={styles.lowest}>
+                  <LowestBadge keyId={bestId ?? undefined} />
+                </View>
+              ) : null}
+            </Arrive>
           </Rise>
         ))}
 
@@ -473,6 +504,8 @@ const styles = StyleSheet.create({
   band: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16 },
   body: { padding: 16, gap: 12 },
   listHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  waitScene: { alignSelf: 'stretch' },
+  lowest: { position: 'absolute', top: -8, end: 12 },
   empty: { alignItems: 'center', gap: 12 },
   spread: { padding: 12 },
   dealRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, minHeight: 64 },

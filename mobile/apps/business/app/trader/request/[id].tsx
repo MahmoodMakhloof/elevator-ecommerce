@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Pressable } from 'react-native';
-import { Button, DetailSkeleton, ErrorState, formatMoney, isApiError, marketApi, Price, Screen, Text, toast, useApi, useI18n, useTheme } from '@montra/core';
+import { Button, DetailSkeleton, ErrorState, formatMoney, isApiError, marketApi, Price, Screen, SuccessPop, Text, toast, useApi, useCountUp, useI18n, useReducedMotion, useTheme } from '@montra/core';
 import { space } from '../../../src/features/business/dense/tokens';
 import { RequestDetails } from '../../../src/features/trader/market/RequestDetails';
 import { OfferForm } from '../../../src/features/trader/market/OfferForm';
@@ -33,6 +33,11 @@ export default function TraderRequestScreen() {
   // Why the last send failed; stays visible (a toast vanishes) until the next attempt.
   const [sendError, setSendError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'send' | 'withdraw' | 'decline' | null>(null);
+  // v7 motion (visual only): the animated total and the «تم الإرسال» moment.
+  const [sent, setSent] = useState(false);
+  const reduced = useReducedMotion();
+  const rawTotal = request && form ? offerTotal(form, requestLinesOf(request), request.country.currencyDecimals) : 0;
+  const animatedTotal = useCountUp(rawTotal, 400);
 
   // Fill the form for a new request or when my offer changed server-side —
   // not on every pull-to-refresh, which would wipe what the trader is typing.
@@ -75,7 +80,9 @@ export default function TraderRequestScreen() {
     try {
       await marketApi.submitOffer(request.id, built.input);
       toast.success(hasOffer ? t('trader.offer.updated') : t('trader.offer.sent'));
-      backToInbox();
+      // v7 motion: «تم الإرسال» pops where the button was, then back to the inbox (at once with reduce motion).
+      setSent(true);
+      setTimeout(backToInbox, reduced ? 0 : 750);
     } catch (err) {
       // Profit switch: monthly quota of new offers used up → upsell (plan / subscription screen).
       if (isApiError(err) && err.status === 402) {
@@ -133,6 +140,7 @@ export default function TraderRequestScreen() {
 
   const lines = requestLinesOf(request);
   const total = offerTotal(form, lines, request.country.currencyDecimals);
+  const shownTotal = animatedTotal;
 
   // One primary action in the thumb zone: the total (the screen's hero number) and «أرسل العرض».
   const footer = open ? (
@@ -143,28 +151,34 @@ export default function TraderRequestScreen() {
             {t('trader.offer.totalLabel')}
           </Text>
         </View>
+        {/* v7 motion: the total glides to each new value as line prices change (the label reads the final value). */}
         <Price
-          amount={total}
+          amount={shownTotal}
           currency={request.country.currency}
           decimals={request.country.currencyDecimals}
           variant="title"
           accessibilityLiveRegion="polite"
+          accessibilityLabel={formatMoney(total, request.country.currency, request.country.currencyDecimals, locale)}
           currencyStyle={{ fontSize: 12 }}
         />
       </View>
       <Text variant="small" tone="muted" style={{ marginBottom: space.s8 }}>
         {t('trader.offer.reassure')}
       </Text>
-      <Button
-        label={hasOffer ? t('trader.offer.updateOffer') : t('trader.offer.sendOfferToCustomer')}
-        icon="send"
-        variant="electric"
-        size="lg"
-        fullWidth
-        loading={busy === 'send'}
-        disabled={busy !== null && busy !== 'send'}
-        onPress={() => void send()}
-      />
+      {sent ? (
+        <SuccessPop />
+      ) : (
+        <Button
+          label={hasOffer ? t('trader.offer.updateOffer') : t('trader.offer.sendOfferToCustomer')}
+          icon="send"
+          variant="electric"
+          size="lg"
+          fullWidth
+          loading={busy === 'send'}
+          disabled={busy !== null && busy !== 'send'}
+          onPress={() => void send()}
+        />
+      )}
     </View>
   ) : undefined;
 

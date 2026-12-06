@@ -165,7 +165,8 @@ export default function RequestTechnicianScreen() {
         source: 'APP',
       });
       toast.success(t('services.request.sent', { count: job.providersNotified }));
-      router.replace({ pathname: '/technicians/jobs/[id]', params: { id: job.id } });
+      // `sent`: the real reach (providersNotified) for the waiting state.
+      router.replace({ pathname: '/technicians/jobs/[id]', params: { id: job.id, sent: String(Math.max(0, job.providersNotified || 0)) } });
     } catch (err) {
       const reason = apiErrorMessage(err, t('services.request.failed'));
       setSubmitError(reason);

@@ -23,8 +23,11 @@ import { Tabs, router, useFocusEffect } from 'expo-router';
 import {
   Button,
   EmptyState,
+  Arrive,
   ErrorState,
   Icon,
+  InboxLiveScene,
+  useArrivals,
   Loading,
   Price,
   Text,
@@ -316,6 +319,12 @@ export default function InboxScreen() {
     [t, locale],
   );
 
+  // v7 motion (visual only): rows that polling brings after the first load slide in.
+  const isNew = useArrivals(
+    items.filter((x) => x.type === 'row').map((x) => x.key),
+    !loading,
+  );
+
   const renderItem = ({ item }: { item: ListItem }) => {
     if (item.type === 'section') {
       return (
@@ -356,6 +365,7 @@ export default function InboxScreen() {
       ) : undefined;
     return (
       <Enter index={item.index}>
+        <Arrive animate={isNew(item.key)}>
         <DenseRow
           title={v.title}
           when={when}
@@ -371,6 +381,7 @@ export default function InboxScreen() {
           accessibilityLabel={joinList([v.title, when, v.meta, v.tag, v.who, priceText])}
           accessibilityHint={v.fresh ? t('business.inbox.freshA11y') : undefined}
         />
+        </Arrive>
       </Enter>
     );
   };
@@ -447,11 +458,15 @@ export default function InboxScreen() {
           onEndReachedThreshold={0.4}
           ListFooterComponent={footer}
           ListEmptyComponent={
-            <EmptyState
-              icon="checkmark-done-outline"
-              title={kind === 'all' ? t('business.inbox.emptyWaiting') : t('business.inbox.emptyFiltered')}
-              message={kind === 'all' ? t('business.inbox.emptyWaitingHint') : undefined}
-            />
+            kind === 'all' ? (
+              // v7 motion: nothing waiting — the live-requests scene shows how new requests land here.
+              <View style={styles.waiting}>
+                <InboxLiveScene />
+                <EmptyState icon="checkmark-done-outline" title={t('business.inbox.emptyWaiting')} message={t('business.inbox.emptyWaitingHint')} />
+              </View>
+            ) : (
+              <EmptyState icon="checkmark-done-outline" title={t('business.inbox.emptyFiltered')} />
+            )
           }
           renderItem={renderItem}
         />
@@ -466,6 +481,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   list: { flexGrow: 1, paddingBottom: space.s24 },
   checklist: { padding: space.s16, gap: space.s12 },
+  waiting: { paddingHorizontal: space.s16, paddingTop: space.s8 },
   section: { paddingHorizontal: space.s16, paddingTop: space.s16, paddingBottom: space.s8 },
   footer: { paddingTop: space.s24, gap: space.s16 },
   footerTitle: { paddingHorizontal: space.s16, fontWeight: '600' },

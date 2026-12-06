@@ -149,7 +149,8 @@ export default function RequestNewScreen() {
       toast.success(
         created.tradersNotified > 0 ? t('market.new.sent', { count: created.tradersNotified }) : t('market.new.sentNone'),
       );
-      router.replace({ pathname: '/request/[id]', params: { id: created.id } });
+      // `sent`: the real reach (tradersNotified) for the waiting state's motion.
+      router.replace({ pathname: '/request/[id]', params: { id: created.id, sent: String(Math.max(0, created.tradersNotified || 0)) } });
     } catch (err) {
       const reason = err instanceof VoiceUploadError ? t('market.new.voiceUploadFailed') : `${t('market.new.sendFailed')} ${errorMessage(err, t)}`;
       setSendError(reason);
