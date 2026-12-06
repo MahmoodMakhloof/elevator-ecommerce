@@ -649,6 +649,33 @@ model BusinessMember {
   @@map("business_members")
 }
 
+/// Audit of what a delegated team member (SALES / ACCOUNTS) did through an owner
+/// endpoint opened by @MemberAccess (security review 2026-12-06): one row per
+/// successful non-GET request. Written by MemberActionAuditInterceptor; the owner
+/// reads it at GET /business/team/activity. Plain ids (no relations) so the trail
+/// outlives a removed member or a deleted account.
+model BusinessMemberAction {
+  id           String   @id @default(uuid())
+  /// TraderProfile id of the business acted for.
+  businessId   String
+  /// The member who really acted.
+  memberUserId String
+  /// The business owner the request ran as.
+  ownerUserId  String
+  /// Matrix action the endpoint required (business-permissions.ts), e.g. requests.respond.
+  action       String   @db.VarChar(40)
+  method       String   @db.VarChar(10)
+  /// Request path without the query string.
+  path         String   @db.VarChar(255)
+  /// Main route param (id, subOrderId, ...) when the route has one.
+  entityId     String?  @db.VarChar(191)
+  createdAt    DateTime @default(now())
+
+  @@index([businessId, createdAt])
+  @@index([memberUserId, createdAt])
+  @@map("business_member_actions")
+}
+
 // Category Model
 model Category {
   id            String   @id @default(uuid())

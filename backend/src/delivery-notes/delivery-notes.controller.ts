@@ -1,4 +1,4 @@
-import { MemberAccess } from '../business/member-access';
+import { MemberAccess, actorIdOf } from '../business/member-access';
 import {
   Controller,
   Get,
@@ -117,7 +117,8 @@ export class DeliveryNotesController {
     const result = await this.deliveryNotesService.confirmDelivery(
       id,
       confirmationType,
-      { id: user.id, role: user.role },
+      // id/role decide access (the business); actorId is who really confirmed.
+      { id: user.id, role: user.role, actorId: actorIdOf(user) },
       body?.notes
     );
     if (user.role === "TRADER") {

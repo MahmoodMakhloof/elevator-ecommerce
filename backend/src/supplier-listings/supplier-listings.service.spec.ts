@@ -782,6 +782,14 @@ describe('SupplierListingsService', () => {
         await service.update('u1', 'l1', { stock: 3 });
         expect(prisma.listingPriceHistory.create).not.toHaveBeenCalled();
       });
+
+      it('price history names the team member who changed the price; the owner by default', async () => {
+        await service.update('u1', 'l1', { supplierPrice: 120 }, 'member-1');
+        expect(prisma.listingPriceHistory.create.mock.calls[0][0].data.changedById).toBe('member-1');
+        prisma.listingPriceHistory.create.mockClear();
+        await service.update('u1', 'l1', { supplierPrice: 130 });
+        expect(prisma.listingPriceHistory.create.mock.calls[0][0].data.changedById).toBe('u1');
+      });
     });
   });
 });

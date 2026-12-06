@@ -1,4 +1,4 @@
-import { MemberAccess } from '../business/member-access';
+import { MemberAccess, actorIdOf } from '../business/member-access';
 import {
   Controller,
   Get,
@@ -240,7 +240,8 @@ export class SubOrdersController {
       id,
       trader.id,
       dto.status,
-      user.id,
+      // Status history records who really changed it (a team member or the owner).
+      actorIdOf(user),
       { shippingClass: dto.shippingClass }
     );
     return { message: "SubOrder status updated successfully" };
@@ -267,7 +268,7 @@ export class SubOrdersController {
     }
 
     // DEPRECATED: Payment is now automatically logged when status becomes DELIVERED
-    return this.subOrdersService.confirmCashPaymentForSubOrder(id, trader.id, user.id);
+    return this.subOrdersService.confirmCashPaymentForSubOrder(id, trader.id, actorIdOf(user) ?? user.id);
   }
 
   @MemberAccess('requests.respond')

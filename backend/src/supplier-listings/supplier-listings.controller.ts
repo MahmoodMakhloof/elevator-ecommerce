@@ -1,4 +1,5 @@
 import { MemberAccess } from '../business/member-access';
+import { ActorId } from "../common/decorators/actor-id.decorator";
 import {
   Controller,
   Get,
@@ -150,9 +151,10 @@ export class SupplierListingsController {
   @ApiOperation({ summary: "Create a new listing" })
   create(
     @CurrentUser("id") userId: string,
-    @Body() createDto: CreateSupplierListingDto
+    @Body() createDto: CreateSupplierListingDto,
+    @ActorId() actorId?: string
   ) {
-    return this.listingsService.create(userId, createDto);
+    return this.listingsService.create(userId, createDto, actorId);
   }
 
   @MemberAccess('catalog.write')
@@ -224,9 +226,10 @@ export class SupplierListingsController {
   update(
     @CurrentUser("id") userId: string,
     @Param("id") id: string,
-    @Body() updateDto: UpdateSupplierListingDto
+    @Body() updateDto: UpdateSupplierListingDto,
+    @ActorId() actorId?: string
   ) {
-    return this.listingsService.update(userId, id, updateDto);
+    return this.listingsService.update(userId, id, updateDto, actorId);
   }
 
   @MemberAccess('catalog.write')
@@ -249,12 +252,13 @@ export class SupplierListingsController {
   quickEdit(
     @CurrentUser("id") userId: string,
     @Body() dto: QuickEditListingsDto,
-    @Query("dryRun") dryRun?: string
+    @Query("dryRun") dryRun?: string,
+    @ActorId() actorId?: string
   ) {
     if (dryRun === "true") {
       return this.listingsService.quickEdit(userId, dto.rows, true);
     }
-    return this.listingsService.quickEdit(userId, dto.rows, false);
+    return this.listingsService.quickEdit(userId, dto.rows, false, actorId);
   }
 
   @MemberAccess('catalog.write')
@@ -313,7 +317,8 @@ export class SupplierListingsController {
     @CurrentUser("id") userId: string,
     @UploadedFile() file: Express.Multer.File,
     @Body() body: { exclude?: unknown; overrides?: unknown },
-    @Query("dryRun") dryRun?: string
+    @Query("dryRun") dryRun?: string,
+    @ActorId() actorId?: string
   ) {
     if (!file) {
       throw new BadRequestException("No file uploaded");
@@ -323,6 +328,6 @@ export class SupplierListingsController {
     if (dryRun === "true") {
       return this.listingsService.importFromExcel(userId, file.buffer, true, options);
     }
-    return this.listingsService.importFromExcel(userId, file.buffer, false, options);
+    return this.listingsService.importFromExcel(userId, file.buffer, false, { ...options, actorId });
   }
 }

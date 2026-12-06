@@ -373,9 +373,11 @@ export class DeliveryNotesService {
   async confirmDelivery(
     deliveryNoteId: string,
     confirmationType: DeliveryConfirmationType,
-    caller: { id: string; role: string },
+    /** `actorId`: who really confirmed (a team member acting for the business); defaults to `id`. */
+    caller: { id: string; role: string; actorId?: string },
     notes?: string
   ) {
+    const actorId = caller.actorId || caller.id;
     const deliveryNote = await this.prisma.deliveryNote.findUnique({
       where: { id: deliveryNoteId },
       include: {
@@ -443,7 +445,7 @@ export class DeliveryNotesService {
           deliveryNote.subOrderId,
           current.traderId,
           "DELIVERED",
-          caller.id === "system" ? undefined : caller.id
+          caller.id === "system" ? undefined : actorId
         );
       } else if (current?.status !== SubOrderStatus.DELIVERED) {
         throw new BadRequestException(
@@ -461,7 +463,7 @@ export class DeliveryNotesService {
           status: DeliveryNoteStatus.CONFIRMED,
           confirmationType,
           confirmedAt: new Date(),
-          confirmedBy: caller.id,
+          confirmedBy: actorId,
           notes: notes || deliveryNote.notes,
         },
       });
@@ -572,7 +574,7 @@ export class DeliveryNotesService {
     }
 
     this.logger.log(
-      `Delivery note ${deliveryNote.deliveryNoteNumber} confirmed by ${caller.id}`
+      `Delivery note ${deliveryNote.deliveryNoteNumber} confirmed by ${actorId}`
     );
 
     return result;

@@ -70,3 +70,13 @@ export async function resolveActingMember(
     business: ctx,
   };
 }
+
+/**
+ * The user who really performed a request, for "who changed it" fields
+ * (status history, price history, delivery confirmation): the acting team
+ * member when there is one, else the signed-in user. Ownership fields (which
+ * business, whose listing) keep using the owner (`req.user.id`).
+ */
+export function actorIdOf(user: { id?: string; actingMember?: { userId?: string } | null } | null | undefined): string | undefined {
+  return user?.actingMember?.userId || user?.id;
+}
