@@ -4,13 +4,25 @@ import { NotificationType, Prisma } from '@prisma/client';
 import { orderStatusAr } from '../common/status-ar';
 import { emitNotificationCreated } from './notification-events';
 import { labelParam, notificationI18n } from './notification-i18n';
+import { roleSeesNotice } from '../business/notice-audience';
 
 /** The authenticated caller, as the JWT strategy attaches it to the request. */
 export interface NotificationViewer {
   id?: string;
   role?: string;
   traderProfile?: { id?: string | null } | null;
+  /**
+   * Set by RolesGuard when a delegated team member acts for the business
+   * (@MemberAccess, X-Business-Id): the viewer is then the business owner and
+   * this records the member's role. The inbox shows only the business's
+   * notices that role works on (business/notice-audience.ts), never the
+   * owner's personal ones.
+   */
+  actingMember?: { userId?: string; role?: string | null } | null;
 }
+
+/** How many recent business notices a member's filtered inbox is built from. */
+const MEMBER_WINDOW = 300;
 
 @Injectable()
 export class NotificationsService {
@@ -71,7 +83,25 @@ export class NotificationsService {
     }
   }
 
+  /** The delegated role when a team member reads the business inbox, else null. */
+  private memberRole(viewer: NotificationViewer | undefined): string | null {
+    const role = viewer?.actingMember?.role;
+    return role && role !== 'OWNER' && viewer?.traderProfile?.id ? role : null;
+  }
+
+  /** Recent business notices this member's role may see (read state is shared by the team). */
+  private async memberNotices(viewer: NotificationViewer, role: string, unreadOnly: boolean) {
+    const rows = await this.prisma.notification.findMany({
+      where: { traderId: viewer.traderProfile!.id!, ...(unreadOnly ? { read: false } : {}) },
+      orderBy: { createdAt: 'desc' },
+      take: MEMBER_WINDOW,
+    });
+    return rows.filter((n) => roleSeesNotice(role, n));
+  }
+
   async findAll(viewer: NotificationViewer | undefined, unreadOnly = false) {
+    const role = this.memberRole(viewer);
+    if (role) return (await this.memberNotices(viewer!, role, unreadOnly)).slice(0, 100);
     return this.prisma.notification.findMany({
       where: { ...this.scope(viewer), ...(unreadOnly ? { read: false } : {}) },
       orderBy: { createdAt: 'desc' }, take: 100,
@@ -79,6 +109,12 @@ export class NotificationsService {
   }
 
   async markAsRead(id: string, viewer: NotificationViewer | undefined) {
+    const role = this.memberRole(viewer);
+    if (role) {
+      const n = await this.prisma.notification.findFirst({ where: { id, traderId: viewer!.traderProfile!.id! } });
+      if (!n || !roleSeesNotice(role, n)) return { count: 0 };
+      return this.prisma.notification.updateMany({ where: { id: n.id }, data: { read: true, readAt: new Date() } });
+    }
     return this.prisma.notification.updateMany({
       where: { id, ...this.scope(viewer) },
       data: { read: true, readAt: new Date() },
@@ -86,6 +122,12 @@ export class NotificationsService {
   }
 
   async markAllAsRead(viewer: NotificationViewer | undefined) {
+    const role = this.memberRole(viewer);
+    if (role) {
+      const ids = (await this.memberNotices(viewer!, role, true)).map((n) => n.id);
+      if (!ids.length) return { count: 0 };
+      return this.prisma.notification.updateMany({ where: { id: { in: ids } }, data: { read: true, readAt: new Date() } });
+    }
     return this.prisma.notification.updateMany({
       where: { read: false, ...this.scope(viewer) },
       data: { read: true, readAt: new Date() },
@@ -93,6 +135,8 @@ export class NotificationsService {
   }
 
   async getUnreadCount(viewer: NotificationViewer | undefined): Promise<number> {
+    const role = this.memberRole(viewer);
+    if (role) return (await this.memberNotices(viewer!, role, true)).length;
     return this.prisma.notification.count({ where: { read: false, ...this.scope(viewer) } });
   }
 

@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { teamMemberUserIds } from '../business/team-recipients';
 import { Interval } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -277,6 +278,14 @@ export class OpenMarketDispatcher {
         (locale) => ({ ...texts(locale), data: { screen: 'trader-request', id: req.id } }),
       );
       for (const r of list) if (reached.has(r.trader.userId)) pushed.push(r.id);
+      // SALES team members of these traders get the same push (best-effort, no bookkeeping).
+      const team = await teamMemberUserIds(this.prisma as any, list.map((r) => r.traderId), ['SALES']);
+      const members = [...team.values()].flat();
+      if (members.length) {
+        await this.push
+          .sendToUsers(members, (locale) => ({ ...texts(locale), data: { screen: 'trader-request', id: req.id } }))
+          .catch(() => undefined);
+      }
     }
 
     for (const list of summaries) {
