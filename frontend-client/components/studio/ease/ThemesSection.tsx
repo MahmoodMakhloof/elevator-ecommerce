@@ -109,7 +109,8 @@ export function ThemesSection({ className }: { className?: string }) {
           type="button"
           variant="outline"
           size="sm"
-          className="h-8 shrink-0 gap-1.5 px-2.5 text-xs"
+          // Phones: a full 44px target, beside the title where the thumb reaches it.
+          className="h-8 shrink-0 gap-1.5 px-2.5 text-xs max-lg:h-11 max-lg:rounded-full max-lg:px-4 max-lg:text-sm"
           disabled={!catalog}
           title={t("themes.surpriseHint")}
           onClick={() => {
@@ -122,13 +123,14 @@ export function ThemesSection({ className }: { className?: string }) {
         </Button>
       </div>
       <ul
-        className="-mx-5 flex snap-x gap-2.5 overflow-x-auto px-5 pb-1.5 [scrollbar-width:thin]"
+        // The phone inspector pads 16px, desktop 20px: bleed to the sheet's edges on both.
+        className="-mx-5 flex snap-x gap-2.5 overflow-x-auto px-5 pb-1.5 [scrollbar-width:thin] max-lg:-mx-4 max-lg:scroll-px-4 max-lg:px-4 max-lg:[scrollbar-width:none]"
         aria-label={t("themes.title")}
       >
         {resolved.map(({ theme, result }) => {
           const on = current === theme.id;
           return (
-            <li key={theme.id} className="w-[136px] shrink-0 snap-start">
+            <li key={theme.id} className="w-[136px] shrink-0 snap-start max-lg:w-[44%] max-lg:min-w-[150px] max-lg:max-w-[180px]">
               <button
                 type="button"
                 aria-pressed={on}
@@ -137,20 +139,20 @@ export function ThemesSection({ className }: { className?: string }) {
                 onClick={() => result && apply(theme, result)}
                 className={cn(
                   "group flex w-full flex-col overflow-hidden rounded-lg border bg-card text-start shadow-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
-                  on ? "border-primary ring-1 ring-primary" : "border-border hover:border-border-strong",
+                  on ? "border-primary ring-1 ring-primary max-lg:ring-2" : "border-border hover:border-border-strong",
                 )}
               >
                 <span className="relative block aspect-[16/10] w-full overflow-hidden bg-muted">
                   <ThemePreview look={lookOf(theme, result, catalog)} className="size-full transition-transform duration-300 group-hover:scale-105" />
                   {on && (
-                    <span className="absolute end-1.5 top-1.5 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs">
+                    <span className="absolute end-1.5 top-1.5 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs max-lg:size-6">
                       <Check className="size-3" strokeWidth={3} aria-hidden />
                     </span>
                   )}
                 </span>
                 <span className="block px-2 py-1.5">
                   <span className="block truncate text-xs font-semibold text-foreground">{theme.name[locale]}</span>
-                  <span className="line-clamp-2 block text-[10px] leading-snug text-muted-foreground">{theme.blurb[locale]}</span>
+                  <span className="line-clamp-2 block text-[10px] leading-snug text-muted-foreground max-lg:text-[11px]">{theme.blurb[locale]}</span>
                 </span>
               </button>
             </li>
