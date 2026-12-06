@@ -21,6 +21,7 @@ import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { TeamActivity } from "@/components/business/team-activity";
 import { apiClient } from "@/lib/api/client";
 import { getBackendMessage, getErrorMessage } from "@/lib/api/errors";
 import { useI18n, type Messages } from "@/lib/i18n";
@@ -213,6 +214,8 @@ export default function TeamPage() {
           />
         )}
       </Section>
+
+      <TeamActivity />
 
       <ConfirmDialog
         open={toRemove !== null}

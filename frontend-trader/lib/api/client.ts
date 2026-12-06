@@ -25,6 +25,7 @@ import type {
   BusinessMe,
   MemberBusiness,
   BusinessMember,
+  TeamActivityPage,
   InboxBucket,
   InboxKind,
   TeamRole,
@@ -722,6 +723,13 @@ class ApiClient {
   async getBusinessTeam(): Promise<BusinessMember[]> {
     const response = await this.client.get("/business/team");
     return Array.isArray(response.data) ? response.data : [];
+  }
+
+  /** GET /business/team/activity (owner only): what team members did for the business, newest first. */
+  async getTeamActivity(page = 1, limit = 20): Promise<TeamActivityPage> {
+    const response = await this.client.get("/business/team/activity", { params: { page, limit } });
+    const d = response.data ?? {};
+    return { items: Array.isArray(d.items) ? d.items : [], total: Number(d.total) || 0, page: Number(d.page) || page, limit: Number(d.limit) || limit };
   }
 
   async inviteBusinessMember(data: { phone: string; role: TeamRole }): Promise<BusinessMember> {
