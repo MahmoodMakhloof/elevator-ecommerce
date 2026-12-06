@@ -1,0 +1,146 @@
+/**
+ * Copy for the customer account screens (profile, its rows and sheets).
+ * Modern Standard Arabic + English. Kept in its own file so the account
+ * stream owns it; digits are always Latin (docs/DESIGN_PREMIUM.md ق٦).
+ */
+"use client";
+
+import { useI18n } from "./context";
+
+const ar = {
+  fallbackName: "مستخدم مونترا",
+  memberSince: (date: string) => `عضو منذ ${date}`,
+  role: { CUSTOMER: "عميل", TRADER: "تاجر", ADMIN: "مسؤول النظام" } as Record<string, string>,
+  verifiedTechnician: "فني موثّق",
+  verifiedCompany: "شركة موثّقة",
+  groupAccount: "حسابك",
+  groupDetails: "بياناتك",
+  verifyTitle: "فني أو شركة تركيب؟",
+  verifySub: "وثّق حسابك ليعطيك التجار سعر المحترفين",
+  verifiedSub: "يظهر للتجار على طلباتك",
+  wallet: "المحفظة",
+  walletSub: "الرصيد والحركات والشحن",
+  walletDebt: "عليك مبلغ مستحق",
+  rewards: "مكافآت مونترا",
+  rewardsSub: (tier: string, pct: number) => `مستوى ${tier} · خصم ${pct}%`,
+  rewardsOff: "مستواك وخصمك على الطلبات",
+  whatsapp: "متابعة الطلبات على واتساب",
+  whatsappLinked: (phone: string) => `مربوط بالرقم ${phone}`,
+  whatsappNotLinked: "غير مربوط",
+  whatsappIntro: "اربط رقمك لتسأل عن طلباتك على واتساب، ويصلك تحديث عند تغيّر حالة الطلب.",
+  whatsappNotifyOn: "التحديثات مفعّلة",
+  whatsappNotifyOff: "التحديثات متوقفة",
+  whatsappStop: "أوقف التحديثات",
+  whatsappStart: "شغّل التحديثات",
+  whatsappUnlink: "فك الربط",
+  whatsappLink: "اربط واتساب",
+  whatsappSendCode: "أرسل هذا الكود من واتساب إلى رقم مونترا. صالح 15 دقيقة.",
+  whatsappOpen: "افتح واتساب وأرسل الكود",
+  whatsappWaiting: "بانتظار وصول الكود",
+  failed: "حدثت مشكلة. جرّب مرة أخرى.",
+  linkPhone: "اربط رقم هاتفك",
+  linkPhoneSub: "لتسجيل الدخول من التطبيق",
+  linkPhoneIntro:
+    "يسجّل تطبيق مونترا الدخول برقم الهاتف وكود واتساب. اربط رقمك مرة واحدة لتجد طلباتك نفسها في التطبيق.",
+  nameLabel: "الاسم",
+  emailLabel: "البريد الإلكتروني",
+  phoneLabel: "رقم الهاتف",
+  country: "الدولة",
+  codeLabel: "الكود الذي وصلك على واتساب",
+  changeNumber: "عدّل الرقم",
+  resendIn: (s: number) => `إعادة الإرسال بعد ${s} ث`,
+  resend: "أعد إرسال الكود",
+  sendCode: "أرسل الكود على واتساب",
+  linkNumber: "اربط الرقم",
+  phoneShort: "الرقم ناقص. اكتب رقم الهاتف كاملًا.",
+  sendFailed: "تعذّر إرسال الكود. جرّب مرة أخرى.",
+  codeWrong: "الكود غير صحيح أو انتهت صلاحيته.",
+  linked: "رُبط رقمك. سجّل الدخول به في التطبيق.",
+  detailsTitle: "بياناتك",
+  namePlaceholder: "اسمك الكامل",
+  phonePlaceholder: "رقم هاتفك",
+  emailLocked: "لا يمكن تغيير البريد الإلكتروني.",
+  save: "احفظ التعديلات",
+  saving: "جارٍ الحفظ",
+  saved: "حُفظت بياناتك",
+  saveFailed: "تعذّر الحفظ. جرّب مرة أخرى.",
+  privacy: "سياسة الخصوصية",
+  terms: "شروط الاستخدام",
+  deletion: "حذف الحساب",
+  close: "إغلاق",
+};
+
+type Dict = typeof ar;
+
+const en: Dict = {
+  fallbackName: "Montra user",
+  memberSince: (date) => `Member since ${date}`,
+  role: { CUSTOMER: "Customer", TRADER: "Trader", ADMIN: "Administrator" },
+  verifiedTechnician: "Verified technician",
+  verifiedCompany: "Verified company",
+  groupAccount: "Your account",
+  groupDetails: "Your details",
+  verifyTitle: "Technician or installation company?",
+  verifySub: "Get verified so traders give you professional prices",
+  verifiedSub: "Traders see it on your requests",
+  wallet: "Wallet",
+  walletSub: "Balance, history and top-up",
+  walletDebt: "You have an amount due",
+  rewards: "Montra Rewards",
+  rewardsSub: (tier, pct) => `${tier} tier · ${pct}% off`,
+  rewardsOff: "Your tier and order discount",
+  whatsapp: "Order updates on WhatsApp",
+  whatsappLinked: (phone) => `Linked to ${phone}`,
+  whatsappNotLinked: "Not linked",
+  whatsappIntro: "Link your number to ask about your orders on WhatsApp and get an update when an order changes.",
+  whatsappNotifyOn: "Updates are on",
+  whatsappNotifyOff: "Updates are off",
+  whatsappStop: "Stop updates",
+  whatsappStart: "Turn on updates",
+  whatsappUnlink: "Unlink",
+  whatsappLink: "Link WhatsApp",
+  whatsappSendCode: "Send this code from WhatsApp to Montra's number. Valid for 15 minutes.",
+  whatsappOpen: "Open WhatsApp and send the code",
+  whatsappWaiting: "Waiting for the code",
+  failed: "Something went wrong. Try again.",
+  linkPhone: "Link your phone",
+  linkPhoneSub: "To sign in to the app",
+  linkPhoneIntro:
+    "The Montra app signs in with a phone number and a WhatsApp code. Link your number once to see the same orders in the app.",
+  nameLabel: "Name",
+  emailLabel: "Email",
+  phoneLabel: "Phone number",
+  country: "Country",
+  codeLabel: "The code you received on WhatsApp",
+  changeNumber: "Change the number",
+  resendIn: (s) => `Resend in ${s}s`,
+  resend: "Resend the code",
+  sendCode: "Send the code on WhatsApp",
+  linkNumber: "Link the number",
+  phoneShort: "The number is too short. Type the full number.",
+  sendFailed: "Could not send the code. Try again.",
+  codeWrong: "The code is wrong or expired.",
+  linked: "Number linked. Use it to sign in to the app.",
+  detailsTitle: "Your details",
+  namePlaceholder: "Your full name",
+  phonePlaceholder: "Your phone number",
+  emailLocked: "Email address can't be changed.",
+  save: "Save changes",
+  saving: "Saving",
+  saved: "Your details are saved",
+  saveFailed: "Could not save. Try again.",
+  privacy: "Privacy policy",
+  terms: "Terms of use",
+  deletion: "Account deletion",
+  close: "Close",
+};
+
+export const accountCopy = { ar, en };
+export type AccountCopy = Dict;
+
+/** The account catalog in the visitor's language. */
+export function useAccountCopy(): AccountCopy & { isAr: boolean; locale: "ar" | "en" } {
+  const { locale } = useI18n();
+  const dict = locale === "en" ? en : ar;
+  return { ...dict, isAr: locale !== "en", locale: locale === "en" ? "en" : "ar" };
+}
