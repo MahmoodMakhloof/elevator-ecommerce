@@ -186,11 +186,12 @@ describe('Business account & team (e2e)', () => {
       await http().get(`${P}/business/money/invoices`).set(asBusiness(salesUser, bizId())).expect(403);
     });
 
-    it('money actions (pay dues) stay owner-only: members never reach the trader endpoints', async () => {
+    it('money actions (pay dues) stay owner-only; only ACCOUNTS may view invoices', async () => {
       for (const actor of [salesUser, accountsUser]) {
         await http().post(`${P}/trader/commissions/invoices/${NIL}/pay`).set(asBusiness(actor, bizId())).send({}).expect(403);
         await http().post(`${P}/trader/commissions/invoices/${NIL}/pay-from-held`).set(asBusiness(actor, bizId())).expect(403);
-        await http().get(`${P}/trader/commissions/invoices`).set(asBusiness(actor, bizId())).expect(403);
+        // Viewing invoices is money.read: ACCOUNTS may, SALES may not (paying stays owner-only above).
+        await http().get(`${P}/trader/commissions/invoices`).set(asBusiness(actor, bizId())).expect(actor === accountsUser ? 200 : 403);
         await http().patch(`${P}/traders/me`).set(asBusiness(actor, bizId())).send({ companyName: 'Hijack' }).expect(403);
       }
       // The owner passes the role guard (404 for an unknown invoice, not 403).
