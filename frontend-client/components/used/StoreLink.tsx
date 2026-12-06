@@ -38,7 +38,7 @@ export function UsedAlternatives({ itemId }: { itemId: string }) {
       <div className={`${card} space-y-3`}>
         <div>
           <h2 className="text-lg font-bold">{c.L("بدائل مستعملة", "Used alternatives")}</h2>
-          <p className="text-sm text-gray-500">{c.L("هذا المنتج غير متوفر حاليًا. هذه إعلانات مستعملة معتمدة قد تناسبك.", "This product is unavailable right now. These approved used listings may suit you.")}</p>
+          <p className="text-[13px] text-muted-foreground">{c.L("هذا المنتج غير متوفر حاليًا. هذه إعلانات مستعملة معتمدة قد تناسبك.", "This product is unavailable right now. These approved used listings may suit you.")}</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((l) => (
@@ -46,19 +46,19 @@ export function UsedAlternatives({ itemId }: { itemId: string }) {
               key={l.id}
               href={`/used/${l.id}`}
               onClick={() => trackUsage("store.used_alternative_clicked", { itemId, listingId: l.id })}
-              className="flex gap-3 rounded-xl border border-gray-200 p-3 transition-colors hover:bg-gray-50"
+              className="flex gap-3 rounded p-3 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {l.image ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={assetUrl(l.image)} alt={l.title} className="h-20 w-20 shrink-0 rounded-lg bg-gray-100 object-cover" loading="lazy" />
+                <img src={assetUrl(l.image)} alt={l.title} className="size-20 shrink-0 rounded-sm bg-surface-sunken object-cover" loading="lazy" />
               ) : null}
               <div className="min-w-0 flex-1 space-y-1">
-                <p className="line-clamp-2 text-sm font-semibold">{l.title}</p>
-                <p className="text-sm font-medium text-[#0B3B60]">{c.price(l)}</p>
+                <p className="line-clamp-2 text-sm font-medium">{l.title}</p>
+                <p dir="auto" className="text-sm font-bold tabular-nums">{c.price(l)}</p>
                 <div className="flex flex-wrap gap-1">
-                  <Pill tone="bg-amber-50 text-amber-800">{c.L("مستعمل", "Used")}</Pill>
+                  <Pill tone="warning">{c.L("مستعمل", "Used")}</Pill>
                   {l.condition ? <Pill>{c.condition(l.condition)}</Pill> : null}
-                  {l.safetyCritical ? <Pill tone="bg-amber-100 text-amber-800">{c.L("قطعة أمان", "Safety part")}</Pill> : null}
+                  {l.safetyCritical ? <Pill tone="warning">{c.L("قطعة أمان", "Safety part")}</Pill> : null}
                 </div>
               </div>
             </Link>
@@ -91,16 +91,16 @@ export function NewEquivalentLink({ listingId }: { listingId: string }) {
       <Link
         href={`/items/${encodeURIComponent(item.slug || item.id)}`}
         onClick={() => trackUsage("used.new_equivalent_clicked", { listingId, itemId: item.id })}
-        className={`${card} flex items-center gap-3 transition-colors hover:bg-gray-50`}
+        className={`${card} flex items-center gap-3 transition-shadow hover:shadow-2`}
       >
         {item.image ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={assetUrl(item.image)} alt={name} className="h-16 w-16 shrink-0 rounded-lg bg-gray-100 object-cover" loading="lazy" />
+          <img src={assetUrl(item.image)} alt={name} className="size-16 shrink-0 rounded-sm bg-surface-sunken object-cover" loading="lazy" />
         ) : null}
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-bold text-emerald-700">{c.L("متوفر جديد في المتجر", "Available new in the store")}</p>
+          <p className="text-sm font-bold text-success">{c.L("متوفر جديد في المتجر", "Available new in the store")}</p>
           <p className="line-clamp-1 text-sm">{name}</p>
-          <p className="text-sm font-medium text-[#0B3B60]">{c.money(item.price, item.currency)}</p>
+          <p dir="ltr" className="text-sm font-bold tabular-nums">{c.money(item.price, item.currency)}</p>
         </div>
       </Link>
     </div>
