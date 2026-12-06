@@ -522,7 +522,7 @@ export class SubOrdersService {
         traderId: withdrawn.traderId,
         type: NotificationType.ORDER_STATUS_CHANGED,
         title: "إلغاء إسناد طلب",
-        message: `الإدارة سحبت الطلب ${withdrawn.orderNumber} منك. السبب: ${reason}. متجهزش الشحنة، والمخزون رجع لرصيدك.`,
+        message: `سحبت الإدارة الطلب ${withdrawn.orderNumber} منك. السبب: ${reason}. لا تجهّز الشحنة، وقد أُعيد المخزون إلى رصيدك.`,
         link: `/dashboard/sub-orders/${subOrderId}`,
         metadata: { subOrderId, orderId: withdrawn.orderId },
       });
@@ -689,7 +689,7 @@ export class SubOrdersService {
           traderId: cancelled.traderId,
           type: NotificationType.ORDER_STATUS_CHANGED,
           title: "تم إلغاء طلب",
-          message: `الإدارة لغت جزء من الطلب ${cancelled.order.orderNumber}. السبب: ${trimmed}. متجهزش الشحنة، والمخزون رجع لرصيدك.`,
+          message: `ألغت الإدارة جزءًا من الطلب ${cancelled.order.orderNumber}. السبب: ${trimmed}. لا تجهّز الشحنة، وقد أُعيد المخزون إلى رصيدك.`,
           link: `/dashboard/sub-orders/${subOrderId}`,
           metadata: { subOrderId, orderId: cancelled.orderId },
         });

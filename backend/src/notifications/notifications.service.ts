@@ -129,7 +129,7 @@ export class NotificationsService {
       userId: customerId,
       type: NotificationType.ORDER_STATUS_CHANGED,
       title: 'تحديث حالة طلبك',
-      message: `حالة طلبك رقم ${orderNumber} بقت: ${orderStatusAr(newStatus)}`,
+      message: `أصبحت حالة طلبك رقم ${orderNumber}: ${orderStatusAr(newStatus)}`,
       link: `/orders/${orderId}`,
       metadata: {
         orderId,
@@ -148,7 +148,7 @@ export class NotificationsService {
         traderId,
         type: NotificationType.ORDER_STATUS_CHANGED,
         title: 'تحديث حالة الطلب',
-        message: `حالة الطلب رقم ${orderNumber} بقت: ${orderStatusAr(newStatus)}`,
+        message: `أصبحت حالة الطلب رقم ${orderNumber}: ${orderStatusAr(newStatus)}`,
         // The trader portal routes orders by sub-order id, not order id.
         link: `/dashboard/orders`,
         metadata: {
@@ -272,31 +272,31 @@ export class NotificationsService {
     const statusMessages: Record<string, { title: string; message: string }> = {
       SHIPPED: {
         title: "طلبك في الطريق",
-        message: `اتشحن جزء من طلبك وهو في الطريق إليك. الطلب: ${orderNumber || subOrderId}`,
+        message: `شُحن جزء من طلبك وهو في الطريق إليك. الطلب: ${orderNumber || subOrderId}`,
       },
       DELIVERED: {
         title: "تم تسليم طلبك",
-        message: `اتسلّم جزء من طلبك. الطلب: ${orderNumber || subOrderId}`,
+        message: `سُلِّم جزء من طلبك. الطلب: ${orderNumber || subOrderId}`,
       },
       CASH_RECEIVED: {
         title: "تم استلام المبلغ",
-        message: `استلمنا مبلغ طلبك نقدًا. الطلب: ${orderNumber || subOrderId}`,
+        message: `استلمنا قيمة طلبك نقدًا. الطلب: ${orderNumber || subOrderId}`,
       },
       // A failed delivery or cancellation is exactly when the customer must
       // hear from us — these used to fall through `if (!statusInfo) return`.
       DELIVERY_FAILED: {
         title: "تعذّر توصيل طلبك",
-        message: `معرفناش نوصّل جزء من طلبك. هنتواصل معك لتحديد ميعاد توصيل جديد. الطلب: ${orderNumber || subOrderId}`,
+        message: `تعذّر توصيل جزء من طلبك، وسنتواصل معك لتحديد موعد توصيل جديد. الطلب: ${orderNumber || subOrderId}`,
       },
       CANCELLED: {
-        title: "اتلغى جزء من طلبك",
-        message: `اتلغى جزء من طلبك. الطلب: ${orderNumber || subOrderId}`,
+        title: "أُلغي جزء من طلبك",
+        message: `أُلغي جزء من طلبك. الطلب: ${orderNumber || subOrderId}`,
       },
       // Keyed on RE_SCHEDULED, not ASSIGNED: the generic status updater also
       // forwards ASSIGNED, and a first assignment is not a reschedule.
       RE_SCHEDULED: {
-        title: "اتحدد ميعاد توصيل جديد",
-        message: `اتحدد ميعاد توصيل جديد لطلبك وجاري تجهيزه تاني. الطلب: ${orderNumber || subOrderId}`,
+        title: "تحدّد موعد توصيل جديد",
+        message: `تحدّد موعد جديد لتوصيل طلبك، ويجري تجهيزه من جديد. الطلب: ${orderNumber || subOrderId}`,
       },
     };
 
@@ -351,7 +351,7 @@ export class NotificationsService {
       await this.create({
         type: NotificationType.ORDER_STATUS_CHANGED,
         title: 'المورد رفض الطلب',
-        message: `اترفض الطلب الفرعي ضمن الطلب رقم ${subOrder.order.orderNumber}. السبب: ${reason}`,
+        message: `رُفض الطلب الفرعي ضمن الطلب رقم ${subOrder.order.orderNumber}. السبب: ${reason}`,
         link: `/dashboard/orders/${subOrder.orderId}`,
         metadata: { subOrderId, orderId: subOrder.orderId, traderId, reason },
       });

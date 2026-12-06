@@ -234,7 +234,7 @@ export class ItemRequestsService {
       traderId: request.supplierId,
       type: "ITEM_REQUEST_REVIEWED",
       title: "تمت الموافقة على طلب إضافة الصنف",
-      message: `طلبك لإضافة "${request.nameAr || request.name}" اتوافق عليه. تقدر تضيف سعرك ومخزونك على الصنف دلوقتي.`,
+      message: `تمت الموافقة على طلبك لإضافة «${request.nameAr || request.name}». يمكنك الآن إضافة سعرك ومخزونك على الصنف.`,
       // Deep link: preselects the new item in the "add listing" form.
       link: updated.resultingItemId
         ? `/dashboard/listings/new?itemId=${updated.resultingItemId}`
@@ -272,7 +272,7 @@ export class ItemRequestsService {
       traderId: request.supplierId,
       type: "ITEM_REQUEST_REVIEWED",
       title: "الصنف موجود بالفعل في الكتالوج",
-      message: `"${request.nameAr || request.name}" موجود بالفعل في الكتالوج باسم "${item.nameAr || item.name}". تقدر تضيف سعرك عليه.`,
+      message: `«${request.nameAr || request.name}» موجود بالفعل في الكتالوج باسم «${item.nameAr || item.name}». يمكنك إضافة سعرك عليه.`,
       link: `/dashboard/listings/new?itemId=${item.id}`,
       metadata: { itemRequestId: id, itemId: item.id },
     });
@@ -296,8 +296,8 @@ export class ItemRequestsService {
     await this.notifications.create({
       traderId: request.supplierId,
       type: "ITEM_REQUEST_REVIEWED",
-      title: "طلب إضافة الصنف اترفض",
-      message: `طلبك لإضافة "${request.nameAr || request.name}" اترفض. السبب: ${dto.reason}`,
+      title: "رُفض طلب إضافة الصنف",
+      message: `رُفض طلبك لإضافة «${request.nameAr || request.name}». السبب: ${dto.reason}`,
       link: "/dashboard/item-requests",
       metadata: { itemRequestId: id },
     });

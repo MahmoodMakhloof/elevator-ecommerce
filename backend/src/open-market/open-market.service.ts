@@ -74,6 +74,7 @@ import {
 import { MarketFileRef } from './market-files';
 import { MarketFilesService } from './market-files.service';
 import { requestHeadline } from './market-text';
+import { notifyMarket } from './market-notify';
 import { MarketInsightsService } from './market-insights.service';
 import { DEAL_ASK_DELAY_MS, endedAt, isFinalOutcome, showDealCard } from './market-deals';
 import { regionDistances } from '../geo/region-distances';
@@ -755,18 +756,33 @@ export class OpenMarketService {
     const offer = await this.prisma.partOffer.findUnique({
       where: { id: offerId },
       include: {
-        request: { select: { userId: true, countryCode: true } },
+        request: { select: { userId: true, countryCode: true, title: true, lineCount: true } },
         trader: { select: { ...TRADER_PUBLIC, ...TRADER_CONTACT } },
       },
     });
     if (!offer || offer.request.userId !== userId || offer.hiddenAt) throw new NotFoundException('Offer not found');
 
-    await this.prisma.partOfferContactReveal
+    const firstReveal = await this.prisma.partOfferContactReveal
       .create({ data: { offerId, userId } })
-      .then(() => track('market.contact_revealed', { userId, countryCode: offer.request.countryCode, props: { requestId: offer.requestId, offerId } }))
+      .then(() => {
+        track('market.contact_revealed', { userId, countryCode: offer.request.countryCode, props: { requestId: offer.requestId, offerId } });
+        return true;
+      })
       .catch((err) => {
         if (!isUniqueViolation(err)) throw err;
+        return false;
       });
+    if (firstReveal) {
+      // «عميل اطّلع على رقمك»: the trader (owner + SALES team) hears about it once; never the customer's phone.
+      await notifyMarket(
+        this.prisma,
+        { traderId: offer.traderId },
+        'market.revealed',
+        { title: requestHeadline(offer.request.title, offer.request.lineCount, 'ar') },
+        `/dashboard/market/${offer.requestId}`,
+        { partRequestId: offer.requestId, offerId, audience: 'work' },
+      );
+    }
 
     const tr = offer.trader;
     // International (E.164): the customer may be calling from another country.
