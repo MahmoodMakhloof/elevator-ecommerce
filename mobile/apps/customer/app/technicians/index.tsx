@@ -3,18 +3,20 @@
  * (GET /providers): filters by service, region (the user's country), brand,
  * rating and kind; ranked by the server. CTA «اطلب فني» posts a job to all
  * matching providers. Guests browse freely; contact needs sign-in.
- * Also the home of Montra's own installation / maintenance service (owner decision
- * 2026-12-05, docs/UX_IA.md §1: one «اطلب فني» path, with a «مضمونة من مونترا» badge).
+ * Installation and maintenance shortcuts open the same request with the service
+ * pre-selected: Montra does not install or maintain elevators itself (owner
+ * decision 2026-12-06); the managed booking takes no new requests.
  */
 
 import { useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
-import { Stack, router, type Href } from 'expo-router';
-import { Badge, Button, Card, Chip, EmptyState, ErrorState, Input, ListSkeleton, Screen, servicesApi, Text, useI18n, usePagedList, useSession, useTheme } from '@montra/core';
+import { Stack, router } from 'expo-router';
+import { Button, Card, Chip, EmptyState, ErrorState, Input, ListSkeleton, Screen, servicesApi, Text, useI18n, usePagedList, useSession, useTheme } from '@montra/core';
 import { CategoryPicker } from '../../src/features/services/CategoryPicker';
 import { ProviderRow } from '../../src/features/services/ProviderRow';
 import { RegionChips } from '../../src/features/services/RegionChips';
-import { hrefToPath, useRequireAuth } from '../../src/lib/auth';
+import { technicianRequestHref } from '../../src/features/services/technicianRequest';
+import { useRequireAuth } from '../../src/lib/auth';
 
 const PAGE = 20;
 
@@ -52,40 +54,33 @@ export default function TechniciansDirectoryScreen() {
     [countryCode, categoryId, regionId, query, brand, topRated, companies],
   );
 
-  /** Account-only destinations open sign-in first, then continue there. */
-  const authed = (href: unknown) => () => {
-    if (requireAuth(hrefToPath(href))) router.push(href as Href);
-  };
-
   const header = (
     <View style={[styles.gap, { padding: theme.spacing.lg }]}>
       <Text tone="muted">{t('services.directory.intro')}</Text>
-      {/* Montra's own installation / maintenance (inspection visit + contract), guaranteed by Montra. */}
+      {/* Installation / maintenance shortcuts: the same open-market request, with the service pre-selected
+          (owner decision 2026-12-06: Montra does not do the work; providers send offers, each with its own fee). */}
       <Card>
         <View style={styles.gap}>
-          <View style={styles.titleRow}>
-            <Text variant="bodyStrong" style={styles.flex}>
-              {t('services.montra.title')}
-            </Text>
-            <Badge label={t('services.montra.badge')} tone="success" icon="shield-checkmark-outline" />
-          </View>
+          <Text variant="bodyStrong">{t('services.quick.title')}</Text>
           <Text variant="caption" tone="muted">
-            {t('services.montra.hint')}
+            {t('services.quick.hint')}
           </Text>
           <View style={styles.row}>
             <Button
               label={t('projects.hub.requestInstall')}
               size="sm"
               variant="outline"
+              icon="construct-outline"
               style={styles.flex}
-              onPress={authed({ pathname: '/project/services/new', params: { type: 'NEW_INSTALLATION' } })}
+              onPress={() => router.push(technicianRequestHref({ service: 'installation' }))}
             />
             <Button
               label={t('projects.hub.requestMaintenance')}
               size="sm"
               variant="outline"
+              icon="build-outline"
               style={styles.flex}
-              onPress={authed({ pathname: '/project/services/new', params: { type: 'MAINTENANCE_CONTRACT' } })}
+              onPress={() => router.push(technicianRequestHref({ service: 'maintenance' }))}
             />
           </View>
         </View>
@@ -180,7 +175,6 @@ export default function TechniciansDirectoryScreen() {
 const styles = StyleSheet.create({
   gap: { gap: 12 },
   row: { flexDirection: 'row', gap: 8 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   flex: { flex: 1 },
   chips: { gap: 8, paddingVertical: 2 },
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

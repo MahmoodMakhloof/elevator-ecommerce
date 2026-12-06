@@ -1,5 +1,6 @@
 import {
   expect,
+  test,
   request as pwRequest,
   type APIRequestContext,
   type APIResponse,
@@ -117,6 +118,21 @@ export async function ok<T = any>(res: APIResponse | Promise<APIResponse>, what:
   const text = await r.text();
   expect(r.ok(), `${what}: HTTP ${r.status()} ${text.slice(0, 500)}`).toBeTruthy();
   return (text ? JSON.parse(text) : null) as T;
+}
+
+/**
+ * Creates a managed service request (the paused Montra booking, owner decision
+ * 2026-12-06). With MANAGED_SERVICES_ENABLED off the API answers 410
+ * MANAGED_SERVICE_PAUSED: the test is skipped (the flow for existing requests
+ * cannot be driven without creating one). Enable the flag on the stack to run it.
+ */
+export async function createManagedServiceRequest<T = any>(actor: Actor, data: Record<string, unknown>, what: string): Promise<T> {
+  const r = await actor.api.post("service-requests", { data });
+  if (r.status() === 410) {
+    const body = await r.json().catch(() => null);
+    test.skip(body?.code === "MANAGED_SERVICE_PAUSED", "managed services paused (MANAGED_SERVICES_ENABLED off)");
+  }
+  return ok<T>(r, what);
 }
 
 /** Uploads a receipt as `actor` (receipts are attachable only by their uploader). */

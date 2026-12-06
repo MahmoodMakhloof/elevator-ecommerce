@@ -16,6 +16,7 @@ import {
   inStockItems,
   loginTraderAs,
   ok,
+  createManagedServiceRequest,
   registerCustomer,
   REGISTERED_CUSTOMER_PASSWORD,
   uploadReceipt,
@@ -473,21 +474,16 @@ test("maintenance invoice receipt: the owner can open it, another customer gets 
     );
     expect(coverage.length).toBeGreaterThan(0);
 
-    const request = await ok(
-      customer.api.post("service-requests", {
-        data: {
-          type: "MAINTENANCE_CONTRACT",
-          buildingType: "RESIDENTIAL",
-          floors: 6,
-          sectionId: coverage[0].sectionId,
-          city: "مدينة نصر",
-          street: "12 شارع مكرم عبيد",
-          contactName: "أحمد علي",
-          contactPhone: "01012345678",
-        },
-      }),
-      "create maintenance request",
-    );
+    const request = await createManagedServiceRequest(customer, {
+      type: "MAINTENANCE_CONTRACT",
+      buildingType: "RESIDENTIAL",
+      floors: 6,
+      sectionId: coverage[0].sectionId,
+      city: "مدينة نصر",
+      street: "12 شارع مكرم عبيد",
+      contactName: "أحمد علي",
+      contactPhone: "01012345678",
+    }, "create maintenance request");
     const id = request.id;
     await quoteServiceRequest(id, {
       lines: [{ description: "عقد صيانة شهري", quantity: 12, unitPrice: 1000 }],
@@ -580,22 +576,17 @@ test("service quote: a revision made while it is on screen is caught, then the n
   test.setTimeout(150_000);
   const coverage: any[] = await ok(customer.api.get("public/services/coverage?type=REPAIR"), "repair coverage");
   expect(coverage.length).toBeGreaterThan(0);
-  const request = await ok(
-    customer.api.post("service-requests", {
-      data: {
-        type: "REPAIR",
-        buildingType: "COMMERCIAL",
-        floors: 8,
-        sectionId: coverage[0].sectionId,
-        city: "المعادي",
-        street: "5 شارع 9",
-        contactName: "سارة حسن",
-        contactPhone: "01098765432",
-        problemDescription: "الأسانسير بيقف بين الأدوار",
-      },
-    }),
-    "create repair request",
-  );
+  const request = await createManagedServiceRequest(customer, {
+    type: "REPAIR",
+    buildingType: "COMMERCIAL",
+    floors: 8,
+    sectionId: coverage[0].sectionId,
+    city: "المعادي",
+    street: "5 شارع 9",
+    contactName: "سارة حسن",
+    contactPhone: "01098765432",
+    problemDescription: "الأسانسير بيقف بين الأدوار",
+  }, "create repair request");
   const id = request.id;
   await quoteServiceRequest(id, {
     lines: [{ description: "تغيير حبال الجر", quantity: 1, unitPrice: 18000 }],

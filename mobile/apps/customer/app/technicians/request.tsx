@@ -3,11 +3,15 @@
  * photos / voice note / elevator facts, where (country + region) and when.
  * POST /service-jobs notifies matching providers (service + coverage).
  * Sign-in is asked for only at submit; the form state survives the modal.
+ * Params (optional): `service` = a category slug to pre-select (installation,
+ * maintenance…: see src/features/services/technicianRequest.ts), `title` = a
+ * one-line prefill. When the country does not offer that category, the title
+ * is prefilled with the service name instead so the request keeps its intent.
  */
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Stack, router } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import {
   Button,
   Chip,
@@ -32,18 +36,22 @@ import {
 } from '@montra/core';
 import { CategoryPicker } from '../../src/features/services/CategoryPicker';
 import { RegionChips } from '../../src/features/services/RegionChips';
+import { PRESET_TITLES, cleanServiceSlug, findCategoryBySlug } from '../../src/features/services/technicianRequest';
 import { useRequireAuth } from '../../src/lib/auth';
 
 const KINDS: servicesApi.ElevatorKind[] = ['PASSENGER', 'FREIGHT', 'HOME', 'HOSPITAL', 'ESCALATOR', 'OTHER'];
 
 export default function RequestTechnicianScreen() {
+  const params = useLocalSearchParams<{ service?: string; title?: string }>();
+  const presetSlug = cleanServiceSlug(params.service);
+  const presetTitle = typeof params.title === 'string' ? params.title.slice(0, 200) : '';
   const { t } = useI18n();
   const user = useSession((s) => s.user);
   const requireAuth = useRequireAuth();
   const countries = useCountries();
   const rec = useVoiceRecorder();
   const [categoryId, setCategoryId] = useState<string | null>(null);
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState(presetTitle);
   const [description, setDescription] = useState('');
   const [images, setImages] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -59,6 +67,27 @@ export default function RequestTechnicianScreen() {
   const [busy, setBusy] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<{ service?: string; title?: string; region?: string }>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // Pre-select the service asked for by the entry point (once, for the first country).
+  const preset = useRef(false);
+  useEffect(() => {
+    if (!presetSlug || preset.current) return;
+    let alive = true;
+    servicesApi
+      .categories(countryCode)
+      .then((list) => {
+        if (!alive || preset.current) return;
+        preset.current = true;
+        const found = findCategoryBySlug(list, presetSlug);
+        if (found) setCategoryId((cur) => cur ?? found.id);
+        else if (PRESET_TITLES.has(presetSlug)) setTitle((cur) => cur || t(`services.request.preset.${presetSlug}`));
+      })
+      .catch(() => {
+        // The picker shows its own error; the customer can still choose by hand.
+      });
+    return () => {
+      alive = false;
+    };
+  }, [presetSlug, countryCode, t]);
   const clearError = (k: 'service' | 'title' | 'region') => setFieldErrors((e) => (e[k] ? { ...e, [k]: undefined } : e));
 
   const addPhotos = async () => {
