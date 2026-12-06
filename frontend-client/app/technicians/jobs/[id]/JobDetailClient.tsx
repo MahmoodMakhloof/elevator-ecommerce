@@ -22,6 +22,7 @@ import { ContactDialog, RateBox, ReportDialog, Stars } from "../../_ui/bits";
 import { JobStatusBadge } from "../MyJobsClient";
 import { DealBox } from "../../_ui/trust";
 import { contractsApi } from "../../_lib/contracts";
+import { assetUrl } from "@/lib/used/asset";
 
 export function JobDetailClient() {
   const { id } = useParams<{ id: string }>();
@@ -101,7 +102,7 @@ export function JobDetailClient() {
             ))}
           </div>
         ) : null}
-        {job.voiceNoteUrl && <audio controls src={job.voiceNoteUrl} className="mt-2 w-full" />}
+        {job.voiceNoteUrl && <audio controls src={assetUrl(job.voiceNoteUrl)} className="mt-2 w-full" />}
       </div>
 
       <DealBox deal={job.deal ?? null} submit={(b) => contractsApi.answerJobDeal(job.id, b)} onDone={(d) => setJob((prev) => (prev ? { ...prev, deal: d } : prev))} />

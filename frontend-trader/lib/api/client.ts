@@ -261,7 +261,7 @@ class ApiClient {
       headers:
         data instanceof FormData
           ? {
-              "Content-Type": "multipart/form-data",
+              "Content-Type": undefined, // the browser sets multipart/form-data with its boundary
             }
           : {
               "Content-Type": "application/json",
@@ -278,7 +278,7 @@ class ApiClient {
       headers:
         data instanceof FormData
           ? {
-              "Content-Type": "multipart/form-data",
+              "Content-Type": undefined, // the browser sets multipart/form-data with its boundary
             }
           : {
               "Content-Type": "application/json",
@@ -576,7 +576,7 @@ class ApiClient {
       importForm(file, edits),
       {
         headers: {
-          "Content-Type": "multipart/form-data",
+          "Content-Type": undefined, // the browser sets multipart/form-data with its boundary
         },
       }
     );
@@ -590,7 +590,7 @@ class ApiClient {
       importForm(file, edits),
       {
         headers: {
-          "Content-Type": "multipart/form-data",
+          "Content-Type": undefined, // the browser sets multipart/form-data with its boundary
         },
       }
     );

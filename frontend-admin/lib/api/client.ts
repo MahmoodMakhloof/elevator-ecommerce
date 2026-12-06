@@ -625,7 +625,7 @@ class ApiClient {
       headers:
         data instanceof FormData
           ? {
-              "Content-Type": "multipart/form-data",
+              "Content-Type": undefined, // the browser sets multipart/form-data with its boundary
             }
           : {
               "Content-Type": "application/json",
@@ -642,7 +642,7 @@ class ApiClient {
       headers:
         data instanceof FormData
           ? {
-              "Content-Type": "multipart/form-data",
+              "Content-Type": undefined, // the browser sets multipart/form-data with its boundary
             }
           : {
               "Content-Type": "application/json",
@@ -1530,7 +1530,7 @@ class ApiClient {
     form.append("dryRun", String(dryRun));
 
     const response = await this.client.post("/items/import", form, {
-      headers: { "Content-Type": "multipart/form-data" },
+      headers: { "Content-Type": undefined } /* browser sets the boundary */,
     });
     return response.data;
   }
@@ -1961,7 +1961,7 @@ class ApiClient {
 
     const response = await this.client.post("/financial-transfers/payout", formData, {
       headers: {
-        "Content-Type": "multipart/form-data",
+        "Content-Type": undefined, // the browser sets multipart/form-data with its boundary
       },
     });
     return response.data;
@@ -1989,7 +1989,7 @@ class ApiClient {
 
     const response = await this.client.post("/financial-transfers/payin", formData, {
       headers: {
-        "Content-Type": "multipart/form-data",
+        "Content-Type": undefined, // the browser sets multipart/form-data with its boundary
       },
     });
     return response.data;

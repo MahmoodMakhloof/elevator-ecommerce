@@ -13,6 +13,7 @@ import { flag, money, PART_REQUEST_STATUS, place, PRO_TYPE } from "@/lib/market"
 import { DateText, ErrorState, LoadingState, PageHeader, Section } from "@/components/admin";
 import { DEAL_OUTCOME_AR } from "@/lib/market-complete";
 import { HiddenBanner, OfferModerationButton, RequestModerationBar } from "@/components/market/request-moderation";
+import { fullImageUrl } from "@/lib/content";
 
 interface Detail {
   id: string;
@@ -195,7 +196,7 @@ export default function PartRequestDetailPage() {
               ))}
             </div>
           ) : null}
-          {r.voiceNoteUrl && <audio controls src={r.voiceNoteUrl} className="h-10" />}
+          {r.voiceNoteUrl && <audio controls src={fullImageUrl(r.voiceNoteUrl) ?? undefined} className="h-10" />}
           {r.description && <p className="whitespace-pre-line">{r.description}</p>}
           <p className="text-muted-foreground">
             {r.category ? `${r.category.nameAr || r.category.name} · ` : "بدون قسم · "}

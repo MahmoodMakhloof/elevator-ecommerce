@@ -304,7 +304,7 @@ class ApiClient {
     form.append("summary", memory?.summary ?? "");
     if (memory?.recentProducts?.length) form.append("recentProducts", JSON.stringify(memory.recentProducts));
     const res = await this.client.post("/chat/image", form, {
-      headers: { "Content-Type": "multipart/form-data" },
+      headers: { "Content-Type": undefined } /* browser sets the boundary */,
     });
     return res.data;
   }

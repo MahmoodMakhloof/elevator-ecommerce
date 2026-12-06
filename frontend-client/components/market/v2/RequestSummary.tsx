@@ -15,6 +15,7 @@ import { Img } from "@/components/v2/Img";
 import { StatusBadge } from "@/components/v2/StatusBadge";
 import { useV2 } from "@/lib/i18n/v2";
 import type { PartRequestDetail } from "@/lib/market/types";
+import { assetUrl } from "@/lib/used/asset";
 
 export function RequestSummary({
   req,
@@ -84,7 +85,7 @@ export function RequestSummary({
             ))}
           </div>
         ) : null}
-        {req.voiceNoteUrl ? <audio controls src={req.voiceNoteUrl} className="h-11 w-full" /> : null}
+        {req.voiceNoteUrl ? <audio controls src={assetUrl(req.voiceNoteUrl)} className="h-11 w-full" /> : null}
         {req.description ? <p className="m-0 whitespace-pre-line text-sm leading-[1.7]">{req.description}</p> : null}
         {chips.length ? (
           <div className="flex flex-wrap gap-2">

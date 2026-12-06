@@ -21,6 +21,7 @@ import { apiError, useMarket } from "@/components/market/shared";
 import { servicesApi, type OfferInput, type ProviderJob } from "../../../technicians/_lib/api";
 import { ELEVATOR_LABEL, STATUS_LABEL } from "../../../technicians/_lib/labels";
 import { ReportDialog } from "../../../technicians/_ui/bits";
+import { assetUrl } from "@/lib/used/asset";
 
 const num = (s: string) => {
   const v = s.replace(/[,\s]/g, "");
@@ -121,7 +122,7 @@ export function ProviderJobClient() {
             ))}
           </div>
         ) : null}
-        {job.voiceNoteUrl && <audio controls src={job.voiceNoteUrl} className="mt-2 w-full" />}
+        {job.voiceNoteUrl && <audio controls src={assetUrl(job.voiceNoteUrl)} className="mt-2 w-full" />}
         {(e?.type || e?.floors || job.brand) && (
           <p className="text-sm">
             {L("المصعد", "Elevator")}: {[e?.type && ELEVATOR_LABEL[e.type] ? L(...ELEVATOR_LABEL[e.type]) : null, e?.floors ? L(`${e.floors} أدوار`, `${e.floors} floors`) : null, job.brand].filter(Boolean).join(" · ")}
