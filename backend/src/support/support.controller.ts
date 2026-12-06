@@ -56,13 +56,13 @@ export class SupportController {
   @Post("tickets/:id/messages")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Reply on a ticket (owner or admin); notifies the other side" })
+  @ApiOperation({ summary: "Reply on a ticket (owner or admin) with text and/or up to 4 uploaded photos; notifies the other side" })
   addMessage(
     @Param("id") id: string,
     @CurrentUser() user: any,
     @Body() dto: CreateTicketMessageDto,
   ) {
-    return this.supportService.addMessage(id, user.id, user.role, dto.body);
+    return this.supportService.addMessage(id, user.id, user.role, dto.body, dto.attachments);
   }
 
   @Patch("tickets/:id/status")

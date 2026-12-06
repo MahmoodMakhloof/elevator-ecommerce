@@ -1318,6 +1318,7 @@ model SupportTicketMessage {
   authorUserId String // User.id of the author (no relation on purpose — audit field)
   authorRole   UserRole
   body         String   @db.Text
+  attachments  Json? // up to 4 uploaded photo URLs (string[])
   createdAt    DateTime @default(now())
 
   ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)

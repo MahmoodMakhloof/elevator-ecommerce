@@ -136,4 +136,92 @@ describe('SupportService', () => {
       expect(result.status).toBe('RESOLVED');
     });
   });
+
+  describe('reply attachments', () => {
+    const API = 'https://api.montralift.com';
+    const photo = (n: number) => `${API}/uploads/1700000000000-abc${n}.jpg`;
+    let prevBackend: string | undefined;
+
+    beforeEach(() => {
+      prevBackend = process.env.BACKEND_URL;
+      process.env.BACKEND_URL = API;
+      prisma.supportTicket.findUnique.mockResolvedValue(ticket);
+      prisma.supportTicket.update.mockResolvedValue(ticket);
+      prisma.traderProfile.findUnique.mockResolvedValue(null);
+      prisma.supportTicketMessage.create.mockImplementation(async ({ data }: any) => ({
+        id: 'm1',
+        createdAt: new Date('2026-12-07T10:00:00Z'),
+        ...data,
+      }));
+    });
+
+    const restore = () => {
+      if (prevBackend === undefined) delete process.env.BACKEND_URL;
+      else process.env.BACKEND_URL = prevBackend;
+    };
+
+    it('stores up to 4 uploaded photos and returns them on the reply', async () => {
+      const urls = [photo(1), photo(2), '/uploads/legacy.png', photo(1)];
+      const res = await service.addMessage('tk1', 'owner1', 'CUSTOMER', 'see photos', urls);
+      const data = prisma.supportTicketMessage.create.mock.calls[0][0].data;
+      expect(data.attachments).toEqual([photo(1), photo(2), '/uploads/legacy.png']);
+      expect(res.attachments).toEqual([photo(1), photo(2), '/uploads/legacy.png']);
+      restore();
+    });
+
+    it('accepts a photo-only reply (empty text)', async () => {
+      const res = await service.addMessage('tk1', 'owner1', 'CUSTOMER', '', [photo(1)]);
+      expect(res.body).toBe('');
+      expect(res.attachments).toEqual([photo(1)]);
+      restore();
+    });
+
+    it('admin replies may carry photos too', async () => {
+      const res = await service.addMessage('tk1', 'admin1', 'ADMIN', 'fixed', [photo(3)]);
+      expect(res.attachments).toEqual([photo(3)]);
+      expect(notifications.create).toHaveBeenCalled();
+      restore();
+    });
+
+    it('refuses more than 4 photos', async () => {
+      await expect(
+        service.addMessage('tk1', 'owner1', 'CUSTOMER', 'x', [photo(1), photo(2), photo(3), photo(4), photo(5)]),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.supportTicketMessage.create).not.toHaveBeenCalled();
+      restore();
+    });
+
+    it('refuses URLs that are not our uploads (foreign host, other tree, traversal)', async () => {
+      for (const bad of [
+        'https://evil.example.com/uploads/a.jpg',
+        `${API}/files/receipts/a.png`,
+        `${API}/uploads/../secret`,
+        'javascript:alert(1)',
+      ]) {
+        await expect(service.addMessage('tk1', 'owner1', 'CUSTOMER', 'x', [bad])).rejects.toBeInstanceOf(
+          BadRequestException,
+        );
+      }
+      expect(prisma.supportTicketMessage.create).not.toHaveBeenCalled();
+      restore();
+    });
+
+    it('refuses an empty reply with no photos', async () => {
+      await expect(service.addMessage('tk1', 'owner1', 'CUSTOMER', '  ', [])).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      restore();
+    });
+
+    it('thread responses include each message attachments (empty array when none)', async () => {
+      prisma.supportTicketMessage.findMany.mockResolvedValue([
+        { id: 'a', ticketId: 'tk1', authorUserId: 'owner1', authorRole: 'CUSTOMER', body: 'hi', attachments: null, createdAt: new Date() },
+        { id: 'b', ticketId: 'tk1', authorUserId: 'admin1', authorRole: 'ADMIN', body: '', attachments: [photo(1)], createdAt: new Date() },
+      ]);
+      prisma.user.findMany.mockResolvedValue([{ id: 'owner1', name: 'Owner' }]);
+      const thread = await service.getMessages('tk1', 'owner1', 'CUSTOMER');
+      expect(thread.map((m: any) => m.attachments)).toEqual([[], [photo(1)]]);
+      restore();
+    });
+  });
 });

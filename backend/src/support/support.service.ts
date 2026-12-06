@@ -4,12 +4,15 @@ import {
   ForbiddenException,
   BadRequestException,
   Logger,
+  Optional,
 } from "@nestjs/common";
 import { SupportStatus, UserRole } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateTicketDto } from "./dto/create-ticket.dto";
 import { NotificationsService } from "../notifications/notifications.service";
 import { labelParam, notificationI18n } from "../notifications/notification-i18n";
+import { StorageService } from "../storage/storage.service";
+import { normalizeReplyAttachments, readReplyAttachments } from "./reply-attachments";
 
 const SUPPORT_STATUS_LABELS: Record<SupportStatus, string> = {
   OPEN: "مفتوحة",
@@ -25,7 +28,21 @@ export class SupportService {
   constructor(
     private prisma: PrismaService,
     private notificationsService: NotificationsService,
+    @Optional() private storage?: StorageService,
   ) {}
+
+  /** Hosts our public uploads are served from (storage base and the API host). */
+  private uploadOrigins(): string[] {
+    const origins: string[] = [];
+    try {
+      if (this.storage) origins.push(this.storage.publicUrl("uploads/x"));
+    } catch {
+      /* storage misconfigured: fall back to the API host */
+    }
+    if (process.env.BACKEND_URL) origins.push(process.env.BACKEND_URL);
+    if (process.env.STORAGE_PUBLIC_URL) origins.push(process.env.STORAGE_PUBLIC_URL);
+    return origins;
+  }
 
   async createTicket(userId: string, dto: CreateTicketDto) {
     const ticket = await this.prisma.supportTicket.create({
@@ -145,16 +162,27 @@ export class SupportService {
           : nameById.get(m.authorUserId) ?? null,
       isMine: m.authorUserId === userId,
       body: m.body,
+      attachments: readReplyAttachments(m.attachments),
       createdAt: m.createdAt,
       ticketStatus: ticket.status,
     }));
   }
 
-  /** Owner or admin replies; the other side is notified. */
-  async addMessage(ticketId: string, userId: string, role: string, body: string) {
+  /**
+   * Owner or admin replies; the other side is notified. A reply carries text,
+   * up to 4 uploaded photos, or both.
+   */
+  async addMessage(
+    ticketId: string,
+    userId: string,
+    role: string,
+    body: string | undefined,
+    attachmentsInput?: unknown,
+  ) {
     const ticket = await this.getTicket(ticketId, userId, role);
     const text = (body ?? "").trim();
-    if (!text) throw new BadRequestException("body must not be empty");
+    const attachments = normalizeReplyAttachments(attachmentsInput, this.uploadOrigins());
+    if (!text && attachments.length === 0) throw new BadRequestException("body must not be empty");
     if (ticket.status === "CLOSED") {
       throw new BadRequestException("This ticket is closed. Open a new ticket to continue.");
     }
@@ -163,7 +191,13 @@ export class SupportService {
       ? (role as UserRole)
       : UserRole.CUSTOMER;
     const message = await this.prisma.supportTicketMessage.create({
-      data: { ticketId, authorUserId: userId, authorRole, body: text },
+      data: {
+        ticketId,
+        authorUserId: userId,
+        authorRole,
+        body: text,
+        ...(attachments.length ? { attachments } : {}),
+      },
     });
     // Bump updatedAt so ticket lists sort by latest activity.
     await this.prisma.supportTicket.update({
@@ -171,7 +205,8 @@ export class SupportService {
       data: { updatedAt: new Date() },
     });
 
-    const preview = text.length > 120 ? `${text.slice(0, 117)}...` : text;
+    const shown = text || `📷 ${attachments.length}`;
+    const preview = shown.length > 120 ? `${shown.slice(0, 117)}...` : shown;
     if (role === "ADMIN") {
       await this.notifyTicketOwner(ticket, {
         title: "رد جديد من فريق الدعم",
@@ -204,6 +239,7 @@ export class SupportService {
       authorName: role === "ADMIN" ? "فريق الدعم" : ticket.user?.name ?? null,
       isMine: true,
       body: message.body,
+      attachments: readReplyAttachments(message.attachments),
       createdAt: message.createdAt,
       ticketStatus: ticket.status,
     };
