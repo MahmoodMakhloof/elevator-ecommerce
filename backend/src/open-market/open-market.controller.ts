@@ -77,6 +77,8 @@ const FILE_UPLOAD_THROTTLE = { limit: 30, ttl: 3_600_000, name: 'market-file' };
 export class MarketFilesController {
   constructor(private readonly files: MarketFilesService) {}
 
+  // A team member naming its business (X-Business-Id) uploads and opens offer files as that business.
+  @MemberAccess('requests.respond')
   @Post()
   @Roles('CUSTOMER', 'TRADER', 'CABIN_MANUFACTURER')
   @UserThrottle(FILE_UPLOAD_THROTTLE)
@@ -87,12 +89,16 @@ export class MarketFilesController {
     return this.files.upload(user, file);
   }
 
+  // A team member naming its business (X-Business-Id) uploads and opens offer files as that business.
+  @MemberAccess('requests.respond')
   @Get(':filename')
   @ApiOperation({ summary: 'Download a market file (uploader, admin, request owner, traders it was sent to)' })
   async download(@Param('filename') filename: string, @CurrentUser() user: { id: string; role?: string }, @Res() res: Response) {
     return sendMarketFile(res, await this.files.open(filename, user));
   }
 
+  // A team member naming its business (X-Business-Id) uploads and opens offer files as that business.
+  @MemberAccess('requests.respond')
   @Post(':filename/link')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'A 5-minute plain download link (apps and browsers open it without the token)' })

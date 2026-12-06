@@ -145,3 +145,17 @@ describe('owner-only endpoints carry no @MemberAccess', () => {
     }
   }
 });
+
+describe('RolesGuard member access without @Roles', () => {
+  const reflectorWith = (meta: Record<string, unknown>) => ({ getAllAndOverride: (key: string) => meta[key] });
+  const ctxFor = (req: any) => ({ getHandler: () => null, getClass: () => null, switchToHttp: () => ({ getRequest: () => req }) });
+  it('stays open to everyone and only adds the member path when a business is named', async () => {
+    const prisma: any = { businessMember: { findFirst: jest.fn().mockResolvedValue(null) }, traderProfile: { findUnique: jest.fn() } };
+    const g = new RolesGuard(reflectorWith({ [MEMBER_ACTION_KEY]: 'requests.respond' }) as any, prisma);
+    const admin: any = { user: { id: 'a', role: 'ADMIN', isActive: true }, headers: {} };
+    await expect(g.canActivate(ctxFor(admin) as any)).resolves.toBe(true);
+    const customer: any = { user: { id: 'c', role: 'CUSTOMER', isActive: true, traderProfile: null }, headers: { 'x-business-id': 'b1' } };
+    await expect(g.canActivate(ctxFor(customer) as any)).resolves.toBe(true);
+    expect(customer.user.id).toBe('c');
+  });
+});
