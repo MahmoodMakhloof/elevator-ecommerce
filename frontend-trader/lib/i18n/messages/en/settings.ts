@@ -1,6 +1,15 @@
 import type { settings as Ar } from "../ar/settings";
 
 export const settings: typeof Ar = {
+  split: {
+    rail: "Settings sections",
+    saveProfile: "Save company details",
+    saveLegal: "Save legal details",
+    saveAddress: "Save address",
+    legalUpdated: "Legal details saved",
+    addressUpdated: "Address and pickup saved",
+    saveAccount: "Save account details",
+  },
   coverage: {
     title: "Coverage areas",
     intro: "The governorates you serve for store orders. The open market is not affected.",
