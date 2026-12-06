@@ -111,6 +111,8 @@ export const market = {
   linePricesHint: "اكتب سعر الوحدة لكل بند تستطيع توفيره واترك الباقي فارغًا. المجموع = السعر × الكمية.",
   lineUnitPrice: "سعر الوحدة ({currency})",
   lineNotPriced: "غير مسعّر",
+  lineMore: "التوريد، البديل، الملاحظة",
+  lineSubtotal: "المجموع",
   lineLead: "التوريد (أيام)",
   lineAlternative: "بديل",
   lineNote: "ملاحظة أو وصف البديل",
