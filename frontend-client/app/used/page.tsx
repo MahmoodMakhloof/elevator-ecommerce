@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { UsedBrowse } from "@/components/used/UsedBrowse";
 import { SITE_URL } from "@/lib/seo/site";
+import { Suspense } from "react";
 
 export const metadata: Metadata = {
   title: "سوق المستعمل — معدات وقطع مصاعد مستعملة وفائض مخزون | مونترا",
@@ -9,5 +10,9 @@ export const metadata: Metadata = {
 };
 
 export default function UsedMarketPage() {
-  return <UsedBrowse />;
+  return (
+    <Suspense>
+      <UsedBrowse />
+    </Suspense>
+  );
 }

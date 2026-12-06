@@ -13,7 +13,7 @@ import { useEffect, useState } from "react";
 import { assetUrl, usedApi, usedError, type GeoCountry, type GeoRegion } from "@/lib/used/api";
 import { notify, usedRoutes, useUsedSession } from "@/lib/used/adapter";
 import type { Eligibility, ListingInput, UsedCondition, UsedFile } from "@/lib/used/types";
-import { CONDITIONS, Chip, UsedFiles, btn, input, useUsedCategories, useUsedCopy } from "./kit";
+import { BackToUsed, CONDITIONS, Chip, UsedFiles, btn, input, useUsedCategories, useUsedCopy } from "./kit";
 
 export function UsedListingForm({ editId }: { editId?: string | null }) {
   const c = useUsedCopy();
@@ -144,7 +144,8 @@ export function UsedListingForm({ editId }: { editId?: string | null }) {
   const label = "block text-sm font-medium";
   return (
     <form onSubmit={(e) => void submit(e)} className="mx-auto max-w-2xl space-y-4 px-4 py-8">
-      <h1 className="text-2xl font-bold">{editId ? c.L("تعديل الإعلان", "Edit listing") : c.L("بيع شيء في سوق المستعمل", "Sell something in the used market")}</h1>
+      <BackToUsed side="sell" />
+      <h1 className="text-2xl font-bold">{editId ? c.L("تعديل الإعلان", "Edit listing") : c.L("اعرض قطعتك", "List your part")}</h1>
       {blocked ? (
         <p className="text-sm text-red-700">
           {elig?.blockedBy === "SELLER_MUTED"

@@ -8,10 +8,11 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { usedApi, usedError, type GeoCountry } from "@/lib/used/api";
 import { notify, usedRoutes, useUsedSession } from "@/lib/used/adapter";
 import type { Contact, Listing, Page, Wanted } from "@/lib/used/types";
-import { Chip, ContactDialog, Pager, Pill, RateDialog, ReportDialog, SellerLine, WantedCard, btn, card, flag, input, useUsedCategories, useUsedCopy, type ReportTarget } from "./kit";
+import { BackToUsed, Chip, ContactDialog, UsedEmpty, Pager, Pill, RateDialog, ReportDialog, SellerLine, WantedCard, btn, card, flag, input, useUsedCategories, useUsedCopy, type ReportTarget } from "./kit";
 
 function useSignedIn() {
   const session = useUsedSession();
@@ -22,10 +23,12 @@ function useSignedIn() {
   return session;
 }
 
+/** «مطلوب». `?tab=mine` (buy side: my requests) or `?tab=matching` (sell side: requests that fit my parts); pages wrap it in <Suspense>. */
 export function UsedWantedList() {
   const c = useUsedCopy();
   const session = useSignedIn();
-  const [tab, setTab] = useState<"matching" | "all" | "mine">("matching");
+  const initial = useSearchParams().get("tab");
+  const [tab, setTab] = useState<"matching" | "all" | "mine">(initial === "mine" || initial === "all" ? initial : "matching");
   const [page, setPage] = useState(1);
   const [data, setData] = useState<Page<Wanted> | null>(null);
   useEffect(() => {
@@ -37,19 +40,26 @@ export function UsedWantedList() {
   }, [session.signedIn, tab, page]);
   return (
     <div className="mx-auto max-w-4xl space-y-4 px-4 py-8">
+      <BackToUsed side={tab === "mine" ? "buy" : "sell"} />
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-bold">{c.L("مطلوب", "Wanted")}</h1>
-        <Link href={usedRoutes.wantedNew} className={btn.primary}>+ {c.L("أضف «مطلوب»", "Post a wanted ad")}</Link>
+        <Link href={usedRoutes.wantedNew} className={btn.primary}>{c.L("أضف طلب «مطلوب»", "Post a «wanted» request")}</Link>
       </div>
       <p className="text-sm text-gray-600">{c.L("اكتب ما تبحث عنه، فيصل إلى البائعين المناسبين في دولتك ويردّون عليك.", "Describe what you need; matching sellers in your country get it and reply.")}</p>
       <div className="flex gap-2">
         {(["matching", "all", "mine"] as const).map((x) => (
           <Chip key={x} active={tab === x} onClick={() => { setTab(x); setPage(1); }}>
-            {x === "matching" ? c.L("تناسبني", "For me") : x === "all" ? c.L("الكل", "All") : c.L("إعلاناتي", "Mine")}
+            {x === "matching" ? c.L("تناسب قطعي", "Fit my parts") : x === "all" ? c.L("كل الطلبات", "All requests") : c.L("طلباتي", "My requests")}
           </Chip>
         ))}
       </div>
-      {data && !data.items.length ? <p className="rounded-xl border border-dashed p-8 text-center text-gray-600">{c.L("لا توجد إعلانات «مطلوب» هنا", "No wanted ads here")}</p> : null}
+      {data && !data.items.length ? (
+        tab === "mine" ? (
+          <UsedEmpty title={c.L("لم تضف طلب «مطلوب» بعد", "You have not posted a «wanted» request yet")} body={c.L("اكتب القطعة التي تبحث عنها، فتصل إلى البائعين المناسبين في دولتك.", "Describe the part you need; it reaches the right sellers in your country.")} />
+        ) : (
+          <UsedEmpty title={c.L("لا توجد طلبات «مطلوب» الآن", "No «wanted» requests right now")} body={c.L("سنخبرك عندما يطلب مشترٍ قطعة تناسب إعلاناتك.", "We will tell you when a buyer asks for a part that fits your listings.")} />
+        )
+      ) : null}
       <div className="space-y-3">{data?.items.map((w) => <WantedCard key={w.id} w={w} />)}</div>
       {data ? <Pager page={data.page} total={data.total} limit={data.limit} onPage={setPage} /> : null}
     </div>
@@ -94,7 +104,8 @@ export function UsedWantedForm() {
   };
   return (
     <form onSubmit={(e) => void submit(e)} className="mx-auto max-w-2xl space-y-4 px-4 py-8">
-      <h1 className="text-2xl font-bold">{c.L("إعلان «مطلوب»", "Wanted ad")}</h1>
+      <BackToUsed />
+      <h1 className="text-2xl font-bold">{c.L("أضف طلب «مطلوب»", "Post a «wanted» request")}</h1>
       <label className="block space-y-1">
         <span className="text-sm font-medium">{c.L("ماذا تبحث عنه؟", "What are you looking for?")}</span>
         <input className={input} required minLength={3} maxLength={150} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={c.L("مثال: كنترول مستعمل لمصعد 6 أدوار", "E.g. used controller for a 6-stop elevator")} />
@@ -112,7 +123,7 @@ export function UsedWantedForm() {
         <input className={input} dir="ltr" inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value.replace(/[^\d.]/g, ""))} placeholder={`${c.L("الميزانية القصوى", "Max budget")} ${currency}`} />
       </div>
       <textarea className={input} rows={4} maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} placeholder={c.L("تفاصيل (اختياري)", "Details (optional)")} />
-      <button type="submit" className={`${btn.primary} w-full`} disabled={busy}>{c.L("نشر", "Post")}</button>
+      <button type="submit" className={`${btn.primary} w-full`} disabled={busy}>{c.L("أرسل الطلب للبائعين", "Send to sellers")}</button>
     </form>
   );
 }
@@ -186,7 +197,7 @@ export function UsedWantedDetail({ id }: { id: string }) {
                   <SellerLine seller={r.seller} />
                   {r.listing ? (
                     <Link href={usedRoutes.listing(r.listing.id)} className="block rounded-lg bg-gray-50 p-2 hover:bg-gray-100">
-                      <span className="font-semibold">{r.listing.title}</span> · <span className="text-[#0B3B60]">{c.price(r.listing)}</span>
+                      <span className="font-semibold">{r.listing.title}</span> · <span dir="ltr" className="tabular-nums">{c.amount(r.listing) ?? "—"}</span>
                     </Link>
                   ) : null}
                   {r.note ? <p className="text-sm">{r.note}</p> : null}
