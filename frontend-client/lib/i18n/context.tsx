@@ -35,7 +35,10 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     // Load saved locale: prefer localStorage, fall back to the cookie
     const savedLocale = localStorage.getItem(LOCALE_STORAGE_KEY);
-    const resolved = isLocale(savedLocale) ? savedLocale : readLocaleCookie();
+    // Inside the Montra app's WebView (the Cabin Studio) the page speaks the app's
+    // language, so the native header and the page never disagree.
+    const appLocale = (window as { __MONTRA_APP__?: { locale?: string } }).__MONTRA_APP__?.locale;
+    const resolved = isLocale(appLocale) ? appLocale : isLocale(savedLocale) ? savedLocale : readLocaleCookie();
     if (resolved) {
       setLocaleState(resolved);
       // Keep cookie in sync so SSR renders the right lang/dir next time
