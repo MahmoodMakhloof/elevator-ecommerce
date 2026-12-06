@@ -67,18 +67,37 @@ export class MarketSubscriptionsService {
     return { ...tr, countryCode: tr.countryCode ?? 'EG', locale: tr.user?.locale ?? 'ar' };
   }
 
-  /** GET /trader/market/plan: phase, usage meter, price, methods, bank details and history. */
-  async plan(userId: string, now = new Date()) {
+  /**
+   * GET /trader/market/plan: phase, usage meter, price, methods, bank details and history.
+   * `member` (a team member acting for the business): plan and usage only — the
+   * owner's personal wallet balance and subscription payment history are the
+   * owner's (security review of team access); neither is even read.
+   */
+  async plan(userId: string, now = new Date(), opts: { member?: boolean } = {}) {
     const tr = await this.trader(userId);
+    const member = opts.member === true;
     const [settings, usage, country, history, balance, bank] = await Promise.all([
       this.insights.settings(),
       this.insights.usage(tr.id, now),
       this.geo.country(tr.countryCode),
-      this.prisma.marketSubscription.findMany({ where: { traderId: tr.id }, orderBy: { createdAt: 'desc' }, take: 20, select: SUB_SELECT }),
-      this.wallet.getBalance(userId).catch(() => 0),
-      getPlatformBankDetails(this.prisma).catch(() => null),
+      member
+        ? Promise.resolve(null)
+        : this.prisma.marketSubscription.findMany({ where: { traderId: tr.id }, orderBy: { createdAt: 'desc' }, take: 20, select: SUB_SELECT }),
+      member ? Promise.resolve(null) : this.wallet.getBalance(userId).catch(() => 0),
+      member ? Promise.resolve(null) : getPlatformBankDetails(this.prisma).catch(() => null),
     ]);
     const monthly = marketSubscriptionAmount(settings, tr.countryCode, 1);
+    if (member) {
+      return {
+        phase: settings.phase,
+        usage,
+        freeOffersPerMonth: settings.freeOffersPerMonth,
+        available: settings.phase !== 'OPEN' && monthly != null,
+        monthlyPrice: monthly,
+        currency: country?.currency ?? null,
+        currencyDecimals: country?.currencyDecimals ?? 2,
+      };
+    }
     return {
       phase: settings.phase,
       usage,
@@ -91,7 +110,7 @@ export class MarketSubscriptionsService {
       walletBalance: balance,
       walletCurrency: WALLET_CURRENCY,
       bankDetails: bank,
-      history: history.map((h) => ({ ...h, amount: toNumber(h.amount) })),
+      history: (history ?? []).map((h) => ({ ...h, amount: toNumber(h.amount) })),
     };
   }
 

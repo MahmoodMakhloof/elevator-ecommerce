@@ -87,8 +87,9 @@ export class MarketCompleteTraderController {
   @MemberAccess('inbox.read')
   @Get('plan')
   @ApiOperation({ summary: 'Phase, usage meter (shown when phase ≠ OPEN), subscription price, methods, history' })
-  plan(@CurrentUser('id') userId: string) {
-    return this.subs.plan(userId);
+  plan(@CurrentUser() user: { id: string; actingMember?: unknown }) {
+    // Members: plan and usage only (no owner wallet balance, no payment history).
+    return this.subs.plan(user.id, new Date(), { member: !!user.actingMember });
   }
 
   @Post('subscription')

@@ -102,17 +102,17 @@ function MarketPlanView() {
                 </Button>
               </div>
               {plan.methods.wallet && (
-                <p className="text-xs text-muted-foreground">{interpolate(m.planWalletBalance, { amount: formatMoney(plan.walletBalance, plan.walletCurrency, 2, locale) })}</p>
+                <p className="text-xs text-muted-foreground">{interpolate(m.planWalletBalance, { amount: formatMoney(plan.walletBalance ?? 0, plan.walletCurrency ?? "EGP", 2, locale) })}</p>
               )}
             </div>
           )}
         </div>
       </Section>
 
-      {plan.history.length > 0 && (
+      {(plan.history ?? []).length > 0 && (
         <Section title={m.planHistory}>
           <ul className="space-y-3">
-            {plan.history.map((s) => (
+            {(plan.history ?? []).map((s) => (
               <li key={s.id} className="space-y-2 rounded-lg border p-3 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold">

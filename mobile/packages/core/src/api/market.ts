@@ -651,10 +651,12 @@ export interface TraderMarketPlan {
   currency: string | null;
   currencyDecimals: number;
   methods: { wallet: boolean; bankTransfer: boolean };
-  walletBalance: number;
-  walletCurrency: string;
-  bankDetails: Record<string, string | null> | null;
-  history: Array<{
+  /** Owner only: absent for a team member (the owner's personal wallet). */
+  walletBalance?: number;
+  walletCurrency?: string;
+  bankDetails?: Record<string, string | null> | null;
+  /** Owner only: absent for a team member (the owner's payment history). */
+  history?: Array<{
     id: string;
     months: number;
     amount: number;
@@ -674,7 +676,7 @@ export function traderPlan(): Promise<TraderMarketPlan> {
   return http.get('/trader/market/plan');
 }
 
-export function subscribeMarket(input: { months: number; method: 'WALLET' | 'BANK_TRANSFER' }): Promise<{ subscription: TraderMarketPlan['history'][number]; bankDetails?: Record<string, string | null> | null }> {
+export function subscribeMarket(input: { months: number; method: 'WALLET' | 'BANK_TRANSFER' }): Promise<{ subscription: NonNullable<TraderMarketPlan['history']>[number]; bankDetails?: Record<string, string | null> | null }> {
   return http.post('/trader/market/subscription', input);
 }
 
@@ -684,11 +686,11 @@ export function uploadReceipt(file: UploadFile): Promise<{ url: string }> {
 }
 
 /** Attach the bank-transfer receipt (upload it with uploadReceipt first). */
-export function submitMarketReceipt(subscriptionId: string, proofImageUrl: string): Promise<TraderMarketPlan['history'][number]> {
+export function submitMarketReceipt(subscriptionId: string, proofImageUrl: string): Promise<NonNullable<TraderMarketPlan['history']>[number]> {
   return http.post(`/trader/market/subscription/${subscriptionId}/receipt`, { proofImageUrl });
 }
 
-export function cancelMarketSubscription(subscriptionId: string): Promise<TraderMarketPlan['history'][number]> {
+export function cancelMarketSubscription(subscriptionId: string): Promise<NonNullable<TraderMarketPlan['history']>[number]> {
   return http.post(`/trader/market/subscription/${subscriptionId}/cancel`);
 }
 

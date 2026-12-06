@@ -115,7 +115,7 @@ export default function TraderMarketPlanScreen() {
                 <>
                   <Button label={t('trader.plan.payWallet')} variant="electric" loading={busy === 'WALLET'} onPress={() => void pay('WALLET')} />
                   <Text variant="small" tone="muted">
-                    {t('trader.plan.walletBalance', { amount: formatMoney(plan.walletBalance, plan.walletCurrency, 2, locale) })}
+                    {t('trader.plan.walletBalance', { amount: formatMoney(plan.walletBalance ?? 0, plan.walletCurrency ?? 'EGP', 2, locale) })}
                   </Text>
                 </>
               ) : null}
@@ -124,8 +124,8 @@ export default function TraderMarketPlanScreen() {
           </Card>
         )}
 
-        {plan.history.length ? <SectionHeader title={t('trader.plan.history')} /> : null}
-        {plan.history.map((s) => (
+        {plan.history?.length ? <SectionHeader title={t('trader.plan.history')} /> : null}
+        {(plan.history ?? []).map((s) => (
           <Card key={s.id}>
             <View style={styles.gapSm}>
               <View style={styles.row}>
