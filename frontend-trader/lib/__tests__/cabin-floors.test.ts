@@ -24,6 +24,11 @@ test('delivery completes every floor (no pending installation step)', () => {
   assert.equal(cabinFloor({ status: 'DELIVERED' }), 5)
 })
 
+test('the last floor is delivery: the factory never installs', () => {
+  assert.equal(CABIN_FLOORS[CABIN_FLOORS.length - 1], 'delivered')
+  assert.ok(!(CABIN_FLOORS as readonly string[]).includes('install'))
+})
+
 test('cancelled orders have no floors', () => {
   assert.equal(cabinFloor({ status: 'CANCELLED' }), null)
   assert.equal(cabinFloor({ status: 'DELIVERY_FAILED' }), null)
