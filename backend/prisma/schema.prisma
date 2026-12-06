@@ -1008,6 +1008,10 @@ model Order {
   paymentReceiptRef            String? // bank / InstaPay transfer reference
   paymentReceiptAt             DateTime?
   paymentReceiptRejectedReason String?   @db.Text
+  /// «أكمل دفع طلبك» reminders sent 24 h / 3 h before the unpaid hold expires
+  /// (orders/deposit-hold-expiry-cron.service.ts, orders/payment-deadline.ts).
+  paymentReminder24At          DateTime?
+  paymentReminder3At           DateTime?
 
   // Loyalty program: tier snapshot at checkout + discount funded from platform margin.
   // The discount is already reflected in total/orderItem prices — never charged to suppliers.

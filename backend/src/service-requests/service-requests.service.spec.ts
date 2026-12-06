@@ -140,7 +140,7 @@ describe('ServiceRequestsService (customer)', () => {
   it('create refuses a governorate that is not covered for the service type', async () => {
     const { BadRequestException } = require('@nestjs/common');
     const { svc, coverage } = build();
-    coverage.resolveFee.mockRejectedValueOnce(new BadRequestException('المحافظة دي مش متاحة للخدمة دي حالياً'));
+    coverage.resolveFee.mockRejectedValueOnce(new BadRequestException('هذه الخدمة غير متاحة في هذه المحافظة حاليًا.'));
     await expect(svc.create('u1', dto, ON)).rejects.toBeInstanceOf(BadRequestException);
   });
 

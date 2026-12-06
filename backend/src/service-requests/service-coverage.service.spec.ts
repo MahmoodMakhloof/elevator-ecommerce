@@ -103,7 +103,7 @@ describe('ServiceCoverageService.resolveFee', () => {
   it('throws when there is no coverage row for the governorate/type', async () => {
     const { svc } = build();
     await expect(svc.resolveFee('s1', 'REPAIR')).rejects.toBeInstanceOf(BadRequestException);
-    await expect(svc.resolveFee('s1', 'REPAIR')).rejects.toThrow(/مش متاحة/);
+    await expect(svc.resolveFee('s1', 'REPAIR')).rejects.toThrow(/غير متاحة/);
   });
 
   it('throws when the coverage row is disabled', async () => {
