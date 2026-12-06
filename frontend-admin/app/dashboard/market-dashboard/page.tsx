@@ -51,7 +51,7 @@ interface Kpis {
   };
 }
 
-const n = (v: number) => v.toLocaleString("ar-EG");
+const n = (v: number) => v.toLocaleString("ar-EG-u-nu-latn");
 
 /** Health of the open market for a date range and a country. */
 export default function MarketDashboardPage() {
@@ -109,7 +109,7 @@ export default function MarketDashboardPage() {
             />
             <StatCard
               label="التقييمات"
-              value={data.ratings.average === null ? "—" : `${data.ratings.average.toLocaleString("ar-EG")} / 5`}
+              value={data.ratings.average === null ? "—" : `${data.ratings.average.toLocaleString("ar-EG-u-nu-latn")} / 5`}
               hint={`${n(data.ratings.count)} تقييم${data.ratings.hidden ? ` · ${n(data.ratings.hidden)} مخفي` : ""}`}
               icon={<Star />}
             />
@@ -125,7 +125,7 @@ export default function MarketDashboardPage() {
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <StatCard
                 label="قيمة الصفقات المؤكدة (تقديري)"
-                value={deals.data.open.gmv.length ? deals.data.open.gmv.map((g) => `${g.amount.toLocaleString("ar-EG")} ${g.currency}`).join(" · ") : "—"}
+                value={deals.data.open.gmv.length ? deals.data.open.gmv.map((g) => `${g.amount.toLocaleString("ar-EG-u-nu-latn")} ${g.currency}`).join(" · ") : "—"}
                 hint={`${n(deals.data.open.byOutcome.BOUGHT ?? 0)} صفقة مؤكدة`}
                 icon={<Banknote />}
                 tone="success"

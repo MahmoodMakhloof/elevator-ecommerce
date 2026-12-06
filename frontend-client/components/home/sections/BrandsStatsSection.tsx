@@ -8,7 +8,6 @@ import type { HomeStats } from "@/lib/home/home-data";
 import { useI18n } from "@/lib/i18n";
 import { brandPath } from "@/lib/seo/site";
 import type { Brand } from "@/lib/types";
-import { toArabicDigits } from "@/lib/utils";
 
 /**
  * Trust by numbers and by names: the catalogue's real counts, then the
@@ -28,7 +27,7 @@ export function BrandsStatsSection({
 }) {
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
-  const num = (n: number) => (locale === "ar" ? toArabicDigits(n) : n.toLocaleString("en-EG"));
+  const num = (n: number) => n.toLocaleString("en-US");
 
   // "+" only where the count keeps growing; categories and governorates are exact.
   const numbers = [

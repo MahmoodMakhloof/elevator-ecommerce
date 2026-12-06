@@ -74,7 +74,7 @@ const ELEVATOR_TYPE_AR: Record<string, string> = {
 const DOOR_OPENING_AR: Record<string, string> = {
   CENTER: "فتح مركزي",
   SIDE_2: "فتح جانبي (ضلفتين)",
-  SIDE_3: "فتح جانبي (٣ ضلف)",
+  SIDE_3: "فتح جانبي (3 ضلف)",
   VERTICAL_BIPARTING: "فتح رأسي (ضلفتين)",
   SWING: "باب مفصلي",
 };
@@ -272,8 +272,8 @@ export default function AdminCabinOrderDetail() {
     if (ok && r) {
       // Finance transfers ONLY transferRefundDue by bank: the wallet part is already back.
       toast.success(
-        `أُعيد ${Number(r.walletRefunded ?? 0).toLocaleString("ar-EG")} ${arabicLabel(cur)} إلى محفظة العميل. ` +
-          `على المالية تحويل ${Number(r.transferRefundDue ?? 0).toLocaleString("ar-EG")} ${arabicLabel(cur)} فقط بالتحويل البنكي.`,
+        `أُعيد ${Number(r.walletRefunded ?? 0).toLocaleString("ar-EG-u-nu-latn")} ${arabicLabel(cur)} إلى محفظة العميل. ` +
+          `على المالية تحويل ${Number(r.transferRefundDue ?? 0).toLocaleString("ar-EG-u-nu-latn")} ${arabicLabel(cur)} فقط بالتحويل البنكي.`,
         { duration: 10000 }
       );
     }
@@ -408,10 +408,10 @@ export default function AdminCabinOrderDetail() {
         <div>
           <p className="text-xs text-muted-foreground">الإجمالي / الصافي</p>
           <p className="text-sm font-semibold">
-            {order.total?.toLocaleString("ar-EG")} {arabicLabel(cur)}
+            {order.total?.toLocaleString("ar-EG-u-nu-latn")} {arabicLabel(cur)}
           </p>
           <p className="text-xs text-muted-foreground">
-            الصافي {order.manufacturerPrice?.toLocaleString("ar-EG")} · هامش الربح {order.platformMarkup?.toLocaleString("ar-EG")}
+            الصافي {order.manufacturerPrice?.toLocaleString("ar-EG-u-nu-latn")} · هامش الربح {order.platformMarkup?.toLocaleString("ar-EG-u-nu-latn")}
           </p>
         </div>
       </Card>
@@ -432,7 +432,7 @@ export default function AdminCabinOrderDetail() {
               <div className="flex items-center gap-2">
                 {ds !== "NOT_REQUIRED" && (
                   <p className="text-sm font-semibold">
-                    {deposit.toLocaleString("ar-EG")} {arabicLabel(cur)}
+                    {deposit.toLocaleString("ar-EG-u-nu-latn")} {arabicLabel(cur)}
                     {order.depositPercent != null && (
                       <span className="ms-1 text-xs font-normal text-muted-foreground">
                         ({Math.round((order.depositPercent ?? 0) * 100)}%)
@@ -446,8 +446,8 @@ export default function AdminCabinOrderDetail() {
               </div>
               {walletPart > 0 && (
                 <p className="text-xs text-muted-foreground">
-                  من المحفظة: {walletPart.toLocaleString("ar-EG")} {arabicLabel(cur)} · بالتحويل البنكي:{" "}
-                  {transferPart.toLocaleString("ar-EG")} {arabicLabel(cur)}
+                  من المحفظة: {walletPart.toLocaleString("ar-EG-u-nu-latn")} {arabicLabel(cur)} · بالتحويل البنكي:{" "}
+                  {transferPart.toLocaleString("ar-EG-u-nu-latn")} {arabicLabel(cur)}
                   {order.walletRefundedAt
                     ? " · أُعيد جزء المحفظة إلى محفظة العميل"
                     : order.walletRefundPending
@@ -462,12 +462,12 @@ export default function AdminCabinOrderDetail() {
               )}
               {order.depositConfirmedAt && (
                 <p className="text-xs text-muted-foreground">
-                  تم التأكيد: {new Date(order.depositConfirmedAt).toLocaleString("ar-EG")}
+                  تم التأكيد: {new Date(order.depositConfirmedAt).toLocaleString("ar-EG-u-nu-latn")}
                 </p>
               )}
               {order.depositSettledAt && (
                 <p className="text-xs text-muted-foreground">
-                  تمت التسوية: {new Date(order.depositSettledAt).toLocaleString("ar-EG")}
+                  تمت التسوية: {new Date(order.depositSettledAt).toLocaleString("ar-EG-u-nu-latn")}
                 </p>
               )}
             </div>
@@ -534,16 +534,16 @@ export default function AdminCabinOrderDetail() {
             <div className="grid gap-2 rounded-lg border bg-muted/30 p-3 text-sm sm:grid-cols-3">
               <div>
                 <p className="text-xs text-muted-foreground">العربون المحفوظ</p>
-                <p className="font-semibold">{deposit.toLocaleString("ar-EG")} {arabicLabel(cur)}</p>
+                <p className="font-semibold">{deposit.toLocaleString("ar-EG-u-nu-latn")} {arabicLabel(cur)}</p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">عمولة المنصة</p>
-                <p className="font-semibold">{duesKnown ? `${dues.toLocaleString("ar-EG")} ${arabicLabel(cur)}` : "لم يُحدد بعد"}</p>
+                <p className="font-semibold">{duesKnown ? `${dues.toLocaleString("ar-EG-u-nu-latn")} ${arabicLabel(cur)}` : "لم يُحدد بعد"}</p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">صافي مستحقات المصنع</p>
                 <p className="font-semibold text-primary">
-                  {duesKnown ? `${payout.toLocaleString("ar-EG")} ${arabicLabel(cur)}` : "لم يُحدد بعد"}
+                  {duesKnown ? `${payout.toLocaleString("ar-EG-u-nu-latn")} ${arabicLabel(cur)}` : "لم يُحدد بعد"}
                 </p>
               </div>
             </div>
@@ -564,14 +564,14 @@ export default function AdminCabinOrderDetail() {
                         <span className="ms-2 font-mono text-xs text-muted-foreground">{t.reference}</span>
                       )}
                       <div className="text-xs text-muted-foreground">
-                        {new Date(t.createdAt).toLocaleString("ar-EG")}
+                        {new Date(t.createdAt).toLocaleString("ar-EG-u-nu-latn")}
                       </div>
                     </div>
                     <div className="text-end">
-                      <span className="font-semibold">{t.amount?.toLocaleString("ar-EG")} {arabicLabel(cur)}</span>
+                      <span className="font-semibold">{t.amount?.toLocaleString("ar-EG-u-nu-latn")} {arabicLabel(cur)}</span>
                       {t.duesCollected != null && t.duesCollected > 0 && (
                         <div className="text-xs text-muted-foreground">
-                          عمولة: {t.duesCollected.toLocaleString("ar-EG")} {arabicLabel(cur)}
+                          عمولة: {t.duesCollected.toLocaleString("ar-EG-u-nu-latn")} {arabicLabel(cur)}
                         </div>
                       )}
                     </div>
@@ -606,21 +606,21 @@ export default function AdminCabinOrderDetail() {
                     <span className="text-muted-foreground">الحمولة المقررة:</span>{" "}
                     <span className="font-medium">
                       {spec.ratedLoadKg != null
-                        ? `${spec.ratedLoadKg.toLocaleString("ar-EG")} كجم${spec.elevatorType !== "FREIGHT" && spec.persons ? ` (${spec.persons.toLocaleString("ar-EG")} أشخاص)` : ""}`
+                        ? `${spec.ratedLoadKg.toLocaleString("ar-EG-u-nu-latn")} كجم${spec.elevatorType !== "FREIGHT" && spec.persons ? ` (${spec.persons.toLocaleString("ar-EG-u-nu-latn")} أشخاص)` : ""}`
                         : "غير محددة"}
                     </span>
                   </p>
                   {((snap.doorPlacements ?? []) as SnapshotDoor[]).map((dr, i) => (
                     <p key={i}>
-                      <span className="text-muted-foreground">باب {(i + 1).toLocaleString("ar-EG")} ({COP_WALL_AR[dr.wall] ?? dr.wall}):</span>{" "}
+                      <span className="text-muted-foreground">باب {(i + 1).toLocaleString("ar-EG-u-nu-latn")} ({COP_WALL_AR[dr.wall] ?? dr.wall}):</span>{" "}
                       <span className="font-medium">
                         {dr.opening
                           ? // Only a HOME car carries its own leaves; otherwise the opening is the landing door's.
                             `${spec.elevatorType === "HOME" ? "" : "باب الدور: "}${DOOR_OPENING_AR[dr.opening] ?? dr.opening}`
                           : "فتح غير محدد"}{" "}
                         —{" "}
-                        {Number(dr.widthMm).toLocaleString("ar-EG")}
-                        {dr.heightMm ? ` × ${Number(dr.heightMm).toLocaleString("ar-EG")}` : ""} مم
+                        {Number(dr.widthMm).toLocaleString("ar-EG-u-nu-latn")}
+                        {dr.heightMm ? ` × ${Number(dr.heightMm).toLocaleString("ar-EG-u-nu-latn")}` : ""} مم
                       </span>
                     </p>
                   ))}
@@ -631,7 +631,7 @@ export default function AdminCabinOrderDetail() {
               <p className="text-xs text-muted-foreground">
                 <span className="inline-block h-2 w-2 rounded-sm bg-amber-500 align-middle" /> لوحة التحكم:{" "}
                 {COP_WALL_AR[snap.copPlacement.wall] ?? snap.copPlacement.wall}، على بعد{" "}
-                {Number(snap.copPlacement.offsetMm).toLocaleString("ar-EG")} مم من ركن الحيطة
+                {Number(snap.copPlacement.offsetMm).toLocaleString("ar-EG-u-nu-latn")} مم من ركن الحيطة
               </p>
             ) : null}
           </div>
@@ -642,7 +642,7 @@ export default function AdminCabinOrderDetail() {
                 <dd className="flex items-center gap-2 text-sm font-medium">
                   {s && <span className="h-4 w-4 rounded border" style={{ backgroundColor: swatchColor(s.name) }} />}
                   <span>{s?.nameAr || s?.name || "—"}</span>
-                  {s?.price ? <span className="text-xs text-muted-foreground">+{s.price.toLocaleString("ar-EG")}</span> : null}
+                  {s?.price ? <span className="text-xs text-muted-foreground">+{s.price.toLocaleString("ar-EG-u-nu-latn")}</span> : null}
                 </dd>
               </div>
             ))}
@@ -691,15 +691,15 @@ export default function AdminCabinOrderDetail() {
           <div className="grid gap-2 rounded-lg border bg-muted/30 p-3 text-sm sm:grid-cols-3">
             <div>
               <p className="text-xs text-muted-foreground">العربون المحفوظ</p>
-              <p className="font-semibold">{deposit.toLocaleString("ar-EG")} {arabicLabel(cur)}</p>
+              <p className="font-semibold">{deposit.toLocaleString("ar-EG-u-nu-latn")} {arabicLabel(cur)}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground">عمولة المنصة</p>
-              <p className="font-semibold">{duesKnown ? `${dues.toLocaleString("ar-EG")} ${arabicLabel(cur)}` : "لم يُحدد بعد"}</p>
+              <p className="font-semibold">{duesKnown ? `${dues.toLocaleString("ar-EG-u-nu-latn")} ${arabicLabel(cur)}` : "لم يُحدد بعد"}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground">صافي مستحقات المصنع</p>
-              <p className="font-semibold text-primary">{duesKnown ? `${payout.toLocaleString("ar-EG")} ${arabicLabel(cur)}` : "لم يُحدد بعد"}</p>
+              <p className="font-semibold text-primary">{duesKnown ? `${payout.toLocaleString("ar-EG-u-nu-latn")} ${arabicLabel(cur)}` : "لم يُحدد بعد"}</p>
             </div>
           </div>
           <div className="space-y-2">
@@ -735,8 +735,8 @@ export default function AdminCabinOrderDetail() {
             <DialogTitle>رد العربون للعميل</DialogTitle>
             <DialogDescription>
               {walletPart > 0
-                ? `يعود جزء المحفظة (${walletPart.toLocaleString("ar-EG")} ${arabicLabel(cur)}) إلى محفظة العميل تلقائيًا. حوِّل بالبنك ${transferPart.toLocaleString("ar-EG")} ${arabicLabel(cur)} فقط، لا كامل العربون.`
-                : `سيتم رد كامل العربون (${deposit.toLocaleString("ar-EG")} ${arabicLabel(cur)}) للعميل.`}
+                ? `يعود جزء المحفظة (${walletPart.toLocaleString("ar-EG-u-nu-latn")} ${arabicLabel(cur)}) إلى محفظة العميل تلقائيًا. حوِّل بالبنك ${transferPart.toLocaleString("ar-EG-u-nu-latn")} ${arabicLabel(cur)} فقط، لا كامل العربون.`
+                : `سيتم رد كامل العربون (${deposit.toLocaleString("ar-EG-u-nu-latn")} ${arabicLabel(cur)}) للعميل.`}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
@@ -819,7 +819,7 @@ export default function AdminCabinOrderDetail() {
           <DialogHeader>
             <DialogTitle>تحويل العربون للمصنع</DialogTitle>
             <DialogDescription>
-              تم الإلغاء بخطأ من العميل، سيتم تحويل العربون ({deposit.toLocaleString("ar-EG")} {arabicLabel(cur)}) للمصنع كتعويض.
+              تم الإلغاء بخطأ من العميل، سيتم تحويل العربون ({deposit.toLocaleString("ar-EG-u-nu-latn")} {arabicLabel(cur)}) للمصنع كتعويض.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
@@ -912,8 +912,8 @@ function AssignmentPanel({ order, onChanged }: { order: any; onChanged: () => vo
   const assign = async (manufacturerId: string, quotedCost: number) => {
     if (
       !confirm(
-        `إسناد هذا الطلب بسعر ${quotedCost.toLocaleString("ar-EG")} ${arabicLabel(order.currency)}? ` +
-          `يصبح هامش الربح ${(order.total - quotedCost).toLocaleString("ar-EG")}.`,
+        `إسناد هذا الطلب بسعر ${quotedCost.toLocaleString("ar-EG-u-nu-latn")} ${arabicLabel(order.currency)}? ` +
+          `يصبح هامش الربح ${(order.total - quotedCost).toLocaleString("ar-EG-u-nu-latn")}.`,
       )
     )
       return;
@@ -975,10 +975,10 @@ function AssignmentPanel({ order, onChanged }: { order: any; onChanged: () => vo
 
               <div className="text-end">
                 <p className="text-sm font-semibold tabular-nums" dir="ltr">
-                  {member.cost?.toLocaleString("ar-EG")} {arabicLabel(order.currency)}
+                  {member.cost?.toLocaleString("ar-EG-u-nu-latn")} {arabicLabel(order.currency)}
                 </p>
                 <p className="text-xs text-muted-foreground tabular-nums" dir="ltr">
-                  هامش الربح {margin.toLocaleString("ar-EG")}
+                  هامش الربح {margin.toLocaleString("ar-EG-u-nu-latn")}
                 </p>
               </div>
 

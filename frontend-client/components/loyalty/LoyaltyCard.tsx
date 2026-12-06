@@ -138,7 +138,7 @@ export function LoyaltyCard({
   const tierName = useLoyaltyTierName();
   const { profile: fetched } = useLoyalty();
   const profile = profileProp !== undefined ? profileProp : fetched;
-  const pctSign = locale === "ar" ? "٪" : "%";
+  const pctSign = locale === "ar" ? "%" : "%";
 
   // Guests, errors, or program disabled → render nothing.
   if (!profile || !profile.enabled) return null;

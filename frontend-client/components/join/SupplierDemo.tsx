@@ -312,7 +312,7 @@ export function SupplierDemo() {
               {review.every((r) => !r.changed) && (
                 <p className="text-sm text-muted-foreground">
                   {L(
-                    "لا يوجد أي تغيير في الشيت — جرّب تعديل سعر (مثلًا ارفع سعر الموتور ٥٠٪ وشاهد التنبيه).",
+                    "لا يوجد أي تغيير في الشيت — جرّب تعديل سعر (مثلًا ارفع سعر الموتور 50% وشاهد التنبيه).",
                     "Nothing changed — try editing a price (e.g. raise the motor by 50% to see the warning)."
                   )}
                 </p>

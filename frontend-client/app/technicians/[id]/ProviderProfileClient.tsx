@@ -165,7 +165,7 @@ export function ProviderProfileClient() {
         {p.reviews.items.map((r) => (
           <Card key={r.id} className="space-y-1 p-3">
             <p className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Stars value={r.rating} size={3} /> {r.authorName ?? ""} · {new Date(r.createdAt).toLocaleDateString()}
+              <Stars value={r.rating} size={3} /> {r.authorName ?? ""} · {new Date(r.createdAt).toLocaleDateString("en-GB")}
               {r.confirmedDeal && <Badge variant="success">{L("صفقة مؤكدة", "Confirmed deal")}</Badge>}
             </p>
             {r.comment && <p className="text-sm">{r.comment}</p>}

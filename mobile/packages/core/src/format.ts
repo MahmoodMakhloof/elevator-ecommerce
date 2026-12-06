@@ -194,11 +194,10 @@ export function formatPhone(e164: string | null | undefined): string {
 }
 
 /**
- * Small counters in the reading script (v2: floor numbers, «٣ عروض» badges):
- * Arabic-Indic digits in Arabic, Latin otherwise. Prices keep Latin digits (formatMoney).
+ * Small counters (floor numbers, «3 عروض» badges). docs/DESIGN_PREMIUM.md rule 6:
+ * one digit system everywhere, Latin 0–9 in both languages, so this now returns
+ * the value as-is. Kept so existing callers stay valid.
  */
-export function localDigits(value: number | string, locale: Locale): string {
-  const s = String(value);
-  if (locale !== 'ar') return s;
-  return s.replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]).replace(/\./g, '٫');
+export function localDigits(value: number | string, _locale: Locale): string {
+  return String(value);
 }

@@ -90,7 +90,7 @@ export function ProviderSubscriptionClient() {
         ) : (
           <>
             {plan.subscribedUntil && plan.tier !== "FREE" && (
-              <Badge variant="success">{L(`اشتراكك ساري حتى ${new Date(plan.subscribedUntil).toLocaleDateString()}`, `Subscribed until ${new Date(plan.subscribedUntil).toLocaleDateString()}`)}</Badge>
+              <Badge variant="success">{L(`اشتراكك ساري حتى ${new Date(plan.subscribedUntil).toLocaleDateString("en-GB")}`, `Subscribed until ${new Date(plan.subscribedUntil).toLocaleDateString("en-GB")}`)}</Badge>
             )}
             {plan.phase === "OPEN" ? (
               <Card className="p-4 text-sm">{L("الاشتراكات غير مفعّلة حاليًا: الرد على الطلبات مجاني.", "Subscriptions are off for now: answering jobs is free.")}</Card>
@@ -131,7 +131,7 @@ export function ProviderSubscriptionClient() {
                   </p>
                   <Badge variant={s.status === "ACTIVE" ? "success" : s.status === "REJECTED" ? "destructive" : "secondary"}>{L(...STATUS[s.status])}</Badge>
                 </div>
-                <p className="text-xs text-muted-foreground">{s.referenceCode} · {new Date(s.createdAt).toLocaleDateString()}</p>
+                <p className="text-xs text-muted-foreground">{s.referenceCode} · {new Date(s.createdAt).toLocaleDateString("en-GB")}</p>
                 {s.status === "REJECTED" && s.rejectionReason && <p className="text-xs text-destructive">{s.rejectionReason}</p>}
                 {(s.status === "PENDING" || s.status === "RECEIPT_SUBMITTED") && (
                   <div className="space-y-2 rounded-md bg-muted p-3 text-sm">

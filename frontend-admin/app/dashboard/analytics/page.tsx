@@ -183,7 +183,7 @@ export default function AnalyticsPage() {
   };
 
   const formatCurrency = (amount: number) =>
-    new Intl.NumberFormat("ar-EG", {
+    new Intl.NumberFormat("ar-EG-u-nu-latn", {
       style: "currency",
       currency: "EGP",
       maximumFractionDigits: 0,
@@ -221,7 +221,7 @@ export default function AnalyticsPage() {
   const dailyRevenueData = Object.entries(analytics.trends?.salesByDay || {})
     .sort()
     .map(([date, revenue]) => ({
-      date: new Date(date).toLocaleDateString("ar-EG", { month: "short", day: "numeric" }),
+      date: new Date(date).toLocaleDateString("ar-EG-u-nu-latn", { month: "short", day: "numeric" }),
       revenue,
       orders: analytics.trends?.ordersByDay?.[date] || 0,
       commission: analytics.trends?.commissionByDay?.[date] || 0,

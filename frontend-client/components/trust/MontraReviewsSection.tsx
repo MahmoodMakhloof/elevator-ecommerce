@@ -11,7 +11,7 @@ export function MontraReviewsSection({ summary }: { summary?: ReviewSummary | nu
   const { locale } = useI18n();
   if (!hasPublicRating(summary)) return null;
   const isAr = locale === "ar";
-  const dateFmt = new Intl.DateTimeFormat(isAr ? "ar-EG" : "en-GB", { month: "long", year: "numeric" });
+  const dateFmt = new Intl.DateTimeFormat(isAr ? "ar-EG-u-nu-latn" : "en-GB", { month: "long", year: "numeric" });
 
   return (
     <section className="border-t border-border" aria-label={isAr ? "تقييمات عملاء مونترا" : "Montra customer reviews"}>

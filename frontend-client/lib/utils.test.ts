@@ -5,8 +5,8 @@ describe("formatCreditAmount", () => {
   it("puts the plus sign inside the Arabic amount, before the digits", () => {
     const s = formatCreditAmount(500, "ar");
     expect(s).toContain("+");
-    expect(s.indexOf("+")).toBeLessThan(s.indexOf("٥٠٠"));
-    expect(s.indexOf("٥٠٠")).toBeLessThan(s.indexOf("ج.م"));
+    expect(s.indexOf("+")).toBeLessThan(s.indexOf("500"));
+    expect(s.indexOf("500")).toBeLessThan(s.indexOf("ج.م"));
   });
 
   it("reads +EGP 500 in English", () => {

@@ -24,7 +24,7 @@ import { flag, isoDay, money } from "@/lib/market";
 import { marketCompleteAdmin, type PriceGroup } from "@/lib/market-complete";
 import { useAsync } from "@/lib/use-async";
 
-const n = (v: number) => v.toLocaleString("ar-EG");
+const n = (v: number) => v.toLocaleString("ar-EG-u-nu-latn");
 
 /** Catalog item picker: search by name, pick one (its name becomes the query). */
 function ItemPicker({ value, onChange }: { value: { id: string; name: string } | null; onChange: (v: { id: string; name: string } | null) => void }) {

@@ -369,7 +369,7 @@ export function BOMTable({
                     {estimates && (
                       <td className="px-5 py-3.5 text-end tabular-nums">
                         {typeof estimates[item.id] === "number" && (estimates[item.id] as number) > 0 ? (
-                          new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US", { maximumFractionDigits: 0 }).format(estimates[item.id] as number)
+                          new Intl.NumberFormat(locale === "ar" ? "ar-EG-u-nu-latn" : "en-US", { maximumFractionDigits: 0 }).format(estimates[item.id] as number)
                         ) : (
                           <span className="text-xs text-muted-foreground">{t.bomTool.notAvailable}</span>
                         )}

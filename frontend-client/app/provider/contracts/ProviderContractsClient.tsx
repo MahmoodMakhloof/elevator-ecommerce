@@ -96,7 +96,7 @@ function Inner({ onReload: _ }: { onReload: () => void }) {
                   </option>
                 ) : (
                   <option key={`reveal:${c.revealId}`} value={`reveal:${c.revealId}`}>
-                    {L("عميل تواصل معك من ملفك في", "A customer who contacted you on")} {new Date(c.contactedAt).toLocaleDateString()}
+                    {L("عميل تواصل معك من ملفك في", "A customer who contacted you on")} {new Date(c.contactedAt).toLocaleDateString("en-GB")}
                   </option>
                 ),
               )}

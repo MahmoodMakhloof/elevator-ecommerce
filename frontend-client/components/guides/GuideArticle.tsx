@@ -76,12 +76,12 @@ export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
               ))}
             </div>
             <div className="mt-5 flex flex-wrap gap-4 text-xs text-muted-foreground">
-              <span>{minutes.toLocaleString('ar-EG')} دقائق قراءة</span>
+              <span>{minutes.toLocaleString('ar-EG-u-nu-latn')} دقائق قراءة</span>
               <span>
                 تحديث المحتوى:{' '}
                 <time dateTime={guide.updatedAt}>
                   {new Date(guide.updatedAt + 'T00:00:00Z').toLocaleDateString(
-                    'ar-EG',
+                    'ar-EG-u-nu-latn',
                     {
                       year: 'numeric',
                       month: 'long',
@@ -95,7 +95,7 @@ export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
                 href="#guide-sources"
                 className="text-primary underline underline-offset-4"
               >
-                {guide.sources.length.toLocaleString('ar-EG')} مراجع ونطاق
+                {guide.sources.length.toLocaleString('ar-EG-u-nu-latn')} مراجع ونطاق
                 استخدامها
               </a>
             </div>
@@ -232,7 +232,7 @@ export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
                   className="flex gap-2 rounded-lg px-2 py-2 text-sm text-muted-foreground hover:bg-muted"
                 >
                   <span className="text-primary">
-                    {(i + 1).toLocaleString('ar-EG')}
+                    {(i + 1).toLocaleString('ar-EG-u-nu-latn')}
                   </span>
                   {s.titleAr ?? STEP_TITLES_AR[s.key]}
                 </a>

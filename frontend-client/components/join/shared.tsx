@@ -11,7 +11,7 @@ export function useJoinFormat() {
   const { locale } = useI18n();
   const L = useCallback((ar: string, en: string) => (locale === "ar" ? ar : en), [locale]);
   const numberFormat = useMemo(
-    () => new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-EG", { maximumFractionDigits: 2 }),
+    () => new Intl.NumberFormat(locale === "ar" ? "ar-EG-u-nu-latn" : "en-EG", { maximumFractionDigits: 2 }),
     [locale]
   );
   const money = useCallback((n: number) => formatCurrency(n, locale), [locale]);

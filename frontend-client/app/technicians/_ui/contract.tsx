@@ -70,7 +70,7 @@ export function ContractDetail({ role }: { role: Role }) {
   if (error) return <p className="mx-auto max-w-3xl px-4 py-8 text-destructive">{error}</p>;
   if (!c) return <Loader2 className="mx-auto my-16 size-6 animate-spin text-muted-foreground" />;
   const d = c.currencyDecimals;
-  const date = (s: string | null) => (s ? new Date(s).toLocaleDateString() : "—");
+  const date = (s: string | null) => (s ? new Date(s).toLocaleDateString("en-GB") : "—");
   const other: PartyContact | null = role === "customer" ? c.providerContact : c.customerContact;
 
   return (

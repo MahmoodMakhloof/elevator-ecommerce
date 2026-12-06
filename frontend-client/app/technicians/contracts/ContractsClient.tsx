@@ -33,7 +33,7 @@ export function ContractRow({ c, href, party }: { c: Contract; href: string; par
           <p className="text-xs text-muted-foreground">
             {L("زيارات مؤكدة", "Confirmed visits")}: {c.summary.confirmed}/{c.summary.total}
             {c.summary.logged > 0 && ` · ${L("بانتظار التأكيد", "awaiting confirmation")}: ${c.summary.logged}`}
-            {c.summary.nextDue && ` · ${L("الزيارة القادمة", "next visit")}: ${new Date(c.summary.nextDue).toLocaleDateString()}`}
+            {c.summary.nextDue && ` · ${L("الزيارة القادمة", "next visit")}: ${new Date(c.summary.nextDue).toLocaleDateString("en-GB")}`}
           </p>
         )}
       </Card>

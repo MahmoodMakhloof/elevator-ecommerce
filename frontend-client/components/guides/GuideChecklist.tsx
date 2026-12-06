@@ -42,7 +42,7 @@ export function GuideChecklist() {
         ))}
       </div>
       <p aria-live="polite" className="mt-4 text-xs text-muted-foreground">
-        {checked.length.toLocaleString('ar-EG')} من ٥ بنود تمت مراجعتها
+        {checked.length.toLocaleString('ar-EG-u-nu-latn')} من 5 بنود تمت مراجعتها
       </p>
       <button
         onClick={() => window.print()}

@@ -123,7 +123,7 @@ export interface UsedAdminListing {
 
 export function usedPrice(l: { priceMode: string; price: number | null; currency: string }): string {
   if (l.price == null) return "—";
-  const n = new Intl.NumberFormat("ar-EG", { maximumFractionDigits: 3 }).format(l.price);
+  const n = new Intl.NumberFormat("ar-EG-u-nu-latn", { maximumFractionDigits: 3 }).format(l.price);
   return `${n} ${l.currency}${l.priceMode === "NEGOTIABLE" ? " · قابل للتفاوض" : ""}`;
 }
 

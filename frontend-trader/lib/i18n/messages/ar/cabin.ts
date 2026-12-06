@@ -232,7 +232,7 @@ export const cabin = {
     noFeaturePanel: "بدون لوح مميز",
 
     lighting: "الإضاءة",
-    lightingValue: "{temperature}، شدة الإضاءة {brightness}٪",
+    lightingValue: "{temperature}، شدة الإضاءة {brightness}%",
     lightingCove: "إضاءة مخفية حول حافة السقف",
     lightingDefault: "الإضاءة القياسية",
     temperatures: {
@@ -404,7 +404,7 @@ export const cabin = {
       required: "هذه الخانة مطلوبة",
       wholeNumber: "اكتب رقمًا صحيحًا بدون كسور",
       nonNegative: "لا يجوز أن يكون الرقم أقل من صفر",
-      atLeastOne: "يجب أن يكون الرقم ١ أو أكثر",
+      atLeastOne: "يجب أن يكون الرقم 1 أو أكثر",
       pricePositive: "ضع سعرًا أكبر من صفر، أو أوقف «أقدّمها»",
       minWidthAboveMax: "يجب أن يكون أقل عرض أصغر من أقصى عرض أو يساويه",
       minDepthAboveMax: "يجب أن يكون أقل عمق أصغر من أقصى عمق أو يساويه",

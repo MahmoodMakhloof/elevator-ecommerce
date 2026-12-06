@@ -206,7 +206,7 @@ function estimate(f: FormCard, ex: Example) {
   return { stops, lines, total: missing > 0 || lines.length === 0 ? null : total };
 }
 
-const egp = (n: number) => `${Math.round(n).toLocaleString("ar-EG")} ج.م`;
+const egp = (n: number) => `${Math.round(n).toLocaleString("ar-EG-u-nu-latn")} ج.م`;
 const newItemId = () => `item-${Date.now().toString(36)}`;
 
 function NumberInput({
@@ -586,7 +586,7 @@ export function CalculatorTab() {
                         <td className="py-1.5">{row.floors}</td>
                         {row.totals.map((v, i) => (
                           <td key={i} className="py-1.5 text-end">
-                            {v === null ? "—" : Math.round(v / 1000).toLocaleString("ar-EG") + " ألف"}
+                            {v === null ? "—" : Math.round(v / 1000).toLocaleString("ar-EG-u-nu-latn") + " ألف"}
                           </td>
                         ))}
                       </tr>

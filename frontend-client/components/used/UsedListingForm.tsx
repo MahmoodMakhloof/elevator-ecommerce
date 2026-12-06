@@ -157,7 +157,7 @@ export function UsedListingForm({ editId }: { editId?: string | null }) {
       ) : null}
 
       <div className="space-y-2">
-        <span className={label}>{c.L("الصور (١ إلى ١٠)", "Photos (1 to 10)")}</span>
+        <span className={label}>{c.L("الصور (1 إلى 10)", "Photos (1 to 10)")}</span>
         <div className="flex flex-wrap gap-2">
           {images.map((u, i) => (
             <div key={u} className="relative h-24 w-24">

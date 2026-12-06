@@ -93,7 +93,7 @@ export const shared = {
     settledHint: 'لا مستحقات عليك ولا لك الآن.',
     settledNettedHint: 'عليك {dues} مستحقات، والمنصة تحتفظ لك بـ {held}. يُقاصّ أحدهما بالآخر، فلا يُطلب منك دفع شيء الآن.',
     creditBlocked: 'استقبال الطلبات الجديدة متوقف حتى تسدّد المستحقات.',
-    creditUsage: 'استخدمت {percent}٪ من الحد المسموح ({limit})',
+    creditUsage: 'استخدمت {percent}% من الحد المسموح ({limit})',
     statYouOwe: 'عليك للمنصة',
     statOwedToYou: 'لك عند المنصة',
     statPayableNow: 'المطلوب سداده الآن',

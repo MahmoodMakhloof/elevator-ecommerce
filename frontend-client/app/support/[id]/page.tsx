@@ -286,7 +286,7 @@ export default function TicketDetailPage() {
     : [];
 
   const fmtTime = (d: string) =>
-    new Date(d).toLocaleString(locale === "ar" ? "ar-EG" : "en-US", {
+    new Date(d).toLocaleString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-US", {
       dateStyle: "medium",
       timeStyle: "short",
     });

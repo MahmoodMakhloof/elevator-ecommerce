@@ -60,7 +60,7 @@ const PATHS = [
   },
 ]
 
-const ar = (n: number) => n.toLocaleString('ar-EG')
+const ar = (n: number) => n.toLocaleString('ar-EG-u-nu-latn')
 
 export default function GuidesHubPage() {
   const hubGuides = ALL_GUIDES.map(toHubGuide)
@@ -127,7 +127,7 @@ export default function GuidesHubPage() {
               <p className="mt-6 border-t border-scrim-foreground/15 pt-5 text-sm text-scrim-foreground/60">
                 {ar(ALL_GUIDES.length)} دليلاً مراجَعاً، آخر تحديث{' '}
                 <time dateTime={lastUpdated}>
-                  {new Date(lastUpdated).toLocaleDateString('ar-EG', {
+                  {new Date(lastUpdated).toLocaleDateString('ar-EG-u-nu-latn', {
                     day: 'numeric',
                     month: 'long',
                     year: 'numeric',

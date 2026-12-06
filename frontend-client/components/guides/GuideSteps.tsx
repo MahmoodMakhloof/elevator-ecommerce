@@ -1,6 +1,5 @@
 import type { GuideStep } from '@/content/guides/types'
 import { STEP_TITLES_AR } from '@/content/guides/types'
-import { toArabicDigits } from '@/lib/utils'
 
 export function GuideSteps({ steps }: { steps: GuideStep[] }) {
   return (
@@ -13,7 +12,7 @@ export function GuideSteps({ steps }: { steps: GuideStep[] }) {
         >
           <h3 className="mb-3 flex items-center gap-3 text-lg font-bold">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-electric/10 text-base font-bold text-electric">
-              {toArabicDigits(i + 1)}
+              {i + 1}
             </span>
             {step.titleAr ?? STEP_TITLES_AR[step.key]}
           </h3>

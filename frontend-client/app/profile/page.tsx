@@ -120,7 +120,7 @@ export default function ProfilePage() {
     .toUpperCase();
 
   const memberSince = user.createdAt
-    ? new Date(user.createdAt).toLocaleDateString(isAr ? "ar-EG" : "en-GB")
+    ? new Date(user.createdAt).toLocaleDateString(isAr ? "ar-EG-u-nu-latn" : "en-GB")
     : "—";
 
   return (

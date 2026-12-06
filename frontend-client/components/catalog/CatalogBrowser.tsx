@@ -480,8 +480,8 @@ function ItemsContent({
               ? "جارٍ تحميل المنتجات..."
               : "Loading products..."
             : locale === "ar"
-            ? `${total.toLocaleString("ar-EG")} منتج متاح`
-            : `${total.toLocaleString()} ${total === 1 ? "product" : "products"} available`}
+            ? `${total.toLocaleString("ar-EG-u-nu-latn")} منتج متاح`
+            : `${total.toLocaleString("en-US")} ${total === 1 ? "product" : "products"} available`}
         </p>
         {!loading && didYouMean && filters.search && (
           <p className="text-sm text-muted-foreground" role="status">
@@ -739,8 +739,8 @@ function ItemsContent({
             <div className="mt-6 flex flex-col items-center gap-3">
               <p className="text-xs text-muted-foreground tabular-nums">
                 {locale === "ar"
-                  ? `عرض ${items.length.toLocaleString("ar-EG")} من ${total.toLocaleString("ar-EG")}`
-                  : `Showing ${items.length.toLocaleString()} of ${total.toLocaleString()}`}
+                  ? `عرض ${items.length.toLocaleString("ar-EG-u-nu-latn")} من ${total.toLocaleString("ar-EG-u-nu-latn")}`
+                  : `Showing ${items.length.toLocaleString("en-US")} of ${total.toLocaleString("en-US")}`}
               </p>
               <Button
                 variant="outline"

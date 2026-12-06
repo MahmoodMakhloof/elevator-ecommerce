@@ -21,14 +21,15 @@ export function isUnpriced(item: { finalPrice?: number | null }): boolean {
 /** Locales the storefront formats money and numbers in. */
 export type AppLocale = "ar" | "en";
 
-/** BCP-47 tags used for formatting. Arabic uses Egyptian conventions. */
-const INTL_LOCALE: Record<AppLocale, string> = { ar: "ar-EG", en: "en-EG" };
+/** BCP-47 tags used for formatting. Arabic uses Egyptian conventions with Latin
+ *  digits (docs/DESIGN_PREMIUM.md rule 6: one digit system, 0–9, everywhere). */
+const INTL_LOCALE: Record<AppLocale, string> = { ar: "ar-EG-u-nu-latn", en: "en-EG" };
 
 /**
  * The language the storefront is currently showing, registered by the I18n
  * provider on the client. Money is formatted in dozens of components that
  * don't take a locale prop; without this they'd all silently fall back to one
- * hard-coded language and the app would mix "EGP 6,300" with "٦٬٣٠٠ ج.م".
+ * hard-coded language and the app would mix "EGP 6,300" with "6,300 ج.م".
  * Arabic-first is the default, which is also what SSR renders.
  */
 let activeLocale: AppLocale = "ar";
@@ -46,7 +47,7 @@ function toNumber(amount: number | string | null | undefined): number {
 }
 
 /**
- * Money in whole Egyptian pounds everywhere: "٦٬٣٠٠ ج.م" in Arabic,
+ * Money in whole Egyptian pounds everywhere: "6,300 ج.م" in Arabic,
  * "EGP 6,300" in English — never "6,300.00" (owner request). Mirrors
  * frontend-trader/lib/utils.ts so the three apps read the same.
  */
@@ -64,7 +65,7 @@ export function formatCurrency(
 }
 
 /**
- * A credit shown with its plus sign: "؜+٥٠٠ ج.م." in Arabic, "+EGP 500" in
+ * A credit shown with its plus sign: "+500 ج.م." in Arabic, "+EGP 500" in
  * English. The sign comes from Intl inside the formatted string (with the
  * Arabic letter mark it needs), so it stays next to the number in both RTL
  * and LTR instead of landing on the far side of "ج.م.".
@@ -105,14 +106,9 @@ export function truncate(text = "", length = 120) {
   return `${text.slice(0, length)}…`;
 }
 
-/** Convert Western digits to Arabic-Indic numerals: toArabicDigits(26) -> "٢٦" */
-export function toArabicDigits(value: number | string) {
-  return String(value).replace(/[0-9]/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)]);
-}
-
 export function formatDate(input?: string | Date, locale: "ar" | "en" = "en") {
   if (!input) return "";
-  return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
+  return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB", {
     dateStyle: "medium",
     timeStyle: "short"
   }).format(new Date(input));

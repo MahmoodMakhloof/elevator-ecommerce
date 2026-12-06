@@ -791,7 +791,7 @@ export default function TraderDetailsPage() {
                     <p className="font-medium">{listing.item?.name}</p>
                     <p className="text-sm text-muted-foreground">
                       {arabicName(listing.item?.category)} • السعر:{" "}
-                      {listing.supplierPrice?.toLocaleString("ar-EG")} ج.م
+                      {listing.supplierPrice?.toLocaleString("ar-EG-u-nu-latn")} ج.م
                     </p>
                   </div>
                   <div className="flex items-center gap-2">

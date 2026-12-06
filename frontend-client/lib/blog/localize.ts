@@ -47,7 +47,7 @@ export function fullImageUrl(
 export function formatDate(value: string | null | undefined, locale: Locale): string {
   if (!value) return "";
   try {
-    return new Date(value).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-US", {
+    return new Date(value).toLocaleDateString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-US", {
       year: "numeric",
       month: "long",
       day: "numeric",

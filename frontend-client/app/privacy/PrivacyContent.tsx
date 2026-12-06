@@ -47,7 +47,7 @@ export function PrivacyContent() {
   const sections: PrivacySection[] = [
     {
       icon: Globe2,
-      title: L("١. من نحن ونطاق هذه السياسة", "1. Who we are and what this policy covers"),
+      title: L("1. من نحن ونطاق هذه السياسة", "1. Who we are and what this policy covers"),
       paragraphs: [
         L(
           "مونترا سوق لقطع غيار المصاعد يعمل في عدة دول عربية من خلال موقع montralift.com وتطبيقَي «مونترا» و«مونترا للأعمال» وبوابة التجار. تشرح هذه السياسة البيانات التي نجمعها عند استخدامك أيّاً منها، ولماذا نجمعها، ومع من نشاركها، وكيف تتحكم فيها.",
@@ -57,7 +57,7 @@ export function PrivacyContent() {
     },
     {
       icon: Database,
-      title: L("٢. البيانات التي نجمعها", "2. Data we collect"),
+      title: L("2. البيانات التي نجمعها", "2. Data we collect"),
       paragraphs: [L("نجمع ما يلزم لتشغيل حسابك وطلباتك فقط:", "We collect only what is needed to run your account and your requests:")],
       bullets: [
         L("بيانات الحساب: الاسم، ورقم الهاتف الذي تدخل به، والبريد الإلكتروني إن وُجد، واللغة، والدولة.", "Account data: your name, the phone number you sign in with, your email if any, language and country."),
@@ -80,7 +80,7 @@ export function PrivacyContent() {
     },
     {
       icon: Target,
-      title: L("٣. أغراض استخدام البيانات", "3. How we use your data"),
+      title: L("3. أغراض استخدام البيانات", "3. How we use your data"),
       bullets: [
         L("إنشاء حسابك وتأمينه والتحقق من رقمك برمز دخول.", "Creating and securing your account and verifying your number with a sign-in code."),
         L("إيصال طلبك إلى التجار المناسبين في دولة التسليم وإبلاغك بالعروض.", "Sending your request to suitable traders in the delivery country and telling you about offers."),
@@ -97,7 +97,7 @@ export function PrivacyContent() {
     },
     {
       icon: MessageCircle,
-      title: L("٤. واتساب والرسائل النصية", "4. WhatsApp and SMS"),
+      title: L("4. واتساب والرسائل النصية", "4. WhatsApp and SMS"),
       paragraphs: [
         L(
           "نرسل رموز الدخول والإشعارات (عرض جديد، طلب جديد للتاجر، طلب التقييم) عبر منصة WhatsApp Business التابعة لشركة Meta Platforms. لذلك تعالج Meta رقم هاتفك ومحتوى الرسالة وفق شروطها وسياسة خصوصيتها. لا نرسل رسائل واتساب غير ضرورية، ونراعي ساعات الهدوء (من 10 مساءً إلى 8 صباحاً بتوقيت دولة المستلم) في الإشعارات.",
@@ -115,7 +115,7 @@ export function PrivacyContent() {
     },
     {
       icon: Share2,
-      title: L("٥. مع من نشارك بياناتك", "5. Who we share your data with"),
+      title: L("5. مع من نشارك بياناتك", "5. Who we share your data with"),
       bullets: [
         L(
           "التجار في السوق المفتوح: يرى التاجر محتوى طلبك (الصور، الرسالة الصوتية، الوصف، المدينة) وشارة مختصرة عنك (فني أو شركة موثّقة، اسم الشركة الموثّقة، عدد طلباتك)، ولا يرى اسمك أو رقمك.",
@@ -135,7 +135,7 @@ export function PrivacyContent() {
     },
     {
       icon: Ban,
-      title: L("٦. لا نبيع بياناتك", "6. We never sell your data"),
+      title: L("6. لا نبيع بياناتك", "6. We never sell your data"),
       paragraphs: [
         L(
           "لا تبيع مونترا بياناتك الشخصية ولا تؤجّرها ولا تتاجر بها مع أي طرف لأغراض تسويقية أو غيرها.",
@@ -145,7 +145,7 @@ export function PrivacyContent() {
     },
     {
       icon: ShieldCheck,
-      title: L("٧. وثائق التوثيق", "7. Verification documents"),
+      title: L("7. وثائق التوثيق", "7. Verification documents"),
       paragraphs: [
         L(
           "تُحفظ وثائق التوثيق في مساحة تخزين خاصة غير عامة، ولا يطّلع عليها إلا أنت وموظفو مونترا المخوّلون بمراجعة الطلبات، عبر روابط مؤقتة. لا تُعرض على التجار؛ يرى التاجر الشارة فقط.",
@@ -159,7 +159,7 @@ export function PrivacyContent() {
     },
     {
       icon: Globe2,
-      title: L("٨. الدول ونقل البيانات", "8. Countries and data transfers"),
+      title: L("8. الدول ونقل البيانات", "8. Countries and data transfers"),
       paragraphs: [
         L(
           "تعمل مونترا في أكثر من دولة، وقد تُعالَج بياناتك أو تُخزَّن على خوادم خارج دولتك لدى مزوّدي الخدمة المذكورين. نطبق الضمانات المناسبة، ونلتزم بقوانين حماية البيانات السارية، ومنها قانون حماية البيانات الشخصية المصري رقم 151 لسنة 2020 ونظام حماية البيانات الشخصية في المملكة العربية السعودية، بحسب الدولة التي تستخدم المنصة فيها.",
@@ -169,7 +169,7 @@ export function PrivacyContent() {
     },
     {
       icon: Clock,
-      title: L("٩. مدة الاحتفاظ", "9. How long we keep data"),
+      title: L("9. مدة الاحتفاظ", "9. How long we keep data"),
       bullets: [
         L("بيانات الحساب: ما دام الحساب قائماً.", "Account data: while the account exists."),
         L("رموز الدخول: دقائق، ثم تنتهي صلاحيتها.", "Sign-in codes: minutes, then they expire."),
@@ -182,7 +182,7 @@ export function PrivacyContent() {
     },
     {
       icon: Trash2,
-      title: L("١٠. حقوقك وحذف الحساب", "10. Your rights and account deletion"),
+      title: L("10. حقوقك وحذف الحساب", "10. Your rights and account deletion"),
       paragraphs: [
         L(
           "يحق لك الاطلاع على بياناتك وتصحيحها وطلب نسخة منها والاعتراض على معالجتها. ويمكنك حذف حسابك في أي وقت من التطبيق (الحساب ← حذف الحساب) أو من صفحة الملف الشخصي على الموقع، دون الحاجة إلى مراسلتنا.",
@@ -193,7 +193,7 @@ export function PrivacyContent() {
     },
     {
       icon: Lock,
-      title: L("١١. الأمان والقُصّر", "11. Security and minors"),
+      title: L("11. الأمان والقُصّر", "11. Security and minors"),
       paragraphs: [
         L(
           "نحمي بياناتك بالتشفير أثناء النقل، وبرموز دخول قصيرة العمر وتحديد عدد المحاولات، وبصلاحيات وصول محدودة للموظفين. المنصة موجهة إلى من بلغوا 18 عاماً، ولا نجمع عن قصد بيانات من هم أصغر سناً.",
@@ -296,7 +296,7 @@ export function PrivacyContent() {
                   <Mail className="size-5 text-primary" />
                 </div>
                 <h2 className="text-lg font-semibold tracking-tight">
-                  {L("١٢. تواصل معنا", "12. Contact us")}
+                  {L("12. تواصل معنا", "12. Contact us")}
                 </h2>
                 <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
                   {L(
