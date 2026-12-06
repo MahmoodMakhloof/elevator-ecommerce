@@ -86,7 +86,7 @@ export default function ServiceRequestDetailPage() {
   if (loading && !request) {
     return (
       <div>
-        <PageHeader title="تفاصيل طلب الخدمة" backHref="/dashboard/service-requests" backLabel="طلبات الخدمة" />
+        <PageHeader title="تفاصيل طلب الخدمة" backHref="/dashboard/service-requests" backLabel="حجوزات المعاينة السابقة" />
         <LoadingState variant="detail" />
       </div>
     );
@@ -94,7 +94,7 @@ export default function ServiceRequestDetailPage() {
   if (!request) {
     return (
       <div>
-        <PageHeader title="تفاصيل طلب الخدمة" backHref="/dashboard/service-requests" backLabel="طلبات الخدمة" />
+        <PageHeader title="تفاصيل طلب الخدمة" backHref="/dashboard/service-requests" backLabel="حجوزات المعاينة السابقة" />
         <ErrorState error={error} onRetry={reload} />
       </div>
     );
@@ -136,7 +136,7 @@ export default function ServiceRequestDetailPage() {
         title={<bdi dir="ltr">{request.referenceCode}</bdi>}
         description={SERVICE_TYPE_LABELS[request.type]}
         backHref="/dashboard/service-requests"
-        backLabel="طلبات الخدمة"
+        backLabel="حجوزات المعاينة السابقة"
         meta={<StatusBadge status={status} label={statusMeta?.label} tone={statusMeta?.tone} />}
         actions={canCancel ? <CancelDialog requestId={request.id} onCancelled={load} /> : null}
       />

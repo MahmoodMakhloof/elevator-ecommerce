@@ -15,7 +15,7 @@ const http = axios.create({
   headers: { "Content-Type": "application/json", "X-Montra-App": "admin" },
 });
 const d = <T = any>(p: Promise<{ data: T }>) => p.then((r) => r.data);
-type Q = Record<string, string | number | undefined>;
+type Q = Record<string, string | number | boolean | undefined>;
 
 export type Phase = "OPEN" | "SUBSCRIPTION" | "BOOKING";
 export interface ProviderSettings {

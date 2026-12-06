@@ -513,6 +513,7 @@ export class ServiceContractsService {
     const and: Prisma.ServiceContractWhereInput[] = [];
     if (q.status) and.push({ status: q.status });
     if (q.countryCode) and.push({ countryCode: q.countryCode });
+    if (q.disputed) and.push({ visits: { some: { status: 'DISPUTED' } } });
     if (q.search) and.push({ OR: [{ reference: { contains: q.search } }, { buildingAddress: { contains: q.search } }, { provider: { displayName: { contains: q.search } } }] });
     return this.list(and.length ? { AND: and } : {}, q, 'admin', now);
   }

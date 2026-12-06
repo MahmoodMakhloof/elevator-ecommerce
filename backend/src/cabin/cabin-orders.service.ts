@@ -594,11 +594,21 @@ export class CabinOrdersService {
 
   // ───────────────────────── Admin views ─────────────────────────
 
-  listAllOrders(filters: { manufacturerId?: string; status?: OrderStatus }) {
+  /**
+   * Admin list. `attention` narrows to a work queue: DISPUTED = the customer
+   * reported a problem while the deposit is still held (escrow stops, an admin
+   * settles by hand); ESCALATED = every factory in the chain refused or timed
+   * out (needs a manual assignment).
+   */
+  listAllOrders(filters: { manufacturerId?: string; status?: OrderStatus; attention?: 'DISPUTED' | 'ESCALATED' }) {
     return this.prisma.cabinOrder.findMany({
       where: {
         ...(filters.manufacturerId ? { manufacturerId: filters.manufacturerId } : {}),
         ...(filters.status ? { status: filters.status } : {}),
+        ...(filters.attention === 'DISPUTED' ? { disputeOpenedAt: { not: null }, depositStatus: 'CONFIRMED' as const } : {}),
+        ...(filters.attention === 'ESCALATED'
+          ? { assignmentState: 'ESCALATED' as const, status: { notIn: ['CANCELLED', 'DELIVERED'] as OrderStatus[] } }
+          : {}),
       },
       include: ORDER_INCLUDE,
       orderBy: { createdAt: 'desc' },
