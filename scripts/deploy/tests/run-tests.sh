@@ -139,7 +139,7 @@ assert_before "$L" "cmd=\[up -d\]" "docker images --no-trunc"
 assert_lacks "$L" "docker (image|system) prune"
 assert_has "$L" "docker builder prune -f --filter until=168h"
 assert_has "$L" "docker container prune -f --filter until=24h --filter label=com.docker.compose.project=vps$"
-assert_before "$L" "docker images --no-trunc" "docker container prune"
+assert_before "$L" "docker container prune" "docker pull"  # free_disk runs before the pull too (a full disk fails the pull)
 assert_has "$L" "cmd=\[run --rm -T --no-deps --entrypoint sh backend -c .*deploy-write-check.*\] backend=$(ref backend b)"
 assert_before "$L" "deploy-write-check" "cmd=\[up -d\]"
 assert_has "$T/out" "uploads volumes writable"

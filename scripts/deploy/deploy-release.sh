@@ -104,6 +104,13 @@ main() {
   log "==> deploying $ENVIRONMENT release ${sha:0:12} (branch $branch); replacing release '$current_id'"
 
   # --- 2. pull every image by digest (old containers keep serving) --------
+  # Make room first: a full disk fails the pull. Keep the live release's
+  # images (they are the rollback target once this one swaps in); images in
+  # use by any container cannot be removed (no -f), so nothing running breaks.
+  if [ "${#prev_images[@]}" -gt 0 ]; then
+    prune_superseded_images "${prev_images[@]}"
+  fi
+  free_disk
   log "disk before pull: $(df -h / 2>/dev/null | awk 'NR==2{print $4" free ("$5" used)"}')"
   for svc in "${SERVICES[@]}"; do
     pull_with_retry "${img[$svc]}"
