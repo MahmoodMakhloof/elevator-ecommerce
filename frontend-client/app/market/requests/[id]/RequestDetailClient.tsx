@@ -13,6 +13,7 @@
  * "Contact" reveals the trader's phone and WhatsApp (and is how Montra knows
  * who won the deal). Offers refresh every 30s while the request is open.
  */
+import { Radiating } from "@/components/market/v2/Radiating";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -345,6 +346,7 @@ export function RequestDetailClient() {
     req.offers.length === 0 && req.status === "OPEN" ? (
       <StateView
         icon={<Clock strokeWidth={1.75} />}
+        visual={<Radiating />}
         title={c.market.waitingTitle(sentTo)}
         body={
           <>

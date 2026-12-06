@@ -6,7 +6,10 @@
  * confirmed deals · distance, and availability (green when today). The
  * cheapest active offer carries a 2px action ring. Under the list, the
  * high–low spread in a calm neutral notice (amber stays for what needs action).
+ * v7 motion (visual only): a new offer brought by polling drops in, a re-sort
+ * glides the rows (FLIP), and «أقل سعر» pops on the cheapest whenever it changes.
  */
+import { useRef } from "react";
 import { ArrowUpDown, BadgeCheck, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import { Price, formatAmount, currencyLabel } from "@/components/v2/Price";
@@ -16,6 +19,8 @@ import { useV2 } from "@/lib/i18n/v2";
 import { bestOfferId, eta, offerIsPro, offerKm, offerPrice, priceSpread, sortOffers, type OfferSort } from "@/lib/market/offers";
 import type { PartOffer } from "@/lib/market/types";
 import { cn } from "@/lib/utils";
+import { useFlip } from "@/components/motion/useFlip";
+import { useMotionCopy } from "@/lib/i18n/motion";
 
 export function OffersList({
   offers,
@@ -40,6 +45,9 @@ export function OffersList({
   const hasKm = offers.some((o) => offerKm(o) !== null);
   const sorts: OfferSort[] = hasKm ? ["price", "rating", "distance"] : ["price", "rating"];
   const Chevron = c.ar ? ChevronLeft : ChevronRight;
+  const m = useMotionCopy();
+  const listRef = useRef<HTMLUListElement>(null);
+  useFlip(listRef, sorted.map((o) => o.id).join(","));
 
   return (
     <section aria-labelledby="offers-heading" className="flex flex-col gap-3">
@@ -86,7 +94,7 @@ export function OffersList({
         )}
       </div>
 
-      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+      <ul ref={listRef} className="m-0 flex list-none flex-col gap-2 p-0">
         {sorted.map((o, i) => {
           const isBest = o.id === best;
           const expired = o.status !== "ACTIVE";
@@ -97,7 +105,7 @@ export function OffersList({
             km !== null ? c.market.km(km) : null,
           ].filter(Boolean);
           return (
-            <li key={o.id} className="v2-rise" style={{ ["--i" as string]: i }}>
+            <li key={o.id} data-flip={o.id} className="v2-rise" style={{ ["--i" as string]: i }}>
               <button
                 type="button"
                 data-testid="offer-row"
@@ -113,6 +121,12 @@ export function OffersList({
                   <span className="truncate">{o.trader.companyName}</span>
                   {o.trader.isVerified ? (
                     <BadgeCheck role="img" aria-label={c.market.verifiedTrader} className="size-4 shrink-0 text-action-text" strokeWidth={2} />
+                  ) : null}
+                  {isBest && active.length > 1 ? (
+                    // keyed by the cheapest offer: the pill pops again when a cheaper one takes over
+                    <span key={best ?? ""} className="mx-pop shrink-0 rounded-full bg-success-soft px-2 py-0.5 text-xs font-medium text-success">
+                      {m.live.lowest}
+                    </span>
                   ) : null}
                   {offerIsPro(o) ? (
                     <StatusBadge tone="verified" size="sm">

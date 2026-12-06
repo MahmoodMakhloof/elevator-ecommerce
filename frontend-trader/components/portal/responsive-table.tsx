@@ -116,6 +116,7 @@ export function ResponsiveTable<T>({
               return (
                 <TableRow
                   key={getRowKey(row)}
+                  data-flip={getRowKey(row)}
                   data-accent={accent || undefined}
                   className={cn("border-divider", interactive && "cursor-pointer", href && "relative")}
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
@@ -157,7 +158,7 @@ export function ResponsiveTable<T>({
       <ul className="flex flex-col gap-3 md:hidden">
         {data.map((row) => {
           const key = getRowKey(row);
-          if (renderMobileCard) return <li key={key}>{renderMobileCard(row)}</li>;
+          if (renderMobileCard) return <li key={key} data-flip={key}>{renderMobileCard(row)}</li>;
           const href = rowHref?.(row);
           const card = (
             <div
@@ -192,7 +193,7 @@ export function ResponsiveTable<T>({
             </div>
           );
           return (
-            <li key={key}>
+            <li key={key} data-flip={key}>
               {href ? (
                 <Link
                   href={href}

@@ -363,6 +363,20 @@ h1, h2, h3, h4 {
 .v2-sheet-r { animation: v2-sheet-up 300ms var(--ease-v2) both; }
 @media (min-width: 640px) { .v2-sheet-r { animation-name: v2-pop; } }
 
+/* v7 motion on real screens: a badge that pops in (the new cheapest offer),
+   rings radiating from a waiting request. Reduced motion: final state. */
+@keyframes mx-pop { 0% { opacity: 0; transform: scale(.6); } 70% { opacity: 1; transform: scale(1.06); } 100% { opacity: 1; transform: none; } }
+.mx-pop { animation: mx-pop 320ms cubic-bezier(.34,1.56,.64,1) 200ms both; }
+@keyframes mx-ring { 0% { opacity: .8; transform: scale(1); } 100% { opacity: 0; transform: scale(4.5); } }
+.mx-ring { animation: mx-ring 2400ms cubic-bezier(.1,.6,.3,1) infinite; }
+@keyframes mx-dot { 0%, 15% { opacity: .35; transform: scale(.7); } 30%, 100% { opacity: 1; transform: none; } }
+.mx-dot { animation: mx-dot 2400ms ease-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .mx-pop { animation: none; }
+  .mx-ring { animation: none; opacity: 0; }
+  .mx-dot { animation: none; }
+}
+
 /* Images fade in once loaded (ق٧): the frame is reserved on surface-sunken. */
 .v2-img { opacity: 0; transition: opacity 200ms var(--ease-v2); }
 .v2-img[data-loaded="true"] { opacity: 1; }

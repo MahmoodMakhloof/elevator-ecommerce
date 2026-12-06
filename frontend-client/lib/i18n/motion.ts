@@ -20,6 +20,13 @@ interface Feature {
 
 const ar = {
   replay: "أعد تشغيل المشهد",
+  live: {
+    lowest: "أقل سعر",
+    reached: (n: number) => `وصل طلبك إلى ${n} تاجر`,
+    sending: "طلبك يصل الآن إلى تجار منطقتك",
+    sent: "تم الإرسال",
+    newCount: (n: number) => `${n} جديد`,
+  },
   example: "مشهد توضيحي: الأسماء والأرقام داخل المشاهد أمثلة.",
   power: {
     title: "سوق المصاعد المفتوح في العالم العربي",
@@ -50,6 +57,13 @@ type Copy = typeof ar;
 
 const en: Copy = {
   replay: "Replay the scene",
+  live: {
+    lowest: "Lowest price",
+    reached: (n: number) => `Your request reached ${n} traders`,
+    sending: "Your request is reaching the traders of your area",
+    sent: "Sent",
+    newCount: (n: number) => `${n} new`,
+  },
   example: "Illustrative scenes: names and numbers inside them are examples.",
   power: {
     title: "The open elevator market of the Arab world",
