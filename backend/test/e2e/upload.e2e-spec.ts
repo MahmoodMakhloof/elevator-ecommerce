@@ -73,11 +73,31 @@ describe('Upload (e2e)', () => {
       expect(existsSync(filePath)).toBe(true);
     });
 
-    it('400: extensionless original name is rejected', async () => {
-      await http()
+    // The bytes decide (pickers send image/jpg, octet-stream or no type at all);
+    // the stored extension always comes from the detected format, never the name.
+    it('201: extensionless name / octet-stream PNG is stored as .png', async () => {
+      const res = await http()
         .post(`${P}/upload/image`)
         .set(auth(customer))
         .attach('file', PNG_1X1, 'no-extension')
+        .expect(201);
+      expect(res.body.url).toMatch(/\/uploads\/\d+-[0-9a-f]{12}\.png$/);
+      writtenFiles.push(join(process.cwd(), 'uploads', res.body.url.split('/uploads/')[1]));
+    });
+
+    it('400: extensionless non-image bytes are rejected', async () => {
+      await http()
+        .post(`${P}/upload/image`)
+        .set(auth(customer))
+        .attach('file', Buffer.from('<html><script>alert(1)</script></html>'), 'no-extension')
+        .expect(400);
+    });
+
+    it('400: a declared PDF is refused before the byte check', async () => {
+      await http()
+        .post(`${P}/upload/image`)
+        .set(auth(customer))
+        .attach('file', PNG_1X1, { filename: 'a.pdf', contentType: 'application/pdf' })
         .expect(400);
     });
   });
