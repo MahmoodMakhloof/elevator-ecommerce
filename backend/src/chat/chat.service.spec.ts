@@ -2,6 +2,10 @@ import { ChatService, SYSTEM_PROMPT, SYSTEM_PROMPT_MEMORY_RULES, WHATSAPP_PROMPT
 import { MAINTENANCE_GUIDES_KB } from './knowledge/maintenance-guides.generated';
 import { PART_KNOWLEDGE_INDEX } from './knowledge/part-knowledge';
 import { SUMMARY_BLOCK_TITLE } from './memory/memory-block';
+import { agentPromptFor } from './agent/agent-prompt';
+
+/** The web prompt: static part + the per-request language/account rules (agent/agent-prompt.ts). */
+const webPrompt = (signedIn: boolean, role?: string) => `${SYSTEM_PROMPT}\n\n${agentPromptFor({ signedIn, role, locale: 'ar' })}`;
 
 describe('SYSTEM_PROMPT', () => {
   it('includes the maintenance guides KB', () => {
@@ -222,7 +226,7 @@ describe('ChatService', () => {
       llm.generate.mockResolvedValue({ text: 'أهلاً' });
       await service.sendMessage({ userId: 'u1', messages: [{ role: 'user', text: 'سلام' }] });
       expect(toolNames()).toContain('add_to_cart');
-      expect(llm.generate.mock.calls[0][0].system).toBe(SYSTEM_PROMPT);
+      expect(llm.generate.mock.calls[0][0].system).toBe(webPrompt(true));
       expect(persistence.recordTurn).toHaveBeenCalled();
     });
 
@@ -230,7 +234,7 @@ describe('ChatService', () => {
       llm.generate.mockResolvedValue({ text: 'أهلاً' });
       await service.sendMessage({ channel: 'web', userId: 'u1', messages: [{ role: 'user', text: 'سلام' }] });
       expect(toolNames()).toContain('add_to_cart');
-      expect(llm.generate.mock.calls[0][0].system).toBe(SYSTEM_PROMPT);
+      expect(llm.generate.mock.calls[0][0].system).toBe(webPrompt(true));
     });
 
     it('whatsapp drops add_to_cart from the tools offered to the model', async () => {
@@ -406,7 +410,7 @@ describe('ChatService', () => {
       await service.sendMessage({ messages: [{ role: 'user', text: 'سلام' }], summary: 'العميل عايز كالون' });
 
       const system: string = call().system;
-      expect(system.startsWith(SYSTEM_PROMPT + '\n\n## بطاقة Montra\n\n')).toBe(true);
+      expect(system.startsWith(webPrompt(false) + '\n\n## بطاقة Montra\n\n')).toBe(true);
       expect(system.indexOf('## بطاقة Montra')).toBeLessThan(system.indexOf(SUMMARY_BLOCK_TITLE));
       expect(system.endsWith('العميل عايز كالون')).toBe(true);
     });
@@ -418,7 +422,7 @@ describe('ChatService', () => {
       const res = await service.sendMessage({ messages: [{ role: 'user', text: 'سلام' }] });
 
       expect(res.reply).toBe('تمام');
-      expect(call().system).toBe(SYSTEM_PROMPT);
+      expect(call().system).toBe(webPrompt(false));
     });
 
     it('summarizes a web overflow of 8+ messages and keeps the last 8', async () => {
@@ -540,7 +544,7 @@ describe('ChatService', () => {
 
       const system: string = call().system;
       expect(system).not.toContain('<script>');
-      expect(system.length).toBeLessThanOrEqual(SYSTEM_PROMPT.length + 1200);
+      expect(system.length).toBeLessThanOrEqual(webPrompt(false).length + 1200);
     });
 
     it('remembers products returned by the tools, merged with what the client held', async () => {

@@ -12,6 +12,8 @@ import { ChatPersistenceService } from './persistence/chat-persistence.service';
 import { ChatAnalyticsService } from './analytics/chat-analytics.service';
 import { CompanyCardService } from './knowledge/company-card.service';
 import { ConversationSummarizer } from './memory/conversation-summarizer';
+import { AccountToolsService } from './agent/account-tools.service';
+import { UserThrottleGuard, userThrottleStorageProvider } from '../common/throttle/user-throttle.guard';
 
 @Module({
   // SettingsModule provides SettingsFacadeService and PaymentOptionsService.
@@ -25,6 +27,11 @@ import { ConversationSummarizer } from './memory/conversation-summarizer';
     ChatAnalyticsService,
     CompanyCardService,
     ConversationSummarizer,
+    // «مساعد مونترا» acting as the signed-in user; feature services are resolved
+    // lazily (ModuleRef, strict: false), so no feature module is imported here.
+    AccountToolsService,
+    UserThrottleGuard,
+    userThrottleStorageProvider,
   ],
   // The WhatsApp bot answers through the same assistant and folds its own history.
   exports: [ChatService, ConversationSummarizer],

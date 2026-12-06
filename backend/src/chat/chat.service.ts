@@ -20,8 +20,12 @@ import {
   sanitizeIncomingSummary,
   sanitizeRecentProducts,
 } from './memory/memory-block';
+import type { ChatCard } from './agent/chat-cards';
+import { boundCards, links } from './agent/chat-cards';
+import type { AgentLocale } from './agent/agent-copy';
+import { AGENT_LIMITS, LLM_DOWN_REPLY, STEP_LIMIT_REPLY, agentPromptFor, capToolResult } from './agent/agent-prompt';
 
-const MAX_ITERATIONS = 5;
+const MAX_ITERATIONS = AGENT_LIMITS.maxSteps;
 
 const SYSTEM_PROMPT_INSTRUCTIONS_EXTRA = `
 - عند الاحتجاز أو حركة غير مقصودة أو باب يفتح دون وجود الكابينة، قدّم إرشادات سلامة الركاب وطلب الإنقاذ المؤهل أولاً؛ لا تقترح تجربة التشغيل أو الخروج الذاتي أو شراء قطعة.
@@ -105,6 +109,8 @@ export function toolsForChannel(channel: ChatChannel) {
 export interface ChannelTools {
   declarations: ToolDeclaration[];
   execute(name: string, args: unknown): Promise<unknown>;
+  /** Cards the tools produced this turn (web account tools). */
+  drainCards?(): ChatCard[];
 }
 
 export interface ChatRequestMessage {
@@ -124,6 +130,8 @@ export interface ChatResult {
   summarizedCount: number;
   /** Last products the bot showed, oldest → newest, at most 5. */
   recentProducts: RecentProduct[];
+  /** Structured cards (orders, offers, confirm «تأكيد / إلغاء», links). Web only; [] otherwise. */
+  cards: ChatCard[];
 }
 
 @Injectable()
@@ -149,8 +157,14 @@ export class ChatService {
     /** Same trust rules as `summary`. */
     recentProducts?: RecentProduct[];
     channelTools?: ChannelTools;
+    /** Web: the signed-in account (role from the JWT) — picks the per-request rules. */
+    account?: { role: string } | null;
+    /** Web: the interface language the client sent. */
+    locale?: AgentLocale;
   }): Promise<ChatResult> {
     const channel: ChatChannel = params.channel ?? 'web';
+    const locale: AgentLocale = params.locale === 'en' ? 'en' : 'ar';
+    const deadline = Date.now() + AGENT_LIMITS.turnDeadlineMs;
     const extra = params.channelTools;
     const extraNames = new Set((extra?.declarations ?? []).map((t) => t.name));
     const toolDecls = [...toolsForChannel(channel).filter((t) => !extraNames.has(t.name)), ...(extra?.declarations ?? [])];
@@ -217,16 +231,37 @@ export class ChatService {
       return '';
     });
     const siteUrl = recentProducts.length ? await this.companyCard.getSiteUrl().catch(() => undefined) : undefined;
-    const system = [staticPromptFor(channel), card, buildMemoryBlock(summary, recentProducts, siteUrl, previousUserQuestion(history))]
+    // Web: language + guest/account rules (per role, so still cache-friendly after the static part).
+    const agentRules = channel === 'web' ? agentPromptFor({ signedIn: !!params.userId, role: params.account?.role, locale }) : '';
+    const system = [staticPromptFor(channel), agentRules, card, buildMemoryBlock(summary, recentProducts, siteUrl, previousUserQuestion(history))]
       .filter(Boolean)
       .join('\n\n');
 
     const parts: ChatPart[] = [];
     const actions: ChatResult['actions'] = [];
     const toolCallsLog: { name: string; args: unknown }[] = [];
+    const cards: ChatCard[] = [];
+    const lastUserText = [...params.messages].reverse().find((m) => m.role === 'user')?.text ?? '';
 
-    let turn = await this.llm.generate({ system, history, tools: toolDecls });
+    let turn: Awaited<ReturnType<LlmService['generate']>>;
+    let llmFailed = false;
+    try {
+      turn = await this.llm.generate({ system, history, tools: toolDecls });
+    } catch (err) {
+      // WhatsApp keeps its own failure handling (hand-over to staff).
+      if (channel !== 'web') throw err;
+      // LLM down: answer from the catalog and the account links instead of failing the request.
+      this.logger.warn(`Assistant LLM unavailable: ${(err as Error).message}`);
+      llmFailed = true;
+      turn = { text: '' };
+      const query = lastUserText.trim().slice(0, 120);
+      const found = query ? await this.tools.searchParts({ query }).catch(() => [] as ChatPart[]) : [];
+      parts.push(...found.filter((p) => p.price > 0));
+      cards.push(...this.fallbackCards(!!params.userId, locale));
+    }
 
+    let toolCallCount = 0;
+    let stoppedEarly = false;
     for (let i = 0; i < MAX_ITERATIONS && turn.toolCalls?.length; i++) {
       // Replay the model's tool-call turn so the provider sees the call before its result.
       history.push({ role: 'model', toolCalls: turn.toolCalls });
@@ -234,13 +269,18 @@ export class ChatService {
       const toolResults: { name: string; id?: string; response: unknown }[] = [];
       for (const call of turn.toolCalls) {
         toolCallsLog.push({ name: call.name, args: call.args });
+        toolCallCount++;
         // A tool the channel did not offer is refused, even if the model calls it.
-        const response = !allowedTools.has(call.name)
-          ? { error: `tool not available on this channel: ${call.name}` }
-          : extra && extraNames.has(call.name)
-            ? await extra.execute(call.name, call.args).catch(() => ({ error: 'tool failed' }))
-            : await executeTool(this.tools, call.name, call.args);
-        toolResults.push({ name: call.name, id: call.id, response });
+        const raw = toolCallCount > AGENT_LIMITS.maxToolCalls
+          ? { error: 'too many tool calls in one turn: answer with what you have' }
+          : !allowedTools.has(call.name)
+            ? { error: `tool not available on this channel: ${call.name}` }
+            : extra && extraNames.has(call.name)
+              ? await extra.execute(call.name, call.args).catch(() => ({ error: 'tool failed' }))
+              : await executeTool(this.tools, call.name, call.args);
+        // The model gets a bounded copy; cards/parts/actions read the full result.
+        toolResults.push({ name: call.name, id: call.id, response: capToolResult(raw) });
+        const response = raw;
 
         if (call.name === 'search_parts' && Array.isArray(response)) {
           parts.push(...(response as ChatPart[]));
@@ -255,10 +295,34 @@ export class ChatService {
         }
       }
       history.push({ role: 'user', toolResults });
-      turn = await this.llm.generate({ system, history, tools: toolDecls });
+      if (Date.now() > deadline) {
+        stoppedEarly = true;
+        turn = { text: '' };
+        break;
+      }
+      try {
+        // The last allowed step offers no tools, so the model has to answer in words.
+        const lastStep = i === MAX_ITERATIONS - 1 || toolCallCount >= AGENT_LIMITS.maxToolCalls;
+        turn = await this.llm.generate({ system, history, tools: toolDecls, ...(lastStep ? { toolChoice: 'none' as const } : {}) });
+      } catch (err) {
+        if (channel !== 'web') throw err;
+        this.logger.warn(`Assistant LLM failed mid-turn: ${(err as Error).message}`);
+        stoppedEarly = true;
+        turn = { text: '' };
+        break;
+      }
     }
+    if (extra?.drainCards) cards.push(...extra.drainCards());
 
-    const rawReply = turn.text && turn.text.length > 0 ? turn.text : 'معلش، مقدرتش أكمّل دلوقتي. ممكن تجرب تاني أو تكلّم الدعم؟';
+    const fallbackText =
+      channel !== 'web'
+        ? 'معلش، مقدرتش أكمّل دلوقتي. ممكن تجرب تاني أو تكلّم الدعم؟'
+        : llmFailed
+          ? LLM_DOWN_REPLY[locale]
+          : stoppedEarly || cards.length
+            ? STEP_LIMIT_REPLY[locale]
+            : LLM_DOWN_REPLY[locale];
+    const rawReply = turn.text && turn.text.length > 0 && !turn.toolCalls?.length ? turn.text : fallbackText;
     const reply = sanitizeHtml(rawReply, {
       allowedTags: ['b', 'i', 'em', 'strong', 'p', 'br', 'ul', 'ol', 'li'],
       allowedAttributes: {},
@@ -285,7 +349,19 @@ export class ChatService {
     }
     const shown = dedupeParts(parts);
     recentProducts = mergeRecentProducts(recentProducts, sanitizeRecentProducts(productsFromParts(shown)));
-    return { conversationId, reply, parts: shown, actions, summary, summarizedCount, recentProducts };
+    return { conversationId, reply, parts: shown, actions, summary, summarizedCount, recentProducts, cards: channel === 'web' ? boundCards(cards) : [] };
+  }
+
+  /** LLM down: the links the assistant would have used, so the user is never stuck. */
+  private fallbackCards(signedIn: boolean, locale: AgentLocale): ChatCard[] {
+    const en = locale === 'en';
+    const out: ChatCard[] = [];
+    if (signedIn) {
+      out.push({ kind: 'link', title: en ? 'My orders' : 'طلباتي', link: links.orders() });
+      out.push({ kind: 'link', title: en ? 'My price requests' : 'طلبات الأسعار', link: links.requests() });
+    }
+    out.push({ kind: 'link', title: en ? 'Support' : 'الدعم', link: links.support() });
+    return out;
   }
 }
 
