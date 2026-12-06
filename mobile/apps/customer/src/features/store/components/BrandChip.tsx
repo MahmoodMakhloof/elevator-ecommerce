@@ -6,7 +6,7 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { assetUrl, Icon, Text, useI18n, useTheme, type storeApi } from '@montra/core';
+import { assetUrl, Card, Icon, Text, useI18n, useTheme, type storeApi } from '@montra/core';
 import { productName } from '../lib/format';
 import { ProductImage } from './ProductImage';
 
@@ -18,23 +18,15 @@ function open(brand: storeApi.StoreBrand) {
 
 function BrandChipBase({ brand }: { brand: storeApi.StoreBrand }) {
   const { locale } = useI18n();
-  const theme = useTheme();
   const name = productName(brand, locale);
   return (
-    <Pressable
-      onPress={() => open(brand)}
-      accessibilityRole="button"
-      accessibilityLabel={name}
-      style={({ pressed }) => [
-        styles.chip,
-        { backgroundColor: theme.colors.card, borderColor: theme.colors.border, borderRadius: theme.radius.lg, opacity: pressed ? 0.85 : 1 },
-      ]}
-    >
+    // Premium surface (ق٢): shadow-1, radius 16, no border.
+    <Card onPress={() => open(brand)} accessibilityLabel={name} padded={false} style={styles.chip}>
       <ProductImage uri={assetUrl(brand.logo)} size={48} />
-      <Text variant="small" center numberOfLines={1} style={{ color: theme.colors.text }}>
+      <Text variant="small" center numberOfLines={1}>
         {name}
       </Text>
-    </Pressable>
+    </Card>
   );
 }
 
@@ -47,7 +39,7 @@ function BrandRowBase({ brand }: { brand: storeApi.StoreBrand }) {
       onPress={() => open(brand)}
       accessibilityRole="button"
       accessibilityLabel={name}
-      style={({ pressed }) => [styles.row, { borderBottomColor: theme.colors.border, opacity: pressed ? 0.85 : 1 }]}
+      style={({ pressed }) => [styles.row, { borderBottomColor: theme.colors.divider, opacity: pressed ? 0.85 : 1 }]}
     >
       <ProductImage uri={assetUrl(brand.logo)} size={48} />
       <View style={styles.flex}>
@@ -65,7 +57,7 @@ export const BrandChip = memo(BrandChipBase);
 export const BrandRow = memo(BrandRowBase);
 
 const styles = StyleSheet.create({
-  chip: { width: 96, borderWidth: 1, padding: 8, gap: 6, alignItems: 'center' },
+  chip: { width: 96, padding: 12, gap: 8, alignItems: 'center' },
   row: { height: BRAND_ROW_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, borderBottomWidth: StyleSheet.hairlineWidth },
   flex: { flex: 1 },
 });

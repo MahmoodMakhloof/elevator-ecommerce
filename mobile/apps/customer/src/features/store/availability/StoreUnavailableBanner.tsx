@@ -34,6 +34,6 @@ export function StoreUnavailableBanner({ compact }: { compact?: boolean }) {
 
 const styles = StyleSheet.create({
   card: { gap: 12 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   flex: { flex: 1 },
 });
