@@ -15,6 +15,7 @@ import { tendersApi } from "@/lib/tenders/api";
 import type { OwnerBid, OwnerTender } from "@/lib/tenders/types";
 import { FollowUpBox, TeaserTrust } from "@/lib/tenders/trust";
 import { FeePanel, FileList, ServiceChips, TenderStatusBadge, apiError, useTenders } from "@/components/tenders/shared";
+import { BidsOpening, SealedBox, TenderMotionStyles, WinnerStamp, openingPending } from "@/components/tenders/TenderMotion";
 
 /** The owner's tender: pay to publish, follow, close, compare the sealed bids after close, award, rate. */
 export function TenderDetailClient() {
@@ -28,6 +29,9 @@ export function TenderDetailClient() {
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
   const [creationFee, setCreationFee] = useState<number | null>(null);
+  // v7 motion (visual only): the opening ceremony once per tender on this device, the stamp right after awarding.
+  const [opening, setOpening] = useState<boolean | null>(null);
+  const [justAwarded, setJustAwarded] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -43,6 +47,9 @@ export function TenderDetailClient() {
   useEffect(() => {
     if (user) void load();
   }, [user, load]);
+  useEffect(() => {
+    if (t?.bids && opening === null) setOpening(t.bids.length > 0 && openingPending(t.id));
+  }, [t?.bids, t?.id, opening]);
   // The fee to pay now (the tender row holds it only once a payment was started).
   useEffect(() => {
     if (t?.canPay) tendersApi.fees(t.countryCode).then((f) => setCreationFee(f.creationFee)).catch(() => undefined);
@@ -81,12 +88,13 @@ export function TenderDetailClient() {
 
   const award = (b: OwnerBid) => {
     if (window.confirm(L(`ترسية المناقصة على «${b.bidder?.name ?? ""}»؟ سيُبلَّغ جميع المشاركين، وتظهر بيانات التواصل بينكما.`, `Award the tender to “${b.bidder?.name ?? ""}”? Everyone will be notified and you will see each other's contact details.`))) {
-      void act("award", () => tendersApi.award(t.id, b.id), L("تمت الترسية", "Awarded"));
+      void act("award", () => tendersApi.award(t.id, b.id), L("تمت الترسية", "Awarded")).then(() => setJustAwarded(true));
     }
   };
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-8">
+      <TenderMotionStyles />
       <div className="space-y-2">
         <Link href="/tenders" className="text-sm text-muted-foreground hover:underline">{L("← مناقصاتي", "← My tenders")}</Link>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -148,7 +156,19 @@ export function TenderDetailClient() {
         </Card>
       )}
 
-      {t.bids && (
+      {/* Before the deadline the API hides every bid: one sealed envelope per bid + the live countdown. */}
+      {t.status === "OPEN" && !t.bidsRevealed && <SealedBox deadline={t.deadline} bidsCount={t.bidsCount} L={L} />}
+
+      {t.bids && opening && (
+        <BidsOpening
+          tenderId={t.id}
+          L={L}
+          onDone={() => setOpening(false)}
+          bids={t.bids.map((b) => ({ id: b.id, name: b.bidder?.name ?? "—", total: cur(b.totalAmount), days: b.executionDays != null ? L(`${b.executionDays} يوم`, `${b.executionDays} days`) : null }))}
+        />
+      )}
+
+      {t.bids && !opening && (
         <section className="space-y-3">
           <h2 className="text-lg font-semibold">{L("مقارنة العروض", "Compare bids")}</h2>
           <p className="text-xs text-muted-foreground">{L("مرتّبة من الأقل سعرًا. مونترا لا تختار ولا توصي: القرار لك.", "Cheapest first. Montra neither chooses nor recommends: the decision is yours.")}</p>
@@ -165,13 +185,14 @@ export function TenderDetailClient() {
                 </tr>
               </thead>
               <tbody>
-                {t.bids.map((b) => (
-                  <tr key={b.id} className={`border-b align-top ${b.isWinner ? "bg-electric/5" : ""}`}>
+                {t.bids.map((b, i) => (
+                  <tr key={b.id} className={`tm-rise border-b align-top ${b.isWinner ? "bg-electric/5" : ""}`} style={{ animationDelay: `${Math.min(i, 6) * 60}ms` }}>
                     <td className="p-2">
                       <div className="flex items-center gap-1 font-medium">
                         {b.isWinner && <Trophy className="size-4 text-electric" />}
                         {b.bidder?.name ?? "—"}
                         {b.bidder?.verified && <BadgeCheck className="size-4 text-electric" aria-label={L("موثّقة", "Verified")} />}
+                        {b.isWinner && <span className="ms-2"><WinnerStamp animate={justAwarded} L={L} /></span>}
                       </div>
                       {b.bidder && (
                         <div className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -182,6 +203,12 @@ export function TenderDetailClient() {
                     </td>
                     <td className="p-2 font-semibold">
                       {cur(b.totalAmount)}
+                      {/* the list comes cheapest first: a fact, not a recommendation */}
+                      {i === 0 && t.bids!.length > 1 && (
+                        <span className="tm-rise ms-2 inline-flex rounded-full bg-success-soft px-2 py-0.5 text-xs font-medium text-success" style={{ animationDelay: "400ms" }}>
+                          {L("أقل سعر", "Lowest price")}
+                        </span>
+                      )}
                       {b.breakdown.length > 0 && (
                         <ul className="mt-1 text-xs font-normal text-muted-foreground">
                           {b.breakdown.map((x) => (<li key={x.service}>{serviceLabel(x.service)}: {cur(x.amount)}</li>))}
