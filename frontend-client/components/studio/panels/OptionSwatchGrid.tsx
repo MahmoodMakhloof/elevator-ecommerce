@@ -253,10 +253,11 @@ export function OptionSwatchGrid({
         aria-pressed={starred}
         aria-label={`${t(starred ? "browser.unfavorite" : "browser.favorite")}: ${name}`}
         className={cn(
-          "absolute start-2 top-2 flex size-6 items-center justify-center rounded-full bg-card/85 text-muted-foreground shadow-xs outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ring",
+          "absolute start-2 top-2 flex size-6 items-center justify-center rounded-full bg-card/85 text-muted-foreground shadow-xs outline-none transition-opacity after:absolute after:-inset-2.5 focus-visible:ring-2 focus-visible:ring-ring",
           starred
             ? "text-warning opacity-100"
-            : "opacity-0 group-hover/tile:opacity-100 focus-visible:opacity-100",
+            : // Touch screens have no hover: the star stays visible there (a hidden button would still catch taps).
+              "opacity-0 group-hover/tile:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-100",
         )}
       >
         <Star
@@ -278,7 +279,9 @@ export function OptionSwatchGrid({
           onClick={() => choose(id)}
           className={cn(
             "group/sw flex w-full min-w-0 flex-col gap-1.5 rounded-lg p-1 text-start outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-            on ? "bg-accent/60" : "hover:bg-muted",
+            // Phones: at least a 44px target per tile, a clearer selected wash.
+            "max-lg:min-h-11 max-lg:p-1.5",
+            on ? "bg-accent/60 max-lg:bg-accent" : "hover:bg-muted",
           )}
         >
           {(() => {
@@ -288,8 +291,8 @@ export function OptionSwatchGrid({
               on && "ring-2 ring-ring ring-offset-2 ring-offset-card",
             );
             const check = on && (
-              <span className="absolute end-1 top-1 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs">
-                <Check className="size-3" strokeWidth={3} />
+              <span className="absolute end-1 top-1 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs max-lg:size-5">
+                <Check className="size-3 max-lg:size-3.5" strokeWidth={3} />
               </span>
             );
             return option || noneOption ? (
@@ -312,7 +315,7 @@ export function OptionSwatchGrid({
             <span
               className={cn(
                 "line-clamp-2 font-medium leading-snug",
-                large ? "text-xs" : "text-[11px]",
+                large ? "text-xs" : "text-[11px] max-lg:text-xs",
                 on ? "text-foreground" : "text-foreground/85",
               )}
             >
@@ -333,7 +336,7 @@ export function OptionSwatchGrid({
       aria-label={label ?? nameOf(group)}
       onKeyDown={onKeyDown}
       className={cn(
-        "grid gap-1.5",
+        "grid gap-1.5 max-lg:gap-2",
         large
           ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-2"
           : "grid-cols-3 sm:grid-cols-4 lg:grid-cols-3",
