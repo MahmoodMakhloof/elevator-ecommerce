@@ -3,9 +3,9 @@ import { ServiceJsonLd } from "@/components/services/ServiceJsonLd";
 import { ServicesContent } from "./ServicesContent";
 
 export const metadata: Metadata = {
-  title: "توريد وتركيب وصيانة الأسانسيرات — كل الخدمات في مكان واحد | Montra",
+  title: "قطع غيار وتركيب وصيانة الأسانسيرات — عروض من جهات موثّقة | Montra",
   description:
-    "منصة مونترا لخدمات الأسانسير: توريد قطع الغيار، تركيب أسانسير جديد بمعاينة هندسية، وعقود صيانة دورية وإصلاح أعطال — بضمان ومتابعة من الأول للتسليم.",
+    "سوق مونترا لخدمات الأسانسير: قطع غيار، وتركيب أسانسير جديد، وصيانة مصاعد وإصلاح أعطال، بعروض من تجار وفنيين وشركات موثّقين تقارن بينها وتتعامل معها مباشرة.",
   alternates: { canonical: "https://montralift.com/services" },
 };
 

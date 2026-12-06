@@ -36,15 +36,16 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
     { label: locale === "ar" ? "أسعار قطع المصاعد" : "Elevator part prices", href: "/prices" },
   ];
 
-  // Mirrors the "خدماتنا" dropdown in the header — supply, installation and
-  // maintenance are the platform's three pillars now, not just parts.
+  // The market's services. Installation, maintenance and repair are an open
+  // market (owner decision, 2026-12-06): verified providers send offers;
+  // Montra does not do the work.
   const servicesLinks = [
     { label: locale === "ar" ? "توريد قطع الغيار" : "Spare parts supply", href: "/items" },
     { label: locale === "ar" ? "تركيب أسانسير" : "New installation", href: "/services/installation" },
     { label: locale === "ar" ? "تكلفة تركيب الأسانسير" : "Elevator installation cost", href: "/elevator-price-calculator" },
     { label: locale === "ar" ? "الصيانة والإصلاح" : "Maintenance & repair", href: "/services/maintenance" },
-    { label: locale === "ar" ? "احجز معاينة" : "Book an inspection", href: "/services/book" },
-    { label: locale === "ar" ? "اطلب فني أو شركة" : "Find a technician", href: "/technicians" },
+    { label: locale === "ar" ? "اطلب عروض فنيين وشركات" : "Get offers from technicians", href: "/technicians/request" },
+    { label: locale === "ar" ? "دليل الفنيين والشركات" : "Technician directory", href: "/technicians" },
     { label: locale === "ar" ? "المناقصات" : "Tenders", href: "/tenders" },
     { label: locale === "ar" ? "أداة قائمة المواد (مجانًا)" : "Free bill-of-materials tool", href: "/projects/tool" },
     { label: locale === "ar" ? "سوق المستعمل" : "Used market", href: "/used" },
@@ -91,7 +92,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
 
   const groups = [
     { id: "marketplace", title: t.footer.marketplace, links: marketplaceLinks },
-    { id: "services", title: locale === "ar" ? "خدماتنا" : "Our services", links: servicesLinks },
+    { id: "services", title: locale === "ar" ? "الخدمات" : "Services", links: servicesLinks },
     { id: "company", title: t.footer.company, links: companyLinks },
     { id: "trust", title: t.footer.trust, links: trustLinks },
   ];

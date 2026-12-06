@@ -29,16 +29,16 @@ const PILLARS: Pillar[] = [
     icon: Building2,
     titleAr: "تركيب أسانسير جديد",
     titleEn: "New elevator installation",
-    descAr: "معاينة هندسية، تصميم، توريد وتركيب حتى التشغيل والتسليم بضمان.",
-    descEn: "Engineering survey, design, supply and installation through to handover, under warranty.",
+    descAr: "اطلب مرة واحدة، فتصلك عروض من شركات تركيب موثّقة تقارن بينها.",
+    descEn: "Ask once and compare offers from verified installation companies.",
     href: "/services/installation",
   },
   {
     icon: Wrench,
     titleAr: "الصيانة والإصلاح",
     titleEn: "Maintenance & repair",
-    descAr: "إصلاح أعطال، عقود صيانة دورية، وتحديث الأسانسيرات القديمة.",
-    descEn: "Breakdown repair, periodic maintenance contracts, and modernization of older lifts.",
+    descAr: "إصلاح أعطال وعقود صيانة دورية وتحديث، بعروض من فنيين وشركات موثّقين.",
+    descEn: "Repairs, maintenance contracts and modernization, with offers from verified technicians and companies.",
     href: "/services/maintenance",
   },
 ];
@@ -65,19 +65,19 @@ export function ServicesContent() {
             <div className="flex justify-center">
               <Badge variant="electric" className="bg-electric/15">
                 <Wrench className="size-3.5" />
-                {L("خدمات مونترا", "Montra services")}
+                {L("سوق خدمات المصاعد", "The elevator services market")}
               </Badge>
             </div>
             <h1 className="text-3xl font-bold tracking-tight md:text-5xl lg:text-6xl">
               {L(
-                "توريد · تركيب · صيانة — كل ما يحتاجه المصعد في مكان واحد",
-                "Supply · installation · maintenance — everything your elevator needs, in one place"
+                "قطع غيار وتركيب وصيانة: كل ما يحتاجه المصعد في سوق واحد",
+                "Parts, installation and maintenance: everything your elevator needs, in one market"
               )}
             </h1>
             <p className="mx-auto max-w-2xl text-lg leading-relaxed text-ink-foreground/75">
               {L(
-                "من قطعة غيار لأسانسير كامل بضمان، مونترا ترتّب لك التوريد والتركيب مع فريق معتمد وتتابع معك من الأول للتسليم.",
-                "From a single spare part to a complete elevator under warranty — Montra arranges supply and installation with a vetted team and follows through to handover."
+                "من قطعة غيار إلى أسانسير كامل: اطلب مرة واحدة، فتصلك عروض من تجار وفنيين وشركات موثّقين، وتتعامل مع من تختاره مباشرة. مونترا لا تأخذ منك أي رسوم.",
+                "From a spare part to a complete elevator: ask once, verified traders, technicians and companies send offers, and you deal with the one you choose directly. Montra charges you nothing."
               )}
             </p>
           </div>
@@ -128,8 +128,8 @@ export function ServicesContent() {
                 </h2>
                 <p className="mt-1 max-w-xl text-muted-foreground">
                   {L(
-                    "اختر المقاسات والخامات وشاهد السعر أونلاين، ونحن ندوّر على المصنع المناسب وننفّذ.",
-                    "Choose the size and finishes and see the price online — we find the right factory and get it built."
+                    "اختر المقاسات والخامات وشاهد السعر مباشرة، ثم اطلبها من مصنع كبائن موثّق يصنّعها ويشحنها إليك، ويركّبها فنيّك.",
+                    "Choose the size and finishes and see the price live, then order from a verified cabin factory that builds and ships it; your technician installs it."
                   )}
                 </p>
               </div>

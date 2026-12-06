@@ -35,6 +35,7 @@ import { ReceiptUploadCard } from "@/components/services/request/ReceiptUploadCa
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { useRequireAuth } from "@/hooks/use-require-auth";
 import { useI18n } from "@/lib/i18n";
+import { offerRequestHref } from "@/lib/services/offer-request";
 
 type BadgeVariant = NonNullable<BadgeProps["variant"]>;
 type Meta = { ar: string; en: string; variant: BadgeVariant };
@@ -128,13 +129,13 @@ export default function MaintenancePage() {
           title={ar ? "لا توجد عقود صيانة بعد" : "No maintenance contracts yet"}
           description={
             ar
-              ? "عقد الصيانة الشهري يبدأ بمعاينة، وبعد موافقتك على العرض وتأكيد المقدم يظهر هنا بزياراته وفواتيره."
-              : "A monthly maintenance contract starts with an inspection. Once you accept the quote and the deposit is confirmed, it shows up here."
+              ? "هنا تظهر عقود الصيانة التي أبرمتها سابقًا عبر مونترا. لعقد جديد، اطلب عروضًا من شركات صيانة موثّقة وتعاقد مع الشركة التي تختارها مباشرة."
+              : "Maintenance contracts you made earlier through Montra show here. For a new contract, get offers from verified maintenance companies and sign with the one you choose directly."
           }
           action={
             <Button variant="electric" asChild>
-              <Link href="/services/book?type=MAINTENANCE_CONTRACT">
-                {ar ? "احجز معاينة عقد صيانة" : "Book a contract inspection"}
+              <Link href={offerRequestHref("maintenance")}>
+                {ar ? "اطلب عروض شركات الصيانة" : "Get offers from maintenance companies"}
               </Link>
             </Button>
           }

@@ -3,9 +3,9 @@ import { ServiceJsonLd } from "@/components/services/ServiceJsonLd";
 import { MaintenanceContent } from "./MaintenanceContent";
 
 export const metadata: Metadata = {
-  title: "صيانة وإصلاح الأسانسيرات — عقود دورية وإصلاح أعطال | Montra",
+  title: "صيانة مصاعد وإصلاح أعطال الأسانسير — عروض من شركات موثّقة | Montra",
   description:
-    "إصلاح أعطال الأسانسير، عقود صيانة دورية، وتحديث الأسانسيرات القديمة — مهندس يعاين أولاً ثم تستلم عرض السعر. خط ساخن للأعطال الطارئة.",
+    "صيانة مصاعد وإصلاح أعطال الأسانسير وعقود صيانة دورية وتحديث الأسانسيرات القديمة: اطلب مرة واحدة واستقبل عروضًا من فنيين وشركات صيانة موثّقين، وقارن الأسعار والتقييمات.",
   alternates: { canonical: "https://montralift.com/services/maintenance" },
 };
 

@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
+  BadgeCheck,
   Boxes,
   Building2,
   Calculator,
@@ -130,8 +131,10 @@ export function MobileDrawer({
     { href: "/market", label: L("اطلب قطعة واستلم عروض", "Request a part, get offers"), icon: Zap },
     { href: "/items", label: L("قطع غيار", "Spare parts"), icon: Package },
     { href: "/used", label: L("سوق المستعمل", "Used market"), icon: Package },
-    // PROVIDERS: directory of verified technicians/companies and «اطلب فني»
-    { href: "/technicians", label: L("اطلب فني أو شركة", "Find a technician"), icon: Wrench },
+    // Open market for elevator work (owner decision, 2026-12-06): the offers
+    // request first, then the directory of verified technicians/companies.
+    { href: "/technicians/request", label: L("اطلب عروض فنيين وشركات", "Get offers from technicians"), icon: Wrench },
+    { href: "/technicians", label: L("دليل الفنيين والشركات", "Technician directory"), icon: BadgeCheck },
     {
       href: "/services/installation",
       label: L("تركيب أسانسير", "Installation"),
@@ -266,7 +269,7 @@ export function MobileDrawer({
                 </div>
               )}
 
-              <SectionLabel>{L("خدماتنا", "Our services")}</SectionLabel>
+              <SectionLabel>{L("الخدمات", "Services")}</SectionLabel>
               <LinkGroup links={services} isActive={isActive} />
 
               {myWork.length > 0 && (

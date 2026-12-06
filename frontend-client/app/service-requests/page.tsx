@@ -18,6 +18,7 @@ import { formatCurrency, formatDate } from "@/lib/utils";
 import { useRequireAuth } from "@/hooks/use-require-auth";
 import { useI18n } from "@/lib/i18n";
 import { ChevronLeft, ClipboardList, MapPin, Wrench } from "lucide-react";
+import { offerRequestHref } from "@/lib/services/offer-request";
 
 type BadgeVariant = NonNullable<BadgeProps["variant"]>;
 
@@ -73,14 +74,14 @@ export default function ServiceRequestsPage() {
         title={ar ? "طلبات الخدمة" : "Service requests"}
         description={
           ar
-            ? "تابع حالة معاينات التركيب والصيانة والإصلاح التي طلبتها."
-            : "Track the status of the installation, maintenance and repair inspections you've booked."
+            ? "معاينات التركيب والصيانة والإصلاح التي حجزتها سابقًا. الطلبات الجديدة تُرسل الآن إلى فنيين وشركات موثّقين يرسلون عروضهم."
+            : "The installation, maintenance and repair inspections you booked earlier. New requests now go to verified technicians and companies, who send offers."
         }
         actions={
           <Button variant="electric" asChild>
-            <Link href="/services">
+            <Link href={offerRequestHref()}>
               <Wrench className="size-4" />
-              {ar ? "احجز معاينة" : "Book an inspection"}
+              {ar ? "اطلب عروض فنيين وشركات" : "Get offers from technicians"}
             </Link>
           </Button>
         }
@@ -102,12 +103,12 @@ export default function ServiceRequestsPage() {
           title={ar ? "لا توجد طلبات خدمة بعد" : "No service requests yet"}
           description={
             ar
-              ? "احجز معاينة لتركيب أسانسير جديد أو صيانة دورية أو إصلاح عطل."
-              : "Book an inspection for a new installation, a maintenance contract or a breakdown repair."
+              ? "لتركيب أسانسير جديد أو صيانة دورية أو إصلاح عطل، اطلب عروضًا من فنيين وشركات موثّقين، وتابعها في «طلبات الفنيين»."
+              : "For a new installation, a maintenance contract or a repair, get offers from verified technicians and companies and follow them in “Technician requests”."
           }
           action={
             <Button variant="electric" asChild>
-              <Link href="/services">{ar ? "احجز معاينة" : "Book an inspection"}</Link>
+              <Link href={offerRequestHref()}>{ar ? "اطلب عروض فنيين وشركات" : "Get offers from technicians"}</Link>
             </Button>
           }
         />

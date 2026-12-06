@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { legacyBookingRedirect } from "@/lib/services/offer-request";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
@@ -370,6 +371,14 @@ export function BookServiceContent() {
       clear();
       router.push(`/service-requests/${request.id}?new=1`);
     } catch (err: unknown) {
+      // Managed bookings are paused (backend 410 MANAGED_SERVICE_PAUSED):
+      // the same need goes to the technician/company offers request.
+      const res = (err as { response?: { status?: number; data?: { code?: string } } })?.response;
+      if (res?.status === 410 || res?.data?.code === "MANAGED_SERVICE_PAUSED") {
+        clear();
+        router.push(legacyBookingRedirect(new URLSearchParams({ type: payload.type })));
+        return;
+      }
       const message =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
       setSubmitError(
