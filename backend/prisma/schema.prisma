@@ -2745,10 +2745,16 @@ model CabinOrder {
   /// Customer reported a problem: auto-release stops, admin settles by hand.
   disputeOpenedAt     DateTime?
   disputeReason       String?       @db.Text
+  /// Unpaid deposit reminders sent 24 h / 3 h before cabin.depositHoldHours runs out.
+  paymentReminder24At DateTime?
+  paymentReminder3At  DateTime?
+  /// Cancelled before a factory accepted with a confirmed bank-transfer deposit:
+  /// finance owes the transfer back (refund-deposit records it).
+  financeRefundDueAt  DateTime?
 
   // Order status at the moment of cancellation — kept for the audit trail
   cancelledFromStatus String?
-  // Who cancelled: MANUFACTURER | ADMIN
+  // Who cancelled: MANUFACTURER | ADMIN | CUSTOMER | SYSTEM (unpaid deposit expired)
   cancelledBy         String? @db.VarChar(20)
   // What happens to a held deposit: REFUND (customer) | FORFEIT (factory).
   // A factory cancelling is always REFUND; only an admin can choose FORFEIT.

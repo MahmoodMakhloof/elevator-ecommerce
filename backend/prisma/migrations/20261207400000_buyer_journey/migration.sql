@@ -6,3 +6,8 @@ ALTER TABLE `orders` ADD COLUMN `paymentReminder24At` DATETIME(3) NULL,
 
 -- Deal question: BOUGHT_ELSEWHERE may name who they bought from.
 ALTER TABLE `market_deals` ADD COLUMN `sellerName` VARCHAR(150) NULL;
+
+-- Cabin orders: unpaid-deposit reminders and the finance refund flag after a customer cancel.
+ALTER TABLE `cabin_orders` ADD COLUMN `paymentReminder24At` DATETIME(3) NULL,
+    ADD COLUMN `paymentReminder3At` DATETIME(3) NULL,
+    ADD COLUMN `financeRefundDueAt` DATETIME(3) NULL;

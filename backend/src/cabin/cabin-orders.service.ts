@@ -34,6 +34,21 @@ import { stripSupplierIdentity, stripInternalCostFields } from '../common/suppli
 import { defaultCopPlacement } from './cop-placement';
 import { layoutProblem, type LayoutInput } from './layout-check';
 import { firstNonWallFinish, notAWallFinish } from './layout-finishes';
+import { cabinRemainingAmount, canCustomerCancel } from './cabin-cancel-policy';
+import { awaitingTransfer, paymentDueAt } from '../orders/payment-deadline';
+import { readRegistryNumber } from '../settings/settings-reader';
+
+export const CABIN_HOLD_HOURS_KEY = 'cabin.depositHoldHours';
+
+/** `cabin.depositHoldHours` (default 72; 0 = unpaid cabin orders never expire). */
+export async function readCabinHoldHours(prisma: PrismaService): Promise<number> {
+  try {
+    const n = await readRegistryNumber(prisma as any, CABIN_HOLD_HOURS_KEY);
+    return Number.isFinite(n) ? n : 72;
+  } catch {
+    return 72;
+  }
+}
 
 /**
  * Cabin order status state machine.
@@ -114,6 +129,10 @@ export function toCustomerCabinOrderView(order: any) {
       ...safe,
       configSnapshot: snapshot,
       user: user ? { id: user.id, name: user.name, phone: user.phone } : user,
+      // 60% (total − deposit) is paid in cash to the factory on delivery.
+      remainingAmount: cabinRemainingAmount(order),
+      // Computed on the raw row only (the factory fields are stripped below); kept on a re-run.
+      canCancel: 'canCancel' in order ? order.canCancel : canCustomerCancel({ ...order, assignmentState }),
     }),
   );
 }
@@ -581,7 +600,8 @@ export class CabinOrdersService {
       include: ORDER_INCLUDE,
       orderBy: { createdAt: 'desc' },
     });
-    return orders.map((order) => toCustomerOrder(order));
+    const hours = orders.some((o) => awaitingTransfer(o)) ? await readCabinHoldHours(this.prisma) : 0;
+    return orders.map((order) => ({ ...toCustomerOrder(order), paymentDueAt: paymentDueAt(order, hours) }));
   }
 
   async getMyOrder(userId: string, id: string) {
@@ -589,7 +609,9 @@ export class CabinOrdersService {
     if (!order || order.userId !== userId) {
       throw new NotFoundException('Cabin order not found');
     }
-    return toCustomerOrder(order);
+    // When the order is cancelled if the deposit never arrives (cabin.depositHoldHours).
+    const due = awaitingTransfer(order) ? paymentDueAt(order, await readCabinHoldHours(this.prisma)) : null;
+    return { ...toCustomerOrder(order), paymentDueAt: due };
   }
 
   // ───────────────────────── Admin views ─────────────────────────

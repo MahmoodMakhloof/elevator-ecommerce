@@ -348,6 +348,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'cabin.customerCancelled.title': 'Cabin order cancelled',
   'cabin.customerCancelled.body': 'You cancelled cabin order {orderNumber}. Any wallet payment goes back to your wallet; a bank transfer is refunded by our finance team.',
   'cabin.err.cancelAccepted': 'The order cannot be cancelled after a factory accepted it. Contact support.',
+  'cabin.err.cancelReceipt': 'The deposit receipt is under review. Wait for the review or contact support to cancel the order.',
   'cabin.err.cancelClosed': 'This order cannot be cancelled in its current state.',
   'contracts.err.notMaintenance': 'Contract offers are available on maintenance requests only.',
   'contracts.err.offerTerms': 'Enter the monthly price, visits per month and the contract length in months.',

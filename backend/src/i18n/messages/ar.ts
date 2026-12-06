@@ -353,6 +353,7 @@ export const ar = {
   'cabin.customerCancelled.title': 'أُلغي طلب الكابينة',
   'cabin.customerCancelled.body': 'ألغيت طلب الكابينة {orderNumber}. ما دُفع من المحفظة يعود إليها، وما حُوّل بنكيًا يردّه فريق المالية.',
   'cabin.err.cancelAccepted': 'لا يمكن إلغاء الطلب بعد أن قبله مصنع. تواصل مع الدعم.',
+  'cabin.err.cancelReceipt': 'إيصال العربون قيد المراجعة. انتظر نتيجة المراجعة أو تواصل مع الدعم لإلغاء الطلب.',
   'cabin.err.cancelClosed': 'لا يمكن إلغاء هذا الطلب في حالته الحالية.',
   'contracts.err.notMaintenance': 'عرض العقد متاح لطلبات الصيانة فقط.',
   'contracts.err.offerTerms': 'أدخل السعر الشهري وعدد الزيارات في الشهر ومدة العقد بالأشهر.',
