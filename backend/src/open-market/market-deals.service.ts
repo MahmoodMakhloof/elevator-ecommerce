@@ -9,16 +9,25 @@ import { kpiWindow, num } from './open-market-admin.util';
 import { requestHeadline } from './market-text';
 import { notifyMarket } from './market-notify';
 import { quietCountryCodes } from '../common/quiet-countries.util';
-import { DealOutcome, cleanDealAnswer, dealKpis, dealPromptDue, isFinalOutcome, usedDealPromptDue } from './market-deals';
+import { DealOutcome, NO_OFFERS_ASK_DELAY_MS, NO_REVEAL_ASK_WINDOW_MS, cleanDealAnswer, dealKpis, dealPromptDue, endedAt, isFinalOutcome, usedDealPromptDue } from './market-deals';
 import { track } from '../analytics/track';
+import { whatsappFallback } from '../notifications/whatsapp-fallback';
+import { TEMPLATES } from './open-market.scheduler';
 
 const BATCH = 50;
+
+/** An ended request without a reveal past its asking window: never asked, stop looking at it. */
+function isStaleNoReveal(r: { status: string; expiresAt: Date; closedAt: Date | null }, now: Date): boolean {
+  const ended = endedAt(r, now);
+  return !!ended && now.getTime() - ended.getTime() > NO_REVEAL_ASK_WINDOW_MS + NO_OFFERS_ASK_DELAY_MS;
+}
 
 const ERROR_KEYS: Record<string, MessageKey> = {
   UNKNOWN_OUTCOME: 'market.deal.err.amount',
   TRADER_REQUIRED: 'market.deal.err.trader',
   TRADER_NOT_REVEALED: 'market.deal.err.notRevealed',
   BAD_AMOUNT: 'market.deal.err.amount',
+  NO_REVEAL_OUTCOME: 'market.deal.err.noRevealOutcome',
 };
 
 /**
@@ -43,12 +52,13 @@ export class MarketDealsService {
   }
 
   /** POST /market/requests/:id/deal — upsert of the one answer per request. */
-  async answerRequest(userId: string, requestId: string, dto: { outcome: string; traderId?: string; amount?: number }, now = new Date()) {
+  async answerRequest(userId: string, requestId: string, dto: { outcome: string; traderId?: string; amount?: number; sellerName?: string }, now = new Date()) {
     const locale = await this.locale(userId);
     const r = await this.prisma.partRequest.findFirst({
       where: { id: requestId, userId },
       select: {
         id: true,
+        status: true,
         countryCode: true,
         country: { select: { currency: true, currencyDecimals: true } },
         offers: {
@@ -58,8 +68,12 @@ export class MarketDealsService {
       },
     });
     if (!r) throw new NotFoundException('Request not found');
-    if (!r.offers.length) throw new ForbiddenException({ statusCode: 403, code: 'DEAL_NO_REVEAL', message: t(locale, 'market.deal.err.noReveal') });
-    const clean = cleanDealAnswer(dto, r.offers.map((o) => o.traderId), r.country.currencyDecimals);
+    // A cancelled request has nothing to ask (the customer withdrew it).
+    if (r.status === 'CANCELLED') throw new ForbiddenException({ statusCode: 403, code: 'DEAL_NO_REVEAL', message: t(locale, 'market.deal.err.noReveal') });
+    // No reveal: every ended request is still asked, with the answers that fit
+    // (bought elsewhere / not yet / gave up — market-deals.NO_REVEAL_OUTCOMES).
+    const noReveal = r.offers.length === 0;
+    const clean = cleanDealAnswer(dto, r.offers.map((o) => o.traderId), r.country.currencyDecimals, { requireTrader: true, noReveal });
     if (clean.ok === false) this.fail(locale, clean.code);
     const offerId = clean.traderId ? r.offers.find((o) => o.traderId === clean.traderId)?.id ?? null : null;
     const data = {
@@ -68,6 +82,7 @@ export class MarketDealsService {
       offerId,
       amount: clean.amount,
       currency: clean.amount != null ? r.country.currency : null,
+      sellerName: clean.sellerName,
       answeredAt: now,
     };
     const deal = await this.prisma.marketDeal.upsert({
@@ -75,7 +90,7 @@ export class MarketDealsService {
       create: { market: 'OPEN', userId, requestId, countryCode: r.countryCode, ...data },
       update: data,
     });
-    track('deal.answered', { userId, countryCode: r.countryCode, props: { market: 'OPEN', outcome: clean.outcome, hasAmount: clean.amount != null, refId: requestId } });
+    track('deal.answered', { userId, countryCode: r.countryCode, props: { market: 'OPEN', outcome: clean.outcome, hasAmount: clean.amount != null, noReveal, hasSellerName: !!clean.sellerName, refId: requestId } });
     if (clean.outcome === 'BOUGHT' && clean.traderId) {
       // The trader sees «صفقة مؤكدة» on their history (in-app; a push routes to the request).
       await notifyMarket(this.prisma, { traderId: clean.traderId }, 'market.dealConfirmed', {}, `/dashboard/market/${requestId}`, { partRequestId: requestId });
@@ -141,10 +156,22 @@ export class MarketDealsService {
         dealAskCount: { lt: 2 },
         ...(quiet.length ? { countryCode: { notIn: quiet } } : {}),
         status: { not: 'CANCELLED' },
-        offers: { some: { reveals: { some: {} } } },
+        hiddenAt: null,
+        // Every request that ended is asked (with or without a reveal), plus
+        // open ones 24 h after their first reveal.
         OR: [
           { dealAskCount: 0, offers: { some: { reveals: { some: { createdAt: { lte: new Date(now.getTime() - 24 * 3_600_000) } } } } } },
-          { status: { in: ['CLOSED', 'EXPIRED'] } },
+          // Ended in the last 30 days (the window keeps old history out of the batch).
+          { status: 'CLOSED', updatedAt: { gte: new Date(now.getTime() - 30 * 86_400_000) } },
+          { status: 'EXPIRED', offers: { some: {} }, updatedAt: { gte: new Date(now.getTime() - 30 * 86_400_000) } },
+          // Expired without any offer: asked a day later (after the «repost?» notice), so
+          // those rows never sit in the batch waiting.
+          {
+            status: 'EXPIRED',
+            offers: { none: {} },
+            expiresAt: { lte: new Date(now.getTime() - NO_OFFERS_ASK_DELAY_MS) },
+            updatedAt: { gte: new Date(now.getTime() - 30 * 86_400_000) },
+          },
           { status: 'OPEN', expiresAt: { lte: now } },
         ],
       },
@@ -161,6 +188,8 @@ export class MarketDealsService {
         closedAt: true,
         dealAskCount: true,
         dealAskedAt: true,
+        offersCount: true,
+        user: { select: { locale: true } },
         offers: { select: { reveals: { select: { createdAt: true }, orderBy: { createdAt: 'asc' }, take: 1 } } },
       },
     });
@@ -171,10 +200,17 @@ export class MarketDealsService {
     for (const r of rows) {
       const firsts = r.offers.flatMap((o) => o.reveals.map((v) => v.createdAt.getTime()));
       const firstRevealAt = firsts.length ? new Date(Math.min(...firsts)) : null;
-      const due = dealPromptDue({ ...r, firstRevealAt, outcome: outcome.get(r.id) ?? null }, now);
+      const due = dealPromptDue({ ...r, firstRevealAt, hasOffers: r.offers.length > 0 || r.offersCount > 0, outcome: outcome.get(r.id) ?? null }, now);
       if (!due) {
-        // Final answer given: stop looking at this request.
-        if (isFinalOutcome(outcome.get(r.id))) await this.prisma.partRequest.update({ where: { id: r.id }, data: { dealAskCount: 2 } });
+        // Final answer given, or an ended request without a reveal already asked
+        // (or answered): stop looking at this request.
+        const ended = endedAt(r, now);
+        const settled =
+          isFinalOutcome(outcome.get(r.id)) ||
+          // Asked after it ended: nothing left to ask.
+          (!!ended && !!r.dealAskedAt && r.dealAskCount > 0 && r.dealAskedAt >= ended) ||
+          (!firstRevealAt && r.status !== 'OPEN' && (r.dealAskCount > 0 || outcome.has(r.id) || isStaleNoReveal(r, now)));
+        if (settled) await this.prisma.partRequest.update({ where: { id: r.id }, data: { dealAskCount: 2 } });
         continue;
       }
       const claimed = await this.prisma.partRequest.updateMany({
@@ -182,13 +218,22 @@ export class MarketDealsService {
         data: { dealAskCount: { increment: 1 }, dealAskedAt: now },
       });
       if (claimed.count !== 1) continue;
+      const title = requestHeadline(r.title, r.lineCount, 'ar');
       await notifyMarket(
         this.prisma,
         { userId: r.userId },
-        'market.deal',
-        { title: requestHeadline(r.title, r.lineCount, 'ar') },
+        // Without a reveal the question is «هل حصلت على القطعة؟» (bought elsewhere / not yet / gave up).
+        firstRevealAt ? 'market.deal' : 'market.dealNoReveal',
+        { title },
         `/market/requests/${r.id}#deal`,
-        { partRequestId: r.id, reference: r.reference, action: 'deal' },
+        {
+          partRequestId: r.id,
+          reference: r.reference,
+          action: 'deal',
+          noReveal: !firstRevealAt,
+          // No app: the montra_deal_check WhatsApp template (open-market.scheduler TEMPLATES.dealCheck).
+          ...whatsappFallback(TEMPLATES.dealCheck, [requestHeadline(r.title, r.lineCount, r.user?.locale ?? 'ar')], r.id),
+        },
       );
       sent++;
     }

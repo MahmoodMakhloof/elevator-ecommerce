@@ -5315,6 +5315,8 @@ model MarketDeal {
   /// Approximate amount the buyer paid (optional), in `currency`.
   amount       Decimal?          @db.Decimal(15, 3)
   currency     String?           @db.VarChar(3)
+  /// BOUGHT_ELSEWHERE: who they bought from instead (free text, optional).
+  sellerName   String?           @db.VarChar(150)
   countryCode  String            @db.Char(2)
   /// PROMPT (card/push) | SOLD (asked after the seller marked the listing «مباع»)
   source       String            @default("PROMPT") @db.VarChar(10)

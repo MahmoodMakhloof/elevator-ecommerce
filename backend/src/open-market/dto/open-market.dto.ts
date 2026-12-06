@@ -242,6 +242,13 @@ export class MarketDealAnswerDto {
   @Min(0)
   @Max(1e12)
   amount?: number;
+
+  /** BOUGHT_ELSEWHERE: who they bought from (shop / person, free text, optional). */
+  @ApiPropertyOptional({ maxLength: 150, example: 'محل النور للمصاعد' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(150)
+  sellerName?: string;
 }
 
 /**
