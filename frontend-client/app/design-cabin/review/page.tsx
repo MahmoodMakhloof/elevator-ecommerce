@@ -1,5 +1,6 @@
 "use client";
 
+import { Price } from "@/components/v2/Price";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -22,7 +23,6 @@ import { useStudioText } from "@/lib/cabin/studio-i18n";
 import { cabinCarriesDoorLeaves } from "@/lib/cabin/geometry";
 import type { DoorOpening } from "@/lib/cabin/types";
 import { isInMontraApp, postToApp } from "@/lib/studio/app-bridge";
-import { formatCurrency } from "@/lib/utils";
 
 /** Where "Fix in Studio" lands: Pro, with the engineering checks open. */
 const FIX_HREF = "/studio?mode=pro&tool=engineering";
@@ -164,10 +164,10 @@ function ReviewCabin() {
     <div className="container mx-auto max-w-4xl px-3 py-7 sm:px-5 lg:px-8 lg:py-14">
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            {L("استوديو الكبائن", "Cabin Studio")}
+          <p className="mb-2 text-[13px] font-medium text-text-muted">
+            {t("studio.fullName")}
           </p>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="text-[22px] font-bold leading-[1.35] text-foreground">
             {L("مراجعة وتأكيد", "Review & confirm")}
           </h1>
         </div>
@@ -181,7 +181,7 @@ function ReviewCabin() {
 
       {blocked && (
         <Card className="mb-6 border-destructive/30 bg-destructive-soft" role="alert">
-          <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:justify-between">
+          <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex gap-3">
               <AlertOctagon className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden />
               <div>
@@ -207,7 +207,7 @@ function ReviewCabin() {
 
       {quoteError && (
         <Card className="border-destructive/30 bg-destructive-soft">
-          <CardContent className="flex items-center justify-between gap-4 p-5">
+          <CardContent className="flex items-center justify-between gap-4 p-4">
             <span className="text-sm text-destructive">{quoteError}</span>
             <Button asChild variant="outline" size="sm">
               <Link href="/studio">{L("عدّل اختياراتك", "Change your choices")}</Link>
@@ -232,7 +232,7 @@ function ReviewCabin() {
 
           {warnings.length > 0 && (
             <Card className="border-warning/30 bg-warning-soft">
-              <CardContent className="flex gap-3 p-5">
+              <CardContent className="flex gap-3 p-4">
                 <AlertTriangle className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden />
                 <div>
                   <p className="text-sm font-semibold text-foreground">
@@ -249,13 +249,13 @@ function ReviewCabin() {
           )}
 
           <Card>
-            <CardContent className="p-5">
+            <CardContent className="p-4">
               <CabinDesignSummary data={summary} />
             </CardContent>
           </Card>
 
           <Card>
-            <CardContent className="space-y-3 p-5">
+            <CardContent className="space-y-3 p-4">
               <label className="block">
                 <span className="mb-1 block text-sm font-medium text-foreground">
                   {L("ملاحظات (اختياري)", "Notes (optional)")}
@@ -274,18 +274,16 @@ function ReviewCabin() {
           </Card>
 
           <Card className="border-primary/20">
-            <CardContent className="p-5">
+            <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium text-muted-foreground">
                   {L("سعرك", "Your price")}
                 </span>
-                <span className="text-2xl font-bold tabular-nums text-foreground">
-                  {formatCurrency(quote.total, locale, quote.currency)}
-                </span>
+                <Price amount={quote.total} currency={quote.currency || "EGP"} size="lg" className="text-foreground" />
               </div>
 
               <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Clock className="size-3.5" />
+                <Clock className="size-4" aria-hidden />
                 {L(
                   `التسليم خلال ${quote.estimatedLeadTimeDays} يوم تقريبًا`,
                   `Ready in about ${quote.estimatedLeadTimeDays} days`,
@@ -399,14 +397,14 @@ function DesignFacts({
 
   return (
     <Card>
-      <CardContent className="p-5">
-        <p className="text-xs font-medium text-muted-foreground">{L("اسم التصميم", "Design name")}</p>
-        <h2 className="mt-0.5 text-lg font-semibold tracking-tight text-foreground">{name}</h2>
+      <CardContent className="p-4">
+        <p className="text-xs font-medium text-text-muted">{L("اسم التصميم", "Design name")}</p>
+        <h2 className="mt-1 text-lg font-bold text-foreground">{name}</h2>
         <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-4 border-t border-border pt-4 sm:grid-cols-2 lg:grid-cols-4">
           {facts.map((f) => (
             <div key={f.label}>
               <dt className="text-xs text-muted-foreground">{f.label}</dt>
-              <dd className="mt-1 text-sm font-semibold text-foreground">{f.value}</dd>
+              <dd className="mt-1 text-sm font-medium text-foreground">{f.value}</dd>
             </div>
           ))}
         </dl>
