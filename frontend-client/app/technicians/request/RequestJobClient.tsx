@@ -6,7 +6,7 @@
  * asked for at submit (the draft stays in the page).
  */
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ImagePlus, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -23,6 +23,7 @@ import { VoiceNoteRecorder } from "@/components/market/VoiceNoteRecorder";
 import { servicesApi } from "../_lib/api";
 import { ELEVATOR_LABEL } from "../_lib/labels";
 import { CategoryButtons, useCategories } from "../_ui/bits";
+import { parseOfferPrefill, prefillDetails, prefillTitle, type OfferPrefill } from "@/lib/services/offer-request";
 
 const MAX_IMAGES = 6;
 
@@ -45,6 +46,43 @@ export function RequestJobClient() {
   const [busy, setBusy] = useState(false);
   const categories = useCategories(place.countryCode);
 
+  // Entry links (home, service pages, calculator, the old /services/book)
+  // pre-select the service by slug and carry what the visitor already told
+  // us (lib/services/offer-request.ts). Read once from the URL on mount, so
+  // the page needs no Suspense boundary and still renders on the server.
+  const [prefill, setPrefill] = useState<OfferPrefill | null>(null);
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    const p = parseOfferPrefill(new URLSearchParams(window.location.search));
+    setQuery(window.location.search);
+    setPrefill(p);
+    if (p.urgent) setUrgent(true);
+    if (p.floors) setFloors(String(p.floors));
+    if (p.elevatorType && p.elevatorType in ELEVATOR_LABEL) setKind(p.elevatorType);
+    // The title does not depend on the category, except for a repair (see prefillTitle).
+    if (p.service !== "repair") {
+      const line = prefillTitle(p, L, true);
+      if (line) setTitle((t) => t || line);
+    }
+    const details = prefillDetails(p, L);
+    if (details) setDescription((d) => d || details);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Once the categories arrive: select the one asked for (a repair without
+  // its category gets a title instead).
+  const prefilled = useRef(false);
+  useEffect(() => {
+    if (!prefill || prefilled.current || !categories.length) return;
+    prefilled.current = true;
+    const match = prefill.service ? categories.find((c) => c.slug === prefill.service) : undefined;
+    if (match) setCategoryId((id) => id ?? match.id);
+    if (prefill.service === "repair" && !match) {
+      const line = prefillTitle(prefill, L, false);
+      if (line) setTitle((t) => t || line);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefill, categories]);
+
   const addFiles = async (files: FileList | null) => {
     if (!files) return;
     setUploading(true);
@@ -65,7 +103,7 @@ export function RequestJobClient() {
     if (title.trim().length < 2) return toast.error(L("اكتب المشكلة في سطر.", "Describe the problem in one line."));
     if (!place.countryCode || !place.regionId) return toast.error(L("اختر الدولة والمنطقة.", "Choose the country and region."));
     if (!user) {
-      router.push(`/login?redirect=${encodeURIComponent("/technicians/request")}`);
+      router.push(`/login?redirect=${encodeURIComponent(`/technicians/request${query}`)}`);
       return;
     }
     setBusy(true);
@@ -107,7 +145,15 @@ export function RequestJobClient() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-5 px-4 py-8">
-      <h1 className="text-2xl font-bold">{L("اطلب فني", "Request a technician")}</h1>
+      <div className="space-y-2">
+        <h1 className="text-2xl font-bold">{L("اطلب فني", "Request a technician")}</h1>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          {L(
+            "صف ما تحتاجه، فيرسل لك فنيون وشركات موثّقون عروضهم بسعر الزيارة والعمل. قارن بينهم وتواصل مع من تختاره مباشرة، دون رسوم لمونترا.",
+            "Describe what you need and verified technicians and companies send offers with their visit fee and price. Compare them and contact the one you choose directly, with no fee to Montra.",
+          )}
+        </p>
+      </div>
       <Card className="space-y-5 p-5">
         <div className="space-y-2">
           <p className="text-sm font-semibold">{L("ما الخدمة التي تحتاجها؟", "What service do you need?")}</p>

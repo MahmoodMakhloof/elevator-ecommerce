@@ -18,6 +18,7 @@ import type {
 } from "./types";
 import { CAPACITIES, TIERS } from "./types";
 import type { CalculatorPreset } from "@/content/calculator/types";
+import { offerRequestHref } from "@/lib/services/offer-request";
 
 export const MAX_FLOORS = 40;
 /** A building needs at least two floors above ground to be worth a lift… */
@@ -130,31 +131,19 @@ export function estimateSearch(q: EstimateQuery): string {
   return params.toString();
 }
 
-const SERVICE_BUILDING: Record<CalculatorBuildingType, string> = {
-  RESIDENTIAL: "RESIDENTIAL",
-  VILLA: "RESIDENTIAL",
-  COMMERCIAL: "COMMERCIAL",
-  HOSPITAL: "MEDICAL",
-};
-
 /**
- * The booking wizard, prefilled with what the visitor already told the
- * calculator (read by app/services/book/BookServiceContent.tsx).
+ * The technician/company offers request, pre-filled with what the visitor
+ * already told the calculator (lib/services/offer-request.ts). Montra does
+ * not install or maintain elevators itself: verified providers send offers.
  */
 export function bookingHref(
   kind: "installation" | "maintenance",
   input: Partial<ElevatorEstimateInput> & { buildingType: CalculatorBuildingType; floors: number },
 ): string {
-  const floors = clampFloors(input.floors, input.buildingType);
-  const params = new URLSearchParams({
-    type: kind === "installation" ? "NEW_INSTALLATION" : "MAINTENANCE_CONTRACT",
-    buildingType: SERVICE_BUILDING[input.buildingType],
-    floors: String(floors),
-    stops: String(floors + 1),
+  return offerRequestHref(kind, {
+    buildingType: input.buildingType,
+    floors: clampFloors(input.floors, input.buildingType),
+    capacityKg: input.capacity || undefined,
+    doorType: kind === "installation" ? input.doorType : undefined,
   });
-  if (input.capacity) params.set("capacityKg", String(input.capacity));
-  if (kind === "installation" && input.doorType) {
-    params.set("doorType", input.doorType === "AUTOMATIC" ? "أوتوماتيك" : "نصف أوتوماتيك");
-  }
-  return `/services/book?${params.toString()}`;
 }

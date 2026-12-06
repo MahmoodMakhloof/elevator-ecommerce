@@ -93,20 +93,20 @@ describe("helpers", () => {
     );
   });
 
-  it("builds a prefilled booking link", () => {
+  it("builds a prefilled technician/company offers request", () => {
     const href = bookingHref("installation", { ...input({ buildingType: "VILLA", floors: 2, doorType: "AUTOMATIC" }) });
     const q = new URLSearchParams(href.split("?")[1]);
-    expect(href.startsWith("/services/book?")).toBe(true);
+    expect(href.startsWith("/technicians/request?")).toBe(true);
     expect(Object.fromEntries(q)).toEqual({
-      type: "NEW_INSTALLATION",
-      buildingType: "RESIDENTIAL",
+      service: "installation",
       floors: "2",
-      stops: "3",
+      buildingType: "VILLA",
       capacityKg: "630",
-      doorType: "أوتوماتيك",
+      doorType: "AUTOMATIC",
     });
     const m = new URLSearchParams(bookingHref("maintenance", { buildingType: "HOSPITAL", floors: 8 }).split("?")[1]);
-    expect(m.get("type")).toBe("MAINTENANCE_CONTRACT");
-    expect(m.get("buildingType")).toBe("MEDICAL");
+    expect(m.get("service")).toBe("maintenance");
+    expect(m.get("buildingType")).toBe("HOSPITAL");
+    expect(m.get("doorType")).toBe(null);
   });
 });

@@ -393,16 +393,16 @@ export function ElevatorCalculator({
           ) : (
             <p className="text-base leading-relaxed">
               {modeEnabled
-                ? "السعر لهذا الاختيار غير متاح حاليًا. جرّب فئة أو حمولة أخرى، أو اطلب عرض سعر وسنردّ عليك."
-                : "نحدّث الأسعار حاليًا. أرسل بيانات مبناك واطلب عرض سعر، وسيردّ عليك فريق مونترا بالسعر."}
+                ? "السعر لهذا الاختيار غير متاح حاليًا. جرّب فئة أو حمولة أخرى، أو اطلب عروضًا من الشركات مباشرة."
+                : "نحدّث الأسعار حاليًا. أرسل بيانات مبناك، فتصلك عروض من فنيين وشركات موثّقين."}
             </p>
           )}
 
           {(estimate || maintenance) && (
             <p className="flex gap-1.5 text-xs leading-relaxed text-ink-foreground/70">
               <Info className="mt-0.5 size-3.5 shrink-0" />
-              سعر استرشادي من جدول أسعار مونترا الحالي، من غير الأعمال المدنية. السعر النهائي في عرض مكتوب بعد
-              المعاينة.
+              سعر استرشادي من جدول الأسعار الذي تنشره مونترا، دون الأعمال المدنية. السعر النهائي تحدده عروض الشركات بعد
+              معاينة الموقع.
             </p>
           )}
           {buildingType === "HOSPITAL" && !isMaintenance && (
@@ -413,7 +413,7 @@ export function ElevatorCalculator({
 
           <Button asChild variant="electric" size="lg" className="w-full">
             <Link href={href} onClick={onCta}>
-              {estimate || maintenance ? "احجز عرض سعر نهائي" : "اطلب عرض سعر"}
+              {isMaintenance ? "اطلب عروض شركات الصيانة" : "اطلب عروض شركات التركيب"}
               <ArrowRight className="size-4 rtl:rotate-180" />
             </Link>
           </Button>
