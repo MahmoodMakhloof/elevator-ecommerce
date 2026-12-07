@@ -7,6 +7,7 @@ import { CabinPricingService } from './cabin-pricing.service';
 import { CabinMarketPricingService } from './cabin-market-pricing.service';
 import { CabinStandardCatalogService } from './cabin-standard-catalog.service';
 import { CabinAssignmentService } from './cabin-assignment.service';
+import { CabinPaymentExpiryService } from './cabin-payment-expiry.service';
 import { CabinAssignmentCronService } from './cabin-assignment-cron.service';
 import { CabinManufacturersAdminService } from './cabin-manufacturers-admin.service';
 import { CabinCatalogService } from './cabin-catalog.service';
@@ -38,6 +39,8 @@ import { CabinCommerceService } from './cabin-commerce.service';
     CabinStandardCatalogService,
     CabinAssignmentService,
     CabinAssignmentCronService,
+    // Unpaid deposits: 24 h / 3 h reminders, then expiry (cabin.depositHoldHours).
+    CabinPaymentExpiryService,
     CabinCatalogService,
     CabinManufacturersAdminService,
     CabinDesignsService,

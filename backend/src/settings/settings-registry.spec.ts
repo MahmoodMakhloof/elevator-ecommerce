@@ -119,7 +119,9 @@ describe("registry defaults match the code they replaced (behaviour unchanged)",
   it("provider settings", () => {
     expect(byKey(PROVIDER_SETTING_KEYS.phase).defaultValue).toBe(DEFAULT_PROVIDER_SETTINGS.phase);
     expect(num(PROVIDER_SETTING_KEYS.freeJobsPerMonth)).toBe(DEFAULT_PROVIDER_SETTINGS.freeJobsPerMonth);
-    expect(num(PROVIDER_SETTING_KEYS.bookingCommissionPercent)).toBe(DEFAULT_PROVIDER_SETTINGS.bookingCommissionPercent);
+    // BOOKING phase and its commission were removed (year-1 model): never registered.
+    expect(byKey('providers.bookingCommissionPercent')).toBeUndefined();
+    expect((byKey(PROVIDER_SETTING_KEYS.phase).options ?? []).map((o) => o.value)).toEqual(['OPEN', 'SUBSCRIPTION']);
     expect(num(PROVIDER_SETTING_KEYS.jobTtlDays)).toBe(DEFAULT_PROVIDER_SETTINGS.jobTtlDays);
     expect(byKey(PROVIDER_SETTING_KEYS.contractBilling).defaultValue).toBe(DEFAULT_PROVIDER_SETTINGS.contractBilling ? "1" : "0");
     expect(num(PROVIDER_SETTING_KEYS.contractCommissionPercent)).toBe(DEFAULT_PROVIDER_SETTINGS.contractCommissionPercent);

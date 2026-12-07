@@ -337,13 +337,6 @@ export class AdminProviderSettingsDto {
   @IsObject()
   subscriptionPrices?: Record<string, number>;
 
-  @ApiPropertyOptional({ example: 10 })
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  @Max(100)
-  bookingCommissionPercent?: number;
-
   @ApiPropertyOptional({ example: 7 })
   @IsOptional()
   @IsInt()

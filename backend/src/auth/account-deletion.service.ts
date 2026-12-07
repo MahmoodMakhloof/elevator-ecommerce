@@ -117,7 +117,25 @@ export class AccountDeletionService {
       };
     }
 
+    const provider = await db.serviceProviderProfile.findUnique({ where: { userId }, select: { id: true } });
+    const [tendersOpen, activeServiceContracts, openServiceJobs, providerOffers, providerBids] = await Promise.all([
+      db.tender.count({ where: { customerId: userId, OR: [{ status: 'OPEN' }, { status: 'CLOSED', awardedBidId: null }] } }),
+      db.serviceContract.count({
+        where: { status: 'ACTIVE', OR: [{ customerId: userId }, ...(provider ? [{ providerId: provider.id }] : [])] },
+      }),
+      db.serviceJob.count({ where: { userId, status: 'OPEN' } }),
+      provider ? db.serviceJobOffer.count({ where: { providerId: provider.id, status: 'ACTIVE' } }) : Promise.resolve(0),
+      db.tenderBid.count({ where: { status: 'SUBMITTED', participant: { userId }, tender: { status: 'OPEN' } } }),
+    ]);
+
+    const walletWithdrawalsPending = await db.walletWithdrawal.count({ where: { userId, status: 'PENDING' } });
+
     return {
+      walletWithdrawalsPending,
+      tendersOpen,
+      activeServiceContracts,
+      openServiceJobs,
+      provider: provider || providerBids ? { activeOffers: providerOffers, activeBids: providerBids } : null,
       ordersInFlight,
       cabinOrdersInFlight,
       returnsOpen,

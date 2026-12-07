@@ -156,6 +156,12 @@ export class UsedMarketController {
     return this.market.myContacts(userId, q);
   }
 
+  @Get('me/listings/:id/buyers')
+  @ApiOperation({ summary: 'People who revealed my number on this listing: pick the buyer when marking it «مباع» (buyerRevealId)' })
+  buyers(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string) {
+    return this.market.listingBuyers(userId, id);
+  }
+
   @Post('listings')
   @UserThrottle(POST)
   @ApiOperation({ summary: 'Create a listing (anyone; safety categories wait for admin review, or are refused by policy)' })
@@ -172,7 +178,7 @@ export class UsedMarketController {
   @Post('listings/:id/status')
   @HttpCode(HttpStatus.OK)
   @UserThrottle(WRITE)
-  @ApiOperation({ summary: 'ACTIVE ↔ RESERVED, → SOLD («تم البيع»)' })
+  @ApiOperation({ summary: 'ACTIVE ↔ RESERVED, → SOLD («تم البيع», optional soldPrice + buyerRevealId | soldOutside)' })
   status(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ListingStatusDto) {
     return this.market.setStatus(userId, id, dto);
   }

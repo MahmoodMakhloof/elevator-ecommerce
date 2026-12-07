@@ -8,7 +8,8 @@ import { RolesGuard } from '../common/guards/roles.guard';
 import { UserThrottle, UserThrottleGuard } from '../common/throttle/user-throttle.guard';
 import { revealThrottle } from '../common/throttle/reveal-throttle';
 import { RateProviderDto } from '../providers/dto/providers.dto';
-import { CreateServiceJobDto, JobListQueryDto } from './dto/service-jobs.dto';
+import { AcceptContractOfferDto, CancelServiceJobDto, CloseServiceJobDto, CreateServiceJobDto, JobListQueryDto } from './dto/service-jobs.dto';
+import { ServiceContractsService } from './service-contracts.service';
 import { AnswerDealDto } from './dto/contracts.dto';
 import { ServiceJobsService } from './service-jobs.service';
 import { ServiceDealsService } from './service-deals.service';
@@ -31,6 +32,7 @@ export class ServiceJobsController {
   constructor(
     private readonly jobs: ServiceJobsService,
     private readonly deals: ServiceDealsService,
+    private readonly contracts: ServiceContractsService,
   ) {}
 
   @Post()
@@ -70,17 +72,34 @@ export class ServiceJobsController {
   @Post(':id/close')
   @HttpCode(HttpStatus.OK)
   @UserThrottle(WRITE)
-  @ApiOperation({ summary: 'I found a provider: stop accepting offers' })
-  close(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string) {
-    return this.jobs.closeJob(userId, id, 'CLOSED');
+  @ApiOperation({
+    summary: 'I found a provider: stop accepting offers. Optional deal answer: { deal: { providerId | outside: true, price? } }',
+  })
+  async close(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CloseServiceJobDto) {
+    const deal = dto?.deal ?? null;
+    // Validate the answer before closing, so a bad provider id never leaves a closed job without its deal.
+    if (deal && (deal.providerId || deal.outside)) await this.deals.recordAtClose(userId, id, deal, new Date(), { dryRun: true });
+    const closed = await this.jobs.closeJob(userId, id, 'CLOSED');
+    const recorded = deal ? await this.deals.recordAtClose(userId, id, deal) : null;
+    return { ...closed, deal: recorded };
   }
 
   @Post(':id/cancel')
   @HttpCode(HttpStatus.OK)
   @UserThrottle(WRITE)
-  @ApiOperation({ summary: 'Cancel my job' })
-  cancel(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string) {
-    return this.jobs.closeJob(userId, id, 'CANCELLED');
+  @ApiOperation({ summary: 'Cancel my job (optional reason)' })
+  cancel(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelServiceJobDto) {
+    return this.jobs.closeJob(userId, id, 'CANCELLED', new Date(), { reason: dto?.reason });
+  }
+
+  @Post('offers/:offerId/accept-contract')
+  @HttpCode(HttpStatus.OK)
+  @UserThrottle(WRITE)
+  @ApiOperation({
+    summary: '«اقبل العقد»: accept a maintenance-contract offer; the contract is created ACTIVE from the offer terms (off-platform billing)',
+  })
+  acceptContract(@CurrentUser('id') userId: string, @Param('offerId', ParseUUIDPipe) offerId: string, @Body() dto: AcceptContractOfferDto) {
+    return this.contracts.acceptOfferContract(userId, offerId, dto);
   }
 
   @Post('offers/:offerId/contact')
@@ -101,7 +120,7 @@ export class ServiceJobsController {
   @Post('offers/:offerId/book')
   @HttpCode(HttpStatus.OK)
   @UserThrottle(WRITE)
-  @ApiOperation({ summary: 'Phase 3 «احجز عبر مونترا»: 409 BOOKING_OFF unless the phase is BOOKING; payment flow not built yet (501)' })
+  @ApiOperation({ summary: '«احجز عبر مونترا» is not part of the year-1 model: always 409 BOOKING_OFF (kept for old clients)' })
   book(@CurrentUser('id') userId: string, @Param('offerId', ParseUUIDPipe) offerId: string) {
     return this.jobs.bookOffer(userId, offerId);
   }

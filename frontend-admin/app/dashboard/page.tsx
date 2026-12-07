@@ -23,6 +23,11 @@ import {
   Users,
   Wallet,
   Wrench,
+  Scale,
+  CalendarX,
+  Factory,
+  PackageX,
+  Truck,
 } from "lucide-react";
 
 import { apiClient } from "@/lib/api/client";
@@ -78,6 +83,11 @@ const NEEDS_ACTION_ICONS: Record<NeedsActionKey, React.ReactNode> = {
   tenderPayments: <Receipt />,
   providerSubscriptions: <Receipt />,
   serviceRequests: <Wrench />,
+  cabinDisputes: <Scale />,
+  contractVisitDisputes: <CalendarX />,
+  cabinEscalated: <Factory />,
+  subOrdersNeedSourcing: <PackageX />,
+  subOrdersDeliveryFailed: <Truck />,
   customerVerifications: <ShieldCheck />,
   partnerApplications: <Store />,
   marketReports: <Flag />,

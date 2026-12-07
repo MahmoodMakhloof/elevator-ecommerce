@@ -14,6 +14,8 @@ import { emitNotificationCreated } from '../notifications/notification-events';
 import { POLICY_KEYS, getNumericSetting } from '../common/platform-settings.util';
 import { round2, toDecimal, toNumber } from '../common/money.util';
 import type { CabinChainMember } from './cabin-market-pricing.service';
+import { cabinCancelError, customerCancelProblem } from './cabin-cancel-policy';
+import { FALLBACK_TEMPLATES, whatsappFallback } from '../notifications/whatsapp-fallback';
 
 /**
  * Offers a funded cabin order to manufacturers in the order frozen at placement,
@@ -330,6 +332,68 @@ export class CabinAssignmentService {
     return cancelled;
   }
 
+  /**
+   * The customer cancels their own cabin order — allowed until a factory
+   * accepts it (cabin-cancel-policy.ts). The wallet part of an unconfirmed
+   * deposit goes back in the same transaction, exactly once (keyed ledger
+   * credit); a confirmed transfer deposit is flagged for finance
+   * (financeRefundDueAt) and refunded through refund-deposit.
+   * `by` SYSTEM: the unpaid-deposit expiry (cabin-payment-expiry.service.ts).
+   */
+  async cancelBeforeAcceptance(
+    cabinOrderId: string,
+    opts: { userId?: string; by: 'CUSTOMER' | 'SYSTEM'; reason?: string | null; expectDepositStatus?: string },
+  ) {
+    let walletRefund: RefundOutcome | null = null;
+    let financeRefund = false;
+    const cancelled = await this.prisma.$transaction(async (tx) => {
+      const order = await this.lockOrder(tx, cabinOrderId);
+      if (opts.userId && order.userId !== opts.userId) throw new NotFoundException('Cabin order not found');
+      const problem = customerCancelProblem(order);
+      if (problem) throw cabinCancelError(problem);
+      if (opts.expectDepositStatus && order.depositStatus !== opts.expectDepositStatus) {
+        throw new ConflictException('The order changed meanwhile');
+      }
+      financeRefund = order.depositStatus === 'CONFIRMED' && toNumber(order.depositAmount) - toNumber(order.walletPaidAmount ?? 0) > 0;
+      await tx.cabinOrderAssignment.updateMany({
+        where: { cabinOrderId, status: 'PENDING' },
+        data: { status: 'SKIPPED', respondedAt: new Date(), rejectionReason: 'Order cancelled' },
+      });
+      const row = await tx.cabinOrder.update({
+        where: { id: cabinOrderId },
+        data: {
+          status: 'CANCELLED',
+          cancelledFromStatus: 'PENDING',
+          cancelledBy: opts.by,
+          cancellationOutcome: 'REFUND',
+          cancellationReason: opts.reason?.trim() || (opts.by === 'SYSTEM' ? 'Deposit not received in time' : 'Cancelled by the customer'),
+          ...(order.depositStatus === 'CONFIRMED' ? { financeRefundDueAt: new Date() } : {}),
+        },
+      });
+      walletRefund = await refundCabinWalletPartTx(tx, this.wallet, cabinOrderId);
+      return row;
+    });
+    await auditRefund(this.wallet, walletRefund, opts.by === 'CUSTOMER' ? opts.userId ?? 'SYSTEM' : 'SYSTEM');
+    if (financeRefund || cancelled.depositStatus === 'CONFIRMED') {
+      try {
+        emitNotificationCreated(
+          await this.prisma.notification.create({
+            data: {
+              type: 'SYSTEM_ALERT',
+              title: 'مطلوب رد عربون طلب كابينة',
+              message: `ألغى العميل طلب الكابينة ${cancelled.orderNumber} قبل قبول أي مصنع. ردّ العربون المحوَّل (${toNumber(cancelled.depositAmount)} ${cancelled.currency}) من صفحة الطلب.`,
+              link: `/dashboard/cabin-orders/${cancelled.id}`,
+              metadata: { cabinOrderId: cancelled.id, kind: 'CABIN_REFUND_DUE' },
+            },
+          }),
+        );
+      } catch (error) {
+        this.logger.error(`Cabin refund alert failed: ${(error as Error).message}`);
+      }
+    }
+    return cancelled;
+  }
+
   /** Returns whether a factory holds the order; throws when it cannot be cancelled this way. */
   private assertAdminCancellable(order: any, outcome?: CabinCancellationOutcome): boolean {
     if (order.status === 'CANCELLED' || order.status === 'DELIVERED') {
@@ -370,7 +434,10 @@ export class CabinAssignmentService {
             `تم إلغاء طلب الكابينة ${order.orderNumber}. السبب: ${reason}.` +
             (refund ? ' سيتم رد العربون المدفوع بالكامل.' : ''),
           link: `/cabin-orders/${order.id}`,
-          metadata: { cabinOrderId: order.id },
+          metadata: {
+            cabinOrderId: order.id,
+            ...whatsappFallback(FALLBACK_TEMPLATES.orderUpdate, [order.orderNumber, 'تم إلغاء طلب الكابينة'], order.id),
+          } as any,
         },
       }));
       if (order.manufacturerId) {
@@ -466,10 +533,10 @@ export class CabinAssignmentService {
           traderId: member.manufacturerId,
           type: 'ORDER_STATUS_CHANGED',
           title: 'طلب تصنيع كابينة جديد',
-          message: `عندك طلب ${order.orderNumber} في انتظار الموافقة. لو مردتش خلال ${timeoutHours} ساعة هيتحوّل لمصنع تاني.`,
+          message: `لديك طلب ${order.orderNumber} ينتظر موافقتك. إن لم ترد خلال ${timeoutHours} ساعة فسيُحوَّل إلى مصنع آخر.`,
           link: `/dashboard/cabin-orders/${order.id}`,
           // `offer` tells the app push this is an expiring offer, not an assigned order.
-          metadata: { cabinOrderId: order.id, timeoutAt, offer: true },
+          metadata: { cabinOrderId: order.id, orderNumber: order.orderNumber, timeoutAt, offer: true },
         },
       }));
       return;
@@ -487,8 +554,8 @@ export class CabinAssignmentService {
     await this.prisma.notification.create({
       data: {
         type: 'SYSTEM_ALERT',
-        title: 'طلب كابينة محتاج إسناد يدوي',
-        message: `الطلب ${order.orderNumber} اترفض من كل المصانع المرشحة. محتاج إسناد يدوي.`,
+        title: 'طلب كابينة يحتاج إسنادًا يدويًا',
+        message: `رفضت كل المصانع المرشحة الطلب ${order.orderNumber} أو لم ترد عليه، ويحتاج إلى إسناد يدوي.`,
         link: `/dashboard/cabin-orders/${order.id}`,
         metadata: { cabinOrderId: order.id },
       },

@@ -3,8 +3,9 @@
 /**
  * OWNER: agent "PROVIDERS". Services monetization phase and numbers (no code
  * change needed to switch): OPEN → SUBSCRIPTION (N free answers per month,
- * monthly price per country) → BOOKING (commission; payment flow not built
- * yet). Plus the services KPIs for a date range and country.
+ * monthly price per country). The old BOOKING phase and its booking
+ * commission were removed (year-1 model: Montra takes no fee on visits).
+ * Plus the services KPIs for a date range and country.
  */
 
 import { useEffect, useState } from "react";
@@ -82,26 +83,18 @@ export default function ProvidersSettingsPage() {
               <p className="text-xs text-muted-foreground">
                 {form.phase === "OPEN"
                   ? "مفتوح: كل فني وشركة يرد على الطلبات مجانًا وبلا حد. مناسب لبناء السوق وجمع البيانات."
-                  : form.phase === "SUBSCRIPTION"
-                    ? "اشتراكات: غير المشترك يرد على عدد محدود من الطلبات الجديدة كل شهر (الحقل أدناه)، والمشترك بلا حد ويظهر أولًا في الدليل. يدفع مقدّم الخدمة من المحفظة أو بتحويل بنكي."
-                    : "الحجز عبر مونترا: كالمرحلة 2، ويظهر للعميل زر حجز المعاينة عبر مونترا وتأخذ مونترا العمولة أدناه من رسوم المعاينة."}
+                  : "اشتراكات: غير المشترك يرد على عدد محدود من الطلبات الجديدة كل شهر (الحقل أدناه)، والمشترك بلا حد ويظهر أولًا في الدليل. يدفع مقدّم الخدمة من المحفظة أو بتحويل بنكي."}
               </p>
-              {form.phase === "BOOKING" && <p className="text-xs text-warning">الحجز والدفع عبر مونترا لم يُبنَ بعد: يظهر للعميل زر «قريبًا» فقط، وتعمل قواعد الاشتراك كما في المرحلة 2.</p>}
             </div>
             <div className="space-y-2">
               <Label htmlFor="free">ردود مجانية شهريًا بدون اشتراك</Label>
               <Input id="free" dir="ltr" inputMode="numeric" value={String(form.freeJobsPerMonth)} onChange={(e) => setForm({ ...form, freeJobsPerMonth: Number(e.target.value.replace(/\D/g, "")) || 0 })} />
-              <p className="text-xs text-muted-foreground">يُطبَّق في المرحلتين 2 و3 فقط. 0 = الرد على الطلبات للمشتركين وحدهم. تعديل عرض سابق لا يُحتسب.</p>
+              <p className="text-xs text-muted-foreground">يُطبَّق في مرحلة الاشتراكات فقط. 0 = الرد على الطلبات للمشتركين وحدهم. تعديل عرض سابق لا يُحتسب.</p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="ttl">مدة استقبال العروض على الطلب (أيام)</Label>
               <Input id="ttl" dir="ltr" inputMode="numeric" value={String(form.jobTtlDays)} onChange={(e) => setForm({ ...form, jobTtlDays: Math.max(1, Number(e.target.value.replace(/\D/g, "")) || 1) })} />
               <p className="text-xs text-muted-foreground">بعدها يُغلق طلب «اطلب فني» تلقائيًا ويُبلَّغ العميل إن لم تصله عروض.</p>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="commission">عمولة مونترا على رسوم المعاينة المحجوزة (%)</Label>
-              <Input id="commission" dir="ltr" inputMode="decimal" value={String(form.bookingCommissionPercent)} onChange={(e) => setForm({ ...form, bookingCommissionPercent: Math.min(100, Number(e.target.value) || 0) })} />
-              <p className="text-xs text-muted-foreground">تُطبَّق في المرحلة 3 فقط، على رسوم المعاينة التي يدفعها العميل عبر مونترا.</p>
             </div>
             <div className="space-y-2 rounded-md border p-3 sm:col-span-2">
               <label className="flex items-center gap-2 text-sm font-medium">

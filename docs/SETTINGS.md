@@ -113,12 +113,13 @@ Pure policy modules take these as module constants; moving them means passing se
 | `analytics.enabled` | boolean | `1` |  | Record usage events |
 | `analytics.retentionDays` | number | `395` | 30–1825 | Event retention (days) |
 
-### Identity & accounts — الهوية والحسابات (`identity`, 2)
+### Identity & accounts — الهوية والحسابات (`identity`, 3)
 
 | Key | Type | Default | Bounds | Notes |
 |---|---|---|---|---|
 | `customer_failed_warning_threshold` | number | `2` | 0–100 | Customer warning threshold (failed deliveries) |
 | `customer_failed_block_threshold` | number | `3` | 0–100 | Customer block threshold (failed deliveries) |
+| `partners.autoApproveSuppliers` | boolean | `1` | — | Phone-verified SUPPLIER applications open an UNVERIFIED trader account at once; factories stay manual |
 
 ### Catalog — الكتالوج (`catalog`, 0)
 
@@ -200,7 +201,7 @@ _No keys yet._
 | `providers.phase` | select | `OPEN` | OPEN / SUBSCRIPTION / BOOKING | Provider monetization phase. **profit switch** (off = `OPEN`) |
 | `providers.freeJobsPerMonth` | number | `5` | 0–10000 | Free jobs per provider per month |
 | `providers.subscriptionPrices` | json | `{}` |  | Monthly provider subscription price per country. edited on `/dashboard/providers/settings` |
-| `providers.bookingCommissionPercent` | number | `10` | 0–100 | Montra commission on booked visit fees (%) |
+| ~~`providers.bookingCommissionPercent`~~ | — | — | — | **Removed (v9, year-1 model)**: no bookings/fees through Montra. Stored rows are kept, nothing reads them; a stored `providers.phase = BOOKING` reads as `OPEN`. |
 | `providers.jobTtlDays` | number | `7` | 1–60 | Service job lifetime (days) |
 | `providers.contractBilling` | boolean | `0` |  | Bill maintenance contracts in-app. **profit switch** (off = `0`) |
 | `providers.contractCommissionPercent` | number | `5` | 0–100 | Montra commission on in-app contracts (%) |

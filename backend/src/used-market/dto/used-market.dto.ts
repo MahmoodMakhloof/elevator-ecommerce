@@ -156,6 +156,27 @@ export class ListingStatusDto {
   @ApiProperty({ enum: ['ACTIVE', 'RESERVED', 'SOLD'] })
   @IsIn(['ACTIVE', 'RESERVED', 'SOLD'])
   status!: 'ACTIVE' | 'RESERVED' | 'SOLD';
+
+  /** SOLD: what it sold for (optional), in the listing currency. */
+  @ApiPropertyOptional({ example: 45000 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0)
+  @Max(1e12)
+  soldPrice?: number;
+
+  /** SOLD: the buyer — one of the contacts who revealed my number on this listing (GET /used/me/listings/:id/contacts). */
+  @ApiPropertyOptional({ description: 'UsedContactReveal id of the buyer' })
+  @IsOptional()
+  @IsUUID()
+  buyerRevealId?: string;
+
+  /** SOLD: sold to someone outside Montra. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  soldOutside?: boolean;
 }
 
 export const BROWSE_SORTS = ['newest', 'priceAsc', 'priceDesc'] as const;

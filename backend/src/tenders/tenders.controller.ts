@@ -1,3 +1,4 @@
+import { MemberAccess } from '../business/member-access';
 import {
   Body,
   Controller,
@@ -170,24 +171,30 @@ export class TendersCustomerController {
 @Roles('CUSTOMER', 'TRADER', 'CABIN_MANUFACTURER')
 @ApiBearerAuth()
 export class TendersBidderController {
+  // Team members (X-Business-Id): SALES browses and bids for a business that joined;
+  // joining pays the entry fee from the business, so it stays owner-only (money).
   constructor(private readonly tenders: TendersService) {}
 
+  @MemberAccess('inbox.read')
   @Get('eligibility')
   eligibility(@CurrentUser('id') userId: string) {
     return this.tenders.eligibility(userId);
   }
 
+  @MemberAccess('inbox.read')
   @Get()
   @ApiOperation({ summary: 'Open tenders (teasers only) for eligible bidders' })
   browse(@CurrentUser('id') userId: string, @Query() q: BrowseQueryDto) {
     return this.tenders.browse(userId, q);
   }
 
+  @MemberAccess('inbox.read')
   @Get('mine')
   mine(@CurrentUser('id') userId: string) {
     return this.tenders.myParticipations(userId);
   }
 
+  @MemberAccess('inbox.read')
   @Get(':id')
   @ApiOperation({ summary: 'Teaser before joining; full file + my sealed bid after' })
   detail(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string) {
@@ -201,6 +208,7 @@ export class TendersBidderController {
     return this.tenders.join(userId, id, dto.method);
   }
 
+  @MemberAccess('requests.respond')
   @Put(':id/bid')
   @UserThrottle(WRITE)
   @ApiOperation({ summary: 'Place or edit my sealed bid (until the deadline)' })
@@ -208,6 +216,7 @@ export class TendersBidderController {
     return this.tenders.submitBid(userId, id, dto);
   }
 
+  @MemberAccess('requests.respond')
   @Post(':id/bid/withdraw')
   @HttpCode(HttpStatus.OK)
   @UserThrottle(WRITE)
@@ -215,6 +224,7 @@ export class TendersBidderController {
     return this.tenders.withdrawBid(userId, id);
   }
 
+  @MemberAccess('requests.respond')
   @Post(':id/progress')
   @HttpCode(HttpStatus.OK)
   @UserThrottle(WRITE)
@@ -223,6 +233,7 @@ export class TendersBidderController {
     return this.tenders.bidderProgress(userId, id, dto.status);
   }
 
+  @MemberAccess('requests.respond')
   @Post(':id/rate-customer')
   @HttpCode(HttpStatus.OK)
   @UserThrottle(WRITE)

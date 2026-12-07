@@ -8,11 +8,15 @@
  *  - SUBSCRIPTION: providers without an active subscription answer at most
  *    `freeJobsPerMonth` jobs per calendar month (UTC); subscribers have no
  *    limit and rank higher in the directory.
- *  - BOOKING: as SUBSCRIPTION, plus «احجز عبر مونترا» on offers with a visit
- *    fee (Montra keeps `bookingCommissionPercent`). The payment flow is a TODO.
+ *
+ * Year-1 model (seller/ops audit): Montra never takes a booking or a fee on a
+ * visit, so the old BOOKING phase and its booking commission were removed
+ * from the settings. A stored `providers.phase = BOOKING` is read as OPEN
+ * (the row is kept, never deleted); `providers.bookingCommissionPercent` stays
+ * in the table but nothing reads or writes it.
  */
 
-export const PROVIDER_PHASES = ['OPEN', 'SUBSCRIPTION', 'BOOKING'] as const;
+export const PROVIDER_PHASES = ['OPEN', 'SUBSCRIPTION'] as const;
 export type ProviderPhase = (typeof PROVIDER_PHASES)[number];
 
 export type ProviderTierValue = 'FREE' | 'SUBSCRIBED' | 'EXEMPT';
@@ -24,7 +28,6 @@ export const PROVIDER_SETTING_KEYS = {
   phase: 'providers.phase',
   freeJobsPerMonth: 'providers.freeJobsPerMonth',
   subscriptionPrices: 'providers.subscriptionPrices',
-  bookingCommissionPercent: 'providers.bookingCommissionPercent',
   jobTtlDays: 'providers.jobTtlDays',
   contractBilling: 'providers.contractBilling',
   contractCommissionPercent: 'providers.contractCommissionPercent',
@@ -35,7 +38,6 @@ export interface ProviderSettings {
   freeJobsPerMonth: number;
   /** Monthly subscription price per country, in that country's currency: { EG: 300, SA: 99 }. */
   subscriptionPrices: Record<string, number>;
-  bookingCommissionPercent: number;
   /** Days a job stays open for offers. */
   jobTtlDays: number;
   /**
@@ -52,7 +54,6 @@ export const DEFAULT_PROVIDER_SETTINGS: ProviderSettings = {
   phase: 'OPEN',
   freeJobsPerMonth: 5,
   subscriptionPrices: {},
-  bookingCommissionPercent: 10,
   jobTtlDays: 7,
   contractBilling: false,
   contractCommissionPercent: 5,
@@ -80,7 +81,6 @@ export function parseProviderSettings(raw: Record<string, string | undefined>): 
     phase,
     freeJobsPerMonth: Math.floor(num(raw[PROVIDER_SETTING_KEYS.freeJobsPerMonth], DEFAULT_PROVIDER_SETTINGS.freeJobsPerMonth, 0, 1000)),
     subscriptionPrices: prices,
-    bookingCommissionPercent: num(raw[PROVIDER_SETTING_KEYS.bookingCommissionPercent], DEFAULT_PROVIDER_SETTINGS.bookingCommissionPercent, 0, 100),
     jobTtlDays: Math.floor(num(raw[PROVIDER_SETTING_KEYS.jobTtlDays], DEFAULT_PROVIDER_SETTINGS.jobTtlDays, 1, 60)),
     contractBilling: ['1', 'true', 'on'].includes(String(raw[PROVIDER_SETTING_KEYS.contractBilling] ?? '').trim().toLowerCase()),
     contractCommissionPercent: num(raw[PROVIDER_SETTING_KEYS.contractCommissionPercent], DEFAULT_PROVIDER_SETTINGS.contractCommissionPercent, 0, 100),
@@ -264,7 +264,7 @@ export function weightedRating(rating: number, count: number): number {
 }
 
 /**
- * Directory order. In SUBSCRIPTION/BOOKING, subscribers (and EXEMPT) come
+ * Directory order. In SUBSCRIPTION, subscribers (and EXEMPT) come
  * first; within a group: weighted rating, then response rate, then more
  * reviews, then the older profile (stable). In OPEN, no paid boost.
  */

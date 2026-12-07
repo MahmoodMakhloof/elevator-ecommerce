@@ -67,6 +67,7 @@ import { GrowthModule } from "./growth/growth.module";
 import { ProvidersModule } from "./providers/providers.module";
 import { TendersModule } from "./tenders/tenders.module";
 import { UsedMarketModule } from "./used-market/used-market.module";
+import { PendingAnswersModule } from "./pending-answers/pending-answers.module";
 import { TrustModule } from "./trust/trust.module";
 import { MarketCompleteModule } from "./open-market/market-complete.module";
 import { AnalyticsModule } from "./analytics/analytics.module";
@@ -148,6 +149,7 @@ import { AnalyticsModule } from "./analytics/analytics.module";
     ProvidersModule,
     TendersModule,
     UsedMarketModule,
+    PendingAnswersModule,
     TrustModule,
     MarketCompleteModule,
     AnalyticsModule,

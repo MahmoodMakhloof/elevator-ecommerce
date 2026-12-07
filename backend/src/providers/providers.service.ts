@@ -11,6 +11,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { isContactProbe } from '../common/search-guard';
 import { PrismaService } from '../prisma/prisma.service';
+import { notifyMarket } from '../open-market/market-notify';
 import { GeoService } from '../geo/geo.service';
 import { t } from '../i18n/i18n';
 import { waLink } from '../common/phone/international-phone';
@@ -230,6 +231,7 @@ export class ProvidersService {
         });
         await this.trackDeal({ userId, jobId: offer.jobId, countryCode: null }, now);
         track('services.contact_revealed', { userId, props: { jobId: offer.jobId, offerId: offer.id } });
+        await this.notifyRevealed(offer);
       } catch (err) {
         if (!isUniqueViolation(err)) throw err;
         reveal = await this.prisma.serviceContactReveal.findUniqueOrThrow({
@@ -239,6 +241,31 @@ export class ProvidersService {
       }
     }
     return { ...(await this.providerContact(offer.providerId)), revealId: reveal.id, rateableAt: rateableAt(reveal.createdAt, marketLimits()) };
+  }
+
+  /**
+   * «عميل اطّلع على رقمك بخصوص طلب …»: the provider hears (in-app + push via
+   * the central mirror) the first time a customer takes their contact from an
+   * offer. The customer's phone is never included. Never throws.
+   */
+  private async notifyRevealed(offer: { id: string; providerId: string; jobId: string }) {
+    try {
+      const [provider, job] = await Promise.all([
+        this.prisma.serviceProviderProfile.findUnique({ where: { id: offer.providerId }, select: { userId: true } }),
+        this.prisma.serviceJob.findUnique({ where: { id: offer.jobId }, select: { title: true } }),
+      ]);
+      if (!provider?.userId) return;
+      await notifyMarket(
+        this.prisma,
+        { userId: provider.userId },
+        'services.revealed',
+        { title: job?.title ?? '' },
+        `/provider/jobs/${offer.jobId}`,
+        { providerJobId: offer.jobId, offerId: offer.id },
+      );
+    } catch {
+      // best-effort
+    }
   }
 
   /** Rates the provider of a reveal: 24 h after it, never your own profile or a shared phone; one per reveal. */

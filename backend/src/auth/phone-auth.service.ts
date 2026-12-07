@@ -1,3 +1,4 @@
+import { DeclaredRole, isDeclaredRole } from './declared-role';
 import { BusinessTeamService } from '../business/business-team.service';
 import { activeDelegatedMemberships, ownedBusiness } from '../business/member-sessions';
 import {
@@ -212,6 +213,7 @@ export class PhoneAuthService {
     now = new Date(),
     locale?: string,
     audience: 'customer' | 'business' = 'customer',
+    declaredRole?: DeclaredRole | null,
   ) {
     await this.consume(phone, code, now);
     if (isReviewPhone(this.reviewLogin, phone)) {
@@ -241,6 +243,8 @@ export class PhoneAuthService {
             locale: normalizeLocale(locale),
             password: await bcrypt.hash(randomBytes(32).toString('hex'), 10),
             role: 'CUSTOMER',
+            // Self-declared at sign-up (new accounts only; an existing account keeps its own).
+            ...(isDeclaredRole(declaredRole) ? { declaredRole } : {}),
           },
           include: { traderProfile: true, serviceProviderProfile: { select: { id: true } } },
         });

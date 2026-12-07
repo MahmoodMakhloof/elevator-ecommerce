@@ -4,6 +4,8 @@ import { CreatedNotification, onNotificationCreated } from '../notifications/not
 import { PushAudience, SELF_PUSHED_TYPES, pushDataFor } from '../notifications/notification-push-route';
 import { renderNotificationText } from '../notifications/notification-i18n';
 import { PushService } from './push.service';
+import { delegatedRolesFor } from '../business/notice-audience';
+import { teamMemberUserIds } from '../business/team-recipients';
 
 /** Staff accounts read the admin dashboard; a notice addressed to one is never pushed. */
 const NO_PUSH_ROLES = new Set(['ADMIN', 'FINANCE']);
@@ -67,7 +69,18 @@ export class NotificationPushService implements OnModuleInit, OnModuleDestroy {
     const data = pushDataFor(n, recipient.audience);
     const { title, body } = renderNotificationText(n, recipient.locale);
     const reached = await this.push.sendToUsers([recipient.userId], { title, body, data });
+    // Business team (docs/BUSINESS_ACCOUNT.md): work notices also reach SALES,
+    // money notices ACCOUNTS; each member gets the text in their own language.
+    if (n.traderId) await this.pushTeam(n, data);
     return reached.has(recipient.userId);
+  }
+
+  private async pushTeam(n: CreatedNotification, data: Record<string, string>): Promise<void> {
+    const roles = delegatedRolesFor(n as any);
+    if (!roles.length) return;
+    const members = (await teamMemberUserIds(this.prisma as any, [n.traderId as string], roles)).get(n.traderId as string) ?? [];
+    if (!members.length) return;
+    await this.push.sendToUsers(members, (locale) => ({ ...renderNotificationText(n, locale), data }));
   }
 
   private async recipientOf(

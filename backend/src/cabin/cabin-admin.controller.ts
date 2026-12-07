@@ -220,8 +220,10 @@ export class CabinAdminController {
   listOrders(
     @Query('manufacturerId') manufacturerId?: string,
     @Query('status') status?: OrderStatus,
+    @Query('attention') attention?: string,
   ) {
-    return this.ordersService.listAllOrders({ manufacturerId, status });
+    const queue = attention === 'DISPUTED' || attention === 'ESCALATED' ? attention : undefined;
+    return this.ordersService.listAllOrders({ manufacturerId, status, attention: queue });
   }
 
   @Get('orders/:id')

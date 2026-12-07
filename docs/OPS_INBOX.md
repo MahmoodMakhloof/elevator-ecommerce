@@ -21,6 +21,11 @@ how long the oldest row has waited (amber after 24 hours).
 | Receipts | `tenderPayments` | `RECEIPT_SUBMITTED` | `createdAt` | `/dashboard/tenders/payments` |
 | Receipts | `providerSubscriptions` | `RECEIPT_SUBMITTED` | `createdAt` | `/dashboard/providers/subscriptions` |
 | Receipts | `serviceRequests` | visit-fee receipt, or accepted request with a deposit receipt | `updatedAt` | `/dashboard/service-requests` |
+| Disputes | `cabinDisputes` | cabin order with `disputeOpenedAt` set while the deposit is held (`CONFIRMED`) | `disputeOpenedAt` | `/dashboard/cabin-orders?attention=DISPUTED` |
+| Disputes | `contractVisitDisputes` | maintenance-contract visit `DISPUTED` by the customer | `updatedAt` | `/dashboard/providers/contracts?disputed=1` |
+| Fulfilment | `cabinEscalated` | cabin order `assignmentState = ESCALATED` (every factory refused / timed out), not cancelled/delivered | `escalatedAt` | `/dashboard/cabin-orders?attention=ESCALATED` |
+| Fulfilment | `subOrdersNeedSourcing` | sub-order `CONFIRMED` with no supplier on a confirmed/processing order (supplier selection found nobody, or a supplier could not source it) | `createdAt` | `/dashboard/fulfilment?kind=needsSourcing` (GET `/admin/fulfilment-queue?kind=needsSourcing`) |
+| Fulfilment | `subOrdersDeliveryFailed` | sub-order `DELIVERY_FAILED` | `deliveryFailedAt` | `/dashboard/fulfilment?kind=deliveryFailed` |
 | Verification | `customerVerifications` | technician/company verification `PENDING` | `createdAt` | `/dashboard/verifications` |
 | Verification | `partnerApplications` | application `NEW` or `CONTACTED` | `createdAt` | `/dashboard/partner-applications` |
 | Reports | `marketReports` | open-market report `OPEN` | `createdAt` | `/dashboard/market-reports` |
@@ -36,7 +41,9 @@ how long the oldest row has waited (amber after 24 hours).
 
 | Decision | Notice |
 |---|---|
-| Partner application approved | in-app notice on the new trader account, email if given, SMS if configured |
+| Partner application approved | in-app notice on the new trader account (links to market settings: `/dashboard/market/settings` on the portal, `trader/market-settings` in the business app), email if given, SMS if configured |
+| Partner application approved with an email (approve dialog or application) | the account also gets that email and a random 16-character temporary password, sent **by email only** (never in-app/SMS/push, never returned by the API; the response says `temporaryPasswordEmailed`). There is no forced-change flag on `User` yet: the email tells the owner to change it from Settings › Password at once (follow-up: a `mustChangePassword` flag in auth) |
+| Supplier application with a verified phone, `partners.autoApproveSuppliers` on (default) | approved at once as an **unverified** trader (`reviewedById` null, note «تمت الموافقة تلقائيًا»); admins get «مورد جديد فُتح حسابه تلقائيًا» and verify the trader later. Cabin factories stay manual |
 | Partner application rejected | email if given, SMS if configured (includes the reason) |
 | Pro verification approved/rejected | in-app + push (existing) |
 | Receipts: order/cabin deposit, commission payment, tender payment, provider subscription, service request | confirm/reject notices (existing) |

@@ -86,6 +86,13 @@ describe('fees', () => {
     expect(feesFor(settings, 'KW')).toBeNull();
   });
 
+  it('a country missing from the map is free while tenders are free (fees 0), never refused', () => {
+    const free = parseTenderSettings({ 'tenders.creationFee': '0', 'tenders.entryFee': '0', 'tenders.feesByCountry': '{"SA":{"creation":200,"entry":100}}' });
+    expect(feesFor(free, 'KW')).toEqual({ creation: 0, entry: 0 });
+    expect(feesFor(free, 'SA')).toEqual({ creation: 200, entry: 100 });
+    expect(feesFor(parseTenderSettings({}), 'AE')).toEqual({ creation: 0, entry: 0 });
+  });
+
   it('lets the map override Egypt', () => {
     const s = parseTenderSettings({ 'tenders.creationFee': '500', 'tenders.feesByCountry': '{"EG":{"creation":0,"entry":0}}' });
     expect(feesFor(s, 'EG')).toEqual({ creation: 0, entry: 0 });

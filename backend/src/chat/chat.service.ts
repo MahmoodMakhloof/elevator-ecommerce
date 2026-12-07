@@ -24,6 +24,7 @@ import type { ChatCard } from './agent/chat-cards';
 import { boundCards, links } from './agent/chat-cards';
 import type { AgentLocale } from './agent/agent-copy';
 import { AGENT_LIMITS, LLM_DOWN_REPLY, STEP_LIMIT_REPLY, agentPromptFor, capToolResult } from './agent/agent-prompt';
+import { t } from '../i18n/i18n';
 
 const MAX_ITERATIONS = AGENT_LIMITS.maxSteps;
 
@@ -316,7 +317,7 @@ export class ChatService {
 
     const fallbackText =
       channel !== 'web'
-        ? 'معلش، مقدرتش أكمّل دلوقتي. ممكن تجرب تاني أو تكلّم الدعم؟'
+        ? t(locale, 'chat.err.fallback')
         : llmFailed
           ? LLM_DOWN_REPLY[locale]
           : stoppedEarly || cards.length
