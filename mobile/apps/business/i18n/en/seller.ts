@@ -81,4 +81,8 @@ export const seller = {
       CABIN_ORDER: 'Cabin order',
     },
   },
+  trust: {
+    emptyTitle: 'No trust profile to show yet',
+    emptyBody: 'Your profile appears to customers after your first rating or confirmed deal in the open or used market.',
+  },
 };

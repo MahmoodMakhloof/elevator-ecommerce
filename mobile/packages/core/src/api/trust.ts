@@ -3,7 +3,7 @@
  * docs/TRUST_PROFILE.md. Exported from @montra/core as `trustApi`.
  * Only the privacy-safe public subset is ever returned: no contact data, report details or reviewer identities.
  */
-import { http } from './http';
+import { http, isApiError } from './http';
 import type { IsoDate } from './types';
 
 export type TrustKind = 'TRADER' | 'FACTORY' | 'TECHNICIAN' | 'COMPANY' | 'INDIVIDUAL';
@@ -34,4 +34,12 @@ export function trustPath(target: TrustTarget): string {
   return target.by === 'user' ? `/trust/${target.id}` : `/trust/${target.by}/${target.id}`;
 }
 
-export const getTrust = (target: TrustTarget, signal?: AbortSignal) => http.get<PublicTrustProfile>(trustPath(target), undefined, { signal });
+/**
+ * The public trust profile, or null when there is nothing to show: GET /trust/:userId answers 404 for
+ * store-only and tender-only suppliers (they stay anonymous) — hide the card, never show an error.
+ */
+export const getTrust = (target: TrustTarget, signal?: AbortSignal): Promise<PublicTrustProfile | null> =>
+  http.get<PublicTrustProfile>(trustPath(target), undefined, { signal }).catch((err: unknown) => {
+    if (isApiError(err) && err.status === 404) return null;
+    throw err;
+  });
