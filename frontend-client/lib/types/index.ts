@@ -19,6 +19,8 @@ export interface User {
   proVerifiedAt?: string | null;
   /** PROVIDERS: the user's ServiceProviderProfile id (provider dashboard /provider). */
   serviceProviderId?: string | null;
+  /** What the user said they are at sign-up (unverified): TECHNICIAN | COMPANY | OWNER. */
+  declaredRole?: "TECHNICIAN" | "COMPANY" | "OWNER" | null;
   role: UserRole;
   createdAt?: string;
   updatedAt?: string;
@@ -331,6 +333,8 @@ export interface Order {
   paymentReceiptAt?: string | null;
   paymentReceiptRejectedReason?: string | null;
   companyAccount?: OrderCompanyAccount | null;
+  /** When the order is cancelled if the transfer never arrives (null: not waiting for one). */
+  paymentDueAt?: string | null;
 }
 
 // Review types

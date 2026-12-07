@@ -27,7 +27,9 @@ import { LinkPhoneRow } from "@/components/account/LinkPhoneCard";
 import { AccountGroup, AccountRow } from "@/components/account/AccountRow";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useAccountCopy } from "@/lib/i18n/account";
-import { apiClient } from "@/lib/api/client";
+import { apiClient, type DeclaredRole } from "@/lib/api/client";
+import { useV10 } from "@/lib/i18n/v10";
+import { rememberRole } from "@/lib/home/role";
 import { toast } from "react-hot-toast";
 import type { User } from "@/lib/types";
 
@@ -36,6 +38,8 @@ export default function ProfilePage() {
   const c = useAccountCopy();
   const { user, fetchUser, sessionState } = useAuthStore();
   const [formData, setFormData] = useState({ name: "", phone: "", email: "" });
+  const [declaredRole, setDeclaredRole] = useState<DeclaredRole | null>(null);
+  const v10 = useV10();
   const [saving, setSaving] = useState(false);
   const [mounted, setMounted] = useState(false);
 
@@ -52,6 +56,7 @@ export default function ProfilePage() {
       return;
     }
     setFormData({ name: user.name || "", phone: user.phone || "", email: user.email || "" });
+    setDeclaredRole(user.declaredRole ?? null);
   }, [mounted, user, router, fetchUser, sessionState]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -63,7 +68,12 @@ export default function ProfilePage() {
     e.preventDefault();
     setSaving(true);
     try {
-      await apiClient.updateUserProfile({ name: formData.name, phone: formData.phone });
+      await apiClient.updateUserProfile({
+        name: formData.name,
+        phone: formData.phone,
+        ...(declaredRole !== (user?.declaredRole ?? null) ? { declaredRole } : {}),
+      });
+      if (declaredRole) rememberRole(declaredRole);
       await fetchUser();
       toast.success(c.saved);
     } catch (error) {
@@ -138,6 +148,32 @@ export default function ProfilePage() {
                 />
               </div>
             </div>
+            <fieldset className="m-0 space-y-2 border-0 p-0">
+              <legend className="text-sm font-medium">
+                {v10.role.title} <span className="font-normal text-text-muted">({v10.common.optional})</span>
+              </legend>
+              <p className="m-0 text-[13px] text-text-muted">{v10.role.hint}</p>
+              <div role="radiogroup" aria-label={v10.role.title} data-testid="declared-role" className="flex flex-wrap gap-2 pt-1">
+                {([null, "TECHNICIAN", "COMPANY", "OWNER"] as const).map((r) => {
+                  const on = declaredRole === r;
+                  return (
+                    <button
+                      key={r ?? "none"}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => setDeclaredRole(r)}
+                      className={
+                        "focus-ring press min-h-11 rounded-md px-4 text-sm font-semibold " +
+                        (on ? "border-2 border-action bg-action-soft text-action-text" : "border-[1.5px] border-border-strong bg-card text-foreground")
+                      }
+                    >
+                      {r ? v10.role[r] : v10.role.none}
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
             {formData.email ? (
               <div className="space-y-2">
                 <Label htmlFor="email">{c.emailLabel}</Label>

@@ -64,6 +64,9 @@ const API_URL =
   process.env.NEXT_PUBLIC_API_URL ||
   "http://localhost:4422/api/v1";
 
+/** What a person says they are at sign-up (User.declaredRole, unverified). */
+export type DeclaredRole = "TECHNICIAN" | "COMPANY" | "OWNER";
+
 export interface OtpRequestResult {
   sent: true;
   expiresInSeconds: number;
@@ -214,6 +217,8 @@ class ApiClient {
     name?: string;
     email?: string;
     phone?: string;
+    /** What the user says they are (unverified); null clears it. */
+    declaredRole?: DeclaredRole | null;
   }) {
     const response = await this.client.patch("/auth/me", data);
     return response.data;
@@ -689,6 +694,8 @@ class ApiClient {
     message: string;
     category?: string;
     attachments?: string;
+    /** What the ticket is about (validated for ownership by the API). */
+    ref?: { type: "ORDER" | "PART_REQUEST" | "JOB" | "TENDER" | "CABIN_ORDER"; id: string };
   }) {
     const response = await this.client.post("/support/tickets", data);
     return response.data;
@@ -987,6 +994,11 @@ class ApiClient {
     return (await this.client.post(`/cabin/orders/${orderId}/pay-from-wallet`, idempotencyKey ? { idempotencyKey } : {})).data;
   }
 
+  /** Cancel my cabin order before a factory accepts it (409 CABIN_ALREADY_ACCEPTED / CABIN_RECEIPT_UNDER_REVIEW). */
+  async cancelCabinOrder(orderId: string, reason?: string): Promise<CabinOrder> {
+    return (await this.client.post(`/cabin/orders/${orderId}/cancel`, reason ? { reason } : {})).data;
+  }
+
   async getCabinDelivery(orderId: string): Promise<CabinDeliveryState> {
     return (await this.client.get(`/cabin/orders/${orderId}/delivery`)).data;
   }
@@ -1082,7 +1094,7 @@ class ApiClient {
     return (await this.client.post("/auth/me/delete", input)).data;
   }
 
-  async verifyPhoneOtp(input: { phone: string; countryCode: string; code: string; name?: string; locale?: string }) {
+  async verifyPhoneOtp(input: { phone: string; countryCode: string; code: string; name?: string; locale?: string; declaredRole?: DeclaredRole }) {
     return (await this.client.post("/auth/otp/verify", { ...input, client: "web" })).data;
   }
 
