@@ -25,6 +25,7 @@ import { Label } from "@/components/ui/label";
 import { ButtonLoading } from "@/components/ui/loading";
 import { CategoryPicker } from "@/components/ui/category-picker";
 import { Textarea } from "@/components/ui/textarea";
+import { parseAmount, useV10 } from "@/lib/i18n/v10";
 import { apiClient } from "@/lib/api/client";
 import { getErrorMessage } from "@/lib/api/errors";
 import { localizedBrand, localizedName, resolveImageUrl } from "@/lib/catalog";
@@ -71,6 +72,8 @@ interface RequestForm {
   categoryNote: string;
   brand: string;
   images: string[];
+  price: string;
+  stock: string;
 }
 
 const EMPTY_FORM: RequestForm = {
@@ -81,6 +84,8 @@ const EMPTY_FORM: RequestForm = {
   categoryNote: "",
   brand: "",
   images: [],
+  price: "",
+  stock: "",
 };
 
 const listingLink = (itemId: string) => `/dashboard/listings/new?itemId=${encodeURIComponent(itemId)}`;
@@ -121,7 +126,14 @@ function ItemRequestsContent() {
     description: React.useId(),
     categoryNote: React.useId(),
     photos: React.useId(),
+    price: React.useId(),
+    stock: React.useId(),
   };
+  const v10 = useV10();
+  const priceNum = parseAmount(form.price);
+  const stockNum = parseAmount(form.stock);
+  const priceBad = form.price.trim() !== "" && !(Number.isFinite(priceNum) && priceNum > 0 && priceNum <= 100_000_000);
+  const stockBad = form.stock.trim() !== "" && !(Number.isInteger(stockNum) && stockNum >= 0 && stockNum <= 1_000_000);
 
   const loadData = React.useCallback(async () => {
     setLoading(true);
@@ -219,6 +231,11 @@ function ItemRequestsContent() {
     // Either name is enough; Arabic is the one we ask for first.
     if (!form.name.trim() && !form.nameAr.trim()) errors.name = t.itemRequests.nameRequired;
     if (!form.categoryId) errors.categoryId = t.itemRequests.categoryRequired;
+    if (priceBad || stockBad) {
+      toast.error(priceBad ? v10.itemRequest.priceBad : v10.itemRequest.stockBad);
+      document.getElementById(priceBad ? ids.price : ids.stock)?.focus();
+      return;
+    }
     if (errors.name || errors.categoryId) {
       setFieldErrors(errors);
       toast.error(t.itemRequests.fixErrors);
@@ -235,6 +252,8 @@ function ItemRequestsContent() {
         categoryNote: form.categoryNote.trim() || undefined,
         brand: form.brand.trim() || undefined,
         images: form.images.length > 0 ? form.images : undefined,
+        ...(form.price.trim() ? { price: Math.round(priceNum * 100) / 100 } : {}),
+        ...(form.stock.trim() ? { stock: stockNum } : {}),
       });
       toast.success(t.itemRequests.submitted);
       closeForm();
@@ -462,6 +481,40 @@ function ItemRequestsContent() {
                 onChange={(e) => setField("description", e.target.value)}
               />
             </div>
+
+            <fieldset className="m-0 grid gap-4 rounded-md border border-divider p-3 md:col-span-2 md:grid-cols-2" data-testid="item-request-price">
+              <legend className="px-1 text-sm font-semibold">
+                {v10.itemRequest.priceTitle}
+                {optionalTag}
+              </legend>
+              <p className="m-0 text-[13px] text-muted-foreground md:col-span-2">{v10.itemRequest.priceHint}</p>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor={ids.price}>{v10.itemRequest.price}</Label>
+                <Input
+                  id={ids.price}
+                  dir="ltr"
+                  inputMode="decimal"
+                  className="tabular-nums"
+                  value={form.price}
+                  aria-invalid={priceBad || undefined}
+                  onChange={(e) => setField("price", e.target.value)}
+                />
+                {priceBad ? <p className="text-xs font-medium text-destructive">{v10.itemRequest.priceBad}</p> : null}
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor={ids.stock}>{v10.itemRequest.stock}</Label>
+                <Input
+                  id={ids.stock}
+                  dir="ltr"
+                  inputMode="numeric"
+                  className="tabular-nums"
+                  value={form.stock}
+                  aria-invalid={stockBad || undefined}
+                  onChange={(e) => setField("stock", e.target.value)}
+                />
+                {stockBad ? <p className="text-xs font-medium text-destructive">{v10.itemRequest.stockBad}</p> : null}
+              </div>
+            </fieldset>
 
             <div className="flex flex-col gap-2 md:col-span-2">
               <Label htmlFor={ids.categoryNote}>

@@ -491,6 +491,10 @@ class ApiClient {
     categoryNote?: string;
     brand?: string;
     images?: string[];
+    /** Optional: my price (store currency); with `stock`, approval also creates my listing. */
+    price?: number;
+    /** Optional: pieces in stock for that listing. */
+    stock?: number;
   }) {
     const response = await this.client.post("/item-requests", data);
     return response.data;
@@ -956,8 +960,14 @@ class ApiClient {
   }
 
   /** Cancelling always refunds the customer's deposit and costs reliability points. */
-  async updateCabinOrderStatus(id: string, status: CabinOrderStatus, cancellationReason?: string): Promise<CabinOrder> {
-    return (await this.client.patch(`/cabin/manufacturer/orders/${id}/status`, { status, cancellationReason })).data;
+  async updateCabinOrderStatus(
+    id: string,
+    status: CabinOrderStatus,
+    cancellationReason?: string,
+    /** SHIPPED only (optional): the factory's note and the expected arrival (YYYY-MM-DD). */
+    shipping?: { shippingNote?: string; shippingEta?: string },
+  ): Promise<CabinOrder> {
+    return (await this.client.patch(`/cabin/manufacturer/orders/${id}/status`, { status, cancellationReason, ...(status === "SHIPPED" ? shipping ?? {} : {}) })).data;
   }
 
   // ── Open market (part requests answered with offers) ──────────────────────
