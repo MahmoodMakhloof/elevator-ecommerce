@@ -2,7 +2,7 @@
 
 import { FlatList, StyleSheet, View } from 'react-native';
 import { Stack } from 'expo-router';
-import { Card, EmptyState, ErrorState, Loading, Screen, Stars, Text, formatDate, servicesApi, usePagedList, useI18n, useTheme } from '@montra/core';
+import { Card, EmptyState, ErrorState, ListSkeleton, Screen, Stars, Text, formatDate, servicesApi, usePagedList, useI18n, useTheme } from '@montra/core';
 
 export default function ProviderReviewsScreen() {
   const { t, locale } = useI18n();
@@ -31,7 +31,7 @@ export default function ProviderReviewsScreen() {
               </View>
             </Card>
           )}
-          ListEmptyComponent={list.loading ? <Loading /> : <EmptyState icon="star-outline" title={t('provider.profile.noReviews')} />}
+          ListEmptyComponent={list.loading ? <ListSkeleton /> : <EmptyState icon="star-outline" title={t('provider.profile.noReviews')} />}
           onEndReached={() => void list.loadMore()}
           refreshing={list.refreshing}
           onRefresh={() => void list.refresh()}
