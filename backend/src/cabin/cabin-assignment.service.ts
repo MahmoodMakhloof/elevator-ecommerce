@@ -469,7 +469,7 @@ export class CabinAssignmentService {
           message: `لديك طلب ${order.orderNumber} ينتظر موافقتك. إن لم ترد خلال ${timeoutHours} ساعة فسيُحوَّل إلى مصنع آخر.`,
           link: `/dashboard/cabin-orders/${order.id}`,
           // `offer` tells the app push this is an expiring offer, not an assigned order.
-          metadata: { cabinOrderId: order.id, timeoutAt, offer: true },
+          metadata: { cabinOrderId: order.id, orderNumber: order.orderNumber, timeoutAt, offer: true },
         },
       }));
       return;

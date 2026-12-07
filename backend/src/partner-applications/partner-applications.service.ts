@@ -336,7 +336,7 @@ export class PartnerApplicationsService {
           title: notice.title,
           message: notice.body,
           link: APPROVED_NOTICE_LINK,
-          metadata: { partnerApplicationId: app.id },
+          metadata: { partnerApplicationId: app.id, partnerApplicationReference: app.reference },
         })
         .catch(warn('in-app'));
     }

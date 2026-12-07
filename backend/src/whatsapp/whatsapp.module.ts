@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { WhatsAppBusinessTemplatesService } from './whatsapp-business-templates.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { ChatModule } from '../chat/chat.module';
@@ -47,6 +48,7 @@ import { WhatsAppOrderNotifierService } from './whatsapp-order-notifier.service'
     WhatsAppAdminService,
     WhatsAppBotToolsService,
     WhatsAppOrderNotifierService,
+    WhatsAppBusinessTemplatesService,
   ],
   // Other modules queue proactive customer messages (e.g. review requests)
   // through the one outbox so every pacing/quiet-hours rule still applies.
