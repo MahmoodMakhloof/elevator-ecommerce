@@ -49,11 +49,11 @@ function Option({ label, hint, selected, onPress }: { label: string; hint?: stri
         {selected ? <View style={[styles.dot, { backgroundColor: c.action }]} /> : null}
       </View>
       <View style={styles.flex}>
-        <Text variant="bodyStrong" numberOfLines={1}>
+        <Text variant="bodyStrong">
           {label}
         </Text>
         {hint ? (
-          <Text variant="caption" tone="muted" numberOfLines={1}>
+          <Text variant="caption" tone="muted">
             {hint}
           </Text>
         ) : null}

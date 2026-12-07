@@ -80,9 +80,9 @@ export function ReasonSheet<R extends string>({
       visible={visible}
       onClose={onClose}
       title={title}
+      subtitle={hint}
       footer={<Button label={submitLabel} onPress={() => void submit()} loading={busy} variant={destructive ? 'destructive' : 'primary'} fullWidth />}
     >
-      {hint ? <Text variant="caption">{hint}</Text> : null}
       {reasons ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }} accessibilityRole="radiogroup">
           {reasons.map((r) => (

@@ -13,7 +13,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View, type ScrollView } from 'react-native';
 import {
   Button,
   FloorIndicator,
@@ -84,6 +84,7 @@ export function DealSheet({ visible, onClose, request, traderId, onDone }: Props
   const [amount, setAmount] = useState('');
   const [sellerName, setSellerName] = useState(request.deal?.sellerName ?? '');
   const sending = useRef(false);
+  const body = useRef<ScrollView | null>(null);
   const [rating, setRating] = useState(0);
   const [busy, setBusy] = useState(false);
 
@@ -101,6 +102,14 @@ export function DealSheet({ visible, onClose, request, traderId, onDone }: Props
     setRating(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [choice?.key]);
+
+  // «بكم اشتريت؟» sits under the choices: once it appears, bring it (and the stars) into view
+  // so the field is never left hidden under the pinned «تأكيد».
+  useEffect(() => {
+    if (!visible || !bought) return undefined;
+    const timer = setTimeout(() => body.current?.scrollToEnd({ animated: true }), 120);
+    return () => clearTimeout(timer);
+  }, [visible, bought, choice?.key]);
 
   useEffect(() => {
     if (visible) setChoice(initial);
@@ -137,6 +146,7 @@ export function DealSheet({ visible, onClose, request, traderId, onDone }: Props
     <Modal
       visible={visible}
       onClose={onClose}
+      scrollRef={body}
       footer={<Button label={t('journey.deal.confirm')} size="lg" fullWidth loading={busy} disabled={!choice} onPress={() => void send()} />}
     >
       <FloorIndicator steps={marketFloors(t)} current={FLOOR.deal} />
@@ -171,7 +181,7 @@ export function DealSheet({ visible, onClose, request, traderId, onDone }: Props
               <View style={[styles.radio, { borderColor: on ? c.action : c.iconFaint }]}>
                 {on ? <View style={[styles.dot, { backgroundColor: c.action }]} /> : null}
               </View>
-              <Text variant="bodyStrong" numberOfLines={1} style={styles.flex}>
+              <Text variant="bodyStrong" style={styles.flex}>
                 {x.label}
               </Text>
             </Pressable>
@@ -227,7 +237,7 @@ const styles = StyleSheet.create({
   heading: { gap: 4 },
   h1: { fontSize: 22, lineHeight: 30 },
   options: { gap: 8 },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, paddingVertical: 8 },
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 10, height: 10, borderRadius: 5 },
   flex: { flex: 1 },
