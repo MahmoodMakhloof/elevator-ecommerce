@@ -89,7 +89,8 @@ export const resolveNotification: NotificationResolver = (data) => {
     case 'store-return':
       return detail('/shop/returns/[id]', pick(data, 'id', 'returnId'), '/shop/returns');
     case 'wallet':
-      return '/shop/wallet' as Href;
+      // «سحب الرصيد» answers carry tab: 'withdrawals' (+ withdrawalId); plain wallet pushes open the history.
+      return (str(data.tab) ? { pathname: '/shop/wallet', params: { tab: str(data.tab)!, ...(pick(data, 'withdrawalId', 'id') ? { withdrawalId: pick(data, 'withdrawalId', 'id')! } : {}) } } : '/shop/wallet') as Href;
 
     // Projects and services
     case 'project':

@@ -76,7 +76,7 @@ import { MarketFilesService } from './market-files.service';
 import { requestHeadline } from './market-text';
 import { notifyMarket } from './market-notify';
 import { MarketInsightsService } from './market-insights.service';
-import { DEAL_ASK_DELAY_MS, DEAL_OUTCOMES, NO_REVEAL_OUTCOMES, TRADER_DEAL_ASK_MS, endedAt, isFinalOutcome, showDealCard } from './market-deals';
+import { DEAL_ASK_DELAY_MS, DEAL_OUTCOMES, NO_REVEAL_OUTCOMES, TRADER_DEAL_ASK_MS, TRADER_DEAL_REPORT_SELECT, endedAt, isFinalOutcome, showDealCard, traderDealReport } from './market-deals';
 import { regionDistances } from '../geo/region-distances';
 import { openingStatus, readOpeningHours } from '../traders/opening-hours';
 import { rankOffers } from './market-phase';
@@ -1057,6 +1057,8 @@ export class OpenMarketService {
                   priceUpdatedAt: true,
                   lineItems: true,
                   _count: { select: { reveals: true } },
+                  // The trader's own deal answer sits on the earliest reveal (reportTraderDeal).
+                  reveals: { orderBy: { createdAt: 'asc' }, take: 1, select: TRADER_DEAL_REPORT_SELECT },
                 },
               },
             },
@@ -1105,6 +1107,8 @@ export class OpenMarketService {
                       : null
                   : null,
                 dealConfirmed: deal?.outcome === 'BOUGHT' && deal.traderId === traderId,
+                // My «هل تمت الصفقة؟» answer (SOLD / NOT_SOLD): «تم الإبلاغ» instead of asking again.
+                dealReport: traderDealReport(mine.reveals[0], mine.currency),
                 total: Number(mine.minPrice),
                 coverage: coverage(mine.lineItems, r.lineCount),
               }
@@ -1192,7 +1196,14 @@ export class OpenMarketService {
           editedAt: true,
           createdAt: true,
           category: { select: { id: true, name: true, nameAr: true } },
-          offers: { where: { traderId } },
+          offers: {
+            where: { traderId },
+            include: {
+              _count: { select: { reveals: true } },
+              // The trader's own deal answer sits on the earliest reveal (reportTraderDeal).
+              reveals: { orderBy: { createdAt: 'asc' }, take: 1, select: TRADER_DEAL_REPORT_SELECT },
+            },
+          },
         },
       }),
       this.traderLocale(traderId),
@@ -1200,7 +1211,8 @@ export class OpenMarketService {
     if (!request) throw new NotFoundException('Request not found');
     const placeholder = t(locale, 'market.contactHidden');
     const { offers, user, title, description, brand, specs, lines, attachments, ...rest } = request;
-    const mine = offers[0];
+    const { _count: mineCount, reveals: mineReveals, ...mine } = offers[0] ?? ({} as never);
+    const hasOffer = offers.length > 0;
     return {
       ...rest,
       lines: requestLines({ ...request, lines }).map((l) => maskLine(l, placeholder)),
@@ -1213,13 +1225,17 @@ export class OpenMarketService {
       requester: requesterView(user as Badge),
       // The «سعر PRO» switch on the offer form: same rule as submitOffer enforces.
       proPriceAllowed: proPriceAllowed(user as Badge),
-      myOffer: mine
+      myOffer: hasOffer
         ? {
             ...mine,
             lineItems: storedOfferLines(mine.lineItems),
             attachment: fileRefs(mine.attachment)[0] ?? null,
             previousMinPrice: mine.priceUpdatedAt ? previousMinPrice(mine.priceHistory) : null,
             ...offerFigures(mine, request.lineCount),
+            // Same as the list: the customer revealed my contact on this offer.
+            contacted: (mineCount?.reveals ?? 0) > 0,
+            // My «هل تمت الصفقة؟» answer (SOLD / NOT_SOLD + amount + reportedAt), else null.
+            dealReport: traderDealReport(mineReveals?.[0], mine.currency),
           }
         : null,
     };
