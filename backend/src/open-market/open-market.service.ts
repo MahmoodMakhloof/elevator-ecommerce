@@ -10,6 +10,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PushService } from './push.service';
@@ -20,6 +21,7 @@ import { waLink } from '../common/phone/international-phone';
 import { track } from '../analytics/track';
 import {
   AdminPartRequestQueryDto,
+  CreatePartRequestBatchDto,
   CreatePartRequestDto,
   ListQueryDto,
   RateOfferDto,
@@ -80,6 +82,14 @@ import { DEAL_ASK_DELAY_MS, DEAL_OUTCOMES, NO_REVEAL_OUTCOMES, TRADER_DEAL_ASK_M
 import { regionDistances } from '../geo/region-distances';
 import { openingStatus, readOpeningHours } from '../traders/opening-hours';
 import { rankOffers } from './market-phase';
+import { CatalogItemRow, acceptUsedOf, batchSizes, capUsage, catalogImages, catalogSnapshot, conditionOf, mergeImages, ownExtraImages } from './market-batch';
+
+/** A store item as the request pages show it (the «من كتالوج مونترا» card). */
+type CatalogCard = { id: string; name: string; image: string | null };
+/** A catalog-linked request's locked part, read from the store item. */
+type CatalogLock = { id: string; title: string; description: string | null; categoryId: string | null; images: string[] };
+/** Store item fields read for snapshots and cards. */
+const CATALOG_ITEM_SELECT = { id: true, name: true, nameAr: true, description: true, descriptionAr: true, categoryId: true, images: true } as const;
 
 const isUniqueViolation = (e: unknown) => (e as { code?: string })?.code === 'P2002';
 
@@ -326,6 +336,94 @@ export class OpenMarketService {
     }
   }
 
+  /**
+   * 429 MARKET_REQUEST_CAP when the customer already posted their daily
+   * number of requests (rolling 24 h). A quote-cart batch counts once.
+   */
+  private async assertRequestCap(userId: string, user: { proType: string | null; proVerifiedAt: Date | null } | null, locale: string, now: Date) {
+    const limits = marketLimits();
+    const cap = requestCap(limits, !!(user?.proType && user?.proVerifiedAt));
+    const rows = await this.prisma.partRequest.findMany({
+      where: { userId, createdAt: { gte: new Date(now.getTime() - DAY_MS) } },
+      select: { batchId: true },
+    });
+    if (capUsage(rows) >= cap) {
+      throw new HttpException(
+        { statusCode: 429, code: 'MARKET_REQUEST_CAP', message: t(locale, 'market.cap.requests', { limit: cap }), limit: cap },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+  }
+
+  /**
+   * The catalog part of catalog-linked requests (title, description snapshot,
+   * active category, catalog photos), by store item id. 400
+   * STORE_ITEM_NOT_FOUND for an unknown or hidden item.
+   */
+  private async catalogLocks(ids: string[], locale: string): Promise<Map<string, CatalogLock>> {
+    const wanted = [...new Set(ids)];
+    const out = new Map<string, CatalogLock>();
+    if (!wanted.length) return out;
+    const items = (await this.prisma.item.findMany({
+      where: { id: { in: wanted }, isActive: true },
+      select: CATALOG_ITEM_SELECT,
+    })) as CatalogItemRow[];
+    const missing = wanted.filter((id) => !items.some((i) => i.id === id));
+    if (missing.length) {
+      throw new BadRequestException({ statusCode: 400, code: 'STORE_ITEM_NOT_FOUND', message: t(locale, 'market.batch.storeItemNotFound'), storeItemIds: missing });
+    }
+    // An inactive catalog category is dropped (the request then goes out uncategorized).
+    const catIds = [...new Set(items.map((i) => i.categoryId).filter((c): c is string => !!c))];
+    const active = new Set(
+      catIds.length ? (await this.prisma.category.findMany({ where: { id: { in: catIds }, isActive: true }, select: { id: true } })).map((c) => c.id) : [],
+    );
+    for (const it of items) {
+      const snap = catalogSnapshot(it, locale);
+      out.set(it.id, { id: it.id, ...snap, categoryId: snap.categoryId && active.has(snap.categoryId) ? snap.categoryId : null });
+    }
+    return out;
+  }
+
+  /** «من كتالوج مونترا» cards (name in the reader's language, first photo), by store item id. Deleted items are left out. */
+  private async catalogCards(ids: Array<string | null | undefined>, locale: string): Promise<Map<string, CatalogCard>> {
+    const wanted = [...new Set(ids.filter((x): x is string => !!x))];
+    if (!wanted.length) return new Map();
+    const items = (await this.prisma.item.findMany({ where: { id: { in: wanted } }, select: CATALOG_ITEM_SELECT })) as CatalogItemRow[];
+    return new Map(items.map((it) => [it.id, { id: it.id, name: catalogSnapshot(it, locale).title, image: catalogImages(it.images, 1)[0] ?? null }]));
+  }
+
+  /** How many requests each batch holds (only batches present in `ids`). */
+  private async batchSizesOf(ids: Array<string | null | undefined>): Promise<Map<string, number>> {
+    const wanted = [...new Set(ids.filter((x): x is string => !!x))];
+    if (!wanted.length) return new Map();
+    const rows = await this.prisma.partRequest.groupBy({ by: ['batchId'], where: { batchId: { in: wanted } }, _count: { _all: true } });
+    return batchSizes(rows as Array<{ batchId: string | null; _count: { _all?: number } }>);
+  }
+
+  /**
+   * The other items of these batches that THIS trader also received (not
+   * hidden by moderation), oldest first: { id, reference, title (masked), quantity }.
+   */
+  private async traderBatchSiblings(traderId: string, batchIds: Array<string | null | undefined>, placeholder: string) {
+    const wanted = [...new Set(batchIds.filter((x): x is string => !!x))];
+    const out = new Map<string, Array<{ id: string; reference: string; title: string; quantity: number }>>();
+    if (!wanted.length) return out;
+    const rows = await this.prisma.partRequestDispatch.findMany({
+      where: { traderId, request: { batchId: { in: wanted }, hiddenAt: null } },
+      select: { request: { select: { id: true, reference: true, title: true, quantity: true, batchId: true, createdAt: true } } },
+    });
+    const sorted = rows
+      .map((r) => r.request)
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.reference.localeCompare(b.reference));
+    for (const r of sorted) {
+      if (!r.batchId) continue;
+      const list = out.get(r.batchId) ?? [];
+      list.push({ id: r.id, reference: r.reference, title: maskText(r.title, placeholder) ?? '', quantity: r.quantity });
+      out.set(r.batchId, list);
+    }
+    return out;
+  }
+
   // ── customer ──────────────────────────────────────────────────────────────
 
   async createRequest(userId: string, dto: CreatePartRequestDto, now = new Date(), opts: { repostOfId?: string } = {}) {
@@ -336,34 +434,36 @@ export class OpenMarketService {
     const locale = user?.locale ?? 'ar';
 
     // Daily cap (rolling 24 h), higher for verified technicians/companies.
-    const limits = marketLimits();
-    const cap = requestCap(limits, !!(user?.proType && user?.proVerifiedAt));
-    const used = await this.prisma.partRequest.count({ where: { userId, createdAt: { gte: new Date(now.getTime() - DAY_MS) } } });
-    if (used >= cap) {
-      throw new HttpException(
-        { statusCode: 429, code: 'MARKET_REQUEST_CAP', message: t(locale, 'market.cap.requests', { limit: cap }), limit: cap },
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
-    const lines = dto.lines?.length ? cleanLines(dto.lines) : null;
-    if (dto.lines?.length && !lines?.length) throw new BadRequestException('Each line needs a name');
-    const title = (dto.title?.trim() || (lines ? autoTitle(lines) : mediaTitle(!!dto.images?.length, !!dto.voiceNoteUrl))).slice(0, 200);
+    await this.assertRequestCap(userId, user, locale, now);
+    // Catalog-linked (quote cart): title, description, category and catalog photos come
+    // from the store item; the customer's photos are extras and their note is customerNote.
+    const catalog = dto.storeItemId ? (await this.catalogLocks([dto.storeItemId], locale)).get(dto.storeItemId)! : null;
+    const ownImages = catalog ? ownExtraImages(dto.images, catalog.images) : dto.images;
+    const lines = !catalog && dto.lines?.length ? cleanLines(dto.lines) : null;
+    if (!catalog && dto.lines?.length && !lines?.length) throw new BadRequestException('Each line needs a name');
+    const title = (
+      catalog?.title ||
+      dto.title?.trim() ||
+      (lines ? autoTitle(lines) : mediaTitle(!!ownImages?.length || !!catalog?.images.length, !!dto.voiceNoteUrl))
+    ).slice(0, 200);
     if (!title) throw new BadRequestException('Add a title or at least one line');
-    await this.assertOwnMedia(userId, dto.images, dto.voiceNoteUrl, locale, lines);
+    await this.assertOwnMedia(userId, ownImages, dto.voiceNoteUrl, locale, lines);
     const attachments = await this.files.resolveOwn(userId, dto.attachments, locale);
 
     const country = await this.geo.enabledCountry(dto.countryCode);
     await this.geo.assertRegion(country.code, dto.regionId);
     // Matching uses the request category plus every line category.
-    const categoryIds = unionCategoryIds(dto.categoryId, lines ?? []);
-    if (categoryIds.length) {
+    const requestCategoryId = catalog ? catalog.categoryId ?? undefined : dto.categoryId;
+    const categoryIds = unionCategoryIds(requestCategoryId, lines ?? []);
+    if (categoryIds.length && !catalog) {
       const found = await this.prisma.category.count({ where: { id: { in: categoryIds }, isActive: true } });
       if (found !== categoryIds.length) throw new BadRequestException('Unknown category');
     }
-    if (!lines && !dto.images?.length && !dto.description && !dto.voiceNoteUrl && !attachments.length && title.length < 5) {
+    if (!catalog && !lines && !dto.images?.length && !dto.description && !dto.voiceNoteUrl && !attachments.length && title.length < 5) {
       throw new BadRequestException('Add a photo, a voice note or a short description so traders know what you need');
     }
     const single = lines?.length === 1 ? lines[0] : null;
+    const images = catalog ? mergeImages(catalog.images, ownImages ?? []) : dto.images;
 
     let request: { id: string; reference: string; title: string; categoryId: string | null } & Record<string, unknown> | null = null;
     for (let attempt = 0; attempt < 5 && !request; attempt++) {
@@ -372,10 +472,12 @@ export class OpenMarketService {
           data: {
             reference: newRequestReference(),
             userId,
-            categoryId: dto.categoryId ?? categoryIds[0] ?? null,
+            categoryId: requestCategoryId ?? categoryIds[0] ?? null,
             title,
-            description: dto.description ?? null,
-            images: dto.images?.length ? dto.images : undefined,
+            description: catalog ? catalog.description : dto.description ?? null,
+            images: images?.length ? images : undefined,
+            storeItemId: catalog?.id ?? null,
+            customerNote: dto.customerNote?.trim() || null,
             voiceNoteUrl: dto.voiceNoteUrl ?? null,
             brand: dto.brand ?? single?.brand ?? null,
             specs: dto.specs ? (dto.specs as unknown as Prisma.InputJsonValue) : undefined,
@@ -392,7 +494,7 @@ export class OpenMarketService {
             expiresAt: new Date(now.getTime() + REQUEST_TTL_MS),
             repostOfId: opts.repostOfId ?? null,
           },
-          select: { id: true, reference: true, title: true, categoryId: true, lineCount: true, ...REQUEST_PLACE },
+          select: { id: true, reference: true, title: true, categoryId: true, lineCount: true, storeItemId: true, customerNote: true, ...REQUEST_PLACE },
         });
       } catch (err) {
         if (!isUniqueViolation(err)) throw err;
@@ -402,7 +504,15 @@ export class OpenMarketService {
     track('market.request_posted', {
       userId,
       countryCode: country.code,
-      props: { requestId: request.id, lineCount: lines?.length ?? 1, hasPhotos: !!dto.images?.length, hasVoice: !!dto.voiceNoteUrl, source: dto.source ?? 'APP', repost: !!opts.repostOfId },
+      props: {
+        requestId: request.id,
+        lineCount: lines?.length ?? 1,
+        hasPhotos: !!images?.length,
+        hasVoice: !!dto.voiceNoteUrl,
+        source: dto.source ?? 'APP',
+        repost: !!opts.repostOfId,
+        ...(catalog ? { storeItemId: catalog.id } : {}),
+      },
     });
 
     // Next time the country is pre-selected.
@@ -418,10 +528,154 @@ export class OpenMarketService {
     return { ...request, tradersNotified: traders };
   }
 
+  /**
+   * Quote cart: POST /market/requests/batch. Every item becomes a normal
+   * request (same expiry, place and voice note) sharing one `batchId`, and is
+   * dispatched to its own category's traders. The daily cap counts the batch
+   * once; the customer gets ONE confirmation notice; a trader matched by
+   * several items gets one grouped notice (dispatcher).
+   */
+  async createBatch(userId: string, dto: CreatePartRequestBatchDto, now = new Date()) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { locale: true, proType: true, proVerifiedAt: true },
+    });
+    const locale = user?.locale ?? 'ar';
+    await this.assertRequestCap(userId, user, locale, now);
+    const catalog = await this.catalogLocks(dto.items.map((i) => i.storeItemId).filter((x): x is string => !!x), locale);
+
+    // Per item: the locked catalog part or the customer's own title/description/category.
+    const items = dto.items.map((it, index) => {
+      const lock = it.storeItemId ? catalog.get(it.storeItemId)! : null;
+      const own = lock ? ownExtraImages(it.images, lock.images) : ownExtraImages(it.images, []);
+      const title = (lock?.title || it.title?.trim() || mediaTitle(own.length > 0, false)).slice(0, 200);
+      if (!title) {
+        throw new BadRequestException({ statusCode: 400, code: 'BATCH_ITEM_EMPTY', message: t(locale, 'market.batch.itemNeedsTitle'), index });
+      }
+      return {
+        storeItemId: lock?.id ?? null,
+        title,
+        description: lock ? lock.description : it.description?.trim() || null,
+        customerNote: it.customerNote?.trim() || null,
+        categoryId: lock ? lock.categoryId : it.categoryId ?? null,
+        own,
+        images: lock ? mergeImages(lock.images, own) : own,
+        quantity: it.quantity ?? 1,
+        acceptUsed: acceptUsedOf(it.condition),
+      };
+    });
+
+    // Same private-media rules as a single request: every photo and the voice note are ours.
+    await this.assertOwnMedia(userId, items.flatMap((i) => i.own), dto.voiceNoteUrl, locale);
+    const country = await this.geo.enabledCountry(dto.countryCode);
+    await this.geo.assertRegion(country.code, dto.regionId);
+    const freeCats = [...new Set(items.filter((i) => !i.storeItemId && i.categoryId).map((i) => i.categoryId as string))];
+    if (freeCats.length) {
+      const found = await this.prisma.category.count({ where: { id: { in: freeCats }, isActive: true } });
+      if (found !== freeCats.length) throw new BadRequestException('Unknown category');
+    }
+
+    const batchId = randomUUID();
+    const expiresAt = new Date(now.getTime() + REQUEST_TTL_MS);
+    const source = dto.source ?? 'APP';
+    let rows: Array<{ id: string; reference: string; title: string; categoryId: string | null }> = [];
+    // One INSERT for the whole batch (all or nothing); a reference clash is retried with new ones.
+    for (let attempt = 0; attempt < 5 && !rows.length; attempt++) {
+      const planned = items.map((i, n) => ({
+        id: randomUUID(),
+        reference: newRequestReference(),
+        userId,
+        batchId,
+        storeItemId: i.storeItemId,
+        categoryId: i.categoryId,
+        title: i.title,
+        description: i.description,
+        customerNote: i.customerNote,
+        images: i.images.length ? (i.images as unknown as Prisma.InputJsonValue) : undefined,
+        voiceNoteUrl: dto.voiceNoteUrl ?? null,
+        quantity: i.quantity,
+        lineCount: 1,
+        acceptUsed: i.acceptUsed,
+        countryCode: country.code,
+        regionId: dto.regionId ?? null,
+        city: dto.city ?? null,
+        source,
+        expiresAt,
+        // Keeps the cart order on every read (createdAt, then reference).
+        createdAt: new Date(now.getTime() + n),
+      }));
+      if (new Set(planned.map((p) => p.reference)).size !== planned.length) continue;
+      try {
+        await this.prisma.partRequest.createMany({ data: planned });
+        rows = planned.map((p) => ({ id: p.id, reference: p.reference, title: p.title, categoryId: p.categoryId }));
+      } catch (err) {
+        if (!isUniqueViolation(err)) throw err;
+      }
+    }
+    if (!rows.length) throw new ConflictException('Could not create the request, please retry');
+    for (const [n, r] of rows.entries()) {
+      track('market.request_posted', {
+        userId,
+        countryCode: country.code,
+        props: {
+          requestId: r.id,
+          lineCount: 1,
+          hasPhotos: items[n].images.length > 0,
+          hasVoice: !!dto.voiceNoteUrl,
+          source,
+          repost: false,
+          batchId,
+          batchSize: rows.length,
+          ...(items[n].storeItemId ? { storeItemId: items[n].storeItemId } : {}),
+        },
+      });
+    }
+
+    await this.prisma.user.update({ where: { id: userId }, data: { countryCode: country.code } }).catch(() => undefined);
+
+    // Every item to its own category's traders, in one insert; the dispatcher groups a trader's items.
+    const counts = await this.dispatcher.enqueueMany(
+      rows.map((r) => ({ id: r.id, userId, categoryId: r.categoryId, categoryIds: r.categoryId ? [r.categoryId] : [], countryCode: country.code })),
+      now,
+    );
+    const traders = await this.prisma.partRequestDispatch
+      .findMany({ where: { requestId: { in: rows.map((r) => r.id) } }, select: { traderId: true }, distinct: ['traderId'] })
+      .then((d) => d.length)
+      .catch(() => Math.max(0, ...counts.values()));
+
+    // ONE confirmation for the whole batch (not one per item).
+    await notifyMarket(
+      this.prisma,
+      { userId },
+      'market.batchPosted',
+      { count: rows.length },
+      `/market/requests/batches/${batchId}`,
+      { batchId, partRequestId: rows[0].id, reference: rows[0].reference, count: rows.length },
+    );
+
+    return {
+      batchId,
+      reference: rows[0].reference,
+      requests: rows.map((r) => ({ id: r.id, reference: r.reference, title: r.title })),
+      tradersNotified: traders,
+    };
+  }
+
   /** Edits the details of an open request that has not received any offer yet. */
   async updateRequest(userId: string, id: string, dto: UpdatePartRequestDto, now = new Date()) {
     const locale = await this.localeOf(userId);
     let lines: RequestLine[] | null = null;
+    // Catalog-linked request (quote cart): title, description and catalog photos stay locked.
+    let catalogImagesNow: string[] | null = null;
+    if (dto.title !== undefined || dto.description !== undefined || dto.images !== undefined || dto.lines !== undefined) {
+      const linked = await this.prisma.partRequest.findFirst({ where: { id, userId }, select: { storeItemId: true } });
+      if (linked?.storeItemId) {
+        const item = await this.prisma.item.findUnique({ where: { id: linked.storeItemId }, select: { images: true } });
+        catalogImagesNow = catalogImages(item?.images);
+        dto = { ...dto, title: undefined, description: undefined, lines: undefined } as UpdatePartRequestDto;
+      }
+    }
+    const ownImages = catalogImagesNow && dto.images !== undefined ? ownExtraImages(dto.images, catalogImagesNow) : dto.images;
     if (dto.lines !== undefined) {
       const current = await this.prisma.partRequest.findFirst({
         where: { id, userId },
@@ -433,7 +687,7 @@ export class OpenMarketService {
       // Matching stays as posted: line categories outside the current set are dropped.
       lines = keepKnownCategories(lines, [current.categoryId, ...current.categories.map((c) => c.categoryId)].filter((c): c is string => !!c));
     }
-    await this.assertOwnMedia(userId, dto.images, dto.voiceNoteUrl, locale, lines);
+    await this.assertOwnMedia(userId, ownImages, dto.voiceNoteUrl, locale, lines);
     const attachments = dto.attachments !== undefined ? await this.files.resolveOwn(userId, dto.attachments, locale) : undefined;
     const data: Prisma.PartRequestUpdateManyMutationInput = { editedAt: now };
     if (lines) {
@@ -444,7 +698,11 @@ export class OpenMarketService {
     if (attachments !== undefined) data.attachments = attachments.length ? (attachments as unknown as Prisma.InputJsonValue) : Prisma.DbNull;
     if (dto.title !== undefined) data.title = dto.title;
     if (dto.description !== undefined) data.description = dto.description || null;
-    if (dto.images !== undefined) data.images = dto.images.length ? dto.images : Prisma.DbNull;
+    if (ownImages !== undefined) {
+      const images = catalogImagesNow ? mergeImages(catalogImagesNow, ownImages) : ownImages;
+      data.images = images.length ? images : Prisma.DbNull;
+    }
+    if (dto.customerNote !== undefined) data.customerNote = dto.customerNote.trim() || null;
     if (dto.voiceNoteUrl !== undefined) data.voiceNoteUrl = dto.voiceNoteUrl || null;
     if (dto.brand !== undefined) data.brand = dto.brand || null;
     if (dto.specs !== undefined) data.specs = dto.specs as unknown as Prisma.InputJsonValue;
@@ -510,11 +768,18 @@ export class OpenMarketService {
         lines: true,
         attachments: true,
         acceptUsed: true,
+        storeItemId: true,
+        customerNote: true,
         categories: { select: { categoryId: true } },
       },
     });
     if (!r) throw new NotFoundException('Request not found');
     if (r.status === 'OPEN') throw new ConflictException('This request is still open');
+    // Catalog-linked: reposted against the catalog again when the item is still listed
+    // (its photos are re-added by createRequest); otherwise as a free request.
+    const stillListed = r.storeItemId
+      ? !!(await this.prisma.item.findFirst({ where: { id: r.storeItemId, isActive: true }, select: { id: true } }))
+      : false;
     const bases = mediaBases();
     // Old rows may hold links from before the allow-list: keep only our own files.
     // Private market files (same owner) are kept too; createRequest re-checks ownership.
@@ -563,6 +828,8 @@ export class OpenMarketService {
       city: r.city ?? undefined,
       source: r.source === 'WEB' ? 'WEB' : 'APP',
       acceptUsed: r.acceptUsed,
+      storeItemId: stillListed ? r.storeItemId ?? undefined : undefined,
+      customerNote: r.customerNote ?? undefined,
     };
     return this.createRequest(userId, dto, now, { repostOfId: id });
   }
@@ -590,6 +857,9 @@ export class OpenMarketService {
           expiresAt: true,
           extendedAt: true,
           repostOfId: true,
+          batchId: true,
+          storeItemId: true,
+          customerNote: true,
           createdAt: true,
           ...REQUEST_PLACE,
           offers: {
@@ -602,11 +872,68 @@ export class OpenMarketService {
       }),
       this.prisma.partRequest.count({ where }),
     ]);
+    const sizes = await this.batchSizesOf(items.map((r) => r.batchId));
     return {
-      items: items.map(({ offers, _count, ...r }) => ({ ...r, offersCount: _count.offers, bestPrice: offers[0]?.minPrice ?? null })),
+      items: items.map(({ offers, _count, ...r }) => ({
+        ...r,
+        // Quote cart: how many requests were sent together (1 for a single request).
+        batchSize: r.batchId ? sizes.get(r.batchId) ?? 1 : 1,
+        offersCount: _count.offers,
+        bestPrice: offers[0]?.minPrice ?? null,
+      })),
       total,
       page,
       limit,
+    };
+  }
+
+  /** GET /market/requests/batches/:batchId — my quote-cart batch: its requests (cart order) with offers count and status. */
+  async getMyBatch(userId: string, batchId: string) {
+    const rows = await this.prisma.partRequest.findMany({
+      where: { userId, batchId },
+      orderBy: [{ createdAt: 'asc' }, { reference: 'asc' }],
+      select: {
+        id: true,
+        reference: true,
+        title: true,
+        quantity: true,
+        acceptUsed: true,
+        images: true,
+        voiceNoteUrl: true,
+        storeItemId: true,
+        customerNote: true,
+        status: true,
+        hiddenAt: true,
+        expiresAt: true,
+        createdAt: true,
+        ...REQUEST_PLACE,
+        _count: { select: { offers: { where: { status: 'ACTIVE', ...VISIBLE_OFFER } } } },
+        offers: { where: { status: 'ACTIVE', ...VISIBLE_OFFER }, orderBy: { minPrice: 'asc' }, take: 1, select: { minPrice: true, currency: true } },
+      },
+    });
+    if (!rows.length) throw new NotFoundException('Request not found');
+    const first = rows[0];
+    const requests = rows.map(({ offers, _count, acceptUsed, hiddenAt, voiceNoteUrl: _voice, ...r }) => ({
+      ...r,
+      condition: conditionOf(acceptUsed),
+      hidden: !!hiddenAt,
+      batchId,
+      batchSize: rows.length,
+      offersCount: _count.offers,
+      bestPrice: offers[0]?.minPrice ?? null,
+    }));
+    return {
+      batchId,
+      reference: first.reference,
+      createdAt: first.createdAt,
+      countryCode: first.countryCode,
+      city: first.city,
+      region: first.region,
+      country: first.country,
+      voiceNoteUrl: first.voiceNoteUrl,
+      batchSize: rows.length,
+      offersCount: requests.reduce((n, r) => n + r.offersCount, 0),
+      requests,
     };
   }
 
@@ -653,8 +980,10 @@ export class OpenMarketService {
       const at = o.reveals[0]?.createdAt;
       return at && (!min || at < min) ? at : min;
     }, null);
+    const batchSize = request.batchId ? (await this.batchSizesOf([request.batchId])).get(request.batchId) ?? 1 : 1;
     return {
       ...rest,
+      batchSize,
       // When the «اشتريت؟» question comes (DEAL_ASK_DELAY_MS after the first contact), for the UI copy.
       dealAskDelayMs: DEAL_ASK_DELAY_MS,
       // null once the customer gave a final answer (only NOT_YET keeps the question open).
@@ -1045,6 +1374,7 @@ export class OpenMarketService {
               offersCount: true,
               expiresAt: true,
               createdAt: true,
+              batchId: true,
               user: REQUESTER_BADGE,
               offers: {
                 where: { traderId },
@@ -1075,12 +1405,17 @@ export class OpenMarketService {
       select: { requestId: true, traderId: true, outcome: true, amount: true, currency: true },
     });
     const deals = new Map(dealRows.map((d) => [d.requestId, d]));
+    // Quote cart: «ضمن طلب من N قطع» and the items of the batch I also received.
+    const batchIds = rows.map((x) => x.request.batchId);
+    const [sizes, siblings] = await Promise.all([this.batchSizesOf(batchIds), this.traderBatchSiblings(traderId, batchIds, placeholder)]);
     return {
       items: rows.map(({ seenAt, declinedAt: declined, backfill, request: { offers, user, title, ...r } }) => {
         const mine = offers[0];
         const deal = deals.get(r.id);
         return {
           ...r,
+          batchSize: r.batchId ? sizes.get(r.batchId) ?? 1 : 1,
+          batchSiblings: r.batchId ? (siblings.get(r.batchId) ?? []).filter((x) => x.id !== r.id) : [],
           title: maskText(title, placeholder) ?? '',
           status: r.status === 'OPEN' && r.expiresAt <= now ? ('EXPIRED' as const) : r.status,
           requester: requesterView(user as Badge),
@@ -1188,6 +1523,9 @@ export class OpenMarketService {
           lines: true,
           lineCount: true,
           attachments: true,
+          batchId: true,
+          storeItemId: true,
+          customerNote: true,
           ...REQUEST_PLACE,
           user: REQUESTER_BADGE,
           status: true,
@@ -1210,11 +1548,21 @@ export class OpenMarketService {
     ]);
     if (!request) throw new NotFoundException('Request not found');
     const placeholder = t(locale, 'market.contactHidden');
-    const { offers, user, title, description, brand, specs, lines, attachments, ...rest } = request;
+    const { offers, user, title, description, brand, specs, lines, attachments, customerNote, ...rest } = request;
     const { _count: mineCount, reveals: mineReveals, ...mine } = offers[0] ?? ({} as never);
     const hasOffer = offers.length > 0;
+    // Quote cart: batch chip + the items of the batch I also received; the catalog card.
+    const [sizes, siblings, cards] = await Promise.all([
+      this.batchSizesOf([request.batchId]),
+      this.traderBatchSiblings(traderId, [request.batchId], placeholder),
+      this.catalogCards([request.storeItemId], locale),
+    ]);
     return {
       ...rest,
+      batchSize: request.batchId ? sizes.get(request.batchId) ?? 1 : 1,
+      batchSiblings: request.batchId ? (siblings.get(request.batchId) ?? []).filter((x) => x.id !== request.id) : [],
+      catalogItem: request.storeItemId ? cards.get(request.storeItemId) ?? null : null,
+      customerNote: maskText(customerNote, placeholder),
       lines: requestLines({ ...request, lines }).map((l) => maskLine(l, placeholder)),
       // The customer's file names masked; the file content cannot be (see docs/OPEN_MARKET.md).
       attachments: maskFiles(attachments, placeholder),
@@ -1611,9 +1959,23 @@ export class OpenMarketService {
     // Admins see everything unmasked: the lines (legacy rows read as one line),
     // the customer's files, and per offer its line prices, totals and file.
     const { attachments, offers, ...rest } = request;
-    const deal = await this.prisma.marketDeal.findUnique({ where: { requestId: id } });
+    const [deal, batchSiblings, cards] = await Promise.all([
+      this.prisma.marketDeal.findUnique({ where: { requestId: id } }),
+      // Quote cart: every other request of the batch (admins see them all).
+      request.batchId
+        ? this.prisma.partRequest.findMany({
+            where: { batchId: request.batchId, id: { not: id } },
+            orderBy: [{ createdAt: 'asc' }, { reference: 'asc' }],
+            select: { id: true, reference: true, title: true, quantity: true, status: true, offersCount: true, storeItemId: true, hiddenAt: true },
+          })
+        : Promise.resolve([]),
+      this.catalogCards([request.storeItemId], 'ar'),
+    ]);
     return {
       ...rest,
+      batchSize: request.batchId ? batchSiblings.length + 1 : 1,
+      batchSiblings,
+      catalogItem: request.storeItemId ? cards.get(request.storeItemId) ?? null : null,
       deal: deal ? { ...deal, amount: deal.amount === null ? null : Number(deal.amount) } : null,
       lines: requestLines(request),
       attachments: fileRefs(attachments),

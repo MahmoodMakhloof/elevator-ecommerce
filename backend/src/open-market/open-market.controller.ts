@@ -37,6 +37,7 @@ import { MARKET_FILE_MAX_BYTES, MARKET_MEDIA_MAX_BYTES, contentDisposition } fro
 import { SignMarketMediaInterceptor } from './sign-media.interceptor';
 import {
   AdminPartRequestQueryDto,
+  CreatePartRequestBatchDto,
   CreatePartRequestDto,
   ListQueryDto,
   RateOfferDto,
@@ -175,6 +176,20 @@ export class OpenMarketCustomerController {
   @ApiOperation({ summary: 'Post a part request; interested traders are notified' })
   create(@CurrentUser('id') userId: string, @Body() dto: CreatePartRequestDto) {
     return this.market.createRequest(userId, dto);
+  }
+
+  /** Quote cart: several products in one go (1..20); counts once against the daily cap. */
+  @Post('requests/batch')
+  @UserThrottle(CREATE_THROTTLE)
+  @ApiOperation({ summary: 'Post one quote request for several products (each becomes a request sharing a batchId)' })
+  createBatch(@CurrentUser('id') userId: string, @Body() dto: CreatePartRequestBatchDto) {
+    return this.market.createBatch(userId, dto);
+  }
+
+  @Get('requests/batches/:batchId')
+  @ApiOperation({ summary: 'One of my quote-cart batches: its requests with offers count and status' })
+  getBatch(@CurrentUser('id') userId: string, @Param('batchId', ParseUUIDPipe) batchId: string) {
+    return this.market.getMyBatch(userId, batchId);
   }
 
   @Get('requests')
