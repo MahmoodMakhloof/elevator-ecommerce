@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { ArrowLeft, PhoneCall, ShieldCheck, Users, Wrench } from 'lucide-react'
 import { ALL_GUIDES, guideBySlug } from '@/content/guides'
 import { GUIDE_ZONES, type GuideZone } from '@/content/guides/types'
-import { GUIDE_READING_PATHS, GUIDE_SYMPTOMS } from '@/content/guides/hub'
+import { GUIDE_ENTRAPMENT_SLUG, GUIDE_READING_PATHS, GUIDE_SYMPTOMS } from '@/content/guides/hub'
 import { GuideHubGrid } from '@/components/guides/GuideHubGrid'
 import { GuideExplorer } from '@/components/guides/GuideExplorer'
 import { GuideHubProvider } from '@/components/guides/GuideHubState'
@@ -131,7 +131,7 @@ export default function GuidesHubPage() {
               </p>
             </div>
             <Link
-              href={guideHref('المصعد-يقف-بين-الأدوار')}
+              href={guideHref(GUIDE_ENTRAPMENT_SLUG)}
               className="shrink-0 text-sm font-bold text-primary underline underline-offset-4"
             >
               اقرأ إرشادات الاحتجاز

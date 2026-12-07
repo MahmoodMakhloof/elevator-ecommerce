@@ -13,6 +13,9 @@ export const GUIDE_SYMPTOMS: { key: string; labelAr: string; slug: string }[] = 
   { key: 'vibration', labelAr: 'يهتز أثناء الحركة', slug: 'المصعد-يهتز' },
 ]
 
+/** The entrapment guide («محتجز داخل المصعد الآن؟» banner on the hub). */
+export const GUIDE_ENTRAPMENT_SLUG = 'المصعد-يقف-بين-الأدوار'
+
 /** Each path is a real reading order: read the first guide before the second. */
 export const GUIDE_READING_PATHS: {
   key: 'owner' | 'technician'
