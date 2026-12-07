@@ -80,7 +80,7 @@ function CopPlacementControls() {
           type="button"
           size="sm"
           variant="ghost"
-          className="h-7 px-2 text-xs"
+          className="h-9 px-3 text-xs"
           disabled={atDefault}
           onClick={resetCop}
         >

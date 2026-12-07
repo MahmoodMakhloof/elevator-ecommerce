@@ -1,4 +1,13 @@
 export const settings = {
+  split: {
+    rail: "أقسام الإعدادات",
+    saveProfile: "احفظ بيانات الشركة",
+    saveLegal: "احفظ البيانات القانونية",
+    saveAddress: "احفظ العنوان",
+    legalUpdated: "حُفظت البيانات القانونية",
+    addressUpdated: "حُفظ العنوان ومكان الاستلام",
+    saveAccount: "احفظ بيانات الحساب",
+  },
   coverage: {
     title: "مناطق التغطية",
     intro: "المحافظات التي تخدمها في طلبات المتجر. لا تؤثر على السوق المفتوح.",

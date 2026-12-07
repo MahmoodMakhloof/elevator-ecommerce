@@ -90,11 +90,11 @@ export function PanelSection({
   className?: string;
 }) {
   return (
-    <section className={cn("space-y-2.5", className)}>
+    <section className={cn("space-y-3", className)}>
       {(title || aside) && (
         <div className="flex items-center justify-between gap-2">
           {title && (
-            <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{title}</h3>
+            <h3 className="text-[13px] font-medium text-text-muted">{title}</h3>
           )}
           {aside}
         </div>
@@ -109,7 +109,7 @@ export function PanelNote({ children, tone = "muted" }: { children: ReactNode; t
   return (
     <p
       className={cn(
-        "rounded-md border border-dashed px-3 py-2.5 text-xs leading-relaxed",
+        "rounded-md border border-dashed px-3 py-3 text-[13px] leading-relaxed",
         tone === "destructive" ? "border-destructive/40 text-destructive" : "border-border-strong text-muted-foreground",
       )}
     >
@@ -147,7 +147,7 @@ export function WallPicker({
         const usable = WALLS.filter((w) => w === value || !fits || fits(w));
         rovingRadioKeyDown(e, usable.length, usable.indexOf(value as WallId), (i) => onChange(usable[i]), '[role="radio"]:not([disabled])');
       }}
-      className={cn("inline-flex w-full rounded-md border border-border bg-muted/50 p-0.5", className)}
+      className={cn("inline-flex h-11 w-full rounded-md border border-border bg-muted/50 p-1", className)}
     >
       {WALLS.map((wall, i) => {
         const on = value === wall;
@@ -163,7 +163,7 @@ export function WallPicker({
             title={ok ? undefined : noRoom}
             onClick={() => onChange(wall)}
             className={cn(
-              "h-7 flex-1 rounded-md px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40",
+              "h-full flex-1 rounded-sm px-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40",
               on ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
             )}
           >
@@ -235,10 +235,10 @@ export function NumberField({
 
   return (
     <div className={cn("min-w-0", className)}>
-      <label htmlFor={id} className="mb-1 block text-xs font-medium text-muted-foreground">
+      <label htmlFor={id} className="mb-1 block text-[13px] font-medium text-text-muted">
         {label}
       </label>
-      <span className="relative block">
+      <span className="relative block" dir="ltr">
         <Input
           id={id}
           aria-describedby={hint ? `${id}-hint` : undefined}
@@ -258,17 +258,17 @@ export function NumberField({
               e.currentTarget.blur();
             }
           }}
-          className={cn("h-9 px-2.5 text-sm tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none", unit && "pr-9")}
+          className={cn("h-11 px-3 text-sm tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none", unit && "pe-10")}
         />
         {unit && (
-          // The field is LTR (numbers), so its unit sits on the physical right in both locales.
-          <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-[11px] text-muted-foreground">
+          // The wrapper is LTR (numbers), so the unit's end side is the right in both locales.
+          <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs text-text-muted">
             {unit}
           </span>
         )}
       </span>
       {hint && (
-        <span id={`${id}-hint`} className="mt-1 block text-[11px] text-muted-foreground" dir="ltr">
+        <span id={`${id}-hint`} className="mt-1 block text-xs tabular-nums text-text-muted" dir="ltr">
           {hint}
         </span>
       )}
@@ -442,7 +442,7 @@ export function Segmented<T extends string>({
       role="radiogroup"
       aria-label={label}
       onKeyDown={(e) => rovingRadioKeyDown(e, options.length, current, (i) => onChange(options[i].value))}
-      className={cn("inline-flex w-full rounded-md border border-border bg-muted/50 p-0.5", className)}
+      className={cn("inline-flex min-h-11 w-full rounded-md border border-border bg-muted/50 p-1", className)}
     >
       {options.map((o, i) => {
         const on = o.value === value;
@@ -456,7 +456,7 @@ export function Segmented<T extends string>({
             tabIndex={rovingTabIndex(i, current)}
             onClick={() => onChange(o.value)}
             className={cn(
-              "flex min-h-8 flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "flex min-h-9 flex-1 items-center justify-center gap-2 rounded-sm px-2 py-1 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               on ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
             )}
           >
@@ -489,11 +489,11 @@ export function ToggleRow({
   return (
     <div className={cn("flex items-start justify-between gap-3", disabled && "opacity-70")}>
       <div className="min-w-0">
-        <label htmlFor={id} className="block text-xs font-medium text-foreground">
+        <label htmlFor={id} className="block text-[13px] font-medium text-foreground">
           {label}
         </label>
         {(reason || hint) && (
-          <p id={`${id}-hint`} className={cn("mt-0.5 text-[11px] leading-relaxed", reason ? "text-warning" : "text-muted-foreground")}>
+          <p id={`${id}-hint`} className={cn("mt-1 text-xs leading-relaxed", reason ? "text-warning" : "text-text-muted")}>
             {reason ?? hint}
           </p>
         )}
@@ -507,8 +507,8 @@ export function ToggleRow({
         disabled={disabled}
         onClick={() => onChange(!checked)}
         className={cn(
-          "relative mt-0.5 inline-flex h-6 w-10 shrink-0 items-center rounded-full border border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
-          checked ? "bg-primary" : "bg-border-strong",
+          "relative mt-0.5 inline-flex h-6 w-10 shrink-0 items-center rounded-full border border-transparent transition-colors before:absolute before:-inset-x-1 before:-inset-y-3 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
+          checked ? "bg-action" : "bg-border-strong",
         )}
       >
         <span
@@ -538,8 +538,8 @@ export function IssueRow({ issue }: { issue: LayoutIssue }) {
       {issue.level === "error" ? <CircleX aria-hidden className="mt-0.5 size-4 shrink-0" /> : <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />}
       <span className="flex-1 leading-relaxed">{locale === "ar" ? issue.message.ar : issue.message.en}</span>
       {issue.fix && (
-        <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 bg-card px-2 text-xs" onClick={() => setLayout(issue.fix!)}>
-          <Wand2 aria-hidden className="size-3.5" />
+        <Button type="button" size="sm" variant="outline" className="h-9 shrink-0 bg-card px-3 text-xs" onClick={() => setLayout(issue.fix!)}>
+          <Wand2 aria-hidden className="size-4" />
           {t("layout.fix")}
         </Button>
       )}

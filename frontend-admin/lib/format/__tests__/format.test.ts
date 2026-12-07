@@ -5,11 +5,11 @@ import { formatMoney, formatNumber, formatDateText, formatRelativeTime, formatSi
 test("money is whole EGP in Latin digits and accepts Decimal strings", () => {
   const s = formatMoney("1575.40");
   assert.match(s, /1,?575/);
-  assert.doesNotMatch(s, /[.,.]4/);
+  assert.doesNotMatch(s, /[.,٫]4/);
   assert.equal(formatMoney(null), formatMoney(0));
 });
 
-test("numbers use Latin digits", () => {
+test("numbers use Latin digits (premium rule 6)", () => {
   assert.equal(formatNumber(12), "12");
 });
 
@@ -45,7 +45,7 @@ test("percent keeps up to two decimals by default and drops trailing zeros", () 
 
 test("money stays whole pounds by default and shows exact piasters only when asked", () => {
   assert.equal(formatMoney(0.37), formatMoney(0));
-  assert.match(formatMoney(0.37, { decimals: 2 }), /0.37/);
-  assert.match(formatMoney(-12.5, { decimals: 2 }), /12.50/);
+  assert.match(formatMoney(0.37, { decimals: 2 }), /0\.37/);
+  assert.match(formatMoney(-12.5, { decimals: 2 }), /12\.50/);
   assert.equal(formatMoney(1575.4, { decimals: 0 }), formatMoney(1575.4));
 });

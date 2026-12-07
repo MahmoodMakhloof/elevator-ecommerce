@@ -161,7 +161,7 @@ export function PasswordCard() {
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 10 },
+  card: { gap: 12 },
   gap: { gap: 8 },
   strength: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   bars: { flexDirection: 'row', gap: 4, flex: 1 },

@@ -48,5 +48,5 @@ export function ExcelCard() {
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 8 },
+  card: { gap: 12 },
 });

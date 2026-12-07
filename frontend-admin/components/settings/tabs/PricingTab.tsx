@@ -1275,7 +1275,7 @@ export function PricingTab() {
                   <>
                     <Money amount={example.commission} />
                     {example.commission >= (settings?.commissionMaxCap || 0) && (
-                      <AlertTriangle aria-label="العمولة وصلت للحد الأقصى" className="ms-1 inline size-4 text-warning" strokeWidth={1.75} />
+                      <AlertTriangle className="ms-1 inline size-4 align-[-2px] text-warning-text" strokeWidth={1.75} aria-label="العمولة وصلت للحد الأقصى" />
                     )}
                   </>
                 ),
@@ -1289,7 +1289,7 @@ export function PricingTab() {
                   return example.minimumRequired ? (
                     <span className={isMinimumApplied ? "font-medium text-info" : "text-muted-foreground"}>
                       <Money amount={example.minimumRequired} />
-                      {isMinimumApplied && <Check aria-label="تم تطبيق الهامش الأدنى" className="ms-1 inline size-4" strokeWidth={1.75} />}
+                      {isMinimumApplied && <Check className="ms-1 inline size-4 align-[-2px]" strokeWidth={1.75} aria-label="تم تطبيق الهامش الأدنى" />}
                     </span>
                   ) : (
                     <span className="text-muted-foreground">-</span>
@@ -1314,8 +1314,8 @@ export function PricingTab() {
             ]}
           />
           <p className="text-xs text-muted-foreground mt-4">
-            <AlertTriangle aria-hidden className="inline size-3.5 text-warning" strokeWidth={1.75} /> العمولة وصلت للحد الأقصى ·{" "}
-            <Check aria-hidden className="inline size-3.5" strokeWidth={1.75} /> تم تطبيق الهامش الأدنى لضمان الربح
+            <AlertTriangle className="inline size-4 align-[-2px] text-warning-text" strokeWidth={1.75} aria-hidden /> العمولة وصلت للحد الأقصى ·{" "}
+            <Check className="inline size-4 align-[-2px] text-info" strokeWidth={1.75} aria-hidden /> تم تطبيق الهامش الأدنى لضمان الربح
           </p>
         </CardContent>
       </Card>

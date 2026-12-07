@@ -194,7 +194,7 @@ function CanvasToolbar() {
   const saved = useCabinDesignStore((s) => !!s.savedDesignId);
   const ease = useStudioEaseStore.getState();
   const btn =
-    "inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card/90 px-2 text-[11px] font-medium text-foreground shadow-xs outline-none backdrop-blur transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
+    "inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card/90 px-2 text-xs font-medium text-foreground shadow-xs outline-none backdrop-blur transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
   return (
     // Desktop only: on phones these live in the canvas toolbar's "More" sheet (MobileCanvasToolbar).
     <div data-studio-canvas-tools className="absolute bottom-3 start-3 z-10 flex items-center gap-1.5 max-lg:hidden">

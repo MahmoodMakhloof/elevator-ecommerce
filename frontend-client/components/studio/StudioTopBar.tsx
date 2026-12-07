@@ -231,7 +231,7 @@ export function StudioTopBar({
       )}
       aria-live="polite"
     >
-      <span className="text-[11px] font-medium text-muted-foreground max-sm:sr-only">{t("price.label")}</span>
+      <span className="text-xs font-medium text-muted-foreground max-sm:sr-only">{t("price.label")}</span>
       {quoteError && !quoteLoading ? (
         // The server's message names what to change; the generic text is the fallback.
         <Tip label={quoteError || t("price.error")} align="end">
@@ -349,7 +349,7 @@ export function StudioTopBar({
         <span dir="ltr" className="flex shrink-0 items-center gap-2 max-lg:hidden">
           <MontraMark className="h-6" />
           <StudioWordmark className="hidden h-[15px] text-foreground lg:inline-block" />
-          <span className="sr-only">Montra {t("studio.name")}</span>
+          <span className="sr-only">{t("studio.brand")}</span>
         </span>
       ) : (
         <Link
@@ -360,7 +360,7 @@ export function StudioTopBar({
         >
           <MontraMark className="h-6" />
           <StudioWordmark className="hidden h-[15px] text-foreground lg:inline-block" />
-          <span className="sr-only">Montra {t("studio.name")}</span>
+          <span className="sr-only">{t("studio.brand")}</span>
         </Link>
       )}
 

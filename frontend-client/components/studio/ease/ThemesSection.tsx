@@ -103,7 +103,7 @@ export function ThemesSection({ className }: { className?: string }) {
           <h3 id="studio-themes-title" className="text-sm font-semibold text-foreground">
             {t("themes.title")}
           </h3>
-          {!pro && <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">{t("themes.hint")}</p>}
+          {!pro && <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{t("themes.hint")}</p>}
         </div>
         <Button
           type="button"
@@ -152,7 +152,7 @@ export function ThemesSection({ className }: { className?: string }) {
                 </span>
                 <span className="block px-2 py-1.5">
                   <span className="block truncate text-xs font-semibold text-foreground">{theme.name[locale]}</span>
-                  <span className="line-clamp-2 block text-[10px] leading-snug text-muted-foreground max-lg:text-[11px]">{theme.blurb[locale]}</span>
+                  <span className="line-clamp-2 block text-xs leading-snug text-muted-foreground ">{theme.blurb[locale]}</span>
                 </span>
               </button>
             </li>

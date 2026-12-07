@@ -156,7 +156,7 @@ export function SheetStatus({ className }: { className?: string }) {
           {count > 0 && (
             <span
               aria-hidden
-              className="absolute -end-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-current px-1 text-[10px] font-bold tabular-nums leading-none"
+              className="absolute -end-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-current px-1 text-xs font-bold tabular-nums leading-none"
             >
               <span className="text-card">{count}</span>
             </span>

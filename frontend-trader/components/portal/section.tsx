@@ -38,25 +38,28 @@ export function Section({
   return (
     <section
       className={cn(
-        "overflow-hidden rounded-md border border-border bg-card text-card-foreground shadow-sm",
+        // Premium depth (docs/DESIGN_PREMIUM.md ق٢): a card is a surface with
+        // shadow-1 and no visible border; the transparent border keeps an
+        // explicit border colour (e.g. border-warning/40) working.
+        "overflow-hidden rounded-lg border border-transparent bg-card text-card-foreground shadow-1",
         className
       )}
       {...props}
     >
       {hasHeader ? (
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
-          <div className="flex min-w-0 items-start gap-2.5">
+        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-divider px-4 py-4 sm:px-5">
+          <div className="flex min-w-0 items-start gap-2">
             {icon ? (
               <span className="mt-0.5 text-muted-foreground [&_svg]:size-4" aria-hidden="true">
                 {icon}
               </span>
             ) : null}
-            <div className="flex min-w-0 flex-col gap-0.5">
+            <div className="flex min-w-0 flex-col gap-1">
               {title ? (
-                <h2 className="text-base font-semibold leading-snug tracking-tight">{title}</h2>
+                <h2 className="text-base font-bold leading-snug">{title}</h2>
               ) : null}
               {description ? (
-                <p className="text-sm leading-relaxed text-muted-foreground">{description}</p>
+                <p className="text-[13px] leading-relaxed text-text-muted">{description}</p>
               ) : null}
             </div>
           </div>

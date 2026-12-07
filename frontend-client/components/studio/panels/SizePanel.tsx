@@ -93,7 +93,7 @@ function SimpleSize() {
                   <Users className="size-3.5" aria-hidden />
                   {fill(t("fit.persons"), { n: personsForLoad(p.ratedLoadKg) })}
                 </span>
-                <span className="mt-0.5 block text-[11px] tabular-nums text-muted-foreground" dir="ltr">
+                <span className="mt-0.5 block text-xs tabular-nums text-muted-foreground" dir="ltr">
                   {p.widthMm} × {p.depthMm} {t("unit.mm")} · {p.ratedLoadKg} {t("unit.kg")}
                 </span>
               </span>
@@ -293,7 +293,7 @@ function SizeReadout() {
     <dl className="grid grid-cols-3 gap-2" aria-live="polite">
       {tiles.map((tile) => (
         <div key={tile.label} className="rounded-md border border-border bg-muted/40 px-2.5 py-2">
-          <dt className="text-[11px] text-muted-foreground">{tile.label}</dt>
+          <dt className="text-xs text-muted-foreground">{tile.label}</dt>
           <dd className={cn("mt-0.5 text-sm font-semibold tabular-nums", tile.warn ? "text-destructive" : "text-foreground")} dir="ltr">
             {tile.value}
           </dd>

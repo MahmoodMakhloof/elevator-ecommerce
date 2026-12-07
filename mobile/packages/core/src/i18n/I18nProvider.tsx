@@ -5,14 +5,13 @@
  */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { getLocales } from 'expo-localization';
 import { configureApi } from '../api/http';
 import * as authApi from '../api/auth';
 import { useSession } from '../auth/session';
 import { getItem, setItem, StorageKeys } from '../storage';
 import { common as commonAr } from './common/ar';
 import { common as commonEn } from './common/en';
-import { directionOf, nativeName, pickLocale, type Direction, type Locale } from './locales';
+import { DEFAULT_LOCALE, directionOf, nativeName, pickLocale, type Direction, type Locale } from './locales';
 import { applyDirection, ensureDirectionOnStartup, isLayoutRTL, needsDirectionChange, reloadApp } from './rtl';
 import { createI18n, mergeCatalogs, type Catalogs, type TFunction, type TranslateVars } from './translate';
 
@@ -65,8 +64,10 @@ export function I18nProvider({ catalogs, children, fallback = null }: I18nProvid
     let cancelled = false;
     (async () => {
       const saved = await getItem(StorageKeys.locale);
-      const device = getLocales().map((l) => l.languageCode);
-      const initial = pickLocale([saved, ...device], translator.supported);
+      // Arabic until the user picks a language in settings (owner decision
+      // 2026-12-07): the phone's language is not followed, so a phone set to
+      // English still opens Montra in Arabic.
+      const initial = pickLocale([saved, DEFAULT_LOCALE], translator.supported);
       activeLocale = initial;
       if (await ensureDirectionOnStartup(initial)) return; // reloading
       if (!cancelled) setLocaleState(initial);

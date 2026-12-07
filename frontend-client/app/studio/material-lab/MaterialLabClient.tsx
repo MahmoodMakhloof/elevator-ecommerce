@@ -48,7 +48,7 @@ export default function MaterialLabClient() {
   return (
     <main className="container mx-auto max-w-5xl space-y-5 px-3 py-7 sm:px-5">
       <header className="space-y-1">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Material lab</p>
+        <p className="text-[13px] font-medium text-muted-foreground">Material lab</p>
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">{option.name}</h1>
       </header>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">

@@ -1,46 +1,42 @@
 "use client";
 
+/**
+ * «حسابي» on the website: an identity header (the screen's hero), one grouped
+ * list of account rows (verification, wallet, rewards, WhatsApp, phone link —
+ * each opens its own page or sheet), the editable details with the single
+ * primary «احفظ التعديلات», then account deletion and the legal links.
+ * docs/DESIGN_PREMIUM.md: one hero, one primary, cards with shadow-1 only,
+ * Latin digits, rows ≥ 64px.
+ */
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { BadgeCheck, ChevronLeft } from "lucide-react";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { BadgeCheck, Gift, Loader2, Wallet } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageContainer } from "@/components/layout/PageContainer";
-import { LoyaltyCard } from "@/components/loyalty/LoyaltyCard";
-import { WhatsAppLinkCard } from "@/components/whatsapp/WhatsAppLinkCard";
+import { Avatar } from "@/components/v2/Avatar";
+import { Price } from "@/components/v2/Price";
+import { useLoyalty, useLoyaltyTierName } from "@/components/loyalty/LoyaltyCard";
+import { WhatsAppLinkRow } from "@/components/whatsapp/WhatsAppLinkCard";
 import { DeleteAccountCard } from "@/components/account/DeleteAccountCard";
-import { LinkPhoneCard } from "@/components/account/LinkPhoneCard";
+import { LinkPhoneRow } from "@/components/account/LinkPhoneCard";
+import { AccountGroup, AccountRow } from "@/components/account/AccountRow";
 import { useAuthStore } from "@/lib/store/auth.store";
-import { useI18n } from "@/lib/i18n";
+import { useAccountCopy } from "@/lib/i18n/account";
 import { apiClient } from "@/lib/api/client";
-import { formatCurrency, cn } from "@/lib/utils";
 import { toast } from "react-hot-toast";
-import {
-  User as UserIcon,
-  Mail,
-  Phone,
-  ShieldCheck,
-  CalendarDays,
-  Wallet,
-  ArrowRight,
-} from "lucide-react";
+import type { User } from "@/lib/types";
 
 export default function ProfilePage() {
   const router = useRouter();
-  const { t, locale } = useI18n();
-  const isAr = locale === "ar";
+  const c = useAccountCopy();
   const { user, fetchUser, sessionState } = useAuthStore();
-  const [formData, setFormData] = useState({
-    name: "",
-    phone: "",
-    email: "",
-  });
-  const [loading, setLoading] = useState(false);
+  const [formData, setFormData] = useState({ name: "", phone: "", email: "" });
+  const [saving, setSaving] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -48,25 +44,14 @@ export default function ProfilePage() {
   }, []);
 
   useEffect(() => {
-    // Wait for hydration
     if (!mounted) return;
-
-    // If no user is loaded, try to fetch the current user from the cookie session
     if (!user) {
       // fetchUser never rejects; decide from the session state instead.
       if (sessionState === "anonymous") router.push("/login?redirect=/profile");
       else if (sessionState !== "authenticated") void fetchUser();
       return;
     }
-
-    // User is logged in, set form data
-    if (user) {
-      setFormData({
-        name: user.name || "",
-        phone: user.phone || "",
-        email: user.email || "",
-      });
-    }
+    setFormData({ name: user.name || "", phone: user.phone || "", email: user.email || "" });
   }, [mounted, user, router, fetchUser, sessionState]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -76,312 +61,252 @@ export default function ProfilePage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
+    setSaving(true);
     try {
-      await apiClient.updateUserProfile({
-        name: formData.name,
-        phone: formData.phone,
-      });
-
-      // Fetch updated user data
+      await apiClient.updateUserProfile({ name: formData.name, phone: formData.phone });
       await fetchUser();
-      toast.success(t.profile.profileUpdated);
+      toast.success(c.saved);
     } catch (error) {
       console.error("Profile update error:", error);
-      toast.error(t.profile.updateError);
+      toast.error(c.saveFailed);
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
-  if (!mounted) {
+  if (!mounted || !user) {
+    // Before hydration, or while the redirect to login is in flight.
     return (
       <PageContainer>
         <ProfileSkeleton />
       </PageContainer>
     );
   }
-
-  if (!user) {
-    // Redirect to login is in flight — show the skeleton instead of a blank page.
-    return (
-      <PageContainer>
-        <ProfileSkeleton />
-      </PageContainer>
-    );
-  }
-
-  const initials = (user.name || user.email || "")
-    .trim()
-    .split(" ")
-    .map((p) => p[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
-
-  const memberSince = user.createdAt
-    ? new Date(user.createdAt).toLocaleDateString(isAr ? "ar-EG-u-nu-latn" : "en-GB")
-    : "—";
 
   return (
     <PageContainer>
-      <div className="space-y-5">
-        {/* Identity header — avatar, name, contact + account meta */}
-        <Card className="overflow-hidden">
-          <div className="h-24 bg-engineered-grid bg-accent" />
-          <CardContent className="p-4">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-              <div className="-mt-16 flex size-24 shrink-0 items-center justify-center rounded-full border-4 border-card bg-primary text-3xl font-semibold text-primary-foreground shadow-md">
-                {initials || <UserIcon className="size-9" />}
-              </div>
-              <div className="flex-1">
-                <h1 className="text-2xl font-bold tracking-tight md:text-3xl">
-                  {user.name || (isAr ? "مستخدم" : "User")}
-                </h1>
-                <div className="mt-1.5 flex flex-col gap-1.5 text-sm text-muted-foreground sm:flex-row sm:items-center sm:gap-4">
-                  <span className="flex items-center gap-1.5">
-                    <Mail className="size-3.5 shrink-0" />
-                    <span dir="ltr">{user.email ?? user.loginPhone}</span>
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <CalendarDays className="size-3.5 shrink-0" />
-                    {isAr ? "عضو منذ" : "Member since"} {memberSince}
-                  </span>
-                </div>
-              </div>
-              {user.role && (
-                <Badge variant="secondary" className="self-start sm:self-auto">
-                  <ShieldCheck className="size-3" />
-                  {user.role}
-                </Badge>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+      <div className="mx-auto max-w-2xl space-y-6">
+        <IdentityHeader user={user} />
 
-        {/* Verified technician / company: better prices from traders */}
-        {user.role === "CUSTOMER" && (
-          <Link
-            href="/profile/verification"
-            className="flex items-center justify-between gap-3 rounded-md border bg-card p-4 transition-colors hover:bg-muted/40"
-          >
-            <span className="flex items-center gap-3">
-              <BadgeCheck className={cn("size-6", user.proType ? "text-success" : "text-muted-foreground")} />
-              <span>
-                <span className="block font-semibold">
-                  {user.proType
-                    ? user.proType === "COMPANY"
-                      ? isAr ? "شركة موثّقة" : "Verified company"
-                      : isAr ? "فني موثّق" : "Verified technician"
-                    : isAr ? "فني أو شركة تركيب؟" : "Technician or installation company?"}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {user.proType
-                    ? isAr ? "يظهر للتجار على طلباتك" : "Traders see it on your requests"
-                    : isAr ? "وثّق حسابك ليعطيك التجار سعر المحترفين" : "Get verified so traders give you professional prices"}
-                </span>
-              </span>
-            </span>
-            <ChevronLeft className="size-5 text-muted-foreground ltr:rotate-180" />
-          </Link>
-        )}
+        <AccountGroup title={c.groupAccount}>
+          {user.role === "CUSTOMER" && (
+            <AccountRow
+              href="/profile/verification"
+              icon={BadgeCheck}
+              tone={user.proType ? "success" : "neutral"}
+              title={user.proType ? (user.proType === "COMPANY" ? c.verifiedCompany : c.verifiedTechnician) : c.verifyTitle}
+              subtitle={user.proType ? c.verifiedSub : c.verifySub}
+            />
+          )}
+          <WalletRow />
+          <RewardsRow />
+          <WhatsAppLinkRow />
+          <LinkPhoneRow />
+        </AccountGroup>
 
-        {/* Email-only accounts: prove a phone to sign in to the phone-only app */}
-        <LinkPhoneCard />
-
-        {/* Montra Rewards — loyalty status */}
-        <LoyaltyCard />
-
-        {/* Wallet balance — links through to full history + top-up */}
-        <WalletSummaryCard />
-
-        {/* WhatsApp order follow-up — link by code, then ask the bot / get updates */}
-        <WhatsAppLinkCard />
-
-        {/* Personal information — the only editable section */}
-        <Card>
-          <CardHeader className="border-b border-border">
-            <CardTitle className="flex items-center gap-2">
-              <UserIcon className="size-4 text-muted-foreground" />
-              {t.profile.personalInfo}
-            </CardTitle>
-            <p className="text-sm text-muted-foreground">
-              {isAr
-                ? "حدّث بياناتك الأساسية وتفاصيل التواصل."
-                : "Update your basic identity and contact details."}
-            </p>
-          </CardHeader>
-          <CardContent className="pt-6">
-            <form onSubmit={handleSubmit} className="space-y-5">
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="name" className="flex items-center gap-1.5">
-                    <UserIcon className="size-3.5 text-muted-foreground" />
-                    {t.profile.name}
-                  </Label>
-                  <Input
-                    id="name"
-                    name="name"
-                    value={formData.name}
-                    onChange={handleChange}
-                    placeholder={isAr ? "اسمك الكامل" : "Your full name"}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="phone" className="flex items-center gap-1.5">
-                    <Phone className="size-3.5 text-muted-foreground" />
-                    {t.profile.phone}
-                  </Label>
-                  <Input
-                    id="phone"
-                    name="phone"
-                    value={formData.phone}
-                    onChange={handleChange}
-                    placeholder={isAr ? "رقم هاتفك" : "Your phone number"}
-                  />
-                </div>
-              </div>
-
+        <section aria-labelledby="profile-details" className="space-y-2">
+          <h2 id="profile-details" className="px-1 text-[13px] font-medium text-text-muted">
+            {c.detailsTitle}
+          </h2>
+          <form onSubmit={handleSubmit} className="space-y-4 rounded-lg bg-card p-4 shadow-1 sm:p-6">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="email" className="flex items-center gap-1.5">
-                  <Mail className="size-3.5 text-muted-foreground" />
-                  {t.profile.email}
-                </Label>
+                <Label htmlFor="name">{c.nameLabel}</Label>
                 <Input
-                  id="email"
-                  name="email"
-                  value={formData.email}
-                  disabled
-                  className="bg-muted/40"
+                  id="name"
+                  name="name"
+                  autoComplete="name"
+                  className="h-12"
+                  value={formData.name}
+                  onChange={handleChange}
+                  placeholder={c.namePlaceholder}
                 />
-                <p className="text-xs text-muted-foreground">
-                  {isAr
-                    ? "لا يمكن تغيير البريد الإلكتروني."
-                    : "Email address can't be changed."}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="phone">{c.phoneLabel}</Label>
+                <Input
+                  id="phone"
+                  name="phone"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  dir="ltr"
+                  className="h-12 tabular-nums"
+                  value={formData.phone}
+                  onChange={handleChange}
+                  placeholder={c.phonePlaceholder}
+                />
+              </div>
+            </div>
+            {formData.email ? (
+              <div className="space-y-2">
+                <Label htmlFor="email">{c.emailLabel}</Label>
+                <Input id="email" name="email" dir="ltr" className="h-12 bg-muted/40" value={formData.email} disabled aria-describedby="email-locked" />
+                <p id="email-locked" className="text-[13px] text-text-muted">
+                  {c.emailLocked}
                 </p>
               </div>
-
-              <div className="flex justify-end border-t border-border pt-5">
-                <Button type="submit" variant="electric" disabled={loading}>
-                  {loading ? t.profile.updating : t.common.save}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
+            ) : null}
+            <div className="flex justify-end pt-2">
+              <Button type="submit" variant="electric" size="lg" disabled={saving} className="w-full sm:w-auto">
+                {saving && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />}
+                {saving ? c.saving : c.save}
+              </Button>
+            </div>
+          </form>
+        </section>
 
         {/* Self-service account deletion (App Store / Google Play requirement) */}
         <DeleteAccountCard />
 
-        <p className="text-center text-xs text-muted-foreground">
-          <Link href="/privacy" className="hover:underline">{isAr ? "سياسة الخصوصية" : "Privacy policy"}</Link>
-          {" · "}
-          <Link href="/terms" className="hover:underline">{isAr ? "شروط الاستخدام" : "Terms of use"}</Link>
-          {" · "}
-          <Link href="/account/delete" className="hover:underline">{isAr ? "حذف الحساب" : "Account deletion"}</Link>
-        </p>
+        <nav className="flex flex-wrap items-center justify-center gap-x-4 text-[13px] text-text-muted">
+          <Link href="/privacy" className="focus-ring inline-flex min-h-11 items-center rounded hover:underline">
+            {c.privacy}
+          </Link>
+          <Link href="/terms" className="focus-ring inline-flex min-h-11 items-center rounded hover:underline">
+            {c.terms}
+          </Link>
+          <Link href="/account/delete" className="focus-ring inline-flex min-h-11 items-center rounded hover:underline">
+            {c.deletion}
+          </Link>
+        </nav>
       </div>
     </PageContainer>
   );
 }
 
+function IdentityHeader({ user }: { user: User }) {
+  const c = useAccountCopy();
+  const name = user.name?.trim() || c.fallbackName;
+  const phone = user.loginPhone || user.phone || "";
+  const since = user.createdAt
+    ? new Intl.DateTimeFormat(c.isAr ? "ar-EG-u-nu-latn" : "en-GB", { month: "long", year: "numeric" }).format(
+        new Date(user.createdAt),
+      )
+    : null;
+  const pro = user.proType ? (user.proType === "COMPANY" ? c.verifiedCompany : c.verifiedTechnician) : null;
+
+  return (
+    <header className="flex items-center gap-4 rounded-xl bg-card p-5 shadow-2">
+      <Avatar name={name} size="lg" shape="round" />
+      <div className="min-w-0 flex-1 space-y-1">
+        <h1 className="truncate text-[22px] font-bold leading-[1.35]">{name}</h1>
+        {phone ? (
+          <p dir="ltr" className="text-[15px] tabular-nums text-text-muted [text-align:start]">
+            {phone}
+          </p>
+        ) : user.email ? (
+          <p dir="ltr" className="truncate text-[15px] text-text-muted [text-align:start]">
+            {user.email}
+          </p>
+        ) : null}
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          {pro ? (
+            <Badge variant="verified" className="rounded-xs">
+              <BadgeCheck aria-hidden strokeWidth={1.75} />
+              {pro}
+            </Badge>
+          ) : (
+            <Badge variant="secondary" className="rounded-xs">
+              {c.role[user.role] ?? c.role.CUSTOMER}
+            </Badge>
+          )}
+          {since ? <span className="text-[13px] text-text-muted">{c.memberSince(since)}</span> : null}
+        </div>
+      </div>
+    </header>
+  );
+}
+
 interface WalletSummary {
   balance: number;
-  currency: string;
+  currency?: string;
   isInDebt: boolean;
 }
 
-function WalletSummaryCard() {
-  const { t } = useI18n();
-  const tw = t.wallet;
+function WalletRow() {
+  const c = useAccountCopy();
   const [wallet, setWallet] = useState<WalletSummary | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
+  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
 
   useEffect(() => {
     let active = true;
     (apiClient.getWallet() as Promise<WalletSummary>)
       .then((data) => {
-        if (active) setWallet(data);
+        if (!active) return;
+        setWallet(data);
+        setState("ready");
       })
       .catch(() => {
-        if (active) setFailed(true);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+        if (active) setState("failed");
       });
     return () => {
       active = false;
     };
   }, []);
 
-  if (loading) {
-    return <Skeleton className="h-24 rounded-md" />;
-  }
-
-  // Hide silently on error so the profile page never breaks.
-  if (failed || !wallet) {
-    return null;
-  }
-
+  // The wallet page itself handles errors; here the row just drops the balance.
   return (
-    <Card
-      className={cn(
-        "overflow-hidden",
-        wallet.isInDebt
-          ? "border-destructive/40 bg-destructive/5"
-          : "border-primary/30 bg-primary/5"
-      )}
-    >
-      <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <div
-            className={cn(
-              "flex size-12 shrink-0 items-center justify-center rounded-full",
-              wallet.isInDebt
-                ? "bg-destructive/10 text-destructive"
-                : "bg-primary/10 text-primary"
-            )}
-          >
-            <Wallet className="size-6" />
-          </div>
-          <div>
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              {tw.balance}
-            </p>
-            <p
-              className={cn(
-                "text-2xl font-bold tabular-nums sm:text-3xl",
-                wallet.isInDebt ? "text-destructive" : "text-foreground"
-              )}
-              dir="ltr"
-            >
-              {formatCurrency(wallet.balance)}
-            </p>
-            {wallet.isInDebt && (
-              <p className="mt-1 text-sm font-medium text-destructive">{tw.inDebt}</p>
-            )}
-          </div>
-        </div>
-        <Button variant="outline" asChild className="shrink-0">
-          <a href="/wallet" className="flex items-center gap-1.5">
-            {tw.history}
-            <ArrowRight className="size-4 rtl:rotate-180" />
-          </a>
-        </Button>
-      </CardContent>
-    </Card>
+    <AccountRow
+      href="/wallet"
+      icon={Wallet}
+      tone={wallet?.isInDebt ? "danger" : "neutral"}
+      title={c.wallet}
+      subtitle={wallet?.isInDebt ? <span className="text-destructive">{c.walletDebt}</span> : c.walletSub}
+      value={
+        state === "loading" ? (
+          <Skeleton className="h-5 w-16 rounded-xs" />
+        ) : wallet ? (
+          <Price
+            amount={wallet.balance}
+            currency={wallet.currency || "EGP"}
+            size="sm"
+            className={wallet.isInDebt ? "text-destructive" : "text-foreground"}
+          />
+        ) : null
+      }
+      data-testid="profile-wallet-row"
+    />
+  );
+}
+
+function RewardsRow() {
+  const c = useAccountCopy();
+  const tierName = useLoyaltyTierName();
+  const { profile } = useLoyalty();
+  if (profile && !profile.enabled) return null;
+  return (
+    <AccountRow
+      href="/rewards"
+      icon={Gift}
+      title={c.rewards}
+      subtitle={profile ? c.rewardsSub(tierName(profile.tier), profile.discountPercent) : c.rewardsOff}
+    />
   );
 }
 
 function ProfileSkeleton() {
   return (
-    <div className="space-y-5">
-      <Skeleton className="h-48 rounded-md" />
-      <Skeleton className="h-32 rounded-md" />
-      <Skeleton className="h-24 rounded-md" />
-      <Skeleton className="h-80 rounded-md" />
+    <div className="mx-auto max-w-2xl space-y-6" aria-busy="true">
+      <div className="flex items-center gap-4 rounded-xl bg-card p-5 shadow-2">
+        <Skeleton className="size-16 rounded-full" />
+        <div className="flex-1 space-y-2">
+          <Skeleton className="h-6 w-40 rounded-xs" />
+          <Skeleton className="h-4 w-28 rounded-xs" />
+        </div>
+      </div>
+      <div className="overflow-hidden rounded-lg bg-card shadow-1">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="flex min-h-16 items-center gap-3 border-t border-divider px-4 py-3 first:border-t-0">
+            <Skeleton className="size-10 rounded-md" />
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-4 w-32 rounded-xs" />
+              <Skeleton className="h-3 w-48 rounded-xs" />
+            </div>
+          </div>
+        ))}
+      </div>
+      <Skeleton className="h-64 rounded-lg" />
     </div>
   );
 }

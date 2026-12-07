@@ -72,7 +72,7 @@ export default function SettingsCountryScreen() {
                 ]}
               >
                 <Text variant="body" style={styles.flex}>{name}</Text>
-                {active ? <Icon name="checkmark-circle" size={22} color={theme.colors.electric} /> : null}
+                {active ? <Icon name="checkmark-circle" size={20} color={theme.colors.electric} /> : null}
               </Pressable>
             );
           }}

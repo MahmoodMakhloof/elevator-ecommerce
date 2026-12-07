@@ -126,7 +126,7 @@ export function CompareDialog() {
             {diff.length > 0 && (
               <div className="max-h-[38vh] overflow-y-auto rounded-md border border-border">
                 <table className="w-full text-xs">
-                  <thead className="sticky top-0 bg-muted text-[11px] text-muted-foreground">
+                  <thead className="sticky top-0 bg-muted text-xs text-muted-foreground">
                     <tr>
                       <th scope="col" className="px-2.5 py-1.5 text-start font-medium" />
                       <th scope="col" className="px-2.5 py-1.5 text-start font-medium">{t("compare.saved")}</th>

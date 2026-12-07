@@ -1,4 +1,5 @@
 /** Arabic labels for API values. Translate display text, never request values. */
+// v2 premium rule 6: Latin digits (0–9) everywhere, Arabic month and day names.
 export const ADMIN_LOCALE = "ar-EG-u-nu-latn";
 export const ADMIN_DIRECTION = "rtl";
 

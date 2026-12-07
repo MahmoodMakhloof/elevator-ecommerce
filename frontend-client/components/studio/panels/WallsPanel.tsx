@@ -65,9 +65,9 @@ export function WallsPanel() {
       ) : (
         <PanelSection
           title={nameOf(group)}
-          aside={!group.isRequired && <span className="text-[11px] text-muted-foreground">{t("swatch.optional")}</span>}
+          aside={!group.isRequired && <span className="text-xs text-muted-foreground">{t("swatch.optional")}</span>}
         >
-          <p className="text-[11px] leading-relaxed text-muted-foreground">{t("walls.allHint")}</p>
+          <p className="text-xs leading-relaxed text-muted-foreground">{t("walls.allHint")}</p>
           <MaterialBrowser group={group} variant={pro ? "compact" : "large"} detail={pro} />
         </PanelSection>
       )}
@@ -172,7 +172,7 @@ function WallSelector({ group }: { group: CabinOptionGroup }) {
               onClick={() => setWall(w)}
               className={cn(
                 area[w],
-                "flex min-w-0 gap-1.5 rounded-md border p-1.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "flex min-w-0 gap-1.5 rounded-md border p-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 vertical ? "flex-col items-stretch" : "items-center",
                 on ? "border-primary bg-accent text-foreground ring-1 ring-primary" : "border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground",
               )}
@@ -233,7 +233,7 @@ function WallEditor({ wall, group, pro }: { wall: WallId; group: CabinOptionGrou
             type="button"
             size="sm"
             variant="ghost"
-            className="h-7 px-2 text-xs"
+            className="h-9 px-3 text-xs"
             onClick={() => {
               const walls = { ...(layout.walls ?? {}) };
               delete walls[wall];

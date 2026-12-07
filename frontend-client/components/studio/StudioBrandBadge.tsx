@@ -29,7 +29,7 @@ export function StudioBrandBadge({ className }: { className?: string }) {
         <MontraMark className="h-4" />
         <MontraWordmark className="h-[8px] text-foreground" />
         <span className="hidden h-3 w-px bg-border sm:block" />
-        <span className="hidden sm:inline text-[10px] font-medium leading-none tracking-wide text-muted-foreground">{BRAND_URL}</span>
+        <span className="hidden sm:inline text-xs font-medium leading-none text-text-muted">{BRAND_URL}</span>
       </span>
     </div>
   );

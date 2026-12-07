@@ -25,7 +25,7 @@ export function StatusChip({ status, className }: { status: ComplianceStatus; cl
   const t = useStudioText();
   const { icon: Icon, chip, key } = STATUS_STYLE[status];
   return (
-    <span className={cn("inline-flex h-5 shrink-0 items-center gap-1 rounded-md border px-1.5 text-[10px] font-semibold", chip, className)}>
+    <span className={cn("inline-flex h-5 shrink-0 items-center gap-1 rounded-md border px-1.5 text-xs font-semibold", chip, className)}>
       <Icon className="size-3" aria-hidden />
       {t(key)}
     </span>
@@ -62,14 +62,14 @@ function CheckRow({ check }: { check: ComplianceCheck }) {
       </div>
       <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{check.detail[locale]}</p>
       <div className="mt-2 flex items-center justify-between gap-2">
-        <span className="font-mono text-[10px] text-muted-foreground" dir="ltr">
+        <span className="font-mono text-xs text-muted-foreground" dir="ltr">
           {check.standard}
         </span>
         {open && (
           <button
             type="button"
             onClick={() => focusOn(check.tool, check.tool === "layout" ? (check.id === "MIRROR_TURN" ? "MIRROR" : "HANDRAIL") : null)}
-            className="rounded text-[11px] font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+            className="rounded text-xs font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
           >
             {t("comp.edit")}
           </button>
@@ -91,7 +91,7 @@ export function CompliancePanel() {
 
   return (
     <div className="space-y-4" data-studio-compliance>
-      <p className="flex items-start gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+      <p className="flex items-start gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
         <Info className="mt-px size-3.5 shrink-0" aria-hidden />
         {t("comp.disclaimer")}
       </p>
@@ -99,11 +99,11 @@ export function CompliancePanel() {
       <ToggleRow label={t("comp.accessible")} hint={t("comp.accessibleHint")} checked={accessible} onChange={setAccessible} />
 
       <div className="flex flex-wrap items-center gap-1.5" aria-live="polite">
-        <StatusChip status="pass" className="h-6 px-2 text-[11px]" />
+        <StatusChip status="pass" className="h-6 px-2 text-xs" />
         <span className="text-xs tabular-nums text-muted-foreground">{sum.pass}</span>
-        <StatusChip status="warn" className="ms-2 h-6 px-2 text-[11px]" />
+        <StatusChip status="warn" className="ms-2 h-6 px-2 text-xs" />
         <span className="text-xs tabular-nums text-muted-foreground">{sum.warn}</span>
-        <StatusChip status="fail" className="ms-2 h-6 px-2 text-[11px]" />
+        <StatusChip status="fail" className="ms-2 h-6 px-2 text-xs" />
         <span className="text-xs tabular-nums text-muted-foreground">{sum.fail}</span>
         <span className="sr-only">{fill(t("comp.summary"), { pass: sum.pass, warn: sum.warn, fail: sum.fail })}</span>
       </div>
@@ -113,7 +113,7 @@ export function CompliancePanel() {
           <Wand2 aria-hidden />
           {t("comp.fixAll")}
         </Button>
-        <p className="text-center text-[11px] text-muted-foreground">{fixable ? t("comp.fixAllHint") : t("comp.nothing")}</p>
+        <p className="text-center text-xs text-muted-foreground">{fixable ? t("comp.fixAllHint") : t("comp.nothing")}</p>
       </div>
 
       <ul className="space-y-2">
@@ -140,7 +140,7 @@ export function CompliancePill({ className }: { className?: string }) {
       aria-label={label}
       title={label}
       className={cn(
-        "inline-flex h-8 items-center gap-1.5 rounded-md border px-2 text-[11px] font-semibold shadow-xs outline-none backdrop-blur transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+        "inline-flex h-8 items-center gap-1.5 rounded-md border px-2 text-xs font-semibold shadow-xs outline-none backdrop-blur transition-colors focus-visible:ring-2 focus-visible:ring-ring",
         // Advice alone stays quiet (a plain chip); only a requirement turns it red.
         !open ? STATUS_STYLE.pass.chip : fail ? STATUS_STYLE.fail.chip : "border-border bg-card/90 text-warning",
         className,

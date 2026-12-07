@@ -134,7 +134,7 @@ function SpecLine({ option }: { option: CabinOption }) {
     : a.finish.charAt(0) + a.finish.slice(1).toLowerCase();
   const thickness = option.specs?.thicknessMm;
   return (
-    <span className="mt-0.5 block truncate text-[10px] leading-tight text-muted-foreground">
+    <span className="mt-0.5 block truncate text-xs leading-tight text-muted-foreground">
       {finish} · <bdi dir="ltr">{a.color.toUpperCase()}</bdi>
       {typeof thickness === "number" && Number.isFinite(thickness) && (
         <>
@@ -315,7 +315,7 @@ export function OptionSwatchGrid({
             <span
               className={cn(
                 "line-clamp-2 font-medium leading-snug",
-                large ? "text-xs" : "text-[11px] max-lg:text-xs",
+                large ? "text-xs" : "text-xs",
                 on ? "text-foreground" : "text-foreground/85",
               )}
             >
