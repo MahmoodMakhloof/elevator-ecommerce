@@ -1,7 +1,8 @@
 "use client";
 
 import { useI18n } from "@/lib/i18n";
-import { cn, formatCurrency } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { currencyLabel, formatAmount } from "@/components/v2/Price";
 import type { ProDiscountType } from "@/lib/catalog/pro-price";
 
 /**
@@ -22,17 +23,14 @@ export function ProPriceBadge({
 }) {
   const { t, locale } = useI18n();
   return (
-    <span className={cn("flex flex-wrap items-center gap-x-2 gap-y-1", size === "sm" ? "text-xs" : "text-sm", className)}>
-      <span
-        className={cn(
-          "rounded-full bg-success/15 font-semibold text-success",
-          size === "sm" ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-0.5 text-xs",
-        )}
-      >
+    <span className={cn("flex flex-wrap items-center gap-x-2 gap-y-1", size === "sm" ? "text-xs" : "text-[13px]", className)}>
+      <span className="rounded-[6px] bg-success-soft px-2 py-0.5 text-xs font-medium text-success">
         {type === "COMPANY" ? t.proPrice.company : t.proPrice.technician}
       </span>
       <span className="sr-only">{t.proPrice.regular}</span>
-      <span className="text-muted-foreground line-through tabular-nums">{formatCurrency(regularPrice, locale)}</span>
+      <span dir="ltr" className="text-muted-foreground line-through tabular-nums">
+        {formatAmount(regularPrice)} {currencyLabel("EGP", locale === "ar")}
+      </span>
     </span>
   );
 }

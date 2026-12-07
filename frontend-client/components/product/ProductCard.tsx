@@ -2,17 +2,17 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import { Heart, ShoppingCart, Check, FileText } from "lucide-react";
+import { Heart, ShoppingCart, FileText } from "lucide-react";
 import { Item } from "@/lib/types";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { useCartStore } from "@/lib/store/cart.store";
 import { useFavoritesStore } from "@/lib/store/favorites.store";
 import { useI18n } from "@/lib/i18n";
 import { productPath } from "@/lib/seo/site";
 import { trimmedSrc } from "@/lib/media/trimmed";
-import { formatCurrency, cn, isUnpriced } from "@/lib/utils";
+import { cn, isUnpriced } from "@/lib/utils";
+import { Price } from "@/components/v2/Price";
+import { useShopCopy } from "@/lib/i18n/shop";
 import { storeItemRequestHref } from "@/lib/market/item-request";
 import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
 import { ProPriceBadge } from "@/components/product/ProPriceBadge";
@@ -41,6 +41,7 @@ export function ProductCard({
   const { addItem } = useCartStore();
   const { isFavorite, toggleFavorite } = useFavoritesStore();
   const { t, locale } = useI18n();
+  const copy = useShopCopy();
 
   // Avoid hydration mismatch by deferring favorites state until after mount
   const [mounted, setMounted] = useState(false);
@@ -50,6 +51,7 @@ export function ProductCard({
 
   // Swap to the token placeholder when there is no image or the URL fails
   const [imageError, setImageError] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   const handleAddToCart = () => {
     // Quote-only items have the open-market request instead (owner 2026-12-07).
@@ -62,9 +64,9 @@ export function ProductCard({
   const handleFavorite = async () => {
     try {
       const added = await toggleFavorite(item.id);
-      toast.success(added ? locale === 'ar' ? 'تمت الإضافة للمفضلة' : 'Added to favorites' : locale === 'ar' ? 'تمت الإزالة من المفضلة' : 'Removed from favorites');
-    } catch (error) {
-      toast.error(locale === 'ar' ? 'فشل تحديث المفضلة' : 'Failed to update favorites');
+      toast.success(added ? copy.product.favoriteAdded : copy.product.favoriteRemoved);
+    } catch {
+      toast.error(copy.product.favoriteFailed);
     }
   };
 
@@ -76,144 +78,111 @@ export function ProductCard({
   const price = item.finalPrice || 0;
   const unpriced = isUnpriced(item);
   const stockAvailable = item.stockAvailability?.isAvailable || false;
-  const totalStock = item.stockAvailability?.totalStock || 0;
   const favorited = mounted && isFavorite(item.id);
 
   // Get localized item name and description
   const itemName = locale === 'ar' ? (item.nameAr || item.name) : item.name;
-  const categoryName = locale === 'ar' ? (item.category.nameAr || item.category.name) : item.category.name;
+  const categoryName = locale === 'ar' ? (item.category?.nameAr || item.category?.name) : item.category?.name;
+  // Only a linked manufacturer: unlinked brand text may be a source shop.
+  const brandName = item.brandRef
+    ? locale === "ar" ? item.brandRef.nameAr || item.brandRef.name : item.brandRef.name
+    : null;
+  const eyebrow = brandName || categoryName;
 
   return (
-    <Card className="group relative flex h-full flex-col overflow-hidden rounded-lg border-border p-0 transition-all duration-300 hover:-translate-y-1 hover:border-border-strong hover:shadow-lg">
-      {/* Image */}
-      <Link href={productPath(item)} className="relative block">
-        <div className="relative aspect-[4/3] w-full overflow-hidden bg-surface">
+    // Premium surface (ق٢): shadow-1, radius 16, no border; no hover lift.
+    <div className="group relative flex h-full flex-col overflow-hidden rounded-lg bg-card shadow-1">
+      {/* Image — 1:1 on the sunken well (ق٧), reserved before it loads */}
+      <Link href={productPath(item)} className="focus-ring relative block rounded-t-lg" tabIndex={-1} aria-hidden>
+        <div className="relative aspect-square w-full overflow-hidden bg-well">
           {showImage ? (
             <Image
               src={trimmedSrc(image)}
-              alt={itemName}
+              alt=""
               fill
               priority={priority}
               sizes={sizes}
-              className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+              className="v2-img object-contain p-[10%]"
+              data-loaded={loaded}
+              onLoad={() => setLoaded(true)}
               onError={() => setImageError(true)}
             />
           ) : (
-            <ProductImagePlaceholder />
-          )}
-
-          {/* Subtle scrim for legibility of overlaid chips */}
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-foreground/15 via-transparent to-foreground/5 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
-
-          {/* Favorite */}
-          <button
-            onClick={(e) => {
-              e.preventDefault();
-              handleFavorite();
-            }}
-            className="absolute top-2 z-20 grid h-9 w-9 place-items-center rounded-full border border-border bg-card/85 shadow-sm backdrop-blur-md transition-all hover:scale-105 hover:border-border-strong end-2"
-            aria-label="Toggle favorite"
-          >
-            <Heart
-              className={cn(
-                "h-4 w-4 transition-colors",
-                favorited
-                  ? "fill-destructive text-destructive"
-                  : "text-muted-foreground"
-              )}
-            />
-          </button>
-
-          {/* Brand */}
-          {/* Only a linked manufacturer: unlinked brand text may be a source shop */}
-          {item.brandRef && (
-            <div className="absolute top-2 z-10 start-2">
-              <Badge variant="secondary" className="bg-card/85 text-foreground shadow-xs backdrop-blur-md">
-                {locale === "ar" ? item.brandRef.nameAr || item.brandRef.name : item.brandRef.name}
-              </Badge>
-            </div>
-          )}
-
-          {/* Stock status — not for a quote-only product: its button below says it once. */}
-          {!unpriced && (
-          <div className="absolute bottom-3 z-10 start-3">
-            <Badge
-              variant={stockAvailable ? "success" : "destructive"}
-              className="shadow-xs backdrop-blur-md [&_svg]:size-3"
-            >
-              {stockAvailable ? (
-                <>
-                  <Check />
-                  {`${totalStock} ${locale === 'ar' ? 'متوفر' : 'In Stock'}`}
-                </>
-              ) : (
-                locale === 'ar' ? 'غير متوفر' : 'Out of Stock'
-              )}
-            </Badge>
-          </div>
+            <ProductImagePlaceholder className="bg-well" />
           )}
         </div>
       </Link>
 
+      {/* Favorite — 44px target over the image corner */}
+      <button
+        type="button"
+        onClick={handleFavorite}
+        className="focus-ring absolute end-1 top-1 z-20 grid h-11 w-11 place-items-center rounded-full"
+        aria-label={favorited ? copy.product.favoriteRemove : copy.product.favoriteAdd}
+        aria-pressed={favorited}
+      >
+        <span className="grid h-9 w-9 place-items-center rounded-full bg-card shadow-1">
+          <Heart
+            className={cn(
+              "h-[18px] w-[18px] transition-colors duration-200",
+              favorited ? "fill-destructive text-destructive" : "text-muted-foreground"
+            )}
+            strokeWidth={1.75}
+          />
+        </span>
+      </button>
+
       {/* Content */}
-      <div className="flex flex-1 flex-col gap-2 p-2.5 sm:gap-2.5 sm:p-4">
-        {item.category && (
-          <Badge variant="outline" className="w-fit px-2 py-0 text-[11px] font-medium text-muted-foreground">
-            {categoryName}
-          </Badge>
-        )}
+      <div className="flex flex-1 flex-col gap-1 p-3 sm:p-4">
+        {eyebrow && <p className="truncate text-[13px] text-muted-foreground">{eyebrow}</p>}
 
         <div className="flex-1">
-          <Link href={productPath(item)}>
-            <h3 className="line-clamp-2 text-[15px] font-semibold leading-snug tracking-tight text-foreground transition-colors group-hover:text-primary">
+          <Link href={productPath(item)} className="focus-ring rounded-sm">
+            <h3 className="line-clamp-2 text-[15px] font-medium leading-snug text-foreground">
               {itemName}
             </h3>
           </Link>
         </div>
 
-        {/* Price + Add. A product with no supplier price has one clear action
-            instead: it goes in the cart and the cart becomes a quote request. */}
+        {/* Price + Add. A quote-only product (no supplier price) has one action
+            instead: the open-market request prefilled with it (owner 2026-12-07). */}
         {unpriced ? (
-          <div className="border-t border-border pt-2.5">
-            <Button
-              variant="outline"
-              asChild
-              className="h-10 w-full gap-1.5 border-electric/40 px-2 text-electric hover:bg-electric/10 hover:text-electric"
-            >
+          <div className="mt-2">
+            <Button variant="outline" asChild className="h-11 w-full gap-2 px-3 text-action-text">
               <Link
                 href={storeItemRequestHref(item)}
                 aria-label={locale === 'ar' ? `اطلب عروض أسعار لهذه القطعة: ${itemName}` : `Ask traders for prices on this part: ${itemName}`}
               >
-                <FileText className="h-4 w-4 shrink-0" />
+                <FileText className="h-4 w-4 shrink-0" strokeWidth={1.75} />
                 <span className="truncate">{locale === 'ar' ? 'اطلب عروض أسعار' : 'Ask for prices'}</span>
               </Link>
             </Button>
           </div>
         ) : (
-          <div className="flex items-end justify-between border-t border-border pt-2.5">
-            <div className="flex flex-col">
-              <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                {locale === 'ar' ? 'السعر' : 'Price'}
-              </span>
-              <span className="text-xl font-bold tracking-tight text-electric">
-                {formatCurrency(price, locale)}
-              </span>
-              {pro ? <ProPriceBadge type={pro.type} regularPrice={pro.regularPrice} size="sm" className="mt-0.5" /> : null}
+          <div className="mt-2 flex items-end justify-between gap-2">
+            <div className="flex min-w-0 flex-col gap-1">
+              <Price amount={price} currency="EGP" size="md" className="text-foreground" />
+              {pro ? (
+                <ProPriceBadge type={pro.type} regularPrice={pro.regularPrice} size="sm" />
+              ) : (
+                <span className={cn("text-[13px]", stockAvailable ? "text-success" : "text-muted-foreground")}>
+                  {stockAvailable ? copy.product.inStock : copy.product.outOfStock}
+                </span>
+              )}
             </div>
             <Button
               variant="electric"
-              size="default"
+              size="icon"
               onClick={handleAddToCart}
               disabled={!stockAvailable}
-              className="gap-1.5"
-              aria-label={t.items.addToCart}
+              className="shrink-0"
+              aria-label={copy.card.add(itemName)}
             >
-              <ShoppingCart className="h-4 w-4" />
-              <span className="hidden sm:inline">{locale === 'ar' ? 'أضف' : 'Add'}</span>
+              <ShoppingCart className="h-5 w-5" strokeWidth={1.75} />
             </Button>
           </div>
         )}
       </div>
-    </Card>
+    </div>
   );
 }

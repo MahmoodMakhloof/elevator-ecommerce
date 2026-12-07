@@ -108,12 +108,16 @@ export default async function ItemDetailsPage({
         initialItem={item}
         governorateCount={governorateCount}
         montraRating={await fetchReviewSummary()}
+        belowBuy={
+          <>
+            {/* Store <-> used link: «بدائل مستعملة», shown only while the product is unavailable. */}
+            {item.stockAvailability?.isAvailable === false ? <UsedAlternatives itemId={item.id} /> : null}
+            {/* COMPLETE-MARKET store link: compare traders' prices in the open market. Priced items
+                only: a quote-only item's primary action is already the prefilled request. */}
+            {!isUnpriced(item) ? <AskTradersLink item={item} /> : null}
+          </>
+        }
       />
-      {/* Store <-> used link: «بدائل مستعملة», shown only while the product is unavailable. */}
-      {item.stockAvailability?.isAvailable === false ? <UsedAlternatives itemId={item.id} /> : null}
-      {/* COMPLETE-MARKET store link: compare traders' prices in the open market. Priced items
-          only: a quote-only item's primary action is already the prefilled request. */}
-      {!isUnpriced(item) ? <AskTradersLink item={item} /> : null}
     </>
   );
 }

@@ -18,9 +18,9 @@ import { useMarket } from "./shared";
 export function AskTradersLink({ item }: { item: Pick<Item, "name" | "nameAr" | "brandRef" | "category" | "images"> }) {
   const { L } = useMarket();
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-8">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
-        <p className="text-sm text-muted-foreground">
+    <div>
+      <div className="flex flex-col gap-3 rounded-lg bg-card p-4 shadow-1 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-[13px] leading-relaxed text-muted-foreground">
           {L("تريد مقارنة الأسعار؟ اطلب عروضًا من تجار السوق المفتوح مجانًا.", "Want to compare prices? Ask open-market traders for offers, free.")}
         </p>
         <Button asChild variant="outline">

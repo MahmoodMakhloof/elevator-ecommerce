@@ -5,25 +5,22 @@
  */
 
 import { memo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { assetUrl, localizedName, Text, useI18n, useTheme, type storeApi, listSeparator } from '@montra/core';
+import { assetUrl, Card, localizedName, Text, useI18n, type storeApi, listSeparator } from '@montra/core';
 import { ProductImage } from './ProductImage';
 
 function CategoryTileBase({ category }: { category: storeApi.StoreCategory }) {
   const { t, locale } = useI18n();
-  const theme = useTheme();
   const name = localizedName(category, locale);
   const count = category._count?.items ?? 0;
   return (
-    <Pressable
+    // Premium surface (ق٢): shadow-1, radius 16, no border.
+    <Card
       onPress={() => router.push({ pathname: '/shop/category/[id]', params: { id: category.id } })}
-      accessibilityRole="button"
       accessibilityLabel={`${name}${listSeparator()}${t('store.home.productCount', { count })}`}
-      style={({ pressed }) => [
-        styles.tile,
-        { backgroundColor: theme.colors.card, borderColor: theme.colors.border, borderRadius: theme.radius.lg, opacity: pressed ? 0.85 : 1 },
-      ]}
+      padded={false}
+      style={styles.tile}
     >
       <View style={styles.image}>
         <ProductImage uri={assetUrl(category.image)} size={56} contentFit="cover" />
@@ -31,16 +28,16 @@ function CategoryTileBase({ category }: { category: storeApi.StoreCategory }) {
       <Text variant="label" center numberOfLines={2}>
         {name}
       </Text>
-      <Text variant="small" center>
+      <Text variant="small" tone="muted" center tabular>
         {t('store.home.productCount', { count })}
       </Text>
-    </Pressable>
+    </Card>
   );
 }
 
 export const CategoryTile = memo(CategoryTileBase);
 
 const styles = StyleSheet.create({
-  tile: { width: '31%', flexGrow: 1, borderWidth: 1, padding: 8, gap: 4, alignItems: 'center', minHeight: 132 },
+  tile: { width: '30%', flexGrow: 1, padding: 12, gap: 4, alignItems: 'center', minHeight: 132 },
   image: { marginBottom: 4 },
 });

@@ -10,26 +10,28 @@ import { FlatList, Pressable, StyleSheet, useWindowDimensions, View } from 'reac
 import { assetUrl, useI18n, useTheme } from '@montra/core';
 import { ProductImage } from './ProductImage';
 
-const HEIGHT = 300;
+/** Square frame (ق٧), capped so a tablet does not get a screen-tall photo. */
+const MAX_SIDE = 420;
 
 export function ImageGallery({ images, name }: { images: string[]; name: string }) {
   const { t } = useI18n();
   const theme = useTheme();
   const { width } = useWindowDimensions();
+  const side = Math.min(width, MAX_SIDE);
   const [index, setIndex] = useState(0);
   const list = useRef<FlatList<string>>(null);
   const urls = images.map((i) => assetUrl(i)).filter((u): u is string => !!u);
 
   if (urls.length === 0) {
     return (
-      <View style={[styles.frame, { width, backgroundColor: theme.colors.card }]}>
+      <View style={[styles.frame, { width, height: side, backgroundColor: theme.colors.muted }]}>
         <ProductImage uri={null} accessibilityLabel={name} />
       </View>
     );
   }
 
   return (
-    <View style={{ backgroundColor: theme.colors.card }}>
+    <View style={{ backgroundColor: theme.colors.muted }}>
       <FlatList
         ref={list}
         data={urls}
@@ -42,7 +44,7 @@ export function ImageGallery({ images, name }: { images: string[]; name: string 
           setIndex(Math.round(Math.abs(e.nativeEvent.contentOffset.x) / Math.max(1, width)))
         }
         renderItem={({ item, index: i }: { item: string; index: number }) => (
-          <View style={[styles.frame, { width }]}>
+          <View style={[styles.frame, { width, height: side }]}>
             <ProductImage uri={item} accessibilityLabel={t('store.item.photoOf', { index: i + 1, total: urls.length, name })} />
           </View>
         )}
@@ -56,7 +58,7 @@ export function ImageGallery({ images, name }: { images: string[]; name: string 
                 list.current?.scrollToIndex({ index: i, animated: true });
                 setIndex(i);
               }}
-              hitSlop={10}
+              hitSlop={18}
               accessibilityRole="button"
               accessibilityLabel={t('common.a11y.openImage', { index: i + 1 })}
               accessibilityState={{ selected: i === index }}
@@ -70,7 +72,7 @@ export function ImageGallery({ images, name }: { images: string[]; name: string 
 }
 
 const styles = StyleSheet.create({
-  frame: { height: HEIGHT, padding: 12 },
-  dots: { flexDirection: 'row', justifyContent: 'center', gap: 10, paddingVertical: 10 },
+  frame: { padding: 24 },
+  dots: { flexDirection: 'row', justifyContent: 'center', gap: 12, paddingVertical: 12 },
   dot: { width: 8, height: 8, borderRadius: 4 },
 });
