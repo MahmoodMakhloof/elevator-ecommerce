@@ -223,7 +223,7 @@ describe('POST /market/requests (single) with storeItemId', () => {
     });
     expect(created[0].batchId).toBeUndefined();
     expect(r.tradersNotified).toBe(4);
-    expect(dispatcher.enqueue.mock.calls[0][0]).toMatchObject({ categoryId: 'cat-doors', categoryIds: ['cat-doors'] });
+    expect((dispatcher.enqueue as any).mock.calls[0][0]).toMatchObject({ categoryId: 'cat-doors', categoryIds: ['cat-doors'] });
   });
 
   it('without storeItemId nothing changes (no catalog read, customerNote optional)', async () => {
