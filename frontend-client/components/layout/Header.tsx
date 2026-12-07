@@ -43,6 +43,7 @@ import { toast } from "react-hot-toast";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useCartStore } from "@/lib/store/cart.store";
 import { useMounted } from "@/lib/hooks/useMounted";
+import { useIsDesktop } from "@/lib/hooks/useMediaQuery";
 import { useI18n } from "@/lib/i18n";
 import { useV2 } from "@/lib/i18n/v2";
 import { useSiteConfig } from "@/components/providers/site-config-provider";
@@ -73,8 +74,11 @@ const SECTION_ICONS: Record<(typeof SECTIONS)[number]["key"], LucideIcon> = {
  * sticky bar — logo · the app's tabs (الرئيسية، ماذا تحتاج؟، طلباتي، الرسائل)
  * · «الأقسام» (the eight sections) · search · cart · حسابي (menu).
  *
- * Phones and tablets: logo mark · search · cart · account · menu. The tabs
- * live in the bottom bar (BottomNav). On the focused journeys (auth, the
+ * Phones and tablets: logo mark · search (as wide as possible) · cart · ONE
+ * menu button: the avatar initial when signed in, ☰ for guests. It opens the
+ * drawer, which holds the account links and the navigation (owner feedback
+ * 2026-12-07: the separate avatar and ☰ buttons were merged). The tabs live
+ * in the bottom bar (BottomNav). On the focused journeys (auth, the
  * open-market request and its offers) the page draws its own screen header
  * below lg, so this one steps aside there.
  */
@@ -88,6 +92,9 @@ export function Header() {
   const v10 = useV10();
   const salesPhone = useSiteConfig().contact.phonePrimary;
   const mounted = useMounted();
+  // The account dropdown is desktop-only and the merged menu button phone-only;
+  // only one of them is ever in the DOM (they share the account-menu test id).
+  const isDesktop = useIsDesktop();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -312,7 +319,7 @@ export function Header() {
           focus && "max-lg:hidden",
         )}
       >
-        <div className="container mx-auto px-4 lg:px-8">
+        <div className="container mx-auto px-3 sm:px-4 lg:px-8">
           <div className="flex h-14 items-center gap-2 lg:h-16 lg:gap-4">
             <Link href="/" aria-label={c.ar ? "مونترا" : "Montra"} className="focus-ring flex min-h-11 min-w-11 shrink-0 items-center rounded-md">
               <MontraMark className="h-6 md:hidden" />
@@ -342,25 +349,38 @@ export function Header() {
                 {cartBadge}
               </Link>
 
-              {sessionState === "unknown" ? (
-                // Session not resolved yet: reserve the space instead of
-                // flashing "Login" at a signed-in customer on every load.
-                <span className="inline-block size-11 rounded-md bg-muted/60 lg:w-32" aria-hidden />
+              {isDesktop ? (
+                sessionState === "unknown" ? (
+                  // Session not resolved yet: reserve the space instead of
+                  // flashing "Login" at a signed-in customer on every load.
+                  <span className="inline-block h-11 w-32 rounded-md bg-muted/60" aria-hidden />
+                ) : (
+                  accountMenu
+                )
               ) : (
-                accountMenu
+                <>
+                  <span className="hidden h-11 w-32 lg:inline-block" aria-hidden />
+                  {/* Phones and tablets: one button for the account and the menu. */}
+                  <button
+                    type="button"
+                    ref={menuButtonRef}
+                    data-testid={user ? "account-menu" : "header-menu"}
+                    aria-label={user ? c.nav.account : c.nav.menu}
+                    aria-expanded={mobileOpen}
+                    aria-haspopup="dialog"
+                    onClick={() => setMobileOpen(true)}
+                    className={cn(iconBtn, "-me-2 lg:hidden")}
+                  >
+                    {user ? (
+                      <span aria-hidden className="grid size-9 place-items-center rounded-full bg-action-soft text-sm font-bold text-action-text">
+                        {(user.name || "M").trim().charAt(0).toUpperCase()}
+                      </span>
+                    ) : (
+                      <Menu aria-hidden className="size-[22px]" strokeWidth={1.75} />
+                    )}
+                  </button>
+                </>
               )}
-
-              <button
-                type="button"
-                ref={menuButtonRef}
-                aria-label={c.nav.menu}
-                aria-expanded={mobileOpen}
-                aria-haspopup="dialog"
-                onClick={() => setMobileOpen(true)}
-                className={cn(iconBtn, "-me-2 lg:hidden")}
-              >
-                <Menu aria-hidden className="size-[22px]" strokeWidth={1.75} />
-              </button>
             </div>
           </div>
         </div>

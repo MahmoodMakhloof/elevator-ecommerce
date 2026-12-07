@@ -31,12 +31,15 @@ test.describe("services → offers request", () => {
     if ((await pressed.count()) > 0) await expect(pressed.first()).toContainText(/صيانة|maintenance/i);
   });
 
-  test("home installation section opens the request for installation", async ({ page }) => {
+  // Home v11: one technicians card (installation, maintenance and repair) in the
+  // platform section replaces the separate installation and maintenance sections.
+  test("home technicians card opens the offers request", async ({ page }) => {
     await page.goto("/");
-    const section = page.locator("section[aria-labelledby='installation-title']");
-    await section.scrollIntoViewIfNeeded();
-    await section.getByRole("link", { name: /اطلب عروض شركات التركيب|Get offers from installers/ }).first().click();
-    await page.waitForURL(/\/technicians\/request\?service=installation/, { timeout: 30_000 });
+    const cta = page.getByTestId("power-cta-techs");
+    await cta.scrollIntoViewIfNeeded();
+    await expect(cta).toHaveAttribute("href", /\/technicians\/request/);
+    await cta.click();
+    await page.waitForURL(/\/technicians\/request/, { timeout: 30_000 });
   });
 
   test("home cabin studio keeps its anchor and actions", async ({ page }) => {

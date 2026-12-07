@@ -32,18 +32,11 @@ export function RoleHome() {
   const [hint] = useState<SignupRole | null>(() => (typeof window === "undefined" ? null : readRoleHint()));
 
   if (sessionState !== "authenticated" || !user) {
-    const pending = sessionState === "unknown";
-    // The guest home stays the same node from the server HTML on (crawlers,
-    // guests: nothing swaps). While the session loads, a visitor who was
-    // signed in last time sees a neutral skeleton instead (session hint CSS).
-    return (
-      <>
-        {pending ? <HomeSkeleton /> : null}
-        <div data-guest-only={pending ? "" : undefined}>
-          <CustomerHome />
-        </div>
-      </>
-    );
+    // Guests (and crawlers) get the v11 hero in HomeContent, not a second
+    // customer hero here (home audit 2026-12-07: two heroes in a row). While
+    // the session loads, a visitor who was signed in last time sees a neutral
+    // skeleton (session hint CSS; display:none for everyone else).
+    return sessionState === "unknown" ? <HomeSkeleton /> : null;
   }
   const role = homeRole(user, hint);
   const verified = !!(user.proType && user.proVerifiedAt);

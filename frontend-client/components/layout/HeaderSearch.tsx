@@ -42,8 +42,8 @@ export const HeaderSearch = forwardRef<HTMLInputElement, HeaderSearchProps>(
 
     const placeholder = compact
       ? ar
-        ? "ابحث عن قطعة..."
-        : "Search parts..."
+        ? "ابحث عن قطعة…"
+        : "Search parts…"
       : ar
         ? "ابحث باسم القطعة أو الموديل أو الماركة..."
         : "Search by part, model or brand...";
@@ -67,7 +67,7 @@ export const HeaderSearch = forwardRef<HTMLInputElement, HeaderSearchProps>(
         onSubmit={submit}
         className={cn(
           "group flex w-full items-stretch overflow-hidden rounded-lg border border-border-strong bg-card shadow-xs transition-[border-color,box-shadow] duration-150 focus-within:border-electric focus-within:ring-2 focus-within:ring-ring/30",
-          compact ? "h-10" : "h-11",
+          "h-11",
           className,
         )}
       >

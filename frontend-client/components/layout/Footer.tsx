@@ -98,7 +98,11 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
   ];
 
   return (
-    <footer className="relative mt-8 overflow-hidden border-t border-border bg-surface md:mt-12">
+    <footer
+      // Clearance for the floating «مساعدة» button (HelpFab: 48px tall, 16px/24px
+      // off the bottom), so the last footer line always scrolls clear of it.
+      className="relative mt-8 overflow-hidden border-t border-border bg-surface pb-[72px] md:mt-12 lg:pb-[88px]"
+    >
 
       <div className="container mx-auto px-3 sm:px-5 lg:px-8">
         <div className="grid grid-cols-1 gap-4 py-6 sm:grid-cols-2 sm:gap-6 lg:grid-cols-12 lg:gap-5 lg:py-10">
@@ -169,7 +173,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
                 <li key={phone}>
                   <a
                     href={`tel:${phone.replace(/[^\d+]/g, "")}`}
-                    className="flex items-center gap-2.5 transition-colors duration-200 hover:text-primary"
+                    className="flex min-h-11 items-center gap-2.5 transition-colors duration-200 hover:text-primary"
                   >
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-card text-primary shadow-xs">
                       <Phone className="h-4 w-4" />
@@ -182,7 +186,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
                 <li key={email}>
                   <a
                     href={`mailto:${email}`}
-                    className="flex items-center gap-2.5 transition-colors duration-200 hover:text-primary"
+                    className="flex min-h-11 items-center gap-2.5 transition-colors duration-200 hover:text-primary"
                   >
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-card text-primary shadow-xs">
                       <Mail className="h-4 w-4" />
@@ -228,7 +232,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={label}
-                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-electric/40 hover:text-electric hover:shadow-sm"
+                    className="flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-electric/40 hover:text-electric hover:shadow-sm"
                   >
                     <Icon className="h-4 w-4" />
                   </a>

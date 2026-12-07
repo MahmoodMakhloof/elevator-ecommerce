@@ -10,7 +10,7 @@ import { Footer } from "@/components/layout/Footer";
 import { Toaster } from "sonner";
 import { LazyChatWidget } from "@/components/chat/LazyChatWidget";
 import { SiteJsonLd } from "@/components/seo/SiteJsonLd";
-import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
+import { HelpFab } from "@/components/layout/HelpFab";
 import { SiteChrome } from "@/components/layout/SiteChrome";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { FocusGate } from "@/components/layout/FocusGate";
@@ -71,11 +71,14 @@ export const metadata: Metadata = {
     title: TITLE_AR,
     description: DESCRIPTION_AR,
     url: SITE_URL,
+    // Default share image (app/og/route.tsx); pages with their own image override it.
+    images: [{ url: "/og", width: 1200, height: 630, alt: SITE_NAME_AR }],
   },
   twitter: {
     card: "summary_large_image",
     title: TITLE_AR,
     description: DESCRIPTION_AR,
+    images: ["/og"],
   },
   robots: {
     index: true,
@@ -169,7 +172,8 @@ export default async function RootLayout({
           <SiteChrome>
             <FocusGate>
               <LazyChatWidget />
-              <WhatsAppButton />
+              {/* One «مساعدة» button: the assistant + WhatsApp (replaced the two stacked bubbles). */}
+              <HelpFab />
             </FocusGate>
             <BottomNav />
           </SiteChrome>

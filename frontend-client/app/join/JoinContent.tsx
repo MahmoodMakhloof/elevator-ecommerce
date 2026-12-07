@@ -266,7 +266,7 @@ export function JoinContent() {
             <button
               type="button"
               onClick={() => scrollToSection("apply")}
-              className="rounded text-sm font-semibold text-ink-foreground/80 underline-offset-4 hover:text-ink-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-11 items-center rounded px-2 text-sm font-semibold text-ink-foreground/80 underline-offset-4 hover:text-ink-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {L("هل أنت جاهز؟ قدّم الآن", "Ready? Apply right away")}
             </button>

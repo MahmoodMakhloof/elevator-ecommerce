@@ -1,85 +1,67 @@
 "use client";
 
-import { HomeHero } from "@/components/home/HomeHero";
 import { RoleHome } from "@/components/home/v2/RoleHome";
 import { useAuthStore } from "@/lib/store/auth.store";
-import { TrustStrip } from "@/components/home/sections/TrustStrip";
-import { CategoriesSection } from "@/components/home/sections/CategoriesSection";
-import { PriceToolsSection } from "@/components/home/sections/PriceToolsSection";
-import { FeaturedProductsSection } from "@/components/home/sections/FeaturedProductsSection";
-import { InstallationSection } from "@/components/home/sections/InstallationSection";
-import { CabinShowcaseSection } from "@/components/home/sections/CabinShowcaseSection";
-import { MaintenanceSection } from "@/components/home/sections/MaintenanceSection";
-import { CompletedProjectsSection } from "@/components/home/sections/CompletedProjectsSection";
-import { ClientsSection } from "@/components/home/sections/ClientsSection";
-import { BrandsStatsSection } from "@/components/home/sections/BrandsStatsSection";
-import { PowerNetworkSection } from "@/components/home/sections/PowerNetworkSection";
-import { MotionShowcaseSection } from "@/components/home/sections/MotionShowcaseSection";
-import type { HeroBanner } from "@/lib/home/hero-banner";
-import type { HomeStats } from "@/lib/home/home-data";
-import type { CompletedProject, ShowcaseClient } from "@/lib/trust/types";
+import type { ReviewSummary, ShowcaseClient } from "@/lib/trust/types";
 import type { Brand, Category, Item } from "@/lib/types";
+import { AppSection } from "./v11/AppSection";
+import { BrowseSection } from "./v11/BrowseSection";
+import { FaqSection } from "./v11/FaqSection";
+import { HomeHero } from "./v11/HomeHero";
+import { HowItWorks } from "./v11/HowItWorks";
+import { PlatformSection, type HomeGuideLink } from "./v11/PlatformSection";
+import { TradersSection } from "./v11/TradersSection";
+import { TrustSection, type TrustStats } from "./v11/TrustSection";
+import { RevealRoot } from "./v11/parts";
 
-interface HomeContentProps {
-  /** The first active admin banner, or null for the built-in hero copy. */
-  banner?: HeroBanner | null;
+export interface HomeContentProps {
   featuredItems: Item[];
-  categories?: Category[];
-  stats: HomeStats;
-  /** Already reduced to the top brands by product count. */
-  brands?: Brand[];
-  /** Already reduced to showcase-worthy projects (≥ 3 with a cover) or empty. */
-  projects?: CompletedProject[];
-  /** Published client logos ("أهم عملائنا"), URLs already absolute. */
-  clients?: ShowcaseClient[];
+  categories: Category[];
+  brands: Brand[];
+  stats: TrustStats;
+  clients: ShowcaseClient[];
+  reviews?: ReviewSummary | null;
+  guides: HomeGuideLink[];
 }
 
 /**
- * Home page composer (v2: RoleHome on top, see components/home/v2), then in
- * the order of the customer journey: arrive (hero +
- * trust), shop (categories, then the most requested parts), design a cabin,
- * get a price, install, maintain, then proof (clients, our work, brands and
- * numbers). Re-ordered on 2026-10-16 at the owner's request. The
- * reviews and the closing help band are rendered by app/page.tsx after this.
+ * Home page (v11, 2026-12-07): one coherent page, every section with one job,
+ * every message said once (audit: /home/claude/home-audit.md).
  *
- * "Trusted suppliers" was removed along with the `/traders` fetch: customers
- * never see supplier identity (see memory/customers-never-see-suppliers.md).
- * One admin banner (no slider) feeds the hero; see HomeHero.
+ *   1. Hero: one promise for customers and traders + the live offers board
+ *   2. How it works: three floors
+ *   3. Browse: categories, popular searches, featured products, brands
+ *   4. Platform: market, tenders, cabin studio, used, technicians, guides
+ *   5. Trust: verified counts, client logos, reviews (real data only)
+ *   6. Traders and factories → /join
+ *   7. Apps
+ *   8. FAQ (+ FAQPage JSON-LD in app/page.tsx)
+ *
+ * Signed in, the visitor's own role home (v2/RoleHome: customer, technician
+ * or company) replaces the marketing hero and the three steps; the rest stays.
+ * The guest blocks are the server HTML (what crawlers index) and are hidden
+ * before paint for a visitor who was signed in last time (data-guest-only,
+ * lib/home/session-hint), then by `hidden` once the session is known.
  */
-export function HomeContent({
-  banner = null,
-  featuredItems,
-  categories = [],
-  stats,
-  brands = [],
-  projects = [],
-  clients = [],
-}: HomeContentProps) {
-  // v2: the role home first (S-Customer for guests and crawlers). The
-  // marketing hero (SEO copy) is in the server HTML for everyone and stays
-  // the same node for guests; a signed-in visitor already has their own home
-  // above, so it is hidden: before paint by the session hint when they were
-  // signed in last time (data-guest-only), and by `hidden` once known.
+export function HomeContent({ featuredItems, categories, brands, stats, clients, reviews, guides }: HomeContentProps) {
   const sessionState = useAuthStore((s) => s.sessionState);
+  const guestOnly = {
+    "data-guest-only": sessionState === "unknown" ? "" : undefined,
+    hidden: sessionState === "authenticated",
+  };
   return (
-    <div className="bg-background">
+    <RevealRoot>
       <RoleHome />
-      <div data-guest-only={sessionState === "unknown" ? "" : undefined} hidden={sessionState === "authenticated"}>
-        <HomeHero banner={banner} titleAs="h2" />
+      <div {...guestOnly}>
+        <HomeHero />
+        <HowItWorks />
       </div>
-      <TrustStrip />
-      {/* v7 motion: the live network (with the real catalogue counts), then «مونترا في العمل». */}
-      <PowerNetworkSection stats={stats} />
-      <MotionShowcaseSection />
-      <CategoriesSection initialCategories={categories} />
-      <FeaturedProductsSection featuredItems={featuredItems} />
-      <CabinShowcaseSection />
-      <PriceToolsSection />
-      <InstallationSection />
-      <MaintenanceSection />
-      <ClientsSection clients={clients} />
-      <CompletedProjectsSection projects={projects} />
-      <BrandsStatsSection stats={stats} brands={brands} numbers={false} />
-    </div>
+      <BrowseSection categories={categories} featuredItems={featuredItems} brands={brands} />
+      <PlatformSection guides={guides} />
+      <TrustSection stats={stats} clients={clients} reviews={reviews} />
+      <TradersSection />
+      <AppSection />
+      <FaqSection />
+    </RevealRoot>
   );
 }

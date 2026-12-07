@@ -4,7 +4,7 @@
  * S-Customer: the calm home for building owners and guests. One question
  * («كيف نساعدك في مصعدك؟»), the navy illustration card, three paths with
  * drawings, and the three trust lines. Signed in, the latest requests follow.
- * Guests see this first on the public home (the SEO sections follow it).
+ * Signed-in customers only: guests get the v11 hero (components/home/v11).
  */
 import Link from "next/link";
 import { CheckCircle2, ChevronLeft, ChevronRight } from "lucide-react";
@@ -26,7 +26,7 @@ export function CustomerHome({ greeting, children }: { greeting?: string; childr
       <div className="mx-auto grid max-w-6xl gap-4 px-5 pb-8 pt-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-x-12 lg:px-8 lg:py-12">
         <div className="flex flex-col gap-2 lg:col-start-1">
           {greeting ? <p className="m-0 text-sm font-semibold text-muted-foreground">{greeting}</p> : null}
-          {/* The page's h1: the role home is the top of the home page (HomeHero follows as h2). */}
+          {/* The page's h1 for a signed-in customer (the guest hero, with its own h1, is hidden then). */}
           <h1 id="home-ask" className="m-0 text-[26px] font-bold leading-[1.35] lg:text-[32px]">
             {c.home.guestTitle}
           </h1>
