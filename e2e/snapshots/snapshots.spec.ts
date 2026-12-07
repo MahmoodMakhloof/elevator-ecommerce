@@ -17,6 +17,19 @@ async function shot(page: Page, name: string, path: string) {
     /* capture whatever rendered */
   }
   await page.waitForTimeout(900);
+  // Scroll through once so scroll-triggered reveals and lazy images render
+  // before the full-page capture, then return to the top.
+  await page
+    .evaluate(async () => {
+      const step = Math.max(300, Math.floor(window.innerHeight * 0.8));
+      for (let y = 0; y < document.documentElement.scrollHeight; y += step) {
+        window.scrollTo(0, y);
+        await new Promise((r) => setTimeout(r, 120));
+      }
+      window.scrollTo(0, 0);
+    })
+    .catch(() => undefined);
+  await page.waitForTimeout(700);
   const vp = page.viewportSize();
   const tag = vp && vp.width < 600 ? "phone" : "desktop";
   await page.screenshot({ path: `${OUT}/${tag}/${name}.png`, fullPage: true });
