@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { ArrowLeft, PhoneCall, ShieldCheck, Users, Wrench } from 'lucide-react'
 import { ALL_GUIDES, guideBySlug } from '@/content/guides'
 import { GUIDE_ZONES, type GuideZone } from '@/content/guides/types'
+import { GUIDE_READING_PATHS, GUIDE_SYMPTOMS } from '@/content/guides/hub'
 import { GuideHubGrid } from '@/components/guides/GuideHubGrid'
 import { GuideExplorer } from '@/components/guides/GuideExplorer'
 import { GuideHubProvider } from '@/components/guides/GuideHubState'
@@ -29,36 +30,16 @@ export const metadata: Metadata = {
   },
 }
 
-// Symptoms people actually type, in the order they are most often searched.
-const SYMPTOMS: [string, string][] = [
-  ['المصعد لا يتحرك', 'المصعد-لا-يتحرك'],
-  ['الباب لا يُغلق', 'أبواب-المصعد-لا-تغلق'],
-  ['متوقف بين الدورين', 'المصعد-يقف-بين-الأدوار'],
-  ['صوت عالي', 'المصعد-يصدر-صوت-عالي'],
-  ['يهتز أثناء الحركة', 'المصعد-يهتز'],
-]
-
-// Each path is a real reading order: read the first guide before the second.
-const PATHS = [
-  {
-    icon: Users,
-    audience: 'للمالك والراكب',
-    title: 'لاحظ، سجّل، بلّغ.',
-    text: 'استخدام آمن، علامات تستدعي إيقاف المصعد، وخطة صيانة تحاسب عليها الشركة.',
-    slugs: [
-      'إرشادات-استخدام-المصعد',
-      'المصعد-يقف-بين-الأدوار',
-      'اشتراطات-الصيانة',
-    ],
-  },
-  {
-    icon: Wrench,
-    audience: 'للفني المؤهل',
-    title: 'افحص بالدليل، لا بالتخمين.',
-    text: 'من قراءة المخطط إلى كود الخطأ: اربط العَرَض بالقياس قبل تغيير أي قطعة.',
-    slugs: ['دوائر-الجهد', 'كارتة-التشغيل', 'الانفرتر'],
-  },
-]
+// Symptom chips and reading paths are shared with the customer app (packages/guides/hub.ts).
+const SYMPTOMS: [string, string][] = GUIDE_SYMPTOMS.map((s) => [s.labelAr, s.slug])
+const PATH_ICONS = { owner: Users, technician: Wrench } as const
+const PATHS = GUIDE_READING_PATHS.map((p) => ({
+  icon: PATH_ICONS[p.key],
+  audience: p.audienceAr,
+  title: p.titleAr,
+  text: p.textAr,
+  slugs: p.slugs,
+}))
 
 const ar = (n: number) => n.toLocaleString('ar-EG')
 

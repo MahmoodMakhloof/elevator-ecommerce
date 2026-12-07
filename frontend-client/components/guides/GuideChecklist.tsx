@@ -1,13 +1,8 @@
 'use client'
 import { useState } from 'react'
 import { ClipboardCheck, Printer } from 'lucide-react'
-const ITEMS = [
-  'تسجيل الطراز والعطل وحالة الركاب',
-  'مراجعة دليل المصنع والمخطط المناسبين',
-  'تأمين الموقع والطاقة قبل التدخل',
-  'توثيق السبب والقياسات والإجراء',
-  'إتمام اختبارات إعادة الخدمة المطلوبة وتسجيلها',
-]
+import { TECH_CHECKLIST_AR } from '@/content/guides/hub'
+const ITEMS = TECH_CHECKLIST_AR
 export function GuideChecklist() {
   const [checked, setChecked] = useState<number[]>([])
   return (
