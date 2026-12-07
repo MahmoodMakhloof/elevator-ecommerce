@@ -20,6 +20,8 @@ describe('cabin customer cancel policy', () => {
   it('the remaining 60% is total minus the deposit', () => {
     expect(cabinRemainingAmount({ total: 100000, depositAmount: 40000 })).toBe(60000);
     expect(cabinRemainingAmount({ total: 1000, depositAmount: 1200 })).toBe(0);
+    expect(cabinRemainingAmount({ total: { toString: () => '50000.5' }, depositAmount: { toString: () => '20000' } })).toBe(30000.5);
+    expect(cabinRemainingAmount({})).toBeNull();
   });
 
   it('the customer view carries remainingAmount and canCancel, never the factory', () => {

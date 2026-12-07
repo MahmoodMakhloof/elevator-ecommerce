@@ -1,6 +1,5 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { t } from '../i18n/i18n';
-import { toNumber } from '../common/money.util';
 
 /**
  * Customer-side cabin order rules (pure, unit-tested in cabin-cancel-policy.spec.ts):
@@ -40,7 +39,11 @@ export function cabinCancelError(problem: CabinCancelProblem, locale = 'ar') {
 }
 
 /** What is left after the deposit: paid in cash to the factory on delivery (never through Montra). */
-export function cabinRemainingAmount(o: { total: unknown; depositAmount: unknown }): number {
-  const rest = toNumber(o.total as any) - toNumber(o.depositAmount as any);
+export function cabinRemainingAmount(o: { total?: unknown; depositAmount?: unknown }): number | null {
+  const num = (v: unknown) => (v === undefined || v === null ? NaN : Number(typeof v === 'object' ? String(v) : v));
+  const total = num(o.total);
+  if (!Number.isFinite(total)) return null;
+  const deposit = num(o.depositAmount);
+  const rest = total - (Number.isFinite(deposit) ? deposit : 0);
   return Math.max(0, Math.round(rest * 100) / 100);
 }
