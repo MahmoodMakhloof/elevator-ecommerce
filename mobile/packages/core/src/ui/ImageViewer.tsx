@@ -31,7 +31,7 @@ export function ImageViewer({ images, index, onClose }: ImageViewerProps) {
   const visible = index !== null && images.length > 0;
 
   return (
-    <Modal visible={visible} transparent={false} animationType="fade" onRequestClose={onClose} onShow={() => setCurrent(index ?? 0)} statusBarTranslucent>
+    <Modal visible={visible} transparent={false} animationType="fade" onRequestClose={onClose} onShow={() => setCurrent(index ?? 0)} statusBarTranslucent navigationBarTranslucent>
       <View style={styles.root}>
         {/* Mounted only while visible so initialScrollIndex applies on every open. */}
         {visible ? (

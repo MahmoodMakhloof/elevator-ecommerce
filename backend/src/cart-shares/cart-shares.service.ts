@@ -17,9 +17,12 @@ export interface CartShareItem {
   name: string;
   nameAr: string | null;
   image: string | null;
+  /** 0 for a quote-only item on a QUOTE line (no online price). */
   price: number;
   quantity: number;
   inStock: boolean;
+  /** Only on QUOTE lines (absent = BUY). */
+  mode?: 'QUOTE';
 }
 
 export interface ResolvedCartShare {
@@ -42,6 +45,7 @@ export class CartSharesService {
 
   /**
    * Current, purchasable view of some lines: active items with a real price.
+   * QUOTE lines (v11 quote cart) only need an active item: quote-only items have no price.
    * Prices are always today's (never stored), and only public fields leave.
    */
   async resolveLines(lines: CartShareLine[]): Promise<ResolvedCartShare> {
@@ -56,8 +60,9 @@ export class CartSharesService {
       const row = byId.get(line.itemId);
       if (!row) continue;
       const pricing = await this.pricing.getItemPrice(row.id).catch(() => null);
-      const price = Number(pricing?.finalPrice ?? 0);
-      if (!Number.isFinite(price) || price <= 0) continue;
+      const raw = Number(pricing?.finalPrice ?? 0);
+      const price = Number.isFinite(raw) && raw > 0 ? raw : 0;
+      if (price <= 0 && line.mode !== 'QUOTE') continue;
       const images = Array.isArray(row.images) ? (row.images as unknown[]) : [];
       items.push({
         itemId: row.id,
@@ -68,6 +73,7 @@ export class CartSharesService {
         price,
         quantity: line.quantity,
         inStock: (pricing?.stockAvailability?.totalStock ?? 0) > 0,
+        ...(line.mode === 'QUOTE' ? { mode: 'QUOTE' as const } : {}),
       });
     }
     return { items, droppedCount: lines.length - items.length };
@@ -82,7 +88,7 @@ export class CartSharesService {
     await this.prisma.cartShare.create({
       data: {
         id: token,
-        items: resolved.items.map((i) => ({ itemId: i.itemId, quantity: i.quantity })),
+        items: resolved.items.map((i) => ({ itemId: i.itemId, quantity: i.quantity, ...(i.mode ? { mode: i.mode } : {}) })),
         expiresAt,
       },
     });

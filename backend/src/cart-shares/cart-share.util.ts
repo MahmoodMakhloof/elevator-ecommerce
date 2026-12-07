@@ -14,9 +14,14 @@ export const CART_SHARE_MAX_QTY = 999;
 /** 16 random bytes → 22 base64url characters. */
 export const CART_SHARE_TOKEN_RE = /^[A-Za-z0-9_-]{22}$/;
 
+/** v11 quote cart: BUY (default, «اشترِ من مونترا») or QUOTE («اطلب عروض أسعار»). */
+export type CartShareMode = 'BUY' | 'QUOTE';
+
 export interface CartShareLine {
   itemId: string;
   quantity: number;
+  /** Only set for QUOTE lines (no mode = BUY, so older links and apps read the same). */
+  mode?: 'QUOTE';
 }
 
 export function generateCartShareToken(): string {
@@ -44,6 +49,7 @@ const ID_RE = /^[0-9A-Za-z-]{1,64}$/;
 export function normalizeCartShareLines(raw: unknown): CartShareLine[] {
   if (!Array.isArray(raw)) return [];
   const out = new Map<string, number>();
+  const quote = new Set<string>();
   for (const r of raw) {
     if (!r || typeof r !== 'object') continue;
     const itemId = (r as any).itemId;
@@ -52,8 +58,9 @@ export function normalizeCartShareLines(raw: unknown): CartShareLine[] {
     const qty = Number.isFinite(q) ? Math.min(CART_SHARE_MAX_QTY, Math.max(1, Math.floor(q))) : 1;
     if (!out.has(itemId) && out.size >= CART_SHARE_MAX_LINES) continue;
     out.set(itemId, Math.min(CART_SHARE_MAX_QTY, (out.get(itemId) ?? 0) + qty));
+    if ((r as any).mode === 'QUOTE') quote.add(itemId);
   }
-  return Array.from(out, ([itemId, quantity]) => ({ itemId, quantity }));
+  return Array.from(out, ([itemId, quantity]) => (quote.has(itemId) ? { itemId, quantity, mode: 'QUOTE' as const } : { itemId, quantity }));
 }
 
 export function cartShareUrl(clientUrl: string, token: string): string {

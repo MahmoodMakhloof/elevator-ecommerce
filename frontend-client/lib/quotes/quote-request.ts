@@ -1,7 +1,8 @@
 /**
  * Unpriced cart lines. A product no supplier prices right now cannot be
- * checked out; the cart sends those lines to the open market instead
- * (components/quote/SendUnpricedToMarket.tsx → POST /quote-requests/to-market).
+ * checked out; since v11 such lines sit in the cart's quote section and go out
+ * as one batch quote request (lib/quotes/cart-mode, app/cart/quote →
+ * POST /market/requests/batch).
  * The old manual quote requests (Montra priced the cart by hand) are removed
  * and their data archived (docs/ARCHIVE.md).
  */

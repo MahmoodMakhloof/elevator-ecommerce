@@ -5,12 +5,10 @@ import { fetchItem, fetchItemBySlug, fetchOrderGovernorateCount } from "@/lib/ca
 import { ItemDetailClient } from "@/components/product/ItemDetailClient";
 import { ProductJsonLd } from "@/components/product/ProductJsonLd";
 import { UsedAlternatives } from "@/components/used/StoreLink";
-import { AskTradersLink } from "@/components/market/AskTradersLink";
 import { SITE_URL, productCanonical } from "@/lib/seo/site";
 import { publicImageUrl } from "@/lib/media/trimmed";
 import { productDescription, productTitle } from "@/lib/seo/product-meta";
 import { fetchReviewSummary } from "@/lib/trust/server";
-import { isUnpriced } from "@/lib/utils";
 
 // Product data changes rarely between crawls; ISR keeps pages fast + fresh.
 export const revalidate = 300;
@@ -112,9 +110,7 @@ export default async function ItemDetailsPage({
           <>
             {/* Store <-> used link: «بدائل مستعملة», shown only while the product is unavailable. */}
             {item.stockAvailability?.isAvailable === false ? <UsedAlternatives itemId={item.id} /> : null}
-            {/* COMPLETE-MARKET store link: compare traders' prices in the open market. Priced items
-                only: a quote-only item's primary action is already the prefilled request. */}
-            {!isUnpriced(item) ? <AskTradersLink item={item} /> : null}
+            {/* No «قارن بأسعار تجار آخرين» (v11 decision 1): a priced item has one path, buy from Montra. */}
           </>
         }
       />

@@ -79,6 +79,40 @@ gets line `note`s and the offer file name masked until the reveal (`contactMaske
 **Notices.** Pushes, in-app notices and WhatsApp template parameters name a multi-line request «{title} (عدد البنود: N)» / "{title} (N items)"
 (`market-text.ts`); a new line offer is announced as «سعّر التاجر X من N بنود، الإجمالي …».
 
+## Quote cart (سلة طلب عرض السعر, v11)
+
+Rules: `open-market/market-batch.ts` (spec `market-batch.spec.ts`), service specs `open-market.batch.spec.ts`. Migration `20261207600000_quote_cart_batch`
+(additive: `part_requests.batchId` VARCHAR(36), `storeItemId` (no FK), `customerNote` TEXT, both ids indexed).
+
+**Batch.** `POST /market/requests/batch` `{ countryCode, regionId?, city?, voiceNoteUrl?, source?, items: [{ storeItemId?, title?, description?,
+customerNote?, images?, quantity (1..999, default 1), condition?: NEW|ANY, categoryId? }] }` (1..20 items) → `{ batchId, reference (of the first),
+requests: [{ id, reference, title }], tradersNotified }`. Every item is a normal single-part request (same expiry, place and voice note) sharing
+`batchId`, in one INSERT (all or nothing), dispatched to its own category's traders (`OpenMarketDispatcher.enqueueMany`: one insert, one kick).
+`condition: ANY` is stored as `acceptUsed` («أقبل قطع مستعملة»). Errors: 400 `STORE_ITEM_NOT_FOUND` (+ `storeItemIds`), `BATCH_ITEM_EMPTY`
+(+ `index`), `MEDIA_NOT_ALLOWED`, 429 `MARKET_REQUEST_CAP`. Throttled like a single post (20/h).
+
+**Catalog-linked requests.** With `storeItemId` (batch item or `POST /market/requests`), the title, description snapshot (customer's language,
+Arabic first), category (when active) and up to 3 catalog photos come from the store item; client values for those are ignored. The customer's
+`images` are appended after the catalog photos (catalog URLs sent back are dropped, the rest follow the private-media rules) and their note goes to
+`customerNote`. `PATCH /market/requests/:id` keeps the same lock (title/description ignored, catalog photos kept first) and accepts `customerNote`.
+A repost stays catalog-linked while the item is still listed.
+
+**Cap and notices.** The daily request cap counts a batch once. The customer gets ONE in-app confirmation (`market.batchPosted`, link
+`/market/requests/batches/:batchId`). A trader matched by several items of a batch gets ONE grouped notice (`market.newBatch`, opens the first
+item) and at most one WhatsApp fallback. Items of a batch that expire together without offers get one «انتهت مدة طلبك» notice, and items asked
+«هل اشتريت؟» in the same run get one question (link to the batch page, `metadata.requestIds`); answers stay per request.
+
+**Reads.** `GET /market/requests` items and `GET /market/requests/:id` add `batchId`, `batchSize` (1 for a single request), `storeItemId`,
+`customerNote`. `GET /market/requests/batches/:batchId` (owner only, else 404) → `{ batchId, reference, createdAt, countryCode, city, region,
+country, voiceNoteUrl, batchSize, offersCount, requests: [{ id, reference, title, quantity, condition, images, storeItemId, customerNote, status,
+hidden, expiresAt, createdAt, countryCode, city, region, country, batchId, batchSize, offersCount, bestPrice }] }` in cart order.
+Trader list and detail add `batchId`, `batchSize` (the whole batch) and `batchSiblings: [{ id, reference, title (masked), quantity }]` (only the
+other items THIS trader received, not hidden); the detail also adds `storeItemId`, `catalogItem: { id, name, image } | null` and `customerNote`
+(masked). Admin `GET /admin/part-requests/:id` adds `batchSize`, `batchSiblings` (all, with status and offersCount) and `catalogItem`.
+
+**Cart share.** `POST /client/cart-shares` lines accept `mode: BUY|QUOTE` (omitted = BUY). QUOTE lines are stored with their mode and are kept
+when the item is active but has no online price (`price: 0`); `GET /client/cart-shares/:token` echoes `mode: 'QUOTE'` on them. BUY lines still need a price.
+
 ## Request lifecycle (customer)
 
 | Action | Endpoint | Rule |

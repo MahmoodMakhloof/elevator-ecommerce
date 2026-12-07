@@ -42,6 +42,7 @@ import { StoreAvailabilityBanner } from "@/components/store/StoreAvailabilityBan
 import { useStoreAvailability } from "@/lib/store/store-availability";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { storeItemRequestHref } from "@/lib/market/item-request";
+import { useV11 } from "@/lib/i18n/v11";
 
 /**
  * Interactive product detail UI. The product itself is resolved server-side and
@@ -56,7 +57,7 @@ export function ItemDetailClient({
   belowBuy,
 }: {
   initialItem: Item;
-  /** Secondary routes rendered under the buy panel (used alternatives, ask other traders). */
+  /** Secondary routes rendered under the buy panel (used alternatives). */
   belowBuy?: ReactNode;
   /** Governorates accepting parts orders (checkout's list); null = unknown. */
   governorateCount?: number | null;
@@ -64,6 +65,7 @@ export function ItemDetailClient({
 }) {
   const { t, locale } = useI18n();
   const copy = useShopCopy();
+  const v11 = useV11();
   const [item, setItem] = useState<Item>(initialItem);
   // Pro badge only when the backend returned a lower price for this account.
   const proDiscount =
@@ -152,9 +154,13 @@ export function ItemDetailClient({
 
   const handleAddToCart = () => {
     if (!item) return;
-    // Quote-only items are not added to the cart any more (owner 2026-12-07): their one
-    // action is the open-market request below. Lines already in carts keep working there.
-    if (isUnpriced(item)) return;
+    // Quote-only items go to the cart's quote section (v11 decision 2): the cart
+    // sends them, with any other quote lines, as ONE batch quote request.
+    if (isUnpriced(item)) {
+      addItem(item, quantity, undefined, 0, "QUOTE");
+      toast.success(v11.product.addedToQuote);
+      return;
+    }
     const price = item.finalPrice || 0;
     addItem(item, quantity, undefined, price);
     toast.success(t.items.addedToCart);
@@ -186,9 +192,11 @@ export function ItemDetailClient({
   const totalStock = item.stockAvailability?.totalStock || 0;
   const leadTime = item.stockAvailability?.lowestLeadTime;
   const unpriced = isUnpriced(item);
-  // Quote-only: one action, the open-market request prefilled with this item and the quantity.
+  // Quote-only (v11 decision 2): primary «اطلب عرض سعر» opens the request form with this
+  // catalog item locked (decision 4); secondary «أضف للسلة» adds it to the cart's quote section.
+  // Short labels: they must never truncate on a phone.
   const requestHref = storeItemRequestHref(item, quantity);
-  const askLabel = locale === "ar" ? "اطلب عروض أسعار لهذه القطعة" : "Ask traders for prices on this part";
+  const askLabel = v11.product.askQuote;
   const favorited = mounted && isFavorite(item.id);
   const isAr = locale === "ar";
   // The manufacturer, in the reader's language. Only a linked brand is shown:
@@ -370,13 +378,23 @@ export function ItemDetailClient({
                   isAr={isAr}
                   className="h-12 shrink-0"
                 />
-                <Button variant="electric" size="xl" className="min-w-0 flex-1 gap-2 px-4" asChild>
+                <Button variant="electric" size="xl" className="min-w-0 flex-1 gap-2 whitespace-nowrap px-4" asChild>
                   <Link href={requestHref}>
                     <FileText className="h-5 w-5 shrink-0" strokeWidth={1.75} />
-                    <span className="truncate">{askLabel}</span>
+                    <span>{askLabel}</span>
                   </Link>
                 </Button>
               </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                className="mt-3 w-full gap-2 whitespace-nowrap"
+                onClick={handleAddToCart}
+              >
+                <ShoppingCart className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+                {v11.product.addToCart}
+              </Button>
               {item.category?.id && (
                 <Button
                   variant="outline"
@@ -550,18 +568,22 @@ export function ItemDetailClient({
       {/* Sticky mobile buy bar — the price and the one action */}
       {unpriced ? (
         <div data-page-bar className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-40 bg-card p-3 shadow-2 lg:hidden">
+          {/* Two short actions side by side; no stepper here so neither label is cut on 360px. */}
           <div className="container mx-auto flex items-center gap-3 px-1">
-            <QuantityStepper
-              value={quantity}
-              onChange={setQuantity}
-              isAr={isAr}
-              compact
-              className="h-11 shrink-0"
-            />
-            <Button variant="electric" size="lg" className="min-w-0 flex-1 gap-2" asChild>
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              className="min-w-0 flex-1 gap-2 whitespace-nowrap px-3"
+              onClick={handleAddToCart}
+            >
+              <ShoppingCart className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+              {v11.product.addToCart}
+            </Button>
+            <Button variant="electric" size="lg" className="min-w-0 flex-[1.4] gap-2 whitespace-nowrap px-3" asChild>
               <Link href={requestHref}>
-                <FileText className="h-5 w-5" strokeWidth={1.75} />
-                <span className="truncate">{askLabel}</span>
+                <FileText className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+                <span>{askLabel}</span>
               </Link>
             </Button>
           </div>

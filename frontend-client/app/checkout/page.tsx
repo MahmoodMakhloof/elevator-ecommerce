@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { useCartStore } from "@/lib/store/cart.store";
+import { buyLines } from "@/lib/quotes/cart-mode";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { apiClient, type ShippingEstimate } from "@/lib/api/client";
 import { Input } from "@/components/ui/input";
@@ -47,13 +48,16 @@ export default function CheckoutPage() {
   // Store countries only (Egypt for now); the API refuses other addresses too.
   const store = useStoreAvailability();
   const {
-    items,
+    items: cartLines,
     getTotal,
-    clearCart,
+    clearBuyLines,
     checkAvailability,
     applyServerShortfalls,
     priceChanges,
   } = useCartStore();
+  // v11 decision 3: checkout takes section A only («اشترِ من مونترا»); the
+  // quote lines stay in the cart for their batch request.
+  const items = useMemo(() => buyLines(cartLines), [cartLines]);
   const { user, fetchUser, sessionState } = useAuthStore();
   const [mounted, setMounted] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -374,7 +378,7 @@ export default function CheckoutPage() {
 
       toast.success(copy.checkout.created, { id: toastId });
 
-      clearCart(); // Clear cart after successful order creation
+      clearBuyLines(); // The order took section A; quote lines stay in the cart
 
       // Every order waits for its transfer: the order page has the account,
       // the InstaPay button and the receipt upload.

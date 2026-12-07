@@ -185,7 +185,7 @@ const styles = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, minHeight: 64, borderWidth: StyleSheet.hairlineWidth },
   flex: { flex: 1, gap: 2 },
   options: { gap: 8 },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, paddingVertical: 8 },
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 10, height: 10, borderRadius: 5 },
   notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },

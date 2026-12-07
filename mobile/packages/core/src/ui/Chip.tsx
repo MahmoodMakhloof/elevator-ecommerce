@@ -15,6 +15,8 @@ export interface ChipProps {
 /**
  * Toggle chip for quick answers (جديد / مستعمل / الكمية…) instead of typing.
  * v2 (T-Request): height 40, radius 10, 1.5 px #C9D1DE border; selected = ink fill.
+ * A long label wraps inside the chip (the chip grows taller), it is never cut: the chip
+ * may not be wider than its row and its text may shrink and wrap.
  */
 export function Chip({ label, selected = false, onPress, icon, disabled, style }: ChipProps) {
   const theme = useTheme();
@@ -34,7 +36,9 @@ export function Chip({ label, selected = false, onPress, icon, disabled, style }
           alignItems: 'center',
           gap: theme.spacing.sm,
           minHeight: 40,
+          maxWidth: '100%',
           paddingHorizontal: theme.spacing.lg,
+          paddingVertical: theme.spacing.xs,
           borderRadius: theme.radius.md,
           borderWidth: 1.5,
           borderColor: selected ? c.ink : c.borderStrong,
@@ -45,7 +49,7 @@ export function Chip({ label, selected = false, onPress, icon, disabled, style }
       ]}
     >
       {icon ? <Icon name={icon} size={16} color={fg} /> : null}
-      <Text variant="label" style={{ color: fg, fontSize: 13 }}>
+      <Text variant="label" style={{ color: fg, fontSize: 13, flexShrink: 1, textAlign: 'center' }}>
         {label}
       </Text>
     </Pressable>

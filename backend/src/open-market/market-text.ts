@@ -15,3 +15,8 @@ export function requestHeadline(title: string, lineCount: number | null | undefi
 export function traderHeadline(title: string, lineCount: number | null | undefined, locale: string): string {
   return requestHeadline(maskText(title, t(locale, 'market.contactHidden')) ?? '', lineCount, locale);
 }
+
+/** Quote cart: several items of one batch named in one notice: «باب أوتوماتيك (عدد القطع: 3)». */
+export function batchHeadline(title: string, count: number, locale: string): string {
+  return count > 1 ? t(locale, 'market.batch.headline', { title, count }) : title;
+}

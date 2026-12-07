@@ -59,7 +59,13 @@ declare module 'react-native' {
     openSettings: () => Promise<void>;
   };
   export const Share: { share: (content: Open, options?: Open) => Promise<Open> };
-  export const Keyboard: { dismiss: () => void };
+  export const Keyboard: {
+    dismiss: () => void;
+    addListener: (
+      type: 'keyboardWillShow' | 'keyboardDidShow' | 'keyboardWillHide' | 'keyboardDidHide',
+      listener: (e: { endCoordinates: { height: number; screenY: number; screenX: number; width: number } }) => void,
+    ) => { remove: () => void };
+  };
   export const BackHandler: {
     addEventListener: (type: 'hardwareBackPress', handler: () => boolean | null | undefined) => { remove: () => void };
     exitApp: () => void;

@@ -7,7 +7,8 @@ import type { MessageKey } from '../i18n/messages/ar';
 import { notifyUsed } from '../used-market/used-market.util';
 import { VISIBLE_OFFER } from './open-market-admin.filters';
 import { kpiWindow, num } from './open-market-admin.util';
-import { requestHeadline } from './market-text';
+import { batchHeadline, requestHeadline } from './market-text';
+import { groupByBatch } from './market-batch';
 import { notifyMarket } from './market-notify';
 import { quietCountryCodes } from '../common/quiet-countries.util';
 import { DealOutcome, NO_OFFERS_ASK_DELAY_MS, NO_REVEAL_ASK_WINDOW_MS, cleanDealAnswer, dealKpis, dealPromptDue, endedAt, isFinalOutcome, usedDealPromptDue } from './market-deals';
@@ -184,6 +185,7 @@ export class MarketDealsService {
         reference: true,
         title: true,
         lineCount: true,
+        batchId: true,
         status: true,
         expiresAt: true,
         closedAt: true,
@@ -197,7 +199,7 @@ export class MarketDealsService {
     if (!rows.length) return 0;
     const deals = await this.prisma.marketDeal.findMany({ where: { requestId: { in: rows.map((r) => r.id) } }, select: { requestId: true, outcome: true } });
     const outcome = new Map(deals.map((d) => [d.requestId, d.outcome as DealOutcome]));
-    let sent = 0;
+    const asks: Array<{ r: (typeof rows)[number]; firstRevealAt: Date | null }> = [];
     for (const r of rows) {
       const firsts = r.offers.flatMap((o) => o.reveals.map((v) => v.createdAt.getTime()));
       const firstRevealAt = firsts.length ? new Date(Math.min(...firsts)) : null;
@@ -219,6 +221,35 @@ export class MarketDealsService {
         data: { dealAskCount: { increment: 1 }, dealAskedAt: now },
       });
       if (claimed.count !== 1) continue;
+      asks.push({ r, firstRevealAt });
+    }
+    // Quote cart: the items of one batch asked in the same run get ONE question (their batch page).
+    let sent = 0;
+    for (const group of groupByBatch(asks, (d) => d.r.batchId)) {
+      if (group.length > 1) {
+        const { r } = group[0];
+        const anyReveal = group.some((d) => !!d.firstRevealAt);
+        await notifyMarket(
+          this.prisma,
+          { userId: r.userId },
+          anyReveal ? 'market.deal' : 'market.dealNoReveal',
+          { title: batchHeadline(r.title, group.length, 'ar') },
+          `/market/batches/${r.batchId}`,
+          {
+            partRequestId: r.id,
+            reference: r.reference,
+            batchId: r.batchId,
+            count: group.length,
+            requestIds: group.map((d) => d.r.id),
+            action: 'deal',
+            noReveal: !anyReveal,
+            ...whatsappFallback(TEMPLATES.dealCheck, [batchHeadline(r.title, group.length, r.user?.locale ?? 'ar')], r.id),
+          },
+        );
+        sent += group.length;
+        continue;
+      }
+      const { r, firstRevealAt } = group[0];
       const title = requestHeadline(r.title, r.lineCount, 'ar');
       await notifyMarket(
         this.prisma,

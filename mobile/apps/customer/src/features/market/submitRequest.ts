@@ -6,6 +6,8 @@ import type { RequestDraft } from './draft';
 export class VoiceUploadError extends Error {}
 
 export function effectiveTitle(d: RequestDraft, autoTitle: string): string {
+  // A catalog-linked request is named by the catalog (locked).
+  if (d.catalog) return d.catalog.name.trim().slice(0, 200);
   const title = d.title.trim();
   if (title.length >= 2) return title;
   // Camera-first: a photo or a voice note says more than a typed name, so do not force typing.
@@ -30,6 +32,8 @@ function specsOf(d: RequestDraft): PartRequestSpecs | undefined {
  * them it stays a single-part request, as before.
  */
 export function requestLinesOf(d: RequestDraft, autoTitle: string): RequestLineInput[] | undefined {
+  // A catalog-linked request is one catalog part; more parts go through the cart's batch request.
+  if (d.catalog) return undefined;
   const extra = (d.lines ?? []).filter((l) => l.name.trim());
   if (!extra.length) return undefined;
   return [
@@ -62,7 +66,29 @@ export async function submitRequest(d: RequestDraft, autoTitle: string) {
   const lines = requestLinesOf(d, autoTitle);
   // API v2: with photos or a voice note (and no lines) the title may be left out; the
   // server stores a neutral MSA title. An older API answers 400 → resend with ours.
-  const untitled = !lines && d.title.trim().length < 2 && (images.length > 0 || !!voiceNoteUrl);
+  const untitled = !d.catalog && !lines && d.title.trim().length < 2 && (images.length > 0 || !!voiceNoteUrl);
+  const catalog = d.catalog;
+  const note = d.note?.trim() ?? '';
+  if (catalog) {
+    // v11: the server takes the title, description, category and catalog photos from the
+    // catalog item; `images` are the customer's extra photos, the note goes in `customerNote`.
+    return marketApi.createRequest({
+      storeItemId: catalog.storeItemId,
+      title: effectiveTitle(d, autoTitle),
+      ...(note ? { customerNote: note.slice(0, 2000) } : {}),
+      images: images.length ? images : undefined,
+      voiceNoteUrl,
+      categoryId: catalog.categoryId || undefined,
+      brand: catalog.brand || undefined,
+      specs: specsOf(d),
+      quantity: d.quantity > 0 ? d.quantity : 1,
+      countryCode: d.countryCode,
+      regionId: d.regionId || undefined,
+      city: d.city.trim() || undefined,
+      ...(d.files?.length ? { attachments: d.files.map((f) => f.url) } : {}),
+      ...(d.acceptUsed ? { acceptUsed: true } : {}),
+    });
+  }
   const input: CreatePartRequestInput = {
     ...(lines ? { lines } : {}),
     ...(d.files?.length ? { attachments: d.files.map((f) => f.url) } : {}),

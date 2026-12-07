@@ -45,6 +45,8 @@ describe('v2: part request title optional with a photo or a voice note', () => {
       user: { findUnique: jest.fn(async () => ({ locale: 'ar', proType: null, proVerifiedAt: null })), update: jest.fn(async () => ({})) },
       partRequest: {
         count: jest.fn(async () => 0),
+        // Daily cap (a quote-cart batch counts once): the last 24 h of requests.
+        findMany: jest.fn(async () => []),
         create: jest.fn(async (args: any) => {
           created.push(args.data);
           return { id: 'r1', reference: 'PR-1', title: args.data.title, categoryId: null, lineCount: 1 };

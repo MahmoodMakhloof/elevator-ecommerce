@@ -179,6 +179,17 @@ export const trader = {
     },
   },
 
+  batch: {
+    chip: { zero: 'Part of a request', one: 'Part of a 1-part request', other: 'Part of a {count}-part request' },
+    siblingsHint: 'These parts came from the same customer. Price them together.',
+    noSiblings: 'The other parts of this request did not reach you: they are outside your categories.',
+    openSibling: 'Open request {title}',
+    catalogTitle: 'From the Montra catalog',
+    catalogChip: 'Exact product',
+    catalogHint: 'The customer asked for this exact catalog product.',
+    customerNote: 'Customer note',
+  },
+
   request: {
     details: 'Request details',
     voiceNote: 'Voice note from the customer',

@@ -11,6 +11,14 @@
  * Layouts and +files are skipped. A deliberate exception goes in ALLOWLIST
  * below with the reason; remove the entry once the screen is fixed.
  *
+ * Sheet safety (bottom sheets in both apps and core):
+ *   - every sheet goes through core `Modal`: no `Modal` imported from 'react-native'
+ *     outside packages/core/src/ui (a hand-rolled sheet misses the edge-to-edge fix);
+ *   - core Modal keeps `statusBarTranslucent` + `navigationBarTranslucent` (without the
+ *     second one the sheet stops above the Android nav/gesture bar and the screen behind
+ *     shows through) and no KeyboardAvoidingView (it left a gap under the sheet);
+ *   - Chip labels are never truncated: no `numberOfLines` in Chip.tsx.
+ *
  *   node scripts/check-states.mjs
  */
 
@@ -75,6 +83,40 @@ for (const app of APPS) {
 
 for (const key of Object.keys(ALLOWLIST)) {
   if (!used.has(key)) problems.push(`${key}: stale ALLOWLIST entry (screen now passes or no longer exists) - remove it`);
+}
+
+// ---- Sheet safety ----
+const CORE_UI = path.join(ROOT, 'packages', 'core', 'src', 'ui');
+const RN_IMPORT = /import\s*\{([^}]*)\}\s*from\s*'react-native'/g;
+for (const dir of [path.join(ROOT, 'apps', 'customer'), path.join(ROOT, 'apps', 'business'), path.join(ROOT, 'packages', 'core', 'src')]) {
+  for (const file of walkAll(dir)) {
+    if (file.startsWith(CORE_UI)) continue;
+    const src = fs.readFileSync(file, 'utf8');
+    for (const m of src.matchAll(RN_IMPORT)) {
+      if (/(^|[\s,])Modal([\s,]|$)/.test(m[1])) {
+        problems.push(`${path.relative(ROOT, file)}: imports Modal from 'react-native' - use the core Modal (bottom sheet) instead`);
+      }
+    }
+  }
+}
+const modalSrc = fs.readFileSync(path.join(CORE_UI, 'Modal.tsx'), 'utf8');
+// The props on the RN Modal's opening tag itself (comments mention them too).
+const rnModalTag = (modalSrc.match(/<RNModal\b[^>]*>/) ?? [''])[0];
+for (const prop of ['statusBarTranslucent', 'navigationBarTranslucent']) {
+  if (!new RegExp(`\\s${prop}(\\s|=\\{true\\}|>)`).test(rnModalTag)) problems.push(`packages/core/src/ui/Modal.tsx: RN Modal lost \`${prop}\` (sheet must reach the bottom edge on Android edge-to-edge)`);
+}
+if (/<KeyboardAvoidingView\b/.test(modalSrc)) problems.push('packages/core/src/ui/Modal.tsx: KeyboardAvoidingView is back (it leaves a gap under the sheet); the sheet pads for the keyboard itself');
+if (/\bnumberOfLines\b/.test(fs.readFileSync(path.join(CORE_UI, 'Chip.tsx'), 'utf8'))) problems.push('packages/core/src/ui/Chip.tsx: chip labels must wrap, not truncate (remove numberOfLines)');
+
+function walkAll(dir, out = []) {
+  if (!fs.existsSync(dir)) return out;
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (e.name === 'node_modules' || e.name.startsWith('.')) continue;
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) walkAll(p, out);
+    else if (/\.tsx?$/.test(e.name)) out.push(p);
+  }
+  return out;
 }
 
 if (problems.length) {

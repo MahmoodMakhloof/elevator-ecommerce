@@ -182,7 +182,77 @@ export interface CreatePartRequestInput {
   source?: 'APP' | 'WEB';
   /** «أقبل قطع مستعملة»: sellers of matching used listings are told too. */
   acceptUsed?: boolean;
+  /**
+   * v11: the store catalog item this request is for. The server then takes the
+   * title, description snapshot, category and catalog photos FROM THE CATALOG
+   * (client values for those are ignored); `images` are the customer's extra photos.
+   */
+  storeItemId?: string;
+  /** v11: the customer's own note on a catalog-linked request (size, model, spec). */
+  customerNote?: string;
 }
+
+/** v11 (POST /market/requests/batch): one line of a batch quote request. */
+export interface BatchItemInput {
+  /** Catalog-linked line: title, description, category and catalog photos come from the catalog. */
+  storeItemId?: string;
+  /** Free line: a title and/or images are required (as a single request). */
+  title?: string;
+  description?: string;
+  customerNote?: string;
+  /** Uploaded request photos (the customer's extra photos on a catalog-linked line). */
+  images?: string[];
+  /** 1..MAX_BATCH_QUANTITY. */
+  quantity: number;
+  /** NEW = new only; ANY = new or used. */
+  condition?: 'NEW' | 'ANY';
+  categoryId?: string;
+}
+
+export interface CreateBatchInput {
+  countryCode: string;
+  regionId?: string;
+  city?: string;
+  voiceNoteUrl?: string;
+  /** 1..MAX_BATCH_ITEMS. */
+  items: BatchItemInput[];
+}
+
+export interface BatchCreated {
+  batchId: string;
+  /** Reference of the first request. */
+  reference: string;
+  requests: Array<{ id: string; reference: string; title: string }>;
+}
+
+/** GET /market/requests/batches/:batchId — the customer's grouped view. */
+export interface BatchRequestRow {
+  id: string;
+  reference: string;
+  title: string;
+  status: PartRequestStatus;
+  offersCount: number;
+  quantity?: number;
+  images?: string[] | null;
+  storeItemId?: string | null;
+  customerNote?: string | null;
+  bestPrice?: Money | null;
+  expiresAt?: IsoDate;
+  createdAt?: IsoDate;
+}
+
+export interface BatchView {
+  batchId: string;
+  requests: BatchRequestRow[];
+  createdAt?: IsoDate;
+  /** Delivery place (as on a request), when the server sends it. */
+  country?: PlaceInfo['country'];
+  city?: string | null;
+}
+
+/** Mirrors the backend batch caps (v11). */
+export const MAX_BATCH_ITEMS = 20;
+export const MAX_BATCH_QUANTITY = 999;
 
 /** Mirrors backend open-market.util MAX_IMAGES / MAX_OPTIONS. */
 export const MAX_REQUEST_IMAGES = 6;
@@ -202,6 +272,12 @@ export interface PartRequestSummary extends PlaceInfo {
   extendedAt?: IsoDate | null;
   repostOfId?: string | null;
   createdAt: IsoDate;
+  /** v11: requests sent together share a batch (null for a single request). */
+  batchId?: string | null;
+  /** v11: how many requests the batch holds. */
+  batchSize?: number | null;
+  storeItemId?: string | null;
+  customerNote?: string | null;
 }
 
 export interface OfferOption {
@@ -353,6 +429,11 @@ export interface PartRequestDetail extends PlaceInfo {
   dealAskAt?: IsoDate | null;
   /** V2: delay between the first contact and «هل اشتريت؟» (build the sentence from it). */
   dealAskDelayMs?: number | null;
+  /** v11 batch + catalog link (see PartRequestSummary). */
+  batchId?: string | null;
+  batchSize?: number | null;
+  storeItemId?: string | null;
+  customerNote?: string | null;
 }
 
 export interface StoreMatch {
@@ -449,6 +530,16 @@ export function createRequest(input: CreatePartRequestInput): Promise<PartReques
 
 export function listMyRequests(q: PageQuery = {}): Promise<Paged<PartRequestSummary>> {
   return http.get('/market/requests', { page: q.page, limit: q.limit });
+}
+
+/** v11: several parts in one go («طلب عرض سعر» from the cart); the daily limit counts it once. */
+export function createBatch(input: CreateBatchInput): Promise<BatchCreated> {
+  return http.post('/market/requests/batch', { source: 'APP', ...input });
+}
+
+/** v11: the customer's grouped view of one batch. */
+export function getMyBatch(batchId: string, signal?: AbortSignal): Promise<BatchView> {
+  return http.get(`/market/requests/batches/${encodeURIComponent(batchId)}`, undefined, { signal });
 }
 
 export function getMyRequest(id: string): Promise<PartRequestDetail> {
@@ -559,6 +650,26 @@ export interface InboxItem extends PlaceInfo {
   declined?: boolean;
   requester: Requester;
   myOffer: MyOffer | null;
+  /** v11: part of a batch («ضمن طلب من N قطع»). */
+  batchId?: string | null;
+  batchSize?: number | null;
+  /** v11: only the sibling requests THIS trader also received. */
+  batchSiblings?: BatchSibling[];
+}
+
+/** v11: a sibling request of the same batch that this trader also received. */
+export interface BatchSibling {
+  id: string;
+  reference: string;
+  title: string;
+  quantity: number;
+}
+
+/** v11: the catalog item a request came from (the trader's catalog card). */
+export interface CatalogItemRef {
+  id: string;
+  name: string;
+  image: string | null;
 }
 
 export interface TraderMarketRequest extends PlaceInfo {
@@ -585,6 +696,15 @@ export interface TraderMarketRequest extends PlaceInfo {
   myOffer: MyOffer | null;
   /** v2 (optional): the backend accepts a per-offer PRO flag for this request (verified requester). */
   proPriceAllowed?: boolean;
+  /** v11 batch: see InboxItem. */
+  batchId?: string | null;
+  batchSize?: number | null;
+  batchSiblings?: BatchSibling[];
+  /** v11 catalog link: the customer asked for this catalog item (identity locked). */
+  storeItemId?: string | null;
+  catalogItem?: CatalogItemRef | null;
+  /** v11: the customer's own note on a catalog-linked request. */
+  customerNote?: string | null;
 }
 
 export interface SubmitOfferInput {

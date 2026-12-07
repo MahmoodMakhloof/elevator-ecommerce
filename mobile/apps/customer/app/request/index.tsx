@@ -3,14 +3,18 @@
  * Was the «طلباتي» tab; now the full «قطع» list behind «عرض الكل» in «طلباتي» (docs/UX_IA.md §1).
  * Paginated, pull-to-refresh, refreshed silently when the tab regains focus
  * (offers may have arrived while the user was elsewhere).
+ * v11: requests sent together from the cart (one batchId) show as one «طلب من N قطع»
+ * row that opens the batch detail.
  */
 
-import { useCallback, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { Button, EmptyState, ErrorState, Icon, ListSkeleton, Loading, marketApi, Screen, Text, type PartRequestSummary, useI18n, usePagedList, useSession, useTheme } from '@montra/core';
 import { SignInPrompt } from '../../src/components/SignInPrompt';
 import { RequestCard } from '../../src/features/market/RequestCard';
+import { BatchCard } from '../../src/features/market/BatchCard';
+import { groupRequests, type RequestRow } from '../../src/features/market/batches';
 
 /** Small pages keep the first paint fast on 3G. */
 const PAGE_SIZE = 15;
@@ -20,6 +24,7 @@ export default function MyQuoteRequestsScreen() {
   const { t } = useI18n();
   const signedIn = useSession((st) => st.status === 'signedIn');
   const list = usePagedList<PartRequestSummary>((page) => marketApi.listMyRequests({ page, limit: PAGE_SIZE }), [], { enabled: signedIn });
+  const rows = useMemo(() => groupRequests(list.items), [list.items]);
   const focusedOnce = useRef(false);
   const refreshRef = useRef(list.refresh);
   refreshRef.current = list.refresh;
@@ -66,13 +71,17 @@ export default function MyQuoteRequestsScreen() {
         <ErrorState error={list.error} onRetry={() => void list.reload()} />
       ) : (
         <FlatList
-          data={list.items}
-          keyExtractor={(r: PartRequestSummary) => r.id}
-          contentContainerStyle={[styles.content, { padding: theme.spacing.lg }, list.items.length === 0 && styles.grow]}
+          data={rows}
+          keyExtractor={(r: RequestRow) => r.key}
+          contentContainerStyle={[styles.content, { padding: theme.spacing.lg }, rows.length === 0 && styles.grow]}
           ItemSeparatorComponent={() => <View style={{ height: theme.spacing.md }} />}
-          renderItem={({ item }: { item: PartRequestSummary }) => (
-            <RequestCard item={item} onPress={() => router.push({ pathname: '/request/[id]', params: { id: item.id } })} />
-          )}
+          renderItem={({ item }: { item: RequestRow }) =>
+            item.kind === 'batch' ? (
+              <BatchCard batchId={item.batchId} size={item.size} requests={item.requests} />
+            ) : (
+              <RequestCard item={item.request} onPress={() => router.push({ pathname: '/request/[id]', params: { id: item.request.id } })} />
+            )
+          }
           refreshing={list.refreshing}
           onRefresh={() => void list.refresh()}
           onEndReached={() => void list.loadMore()}
