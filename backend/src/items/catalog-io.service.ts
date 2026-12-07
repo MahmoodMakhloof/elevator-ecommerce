@@ -5,6 +5,7 @@ import { ItemsService } from './items.service';
 import { ItemsAdminService } from './items-admin.service';
 import { SearchItemsDto } from './dto/search-items.dto';
 import { parseBooleanish } from '../common/boolean.util';
+import { guardFormula, unguardFormula } from '../common/export/spreadsheet-safe';
 
 /**
  * The import/export column contract.
@@ -162,11 +163,13 @@ export class CatalogIoService {
   toRows(items: any[]): CatalogRow[] {
     // Blank, not "null": the file is round-tripped, and the string "null" would
     // come back as a literal value on the next import.
-    const text = (value: any) => (value === null || value === undefined ? '' : value);
+    // Free text is formula-guarded (common/export/spreadsheet-safe); the import
+    // strips the guard again, so a round trip keeps the value.
+    const text = (value: any) => (value === null || value === undefined ? '' : typeof value === 'string' ? guardFormula(value) : value);
 
     return items.map((item) => ({
       id: item.id,
-      name: item.name,
+      name: guardFormula(item.name),
       nameAr: text(item.nameAr),
       slug: text(item.slug),
       description: text(item.description),
@@ -335,6 +338,7 @@ export class CatalogIoService {
       for (const cells of rows) {
         // __rowNum__ is the 0-based sheet row, so blank lines the parser
         // skipped still leave the number matching what Excel shows.
+        for (const key of Object.keys(cells)) cells[key] = unguardFormula(cells[key]);
         raw.push({ sheet: sheetName, row: cells.__rowNum__ + 1, cells });
       }
     }

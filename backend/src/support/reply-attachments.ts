@@ -77,3 +77,24 @@ export function readReplyAttachments(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return value.filter((v): v is string => typeof v === "string" && v.length > 0);
 }
+
+/**
+ * SupportTicket.attachments arrives as a JSON array string (what the apps
+ * send), a plain array, or (old clients) a single URL. Returns the raw list
+ * for normalizeReplyAttachments; anything else is refused there.
+ */
+export function parseTicketAttachments(value: unknown): unknown {
+  if (value === undefined || value === null || value === "") return [];
+  if (Array.isArray(value)) return value;
+  if (typeof value !== "string") return value;
+  const text = value.trim();
+  if (!text) return [];
+  if (text.startsWith("[")) {
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new BadRequestException("attachments must be a JSON array of uploaded image URLs");
+    }
+  }
+  return [text];
+}

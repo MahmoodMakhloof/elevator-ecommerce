@@ -28,6 +28,7 @@ import {
   StatusBadge,
   useConfirm,
 } from "@/components/admin";
+import { PendingAdjustments } from "./PendingAdjustments";
 
 interface WalletTopup {
   id: string;
@@ -119,6 +120,7 @@ export default function WalletTopupsPage() {
   return (
     <div>
       <PageHeader title="محافظ العملاء" description="مراجعة طلبات شحن المحافظ وإدارتها" />
+      <PendingAdjustments />
 
       <FilterTabs
         className="mb-4"

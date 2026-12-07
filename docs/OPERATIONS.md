@@ -99,8 +99,11 @@ never became ready", open `/health/readiness/details` as an admin to see which c
 |---|---|---|
 | Global per-IP limit | 100 / min | `RATE_LIMIT_LIMIT`, `RATE_LIMIT_TTL_MS` |
 | Auth: login, register, OTP request/verify/proof, password reset, account deletion | 5 / min per IP | `AUTH_RATE_LIMIT`, `AUTH_RATE_LIMIT_TTL_MS` |
-| OTP sends | per phone / global per day | `OTP_MAX_PER_PHONE_PER_DAY`, `OTP_MAX_GLOBAL_PER_DAY` |
-| Login lockout | per account (LoginLockoutService) | — |
+| OTP sends (WhatsApp/SMS codes) | per phone 10/day (any outcome); per client IP 30/day; per destination country 2000/day and global 5000/day counting only DELIVERED codes, and never applied to a number already linked to an account; destinations outside the allow-list (default: the Arab countries the apps list) refused with `OTP_COUNTRY_NOT_SUPPORTED` | `OTP_MAX_PER_PHONE_PER_DAY`, `OTP_MAX_PER_IP_PER_DAY`, `OTP_MAX_PER_COUNTRY_PER_DAY`, `OTP_COUNTRY_CAPS` (`EG:5000,SA:800`), `OTP_MAX_GLOBAL_PER_DAY`, `OTP_ALLOWED_COUNTRIES` (`*` = any) |
+| nginx `otp` zone: `/api/v1/auth/otp/(request\|verify\|proof)`, `/api/v1/auth/email/(verify\|resend)` | 6 / min per client, burst 4 | `nginx/conf.d/00-security.conf` |
+| Email verification codes | 60 s apart, 5 / hour per account; 15 min, 5 attempts, single use | code (`email-verification.service.ts`) |
+| Login lockout | email+IP: 10 failures / 15 min → that client locked 15 min. Account-wide: never locked; past 20 failures in the window (many addresses) each failure adds a progressive delay 1 s → 60 s cap. `[security-alert]` in the log at each threshold | `LOGIN_LOCKOUT_MAX_FAILURES`, `LOGIN_LOCKOUT_WINDOW_MS`, `LOGIN_LOCKOUT_DURATION_MS`, `LOGIN_LOCKOUT_ACCOUNT_DELAY_AFTER`, `LOGIN_LOCKOUT_ACCOUNT_BASE_DELAY_MS`, `LOGIN_LOCKOUT_ACCOUNT_MAX_DELAY_MS` |
+| Manual wallet entry (FINANCE/ADMIN) | never on one's own or a related account (shared phone, same business team); above 1000 EGP it waits for a second approver (admin or superadmin, not the requester): Admin → المحافظ | setting `wallet_manual_approval_threshold`, else `WALLET_MANUAL_APPROVAL_THRESHOLD` |
 | **Contact reveal («تواصل»)**: market offers, «اطلب فني» offers, provider profiles, used listings + wanted replies (one bucket) | **60 NEW reveals / hour per user** per bucket; re-opening a contact already revealed is free (checked first, one indexed read) | `REVEAL_RATE_LIMIT`, `REVEAL_RATE_LIMIT_TTL_MS` |
 | Market reads / writes / posts | 120/min, 30/min, 20/hour per user | code (`open-market.controller.ts`) |
 | Assistant chat turns (`POST /chat/message`, `/chat/image`) | 20 / min per user (guests: per IP), on top of 10 / min per IP | `CHAT_RATE_LIMIT`, `CHAT_RATE_LIMIT_TTL_MS` |
@@ -145,6 +148,24 @@ before they reach the model. **LLM down:** web replies fall back to catalog matc
 **Audit:** every tool call / confirm logs one `ChatToolAudit` line —
 `chat.<event> tool=… user=<12-char hash> outcome=… risk=… role=… ms=…` — never arguments,
 results, names, phones or addresses.
+
+### Store-review sign-in (`REVIEW_LOGIN_PHONES` / `REVIEW_LOGIN_CODE`) — rotation
+
+App Store / Google Play reviewers sign in with a fixed code on dedicated numbers. Rules (enforced in
+`PhoneAuthService`, security audit 2026-12-07):
+
+- A review number must belong to **no account, or to a plain CUSTOMER account**. A number that signs in
+  to a trader, factory, staff (ADMIN/FINANCE…) or superadmin account never gets the fixed code: a real
+  code is sent instead and the log shows `[SECURITY][review-login] … REVIEW_LOGIN_PHONES contains …`.
+  Treat that line as an incident: remove the number at once.
+- To review the business app, use a CUSTOMER account invited as a SALES member of a demo business
+  (members sign in through their membership), never the owner's number.
+- Rotation (after every review cycle, and at least every 90 days):
+  1. Pick new numbers you control (never a real user's), and a new random 6-digit code.
+  2. Update `REVIEW_LOGIN_PHONES` and `REVIEW_LOGIN_CODE` in the server `.env`, redeploy (they are read at boot).
+  3. Update the review notes in App Store Connect / Play Console.
+  4. Outside a review window, unset both variables (the boot warning disappears).
+  5. Check the log for `[review-login]` lines: every use is logged.
 
 ## 4. Security headers and CORS
 

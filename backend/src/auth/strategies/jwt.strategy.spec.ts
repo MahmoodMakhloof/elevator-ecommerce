@@ -79,6 +79,17 @@ describe('JwtStrategy — absolute session age', () => {
     await expect(strategy.validate({ sub: 'u1', tokenVersion: 0, oiat: nowSec() - 29 * DAY })).resolves.toBeDefined();
   });
 
+  it('app sessions (cls=app) live up to 180 days from the original login, then stop (security audit 2026-12-07)', async () => {
+    const strategy = new JwtStrategy(prismaReturning(baseUser));
+    await expect(strategy.validate({ sub: 'u1', tokenVersion: 0, cls: 'app', oiat: nowSec() - 100 * DAY })).resolves.toBeDefined();
+    await expect(strategy.validate({ sub: 'u1', tokenVersion: 0, cls: 'app', oiat: nowSec() - 181 * DAY })).rejects.toThrow();
+  });
+
+  it('web sessions keep the 30-day cap even if they claim nothing', async () => {
+    const strategy = new JwtStrategy(prismaReturning(baseUser));
+    await expect(strategy.validate({ sub: 'u1', tokenVersion: 0, cls: 'web', oiat: nowSec() - 31 * DAY })).rejects.toThrow();
+  });
+
   it('accepts a legacy token minted before oiat existed (its own exp still bounds it)', async () => {
     const strategy = new JwtStrategy(prismaReturning(baseUser));
     await expect(strategy.validate({ sub: 'u1', tokenVersion: 0 })).resolves.toBeDefined();
