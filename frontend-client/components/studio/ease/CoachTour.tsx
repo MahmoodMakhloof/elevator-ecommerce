@@ -135,7 +135,7 @@ export function CoachTour({ onDone }: { onDone: () => void }) {
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0" aria-live="polite">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-electric">
+            <p className="text-xs font-medium text-electric">
               {t("tour.label")} · {fill(t("tour.step"), { n: index + 1, total: steps.length })}
             </p>
             <h2 id="studio-tour-title" className="mt-0.5 text-sm font-semibold text-foreground">

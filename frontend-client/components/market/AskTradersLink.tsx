@@ -1,28 +1,32 @@
 "use client";
 
 /**
- * «اطلب عروض أسعار من تجار آخرين» on a store item (COMPLETE-MARKET store link):
- * opens the open-market request form prefilled with the item name and brand.
+ * «قارن بأسعار تجار آخرين» under a PRICED store item (COMPLETE-MARKET store
+ * link): opens the open-market request form prefilled with the item (name,
+ * linked brand, category, main photo). Quote-only items do not show it: their
+ * own primary action is already «اطلب عروض أسعار لهذه القطعة» (owner
+ * decision 2026-12-07).
  */
 
 import Link from "next/link";
 import { Tags } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { storeItemRequestHref } from "@/lib/market/item-request";
+import type { Item } from "@/lib/types";
 import { useMarket } from "./shared";
 
-export function AskTradersLink({ name, brand }: { name: string; brand?: string | null }) {
+export function AskTradersLink({ item }: { item: Pick<Item, "name" | "nameAr" | "brandRef" | "category" | "images"> }) {
   const { L } = useMarket();
-  const q = new URLSearchParams({ title: name.slice(0, 200), ...(brand ? { brand: brand.slice(0, 100) } : {}) });
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-8">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
-        <p className="text-sm text-muted-foreground">
+    <div>
+      <div className="flex flex-col gap-3 rounded-lg bg-card p-4 shadow-1 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-[13px] leading-relaxed text-muted-foreground">
           {L("تريد مقارنة الأسعار؟ اطلب عروضًا من تجار السوق المفتوح مجانًا.", "Want to compare prices? Ask open-market traders for offers, free.")}
         </p>
         <Button asChild variant="outline">
-          <Link href={`/market?${q.toString()}`}>
+          <Link href={storeItemRequestHref(item)}>
             <Tags className="size-4" />
-            {L("اطلب عروض أسعار من تجار آخرين", "Ask other traders for prices")}
+            {L("قارن بأسعار تجار آخرين", "Compare other traders' prices")}
           </Link>
         </Button>
       </div>

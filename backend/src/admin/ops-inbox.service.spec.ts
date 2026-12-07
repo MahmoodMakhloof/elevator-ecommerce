@@ -58,6 +58,19 @@ describe("OpsInboxService", () => {
     expect(by("partnerApplications").where).toEqual({ status: { in: ["NEW", "CONTACTED"] } });
   });
 
+  it("surfaces stuck fulfilment and disputes: escalated cabins, unsourced or failed sub-orders, cabin and visit disputes", () => {
+    const by = (k: string) => OPS_INBOX_SOURCES.find((s) => s.key === k)!;
+    expect(by("cabinDisputes")).toMatchObject({ model: "cabinOrder", group: "disputes", ageField: "disputeOpenedAt" });
+    expect(by("cabinDisputes").where).toEqual({ disputeOpenedAt: { not: null }, depositStatus: "CONFIRMED" });
+    expect(by("cabinEscalated")).toMatchObject({ model: "cabinOrder", group: "fulfilment", ageField: "escalatedAt" });
+    expect(by("cabinEscalated").where).toMatchObject({ assignmentState: "ESCALATED" });
+    expect(by("subOrdersNeedSourcing").where).toMatchObject({ status: "CONFIRMED", traderId: null });
+    expect(by("subOrdersDeliveryFailed")).toMatchObject({ model: "subOrder", ageField: "deliveryFailedAt" });
+    expect(by("subOrdersDeliveryFailed").where).toEqual({ status: "DELIVERY_FAILED" });
+    expect(by("contractVisitDisputes")).toMatchObject({ model: "serviceContractVisit", group: "disputes" });
+    expect(by("contractVisitDisputes").where).toEqual({ status: "DISPUTED" });
+  });
+
   it("drops a failing source instead of failing the whole inbox", async () => {
     const prisma = makePrisma({ usedListings: 2 }, {}, ["serviceReports"]);
     const { items } = await new OpsInboxService(prisma).getInbox(NOW);

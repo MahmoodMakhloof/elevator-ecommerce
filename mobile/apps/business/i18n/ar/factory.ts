@@ -246,7 +246,7 @@ export const factory = {
     contrast: 'لون متباين',
     led: 'بإضاءة LED',
     lighting: 'الإضاءة',
-    lightingValue: '{temperature}، شدة {brightness}٪',
+    lightingValue: '{temperature}، شدة {brightness}%',
     cove: 'إضاءة مخفية حول حافة السقف',
     temperatures: { WARM: 'أبيض دافئ 3000K', NEUTRAL: 'أبيض طبيعي 4000K', COOL: 'أبيض بارد 6000K' },
     ceiling: 'السقف',

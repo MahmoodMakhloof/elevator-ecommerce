@@ -20,7 +20,7 @@ const MAP_LABELS: Record<GuideZone, string> = {
 }
 
 const guidesWord = (n: number) =>
-  n === 1 ? 'دليل واحد' : n === 2 ? 'دليلان' : `${n.toLocaleString('ar-EG')} أدلة`
+  n === 1 ? 'دليل واحد' : n === 2 ? 'دليلان' : `${n.toLocaleString('ar-EG-u-nu-latn')} أدلة`
 
 /** Search field in the hero. Shares its query with the library below. */
 export function GuideHeroSearch() {

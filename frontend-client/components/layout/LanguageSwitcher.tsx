@@ -18,7 +18,7 @@ export function LanguageSwitcher({ className }: { className?: string }) {
       size="sm"
       onClick={toggleLanguage}
       className={cn(
-        "gap-1.5 px-2.5 font-semibold text-muted-foreground hover:text-foreground",
+        "gap-1.5 px-3 font-semibold text-muted-foreground hover:text-foreground",
         className
       )}
       title={locale === "ar" ? "Switch to English" : "التبديل إلى العربية"}

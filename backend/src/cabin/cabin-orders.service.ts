@@ -34,6 +34,22 @@ import { stripSupplierIdentity, stripInternalCostFields } from '../common/suppli
 import { defaultCopPlacement } from './cop-placement';
 import { layoutProblem, type LayoutInput } from './layout-check';
 import { firstNonWallFinish, notAWallFinish } from './layout-finishes';
+import { cabinRemainingAmount, canCustomerCancel } from './cabin-cancel-policy';
+import { FALLBACK_TEMPLATES, whatsappFallback } from '../notifications/whatsapp-fallback';
+import { awaitingTransfer, paymentDueAt } from '../orders/payment-deadline';
+import { readRegistryNumber } from '../settings/settings-reader';
+
+export const CABIN_HOLD_HOURS_KEY = 'cabin.depositHoldHours';
+
+/** `cabin.depositHoldHours` (default 72; 0 = unpaid cabin orders never expire). */
+export async function readCabinHoldHours(prisma: PrismaService): Promise<number> {
+  try {
+    const n = await readRegistryNumber(prisma as any, CABIN_HOLD_HOURS_KEY);
+    return Number.isFinite(n) ? n : 72;
+  } catch {
+    return 72;
+  }
+}
 
 /**
  * Cabin order status state machine.
@@ -114,12 +130,25 @@ export function toCustomerCabinOrderView(order: any) {
       ...safe,
       configSnapshot: snapshot,
       user: user ? { id: user.id, name: user.name, phone: user.phone } : user,
+      // 60% (total − deposit) is paid in cash to the factory on delivery.
+      remainingAmount: cabinRemainingAmount(order),
+      // Computed on the raw row only (the factory fields are stripped below); kept on a re-run.
+      canCancel: 'canCancel' in order ? order.canCancel : canCustomerCancel({ ...order, assignmentState }),
     }),
   );
 }
 
 function toCustomerOrder(order: any) {
   return toCustomerCabinOrderView(order);
+}
+
+/** A valid expected-arrival date from the factory (not more than a year out), else null. */
+export function cabinEta(v: string | null | undefined, now = new Date()): Date | null {
+  if (!v) return null;
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return null;
+  if (d.getTime() > now.getTime() + 366 * 86_400_000) return null;
+  return d;
 }
 
 @Injectable()
@@ -337,7 +366,21 @@ export class CabinOrdersService {
           )
         : {};
       const [customerNotice] = await Promise.all([
-        this.prisma.notification.create({ data: { userId: order.userId, type: 'SYSTEM_ALERT', title, message: customerMessage ?? message, link: `/cabin-orders/${order.id}`, metadata: { cabinOrderId: order.id, ...(customerMessage && !customerBodyKey ? {} : i18n) } } }),
+        this.prisma.notification.create({
+          data: {
+            userId: order.userId,
+            type: 'SYSTEM_ALERT',
+            title,
+            message: customerMessage ?? message,
+            link: `/cabin-orders/${order.id}`,
+            metadata: {
+              cabinOrderId: order.id,
+              ...(customerMessage && !customerBodyKey ? {} : i18n),
+              // No app: the montra_order_update template ({{1}} order number, {{2}} status text).
+              ...whatsappFallback(FALLBACK_TEMPLATES.orderUpdate, [order.orderNumber, title], order.id),
+            } as any,
+          },
+        }),
         this.prisma.notification.create({ data: { type: 'SYSTEM_ALERT', title, message, link: `/dashboard/cabin-orders/${order.id}`, metadata: { cabinOrderId: order.id } } }),
       ]);
       // App push for the customer; the admin row is never pushed. Never throws.
@@ -448,6 +491,7 @@ export class CabinOrdersService {
     id: string,
     next: OrderStatus,
     cancellationReason?: string,
+    shipping: { shippingNote?: string; shippingEta?: string } = {},
   ) {
     const order = await this.prisma.cabinOrder.findUnique({ where: { id } });
     if (!order || order.manufacturerId !== manufacturerId) {
@@ -474,7 +518,13 @@ export class CabinOrdersService {
     }
 
     const data: Prisma.CabinOrderUpdateInput = { status: next };
-    if (next === 'SHIPPED') data.shippedAt = new Date();
+    const shipNote = next === 'SHIPPED' ? shipping.shippingNote?.trim() || null : null;
+    const shipEta = next === 'SHIPPED' ? cabinEta(shipping.shippingEta) : null;
+    if (next === 'SHIPPED') {
+      data.shippedAt = new Date();
+      if (shipNote) data.shippingNote = shipNote;
+      if (shipEta) data.shippingEta = shipEta;
+    }
     if (next === 'CANCELLED') {
       data.cancellationReason = cancellationReason ?? 'Cancelled by manufacturer';
       data.cancelledFromStatus = order.status;
@@ -568,7 +618,12 @@ export class CabinOrdersService {
     } else {
       const statusLabel = { CONFIRMED: 'تم تأكيد طلب الكابينة', PROCESSING: 'بدأ تصنيع الكابينة', SHIPPED: 'تم شحن الكابينة', DELIVERED: 'تم تسليم الكابينة' }[next as string] || 'تم تحديث طلب الكابينة';
       const statusKey = ['CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED'].includes(next as string) ? (next as string) : 'UPDATED';
-      await this.notifyOrder(updated, statusLabel, undefined, statusKey);
+      // SHIPPED with a note / expected arrival: the customer reads them in the notice.
+      const shippedText =
+        next === 'SHIPPED' && (shipNote || shipEta)
+          ? `${statusLabel} — رقم الطلب ${updated.orderNumber}.${shipEta ? ` الوصول المتوقع: ${shipEta.toISOString().slice(0, 10)}.` : ''}${shipNote ? ` ملاحظة المصنع: ${shipNote}` : ''}`
+          : undefined;
+      await this.notifyOrder(updated, statusLabel, shippedText, statusKey);
     }
     return this.assignedView(updated, await this.layoutOptionNames([updated]));
   }
@@ -581,7 +636,8 @@ export class CabinOrdersService {
       include: ORDER_INCLUDE,
       orderBy: { createdAt: 'desc' },
     });
-    return orders.map((order) => toCustomerOrder(order));
+    const hours = orders.some((o) => awaitingTransfer(o)) ? await readCabinHoldHours(this.prisma) : 0;
+    return orders.map((order) => ({ ...toCustomerOrder(order), paymentDueAt: paymentDueAt(order, hours) }));
   }
 
   async getMyOrder(userId: string, id: string) {
@@ -589,16 +645,28 @@ export class CabinOrdersService {
     if (!order || order.userId !== userId) {
       throw new NotFoundException('Cabin order not found');
     }
-    return toCustomerOrder(order);
+    // When the order is cancelled if the deposit never arrives (cabin.depositHoldHours).
+    const due = awaitingTransfer(order) ? paymentDueAt(order, await readCabinHoldHours(this.prisma)) : null;
+    return { ...toCustomerOrder(order), paymentDueAt: due };
   }
 
   // ───────────────────────── Admin views ─────────────────────────
 
-  listAllOrders(filters: { manufacturerId?: string; status?: OrderStatus }) {
+  /**
+   * Admin list. `attention` narrows to a work queue: DISPUTED = the customer
+   * reported a problem while the deposit is still held (escrow stops, an admin
+   * settles by hand); ESCALATED = every factory in the chain refused or timed
+   * out (needs a manual assignment).
+   */
+  listAllOrders(filters: { manufacturerId?: string; status?: OrderStatus; attention?: 'DISPUTED' | 'ESCALATED' }) {
     return this.prisma.cabinOrder.findMany({
       where: {
         ...(filters.manufacturerId ? { manufacturerId: filters.manufacturerId } : {}),
         ...(filters.status ? { status: filters.status } : {}),
+        ...(filters.attention === 'DISPUTED' ? { disputeOpenedAt: { not: null }, depositStatus: 'CONFIRMED' as const } : {}),
+        ...(filters.attention === 'ESCALATED'
+          ? { assignmentState: 'ESCALATED' as const, status: { notIn: ['CANCELLED', 'DELIVERED'] as OrderStatus[] } }
+          : {}),
       },
       include: ORDER_INCLUDE,
       orderBy: { createdAt: 'desc' },

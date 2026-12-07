@@ -725,7 +725,8 @@ describe("OrdersService.create — fake-order protection", () => {
     expect(mockNotifications.create).toHaveBeenCalledWith(
       expect.objectContaining({
         title: "بانتظار تأكيد العربون",
-        message: expect.stringContaining("37500"),
+        // Stored in Modern Standard Arabic from the i18n catalog (order.deposit.body).
+        message: expect.stringContaining("37,500"),
       }),
     );
   });

@@ -253,7 +253,7 @@ export function StepAddress({
         />
         {streetInvalid && (
           <p className="text-xs text-destructive" data-invalid="true">
-            {L("العنوان لازم يكون ٣ حروف على الأقل", "The address must be at least 3 characters")}
+            {L("العنوان لازم يكون 3 حروف على الأقل", "The address must be at least 3 characters")}
           </p>
         )}
         {streetRequiredInvalid && (

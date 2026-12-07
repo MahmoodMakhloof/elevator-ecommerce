@@ -23,8 +23,8 @@ import { isoDay, percentText } from "@/lib/market";
 import { SURFACE_AR, metricsAdmin, type MetricsOverview } from "@/lib/metrics";
 import { useAsync } from "@/lib/use-async";
 
-const n = (v: number) => v.toLocaleString("ar-EG");
-const shortDay = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("ar-EG", { day: "numeric", month: "short", timeZone: "UTC" });
+const n = (v: number) => v.toLocaleString("ar-EG-u-nu-latn");
+const shortDay = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "short", timeZone: "UTC" });
 
 /** Fixed order: the colour follows the market, never its rank. */
 const DEAL_SERIES = [
@@ -214,7 +214,7 @@ export default function MetricsPage() {
               </div>
             )}
             <p className="mt-3 text-xs text-muted-foreground">
-              الأرقام نشاط داخل الفترة (وليست متابعة لنفس الطلبات)، لذا قد يتجاوز التحويل ١٠٠٪ في فترة قصيرة.
+              الأرقام نشاط داخل الفترة (وليست متابعة لنفس الطلبات)، لذا قد يتجاوز التحويل 100% في فترة قصيرة.
             </p>
           </Section>
           <ActiveUsers a={data.data.activeUsers} />

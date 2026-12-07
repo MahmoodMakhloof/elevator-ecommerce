@@ -40,10 +40,12 @@ import {
   useTheme,
   type PickedImage,
   ImageViewer,
+  assetUrl,
 } from '@montra/core';
 import { useRequireAuth } from '../../src/lib/auth';
 import { CategoryPicker } from '../../src/features/market/CategoryPicker';
-import { hasContent, newPhotoKey, useRequestDraft } from '../../src/features/market/draft';
+import { EMPTY_DRAFT, hasContent, newPhotoKey, useRequestDraft } from '../../src/features/market/draft';
+import { readItemPrefill } from '../../src/features/market/itemRequest';
 import { explainDenied } from '../../src/features/market/permissions';
 import { PhotoStage } from '../../src/features/market/PhotoStage';
 import { looksLikeContact } from '../../src/features/market/contactHint';
@@ -64,7 +66,9 @@ export default function RequestNewScreen() {
   const theme = useTheme();
   const { t } = useI18n();
   // `title`/`brand`: «اطلب عروض أسعار من تجار تانيين» from a store item (prefilled request).
-  const params = useLocalSearchParams<{ mode?: string; photo?: string; title?: string; brand?: string }>();
+  // `from=item` (+ categoryId, quantity, photoUrl): a store item's «اطلب عروض أسعار لهذه القطعة» /
+  // «قارن بأسعار تجار آخرين» starts a request for that item (src/features/market/itemRequest).
+  const params = useLocalSearchParams<{ mode?: string; photo?: string; title?: string; brand?: string; from?: string; categoryId?: string; quantity?: string; photoUrl?: string }>();
   const mode = (['camera', 'gallery', 'voice'] as const).find((m) => m === params.mode) as Mode | undefined;
   const signedIn = useSession((s) => s.status === 'signedIn');
   const requireAuth = useRequireAuth();
@@ -132,12 +136,28 @@ export default function RequestNewScreen() {
     if (!ready || modeHandled.current) return;
     modeHandled.current = true;
     if (typeof params.photo === 'string' && /^(file|content):/.test(params.photo)) addPicked([{ uri: params.photo }]);
-    if (typeof params.title === 'string' && params.title.trim()) {
+    const pre = readItemPrefill(params);
+    if (pre) {
+      // A request for this store item: a fresh draft (the delivery place is kept; the
+      // account's country fills it when none was chosen before). The store photo is
+      // already ours on the server, so it is not uploaded again.
+      update((d) => ({
+        ...EMPTY_DRAFT,
+        countryCode: d.countryCode || user?.countryCode || '',
+        regionId: d.countryCode ? d.regionId : '',
+        city: d.countryCode ? d.city : '',
+        title: pre.title,
+        brand: pre.brand,
+        categoryId: pre.categoryId,
+        quantity: pre.quantity,
+        photos: pre.photo ? [{ key: newPhotoKey(), localUri: assetUrl(pre.photo) ?? pre.photo, url: pre.photo }] : [],
+      }));
+    } else if (typeof params.title === 'string' && params.title.trim()) {
       update({ title: params.title.trim().slice(0, 200), ...(typeof params.brand === 'string' && params.brand.trim() ? { brand: params.brand.trim().slice(0, 100) } : {}) });
     }
     if (mode === 'camera') void onCamera();
     else if (mode === 'gallery') void onGallery();
-  }, [ready, mode, params.photo, params.title, params.brand, addPicked, onCamera, onGallery, update]);
+  }, [ready, mode, params, user?.countryCode, addPicked, onCamera, onGallery, update]);
 
   const doSubmit = useCallback(async () => {
     setSendWhenReady(false);

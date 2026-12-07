@@ -22,7 +22,7 @@ export function StatusBadge({ status, label, tone, dot = true, className }: Stat
   return (
     <span
       className={cn(
-        "inline-flex w-fit shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold",
+        "inline-flex w-fit shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-0.5 text-xs font-semibold",
         TONE_SOFT_CLASSES[t],
         className,
       )}

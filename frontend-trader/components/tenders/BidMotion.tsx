@@ -90,6 +90,12 @@ export function SealedBid({
           {cd.days > 0 ? L(`${cd.days} يوم و`, `${cd.days} d + `) : null}
           <bdi dir="ltr" className="font-semibold tabular-nums text-foreground">{cd.text}</bdi>
         </p>
+        <p className="m-0 mt-1 text-xs text-muted-foreground">
+          {L(
+            "يرى صاحب المناقصة اسم شركتك ووقت التقديم فقط، ولا يرى السعر قبل الموعد.",
+            "The tender owner sees only your company name and submission time, never the price before the deadline.",
+          )}
+        </p>
       </div>
     </div>
   );

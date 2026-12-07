@@ -1,5 +1,6 @@
 import { BadRequestException, HttpException, Injectable } from '@nestjs/common';
 import * as XLSX from 'xlsx';
+import { guardFormula } from '../common/export/spreadsheet-safe';
 
 /** Largest spreadsheet upload accepted for parsing. */
 export const MAX_WORKBOOK_BYTES = 5 * 1024 * 1024;
@@ -158,7 +159,7 @@ export class ExcelService {
     // Prepare data for Excel
     const worksheetData = listings.map((listing) => ({
       'Item ID': listing.item_id,
-      'Item Name': listing.item_name,
+      'Item Name': guardFormula(listing.item_name),
       'Supplier Price': listing.supplier_price,
       Stock: listing.stock,
     }));
@@ -192,7 +193,7 @@ export class ExcelService {
     const data = [
       CATALOG_SHEET_HEADERS,
       // null leaves the cell truly empty (no blank text cell for the supplier to fight with).
-      ...rows.map((row) => [row.item_id, row.item_name, row.supplier_price, row.stock]),
+      ...rows.map((row) => [row.item_id, guardFormula(row.item_name), row.supplier_price, row.stock]),
     ];
     const worksheet = XLSX.utils.aoa_to_sheet(data);
     worksheet['!cols'] = [{ wch: 38 }, { wch: 50 }, { wch: 16 }, { wch: 12 }];
@@ -268,8 +269,7 @@ export class ExcelService {
  * never carries a formula.) Numbers are untouched.
  */
 export function sanitizeSheetText(value: unknown): string {
-  const text = value === null || value === undefined ? '' : String(value);
-  return /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return guardFormula(value);
 }
 
 export type BomSheetLang = 'ar' | 'en';

@@ -13,8 +13,7 @@ import {
   ErrorState,
   Icon,
   ListItem,
-  Loading,
-  Screen,
+  DetailSkeleton, Screen,
   Stars,
   Text,
   formatDate,
@@ -39,7 +38,7 @@ export default function ProviderProfileTab() {
     }, [refreshMe]),
   );
 
-  if (me.loading && !me.data) return <Loading />;
+  if (me.loading && !me.data) return <DetailSkeleton />;
   if (me.error || !me.data) return <ErrorState error={me.error} onRetry={me.reload} />;
   const p = me.data.profile;
   if (!p) {

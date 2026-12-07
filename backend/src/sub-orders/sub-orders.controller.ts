@@ -27,6 +27,7 @@ import { RepickDeliveryFeeDto, AdminDeliveryFeeDto } from "./dto/delivery-fee.dt
 import { UpdateSubOrderStatusDto } from "./dto/update-suborder-status.dto";
 import { ReportDeliveryFailureDto } from "./dto/report-delivery-failure.dto";
 import { RescheduleDeliveryDto } from "./dto/reschedule-delivery.dto";
+import { CannotSourceDto } from "./dto/cannot-source.dto";
 import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../common/guards/roles.guard";
 import { Roles } from "../common/decorators/roles.decorator";
@@ -245,6 +246,27 @@ export class SubOrdersController {
       { shippingClass: dto.shippingClass }
     );
     return { message: "SubOrder status updated successfully" };
+  }
+
+  @MemberAccess('requests.respond')
+  @Post(":id/cannot-source")
+  @Roles("TRADER")
+  @ApiOperation({
+    summary: "«تعذّر التوفير»: the assigned supplier cannot source this sub-order (ASSIGNED only); it is re-sourced to the next eligible supplier or joins the needs-sourcing queue",
+  })
+  @ApiResponse({ status: 200, description: "{ subOrderId, reassigned, needsSourcing }" })
+  @ApiResponse({ status: 400, description: "Not ASSIGNED, or no reason" })
+  @ApiResponse({ status: 403, description: "SubOrder not assigned to you" })
+  async cannotSource(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: CannotSourceDto,
+    @CurrentUser() user: any
+  ) {
+    const trader = await this.prisma.traderProfile.findUnique({ where: { userId: user.id } });
+    if (!trader) {
+      throw new NotFoundException("Trader profile not found");
+    }
+    return this.subOrdersService.cannotSource(id, trader.id, actorIdOf(user) ?? user.id, dto.reason);
   }
 
   // Money, not sales work: OWNER and ACCOUNTS (business-permissions.ts).

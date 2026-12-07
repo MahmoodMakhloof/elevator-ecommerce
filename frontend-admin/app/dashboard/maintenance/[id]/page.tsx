@@ -106,7 +106,7 @@ export default function MaintenanceContractPage() {
   if (loading && !sub) {
     return (
       <div>
-        <PageHeader title="تفاصيل عقد الصيانة" backHref="/dashboard/maintenance" backLabel="عقود الصيانة" />
+        <PageHeader title="تفاصيل عقد الصيانة" backHref="/dashboard/maintenance" backLabel="عقود الصيانة القديمة" />
         <LoadingState variant="detail" />
       </div>
     );
@@ -114,7 +114,7 @@ export default function MaintenanceContractPage() {
   if (!sub) {
     return (
       <div>
-        <PageHeader title="تفاصيل عقد الصيانة" backHref="/dashboard/maintenance" backLabel="عقود الصيانة" />
+        <PageHeader title="تفاصيل عقد الصيانة" backHref="/dashboard/maintenance" backLabel="عقود الصيانة القديمة" />
         <ErrorState error={error} onRetry={reload} />
       </div>
     );
@@ -132,7 +132,7 @@ export default function MaintenanceContractPage() {
         className="mb-0 md:mb-0"
         title={<bdi dir="ltr">{sub.referenceCode}</bdi>}
         backHref="/dashboard/maintenance"
-        backLabel="عقود الصيانة"
+        backLabel="عقود الصيانة القديمة"
         meta={
           <>
             <StatusBadge status={sub.status} label={meta?.label} tone={meta?.tone} />

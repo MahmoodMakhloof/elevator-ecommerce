@@ -1,7 +1,7 @@
 /** − / + quantity control: no keyboard for the common 1–5 case, still typeable for 40 pulleys. */
 
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { Icon, Text, normalizeDigits, useI18n, useTheme } from '@montra/core';
+import { Icon, Text, normalizeDigits, useI18n, useTheme, useFontStyle } from '@montra/core';
 
 interface Props {
   value: number;
@@ -12,6 +12,7 @@ interface Props {
 
 export function QuantityStepper({ value, onChange, min = 1, max = 10000 }: Props) {
   const theme = useTheme();
+  const font = useFontStyle();
   const { t } = useI18n();
   const c = theme.colors;
   const clamp = (n: number) => Math.min(max, Math.max(min, Math.round(n)));
@@ -48,7 +49,8 @@ export function QuantityStepper({ value, onChange, min = 1, max = 10000 }: Props
           accessibilityLabel={t('market.new.quantityLabel')}
           style={[
             styles.input,
-            { color: c.text, borderColor: c.border, borderRadius: theme.radius.md, backgroundColor: c.card, fontSize: theme.fontSize.lg },
+            { color: c.text, borderColor: c.border, borderRadius: theme.radius.md, backgroundColor: c.card, fontSize: theme.fontSize.lg, includeFontPadding: false },
+            font('700'),
           ]}
         />
         {btn('add', t('market.new.increase'), value + 1, value >= max)}

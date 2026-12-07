@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { ArrowLeft, PhoneCall, ShieldCheck, Users, Wrench } from 'lucide-react'
 import { ALL_GUIDES, guideBySlug } from '@/content/guides'
 import { GUIDE_ZONES, type GuideZone } from '@/content/guides/types'
+import { GUIDE_ENTRAPMENT_SLUG, GUIDE_READING_PATHS, GUIDE_SYMPTOMS } from '@/content/guides/hub'
 import { GuideHubGrid } from '@/components/guides/GuideHubGrid'
 import { GuideExplorer } from '@/components/guides/GuideExplorer'
 import { GuideHubProvider } from '@/components/guides/GuideHubState'
@@ -29,38 +30,18 @@ export const metadata: Metadata = {
   },
 }
 
-// Symptoms people actually type, in the order they are most often searched.
-const SYMPTOMS: [string, string][] = [
-  ['المصعد لا يتحرك', 'المصعد-لا-يتحرك'],
-  ['الباب لا يُغلق', 'أبواب-المصعد-لا-تغلق'],
-  ['متوقف بين الدورين', 'المصعد-يقف-بين-الأدوار'],
-  ['صوت عالي', 'المصعد-يصدر-صوت-عالي'],
-  ['يهتز أثناء الحركة', 'المصعد-يهتز'],
-]
+// Symptom chips and reading paths are shared with the customer app (packages/guides/hub.ts).
+const SYMPTOMS: [string, string][] = GUIDE_SYMPTOMS.map((s) => [s.labelAr, s.slug])
+const PATH_ICONS = { owner: Users, technician: Wrench } as const
+const PATHS = GUIDE_READING_PATHS.map((p) => ({
+  icon: PATH_ICONS[p.key],
+  audience: p.audienceAr,
+  title: p.titleAr,
+  text: p.textAr,
+  slugs: p.slugs,
+}))
 
-// Each path is a real reading order: read the first guide before the second.
-const PATHS = [
-  {
-    icon: Users,
-    audience: 'للمالك والراكب',
-    title: 'لاحظ، سجّل، بلّغ.',
-    text: 'استخدام آمن، علامات تستدعي إيقاف المصعد، وخطة صيانة تحاسب عليها الشركة.',
-    slugs: [
-      'إرشادات-استخدام-المصعد',
-      'المصعد-يقف-بين-الأدوار',
-      'اشتراطات-الصيانة',
-    ],
-  },
-  {
-    icon: Wrench,
-    audience: 'للفني المؤهل',
-    title: 'افحص بالدليل، لا بالتخمين.',
-    text: 'من قراءة المخطط إلى كود الخطأ: اربط العَرَض بالقياس قبل تغيير أي قطعة.',
-    slugs: ['دوائر-الجهد', 'كارتة-التشغيل', 'الانفرتر'],
-  },
-]
-
-const ar = (n: number) => n.toLocaleString('ar-EG')
+const ar = (n: number) => n.toLocaleString('ar-EG-u-nu-latn')
 
 export default function GuidesHubPage() {
   const hubGuides = ALL_GUIDES.map(toHubGuide)
@@ -127,7 +108,7 @@ export default function GuidesHubPage() {
               <p className="mt-6 border-t border-scrim-foreground/15 pt-5 text-sm text-scrim-foreground/60">
                 {ar(ALL_GUIDES.length)} دليلاً مراجَعاً، آخر تحديث{' '}
                 <time dateTime={lastUpdated}>
-                  {new Date(lastUpdated).toLocaleDateString('ar-EG', {
+                  {new Date(lastUpdated).toLocaleDateString('ar-EG-u-nu-latn', {
                     day: 'numeric',
                     month: 'long',
                     year: 'numeric',
@@ -150,7 +131,7 @@ export default function GuidesHubPage() {
               </p>
             </div>
             <Link
-              href={guideHref('المصعد-يقف-بين-الأدوار')}
+              href={guideHref(GUIDE_ENTRAPMENT_SLUG)}
               className="shrink-0 text-sm font-bold text-primary underline underline-offset-4"
             >
               اقرأ إرشادات الاحتجاز

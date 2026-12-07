@@ -111,7 +111,7 @@ function DepositQueue({ queue }: { queue: (typeof QUEUES)[number] }) {
                   <Money amount={o.depositAmount} className="font-semibold" />
                   {o.depositPercent != null ? (
                     <span className="numeric ms-1 text-xs text-muted-foreground">
-                      ({formatNumber(Math.round((o.depositPercent ?? 0) * 100))}٪)
+                      ({formatNumber(Math.round((o.depositPercent ?? 0) * 100))}%)
                     </span>
                   ) : null}
                   {Number((o as CabinOrder & { walletPaid?: number }).walletPaid ?? o.walletPaidAmount ?? 0) > 0 ? (

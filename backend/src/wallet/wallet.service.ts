@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, Logger } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { Prisma, WalletEntryReason, WalletEntryType } from "@prisma/client";
 import { createHash } from "crypto";
 import { PrismaService } from "../prisma/prisma.service";
@@ -7,6 +7,8 @@ import { money, notificationI18n } from "../notifications/notification-i18n";
 import { eq, round2, sum, toDecimal, toNumber } from "../common/money.util";
 
 const CREDIT_REASONS: WalletEntryReason[] = ["CASHBACK", "COMPENSATION", "REFUND", "TOPUP", "ADJUSTMENT"];
+type ManualEntryBody = { amount: number; reason: WalletEntryReason; note: string; reference?: string; idempotencyKey?: string };
+
 const MANUAL_CREDIT_REASONS: WalletEntryReason[] = ["CASHBACK", "COMPENSATION", "REFUND", "ADJUSTMENT"];
 const DEBIT_REASONS: WalletEntryReason[] = ["PENALTY_FAILED_DELIVERY", "DEPOSIT_FORFEIT", "ADJUSTMENT"];
 
@@ -250,31 +252,162 @@ export class WalletService {
     }
   }
 
-  async manualCredit(userId: string, body: { amount: number; reason: WalletEntryReason; note: string; reference?: string; idempotencyKey?: string }, financeUserId: string) {
+  async manualCredit(userId: string, body: ManualEntryBody, financeUserId: string) {
     this.assertNote(body.note);
     if (!MANUAL_CREDIT_REASONS.includes(body.reason)) {
       throw new BadRequestException(`Reason ${body.reason} is not valid for a manual credit`);
     }
+    return this.manualEntry("CREDIT", userId, body, financeUserId);
+  }
+
+  async manualDebit(userId: string, body: ManualEntryBody, financeUserId: string) {
+    this.assertNote(body.note);
+    return this.manualEntry("DEBIT", userId, body, financeUserId);
+  }
+
+  /**
+   * Security audit 2026-12-07: staff never move money on their own wallet or a
+   * related account (same phone, or one business team), and an entry above the
+   * approval threshold becomes a PENDING request a second staff user approves.
+   */
+  private async manualEntry(type: WalletEntryType, userId: string, body: ManualEntryBody, actorId: string) {
     await this.assertWithinManualCeiling(body.amount);
-    const idempotencyKey = body.idempotencyKey ?? this.buildIdempotencyKey(userId, financeUserId, "CREDIT", body);
-    const result = await this.applyEntry({ userId, type: "CREDIT", reason: body.reason, amount: body.amount, description: body.note.trim(), reference: body.reference, idempotencyKey, createdById: financeUserId });
+    await this.assertIndependent(actorId, userId);
+    const threshold = await this.approvalThreshold();
+    if (threshold > 0 && body.amount > threshold) {
+      const request = await this.prisma.walletAdjustmentRequest.create({
+        data: {
+          targetUserId: userId,
+          type,
+          reason: body.reason,
+          amount: body.amount,
+          note: body.note.trim().slice(0, 1000),
+          reference: body.reference ?? null,
+          requestedById: actorId,
+        },
+      });
+      this.logger.log(`Manual wallet ${type} of ${body.amount} for ${userId} by ${actorId} is pending a second approval (${request.id})`);
+      return { pending: true as const, requestId: request.id, status: "PENDING" as const, threshold };
+    }
+    const idempotencyKey = body.idempotencyKey ?? this.buildIdempotencyKey(userId, actorId, type, body);
+    const result = await this.applyEntry({ userId, type, reason: body.reason, amount: body.amount, description: body.note.trim(), reference: body.reference, idempotencyKey, createdById: actorId });
     // A replay moved no money, so it must not notify the customer again.
     if (!result.replayed) {
-      await this.recordWalletAudit({ userId, actorId: financeUserId, type: "CREDIT", reason: body.reason, amount: body.amount, transactionId: result.transactionId, balanceAfter: result.balanceAfter, description: body.note.trim() });
+      await this.recordWalletAudit({ userId, actorId, type, reason: body.reason, amount: body.amount, transactionId: result.transactionId, balanceAfter: result.balanceAfter, description: body.note.trim() });
     }
     return result;
   }
 
-  async manualDebit(userId: string, body: { amount: number; reason: WalletEntryReason; note: string; reference?: string; idempotencyKey?: string }, financeUserId: string) {
-    this.assertNote(body.note);
-    await this.assertWithinManualCeiling(body.amount);
-    const idempotencyKey = body.idempotencyKey ?? this.buildIdempotencyKey(userId, financeUserId, "DEBIT", body);
-    const result = await this.applyEntry({ userId, type: "DEBIT", reason: body.reason, amount: body.amount, description: body.note.trim(), reference: body.reference, idempotencyKey, createdById: financeUserId });
-    // A replay moved no money, so it must not notify the customer again.
-    if (!result.replayed) {
-      await this.recordWalletAudit({ userId, actorId: financeUserId, type: "DEBIT", reason: body.reason, amount: body.amount, transactionId: result.transactionId, balanceAfter: result.balanceAfter, description: body.note.trim() });
+  /** Amounts strictly above this need a second approver (0 disables). Setting > env > 1000 EGP. */
+  async approvalThreshold(): Promise<number> {
+    const setting = await this.prisma.systemSetting.findUnique({ where: { key: "wallet_manual_approval_threshold" } });
+    const fromSetting = setting ? parseFloat(setting.value) : NaN;
+    if (Number.isFinite(fromSetting) && fromSetting >= 0) return fromSetting;
+    const fromEnv = parseFloat(process.env.WALLET_MANUAL_APPROVAL_THRESHOLD ?? "");
+    if (Number.isFinite(fromEnv) && fromEnv >= 0) return fromEnv;
+    return WalletService.DEFAULT_APPROVAL_THRESHOLD;
+  }
+
+  static readonly DEFAULT_APPROVAL_THRESHOLD = 1000;
+
+  /**
+   * 403 when the staff user is the wallet owner or related to them: they share
+   * a phone number (sign-in or contact), or one is on the other's business
+   * team (owner or member).
+   */
+  async assertIndependent(actorId: string, targetUserId: string): Promise<void> {
+    if (actorId === targetUserId) {
+      throw new ForbiddenException("You cannot post a manual entry on your own wallet");
     }
-    return result;
+    const [actor, target] = await Promise.all([
+      this.prisma.user.findUnique({ where: { id: actorId }, select: { phone: true, loginPhone: true, traderProfile: { select: { id: true } } } }),
+      this.prisma.user.findUnique({ where: { id: targetUserId }, select: { phone: true, loginPhone: true, traderProfile: { select: { id: true } } } }),
+    ]);
+    if (!target) return; // no such account: nothing to be related to (the ledger write fails on its own)
+    // Compared on the last 9 digits: "+20 100…", "0100…" and "20100…" are one number.
+    const digits = (p: string | null | undefined) => String(p ?? "").replace(/\D/g, "").slice(-9);
+    const phones = (u: { phone: string | null; loginPhone: string | null } | null) =>
+      new Set([digits(u?.phone), digits(u?.loginPhone)].filter((d) => d.length >= 9));
+    const a = phones(actor);
+    if ([...phones(target)].some((p) => a.has(p))) {
+      throw new ForbiddenException("This account shares a phone number with yours: another staff member must post this entry");
+    }
+    const businesses = [actor?.traderProfile?.id, target.traderProfile?.id].filter((x): x is string => !!x);
+    if (businesses.length) {
+      const linked = await this.prisma.businessMember.count({
+        where: {
+          OR: [
+            ...(actor?.traderProfile?.id ? [{ businessId: actor.traderProfile.id, userId: targetUserId }] : []),
+            ...(target.traderProfile?.id ? [{ businessId: target.traderProfile.id, userId: actorId }] : []),
+          ],
+        },
+      });
+      if (linked > 0) {
+        throw new ForbiddenException("This account is on your business team: another staff member must post this entry");
+      }
+    }
+  }
+
+  listAdjustmentRequests(status = "PENDING") {
+    return this.prisma.walletAdjustmentRequest.findMany({ where: { status }, orderBy: { createdAt: "desc" }, take: 200 });
+  }
+
+  /**
+   * The second approver posts the parked entry: an admin or superadmin who is
+   * neither the requester nor the wallet owner nor related to it. The claim
+   * (PENDING → APPROVED) and the ledger entry happen in ONE transaction, keyed
+   * `adj:<id>`, so a double click or a race posts the money once.
+   */
+  async approveAdjustment(id: string, approver: { id: string; role?: string; isSuperAdmin?: boolean }) {
+    if (approver.role !== "ADMIN" && !approver.isSuperAdmin) {
+      throw new ForbiddenException("Only an admin or a superadmin can approve a manual wallet entry");
+    }
+    const request = await this.prisma.walletAdjustmentRequest.findUnique({ where: { id } });
+    if (!request) throw new NotFoundException("Request not found");
+    if (request.status !== "PENDING") throw new ConflictException(`This request is already ${request.status}`);
+    if (request.requestedById === approver.id) {
+      throw new ForbiddenException("A second staff member must approve this entry, not the one who requested it");
+    }
+    await this.assertIndependent(approver.id, request.targetUserId);
+    const amount = toNumber(request.amount);
+    const type = request.type as WalletEntryType;
+    const reason = request.reason as WalletEntryReason;
+    const wallet = await this.getOrCreateWallet(request.targetUserId);
+    const now = new Date();
+    const result = await this.prisma.$transaction(async (tx) => {
+      const claimed = await (tx as any).walletAdjustmentRequest.updateMany({
+        where: { id, status: "PENDING" },
+        data: { status: "APPROVED", decidedById: approver.id, decidedAt: now },
+      });
+      if (claimed.count !== 1) throw new ConflictException("This request was already decided");
+      const entry = await this.applyEntryTx(tx as any, wallet.id, {
+        type,
+        reason,
+        amount,
+        description: request.note,
+        reference: request.reference ?? undefined,
+        idempotencyKey: `adj:${id}`,
+        createdById: request.requestedById,
+      });
+      await (tx as any).walletAdjustmentRequest.update({ where: { id }, data: { transactionId: entry.transactionId } });
+      return entry;
+    });
+    if (!result.replayed) {
+      await this.recordWalletAudit({ userId: request.targetUserId, actorId: approver.id, type, reason, amount, transactionId: result.transactionId, balanceAfter: result.balanceAfter, description: `${request.note} (requested by ${request.requestedById}, approved by ${approver.id})` });
+    }
+    return { ...result, requestId: id, status: "APPROVED" as const };
+  }
+
+  async rejectAdjustment(id: string, approver: { id: string; role?: string; isSuperAdmin?: boolean }, note?: string) {
+    if (approver.role !== "ADMIN" && !approver.isSuperAdmin) {
+      throw new ForbiddenException("Only an admin or a superadmin can reject a manual wallet entry");
+    }
+    const { count } = await this.prisma.walletAdjustmentRequest.updateMany({
+      where: { id, status: "PENDING" },
+      data: { status: "REJECTED", decidedById: approver.id, decidedAt: new Date(), decisionNote: note?.slice(0, 1000) ?? null },
+    });
+    if (count !== 1) throw new ConflictException("This request is not pending");
+    return { requestId: id, status: "REJECTED" as const };
   }
 
   private buildIdempotencyKey(

@@ -7,6 +7,7 @@ import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { LoginLockoutService } from './login-lockout.service';
+import { EmailVerificationService } from './email-verification.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { BusinessModule } from '../business/business.module';
 import { WhatsAppModule } from '../whatsapp/whatsapp.module';
@@ -45,6 +46,7 @@ import { SessionRefreshInterceptor } from '../common/interceptors/session-refres
     AccountDeletionService,
     JwtStrategy,
     LoginLockoutService,
+    EmailVerificationService,
     {
       provide: APP_INTERCEPTOR,
       useClass: SessionRefreshInterceptor,

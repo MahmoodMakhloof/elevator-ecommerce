@@ -71,11 +71,12 @@ import {
   storedOfferLines,
   unionCategoryIds,
 } from './market-lines';
-import { MarketFileRef } from './market-files';
+import { MarketFileRef, marketFileName } from './market-files';
 import { MarketFilesService } from './market-files.service';
 import { requestHeadline } from './market-text';
+import { notifyMarket } from './market-notify';
 import { MarketInsightsService } from './market-insights.service';
-import { DEAL_ASK_DELAY_MS, endedAt, isFinalOutcome, showDealCard } from './market-deals';
+import { DEAL_ASK_DELAY_MS, DEAL_OUTCOMES, NO_REVEAL_OUTCOMES, TRADER_DEAL_ASK_MS, endedAt, isFinalOutcome, showDealCard } from './market-deals';
 import { regionDistances } from '../geo/region-distances';
 import { openingStatus, readOpeningHours } from '../traders/opening-hours';
 import { rankOffers } from './market-phase';
@@ -306,10 +307,20 @@ export class OpenMarketService {
     return tr?.user?.locale ?? 'ar';
   }
 
-  /** 400 unless every photo (general and per line) and voice note is one of our own uploads. */
-  private assertOwnMedia(images: string[] | undefined, voiceNoteUrl: string | undefined | null, locale: string, lines?: RequestLine[] | null) {
+  /**
+   * 400 unless every photo (general and per line) and voice note is one of our
+   * own uploads: a public `/uploads` file (older apps), or (security audit
+   * 2026-12-07) a private market file THIS user uploaded through
+   * POST /market/files/photo|voice.
+   */
+  private async assertOwnMedia(userId: string, images: string[] | undefined, voiceNoteUrl: string | undefined | null, locale: string, lines?: RequestLine[] | null) {
     const all = [...(images ?? []), ...(lines ? lineImages(lines) : [])];
-    const bad = foreignMedia(all, voiceNoteUrl, mediaBases());
+    const priv = (u: string | null | undefined) => !!u && !!marketFileName(u);
+    const bad = foreignMedia(all.filter((u) => !priv(u)), priv(voiceNoteUrl) ? null : voiceNoteUrl, mediaBases());
+    const privateImages = all.filter((u) => priv(u));
+    if (privateImages.length || priv(voiceNoteUrl)) {
+      bad.push(...(await this.files.foreignPrivateMedia(userId, privateImages, priv(voiceNoteUrl) ? voiceNoteUrl : null)));
+    }
     if (bad.length) {
       throw new BadRequestException({ statusCode: 400, code: 'MEDIA_NOT_ALLOWED', message: t(locale, 'market.media.invalid'), urls: bad });
     }
@@ -338,7 +349,7 @@ export class OpenMarketService {
     if (dto.lines?.length && !lines?.length) throw new BadRequestException('Each line needs a name');
     const title = (dto.title?.trim() || (lines ? autoTitle(lines) : mediaTitle(!!dto.images?.length, !!dto.voiceNoteUrl))).slice(0, 200);
     if (!title) throw new BadRequestException('Add a title or at least one line');
-    this.assertOwnMedia(dto.images, dto.voiceNoteUrl, locale, lines);
+    await this.assertOwnMedia(userId, dto.images, dto.voiceNoteUrl, locale, lines);
     const attachments = await this.files.resolveOwn(userId, dto.attachments, locale);
 
     const country = await this.geo.enabledCountry(dto.countryCode);
@@ -422,7 +433,7 @@ export class OpenMarketService {
       // Matching stays as posted: line categories outside the current set are dropped.
       lines = keepKnownCategories(lines, [current.categoryId, ...current.categories.map((c) => c.categoryId)].filter((c): c is string => !!c));
     }
-    this.assertOwnMedia(dto.images, dto.voiceNoteUrl, locale, lines);
+    await this.assertOwnMedia(userId, dto.images, dto.voiceNoteUrl, locale, lines);
     const attachments = dto.attachments !== undefined ? await this.files.resolveOwn(userId, dto.attachments, locale) : undefined;
     const data: Prisma.PartRequestUpdateManyMutationInput = { editedAt: now };
     if (lines) {
@@ -506,8 +517,10 @@ export class OpenMarketService {
     if (r.status === 'OPEN') throw new ConflictException('This request is still open');
     const bases = mediaBases();
     // Old rows may hold links from before the allow-list: keep only our own files.
-    const images = (Array.isArray(r.images) ? (r.images as string[]) : []).filter((u) => isOwnMediaUrl(u, 'image', bases));
-    const voice = r.voiceNoteUrl && isOwnMediaUrl(r.voiceNoteUrl, 'voice', bases) ? r.voiceNoteUrl : undefined;
+    // Private market files (same owner) are kept too; createRequest re-checks ownership.
+    const own = (u: string, kind: 'image' | 'voice') => isOwnMediaUrl(u, kind, bases) || !!marketFileName(u);
+    const images = (Array.isArray(r.images) ? (r.images as string[]) : []).filter((u) => own(u, 'image'));
+    const voice = r.voiceNoteUrl && own(r.voiceNoteUrl, 'voice') ? r.voiceNoteUrl : undefined;
     let categoryId: string | undefined;
     if (r.categoryId) {
       const cat = await this.prisma.category.findFirst({ where: { id: r.categoryId, isActive: true }, select: { id: true } });
@@ -529,7 +542,7 @@ export class OpenMarketService {
         brand: brand ?? undefined,
         partNumber: partNumber ?? undefined,
         notes: notes ?? undefined,
-        images: imgs.filter((u) => isOwnMediaUrl(u, 'image', bases)),
+        images: imgs.filter((u) => own(u, 'image')),
         categoryId: cat && active.has(cat) ? cat : undefined,
       }));
     }
@@ -743,6 +756,8 @@ export class OpenMarketService {
       offers: rankOffers(offers, settings.phase, subscribers),
       deal: deal ? { ...deal, amount: deal.amount === null ? null : Number(deal.amount) } : null,
       dealCard: showDealCard({ firstRevealAt, outcome: deal?.outcome ?? null, status: endedAt(request, now) && request.status === 'OPEN' ? 'EXPIRED' : request.status, dealAskCount: request.dealAskCount }, now),
+      // Without a reveal the card offers only «اشتريت من مكان آخر / لم أشترِ بعد / عدلت عن الشراء».
+      dealOutcomes: firstRevealAt ? DEAL_OUTCOMES : NO_REVEAL_OUTCOMES,
       revealedTraders,
       subscribers,
       confirmed,
@@ -755,18 +770,33 @@ export class OpenMarketService {
     const offer = await this.prisma.partOffer.findUnique({
       where: { id: offerId },
       include: {
-        request: { select: { userId: true, countryCode: true } },
+        request: { select: { userId: true, countryCode: true, title: true, lineCount: true } },
         trader: { select: { ...TRADER_PUBLIC, ...TRADER_CONTACT } },
       },
     });
     if (!offer || offer.request.userId !== userId || offer.hiddenAt) throw new NotFoundException('Offer not found');
 
-    await this.prisma.partOfferContactReveal
+    const firstReveal = await this.prisma.partOfferContactReveal
       .create({ data: { offerId, userId } })
-      .then(() => track('market.contact_revealed', { userId, countryCode: offer.request.countryCode, props: { requestId: offer.requestId, offerId } }))
+      .then(() => {
+        track('market.contact_revealed', { userId, countryCode: offer.request.countryCode, props: { requestId: offer.requestId, offerId } });
+        return true;
+      })
       .catch((err) => {
         if (!isUniqueViolation(err)) throw err;
+        return false;
       });
+    if (firstReveal) {
+      // «عميل اطّلع على رقمك»: the trader (owner + SALES team) hears about it once; never the customer's phone.
+      await notifyMarket(
+        this.prisma,
+        { traderId: offer.traderId },
+        'market.revealed',
+        { title: requestHeadline(offer.request.title, offer.request.lineCount, 'ar') },
+        `/dashboard/market/${offer.requestId}`,
+        { partRequestId: offer.requestId, offerId, audience: 'work' },
+      );
+    }
 
     const tr = offer.trader;
     // International (E.164): the customer may be calling from another country.
@@ -1462,13 +1492,53 @@ export class OpenMarketService {
   }
 
   /** "Not available": hides the request and stops the reminder. */
-  async declineRequest(traderId: string, requestId: string, now = new Date()) {
+  async declineRequest(
+    traderId: string,
+    requestId: string,
+    now = new Date(),
+    why: { reason?: string; note?: string } = {},
+  ) {
     const r = await this.prisma.partRequestDispatch.updateMany({
       where: { requestId, traderId },
-      data: { declinedAt: now, seenAt: now },
+      data: {
+        declinedAt: now,
+        seenAt: now,
+        // Optional, for supply analytics (which categories lack stock, prices nobody knows).
+        declineReason: why.reason ?? null,
+        declineNote: why.reason ? why.note?.slice(0, 500) ?? null : null,
+      },
     });
     if (r.count !== 1) throw new NotFoundException('Request not found');
-    return { declined: true };
+    return { declined: true, reason: why.reason ?? null };
+  }
+
+  /**
+   * «هل تمت الصفقة؟» from the trader's side: from TRADER_DEAL_ASK_MS after a
+   * customer revealed the trader's contact on this offer, the trader may say
+   * SOLD (optional approximate amount, request currency) or NOT_SOLD. Stored
+   * on the reveal row, beside the customer's own MarketDeal answer (the
+   * customer's answer stays the reference for GMV). Re-answering overwrites.
+   */
+  async reportTraderDeal(traderId: string, offerId: string, dto: { outcome: 'SOLD' | 'NOT_SOLD'; amount?: number }, now = new Date()) {
+    const reveal = await this.prisma.partOfferContactReveal.findFirst({
+      where: { offerId, offer: { traderId } },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, createdAt: true, offer: { select: { request: { select: { country: { select: { currency: true, currencyDecimals: true } } } } } } },
+    });
+    if (!reveal) throw new NotFoundException('No customer contacted you on this offer');
+    if (now.getTime() - reveal.createdAt.getTime() < TRADER_DEAL_ASK_MS) {
+      throw new BadRequestException({ statusCode: 400, code: 'DEAL_REPORT_TOO_SOON', message: 'You can report the deal 48 hours after the customer contacted you', retryAt: new Date(reveal.createdAt.getTime() + TRADER_DEAL_ASK_MS) });
+    }
+    const decimals = reveal.offer?.request?.country?.currencyDecimals ?? 2;
+    const amount =
+      dto.outcome === 'SOLD' && dto.amount != null && Number.isFinite(dto.amount) && dto.amount > 0
+        ? Math.round(dto.amount * 10 ** decimals) / 10 ** decimals
+        : null;
+    await this.prisma.partOfferContactReveal.update({
+      where: { id: reveal.id },
+      data: { traderOutcome: dto.outcome, traderAmount: amount, traderReportedAt: now },
+    });
+    return { offerId, outcome: dto.outcome, amount, currency: reveal.offer?.request?.country?.currency ?? null };
   }
 
   // ── admin ─────────────────────────────────────────────────────────────────

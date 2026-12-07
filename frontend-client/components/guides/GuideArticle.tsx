@@ -10,6 +10,7 @@ import {
 import type { MaintenanceGuide } from '@/content/guides/types'
 import { STEP_TITLES_AR } from '@/content/guides/types'
 import { guideBySlug } from '@/content/guides'
+import { CATEGORY_LABELS_AR } from '@/content/guides/hub'
 import { GuideSteps } from './GuideSteps'
 import { SafetyCallout } from './SafetyCallout'
 import { GuideFaq } from './GuideFaq'
@@ -18,12 +19,7 @@ import { GuideJsonLd } from './GuideJsonLd'
 import { GuideConceptDiagram } from './GuideConceptDiagram'
 import { GuideChecklist } from './GuideChecklist'
 import { GuideLocationMap } from './GuideLocationMap'
-const CATEGORIES = {
-  symptom: 'من العَرَض إلى الفحص',
-  electrical: 'الكهرباء والتحكم',
-  mechanical: 'الميكانيكا والسلامة',
-  foundational: 'الاستخدام والمعرفة الأساسية',
-}
+const CATEGORIES = CATEGORY_LABELS_AR
 
 export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
   const related = (guide.relatedGuides ?? [])
@@ -76,12 +72,12 @@ export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
               ))}
             </div>
             <div className="mt-5 flex flex-wrap gap-4 text-xs text-muted-foreground">
-              <span>{minutes.toLocaleString('ar-EG')} دقائق قراءة</span>
+              <span>{minutes.toLocaleString('ar-EG-u-nu-latn')} دقائق قراءة</span>
               <span>
                 تحديث المحتوى:{' '}
                 <time dateTime={guide.updatedAt}>
                   {new Date(guide.updatedAt + 'T00:00:00Z').toLocaleDateString(
-                    'ar-EG',
+                    'ar-EG-u-nu-latn',
                     {
                       year: 'numeric',
                       month: 'long',
@@ -95,7 +91,7 @@ export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
                 href="#guide-sources"
                 className="text-primary underline underline-offset-4"
               >
-                {guide.sources.length.toLocaleString('ar-EG')} مراجع ونطاق
+                {guide.sources.length.toLocaleString('ar-EG-u-nu-latn')} مراجع ونطاق
                 استخدامها
               </a>
             </div>
@@ -232,7 +228,7 @@ export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
                   className="flex gap-2 rounded-lg px-2 py-2 text-sm text-muted-foreground hover:bg-muted"
                 >
                   <span className="text-primary">
-                    {(i + 1).toLocaleString('ar-EG')}
+                    {(i + 1).toLocaleString('ar-EG-u-nu-latn')}
                   </span>
                   {s.titleAr ?? STEP_TITLES_AR[s.key]}
                 </a>

@@ -139,7 +139,7 @@ export function CategoriesMenu() {
               <button
                 type="button"
                 onClick={() => void load()}
-                className="inline-flex items-center gap-2 rounded-lg border border-border-strong bg-card px-3 py-1.5 text-[13px] font-semibold hover:bg-muted"
+                className="inline-flex items-center gap-2 rounded-lg border border-border-strong bg-card px-3 py-2 text-[13px] font-semibold hover:bg-muted"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 {ar ? "إعادة المحاولة" : "Retry"}

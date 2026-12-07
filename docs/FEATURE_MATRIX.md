@@ -29,7 +29,7 @@ F cabin factory, P provider (verified technician / company), A admin.
 | Market settings (categories, export countries) | T, A | — | ✓ `trader/market-settings` | — | ✓ `/dashboard/market/settings` | ✓ trader page |
 | Deal confirmation «هل اشتريت؟ ممّن؟ وبكم؟» (push + card; «صفقة مؤكدة» history/badge; GMV) | C, T, A | ✓ `DealCard` | ✓ inbox «صفقة مؤكدة», stats | ✓ `DealCard` | ✓ inbox, stats | ✓ `/market-deals`, KPIs on `/market-dashboard`, request page, reviews badge |
 | No-response rescue (admin alert → invite; customer alternatives) | C, A | ✓ `Alternatives` | — | ✓ `Alternatives` | — | ✓ alert → `/part-requests/[id]?invite=1` |
-| Store link (request → «متوفرة في المتجر بسعر X»; item → «اطلب عروض أسعار من تجار آخرين») | C | ✓ `Alternatives`, `QuoteFromTradersButton` | — | ✓ `Alternatives`, `AskTradersLink` | — | — |
+| Store link (request → «متوفرة في المتجر بسعر X»; item → quote-only «اطلب عروض أسعار لهذه القطعة» / priced «قارن بأسعار تجار آخرين») | C | ✓ `Alternatives`, `QuoteFromTradersButton` | — | ✓ `Alternatives`, `AskTradersLink` | — | — |
 | «أقبل قطعًا مستعملة» (used sellers told; matching listings on the request) | C, A | ✓ | — | ✓ | — | ✓ request tag |
 | Trader profit switch `market.phase` (usage meter, upsell, subscription) | T, A | — | ✓ `trader/market-plan`, `UsageMeter` | — | ✓ `/dashboard/market/plan`, `UsageMeter` | ✓ `/market-settings`, trader page plan/exempt |
 | Price intelligence (+ «السعر قريب من متوسط السوق» hint) | C, A | ✓ offer badge | — | ✓ offer badge | — | ✓ `/market-prices` (drill-down, CSV) |

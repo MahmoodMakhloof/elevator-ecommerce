@@ -117,22 +117,24 @@ export function SheetStatus({ className }: { className?: string }) {
   const count = eng.checks.filter((c) => c.level === eng.worst).length;
   const [Icon, tone, key] =
     eng.worst === "error"
-      ? [XCircle, "text-destructive", "status.errors" as StudioKey]
+      ? [XCircle, "text-destructive bg-destructive-soft", "status.errors" as StudioKey]
       : eng.worst === "warning"
-        ? [AlertTriangle, "text-warning", "status.warnings" as StudioKey]
-        : [CheckCircle2, "text-success", "status.ok" as StudioKey];
+        ? [AlertTriangle, "text-warning bg-warning-soft", "status.warnings" as StudioKey]
+        : [CheckCircle2, "text-success bg-success-soft", "status.ok" as StudioKey];
   const first = eng.checks.find((c) => c.level === eng.worst);
 
+  const checkLabel = fill(t(key), { n: count });
   return (
     <div className={cn("flex min-w-0 items-center gap-2 text-xs text-muted-foreground", className)}>
-      <p className="flex min-w-0 flex-1 items-center gap-1.5 truncate whitespace-nowrap">
-        <span>{t("status.size")}</span>
+      {/* Compact: «2300×1400×1100 مم · 1.54 م²» fits a 360px phone; the field names stay for screen readers. */}
+      <p className="flex min-w-0 flex-1 items-center gap-1.5 whitespace-nowrap">
+        <span className="sr-only">{t("status.size")}</span>
         <span dir="ltr" className="font-medium tabular-nums text-foreground">
           {d.widthMm}×{d.depthMm}×{d.heightMm}
         </span>
         <span>{t("unit.mm")}</span>
         <span aria-hidden className="size-0.5 shrink-0 rounded-full bg-border-strong" />
-        <span>{t("status.area")}</span>
+        <span className="sr-only">{t("status.area")}</span>
         <span dir="ltr" className="font-medium tabular-nums text-foreground">
           {eng.areaM2.toFixed(2)}
         </span>
@@ -142,15 +144,23 @@ export function SheetStatus({ className }: { className?: string }) {
         <button
           type="button"
           onClick={() => setTool("engineering")}
-          title={first ? first.message[locale] : undefined}
+          aria-label={checkLabel}
+          title={first ? first.message[locale] : checkLabel}
           className={cn(
-            // A small chip whose touch area reaches 44px.
-            "relative flex h-6 shrink-0 items-center gap-1 rounded-full px-2 font-semibold after:absolute after:-inset-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            // Icon-only badge (its text is the accessible name); the touch area reaches 44px.
+            "relative flex size-7 shrink-0 items-center justify-center rounded-full after:absolute after:-inset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             tone,
           )}
         >
-          <Icon className="size-3.5" aria-hidden />
-          {fill(t(key), { n: count })}
+          <Icon className="size-4" aria-hidden />
+          {count > 0 && (
+            <span
+              aria-hidden
+              className="absolute -end-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-current px-1 text-xs font-bold tabular-nums leading-none"
+            >
+              <span className="text-card">{count}</span>
+            </span>
+          )}
         </button>
       )}
     </div>

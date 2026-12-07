@@ -360,17 +360,18 @@ describe('Superadmin — admin accounts (e2e)', () => {
       expect(updated.isActive).toBe(false);
     });
 
-    it('still lets an ordinary admin change a customer to a trader-side role', async () => {
+    // Security audit 2026-12-07: FINANCE moves money, so only a superadmin grants it.
+    it('an ordinary admin can no longer grant FINANCE', async () => {
       const target = await createActor(app, 'CUSTOMER');
 
       await request(app.getHttpServer())
         .patch(`${P}/users/${target.id}`)
         .set(auth(plainAdmin))
         .send({ role: 'FINANCE' })
-        .expect(200);
+        .expect(403);
 
       const updated = await prisma.user.findUniqueOrThrow({ where: { id: target.id } });
-      expect(updated.role).toBe('FINANCE');
+      expect(updated.role).toBe('CUSTOMER');
     });
   });
 });

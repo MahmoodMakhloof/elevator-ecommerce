@@ -41,9 +41,9 @@ export class TrustController {
   @Get(':userId')
   @Public()
   @Throttle({ default: { limit: 120, ttl: 60_000 } })
-  @ApiOperation({ summary: 'Public trust profile: ratings per market, verifications, confirmed deals, upheld reports (count)' })
+  @ApiOperation({ summary: 'Public trust profile: ratings per market, verifications, confirmed deals, upheld reports (count). Store-only suppliers stay anonymous (404); customers are never named' })
   profile(@Param('userId', ParseUUIDPipe) userId: string) {
-    return this.trust.publicProfile(userId);
+    return this.trust.publicProfileForUser(userId);
   }
 }
 

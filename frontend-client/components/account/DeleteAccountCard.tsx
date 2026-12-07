@@ -109,14 +109,14 @@ export function DeleteAccountCard() {
             "يحذف اسمك ورقمك وعناوينك وصور طلباتك ووثائق التوثيق، ويُنهي جلساتك على كل الأجهزة. لا يمكن التراجع عن ذلك. ",
             "Removes your name, number, addresses, request photos and verification documents, and signs you out everywhere. This cannot be undone. ",
           )}
-          <Link href="/account/delete" className="text-primary underline-offset-4 hover:underline">
+          <Link href="/account/delete" className="text-action-text underline-offset-4 hover:underline">
             {L("ما الذي يُحذف وما الذي نحتفظ به؟", "What is deleted and what is kept?")}
           </Link>
         </p>
       </CardHeader>
       <CardContent className="space-y-4 pt-6">
         {error && (
-          <p role="alert" className="rounded-md border border-destructive/30 bg-destructive-soft px-3 py-2 text-sm text-destructive">
+          <p role="alert" className="rounded-md bg-destructive-soft px-4 py-3 text-sm text-destructive">
             {error}
           </p>
         )}
@@ -127,12 +127,12 @@ export function DeleteAccountCard() {
             {L("أريد حذف حسابي", "I want to delete my account")}
           </Button>
         ) : loading || !preview ? (
-          loading ? <Loader2 className="size-5 animate-spin text-muted-foreground" /> : null
+          loading ? <div aria-busy="true" className="space-y-2"><div className="h-4 w-48 animate-pulse rounded-xs bg-well motion-reduce:animate-none" /><div className="h-4 w-64 animate-pulse rounded-xs bg-well motion-reduce:animate-none" /></div> : null
         ) : (
           <div className="space-y-4">
             {blockers.length > 0 && (
-              <div className="space-y-2 rounded-md border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive">
-                <p className="flex items-center gap-1.5 font-semibold">
+              <div className="space-y-2 rounded-md bg-destructive-soft p-4 text-sm text-destructive">
+                <p className="flex items-center gap-2 font-medium">
                   <AlertTriangle className="size-4" />
                   {L("لا يمكن حذف الحساب الآن:", "The account cannot be deleted yet:")}
                 </p>
@@ -144,7 +144,7 @@ export function DeleteAccountCard() {
               </div>
             )}
             {warnings.length > 0 && (
-              <ul className="list-inside list-disc space-y-1 rounded-md border border-border bg-surface p-3 text-sm text-muted-foreground">
+              <ul className="list-inside list-disc space-y-1 rounded-md bg-well p-4 text-sm text-text-muted">
                 {warnings.map((w) => (
                   <li key={w.code}>{w.message}</li>
                 ))}
@@ -171,22 +171,22 @@ export function DeleteAccountCard() {
                           autoComplete="one-time-code"
                           maxLength={6}
                           dir="ltr"
-                          className="max-w-48 text-center tracking-[0.4em]"
+                          className="h-12 max-w-48 text-center tabular-nums tracking-[0.4em]"
                           value={code}
                           onChange={(e) => setCode(e.target.value.replace(/[^\d٠-٩]/g, "").slice(0, 6))}
                         />
-                        <div className="flex flex-wrap gap-3 text-xs">
+                        <div className="flex flex-wrap gap-3 text-[13px]">
                           <button
                             type="button"
-                            className="font-medium text-primary disabled:text-muted-foreground"
+                            className="focus-ring min-h-11 rounded font-medium text-action-text disabled:text-text-muted"
                             disabled={resendIn > 0 || busy}
                             onClick={() => void sendCode()}
                           >
                             {resendIn > 0 ? L(`إعادة الإرسال بعد ${resendIn} ث`, `Resend in ${resendIn}s`) : L("إعادة إرسال الرمز", "Resend code")}
                           </button>
                           {smsAvailable && resendIn <= 0 && (
-                            <button type="button" className="inline-flex items-center gap-1 font-medium text-primary" disabled={busy} onClick={() => void sendCode("sms")}>
-                              <MessageSquareText className="size-3.5" />
+                            <button type="button" className="focus-ring inline-flex min-h-11 items-center gap-1 rounded font-medium text-action-text" disabled={busy} onClick={() => void sendCode("sms")}>
+                              <MessageSquareText className="size-4" />
                               {L("لم يصلك الرمز؟ أرسل برسالة SMS", "Didn't get it? Send by SMS")}
                             </button>
                           )}
@@ -201,7 +201,7 @@ export function DeleteAccountCard() {
                       id="delete-password"
                       type="password"
                       autoComplete="current-password"
-                      className="max-w-sm"
+                      className="h-12 max-w-sm"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                     />
@@ -212,12 +212,12 @@ export function DeleteAccountCard() {
                   <Label htmlFor="delete-confirm">
                     {L(`للتأكيد اكتب «${CONFIRM_WORD}»`, `To confirm, type "${CONFIRM_WORD}"`)}
                   </Label>
-                  <Input id="delete-confirm" className="max-w-48" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} />
+                  <Input id="delete-confirm" className="h-12 max-w-48" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} />
                 </div>
 
                 <Button type="button" variant="destructive" disabled={busy || !confirmed || !credentialOk} onClick={() => void confirm()}>
                   {busy ? <Loader2 className="animate-spin" /> : <Trash2 className="size-4" />}
-                  {L("حذف حسابي نهائياً", "Delete my account permanently")}
+                  {L("احذف حسابي نهائيًا", "Delete my account permanently")}
                 </Button>
               </>
             )}

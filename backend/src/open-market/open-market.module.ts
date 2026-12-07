@@ -6,6 +6,7 @@ import { OpenMarketService } from './open-market.service';
 import { OpenMarketScheduler } from './open-market.scheduler';
 import { PushService } from './push.service';
 import { NotificationPushService } from './notification-push.service';
+import { NotificationWhatsAppFallbackService } from './notification-whatsapp-fallback.service';
 import { OpenMarketDispatcher } from './open-market.dispatcher';
 import { UserThrottleGuard, userThrottleStorageProvider } from '../common/throttle/user-throttle.guard';
 import { MarketFilesService } from './market-files.service';
@@ -36,6 +37,8 @@ import {
     MarketInsightsService,
     PushService,
     NotificationPushService,
+    // No-app customers: metadata.whatsappFallback → an approved WhatsApp template.
+    NotificationWhatsAppFallbackService,
     UserThrottleGuard,
     userThrottleStorageProvider,
   ],

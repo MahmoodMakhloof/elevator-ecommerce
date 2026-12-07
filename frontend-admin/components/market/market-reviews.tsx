@@ -12,6 +12,7 @@ import { apiErrorText } from "@/lib/i18n";
 import { flag } from "@/lib/market";
 import { useAsync } from "@/lib/use-async";
 import { CountrySelect, useCountries } from "./pickers";
+import { RatingStars } from "@/components/ui/rating-stars";
 
 interface MarketReview {
   id: string;
@@ -93,8 +94,7 @@ export function MarketReviewsPanel() {
               <li key={r.id} className={`flex flex-wrap items-start justify-between gap-3 p-4 text-sm ${r.isPublic ? "" : "bg-muted/40"}`}>
                 <div className="min-w-0 flex-1 space-y-1">
                   <p>
-                    <span className="font-semibold text-warning">{"★".repeat(r.rating)}</span>
-                    <span className="text-muted-foreground">{"★".repeat(5 - r.rating)}</span>
+                    <RatingStars value={r.rating} />
                     {r.confirmedDeal && <span className="ms-2 rounded bg-emerald-100 px-1.5 text-xs font-semibold text-emerald-800">صفقة مؤكدة</span>}
                     {!r.isPublic && <span className="ms-2 text-xs font-semibold text-destructive">مخفي</span>}
                   </p>

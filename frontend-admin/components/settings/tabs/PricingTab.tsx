@@ -25,6 +25,8 @@ import {
   Timer,
   ShieldCheck,
   Award,
+  AlertTriangle,
+  Check,
 } from "lucide-react";
 
 interface CommissionBand {
@@ -1273,7 +1275,7 @@ export function PricingTab() {
                   <>
                     <Money amount={example.commission} />
                     {example.commission >= (settings?.commissionMaxCap || 0) && (
-                      <span className="ms-1 text-warning" title="العمولة وصلت للحد الأقصى">⚠️</span>
+                      <AlertTriangle className="ms-1 inline size-4 align-[-2px] text-warning-text" strokeWidth={1.75} aria-label="العمولة وصلت للحد الأقصى" />
                     )}
                   </>
                 ),
@@ -1287,7 +1289,7 @@ export function PricingTab() {
                   return example.minimumRequired ? (
                     <span className={isMinimumApplied ? "font-medium text-info" : "text-muted-foreground"}>
                       <Money amount={example.minimumRequired} />
-                      {isMinimumApplied && " ✓"}
+                      {isMinimumApplied && <Check className="ms-1 inline size-4 align-[-2px]" strokeWidth={1.75} aria-label="تم تطبيق الهامش الأدنى" />}
                     </span>
                   ) : (
                     <span className="text-muted-foreground">-</span>
@@ -1312,7 +1314,8 @@ export function PricingTab() {
             ]}
           />
           <p className="text-xs text-muted-foreground mt-4">
-            ⚠️ = العمولة وصلت للحد الأقصى، ✓ = تم تطبيق الهامش الأدنى لضمان الربح
+            <AlertTriangle className="inline size-4 align-[-2px] text-warning-text" strokeWidth={1.75} aria-hidden /> العمولة وصلت للحد الأقصى ·{" "}
+            <Check className="inline size-4 align-[-2px] text-info" strokeWidth={1.75} aria-hidden /> تم تطبيق الهامش الأدنى لضمان الربح
           </p>
         </CardContent>
       </Card>

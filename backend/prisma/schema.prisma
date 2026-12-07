@@ -370,12 +370,24 @@ enum BOMUnit {
 }
 
 // User Model
+/// What a person says they are at sign-up (unverified; User.proType is the verified one).
+enum UserDeclaredRole {
+  TECHNICIAN
+  COMPANY
+  OWNER
+}
+
 model User {
   id                   String           @id @default(uuid())
   businessMemberships  BusinessMember[] @relation("BusinessMemberUser")
   businessInvitesSent  BusinessMember[] @relation("BusinessMemberInviter")
   /// Null for phone-only accounts (WhatsApp OTP sign-in).
   email                String?          @unique
+  /// Set when the owner proved the address with a 6-digit emailed code
+  /// (EmailVerificationCode). Existing accounts were backfilled to createdAt.
+  /// Linking a sign-in phone (POST /auth/otp/link) requires it (security audit
+  /// 2026-12-07: pre-account takeover).
+  emailVerifiedAt      DateTime?
   /// Phone-only accounts get a random, unusable hash: they sign in by OTP.
   password             String
   name                 String
@@ -392,6 +404,8 @@ model User {
   proType              CustomerProType?
   proCompanyName       String?          @db.VarChar(200)
   proVerifiedAt        DateTime?
+  /// Self-declared at sign-up (unverified): TECHNICIAN | COMPANY | OWNER (auth/declared-role.ts).
+  declaredRole         UserDeclaredRole?
   role                 UserRole         @default(CUSTOMER)
   isActive             Boolean          @default(true)
 
@@ -1008,6 +1022,10 @@ model Order {
   paymentReceiptRef            String? // bank / InstaPay transfer reference
   paymentReceiptAt             DateTime?
   paymentReceiptRejectedReason String?   @db.Text
+  /// «أكمل دفع طلبك» reminders sent 24 h / 3 h before the unpaid hold expires
+  /// (orders/deposit-hold-expiry-cron.service.ts, orders/payment-deadline.ts).
+  paymentReminder24At          DateTime?
+  paymentReminder3At           DateTime?
 
   // Loyalty program: tier snapshot at checkout + discount funded from platform margin.
   // The discount is already reflected in total/orderItem prices — never charged to suppliers.
@@ -1328,6 +1346,9 @@ model SupportTicket {
   category    String?
   status      SupportStatus @default(OPEN)
   attachments String? // JSON array of URLs
+  /// What the ticket is about (optional, owner-checked): ORDER | PART_REQUEST | JOB | TENDER | CABIN_ORDER.
+  refType     String?       @db.VarChar(20)
+  refId       String?
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
@@ -1335,6 +1356,7 @@ model SupportTicket {
   messages SupportTicketMessage[]
 
   @@index([userId])
+  @@index([refType, refId])
   @@map("support_tickets")
 }
 
@@ -2711,6 +2733,9 @@ model CabinOrder {
 
   // Status tracking (mirror ProjectOrder)
   shippedAt          DateTime?
+  /// Optional note and expected arrival the factory gave when marking SHIPPED.
+  shippingNote       String?   @db.Text
+  shippingEta        DateTime?
   deliveredAt        DateTime?
   cancellationReason String?   @db.Text
 
@@ -2741,10 +2766,16 @@ model CabinOrder {
   /// Customer reported a problem: auto-release stops, admin settles by hand.
   disputeOpenedAt     DateTime?
   disputeReason       String?       @db.Text
+  /// Unpaid deposit reminders sent 24 h / 3 h before cabin.depositHoldHours runs out.
+  paymentReminder24At DateTime?
+  paymentReminder3At  DateTime?
+  /// Cancelled before a factory accepted with a confirmed bank-transfer deposit:
+  /// finance owes the transfer back (refund-deposit records it).
+  financeRefundDueAt  DateTime?
 
   // Order status at the moment of cancellation — kept for the audit trail
   cancelledFromStatus String?
-  // Who cancelled: MANUFACTURER | ADMIN
+  // Who cancelled: MANUFACTURER | ADMIN | CUSTOMER | SYSTEM (unpaid deposit expired)
   cancelledBy         String? @db.VarChar(20)
   // What happens to a held deposit: REFUND (customer) | FORFEIT (factory).
   // A factory cancelling is always REFUND; only an admin can choose FORFEIT.
@@ -2856,6 +2887,9 @@ model ItemRequest {
   reviewedAt      DateTime?
   rejectionReason String?           @db.Text
   resultingItemId String? // Item created on APPROVED or linked on MERGED
+  /// Optional price and stock the supplier proposed: on approval the listing is created for them.
+  price           Decimal?          @db.Decimal(19, 4)
+  stock           Int?
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
 
@@ -2942,6 +2976,38 @@ model WalletTransaction {
   @@index([idempotencyKey])
   @@index([reason, createdAt])
   @@map("wallet_transactions")
+}
+
+enum WalletWithdrawalStatus {
+  PENDING
+  PAID
+  REJECTED
+}
+
+/// «سحب الرصيد»: the amount is reserved (debited) when asked; finance pays it
+/// (reference) or rejects it (credited back). wallet/wallet-withdrawal.service.ts.
+model WalletWithdrawal {
+  id             String                 @id @default(uuid())
+  walletId       String
+  userId         String
+  amount         Decimal                @db.Decimal(19, 4)
+  currency       String                 @default("EGP")
+  /// BANK_TRANSFER | INSTAPAY | MOBILE_WALLET
+  method         String                 @db.VarChar(20)
+  accountDetails String                 @db.Text
+  status         WalletWithdrawalStatus @default(PENDING)
+  reference      String?                @db.VarChar(120)
+  rejectReason   String?                @db.Text
+  processedById  String?
+  processedAt    DateTime?
+  paidAt         DateTime?
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+  @@index([walletId, status])
+  @@map("wallet_withdrawals")
 }
 
 model WalletTopup {
@@ -3682,11 +3748,69 @@ model PhoneOtp {
   attempts   Int       @default(0)
   consumedAt DateTime?
   createdAt  DateTime  @default(now())
+  /// Set once WhatsApp/SMS accepted the message. Only delivered codes count
+  /// toward the global and per-country daily caps (security audit 2026-12-07).
+  deliveredAt DateTime?
+  /// Client address that asked for the code (per-IP daily cap).
+  requestIp  String?   @db.VarChar(45)
+  /// ISO country of the destination number (per-country daily cap).
+  country    String?   @db.Char(2)
 
   @@index([phone, createdAt])
   /// Global daily OTP cap.
   @@index([createdAt])
+  @@index([deliveredAt])
+  @@index([requestIp, createdAt])
+  @@index([country, deliveredAt])
   @@map("phone_otps")
+}
+
+/// A 6-digit code proving an email address (security audit 2026-12-07).
+/// Single use, 15 minutes, 5 attempts; only hashes are stored (the address as
+/// emailHash, so an anonymised account leaves no address behind).
+model EmailVerificationCode {
+  id         String    @id @default(uuid())
+  userId     String
+  /// sha256 of the lower-cased address the code was sent to.
+  emailHash  String    @db.Char(64)
+  codeHash   String    @db.Char(64)
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@map("email_verification_codes")
+}
+
+/// A manual wallet credit/debit above the approval threshold (setting
+/// wallet_manual_approval_threshold, default 1000 EGP): parked here until a
+/// second staff user (an admin or a superadmin, never the requester) approves
+/// it; the ledger entry is posted in the same transaction as the approval.
+/// Security audit 2026-12-07.
+model WalletAdjustmentRequest {
+  id            String    @id @default(uuid())
+  targetUserId  String
+  /// WalletEntryType (CREDIT | DEBIT).
+  type          String    @db.VarChar(10)
+  /// WalletEntryReason.
+  reason        String    @db.VarChar(40)
+  amount        Decimal   @db.Decimal(12, 2)
+  note          String    @db.VarChar(1000)
+  reference     String?   @db.VarChar(191)
+  requestedById String
+  /// PENDING | APPROVED | REJECTED
+  status        String    @default("PENDING") @db.VarChar(16)
+  decidedById   String?
+  decidedAt     DateTime?
+  decisionNote  String?   @db.VarChar(1000)
+  transactionId String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status, createdAt])
+  @@index([targetUserId, createdAt])
+  @@map("wallet_adjustment_requests")
 }
 
 /// A push-notification device (Expo push token) of a signed-in user.
@@ -3861,6 +3985,9 @@ model PartRequestDispatch {
   remindedAt    DateTime?
   /// "Not available": no reminder, hidden from the inbox.
   declinedAt    DateTime?
+  /// Why the trader declined (optional): OUT_OF_STOCK | NOT_MY_CATEGORY | PRICE_UNKNOWN | OTHER.
+  declineReason String?   @db.VarChar(20)
+  declineNote   String?   @db.VarChar(500)
   /// Set when an admin invited this trader by hand (no category/country match needed).
   invitedById   String?
   /// Waiting for the dispatcher (in-app + push). Only rows the market creates set it;
@@ -3941,6 +4068,13 @@ model PartOfferContactReveal {
   userId            String
   createdAt         DateTime  @default(now())
   reviewRequestedAt DateTime?
+  /// The trader was asked «هل تمت الصفقة؟» (48 h after the reveal), once.
+  traderAskedAt     DateTime?
+  /// The trader's own report, stored beside the customer's MarketDeal answer: SOLD | NOT_SOLD.
+  traderOutcome     String?   @db.VarChar(16)
+  /// Optional sold price the trader reported, in the request country's currency.
+  traderAmount      Decimal?  @db.Decimal(15, 3)
+  traderReportedAt  DateTime?
 
   offer PartOffer @relation(fields: [offerId], references: [id], onDelete: Cascade)
   user  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -4338,6 +4472,8 @@ model ServiceJob {
   status               ServiceJobStatus  @default(OPEN)
   expiresAt            DateTime
   closedAt             DateTime?
+  /// Why the customer cancelled (optional, free text).
+  cancelReason         String?           @db.Text
   offersCount          Int               @default(0)
   offersNotified       Int               @default(0)
   lastCustomerNoticeAt DateTime?
@@ -4402,6 +4538,10 @@ model ServiceJobOffer {
   availability  String?               @db.VarChar(200)
   availableFrom DateTime?
   note          String?               @db.Text
+  /// Maintenance jobs: a contract offer the customer accepts in one tap («اقبل العقد»).
+  monthlyPrice  Decimal?              @db.Decimal(15, 3)
+  visitsPerMonth Int?
+  months        Int?
   status        ServiceJobOfferStatus @default(ACTIVE)
   /// Counted against the provider's monthly free answers (SUBSCRIPTION phase, FREE tier).
   quotaCounted  Boolean               @default(false)
@@ -5108,6 +5248,12 @@ model UsedListing {
   expiredNotifiedAt DateTime?
   reservedAt        DateTime?
   soldAt            DateTime?
+  /// «مباع» details from the seller (optional; seller and admins only): price, and the
+  /// buyer — one of the listing's contacts (reveal + its buyer) or outside Montra.
+  soldPrice         Decimal?          @db.Decimal(15, 3)
+  soldRevealId      String?
+  soldBuyerUserId   String?
+  soldOutside       Boolean?
   reviewedById      String?
   reviewedAt        DateTime?
   rejectionReason   String?           @db.Text
@@ -5311,6 +5457,8 @@ model MarketDeal {
   /// Approximate amount the buyer paid (optional), in `currency`.
   amount       Decimal?          @db.Decimal(15, 3)
   currency     String?           @db.VarChar(3)
+  /// BOUGHT_ELSEWHERE: who they bought from instead (free text, optional).
+  sellerName   String?           @db.VarChar(150)
   countryCode  String            @db.Char(2)
   /// PROMPT (card/push) | SOLD (asked after the seller marked the listing «مباع»)
   source       String            @default("PROMPT") @db.VarChar(10)

@@ -29,6 +29,7 @@ import {
   type UsedSellerInfo,
 } from "@/lib/used-market";
 import { REPORT_REASON } from "@/lib/market";
+import { RatingStars } from "@/components/ui/rating-stars";
 
 type Tab = "pending" | "listings" | "categories" | "reports" | "wanted" | "reviews" | "muted" | "kpis";
 
@@ -81,7 +82,7 @@ function SellerText({ s }: { s: UsedSellerInfo | null }) {
     <span>
       {s.name} · {USED_SELLER_KIND[s.kind] ?? s.kind}
       {s.verified ? " · موثّق" : ""}
-      {s.ratingCount ? ` · ★ ${s.rating.toFixed(1)} (${s.ratingCount})` : ""}
+      {s.ratingCount ? <> · <RatingStars compact value={s.rating} count={s.ratingCount} /></> : null}
       {s.muted ? <span className="ms-1 text-destructive">· موقوف</span> : null}
     </span>
   );
@@ -289,7 +290,7 @@ function ReportCard({ r, onChanged }: { r: UsedReport; onChanged: () => void }) 
               <Select value={reviewId} onValueChange={setReviewId}>
                 <SelectTrigger size="sm" aria-label="التقييم" className="max-w-56"><SelectValue placeholder="اختر التقييم" /></SelectTrigger>
                 <SelectContent>
-                  {r.reviews.map((v) => <SelectItem key={v.id} value={v.id}>★{v.rating} {v.comment?.slice(0, 30) ?? ""}</SelectItem>)}
+                  {r.reviews.map((v) => <SelectItem key={v.id} value={v.id}>{`${v.rating}/5`} {v.comment?.slice(0, 30) ?? ""}</SelectItem>)}
                 </SelectContent>
               </Select>
               <Button size="sm" variant="outline" disabled={busy || !reviewId} onClick={() => void resolve("HIDE_REVIEW", "إخفاء التقييم")}>إخفاء التقييم</Button>
@@ -399,7 +400,7 @@ function Reviews() {
             {data.data.items.map((r) => (
               <li key={r.id} className="flex items-start justify-between gap-3 rounded-lg border p-3 text-sm">
                 <div>
-                  <p>★ {r.rating} — {r.comment ?? "بدون تعليق"}</p>
+                  <p><RatingStars value={r.rating} /> — {r.comment ?? "بدون تعليق"}</p>
                   <p className="text-xs text-muted-foreground">
                     البائع: <SellerText s={r.seller} /> · من {r.buyerName ?? "—"} · <DateText value={r.createdAt} relative />
                     {r.excludedReason ? ` · غير محتسب (${r.excludedReason})` : ""}

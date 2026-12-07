@@ -19,18 +19,17 @@ import {
 } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
 import { Type } from "class-transformer";
+import { t } from "../../i18n/i18n";
 
 /**
  * New orders are paid by bank transfer / InstaPay to the platform only.
  * CASH_ON_DELIVERY stays in the Prisma enum for historical rows.
  */
 export const ORDER_PAYMENT_METHODS = ["BANK_TRANSFER"];
-export const COD_CLOSED_MESSAGE =
-  "الدفع عند الاستلام مش متاح. الدفع بيكون بتحويل بنكي أو إنستاباي على حساب المنصة.";
-export const BANK_TRANSFER_AMOUNT_MESSAGE =
-  "اختار هتحوّل كامل قيمة الطلب (FULL) ولا عربون (DEPOSIT).";
-export const DEPOSIT_CLOSED_MESSAGE =
-  "الدفع بعربون مقفول حاليًا. من فضلك اختار تحويل كامل قيمة الطلب.";
+// Modern Standard Arabic from the backend catalog (i18n/messages/ar.ts).
+export const COD_CLOSED_MESSAGE = t("ar", "order.err.codClosed");
+export const BANK_TRANSFER_AMOUNT_MESSAGE = t("ar", "order.err.transferAmount");
+export const DEPOSIT_CLOSED_MESSAGE = t("ar", "order.err.depositClosed");
 
 /** Upper bound on a single order line — far above any real elevator-parts
  *  order, low enough that quantity × price can never overflow or be abused. */

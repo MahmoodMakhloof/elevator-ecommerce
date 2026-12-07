@@ -62,7 +62,7 @@ export function OfferDetail({
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <span className="flex min-w-0 items-center gap-2">
               <span className="truncate text-base font-semibold">{t.companyName}</span>
-              {t.isVerified ? <BadgeCheck role="img" aria-label={c.market.verifiedTrader} className="size-[18px] shrink-0 text-white" strokeWidth={2} /> : null}
+              {t.isVerified ? <BadgeCheck role="img" aria-label={c.market.verifiedTrader} className="size-5 shrink-0 text-white" strokeWidth={1.75} /> : null}
             </span>
             <span className="flex flex-wrap items-center gap-x-1 text-xs text-on-ink-muted">
               <Rating value={t.rating} count={t.ratingCount} />

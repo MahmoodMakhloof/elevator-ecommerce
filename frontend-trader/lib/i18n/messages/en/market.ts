@@ -110,6 +110,8 @@ export const market: typeof Ar = {
   linePricesHint: "Enter a unit price for each item you can supply and leave the rest empty. Subtotal = price × quantity.",
   lineUnitPrice: "Unit price ({currency})",
   lineNotPriced: "Not priced",
+  lineMore: "Supply time, alternative, note",
+  lineSubtotal: "Subtotal",
   lineLead: "Supply (days)",
   lineAlternative: "Alternative",
   lineNote: "Note or describe the alternative",

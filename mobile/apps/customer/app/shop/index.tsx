@@ -58,7 +58,7 @@ export default function StoreHomeScreen() {
         {categories.loading ? (
           <View style={styles.grid}>
             {Array.from({ length: 6 }).map((_, i) => (
-              <SkeletonBox key={i} height={132} width="31%" style={styles.tileSkeleton} />
+              <SkeletonBox key={i} height={132} width="30%" style={styles.tileSkeleton} />
             ))}
           </View>
         ) : categories.error ? (
@@ -125,9 +125,10 @@ export default function StoreHomeScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   fabSpace: { height: 56 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   tileSkeleton: { flexGrow: 1 },
-  section: { gap: 8 },
-  hList: { gap: 12 },
+  section: { gap: 12 },
+  // Room for the cards' shadow-1 at the strip's edges.
+  hList: { gap: 12, paddingVertical: 4 },
   featuredCell: { width: FEATURED_WIDTH, height: ITEM_CARD_HEIGHT },
 });

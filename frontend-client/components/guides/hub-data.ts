@@ -5,6 +5,9 @@ import type {
   GuideZone,
   MaintenanceGuide,
 } from '@/content/guides/types'
+import { guideSearchText, splitGuideTitle } from '@/content/guides/hub'
+
+export { splitGuideTitle }
 
 export type HubGuide = {
   slug: string
@@ -16,12 +19,6 @@ export type HubGuide = {
   search: string
 }
 
-export function splitGuideTitle(title: string): [string, string] {
-  const i = title.indexOf(':')
-  if (i === -1) return [title.trim(), '']
-  return [title.slice(0, i).trim(), title.slice(i + 1).trim()]
-}
-
 export function toHubGuide(g: MaintenanceGuide): HubGuide {
   const [name, angle] = splitGuideTitle(g.titleAr)
   return {
@@ -31,9 +28,7 @@ export function toHubGuide(g: MaintenanceGuide): HubGuide {
     name,
     angle,
     nameEn: g.componentNameEn,
-    search: [g.titleAr, g.componentNameEn ?? '', ...g.keywords, ...g.symptoms].join(
-      ' ',
-    ),
+    search: guideSearchText(g),
   }
 }
 

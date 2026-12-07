@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { apiClient } from "@/lib/api/client";
-import { flag, toggleIn } from "@/lib/market";
+import { toggleIn } from "@/lib/market";
 import { cn } from "@/lib/utils";
 
 export interface AdminCountry {
@@ -94,7 +94,7 @@ export function CountrySelect({
       {emptyLabel !== undefined && <option value="">{emptyLabel}</option>}
       {countries.map((c) => (
         <option key={c.code} value={c.code}>
-          {flag(c.code)} {c.nameAr}
+          {c.nameAr}
           {c.isEnabled ? "" : " (غير مفعّلة)"}
         </option>
       ))}
@@ -136,7 +136,7 @@ export function CountryChips({
         .filter((c) => c.code !== exclude)
         .map((c) => (
           <Chip key={c.code} active={value.includes(c.code)} onClick={() => onChange(toggleIn(value, c.code))}>
-            {flag(c.code)} {c.nameAr}
+            {c.nameAr}
           </Chip>
         ))}
     </div>

@@ -9,6 +9,7 @@ import {
 import { AdminService } from "./admin.service";
 import { OperationsAnalyticsService } from "./operations-analytics.service";
 import { OpsInboxService } from "./ops-inbox.service";
+import { AdminDealsService, DEAL_MARKETS, DealMarket } from "./admin-deals.service";
 import { FinancialService } from "../payments/financial.service";
 import { UpdatePricingSettingsDto } from "./dto/update-pricing-settings.dto";
 import { AdminSettlementDto, SystemSettingEntryDto, SystemSettingsArrayPipe } from "./dto/admin-bodies.dto";
@@ -28,6 +29,7 @@ export class AdminController {
     private readonly financialService: FinancialService,
     private readonly operationsAnalytics: OperationsAnalyticsService,
     private readonly opsInbox: OpsInboxService,
+    private readonly deals: AdminDealsService,
   ) {}
 
   @Get("stats")
@@ -46,6 +48,44 @@ export class AdminController {
   @ApiOperation({ summary: "Every queue waiting on an admin: count + oldest-waiting age per source (Admin only)" })
   getOpsInbox() {
     return this.opsInbox.getInbox();
+  }
+
+  @Get("deals")
+  @ApiOperation({ summary: "«الصفقات المؤكدة»: confirmed deals across the open market, used market, services and tenders, newest first, with per-market totals per currency (Admin only)" })
+  @ApiQuery({ name: "market", required: false, enum: DEAL_MARKETS as unknown as string[] })
+  @ApiQuery({ name: "countryCode", required: false })
+  @ApiQuery({ name: "from", required: false, description: "ISO date (inclusive)" })
+  @ApiQuery({ name: "to", required: false, description: "ISO date (exclusive)" })
+  @ApiQuery({ name: "page", required: false })
+  @ApiQuery({ name: "limit", required: false })
+  getDeals(
+    @Query("market") market?: string,
+    @Query("countryCode") countryCode?: string,
+    @Query("from") from?: string,
+    @Query("to") to?: string,
+    @Query("page") page?: string,
+    @Query("limit") limit?: string,
+  ) {
+    const date = (v?: string) => {
+      const d = v ? new Date(v) : null;
+      return d && !Number.isNaN(d.getTime()) ? d : undefined;
+    };
+    const cc = countryCode?.trim().toUpperCase();
+    return this.deals.list({
+      market: (DEAL_MARKETS as readonly string[]).includes(market ?? "") ? (market as DealMarket) : undefined,
+      countryCode: cc && /^[A-Z]{2}$/.test(cc) ? cc : undefined,
+      from: date(from),
+      to: date(to),
+      page: page ? parseInt(page, 10) || 1 : 1,
+      limit: limit ? parseInt(limit, 10) || 30 : 30,
+    });
+  }
+
+  @Get("fulfilment-queue")
+  @ApiOperation({ summary: "Sub-orders waiting for a supplier (needsSourcing) or with a failed delivery (deliveryFailed), oldest first (Admin only)" })
+  @ApiQuery({ name: "kind", required: false, enum: ["needsSourcing", "deliveryFailed"] })
+  getFulfilmentQueue(@Query("kind") kind?: string) {
+    return this.opsInbox.fulfilmentQueue(kind === "deliveryFailed" ? "deliveryFailed" : "needsSourcing");
   }
 
   @Get("analytics/operations")

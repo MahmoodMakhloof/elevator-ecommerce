@@ -6,14 +6,13 @@
  */
 
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { apiError, useMarket } from "@/components/market/shared";
 import { servicesApi, type ProviderOwnReview } from "../../technicians/_lib/api";
 import { Stars } from "../../technicians/_ui/bits";
 import { ProviderGate, useMyProvider } from "../_guard";
+import { RowsSkeleton } from "../../technicians/_ui/list";
 
 export function ProviderReviewsClient() {
   const { L, ago } = useMarket();
@@ -60,12 +59,12 @@ export function ProviderReviewsClient() {
           </p>
         </div>
         {listError && <p className="text-sm text-destructive">{listError}</p>}
-        {!items && !listError && <Loader2 className="mx-auto size-6 animate-spin text-muted-foreground" />}
-        {items?.length === 0 && <Card className="p-6 text-center text-sm text-muted-foreground">{L("لا توجد تقييمات بعد.", "No reviews yet.")}</Card>}
+        {!items && !listError && <RowsSkeleton rows={3} />}
+        {items?.length === 0 && <section className="rounded-lg bg-card shadow-1 p-6 text-center text-sm text-muted-foreground">{L("لا توجد تقييمات بعد.", "No reviews yet.")}</section>}
         <ul className="space-y-3">
           {items?.map((r) => (
             <li key={r.id}>
-              <Card className="space-y-1 p-4">
+              <section className="rounded-lg bg-card shadow-1 flex flex-col gap-1 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Stars value={r.rating} />
                   <span className="text-xs text-muted-foreground">{ago(r.createdAt)}</span>
@@ -75,7 +74,7 @@ export function ProviderReviewsClient() {
                   {!r.isPublic && <Badge variant="warning">{L("أخفته الإدارة", "Hidden by Montra")}</Badge>}
                   {r.excludedReason && <Badge variant="secondary">{L("غير محسوب في متوسطك", "Not counted in your average")}</Badge>}
                 </div>
-              </Card>
+              </section>
             </li>
           ))}
         </ul>

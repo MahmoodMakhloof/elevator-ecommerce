@@ -176,3 +176,33 @@ describe('TrustProfileService', () => {
     expect(pub.deals).toEqual({ openMarket: 3, services: 0, used: 0, tenders: 0, total: 3 });
   });
 });
+
+describe('GET /trust/:userId privacy (security audit 2026-12-07)', () => {
+  it('a store-only supplier (no open-market offer) stays anonymous: 404', async () => {
+    const prisma = makePrisma({ partOffer: { count: jest.fn().mockResolvedValue(0) } });
+    await expect(new TrustProfileService(prisma).publicProfileForUser('u1', NOW)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('a trader that sent open-market offers resolves (named as in its offers)', async () => {
+    const prisma = makePrisma({ partOffer: { count: jest.fn().mockResolvedValue(3) } });
+    const p = await new TrustProfileService(prisma).publicProfileForUser('u1', NOW);
+    expect(p.displayName).toBe('Nile Lifts');
+  });
+
+  it("never shows a plain customer's name", async () => {
+    const prisma = makePrisma({ partOffer: { count: jest.fn().mockResolvedValue(0) } });
+    const customer = { id: 'c1', name: 'Mona Salem', role: 'CUSTOMER', isActive: true, anonymizedAt: null, createdAt: OLD, proType: null, proCompanyName: null, proVerifiedAt: null, loginPhoneVerifiedAt: OLD, trustStatus: 'NORMAL', failedDeliveries: 0, traderProfile: null, serviceProviderProfile: null };
+    prisma.user.findUnique.mockResolvedValue(customer);
+    const p = await new TrustProfileService(prisma).publicProfileForUser('c1', NOW);
+    expect(p.displayName).toBe('—');
+    expect(JSON.stringify(p)).not.toContain('Mona');
+  });
+
+  it('a used-market seller keeps the first name already shown on their listings', async () => {
+    const prisma = makePrisma({ partOffer: { count: jest.fn().mockResolvedValue(0) } });
+    prisma.usedListing.count.mockResolvedValue(2);
+    prisma.user.findUnique.mockResolvedValue({ id: 'c1', name: 'Mona Salem', role: 'CUSTOMER', isActive: true, anonymizedAt: null, createdAt: OLD, proType: null, proCompanyName: null, proVerifiedAt: null, loginPhoneVerifiedAt: OLD, trustStatus: 'NORMAL', failedDeliveries: 0, traderProfile: null, serviceProviderProfile: null });
+    const p = await new TrustProfileService(prisma).publicProfileForUser('c1', NOW);
+    expect(p.displayName).toBe('Mona');
+  });
+});

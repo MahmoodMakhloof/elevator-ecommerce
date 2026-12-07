@@ -8,26 +8,26 @@
  * the cheapest (the API sorts cheapest first); the «الفائز» stamp lands on award.
  */
 import { useState } from 'react';
-import { Alert, Linking, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Stack, router, useLocalSearchParams, type Href } from 'expo-router';
 import {
   Badge,
   Button,
   Card,
   ErrorState,
+  DetailSkeleton,
+  Divider,
   Input,
-  Loading,
-  LowestBadge,
+  Modal,
+  Price,
   Reveal,
   SealedBox,
   Screen,
   SectionHeader,
   Stars,
   Text,
-  WinnerStamp,
   apiErrorMessage,
   formatDate,
-  formatMoney,
   localizedName,
   tendersApi,
   toast,
@@ -38,6 +38,7 @@ import {
 import { FeePanel, ServiceBadges, TenderFiles, TenderStatusBadge, useServiceLabel } from '../../src/features/tenders/kit';
 import { FollowUpBox, TeaserTrust } from '../../src/features/services/ContractKit';
 import { GuestGate } from '../../src/components/GuestGate';
+import { BidRow, TenderHero, tenderFloor } from '../../src/features/tenders/flows';
 
 export default function TenderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -50,12 +51,12 @@ export default function TenderScreen() {
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
   const [justAwarded, setJustAwarded] = useState(false);
+  const [openBid, setOpenBid] = useState<string | null>(null);
 
   if (!signedIn) return <Screen><GuestGate /></Screen>;
-  if (loading && !tender) return <Loading />;
-  if (error || !tender) return <ErrorState error={error} onRetry={reload} />;
+  if (loading && !tender) return <Screen padded={false}><DetailSkeleton blocks={3} /></Screen>;
+  if (error || !tender) return <Screen padded={false}><ErrorState error={error} onRetry={reload} /></Screen>;
   const tn = tender;
-  const money = (n: number) => formatMoney(n, tn.currency, tn.currencyDecimals, locale);
   const pending = tn.payments.find((p) => p.purpose === 'CREATION' && ['PENDING', 'RECEIPT_SUBMITTED', 'REJECTED'].includes(p.status)) ?? null;
 
   const act = async (key: string, fn: () => Promise<tendersApi.OwnerTender | unknown>, ok?: string) => {
@@ -89,27 +90,28 @@ export default function TenderScreen() {
 
   const rateLater = tn.rateableAt && new Date(tn.rateableAt).getTime() > Date.now();
 
+  const live = ['OPEN', 'CLOSED', 'AWARDED'].includes(tn.status);
+  const bid = openBid ? tn.bids?.find((b) => b.id === openBid) ?? null : null;
+  const award = (b: tendersApi.OwnerTenderBid) =>
+    ask(t('tenders.detail.award'), t('tenders.detail.awardConfirm', { name: b.bidder?.name ?? '' }), () =>
+      void act(`award-${b.id}`, () => tendersApi.award(tn.id, b.id), t('tenders.detail.awarded')).then(() => {
+        setJustAwarded(true);
+        setOpenBid(null);
+      }),
+    );
+
   return (
     <Screen scroll refreshing={refreshing} onRefresh={refresh}>
       <Stack.Screen options={{ title: tn.reference }} />
-      <View style={styles.head}>
-        <Text variant="heading" style={styles.flex}>{tn.title}</Text>
-        <TenderStatusBadge status={tn.status} />
-      </View>
-      <ServiceBadges services={tn.services} />
-      <Text variant="caption" tone="muted">
-        {t('tenders.detail.meta', { place: [localizedName(tn.region, locale), tn.countryCode].filter(Boolean).join(' · '), date: formatDate(tn.deadline, locale, true) })}
-      </Text>
+      <TenderHero
+        title={tn.title}
+        badge={<TenderStatusBadge status={tn.status} />}
+        meta={t('tenders.detail.meta', { place: [localizedName(tn.region, locale), tn.countryCode].filter(Boolean).join(' · '), date: formatDate(tn.deadline, locale, true) })}
+        floor={tenderFloor(tn.status, !!tn.review)}
+        deadline={tn.status === 'OPEN' ? tn.deadline : null}
+        bidsCount={live ? tn.bidsCount : null}
+      />
       {tn.hidden ? <Text tone="danger">{t('tenders.detail.hidden', { reason: tn.hideReason ?? '' })}</Text> : null}
-      {tn.canEdit ? (
-        <Button
-          label={t('tenders.detail.edit')}
-          variant="outline"
-          size="sm"
-          icon="create-outline"
-          onPress={() => router.push({ pathname: '/tender/new', params: { edit: tn.id } } as Href)}
-        />
-      ) : null}
 
       {tn.canPay ? (
         <FeePanel
@@ -130,64 +132,33 @@ export default function TenderScreen() {
         <Card><Text>{t('tenders.detail.receiptReview')}</Text></Card>
       ) : null}
 
-      {['OPEN', 'CLOSED', 'AWARDED'].includes(tn.status) ? (
-        <Card>
-          <Text>{t('tenders.detail.counts', { companies: tn.participantsCount, bids: tn.bidsCount })}</Text>
-          {!tn.bidsRevealed ? <Text variant="caption" tone="muted">{t('tenders.detail.sealed')}</Text> : null}
-          {tn.canCloseEarly ? (
-            <Button
-              label={t('tenders.detail.closeEarly')}
-              variant="outline"
-              loading={busy === 'close'}
-              onPress={() => ask(t('tenders.detail.closeEarly'), t('tenders.detail.closeEarlyConfirm'), () => void act('close', () => tendersApi.closeEarly(tn.id)))}
-            />
-          ) : null}
-        </Card>
-      ) : null}
-      {tn.status === 'OPEN' && !tn.bidsRevealed ? <SealedBox deadline={tn.deadline} count={tn.bidsCount} /> : null}
+      {live ? <Text variant="caption" tone="muted">{t('tenders.detail.counts', { companies: tn.participantsCount, bids: tn.bidsCount })}</Text> : null}
+      {tn.status === 'OPEN' && !tn.bidsRevealed ? <SealedBox deadline={tn.deadline} count={tn.bidsCount} envelopes={tn.sealedBids} formatTime={(iso) => formatDate(iso, locale, true)} /> : null}
 
       {tn.bids ? (
         <>
           <SectionHeader title={t('tenders.detail.compare')} />
           <Text variant="caption" tone="muted">{t('tenders.detail.compareHint')}</Text>
-          {tn.bids.map((b, i) => (
-            <Reveal key={b.id} id={b.id} index={i}>
-            <Card style={styles.gap}>
-              <View style={styles.head}>
-                <Text variant="bodyStrong" style={styles.flex}>{b.bidder?.name ?? '—'}</Text>
-                {b.bidder?.verified ? <Badge label={t('tenders.detail.verified')} tone="success" icon="checkmark-circle" /> : null}
-                {b.isWinner ? <WinnerStamp animate={justAwarded} /> : null}
-              </View>
-              {b.bidder ? (
-                <View style={styles.head}>
-                  <Stars rating={b.bidder.rating} size={14} />
-                  <Text variant="caption" tone="muted">{`${b.bidder.rating.toFixed(1)} (${b.bidder.ratingCount}) · ${t(`tenders.bidderKind.${b.bidder.kind}`)}`}</Text>
-                </View>
-              ) : null}
-              <View style={styles.head}>
-                <Text variant="heading">{money(b.totalAmount)}</Text>
-                {i === 0 && (tn.bids?.length ?? 0) > 1 ? <LowestBadge /> : null}
-              </View>
-              {b.breakdown.map((x) => (
-                <Text key={x.service} variant="small">{`${serviceLabel(x.service)}: ${money(x.amount)}`}</Text>
-              ))}
-              {b.executionDays != null ? <Text variant="small">{t('tenders.detail.days', { count: b.executionDays })}</Text> : null}
-              {b.warranty ? <Text variant="small">{t('tenders.detail.warranty', { value: b.warranty })}</Text> : null}
-              {b.paymentTerms ? <Text variant="small">{t('tenders.detail.terms', { value: b.paymentTerms })}</Text> : null}
-              {b.notes ? <Text variant="small" tone="muted">{b.notes}</Text> : null}
-              <TenderFiles files={b.files} />
-              {tn.canAward ? (
-                <Button
-                  label={t('tenders.detail.award')}
-                  variant="electric"
-                  loading={busy === `award-${b.id}`}
-                  disabled={!!busy}
-                  onPress={() => ask(t('tenders.detail.award'), t('tenders.detail.awardConfirm', { name: b.bidder?.name ?? '' }), () => void act(`award-${b.id}`, () => tendersApi.award(tn.id, b.id), t('tenders.detail.awarded')).then(() => setJustAwarded(true)))}
+          <Card padded={false}>
+            {tn.bids.map((b, i) => (
+              <Reveal key={b.id} id={b.id} index={i}>
+                {i > 0 ? <Divider /> : null}
+                <BidRow
+                  name={b.bidder?.name ?? '—'}
+                  rating={b.bidder?.rating}
+                  ratingCount={b.bidder?.ratingCount}
+                  days={b.executionDays != null ? t('tenders.detail.days', { count: b.executionDays }) : null}
+                  total={b.totalAmount}
+                  currency={tn.currency}
+                  decimals={tn.currencyDecimals}
+                  lowest={i === 0 && (tn.bids?.length ?? 0) > 1}
+                  winner={b.isWinner}
+                  justAwarded={justAwarded}
+                  onPress={() => setOpenBid(b.id)}
                 />
-              ) : null}
-            </Card>
-            </Reveal>
-          ))}
+              </Reveal>
+            ))}
+          </Card>
         </>
       ) : null}
 
@@ -209,14 +180,14 @@ export default function TenderScreen() {
         <Card style={styles.gap}>
           <Text variant="bodyStrong">{t('tenders.detail.rate')}</Text>
           {rateLater ? (
-            <Text variant="small" tone="muted">{t('tenders.detail.rateLater', { date: formatDate(tn.rateableAt!, locale, true) })}</Text>
+            <Text variant="caption" tone="muted">{t('tenders.detail.rateLater', { date: formatDate(tn.rateableAt!, locale, true) })}</Text>
           ) : (
             <>
               <Stars rating={rating} size={32} onChange={setRating} />
               <Input value={comment} onChangeText={setComment} multiline maxLength={1000} placeholder={t('tenders.detail.rateComment')} />
               <Button
                 label={t('tenders.detail.rateSend')}
-                variant="electric"
+                size="lg"
                 disabled={!rating}
                 loading={busy === 'rate'}
                 onPress={() => void act('rate', () => tendersApi.review(tn.id, rating, comment.trim() || undefined), t('tenders.detail.rated'))}
@@ -234,24 +205,94 @@ export default function TenderScreen() {
           submit={async (s) => setData(await tendersApi.progress(tn.id, s))}
         />
       ) : null}
-      {tn.companyReview ? <Text variant="small" tone="muted">{t('contracts.tender.companyRatedYou', { rating: tn.companyReview.rating })}</Text> : null}
+      {tn.companyReview ? <Text variant="caption" tone="muted">{t('contracts.tender.companyRatedYou', { rating: tn.companyReview.rating })}</Text> : null}
 
       <SectionHeader title={t('tenders.detail.details')} />
-      <TeaserTrust teaser={tn} />
-      {tn.description ? <Text>{tn.description}</Text> : null}
-      {tn.siteVisitNote ? <Text variant="small">{t('tenders.detail.siteVisit', { value: tn.siteVisitNote })}</Text> : null}
-      <TenderFiles files={tn.files} />
-      {tn.items.map((it) => (
-        <Text key={it.id} variant="small">{`${it.name} — ${it.quantity} ${it.unit ?? ''}`}</Text>
-      ))}
+      <Card style={styles.gap}>
+        <ServiceBadges services={tn.services} />
+        <TeaserTrust teaser={tn} />
+        {tn.description ? <Text>{tn.description}</Text> : null}
+        {tn.siteVisitNote ? <Text variant="caption">{t('tenders.detail.siteVisit', { value: tn.siteVisitNote })}</Text> : null}
+        <TenderFiles files={tn.files} />
+        {tn.items.map((it) => (
+          <View key={it.id} style={styles.line}>
+            <Text variant="body" style={styles.flex}>{it.name}</Text>
+            <Text variant="body" tabular style={styles.ltr}>{`${it.quantity} ${it.unit ?? ''}`.trim()}</Text>
+          </View>
+        ))}
+      </Card>
 
-      {tn.canCancel ? <Button label={t('tenders.detail.cancel')} variant="ghost" loading={busy === 'cancel'} onPress={cancel} /> : null}
+      {tn.canEdit ? (
+        <Button
+          label={t('tenders.detail.edit')}
+          variant="outline"
+          icon="create-outline"
+          onPress={() => router.push({ pathname: '/tender/new', params: { edit: tn.id } } as Href)}
+          fullWidth
+        />
+      ) : null}
+      {tn.canCloseEarly ? (
+        <Button
+          label={t('tenders.detail.closeEarly')}
+          variant="outline"
+          loading={busy === 'close'}
+          onPress={() => ask(t('tenders.detail.closeEarly'), t('tenders.detail.closeEarlyConfirm'), () => void act('close', () => tendersApi.closeEarly(tn.id)))}
+          fullWidth
+        />
+      ) : null}
+      {tn.canCancel ? (
+        <Pressable onPress={cancel} disabled={busy === 'cancel'} accessibilityRole="button" style={styles.quiet}>
+          <Text variant="bodyStrong" tone="danger">{t('tenders.detail.cancel')}</Text>
+        </Pressable>
+      ) : null}
+
+      {/* The bid sheet: details and the only «ترسية». */}
+      <Modal
+        visible={!!bid}
+        onClose={() => setOpenBid(null)}
+        title={bid?.bidder?.name ?? t('flows.tender.bidSheet')}
+        footer={
+          bid && tn.canAward && !bid.isWinner ? (
+            <Button label={t('tenders.detail.award')} size="lg" loading={busy === `award-${bid.id}`} disabled={!!busy} onPress={() => award(bid)} fullWidth />
+          ) : undefined
+        }
+      >
+        {bid ? (
+          <View style={styles.gap}>
+            <View style={styles.line}>
+              <Text variant="caption" tone="muted" style={styles.flex}>{t('flows.tender.total')}</Text>
+              <Price amount={bid.totalAmount} currency={tn.currency} decimals={tn.currencyDecimals} variant="title" currencyStyle={{ fontSize: 13 }} />
+            </View>
+            {bid.bidder ? (
+              <View style={styles.line}>
+                <Stars rating={bid.bidder.rating} size={14} />
+                <Text variant="caption" tone="muted" style={styles.flex}>{`${bid.bidder.rating.toFixed(1)} (${bid.bidder.ratingCount}) · ${t(`tenders.bidderKind.${bid.bidder.kind}`)}`}</Text>
+                {bid.bidder.verified ? <Badge label={t('tenders.detail.verified')} tone="verified" icon="checkmark-circle" /> : null}
+              </View>
+            ) : null}
+            <Divider />
+            {bid.breakdown.map((x) => (
+              <View key={x.service} style={styles.line}>
+                <Text variant="body" tone="muted" style={styles.flex}>{serviceLabel(x.service)}</Text>
+                <Price amount={x.amount} currency={tn.currency} decimals={tn.currencyDecimals} variant="bodyStrong" />
+              </View>
+            ))}
+            {bid.executionDays != null ? <Text variant="body">{t('tenders.detail.days', { count: bid.executionDays })}</Text> : null}
+            {bid.warranty ? <Text variant="body">{t('tenders.detail.warranty', { value: bid.warranty })}</Text> : null}
+            {bid.paymentTerms ? <Text variant="body">{t('tenders.detail.terms', { value: bid.paymentTerms })}</Text> : null}
+            {bid.notes ? <Text variant="body" tone="muted">{bid.notes}</Text> : null}
+            <TenderFiles files={bid.files} />
+          </View>
+        ) : null}
+      </Modal>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   flex: { flex: 1 },
-  gap: { gap: 6 },
+  gap: { gap: 8 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  ltr: { writingDirection: 'ltr' },
+  quiet: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
 });

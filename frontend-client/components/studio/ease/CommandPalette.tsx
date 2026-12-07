@@ -219,13 +219,13 @@ export function CommandPalette({ onSave }: { onSave: () => void }) {
               >
                 {item.option ? <SwatchFace option={item.option} className="block size-6 shrink-0 rounded border border-border-strong/60" /> : <span className="flex size-6 shrink-0 items-center justify-center">{icon(item.kind)}</span>}
                 <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                {item.sub && <span className="max-w-[40%] shrink-0 truncate text-[11px] text-muted-foreground">{item.sub}</span>}
+                {item.sub && <span className="max-w-[40%] shrink-0 truncate text-xs text-muted-foreground">{item.sub}</span>}
                 {on && <CornerDownLeft className="size-3.5 shrink-0 text-muted-foreground rtl:-scale-x-100" aria-hidden />}
               </li>
             );
           })}
         </ul>
-        <p className="flex items-center gap-1.5 border-t border-border px-3 py-2 text-[11px] text-muted-foreground">
+        <p className="flex items-center gap-1.5 border-t border-border px-3 py-2 text-xs text-muted-foreground">
           <Keyboard className="size-3" aria-hidden />
           {t("palette.hint")}
         </p>

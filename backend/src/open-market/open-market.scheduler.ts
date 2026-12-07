@@ -1,4 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { notifyMarket } from './market-notify';
+import { TRADER_DEAL_ASK_MS } from './market-deals';
 import { VISIBLE_REQUEST, notMutedTrader } from './open-market-admin.filters';
 import { Interval } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.service';
@@ -35,6 +37,8 @@ export const TEMPLATES = {
   partRequest: 'montra_part_request',
   offersReceived: 'montra_offers_received',
   rateTrader: 'montra_rate_trader',
+  /** «اشتريت؟» for app-less customers, every ended request ({{1}} request title; button: request id). */
+  dealCheck: 'montra_deal_check',
 } as const;
 
 const TICK_MS = 60_000;
@@ -87,6 +91,7 @@ export class OpenMarketScheduler {
       ['trader-reminder', () => this.traderReminder(now)],
       ['customer-whatsapp', () => this.customerWhatsApp(now)],
       ['review-requests', () => this.reviewRequests(now)],
+      ['trader-deal-ask', () => this.traderDealAsk(now)],
       ['stale-alert', () => this.staleAlert(now)],
     ];
     for (const [name, step] of steps) {
@@ -300,6 +305,37 @@ export class OpenMarketScheduler {
         data: { offersNotified: r.offersCount, lastCustomerNoticeAt: now },
       });
     }
+  }
+
+  /**
+   * «هل تمت الصفقة؟» for the trader, once per offer, 48 h after the first
+   * contact reveal (in-app + push through the central mirror). The answer
+   * (POST /trader/market/offers/:offerId/deal) is stored on the reveal row,
+   * beside the customer's own answer.
+   */
+  async traderDealAsk(now: Date) {
+    const due = await this.prisma.partOfferContactReveal.findMany({
+      where: { traderAskedAt: null, traderReportedAt: null, createdAt: { lte: new Date(now.getTime() - TRADER_DEAL_ASK_MS) } },
+      orderBy: { createdAt: 'asc' },
+      take: BATCH,
+      select: { id: true, offerId: true, offer: { select: { traderId: true, requestId: true, request: { select: { title: true, lineCount: true } } } } },
+    });
+    for (const r of due) {
+      const claimed = await this.prisma.partOfferContactReveal.updateMany({ where: { id: r.id, traderAskedAt: null }, data: { traderAskedAt: now } });
+      if (claimed.count !== 1) continue;
+      // One question per offer even when several reveals exist for it.
+      const earlier = await this.prisma.partOfferContactReveal.count({ where: { offerId: r.offerId, id: { not: r.id }, traderAskedAt: { not: null } } });
+      if (earlier > 0) continue;
+      await notifyMarket(
+        this.prisma,
+        { traderId: r.offer.traderId },
+        'market.traderDeal',
+        { title: requestHeadline(r.offer.request.title, r.offer.request.lineCount, 'ar') },
+        `/dashboard/market/${r.offer.requestId}`,
+        { partRequestId: r.offer.requestId, offerId: r.offerId, action: 'trader-deal', audience: 'work' },
+      );
+    }
+    return due.length;
   }
 
   async reviewRequests(now: Date) {

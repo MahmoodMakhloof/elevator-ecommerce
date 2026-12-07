@@ -203,7 +203,7 @@ function ProDoors() {
       <PanelSection
         title={t("tool.doors")}
         aside={
-          <span className="text-[11px] tabular-nums text-muted-foreground" dir="ltr">
+          <span className="text-xs tabular-nums text-muted-foreground" dir="ltr">
             {doors.length} / {profile.limits.maxDoors}
           </span>
         }
@@ -305,7 +305,7 @@ function DoorCard({ door, index }: { door: DoorPlacement; index: number }) {
       <div className="flex items-center gap-2">
         <span
           className={cn(
-            "flex size-6 items-center justify-center rounded-full text-[11px] font-bold tabular-nums",
+            "flex size-6 items-center justify-center rounded-full text-xs font-bold tabular-nums",
             selected ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
           )}
         >

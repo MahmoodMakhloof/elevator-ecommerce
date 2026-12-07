@@ -4,7 +4,7 @@ import { durationText, isMutedNow, isoDay, percentText, REPORT_REASON, REPORT_TA
 
 test("percent and duration texts", () => {
   assert.equal(percentText(null), "—");
-  assert.match(percentText(12.5), /٪$/);
+  assert.match(percentText(12.5), /%$/);
   assert.equal(durationText(undefined), "—");
   assert.match(durationText(30), /دقيقة$/);
   assert.match(durationText(90), /ساعة$/);

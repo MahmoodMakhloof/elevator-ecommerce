@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import type { Country } from '../api/geo';
-import { flag, localizedName } from '../format';
+import { localizedName } from '../format';
 import { useI18n } from '../i18n/I18nProvider';
 import { Icon } from './Icon';
 import { Input } from './Input';
@@ -14,7 +14,7 @@ export interface CountryPickerProps {
   value: string | null;
   onChange: (code: string) => void;
   /**
-   * 'dial': compact "🇪🇬 +20" for phone fields; 'name': full country name;
+   * 'dial': compact "+20" for phone fields; 'name': full country name;
    * 'code': "EG +20" without the flag emoji, drawn flush inside a phone field (v2 A-Phone).
    */
   mode?: 'dial' | 'name' | 'code';
@@ -45,8 +45,8 @@ export function CountryPicker({ countries, value, onChange, mode = 'name', label
     ? mode === 'code'
       ? `${selected.code} +${selected.dialCode}`
       : mode === 'dial'
-      ? `${flag(selected.code)} +${selected.dialCode}`
-      : `${flag(selected.code)} ${localizedName(selected, locale)}`
+      ? `+${selected.dialCode}`
+      : localizedName(selected, locale)
     : t('common.selectCountry');
 
   const a11y =
@@ -109,7 +109,7 @@ export function CountryPicker({ countries, value, onChange, mode = 'name', label
                 style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.colors.muted }]}
               >
                 <Text variant="body" style={styles.flex} numberOfLines={1}>
-                  {`${flag(item.code)}  ${name}`}
+                  {name}
                 </Text>
                 <Text variant="caption" style={styles.dial}>{`+${item.dialCode}`}</Text>
                 {active ? <Icon name="checkmark" size={18} color={theme.colors.electric} /> : null}

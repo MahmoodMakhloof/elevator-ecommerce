@@ -61,6 +61,47 @@ describe('SupportService', () => {
     });
   });
 
+  describe('createTicket attachments (security audit 2026-12-07)', () => {
+    const API = 'https://api.montralift.com';
+    let prev: string | undefined;
+    const withApi = async (fn: () => Promise<void>) => {
+      prev = process.env.BACKEND_URL;
+      process.env.BACKEND_URL = API;
+      try {
+        await fn();
+      } finally {
+        if (prev === undefined) delete process.env.BACKEND_URL;
+        else process.env.BACKEND_URL = prev;
+      }
+    };
+
+    it('accepts our uploaded images (JSON array string) and stores a clean JSON array', () =>
+      withApi(async () => {
+        prisma.supportTicket.create.mockResolvedValue(ticket);
+        const urls = [`${API}/uploads/1700000000000-abc1.jpg`, '/uploads/legacy.png'];
+        await service.createTicket('owner1', { title: 'Help', message: 'x', attachments: JSON.stringify(urls) } as any);
+        expect(prisma.supportTicket.create.mock.calls[0][0].data.attachments).toBe(JSON.stringify(urls));
+      }));
+
+    it.each([
+      ['a foreign host', JSON.stringify(['https://evil.example/uploads/x.jpg'])],
+      ['a non-image file', JSON.stringify(['https://api.montralift.com/uploads/x.html'])],
+      ['a single foreign URL', 'https://evil.example/pixel.gif'],
+      ['broken JSON', '[not json'],
+      ['more than 4 photos', JSON.stringify([1, 2, 3, 4, 5].map((n) => `https://api.montralift.com/uploads/p${n}.jpg`))],
+    ])('refuses %s', (_label, attachments) =>
+      withApi(async () => {
+        await expect(service.createTicket('owner1', { title: 'Help', message: 'x', attachments } as any)).rejects.toBeInstanceOf(BadRequestException);
+        expect(prisma.supportTicket.create).not.toHaveBeenCalled();
+      }));
+
+    it('no attachments stores null', async () => {
+      prisma.supportTicket.create.mockResolvedValue(ticket);
+      await service.createTicket('owner1', { title: 'Help', message: 'x' } as any);
+      expect(prisma.supportTicket.create.mock.calls[0][0].data.attachments).toBeNull();
+    });
+  });
+
   describe('findAll', () => {
     it('ADMIN sees every ticket (no userId filter)', async () => {
       prisma.supportTicket.findMany.mockResolvedValue([]);

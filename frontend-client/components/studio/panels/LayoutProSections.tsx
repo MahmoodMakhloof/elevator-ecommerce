@@ -96,7 +96,7 @@ export function HandrailStyleGroup({ layout }: { layout: CabinLayout }) {
       </div>
       <ToggleRow label={t("pro.handrail.wrap")} hint={t("pro.handrail.wrapHint")} checked={shown.wrapCorners && !!style} onChange={(wrapCorners) => store.setHandrailStyle({ wrapCorners })} />
       {issues.map((issue, i) => (
-        <p key={i} className="text-[11px] text-warning">
+        <p key={i} className="text-xs text-warning">
           {t("pro.handrail.noCorner")}
         </p>
       ))}
@@ -115,7 +115,7 @@ export function HandrailStyleGroup({ layout }: { layout: CabinLayout }) {
         </div>
       )}
       {style && (
-        <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => store.setHandrailStyle(null)}>
+        <Button type="button" size="sm" variant="ghost" className="h-9 px-3 text-xs" onClick={() => store.setHandrailStyle(null)}>
           {t("pro.reset")}
         </Button>
       )}
@@ -166,7 +166,7 @@ export function MirrorShapePicker({ layout }: { layout: CabinLayout }) {
               title={t(`pro.shape.${s}` as StudioKey)}
               onClick={() => store.setMirrorStyle({ shape: s })}
               className={cn(
-                "flex min-w-0 flex-col items-center gap-0.5 rounded-md border px-1 py-1.5 text-[10px] font-medium leading-tight outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                "flex min-w-0 flex-col items-center gap-0.5 rounded-md border px-1 py-1.5 text-xs font-medium leading-tight outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                 on ? "border-primary bg-accent text-foreground ring-1 ring-primary" : "border-border bg-card text-muted-foreground hover:text-foreground",
               )}
             >
@@ -222,7 +222,7 @@ export function MirrorProGroups({ layout }: { layout: CabinLayout }) {
               <NumberField label={t("layout.height")} value={second.heightMm} min={200} max={dims.heightMm} unit={t("unit.mm")} onCommit={(heightMm) => store.updateMirror(1, { heightMm })} />
               <NumberField label={t("layout.fromFloor")} value={second.bottomMm} min={0} max={dims.heightMm - 200} unit={t("unit.mm")} onCommit={(bottomMm) => store.updateMirror(1, { bottomMm })} />
             </div>
-            <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs text-destructive" onClick={store.removeExtraMirror}>
+            <Button type="button" size="sm" variant="ghost" className="h-9 px-3 text-xs text-destructive" onClick={store.removeExtraMirror}>
               <Trash2 aria-hidden className="size-3.5" />
               {t("pro.mirror.removeSecond")}
             </Button>
@@ -253,9 +253,9 @@ export function FeaturePanelsSection({ layout, pro }: { layout: CabinLayout; pro
   return (
     <section className="space-y-2.5">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{t("layout.panel")}</h3>
+        <h3 className="text-[13px] font-medium text-text-muted">{t("layout.panel")}</h3>
         {pro ? (
-          <span className="text-[11px] tabular-nums text-muted-foreground" dir="ltr">
+          <span className="text-xs tabular-nums text-muted-foreground" dir="ltr">
             {panels.length} / {FEATURE_PANELS_MAX}
           </span>
         ) : (
@@ -372,7 +372,7 @@ function FeaturePanelEditor({ panel: p, index, layout, pro }: { panel: FeaturePa
         </label>
       )}
       {pro && (
-        <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs text-destructive" onClick={() => store.removeFeaturePanel(index)}>
+        <Button type="button" size="sm" variant="ghost" className="h-9 px-3 text-xs text-destructive" onClick={() => store.removeFeaturePanel(index)}>
           <Trash2 aria-hidden className="size-3.5" />
           {t("pro.panel.remove")}
         </Button>

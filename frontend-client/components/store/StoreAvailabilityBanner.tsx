@@ -14,10 +14,10 @@ export function StoreAvailabilityBanner({ className = "" }: { className?: string
   return (
     <div
       role="status"
-      className={`flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100 ${className}`}
+      className={`flex flex-col gap-3 rounded bg-signal-soft p-4 text-[15px] text-signal-soft-foreground sm:flex-row sm:items-center sm:justify-between ${className}`}
     >
-      <p className="flex items-start gap-2 font-medium">
-        <Store className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+      <p className="flex items-start gap-2 font-medium leading-relaxed">
+        <Store className="mt-1 h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden />
         {L(
           "المتجر متاح حاليًا في مصر فقط — اطلب القطعة من السوق المفتوح",
           "The store is currently available in Egypt only — request the part on the open market",
@@ -25,7 +25,7 @@ export function StoreAvailabilityBanner({ className = "" }: { className?: string
       </p>
       <Link
         href="/market"
-        className="inline-flex shrink-0 items-center justify-center rounded-lg bg-amber-900 px-4 py-2 font-semibold text-white hover:bg-amber-800 dark:bg-amber-200 dark:text-amber-950"
+        className="focus-ring inline-flex h-11 shrink-0 items-center justify-center rounded border-[1.5px] border-border-strong bg-card px-4 text-sm font-medium text-foreground hover:bg-surface"
       >
         {L("اطلب من السوق المفتوح", "Request on the open market")}
       </Link>

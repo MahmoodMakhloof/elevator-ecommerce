@@ -38,7 +38,7 @@ export function AccessoriesPanel() {
           key={group.id}
           title={nameOf(group)}
           aside={
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               {group.selectionMode === "MULTI" ? t("swatch.multi") : !group.isRequired ? t("swatch.optional") : null}
             </span>
           }

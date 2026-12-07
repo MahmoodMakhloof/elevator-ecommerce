@@ -147,7 +147,7 @@ export function ConfirmDialog({
         {error ? (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded border border-destructive/30 bg-destructive-soft px-3 py-2.5 text-sm text-destructive"
+            className="flex items-start gap-2 rounded border border-destructive/30 bg-destructive-soft px-3 py-3 text-sm text-destructive"
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span>{error}</span>

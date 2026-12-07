@@ -15,8 +15,7 @@ import {
   Chip,
   CopyButton,
   ErrorState,
-  Loading,
-  Screen,
+  DetailSkeleton, Screen,
   SectionHeader,
   Text,
   apiErrorMessage,
@@ -38,7 +37,7 @@ export default function ProviderSubscriptionScreen() {
   const [months, setMonths] = useState(1);
   const [busy, setBusy] = useState<string | null>(null);
 
-  if (loading && !plan) return <Loading />;
+  if (loading && !plan) return <DetailSkeleton />;
   if (error || !plan) return <ErrorState error={error} onRetry={reload} />;
 
   const cur = plan.currency ?? '';

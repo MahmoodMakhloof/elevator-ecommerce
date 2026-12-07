@@ -19,6 +19,7 @@ import {
   authApi,
   Button,
   Card,
+  DetailSkeleton,
   formatPhone,
   Input,
   Screen,
@@ -72,6 +73,17 @@ export default function AccountSettingsScreen() {
     }
   };
 
+  // The signed-in layout guarantees a session; this only covers the moment a
+  // refresh replaces it (shape of the screen instead of a blank page).
+  if (!user) {
+    return (
+      <Screen>
+        <Stack.Screen options={{ title: t('shared.screens.settings') }} />
+        <DetailSkeleton blocks={3} />
+      </Screen>
+    );
+  }
+
   return (
     <Screen scroll>
       <Stack.Screen options={{ title: t('shared.screens.settings') }} />
@@ -83,7 +95,7 @@ export default function AccountSettingsScreen() {
           label={t('shared.settings.saveName')}
           variant="outline"
           loading={saving}
-          disabled={!name.trim() || name.trim() === user?.name}
+          disabled={!name.trim() || name.trim() === user.name}
           onPress={saveName}
         />
         {profile?.companyName ? <InfoRow label={t('shared.settings.company')} value={profile.companyName} /> : null}
@@ -94,10 +106,10 @@ export default function AccountSettingsScreen() {
       <Card style={styles.card}>
         <SectionHeader title={t('shared.settings.loginPhone')} />
         <Text variant="bodyStrong" style={styles.ltr}>
-          {user?.loginPhone ? formatPhone(user.loginPhone) : t('shared.settings.noLoginPhone')}
+          {user.loginPhone ? formatPhone(user.loginPhone) : t('shared.settings.noLoginPhone')}
         </Text>
         <Button
-          label={user?.loginPhone ? t('shared.settings.changePhone') : t('shared.settings.linkPhone')}
+          label={user.loginPhone ? t('shared.settings.changePhone') : t('shared.settings.linkPhone')}
           variant="outline"
           icon="logo-whatsapp"
           onPress={() => router.push('/account/link-phone')}
@@ -123,12 +135,14 @@ export default function AccountSettingsScreen() {
         />
       </Card>
 
-      <Button label={t('common.signOut')} variant="destructive" icon="log-out-outline" onPress={() => void confirmSignOut()} fullWidth />
+      {/* Secondary on purpose: the screen has no blue primary, and a red fill would
+          make leaving the loudest thing here (docs/DESIGN_PREMIUM.md ق١). */}
+      <Button label={t('common.signOut')} variant="outline" icon="log-out-outline" onPress={() => void confirmSignOut()} fullWidth />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 10 },
+  card: { gap: 12 },
   ltr: { writingDirection: 'ltr', textAlign: 'auto' },
 });

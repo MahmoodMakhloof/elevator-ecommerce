@@ -8,10 +8,10 @@
  * checked out, exactly like the web.
  */
 
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, type ReactNode } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { router, Stack, useFocusEffect } from 'expo-router';
-import { Button, Card, EmptyState, Input, ListSkeleton, Screen, Text, useI18n, useTheme } from '@montra/core';
+import { Button, Card, EmptyState, Icon, Input, ListSkeleton, Price, Screen, storeApi, Text, useI18n, useTheme, type IconName } from '@montra/core';
 import { cartNeedsQuote, cartProSavings, cartProType, cartSubtotal, computeStockIssues, useCart, type CartLine } from '../../src/features/store/cart/cartStore';
 import { CartLineRow } from '../../src/features/store/components/CartLineRow';
 import { useMoney } from '../../src/features/store/lib/format';
@@ -84,33 +84,55 @@ export default function ShopCartScreen() {
     );
   }
 
-  const header = (
-    <View style={styles.notices}>
-      {hasPriceChanges ? (
-        <Card style={{ backgroundColor: theme.colors.warningSoft, borderColor: theme.colors.warningSoft }}>
-          <Text variant="label" tone="warning">
-            {t('store.cart.priceChanged')}
-          </Text>
-          <Button label={t('store.cart.gotIt')} variant="ghost" size="sm" onPress={() => useCart.getState().dismissPriceChanges()} />
-        </Card>
-      ) : null}
-      {issues.length > 0 ? (
-        <Card style={{ backgroundColor: theme.colors.dangerSoft, borderColor: theme.colors.dangerSoft }}>
-          <Text variant="label" tone="danger">
-            {t('store.cart.stockIssues', { count: issues.length })}
-          </Text>
-          <Button label={t('store.cart.fixCart')} variant="outline" size="sm" onPress={() => useCart.getState().resolveStockIssues()} />
-        </Card>
-      ) : null}
-      {needsQuote ? (
-        <Card style={{ backgroundColor: theme.colors.accent, borderColor: theme.colors.accent }}>
-          <Text variant="label" style={{ color: theme.colors.accentText }}>
-            {t('store.cart.quoteNotice')}
-          </Text>
-        </Card>
-      ) : null}
-    </View>
-  );
+  // ONE notice for everything the cart has to say (stock › prices › unpriced),
+  // tinted by the most urgent message, the others as divider rows inside it.
+  type NoticeRow = { key: string; tone: 'danger' | 'warning' | 'primary'; icon: IconName; text: string; action?: ReactNode };
+  const noticeRows: NoticeRow[] = [];
+  if (issues.length > 0) {
+    noticeRows.push({
+      key: 'stock',
+      tone: 'danger',
+      icon: 'alert-circle-outline',
+      text: t('store.cart.stockIssues', { count: issues.length }),
+      action: <Button label={t('store.cart.fixCart')} variant="outline" size="sm" onPress={() => useCart.getState().resolveStockIssues()} />,
+    });
+  }
+  if (hasPriceChanges) {
+    noticeRows.push({
+      key: 'prices',
+      tone: 'warning',
+      icon: 'trending-up-outline',
+      text: t('store.cart.priceChanged'),
+      action: <Button label={t('store.cart.gotIt')} variant="ghost" size="sm" onPress={() => useCart.getState().dismissPriceChanges()} />,
+    });
+  }
+  if (needsQuote) {
+    noticeRows.push({ key: 'quote', tone: 'primary', icon: 'document-text-outline', text: t('store.cart.quoteNotice') });
+  }
+  const noticeBg = { danger: theme.colors.dangerSoft, warning: theme.colors.warningSoft, primary: theme.colors.accent };
+  const noticeFg = { danger: theme.colors.danger, warning: theme.colors.warning, primary: theme.colors.accentText };
+
+  const header =
+    noticeRows.length > 0 ? (
+      <View style={styles.notices}>
+        <View accessibilityRole="alert" style={[styles.notice, { backgroundColor: noticeBg[noticeRows[0].tone], borderRadius: theme.radius.lg }]}>
+          {noticeRows.map((row, i) => (
+            <View
+              key={row.key}
+              style={[styles.noticeRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.borderStrong }]}
+            >
+              <Icon name={row.icon} size={20} color={noticeFg[row.tone]} />
+              <View style={styles.noticeBody}>
+                <Text variant="caption" style={{ color: theme.colors.text }}>
+                  {row.text}
+                </Text>
+                {row.action ? <View style={styles.noticeAction}>{row.action}</View> : null}
+              </View>
+            </View>
+          ))}
+        </View>
+      </View>
+    ) : null;
 
   const summary = (
     <View style={styles.summary}>
@@ -126,7 +148,7 @@ export default function ShopCartScreen() {
         <Card style={styles.totals}>
           <View style={styles.totalRow}>
             <Text variant="bodyStrong">{t('store.cart.subtotal')}</Text>
-            <Text variant="heading">{money(subtotal)}</Text>
+            <Price amount={subtotal} currency={storeApi.STORE_CURRENCY} variant="heading" currencyStyle={styles.currency} />
           </View>
           {proSavings > 0 ? (
             <View style={styles.totalRow}>
@@ -135,7 +157,9 @@ export default function ShopCartScreen() {
               </Text>
             </View>
           ) : null}
-          <Text variant="caption">{t('store.cart.shippingNote')}</Text>
+          <Text variant="small" tone="muted">
+            {t('store.cart.shippingNote')}
+          </Text>
         </Card>
       ) : null}
     </View>
@@ -190,9 +214,14 @@ export default function ShopCartScreen() {
 }
 
 const styles = StyleSheet.create({
-  notices: { gap: 8, padding: 12 },
+  notices: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4 },
+  notice: { paddingHorizontal: 16 },
+  noticeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12 },
+  noticeBody: { flex: 1, gap: 8 },
+  noticeAction: { alignSelf: 'flex-start' },
+  currency: { fontSize: 12 },
   summary: { padding: 16, gap: 16 },
-  totals: { gap: 6 },
+  totals: { gap: 8 },
   totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   flex: { flex: 1 },
 });

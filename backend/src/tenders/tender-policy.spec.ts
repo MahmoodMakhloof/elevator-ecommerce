@@ -4,6 +4,7 @@ import {
   bidderKind,
   biddingOpen,
   bidsForOwner,
+  sealedEnvelopesForOwner,
   bidsRevealed,
   cancelRefundPlan,
   canTransition,
@@ -83,6 +84,13 @@ describe('fees', () => {
 
   it('refuses a country without configured fees (never charges EGP amounts in another currency)', () => {
     expect(feesFor(settings, 'KW')).toBeNull();
+  });
+
+  it('a country missing from the map is free while tenders are free (fees 0), never refused', () => {
+    const free = parseTenderSettings({ 'tenders.creationFee': '0', 'tenders.entryFee': '0', 'tenders.feesByCountry': '{"SA":{"creation":200,"entry":100}}' });
+    expect(feesFor(free, 'KW')).toEqual({ creation: 0, entry: 0 });
+    expect(feesFor(free, 'SA')).toEqual({ creation: 200, entry: 100 });
+    expect(feesFor(parseTenderSettings({}), 'AE')).toEqual({ creation: 0, entry: 0 });
   });
 
   it('lets the map override Egypt', () => {
@@ -234,6 +242,24 @@ describe('sealed bids', () => {
     expect(v.bids[0].totalAmount).toBe(700);
     expect(v.bids[0].breakdown).toEqual([{ service: 'SUPPLY', amount: 700 }]);
     expect(JSON.stringify(v)).not.toContain('b3');
+  });
+
+  it('sealed envelopes while OPEN: who and when only, earliest first, withdrawn left out', () => {
+    const later = new Date(NOW.getTime() + H);
+    const rows = [{ ...bids[0], submittedAt: later }, bids[1], bids[2]];
+    const v = sealedEnvelopesForOwner('OPEN', rows);
+    expect(v).toEqual([
+      { participantId: 'p2', submittedAt: NOW },
+      { participantId: 'p1', submittedAt: later },
+    ]);
+    const json = JSON.stringify(v);
+    for (const leak of ['900', '700', 'advance', '12 months', '0101', 'SUPPLY', 'b1', 'b2']) expect(json).not.toContain(leak);
+  });
+
+  it('no envelopes outside OPEN (revealed bids or nothing replace them)', () => {
+    for (const s of ['CLOSED', 'AWARDED', 'CANCELLED', 'EXPIRED_NO_BIDS', 'DRAFT', 'PENDING_PAYMENT'] as const) {
+      expect(sealedEnvelopesForOwner(s, bids)).toEqual([]);
+    }
   });
 
   it('a bidder gets their own bid and nobody else’s', () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Ban, Zap } from "lucide-react";
+import { Ban, Zap, AlertTriangle } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 import { Button } from "@/components/ui/button";
@@ -64,7 +64,7 @@ export function TraderMarketSection({ traderId }: { traderId: string }) {
         servedCountries: served.filter((c) => c !== countryCode),
       });
       toast.success("تم حفظ إعدادات السوق المفتوح");
-      for (const w of res.warnings ?? []) toast(TRADER_WARNING[w] ?? w, { icon: "⚠️", duration: 7000 });
+      for (const w of res.warnings ?? []) toast(TRADER_WARNING[w] ?? w, { icon: <AlertTriangle aria-hidden className="size-4 shrink-0 text-warning" strokeWidth={1.75} />, duration: 7000 });
       reload();
     } catch (e) {
       toast.error(`تعذّر الحفظ: ${apiErrorText(e)}`);

@@ -184,6 +184,9 @@ export function feesFor(s: TenderSettings, countryCode: string): TenderFees | nu
   const code = countryCode.toUpperCase();
   if (s.byCountry[code]) return s.byCountry[code];
   if (code === DEFAULT_FEE_COUNTRY) return s.defaultFees;
+  // Tenders are free (both fees 0): nothing to charge in any currency, so a
+  // country missing from the map is free too instead of refused.
+  if (!(s.defaultFees.creation > 0) && !(s.defaultFees.entry > 0)) return { creation: 0, entry: 0 };
   return null;
 }
 
@@ -396,6 +399,21 @@ export function bidsForOwner(status: TenderStatus, bids: BidRow[]):
       .map((b) => ({ ...fullBid(b), participantId: b.participantId }))
       .sort((a, b) => a.totalAmount - b.totalAmount),
   };
+}
+
+/**
+ * Sealed envelopes for the tender owner (or an admin) while bidding is open:
+ * WHO has submitted and WHEN, one entry per submitted bid, earliest first.
+ * Only the participant and the submission time leave here: no amount, no
+ * lines, no terms, no notes, no files. Empty in any other state (after close
+ * the full bids replace the envelopes).
+ */
+export function sealedEnvelopesForOwner(status: TenderStatus, bids: BidRow[]): Array<{ participantId: string; submittedAt: Date }> {
+  if (status !== 'OPEN' || bidsRevealed(status)) return [];
+  return bids
+    .filter((b) => b.status === 'SUBMITTED')
+    .map((b) => ({ participantId: b.participantId, submittedAt: b.submittedAt }))
+    .sort((a, b) => new Date(a.submittedAt).getTime() - new Date(b.submittedAt).getTime());
 }
 
 /** Teaser for a company that has not joined (or cannot): no file, no lines, no contact. */

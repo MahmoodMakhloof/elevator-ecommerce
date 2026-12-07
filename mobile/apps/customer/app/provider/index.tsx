@@ -16,8 +16,7 @@ import {
   EmptyState,
   ErrorState,
   ListItem,
-  Loading,
-  Screen,
+  DetailSkeleton, ListSkeleton, Screen,
   SegmentedTabs,
   servicesApi,
   useApi,
@@ -63,7 +62,7 @@ export default function ProviderJobsScreen() {
       </Screen>
     );
   }
-  if (me.loading && !me.data) return <Loading />;
+  if (me.loading && !me.data) return <DetailSkeleton />;
   if (me.error && !me.data) return <ErrorState error={me.error} onRetry={me.reload} />;
   if (me.data && !me.data.profile) {
     return (
@@ -112,7 +111,7 @@ export default function ProviderJobsScreen() {
         )}
         ListEmptyComponent={
           list.loading ? (
-            <Loading />
+            <ListSkeleton rows={3} />
           ) : list.error ? (
             <ErrorState error={list.error} onRetry={list.reload} />
           ) : (

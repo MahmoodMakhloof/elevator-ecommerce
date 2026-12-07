@@ -1,32 +1,42 @@
 /**
- * OWNER: agent "business-factory-shared" — Business sign-in.
+ * OWNER: agent "business-factory-shared" — Business sign-in, after A-Phone → A-Otp
+ * (docs/design/montra-v2): the number first, then the 6-digit WhatsApp code.
  *
- * Primary: phone + WhatsApp code (core PhoneOtpForm with audience="business", so an
+ * Primary: phone + WhatsApp code (core usePhoneOtp with audience="business", so an
  * unknown number gets a clear "no business account" message instead of silently
- * creating a customer account). Secondary: email + password for accounts with no
- * verified phone yet (authApi.login, client:'app'); right after it we offer to link
- * a phone so next time is passwordless. Business accounts are created after a join
- * application on the storefront (`/join`), so a link to it is always visible.
- * The entry gate (app/index.tsx) then picks trader or factory mode from the role.
- * One primary button per screen (premium ق١): the method switch is a ghost button
- * and the join CTA an outline one, so only the form's own submit is filled.
+ * creating a customer account). Secondary (a text link under the number): email +
+ * password for accounts with no verified phone yet (authApi.login, client:'app');
+ * right after it we offer to link a phone so next time is passwordless. Business
+ * accounts are created after a join application («انضم كتاجر», (auth)/join), so a
+ * link to it is always on the number step. The entry gate (app/index.tsx) then
+ * picks trader or factory mode from the role.
+ * One primary per step (premium ق١): «أرسل الرمز على واتساب» · «تأكيد» · «دخول».
  */
 
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Button, Card, Divider, PhoneOtpForm, Screen, Text, useI18n, useSession } from '@montra/core';
+import { Button, OTP_CODE_LENGTH, Text, useI18n, usePhoneOtp, useSession, useTheme } from '@montra/core';
 import { confirmAction } from '../../src/features/shared/confirm';
 import { EmailSignInForm, type PasswordSession } from '../../src/features/shared/EmailSignInForm';
 import { LegalLinks } from '../../src/features/account/LegalLinks';
+import { AuthHeading, AuthLayout, AuthLink, OtpPanel, PhoneField, PrivacyLine, useHardwareBack } from '../../src/features/account/auth/AuthKit';
 
 type Method = 'phone' | 'email';
 
 export default function BusinessSignInScreen() {
-  const { t } = useI18n();
+  const theme = useTheme();
+  const { t, locale, locales, dir, setLocale } = useI18n();
   const [method, setMethod] = useState<Method>('phone');
-
   const signIn = useSession((s) => s.signIn);
+  const otp = usePhoneOtp({
+    audience: 'business',
+    noAccountMessage: t('shared.signIn.noAccount'),
+    // An account with no business access (403 NO_BUSINESS_ACCESS) gets the friendly
+    // screens: providers → "your account is in the Montra app", customers → "this app is for businesses".
+    onNoBusinessAccess: (kind) =>
+      router.push({ pathname: '/unsupported', params: { kind: kind === 'PROVIDER' ? 'provider' : 'customer' } }),
+  });
 
   // Ask before storing the session: once signed in, the (auth) layout redirects away.
   const afterPassword = async (session: PasswordSession) => {
@@ -43,60 +53,144 @@ export default function BusinessSignInScreen() {
     router.replace(link ? '/account/link-phone' : '/');
   };
 
-  return (
-    <Screen scroll edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <Text variant="title" accessibilityRole="header">
-          {t('shared.signIn.title')}
+  const confirm = async (code?: string) => {
+    if ((code ?? otp.code).length !== OTP_CODE_LENGTH) return;
+    const session = await otp.verify({ code });
+    if (session) router.replace('/');
+  };
+
+  const backToNumber = () => {
+    otp.setStep('phone');
+    otp.setCode('');
+    otp.setError(null);
+  };
+
+  // Android back: the code step and the email form go back to the number.
+  useHardwareBack(() => {
+    if (method === 'email') {
+      setMethod('phone');
+      return true;
+    }
+    if (otp.step !== 'code') return false;
+    backToNumber();
+    return true;
+  });
+
+  const switchLanguage = () => {
+    const other = locales.find((l) => l.code !== locale);
+    if (!other) return;
+    const apply = () => void setLocale(other.code);
+    if (other.dir !== dir) {
+      Alert.alert(t('common.language'), t('common.languageChangeRestart'), [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('common.confirm'), onPress: apply },
+      ]);
+    } else apply();
+  };
+
+  const languageButton =
+    locales.length > 1 ? (
+      <Pressable
+        onPress={switchLanguage}
+        accessibilityRole="button"
+        accessibilityLabel={t('common.language')}
+        style={[styles.lang, { borderColor: theme.colors.borderStrong, borderRadius: theme.radius.md, backgroundColor: theme.colors.card }]}
+      >
+        <Text variant="label" style={styles.langText}>
+          {locales.find((l) => l.code !== locale)?.name ?? ''}
         </Text>
-        <Text variant="caption">{t('shared.signIn.subtitle')}</Text>
-      </View>
+      </Pressable>
+    ) : null;
 
-      {method === 'phone' ? (
-        <PhoneOtpForm
-          askName={false}
-          audience="business"
-          noAccountMessage={t('shared.signIn.noAccount')}
-          onSignedIn={() => router.replace('/')}
-          // An account with no business access (403 NO_BUSINESS_ACCESS) gets the same friendly
-          // screens as before: providers → "your account is in the Montra app", customers →
-          // "this app is for businesses".
-          onNoBusinessAccess={(kind) =>
-            router.push({ pathname: '/unsupported', params: { kind: kind === 'PROVIDER' ? 'provider' : 'customer' } })
-          }
-        />
-      ) : (
+  if (method === 'email') {
+    return (
+      <AuthLayout onBack={() => setMethod('phone')} headerEnd={languageButton}>
+        <AuthHeading title={t('shared.auth.emailTitle')} body={t('shared.auth.emailBody')} />
         <EmailSignInForm onAuthenticated={afterPassword} />
-      )}
+      </AuthLayout>
+    );
+  }
 
-      <Divider />
-      <Button
-        label={method === 'phone' ? t('shared.signIn.useEmail') : t('shared.signIn.usePhone')}
-        icon={method === 'phone' ? 'mail-outline' : 'logo-whatsapp'}
-        variant="ghost"
-        onPress={() => setMethod(method === 'phone' ? 'email' : 'phone')}
-        fullWidth
-      />
-
-      <Card style={styles.card}>
-        <Text variant="bodyStrong">{t('shared.signIn.noAccountTitle')}</Text>
-        <Text variant="caption">{t('shared.signIn.noAccountHint')}</Text>
-        {/* In-app join form (ACCOUNT): phone proven by OTP, then «تحت المراجعة». */}
-        <Button
-          label={t('shared.join.cta')}
-          accessibilityLabel={t('shared.join.cta')}
-          icon="storefront-outline"
-          variant="outline"
-          onPress={() => router.push('/(auth)/join')}
+  if (otp.step === 'code') {
+    const fullPhone = otp.cleanPhone.startsWith('+') ? otp.cleanPhone : `+${otp.dial} ${otp.cleanPhone.replace(/^0+/, '')}`;
+    return (
+      <AuthLayout
+        onBack={backToNumber}
+        step={{ n: 2, total: 2 }}
+        footer={
+          <Button
+            label={t('shared.auth.confirm')}
+            size="lg"
+            fullWidth
+            loading={otp.busy}
+            disabled={otp.code.length !== OTP_CODE_LENGTH}
+            onPress={() => void confirm()}
+          />
+        }
+      >
+        <OtpPanel
+          phone={fullPhone}
+          sentBy={otp.sentBy}
+          code={otp.code}
+          onCode={(v) => {
+            otp.setCode(v);
+            if (otp.error) otp.setError(null);
+          }}
+          onComplete={(code) => void confirm(code)}
+          error={otp.error}
+          resendIn={otp.resendIn}
+          busy={otp.busy}
+          onResend={() => void otp.send(otp.sentBy)}
+          smsAvailable={otp.smsAvailable}
+          onSms={() => void otp.send('sms')}
+          onEdit={backToNumber}
         />
-      </Card>
+      </AuthLayout>
+    );
+  }
 
+  return (
+    <AuthLayout
+      headerEnd={languageButton}
+      step={{ n: 1, total: 2 }}
+      footer={
+        <>
+          <PrivacyLine text={t('shared.auth.privacy')} />
+          <Button label={t('common.auth.sendCode')} size="lg" fullWidth loading={otp.busy} disabled={!otp.canSend} onPress={() => void otp.send()} />
+        </>
+      }
+    >
+      <AuthHeading title={t('shared.auth.phoneTitle')} body={t('shared.auth.phoneBody')} />
+      <PhoneField
+        label={t('shared.auth.phoneLabel')}
+        hint={t('shared.auth.phoneHint')}
+        countries={otp.countries}
+        countryCode={otp.countryCode}
+        onCountry={otp.setCountryCode}
+        value={otp.phone}
+        onChange={(v) => {
+          otp.setPhone(v);
+          if (otp.error) otp.setError(null);
+        }}
+        error={otp.error}
+        onSubmit={() => otp.canSend && void otp.send()}
+      />
+      {/* Secondary method: a text link, so «أرسل الرمز» stays the only primary here. */}
+      <AuthLink label={t('shared.auth.useEmail')} icon="mail-outline" onPress={() => setMethod('email')} />
+      <View style={[styles.join, { borderTopColor: theme.colors.divider }]}>
+        <Text variant="caption" tone="muted">
+          {t('shared.auth.joinPrompt')}
+        </Text>
+        {/* In-app join form (ACCOUNT): phone proven by OTP, then «تحت المراجعة». */}
+        <AuthLink label={t('shared.auth.joinLink')} icon="storefront-outline" onPress={() => router.push('/(auth)/join')} />
+      </View>
       <LegalLinks withDeletion />
-    </Screen>
+    </AuthLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { gap: 6, marginTop: 24, marginBottom: 8 },
-  card: { gap: 6 },
+  lang: { minHeight: 44, paddingHorizontal: 12, borderWidth: 1.5, justifyContent: 'center' },
+  langText: { fontSize: 13, fontWeight: '500' },
+  join: { borderTopWidth: 1, paddingTop: 16, gap: 4 },
 });

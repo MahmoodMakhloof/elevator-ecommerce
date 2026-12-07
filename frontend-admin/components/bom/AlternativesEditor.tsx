@@ -125,7 +125,7 @@ export function AlternativesEditor({
         <div key={i} className="rounded-lg border border-border/60 p-3 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <Badge>{i + 1}</Badge>
-            <Input className="h-8 max-w-[220px]" placeholder="اسم البديل (مثلاً: إيطالي)"
+            <Input className="h-10 max-w-[220px]" placeholder="اسم البديل (مثلاً: إيطالي)"
               value={alt.label ?? ""} onChange={(e) => update(i, { label: e.target.value || undefined })} />
             <Preview alt={alt} />
             <div className="ms-auto flex gap-1">

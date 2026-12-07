@@ -74,7 +74,7 @@ export function OtpInput({ value, onChange, length = 6, onComplete, accessibilit
         autoFocus={autoFocus}
         caretHidden
         accessibilityLabel={accessibilityLabel}
-        style={[StyleSheet.absoluteFill, styles.hidden, { fontFamily }]}
+        style={[StyleSheet.absoluteFill, styles.hidden, fontFamily ? { fontFamily, fontWeight: 'normal' } : null]}
       />
     </Pressable>
   );

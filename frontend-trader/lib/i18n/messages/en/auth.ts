@@ -2,6 +2,25 @@ import type { auth as Ar } from "../ar/auth";
 
 export const auth: typeof Ar = {
   login: {
+    // v2 sign-in (A-Phone → A-Otp)
+    phoneTitle: "Sign in with your mobile",
+    phoneBody: "We will send your sign-in code on WhatsApp to the number on your business account.",
+    phoneLabel: "Mobile number",
+    privacy: "Customers see your number only when you accept to contact them.",
+    otpTitle: "Enter the code",
+    sentWhatsapp: "We sent a 6-digit code on WhatsApp to",
+    sentSms: "We sent a 6-digit code by SMS to",
+    edit: "Edit",
+    resendAfter: "Didn’t get it? Resend in",
+    bySms: "By SMS",
+    autofill: "Your browser fills the code in automatically when it arrives, if you allow it.",
+    confirm: "Confirm",
+    useEmail: "Sign in with email",
+    usePhone: "Sign in with your mobile",
+    emailTitle: "Sign in with email",
+    emailBody: "For business accounts registered with an email. After signing in, link your number in settings to use a WhatsApp code.",
+    joinPrompt: "No business account?",
+    stepOf: "Step {n} of {total}",
     title: "Supplier & cabin factory sign in",
     subtitle: "Sign in to follow your orders and prices",
     email: "Email",

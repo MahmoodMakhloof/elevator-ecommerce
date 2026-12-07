@@ -11,6 +11,7 @@ import {
   ImageUp,
   Info,
   Lock,
+  MapPin,
   Moon,
   RotateCcw,
   SlidersHorizontal,
@@ -21,7 +22,7 @@ import {
 } from "lucide-react";
 
 import { useLoad, type LoadState } from "@/components/dashboard/use-load";
-import { ErrorState, LoadingState, PageHeader, Section, SegmentedControl } from "@/components/portal";
+import { ErrorState, PageHeader, Section, SegmentedControl } from "@/components/portal";
 import { CoverageCard } from "@/components/settings/CoverageCard";
 import { OpeningHoursCard } from "@/components/settings/OpeningHoursCard";
 import { WhatsAppNotificationsCard } from "@/components/settings/WhatsAppNotificationsCard";
@@ -31,6 +32,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ButtonLoading } from "@/components/ui/loading";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
@@ -111,11 +113,11 @@ function Field({
       </Label>
       {children}
       {error ? (
-        <p id={`${id}-error`} className="text-xs font-medium text-destructive">
+        <p id={`${id}-error`} className="text-[13px] font-medium text-destructive">
           {error}
         </p>
       ) : hint ? (
-        <p id={`${id}-hint`} className="text-xs leading-relaxed text-muted-foreground">
+        <p id={`${id}-hint`} className="text-[13px] leading-relaxed text-text-muted">
           {hint}
         </p>
       ) : null}
@@ -133,7 +135,7 @@ function FormAlert({ message }: { message: string }) {
   return (
     <div
       role="alert"
-      className="flex items-start gap-2 rounded border border-destructive/30 bg-destructive-soft px-3 py-2.5 text-sm text-destructive"
+      className="flex items-start gap-2 rounded-md bg-destructive-soft px-4 py-3 text-sm text-destructive"
     >
       <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <span>{message}</span>
@@ -151,10 +153,10 @@ function PreferenceRow({
   control: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-sm font-medium text-foreground">{title}</span>
-        <span className="text-xs leading-relaxed text-muted-foreground">{hint}</span>
+    <div className="flex min-h-16 flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className="text-[15px] font-medium text-foreground">{title}</span>
+        <span className="text-[13px] leading-relaxed text-text-muted">{hint}</span>
       </div>
       <div className="shrink-0">{control}</div>
     </div>
@@ -169,15 +171,62 @@ function ProfileGate({
   children: (data: SettingsProfile) => React.ReactNode;
 }) {
   if (profile.error) return <ErrorState error={profile.error} onRetry={profile.reload} />;
-  if (profile.loading || !profile.data) return <LoadingState variant="detail" />;
+  if (profile.loading || !profile.data) return <SettingsSkeleton />;
   return <>{children(profile.data)}</>;
 }
 
-// ── Company tab ─────────────────────────────────────────────────────────
+/** Shaped like a settings section (header, two rows of fields, save row). */
+function SettingsSkeleton() {
+  return (
+    <div className="flex flex-col gap-6" aria-busy="true">
+      {[0, 1].map((i) => (
+        <div key={i} className="overflow-hidden rounded-lg bg-card shadow-1">
+          <div className="flex flex-col gap-2 border-b border-divider px-4 py-4 sm:px-5">
+            <Skeleton className="h-5 w-40" />
+            <Skeleton className="h-4 w-64" />
+          </div>
+          <div className="grid gap-4 p-4 sm:p-5 md:grid-cols-2">
+            {[0, 1, 2, 3].map((j) => (
+              <div key={j} className="flex flex-col gap-2">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-12 w-full" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
-function CompanyForm({ profile }: { profile: SettingsProfile }) {
-  const { t, locale } = useI18n();
-  const sections = useLoad(loadSections);
+// ── Company tab: three sections, each with its own save ─────────────────
+
+/** PATCH /traders/me with only the fields the user changed in one section. */
+function dirtyPayload<T extends Record<string, string>>(values: T, dirty: Partial<Record<keyof T, unknown>>) {
+  const payload: Record<string, string | null> = {};
+  (Object.keys(values) as Array<keyof T>).forEach((key) => {
+    if (dirty[key]) payload[key as string] = values[key].trim();
+  });
+  return payload;
+}
+
+function SaveRow({ busy, label, error }: { busy: boolean; label: string; error?: string | null }) {
+  const { t } = useI18n();
+  return (
+    <div className="flex flex-col gap-3 border-t border-divider pt-4">
+      {error ? <FormAlert message={error} /> : null}
+      <div className="flex justify-end">
+        <Button type="submit" size="lg" disabled={busy} className="w-full sm:w-auto">
+          {busy ? <ButtonLoading /> : null}
+          {busy ? t.common.saving : label}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function StoreProfileForm({ profile }: { profile: SettingsProfile }) {
+  const { t } = useI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const logoInputId = useId();
 
@@ -200,35 +249,22 @@ function CompanyForm({ profile }: { profile: SettingsProfile }) {
   const schema = useMemo(
     () =>
       z.object({
-        companyName: z.string().trim().min(2, interpolate(t.validation.minLength, { min: 2 })),
         phone: z.string().trim().regex(PHONE_PATTERN, t.validation.invalidPhone),
         description: z.string(),
         descriptionAr: z.string(),
-        commercialRecord: z.string(),
-        taxId: z.string(),
-        address: z.string(),
-        city: z.string(),
-        governorate: z.string(),
-        pickupSectionId: z.string(),
       }),
     [t],
   );
-  type CompanyValues = z.infer<typeof schema>;
+  type Values = z.infer<typeof schema>;
 
-  const toValues = (p: SettingsProfile): CompanyValues => ({
-    companyName: p.companyName ?? "",
-    phone: p.user?.phone || p.phone || "",
-    description: p.description ?? "",
-    descriptionAr: p.descriptionAr ?? "",
-    commercialRecord: p.commercialRecord ?? "",
-    taxId: p.taxId ?? "",
-    address: p.address ?? "",
-    city: p.city ?? "",
-    governorate: p.governorate ?? "",
-    pickupSectionId: p.pickupSectionId ?? "",
+  const form = useForm<Values>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      phone: profile.user?.phone || profile.phone || "",
+      description: profile.description ?? "",
+      descriptionAr: profile.descriptionAr ?? "",
+    },
   });
-
-  const form = useForm<CompanyValues>({ resolver: zodResolver(schema), defaultValues: toValues(profile) });
   const { errors, isSubmitting, dirtyFields } = form.formState;
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -268,12 +304,9 @@ function CompanyForm({ profile }: { profile: SettingsProfile }) {
     setLogoRemoved(Boolean(storedLogo));
   };
 
-  const onSubmit = async (values: CompanyValues) => {
+  const onSubmit = async (values: Values) => {
     setFormError(null);
-    const payload: Record<string, string | null> = {};
-    (Object.keys(values) as Array<keyof CompanyValues>).forEach((key) => {
-      if (dirtyFields[key]) payload[key] = values[key].trim();
-    });
+    const payload = dirtyPayload(values, dirtyFields);
 
     if (logoFile) {
       try {
@@ -310,29 +343,25 @@ function CompanyForm({ profile }: { profile: SettingsProfile }) {
     }
   };
 
-  const sectionName = (s: PickupSection) => (locale === "ar" ? s.nameAr || s.name : s.name || s.nameAr || "");
-  const pickupValue = form.watch("pickupSectionId") || NO_PICKUP;
-  const companyName = form.watch("companyName");
-
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="flex flex-col gap-6">
+    <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
       <Section title={t.settings.companyTitle} description={t.settings.companyInfoDescription} icon={<Building2 />}>
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-6">
           {/* Logo */}
           <div className="flex flex-col gap-2">
             <Label htmlFor={logoInputId}>{t.settings.logo}</Label>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-              <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-surface">
+              <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-md bg-well">
                 {showLogo ? (
                   // eslint-disable-next-line @next/next/no-img-element -- blob: previews and API-hosted uploads
                   <img
                     src={previewUrl ?? ""}
-                    alt={interpolate(t.settings.logoAlt, { name: companyName || profile.companyName || "" })}
+                    alt={interpolate(t.settings.logoAlt, { name: profile.companyName || "" })}
                     onError={() => setLogoBroken(true)}
-                    className="size-full overflow-hidden break-all object-contain text-[10px] leading-tight text-muted-foreground"
+                    className="size-full overflow-hidden break-all object-contain text-xs leading-tight text-text-muted"
                   />
                 ) : (
-                  <Building2 className="size-7 text-muted-foreground" aria-hidden="true" />
+                  <Building2 className="size-7 text-text-muted" strokeWidth={1.75} aria-hidden="true" />
                 )}
               </div>
               <div className="flex min-w-0 flex-col gap-2">
@@ -346,12 +375,12 @@ function CompanyForm({ profile }: { profile: SettingsProfile }) {
                     onChange={pickLogo}
                     aria-describedby={`${logoInputId}-hint`}
                   />
-                  <Button type="button" variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
+                  <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()}>
                     <ImageUp aria-hidden="true" />
                     {previewUrl ? t.settings.logoChange : t.settings.logoUpload}
                   </Button>
                   {logoRemoved ? (
-                    <Button type="button" variant="ghost" size="sm" onClick={() => setLogoRemoved(false)}>
+                    <Button type="button" variant="ghost" onClick={() => setLogoRemoved(false)}>
                       <RotateCcw aria-hidden="true" />
                       {t.settings.logoUndo}
                     </Button>
@@ -359,7 +388,6 @@ function CompanyForm({ profile }: { profile: SettingsProfile }) {
                     <Button
                       type="button"
                       variant="ghost"
-                      size="sm"
                       className="text-destructive hover:bg-destructive-soft hover:text-destructive"
                       onClick={removeLogo}
                     >
@@ -368,7 +396,7 @@ function CompanyForm({ profile }: { profile: SettingsProfile }) {
                     </Button>
                   ) : null}
                 </div>
-                <p id={`${logoInputId}-hint`} className="text-xs text-muted-foreground">
+                <p id={`${logoInputId}-hint`} className="text-[13px] text-text-muted">
                   {logoRemoved
                     ? t.settings.logoWillBeRemoved
                     : logoFile
@@ -376,7 +404,7 @@ function CompanyForm({ profile }: { profile: SettingsProfile }) {
                       : t.settings.logoHint}
                 </p>
                 {logoError ? (
-                  <p role="alert" className="text-xs font-medium text-destructive">
+                  <p role="alert" className="text-[13px] font-medium text-destructive">
                     {logoError}
                   </p>
                 ) : null}
@@ -384,14 +412,14 @@ function CompanyForm({ profile }: { profile: SettingsProfile }) {
             </div>
           </div>
 
-          <div className="grid gap-5 md:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-2">
             <Field id="phone" label={t.settings.phone} required error={errors.phone?.message}>
               <Input
                 id="phone"
                 type="tel"
                 dir="ltr"
                 autoComplete="tel"
-                className="text-start"
+                className="h-12 text-start tabular-nums"
                 aria-invalid={Boolean(errors.phone)}
                 aria-describedby={describedBy("phone", errors.phone)}
                 {...form.register("phone")}
@@ -399,7 +427,7 @@ function CompanyForm({ profile }: { profile: SettingsProfile }) {
             </Field>
           </div>
 
-          <div className="grid gap-5 md:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-2">
             <Field id="descriptionAr" label={t.settings.descriptionAr}>
               <Textarea
                 id="descriptionAr"
@@ -419,50 +447,144 @@ function CompanyForm({ profile }: { profile: SettingsProfile }) {
               />
             </Field>
           </div>
+
+          <SaveRow busy={isSubmitting} label={t.settings.split.saveProfile} error={formError} />
         </div>
       </Section>
+    </form>
+  );
+}
 
-      <Section title={t.settings.legalTitle} icon={<Info />}>
-        <div className="flex flex-col gap-5">
-          <p className="flex items-start gap-2 rounded border border-info/20 bg-info-soft px-3 py-2.5 text-sm text-foreground/80">
-            <Info className="mt-0.5 size-4 shrink-0 text-info" aria-hidden="true" />
-            {t.settings.legalNote}
-          </p>
-          <div className="grid gap-5 md:grid-cols-3">
+function LegalForm({ profile }: { profile: SettingsProfile }) {
+  const { t } = useI18n();
+  const schema = useMemo(
+    () =>
+      z.object({
+        companyName: z.string().trim().min(2, interpolate(t.validation.minLength, { min: 2 })),
+        commercialRecord: z.string(),
+        taxId: z.string(),
+      }),
+    [t],
+  );
+  type Values = z.infer<typeof schema>;
+  const form = useForm<Values>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      companyName: profile.companyName ?? "",
+      commercialRecord: profile.commercialRecord ?? "",
+      taxId: profile.taxId ?? "",
+    },
+  });
+  const { errors, isSubmitting, dirtyFields } = form.formState;
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const onSubmit = async (values: Values) => {
+    setFormError(null);
+    const payload = dirtyPayload(values, dirtyFields);
+    if (Object.keys(payload).length === 0) {
+      toast(t.settings.noChanges);
+      return;
+    }
+    try {
+      await apiClient.patch("/traders/me", payload);
+      form.reset(values);
+      toast.success(t.settings.split.legalUpdated);
+    } catch (err) {
+      setFormError(getErrorMessage(err, t));
+    }
+  };
+
+  return (
+    <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
+      <Section title={t.settings.legalTitle} description={t.settings.legalNote} icon={<Info />}>
+        <div className="flex flex-col gap-6">
+          <div className="grid gap-4 md:grid-cols-3">
             <Field id="companyName" label={t.settings.companyName} required error={errors.companyName?.message}>
               <Input
                 id="companyName"
                 autoComplete="organization"
+                className="h-12"
                 aria-invalid={Boolean(errors.companyName)}
                 aria-describedby={describedBy("companyName", errors.companyName)}
                 {...form.register("companyName")}
               />
             </Field>
             <Field id="commercialRecord" label={t.settings.commercialRecord}>
-              <Input id="commercialRecord" dir="ltr" className="text-start" {...form.register("commercialRecord")} />
+              <Input id="commercialRecord" dir="ltr" className="h-12 text-start tabular-nums" {...form.register("commercialRecord")} />
             </Field>
             <Field id="taxId" label={t.settings.taxId}>
-              <Input id="taxId" dir="ltr" className="text-start" {...form.register("taxId")} />
+              <Input id="taxId" dir="ltr" className="h-12 text-start tabular-nums" {...form.register("taxId")} />
             </Field>
           </div>
+          <SaveRow busy={isSubmitting} label={t.settings.split.saveLegal} error={formError} />
         </div>
       </Section>
+    </form>
+  );
+}
 
-      <Section title={t.settings.addressTitle}>
-        <div className="flex flex-col gap-5">
-          <div className="grid gap-5 md:grid-cols-3">
+function AddressForm({ profile }: { profile: SettingsProfile }) {
+  const { t, locale } = useI18n();
+  const sections = useLoad(loadSections);
+  const schema = useMemo(
+    () =>
+      z.object({
+        address: z.string(),
+        city: z.string(),
+        governorate: z.string(),
+        pickupSectionId: z.string(),
+      }),
+    [],
+  );
+  type Values = z.infer<typeof schema>;
+  const form = useForm<Values>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      address: profile.address ?? "",
+      city: profile.city ?? "",
+      governorate: profile.governorate ?? "",
+      pickupSectionId: profile.pickupSectionId ?? "",
+    },
+  });
+  const { isSubmitting, dirtyFields } = form.formState;
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const onSubmit = async (values: Values) => {
+    setFormError(null);
+    const payload = dirtyPayload(values, dirtyFields);
+    if (Object.keys(payload).length === 0) {
+      toast(t.settings.noChanges);
+      return;
+    }
+    try {
+      await apiClient.patch("/traders/me", payload);
+      form.reset(values);
+      toast.success(t.settings.split.addressUpdated);
+    } catch (err) {
+      setFormError(getErrorMessage(err, t));
+    }
+  };
+
+  const sectionName = (s: PickupSection) => (locale === "ar" ? s.nameAr || s.name : s.name || s.nameAr || "");
+  const pickupValue = form.watch("pickupSectionId") || NO_PICKUP;
+
+  return (
+    <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
+      <Section title={t.settings.addressTitle} icon={<MapPin />}>
+        <div className="flex flex-col gap-6">
+          <div className="grid gap-4 md:grid-cols-3">
             <Field id="address" label={t.settings.address} className="md:col-span-3">
-              <Input id="address" autoComplete="street-address" {...form.register("address")} />
+              <Input id="address" autoComplete="street-address" className="h-12" {...form.register("address")} />
             </Field>
             <Field id="city" label={t.settings.city}>
-              <Input id="city" autoComplete="address-level2" {...form.register("city")} />
+              <Input id="city" autoComplete="address-level2" className="h-12" {...form.register("city")} />
             </Field>
             <Field id="governorate" label={t.settings.governorate}>
               {(sections.data ?? []).length > 0 ? (
                 <select
                   id="governorate"
                   autoComplete="address-level1"
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  className="flex h-12 w-full rounded-md border border-input bg-card px-3 text-sm text-foreground focus-visible:border-action focus-visible:outline-none"
                   {...form.register("governorate")}
                 >
                   <option value="">{t.settings.pickupNone}</option>
@@ -478,7 +600,7 @@ function CompanyForm({ profile }: { profile: SettingsProfile }) {
                   ))}
                 </select>
               ) : (
-                <Input id="governorate" autoComplete="address-level1" {...form.register("governorate")} />
+                <Input id="governorate" autoComplete="address-level1" className="h-12" {...form.register("governorate")} />
               )}
             </Field>
             <Field
@@ -495,7 +617,7 @@ function CompanyForm({ profile }: { profile: SettingsProfile }) {
               >
                 <SelectTrigger
                   id="pickupSectionId"
-                  className="w-full"
+                  className="h-12 w-full"
                   aria-describedby={sections.error ? undefined : "pickupSectionId-hint"}
                 >
                   <SelectValue placeholder={t.settings.pickupNone} />
@@ -510,26 +632,18 @@ function CompanyForm({ profile }: { profile: SettingsProfile }) {
                 </SelectContent>
               </Select>
               {sections.error ? (
-                <p className="flex flex-wrap items-center gap-2 text-xs text-destructive">
+                <p className="flex flex-wrap items-center gap-2 text-[13px] text-destructive">
                   {t.settings.pickupLoadFailed}
-                  <Button type="button" variant="link" size="sm" className="h-auto text-xs" onClick={sections.reload}>
+                  <Button type="button" variant="link" className="h-11 px-0 text-[13px]" onClick={sections.reload}>
                     {t.common.retry}
                   </Button>
                 </p>
               ) : null}
             </Field>
           </div>
+          <SaveRow busy={isSubmitting} label={t.settings.split.saveAddress} error={formError} />
         </div>
       </Section>
-
-      {formError ? <FormAlert message={formError} /> : null}
-
-      <div className="flex justify-end">
-        <Button type="submit" disabled={isSubmitting} className="w-full sm:w-auto">
-          {isSubmitting ? <ButtonLoading /> : null}
-          {isSubmitting ? t.common.saving : t.settings.saveChanges}
-        </Button>
-      </div>
     </form>
   );
 }
@@ -614,12 +728,13 @@ function AccountForm({ profile }: { profile: SettingsProfile }) {
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
       <Section title={t.settings.accountTitle} description={t.settings.accountDescription} icon={<UserRound />}>
-        <div className="flex flex-col gap-5">
-          <div className="grid gap-5 md:grid-cols-2">
+        <div className="flex flex-col gap-6">
+          <div className="grid gap-4 md:grid-cols-2">
             <Field id="name" label={t.settings.name} required error={errors.name?.message}>
               <Input
                 id="name"
                 autoComplete="name"
+                className="h-12"
                 aria-invalid={Boolean(errors.name)}
                 aria-describedby={describedBy("name", errors.name)}
                 {...form.register("name")}
@@ -631,7 +746,7 @@ function AccountForm({ profile }: { profile: SettingsProfile }) {
                 type="email"
                 dir="ltr"
                 autoComplete="email"
-                className="text-start"
+                className="h-12 text-start"
                 aria-invalid={Boolean(errors.email)}
                 aria-describedby={describedBy("email", errors.email)}
                 {...form.register("email")}
@@ -644,12 +759,13 @@ function AccountForm({ profile }: { profile: SettingsProfile }) {
                 required
                 error={errors.currentPassword?.message}
                 hint={t.settings.emailPasswordHint}
-                className="md:col-span-2 md:max-w-[calc(50%-0.625rem)]"
+                className="md:col-span-2 md:max-w-[calc(50%-0.5rem)]"
               >
                 <Input
                   id="accountCurrentPassword"
                   type="password"
                   autoComplete="current-password"
+                  className="h-12"
                   aria-required="true"
                   aria-invalid={Boolean(errors.currentPassword)}
                   aria-describedby={describedBy("accountCurrentPassword", errors.currentPassword, true)}
@@ -658,13 +774,7 @@ function AccountForm({ profile }: { profile: SettingsProfile }) {
               </Field>
             ) : null}
           </div>
-          {formError ? <FormAlert message={formError} /> : null}
-          <div className="flex justify-end">
-            <Button type="submit" disabled={isSubmitting} className="w-full sm:w-auto">
-              {isSubmitting ? <ButtonLoading /> : null}
-              {isSubmitting ? t.common.saving : t.settings.saveChanges}
-            </Button>
-          </div>
+          <SaveRow busy={isSubmitting} label={t.settings.split.saveAccount} error={formError} />
         </div>
       </Section>
     </form>
@@ -727,7 +837,7 @@ function PasswordForm() {
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
       <Section title={t.settings.securityTitle} description={t.settings.securityDescription} icon={<Lock />}>
-        <div className="flex max-w-xl flex-col gap-5">
+        <div className="flex max-w-xl flex-col gap-4">
           <Field
             id="currentPassword"
             label={t.settings.currentPassword}
@@ -738,6 +848,7 @@ function PasswordForm() {
               id="currentPassword"
               type="password"
               autoComplete="current-password"
+              className="h-12"
               aria-invalid={Boolean(errors.currentPassword)}
               aria-describedby={describedBy("currentPassword", errors.currentPassword)}
               {...form.register("currentPassword")}
@@ -754,6 +865,7 @@ function PasswordForm() {
               id="newPassword"
               type="password"
               autoComplete="new-password"
+              className="h-12"
               aria-invalid={Boolean(errors.newPassword)}
               aria-describedby={describedBy("newPassword", errors.newPassword, true)}
               {...form.register("newPassword")}
@@ -769,14 +881,15 @@ function PasswordForm() {
               id="confirmPassword"
               type="password"
               autoComplete="new-password"
+              className="h-12"
               aria-invalid={Boolean(errors.confirmPassword)}
               aria-describedby={describedBy("confirmPassword", errors.confirmPassword)}
               {...form.register("confirmPassword")}
             />
           </Field>
           {formError ? <FormAlert message={formError} /> : null}
-          <div>
-            <Button type="submit" disabled={isSubmitting} className="w-full sm:w-auto">
+          <div className="border-t border-divider pt-4">
+            <Button type="submit" size="lg" disabled={isSubmitting} className="w-full sm:w-auto">
               {isSubmitting ? <ButtonLoading /> : <Lock aria-hidden="true" />}
               {t.settings.changePassword}
             </Button>
@@ -890,6 +1003,27 @@ function Preferences() {
 
 // ── Page ────────────────────────────────────────────────────────────────
 
+type SettingsTab = "company" | "account" | "security" | "preferences" | "notifications";
+const TABS: SettingsTab[] = ["company", "account", "security", "preferences", "notifications"];
+
+/** ?tab= keeps the open section across reloads and makes it linkable. */
+function useTabParam(allowed: SettingsTab[]): [SettingsTab, (tab: string) => void] {
+  const [tab, setTab] = useState<SettingsTab>("company");
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("tab") as SettingsTab | null;
+    if (wanted && allowed.includes(wanted)) setTab(wanted);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read once on mount
+  }, []);
+  const change = (next: string) => {
+    if (!allowed.includes(next as SettingsTab)) return;
+    setTab(next as SettingsTab);
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", next);
+    window.history.replaceState(null, "", url.toString());
+  };
+  return [tab, change];
+}
+
 export default function SettingsPage() {
   const { t } = useI18n();
   const profile = useLoad(loadProfile);
@@ -897,62 +1031,84 @@ export default function SettingsPage() {
   // Both portal audiences (suppliers and cabin factories) get notifications.
   const showNotifications = canUsePortal(user?.role);
   const isTraderRole = user?.role === "TRADER";
+  const allowed = showNotifications ? TABS : TABS.filter((x) => x !== "notifications");
+  const [tab, setTab] = useTabParam(allowed);
+
+  const items: Array<{ value: SettingsTab; label: string; icon: React.ReactNode }> = [
+    { value: "company", label: t.settings.tabCompany, icon: <Building2 aria-hidden="true" /> },
+    { value: "account", label: t.settings.tabAccount, icon: <UserRound aria-hidden="true" /> },
+    { value: "security", label: t.settings.tabSecurity, icon: <Lock aria-hidden="true" /> },
+    { value: "preferences", label: t.settings.tabPreferences, icon: <SlidersHorizontal aria-hidden="true" /> },
+    ...(showNotifications
+      ? [{ value: "notifications" as const, label: t.settings.notifications, icon: <Bell aria-hidden="true" /> }]
+      : []),
+  ];
 
   return (
     <div className="flex flex-col">
       <PageHeader title={t.settings.title} description={t.settings.description} />
 
-      <Tabs defaultValue="company" className="gap-6">
-        <TabsList className="w-full sm:w-fit max-[420px]:[&_svg]:hidden">
-          <TabsTrigger value="company">
-            <Building2 aria-hidden="true" />
-            {t.settings.tabCompany}
-          </TabsTrigger>
-          <TabsTrigger value="account">
-            <UserRound aria-hidden="true" />
-            {t.settings.tabAccount}
-          </TabsTrigger>
-          <TabsTrigger value="security">
-            <Lock aria-hidden="true" />
-            {t.settings.tabSecurity}
-          </TabsTrigger>
-          <TabsTrigger value="preferences">
-            <SlidersHorizontal aria-hidden="true" />
-            {t.settings.tabPreferences}
-          </TabsTrigger>
-          {showNotifications && (
-            <TabsTrigger value="notifications">
-              <Bell aria-hidden="true" />
-              {t.settings.notifications}
-            </TabsTrigger>
+      {/* A side rail on desktop (the start edge: right in Arabic), a scrolling
+          strip of the same items on phones. Each section saves on its own. */}
+      <Tabs value={tab} onValueChange={setTab} className="gap-6 lg:grid lg:grid-cols-[224px_minmax(0,1fr)] lg:items-start lg:gap-8">
+        <TabsList
+          aria-label={t.settings.split.rail}
+          className={cn(
+            "h-auto w-full gap-1 border-0 bg-transparent p-0 sm:w-full",
+            "lg:sticky lg:top-24 lg:flex-col lg:items-stretch lg:overflow-visible",
           )}
+        >
+          {items.map((item) => (
+            <TabsTrigger
+              key={item.value}
+              value={item.value}
+              className={cn(
+                "h-11 min-h-11 flex-none justify-start gap-2 rounded-md px-4 text-sm font-medium text-text-muted",
+                "hover:bg-muted hover:text-foreground lg:h-12 lg:w-full [&_svg]:size-5",
+                "data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-1",
+              )}
+            >
+              {item.icon}
+              {item.label}
+            </TabsTrigger>
+          ))}
         </TabsList>
 
-        <TabsContent value="company">
-          <ProfileGate profile={profile}>{(data) => <CompanyForm profile={data} />}</ProfileGate>
-          {/* Opening hours are a parts-trader profile field (customers see them after «تواصل»). */}
-          {isTraderRole ? <div className="mt-6"><OpeningHoursCard /></div> : null}
-          {/* Store-order coverage (governorates), as the app's trader/coverage screen. */}
-          {isTraderRole ? <div className="mt-6"><CoverageCard /></div> : null}
-        </TabsContent>
-        <TabsContent value="account">
-          <ProfileGate profile={profile}>{(data) => <AccountForm profile={data} />}</ProfileGate>
-        </TabsContent>
-        <TabsContent value="security" className="space-y-6">
-          <PasswordForm />
-          <DeleteAccountCard />
-        </TabsContent>
-        <TabsContent value="preferences">
-          <Preferences />
-        </TabsContent>
-
-        {/* Notifications Tab — WhatsApp link for suppliers and cabin factories alike */}
-        {showNotifications && (
-          <TabsContent value="notifications" className="space-y-6">
-            <MobilePhoneCard />
-            <WhatsAppNotificationsCard />
+        <div className="min-w-0">
+          <TabsContent value="company" className="flex flex-col gap-6">
+            <ProfileGate profile={profile}>
+              {(data) => (
+                <>
+                  <StoreProfileForm profile={data} />
+                  <LegalForm profile={data} />
+                  <AddressForm profile={data} />
+                </>
+              )}
+            </ProfileGate>
+            {/* Opening hours are a parts-trader profile field (customers see them after «تواصل»). */}
+            {isTraderRole ? <OpeningHoursCard /> : null}
+            {/* Store-order coverage (governorates), as the app's trader/coverage screen. */}
+            {isTraderRole ? <CoverageCard /> : null}
           </TabsContent>
-        )}
+          <TabsContent value="account">
+            <ProfileGate profile={profile}>{(data) => <AccountForm profile={data} />}</ProfileGate>
+          </TabsContent>
+          <TabsContent value="security" className="flex flex-col gap-6">
+            <PasswordForm />
+            <DeleteAccountCard />
+          </TabsContent>
+          <TabsContent value="preferences">
+            <Preferences />
+          </TabsContent>
+
+          {/* Notifications — WhatsApp link for suppliers and cabin factories alike */}
+          {showNotifications && (
+            <TabsContent value="notifications" className="flex flex-col gap-6">
+              <MobilePhoneCard />
+              <WhatsAppNotificationsCard />
+            </TabsContent>
+          )}
+        </div>
       </Tabs>
     </div>
   );

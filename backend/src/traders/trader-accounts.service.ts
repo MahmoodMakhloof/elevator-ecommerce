@@ -169,6 +169,8 @@ export class TraderAccountsService {
         data: {
           name: dto.name,
           email: dto.email ?? null,
+          // Created by an admin, who vouches for the address (not self sign-up).
+          emailVerifiedAt: dto.email ? new Date() : null,
           // Phone-only accounts get an unusable password: they sign in with a code.
           password: await bcrypt.hash(dto.password ?? randomBytes(32).toString("hex"), 10),
           phone: parsed.e164,

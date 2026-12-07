@@ -1,11 +1,12 @@
 "use client";
 
 import { Fragment, useEffect, useState } from "react";
-import { ChevronLeft, History, Loader2, Map as MapIcon } from "lucide-react";
+import { ChevronLeft, History, Map as MapIcon } from "lucide-react";
 import { apiClient, OrderTimeline, OrderTimelineEvent } from "@/lib/api/client";
 import { arabicLabel } from "@/lib/i18n";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { LoadingState } from "@/components/admin/loading-state";
 
 const ACTOR_LABEL: Record<OrderTimelineEvent["actor"]["kind"], string> = {
   ADMIN: "الأدمن",
@@ -92,7 +93,7 @@ function JourneyPath({ steps }: { steps: Array<{ status: string; at?: string; tr
               {step.traderName && <div className="opacity-80 truncate max-w-[120px]">{step.traderName}</div>}
               {step.at && (
                 <div className="opacity-60">
-                  {new Date(step.at).toLocaleString("ar-EG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                  {new Date(step.at).toLocaleString("ar-EG-u-nu-latn", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
                 </div>
               )}
             </div>
@@ -133,8 +134,8 @@ export function OrderTimelineCard({ orderId, refreshKey }: { orderId: string; re
   if (!timeline) {
     return (
       <Card>
-        <CardContent className="py-6 flex justify-center">
-          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+        <CardContent className="py-6">
+          <LoadingState variant="list" count={3} />
         </CardContent>
       </Card>
     );
@@ -189,7 +190,7 @@ export function OrderTimelineCard({ orderId, refreshKey }: { orderId: string; re
                     {e.actor.name ? `: ${e.actor.name}` : ""}
                   </Badge>
                   <time className="text-xs text-muted-foreground">
-                    {new Date(e.at).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" })}
+                    {new Date(e.at).toLocaleString("ar-EG-u-nu-latn", { dateStyle: "medium", timeStyle: "short" })}
                   </time>
                 </div>
                 <p className="text-sm mt-1">{describe(e)}</p>

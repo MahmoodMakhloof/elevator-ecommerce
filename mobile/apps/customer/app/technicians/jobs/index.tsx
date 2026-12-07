@@ -7,8 +7,7 @@ import {
   Button,
   Card,
   EmptyState,
-  Loading,
-  Screen,
+  ListSkeleton, Screen,
   ScreenState,
   Text,
   localizedName,
@@ -63,7 +62,7 @@ export default function MyJobsScreen() {
               </View>
             </Card>
           )}
-          ListEmptyComponent={list.loading ? <Loading /> : <EmptyState icon="construct-outline" title={t('services.jobs.empty')} />}
+          ListEmptyComponent={list.loading ? <ListSkeleton /> : <EmptyState icon="construct-outline" title={t('services.jobs.empty')} />}
           onEndReached={() => void list.loadMore()}
           onEndReachedThreshold={0.4}
           refreshing={list.refreshing}

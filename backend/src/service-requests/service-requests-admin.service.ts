@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, ServiceRequestStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -82,7 +83,7 @@ export class ServiceRequestsAdminService {
     const to = nextStatus('CONFIRM_PAYMENT', req.status);
     if (!req.receiptUrl) throw new BadRequestException('No receipt on file to confirm');
     const updated = await this.guardedUpdate(id, { status: req.status }, { status: to, paidAt: new Date(), paidConfirmedById: adminId });
-    await this.notifier.toCustomer(req, 'تم تأكيد دفع رسوم المعاينة', `استلمنا رسوم معاينة الطلب ${req.referenceCode}. هنتواصل معاك لتحديد ميعاد الزيارة.`);
+    await this.notifier.toCustomer(req, t('ar', 'sr.feePaid.title'), t('ar', 'sr.feePaid.body', { ref: req.referenceCode }));
     return updated;
   }
 
@@ -90,7 +91,7 @@ export class ServiceRequestsAdminService {
     const req = await this.getOne(id);
     const to = nextStatus('REJECT_RECEIPT', req.status);
     const updated = await this.guardedUpdate(id, { status: req.status }, { status: to, receiptRejectedReason: reason });
-    await this.notifier.toCustomer(req, 'محتاجين إيصال تاني', `إيصال رسوم معاينة الطلب ${req.referenceCode} ما اتقبلش: ${reason}. ارفع إيصال صحيح من صفحة الطلب.`);
+    await this.notifier.toCustomer(req, t('ar', 'sr.feeRejected.title'), t('ar', 'sr.feeRejected.body', { ref: req.referenceCode, reason }));
     return updated;
   }
 
@@ -106,8 +107,12 @@ export class ServiceRequestsAdminService {
     });
     await this.notifier.toCustomer(
       req,
-      'تم تحديد ميعاد المعاينة',
-      `المهندس ${dto.engineerName} هيزورك يوم ${when.toLocaleString('ar-EG', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Africa/Cairo' })} لمعاينة الطلب ${req.referenceCode}.`,
+      t('ar', 'sr.scheduled.title'),
+      t('ar', 'sr.scheduled.body', {
+        name: dto.engineerName,
+        when: when.toLocaleString('ar-EG', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Africa/Cairo' }),
+        ref: req.referenceCode,
+      }),
     );
     return updated;
   }
@@ -121,7 +126,7 @@ export class ServiceRequestsAdminService {
       reportAttachmentUrls: dto.attachmentUrls ?? [],
       inspectedAt: new Date(),
     });
-    await this.notifier.toCustomer(req, 'تقرير المعاينة جاهز', `تقرير معاينة الطلب ${req.referenceCode} متاح دلوقتي. عرض السعر هيوصلك قريب.`);
+    await this.notifier.toCustomer(req, t('ar', 'sr.report.title'), t('ar', 'sr.report.body', { ref: req.referenceCode }));
     return updated;
   }
 
@@ -173,7 +178,7 @@ export class ServiceRequestsAdminService {
       { status: req.status, depositStatus: 'RECEIPT_SUBMITTED' },
       { status: to, depositStatus: 'CONFIRMED', depositConfirmedAt: new Date(), depositConfirmedById: adminId },
     );
-    await this.notifier.toCustomer(req, 'تم تأكيد المقدم — بدأنا التنفيذ', `استلمنا مقدم الطلب ${req.referenceCode} وفريقنا بدأ التنفيذ.`);
+    await this.notifier.toCustomer(req, t('ar', 'sr.deposit.title'), t('ar', 'sr.deposit.body', { ref: req.referenceCode }));
     // A maintenance contract's first payment is in: start the subscription
     // (monthly invoices + visits). Never fails this confirmation; the daily
     // job retries a failed creation.
@@ -191,7 +196,7 @@ export class ServiceRequestsAdminService {
       { status: req.status, depositStatus: 'RECEIPT_SUBMITTED' },
       { depositStatus: 'PENDING', depositRejectedReason: reason },
     );
-    await this.notifier.toCustomer(req, 'محتاجين إيصال مقدم تاني', `إيصال مقدم الطلب ${req.referenceCode} ما اتقبلش: ${reason}.`);
+    await this.notifier.toCustomer(req, t('ar', 'sr.depositRejected.title'), t('ar', 'sr.depositRejected.body', { ref: req.referenceCode, reason }));
     return updated;
   }
 
@@ -199,7 +204,7 @@ export class ServiceRequestsAdminService {
     const req = await this.getOne(id);
     const to = nextStatus('COMPLETE', req.status);
     const updated = await this.guardedUpdate(id, { status: req.status }, { status: to, completedAt: new Date() });
-    await this.notifier.toCustomer(req, 'تم تنفيذ الطلب', `الطلب ${req.referenceCode} اتنفذ بالكامل. شكراً لثقتك في مونترا.`);
+    await this.notifier.toCustomer(req, t('ar', 'sr.done.title'), t('ar', 'sr.done.body', { ref: req.referenceCode }));
     return updated;
   }
 
@@ -226,9 +231,8 @@ export class ServiceRequestsAdminService {
     });
     await this.notifier.toCustomer(
       req,
-      'تم إلغاء الطلب',
-      `الطلب ${req.referenceCode} اتلغى: ${reason}.` +
-        (disposition ? ' فريق الحسابات هيراجع المبلغ المدفوع ويتواصل معاك بخصوصه.' : ''),
+      t('ar', 'sr.cancelled.title'),
+      t('ar', disposition ? 'sr.cancelled.bodyRefund' : 'sr.cancelled.body', { ref: req.referenceCode, reason }),
     );
     return this.prisma.serviceRequest.findUnique({ where: { id }, include: ADMIN_INCLUDE });
   }

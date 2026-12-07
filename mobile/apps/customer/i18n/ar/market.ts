@@ -3,7 +3,7 @@ import type { Messages } from '@montra/core';
 
 export const market = {
   /** COMPLETE-MARKET: deal confirmation, alternatives, store link, badges. */
-  storeLink: { askTraders: 'اطلب عروض أسعار من تجار آخرين' },
+  storeLink: { askTraders: 'قارن بأسعار تجار آخرين', askThisPart: 'اطلب عروض أسعار لهذه القطعة' },
   deal: {
     title: 'هل اشتريت؟',
     subtitle: 'ممّن؟ وبكم تقريبًا؟ إجابتك تساعد غيرك على اختيار التاجر المناسب.',

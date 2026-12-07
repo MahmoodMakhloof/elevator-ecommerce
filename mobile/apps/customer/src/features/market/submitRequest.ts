@@ -1,6 +1,6 @@
 /** Turns a ready draft into POST /market/requests (photos already uploaded; voice uploaded here). */
 
-import { isApiError, marketApi, uploadVoice, type CreatePartRequestInput, type PartRequestSpecs, type RequestLineInput } from '@montra/core';
+import { isApiError, marketApi, uploadRequestVoice, type CreatePartRequestInput, type PartRequestSpecs, type RequestLineInput } from '@montra/core';
 import type { RequestDraft } from './draft';
 
 export class VoiceUploadError extends Error {}
@@ -53,7 +53,7 @@ export async function submitRequest(d: RequestDraft, autoTitle: string) {
   let voiceNoteUrl: string | undefined;
   if (d.voiceUri) {
     try {
-      voiceNoteUrl = await uploadVoice(d.voiceUri);
+      voiceNoteUrl = await uploadRequestVoice(d.voiceUri);
     } catch {
       throw new VoiceUploadError('voice');
     }

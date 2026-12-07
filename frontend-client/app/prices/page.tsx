@@ -71,7 +71,7 @@ export default async function PricesPage() {
     .sort((a, b) => b.finalPrice - a.finalPrice)
     .slice(0, 20);
   const siblingNames = Object.fromEntries(categories.map((c) => [c.slug, nameOf(c)]));
-  const updated = new Intl.DateTimeFormat("ar-EG", {
+  const updated = new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
     dateStyle: "long",
     timeStyle: "short",
     timeZone: "Africa/Cairo",

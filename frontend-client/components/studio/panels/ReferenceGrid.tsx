@@ -224,7 +224,8 @@ function ModelCard({
       )}
     >
       <div
-        className="relative aspect-[16/10] overflow-hidden bg-muted"
+        // Phones: a wider, shorter preview so two cards show in the sheet at once.
+        className="relative aspect-[16/10] overflow-hidden bg-muted max-lg:aspect-[2/1]"
         style={wall && !model.heroImage ? { backgroundColor: `color-mix(in srgb, ${wall} 38%, hsl(var(--card)))` } : undefined}
       >
         {model.heroImage ? (
@@ -291,7 +292,7 @@ function ModelCard({
           </span>
         </p>
         <div className={cn("grid gap-1.5", pro && "grid-cols-2")}>
-          <Button type="button" size="sm" className="h-8 text-xs" onClick={() => apply(false)}>
+          <Button type="button" size="sm" className="h-8 text-xs max-lg:h-11 max-lg:text-sm" onClick={() => apply(false)}>
             {t("refs.use")}
           </Button>
           {pro && (
@@ -299,7 +300,7 @@ function ModelCard({
               type="button"
               size="sm"
               variant="outline"
-              className="h-8 text-xs"
+              className="h-8 text-xs max-lg:h-11 max-lg:text-sm"
               title={t("refs.finishesOnlyHint")}
               onClick={() => apply(true)}
             >
@@ -342,7 +343,7 @@ function ReferenceSkeleton({ gridClassName }: { gridClassName: string }) {
       <div className={cn("grid gap-3", gridClassName)}>
         {[0, 1, 2].map((i) => (
           <div key={i} className={cn("overflow-hidden rounded-lg border border-border", i === 2 && "max-lg:hidden")}>
-            <div className="aspect-[16/10] animate-pulse bg-muted" />
+            <div className="aspect-[16/10] animate-pulse bg-muted max-lg:aspect-[2/1]" />
             <div className="space-y-2 p-3">
               <span className="block h-4 w-2/3 animate-pulse rounded bg-muted" />
               <span className="block h-3 w-1/2 animate-pulse rounded bg-muted" />

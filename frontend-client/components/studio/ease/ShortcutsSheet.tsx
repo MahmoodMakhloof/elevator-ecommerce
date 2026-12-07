@@ -43,7 +43,7 @@ export function ShortcutsSheet() {
                 {combos.map((keys, i) => (
                   <span key={i} className="flex items-center gap-0.5">
                     {keys.map((k) => (
-                      <kbd key={k} className="min-w-6 rounded border border-border-strong bg-muted px-1.5 py-0.5 text-center font-mono text-[10px] font-semibold text-foreground shadow-xs">
+                      <kbd key={k} className="min-w-6 rounded border border-border-strong bg-muted px-1.5 py-0.5 text-center font-mono text-xs font-semibold text-foreground shadow-xs">
                         {k}
                       </kbd>
                     ))}

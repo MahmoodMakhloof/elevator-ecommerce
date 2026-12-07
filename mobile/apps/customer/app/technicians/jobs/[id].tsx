@@ -6,7 +6,7 @@
  */
 
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import {
   Arrive,
@@ -16,7 +16,12 @@ import {
   Card,
   ErrorState,
   ImageGrid,
-  Loading,
+  DetailSkeleton,
+  Divider,
+  FloorIndicator,
+  Icon,
+  Modal,
+  Price,
   Screen,
   SectionHeader,
   Stars,
@@ -59,10 +64,12 @@ export default function MyJobScreen() {
   const [contact, setContact] = useState<{ name: string; c: servicesApi.ProviderContact } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [reportOffer, setReportOffer] = useState<string | null>(null);
+  // ?rate=<offerId> (rating reminder) opens that offer's sheet.
+  const [openId, setOpenId] = useState<string | null>(rate ? String(rate) : null);
 
   if (!signedIn) return <Screen><GuestGate /></Screen>;
-  if (loading && !job) return <Loading />;
-  if (error || !job) return <ErrorState error={error} onRetry={reload} />;
+  if (loading && !job) return <Screen padded={false}><DetailSkeleton blocks={3} /></Screen>;
+  if (error || !job) return <Screen padded={false}><ErrorState error={error} onRetry={reload} /></Screen>;
 
   const money = (v: string | number | null, cur: string) => formatMoney(v, cur, job.country.currencyDecimals, locale);
 
@@ -101,118 +108,163 @@ export default function MyJobScreen() {
     }
   };
 
+  const c = theme.colors;
+  const sel = openId ? job.offers.find((o) => o.id === openId) ?? null : null;
+  const floors = ['request', 'offers', 'contact', 'work', 'rating'].map((k) => t(`flows.floors.job.${k}`));
+  // Where the job stands: request → offers → contact → work → rating.
+  const floor = job.offers.some((o) => o.myReview) ? 5 : job.deal?.answer === 'HIRED' ? 4 : job.offers.some((o) => o.contacted) ? 3 : job.offers.length ? 2 : 1;
+
   return (
     <Screen scroll refreshing={refreshing} onRefresh={refresh}>
       <Stack.Screen options={{ title: t('services.screens.job') }} />
-      <View style={styles.gap}>
-        <View style={styles.row}>
-          <Text variant="heading" style={styles.flex}>
-            {job.title}
-          </Text>
-          <Badge label={t(`services.status.${job.status}`)} tone={jobStatusTone(job.status)} />
-        </View>
-        <Text variant="small" tone="muted">
-          {localizedName(job.category, locale)} · {job.reference} · {placeLabel(job, locale)}
+      <Card tone="ink" style={styles.gap}>
+        <Text variant="title" tone="onInk" accessibilityRole="header">
+          {job.title}
         </Text>
+        <View style={styles.row}>
+          <Badge label={t(`services.status.${job.status}`)} tone={job.status === 'OPEN' ? 'onInk' : jobStatusTone(job.status)} />
+          <Text variant="caption" tone="onInkMuted" style={styles.flex}>
+            {[localizedName(job.category, locale), job.reference, placeLabel(job, locale)].filter(Boolean).join(' · ')}
+          </Text>
+        </View>
+        {job.status === 'OPEN' ? <FloorIndicator steps={floors} current={floor} variant="dark" size="md" style={styles.floors} /> : null}
         {job.status === 'OPEN' ? (
-          <Text variant="small" tone="muted">
+          <Text variant="caption" tone="onInkMuted">
             {t('services.job.expires', { time: relativeTime(job.expiresAt, t) })}
           </Text>
         ) : null}
-        {job.hiddenAt ? <Badge label={t('services.job.hidden')} tone="warning" /> : null}
+      </Card>
+      {job.hiddenAt ? <Badge label={t('services.job.hidden')} tone="warning" /> : null}
+
+      <DealBox deal={job.deal} submit={(input) => contractsApi.answerJobDeal(job.id, input)} onDone={(d) => setData((prev) => (prev ? { ...prev, deal: d } : prev))} />
+      <SectionHeader title={t('services.job.offersTitle')} />
+      {!job.offers.length ? (
+        <Card style={styles.gap}>
+          {/* v7 motion: an open job with no offers yet shows the request reaching nearby technicians. */}
+          {job.status === 'OPEN' ? <TechsScene offers={false} /> : null}
+          {job.status === 'OPEN' && reach ? <Text variant="label" center>{t('services.request.sent', { count: reach })}</Text> : null}
+          <Text tone="muted" center>{t('services.job.noOffers')}</Text>
+        </Card>
+      ) : (
+        <Card padded={false}>
+          {job.offers.map((o, i) => (
+            <Arrive key={o.id} animate={isNew(o.id)}>
+              {i > 0 ? <Divider /> : null}
+              <Pressable
+                onPress={() => setOpenId(o.id)}
+                accessibilityRole="button"
+                accessibilityLabel={o.provider.displayName}
+                testID="job-offer-row"
+                style={({ pressed }) => [styles.offerRow, { backgroundColor: pressed ? c.muted : rate === o.id ? c.actionSoft : 'transparent' }]}
+              >
+                <Avatar name={o.provider.displayName} uri={o.provider.logo} size={40} />
+                <View style={styles.flex}>
+                  <Text variant="bodyStrong" numberOfLines={1}>{o.provider.displayName}</Text>
+                  <View style={styles.row}>
+                    {o.provider.ratingCount > 0 ? <Stars rating={o.provider.rating} size={12} /> : null}
+                    <Text variant="caption" tone="muted">{t(`services.kind.${o.provider.kind}`)}</Text>
+                    {o.contacted ? <Badge label={t('services.job.contacted')} tone="verified" size="sm" /> : null}
+                  </View>
+                </View>
+                {o.visitFee != null ? (
+                  Number(o.visitFee) > 0 ? (
+                    <Price amount={o.visitFee} currency={o.currency} decimals={job.country.currencyDecimals} variant="bodyStrong" />
+                  ) : (
+                    <Text variant="caption" tone="success">{t('services.job.freeVisit')}</Text>
+                  )
+                ) : o.estimateMin != null ? (
+                  <Price amount={o.estimateMin} currency={o.currency} decimals={job.country.currencyDecimals} variant="bodyStrong" />
+                ) : null}
+                <Icon name="chevron-forward" size={20} color={c.iconFaint} flipRTL />
+              </Pressable>
+            </Arrive>
+          ))}
+        </Card>
+      )}
+
+      <SectionHeader title={t('flows.common.details')} />
+      <Card style={styles.gap}>
         {job.description ? <Text>{job.description}</Text> : null}
         {job.images?.length ? <ImageGrid images={job.images} size={80} /> : null}
         {job.voiceNoteUrl ? <VoiceNotePlayer uri={job.voiceNoteUrl} /> : null}
+      </Card>
 
-        <DealBox deal={job.deal} submit={(input) => contractsApi.answerJobDeal(job.id, input)} onDone={(d) => setData((prev) => (prev ? { ...prev, deal: d } : prev))} />
-        <SectionHeader title={t('services.job.offersTitle')} />
-        {!job.offers.length ? (
-          <>
-            {/* v7 motion: an open job with no offers yet shows the request reaching nearby technicians. */}
-            {job.status === 'OPEN' ? <TechsScene offers={false} /> : null}
-            {job.status === 'OPEN' && reach ? <Text variant="label" center>{t('services.request.sent', { count: reach })}</Text> : null}
-            <Text tone="muted">{t('services.job.noOffers')}</Text>
-          </>
-        ) : null}
-        {job.offers.map((o) => (
-          <Arrive key={o.id} animate={isNew(o.id)}>
-          <Card style={rate === o.id ? { borderColor: theme.colors.electric, borderWidth: 2 } : undefined}>
-            <View style={styles.gap}>
-              <View style={styles.row}>
-                <Avatar name={o.provider.displayName} uri={o.provider.logo} size={40} />
-                <View style={styles.flex}>
-                  <Text variant="bodyStrong">{o.provider.displayName}</Text>
-                  <View style={styles.row}>
-                    {o.provider.ratingCount > 0 ? <Stars rating={o.provider.rating} size={12} /> : null}
-                    <Text variant="small" tone="muted">
-                      {t(`services.kind.${o.provider.kind}`)}
-                    </Text>
-                  </View>
-                </View>
-              </View>
-              {o.visitFee != null ? (
-                <Text>
-                  {t('services.job.visitFee')}: {Number(o.visitFee) > 0 ? money(o.visitFee, o.currency) : t('services.job.freeVisit')}
-                </Text>
-              ) : null}
-              {o.estimateMin != null ? (
-                <Text>
-                  {t('services.job.estimate')}: {money(o.estimateMin, o.currency)}
-                  {o.estimateMax != null ? ` – ${money(o.estimateMax, o.currency)}` : ''}
-                </Text>
-              ) : null}
-              {o.availability ? (
-                <Text>
-                  {t('services.job.availability')}: {o.availability}
-                </Text>
-              ) : null}
-              {o.note ? <Text tone="muted">{o.note}</Text> : null}
-              {o.contactMasked ? (
-                <Text variant="small" tone="warning">
-                  {t('services.job.masked')}
-                </Text>
-              ) : null}
-              <View style={styles.row}>
-                <Button
-                  label={o.contacted ? t('services.job.contacted') : t('services.job.contact')}
-                  variant="whatsapp"
-                  icon="logo-whatsapp"
-                  size="sm"
-                  loading={busy === o.id}
-                  onPress={() => void onContact(o)}
-                />
-                <Button
-                  label={t('services.job.viewProfile')}
-                  variant="ghost"
-                  size="sm"
-                  onPress={() => router.push({ pathname: '/technicians/[id]', params: { id: o.provider.id } })}
-                />
-              </View>
-              {/* Booking through Montra is hidden: Montra takes no money (src/features/services/flags.ts). */}
-              {SHOW_MONTRA_BOOKING && o.bookingAvailable ? <Button label={t('services.job.bookSoon')} variant="outline" size="sm" disabled /> : null}
-              {o.contacted ? (
-                <RateBox
-                  rateableAt={o.rateableAt}
-                  myReview={o.myReview}
-                  submit={(input) => servicesApi.rateOffer(o.id, input)}
-                  onDone={(review) =>
-                    setData((prev) => (prev ? { ...prev, offers: prev.offers.map((x) => (x.id === o.id ? { ...x, myReview: { ...review, excludedReason: null } } : x)) } : prev))
-                  }
-                />
-              ) : null}
-              <Button label={t('services.job.report')} variant="ghost" size="sm" icon="flag-outline" onPress={() => setReportOffer(o.id)} />
-            </View>
-          </Card>
-          </Arrive>
-        ))}
+      {job.canClose ? (
+        <View style={styles.gapSm}>
+          <Button label={t('services.job.close')} variant="outline" loading={busy === 'close'} onPress={() => void closeOrCancel('close')} fullWidth />
+          <Pressable onPress={() => void closeOrCancel('cancel')} disabled={!!busy} accessibilityRole="button" style={styles.quiet}>
+            <Text variant="bodyStrong" tone="danger">{t('services.job.cancel')}</Text>
+          </Pressable>
+        </View>
+      ) : null}
 
-        {job.canClose ? (
-          <View style={styles.gapSm}>
-            <Button label={t('services.job.close')} variant="primary" loading={busy === 'close'} onPress={() => void closeOrCancel('close')} />
-            <Button label={t('services.job.cancel')} variant="ghost" loading={busy === 'cancel'} onPress={() => void closeOrCancel('cancel')} />
+      {/* The offer sheet: details, the only «تواصل», rating, report. */}
+      <Modal
+        visible={!!sel}
+        onClose={() => setOpenId(null)}
+        title={sel?.provider.displayName ?? ''}
+        footer={
+          sel ? (
+            <Button
+              label={sel.contacted ? t('services.job.contacted') : t('services.job.contact')}
+              icon="logo-whatsapp"
+              size="lg"
+              loading={busy === sel.id}
+              onPress={() => void onContact(sel)}
+              fullWidth
+            />
+          ) : undefined
+        }
+      >
+        {sel ? (
+          <View style={styles.gap}>
+            {sel.visitFee != null ? (
+              <View style={styles.row}>
+                <Text variant="body" tone="muted" style={styles.flex}>{t('services.job.visitFee')}</Text>
+                <Text variant="bodyStrong" tabular>{Number(sel.visitFee) > 0 ? money(sel.visitFee, sel.currency) : t('services.job.freeVisit')}</Text>
+              </View>
+            ) : null}
+            {sel.estimateMin != null ? (
+              <View style={styles.row}>
+                <Text variant="body" tone="muted" style={styles.flex}>{t('services.job.estimate')}</Text>
+                <Text variant="bodyStrong" tabular style={styles.ltr}>
+                  {money(sel.estimateMin, sel.currency)}
+                  {sel.estimateMax != null ? ` – ${money(sel.estimateMax, sel.currency)}` : ''}
+                </Text>
+              </View>
+            ) : null}
+            {sel.availability ? (
+              <View style={styles.row}>
+                <Text variant="body" tone="muted" style={styles.flex}>{t('services.job.availability')}</Text>
+                <Text variant="body">{sel.availability}</Text>
+              </View>
+            ) : null}
+            {sel.note ? <Text tone="muted">{sel.note}</Text> : null}
+            {sel.contactMasked ? <Text variant="caption" tone="warning">{t('services.job.masked')}</Text> : null}
+            {SHOW_MONTRA_BOOKING && sel.bookingAvailable ? <Button label={t('services.job.bookSoon')} variant="outline" size="sm" disabled /> : null}
+            <Button
+              label={t('services.job.viewProfile')}
+              variant="ghost"
+              onPress={() => {
+                setOpenId(null);
+                router.push({ pathname: '/technicians/[id]', params: { id: sel.provider.id } });
+              }}
+              style={styles.start}
+            />
+            {sel.contacted ? (
+              <RateBox
+                rateableAt={sel.rateableAt}
+                myReview={sel.myReview}
+                submit={(input) => servicesApi.rateOffer(sel.id, input)}
+                onDone={(review) =>
+                  setData((prev) => (prev ? { ...prev, offers: prev.offers.map((x) => (x.id === sel.id ? { ...x, myReview: { ...review, excludedReason: null } } : x)) } : prev))
+                }
+              />
+            ) : null}
+            <Button label={t('services.job.report')} variant="ghost" icon="flag-outline" onPress={() => { setOpenId(null); setReportOffer(sel.id); }} style={styles.start} />
           </View>
         ) : null}
-      </View>
+      </Modal>
       <ContactSheet visible={!!contact} onClose={() => setContact(null)} name={contact?.name ?? ''} contact={contact?.c ?? null} />
       <ReportSheet visible={!!reportOffer} onClose={() => setReportOffer(null)} target={reportOffer ? { targetType: 'OFFER', offerId: reportOffer } : null} />
     </Screen>
@@ -220,8 +272,13 @@ export default function MyJobScreen() {
 }
 
 const styles = StyleSheet.create({
-  gap: { gap: 10 },
-  gapSm: { gap: 6 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  gap: { gap: 8 },
+  gapSm: { gap: 4 },
+  floors: { marginTop: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  offerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 72, paddingHorizontal: 16, paddingVertical: 12 },
   flex: { flex: 1 },
+  ltr: { writingDirection: 'ltr' },
+  start: { alignSelf: 'flex-start' },
+  quiet: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
 });

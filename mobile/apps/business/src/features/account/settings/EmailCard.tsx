@@ -133,5 +133,5 @@ export function EmailCard() {
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 10 },
+  card: { gap: 12 },
 });

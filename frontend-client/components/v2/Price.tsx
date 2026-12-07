@@ -40,7 +40,7 @@ export function formatAmount(amount: number | string | null | undefined, decimal
 }
 
 const SIZES = {
-  sm: { num: "text-sm font-bold", cur: "text-[11px]" },
+  sm: { num: "text-sm font-bold", cur: "text-xs" },
   md: { num: "text-lg font-bold", cur: "text-xs" },
   lg: { num: "text-[26px] font-bold", cur: "text-[13px]" },
   xl: { num: "text-[34px] font-bold leading-none", cur: "text-sm" },

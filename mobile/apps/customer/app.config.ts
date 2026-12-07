@@ -8,6 +8,14 @@ import path from 'path';
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 const asset = (p: string): string | undefined => (fs.existsSync(path.join(__dirname, p)) ? p : undefined);
+
+/**
+ * Tajawal (same font as the website), embedded natively by the expo-font plugin so it
+ * is there from the first frame, offline. The TTFs live once in @montra/core
+ * (packages/core/assets/fonts, OFL); core's loadMontraFonts() registers the same files
+ * at runtime for builds made before this plugin. Changing this list needs a new build.
+ */
+const FONTS = ['Regular', 'Medium', 'Bold', 'ExtraBold'].map((w) => `../../packages/core/assets/fonts/Tajawal-${w}.ttf`);
 /** Drops undefined keys so optional assets do not end up as `"icon": null`. */
 const compact = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
 
@@ -40,6 +48,8 @@ const LINK_PATH_PREFIXES = [
   '/cabin-orders/',
   '/used/',
   '/support/',
+  // Maintenance guide hub and articles (native screens app/guides).
+  '/guides',
 ];
 const hasProject = !PROJECT_ID.startsWith('REPLACE_');
 
@@ -138,6 +148,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-router',
     'expo-secure-store',
     ['expo-localization', { supportsRTL: true }],
+    ['expo-font', { fonts: FONTS }],
     [
       'expo-splash-screen',
       compact({

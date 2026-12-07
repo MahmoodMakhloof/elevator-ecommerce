@@ -23,6 +23,17 @@ import { cn } from "@/lib/utils";
 import { ImmersiveLayer } from "./immersive/ImmersiveLayer";
 import { MobileCanvasToolbar } from "./MobileCanvasToolbar";
 import { useImmersiveStore } from "@/lib/cabin/three/immersive.store";
+import type { FrameInsets } from "@/lib/cabin/three/camera-fit";
+import { useCompactLayout } from "./StudioSheet";
+
+/**
+ * What floats over the 3D canvas, in CSS px, so the camera frames the cabin in
+ * what is left. Phones: the view tabs (top-2 + a 44px bar) and the canvas
+ * toolbar (bottom-2 + a 52px bar). Desktop: the view tabs and the camera pill.
+ */
+const PHONE_INSETS: FrameInsets = { top: 56, bottom: 64, left: 12, right: 12 };
+const DESKTOP_INSETS: FrameInsets = { top: 52, bottom: 56, left: 16, right: 16 };
+
 
 function Loading3D() {
   const t = useStudioText();
@@ -129,6 +140,7 @@ export function StudioCanvas({
   const highlight = readOnly ? null : highlightFor(tool, selectedWall, focusTarget);
   const pro = useStudioUiStore((s) => s.mode === "pro");
   const placing = useStudioUiStore((s) => s.placingDoor) && !readOnly;
+  const compactLayout = useCompactLayout();
   const setPlacing = useStudioUiStore((s) => s.setPlacingDoor);
 
   const elevatorType = useCabinDesignStore((s) => s.elevatorType);
@@ -209,6 +221,7 @@ export function StudioCanvas({
       onSelect={onSelect3D}
       onUnavailable={onUnavailable}
       landing={!readOnly && tool === "landing"}
+      frameInsets={compactLayout ? PHONE_INSETS : DESKTOP_INSETS}
       // Phones: the camera toggles live in MobileCanvasToolbar; the hint clears the view switch.
       toolbarClassName="max-lg:hidden"
       hintClassName="max-lg:top-14"
@@ -229,7 +242,7 @@ export function StudioCanvas({
   const drawing = (sheet: typeof front, label: StudioKey) => (
     <figure className="flex h-full min-h-0 flex-col items-center justify-center gap-3 p-6 pt-16 max-lg:px-4 max-lg:pb-16 lg:p-12 lg:pt-20">
       <CabinDrawing sheet={sheet} highlightDoorId={selectedDoorId} className="min-h-0 w-full flex-1 text-foreground/85" />
-      <figcaption className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+      <figcaption className="text-[13px] font-medium text-text-muted">
         {t(label)}
       </figcaption>
     </figure>
@@ -323,7 +336,7 @@ export function StudioCanvas({
         >
           <AlertTriangle className="size-4 shrink-0" aria-hidden />
           <span>{t("canvas.catalogError")}</span>
-          <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => void loadCatalog()}>
+          <Button variant="ghost" size="sm" className="h-9 px-3 text-xs" onClick={() => void loadCatalog()}>
             <RefreshCw className="size-3.5" />
             {t("action.retry")}
           </Button>

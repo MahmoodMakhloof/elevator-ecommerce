@@ -1,4 +1,5 @@
 import { MemberAccess } from '../business/member-access';
+import { DeclineRequestDto, TraderDealReportDto } from './dto/seller-ops.dto';
 import {
   BadRequestException,
   Body,
@@ -32,7 +33,8 @@ import { Public } from '../common/decorators/public.decorator';
 import { OpenMarketService } from './open-market.service';
 import { PushService, isExpoPushToken } from './push.service';
 import { MarketFilesService } from './market-files.service';
-import { MARKET_FILE_MAX_BYTES, contentDisposition } from './market-files';
+import { MARKET_FILE_MAX_BYTES, MARKET_MEDIA_MAX_BYTES, contentDisposition } from './market-files';
+import { SignMarketMediaInterceptor } from './sign-media.interceptor';
 import {
   AdminPartRequestQueryDto,
   CreatePartRequestDto,
@@ -89,6 +91,28 @@ export class MarketFilesController {
     return this.files.upload(user, file);
   }
 
+  /** Part-request photo, stored privately (security audit 2026-12-07). Send `url` in the request; show `signedUrl`. */
+  @Post('photo')
+  @Roles('CUSTOMER', 'TRADER', 'CABIN_MANUFACTURER')
+  @UserThrottle(FILE_UPLOAD_THROTTLE)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MARKET_MEDIA_MAX_BYTES, files: 1 } }))
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Upload a private part-request photo (jpg, png, webp; 5 MB) → { url, signedUrl, expiresAt }' })
+  uploadPhoto(@UploadedFile() file: Express.Multer.File, @CurrentUser() user: { id: string }) {
+    return this.files.uploadMedia(user, file, 'photo');
+  }
+
+  /** Part-request voice note, stored privately (security audit 2026-12-07). */
+  @Post('voice')
+  @Roles('CUSTOMER', 'TRADER', 'CABIN_MANUFACTURER')
+  @UserThrottle(FILE_UPLOAD_THROTTLE)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MARKET_MEDIA_MAX_BYTES, files: 1 } }))
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Upload a private part-request voice note (M4A/MP4, 3GP, WebM, Ogg, WAV, AAC, MP3; 5 MB) → { url, signedUrl, expiresAt }' })
+  uploadVoice(@UploadedFile() file: Express.Multer.File, @CurrentUser() user: { id: string }) {
+    return this.files.uploadMedia(user, file, 'voice');
+  }
+
   // A team member naming its business (X-Business-Id) uploads and opens offer files as that business.
   @MemberAccess('requests.respond')
   @Get(':filename')
@@ -137,6 +161,7 @@ export class MarketFileLinksController {
 /** Customers (technicians, installers, anyone): post requests, compare offers, contact, rate. */
 @ApiTags('open-market')
 @Controller('market')
+@UseInterceptors(SignMarketMediaInterceptor)
 @SkipThrottle()
 @UseGuards(JwtAuthGuard, RolesGuard, UserThrottleGuard)
 @UserThrottle(MARKET_READ_THROTTLE)
@@ -223,6 +248,7 @@ export class OpenMarketCustomerController {
 /** Traders: choose categories, see requests sent to them, answer with offers. */
 @ApiTags('open-market')
 @Controller('trader/market')
+@UseInterceptors(SignMarketMediaInterceptor)
 @SkipThrottle()
 @UseGuards(JwtAuthGuard, RolesGuard, UserThrottleGuard)
 @UserThrottle(MARKET_READ_THROTTLE)
@@ -296,15 +322,24 @@ export class OpenMarketTraderController {
   @MemberAccess('requests.respond')
   @Post('requests/:id/decline')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Not available: hide it and stop reminders' })
-  async decline(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string) {
-    return this.market.declineRequest(await this.market.traderIdFor(userId), id);
+  @ApiOperation({ summary: 'Not available: hide it and stop reminders (optional reason OUT_OF_STOCK | NOT_MY_CATEGORY | PRICE_UNKNOWN | OTHER + note)' })
+  async decline(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string, @Body() dto: DeclineRequestDto) {
+    return this.market.declineRequest(await this.market.traderIdFor(userId), id, new Date(), dto ?? {});
+  }
+
+  @MemberAccess('requests.respond')
+  @Post('offers/:offerId/deal')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: '«هل تمت الصفقة؟» — the trader reports SOLD / NOT_SOLD (optional amount) on an offer a customer revealed, from 48 h after the reveal' })
+  async reportDeal(@CurrentUser('id') userId: string, @Param('offerId', ParseUUIDPipe) offerId: string, @Body() dto: TraderDealReportDto) {
+    return this.market.reportTraderDeal(await this.market.traderIdFor(userId), offerId, dto);
   }
 }
 
 /** Admin: watch the market, especially requests nobody answered. */
 @ApiTags('admin')
 @Controller('admin/part-requests')
+@UseInterceptors(SignMarketMediaInterceptor)
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('ADMIN')
 @ApiBearerAuth()

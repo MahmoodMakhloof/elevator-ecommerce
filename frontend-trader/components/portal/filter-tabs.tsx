@@ -80,7 +80,7 @@ export function FilterTabs<V extends string = string>({
             {option.count !== undefined ? (
               <span
                 className={cn(
-                  "numeric min-w-5 rounded-full px-1.5 text-center text-[11px] font-semibold leading-5",
+                  "numeric min-w-5 rounded-full px-2 text-center text-xs font-semibold leading-5",
                   active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
                 )}
               >

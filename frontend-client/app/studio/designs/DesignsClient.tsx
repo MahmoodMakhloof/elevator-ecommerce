@@ -211,9 +211,7 @@ export default function DesignsClient() {
   const header = (
     <PageHeader
       breadcrumb={
-        <Badge variant="outline" className="uppercase tracking-wide">
-          Montra Studio
-        </Badge>
+        <Badge variant="outline">{t("studio.brand")}</Badge>
       }
       title={t("designs.title")}
       description={t("designs.description")}

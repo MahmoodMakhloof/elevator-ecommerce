@@ -9,9 +9,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DateText, ErrorState, InfoList, InfoRow, LoadingState, PageHeader, Section } from "@/components/admin";
 import { apiErrorText } from "@/lib/i18n";
-import { flag, money } from "@/lib/market";
+import { money } from "@/lib/market";
 import { KIND_AR, REPORT_TARGET_AR, SUB_STATUS_AR, TIER_AR, categoryNames, providersAdmin } from "@/lib/providers";
 import { useAsync } from "@/lib/use-async";
+import { RatingStars } from "@/components/ui/rating-stars";
 
 export default function ProviderDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -33,7 +34,7 @@ export default function ProviderDetailPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title={v.displayName} description={`${KIND_AR[v.kind]} · ${flag(v.countryCode)} ${v.country?.nameAr ?? ""}`} backHref="/dashboard/providers" />
+      <PageHeader title={v.displayName} description={`${KIND_AR[v.kind]} · ${v.country?.nameAr ?? v.countryCode ?? ""}`} backHref="/dashboard/providers" />
       <div className="flex flex-wrap gap-2">
         <Badge variant="outline">{TIER_AR[v.effectiveTier]}</Badge>
         {v.mutedNow && <Badge variant="warning">موقوف: {v.muteReason}</Badge>}
@@ -73,7 +74,7 @@ export default function ProviderDetailPage() {
             {v.reviews.map((r: any) => (
               <li key={r.id} className="flex flex-wrap items-start justify-between gap-2 rounded border p-2">
                 <div>
-                  <p>{"★".repeat(r.rating)} · {r.user?.name} {r.excludedReason ? `· غير محتسب (${r.excludedReason})` : ""}</p>
+                  <p><RatingStars value={r.rating} /> · {r.user?.name} {r.excludedReason ? `· غير محتسب (${r.excludedReason})` : ""}</p>
                   {r.comment && <p className="text-muted-foreground">{r.comment}</p>}
                 </div>
                 <Button size="sm" variant="outline" onClick={() => toggleReview(r.id, !r.isPublic)}>{r.isPublic ? "إخفاء" : "إظهار"}</Button>

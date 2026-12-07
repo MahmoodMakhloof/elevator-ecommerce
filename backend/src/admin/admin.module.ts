@@ -9,6 +9,7 @@ import { AdminCustomersController } from './admin-customers.controller';
 import { AdminCustomersService } from './admin-customers.service';
 import { OperationsAnalyticsService } from './operations-analytics.service';
 import { OpsInboxService } from './ops-inbox.service';
+import { AdminDealsService } from './admin-deals.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { PaymentsModule } from '../payments/payments.module';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -29,6 +30,7 @@ import { ProjectsModule } from '../projects/projects.module';
     AdminCustomersService,
     OperationsAnalyticsService,
     OpsInboxService,
+    AdminDealsService,
   ],
 })
 export class AdminModule {}

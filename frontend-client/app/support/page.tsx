@@ -198,7 +198,7 @@ export default function SupportPage() {
                                 <Clock className="size-3.5" />
                                 {L("آخر تحديث", "Updated")}{" "}
                                 {new Date(ticket.updatedAt).toLocaleDateString(
-                                  locale === "ar" ? "ar-EG" : "en-US"
+                                  locale === "ar" ? "ar-EG-u-nu-latn" : "en-US"
                                 )}
                               </span>
                             </div>

@@ -21,7 +21,7 @@ export interface ButtonProps {
   size?: ButtonSize;
   loading?: boolean;
   disabled?: boolean;
-  /** Ionicons name shown before the label (start side). */
+  /** Icon name (core icon map) shown before the label (start side). */
   icon?: IconName;
   /** Custom leading element; wins over `icon`. */
   iconSlot?: ReactNode;

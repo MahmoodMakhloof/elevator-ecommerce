@@ -9,7 +9,7 @@
 
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Button, Card, cabinApi, formatMoney, SectionHeader, Text, toast, useI18n } from '@montra/core';
+import { Button, Card, cabinApi, formatMoney, SectionHeader, Text, toast, useI18n, type IconName } from '@montra/core';
 import { confirmAction } from '../shared/confirm';
 import { statusErrorMessage } from './errors';
 import { ReasonSheet } from './ReasonSheet';
@@ -20,7 +20,7 @@ interface Step {
   status: cabinApi.CabinOrderStatus;
   label: string;
   body: string;
-  icon: string;
+  icon: IconName;
 }
 
 export function OrderActions({ order, onUpdated, onStale }: { order: cabinApi.CabinOrder; onUpdated: (o: cabinApi.CabinOrder) => void; onStale: () => void }) {

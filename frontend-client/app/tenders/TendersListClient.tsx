@@ -3,18 +3,22 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Briefcase, Loader2, Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Briefcase, ChevronLeft, ChevronRight, FileText, Plus } from "lucide-react";
+import { FloorIndicator } from "@/components/v2/FloorIndicator";
+import { ErrorState, OfflineBanner, StateView } from "@/components/v2/StateView";
+import { TenderListSkeleton, tenderFloor } from "@/components/tenders/flows";
+import { useFlows } from "@/lib/i18n/flows";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { tendersApi } from "@/lib/tenders/api";
 import type { MyTenderRow } from "@/lib/tenders/types";
 import { FeatureScene } from "@/components/motion/FeatureScene";
-import { ServiceChips, TenderStatusBadge, apiError, useTenders } from "@/components/tenders/shared";
+import { TenderStatusBadge, apiError, useTenders } from "@/components/tenders/shared";
 
 /** The customer's tenders, newest first. */
 export function TendersListClient() {
-  const { L, left, date } = useTenders();
+  const { L, ar, left, date } = useTenders();
+  const f = useFlows();
+  const [tick, setTick] = useState(0);
   const router = useRouter();
   const { user, sessionState } = useAuthStore();
   const [items, setItems] = useState<MyTenderRow[] | null>(null);
@@ -30,59 +34,69 @@ export function TendersListClient() {
       .mine()
       .then((r) => setItems(r.items))
       .catch((err) => setError(apiError(err, L("تعذّر تحميل المناقصات", "Could not load tenders"))));
-  }, [user, L]);
+  }, [user, L, tick]);
 
+  const Chevron = ar ? ChevronLeft : ChevronRight;
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">{L("مناقصاتي", "My tenders")}</h1>
-        <Button asChild variant="electric">
-          <Link href="/tenders/new">
-            <Plus />
-            {L("مناقصة جديدة", "New tender")}
+    <div data-v2 className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-6 lg:py-10">
+      <header className="flex flex-col gap-2">
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="m-0 text-2xl font-bold leading-[1.35]">{f.tender.myTenders}</h1>
+          <Link
+            href="/tenders/new"
+            className="focus-ring press flex h-12 shrink-0 items-center gap-2 rounded-md bg-action px-4 text-[15px] font-semibold text-action-foreground hover:bg-action-hover"
+          >
+            <Plus aria-hidden className="size-5" strokeWidth={1.75} />
+            {f.tender.newTender}
           </Link>
-        </Button>
-      </div>
-      <p className="mb-6 text-sm text-muted-foreground">
-        {L(
-          "اطرح مشروع تركيب أو صيانة أو توريد على الشركات الموثّقة. العروض مغلقة حتى الموعد النهائي، ثم تقارن بينها وتختار بنفسك. مونترا ليست طرفًا في التعاقد.",
-          "Put an installation, maintenance or supply project to verified companies. Bids stay sealed until the deadline; then you compare and choose. Montra is not a party to the deal.",
-        )}
-      </p>
-      <p className="mb-6 text-sm">
-        <Link href="/provider/tenders" className="inline-flex items-center gap-1 text-electric hover:underline">
-          <Briefcase className="size-4" />
+        </div>
+        <p className="m-0 text-sm leading-relaxed text-muted-foreground">
+          {L(
+            "اطرح مشروع تركيب أو صيانة أو توريد على الشركات الموثّقة. العروض مغلقة حتى الموعد النهائي، ثم تقارن بينها وتختار بنفسك.",
+            "Put an installation, maintenance or supply project to verified companies. Bids stay sealed until the deadline; then you compare and choose.",
+          )}
+        </p>
+        <Link href="/provider/tenders" className="focus-ring inline-flex min-h-11 items-center gap-2 self-start rounded-xs text-sm font-semibold text-action-text">
+          <Briefcase aria-hidden className="size-5" strokeWidth={1.75} />
           {L("هل أنت شركة؟ تصفّح المناقصات المفتوحة", "A company? Browse open tenders")}
         </Link>
-      </p>
+      </header>
 
       {/* The flagship scene: publish → sealed bids → open → rank → award. */}
-      <FeatureScene scene="tenders" className="mb-6" />
+      <FeatureScene scene="tenders" />
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
-      {!items && !error && <Loader2 className="mx-auto size-6 animate-spin text-muted-foreground" />}
-      {items?.length === 0 && (
-        <Card className="p-8 text-center text-muted-foreground">{L("لم تنشئ أي مناقصة بعد.", "You have not created a tender yet.")}</Card>
+      <OfflineBanner />
+      {error && !items ? (
+        <ErrorState message={error} onRetry={() => { setError(null); setTick((n) => n + 1); }} />
+      ) : !items ? (
+        <TenderListSkeleton />
+      ) : items.length === 0 ? (
+        <StateView icon={<FileText strokeWidth={1.75} />} title={f.tender.emptyTitle} body={f.tender.emptyBody} className="rounded-lg bg-card shadow-1" />
+      ) : (
+        <ul className="m-0 flex list-none flex-col gap-3 p-0">
+          {items.map((t, i) => {
+            const floor = tenderFloor(t.status, false);
+            return (
+              <li key={t.id} className="v2-rise" style={{ ["--i" as string]: i }}>
+                <Link href={`/tenders/${t.id}`} className="focus-ring flex items-center gap-3 rounded-lg bg-card p-4 shadow-1 transition-shadow duration-200 hover:shadow-2">
+                  <span className="flex min-w-0 flex-1 flex-col gap-2">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="truncate text-[15px] font-medium">{t.title}</span>
+                      <TenderStatusBadge status={t.status} />
+                    </span>
+                    {floor !== null && <FloorIndicator current={floor} floors={f.tender.floors} size="sm" calm offTone="divider" label={f.tender.floorsLabel} />}
+                    <span className="text-[13px] text-muted-foreground">
+                      <bdi dir="ltr" className="tabular">{t.reference}</bdi> · {t.status === "OPEN" ? left(t.deadline) : date(t.deadline)} ·{" "}
+                      {L(`${t.bidsCount} عرض`, `${t.bidsCount} bids`)}
+                    </span>
+                  </span>
+                  <Chevron aria-hidden className="size-5 shrink-0 text-text-faint" strokeWidth={1.75} />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       )}
-      <ul className="space-y-3">
-        {items?.map((t) => (
-          <li key={t.id}>
-            <Link href={`/tenders/${t.id}`} className="block">
-              <Card className="space-y-2 p-4 transition-colors hover:bg-muted/40">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="truncate font-semibold">{t.title}</p>
-                  <TenderStatusBadge status={t.status} />
-                </div>
-                <ServiceChips services={t.services} />
-                <p className="text-xs text-muted-foreground">
-                  {t.reference} · {t.status === "OPEN" ? left(t.deadline) : date(t.deadline)} ·{" "}
-                  {L(`${t.participantsCount} شركة منضمة · ${t.bidsCount} عرض`, `${t.participantsCount} companies · ${t.bidsCount} bids`)}
-                </p>
-              </Card>
-            </Link>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }

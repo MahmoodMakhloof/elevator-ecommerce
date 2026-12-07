@@ -13,6 +13,7 @@ import { useV2 } from "@/lib/i18n/v2";
 import { cn } from "@/lib/utils";
 import { ContactHint } from "./ContactHint";
 import { apiClient } from "@/lib/api/client";
+import { assetUrl } from "@/lib/used/asset";
 import { compressImage } from "@/lib/market/compress";
 import { useAuthStore } from "@/lib/store/auth.store";
 import type { Category } from "@/lib/types";
@@ -24,6 +25,8 @@ import { QuoteLinesEditor, type DraftLine } from "./QuoteLinesEditor";
 import { MarketFilePicker } from "./MarketFiles";
 import { MAX_REQUEST_FILES, type MarketFileRef } from "@/lib/market/types";
 import { buildRequestLines, validTitle } from "@/lib/market/request-lines";
+import { readItemPrefill } from "@/lib/market/item-request";
+import { trimmedSrc } from "@/lib/media/trimmed";
 
 const MAX_IMAGES = 6;
 const DRAFT_KEY = "montra.market.draft";
@@ -96,11 +99,26 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
     } catch {
       /* no draft */
     }
-    // «اطلب عروض أسعار من تجار آخرين» from a store item: /market?title=…&brand=… prefills the request.
+    // From a store item («اطلب عروض أسعار لهذه القطعة» / «قارن بأسعار تجار آخرين»):
+    // /market?from=item&title=…&brand=…&categoryId=…&quantity=…&photo=… starts a
+    // request for that item (lib/market/item-request). The delivery place stays the
+    // picker's default (the account's country, else the last one used).
     try {
       const q = new URLSearchParams(window.location.search);
-      const title = q.get("title")?.trim();
-      if (title) setD((x) => ({ ...x, title: title.slice(0, 200), brand: q.get("brand")?.trim().slice(0, 100) || x.brand }));
+      const pre = readItemPrefill(q);
+      if (pre && q.get("from") === "item") {
+        setD({
+          ...EMPTY,
+          title: pre.title,
+          brand: pre.brand,
+          categoryId: pre.categoryId,
+          quantity: pre.quantity,
+          images: pre.photo ? [pre.photo] : [],
+        });
+      } else if (pre) {
+        // Older links: name (and brand) only, merged into the saved draft.
+        setD((x) => ({ ...x, title: pre.title, brand: pre.brand || x.brand }));
+      }
     } catch {
       /* no query */
     }
@@ -116,6 +134,12 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
 
+  // Request photos are private since the security audit of 2026-12-07: the
+  // request carries `url`, the page shows the signed link the upload returned.
+  const [previews, setPreviews] = useState<Record<string, string>>({});
+  const previewOf = (url: string): string | undefined =>
+    previews[url] ? assetUrl(previews[url]) : url.includes("/market/files/") ? undefined : url;
+
   const addFiles = async (files: FileList | null) => {
     if (!files?.length) return;
     if (!user) {
@@ -126,7 +150,8 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
     for (const file of Array.from(files).slice(0, room)) {
       setUploading((n) => n + 1);
       try {
-        const { url } = await apiClient.uploadImage(await compressImage(file));
+        const { url, signedUrl } = await apiClient.uploadRequestPhoto(await compressImage(file));
+        setPreviews((p) => ({ ...p, [url]: signedUrl }));
         setD((x) => ({ ...x, images: [...x.images, url].slice(0, MAX_IMAGES) }));
       } catch (err) {
         toast.error(apiError(err, c.form.uploadPhotoFailed));
@@ -152,7 +177,7 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
       let voiceNoteUrl: string | undefined;
       if (voice) {
         const ext = voice.type.includes("mp4") ? "m4a" : voice.type.includes("ogg") ? "ogg" : "webm";
-        voiceNoteUrl = (await apiClient.uploadVoiceNote(voice, `voice.${ext}`)).url;
+        voiceNoteUrl = (await apiClient.uploadRequestVoice(voice, `voice.${ext}`)).url;
       }
       const hp = Number(d.horsepower);
       const lines = buildRequestLines(d);
@@ -185,6 +210,12 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
       toast.success(c.market.sent(Number(created.tradersNotified) || 0));
       router.push(`/market/requests/${created.id}?sent=${Math.max(0, Number(created.tradersNotified) || 0)}`);
     } catch (err) {
+      // A prefilled store photo the API does not take as ours: drop it so the next send goes through.
+      const refused = (err as { response?: { data?: { code?: string; urls?: unknown } } })?.response?.data;
+      if (refused?.code === "MEDIA_NOT_ALLOWED" && Array.isArray(refused.urls)) {
+        const bad = new Set(refused.urls as string[]);
+        setD((x) => ({ ...x, images: x.images.filter((u) => !bad.has(u)) }));
+      }
       toast.error(apiError(err, c.market.sendFailed));
     } finally {
       setSubmitting(false);
@@ -210,7 +241,8 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
   const control = "focus-ring h-12 w-full rounded-md border-[1.5px] border-input bg-card px-3 text-[15px] font-normal";
   const isPro = !!(user?.proType && user?.proVerifiedAt);
   const sendLabel = placeName ? c.market.sendTo(placeName) : c.market.sendGeneric;
-  const cover = d.images[active] ?? d.images[0];
+  const coverUrl = d.images[active] ?? d.images[0];
+  const cover = coverUrl ? previewOf(coverUrl) : undefined;
 
   return (
     <>
@@ -248,7 +280,7 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
                 className={cn("focus-ring block size-14 overflow-hidden rounded-sm bg-ink-3", i === active && "ring-2 ring-signal")}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={src} alt="" className="size-full object-cover" />
+                {previewOf(src) ? <img src={src.startsWith("/") ? trimmedSrc(previewOf(src)!) : previewOf(src)} alt="" className="size-full object-cover" /> : <Camera aria-hidden className="m-auto size-5 text-on-ink-muted" />}
               </button>
               <button
                 type="button"

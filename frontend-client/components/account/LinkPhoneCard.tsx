@@ -5,27 +5,29 @@
  * (WhatsApp code) only, so an email-only web account cannot open it until it
  * proves a mobile number: POST /auth/otp/request, then POST /auth/otp/link
  * (backend PhoneAuthService.link; 409 when another account already uses the number).
- * Hidden once the account has a sign-in phone. Anchor: /profile#link-phone
- * (the prompt after an email sign-in points here).
+ * A profile row that opens the flow in a sheet; hidden once the account has a
+ * sign-in phone. Anchor: /profile#link-phone (the prompt after an email
+ * sign-in points here) opens the sheet straight away.
  */
 import { useEffect, useState } from "react";
 import { toast } from "react-hot-toast";
 import { Loader2, Smartphone } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Sheet } from "@/components/v2/Sheet";
+import { AccountRow } from "@/components/account/AccountRow";
 import { apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
-import { useI18n } from "@/lib/i18n";
+import { useAccountCopy } from "@/lib/i18n/account";
 import type { Country } from "@/lib/market/types";
 import { apiError } from "@/components/market/shared";
 
-export function LinkPhoneCard() {
-  const { locale } = useI18n();
-  const isAr = locale === "ar";
+export function LinkPhoneRow() {
+  const c = useAccountCopy();
   const user = useAuthStore((s) => s.user);
   const fetchUser = useAuthStore((s) => s.fetchUser);
+  const [open, setOpen] = useState(false);
   const [countries, setCountries] = useState<Country[]>([]);
   const [countryCode, setCountryCode] = useState("EG");
   const [phone, setPhone] = useState("");
@@ -39,11 +41,16 @@ export function LinkPhoneCard() {
 
   useEffect(() => {
     if (hidden) return;
+    if (window.location.hash === "#link-phone") setOpen(true);
+  }, [hidden]);
+
+  useEffect(() => {
+    if (hidden || !open || countries.length) return;
     apiClient
       .getCountries(true)
       .then(setCountries)
       .catch(() => undefined);
-  }, [hidden]);
+  }, [hidden, open, countries.length]);
 
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -58,7 +65,7 @@ export function LinkPhoneCard() {
   const send = async () => {
     setError(null);
     if (digits.length < 7) {
-      setError(isAr ? "الرقم ناقص. اكتب رقم الهاتف كاملًا." : "The number is too short. Type the full number.");
+      setError(c.phoneShort);
       return;
     }
     setBusy(true);
@@ -68,7 +75,7 @@ export function LinkPhoneCard() {
       setCode("");
       setResendIn(r.resendInSeconds);
     } catch (err) {
-      setError(apiError(err, isAr ? "تعذّر إرسال الكود. جرّب مرة أخرى." : "Could not send the code. Try again."));
+      setError(apiError(err, c.sendFailed));
     } finally {
       setBusy(false);
     }
@@ -81,9 +88,10 @@ export function LinkPhoneCard() {
     try {
       await apiClient.linkPhone({ phone, countryCode, code });
       await fetchUser();
-      toast.success(isAr ? "تم ربط رقمك. سجّل الدخول به في التطبيق." : "Number linked. Use it to sign in to the app.");
+      setOpen(false);
+      toast.success(c.linked);
     } catch (err) {
-      setError(apiError(err, isAr ? "الكود غير صحيح أو انتهت صلاحيته." : "The code is wrong or expired."));
+      setError(apiError(err, c.codeWrong));
       setCode("");
     } finally {
       setBusy(false);
@@ -91,19 +99,17 @@ export function LinkPhoneCard() {
   };
 
   return (
-    <Card id="link-phone" className="scroll-mt-24">
-      <CardHeader className="border-b border-border">
-        <CardTitle className="flex items-center gap-2">
-          <Smartphone className="size-4 text-muted-foreground" />
-          {isAr ? "اربط رقم هاتفك لتسجيل الدخول من التطبيق" : "Link your phone to sign in to the app"}
-        </CardTitle>
-        <p className="text-sm text-muted-foreground">
-          {isAr
-            ? "يسجّل تطبيق مونترا الدخول برقم الهاتف وكود واتساب. اربط رقمك مرة واحدة لتجد طلباتك نفسها في التطبيق."
-            : "The Montra app signs in with a phone number and a WhatsApp code. Link your number once to see the same orders in the app."}
-        </p>
-      </CardHeader>
-      <CardContent className="pt-6">
+    <>
+      <AccountRow
+        id="link-phone"
+        icon={Smartphone}
+        tone="action"
+        title={c.linkPhone}
+        subtitle={c.linkPhoneSub}
+        onClick={() => setOpen(true)}
+        data-testid="profile-link-phone-row"
+      />
+      <Sheet open={open} onOpenChange={setOpen} title={c.linkPhone} description={c.linkPhoneIntro} closeLabel={c.close}>
         <form
           className="space-y-4"
           onSubmit={(e) => {
@@ -114,11 +120,11 @@ export function LinkPhoneCard() {
         >
           {step === "phone" ? (
             <div className="space-y-2">
-              <Label htmlFor="link-phone-number">{isAr ? "رقم الهاتف" : "Phone number"}</Label>
+              <Label htmlFor="link-phone-number">{c.phoneLabel}</Label>
               <div className="flex gap-2" dir="ltr">
                 <select
-                  aria-label={isAr ? "الدولة" : "Country"}
-                  className="h-12 shrink-0 rounded border-[1.5px] border-input bg-card px-3 text-sm font-semibold text-foreground focus-visible:border-action focus-visible:outline-none"
+                  aria-label={c.country}
+                  className="h-12 shrink-0 rounded border-[1.5px] border-input bg-card px-3 text-sm font-medium tabular-nums text-foreground focus-visible:border-action focus-visible:outline-none"
                   value={countryCode}
                   onChange={(e) => setCountryCode(e.target.value)}
                 >
@@ -138,15 +144,13 @@ export function LinkPhoneCard() {
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   aria-invalid={!!error}
-                  className="tabular-nums"
+                  className="h-12 tabular-nums"
                 />
               </div>
             </div>
           ) : (
             <div className="space-y-2">
-              <Label htmlFor="link-phone-code">
-                {isAr ? "الكود الذي وصلك على واتساب" : "The code you received on WhatsApp"}
-              </Label>
+              <Label htmlFor="link-phone-code">{c.codeLabel}</Label>
               <Input
                 id="link-phone-code"
                 inputMode="numeric"
@@ -156,21 +160,19 @@ export function LinkPhoneCard() {
                 value={code}
                 onChange={(e) => setCode(e.target.value.replace(/[^\d]/g, "").slice(0, 6))}
                 aria-invalid={!!error}
-                className="text-center font-semibold tabular-nums tracking-widest"
+                className="h-12 text-center text-lg font-bold tabular-nums tracking-widest"
               />
               <div className="flex flex-wrap items-center gap-3 text-sm">
-                <button type="button" className="min-h-11 font-semibold text-action hover:underline" onClick={() => setStep("phone")}>
-                  {isAr ? "تعديل الرقم" : "Change the number"}
+                <button type="button" className="focus-ring min-h-11 rounded font-medium text-action-text hover:underline" onClick={() => setStep("phone")}>
+                  {c.changeNumber}
                 </button>
                 <button
                   type="button"
                   disabled={resendIn > 0 || busy}
-                  className="min-h-11 text-muted-foreground hover:underline disabled:no-underline disabled:opacity-60"
+                  className="focus-ring min-h-11 rounded text-text-muted hover:underline disabled:no-underline disabled:opacity-60"
                   onClick={() => void send()}
                 >
-                  {resendIn > 0
-                    ? isAr ? `إعادة الإرسال بعد ${resendIn} ث` : `Resend in ${resendIn}s`
-                    : isAr ? "أعد إرسال الكود" : "Resend the code"}
+                  {resendIn > 0 ? c.resendIn(resendIn) : c.resend}
                 </button>
               </div>
             </div>
@@ -180,14 +182,12 @@ export function LinkPhoneCard() {
               {error}
             </p>
           )}
-          <Button type="submit" variant="electric" disabled={busy || (step === "code" && code.length !== 6)}>
-            {busy && <Loader2 className="size-4 animate-spin" aria-hidden />}
-            {step === "phone"
-              ? isAr ? "أرسل الكود على واتساب" : "Send the code on WhatsApp"
-              : isAr ? "اربط الرقم" : "Link the number"}
+          <Button type="submit" variant="electric" size="lg" className="w-full" disabled={busy || (step === "code" && code.length !== 6)}>
+            {busy && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />}
+            {step === "phone" ? c.sendCode : c.linkNumber}
           </Button>
         </form>
-      </CardContent>
-    </Card>
+      </Sheet>
+    </>
   );
 }

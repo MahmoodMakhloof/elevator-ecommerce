@@ -21,7 +21,7 @@ export function FinishPanel({ slot }: { slot: "WALL" | "CEILING" | "FLOOR" }) {
   if (!group) return <PanelNote>{t("swatch.empty")}</PanelNote>;
 
   return (
-    <PanelSection title={nameOf(group)} aside={!group.isRequired && <span className="text-[11px] text-muted-foreground">{t("swatch.optional")}</span>}>
+    <PanelSection title={nameOf(group)} aside={!group.isRequired && <span className="text-xs text-muted-foreground">{t("swatch.optional")}</span>}>
       <MaterialBrowser group={group} variant={pro ? "compact" : "large"} detail={pro} />
     </PanelSection>
   );

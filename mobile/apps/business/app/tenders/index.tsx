@@ -11,7 +11,7 @@ import {
   Chip,
   EmptyState,
   ErrorState,
-  Loading,
+  ListSkeleton,
   SegmentedTabs,
   Text,
   formatDate,
@@ -63,7 +63,7 @@ export default function BidderTendersScreen() {
     </Card>
   );
 
-  if (elig.loading && !elig.data) return <Loading />;
+  if (elig.loading && !elig.data) return <ListSkeleton rows={4} height={96} />;
   if (elig.error && !elig.data) return <ErrorState error={elig.error} onRetry={elig.reload} />;
 
   return (
@@ -91,7 +91,7 @@ export default function BidderTendersScreen() {
         ) : null}
       </View>
       {current.loading && !current.data ? (
-        <Loading />
+        <ListSkeleton rows={4} height={96} />
       ) : current.error && !current.data ? (
         <ErrorState error={current.error} onRetry={current.reload} />
       ) : tab === 'open' ? (

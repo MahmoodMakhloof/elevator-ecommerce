@@ -11,6 +11,8 @@ export interface FloorIndicatorProps {
   /** Accessible summary, e.g. «المرحلة 3 من 5: التصنيع». */
   label: string;
   className?: string;
+  /** `dark` on the navy (ink) hero: upcoming floors are a ring, labels white. */
+  tone?: "light" | "dark";
 }
 
 /**
@@ -22,7 +24,7 @@ export interface FloorIndicatorProps {
  */
 const POP = "@keyframes fi-pop{0%{transform:scale(.6)}70%{transform:scale(1.12)}100%{transform:none}}.fi-pop{animation:fi-pop .32s cubic-bezier(.34,1.56,.64,1) both}@media (prefers-reduced-motion:reduce){.fi-pop{animation:none}}";
 
-export function FloorIndicator({ steps, current, label, className }: FloorIndicatorProps) {
+export function FloorIndicator({ steps, current, label, className, tone = "light" }: FloorIndicatorProps) {
   const seen = useRef(current);
   const advanced = current > seen.current;
   useEffect(() => {
@@ -42,12 +44,24 @@ export function FloorIndicator({ steps, current, label, className }: FloorIndica
                 "flex size-8 items-center justify-center rounded-full text-xs font-bold tabular transition-[background-color,box-shadow] duration-300 ease-[var(--ease-v2)] motion-reduce:transition-none",
                 state === "done" && "bg-action text-action-foreground",
                 state === "on" && "bg-signal text-signal-foreground shadow-signal",
-                state === "off" && "bg-border text-muted-foreground",
+                state === "off" &&
+                  (tone === "dark"
+                    ? "bg-transparent text-on-ink-faint shadow-[inset_0_0_0_1.5px_var(--color-on-ink-line)]"
+                    : "bg-border text-muted-foreground"),
               )}
             >
               {i + 1}
             </span>
-            <span className={cn("text-xs", state === "off" ? "text-muted-foreground" : "font-medium text-foreground")}>{step}</span>
+            <span
+              className={cn(
+                "text-xs",
+                tone === "dark"
+                  ? state === "off" ? "text-on-ink-faint" : "font-medium text-white"
+                  : state === "off" ? "text-muted-foreground" : "font-medium text-foreground",
+              )}
+            >
+              {step}
+            </span>
           </div>
         );
       })}

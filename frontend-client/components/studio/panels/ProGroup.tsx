@@ -52,7 +52,7 @@ export function ProGroup({
         />
         <span className="min-w-0 flex-1">
           <span className="block text-xs font-semibold text-foreground">{title}</span>
-          {summary && <span className="block truncate text-[11px] text-muted-foreground">{summary}</span>}
+          {summary && <span className="block truncate text-xs text-muted-foreground">{summary}</span>}
         </span>
       </button>
       {open && (
@@ -106,7 +106,7 @@ export function PreciseInput({
     if (next !== value) onCommit(next);
   };
   return (
-    <span className={cn("relative inline-flex w-[5.5rem] shrink-0", className)}>
+    <span dir="ltr" className={cn("relative inline-flex w-[5.5rem] shrink-0", className)}>
       <Input
         aria-label={label}
         type="number"
@@ -125,9 +125,9 @@ export function PreciseInput({
             e.currentTarget.blur();
           }
         }}
-        className="h-8 px-2 pr-8 text-xs tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+        className="h-10 px-2 pe-8 text-[13px] tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
       />
-      <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-[10px] text-muted-foreground">{unit}</span>
+      <span className="pointer-events-none absolute inset-y-0 end-2 flex items-center text-xs text-text-muted">{unit}</span>
     </span>
   );
 }

@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import StudioClient from "./StudioClient";
 
 export const metadata: Metadata = {
-  title: "Montra Cabin Studio — صمّم كابينة المصعد",
+  title: "استوديو الكابينة — صمّم كابينة المصعد ثلاثية الأبعاد",
+  // The site renders Arabic first (app/layout.tsx), so the shared title is Arabic.
   description:
-    "Design passenger, hospital, freight and home elevator cabins in 3D. Export CAD drawings and spec sheets, then order from Montra.",
+    "صمّم كابينة مصعد ركاب أو مستشفى أو بضائع أو منزلي بالأبعاد الحقيقية وبصورة ثلاثية الأبعاد، وصدّر الرسومات وملف المواصفات، ثم اطلبها من مونترا.",
   alternates: { canonical: "/studio" },
 };
 

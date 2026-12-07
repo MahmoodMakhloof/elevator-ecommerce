@@ -169,6 +169,13 @@ export interface TenderItemView {
   unit: string | null;
 }
 
+/** A sealed envelope in the owner view while the tender is OPEN: who and when, never what. */
+export interface SealedEnvelope {
+  companyName: string;
+  verified: boolean;
+  submittedAt: string;
+}
+
 export interface OwnerTender {
   id: string;
   reference: string;
@@ -201,6 +208,8 @@ export interface OwnerTender {
   bidsCount: number;
   bidsRevealed: boolean;
   bids: OwnerBid[] | null;
+  /** OPEN only: who submitted and when, earliest first (never a price). Null once revealed; absent on older APIs. */
+  sealedBids?: SealedEnvelope[] | null;
   awardedBidId: string | null;
   winnerContact: Contact | null;
   payments: TenderPayment[];

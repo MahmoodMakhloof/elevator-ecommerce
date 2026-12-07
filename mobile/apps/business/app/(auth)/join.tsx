@@ -2,10 +2,12 @@
  * OWNER: agent "ACCOUNT" — «انضم كتاجر»: apply to sell on Montra from the business app.
  *
  * Unknown numbers get 404 at sign-in (audience=business), so this is where they
- * go. Steps: business details → phone proven by a WhatsApp/SMS code
- * (POST /auth/otp/proof; no account is created) → POST /partner-applications →
- * «تحت المراجعة» with the reference. After approval the team creates the
- * account and the applicant signs in with the same number.
+ * go. Phone first, as A-Phone → A-Otp → A-Profile (docs/design/montra-v2):
+ *   1. the business mobile, 2. the 6-digit WhatsApp/SMS code (POST /auth/otp/proof;
+ *   no account is created), 3. business details → POST /partner-applications →
+ *   «تحت المراجعة» with the reference (A-Status).
+ * After approval the team creates the account and the applicant signs in with
+ * the same number. One primary per step (premium ق١).
  */
 
 import { useEffect, useMemo, useState } from 'react';
@@ -18,13 +20,16 @@ import {
   Card,
   Chip,
   CountryPicker,
+  DetailSkeleton,
+  formatPhone,
   Icon,
   Input,
-  Loading,
   marketApi,
   normalizeDigits,
+  OTP_CODE_LENGTH,
   Screen,
   SectionHeader,
+  SkeletonBox,
   Text,
   toast,
   useApi,
@@ -42,8 +47,9 @@ import {
   type SubmittedApplication,
 } from '../../src/features/account/joinApi';
 import { LegalLinks } from '../../src/features/account/LegalLinks';
+import { AuthHeading, AuthLayout, OtpPanel, PhoneField, useHardwareBack } from '../../src/features/account/auth/AuthKit';
 
-const CODE_LENGTH = 6;
+type Step = 'phone' | 'code' | 'details';
 
 export default function JoinScreen() {
   const theme = useTheme();
@@ -51,6 +57,7 @@ export default function JoinScreen() {
   const countries = useCountries(true);
   const categories = useApi(() => marketApi.categories(), []);
   const [submitted, setSubmitted] = useState<SubmittedApplication | null | undefined>(undefined);
+  const [step, setStep] = useState<Step>('phone');
 
   const [kind, setKind] = useState<PartnerKind>('SUPPLIER');
   const [companyName, setCompanyName] = useState('');
@@ -65,9 +72,9 @@ export default function JoinScreen() {
 
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
-  const [codeSent, setCodeSent] = useState(false);
   const [resendIn, setResendIn] = useState(0);
   const [smsAvailable, setSmsAvailable] = useState(false);
+  const [sentBy, setSentBy] = useState<OtpChannel>('whatsapp');
   const [verifiedPhone, setVerifiedPhone] = useState<string | null>(null);
   /** 30-minute proof from POST /auth/otp/proof, sent with the application (phoneVerifiedAt). */
   const [phoneProof, setPhoneProof] = useState<string | null>(null);
@@ -85,6 +92,7 @@ export default function JoinScreen() {
   }, [resendIn]);
 
   const cleanPhone = normalizeDigits(phone).replace(/[^\d+]/g, '');
+  const dial = countries.data?.find((c) => c.code === countryCode)?.dialCode ?? '';
   const categoryOptions = useMemo(() => {
     const flat: Array<{ id: string; label: string }> = [];
     for (const c of categories.data ?? []) {
@@ -103,10 +111,12 @@ export default function JoinScreen() {
     setError(null);
     try {
       const r = await authApi.requestOtp(cleanPhone, countryCode, channel);
-      setCodeSent(true);
+      setStep('code');
+      setCode('');
       setResendIn(r.resendInSeconds);
       setSmsAvailable(!!r.smsAvailable);
-      toast.success(r.channel === 'sms' ? t('common.auth.codeSentSms') : t('common.auth.codeSent'));
+      setSentBy(r.channel === 'sms' ? 'sms' : 'whatsapp');
+      if (channel) toast.success(r.channel === 'sms' ? t('common.auth.codeSentSms') : t('common.auth.codeSent'));
     } catch (err) {
       setError(apiErrorMessage(err, t('common.auth.sendFailed')));
     } finally {
@@ -114,20 +124,30 @@ export default function JoinScreen() {
     }
   };
 
-  const verify = async () => {
-    if (busy) return;
+  const verify = async (value?: string) => {
+    const typed = value ?? code;
+    if (busy || typed.length !== OTP_CODE_LENGTH) return;
     setBusy(true);
     setError(null);
     try {
-      const r = await authApi.proveOtp({ phone: cleanPhone, countryCode, code });
+      const r = await authApi.proveOtp({ phone: cleanPhone, countryCode, code: typed });
       setVerifiedPhone(r.phone);
       setPhoneProof(r.phoneProof);
       setCode('');
+      setStep('details');
     } catch (err) {
       setError(apiErrorMessage(err, t('common.auth.verifyFailed')));
     } finally {
       setBusy(false);
     }
+  };
+
+  const changeNumber = () => {
+    setStep('phone');
+    setCode('');
+    setError(null);
+    setVerifiedPhone(null);
+    setPhoneProof(null);
   };
 
   const canSubmit =
@@ -158,58 +178,182 @@ export default function JoinScreen() {
     }
   };
 
-  if (submitted === undefined) return <Loading />;
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/(auth)/sign-in'));
 
-  if (submitted) {
+  // Android back walks the steps backwards before leaving the form.
+  useHardwareBack(() => {
+    if (submitted) return false;
+    if (step === 'code') {
+      setStep('phone');
+      setError(null);
+      return true;
+    }
+    if (step === 'details') {
+      changeNumber();
+      return true;
+    }
+    return false;
+  });
+
+  if (submitted === undefined) {
     return (
-      <Screen scroll edges={['top', 'bottom']}>
-        <View style={styles.header}>
-          <View style={[styles.badge, { backgroundColor: theme.colors.accent }]}>
-            <Icon name="hourglass-outline" size={32} color={theme.colors.accentText} />
-          </View>
-          <Text variant="title" accessibilityRole="header" center>
-            {t('shared.join.underReview')}
-          </Text>
-          <Text variant="caption" center>
-            {t('shared.join.underReviewBody', { company: submitted.companyName })}
-          </Text>
-        </View>
-        <Card style={styles.card}>
-          <Text variant="label">{t('shared.join.reference')}</Text>
-          <Text variant="heading" style={styles.ltr}>
-            {submitted.reference}
-          </Text>
-          <Text variant="caption">{t('shared.join.next')}</Text>
-        </Card>
-        <Button label={t('shared.join.backToSignIn')} variant="electric" onPress={() => router.replace('/(auth)/sign-in')} fullWidth />
-        <Button
-          label={t('shared.join.newApplication')}
-          variant="ghost"
-          onPress={() => {
-            void forgetJoinApplication();
-            setSubmitted(null);
-          }}
-        />
+      <Screen edges={['top', 'bottom']}>
+        <DetailSkeleton blocks={2} />
       </Screen>
     );
   }
 
-  return (
-    <Screen scroll edges={['top', 'bottom']}>
-      <View style={styles.closeRow}>
-        <Button
-          label={t('common.close')}
-          variant="ghost"
-          size="sm"
-          icon="close"
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/(auth)/sign-in'))}
+  if (submitted) {
+    return (
+      <AuthLayout
+        onBack={() => router.replace('/(auth)/sign-in')}
+        backIcon="close"
+        footer={
+          <>
+            <Button label={t('shared.join.backToSignIn')} size="lg" onPress={() => router.replace('/(auth)/sign-in')} fullWidth />
+            <Button
+              label={t('shared.join.newApplication')}
+              variant="ghost"
+              onPress={() => {
+                void forgetJoinApplication();
+                changeNumber();
+                setSubmitted(null);
+              }}
+              fullWidth
+            />
+          </>
+        }
+      >
+        <View style={[styles.badge, { backgroundColor: theme.colors.signalSoft }]}>
+          <Icon name="hourglass-outline" size={24} color={theme.colors.signalSoftText} />
+        </View>
+        <AuthHeading title={t('shared.join.underReview')} body={t('shared.join.underReviewBody', { company: submitted.companyName })} />
+        <Card style={styles.card}>
+          <Text variant="label" tone="muted">
+            {t('shared.join.reference')}
+          </Text>
+          <Text variant="heading" tabular selectable style={styles.ltr}>
+            {submitted.reference}
+          </Text>
+          <Text variant="caption" tone="muted">
+            {t('shared.join.next')}
+          </Text>
+        </Card>
+      </AuthLayout>
+    );
+  }
+
+  if (step === 'phone') {
+    return (
+      <AuthLayout
+        onBack={close}
+        backIcon="close"
+        step={{ n: 1, total: 3 }}
+        footer={
+          <Button
+            label={t('common.auth.sendCode')}
+            size="lg"
+            fullWidth
+            loading={busy}
+            disabled={cleanPhone.length < 6}
+            onPress={() => void sendCode()}
+          />
+        }
+      >
+        <AuthHeading title={t('shared.auth.joinPhoneTitle')} body={t('shared.auth.joinPhoneBody')} />
+        <PhoneField
+          label={t('shared.auth.phoneLabel')}
+          hint={t('shared.join.subtitle')}
+          countries={countries.data ?? []}
+          countryCode={countryCode}
+          onCountry={(c) => {
+            setCountryCode(c);
+            setRegionId(null);
+            setGovernorate('');
+          }}
+          value={phone}
+          onChange={(v) => {
+            setPhone(v);
+            if (error) setError(null);
+          }}
+          error={error}
+          onSubmit={() => cleanPhone.length >= 6 && void sendCode()}
         />
-      </View>
-      <View style={styles.header}>
-        <Text variant="title" accessibilityRole="header">
-          {t('shared.join.title')}
-        </Text>
-        <Text variant="caption">{t('shared.join.subtitle')}</Text>
+        <LegalLinks />
+      </AuthLayout>
+    );
+  }
+
+  if (step === 'code') {
+    const fullPhone = cleanPhone.startsWith('+') ? cleanPhone : `+${dial} ${cleanPhone.replace(/^0+/, '')}`;
+    return (
+      <AuthLayout
+        onBack={() => {
+          setStep('phone');
+          setError(null);
+        }}
+        step={{ n: 2, total: 3 }}
+        footer={
+          <Button
+            label={t('shared.auth.confirm')}
+            size="lg"
+            fullWidth
+            loading={busy}
+            disabled={code.length !== OTP_CODE_LENGTH}
+            onPress={() => void verify()}
+          />
+        }
+      >
+        <OtpPanel
+          phone={fullPhone}
+          sentBy={sentBy}
+          code={code}
+          onCode={(v) => {
+            setCode(v);
+            if (error) setError(null);
+          }}
+          onComplete={(v) => void verify(v)}
+          error={error}
+          resendIn={resendIn}
+          busy={busy}
+          onResend={() => void sendCode(sentBy)}
+          smsAvailable={smsAvailable}
+          onSms={() => void sendCode('sms')}
+          onEdit={() => {
+            setStep('phone');
+            setError(null);
+          }}
+        />
+      </AuthLayout>
+    );
+  }
+
+  return (
+    <AuthLayout
+      onBack={changeNumber}
+      step={{ n: 3, total: 3 }}
+      footer={
+        <>
+          <Button label={t('shared.join.submit')} size="lg" loading={busy} disabled={!canSubmit} onPress={() => void submit()} fullWidth />
+          <Text variant="small" tone="muted" center>
+            {t('shared.join.consent')}
+          </Text>
+        </>
+      }
+    >
+      <AuthHeading title={t('shared.auth.joinDetailsTitle')} body={t('shared.auth.joinDetailsBody')} />
+
+      <View style={[styles.verified, { backgroundColor: theme.colors.successSoft, borderRadius: theme.radius.md }]}>
+        <Icon name="checkmark-circle" size={20} color={theme.colors.success} />
+        <View style={styles.flex}>
+          <Text variant="small" tone="muted">
+            {t('shared.auth.verifiedNumber')}
+          </Text>
+          <Text variant="bodyStrong" tabular style={styles.ltr}>
+            {verifiedPhone ? formatPhone(verifiedPhone) || verifiedPhone : ''}
+          </Text>
+        </View>
+        <Button label={t('shared.auth.edit')} variant="ghost" size="sm" onPress={changeNumber} />
       </View>
 
       {error ? (
@@ -230,20 +374,17 @@ export default function JoinScreen() {
 
       <Card style={styles.card}>
         <SectionHeader title={t('shared.join.whereTitle')} />
+        {/* The country follows the verified number; changing it means a new number. */}
         <CountryPicker
           countries={countries.data ?? []}
           value={countryCode}
-          onChange={(c) => {
-            setCountryCode(c);
-            setRegionId(null);
-            setGovernorate('');
-            setVerifiedPhone(null);
-            setCodeSent(false);
-          }}
+          onChange={setCountryCode}
           label={t('shared.join.country')}
-          disabled={!!verifiedPhone}
+          disabled
         />
-        {(regions.data ?? []).length > 0 ? (
+        {regions.loading ? (
+          <SkeletonBox height={44} />
+        ) : (regions.data ?? []).length > 0 ? (
           <View style={styles.regions}>
             <Text variant="label">{t('shared.join.region')}</Text>
             <View style={styles.chips}>
@@ -268,9 +409,15 @@ export default function JoinScreen() {
 
       <Card style={styles.card}>
         <SectionHeader title={t('shared.join.categoriesTitle')} />
-        <Text variant="caption">{t('shared.join.categoriesHint')}</Text>
+        <Text variant="caption" tone="muted">
+          {t('shared.join.categoriesHint')}
+        </Text>
         {categories.loading ? (
-          <Loading />
+          <View style={styles.chips}>
+            {[96, 120, 80, 104].map((w) => (
+              <SkeletonBox key={w} width={w} height={40} />
+            ))}
+          </View>
         ) : (
           <View style={styles.chips}>
             {categoryOptions.map((c) => (
@@ -279,86 +426,16 @@ export default function JoinScreen() {
           </View>
         )}
       </Card>
-
-      <Card style={styles.card}>
-        <SectionHeader title={t('shared.join.phoneTitle')} />
-        {verifiedPhone ? (
-          <View style={styles.verified}>
-            <Icon name="checkmark-circle" size={20} color={theme.colors.success} />
-            <Text variant="bodyStrong" style={styles.ltr}>
-              {verifiedPhone}
-            </Text>
-            <Button label={t('common.auth.changeNumber')} variant="ghost" size="sm" onPress={() => setVerifiedPhone(null)} />
-          </View>
-        ) : (
-          <>
-            <Input
-              label={t('common.auth.phoneLabel')}
-              value={phone}
-              onChangeText={(v) => {
-                setPhone(v);
-                setCodeSent(false);
-              }}
-              placeholder={t('common.auth.phonePlaceholder')}
-              keyboardType="phone-pad"
-              textContentType="telephoneNumber"
-              autoComplete="tel"
-              ltr
-            />
-            {!codeSent ? (
-              <Button
-                label={t('common.auth.sendCode')}
-                variant="outline"
-                icon="logo-whatsapp"
-                loading={busy}
-                disabled={cleanPhone.length < 6}
-                onPress={() => void sendCode()}
-              />
-            ) : (
-              <>
-                <Input
-                  label={t('common.auth.codeLabel')}
-                  value={code}
-                  onChangeText={(v) => setCode(normalizeDigits(v).replace(/\D/g, '').slice(0, CODE_LENGTH))}
-                  keyboardType="number-pad"
-                  textContentType="oneTimeCode"
-                  autoComplete="sms-otp"
-                  maxLength={CODE_LENGTH}
-                  ltr
-                />
-                <Button label={t('shared.join.verifyPhone')} variant="outline" loading={busy} disabled={code.length !== CODE_LENGTH} onPress={() => void verify()} />
-                <Button
-                  label={resendIn > 0 ? t('common.auth.resendIn', { seconds: resendIn }) : t('common.auth.resend')}
-                  variant="ghost"
-                  size="sm"
-                  disabled={resendIn > 0 || busy}
-                  onPress={() => void sendCode()}
-                />
-                {smsAvailable && resendIn <= 0 ? (
-                  <Button label={t('common.auth.sendSms')} variant="ghost" size="sm" disabled={busy} onPress={() => void sendCode('sms')} />
-                ) : null}
-              </>
-            )}
-          </>
-        )}
-      </Card>
-
-      <Button label={t('shared.join.submit')} variant="electric" size="lg" loading={busy} disabled={!canSubmit} onPress={() => void submit()} fullWidth />
-      <Text variant="small" center>
-        {t('shared.join.consent')}
-      </Text>
-      <LegalLinks />
-    </Screen>
+    </AuthLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  closeRow: { flexDirection: 'row', justifyContent: 'flex-end' },
-  header: { gap: 6, marginBottom: 8, alignItems: 'center' },
-  badge: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
-  card: { gap: 10 },
+  flex: { flex: 1 },
+  badge: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  card: { gap: 12 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  regions: { gap: 6 },
-  verified: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  regions: { gap: 8 },
+  verified: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, paddingHorizontal: 12 },
   ltr: { writingDirection: 'ltr' },
 });

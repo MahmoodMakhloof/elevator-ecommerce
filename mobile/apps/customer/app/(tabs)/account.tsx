@@ -3,6 +3,8 @@
  * wallet, rewards, favorites, «حسابي كمقدّم خدمة» (verified providers only; others see
  * «سجّل كفني أو شركة»), language, country, help and legal, sign out (guest: sign-in + language).
  * Orders, requests and projects moved to «طلباتي»; notifications to «الرسائل».
+ * Guides, warranty, about and legal pages sit behind one «المساعدة والمعلومات» row that
+ * opens a sheet, so the tab stays a short list (docs/DESIGN_PREMIUM.md ق١).
  */
 
 import { useCallback, useState, type ReactNode } from 'react';
@@ -12,11 +14,11 @@ import { router, useFocusEffect } from 'expo-router';
 import {
   Card,
   Divider,
+  Modal,
   ListItem,
   Screen,
   SectionHeader,
   Text,
-  flag,
   isCustomer,
   isServiceProvider,
   localizedName,
@@ -40,18 +42,24 @@ interface Row {
   onPress: () => void;
 }
 
+function Rows({ rows }: { rows: Row[] }) {
+  return (
+    <Card padded={false}>
+      {rows.map((r, i) => (
+        <View key={r.key}>
+          {i > 0 ? <Divider /> : null}
+          <ListItem leading={r.icon} title={r.title} subtitle={r.subtitle} trailing={r.trailing} onPress={r.onPress} />
+        </View>
+      ))}
+    </Card>
+  );
+}
+
 function Section({ title, rows }: { title: string; rows: Row[] }) {
   return (
     <View style={styles.section}>
       <SectionHeader title={title} />
-      <Card padded={false}>
-        {rows.map((r, i) => (
-          <View key={r.key}>
-            {i > 0 ? <Divider /> : null}
-            <ListItem leading={r.icon} title={r.title} subtitle={r.subtitle} trailing={r.trailing} onPress={r.onPress} />
-          </View>
-        ))}
-      </Card>
+      <Rows rows={rows} />
     </View>
   );
 }
@@ -63,6 +71,7 @@ export default function TabsAccountScreen() {
   const signOut = useSession((st) => st.signOut);
   const countries = useCountries(false);
   const [countryCode, setCountryCode] = useState<string | null>(null);
+  const [infoOpen, setInfoOpen] = useState(false);
 
   // Refresh cheap things whenever the tab is shown (after reading notifications, changing country…).
   useFocusEffect(
@@ -89,32 +98,52 @@ export default function TabsAccountScreen() {
       key: 'country',
       icon: 'location-outline',
       title: t('account.menu.country'),
-      subtitle: country ? `${flag(country.code)} ${localizedName(country, locale)}` : t('account.menu.countryUnset'),
+      subtitle: country ? localizedName(country, locale) : t('account.menu.countryUnset'),
       onPress: () => router.push('/settings/country'),
     },
   ];
 
-  // Help and legal («المزيد» is banned as a label: docs/UX_IA.md §0.4).
+  // Opens a page on the website (in-app browser tab) after the sheet closes.
+  const openInfo = (path: string) => () => {
+    setInfoOpen(false);
+    void openWebPage(path);
+  };
+
+  // Opens a native screen after the sheet closes.
+  const openScreen = (path: '/guides') => () => {
+    setInfoOpen(false);
+    router.push(path);
+  };
+
+  // Service pages and legal live on the website, grouped in one sheet; the
+  // maintenance guide is native (app/guides).
+  const info: Row[] = [
+    { key: 'how', icon: 'help-circle-outline', title: t('account.learn.howItWorks'), onPress: openInfo('/how-it-works') },
+    { key: 'installation', icon: 'business-outline', title: t('account.learn.installation'), onPress: openInfo('/services/installation') },
+    { key: 'maintenance', icon: 'construct-outline', title: t('account.learn.maintenance'), onPress: openInfo('/services/maintenance') },
+    { key: 'guides', icon: 'book-outline', title: t('account.learn.guides'), onPress: openScreen('/guides') },
+    { key: 'blog', icon: 'newspaper-outline', title: t('account.learn.blog'), onPress: openInfo('/blog') },
+    { key: 'warranty', icon: 'shield-checkmark-outline', title: t('account.learn.warranty'), onPress: openInfo('/warranty') },
+    { key: 'about', icon: 'information-circle-outline', title: t('account.menu.about'), onPress: openInfo('/about') },
+    { key: 'terms', icon: 'document-text-outline', title: t('account.menu.terms'), onPress: openInfo('/terms') },
+    { key: 'privacy', icon: 'lock-closed-outline', title: t('account.menu.privacy'), onPress: openInfo('/privacy') },
+    // Public page (Google Play asks for one): how deletion works and what is kept.
+    { key: 'deletion-info', icon: 'information-circle-outline', title: t('common.legal.deletion'), onPress: openInfo('/account/delete') },
+  ];
+
+  // Help («المزيد» is banned as a label: docs/UX_IA.md §0.4).
   const help: Row[] = [
     // Support tickets (same as the web /support); guests are asked to sign in there.
     { key: 'tickets', icon: 'chatbubbles-outline', title: t('account.support.title'), subtitle: t('account.support.menuHint'), onPress: () => router.push('/support') },
     ...(supportWhatsapp() ? [{ key: 'help', icon: 'logo-whatsapp' as IconName, title: t('account.menu.help'), onPress: openSupport }] : []),
-    { key: 'about', icon: 'information-circle-outline', title: t('account.menu.about'), onPress: () => void openWebPage('/about') },
-    { key: 'terms', icon: 'document-text-outline', title: t('account.menu.terms'), onPress: () => void openWebPage('/terms') },
-    { key: 'privacy', icon: 'lock-closed-outline', title: t('account.menu.privacy'), onPress: () => void openWebPage('/privacy') },
-    // Public page (Google Play asks for one): how deletion works and what is kept.
-    ...(signedIn ? [] : [{ key: 'deletion-info', icon: 'information-circle-outline' as IconName, title: t('common.legal.deletion'), onPress: () => void openWebPage('/account/delete') }]),
+    { key: 'info', icon: 'book-outline', title: t('account.menu.info'), subtitle: t('account.menu.infoHint'), onPress: () => setInfoOpen(true) },
   ];
 
-  // Guides and service pages live on the website (in-app browser tab).
-  const learn: Row[] = [
-    { key: 'how', icon: 'help-circle-outline', title: t('account.learn.howItWorks'), onPress: () => void openWebPage('/how-it-works') },
-    { key: 'installation', icon: 'business-outline', title: t('account.learn.installation'), onPress: () => void openWebPage('/services/installation') },
-    { key: 'maintenance', icon: 'construct-outline', title: t('account.learn.maintenance'), onPress: () => void openWebPage('/services/maintenance') },
-    { key: 'guides', icon: 'book-outline', title: t('account.learn.guides'), onPress: () => void openWebPage('/guides') },
-    { key: 'blog', icon: 'newspaper-outline', title: t('account.learn.blog'), onPress: () => void openWebPage('/blog') },
-    { key: 'warranty', icon: 'shield-checkmark-outline', title: t('account.learn.warranty'), onPress: () => void openWebPage('/warranty') },
-  ];
+  const infoSheet = (
+    <Modal visible={infoOpen} onClose={() => setInfoOpen(false)} title={t('account.menu.info')}>
+      <Rows rows={info} />
+    </Modal>
+  );
 
   if (!signedIn || !user) {
     return (
@@ -123,9 +152,9 @@ export default function TabsAccountScreen() {
           <SignInPrompt title={t('account.guest')} message={t('account.guestHint')} />
         </View>
         <Section title={t('account.sections.settings')} rows={settings} />
-        <Section title={t('account.sections.learn')} rows={learn} />
         <Section title={t('account.sections.help')} rows={help} />
         {version ? <Text variant="small" center>{t('account.version', { version })}</Text> : null}
+        {infoSheet}
       </Screen>
     );
   }
@@ -168,9 +197,14 @@ export default function TabsAccountScreen() {
   return (
     <Screen scroll>
       <ProfileHeader user={user} />
+      {/* Email sign-ups that have not entered the emailed code yet (security audit 2026-12-07). */}
+      {user.email && user.emailVerifiedAt === null ? (
+        <Card padded={false}>
+          <ListItem leading="mail-unread-outline" title={t('onboarding.email.verifyBanner')} onPress={() => router.push('/settings/verify-email')} />
+        </Card>
+      ) : null}
       <Section title={t('account.sections.mine')} rows={mine} />
       <Section title={t('account.sections.settings')} rows={settings} />
-      <Section title={t('account.sections.learn')} rows={learn} />
       <Section title={t('account.sections.help')} rows={help} />
       <Card padded={false}>
         <ListItem leading="log-out-outline" title={t('common.signOut')} destructive chevron={false} onPress={confirmSignOut} />
@@ -179,6 +213,7 @@ export default function TabsAccountScreen() {
         <ListItem leading="trash-outline" title={t('common.deleteAccount.title')} destructive onPress={() => router.push('/settings/delete-account')} />
       </Card>
       {version ? <Text variant="small" center>{t('account.version', { version })}</Text> : null}
+      {infoSheet}
     </Screen>
   );
 }

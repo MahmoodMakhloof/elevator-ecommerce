@@ -5,9 +5,9 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { BadgeCheck, UserPlus } from "lucide-react";
+import { ErrorState, StateView } from "@/components/v2/StateView";
+import { RowsSkeleton } from "../technicians/_ui/list";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { apiError, useMarket } from "@/components/market/shared";
 import { servicesApi, type MyProvider } from "../technicians/_lib/api";
@@ -33,33 +33,33 @@ export function useMyProvider(returnTo: string) {
   return { me, error, reload, setMe };
 }
 
+const CTA = "focus-ring press flex h-12 items-center rounded-md bg-action px-5 text-[15px] font-semibold text-action-foreground hover:bg-action-hover";
+
 /** Renders children only once the provider has a profile; otherwise the right prompt. */
 export function ProviderGate({ me, error, children, allowNoProfile }: { me: MyProvider | null; error: string | null; children: ReactNode; allowNoProfile?: boolean }) {
   const { L } = useMarket();
-  if (error) return <p className="mx-auto max-w-3xl px-4 py-8 text-destructive">{error}</p>;
-  if (!me) return <Loader2 className="mx-auto my-16 size-6 animate-spin text-muted-foreground" />;
+  if (error && !me) return <ErrorState className="mx-auto max-w-xl" message={error} onRetry={() => window.location.reload()} />;
+  if (!me) return <div aria-busy className="mx-auto flex max-w-4xl flex-col gap-3 px-4 py-8"><div className="skeleton h-20 rounded-lg" /><RowsSkeleton /></div>;
   if (!me.eligible) {
     return (
-      <Card className="mx-auto my-8 max-w-xl space-y-3 p-6 text-center">
-        <h1 className="text-lg font-bold">{L("وثّق حسابك أولًا", "Verify your account first")}</h1>
-        <p className="text-sm text-muted-foreground">{L("خدمات مونترا متاحة للفنيين والشركات الموثّقين.", "Montra services are for verified technicians and companies.")}</p>
-        <Button asChild>
-          <Link href="/profile/verification">{L("توثيق الحساب", "Verify my account")}</Link>
-        </Button>
-      </Card>
+      <StateView
+        className="mx-auto my-8 max-w-xl rounded-lg bg-card shadow-1"
+        icon={<BadgeCheck strokeWidth={1.75} />}
+        title={<span role="heading" aria-level={1}>{L("وثّق حسابك أولًا", "Verify your account first")}</span>}
+        body={L("خدمات مونترا متاحة للفنيين والشركات الموثّقين.", "Montra services are for verified technicians and companies.")}
+        action={<Link href="/profile/verification" className={CTA}>{L("وثّق حسابك", "Verify my account")}</Link>}
+      />
     );
   }
   if (!me.profile && !allowNoProfile) {
     return (
-      <Card className="mx-auto my-8 max-w-xl space-y-3 p-6 text-center">
-        <h1 className="text-lg font-bold">{L("أنشئ ملفك لتستقبل الطلبات", "Create your profile to receive jobs")}</h1>
-        <p className="text-sm text-muted-foreground">
-          {L("اختر خدماتك ومناطق عملك، وسيظهر ملفك في دليل الفنيين وتصلك طلبات العملاء.", "Choose your services and regions; your profile joins the directory and customer requests reach you.")}
-        </p>
-        <Button asChild variant="electric">
-          <Link href="/provider/profile">{L("إنشاء الملف", "Create profile")}</Link>
-        </Button>
-      </Card>
+      <StateView
+        className="mx-auto my-8 max-w-xl rounded-lg bg-card shadow-1"
+        icon={<UserPlus strokeWidth={1.75} />}
+        title={<span role="heading" aria-level={1}>{L("أنشئ ملفك لتستقبل الطلبات", "Create your profile to receive jobs")}</span>}
+        body={L("اختر خدماتك ومناطق عملك، وسيظهر ملفك في دليل الفنيين وتصلك طلبات العملاء.", "Choose your services and regions; your profile joins the directory and customer requests reach you.")}
+        action={<Link href="/provider/profile" className={CTA}>{L("أنشئ الملف", "Create profile")}</Link>}
+      />
     );
   }
   return <>{children}</>;

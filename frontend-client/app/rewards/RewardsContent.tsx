@@ -28,7 +28,7 @@ export function RewardsContent() {
   const { t, locale } = useI18n();
   const tierName = useLoyaltyTierName();
   const { profile } = useLoyalty();
-  const pctSign = locale === "ar" ? "٪" : "%";
+  const pctSign = locale === "ar" ? "%" : "%";
 
   const tiers =
     profile?.enabled && profile.tiers?.length ? profile.tiers : FALLBACK_TIERS;

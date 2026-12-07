@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Check } from "lucide-react";
 import { apiClient } from "@/lib/api/client";
 import { useCartStore } from "@/lib/store/cart.store";
 import type { ChatPart } from "@/lib/chat/types";
@@ -43,9 +44,9 @@ export function PartCard({ part }: { part: ChatPart }) {
         type="button"
         disabled={price === null || !part.inStock || adding || added}
         onClick={handleAdd}
-        className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-50"
+        className="inline-flex min-h-11 items-center gap-1 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground disabled:opacity-50"
       >
-        {price === null ? "غير متاح حاليًا" : !part.inStock ? "غير متوفر" : added ? "تمت الإضافة ✓" : adding ? "..." : "أضف للسلة"}
+        {price === null ? "غير متاح حاليًا" : !part.inStock ? "غير متوفر" : added ? <><Check aria-hidden className="size-4" strokeWidth={1.75} />تمت الإضافة</> : adding ? "..." : "أضف للسلة"}
       </button>
     </div>
   );

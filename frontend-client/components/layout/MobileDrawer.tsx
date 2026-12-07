@@ -242,7 +242,7 @@ export function MobileDrawer({
                   href="/profile"
                   className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 transition-colors hover:border-border-strong"
                 >
-                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-electric to-primary text-base font-bold text-white">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-action-soft text-action-text text-base font-bold">
                     {initial}
                   </span>
                   <span className="min-w-0 flex-1">
@@ -289,7 +289,7 @@ export function MobileDrawer({
                 <button
                   type="button"
                   onClick={onLogout}
-                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl border border-border px-3.5 py-3 text-sm font-semibold text-destructive transition-colors hover:border-destructive/30 hover:bg-destructive/5"
+                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl border border-border px-4 py-3 text-sm font-semibold text-destructive transition-colors hover:border-destructive/30 hover:bg-destructive/5"
                 >
                   <LogOut className="size-4" />
                   {t.nav.logout}
@@ -375,7 +375,7 @@ function LinkGroup({
               href={link.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex items-center gap-3 px-3.5 py-3 text-sm font-semibold transition-colors",
+                "flex items-center gap-3 px-4 py-3 text-sm font-semibold transition-colors",
                 active
                   ? "bg-electric/[0.07] text-foreground"
                   : "text-foreground hover:bg-muted/60",

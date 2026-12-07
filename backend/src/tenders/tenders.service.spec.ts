@@ -67,6 +67,39 @@ describe('TendersService — sealed bids in the owner view', () => {
     expect(json).not.toContain('cash');
   });
 
+  it('OPEN: the owner sees who bid and when (sealed envelopes), never what', async () => {
+    const later = new Date(NOW + 60_000);
+    const row = tenderRow('OPEN', { bids: [{ ...bid('b1', 'p1', 98765), submittedAt: later }, bid('b2', 'p2', 45678)] });
+    const svc = new TendersService(prismaFor(row), {} as any, {} as any);
+    const v: any = await svc.ownerDetail('owner', 't1');
+    expect(v.bids).toBeNull();
+    expect(v.sealedBids).toEqual([
+      { companyName: 'Parts Ltd', verified: true, submittedAt: new Date(NOW) },
+      { companyName: 'Lift Co', verified: true, submittedAt: later },
+    ]);
+    const json = JSON.stringify(v.sealedBids);
+    for (const leak of ['98765', '45678', 'cash', '1y', '0100', 'b1', 'b2', 'rating']) expect(json).not.toContain(leak);
+  });
+
+  it('CLOSED: no envelopes, the full bids replace them', async () => {
+    const svc = new TendersService(prismaFor(tenderRow('CLOSED')), {} as any, {} as any);
+    const v: any = await svc.ownerDetail('owner', 't1');
+    expect(v.sealedBids).toBeNull();
+  });
+
+  it('a non-owner never gets the envelopes (bidder view has no sealedBids)', async () => {
+    const company = { isActive: true, proType: 'COMPANY', proVerifiedAt: new Date(), serviceProviderProfile: { id: 'sp1', hiddenAt: null } };
+    const prisma = prismaFor(tenderRow('OPEN'), { user: { findUnique: jest.fn(async () => company), findMany: jest.fn(async () => []) } });
+    prisma.serviceProviderProfile.findUnique = jest.fn(async () => ({ countryCode: 'EG' }));
+    const svc = new TendersService(prisma, {} as any, {} as any);
+    const v: any = await svc.bidderDetail('c9', 't1');
+    const json = JSON.stringify(v);
+    expect(json).not.toContain('sealedBids');
+    expect(json).not.toContain('Parts Ltd');
+    expect(json).not.toContain('98765');
+    await expect(svc.ownerDetail('c9', 't1')).rejects.toThrow();
+  });
+
   it('admin view before close is sealed too', async () => {
     const svc = new TendersService(prismaFor(tenderRow('OPEN')), {} as any, {} as any);
     const v = await svc.ownerDetail('admin', 't1', { asAdmin: true });

@@ -117,7 +117,7 @@ export const used = {
   form: {
     titleNew: 'اعرض قطعتك',
     titleEdit: 'تعديل الإعلان',
-    photos: 'الصور (١ إلى ١٠)',
+    photos: 'الصور (1 إلى 10)',
     addPhoto: 'أضف صورة',
     camera: 'التقط صورة',
     gallery: 'من المعرض',

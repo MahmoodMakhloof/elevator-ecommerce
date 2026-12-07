@@ -86,7 +86,7 @@ export function LandingPanel() {
         title={t("pro.landing.frame")}
         aside={
           raw && (
-            <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => store.setLandingSpec(null)}>
+            <Button type="button" size="sm" variant="ghost" className="h-9 px-3 text-xs" onClick={() => store.setLandingSpec(null)}>
               <RotateCcw aria-hidden className="size-3.5" />
               {t("pro.reset")}
             </Button>
@@ -120,7 +120,7 @@ export function LandingPanel() {
             );
           })}
         </div>
-        <p className="text-[11px] leading-relaxed text-muted-foreground">{t("pro.landing.hint")}</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">{t("pro.landing.hint")}</p>
       </PanelSection>
 
       {pro && (
@@ -160,7 +160,7 @@ export function LandingPanel() {
           </ProGroup>
           {wallGroup && (
             <ProGroup id="landing-wall" title={t("pro.landing.wall")} summary={spec.wallOptionId ? t("pro.custom") : t("pro.landing.plaster")}>
-              <p className="text-[11px] leading-relaxed text-muted-foreground">{t("pro.landing.wallHint")}</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">{t("pro.landing.wallHint")}</p>
               <OptionSwatchGrid
                 group={wallGroup}
                 label={t("pro.landing.wall")}

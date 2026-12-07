@@ -1,18 +1,20 @@
 "use client";
 
 /**
- * USED-MARKET — a listing. Buyers: photos, details, safety notice, seller badge
- * and rating, «تواصل» (records the reveal; WhatsApp/call), save, share, report,
- * rate (24 h after contact). The seller: status, stats, edit, renew,
- * reserved/sold, delete. `initial` is the public (masked) server render.
- * Same file in frontend-trader.
+ * USED-MARKET — a listing. Buyers: photos, the price hero, ONE primary
+ * «تواصل مع البائع» (records the reveal; WhatsApp/call), save, share, report,
+ * rate (24 h after contact), details, seller badge and rating. The seller:
+ * status, stats, edit, renew, reserved/sold, delete. `initial` is the public
+ * (masked) server render. Same file in frontend-trader.
  */
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { Flag, Heart, MapPin, MessageCircle, Pencil, Share2, Star, Trash2 } from "lucide-react";
 import { assetUrl, usedApi, usedError } from "@/lib/used/api";
 import { notify, publicListingUrl, usedRoutes, useUsedSession } from "@/lib/used/adapter";
 import type { Contact, Listing } from "@/lib/used/types";
 import {
+  BackToUsed,
   ContactDialog,
   Disclaimer,
   OwnerQuickActions,
@@ -23,14 +25,31 @@ import {
   SellerLine,
   StatusPill,
   ConditionPill,
+  UsedError,
   UsedFiles,
   UsedPrice,
+  UsedThumb,
   btn,
   card,
-  flag,
   useUsedCopy,
   type ReportTarget,
 } from "./kit";
+
+function DetailSkeleton() {
+  return (
+    <div className="mx-auto max-w-4xl space-y-6 px-4 py-8" role="status" aria-busy="true">
+      <div className="h-5 w-32 animate-pulse rounded-xs bg-muted motion-reduce:animate-none" />
+      <div className="grid gap-6 md:grid-cols-2">
+        <div className="aspect-square animate-pulse rounded-lg bg-surface-sunken motion-reduce:animate-none" />
+        <div className="space-y-4">
+          <div className="h-8 w-3/4 animate-pulse rounded-xs bg-muted motion-reduce:animate-none" />
+          <div className="h-10 w-1/2 animate-pulse rounded-xs bg-muted motion-reduce:animate-none" />
+          <div className="h-12 w-full animate-pulse rounded bg-muted motion-reduce:animate-none" />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function UsedListingView({ id, initial }: { id: string; initial?: Listing | null }) {
   const c = useUsedCopy();
@@ -44,6 +63,7 @@ export function UsedListingView({ id, initial }: { id: string; initial?: Listing
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(() => {
+    setError(null);
     usedApi
       .listing(id)
       .then(setL)
@@ -57,7 +77,16 @@ export function UsedListingView({ id, initial }: { id: string; initial?: Listing
     if (session.signedIn || !initial) load();
   }, [session.loading, session.signedIn, initial, load]);
 
-  if (!l) return <div className="mx-auto max-w-4xl px-4 py-10 text-center text-gray-600">{error ?? "…"}</div>;
+  if (!l) {
+    return error ? (
+      <div className="mx-auto max-w-4xl px-4 py-8">
+        <BackToUsed />
+        <UsedError message={error} onRetry={load} />
+      </div>
+    ) : (
+      <DetailSkeleton />
+    );
+  }
 
   const run = async (key: string, fn: () => Promise<unknown>, done?: string) => {
     setBusy(key);
@@ -106,114 +135,178 @@ export function UsedListingView({ id, initial }: { id: string; initial?: Listing
     });
   };
   const rateOpen = l.reveal && !l.reveal.reviewed && new Date(l.reveal.rateableAt).getTime() <= Date.now();
+  const place = [l.city, l.region ? (c.ar ? l.region.nameAr : l.region.nameEn) : null, l.country ? (c.ar ? l.country.nameAr : l.country.nameEn) : l.countryCode].filter(Boolean).join(" · ");
+  const specs: Array<[string, string | number]> = [
+    ...(l.brand ? [[c.L("الماركة", "Brand"), l.brand] as [string, string]] : []),
+    ...(l.model ? [[c.L("الموديل", "Model"), l.model] as [string, string]] : []),
+    ...(l.year ? [[c.L("سنة الصنع", "Year"), l.year] as [string, number]] : []),
+    [c.L("الكمية", "Quantity"), l.quantity],
+  ];
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5 px-4 py-8">
-      <nav className="text-sm text-gray-500">
-        <Link href={l.isMine ? `${usedRoutes.home}?side=sell` : usedRoutes.home} className="hover:underline">{c.L("سوق المستعمل", "Used market")}</Link> / {l.reference}
+    <div className="mx-auto max-w-4xl space-y-6 px-4 py-8">
+      <nav className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
+        <BackToUsed side={l.isMine ? "sell" : "buy"} />
+        <span aria-hidden>/</span>
+        <span dir="ltr" className="tabular-nums">
+          {l.reference}
+        </span>
       </nav>
       <div className="grid gap-6 md:grid-cols-2">
-        <div className="space-y-2">
+        <div className="space-y-3">
           {l.images[img] ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={assetUrl(l.images[img])} alt={l.title} className="aspect-square w-full rounded-xl bg-gray-100 object-contain" />
+            <img src={assetUrl(l.images[img])} alt={l.title} className="aspect-square w-full rounded-lg bg-surface-sunken object-contain" />
+          ) : (
+            <UsedThumb src={null} alt={l.title} className="aspect-square w-full" />
+          )}
+          {l.images.length > 1 ? (
+            <div className="flex flex-wrap gap-2">
+              {l.images.map((u, i) => (
+                <button
+                  key={u}
+                  type="button"
+                  onClick={() => setImg(i)}
+                  aria-label={c.L(`الصورة ${i + 1}`, `Photo ${i + 1}`)}
+                  aria-current={i === img}
+                  className={`size-16 overflow-hidden rounded-sm bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${i === img ? "ring-2 ring-action" : "opacity-80 hover:opacity-100"}`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={assetUrl(u)} alt="" className="size-full object-cover" />
+                </button>
+              ))}
+            </div>
           ) : null}
-          <div className="flex flex-wrap gap-2">
-            {l.images.map((u, i) => (
-              <button key={u} type="button" onClick={() => setImg(i)} aria-label={`${i + 1}`} className={`h-16 w-16 overflow-hidden rounded-lg border ${i === img ? "border-[#0B3B60]" : "border-gray-200"}`}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={assetUrl(u)} alt="" className="h-full w-full object-cover" />
-              </button>
-            ))}
-          </div>
         </div>
-        <div className="space-y-3">
-          <h1 className="text-2xl font-bold">{l.title}</h1>
-          <UsedPrice item={l} big />
-          <div className="flex flex-wrap gap-1">
-            <StatusPill status={l.status} />
-            {l.category ? <Pill tone={l.safetyCritical ? "bg-amber-100 text-amber-800" : undefined}>{c.cat(l.category)}</Pill> : null}
-            <ConditionPill condition={l.condition} />
-            {l.featured ? <Pill tone="bg-sky-100 text-sky-800">{c.L("مميز", "Featured")}</Pill> : null}
+
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <h1 className="text-2xl font-bold leading-[1.35]">{l.title}</h1>
+            <div className="flex flex-wrap gap-1">
+              {l.isMine || l.status !== "ACTIVE" ? <StatusPill status={l.status} /> : null}
+              {l.category ? <Pill tone={l.safetyCritical ? "warning" : "neutral"}>{c.cat(l.category)}</Pill> : null}
+              <ConditionPill condition={l.condition} />
+              {l.featured ? <Pill tone="action">{c.L("مميز", "Featured")}</Pill> : null}
+            </div>
+          </div>
+
+          {/* The hero: the price, then the screen's one primary action. */}
+          <div className="space-y-4 rounded-xl bg-card p-4 shadow-2">
+            <UsedPrice item={l} big />
+            {place ? (
+              <p className="flex items-center gap-1 text-[13px] text-muted-foreground">
+                <MapPin aria-hidden className="size-4 shrink-0" strokeWidth={1.75} />
+                {place}
+              </p>
+            ) : null}
+            {l.isMine ? (
+              <div className="space-y-3">
+                <OwnerQuickActions item={l} onChanged={setL} />
+                {l.status === "PENDING_REVIEW" ? <p className="text-sm text-warning-text">{c.L("إعلانك بانتظار مراجعة الإدارة قبل النشر.", "Waiting for Montra review before it goes live.")}</p> : null}
+                {l.status === "REJECTED" && l.rejectionReason ? <p className="text-sm text-destructive">{c.L("سبب الرفض:", "Rejected:")} {l.rejectionReason}</p> : null}
+                {l.hiddenAt ? <p className="text-sm text-destructive">{c.L("أُخفي بواسطة الإدارة:", "Hidden by Montra:")} {l.hiddenReason}</p> : null}
+                <p className="text-[13px] tabular-nums text-muted-foreground">
+                  {c.L("المشاهدات", "Views")} {l.viewsCount ?? 0} · {c.L("التواصل", "Contacts")} {l.revealsCount ?? 0} · {c.L("ينتهي", "Expires")} {c.date(l.expiresAt)}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {l.status !== "SOLD" ? (
+                    <Link className={btn.small} href={usedRoutes.edit(l.id)}>
+                      <Pencil aria-hidden strokeWidth={1.75} />
+                      {c.L("تعديل", "Edit")}
+                    </Link>
+                  ) : null}
+                  {l.status === "ACTIVE" ? (
+                    <button type="button" className={btn.small} disabled={!!busy} onClick={() => setStatus("RESERVED")}>
+                      {c.L("علّمه محجوزًا", "Mark reserved")}
+                    </button>
+                  ) : null}
+                  {l.status === "RESERVED" ? (
+                    <button type="button" className={btn.small} disabled={!!busy} onClick={() => setStatus("ACTIVE")}>
+                      {c.L("أعد تنشيطه", "Make active")}
+                    </button>
+                  ) : null}
+                  <button type="button" className={`${btn.ghost} text-destructive`} disabled={!!busy} onClick={onRemove}>
+                    <Trash2 aria-hidden strokeWidth={1.75} />
+                    {c.L("حذف", "Delete")}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <button type="button" className={`${btn.primary} w-full`} disabled={busy === "contact"} onClick={onContact}>
+                  <MessageCircle aria-hidden strokeWidth={1.75} />
+                  {l.reveal ? c.L("بيانات التواصل", "Contact details") : c.L("تواصل مع البائع", "Contact the seller")}
+                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className={btn.small} aria-pressed={l.isFavorite} disabled={busy === "fav"} onClick={onFavorite}>
+                    <Heart aria-hidden className={l.isFavorite ? "fill-current" : undefined} strokeWidth={1.75} />
+                    {l.isFavorite ? c.L("محفوظ", "Saved") : c.L("احفظ", "Save")}
+                  </button>
+                  <button type="button" className={btn.small} onClick={() => void onShare()}>
+                    <Share2 aria-hidden strokeWidth={1.75} />
+                    {c.L("شارك", "Share")}
+                  </button>
+                  <button type="button" className={btn.ghost} onClick={() => session.requireSignIn() && setReport({ targetType: "LISTING", listingId: l.id })}>
+                    <Flag aria-hidden strokeWidth={1.75} />
+                    {c.L("إبلاغ", "Report")}
+                  </button>
+                </div>
+                {l.reveal ? (
+                  l.reveal.reviewed ? (
+                    <p className="text-sm text-success">{c.L("قيّمت هذا البائع", "You rated this seller")}</p>
+                  ) : rateOpen ? (
+                    <button type="button" className={btn.small} onClick={() => setRateId(l.reveal!.id)}>
+                      <Star aria-hidden strokeWidth={1.75} />
+                      {c.L("قيّم البائع", "Rate the seller")}
+                    </button>
+                  ) : (
+                    <p className="text-[13px] text-muted-foreground">
+                      {c.L("يمكنك التقييم بعد", "You can rate after")} {c.date(l.reveal.rateableAt, true)}
+                    </p>
+                  )
+                ) : null}
+              </div>
+            )}
           </div>
           {l.safetyCritical ? <SafetyNotice /> : null}
-
-          {l.isMine ? (
-            <div className={`${card} space-y-2`}>
-              <OwnerQuickActions item={l} onChanged={setL} />
-              {l.status === "PENDING_REVIEW" ? <p className="text-sm text-amber-700">{c.L("إعلانك بانتظار مراجعة الإدارة قبل النشر.", "Waiting for Montra review before it goes live.")}</p> : null}
-              {l.status === "REJECTED" && l.rejectionReason ? <p className="text-sm text-red-700">{c.L("سبب الرفض:", "Rejected:")} {l.rejectionReason}</p> : null}
-              {l.hiddenAt ? <p className="text-sm text-red-700">{c.L("أُخفي بواسطة الإدارة:", "Hidden by Montra:")} {l.hiddenReason}</p> : null}
-              <p className="text-xs text-gray-500">
-                {c.L("المشاهدات", "Views")} {l.viewsCount ?? 0} · {c.L("التواصل", "Contacts")} {l.revealsCount ?? 0} · {c.L("ينتهي", "Expires")} {c.date(l.expiresAt)}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {l.status !== "SOLD" ? <Link className={btn.outline} href={usedRoutes.edit(l.id)}>{c.L("تعديل", "Edit")}</Link> : null}
-                {l.status === "ACTIVE" ? <button type="button" className={btn.outline} disabled={!!busy} onClick={() => setStatus("RESERVED")}>{c.L("محجوز", "Reserved")}</button> : null}
-                {l.status === "RESERVED" ? <button type="button" className={btn.outline} disabled={!!busy} onClick={() => setStatus("ACTIVE")}>{c.L("إعادة التنشيط", "Make active")}</button> : null}
-                <button type="button" className={btn.danger} disabled={!!busy} onClick={onRemove}>{c.L("حذف", "Delete")}</button>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <button type="button" className={`${btn.whatsapp} w-full`} disabled={busy === "contact"} onClick={onContact}>
-                {l.reveal ? c.L("بيانات التواصل", "Contact details") : c.L("تواصل", "Contact")}
-              </button>
-              <div className="flex flex-wrap gap-2">
-                <button type="button" className={btn.outline} aria-pressed={l.isFavorite} disabled={busy === "fav"} onClick={onFavorite}>
-                  {l.isFavorite ? "♥ " + c.L("محفوظ", "Saved") : "♡ " + c.L("حفظ", "Save")}
-                </button>
-                <button type="button" className={btn.outline} onClick={() => void onShare()}>{c.L("مشاركة", "Share")}</button>
-                <button type="button" className={btn.ghost} onClick={() => session.requireSignIn() && setReport({ targetType: "LISTING", listingId: l.id })}>{c.L("إبلاغ", "Report")}</button>
-              </div>
-              {l.reveal ? (
-                l.reveal.reviewed ? (
-                  <p className="text-sm text-emerald-700">{c.L("قيّمت هذا البائع", "You rated this seller")}</p>
-                ) : rateOpen ? (
-                  <button type="button" className={btn.outline} onClick={() => setRateId(l.reveal!.id)}>★ {c.L("قيّم البائع", "Rate the seller")}</button>
-                ) : (
-                  <p className="text-xs text-gray-500">{c.L("يمكنك التقييم بعد", "You can rate after")} {c.date(l.reveal.rateableAt, true)}</p>
-                )
-              ) : null}
-            </div>
-          )}
-
-          <dl className="space-y-1 text-sm">
-            {l.brand ? <div>{c.L("الماركة:", "Brand:")} {l.brand}</div> : null}
-            {l.model ? <div>{c.L("الموديل:", "Model:")} {l.model}</div> : null}
-            {l.year ? <div>{c.L("سنة الصنع:", "Year:")} {l.year}</div> : null}
-            <div>{c.L("الكمية:", "Quantity:")} {l.quantity}</div>
-            <div>
-              {flag(l.countryCode)} {[l.city, l.region ? (c.ar ? l.region.nameAr : l.region.nameEn) : null, l.country ? (c.ar ? l.country.nameAr : l.country.nameEn) : l.countryCode].filter(Boolean).join(" · ")}
-            </div>
-          </dl>
         </div>
       </div>
 
-      {l.description ? <p className="whitespace-pre-line text-gray-800">{l.description}</p> : null}
-      {l.contactMasked ? <p className="text-xs text-gray-500">{c.L("أُخفيت أرقام التواصل من النص. استخدم زر «تواصل».", "Contact numbers were hidden. Use «Contact».")}</p> : null}
-      {l.documents.length ? (
-        <div>
-          <p className="font-semibold">{c.L("المستندات", "Documents")}</p>
-          <UsedFiles files={l.documents} />
-        </div>
-      ) : l.documentsCount ? (
-        <p className="text-xs text-gray-500">{c.L(`مرفق ${l.documentsCount} مستند (شهادة فحص…). يظهر بعد التواصل.`, `${l.documentsCount} document(s) attached; visible after contact.`)}</p>
-      ) : null}
+      <section className={`${card} space-y-3`} aria-label={c.L("التفاصيل", "Details")}>
+        <dl className="divide-y divide-divider text-sm">
+          {specs.map(([k, v]) => (
+            <div key={k} className="flex items-center justify-between gap-4 py-3 first:pt-0">
+              <dt className="text-muted-foreground">{k}</dt>
+              <dd className="font-medium tabular-nums">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        {l.description ? <p className="whitespace-pre-line pt-1 text-[15px] leading-relaxed">{l.description}</p> : null}
+        {l.contactMasked ? <p className="text-[13px] text-muted-foreground">{c.L("أُخفيت أرقام التواصل من النص. استخدم زر «تواصل مع البائع».", "Contact numbers were hidden. Use «Contact the seller».")}</p> : null}
+        {l.documents.length ? (
+          <div className="space-y-1">
+            <p className="text-sm font-medium">{c.L("المستندات", "Documents")}</p>
+            <UsedFiles files={l.documents} />
+          </div>
+        ) : l.documentsCount ? (
+          <p className="text-[13px] text-muted-foreground">{c.L(`مرفق ${l.documentsCount} مستند (شهادة فحص…). يظهر بعد التواصل.`, `${l.documentsCount} document(s) attached; visible after contact.`)}</p>
+        ) : null}
+      </section>
 
       {!l.isMine && l.seller ? (
-        <div className={`${card} space-y-2`}>
-          <p className="text-xs text-gray-500">{c.L("البائع", "Seller")}</p>
+        <section className={`${card} space-y-2`} aria-label={c.L("البائع", "Seller")}>
+          <p className="text-[13px] text-muted-foreground">{c.L("البائع", "Seller")}</p>
           <SellerLine seller={l.seller} />
-          <div className="flex gap-3">
-            <Link href={usedRoutes.seller(l.seller.userId)} className={btn.ghost}>{c.L("كل إعلانات البائع", "All listings of this seller")}</Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href={usedRoutes.seller(l.seller.userId)} className={btn.link}>
+              {c.L("كل إعلانات البائع", "All listings of this seller")}
+            </Link>
             <button type="button" className={btn.ghost} onClick={() => session.requireSignIn() && setReport({ targetType: "SELLER", sellerUserId: l.seller!.userId, listingId: l.id })}>
               {c.L("إبلاغ عن البائع", "Report this seller")}
             </button>
           </div>
-        </div>
+        </section>
       ) : null}
-      <p className="text-xs text-gray-400">{c.L("رقم الإعلان:", "Listing no.")} {l.reference}</p>
       <Disclaimer />
 
       <ContactDialog contact={contact} onClose={() => setContact(null)} />

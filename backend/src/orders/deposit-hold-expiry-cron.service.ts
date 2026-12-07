@@ -5,6 +5,14 @@ import { OrdersService } from "./orders.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { CronLockService } from "../common/cron-lock.service";
 import { POLICY_KEYS, getNumericSetting } from "../common/platform-settings.util";
+import { formatMoney, t } from "../i18n/i18n";
+import { notificationI18n } from "../notifications/notification-i18n";
+import { FALLBACK_TEMPLATES, whatsappFallback } from "../notifications/whatsapp-fallback";
+import { hoursLeft, paymentDueAt, reminderDue } from "./payment-deadline";
+import { transferDue } from "./order-wallet";
+
+/** Stored (Arabic) amount text: "1,500 ج.م". */
+const arMoney = (amount: number) => formatMoney(amount, t("ar", "currency.EGP"), 2, "ar");
 
 /**
  * Releases stock parked by orders whose deposit never arrived.
@@ -72,6 +80,14 @@ export class DepositHoldExpiryCronService {
       return { expired: 0, failed: 0 };
     }
 
+    // Reminders first (24 h and 3 h before the deadline); a failure there must
+    // not stop the expiry sweep.
+    try {
+      await this.sendPaymentReminders(holdHours);
+    } catch (error) {
+      this.logger.error(`Payment reminders failed: ${(error as Error).message}`);
+    }
+
     const cutoff = new Date(Date.now() - holdHours * 60 * 60 * 1000);
 
     const stale = await this.prisma.order.findMany({
@@ -109,12 +125,20 @@ export class DepositHoldExpiryCronService {
         );
 
         try {
+          const params = { orderNumber: order.orderNumber, hours: holdHours };
           await this.notificationsService.create({
             userId: order.userId,
             type: "SYSTEM_ALERT" as any,
-            title: "تم إلغاء طلبك لعدم وصول التحويل",
-            message: `لغينا طلبك رقم ${order.orderNumber} لأن التحويل موصلش خلال ${holdHours} ساعة. تقدر تعمل الطلب تاني في أي وقت.`,
-            metadata: { orderId: order.id, reason: "DEPOSIT_HOLD_EXPIRED" },
+            title: t("ar", "order.expired.title"),
+            message: t("ar", "order.expired.body", params),
+            link: `/orders/${order.id}`,
+            metadata: {
+              orderId: order.id,
+              reason: "DEPOSIT_HOLD_EXPIRED",
+              ...notificationI18n("order.expired.title", "order.expired.body", params),
+              // No WhatsApp here: the CANCELLED status change that updateStatus
+              // just announced carries the montra_order_update fallback.
+            },
           });
         } catch (error) {
           // The cancellation is what matters; a missed notification must not
@@ -138,5 +162,83 @@ export class DepositHoldExpiryCronService {
     }
 
     return { expired, failed };
+  }
+
+  /**
+   * «أكمل دفع طلبك»: one in-app notice (mirrored as a push) 24 h and one 3 h
+   * before the order is cancelled for an unpaid hold. Customers without the
+   * app get the `montra_payment_due` WhatsApp template instead of the push
+   * (notifications/whatsapp-fallback.ts). Each stage is claimed with a
+   * conditional update first, so two instances never send it twice.
+   */
+  async sendPaymentReminders(holdHours: number, now = new Date()): Promise<number> {
+    if (!holdHours || holdHours <= 0) return 0;
+    const windowStart = new Date(now.getTime() - holdHours * 3_600_000);
+    // Only orders whose deadline is within the next 24 h and not yet past.
+    const reminderStart = new Date(now.getTime() - Math.max(0, holdHours - 24) * 3_600_000);
+    const rows = await this.prisma.order.findMany({
+      where: {
+        status: "PENDING",
+        depositStatus: "PENDING",
+        createdAt: { gt: windowStart, lte: reminderStart },
+        paymentReminder3At: null,
+      },
+      select: {
+        id: true,
+        orderNumber: true,
+        userId: true,
+        status: true,
+        depositStatus: true,
+        depositAmount: true,
+        walletPaidAmount: true,
+        createdAt: true,
+        paymentReminder24At: true,
+        paymentReminder3At: true,
+      },
+      orderBy: { createdAt: "asc" },
+      take: DepositHoldExpiryCronService.BATCH_SIZE,
+    });
+
+    let sent = 0;
+    for (const o of rows) {
+      const dueAt = paymentDueAt(o as any, holdHours);
+      const stage = reminderDue(dueAt, { reminded24At: o.paymentReminder24At, reminded3At: o.paymentReminder3At }, now);
+      if (!stage || !dueAt) continue;
+      const claimed = await this.prisma.order.updateMany({
+        where: {
+          id: o.id,
+          ...(stage === 3 ? { paymentReminder3At: null } : { paymentReminder24At: null }),
+          status: "PENDING",
+          depositStatus: "PENDING",
+        },
+        // The 3 h reminder also closes the 24 h stage.
+        data: stage === 3 ? { paymentReminder3At: now, paymentReminder24At: o.paymentReminder24At ?? now } : { paymentReminder24At: now },
+      });
+      if (claimed.count !== 1) continue;
+      const amount = transferDue(o.depositAmount as any, o.walletPaidAmount as any);
+      const hours = hoursLeft(dueAt, now);
+      const params = { orderNumber: o.orderNumber, hours, amount: arMoney(amount) };
+      try {
+        await this.notificationsService.create({
+          userId: o.userId,
+          type: "SYSTEM_ALERT" as any,
+          title: t("ar", "order.paymentDue.title"),
+          message: t("ar", "order.paymentDue.body", params),
+          link: `/orders/${o.id}`,
+          metadata: {
+            orderId: o.id,
+            kind: "PAYMENT_DUE",
+            stage,
+            paymentDueAt: dueAt.toISOString(),
+            ...notificationI18n("order.paymentDue.title", "order.paymentDue.body", params),
+            ...whatsappFallback(FALLBACK_TEMPLATES.paymentDue, [o.orderNumber, arMoney(amount), hours], o.id),
+          },
+        });
+        sent++;
+      } catch (error) {
+        this.logger.error(`Payment reminder failed for order ${o.orderNumber}: ${(error as Error).message}`);
+      }
+    }
+    return sent;
   }
 }

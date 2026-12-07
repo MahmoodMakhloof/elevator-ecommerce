@@ -8,8 +8,17 @@ import { GeoService } from '../geo/geo.service';
 import { verifyPhoneProof } from '../auth/otp/phone-proof';
 import { MailService } from '../common/mail/mail.service';
 import { readSmsConfig, sendSms } from '../auth/otp/sms-provider';
-import { rejectionReason, storedPhoneForms } from './partner-application.util';
-import { ApplicantNotice, approvedNotice, noticeHtml, rejectedNotice } from './partner-application.notices';
+import { rejectionReason, shouldAutoApprove, storedPhoneForms, temporaryPassword } from './partner-application.util';
+import { readRegistryNumber } from '../settings/settings-reader';
+import {
+  APPROVED_NOTICE_LINK,
+  ApplicantCredentials,
+  ApplicantNotice,
+  approvedNotice,
+  credentialsText,
+  noticeHtml,
+  rejectedNotice,
+} from './partner-application.notices';
 import {
   ApprovePartnerApplicationDto,
   CreatePartnerApplicationDto,
@@ -47,7 +56,7 @@ export class PartnerApplicationsService {
   ) {}
 
   /** Public: records an application and tells the admins. Never creates an account. */
-  async submit(dto: CreatePartnerApplicationDto, now = new Date()): Promise<{ ok: true; reference: string }> {
+  async submit(dto: CreatePartnerApplicationDto, now = new Date()): Promise<{ ok: true; reference: string; autoApproved?: boolean }> {
     if (dto.website && dto.website.trim()) {
       // A bot filled the hidden field: answer like a success, store nothing.
       this.logger.warn('Partner application honeypot filled; dropped');
@@ -113,17 +122,41 @@ export class PartnerApplicationsService {
     }
     if (!created) throw new Error('could not allocate a partner application reference');
 
+    // partners.autoApproveSuppliers: a supplier who proved the phone gets an UNVERIFIED
+    // account at once; an admin verifies the business later. Factories stay manual.
+    let autoApproved = false;
+    if (shouldAutoApprove({ kind: created.kind, phoneVerified, settingOn: await this.autoApproveOn() })) {
+      try {
+        await this.approveCore(created, {}, null, now);
+        autoApproved = true;
+      } catch (err) {
+        // Phone or email already used, bad country…: it simply waits for an admin.
+        this.logger.warn(`Auto-approve of ${created.reference} skipped: ${(err as Error).message}`);
+      }
+    }
+
     await this.notifications
       .create({
         type: 'PARTNER_APPLICATION_SUBMITTED',
-        title: 'طلب انضمام جديد',
-        message: `${KIND_LABEL[created.kind]}: ${created.companyName} (${created.governorate}، ${created.countryCode}) — ${created.reference}`,
+        title: autoApproved ? 'مورد جديد فُتح حسابه تلقائيًا' : 'طلب انضمام جديد',
+        message: autoApproved
+          ? `${KIND_LABEL[created.kind]}: ${created.companyName} (${created.governorate}، ${created.countryCode}) — ${created.reference}. الرقم موثّق وفُتح الحساب «غير موثّق»؛ راجع بياناته ثم وثّقه من صفحة التجار.`
+          : `${KIND_LABEL[created.kind]}: ${created.companyName} (${created.governorate}، ${created.countryCode}) — ${created.reference}`,
         link: '/dashboard/partner-applications',
-        metadata: { partnerApplicationId: created.id, kind: created.kind },
+        metadata: { partnerApplicationId: created.id, kind: created.kind, autoApproved },
       })
       .catch((err) => this.logger.error(`Partner application notification failed: ${(err as Error).message}`));
 
-    return { ok: true, reference: created.reference };
+    return { ok: true, reference: created.reference, ...(autoApproved ? { autoApproved: true } : {}) };
+  }
+
+  /** partners.autoApproveSuppliers (default on); a failed read counts as the default. */
+  private async autoApproveOn(): Promise<boolean> {
+    try {
+      return (await readRegistryNumber(this.prisma as any, 'partners.autoApproveSuppliers')) !== 0;
+    } catch {
+      return true;
+    }
   }
 
   /**
@@ -215,19 +248,32 @@ export class PartnerApplicationsService {
    * applicant's phone becomes the sign-in phone (business app, WhatsApp code),
    * with the application's country, categories and export countries unless
    * the admin overrides them. Cabin factories still go through their own page.
+   *
+   * Email fallback (OTP channels may be down): when the admin gives an email
+   * (or the application has one) the account gets that email and a random
+   * temporary password, emailed to the applicant only (never returned, never
+   * in-app/SMS). There is no forced-change flag on User yet: the email asks
+   * them to change it at once (docs/BUSINESS_ACCOUNT.md).
    */
   async approve(id: string, dto: ApprovePartnerApplicationDto, adminId: string, now = new Date()) {
     const app = await this.prisma.partnerApplication.findUnique({ where: { id } });
     if (!app) throw new NotFoundException('Partner application not found');
     if (app.kind !== 'SUPPLIER') throw new BadRequestException('Create cabin factories from the cabin manufacturers page');
     if (app.traderId || app.status === 'APPROVED') throw new ConflictException('This application was already approved');
+    return this.approveCore(app, dto, adminId, now);
+  }
 
+  /** Shared by the admin approval and the automatic one (reviewerId null). */
+  private async approveCore(app: PartnerApplication, dto: ApprovePartnerApplicationDto, reviewerId: string | null, now: Date) {
     const asList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+    const email = dto.email ?? app.email ?? undefined;
+    const password = email ? temporaryPassword((n) => randomInt(n)) : undefined;
     const result = await this.traderAccounts.createTrader({
       name: dto.name ?? app.contactName,
       companyName: dto.companyName ?? app.companyName,
       phone: app.phone,
-      email: dto.email ?? app.email ?? undefined,
+      email,
+      password,
       countryCode: dto.countryCode ?? app.countryCode,
       interestCategoryIds: dto.interestCategoryIds ?? asList(app.categoryIds),
       servedCountries: dto.servedCountries ?? asList(app.servedCountries),
@@ -236,18 +282,33 @@ export class PartnerApplicationsService {
       city: app.city ?? undefined,
       description: app.specialties ?? undefined,
     });
+    const auto = reviewerId === null;
     const row = await this.prisma.partnerApplication.update({
-      where: { id },
+      where: { id: app.id },
       data: {
         status: 'APPROVED',
         traderId: result.traderProfile?.id ?? null,
-        reviewedById: adminId,
+        reviewedById: reviewerId,
         reviewedAt: now,
-        ...(dto.adminNotes !== undefined ? { adminNotes: dto.adminNotes || null } : {}),
+        ...(email && email !== app.email ? { email } : {}),
+        ...(dto.adminNotes !== undefined
+          ? { adminNotes: dto.adminNotes || null }
+          : auto
+            ? { adminNotes: 'تمت الموافقة تلقائيًا: رقم الموبايل موثّق، والحساب غير موثّق حتى تراجعه الإدارة.' }
+            : {}),
       },
     });
-    await this.tellApplicant(row, approvedNotice({ reference: row.reference }), result.traderProfile?.id ?? null);
-    return { application: (await this.withReviewers([row]))[0], trader: result.traderProfile, loginPhone: result.user.loginPhone, warnings: result.warnings };
+    const credentials = email && password ? { email, temporaryPassword: password } : undefined;
+    const emailed = await this.tellApplicant(row, approvedNotice({ reference: row.reference, auto }), result.traderProfile?.id ?? null, credentials);
+    return {
+      application: (await this.withReviewers([row]))[0],
+      trader: result.traderProfile,
+      loginPhone: result.user.loginPhone,
+      loginEmail: email ?? null,
+      /** A temporary password was set and the email carrying it was accepted by the mail service. */
+      temporaryPasswordEmailed: !!credentials && emailed,
+      warnings: result.warnings,
+    };
   }
 
   /**
@@ -256,9 +317,16 @@ export class PartnerApplicationsService {
    * gave one, and an SMS to the phone they proved. Each channel is best-effort:
    * a failed notice never fails the admin's decision.
    */
-  private async tellApplicant(app: PartnerApplication, notice: ApplicantNotice, traderId: string | null = null) {
-    const warn = (channel: string) => (err: unknown) =>
+  private async tellApplicant(
+    app: PartnerApplication,
+    notice: ApplicantNotice,
+    traderId: string | null = null,
+    credentials?: ApplicantCredentials,
+  ): Promise<boolean> {
+    const warn = (channel: string) => (err: unknown) => {
       this.logger.warn(`Partner application ${app.reference}: ${channel} notice failed: ${(err as Error).message}`);
+      return false as const;
+    };
 
     if (traderId) {
       await this.notifications
@@ -267,14 +335,18 @@ export class PartnerApplicationsService {
           type: 'SYSTEM_ALERT',
           title: notice.title,
           message: notice.body,
-          link: '/products',
-          metadata: { partnerApplicationId: app.id },
+          link: APPROVED_NOTICE_LINK,
+          metadata: { partnerApplicationId: app.id, partnerApplicationReference: app.reference },
         })
         .catch(warn('in-app'));
     }
-    if (app.email) {
-      await this.mail
-        .send({ to: app.email, subject: notice.title, html: noticeHtml(notice), text: notice.body })
+    let emailed = false;
+    const to = credentials?.email ?? app.email;
+    if (to) {
+      const text = credentials ? `${notice.body}\n\n${credentialsText(credentials)}` : notice.body;
+      emailed = await this.mail
+        .send({ to, subject: notice.title, html: noticeHtml(notice, true, credentials), text })
+        .then((r) => r?.sent !== false)
         .catch(warn('email'));
     }
     const sms = readSmsConfig();
@@ -282,6 +354,7 @@ export class PartnerApplicationsService {
       const to = app.phone.startsWith('+') ? app.phone : /^0\d{10}$/.test(app.phone) ? `+20${app.phone.slice(1)}` : null;
       if (to) await sendSms(sms, to, `${notice.title}: ${notice.body}`, '').catch(warn('sms'));
     }
+    return emailed;
   }
 
   private async withReviewers(rows: PartnerApplication[]) {

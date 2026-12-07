@@ -13,8 +13,15 @@ import { CONTRACT_STATUS_AR, providersAdmin } from "@/lib/providers";
 import { useAsync } from "@/lib/use-async";
 import { ServicesNav } from "../_nav";
 
+/** Filter value for «contracts with a disputed visit» (GET /admin/services/contracts?disputed=true). */
+const DISPUTED = "disputed";
+
 export default function ServiceContractsAdminPage() {
-  const [status, setStatus] = useState<string>("ACTIVE");
+  // «disputed» (from the home «تحتاج إجراء» box): contracts with a visit the customer disputed, any status.
+  const [status, setStatus] = useState<string>(() => {
+    if (typeof window === "undefined") return "ACTIVE";
+    return new URLSearchParams(window.location.search).get("disputed") === "1" ? DISPUTED : "ACTIVE";
+  });
   const [countryCode, setCountryCode] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -22,7 +29,7 @@ export default function ServiceContractsAdminPage() {
   const countries = useCountries();
   const list = useAsync(
     () =>
-      providersAdmin.contracts({ status: status === "all" ? undefined : status, countryCode: countryCode || undefined, search: search || undefined, page, limit }) as Promise<{
+      providersAdmin.contracts({ status: status === "all" || status === DISPUTED ? undefined : status, disputed: status === DISPUTED ? true : undefined, countryCode: countryCode || undefined, search: search || undefined, page, limit }) as Promise<{
         items: any[];
         total: number;
       }>,
@@ -36,7 +43,11 @@ export default function ServiceContractsAdminPage() {
         <FilterTabs
           value={status}
           onChange={(v) => { setStatus(v); setPage(1); }}
-          options={[{ value: "all", label: "الكل" }, ...Object.entries(CONTRACT_STATUS_AR).map(([value, label]) => ({ value, label }))]}
+          options={[
+            { value: "all", label: "الكل" },
+            ...Object.entries(CONTRACT_STATUS_AR).map(([value, label]) => ({ value, label })),
+            { value: DISPUTED, label: "زيارات معترض عليها" },
+          ]}
         />
         <div className="flex flex-wrap gap-2">
           <div className="w-44"><CountrySelect value={countryCode} onChange={(v) => { setCountryCode(v); setPage(1); }} countries={countries} emptyLabel="كل الدول" /></div>
@@ -48,7 +59,7 @@ export default function ServiceContractsAdminPage() {
       ) : !list.data ? (
         <LoadingState variant="table" />
       ) : !list.data.items.length ? (
-        <EmptyState icon={<FileSignature className="size-6" />} title="لا توجد عقود" />
+        <EmptyState icon={<FileSignature className="size-6" />} title={status === DISPUTED ? "لا توجد زيارات معترض عليها" : "لا توجد عقود"} />
       ) : (
         <>
           <ul className="space-y-2" aria-busy={list.loading}>

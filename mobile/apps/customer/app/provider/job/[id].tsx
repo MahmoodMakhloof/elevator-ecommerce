@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import {
   Badge,
@@ -16,8 +16,8 @@ import {
   ErrorState,
   ImageGrid,
   Input,
-  Loading,
-  Modal,
+  DetailSkeleton,
+  FloorIndicator, Modal,
   Screen,
   SectionHeader,
   Text,
@@ -69,7 +69,7 @@ export default function ProviderJobScreen() {
     setNote(offer.note ?? '');
   }, [offer?.id, offer?.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (loading && !job) return <Loading />;
+  if (loading && !job) return <DetailSkeleton />;
   if (error || !job) return <ErrorState error={error} onRetry={reload} />;
 
   const open = job.status === 'OPEN';
@@ -134,21 +134,32 @@ export default function ProviderJobScreen() {
     <Screen scroll refreshing={refreshing} onRefresh={refresh}>
       <Stack.Screen options={{ title: t('provider.screens.job') }} />
       <View style={styles.gap}>
-        <View style={styles.row}>
-          <Text variant="heading" style={styles.flex}>
+        <Card tone="ink" style={styles.gap}>
+          <Text variant="title" tone="onInk" accessibilityRole="header">
             {job.title}
           </Text>
-          {job.urgent ? <Badge label={t('provider.inbox.urgent')} tone="danger" /> : null}
-        </View>
-        <Text variant="small" tone="muted">
-          {localizedName(job.category, locale)} · {job.reference} · {placeLabel(job, locale)}
-        </Text>
-        <Badge label={t(`provider.status.${job.status}`)} tone={open ? 'success' : 'neutral'} />
-        {open ? (
-          <Text variant="small" tone="muted">
-            {t('provider.job.expires', { time: relativeTime(job.expiresAt, t) })}
-          </Text>
-        ) : null}
+          <View style={styles.wrapRow}>
+            {job.urgent ? <Badge label={t('provider.inbox.urgent')} tone="danger" /> : null}
+            <Badge label={t(`provider.status.${job.status}`)} tone={open ? 'onInk' : 'neutral'} />
+            <Text variant="caption" tone="onInkMuted" style={styles.flex}>
+              {[localizedName(job.category, locale), job.reference, placeLabel(job, locale)].filter(Boolean).join(' · ')}
+            </Text>
+          </View>
+          {open ? (
+            <FloorIndicator
+              steps={['request', 'offers', 'contact', 'work', 'rating'].map((k) => t(`flows.floors.job.${k}`))}
+              current={!offer || offer.status !== 'ACTIVE' ? 1 : offer.contacted ? 3 : 2}
+              variant="dark"
+              size="md"
+              style={styles.floors}
+            />
+          ) : null}
+          {open ? (
+            <Text variant="caption" tone="onInkMuted">
+              {t('provider.job.expires', { time: relativeTime(job.expiresAt, t) })}
+            </Text>
+          ) : null}
+        </Card>
         {job.description ? <Text>{job.description}</Text> : null}
         {job.images?.length ? <ImageGrid images={job.images} size={80} /> : null}
         {job.voiceNoteUrl ? <VoiceNotePlayer uri={job.voiceNoteUrl} /> : null}
@@ -162,7 +173,7 @@ export default function ProviderJobScreen() {
             {t('provider.job.preferredTime')}: {[job.preferredTime, job.preferredDate ? formatDate(job.preferredDate, locale) : null].filter(Boolean).join(' · ')}
           </Text>
         ) : null}
-        <Text variant="small" tone="muted">
+        <Text variant="caption" tone="muted">
           {t('provider.job.requester')}:{' '}
           {job.requester.proType === 'COMPANY'
             ? `${t('provider.inbox.requesterCompany')}${job.requester.companyName ? ` · ${job.requester.companyName}` : ''}`
@@ -183,7 +194,7 @@ export default function ProviderJobScreen() {
         {open && (job.canOffer || offer) ? (
           <Card>
             <View style={styles.gap}>
-              <Text variant="small" tone="muted">
+              <Text variant="caption" tone="muted">
                 {t('provider.job.currency', { currency: job.country.currency })}
               </Text>
               <Input label={t('provider.job.visitFee')} hint={t('provider.job.visitFeeHint')} value={visitFee} onChangeText={setVisitFee} keyboardType="decimal-pad" ltr />
@@ -199,14 +210,16 @@ export default function ProviderJobScreen() {
                 maxLength={200}
               />
               <Input label={t('provider.job.note')} hint={t('provider.job.contactHint')} value={note} onChangeText={setNote} multiline maxLength={2000} />
-              <Button label={offer?.status === 'ACTIVE' ? t('provider.job.update') : t('provider.job.send')} variant="electric" loading={busy === 'send'} onPress={() => void send()} />
+              <Button label={offer?.status === 'ACTIVE' ? t('provider.job.update') : t('provider.job.send')} size="lg" loading={busy === 'send'} onPress={() => void send()} fullWidth />
               {offer?.status === 'ACTIVE' ? (
-                <Button label={t('provider.job.withdraw')} variant="ghost" loading={busy === 'withdraw'} onPress={() => void act('withdraw')} />
+                <Pressable onPress={() => void act('withdraw')} disabled={!!busy} accessibilityRole="button" style={styles.quiet}>
+                  <Text variant="bodyStrong" tone="danger">{t('provider.job.withdraw')}</Text>
+                </Pressable>
               ) : null}
             </View>
           </Card>
         ) : null}
-        {open && !offer ? <Button label={t('provider.job.decline')} variant="outline" loading={busy === 'decline'} onPress={() => void act('decline')} /> : null}
+        {open && !offer ? <Button label={t('provider.job.decline')} variant="ghost" loading={busy === 'decline'} onPress={() => void act('decline')} /> : null}
         <Button label={t('provider.job.report')} variant="ghost" icon="flag-outline" onPress={() => setReporting(true)} />
       </View>
       <Modal
@@ -227,7 +240,10 @@ export default function ProviderJobScreen() {
 }
 
 const styles = StyleSheet.create({
-  gap: { gap: 10 },
+  gap: { gap: 8 },
+  floors: { marginTop: 8 },
+  wrapRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  quiet: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
   flex: { flex: 1 },

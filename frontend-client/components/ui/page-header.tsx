@@ -3,41 +3,41 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
+/**
+ * PageHeader v2 — the one header system of the storefront
+ * (docs/DESIGN_PREMIUM.md rules 1 and 5): title 24/700, an optional 13px
+ * muted subtitle, and at most one trailing action. No rule underneath; the
+ * space (24) separates it from the content.
+ */
 export interface PageHeaderProps
   extends Omit<React.HTMLAttributes<HTMLDivElement>, "title"> {
   /** Already-translated page title (rendered as an h1). */
   title: React.ReactNode;
-  /** Already-translated supporting description. */
+  /** Already-translated one-line subtitle (13 muted). */
+  subtitle?: React.ReactNode;
+  /** @deprecated alias of `subtitle`. */
   description?: React.ReactNode;
-  /** Optional breadcrumb node, rendered above the title. */
+  /** Optional back link / breadcrumb node, rendered above the title. */
   breadcrumb?: React.ReactNode;
-  /** Optional actions (e.g. Buttons), end-aligned on wide screens. */
+  /** One trailing action (a Button). */
+  action?: React.ReactNode;
+  /** @deprecated alias of `action`; pass a single action. */
   actions?: React.ReactNode;
 }
 
 const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
-  ({ title, description, breadcrumb, actions, className, ...props }, ref) => {
+  ({ title, subtitle, description, breadcrumb, action, actions, className, ...props }, ref) => {
+    const sub = subtitle ?? description;
+    const trailing = action ?? actions;
     return (
-      <div
-        ref={ref}
-        className={cn("mb-8 border-b border-border pb-6", className)}
-        {...props}
-      >
-        {breadcrumb ? <div className="mb-3">{breadcrumb}</div> : null}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="flex flex-col gap-2">
-            <h1 className="text-3xl font-bold tracking-tight text-foreground md:text-4xl">
-              {title}
-            </h1>
-            {description ? (
-              <p className="max-w-2xl text-base leading-relaxed text-muted-foreground">
-                {description}
-              </p>
-            ) : null}
+      <div ref={ref} className={cn("mb-6", className)} {...props}>
+        {breadcrumb ? <div className="mb-2">{breadcrumb}</div> : null}
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <h1 className="text-2xl font-bold leading-[1.35] text-foreground">{title}</h1>
+            {sub ? <p className="max-w-2xl text-[13px] leading-relaxed text-muted-foreground">{sub}</p> : null}
           </div>
-          {actions ? (
-            <div className="flex flex-shrink-0 flex-wrap items-center gap-2">{actions}</div>
-          ) : null}
+          {trailing ? <div className="flex shrink-0 items-center gap-2">{trailing}</div> : null}
         </div>
       </div>
     );

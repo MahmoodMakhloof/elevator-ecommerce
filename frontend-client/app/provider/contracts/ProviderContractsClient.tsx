@@ -11,13 +11,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { apiError, useMarket } from "@/components/market/shared";
 import { contractsApi, type Candidate, type Contract } from "../../technicians/_lib/contracts";
 import { ContractRow } from "../../technicians/contracts/ContractsClient";
 import { ProviderGate, useMyProvider } from "../_guard";
+import { RowsSkeleton } from "../../technicians/_ui/list";
 
 export function ProviderContractsClient() {
   const { me, error, reload } = useMyProvider("/provider/contracts");
@@ -84,7 +84,7 @@ function Inner({ onReload: _ }: { onReload: () => void }) {
       </p>
 
       {open && (
-        <Card className="space-y-3 p-4">
+        <section className="rounded-lg bg-card shadow-1 flex flex-col gap-4 p-4">
           <label className="block space-y-1 text-sm">
             <span>{L("العميل", "Customer")}</span>
             <select className="h-10 w-full rounded-md border bg-background px-3" value={target} onChange={(e) => setTarget(e.target.value)}>
@@ -96,7 +96,7 @@ function Inner({ onReload: _ }: { onReload: () => void }) {
                   </option>
                 ) : (
                   <option key={`reveal:${c.revealId}`} value={`reveal:${c.revealId}`}>
-                    {L("عميل تواصل معك من ملفك في", "A customer who contacted you on")} {new Date(c.contactedAt).toLocaleDateString()}
+                    {L("عميل تواصل معك من ملفك في", "A customer who contacted you on")} {new Date(c.contactedAt).toLocaleDateString("en-GB")}
                   </option>
                 ),
               )}
@@ -114,11 +114,11 @@ function Inner({ onReload: _ }: { onReload: () => void }) {
           </div>
           <Textarea placeholder={L("الشروط (ما يشمله العقد، قطع الغيار، الطوارئ…)", "Terms (what is included, spare parts, emergencies…)")} value={f.terms} onChange={set("terms")} />
           <Button onClick={submit} disabled={busy || !valid}>{busy && <Loader2 className="animate-spin" />}{L("إرسال العرض", "Send the offer")}</Button>
-        </Card>
+        </section>
       )}
 
-      {!items && <Loader2 className="mx-auto size-6 animate-spin text-muted-foreground" />}
-      {items?.length === 0 && <Card className="p-8 text-center text-muted-foreground">{L("لا توجد عقود بعد.", "No contracts yet.")}</Card>}
+      {!items && <RowsSkeleton rows={3} />}
+      {items?.length === 0 && <section className="rounded-lg bg-card shadow-1 p-6 text-center text-muted-foreground">{L("لا توجد عقود بعد.", "No contracts yet.")}</section>}
       <ul className="space-y-3">
         {items?.map((c) => (
           <li key={c.id}>

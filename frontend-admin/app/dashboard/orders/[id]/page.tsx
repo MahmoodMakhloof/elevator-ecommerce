@@ -1,6 +1,6 @@
 "use client";
 
-import { arabicLabel } from "@/lib/i18n";
+import { arabicLabel, ADMIN_LOCALE } from "@/lib/i18n";
 import { orderPlatformDues, subOrderPlatformDues } from "@/lib/orders/sub-order-dues";
 import { orderPaymentLabelAr } from "@/lib/orders/payment-label";
 import { useState, useEffect } from "react";
@@ -48,6 +48,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SubOrderControls } from "@/components/orders/SubOrderControls";
 import { OrderTimelineCard } from "@/components/orders/OrderTimelineCard";
+import { LoadingState } from "@/components/admin/loading-state";
 
 const SHIPPING_CLASS_AR = {
   SMALL: "صغيرة",
@@ -57,7 +58,7 @@ const SHIPPING_CLASS_AR = {
 } as Record<string, string>;
 
 const formatEGP = (n: number) =>
-  new Intl.NumberFormat("ar-EG", {
+  new Intl.NumberFormat(ADMIN_LOCALE, {
     style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 2,
     currency: "EGP",
   }).format(n);
@@ -235,48 +236,46 @@ export default function OrderDetailsPage() {
   const getStatusIcon = (status: string) => {
     switch (status) {
       case "DELIVERED":
-        return <CheckCircle2 className="h-4 w-4 text-green-600" />;
+        return <CheckCircle2 className="h-4 w-4 text-success" />;
       case "SHIPPED":
-        return <Truck className="h-4 w-4 text-orange-600" />;
+        return <Truck className="h-4 w-4 text-warning-text" />;
       case "ASSIGNED":
       case "CONFIRMED":
-        return <Clock className="h-4 w-4 text-blue-600" />;
+        return <Clock className="h-4 w-4 text-info" />;
       case "DELIVERY_FAILED":
-        return <XCircle className="h-4 w-4 text-red-600" />;
+        return <XCircle className="h-4 w-4 text-destructive" />;
       case "RE_SCHEDULED":
-        return <Calendar className="h-4 w-4 text-yellow-600" />;
+        return <Calendar className="h-4 w-4 text-warning-text" />;
       case "CANCELLED":
-        return <XCircle className="h-4 w-4 text-red-600" />;
+        return <XCircle className="h-4 w-4 text-destructive" />;
       default:
-        return <Package className="h-4 w-4 text-gray-600" />;
+        return <Package className="h-4 w-4 text-muted-foreground" />;
     }
   };
 
   const getStatusColor = (status: string) => {
     switch (status) {
       case "DELIVERED":
-        return "bg-green-100 text-green-800 border-green-300";
+        return "bg-success-soft text-success border-success/30";
       case "SHIPPED":
-        return "bg-orange-100 text-orange-800 border-orange-300";
+        return "bg-warning-soft text-warning-text border-warning/30";
       case "ASSIGNED":
       case "CONFIRMED":
-        return "bg-blue-100 text-blue-800 border-blue-300";
+        return "bg-info-soft text-info border-info/30";
       case "DELIVERY_FAILED":
-        return "bg-red-100 text-red-800 border-red-300";
+        return "bg-destructive-soft text-destructive border-destructive/30";
       case "RE_SCHEDULED":
-        return "bg-yellow-100 text-yellow-800 border-yellow-300";
+        return "bg-warning-soft text-warning-text border-warning/30";
       case "CANCELLED":
-        return "bg-red-100 text-red-800 border-red-300";
+        return "bg-destructive-soft text-destructive border-destructive/30";
       default:
-        return "bg-gray-100 text-gray-800 border-gray-300";
+        return "bg-muted text-foreground border-border";
     }
   };
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
+      <LoadingState variant="detail" />
     );
   }
 
@@ -317,7 +316,7 @@ export default function OrderDetailsPage() {
           <div>
             <h1 className="text-2xl font-bold">الطلب رقم {order.orderNumber || order.id.slice(0, 8)}</h1>
             <p className="text-sm text-muted-foreground">
-              تاريخ الإنشاء: {new Date(order.createdAt).toLocaleDateString("ar-EG", {
+              تاريخ الإنشاء: {new Date(order.createdAt).toLocaleDateString(ADMIN_LOCALE, {
                 year: "numeric",
                 month: "long",
                 day: "numeric",
@@ -355,7 +354,7 @@ export default function OrderDetailsPage() {
               <div>
                 <p className="text-sm text-muted-foreground">إجمالي المبلغ</p>
                 <p className="text-2xl font-bold">
-                  {new Intl.NumberFormat("ar-EG", {
+                  {new Intl.NumberFormat(ADMIN_LOCALE, {
                     style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                     currency: "EGP",
                   }).format(order.total || 0)}
@@ -370,12 +369,12 @@ export default function OrderDetailsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">تم التسليم</p>
-                <p className="text-2xl font-bold text-green-600">{deliveredSubOrders.length}</p>
+                <p className="text-2xl font-bold text-success">{deliveredSubOrders.length}</p>
                 <p className="text-xs text-muted-foreground mt-1">
                   من {subOrders.length} الطلبات الفرعية
                 </p>
               </div>
-              <CheckCircle2 className="h-8 w-8 text-green-600" />
+              <CheckCircle2 className="h-8 w-8 text-success" />
             </div>
           </CardContent>
         </Card>
@@ -384,14 +383,14 @@ export default function OrderDetailsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">قيد التنفيذ</p>
-                <p className="text-2xl font-bold text-blue-600">
+                <p className="text-2xl font-bold text-info">
                   {assignedSubOrders.length + shippedSubOrders.length}
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">
                   {shippedSubOrders.length} تم شحنها، {assignedSubOrders.length} تم إسنادها
                 </p>
               </div>
-              <Clock className="h-8 w-8 text-blue-600" />
+              <Clock className="h-8 w-8 text-info" />
             </div>
           </CardContent>
         </Card>
@@ -400,8 +399,8 @@ export default function OrderDetailsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">العمولة</p>
-                <p className="text-2xl font-bold text-purple-600">
-                  {new Intl.NumberFormat("ar-EG", {
+                <p className="text-2xl font-bold text-primary">
+                  {new Intl.NumberFormat(ADMIN_LOCALE, {
                     style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                     currency: "EGP",
                   }).format(totalCommission)}
@@ -410,7 +409,7 @@ export default function OrderDetailsPage() {
                   إيرادات المنصة
                 </p>
               </div>
-              <TrendingUp className="h-8 w-8 text-purple-600" />
+              <TrendingUp className="h-8 w-8 text-primary" />
             </div>
           </CardContent>
         </Card>
@@ -501,7 +500,7 @@ export default function OrderDetailsPage() {
                         {item.item?.name || "صنف غير معروف"}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        الكمية: {item.quantity} × {new Intl.NumberFormat("ar-EG", {
+                        الكمية: {item.quantity} × {new Intl.NumberFormat(ADMIN_LOCALE, {
                           style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                           currency: "EGP",
                         }).format(item.price || 0)}
@@ -516,7 +515,7 @@ export default function OrderDetailsPage() {
                       )}
                     </div>
                     <p className="text-sm font-bold">
-                      {new Intl.NumberFormat("ar-EG", {
+                      {new Intl.NumberFormat(ADMIN_LOCALE, {
                         style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                         currency: "EGP",
                       }).format(item.subtotal || item.price * item.quantity || 0)}
@@ -545,7 +544,7 @@ export default function OrderDetailsPage() {
             <div className="flex justify-between">
               <span className="text-sm text-muted-foreground">الإجمالي الفرعي</span>
               <span className="font-medium">
-                {new Intl.NumberFormat("ar-EG", {
+                {new Intl.NumberFormat(ADMIN_LOCALE, {
                   style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                   currency: "EGP",
                 }).format((order.total || 0) - (order.tax || 0))}
@@ -579,7 +578,7 @@ export default function OrderDetailsPage() {
               <div className="flex justify-between">
                 <span className="text-sm text-muted-foreground">الضريبة</span>
                 <span className="font-medium">
-                  {new Intl.NumberFormat("ar-EG", {
+                  {new Intl.NumberFormat(ADMIN_LOCALE, {
                     style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                     currency: "EGP",
                   }).format(order.tax || 0)}
@@ -589,7 +588,7 @@ export default function OrderDetailsPage() {
             <div className="flex justify-between pt-2 border-t">
               <span className="font-semibold">الإجمالي</span>
               <span className="font-bold text-lg">
-                {new Intl.NumberFormat("ar-EG", {
+                {new Intl.NumberFormat(ADMIN_LOCALE, {
                   style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                   currency: "EGP",
                 }).format(order.total || 0)}
@@ -603,8 +602,8 @@ export default function OrderDetailsPage() {
                 </div>
                 <div className="flex justify-between text-xs text-muted-foreground">
                   <span>إجمالي العمولة</span>
-                  <span className="font-medium text-purple-600">
-                    {new Intl.NumberFormat("ar-EG", {
+                  <span className="font-medium text-primary">
+                    {new Intl.NumberFormat(ADMIN_LOCALE, {
                       style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                       currency: "EGP",
                     }).format(totalCommission)}
@@ -617,7 +616,7 @@ export default function OrderDetailsPage() {
       </div>
 
       {awaitingAssignment.length > 0 && (
-        <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-900">
+        <div className="rounded-lg border border-warning/30 bg-warning-soft p-4 text-warning-text">
           <p className="font-semibold">
             {awaitingAssignment.length === 1
               ? "يوجد طلب فرعي بانتظار إسناد"
@@ -636,9 +635,7 @@ export default function OrderDetailsPage() {
         </CardHeader>
         <CardContent>
           {loadingSubOrders ? (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-            </div>
+            <LoadingState variant="list" count={2} />
           ) : subOrders.length === 0 ? (
             <div className="text-center py-8">
               <Package className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
@@ -666,7 +663,7 @@ export default function OrderDetailsPage() {
                         </Badge>
                         {subOrderPlatformDues(subOrder) > 0 && (
                           <Badge variant="outline" className="text-xs">
-                            العمولة: {new Intl.NumberFormat("ar-EG", {
+                            العمولة: {new Intl.NumberFormat(ADMIN_LOCALE, {
                               style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                               currency: "EGP",
                             }).format(subOrderPlatformDues(subOrder))}
@@ -684,35 +681,35 @@ export default function OrderDetailsPage() {
                           </Button>
                         )}
                         {subOrder.status === "DELIVERY_FAILED" && subOrder.reScheduledAt && (
-                          <Badge variant="outline" className="ms-auto bg-yellow-50 text-yellow-800 border-yellow-300">
+                          <Badge variant="outline" className="ms-auto bg-warning-soft text-warning-text border-warning/30">
                             تمت إعادة الجدولة سابقًا
                           </Badge>
                         )}
                       </div>
                       
                       {subOrder.status === "DELIVERY_FAILED" && subOrder.deliveryFailureReason && (
-                        <div className="bg-red-50 border border-red-200 rounded-md p-3 text-sm">
-                          <p className="font-medium text-red-800 mb-1">سبب تعذر التسليم:</p>
-                          <p className="text-red-700">
+                        <div className="bg-destructive-soft border border-destructive/30 rounded-md p-3 text-sm">
+                          <p className="font-medium text-destructive mb-1">سبب تعذر التسليم:</p>
+                          <p className="text-destructive">
                             {arabicLabel(typeof subOrder.deliveryFailureReason === 'object'
                               ? subOrder.deliveryFailureReason.reason
                               : subOrder.deliveryFailureReason)}
                           </p>
                           {typeof subOrder.deliveryFailureReason === 'object' && subOrder.deliveryFailureReason.notes && (
-                            <p className="text-red-600 text-xs mt-1">
+                            <p className="text-destructive text-xs mt-1">
                               الملاحظات: {subOrder.deliveryFailureReason.notes}
                             </p>
                           )}
                           {subOrder.deliveryFailedAt && (
-                            <p className="text-red-600 text-xs mt-1">
-                              وقت تعذر التسليم: {new Date(subOrder.deliveryFailedAt).toLocaleString("ar-EG")}
+                            <p className="text-destructive text-xs mt-1">
+                              وقت تعذر التسليم: {new Date(subOrder.deliveryFailedAt).toLocaleString(ADMIN_LOCALE)}
                             </p>
                           )}
                         </div>
                       )}
                       
                       {!subOrder.traderId && subOrder.status === "CONFIRMED" && (
-                        <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-300">
+                        <Badge variant="outline" className="bg-warning-soft text-warning-text border-warning/30">
                           {subOrder.selection?.label?.ar ?? "بانتظار إسناد"}
                         </Badge>
                       )}
@@ -757,10 +754,10 @@ export default function OrderDetailsPage() {
                                   <Badge
                                     className={
                                       inv.status === "PAID"
-                                        ? "bg-green-100 text-green-800"
+                                        ? "bg-success-soft text-success"
                                         : inv.status === "CANCELLED"
                                           ? "bg-muted text-muted-foreground"
-                                          : "bg-amber-100 text-amber-800"
+                                          : "bg-warning-soft text-warning-text"
                                     }
                                   >
                                     فاتورة الشحن:{" "}
@@ -799,7 +796,7 @@ export default function OrderDetailsPage() {
                         <div>
                           <p className="text-muted-foreground">الإجمالي</p>
                           <p className="font-semibold">
-                            {new Intl.NumberFormat("ar-EG", {
+                            {new Intl.NumberFormat(ADMIN_LOCALE, {
                               style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                               currency: "EGP",
                             }).format(subOrder.total || 0)}
@@ -809,7 +806,7 @@ export default function OrderDetailsPage() {
                           <div>
                             <p className="text-muted-foreground">سعر المورد</p>
                             <p className="font-semibold">
-                              {new Intl.NumberFormat("ar-EG", {
+                              {new Intl.NumberFormat(ADMIN_LOCALE, {
                                 style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                                 currency: "EGP",
                               }).format(subOrder.internalPrice)}
@@ -819,8 +816,8 @@ export default function OrderDetailsPage() {
                         {subOrder.adminMargin && (
                           <div>
                             <p className="text-muted-foreground">هامش ربح المنصة</p>
-                            <p className="font-semibold text-purple-600">
-                              {new Intl.NumberFormat("ar-EG", {
+                            <p className="font-semibold text-primary">
+                              {new Intl.NumberFormat(ADMIN_LOCALE, {
                                 style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                                 currency: "EGP",
                               }).format(subOrder.adminMargin)}
@@ -831,15 +828,15 @@ export default function OrderDetailsPage() {
                           <div>
                             <p className="text-muted-foreground">تم الإسناد</p>
                             <p className="font-semibold">
-                              {new Date(subOrder.assignedAt).toLocaleDateString("ar-EG")}
+                              {new Date(subOrder.assignedAt).toLocaleDateString(ADMIN_LOCALE)}
                             </p>
                           </div>
                         )}
                         {subOrder.deliveredAt && (
                           <div>
                             <p className="text-muted-foreground">تم التسليم</p>
-                            <p className="font-semibold text-green-600">
-                              {new Date(subOrder.deliveredAt).toLocaleDateString("ar-EG")}
+                            <p className="font-semibold text-success">
+                              {new Date(subOrder.deliveredAt).toLocaleDateString(ADMIN_LOCALE)}
                             </p>
                           </div>
                         )}
@@ -871,27 +868,27 @@ export default function OrderDetailsPage() {
               <div className="p-4 bg-muted/50 rounded-lg">
                 <p className="text-sm text-muted-foreground mb-1">إجمالي الطلب</p>
                 <p className="text-xl font-bold">
-                  {new Intl.NumberFormat("ar-EG", {
+                  {new Intl.NumberFormat(ADMIN_LOCALE, {
                     style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                     currency: "EGP",
                   }).format(financialDetails.customerPayment || order.total || 0)}
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">دفعة العميل</p>
               </div>
-              <div className="p-4 bg-purple-50 rounded-lg">
+              <div className="p-4 bg-primary/10 rounded-lg">
                 <p className="text-sm text-muted-foreground mb-1">عمولة المنصة</p>
-                <p className="text-xl font-bold text-purple-600">
-                  {new Intl.NumberFormat("ar-EG", {
+                <p className="text-xl font-bold text-primary">
+                  {new Intl.NumberFormat(ADMIN_LOCALE, {
                     style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                     currency: "EGP",
                   }).format(financialDetails.platformCommission || totalCommission)}
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">إجمالي العمولات من جميع الطلبات الفرعية</p>
               </div>
-              <div className="p-4 bg-blue-50 rounded-lg">
+              <div className="p-4 bg-info-soft rounded-lg">
                 <p className="text-sm text-muted-foreground mb-1">قيمة الطلبات الفرعية</p>
-                <p className="text-xl font-bold text-blue-600">
-                  {new Intl.NumberFormat("ar-EG", {
+                <p className="text-xl font-bold text-info">
+                  {new Intl.NumberFormat(ADMIN_LOCALE, {
                     style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                     currency: "EGP",
                   }).format(totalSubOrderValue)}
@@ -916,7 +913,7 @@ export default function OrderDetailsPage() {
                         <div className="text-end">
                           <p className="text-xs text-muted-foreground">إجمالي القيمة</p>
                           <p className="text-lg font-bold">
-                            {new Intl.NumberFormat("ar-EG", {
+                            {new Intl.NumberFormat(ADMIN_LOCALE, {
                               style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                               currency: "EGP",
                             }).format(
@@ -934,15 +931,15 @@ export default function OrderDetailsPage() {
                               <div className="flex-1">
                                 <span className="font-medium">#{so.subOrderId.slice(0, 8)}</span>
                                 <span className="text-muted-foreground ms-2">
-                                  {so.subOrderTotal ? new Intl.NumberFormat("ar-EG", {
+                                  {so.subOrderTotal ? new Intl.NumberFormat(ADMIN_LOCALE, {
                                     style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                                     currency: "EGP",
                                   }).format(so.subOrderTotal) : "غير متاح"}
                                 </span>
                               </div>
                               {so.adminMargin && (
-                                <span className="text-purple-600 font-medium">
-                                  العمولة: {new Intl.NumberFormat("ar-EG", {
+                                <span className="text-primary font-medium">
+                                  العمولة: {new Intl.NumberFormat(ADMIN_LOCALE, {
                                     style: "currency", minimumFractionDigits: 0, maximumFractionDigits: 0,
                                     currency: "EGP",
                                   }).format(so.adminMargin)}

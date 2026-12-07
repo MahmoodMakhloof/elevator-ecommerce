@@ -114,7 +114,7 @@ export class UsersService {
     });
   }
 
-  async update(id: string, data: { isActive?: boolean; role?: string }, adminId?: string) {
+  async update(id: string, data: { isActive?: boolean; role?: string }, adminId?: string, actor?: { isSuperAdmin?: boolean }) {
     const user = await this.prisma.user.findUnique({
       where: { id },
     });
@@ -146,6 +146,16 @@ export class UsersService {
       throw new BadRequestException(
         'Supplier and cabin-manufacturer roles cannot be switched here; create the account through its own admin flow',
       );
+    }
+
+    // FINANCE posts manual wallet entries and confirms top-ups: granting or
+    // removing it is a superadmin decision (security audit 2026-12-07), never
+    // something any admin can do to a friend's account.
+    const touchesFinance =
+      (data.role !== undefined && data.role !== user.role) &&
+      (data.role === UserRole.FINANCE || user.role === UserRole.FINANCE);
+    if (touchesFinance && !actor?.isSuperAdmin) {
+      throw new ForbiddenException('Only a superadmin can grant or remove the FINANCE role');
     }
 
     const changes: any = {};

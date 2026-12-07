@@ -231,7 +231,7 @@ export function StudioTopBar({
       )}
       aria-live="polite"
     >
-      <span className="text-[11px] font-medium text-muted-foreground max-sm:sr-only">{t("price.label")}</span>
+      <span className="text-xs font-medium text-muted-foreground max-sm:sr-only">{t("price.label")}</span>
       {quoteError && !quoteLoading ? (
         // The server's message names what to change; the generic text is the fallback.
         <Tip label={quoteError || t("price.error")} align="end">
@@ -334,8 +334,13 @@ export function StudioTopBar({
     <header
       className={cn(
         "flex h-14 shrink-0 items-center gap-2 border-b border-border bg-card px-3 lg:gap-3 lg:px-4",
-        // Phones: one slim row (48px) under the notch.
-        "max-lg:h-[calc(3rem+env(safe-area-inset-top))] max-lg:px-2 max-lg:pt-[env(safe-area-inset-top)]",
+        // Phones: one slim row (48px) under the notch. Inside the Montra app the native
+        // header already sits under the status bar: the WebView starts below it, so no
+        // safe-area padding here (Android WebViews in edge-to-edge apps still report the
+        // status-bar inset, which left an empty band between the two headers).
+        inApp
+          ? "max-lg:h-12 max-lg:px-2"
+          : "max-lg:h-[calc(3rem+env(safe-area-inset-top))] max-lg:px-2 max-lg:pt-[env(safe-area-inset-top)]",
       )}
     >
       {/* In the Montra app the mark is not a way out: the app's own header has the close button
@@ -344,7 +349,7 @@ export function StudioTopBar({
         <span dir="ltr" className="flex shrink-0 items-center gap-2 max-lg:hidden">
           <MontraMark className="h-6" />
           <StudioWordmark className="hidden h-[15px] text-foreground lg:inline-block" />
-          <span className="sr-only">Montra {t("studio.name")}</span>
+          <span className="sr-only">{t("studio.brand")}</span>
         </span>
       ) : (
         <Link
@@ -355,7 +360,7 @@ export function StudioTopBar({
         >
           <MontraMark className="h-6" />
           <StudioWordmark className="hidden h-[15px] text-foreground lg:inline-block" />
-          <span className="sr-only">Montra {t("studio.name")}</span>
+          <span className="sr-only">{t("studio.brand")}</span>
         </Link>
       )}
 

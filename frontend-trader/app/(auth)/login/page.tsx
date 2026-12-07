@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { toast } from "react-hot-toast";
+import { Mail, Smartphone, Store } from "lucide-react";
 import * as z from "zod";
 
 import { AuthAlert, AuthCard, FieldError } from "@/components/auth/AuthCard";
@@ -29,8 +30,10 @@ const STOREFRONT_URL = (process.env.NEXT_PUBLIC_STOREFRONT_URL || "https://montr
 type Method = "phone" | "email";
 
 /**
- * Sign-in: phone + WhatsApp code (as in the «مونترا للأعمال» app; default) or e-mail +
- * password (accounts without a linked phone). `?method=email` opens the e-mail form.
+ * Sign-in, after A-Phone → A-Otp (docs/design/montra-v2): phone + WhatsApp code first
+ * (as in the «مونترا للأعمال» app), e-mail + password as a secondary text link for
+ * accounts without a linked phone. `?method=email` opens the e-mail form (e2e uses it:
+ * #email, #password, submit «دخول»).
  */
 export default function LoginPage() {
   const router = useRouter();
@@ -94,55 +97,58 @@ export default function LoginPage() {
     }
   };
 
-  return (
-    <AuthCard
-      title={t.auth.login.title}
-      subtitle={t.auth.login.subtitle}
-      footer={
-        <div className="flex flex-col items-center gap-2">
-          <span>{t.auth.login.noAccount}</span>
-          <a
-            href={`${STOREFRONT_URL}/join`}
-            className="font-semibold text-primary underline-offset-4 hover:underline"
-          >
-            {t.auth.login.joinLink}
-          </a>
-          <span className="text-xs">
-            <a href={`${STOREFRONT_URL}/privacy`} className="hover:underline">{t.auth.login.legalPrivacy}</a>
-            {" · "}
-            <a href={`${STOREFRONT_URL}/terms`} className="hover:underline">{t.auth.login.legalTerms}</a>
-          </span>
-        </div>
-      }
-    >
-      <div role="tablist" aria-label={t.auth.login.methodLabel} className="mb-5 grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
-        {(["phone", "email"] as const).map((m) => (
-          <button
-            key={m}
-            id={`login-method-${m}`}
-            type="button"
-            role="tab"
-            aria-selected={method === m}
-            onClick={() => {
-              setError(null);
-              setMethod(m);
-            }}
-            className={cn(
-              "min-h-10 rounded-md px-3 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              method === m ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {m === "phone" ? t.auth.login.methodPhone : t.auth.login.methodEmail}
-          </button>
-        ))}
-      </div>
+  const chooseMethod = (next: Method) => {
+    setError(null);
+    setMethod(next);
+    // Keep ?method= in step with the form (e2e and bookmarks open /login?method=email).
+    const url = new URL(window.location.href);
+    if (next === "email") url.searchParams.set("method", "email");
+    else url.searchParams.delete("method");
+    window.history.replaceState(null, "", url.toString());
+  };
 
-      {method === "phone" ? (
-        <>
-          {error ? <div className="mb-5"><AuthAlert>{error}</AuthAlert></div> : null}
-          <PhoneLoginForm onSignedIn={async () => void (await finishSignIn())} />
-        </>
-      ) : (
+  const linkClass =
+    "inline-flex min-h-11 items-center gap-2 rounded text-sm font-medium text-action-text underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+  const footer = (
+    <div className="flex flex-col items-center gap-1">
+      <span>{t.auth.login.joinPrompt}</span>
+      <a href={`${STOREFRONT_URL}/join`} className={linkClass}>
+        <Store className="size-5" strokeWidth={1.75} aria-hidden="true" />
+        {t.auth.login.joinLink}
+      </a>
+      <span className="flex items-center gap-3 text-xs">
+        <a href={`${STOREFRONT_URL}/privacy`} className="inline-flex min-h-11 items-center hover:underline">
+          {t.auth.login.legalPrivacy}
+        </a>
+        <span aria-hidden="true">·</span>
+        <a href={`${STOREFRONT_URL}/terms`} className="inline-flex min-h-11 items-center hover:underline">
+          {t.auth.login.legalTerms}
+        </a>
+      </span>
+    </div>
+  );
+
+  // Phone first (A-Phone → A-Otp); e-mail + password is a secondary text link.
+  if (method === "phone") {
+    return (
+      <AuthCard footer={footer}>
+        <PhoneLoginForm
+          error={error}
+          onSignedIn={async () => void (await finishSignIn())}
+          secondary={
+            <button type="button" className={cn(linkClass, "self-center")} onClick={() => chooseMethod("email")}>
+              <Mail className="size-5" strokeWidth={1.75} aria-hidden="true" />
+              {t.auth.login.useEmail}
+            </button>
+          }
+        />
+      </AuthCard>
+    );
+  }
+
+  return (
+    <AuthCard title={t.auth.login.emailTitle} subtitle={t.auth.login.emailBody} footer={footer}>
       <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5" noValidate>
         {error ? <AuthAlert>{error}</AuthAlert> : null}
 
@@ -154,7 +160,7 @@ export default function LoginPage() {
             dir="ltr"
             autoComplete="email"
             autoFocus
-            className="text-start"
+            className="h-12 text-start"
             placeholder={t.auth.login.emailPlaceholder}
             aria-invalid={!!errors.email}
             aria-describedby={errors.email ? "email-error" : undefined}
@@ -168,7 +174,7 @@ export default function LoginPage() {
             <Label htmlFor="password">{t.auth.login.password}</Label>
             <Link
               href="/forgot-password"
-              className="rounded-sm text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-11 items-center rounded text-[13px] font-medium text-action-text underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {t.auth.login.forgotPassword}
             </Link>
@@ -184,7 +190,7 @@ export default function LoginPage() {
           <FieldError id="password-error">{errors.password?.message}</FieldError>
         </div>
 
-        <Button type="submit" variant="electric" size="lg" className="w-full" disabled={isSubmitting}>
+        <Button type="submit" variant="electric" size="xl" className="h-[54px] w-full" disabled={isSubmitting}>
           {isSubmitting ? (
             <>
               <ButtonLoading />
@@ -194,8 +200,11 @@ export default function LoginPage() {
             t.auth.login.loginBtn
           )}
         </Button>
+        <button type="button" className={cn(linkClass, "self-center")} onClick={() => chooseMethod("phone")}>
+          <Smartphone className="size-5" strokeWidth={1.75} aria-hidden="true" />
+          {t.auth.login.usePhone}
+        </button>
       </form>
-      )}
     </AuthCard>
   );
 }

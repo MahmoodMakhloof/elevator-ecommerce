@@ -26,15 +26,19 @@ export const DOC_KIND: Record<string, string> = {
   OTHER: "مستند آخر",
 };
 
+/**
+ * Country as its ISO code ("EG"). docs/DESIGN_PREMIUM.md rule 8: no emoji, so
+ * no flag glyphs; where a country name is shown next to it, drop this.
+ */
 export function flag(code: string | null | undefined): string {
   if (!code || !/^[A-Za-z]{2}$/.test(code)) return "";
-  return String.fromCodePoint(...code.toUpperCase().split("").map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
+  return code.toUpperCase();
 }
 
 export function money(amount: number | string | null | undefined, currency: string, decimals = 2): string {
   const n = typeof amount === "string" ? Number(amount) : amount ?? 0;
   try {
-    return new Intl.NumberFormat("ar-EG", { style: "currency", currency, minimumFractionDigits: 0, maximumFractionDigits: decimals }).format(
+    return new Intl.NumberFormat("ar-EG-u-nu-latn", { style: "currency", currency, minimumFractionDigits: 0, maximumFractionDigits: decimals }).format(
       Number.isFinite(n) ? (n as number) : 0,
     );
   } catch {
@@ -90,13 +94,13 @@ export const TRADER_WARNING: Record<string, string> = {
 
 /** "12.5%" or "—" when there is no base to compute it on. */
 export function percentText(v: number | null | undefined): string {
-  return v === null || v === undefined ? "—" : `${v.toLocaleString("ar-EG", { maximumFractionDigits: 1 })}٪`;
+  return v === null || v === undefined ? "—" : `${v.toLocaleString("ar-EG-u-nu-latn", { maximumFractionDigits: 1 })}%`;
 }
 
 /** Minutes → "45 دقيقة" / "3.5 ساعة" / "2 يوم"; "—" when unknown. */
 export function durationText(minutes: number | null | undefined): string {
   if (minutes === null || minutes === undefined) return "—";
-  const fmt = (n: number) => n.toLocaleString("ar-EG", { maximumFractionDigits: 1 });
+  const fmt = (n: number) => n.toLocaleString("ar-EG-u-nu-latn", { maximumFractionDigits: 1 });
   if (minutes < 60) return `${fmt(minutes)} دقيقة`;
   if (minutes < 48 * 60) return `${fmt(minutes / 60)} ساعة`;
   return `${fmt(minutes / 1440)} يوم`;
