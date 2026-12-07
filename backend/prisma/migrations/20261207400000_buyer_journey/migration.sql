@@ -50,3 +50,8 @@ CREATE TABLE `wallet_withdrawals` (
     INDEX `wallet_withdrawals_walletId_status_idx`(`walletId`, `status`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- Support tickets: optional reference to the record they are about.
+ALTER TABLE `support_tickets` ADD COLUMN `refType` VARCHAR(20) NULL,
+    ADD COLUMN `refId` VARCHAR(191) NULL;
+CREATE INDEX `support_tickets_refType_refId_idx` ON `support_tickets`(`refType`, `refId`);
