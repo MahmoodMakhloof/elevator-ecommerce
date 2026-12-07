@@ -56,6 +56,32 @@ export class TrustProfileService {
     return this.publicProfile(t.userId, now);
   }
 
+  /**
+   * GET /trust/:userId (public, by user id). Security audit 2026-12-07:
+   *  - the store-supplier anonymity rule of /trust/trader/:id applies here too:
+   *    an account with a supplier/factory profile resolves only once it has
+   *    sent an open-market offer (it is named there); otherwise 404, so a user
+   *    id cannot unmask an anonymous store supplier;
+   *  - a plain customer's name is never shown: an INDIVIDUAL profile keeps a
+   *    name only when the person sells on the used market (their first name is
+   *    already public on their listings).
+   * GET /trust/me keeps publicProfile (the owner sees their own view).
+   */
+  async publicProfileForUser(userId: string, now = new Date()): Promise<PublicTrustProfile> {
+    const owner = await this.prisma.user.findUnique({ where: { id: userId }, select: { traderProfile: { select: { id: true } } } });
+    if (!owner) throw new NotFoundException('User not found');
+    if (owner.traderProfile) {
+      const offered = await this.prisma.partOffer.count({ where: { traderId: owner.traderProfile.id } });
+      if (!offered) throw new NotFoundException('User not found');
+    }
+    const profile = await this.publicProfile(userId, now);
+    if (profile.kind === 'INDIVIDUAL') {
+      const sells = await this.prisma.usedListing.count({ where: { sellerUserId: userId } });
+      if (!sells) return { ...profile, displayName: '—' };
+    }
+    return profile;
+  }
+
   /** Admin view: everything, including report details and moderation state. */
   async adminProfile(userId: string, now = new Date()): Promise<FullTrustProfile> {
     return this.fullProfile(userId, now);
