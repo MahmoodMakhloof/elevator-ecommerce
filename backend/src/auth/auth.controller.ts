@@ -182,7 +182,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const locale = dto.locale ?? localeFromHeader(req.headers['accept-language']) ?? undefined;
-    const result = await this.phoneAuth.verify(dto.phone, dto.code, dto.name, new Date(), locale, dto.audience);
+    const result = await this.phoneAuth.verify(dto.phone, dto.code, dto.name, new Date(), locale, dto.audience, dto.client === 'app' ? 'app' : 'web');
     if (dto.client === 'app') return result; // Bearer token kept by the app
     setSessionCookie(req, res, result.token);
     return withoutToken(result);

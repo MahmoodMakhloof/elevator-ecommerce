@@ -275,8 +275,11 @@ export class PhoneAuthService {
     now = new Date(),
     locale?: string,
     audience: 'customer' | 'business' = 'customer',
+    /** client=app: a mobile app session (rolling 30-day inactivity, 180-day cap; session-policy.ts). */
+    client: 'web' | 'app' = 'web',
   ) {
     await this.consume(phone, code, now);
+    const session = (u: Parameters<AuthService['sessionFor']>[0]) => this.auth.sessionFor(u, { app: client === 'app' });
     if (isReviewPhone(this.reviewLogin, phone)) {
       this.logger.warn(`[review-login] signed in with the review code: ${maskPhone(phone)} (audience=${audience})`);
     }
@@ -322,7 +325,7 @@ export class PhoneAuthService {
     if (this.team) {
       await this.team.bindInvites(user.id, phone).catch((e) => this.logger.warn(`Binding team invites failed: ${e?.message ?? e}`));
     }
-    if (audience !== 'business') return { ...this.auth.sessionFor(user), isNewUser: created };
+    if (audience !== 'business') return { ...session(user as any), isNewUser: created };
 
     // Business app / trader portal: the owner of a business, or an ACTIVE
     // delegated member (SALES / ACCOUNTS) of one. A member's account stays a
@@ -332,7 +335,7 @@ export class PhoneAuthService {
     const owns = !!user.traderProfile && (user.role === 'TRADER' || user.role === 'CABIN_MANUFACTURER');
     if (owns) {
       const business = ownedBusiness(user.traderProfile as any);
-      return { ...this.auth.sessionFor(user), isNewUser: created, business, memberships: [business] };
+      return { ...session(user as any), isNewUser: created, business, memberships: [business] };
     }
     const memberships = await activeDelegatedMemberships(this.prisma as any, user.id);
     if (!memberships.length) {
@@ -347,7 +350,7 @@ export class PhoneAuthService {
         message: t(locale ?? user.locale, 'auth.business.noAccess'),
       });
     }
-    return { ...this.auth.sessionFor(user), isNewUser: created, business: memberships[0], memberships };
+    return { ...session(user as any), isNewUser: created, business: memberships[0], memberships };
   }
 
   /**

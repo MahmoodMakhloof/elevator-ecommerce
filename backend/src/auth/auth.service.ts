@@ -25,6 +25,7 @@ import { emailChangedEmail, passwordResetEmail } from './password-reset.email';
 import { LoginLockoutService } from './login-lockout.service';
 import { SAFE_USER_SELECT } from '../common/safe-user.select';
 import { track } from '../analytics/track';
+import { APP_TOKEN_TTL } from '../common/auth/session-policy';
 import { EmailVerificationService, phoneLinkedAfterSignup } from './email-verification.service';
 
 @Injectable()
@@ -321,7 +322,7 @@ export class AuthService {
         emailVerifiedAt: userResult.emailVerifiedAt ?? null,
       },
       traderProfile: userResult.traderProfile,
-      token: this.generateToken(user.id, user.email, user.role, user.tokenVersion),
+      token: this.generateToken(user.id, user.email, user.role, user.tokenVersion, { app: dto.client === 'app' }),
     };
   }
 
@@ -628,7 +629,7 @@ export class AuthService {
     tokenVersion: number;
     traderProfile?: unknown;
     serviceProviderProfile?: { id: string } | null;
-  }) {
+  }, opts: { app?: boolean } = {}) {
     return {
       user: {
         id: user.id,
@@ -650,15 +651,18 @@ export class AuthService {
         isActive: user.isActive,
       },
       traderProfile: user.traderProfile ?? null,
-      token: this.generateToken(user.id, user.email, user.role, user.tokenVersion ?? 0),
+      token: this.generateToken(user.id, user.email, user.role, user.tokenVersion ?? 0, opts),
     };
   }
 
-  private generateToken(userId: string, email: string | null, role: string, tokenVersion: number) {
+  private generateToken(userId: string, email: string | null, role: string, tokenVersion: number, opts: { app?: boolean } = {}) {
     // oiat = original issued-at (seconds). SessionRefreshInterceptor carries
     // it through renewals and stops renewing past the absolute session cap.
-    const payload = { sub: userId, email, role, tokenVersion, oiat: Math.floor(Date.now() / 1000) };
-    return this.jwtService.sign(payload);
+    // cls = session class (security audit 2026-12-07, see session-policy.ts):
+    // 'app' = mobile app (rolling 30-day inactivity, 180-day absolute),
+    // 'web' = browser cookie (30-day absolute).
+    const payload = { sub: userId, email, role, tokenVersion, oiat: Math.floor(Date.now() / 1000), cls: opts.app ? 'app' : 'web' };
+    return opts.app ? this.jwtService.sign(payload, { expiresIn: APP_TOKEN_TTL }) : this.jwtService.sign(payload);
   }
 }
 
