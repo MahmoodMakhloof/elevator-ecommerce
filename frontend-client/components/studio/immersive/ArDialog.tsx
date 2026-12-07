@@ -3,12 +3,22 @@
 import { createElement, useCallback, useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
-import { Box, Check, Copy, Link2, Loader2, Smartphone } from "lucide-react";
+import { Box, Check, Copy, ExternalLink, Link2, Loader2, RotateCw, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useStudioText } from "@/lib/cabin/studio-i18n";
-import { arLink, arPlatform, quickLookHref, type ArPlatform } from "@/lib/cabin/three/ar-link";
+import {
+  AR_PREPARE_TIMEOUT_MS,
+  AR_VIEWER_TIMEOUT_MS,
+  arLink,
+  arPlatform,
+  arRoute,
+  quickLookHref,
+  withTimeout,
+  type ArPlatform,
+} from "@/lib/cabin/three/ar-link";
 import type { StudioApi } from "@/lib/cabin/three/studio-bridge";
+import { isInMontraApp } from "@/lib/studio/app-bridge";
 import { ensureStudio } from "./ensure3d";
 
 const AT = { position: "bottom-center" } as const;
@@ -56,22 +66,40 @@ export interface ArDialogProps {
 /**
  * «شوفها في مكانها» — AR at real size:
  *  - iPhone/iPad: AR Quick Look with a USDZ made from the scene;
- *  - Android: <model-viewer> (WebXR) with a GLB, loaded only now;
- *  - desktop: a QR code that opens the design's shared link with ?ar=1 on a phone.
+ *  - Android: <model-viewer> (WebXR / Scene Viewer) with a GLB, loaded only now;
+ *  - desktop: a QR code that opens the design's shared link with ?ar=1 on a phone;
+ *  - inside the Montra app's WebView AR cannot start (no Quick Look, no WebXR):
+ *    the dialog says so and opens the shared link in the phone's browser.
+ * Preparing the model and loading it into the viewer are both bounded
+ * (AR_PREPARE_TIMEOUT_MS, AR_VIEWER_TIMEOUT_MS): a failure says so with Retry,
+ * never an endless «Preparing…».
  */
 export default function ArDialog({ open, onOpenChange, readOnly, onRequestShareLink }: ArDialogProps) {
   const t = useStudioText();
   const [platform, setPlatform] = useState<ArPlatform>("desktop");
+  const [inApp, setInApp] = useState(false);
   const [model, setModel] = useState<ModelState>({ status: "idle" });
   const [viewerReady, setViewerReady] = useState(false);
+  const [viewerFailed, setViewerFailed] = useState(false);
   const [canAr, setCanAr] = useState<boolean | null>(null);
   const [link, setLink] = useState<string | null>(null);
   const [making, setMaking] = useState(false);
   const [copied, setCopied] = useState(false);
+  /** Bumped by Retry: a new attempt builds the model again. */
+  const [attempt, setAttempt] = useState(0);
+  /** The attempt whose model is built (or failed): reopening the dialog reuses it. */
+  const settledAttempt = useRef(-1);
   const viewer = useRef<HTMLElement & { canActivateAR?: boolean; activateAR?: () => Promise<void> }>(null);
   const urls = useRef<string[]>([]);
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
 
-  useEffect(() => setPlatform(detectPlatform()), []);
+  useEffect(() => {
+    setPlatform(detectPlatform());
+    setInApp(isInMontraApp());
+  }, []);
   useEffect(
     () => () => {
       urls.current.forEach((u) => URL.revokeObjectURL(u));
@@ -80,50 +108,83 @@ export default function ArDialog({ open, onOpenChange, readOnly, onRequestShareL
     [],
   );
 
-  // On a phone, build the model the moment the dialog opens (Quick Look's link must be ready to tap).
+  const route = arRoute(platform, inApp);
+
+  // On a phone browser, build the model the moment the dialog opens (Quick Look's link must be ready to tap).
+  // The effect depends on the attempt, not on the model's own status: re-running on its own
+  // "loading" update used to cancel the build it had just started, so «Preparing…» never ended.
   useEffect(() => {
-    if (!open || platform === "desktop" || model.status !== "idle") return;
+    if (!open || (route !== "quick-look" && route !== "viewer")) return;
+    if (settledAttempt.current === attempt) return;
     let cancelled = false;
     setModel({ status: "loading" });
+    setViewerFailed(false);
+    setCanAr(null);
+    const fail = () => {
+      if (cancelled) return;
+      settledAttempt.current = attempt;
+      setModel({ status: "failed" });
+      toast.error(tRef.current("imm.arFailed"), AT);
+    };
     void (async () => {
+      let restore: (() => void) | null = null;
       try {
-        const { api, restore } = await ensureStudio();
-        if (!api) throw new Error("no 3D");
-        const { exportCabin } = await import("@/lib/cabin/three/export-3d");
-        const blob = await exportCabin(api.cabin, api.parts, platform === "ios" ? "usdz" : "glb");
-        const poster = platform === "ios" ? posterOf(api) : undefined;
-        restore();
-        if (platform === "android") {
-          await import("@google/model-viewer");
-          if (!cancelled) setViewerReady(true);
-        }
-        const url = URL.createObjectURL(blob);
+        const built = await withTimeout(
+          (async () => {
+            const studio = await ensureStudio();
+            restore = studio.restore;
+            if (!studio.api) throw new Error("no 3D");
+            const { exportCabin } = await import("@/lib/cabin/three/export-3d");
+            const blob = await exportCabin(studio.api.cabin, studio.api.parts, route === "quick-look" ? "usdz" : "glb");
+            const poster = route === "quick-look" ? posterOf(studio.api) : undefined;
+            if (route === "viewer") await import("@google/model-viewer");
+            return { blob, poster };
+          })(),
+          AR_PREPARE_TIMEOUT_MS,
+        );
+        if (cancelled) return;
+        const url = URL.createObjectURL(built.blob);
         urls.current.push(url);
-        if (!cancelled) setModel({ status: "ready", url, poster });
+        settledAttempt.current = attempt;
+        if (route === "viewer") setViewerReady(true);
+        setModel({ status: "ready", url, poster: built.poster });
       } catch {
-        if (!cancelled) {
-          setModel({ status: "failed" });
-          toast.error(t("imm.arFailed"), AT);
-        }
+        fail();
+      } finally {
+        (restore as (() => void) | null)?.();
       }
     })();
     return () => {
+      // Closed mid-build: the next open starts again (nothing was settled for this attempt).
       cancelled = true;
     };
-  }, [open, platform, model.status, t]);
+  }, [open, route, attempt]);
+
+  const retry = useCallback(() => {
+    setViewerReady(false);
+    setAttempt((n) => n + 1);
+  }, []);
 
   // Desktop, shared view: the page's own link is the phone link.
   useEffect(() => {
-    if (open && platform === "desktop" && readOnly && !link) setLink(arLink(window.location.href, window.location.origin));
-  }, [open, platform, readOnly, link]);
+    if (open && route === "qr" && readOnly && !link) setLink(arLink(window.location.href, window.location.origin));
+  }, [open, route, readOnly, link]);
 
+  // <model-viewer> reports `load` (then whether AR can start) or `error`; a load that never ends is bounded too.
   const onViewerLoad = useCallback(() => setCanAr(!!viewer.current?.canActivateAR), []);
+  const onViewerError = useCallback(() => setViewerFailed(true), []);
   useEffect(() => {
     const el = viewer.current;
-    if (!el) return;
+    if (!el || model.status !== "ready") return;
     el.addEventListener("load", onViewerLoad);
-    return () => el.removeEventListener("load", onViewerLoad);
-  }, [viewerReady, model.url, onViewerLoad]);
+    el.addEventListener("error", onViewerError);
+    const timer = setTimeout(() => setCanAr((v) => (v === null ? false : v)), AR_VIEWER_TIMEOUT_MS);
+    return () => {
+      clearTimeout(timer);
+      el.removeEventListener("load", onViewerLoad);
+      el.removeEventListener("error", onViewerError);
+    };
+  }, [viewerReady, model.status, model.url, onViewerLoad, onViewerError]);
 
   const makeLink = async () => {
     if (!onRequestShareLink) return;
@@ -134,6 +195,26 @@ export default function ArDialog({ open, onOpenChange, readOnly, onRequestShareL
     } finally {
       setMaking(false);
     }
+  };
+
+  /** In the app: the shared link with ?ar=1, opened by the app in the phone's browser (window.open → onOpenWindow). */
+  const openInBrowser = async () => {
+    let target = link;
+    if (!target) {
+      if (readOnly) target = arLink(window.location.href, window.location.origin);
+      else if (onRequestShareLink) {
+        setMaking(true);
+        try {
+          const url = await onRequestShareLink();
+          target = url ? arLink(url, window.location.origin) : null;
+        } finally {
+          setMaking(false);
+        }
+      }
+      if (target) setLink(target);
+    }
+    // The app opens new windows in the system browser (studio.tsx onOpenWindow).
+    if (target) window.open(target, "_blank");
   };
 
   const copy = async () => {
@@ -155,8 +236,33 @@ export default function ArDialog({ open, onOpenChange, readOnly, onRequestShareL
     </p>
   );
 
+  const failedBody = (
+    <div className="flex flex-col items-start gap-3" role="alert">
+      <p className="text-sm text-destructive">{t("imm.arFailed")}</p>
+      <Button variant="outline" size="sm" onClick={retry} data-ar-action>
+        <RotateCw />
+        {t("imm.arRetry")}
+      </Button>
+    </div>
+  );
+
   let body: React.ReactNode;
-  if (platform === "desktop") {
+  if (route === "browser") {
+    body = (
+      <div className="flex flex-col items-center gap-3 py-2 text-center" data-testid="ar-in-app">
+        <span className="flex size-12 items-center justify-center rounded-full bg-electric/10 text-electric">
+          <Smartphone className="size-6" aria-hidden />
+        </span>
+        <p className="text-sm text-muted-foreground" role="status">{t("imm.arInApp")}</p>
+        {(readOnly || onRequestShareLink) && (
+          <Button variant="electric" onClick={() => void openInBrowser()} disabled={making} data-ar-action>
+            {making ? <Loader2 className="animate-spin" /> : <ExternalLink />}
+            {t("imm.arOpenBrowser")}
+          </Button>
+        )}
+      </div>
+    );
+  } else if (route === "qr") {
     body = link ? (
       <div className="flex flex-col items-center gap-3">
         <div className="rounded-lg border border-border bg-white p-3" data-ar-link={link}>
@@ -190,9 +296,11 @@ export default function ArDialog({ open, onOpenChange, readOnly, onRequestShareL
         </Button>
       </div>
     );
+  } else if (model.status === "failed" || viewerFailed) {
+    body = failedBody;
   } else if (model.status !== "ready" || !model.url) {
-    body = model.status === "failed" ? <p className="text-sm text-destructive">{t("imm.arFailed")}</p> : preparing;
-  } else if (platform === "ios") {
+    body = preparing;
+  } else if (route === "quick-look") {
     body = (
       <a
         rel="ar"

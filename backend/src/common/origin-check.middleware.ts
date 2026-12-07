@@ -1,5 +1,5 @@
 import { NextFunction, Request, Response } from 'express';
-import { SESSION_COOKIES, isAppBearerRequest } from './auth/session-cookie';
+import { SESSION_COOKIES, isAppClientRequest } from './auth/session-cookie';
 
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const SESSION_COOKIE_NAMES = new Set(Object.values(SESSION_COOKIES));
@@ -42,9 +42,10 @@ export function originCheckMiddleware(allowedOrigins: string[]) {
     const cookies = (req as any).cookies ?? {};
     const carriesSession = Object.keys(cookies).some((name) => SESSION_COOKIE_NAMES.has(name));
     if (!carriesSession) return next();
-    // A mobile app request authenticates with its Bearer header (extractSession
-    // ignores the cookie for it), so a stray WebView cookie must not 403 it.
-    if (isAppBearerRequest(req)) return next();
+    // A mobile app request authenticates with its Bearer header or not at all
+    // (extractSession never reads a cookie for it), so a stray WebView cookie
+    // must not 403 it — signed-out sign-in calls included.
+    if (isAppClientRequest(req)) return next();
 
     const origin =
       originOf(req.headers.origin as string | undefined) ??

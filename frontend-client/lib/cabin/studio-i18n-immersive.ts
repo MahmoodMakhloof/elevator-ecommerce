@@ -51,6 +51,9 @@ export const IMMERSIVE_EN = {
   "imm.arCopied": "Link copied",
   "imm.arQr": "QR code that opens this design in AR on a phone",
   "imm.arFailed": "Couldn't prepare the 3D model.",
+  "imm.arRetry": "Try again",
+  "imm.arInApp": "AR can't start inside the Montra app on this phone. Open the design in your phone's browser to place it at real size.",
+  "imm.arOpenBrowser": "Open in the browser",
 
   "export.glb": "3D file (GLB)",
   "export.glbHint": "Real size in metres · AR, Blender, SketchUp",
@@ -105,6 +108,9 @@ export const IMMERSIVE_AR: Record<keyof typeof IMMERSIVE_EN, string> = {
   "imm.arCopied": "تم نسخ الرابط",
   "imm.arQr": "رمز QR يفتح هذا التصميم بالواقع المعزز على الهاتف",
   "imm.arFailed": "تعذّر تجهيز النموذج ثلاثي الأبعاد.",
+  "imm.arRetry": "أعد المحاولة",
+  "imm.arInApp": "لا يعمل الواقع المعزز داخل تطبيق مونترا على هذا الهاتف. افتح التصميم في متصفح هاتفك لتضعه بمقاسه الحقيقي في مكانه.",
+  "imm.arOpenBrowser": "افتحه في المتصفح",
 
   "export.glb": "تحميل ملف 3D (GLB)",
   "export.glbHint": "بالمقاس الحقيقي بالمتر · للواقع المعزز وبلندر وسكتش أب",

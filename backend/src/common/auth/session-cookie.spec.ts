@@ -3,6 +3,7 @@ import {
   clearSessionCookie,
   extractSession,
   isAppBearerRequest,
+  isAppClientRequest,
   resolveAudience,
   sessionCookieName,
   sessionTtlMs,
@@ -146,6 +147,20 @@ describe('extractSession', () => {
       }),
     );
     expect(session).toEqual({ token: 'customer', cookieName: 'montra_access_token' });
+  });
+
+  it('a signed-out app request is anonymous, never the stray studio cookie', () => {
+    expect(
+      extractSession(
+        req({
+          headers: { 'x-montra-client': 'customer-app' },
+          cookies: { montra_access_token: 'studio-scoped' },
+        }),
+      ),
+    ).toBeNull();
+    expect(isAppClientRequest(req({ headers: { 'x-montra-client': 'business-app' } }))).toBe(true);
+    expect(isAppClientRequest(req({ headers: { 'x-montra-client': 'Customer App' } }))).toBe(false);
+    expect(isAppClientRequest(req({ headers: {} }))).toBe(false);
   });
 
   it('isAppBearerRequest needs both the app header and a Bearer token', () => {

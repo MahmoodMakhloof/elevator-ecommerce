@@ -102,10 +102,24 @@ export interface ExtractedSession {
  * allowed headers, so it cannot be forged by another site.
  */
 export function isAppBearerRequest(req: Request): boolean {
+  return isAppClientRequest(req) && !!ExtractJwt.fromAuthHeaderAsBearerToken()(req);
+}
+
+/**
+ * Any request from the Montra mobile apps (X-Montra-Client: customer-app /
+ * business-app), with or without a Bearer token. The apps never authenticate
+ * with a cookie: on Android the native HTTP stack shares the WebView cookie
+ * jar, so after the Cabin Studio has run, a studio-scoped storefront cookie
+ * rides along on every native request — including the signed-out ones
+ * (OTP request/verify). Such a request must neither authenticate with that
+ * cookie nor be refused by the CSRF origin check for carrying it.
+ * The header is not in the API's CORS allow-list, so a web page on another
+ * origin cannot send it.
+ */
+export function isAppClientRequest(req: Request): boolean {
   const client = req?.headers?.['x-montra-client'];
   const name = Array.isArray(client) ? client[0] : client;
-  if (typeof name !== 'string' || !/^[a-z]+-app$/.test(name)) return false;
-  return !!ExtractJwt.fromAuthHeaderAsBearerToken()(req);
+  return typeof name === 'string' && /^[a-z]+-app$/.test(name);
 }
 
 export function extractSession(req: Request): ExtractedSession | null {
@@ -114,8 +128,10 @@ export function extractSession(req: Request): ExtractedSession | null {
   // with native networking, so such a cookie can ride along on an app request;
   // reading it first made every app call anonymous (401 → signed out) once the
   // studio had been opened. For an app request the header wins.
-  if (isAppBearerRequest(req)) {
-    return { token: ExtractJwt.fromAuthHeaderAsBearerToken()(req) as string, cookieName: null };
+  // A signed-out app request (no Bearer) is anonymous: never the stray cookie.
+  if (isAppClientRequest(req)) {
+    const bearer = ExtractJwt.fromAuthHeaderAsBearerToken()(req);
+    return bearer ? { token: bearer, cookieName: null } : null;
   }
   const cookies = (req as any)?.cookies ?? {};
 

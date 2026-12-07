@@ -954,3 +954,113 @@ test("pro v2: panels, mirror shape, ceiling lights, floor border and the landing
   await expect(page.getByRole("button", { name: /^Call buttons/ })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+/**
+ * Inside the Montra customer app (react-native-webview, mobile/apps/customer/
+ * app/project/studio.tsx). The app injects `window.__MONTRA_APP__` before the
+ * page runs and hands the page a studio-scoped session that only authenticates
+ * /cabin/* and GET /auth/me (backend cabin/studio-session.ts). Mocked here the
+ * same way: the marker with a settled session, /auth/me answering for a
+ * customer, every other route 401 as the API answers a studio session.
+ */
+test.describe("in the Montra app (studio WebView)", () => {
+  const PIXEL_UA =
+    "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36 MontraApp";
+
+  async function asApp(page: Page) {
+    await page.addInitScript(() => {
+      const posted: string[] = [];
+      (window as unknown as { __posted: string[] }).__posted = posted;
+      (window as unknown as { __MONTRA_APP__: unknown }).__MONTRA_APP__ = Object.freeze({
+        app: "customer",
+        platform: "android",
+        version: "1.0.0",
+        locale: "en",
+        signedIn: true,
+        bridgeVersion: 2,
+        session: Promise.resolve(true),
+        postMessage: (type: string) => posted.push(type),
+      });
+    });
+    await page.route("**/auth/me", (route) =>
+      route.fulfill({ json: { id: "u-app", name: "App customer", role: "CUSTOMER", phone: "+201000000000", locale: "en" } }),
+    );
+  }
+
+  test("a 401 outside the studio scope never sends the page to /login; the price shows", async ({ page }) => {
+    let notificationCalls = 0;
+    await page.route("**/api/v1/notifications**", (route) => {
+      notificationCalls += 1;
+      return route.fulfill({ status: 401, json: { message: "Unauthorized" } });
+    });
+    // Another storefront route under the studio session: 401, as the API answers it.
+    await page.route("**/api/v1/me/**", (route) => route.fulfill({ status: 401, json: { message: "Unauthorized" } }));
+    const navigations: string[] = [];
+    page.on("framenavigated", (frame) => {
+      if (frame === page.mainFrame()) navigations.push(frame.url());
+    });
+    await asApp(page);
+    await onboarded(page);
+    await page.goto("/studio");
+    await expect(page.getByTestId("cabin-studio-canvas")).toBeVisible();
+    await expect(page.getByText(/45,000/).first()).toBeVisible();
+
+    // Long enough for the storefront's 15 s poller to have fired at least once if it ran.
+    await page.waitForTimeout(2000);
+    expect(notificationCalls).toBe(0);
+    expect(navigations.some((u) => u.includes("/login"))).toBe(false);
+    await expect(page).toHaveURL(/\/studio$/);
+    const posted = await page.evaluate(() => (window as unknown as { __posted: string[] }).__posted);
+    expect(posted).not.toContain("auth-required");
+  });
+
+  test("a price that cannot be fetched says so with Retry instead of «Pricing…» forever", async ({ page }) => {
+    // Every quote fails (no response) until the customer taps Retry.
+    let serverBack = false;
+    await page.route("**/cabin/quote", (route) => {
+      if (!serverBack) return route.abort("failed");
+      return route.fulfill({
+        json: {
+          total: 45000,
+          currency: "EGP",
+          baseAmount: 18000,
+          estimatedLeadTimeDays: 21,
+          lines: [],
+          dimensions: { widthMm: 1100, depthMm: 1400, heightMm: 2300 },
+          doorCount: 1,
+        },
+      });
+    });
+    await asApp(page);
+    await onboarded(page);
+    await page.goto("/studio");
+
+    const failed = page.getByTestId("studio-price-failed");
+    await expect(failed).toBeVisible();
+    await expect(failed).toContainText("Couldn't get a price right now.");
+    await expect(page.getByText("Pricing…")).toHaveCount(0);
+    serverBack = true;
+    await failed.getByRole("button", { name: "Retry" }).click();
+    await expect(page.getByText(/45,000/).first()).toBeVisible();
+    await expect(failed).toHaveCount(0);
+  });
+
+  test.describe("AR on an Android phone", () => {
+    test.use({ userAgent: PIXEL_UA });
+
+    test("says AR cannot start inside the app and offers the phone's browser", async ({ page }) => {
+      await asApp(page);
+      await onboarded(page);
+      await page.goto("/studio");
+      await expect(page.getByTestId("cabin-studio-canvas")).toBeVisible();
+      await page.getByRole("button", { name: "See it in your space" }).click();
+
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByTestId("ar-in-app")).toBeVisible();
+      await expect(dialog).toContainText("AR can't start inside the Montra app on this phone.");
+      await expect(dialog.getByRole("button", { name: "Open in the browser" })).toBeVisible();
+      // Never the endless spinner.
+      await expect(dialog.getByText("Preparing the 3D model…")).toHaveCount(0);
+    });
+  });
+});
