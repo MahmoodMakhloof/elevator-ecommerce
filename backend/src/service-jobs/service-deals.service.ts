@@ -9,6 +9,7 @@ import { DEAL_MAX_ASKS, ServiceDealAnswer, dealAnswerProblem, dealKpis, hiredPro
 import type { AnswerDealDto } from './dto/contracts.dto';
 import { quietCountryCodes } from '../common/quiet-countries.util';
 import { track } from '../analytics/track';
+import { CloseDealInput, closeDealAnswer } from './job-close-policy';
 
 const DEAL_SELECT = {
   id: true,
@@ -171,6 +172,50 @@ export class ServiceDealsService {
     if (answer === 'HIRED' && d.jobId) track('services.provider_hired', { userId: d.userId, countryCode: d.countryCode, props: { jobId: d.jobId, refId: hired ?? undefined } });
     const touched = new Set([before, d.revealId ? before : hired].filter(Boolean) as string[]);
     for (const id of touched) await this.providers.refreshBadges(id, now).catch(() => undefined);
+  }
+
+  /**
+   * The deal answer given when the customer closes a job («وجدت فنيًا»): a
+   * provider who sent an offer on it (HIRED) or someone outside Montra
+   * (HIRED_ELSEWHERE), with an optional price. Upserts the job's single deal
+   * row, so the later «اتفقت مع مين؟» question is not asked again.
+   */
+  async recordAtClose(userId: string, jobId: string, input: CloseDealInput | null | undefined, now = new Date(), opts: { dryRun?: boolean } = {}) {
+    const job = await this.prisma.serviceJob.findFirst({
+      where: { id: jobId, userId },
+      select: { id: true, countryCode: true, country: { select: { currency: true, currencyDecimals: true } }, offers: { select: { providerId: true } } },
+    });
+    if (!job) throw new NotFoundException('Job not found');
+    const clean = closeDealAnswer(input, job.offers.map((o) => o.providerId));
+    if (clean.ok === false) {
+      const locale = (await this.prisma.user.findUnique({ where: { id: userId }, select: { locale: true } }))?.locale ?? 'ar';
+      throw new HttpException(
+        { statusCode: 400, code: `DEAL_${clean.code}`, message: clean.code === 'PROVIDER_NOT_OFFERED' ? t(locale, 'services.job.err.dealProvider') : `Invalid answer: ${clean.code}` },
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    if (!clean.answer || opts.dryRun) return null;
+    const price = clean.price != null ? roundMoney(clean.price, job.country.currencyDecimals) : null;
+    const data = {
+      answer: clean.answer,
+      providerId: clean.providerId,
+      price,
+      currency: price != null ? job.country.currency : null,
+      answeredAt: now,
+      nextAskAt: null,
+    };
+    const before = await this.prisma.serviceDeal.findUnique({ where: { jobId }, select: { providerId: true } });
+    await this.prisma.serviceDeal.upsert({
+      where: { jobId },
+      create: { userId, jobId, countryCode: job.countryCode, ...data },
+      update: data,
+    });
+    track('deal.answered', { userId, countryCode: job.countryCode, props: { market: 'SERVICES', outcome: clean.answer, hasAmount: price != null, refId: jobId } });
+    if (clean.answer === 'HIRED') track('services.provider_hired', { userId, countryCode: job.countryCode, props: { jobId, refId: clean.providerId ?? undefined } });
+    for (const id of new Set([before?.providerId, clean.providerId].filter(Boolean) as string[])) {
+      await this.providers.refreshBadges(id, now).catch(() => undefined);
+    }
+    return { answer: clean.answer, providerId: clean.providerId, price, currency: data.currency };
   }
 
   /** Scheduler: ask due rows (claimed with a conditional update: never twice). */

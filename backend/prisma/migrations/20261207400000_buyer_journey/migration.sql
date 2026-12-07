@@ -14,3 +14,9 @@ ALTER TABLE `cabin_orders` ADD COLUMN `paymentReminder24At` DATETIME(3) NULL,
 
 -- Self-declared role at sign-up (unverified).
 ALTER TABLE `users` ADD COLUMN `declaredRole` ENUM('TECHNICIAN', 'COMPANY', 'OWNER') NULL;
+
+-- «اطلب فني»: cancel reason; maintenance-contract terms on provider offers.
+ALTER TABLE `service_jobs` ADD COLUMN `cancelReason` TEXT NULL;
+ALTER TABLE `service_job_offers` ADD COLUMN `monthlyPrice` DECIMAL(15, 3) NULL,
+    ADD COLUMN `visitsPerMonth` INTEGER NULL,
+    ADD COLUMN `months` INTEGER NULL;

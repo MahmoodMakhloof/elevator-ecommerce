@@ -90,7 +90,7 @@ export class MarketDealsService {
       create: { market: 'OPEN', userId, requestId, countryCode: r.countryCode, ...data },
       update: data,
     });
-    track('deal.answered', { userId, countryCode: r.countryCode, props: { market: 'OPEN', outcome: clean.outcome, hasAmount: clean.amount != null, noReveal, hasSellerName: !!clean.sellerName, refId: requestId } });
+    track('deal.answered', { userId, countryCode: r.countryCode, props: { market: 'OPEN', outcome: clean.outcome, hasAmount: clean.amount != null, refId: requestId } });
     if (clean.outcome === 'BOUGHT' && clean.traderId) {
       // The trader sees «صفقة مؤكدة» on their history (in-app; a push routes to the request).
       await notifyMarket(this.prisma, { traderId: clean.traderId }, 'market.dealConfirmed', {}, `/dashboard/market/${requestId}`, { partRequestId: requestId });

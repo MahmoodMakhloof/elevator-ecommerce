@@ -4357,6 +4357,8 @@ model ServiceJob {
   status               ServiceJobStatus  @default(OPEN)
   expiresAt            DateTime
   closedAt             DateTime?
+  /// Why the customer cancelled (optional, free text).
+  cancelReason         String?           @db.Text
   offersCount          Int               @default(0)
   offersNotified       Int               @default(0)
   lastCustomerNoticeAt DateTime?
@@ -4421,6 +4423,10 @@ model ServiceJobOffer {
   availability  String?               @db.VarChar(200)
   availableFrom DateTime?
   note          String?               @db.Text
+  /// Maintenance jobs: a contract offer the customer accepts in one tap («اقبل العقد»).
+  monthlyPrice  Decimal?              @db.Decimal(15, 3)
+  visitsPerMonth Int?
+  months        Int?
   status        ServiceJobOfferStatus @default(ACTIVE)
   /// Counted against the provider's monthly free answers (SUBSCRIPTION phase, FREE tier).
   quotaCounted  Boolean               @default(false)
