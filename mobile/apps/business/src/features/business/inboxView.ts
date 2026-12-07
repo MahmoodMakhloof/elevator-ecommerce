@@ -74,7 +74,15 @@ export function rowView(row: InboxRow, market: MarketInboxItem | undefined, d: V
       const mine = market.myOffer?.status === 'ACTIVE';
       return {
         ...base,
-        meta: [d.place(market), qty, lines > 1 ? null : market.brand].filter(Boolean).join(' · '),
+        meta: [
+          d.place(market),
+          qty,
+          lines > 1 ? null : market.brand,
+          // v11: «ضمن طلب من N قطع».
+          market.batchId && (market.batchSize ?? 0) > 1 ? t('trader.batch.chip', { count: market.batchSize ?? 0 }) : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
         who: whoLabel(market.requester?.proType, t),
         // Amber only while the trader has not opened it yet.
         fresh: row.bucket === 'NEW' && !market.seen,

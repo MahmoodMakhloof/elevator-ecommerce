@@ -3,7 +3,27 @@ import type { Messages } from '@montra/core';
 
 export const market = {
   /** COMPLETE-MARKET: deal confirmation, alternatives, store link, badges. */
-  storeLink: { askTraders: 'قارن بأسعار تجار آخرين', askThisPart: 'اطلب عروض أسعار لهذه القطعة' },
+  catalog: {
+    chip: 'من كتالوج مونترا',
+    a11y: 'من كتالوج مونترا: {name}',
+    locked: 'الاسم والصور من الكتالوج ولا تتغير.',
+    other: 'اطلب قطعة أخرى',
+    remove: 'احذف {name} من الطلب',
+    extraPhotos: 'أضف صورك (اختياري)',
+    noteLabel: 'ملاحظة (اختياري)',
+    notePlaceholder: 'المقاس، الموديل، المواصفات',
+    noteTitle: 'ملاحظتك',
+  },
+  batch: {
+    title: 'طلب عرض سعر',
+    cardTitle: { zero: 'طلب عرض سعر', one: 'طلب من قطعة واحدة', two: 'طلب من قطعتين', few: 'طلب من {count} قطع', many: 'طلب من {count} قطعة', other: 'طلب من {count} قطعة' },
+    partOf: { zero: 'ضمن طلب', one: 'ضمن طلب من قطعة واحدة', two: 'ضمن طلب من قطعتين', few: 'ضمن طلب من {count} قطع', many: 'ضمن طلب من {count} قطعة', other: 'ضمن طلب من {count} قطعة' },
+    intro: 'لكل قطعة عروضها الخاصة. افتح القطعة لترى العروض.',
+    qty: 'الكمية {count}',
+    ended: 'انتهى الطلب',
+    empty: 'لا توجد قطع في هذا الطلب',
+    toList: 'طلباتي',
+  },
   deal: {
     title: 'هل اشتريت؟',
     subtitle: 'ممّن؟ وبكم تقريبًا؟ إجابتك تساعد غيرك على اختيار التاجر المناسب.',
@@ -51,7 +71,7 @@ export const market = {
     photosLabel: 'صور القطعة أو لوحة البيانات',
     photosHint: 'الصورة الواضحة توفّر عليك الكتابة. حتى {max} صور.',
     camera: 'صوّر',
-    gallery: 'من الصور',
+    gallery: 'من المعرض',
     photoUploading: 'جارٍ الرفع',
     photoFailed: 'لم تُرفع',
     photoDone: 'تم الرفع',

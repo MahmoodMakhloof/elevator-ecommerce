@@ -8,10 +8,12 @@
  * product page:
  *  - priced + in stock → add to cart (quantity capped at the stock);
  *  - priced + out of stock → button disabled, "request it" offered instead;
- *  - unpriced (finalPrice 0) → one action, «اطلب عروض أسعار لهذه القطعة»: the
- *    open-market request prefilled with the item and the quantity (owner
- *    decision 2026-12-07; no more «أضف لطلب عرض السعر» for new quotes —
- *    lines already in the cart keep their quote flow in the cart).
+ *  - unpriced (finalPrice 0) → v11 (owner 2026-12-07): primary «اطلب عرض سعر» opens
+ *    the request linked to this catalog item (locked catalog card, quantity carried);
+ *    secondary «أضف للسلة» adds it to the cart's «اطلب عروض أسعار» section, so one
+ *    request can cover several products. Short labels: nothing truncates at 360 dp
+ *    (stepper + «أضف للسلة» on one row, the primary full width under it).
+ *  - priced → one path, buy from Montra (the «قارن بأسعار تجار آخرين» link is removed).
  *  - lead time 999 is the backend's "no listing" sentinel, never shown.
  *  - outside store countries (useStoreAvailability) the purchase footer is
  *    replaced by the open-market banner; browsing stays open.
@@ -40,7 +42,6 @@ import { FavoriteButton } from '../../../src/features/store/favorites/FavoriteBu
 import { ProDiscountBadge } from '../../../src/features/store/components/ProDiscountBadge';
 import { usePriceScope } from '../../../src/features/store/hooks/usePriceScope';
 import { UsedAlternatives } from '../../../src/features/used/StoreLink';
-import { QuoteFromTradersButton } from '../../../src/features/market/QuoteFromTradersButton';
 import { MontraRatingLine } from '../../../src/features/store/components/MontraRatingLine';
 import { RelatedItems } from '../../../src/features/store/components/RelatedItems';
 import { itemRequestParams } from '../../../src/features/market/itemRequest';
@@ -91,13 +92,13 @@ export default function ShopItemIdScreen() {
   const brandName = item.brandRef ? productName(item.brandRef, locale) : null;
 
   const add = () => {
-    if (!priced) return; // quote-only items go to the open market (askTraders)
-    const result = useCart.getState().add(item, Math.min(qty, maxQty));
+    // Quote-only items join the cart's «اطلب عروض أسعار» section (always QUOTE).
+    const result = useCart.getState().add(item, Math.min(qty, maxQty), priced ? undefined : 'QUOTE');
     if (result === 'full') {
       toast.error(t('store.cart.full'));
       return;
     }
-    toast.success(t('store.item.added'));
+    toast.success(priced ? t('store.item.added') : t('store.quoteCart.itemAdded'));
     setQty(1);
   };
 
@@ -106,15 +107,18 @@ export default function ShopItemIdScreen() {
     void shareViaWhatsApp(t('store.item.shareText', { name, price: priceText, url: itemWebUrl(item) }));
   };
 
-  // Quote-only: the open-market request for this item (traders answer; free), wherever the store sells.
+  // Quote-only: the catalog-linked open-market request for this item (traders answer; free).
   const askTraders = () => router.push({ pathname: '/request/new', params: itemRequestParams(item, qty) });
 
   const footer = !priced ? (
-    <View style={styles.footer}>
-      <QuantityStepper value={qty} onChange={setQty} max={MAX_LINE_QUANTITY} />
-      <View style={styles.flex}>
-        <Button label={t('market.storeLink.askThisPart')} variant="electric" size="lg" icon="pricetags-outline" onPress={askTraders} fullWidth />
+    <View style={styles.footerStack}>
+      <View style={styles.footer}>
+        <QuantityStepper value={qty} onChange={setQty} max={MAX_LINE_QUANTITY} />
+        <View style={styles.flex}>
+          <Button label={t('store.quoteCart.addSecondary')} variant="outline" size="lg" icon="cart-outline" onPress={add} fullWidth />
+        </View>
       </View>
+      <Button label={t('store.quoteCart.askPrimary')} variant="electric" size="lg" icon="pricetags-outline" onPress={askTraders} fullWidth />
     </View>
   ) : !store.available ? (
     <StoreUnavailableBanner />
@@ -217,14 +221,12 @@ export default function ShopItemIdScreen() {
             <>
               <Badge label={t('store.item.quoteBadge')} tone="primary" icon="document-text-outline" />
               <Text variant="caption">{t('store.item.quoteHint')}</Text>
+              {inCart > 0 ? <Text variant="small" tone="muted">{t('store.item.inCart', { count: inCart })}</Text> : null}
             </>
           )}
         </Card>
 
         <Button label={t('store.item.shareWhatsapp')} variant="outline" icon="logo-whatsapp" onPress={share} fullWidth />
-        {/* COMPLETE-MARKET: compare traders' prices in the open market (prefilled request). Priced
-            items only: a quote-only item's primary action is already that request. */}
-        {priced ? <QuoteFromTradersButton item={item} /> : null}
 
         {priced && !inStock ? <RequestPartCta compact /> : null}
         {/* Store <-> used link: «بدائل مستعملة» while the product is unavailable. */}
@@ -272,6 +274,7 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4 },
   section: { gap: 12 },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  footerStack: { gap: 12 },
   flex: { flex: 1 },
   headerActions: { flexDirection: 'row', alignItems: 'center' },
   guarantee: { flexDirection: 'row', alignItems: 'center', gap: 12 },

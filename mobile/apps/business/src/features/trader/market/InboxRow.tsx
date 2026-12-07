@@ -50,6 +50,8 @@ export const InboxRow = memo(function InboxRow({ item, onPress }: { item: InboxI
     placeLabel(item, locale),
     lines > 1 ? t('business.inbox.lines', { count: lines }) : t('business.inbox.pieces', { count: item.quantity }),
     lines <= 1 ? item.brand : null,
+    // v11: «ضمن طلب من N قطع» (several parts sent together by one customer).
+    item.batchId && (item.batchSize ?? 0) > 1 ? t('trader.batch.chip', { count: item.batchSize ?? 0 }) : null,
   ]
     .filter(Boolean)
     .join(' · ');

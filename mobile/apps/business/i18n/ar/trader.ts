@@ -184,6 +184,17 @@ export const trader = {
     },
   },
 
+  batch: {
+    chip: { zero: 'ضمن طلب', one: 'ضمن طلب من قطعة واحدة', two: 'ضمن طلب من قطعتين', few: 'ضمن طلب من {count} قطع', many: 'ضمن طلب من {count} قطعة', other: 'ضمن طلب من {count} قطعة' },
+    siblingsHint: 'وصلتك هذه القطع من العميل نفسه. سعّرها معًا.',
+    noSiblings: 'باقي قطع الطلب لم تصلك لأنها خارج أقسامك.',
+    openSibling: 'افتح طلب {title}',
+    catalogTitle: 'من كتالوج مونترا',
+    catalogChip: 'منتج محدد',
+    catalogHint: 'طلب العميل هذا المنتج من الكتالوج بعينه.',
+    customerNote: 'ملاحظة العميل',
+  },
+
   request: {
     details: 'تفاصيل الطلب',
     voiceNote: 'رسالة صوتية من العميل',

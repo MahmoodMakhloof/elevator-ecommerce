@@ -109,6 +109,14 @@ export type {
   DeclineReason,
   TraderDealOutcome,
   TraderDealReport,
+  // v11 quote cart
+  BatchItemInput,
+  CreateBatchInput,
+  BatchCreated,
+  BatchRequestRow,
+  BatchView,
+  BatchSibling,
+  CatalogItemRef,
 } from './api/market';
 export { DECLINE_REASONS, NO_REVEAL_DEAL_OUTCOMES } from './api/market';
 export type { DeclaredRole } from './api/auth';
@@ -119,7 +127,7 @@ export type { TicketRef, TicketRefType } from './api/cabin';
 export type { CloseJobDeal, AcceptContractInput } from './api/services';
 export type { SoldDetails, ListingBuyer } from './api/used';
 export type { CannotSourceResult } from './api/trader';
-export { MAX_REQUEST_IMAGES, MAX_OFFER_OPTIONS, MAX_REQUEST_LINES, MAX_LINE_IMAGES, MAX_REQUEST_FILES, MAX_OFFER_FILES, MARKET_FILE_MAX_MB } from './api/market';
+export { MAX_REQUEST_IMAGES, MAX_OFFER_OPTIONS, MAX_REQUEST_LINES, MAX_LINE_IMAGES, MAX_REQUEST_FILES, MAX_OFFER_FILES, MARKET_FILE_MAX_MB, MAX_BATCH_ITEMS, MAX_BATCH_QUANTITY } from './api/market';
 export type { MyVerification, SubmitVerificationInput, ProDocKind, VerificationStatus } from './api/verification';
 export type { AppNotification, NotificationType } from './api/notifications';
 export type { DevicePlatform } from './api/devices';

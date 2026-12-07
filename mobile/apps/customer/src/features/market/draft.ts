@@ -19,6 +19,19 @@ export interface DraftPhoto {
   url?: string;
 }
 
+/**
+ * v11 decision 4: the catalog item a request is for. Its identity is locked
+ * (shown as a catalog card, sent as `storeItemId`; the server takes the name,
+ * photos and category from the catalog). Null for a free request.
+ */
+export interface DraftCatalog {
+  storeItemId: string;
+  name: string;
+  image: string | null;
+  categoryId: string;
+  brand: string;
+}
+
 /** One more item in the same request (the main item is the title/photos above). */
 export interface DraftLine {
   key: string;
@@ -49,6 +62,10 @@ export interface RequestDraft {
   files: MarketFileRef[];
   /** «أقبل قطعًا مستعملة» (optional for older stored drafts). */
   acceptUsed?: boolean;
+  /** v11: catalog-linked request (locked identity); absent/null = free request. */
+  catalog?: DraftCatalog | null;
+  /** v11: the customer's note on a catalog-linked request (size, model, spec) → `customerNote`. */
+  note?: string;
 }
 
 export const EMPTY_DRAFT: RequestDraft = {
@@ -69,6 +86,8 @@ export const EMPTY_DRAFT: RequestDraft = {
   lines: [],
   files: [],
   acceptUsed: false,
+  catalog: null,
+  note: '',
 };
 
 let keySeq = 0;
@@ -80,7 +99,7 @@ export function newPhotoKey(): string {
 /** True when the draft holds something worth offering to continue (place alone is not). */
 export function hasContent(d: RequestDraft | null | undefined): boolean {
   if (!d) return false;
-  return !!(d.title.trim() || d.description.trim() || d.photos.length || d.voiceUri || d.brand.trim() || d.lines?.some((l) => l.name.trim()) || !!d.files?.length);
+  return !!(d.catalog || d.note?.trim() || d.title.trim() || d.description.trim() || d.photos.length || d.voiceUri || d.brand.trim() || d.lines?.some((l) => l.name.trim()) || !!d.files?.length);
 }
 
 function sanitize(raw: Partial<RequestDraft> | null): RequestDraft {
@@ -97,7 +116,12 @@ function sanitize(raw: Partial<RequestDraft> | null): RequestDraft {
   const files = Array.isArray(raw.files)
     ? raw.files.filter((f): f is MarketFileRef => !!f && typeof f.url === 'string' && typeof f.name === 'string').slice(0, MAX_REQUEST_FILES)
     : [];
-  return { ...EMPTY_DRAFT, ...raw, photos: photos.slice(0, MAX_REQUEST_IMAGES), lines, files };
+  const c = raw.catalog;
+  const catalog =
+    c && typeof c === 'object' && typeof c.storeItemId === 'string' && c.storeItemId && typeof c.name === 'string'
+      ? { storeItemId: c.storeItemId, name: c.name, image: typeof c.image === 'string' ? c.image : null, categoryId: String(c.categoryId ?? ''), brand: String(c.brand ?? '') }
+      : null;
+  return { ...EMPTY_DRAFT, ...raw, photos: photos.slice(0, MAX_REQUEST_IMAGES), lines, files, catalog, note: typeof raw.note === 'string' ? raw.note : '' };
 }
 
 export function loadDraft(): Promise<RequestDraft | null> {

@@ -188,9 +188,10 @@ export default function RequestIdScreen() {
     if (!editing) return;
     setActing('edit');
     try {
+      // v11: a catalog-linked request keeps its catalog name and description (locked).
+      const locked = !!data?.storeItemId;
       const updated = await marketApi.updateRequest(String(id), {
-        title: editing.title.trim(),
-        description: editing.description.trim(),
+        ...(locked ? {} : { title: editing.title.trim(), description: editing.description.trim() }),
         brand: editing.brand.trim(),
         quantity: Math.min(10000, Math.max(1, Number(normalizeDigits(editing.quantity)) || 1)),
       });
@@ -489,15 +490,23 @@ export default function RequestIdScreen() {
       <Modal visible={!!editing} onClose={() => setEditing(null)} title={t('market.detail.editTitle')}>
         {editing ? (
           <View style={styles.gap}>
-            <Input label={t('market.new.titleLabel')} value={editing.title} maxLength={200} onChangeText={(v) => setEditing({ ...editing, title: v })} />
-            <Input
-              label={t('market.detail.descriptionLabel')}
-              value={editing.description}
-              multiline
-              maxLength={4000}
-              hint={looksLikeContact(editing.description) ? t('market.new.contactHint') : undefined}
-              onChangeText={(v) => setEditing({ ...editing, description: v })}
-            />
+            {data.storeItemId ? (
+              <Text variant="small" tone="muted">
+                {t('market.catalog.locked')}
+              </Text>
+            ) : (
+              <>
+                <Input label={t('market.new.titleLabel')} value={editing.title} maxLength={200} onChangeText={(v) => setEditing({ ...editing, title: v })} />
+                <Input
+                  label={t('market.detail.descriptionLabel')}
+                  value={editing.description}
+                  multiline
+                  maxLength={4000}
+                  hint={looksLikeContact(editing.description) ? t('market.new.contactHint') : undefined}
+                  onChangeText={(v) => setEditing({ ...editing, description: v })}
+                />
+              </>
+            )}
             <Input label={t('market.detail.brandLabel')} value={editing.brand} maxLength={100} onChangeText={(v) => setEditing({ ...editing, brand: v })} />
             <Input
               label={t('market.detail.quantityLabel')}

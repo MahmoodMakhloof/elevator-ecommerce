@@ -2,13 +2,16 @@
  * OWNER: agent "customer-store".
  * One cart line: photo, name, unit price, stepper, remove, line total and
  * the live stock verdict from the last availability check.
+ * v11: a priced line can move between «اشترِ من مونترا» (BUY) and «اطلب عروض
+ * أسعار» (QUOTE); a quote-only line has no price and cannot move to BUY.
+ * Quote lines show no price or total and no stock verdict (traders answer them).
  */
 
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { assetUrl, Icon, Text, useI18n, useTheme } from '@montra/core';
-import { lineNeedsQuote, linePro, MAX_LINE_QUANTITY, useCart, type CartLine, type LineStock } from '../cart/cartStore';
+import { assetUrl, Button, Icon, MAX_BATCH_QUANTITY, Text, toast, useI18n, useTheme } from '@montra/core';
+import { isQuoteLine, lineNeedsQuote, linePro, MAX_LINE_QUANTITY, useCart, type CartLine, type LineStock } from '../cart/cartStore';
 import { productName, useMoney } from '../lib/format';
 import { ProductImage } from './ProductImage';
 import { QuantityStepper } from './QuantityStepper';
@@ -19,16 +22,21 @@ function CartLineRowBase({ line, stock, priceFrom }: { line: CartLine; stock?: L
   const theme = useTheme();
   const money = useMoney();
   const name = productName(line, locale);
-  const quote = lineNeedsQuote(line);
+  const quote = isQuoteLine(line);
+  const quoteOnly = lineNeedsQuote(line);
+  const move = () => {
+    useCart.getState().setMode(line.itemId, quote ? 'BUY' : 'QUOTE');
+    toast.success(quote ? t('store.quoteCart.movedToBuy') : t('store.quoteCart.movedToQuote'));
+  };
   // Pro price from the last server check (what checkout will charge).
   const pro = quote ? null : linePro(line);
 
   let warning: string | null = null;
-  if (stock && !stock.exists) warning = t('store.cart.gone');
+  if (stock && !stock.exists && !quote) warning = t('store.cart.gone');
   else if (stock && !quote && stock.available <= 0) warning = t('store.cart.soldOut');
   else if (stock && !quote && stock.available < line.quantity) warning = t('store.cart.onlyLeft', { count: stock.available });
 
-  const max = stock && !quote && stock.exists && stock.available > 0 ? Math.max(line.quantity, stock.available) : MAX_LINE_QUANTITY;
+  const max = quote ? MAX_BATCH_QUANTITY : stock && !quote && stock.exists && stock.available > 0 ? Math.max(line.quantity, stock.available) : MAX_LINE_QUANTITY;
 
   return (
     <View style={[styles.row, { borderBottomColor: theme.colors.border }]}>
@@ -54,11 +62,11 @@ function CartLineRowBase({ line, stock, priceFrom }: { line: CartLine; stock?: L
             <Icon name="trash-outline" size={20} color={theme.colors.danger} />
           </Pressable>
         </View>
-        {quote ? (
+        {quoteOnly ? (
           <Text variant="caption" tone="primary">
-            {t('store.item.priceOnRequest')}
+            {t('store.quoteCart.quoteOnly')}
           </Text>
-        ) : (
+        ) : quote ? null : (
           <View style={styles.priceRow}>
             <Text variant="caption">{t('store.cart.unitPrice', { price: money(line.price) })}</Text>
             {priceFrom !== undefined ? (
@@ -73,6 +81,17 @@ function CartLineRowBase({ line, stock, priceFrom }: { line: CartLine; stock?: L
           <QuantityStepper value={line.quantity} onChange={(q) => useCart.getState().setQuantity(line.itemId, q)} max={max} compact />
           {!quote ? <Text variant="bodyStrong">{money(line.price * line.quantity)}</Text> : null}
         </View>
+        {!quoteOnly ? (
+          <View style={styles.moveRow}>
+            <Button
+              label={quote ? t('store.quoteCart.moveToBuy') : t('store.quoteCart.moveToQuote')}
+              variant="ghost"
+              size="sm"
+              icon={quote ? 'cart-outline' : 'pricetags-outline'}
+              onPress={move}
+            />
+          </View>
+        ) : null}
         {warning ? (
           <Text variant="caption" tone="danger" accessibilityLiveRegion="polite">
             {warning}
@@ -92,5 +111,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   remove: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', marginTop: -8, marginEnd: -8 },
   priceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
+  moveRow: { alignItems: 'flex-start', marginStart: -12 },
   bottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
 });
