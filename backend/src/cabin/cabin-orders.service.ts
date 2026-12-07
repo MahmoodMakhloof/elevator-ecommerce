@@ -35,6 +35,7 @@ import { defaultCopPlacement } from './cop-placement';
 import { layoutProblem, type LayoutInput } from './layout-check';
 import { firstNonWallFinish, notAWallFinish } from './layout-finishes';
 import { cabinRemainingAmount, canCustomerCancel } from './cabin-cancel-policy';
+import { FALLBACK_TEMPLATES, whatsappFallback } from '../notifications/whatsapp-fallback';
 import { awaitingTransfer, paymentDueAt } from '../orders/payment-deadline';
 import { readRegistryNumber } from '../settings/settings-reader';
 
@@ -356,7 +357,21 @@ export class CabinOrdersService {
           )
         : {};
       const [customerNotice] = await Promise.all([
-        this.prisma.notification.create({ data: { userId: order.userId, type: 'SYSTEM_ALERT', title, message: customerMessage ?? message, link: `/cabin-orders/${order.id}`, metadata: { cabinOrderId: order.id, ...(customerMessage && !customerBodyKey ? {} : i18n) } } }),
+        this.prisma.notification.create({
+          data: {
+            userId: order.userId,
+            type: 'SYSTEM_ALERT',
+            title,
+            message: customerMessage ?? message,
+            link: `/cabin-orders/${order.id}`,
+            metadata: {
+              cabinOrderId: order.id,
+              ...(customerMessage && !customerBodyKey ? {} : i18n),
+              // No app: the montra_order_update template ({{1}} order number, {{2}} status text).
+              ...whatsappFallback(FALLBACK_TEMPLATES.orderUpdate, [order.orderNumber, title], order.id),
+            } as any,
+          },
+        }),
         this.prisma.notification.create({ data: { type: 'SYSTEM_ALERT', title, message, link: `/dashboard/cabin-orders/${order.id}`, metadata: { cabinOrderId: order.id } } }),
       ]);
       // App push for the customer; the admin row is never pushed. Never throws.

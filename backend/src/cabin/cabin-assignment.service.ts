@@ -15,6 +15,7 @@ import { POLICY_KEYS, getNumericSetting } from '../common/platform-settings.util
 import { round2, toDecimal, toNumber } from '../common/money.util';
 import type { CabinChainMember } from './cabin-market-pricing.service';
 import { cabinCancelError, customerCancelProblem } from './cabin-cancel-policy';
+import { FALLBACK_TEMPLATES, whatsappFallback } from '../notifications/whatsapp-fallback';
 
 /**
  * Offers a funded cabin order to manufacturers in the order frozen at placement,
@@ -433,7 +434,10 @@ export class CabinAssignmentService {
             `تم إلغاء طلب الكابينة ${order.orderNumber}. السبب: ${reason}.` +
             (refund ? ' سيتم رد العربون المدفوع بالكامل.' : ''),
           link: `/cabin-orders/${order.id}`,
-          metadata: { cabinOrderId: order.id },
+          metadata: {
+            cabinOrderId: order.id,
+            ...whatsappFallback(FALLBACK_TEMPLATES.orderUpdate, [order.orderNumber, 'تم إلغاء طلب الكابينة'], order.id),
+          } as any,
         },
       }));
       if (order.manufacturerId) {

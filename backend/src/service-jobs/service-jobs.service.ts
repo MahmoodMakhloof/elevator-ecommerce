@@ -35,6 +35,7 @@ import { ServiceJobsDispatcher } from './service-jobs.dispatcher';
 import { ServiceCategoriesService } from '../providers/service-categories';
 import { track } from '../analytics/track';
 import { contractOfferProblem, hasContractTerms } from './job-close-policy';
+import { FALLBACK_TEMPLATES, whatsappFallback } from '../notifications/whatsapp-fallback';
 import { readRegistryNumber, readRegistryNumbers } from '../settings/settings-reader';
 
 /**
@@ -299,7 +300,13 @@ export class ServiceJobsService {
       title: t(locale, 'services.newOffer.title'),
       message: fresh === 1 && name ? t(locale, 'services.newOffer.body', { title: job.title, name }) : t(locale, 'services.newOffers.body', { title: job.title, count: fresh }),
       link: `/technicians/jobs/${job.id}`,
-      metadata: { kind: 'SERVICE_OFFER', serviceJobId: job.id, reference: job.reference },
+      metadata: {
+        kind: 'SERVICE_OFFER',
+        serviceJobId: job.id,
+        reference: job.reference,
+        // No app: the montra_job_offers template ({{1}} offers so far, {{2}} job title; button: job id).
+        ...whatsappFallback(FALLBACK_TEMPLATES.jobOffers, [job.offersCount, job.title], job.id),
+      },
     });
     return true;
   }
