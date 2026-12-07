@@ -2,7 +2,10 @@
  * S-Company — the company's Home: organised. White header (company initial on
  * ink, name, «موثّقة»), three numbers (open requests · offers · tenders), the
  * project requests with their stage bar, then a tender tile (the one ink
- * surface) and the maintenance-contracts tile, and the sections.
+ * surface) and the maintenance-contracts tile, the catalogue (categories, featured,
+ * brands), then the platform tools once (HomeFeatures without tenders: the tile above is
+ * the tender entry). «تركيب وصيانة» and the eight-tile index are gone: the technicians
+ * card in HomeFeatures is the one way to ask for technician offers.
  * Numbers, project rows (priced-lines progress) and the open tender come from
  * GET /home/company (API v2 §5) when present, else from the lists the app
  * already loads. «نشاط الفريق» is not shown: the API has no team model yet (team: null).
@@ -33,9 +36,8 @@ import {
 import { summaryFloor } from '../market/stage';
 import { BellButton, SectionTitle } from './HomeParts';
 import { AnswersBanner, DraftBanner, VerifyBanner } from './HomeBanners';
-import { HomeSections } from './HomeSections';
 import { HomeDiscover } from './HomeDiscover';
-import { HomeServices } from './HomeServices';
+import { HomeFeatures } from './HomeFeatures';
 import type { RoleHome } from './useRoleHome';
 
 const LIVE_TENDER = new Set(['OPEN', 'PENDING_PAYMENT', 'CLOSED']);
@@ -173,10 +175,8 @@ export function CompanyHome({ home, hasDraft }: { home: RoleHome; hasDraft: bool
         </View>
 
         {!home.verified && !home.pending ? <VerifyBanner /> : null}
-        <HomeServices />
-        {/* A company buys parts and cabins: the shopping and proof blocks, not the owner's reviews. */}
-        <HomeDiscover blocks={['categories', 'featured', 'studio', 'brands', 'clients']} inset={16} />
-        <HomeSections />
+        <HomeDiscover inset={16} />
+        <HomeFeatures exclude={['tenders']} inset={16} />
       </View>
     </ScrollView>
   );

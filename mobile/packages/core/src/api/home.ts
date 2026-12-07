@@ -108,5 +108,14 @@ export async function showcaseClients(signal?: AbortSignal): Promise<ShowcaseCli
   return Array.isArray(res?.items) ? res.items.filter((c) => typeof c.logo === 'string' && !!c.logo) : [];
 }
 
+/**
+ * How many verified traders have a public page (GET /public/traders: slug rows only, no
+ * contact data; the web home's «تاجر موثّق» number). Only the count is used.
+ */
+export async function publicTraderCount(signal?: AbortSignal): Promise<number> {
+  const rows = await http.get<unknown[]>('/public/traders', undefined, { signal, auth: false });
+  return Array.isArray(rows) ? rows.length : 0;
+}
+
 export const technicianHome =(signal?: AbortSignal) => optional<TechnicianHome>('/home/technician', signal);
 export const companyHome = (signal?: AbortSignal) => optional<CompanyHome>('/home/company', signal);
