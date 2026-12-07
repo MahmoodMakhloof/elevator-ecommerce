@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * One floating «مساعدة» button (owner feedback 2026-12-07): it replaces the
+ * One floating «مساعدة» button (owner feedback 2026-12-07; a 48px circle on
+ * phones, the labelled pill from sm up): it replaces the
  * stacked WhatsApp and assistant bubbles, which covered the footer logo and
  * tagline on phones and whose notification dot sat on the text.
  *
@@ -128,10 +129,11 @@ export function HelpFab() {
         aria-expanded={wa ? expanded : undefined}
         aria-controls={wa && expanded ? "help-fab-actions" : undefined}
         onClick={() => (wa ? setExpanded((v) => !v) : openChat())}
-        className="focus-ring press flex h-12 items-center gap-2 rounded-full bg-action pe-4 ps-3 text-[15px] font-semibold text-action-foreground shadow-3 hover:bg-action-hover"
+        className="focus-ring press flex size-12 items-center justify-center gap-2 rounded-full bg-action text-[15px] font-semibold text-action-foreground shadow-3 hover:bg-action-hover sm:w-auto sm:pe-4 sm:ps-3"
       >
         {expanded ? <X aria-hidden className="size-5" strokeWidth={1.75} /> : <LifeBuoy aria-hidden className="size-5" strokeWidth={1.75} />}
-        <span>{label}</span>
+        {/* Phones: a 48px circle (it covers the least); the word from sm up. */}
+        <span className="hidden sm:inline">{label}</span>
       </button>
     </div>
   );

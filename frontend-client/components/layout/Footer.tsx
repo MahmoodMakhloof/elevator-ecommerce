@@ -173,7 +173,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
                 <li key={phone}>
                   <a
                     href={`tel:${phone.replace(/[^\d+]/g, "")}`}
-                    className="flex items-center gap-2.5 transition-colors duration-200 hover:text-primary"
+                    className="flex min-h-11 items-center gap-2.5 transition-colors duration-200 hover:text-primary"
                   >
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-card text-primary shadow-xs">
                       <Phone className="h-4 w-4" />
@@ -186,7 +186,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
                 <li key={email}>
                   <a
                     href={`mailto:${email}`}
-                    className="flex items-center gap-2.5 transition-colors duration-200 hover:text-primary"
+                    className="flex min-h-11 items-center gap-2.5 transition-colors duration-200 hover:text-primary"
                   >
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-card text-primary shadow-xs">
                       <Mail className="h-4 w-4" />
@@ -232,7 +232,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={label}
-                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-electric/40 hover:text-electric hover:shadow-sm"
+                    className="flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-electric/40 hover:text-electric hover:shadow-sm"
                   >
                     <Icon className="h-4 w-4" />
                   </a>
