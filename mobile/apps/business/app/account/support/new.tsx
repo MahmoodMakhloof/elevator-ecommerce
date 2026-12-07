@@ -7,7 +7,7 @@
 
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { router, Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import {
   apiErrorMessage,
   Button,
@@ -21,14 +21,21 @@ import {
   uploadCompressedImage,
   useI18n,
   useTheme,
+  type TicketRef,
 } from '@montra/core';
 import { pickPhoto } from '../../../src/features/shared/pickPhoto';
+import { TicketRefChip, isTicketRefType } from '../../../src/features/shared/TicketRef';
 
 const MAX_PHOTOS = 4;
 
 export default function NewSupportTicketScreen() {
   const { t } = useI18n();
   const theme = useTheme();
+  // v10: `refType` + `refId` (+ `refLabel`) when opened from a record's page → sent as `ref`.
+  const params = useLocalSearchParams<{ refType?: string; refId?: string; refLabel?: string }>();
+  const [ref, setRef] = useState<TicketRef | null>(
+    isTicketRefType(params.refType) && params.refId ? { type: params.refType, id: String(params.refId) } : null,
+  );
   const [category, setCategory] = useState<cabinApi.SupportCategory | null>(null);
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
@@ -72,6 +79,7 @@ export default function NewSupportTicketScreen() {
         message: message.trim().slice(0, cabinApi.SUPPORT_MESSAGE_MAX),
         category: category ?? undefined,
         attachments: photos.filter((p) => /^https?:/.test(p)),
+        ref: ref ?? undefined,
       });
       toast.success(t('shared.support.created'));
       router.replace({ pathname: '/account/support/[id]', params: { id: ticket.id } });
@@ -100,6 +108,7 @@ export default function NewSupportTicketScreen() {
       }
     >
       <Stack.Screen options={{ title: t('shared.screens.newTicket') }} />
+      {ref ? <TicketRefChip label={params.refLabel ? String(params.refLabel) : t(`seller.support.refType.${ref.type}`)} onRemove={() => setRef(null)} /> : null}
       <Text variant="label">{t('shared.support.categoryLabel')}</Text>
       <View style={styles.chips}>
         {cabinApi.SUPPORT_CATEGORIES.map((c) => (

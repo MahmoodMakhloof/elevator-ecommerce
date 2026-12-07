@@ -217,4 +217,13 @@ export const provider = {
       OTHER: 'Other',
     },
   },
+  contractOffer: {
+    title: 'Maintenance contract offer (optional)',
+    hint: 'Add the monthly price, visits per month and contract length so the customer can accept in one tap. Fill all three or leave them empty.',
+    monthly: 'Monthly price ({currency})',
+    visits: 'Visits per month (1–8)',
+    months: 'Contract length in months (1–36)',
+    allThree: 'Enter the monthly price, visits and length together, or leave all three empty.',
+    limits: 'Check the values: a price above zero, 1 to 8 visits and 1 to 36 months.',
+  },
 } satisfies Messages;

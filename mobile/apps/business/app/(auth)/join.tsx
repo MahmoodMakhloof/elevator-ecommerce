@@ -5,7 +5,8 @@
  * go. Phone first, as A-Phone → A-Otp → A-Profile (docs/design/montra-v2):
  *   1. the business mobile, 2. the 6-digit WhatsApp/SMS code (POST /auth/otp/proof;
  *   no account is created), 3. business details → POST /partner-applications →
- *   «تحت المراجعة» with the reference (A-Status).
+ *   «تحت المراجعة» with the reference (A-Status), or «حسابك جاهز» with a sign-in
+ *   CTA when the backend approved the supplier at once (`autoApproved`, v10).
  * After approval the team creates the account and the applicant signs in with
  * the same number. One primary per step (premium ق١).
  */
@@ -204,13 +205,24 @@ export default function JoinScreen() {
   }
 
   if (submitted) {
+    const ready = !!submitted.autoApproved;
     return (
       <AuthLayout
         onBack={() => router.replace('/(auth)/sign-in')}
         backIcon="close"
         footer={
           <>
-            <Button label={t('shared.join.backToSignIn')} size="lg" onPress={() => router.replace('/(auth)/sign-in')} fullWidth />
+            <Button
+              label={ready ? t('seller.join.signIn') : t('shared.join.backToSignIn')}
+              icon={ready ? 'arrow-forward' : undefined}
+              size="lg"
+              onPress={() => {
+                // A ready account has nothing left to wait for: forget it so the form opens fresh next time.
+                if (ready) void forgetJoinApplication();
+                router.replace('/(auth)/sign-in');
+              }}
+              fullWidth
+            />
             <Button
               label={t('shared.join.newApplication')}
               variant="ghost"
@@ -224,10 +236,14 @@ export default function JoinScreen() {
           </>
         }
       >
-        <View style={[styles.badge, { backgroundColor: theme.colors.signalSoft }]}>
-          <Icon name="hourglass-outline" size={24} color={theme.colors.signalSoftText} />
+        <View style={[styles.badge, { backgroundColor: ready ? theme.colors.successSoft : theme.colors.signalSoft }]}>
+          <Icon name={ready ? 'checkmark-circle' : 'hourglass-outline'} size={24} color={ready ? theme.colors.success : theme.colors.signalSoftText} />
         </View>
-        <AuthHeading title={t('shared.join.underReview')} body={t('shared.join.underReviewBody', { company: submitted.companyName })} />
+        {ready ? (
+          <AuthHeading title={t('seller.join.readyTitle')} body={t('seller.join.readyBody', { company: submitted.companyName })} />
+        ) : (
+          <AuthHeading title={t('shared.join.underReview')} body={t('shared.join.underReviewBody', { company: submitted.companyName })} />
+        )}
         <Card style={styles.card}>
           <Text variant="label" tone="muted">
             {t('shared.join.reference')}
@@ -236,7 +252,7 @@ export default function JoinScreen() {
             {submitted.reference}
           </Text>
           <Text variant="caption" tone="muted">
-            {t('shared.join.next')}
+            {ready ? t('seller.join.readyNext') : t('shared.join.next')}
           </Text>
         </Card>
       </AuthLayout>

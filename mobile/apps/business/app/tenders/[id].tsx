@@ -32,6 +32,7 @@ import {
 import { AttachmentsPicker, FeePanel, ServiceBadges, TenderFiles, TenderStatusBadge, useServiceLabel } from '../../src/features/tenders/kit';
 import { FollowUpBox, TeaserTrust } from '../../src/features/tenders/TenderTrust';
 import { TenderHero, tenderFloor } from '../../src/features/tenders/flows';
+import { SupportAboutRow } from '../../src/features/shared/TicketRef';
 
 interface Form {
   total: string;
@@ -264,6 +265,7 @@ export default function BidderTenderScreen() {
           ) : null}
         </>
       )}
+      {d.joined ? <SupportAboutRow type="TENDER" id={tz.id} label={t('seller.support.tenderRef', { reference: tz.reference })} /> : null}
     </Screen>
   );
 }

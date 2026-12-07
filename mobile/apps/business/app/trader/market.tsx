@@ -84,9 +84,11 @@ function TraderMarketScreen() {
   const openRequest = useCallback((id: string) => {
     // Optimistically clear the highlight; the server marks it seen on open.
     list.setItems((prev) => prev.map((i) => (i.id === id ? { ...i, seen: true } : i)));
-    router.push({ pathname: '/trader/request/[id]', params: { id } });
+    // The detail does not say whether the customer took my number; the list does (shows «هل تمت الصفقة؟»).
+    const contacted = list.items.find((i) => i.id === id)?.myOffer?.contacted === true;
+    router.push({ pathname: '/trader/request/[id]', params: contacted ? { id, contacted: '1' } : { id } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [list.items]);
 
   const header = (
     <Stack.Screen

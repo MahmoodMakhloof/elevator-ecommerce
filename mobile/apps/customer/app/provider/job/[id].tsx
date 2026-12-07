@@ -54,6 +54,11 @@ export default function ProviderJobScreen() {
   const [estimateMax, setEstimateMax] = useState('');
   const [availability, setAvailability] = useState('');
   const [note, setNote] = useState('');
+  // v10: maintenance jobs — optional contract terms on the offer (all three or none).
+  const [monthly, setMonthly] = useState('');
+  const [visits, setVisits] = useState('');
+  const [months, setMonths] = useState('');
+  const [termsError, setTermsError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState<servicesApi.ServiceReportReason | null>(null);
@@ -67,21 +72,38 @@ export default function ProviderJobScreen() {
     setEstimateMax(str(offer.estimateMax));
     setAvailability(offer.availability ?? '');
     setNote(offer.note ?? '');
+    setMonthly(str(offer.monthlyPrice));
+    setVisits(str(offer.visitsPerMonth));
+    setMonths(str(offer.months));
   }, [offer?.id, offer?.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (loading && !job) return <DetailSkeleton />;
   if (error || !job) return <ErrorState error={error} onRetry={reload} />;
 
   const open = job.status === 'OPEN';
+  const contractJob = servicesApi.isContractCategory(job.category?.slug);
   const send = async () => {
+    const terms = [num(monthly), num(visits), num(months)];
+    const given = terms.filter((v) => v !== undefined).length;
+    if (contractJob && given > 0) {
+      const [p, v, m] = terms;
+      const bad =
+        given !== 3 || !(p! > 0) || !Number.isInteger(v) || v! < 1 || v! > 8 || !Number.isInteger(m) || m! < 1 || m! > 36;
+      if (bad) {
+        setTermsError(given !== 3 ? t('provider.contractOffer.allThree') : t('provider.contractOffer.limits'));
+        return;
+      }
+    }
+    setTermsError(null);
     const input: servicesApi.SubmitServiceOfferInput = {
       visitFee: num(visitFee),
       estimateMin: num(estimateMin),
       estimateMax: num(estimateMax),
       availability: availability.trim() || undefined,
       note: note.trim() || undefined,
+      ...(contractJob && given === 3 ? { monthlyPrice: terms[0], visitsPerMonth: terms[1], months: terms[2] } : {}),
     };
-    if (input.visitFee == null && input.estimateMin == null && !input.note) {
+    if (input.visitFee == null && input.estimateMin == null && !input.note && input.monthlyPrice == null) {
       toast.error(t('provider.job.needOne'));
       return;
     }
@@ -210,6 +232,55 @@ export default function ProviderJobScreen() {
                 maxLength={200}
               />
               <Input label={t('provider.job.note')} hint={t('provider.job.contactHint')} value={note} onChangeText={setNote} multiline maxLength={2000} />
+              {contractJob ? (
+                <View style={styles.gap}>
+                  <Text variant="label">{t('provider.contractOffer.title')}</Text>
+                  <Text variant="caption" tone="muted">
+                    {t('provider.contractOffer.hint')}
+                  </Text>
+                  <Input
+                    label={t('provider.contractOffer.monthly', { currency: job.country.currency })}
+                    value={monthly}
+                    onChangeText={(v) => {
+                      setMonthly(v);
+                      setTermsError(null);
+                    }}
+                    keyboardType="decimal-pad"
+                    ltr
+                  />
+                  <View style={styles.row}>
+                    <Input
+                      label={t('provider.contractOffer.visits')}
+                      value={visits}
+                      onChangeText={(v) => {
+                        setVisits(normalizeDigits(v).replace(/\D/g, ''));
+                        setTermsError(null);
+                      }}
+                      keyboardType="number-pad"
+                      maxLength={1}
+                      ltr
+                      containerStyle={styles.flex}
+                    />
+                    <Input
+                      label={t('provider.contractOffer.months')}
+                      value={months}
+                      onChangeText={(v) => {
+                        setMonths(normalizeDigits(v).replace(/\D/g, ''));
+                        setTermsError(null);
+                      }}
+                      keyboardType="number-pad"
+                      maxLength={2}
+                      ltr
+                      containerStyle={styles.flex}
+                    />
+                  </View>
+                  {termsError ? (
+                    <Text variant="caption" tone="danger" accessibilityLiveRegion="polite">
+                      {termsError}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
               <Button label={offer?.status === 'ACTIVE' ? t('provider.job.update') : t('provider.job.send')} size="lg" loading={busy === 'send'} onPress={() => void send()} fullWidth />
               {offer?.status === 'ACTIVE' ? (
                 <Pressable onPress={() => void act('withdraw')} disabled={!!busy} accessibilityRole="button" style={styles.quiet}>

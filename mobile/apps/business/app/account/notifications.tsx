@@ -38,7 +38,7 @@ export default function AccountNotificationsScreen() {
         .then((r) => useUnreadNotifications.getState().decrement(r.count))
         .catch(() => undefined);
     }
-    const target = notificationTarget(n.link, mode);
+    const target = notificationTarget(n.link, mode, n.metadata);
     if (target) router.push(target);
   };
 
