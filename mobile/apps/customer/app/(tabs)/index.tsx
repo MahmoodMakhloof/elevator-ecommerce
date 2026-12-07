@@ -4,8 +4,8 @@
  *   building owner / guest → S-Customer (CustomerHome).
  * The role is the verified PRO type, else a pending application's type, else
  * the A-Welcome answer kept on the device (src/features/onboarding/role.ts).
- * Every Home ends with the eight sections (docs/UX_IA.md §1), keeps the unsent
- * draft banner and the floating assistant. First launch (guest, never asked)
+ * Every Home shows each platform tool once (HomeFeatures, v11 dedupe), keeps the
+ * unsent draft banner and the floating assistant. First launch (guest, never asked)
  * opens A-Welcome once.
  */
 
