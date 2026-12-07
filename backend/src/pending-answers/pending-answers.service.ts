@@ -99,8 +99,8 @@ export class PendingAnswersService {
     const jobIds = rows.map((r) => r.jobId).filter((x): x is string => !!x);
     const providerIds = rows.map((r) => r.providerId).filter((x): x is string => !!x);
     const [jobs, providers] = await Promise.all([
-      jobIds.length ? this.prisma.serviceJob.findMany({ where: { id: { in: jobIds } }, select: { id: true, title: true, hiddenAt: true } }) : [],
-      providerIds.length ? this.prisma.serviceProviderProfile.findMany({ where: { id: { in: providerIds } }, select: { id: true, displayName: true } }) : [],
+      this.prisma.serviceJob.findMany({ where: { id: { in: jobIds } }, select: { id: true, title: true, hiddenAt: true } }),
+      this.prisma.serviceProviderProfile.findMany({ where: { id: { in: providerIds } }, select: { id: true, displayName: true } }),
     ]);
     const jobById = new Map(jobs.map((j) => [j.id, j]));
     const providerById = new Map(providers.map((p) => [p.id, p]));
