@@ -8,6 +8,13 @@ describe('pushRouteFor — customer', () => {
     ['sub-order status with parent order', c('ORDER_STATUS_CHANGED', { subOrderId: 's1', orderId: 'o1' }), { screen: 'store-order', id: 'o1', extra: { orderId: 'o1' } }],
     ['return', c('RETURN_STATUS_UPDATED', { returnId: 'r1', status: 'APPROVED' }), { screen: 'store-return', id: 'r1', extra: { returnId: 'r1' } }],
     ['wallet', c('PAYMENT_RECEIVED', { transactionId: 'tx1', reason: 'TOPUP' }), { screen: 'wallet' }],
+    [
+      'wallet withdrawal paid / rejected',
+      c('SYSTEM_ALERT', { withdrawalId: 'w1', kind: 'WALLET_WITHDRAWAL' }, '/account/wallet'),
+      { screen: 'wallet', id: 'w1', extra: { withdrawalId: 'w1', tab: 'withdrawals' } },
+    ],
+    ['wallet by account link only', c('SYSTEM_ALERT', {}, '/account/wallet'), { screen: 'wallet' }],
+    ['finance queue alert is not routed', c('SYSTEM_ALERT', { withdrawalId: 'w1', kind: 'WALLET_WITHDRAWAL' }, '/dashboard/wallet/withdrawals?id=w1'), null],
     ['project order', c('ORDER_STATUS_CHANGED', { projectOrderId: 'po1', projectId: 'p1' }), { screen: 'project', id: 'p1' }],
     [
       'published project quote',
@@ -101,6 +108,11 @@ describe('pushDataFor', () => {
       notificationId: 'n1',
     });
     expect(pushDataFor({ id: 'n2', type: 'SYSTEM_ALERT', metadata: {} }, 'customer')).toEqual({ notificationId: 'n2' });
+  });
+
+  it('a «سحب الرصيد» answer opens the wallet withdrawals tab', () => {
+    const n = { id: 'n4', type: 'SYSTEM_ALERT', link: '/account/wallet', metadata: { withdrawalId: 'w1', kind: 'WALLET_WITHDRAWAL' } };
+    expect(pushDataFor(n, 'customer')).toEqual({ withdrawalId: 'w1', tab: 'withdrawals', screen: 'wallet', id: 'w1', notificationId: 'n4' });
   });
 
   it('keeps screen/id authoritative over extras', () => {

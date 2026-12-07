@@ -1,5 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import type { TraderDealReport } from "../open-market/market-deals";
+import { traderDealReportsFor, traderReportOf } from "../open-market/trader-deal-reports";
 
 /**
  * «الصفقات المؤكدة» across the four off-platform markets, in one list for the
@@ -28,6 +30,8 @@ export interface ConfirmedDeal {
   counterparty: string | null;
   /** Admin page that shows the underlying request, listing, job or tender. */
   href: string | null;
+  /** MARKET rows only: the trader's own «هل تمت الصفقة؟» answer beside the customer's, or null. */
+  traderReport?: TraderDealReport | null;
 }
 
 export interface DealsQuery {
@@ -126,9 +130,11 @@ export class AdminDealsService {
     });
     const traderIds = [...new Set(rows.map((r) => r.traderId).filter((x): x is string => !!x))];
     const sellerIds = [...new Set(rows.map((r) => r.sellerUserId).filter((x): x is string => !!x))];
-    const traders: Array<{ id: string; companyName: string }> = traderIds.length
-      ? await this.prisma.traderProfile.findMany({ where: { id: { in: traderIds } }, select: { id: true, companyName: true } })
-      : [];
+    const [traders, traderReports]: [Array<{ id: string; companyName: string }>, Map<string, TraderDealReport>] = await Promise.all([
+      traderIds.length ? this.prisma.traderProfile.findMany({ where: { id: { in: traderIds } }, select: { id: true, companyName: true } }) : [],
+      // One query for the page: the named trader's own answer (MARKET rows).
+      market === "OPEN" ? traderDealReportsFor(this.prisma, rows) : new Map<string, TraderDealReport>(),
+    ]);
     const sellers: Array<{ id: string; name: string | null }> = sellerIds.length
       ? await this.prisma.user.findMany({ where: { id: { in: sellerIds } }, select: { id: true, name: true } })
       : [];
@@ -149,6 +155,7 @@ export class AdminDealsService {
         market === "OPEN"
           ? (r.requestId ? `/dashboard/part-requests/${r.requestId}` : null)
           : (r.listingId ? `/dashboard/used-market/${r.listingId}` : null),
+      ...(market === "OPEN" ? { traderReport: traderReportOf(traderReports, r) } : {}),
     }));
   }
 

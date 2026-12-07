@@ -26,7 +26,7 @@ export interface MemberActionRow {
 }
 
 /** Route params that name the entity acted on, most specific first. */
-const ENTITY_PARAMS = ['id', 'subOrderId', 'orderId', 'memberId', 'sectionId', 'filename'];
+const ENTITY_PARAMS = ['id', 'offerId', 'subOrderId', 'orderId', 'memberId', 'sectionId', 'filename'];
 
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -80,8 +80,10 @@ const KIND_RULES: Array<[string, RegExp, string]> = [
   ['DELETE', /\/trader\/market\/requests\/[^/]+\/offer$/, 'offer.withdraw'],
   ['POST', /\/trader\/market\/requests\/[^/]+\/decline$/, 'request.decline'],
   ['POST', /\/market\/files(?:\/[^/]+\/link)?$/, 'offer.file'],
+  ['POST', /\/trader\/market\/offers\/[^/]+\/deal$/, 'offer.dealReport'],
   ['PATCH', /\/sub-orders\/[^/]+\/status$/, 'order.status'],
   ['POST', /\/sub-orders\/[^/]+\/confirm-cash-payment$/, 'order.cash'],
+  ['POST', /\/sub-orders\/[^/]+\/cannot-source$/, 'order.cannotSource'],
   ['POST', /\/sub-orders\/[^/]+\/delivery-failed$/, 'order.deliveryFailed'],
   ['PATCH', /\/sub-orders\/[^/]+\/delivery-fee$/, 'order.deliveryFee'],
   ['POST', /\/sub-orders\/[^/]+\/delivery-note\/generate$/, 'deliveryNote.create'],

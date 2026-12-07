@@ -74,6 +74,8 @@ export interface MyOffer {
   /** History: the customer confirmed buying from me (CONFIRMED) or bought elsewhere / gave up (LOST). */
   deal?: { status: "CONFIRMED"; amount: number | null; currency: string | null } | { status: "LOST" } | null;
   dealConfirmed?: boolean;
+  /** My own «هل تمت الصفقة؟» answer (POST /trader/market/offers/:offerId/deal), list and detail; null until answered. */
+  dealReport?: { outcome: "SOLD" | "NOT_SOLD"; amount: number | null; currency: string | null; reportedAt: string } | null;
   /** v2 (optional until the backend ships it): a «سعر PRO» offer for a verified technician/company. */
   proPrice?: boolean | null;
 }

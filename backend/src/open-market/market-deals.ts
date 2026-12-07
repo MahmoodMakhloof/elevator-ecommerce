@@ -13,6 +13,37 @@ export type DealOutcome = (typeof DEAL_OUTCOMES)[number];
 export const DEAL_ASK_DELAY_MS = 24 * 3_600_000;
 /** The trader is asked «هل تمت الصفقة؟» (and may answer) this long after a customer revealed their contact. */
 export const TRADER_DEAL_ASK_MS = 48 * 3_600_000;
+
+/** The reveal fields that hold the trader's own «هل تمت الصفقة؟» answer (OpenMarketService.reportTraderDeal). */
+export const TRADER_DEAL_REPORT_SELECT = { traderOutcome: true, traderAmount: true, traderReportedAt: true } as const;
+
+export interface TraderDealReport {
+  outcome: 'SOLD' | 'NOT_SOLD';
+  amount: number | null;
+  currency: string | null;
+  reportedAt: Date;
+}
+
+/**
+ * The trader's earlier answer as the trader's request list / detail show it
+ * («تم الإبلاغ» instead of asking again), from the offer's earliest reveal
+ * (the row reportTraderDeal writes). Null when not answered yet.
+ */
+export function traderDealReport(
+  reveal: { traderOutcome?: string | null; traderAmount?: unknown; traderReportedAt?: Date | null } | null | undefined,
+  currency: string | null | undefined,
+): TraderDealReport | null {
+  const outcome = reveal?.traderOutcome;
+  if (!reveal?.traderReportedAt || (outcome !== 'SOLD' && outcome !== 'NOT_SOLD')) return null;
+  const raw = reveal.traderAmount;
+  const amount = raw === null || raw === undefined ? null : Number(String(raw));
+  return {
+    outcome: outcome as TraderDealReport['outcome'],
+    amount: outcome === 'SOLD' && amount !== null && Number.isFinite(amount) ? amount : null,
+    currency: currency ?? null,
+    reportedAt: reveal.traderReportedAt,
+  };
+}
 /** At most this many prompts per request / per used reveal (after the reveal, then at close/expiry or «مباع»). */
 export const DEAL_MAX_ASKS = 2;
 

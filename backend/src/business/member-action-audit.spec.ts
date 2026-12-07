@@ -33,6 +33,11 @@ describe('auditRowFor', () => {
     expect(auditRowFor(memberReq(), 'requests.respond', 403)).toBeNull();
   });
 
+  it('the trader deal report names its offer (offerId param)', () => {
+    const row = auditRowFor(memberReq({ method: 'POST', originalUrl: '/api/v1/trader/market/offers/of1/deal', params: { offerId: 'of1' } }), 'requests.respond', 201);
+    expect(row?.entityId).toBe('of1');
+  });
+
   it('falls back to the profile id for the business and picks the first entity param', () => {
     const row = auditRowFor(memberReq({ business: undefined, params: { subOrderId: 'so-9' }, method: 'post' }), 'requests.respond', 201);
     expect(row?.businessId).toBe('b1');
@@ -56,6 +61,8 @@ describe('memberActionKind', () => {
     ['PATCH', '/api/v1/returns/r1/status', 'return.status'],
     ['PATCH', '/api/v1/cabin/manufacturer/orders/o1/accept', 'cabinOrder.accept'],
     ['PUT', '/api/v1/cabin/manufacturer/price-book', 'cabinCatalog.update'],
+    ['POST', '/api/v1/sub-orders/s1/cannot-source', 'order.cannotSource'],
+    ['POST', '/api/v1/trader/market/offers/of1/deal', 'offer.dealReport'],
     ['POST', '/api/v1/somewhere/else', 'other'],
   ])('%s %s → %s', (method, path, kind) => {
     expect(memberActionKind(method, path)).toBe(kind);
