@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { traderDealReportsFor, traderReportOf } from './trader-deal-reports';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { t } from '../i18n/i18n';
@@ -317,10 +318,12 @@ export class MarketDealsService {
       this.prisma.marketDeal.findMany({ where, orderBy: { answeredAt: 'desc' }, skip: (page - 1) * limit, take: limit }),
       this.prisma.marketDeal.count({ where }),
     ]);
-    const [requests, traders, listings] = await Promise.all([
+    const [requests, traders, listings, traderReports] = await Promise.all([
       this.prisma.partRequest.findMany({ where: { id: { in: rows.map((r) => r.requestId).filter((x): x is string => !!x) } }, select: { id: true, reference: true, title: true } }),
       this.prisma.traderProfile.findMany({ where: { id: { in: rows.map((r) => r.traderId).filter((x): x is string => !!x) } }, select: { id: true, companyName: true } }),
       this.prisma.usedListing.findMany({ where: { id: { in: rows.map((r) => r.listingId).filter((x): x is string => !!x) } }, select: { id: true, reference: true, title: true } }),
+      // The named trader's own answer for the whole page, one query (no per-row request detail).
+      traderDealReportsFor(this.prisma, rows.filter((r) => r.market === 'OPEN')),
     ]);
     const R = new Map(requests.map((x) => [x.id, x]));
     const T = new Map(traders.map((x) => [x.id, x]));
@@ -332,6 +335,8 @@ export class MarketDealsService {
         request: d.requestId ? R.get(d.requestId) ?? null : null,
         trader: d.traderId ? T.get(d.traderId) ?? null : null,
         listing: d.listingId ? L.get(d.listingId) ?? null : null,
+        /** The trader's «هل تمت الصفقة؟» answer beside the customer's: { outcome SOLD|NOT_SOLD, amount, currency, reportedAt } | null. */
+        traderReport: d.market === 'OPEN' ? traderReportOf(traderReports, d) : null,
       })),
       total,
       page,

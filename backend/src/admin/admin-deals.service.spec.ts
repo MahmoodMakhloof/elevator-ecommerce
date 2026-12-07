@@ -34,6 +34,12 @@ function makePrisma() {
     tenderBid: { findMany: jest.fn(async (..._a: any[]) => [{ id: "b1", totalAmount: 250000 }]) },
     traderProfile: { findMany: jest.fn(async (..._a: any[]) => [{ id: "t1", companyName: "مورد" }]) },
     user: { findMany: jest.fn(async (..._a: any[]) => [{ id: "s1", name: "بائع" }]) },
+    // The trader's own «هل تمت الصفقة؟» answer (one batched query per page).
+    partOffer: {
+      findMany: jest.fn(async (..._a: any[]) => [
+        { requestId: "r1", traderId: "t1", currency: "EGP", reveals: [{ traderOutcome: "SOLD", traderAmount: "95.000", traderReportedAt: D("2026-12-05T12:00:00Z") }] },
+      ]),
+    },
   };
 }
 
@@ -69,6 +75,20 @@ describe("AdminDealsService (الصفقات المؤكدة)", () => {
     const openWhere = prisma.marketDeal.findMany.mock.calls[0][0].where;
     expect(openWhere).toEqual({ market: "OPEN", outcome: "BOUGHT" });
     expect(prisma.serviceDeal.findMany.mock.calls[0][0].where).toEqual({ answer: "HIRED" });
+  });
+
+  it("MARKET rows carry the trader's own deal report (one query for the page); other markets do not", async () => {
+    const prisma = makePrisma();
+    const out = await new AdminDealsService(prisma as any).list({ page: 1, limit: 10 });
+    const market = out.items.find((i) => i.market === "MARKET")!;
+    expect(market.traderReport).toEqual({ outcome: "SOLD", amount: 95, currency: "EGP", reportedAt: D("2026-12-05T12:00:00Z") });
+    expect("traderReport" in out.items.find((i) => i.market === "USED")!).toBe(false);
+    expect(prisma.partOffer.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.partOffer.findMany.mock.calls[0][0].where).toMatchObject({ requestId: { in: ["r1"] }, traderId: { in: ["t1"] } });
+    // Not answered by the trader: null.
+    prisma.partOffer.findMany.mockResolvedValueOnce([]);
+    const again = await new AdminDealsService(prisma as any).list({ market: "MARKET" });
+    expect(again.items[0].traderReport).toBeNull();
   });
 
   it("one market only: the other sources are not queried", async () => {
