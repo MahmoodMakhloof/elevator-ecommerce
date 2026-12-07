@@ -110,6 +110,9 @@ Trader list and detail add `batchId`, `batchSize` (the whole batch) and `batchSi
 other items THIS trader received, not hidden); the detail also adds `storeItemId`, `catalogItem: { id, name, image } | null` and `customerNote`
 (masked). Admin `GET /admin/part-requests/:id` adds `batchSize`, `batchSiblings` (all, with status and offersCount) and `catalogItem`.
 
+**Cart share.** `POST /client/cart-shares` lines accept `mode: BUY|QUOTE` (omitted = BUY). QUOTE lines are stored with their mode and are kept
+when the item is active but has no online price (`price: 0`); `GET /client/cart-shares/:token` echoes `mode: 'QUOTE'` on them. BUY lines still need a price.
+
 ## Request lifecycle (customer)
 
 | Action | Endpoint | Rule |
