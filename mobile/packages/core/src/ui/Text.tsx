@@ -117,6 +117,10 @@ export function Text({ variant = 'body', tone = 'default', center, tabular, styl
   const fittedLineHeight = lineHeightFor(flat, base);
   return (
     <RNText
+      // Android 'highQuality' breaking measures Tajawal (and OEM system fonts) narrower than it
+      // draws, so the last word of a label wraps into a line the measured box cannot show
+      // (chips read «غير» for «غير متوفر»). 'simple' measures and draws the same lines.
+      textBreakStrategy="simple"
       {...rest}
       style={[
         base,
