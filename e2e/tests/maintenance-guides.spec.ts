@@ -39,7 +39,7 @@ test('Arabic search, filters, empty state and article checklist work', async ({
   await library.getByRole('link').click()
   await expect(page.locator('h1')).toContainText('الأوفرلود')
   await page.getByRole('checkbox').first().check()
-  await expect(page.getByText('١ من ٥ بنود تمت مراجعتها')).toBeVisible()
+  await expect(page.getByText('1 من 5 بنود تمت مراجعتها')).toBeVisible()
   await expect(page.locator('#guide-sources a')).toHaveCount(2)
 })
 

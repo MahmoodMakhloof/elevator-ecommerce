@@ -54,7 +54,8 @@ test.afterAll(async () => {
 });
 
 /** The order badge once the transfer is confirmed (CONFIRMED / PROCESSING). */
-const CONFIRMED_LABEL = /^(مؤكد|قيد المعالجة)$/;
+// The order page (ui-flows) says «قيد التجهيز» for PROCESSING; older lists still say «قيد المعالجة».
+const CONFIRMED_LABEL = /^(مؤكد|قيد التجهيز|قيد المعالجة)$/;
 
 // ─── UI steps shared by the flows ───────────────────────────────────────────
 
