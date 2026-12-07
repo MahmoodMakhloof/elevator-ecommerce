@@ -71,11 +71,14 @@ export const metadata: Metadata = {
     title: TITLE_AR,
     description: DESCRIPTION_AR,
     url: SITE_URL,
+    // Default share image (app/og/route.tsx); pages with their own image override it.
+    images: [{ url: "/og", width: 1200, height: 630, alt: SITE_NAME_AR }],
   },
   twitter: {
     card: "summary_large_image",
     title: TITLE_AR,
     description: DESCRIPTION_AR,
+    images: ["/og"],
   },
   robots: {
     index: true,

@@ -52,6 +52,11 @@ for (const vp of [
         ["05-technicians", "/technicians"],
         ["06-login", "/login"],
       ] as const) await shot(page, name, path);
+      // The home again with reduced motion: every scene on its final key frame,
+      // so reviewers see each animation's end state in one full-page capture.
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await shot(page, "01b-home-guest-still", "/");
+      await page.emulateMedia({ reducedMotion: "no-preference" });
     });
 
     test(`technician journey (${vp.name})`, async ({ page }) => {

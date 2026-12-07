@@ -1,0 +1,101 @@
+/*
+ * Home v11 motion (docs/DESIGN_PREMIUM.md ق١١): one entrance per block when it
+ * scrolls in (rise: opacity + 14px, 550ms, 60ms stagger for the first 6),
+ * press/hover states, and the guides card's small loop. The hidden state only
+ * exists under `.ready`, which Reveal adds on the client after it has marked
+ * what is already on screen: without JS (crawlers, slow phones) everything is
+ * visible, and nothing above the fold ever flashes. Reduced motion: Reveal
+ * never adds `.ready`, and every animation below is switched off.
+ */
+
+.ready :global([data-reveal]:not([data-shown])) {
+  opacity: 0;
+  transform: translateY(14px);
+}
+
+.ready :global([data-reveal][data-shown]) {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 550ms var(--ease-v2),
+    transform 550ms var(--ease-v2);
+  transition-delay: calc(min(var(--i, 0), 6) * 60ms);
+}
+
+/* Cards that are links: lift a little on hover, press on tap. */
+.lift {
+  transition:
+    transform 200ms var(--ease-v2),
+    box-shadow 200ms var(--ease-v2);
+}
+.lift:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-2);
+}
+.lift:active {
+  transform: scale(0.99);
+}
+
+/* Guides card: the page's lines fill in, then the check lands (6s loop). */
+@keyframes line {
+  0%,
+  8% {
+    transform: scaleX(0);
+  }
+  30%,
+  86% {
+    transform: scaleX(1);
+  }
+  100% {
+    transform: scaleX(0);
+  }
+}
+@keyframes tick {
+  0%,
+  42% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  52%,
+  86% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.gline {
+  transform-box: fill-box;
+  transform-origin: right center;
+  animation: line 6s var(--ease-v2) infinite;
+}
+:global([dir="ltr"]) .gline {
+  transform-origin: left center;
+}
+.gline:nth-of-type(2) {
+  animation-delay: 0.25s;
+}
+.gline:nth-of-type(3) {
+  animation-delay: 0.5s;
+}
+.gtick {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tick 6s var(--ease-v2) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lift,
+  .lift:hover,
+  .lift:active {
+    transition: none;
+    transform: none;
+  }
+  .gline,
+  .gtick {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}

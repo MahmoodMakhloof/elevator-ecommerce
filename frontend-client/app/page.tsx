@@ -1,46 +1,53 @@
 import type { Metadata } from "next";
 import { HomeContent } from "@/components/home/HomeContent";
-import { HelpSection } from "@/components/home/sections/HelpSection";
+import type { HomeGuideLink } from "@/components/home/v11/PlatformSection";
+import type { TrustStats } from "@/components/home/v11/TrustSection";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { ALL_GUIDES } from "@/content/guides";
 import { fetchFromApi } from "@/lib/api/server";
-import { pickHeroBanner } from "@/lib/home/hero-banner";
-import { absoluteUploadUrl, buildHomeStats, publicApiBase, showcaseProjects, topBrands } from "@/lib/home/home-data";
 import { fetchBrands, fetchCategories } from "@/lib/catalog/server";
+import { faqJsonLd } from "@/lib/home/faq";
+import { absoluteUploadUrl, publicApiBase, topBrands } from "@/lib/home/home-data";
 import { SITE_URL } from "@/lib/seo/site";
+import { fetchPublicTraderSlugs } from "@/lib/traders/server";
+import { fetchReviewSummary, fetchShowcaseClients } from "@/lib/trust/server";
 import type { Item } from "@/lib/types";
-import { fetchCompletedProjects, fetchReviewSummary, fetchShowcaseClients } from "@/lib/trust/server";
-import { MontraReviewsSection } from "@/components/trust/MontraReviewsSection";
+import { fetchProvidersSitemap } from "./technicians/_lib/server";
 
 /**
- * The homepage was force-dynamic and read the locale cookie, so it was
- * rebuilt from its API calls on every single visit and crawl and could not
- * be cached anywhere. Banners and featured items do not change by the
- * second; five minutes of ISR is ample and turns the busiest page in the
- * site into a CDN hit.
+ * Five minutes of ISR: the home page is a CDN hit, rebuilt from its API calls
+ * at most every 300 s. The HTML is the guest view (what crawlers index); the
+ * signed-in role home is swapped in on the client (components/home/HomeContent).
  */
 export const revalidate = 300;
 
-const TITLE = "قطع غيار مصاعد وأسانسير وكبائن ومشاريع في مصر — مونترا";
+const TITLE = "قطع غيار المصاعد بأفضل سعر من تجار موثّقين | مونترا";
 const DESCRIPTION =
-  "سوق قطع غيار المصاعد والأسانسير في مصر: أسعار عادلة، موردون معتمدون، تصميم كبائن، وطلب عروض أسعار من قائمة المواد، مع شحن لكل أنحاء الجمهورية.";
+  "اطلب عروض أسعار قطع غيار المصاعد مجانًا: ماكينة، كنترول، أبواب، كابينة. تجار وفنيو مصاعد موثّقون، ومناقصات مصاعد بعطاءات مختومة، في مصر والعالم العربي.";
+const OG_IMAGE = { url: "/og", width: 1200, height: 630, alt: "مونترا: قطع غيار المصاعد بأفضل سعر من تجار موثّقين" };
 
 export const metadata: Metadata = {
   // `absolute` opts out of the "%s | brand" template for the homepage.
   title: { absolute: TITLE },
   description: DESCRIPTION,
-  alternates: { canonical: SITE_URL },
+  // English is a client-side toggle on the same URL (app/layout.tsx), so the
+  // Arabic page is the one indexable version: ar + x-default point to it.
+  alternates: { canonical: SITE_URL, languages: { ar: SITE_URL, "x-default": SITE_URL } },
   openGraph: {
     type: "website",
+    locale: "ar_EG",
+    siteName: "مونترا",
     title: TITLE,
     description: DESCRIPTION,
     url: SITE_URL,
+    images: [OG_IMAGE],
   },
-  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: [OG_IMAGE.url] },
 };
 
 /**
- * Fetch a homepage section, degrading to a fallback if the API fails.
- * The homepage is composed of independent widgets — one failing endpoint
- * must never blank the whole page.
+ * Fetch a homepage block, degrading to a fallback if the API fails: one
+ * failing endpoint must never blank the whole page.
  */
 async function safeFetch<T>(path: string, fallback: T): Promise<T> {
   try {
@@ -51,60 +58,47 @@ async function safeFetch<T>(path: string, fallback: T): Promise<T> {
   }
 }
 
-async function getData() {
-  const [bannersResponse, featuredItemsResponse, itemsTotalResponse, categories, allBrands, allProjects, allClients] =
-    await Promise.all([
-      safeFetch<unknown>("/banners?activeOnly=true", []),
-      safeFetch<{ items: Item[]; total: number; page: number; limit: number }>(
-        "/client/items?limit=8&featured=true",
-        { items: [], total: 0, page: 1, limit: 8 },
-      ),
-      // One row is enough: only `total` is read, for the numbers row.
-      safeFetch<{ total?: number }>("/client/items?limit=1", {}),
-      fetchCategories().catch(() => []),
-      fetchBrands(),
-      fetchCompletedProjects(),
-      fetchShowcaseClients(),
-    ]);
-
-  const apiBase = publicApiBase({
-    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
-    API_URL: process.env.API_URL,
-  });
-  const banner = pickHeroBanner(bannersResponse);
-
-  return {
-    // One banner, no slider: the first active one feeds the hero. Its image
-    // may be stored as a relative upload path; the browser needs it absolute.
-    banner: banner ? { ...banner, image: absoluteUploadUrl(banner.image, apiBase) } : null,
-    featuredItems: featuredItemsResponse.items ?? [],
-    categories,
-    stats: buildHomeStats({ itemsTotal: itemsTotalResponse.total, categories, brands: allBrands }),
-    brands: topBrands(allBrands, 12, apiBase),
-    // Up to two rows of four tall cards (the "latest works" band).
-    projects: showcaseProjects(allProjects, 3, 8),
-    clients: allClients
-      .map((c) => ({ ...c, logo: absoluteUploadUrl(c.logo, apiBase) ?? "" }))
-      .filter((c) => c.logo),
-  };
+/** Three symptom guides (what an owner searches when the lift stops), then any. */
+function homeGuides(): HomeGuideLink[] {
+  const symptom = ALL_GUIDES.filter((g) => g.category === "symptom");
+  const pick = (symptom.length >= 3 ? symptom : ALL_GUIDES).slice(0, 3);
+  return pick.map((g) => ({ slug: g.slug, title: g.titleAr }));
 }
 
 export default async function HomePage() {
-  const [data, reviewSummary] = await Promise.all([getData(), fetchReviewSummary()]);
+  const [featured, itemsTotal, categories, allBrands, clients, reviews, traders, providers] = await Promise.all([
+    safeFetch<{ items: Item[] }>("/client/items?limit=8&featured=true", { items: [] }),
+    // One row is enough: only `total` is read, for the numbers.
+    safeFetch<{ total?: number }>("/client/items?limit=1", {}),
+    fetchCategories().catch(() => []),
+    fetchBrands(),
+    fetchShowcaseClients(),
+    fetchReviewSummary(),
+    fetchPublicTraderSlugs(),
+    fetchProvidersSitemap(),
+  ]);
+
+  const apiBase = publicApiBase({ NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL, API_URL: process.env.API_URL });
+  const stats: TrustStats = {
+    // Public verified listings (verified traders; verified, visible providers).
+    traders: traders.length || undefined,
+    providers: providers.length || undefined,
+    products: typeof itemsTotal.total === "number" && itemsTotal.total > 0 ? itemsTotal.total : undefined,
+    brands: allBrands.filter((b) => (b.productCount ?? 0) > 0).length || undefined,
+  };
 
   return (
-    <div>
+    <>
+      <JsonLd data={faqJsonLd()} />
       <HomeContent
-        banner={data.banner}
-        featuredItems={data.featuredItems}
-        categories={data.categories}
-        stats={data.stats}
-        brands={data.brands}
-        projects={data.projects}
-        clients={data.clients}
+        featuredItems={featured.items ?? []}
+        categories={categories}
+        brands={topBrands(allBrands, 12, apiBase)}
+        stats={stats}
+        clients={clients.map((c) => ({ ...c, logo: absoluteUploadUrl(c.logo, apiBase) ?? "" })).filter((c) => c.logo)}
+        reviews={reviews}
+        guides={homeGuides()}
       />
-      <MontraReviewsSection summary={reviewSummary} />
-      <HelpSection />
-    </div>
+    </>
   );
 }
