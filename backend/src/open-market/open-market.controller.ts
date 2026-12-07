@@ -33,7 +33,8 @@ import { Public } from '../common/decorators/public.decorator';
 import { OpenMarketService } from './open-market.service';
 import { PushService, isExpoPushToken } from './push.service';
 import { MarketFilesService } from './market-files.service';
-import { MARKET_FILE_MAX_BYTES, contentDisposition } from './market-files';
+import { MARKET_FILE_MAX_BYTES, MARKET_MEDIA_MAX_BYTES, contentDisposition } from './market-files';
+import { SignMarketMediaInterceptor } from './sign-media.interceptor';
 import {
   AdminPartRequestQueryDto,
   CreatePartRequestDto,
@@ -90,6 +91,28 @@ export class MarketFilesController {
     return this.files.upload(user, file);
   }
 
+  /** Part-request photo, stored privately (security audit 2026-12-07). Send `url` in the request; show `signedUrl`. */
+  @Post('photo')
+  @Roles('CUSTOMER', 'TRADER', 'CABIN_MANUFACTURER')
+  @UserThrottle(FILE_UPLOAD_THROTTLE)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MARKET_MEDIA_MAX_BYTES, files: 1 } }))
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Upload a private part-request photo (jpg, png, webp; 5 MB) → { url, signedUrl, expiresAt }' })
+  uploadPhoto(@UploadedFile() file: Express.Multer.File, @CurrentUser() user: { id: string }) {
+    return this.files.uploadMedia(user, file, 'photo');
+  }
+
+  /** Part-request voice note, stored privately (security audit 2026-12-07). */
+  @Post('voice')
+  @Roles('CUSTOMER', 'TRADER', 'CABIN_MANUFACTURER')
+  @UserThrottle(FILE_UPLOAD_THROTTLE)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MARKET_MEDIA_MAX_BYTES, files: 1 } }))
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Upload a private part-request voice note (M4A/MP4, 3GP, WebM, Ogg, WAV, AAC, MP3; 5 MB) → { url, signedUrl, expiresAt }' })
+  uploadVoice(@UploadedFile() file: Express.Multer.File, @CurrentUser() user: { id: string }) {
+    return this.files.uploadMedia(user, file, 'voice');
+  }
+
   // A team member naming its business (X-Business-Id) uploads and opens offer files as that business.
   @MemberAccess('requests.respond')
   @Get(':filename')
@@ -138,6 +161,7 @@ export class MarketFileLinksController {
 /** Customers (technicians, installers, anyone): post requests, compare offers, contact, rate. */
 @ApiTags('open-market')
 @Controller('market')
+@UseInterceptors(SignMarketMediaInterceptor)
 @SkipThrottle()
 @UseGuards(JwtAuthGuard, RolesGuard, UserThrottleGuard)
 @UserThrottle(MARKET_READ_THROTTLE)
@@ -224,6 +248,7 @@ export class OpenMarketCustomerController {
 /** Traders: choose categories, see requests sent to them, answer with offers. */
 @ApiTags('open-market')
 @Controller('trader/market')
+@UseInterceptors(SignMarketMediaInterceptor)
 @SkipThrottle()
 @UseGuards(JwtAuthGuard, RolesGuard, UserThrottleGuard)
 @UserThrottle(MARKET_READ_THROTTLE)
@@ -314,6 +339,7 @@ export class OpenMarketTraderController {
 /** Admin: watch the market, especially requests nobody answered. */
 @ApiTags('admin')
 @Controller('admin/part-requests')
+@UseInterceptors(SignMarketMediaInterceptor)
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('ADMIN')
 @ApiBearerAuth()

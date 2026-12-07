@@ -10,6 +10,7 @@ import {
   toNumber,
   round2,
 } from '../common/money.util';
+import { csvCell } from '../common/export/spreadsheet-safe';
 
 @Injectable()
 export class TraderLedgerService {
@@ -840,9 +841,6 @@ export class TraderLedgerService {
  * quoting applies.
  */
 export function escapeCsvCell(value: unknown): string {
-  if (value === null || value === undefined) return '';
-  let str = String(value);
-  if (/^[=+\-@\t\r]/.test(str)) str = `'${str}`;
-  if (/[",\n\r]/.test(str)) return `"${str.replace(/"/g, '""')}"`;
-  return str;
+  // Shared guard (common/export/spreadsheet-safe): every string guarded, numbers formatted.
+  return csvCell(value);
 }

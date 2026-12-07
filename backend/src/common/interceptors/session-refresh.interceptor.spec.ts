@@ -85,7 +85,7 @@ describe('SessionRefreshInterceptor — mobile app tokens', () => {
   }
 
   it('returns a renewed token in X-Session-Token, never a cookie', async () => {
-    const { res, done } = runApp({ ...stale, oiat: now - 40 * DAY });
+    const { res, done } = runApp({ ...stale, cls: 'app', oiat: now - 40 * DAY });
     await done;
     expect(res.setHeader).toHaveBeenCalledWith('X-Session-Token', 'renewed');
     expect(res.cookie).not.toHaveBeenCalled();
@@ -95,6 +95,32 @@ describe('SessionRefreshInterceptor — mobile app tokens', () => {
     const { res, done } = runApp({ ...stale, oiat: now - 181 * DAY });
     await done;
     expect(res.setHeader).not.toHaveBeenCalled();
+  });
+
+  // Security audit 2026-12-07: the renewal window matches JwtStrategy (session-policy.ts).
+  it('app sessions: renewed with cls=app for 30 more days (rolling inactivity) up to 180 days', async () => {
+    const jwt = { decode: jest.fn().mockReturnValue({ ...stale, exp: now + 10 * DAY, cls: 'app', oiat: now - 100 * DAY }), sign: jest.fn().mockReturnValue('renewed') } as unknown as JwtService;
+    const interceptor = new SessionRefreshInterceptor(jwt);
+    const res: any = { headersSent: false, getHeader: jest.fn(), setHeader: jest.fn(), cookie: jest.fn() };
+    const req: any = { user: { id: 'u1' }, headers: { authorization: 'Bearer t', 'x-montra-client': 'customer-app' }, cookies: {} };
+    const ctx: any = { getType: () => 'http', switchToHttp: () => ({ getRequest: () => req, getResponse: () => res }) };
+    await lastValueFrom(interceptor.intercept(ctx, { handle: () => of('ok') }));
+    expect(jwt.sign).toHaveBeenCalledWith(expect.objectContaining({ cls: 'app', oiat: now - 100 * DAY }), { expiresIn: '30d' });
+  });
+
+  it('a web session replayed as Bearer is never renewed into an app session', async () => {
+    const { res, done } = runApp({ ...stale, cls: 'web', oiat: now - DAY });
+    await done;
+    expect(res.setHeader).not.toHaveBeenCalled();
+  });
+
+  it('a legacy token (no cls) is upgraded only inside the old 30-day cap', async () => {
+    const young = runApp({ ...stale, oiat: now - 10 * DAY });
+    await young.done;
+    expect(young.res.setHeader).toHaveBeenCalledWith('X-Session-Token', 'renewed');
+    const old = runApp({ ...stale, oiat: now - 31 * DAY });
+    await old.done;
+    expect(old.res.setHeader).not.toHaveBeenCalled();
   });
 
   it('ignores Bearer callers that are not the mobile apps', async () => {

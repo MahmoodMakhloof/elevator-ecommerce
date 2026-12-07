@@ -33,11 +33,42 @@ describe('LoginLockoutService (in-memory)', () => {
     expect(await service.isLocked('admin@example.com', OTHER_IP)).toBe(false);
   });
 
-  it('still locks the account everywhere after 50 failures spread across many IPs', async () => {
-    for (let i = 0; i < 49; i++) await service.recordFailure('victim@example.com', `10.0.${i}.1`);
-    expect(await service.isLocked('victim@example.com', OTHER_IP)).toBe(false);
-    await service.recordFailure('victim@example.com', '10.9.9.9');
-    expect(await service.isLocked('victim@example.com', OTHER_IP)).toBe(true);
+  it('no account-wide hard lock: failures from many IPs only add a short, capped, progressive delay', async () => {
+    jest.useFakeTimers({ now: Date.now() });
+    try {
+      // 20 failures (default threshold) from 20 addresses: no delay yet.
+      for (let i = 0; i < 20; i++) await service.recordFailure('victim@example.com', `10.0.${i}.1`);
+      expect(await service.isLocked('victim@example.com', OTHER_IP)).toBe(false);
+      // The 21st: 1 s, then 2 s, 4 s…
+      await service.recordFailure('victim@example.com', '10.9.9.1');
+      expect(await service.isLocked('victim@example.com', OTHER_IP)).toBe(true);
+      const wait = await service.retryAfterMs('victim@example.com', OTHER_IP);
+      expect(wait).toBeLessThanOrEqual(1000);
+      jest.setSystemTime(Date.now() + 1001);
+      expect(await service.isLocked('victim@example.com', OTHER_IP)).toBe(false);
+      // However many failures, the owner never waits more than the cap (60 s).
+      for (let i = 0; i < 200; i++) await service.recordFailure('victim@example.com', `10.8.${i % 250}.${i}`);
+      expect(await service.retryAfterMs('victim@example.com', OTHER_IP)).toBeLessThanOrEqual(60_000);
+      jest.setSystemTime(Date.now() + 60_001);
+      expect(await service.isLocked('victim@example.com', OTHER_IP)).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('one IP alone never delays the owner on another IP (its own lock comes first)', async () => {
+    await fail('owner@example.com', IP, 10);
+    expect(await service.isLocked('owner@example.com', IP)).toBe(true);
+    // Locked attempts are refused before counting, so the account stays below the delay threshold.
+    expect(await service.isLocked('owner@example.com', OTHER_IP)).toBe(false);
+  });
+
+  it('progressive delay schedule', () => {
+    expect(service.delayFor(20)).toBe(0);
+    expect(service.delayFor(21)).toBe(1000);
+    expect(service.delayFor(22)).toBe(2000);
+    expect(service.delayFor(23)).toBe(4000);
+    expect(service.delayFor(500)).toBe(60_000);
   });
 
   it('keys by normalised email, independently of other accounts', async () => {

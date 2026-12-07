@@ -1,5 +1,6 @@
 import { MemberAccess } from '../business/member-access';
-import { Body, Controller, Get, Header, Headers, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, Headers, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards, UseInterceptors } from '@nestjs/common';
+import { SignMarketMediaInterceptor } from './sign-media.interceptor';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
 import { UserThrottle, UserThrottleGuard } from '../common/throttle/user-throttle.guard';
@@ -35,6 +36,7 @@ const WRITE = { limit: 30, ttl: 60_000, name: 'market-write' };
 /** Customers (any signed-in role that posts requests): deal answers and alternatives. */
 @ApiTags('open-market')
 @Controller()
+@UseInterceptors(SignMarketMediaInterceptor)
 @SkipThrottle()
 @UseGuards(JwtAuthGuard, RolesGuard, UserThrottleGuard)
 @UserThrottle(READ)
@@ -72,6 +74,7 @@ export class MarketCompleteCustomerController {
 /** Traders: plan / usage meter, subscription, confirmed deals. */
 @ApiTags('open-market')
 @Controller('trader/market')
+@UseInterceptors(SignMarketMediaInterceptor)
 @SkipThrottle()
 @UseGuards(JwtAuthGuard, RolesGuard, UserThrottleGuard)
 @UserThrottle(READ)
@@ -124,6 +127,7 @@ export class MarketCompleteTraderController {
 /** Admin: profit switch settings, subscriptions, deals/GMV, price intelligence. */
 @ApiTags('admin')
 @Controller('admin/market')
+@UseInterceptors(SignMarketMediaInterceptor)
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('ADMIN')
 @ApiBearerAuth()

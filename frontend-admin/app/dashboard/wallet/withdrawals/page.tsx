@@ -165,14 +165,15 @@ export default function WalletWithdrawalsPage() {
     const rejecting = busy === `${w.id}:reject`;
     const locked = !!busy || list.refreshing;
     return (
+      // Same order and colours as the wallet page's top-ups and manual entries: reject, then confirm.
       <div className="flex flex-wrap gap-2">
+        <Button variant="destructive" size="sm" disabled={locked} onClick={() => reject(w)}>
+          {rejecting ? <Loader2 className="animate-spin" aria-hidden="true" /> : <XCircle aria-hidden="true" />}
+          رفض
+        </Button>
         <Button variant="success" size="sm" disabled={locked} onClick={() => approve(w)}>
           {approving ? <Loader2 className="animate-spin" aria-hidden="true" /> : <CheckCircle2 aria-hidden="true" />}
           تم التحويل
-        </Button>
-        <Button variant="outline" size="sm" disabled={locked} onClick={() => reject(w)}>
-          {rejecting ? <Loader2 className="animate-spin" aria-hidden="true" /> : <XCircle aria-hidden="true" />}
-          رفض
         </Button>
       </div>
     );

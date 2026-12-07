@@ -39,6 +39,26 @@ export class WalletAdminController {
     return this.topups.rejectTopup(id, user.id, dto.reason);
   }
 
+  /** Manual entries above the approval threshold waiting for a second staff approver (security audit 2026-12-07). */
+  @Get("adjustments")
+  adjustments(@Query("status") status?: string) {
+    const s = status && ["PENDING", "APPROVED", "REJECTED"].includes(status) ? status : "PENDING";
+    return this.wallet.listAdjustmentRequests(s);
+  }
+
+  /** Second approver: an admin or superadmin other than the requester (FINANCE cannot approve). */
+  @Post("adjustments/:id/approve")
+  @Roles("ADMIN")
+  approveAdjustment(@CurrentUser() user: any, @Param("id", ParseUUIDPipe) id: string) {
+    return this.wallet.approveAdjustment(id, { id: user.id, role: user.role, isSuperAdmin: !!user.isSuperAdmin });
+  }
+
+  @Post("adjustments/:id/reject")
+  @Roles("ADMIN")
+  rejectAdjustment(@CurrentUser() user: any, @Param("id", ParseUUIDPipe) id: string, @Body() dto: RejectTopupDto) {
+    return this.wallet.rejectAdjustment(id, { id: user.id, role: user.role, isSuperAdmin: !!user.isSuperAdmin }, dto.reason);
+  }
+
   @Get(":userId")
   async view(@Param("userId", ParseUUIDPipe) userId: string) {
     const summary = await this.wallet.getWalletSummary(userId);

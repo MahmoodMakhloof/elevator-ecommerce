@@ -13,6 +13,7 @@ import { useV2 } from "@/lib/i18n/v2";
 import { cn } from "@/lib/utils";
 import { ContactHint } from "./ContactHint";
 import { apiClient } from "@/lib/api/client";
+import { assetUrl } from "@/lib/used/asset";
 import { compressImage } from "@/lib/market/compress";
 import { useAuthStore } from "@/lib/store/auth.store";
 import type { Category } from "@/lib/types";
@@ -133,6 +134,12 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
 
+  // Request photos are private since the security audit of 2026-12-07: the
+  // request carries `url`, the page shows the signed link the upload returned.
+  const [previews, setPreviews] = useState<Record<string, string>>({});
+  const previewOf = (url: string): string | undefined =>
+    previews[url] ? assetUrl(previews[url]) : url.includes("/market/files/") ? undefined : url;
+
   const addFiles = async (files: FileList | null) => {
     if (!files?.length) return;
     if (!user) {
@@ -143,7 +150,8 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
     for (const file of Array.from(files).slice(0, room)) {
       setUploading((n) => n + 1);
       try {
-        const { url } = await apiClient.uploadImage(await compressImage(file));
+        const { url, signedUrl } = await apiClient.uploadRequestPhoto(await compressImage(file));
+        setPreviews((p) => ({ ...p, [url]: signedUrl }));
         setD((x) => ({ ...x, images: [...x.images, url].slice(0, MAX_IMAGES) }));
       } catch (err) {
         toast.error(apiError(err, c.form.uploadPhotoFailed));
@@ -169,7 +177,7 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
       let voiceNoteUrl: string | undefined;
       if (voice) {
         const ext = voice.type.includes("mp4") ? "m4a" : voice.type.includes("ogg") ? "ogg" : "webm";
-        voiceNoteUrl = (await apiClient.uploadVoiceNote(voice, `voice.${ext}`)).url;
+        voiceNoteUrl = (await apiClient.uploadRequestVoice(voice, `voice.${ext}`)).url;
       }
       const hp = Number(d.horsepower);
       const lines = buildRequestLines(d);
@@ -233,7 +241,8 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
   const control = "focus-ring h-12 w-full rounded-md border-[1.5px] border-input bg-card px-3 text-[15px] font-normal";
   const isPro = !!(user?.proType && user?.proVerifiedAt);
   const sendLabel = placeName ? c.market.sendTo(placeName) : c.market.sendGeneric;
-  const cover = d.images[active] ?? d.images[0];
+  const coverUrl = d.images[active] ?? d.images[0];
+  const cover = coverUrl ? previewOf(coverUrl) : undefined;
 
   return (
     <>
@@ -271,7 +280,7 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
                 className={cn("focus-ring block size-14 overflow-hidden rounded-sm bg-ink-3", i === active && "ring-2 ring-signal")}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={src.startsWith("/") ? trimmedSrc(src) : src} alt="" className="size-full object-cover" />
+                {previewOf(src) ? <img src={src.startsWith("/") ? trimmedSrc(previewOf(src)!) : previewOf(src)} alt="" className="size-full object-cover" /> : <Camera aria-hidden className="m-auto size-5 text-on-ink-muted" />}
               </button>
               <button
                 type="button"

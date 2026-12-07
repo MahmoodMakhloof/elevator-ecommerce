@@ -13,6 +13,7 @@ import {
   providerOrigin,
   waitingForRequester,
 } from './home-summary';
+import { signedMediaUrl } from '../open-market/market-files';
 
 /** Newest open requests read for the home LISTS (cut to HOME_LIST_LIMIT); the KPIs are exact count() queries. */
 const OPEN_REQUESTS_SCAN = 50;
@@ -68,7 +69,8 @@ export class HomeService {
         reference: r.reference,
         title: r.title,
         lineCount: r.lineCount,
-        image: images[0] ?? null,
+        // Private request photos become a signed link (security audit 2026-12-07).
+        image: images[0] ? signedMediaUrl(images[0]) : null,
         expiresAt: r.expiresAt,
         createdAt: r.createdAt,
         offers,
