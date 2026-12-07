@@ -1,42 +1,54 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 import { CREDS, cartCount, submitClientEmailLogin } from "./helpers";
-import { REGISTERED_CUSTOMER_PASSWORD, apiLogin, ok, registerCustomer } from "./money-flow-helpers";
+import { REGISTERED_CUSTOMER_PASSWORD, apiLogin, inStockItems, ok, registerCustomer, type Actor } from "./money-flow-helpers";
 
 /**
- * Unpriced products (docs/STORE.md «Unpriced items»). The manual quote
- * request («طلب عرض سعر» priced by the Montra team) is retired:
- * POST /quote-requests answers 410 QUOTE_REQUESTS_RETIRED.
+ * Quote-only products and the quote cart (v11, owner decisions 2026-12-07;
+ * docs/STORE.md «Unpriced items»). The manual quote request («طلب عرض سعر»
+ * priced by the Montra team) stays retired: POST /quote-requests → 410.
  *
- * Owner decision 2026-12-07: a quote-only product page has ONE action,
- * «اطلب عروض أسعار لهذه القطعة», which opens the open-market request form
- * prefilled with the item; it is no longer added to the cart. Unpriced lines
- * already in a cart keep their flow: the cart posts them as ONE open-market
- * request (POST /quote-requests/to-market) that traders answer
- * (docs/OPEN_MARKET.md); the posted items leave the cart.
+ * 1. A priced product has one path, buy from Montra: no «قارن بأسعار تجار آخرين».
+ * 2. A quote-only product page has «اطلب عرض سعر» (primary) and «أضف للسلة»
+ *    (secondary). The request form shows the catalog item LOCKED (a catalog
+ *    card, no editable name) and sends `storeItemId`.
+ * 3. The cart has section A «اشترِ من مونترا» (checkout) and section B
+ *    «اطلب عروض أسعار» (one batch request). Priced lines move between them;
+ *    quote-only lines stay in B. After the batch is sent, B leaves the cart.
  *
- * Replaces quote-requests.spec.ts (the retired guest → admin pricing flow).
- * Writes (a new catalog item, market requests), so it runs only on the
- * isolated stack.
+ * The batch endpoints (POST /market/requests/batch, GET
+ * /market/requests/batches/:id) are mocked, as the other UI specs mock their
+ * API: this spec checks what the storefront sends and shows. Writes (catalog
+ * items, a market request), so it runs only on the isolated stack.
  */
-test("a cart with an unpriced product posts it to the open market instead of checking out", async ({ page }) => {
-  test.setTimeout(180_000);
-  const admin = await apiLogin(CREDS.admin.email, CREDS.admin.password, "admin");
-  const stamp = `${Date.now()}${Math.floor(Math.random() * 1e4)}`;
 
-  // A product with no supplier listing: the storefront has no price for it.
+const V11_FIELDS = ["storeItemId", "customerNote"] as const;
+
+/** A quote-only catalog item (no supplier listing → no price). */
+async function createQuoteOnlyItem(stamp: string) {
+  const admin = await apiLogin(CREDS.admin.email, CREDS.admin.password, "admin");
   const categories: Array<{ id: string; parentId?: string | null }> = await ok(admin.api.get("categories/flat"), "categories");
   const sub = categories.find((c) => c.parentId);
   expect(sub, "the seed has no sub-category").toBeTruthy();
   const nameAr = `قطعة بعرض سعر ${stamp}`;
+  const name = `Quote-only part ${stamp}`;
   const item = await ok<{ id: string; slug?: string | null }>(
-    admin.api.post("items", {
-      data: { name: `Quote-only part ${stamp}`, nameAr, categoryId: sub!.id },
-    }),
+    admin.api.post("items", { data: { name, nameAr, categoryId: sub!.id } }),
     "create item",
   );
   await admin.api.dispose();
+  return { item, name, nameAr, categoryId: sub!.id };
+}
 
-  // A fresh customer (the shared seeded one must not collect test requests).
+async function signIn(page: Page, customer: Actor) {
+  await page.goto("/login");
+  await submitClientEmailLogin(page, customer.user.email, REGISTERED_CUSTOMER_PASSWORD);
+  await page.waitForURL(/\/items(\?|$)/, { timeout: 30_000 });
+}
+
+test("a quote-only product page asks for a quote with the catalog item locked", async ({ page }) => {
+  test.setTimeout(180_000);
+  const stamp = `${Date.now()}${Math.floor(Math.random() * 1e4)}`;
+  const { item, name, nameAr, categoryId } = await createQuoteOnlyItem(stamp);
   const customer = await registerCustomer("unpriced");
 
   // The retired manual quote request.
@@ -44,64 +56,158 @@ test("a cart with an unpriced product posts it to the open market instead of che
   expect(retired.status(), await retired.text()).toBe(410);
   expect((await retired.json()).code).toBe("QUOTE_REQUESTS_RETIRED");
 
-  // Sign in first (posting to the market needs an account).
-  await page.goto("/login");
-  await submitClientEmailLogin(page, customer.user.email, REGISTERED_CUSTOMER_PASSWORD);
-  await page.waitForURL(/\/items(\?|$)/, { timeout: 30_000 });
+  // What the form posts. Until the v11 backend is deployed the API refuses the
+  // new fields (forbidNonWhitelisted): the request is then replayed without
+  // them, so the real request is still created and checked below.
+  const sent: { body: Record<string, unknown> | null } = { body: null };
+  await page.route("**/api/v1/market/requests", async (route: Route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const posted: Record<string, unknown> = route.request().postDataJSON();
+    sent.body = posted;
+    let res = await route.fetch();
+    if (res.status() === 400 && /storeItemId|customerNote/.test(await res.text())) {
+      const stripped = { ...posted };
+      V11_FIELDS.forEach((k) => delete stripped[k]);
+      res = await route.fetch({ postData: JSON.stringify(stripped) });
+    }
+    await route.fulfill({ response: res });
+  });
 
-  // Product page: «متاح عبر السوق المفتوح» with one action, the prefilled open-market request.
+  await signIn(page, customer);
+
+  // Product page: two short actions, no compare link.
   await page.goto(`/items/${item.slug || item.id}`);
   await expect(page.getByText("متاح عبر السوق المفتوح")).toBeVisible();
-  await expect(page.getByText("تصلك عروض من التجار في منطقتك. الطلب مجاني.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "أضِف إلى السلة للسوق المفتوح" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "قارن بأسعار تجار آخرين" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "أضف للسلة" }).filter({ visible: true }).first()).toBeVisible();
   const before = await cartCount(page);
-  await page.getByRole("link", { name: "اطلب عروض أسعار لهذه القطعة" }).filter({ visible: true }).first().click();
-  await page.waitForURL(/\/market\?/, { timeout: 30_000 });
+  await page.getByRole("link", { name: "اطلب عرض سعر" }).filter({ visible: true }).first().click();
+  await page.waitForURL(/\/market\?.*storeItemId=/, { timeout: 30_000 });
   expect(await cartCount(page)).toBe(before);
-  await expect(page.locator("#pr-title")).toHaveValue(nameAr);
+
+  // Decision 4: the catalog identity is a locked card, not an editable name.
+  const card = page.getByTestId("catalog-card");
+  await expect(card).toContainText("من كتالوج مونترا");
+  await expect(card).toContainText(nameAr);
+  await expect(page.locator("#pr-title")).toHaveCount(0);
+  await page.locator("#pr-note").fill("المقاس 8 مم");
+
   const send = page.getByRole("button", { name: /أرسل (الطلب )?لتجار|send to traders/i });
   await expect(send).toBeEnabled();
   await send.click();
   await page.waitForURL(/\/market\/requests\/[0-9a-f-]{36}(\?sent=\d+)?$/, { timeout: 30_000 });
+
+  expect(sent.body).toMatchObject({ storeItemId: item.id, customerNote: "المقاس 8 مم", quantity: 1 });
+  expect(sent.body).not.toHaveProperty("description");
   const direct = await ok(
     customer.api.get(`market/requests/${new URL(page.url()).pathname.split("/").pop()}`),
     "the request from the product page",
   );
-  expect(direct).toMatchObject({ title: nameAr, quantity: 1, categoryId: sub!.id });
+  expect([nameAr, name]).toContain(direct.title);
+  expect(direct).toMatchObject({ quantity: 1, categoryId });
 
-  // An unpriced line already in a cart (added before the change) keeps its flow.
-  const stored = await ok<Record<string, unknown>>(customer.api.get(`client/items/${item.id}`), "the catalog item");
-  await page.evaluate(
-    ({ line }) => {
-      const raw = localStorage.getItem("cart-storage");
-      const parsed = raw ? JSON.parse(raw) : { state: { items: [] }, version: 0 };
-      parsed.state = { ...(parsed.state ?? {}), items: [...(parsed.state?.items ?? []), line] };
-      localStorage.setItem("cart-storage", JSON.stringify(parsed));
-    },
-    { line: { item: { ...stored, finalPrice: 0 }, quantity: 1, price: 0 } },
+  await customer.api.dispose();
+});
+
+test("a quote-only product goes to the cart's quote section and out as one batch request", async ({ page }) => {
+  test.setTimeout(180_000);
+  const stamp = `${Date.now()}${Math.floor(Math.random() * 1e4)}`;
+  const { item, nameAr } = await createQuoteOnlyItem(stamp);
+  const customer = await registerCustomer("quotecart");
+  const priced = (await inStockItems(customer)).find((i) => (i.finalPrice ?? 0) > 0);
+  expect(priced, "the seed has no priced in-stock item").toBeTruthy();
+
+  // The batch API (v11) is mocked: record what the cart sends.
+  const batchId = "0b6a8f8e-4f0e-4c1a-9a43-2a1f9f1b2c3d";
+  const requestId = "5f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
+  let batchBody: any = null;
+  await page.route("**/api/v1/market/requests/batch", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    batchBody = route.request().postDataJSON();
+    await route.fulfill({
+      status: 201,
+      json: { batchId, reference: "PR-E2E-1", requests: [{ id: requestId, reference: "PR-E2E-1", title: nameAr }] },
+    });
+  });
+  await page.route(`**/api/v1/market/requests/batches/${batchId}`, (route) =>
+    route.fulfill({
+      json: {
+        batchId,
+        reference: "PR-E2E-1",
+        createdAt: new Date().toISOString(),
+        requests: [
+          {
+            id: requestId,
+            reference: "PR-E2E-1",
+            title: nameAr,
+            status: "OPEN",
+            offersCount: 0,
+            quantity: 1,
+            images: [],
+            storeItemId: item.id,
+            customerNote: "موديل 2020",
+          },
+        ],
+      },
+    }),
   );
-  await expect.poll(() => cartCount(page), { timeout: 10_000 }).toBe(before + 1);
 
-  // The cart offers the open market for it, not checkout.
+  await signIn(page, customer);
+
+  // A priced product (section A) and the quote-only one (section B).
+  await page.goto(`/items/${encodeURIComponent(priced!.slug || priced!.id)}`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("link", { name: "قارن بأسعار تجار آخرين" })).toHaveCount(0);
+  const start = await cartCount(page);
+  await page.getByRole("button", { name: /أضف للسلة/ }).filter({ visible: true }).first().click();
+  await expect.poll(() => cartCount(page), { timeout: 10_000 }).toBe(start + 1);
+
+  await page.goto(`/items/${item.slug || item.id}`);
+  await expect(page.getByText("متاح عبر السوق المفتوح")).toBeVisible();
+  await page.getByRole("button", { name: "أضف للسلة" }).filter({ visible: true }).first().click();
+  await expect.poll(() => cartCount(page), { timeout: 10_000 }).toBe(start + 2);
+
+  // The cart: A with checkout, B with the quote-only line.
   await page.goto("/cart");
-  await expect(page.getByText("في سلتك قطع بلا سعر")).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole("heading", { name: "اطلب القطع غير المسعّرة" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /المتابعة للدفع|checkout/i })).toHaveCount(0);
-  await page.getByPlaceholder("ملاحظات للتجار (اختياري)").fill("أحتاجها خلال أسبوع");
-  await page.getByRole("button", { name: "أرسل إلى السوق المفتوح" }).click();
+  await expect(page.getByRole("heading", { name: "اشترِ من مونترا" })).toBeVisible({ timeout: 30_000 });
+  const sectionB = page.getByTestId("cart-quote-section");
+  await expect(sectionB.getByRole("heading", { name: "اطلب عروض أسعار" })).toBeVisible();
+  await expect(sectionB).toContainText(nameAr);
+  await expect(sectionB.getByRole("button", { name: "اشترِها من مونترا" })).toHaveCount(0);
+  const checkout = page.getByRole("button", { name: /المتابعة للدفع/ });
+  await expect(checkout).toBeVisible();
 
-  // Lands on the new request; the posted item left the cart.
-  await page.waitForURL(/\/market\/requests\/[0-9a-f-]{36}$/, { timeout: 30_000 });
-  const requestId = page.url().split("/").pop()!;
-  await expect.poll(() => cartCount(page), { timeout: 10_000 }).toBe(before);
+  // A priced line moves to B and back.
+  const pricedLine = page.locator(`[data-cart-line="${priced!.id}"]`);
+  await pricedLine.getByRole("button", { name: "أضفها لطلب عرض السعر" }).click();
+  await expect(sectionB.locator(`[data-cart-line="${priced!.id}"]`)).toBeVisible();
+  await expect(checkout).toHaveCount(0);
+  await sectionB.locator(`[data-cart-line="${priced!.id}"]`).getByRole("button", { name: "اشترِها من مونترا" }).click();
+  await expect(sectionB.locator(`[data-cart-line="${priced!.id}"]`)).toHaveCount(0);
+  await expect(checkout).toBeVisible();
 
-  // The API agrees: one PART line named after the catalog item, in its category.
-  const detail = await ok(customer.api.get(`market/requests/${requestId}`), "the posted request");
-  expect(detail.lines).toHaveLength(1);
-  expect(detail.lines[0]).toMatchObject({ no: 1, kind: "PART", name: nameAr, quantity: 1, categoryId: sub!.id });
-  expect(detail.description).toBe("أحتاجها خلال أسبوع");
-  expect(detail.offers).toHaveLength(0);
+  // Section B → the batch screen.
+  await page.getByRole("link", { name: "أرسل طلب عرض السعر" }).click();
+  await page.waitForURL(/\/cart\/quote$/, { timeout: 30_000 });
+  const line = page.locator(`[data-batch-line="${item.id}"]`);
+  await expect(line).toContainText("من كتالوج مونترا");
+  await expect(line).toContainText(nameAr);
+  await line.getByRole("radio", { name: "جديدة أو مستعملة" }).click();
+  await page.locator(`#note-${item.id}`).fill("موديل 2020");
+
+  const send = page.getByRole("button", { name: "أرسل الطلب (1)" });
+  await expect(send).toBeEnabled({ timeout: 30_000 });
+  await send.click();
+  await page.waitForURL(new RegExp(`/market/batches/${batchId}$`), { timeout: 30_000 });
+
+  expect(batchBody?.countryCode).toBeTruthy();
+  expect(batchBody?.items).toHaveLength(1);
+  expect(batchBody.items[0]).toMatchObject({ storeItemId: item.id, quantity: 1, condition: "ANY", customerNote: "موديل 2020" });
+
+  // The batch page; section B left the cart, section A stayed.
+  await expect(page.getByRole("heading", { name: "طلب من قطعة واحدة" })).toBeVisible();
+  await expect(page.getByText(nameAr)).toBeVisible();
+  await expect.poll(() => cartCount(page), { timeout: 10_000 }).toBe(start + 1);
 
   await customer.api.dispose();
 });

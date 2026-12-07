@@ -16,6 +16,9 @@ import { StatusBadge } from "@/components/v2/StatusBadge";
 import { useV2 } from "@/lib/i18n/v2";
 import type { PartRequestDetail } from "@/lib/market/types";
 import { assetUrl } from "@/lib/used/asset";
+import Link from "next/link";
+import { useV11 } from "@/lib/i18n/v11";
+import { CatalogChip } from "@/components/market/CatalogCard";
 
 export function RequestSummary({
   req,
@@ -41,6 +44,7 @@ export function RequestSummary({
   onClose: (how: "close" | "cancel") => void;
 }) {
   const c = useV2();
+  const v11 = useV11();
   const lines = req.lines ?? [];
   const tone = req.status === "OPEN" ? "success" : "neutral";
   const chips = [
@@ -87,6 +91,23 @@ export function RequestSummary({
         ) : null}
         {req.voiceNoteUrl ? <audio controls src={assetUrl(req.voiceNoteUrl)} className="h-11 w-full" /> : null}
         {req.description ? <p className="m-0 whitespace-pre-line text-sm leading-[1.7]">{req.description}</p> : null}
+        {/* v11: the catalog link and the customer's own note on a catalog-linked request. */}
+        {req.storeItemId ? <CatalogChip className="self-start" /> : null}
+        {req.customerNote ? (
+          <p className="m-0 whitespace-pre-line text-sm leading-[1.7]">
+            <span className="font-semibold">{v11.list.yourNote}: </span>
+            {req.customerNote}
+          </p>
+        ) : null}
+        {req.batchId && (req.batchSize ?? 1) > 1 ? (
+          <Link
+            href={`/market/batches/${encodeURIComponent(req.batchId)}`}
+            className="focus-ring flex min-h-11 items-center justify-between gap-2 rounded-md bg-action-soft px-3 text-[13px] font-semibold text-action-text"
+          >
+            <span>{v11.list.inBatch(req.batchSize ?? 2)}</span>
+            <span className="underline underline-offset-2">{v11.list.viewBatch}</span>
+          </Link>
+        ) : null}
         {chips.length ? (
           <div className="flex flex-wrap gap-2">
             {chips.map((x) => (

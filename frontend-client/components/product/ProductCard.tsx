@@ -14,6 +14,7 @@ import { cn, isUnpriced } from "@/lib/utils";
 import { Price } from "@/components/v2/Price";
 import { useShopCopy } from "@/lib/i18n/shop";
 import { storeItemRequestHref } from "@/lib/market/item-request";
+import { useV11 } from "@/lib/i18n/v11";
 import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
 import { ProPriceBadge } from "@/components/product/ProPriceBadge";
 import { useProPricedItem } from "@/lib/catalog/use-pro-prices";
@@ -42,6 +43,7 @@ export function ProductCard({
   const { isFavorite, toggleFavorite } = useFavoritesStore();
   const { t, locale } = useI18n();
   const copy = useShopCopy();
+  const v11 = useV11();
 
   // Avoid hydration mismatch by deferring favorites state until after mount
   const [mounted, setMounted] = useState(false);
@@ -54,8 +56,12 @@ export function ProductCard({
   const [loaded, setLoaded] = useState(false);
 
   const handleAddToCart = () => {
-    // Quote-only items have the open-market request instead (owner 2026-12-07).
-    if (isUnpriced(item)) return;
+    // Quote-only items go to the cart's quote section (v11 decision 2).
+    if (isUnpriced(item)) {
+      addItem(item, 1, undefined, 0, "QUOTE");
+      toast.success(v11.product.addedToQuote);
+      return;
+    }
     const price = item.finalPrice || 0;
     addItem(item, 1, undefined, price);
     toast.success(t.items.addedToCart);
@@ -147,15 +153,22 @@ export function ProductCard({
         {/* Price + Add. A quote-only product (no supplier price) has one action
             instead: the open-market request prefilled with it (owner 2026-12-07). */}
         {unpriced ? (
-          <div className="mt-2">
-            <Button variant="outline" asChild className="h-11 w-full gap-2 px-3 text-action-text">
-              <Link
-                href={storeItemRequestHref(item)}
-                aria-label={locale === 'ar' ? `اطلب عروض أسعار لهذه القطعة: ${itemName}` : `Ask traders for prices on this part: ${itemName}`}
-              >
-                <FileText className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                <span className="truncate">{locale === 'ar' ? 'اطلب عروض أسعار' : 'Ask for prices'}</span>
+          <div className="mt-2 flex items-center gap-2">
+            {/* Phone grid cards are ~170px wide: 13px label, icon from sm up, never truncated. */}
+            <Button variant="outline" asChild className="h-11 min-w-0 flex-1 gap-2 whitespace-nowrap px-2 text-[13px] text-action-text sm:px-3 sm:text-sm">
+              <Link href={storeItemRequestHref(item)} aria-label={v11.product.askQuoteFor(itemName)}>
+                <FileText className="hidden h-4 w-4 shrink-0 sm:block" strokeWidth={1.75} />
+                <span>{v11.product.askQuote}</span>
               </Link>
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={handleAddToCart}
+              className="shrink-0"
+              aria-label={v11.product.addToCartFor(itemName)}
+            >
+              <ShoppingCart className="h-5 w-5" strokeWidth={1.75} />
             </Button>
           </div>
         ) : (

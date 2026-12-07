@@ -1,9 +1,14 @@
 /**
- * Store item → open-market part request (owner decision 2026-12-07).
+ * Store item → open-market part request (owner decisions 2026-12-07, v11).
  *
- * A quote-only store item (no online price) has one action: «اطلب عروض أسعار
- * لهذه القطعة», which opens the open-market request form prefilled with the
- * item. A priced item offers the same link as «قارن بأسعار تجار آخرين».
+ * A quote-only store item (no online price) has «اطلب عرض سعر», which opens
+ * the open-market request form for that item. Priced items have no such link
+ * (v11 decision 1: one path, buy from Montra).
+ *
+ * v11 decision 4: the link carries the catalog item id (`storeItemId`); the
+ * form shows the catalog name and photos LOCKED (a catalog card) and sends
+ * `storeItemId`, so the server takes the identity from the catalog. Only the
+ * note, extra photos, voice, quantity and condition stay editable.
  *
  * The link carries the item's name, brand, category, main photo and the
  * quantity; the form reads them back with `readItemPrefill`. The photo is
@@ -13,6 +18,8 @@
  */
 
 export interface ItemPrefill {
+  /** v11: the catalog item (locks the identity); "" on older links. */
+  storeItemId: string;
   title: string;
   brand: string;
   categoryId: string;
@@ -36,10 +43,11 @@ const clampQty = (n: unknown): number => {
 
 /** `/market?…` prefilled with a store item. */
 export function itemRequestHref(
-  item: { name: string; brand?: string | null; categoryId?: string | null; images?: unknown },
+  item: { id?: string | null; name: string; brand?: string | null; categoryId?: string | null; images?: unknown },
   quantity = 1,
 ): string {
   const q = new URLSearchParams({ from: "item", title: item.name.trim().slice(0, 200) });
+  if (item.id && ID.test(item.id)) q.set("storeItemId", item.id);
   const brand = item.brand?.trim();
   if (brand) q.set("brand", brand.slice(0, 100));
   if (item.categoryId && ID.test(item.categoryId)) q.set("categoryId", item.categoryId);
@@ -57,7 +65,9 @@ export function readItemPrefill(search: string | URLSearchParams): ItemPrefill |
   if (!title) return null;
   const categoryId = q.get("categoryId")?.trim() ?? "";
   const photo = q.get("photo")?.trim() ?? "";
+  const storeItemId = q.get("storeItemId")?.trim() ?? "";
   return {
+    storeItemId: ID.test(storeItemId) ? storeItemId : "",
     title,
     brand: q.get("brand")?.trim().slice(0, 100) ?? "",
     categoryId: ID.test(categoryId) ? categoryId : "",
@@ -73,6 +83,7 @@ export function readItemPrefill(search: string | URLSearchParams): ItemPrefill |
  */
 export function storeItemRequestHref(
   item: {
+    id?: string | null;
     name: string;
     nameAr?: string | null;
     brandRef?: { name: string } | null;
@@ -82,7 +93,7 @@ export function storeItemRequestHref(
   quantity = 1,
 ): string {
   return itemRequestHref(
-    { name: item.nameAr || item.name, brand: item.brandRef?.name ?? null, categoryId: item.category?.id ?? null, images: item.images },
+    { id: item.id, name: item.nameAr || item.name, brand: item.brandRef?.name ?? null, categoryId: item.category?.id ?? null, images: item.images },
     quantity,
   );
 }
