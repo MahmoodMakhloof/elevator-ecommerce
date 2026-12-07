@@ -60,7 +60,7 @@ describe('cabin SHIPPED eta and used sold price helpers', () => {
   it('used sold price (canonical soldDetails) rounds to the currency; empty is null, non-positive is rejected', () => {
     const price = (v: number | undefined, d?: number) => {
       const r = soldDetails({ soldPrice: v }, [], d);
-      return r.ok ? r.soldPrice : r.code;
+      return r.ok === false ? r.code : r.soldPrice;
     };
     expect(price(1500.555, 2)).toBe(1500.56);
     expect(price(12.3456, 3)).toBe(12.346);
