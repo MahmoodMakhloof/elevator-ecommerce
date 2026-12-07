@@ -8,8 +8,10 @@
  * product page:
  *  - priced + in stock → add to cart (quantity capped at the stock);
  *  - priced + out of stock → button disabled, "request it" offered instead;
- *  - unpriced (finalPrice 0) → "add to quote request": the cart is then sent
- *    to the Montra team, who call back with a price.
+ *  - unpriced (finalPrice 0) → one action, «اطلب عروض أسعار لهذه القطعة»: the
+ *    open-market request prefilled with the item and the quantity (owner
+ *    decision 2026-12-07; no more «أضف لطلب عرض السعر» for new quotes —
+ *    lines already in the cart keep their quote flow in the cart).
  *  - lead time 999 is the backend's "no listing" sentinel, never shown.
  *  - outside store countries (useStoreAvailability) the purchase footer is
  *    replaced by the open-market banner; browsing stays open.
@@ -41,6 +43,7 @@ import { UsedAlternatives } from '../../../src/features/used/StoreLink';
 import { QuoteFromTradersButton } from '../../../src/features/market/QuoteFromTradersButton';
 import { MontraRatingLine } from '../../../src/features/store/components/MontraRatingLine';
 import { RelatedItems } from '../../../src/features/store/components/RelatedItems';
+import { itemRequestParams } from '../../../src/features/market/itemRequest';
 
 export default function ShopItemIdScreen() {
   const { t, locale } = useI18n();
@@ -88,12 +91,13 @@ export default function ShopItemIdScreen() {
   const brandName = item.brandRef ? productName(item.brandRef, locale) : null;
 
   const add = () => {
+    if (!priced) return; // quote-only items go to the open market (askTraders)
     const result = useCart.getState().add(item, Math.min(qty, maxQty));
     if (result === 'full') {
       toast.error(t('store.cart.full'));
       return;
     }
-    toast.success(priced ? t('store.item.added') : t('store.item.addedToQuote'));
+    toast.success(t('store.item.added'));
     setQty(1);
   };
 
@@ -102,17 +106,27 @@ export default function ShopItemIdScreen() {
     void shareViaWhatsApp(t('store.item.shareText', { name, price: priceText, url: itemWebUrl(item) }));
   };
 
-  const footer = !store.available ? (
+  // Quote-only: the open-market request for this item (traders answer; free), wherever the store sells.
+  const askTraders = () => router.push({ pathname: '/request/new', params: itemRequestParams(item, qty) });
+
+  const footer = !priced ? (
+    <View style={styles.footer}>
+      <QuantityStepper value={qty} onChange={setQty} max={MAX_LINE_QUANTITY} />
+      <View style={styles.flex}>
+        <Button label={t('market.storeLink.askThisPart')} variant="electric" size="lg" icon="pricetags-outline" onPress={askTraders} fullWidth />
+      </View>
+    </View>
+  ) : !store.available ? (
     <StoreUnavailableBanner />
   ) : (
     <View style={styles.footer}>
       <QuantityStepper value={Math.min(qty, maxQty)} onChange={setQty} max={maxQty} />
       <View style={styles.flex}>
         <Button
-          label={priced ? (canAdd ? t('store.item.addToCart') : t('store.item.outOfStock')) : t('store.item.addToQuote')}
+          label={canAdd ? t('store.item.addToCart') : t('store.item.outOfStock')}
           variant="electric"
           size="lg"
-          icon={priced ? 'cart-outline' : 'document-text-outline'}
+          icon="cart-outline"
           disabled={!canAdd}
           onPress={add}
           fullWidth
@@ -190,8 +204,9 @@ export default function ShopItemIdScreen() {
         </Card>
 
         <Button label={t('store.item.shareWhatsapp')} variant="whatsapp" icon="logo-whatsapp" onPress={share} fullWidth />
-        {/* COMPLETE-MARKET: compare traders' prices in the open market (prefilled request). */}
-        <QuoteFromTradersButton name={name} brand={item.brand} />
+        {/* COMPLETE-MARKET: compare traders' prices in the open market (prefilled request). Priced
+            items only: a quote-only item's primary action is already that request. */}
+        {priced ? <QuoteFromTradersButton item={item} /> : null}
 
         {priced && !inStock ? <RequestPartCta compact /> : null}
         {/* Store <-> used link: «بدائل مستعملة» while the product is unavailable. */}

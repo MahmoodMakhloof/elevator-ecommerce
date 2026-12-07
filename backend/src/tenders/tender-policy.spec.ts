@@ -4,6 +4,7 @@ import {
   bidderKind,
   biddingOpen,
   bidsForOwner,
+  sealedEnvelopesForOwner,
   bidsRevealed,
   cancelRefundPlan,
   canTransition,
@@ -234,6 +235,24 @@ describe('sealed bids', () => {
     expect(v.bids[0].totalAmount).toBe(700);
     expect(v.bids[0].breakdown).toEqual([{ service: 'SUPPLY', amount: 700 }]);
     expect(JSON.stringify(v)).not.toContain('b3');
+  });
+
+  it('sealed envelopes while OPEN: who and when only, earliest first, withdrawn left out', () => {
+    const later = new Date(NOW.getTime() + H);
+    const rows = [{ ...bids[0], submittedAt: later }, bids[1], bids[2]];
+    const v = sealedEnvelopesForOwner('OPEN', rows);
+    expect(v).toEqual([
+      { participantId: 'p2', submittedAt: NOW },
+      { participantId: 'p1', submittedAt: later },
+    ]);
+    const json = JSON.stringify(v);
+    for (const leak of ['900', '700', 'advance', '12 months', '0101', 'SUPPLY', 'b1', 'b2']) expect(json).not.toContain(leak);
+  });
+
+  it('no envelopes outside OPEN (revealed bids or nothing replace them)', () => {
+    for (const s of ['CLOSED', 'AWARDED', 'CANCELLED', 'EXPIRED_NO_BIDS', 'DRAFT', 'PENDING_PAYMENT'] as const) {
+      expect(sealedEnvelopesForOwner(s, bids)).toEqual([]);
+    }
   });
 
   it('a bidder gets their own bid and nobody else’s', () => {

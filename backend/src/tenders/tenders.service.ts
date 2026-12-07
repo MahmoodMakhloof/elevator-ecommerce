@@ -16,6 +16,7 @@ import {
   bidderKind,
   biddingOpen,
   bidsForOwner,
+  sealedEnvelopesForOwner,
   bidsRevealed,
   canTransition,
   cancelRefundPlan,
@@ -413,6 +414,19 @@ export class TendersService {
     const region = t.regionId ? await this.prisma.region.findUnique({ where: { id: t.regionId }, select: { id: true, nameAr: true, nameEn: true } }) : null;
 
     let bids: unknown[] | null = null;
+    /**
+     * Before opening: who bid and when (name + verified badge + time), never
+     * what. Null once the bids are revealed (the full bids replace them).
+     */
+    let sealedBids: Array<{ companyName: string; verified: boolean; submittedAt: Date }> | null = null;
+    if (!sealed.revealed) {
+      const envelopes = sealedEnvelopesForOwner(status, t.bids as unknown as BidRow[]);
+      const cards = envelopes.length ? await this.bidderCards(t.participants) : new Map<string, unknown>();
+      sealedBids = envelopes.map((e) => {
+        const card = cards.get(e.participantId) as { name?: string | null; verified?: boolean } | undefined;
+        return { companyName: card?.name ?? '', verified: !!card?.verified, submittedAt: e.submittedAt };
+      });
+    }
     if (sealed.revealed) {
       const cards = await this.bidderCards(t.participants);
       const awarded = status === 'AWARDED';
@@ -478,6 +492,7 @@ export class TendersService {
       bidsCount: sealed.bidsCount,
       bidsRevealed: sealed.revealed,
       bids,
+      sealedBids,
       awardedBidId: status === 'AWARDED' ? t.awardedBidId : null,
       winnerContact,
       payments: t.payments.map(TenderPaymentsService.view),

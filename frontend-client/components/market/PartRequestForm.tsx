@@ -24,6 +24,8 @@ import { QuoteLinesEditor, type DraftLine } from "./QuoteLinesEditor";
 import { MarketFilePicker } from "./MarketFiles";
 import { MAX_REQUEST_FILES, type MarketFileRef } from "@/lib/market/types";
 import { buildRequestLines, validTitle } from "@/lib/market/request-lines";
+import { readItemPrefill } from "@/lib/market/item-request";
+import { trimmedSrc } from "@/lib/media/trimmed";
 
 const MAX_IMAGES = 6;
 const DRAFT_KEY = "montra.market.draft";
@@ -96,11 +98,26 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
     } catch {
       /* no draft */
     }
-    // «اطلب عروض أسعار من تجار آخرين» from a store item: /market?title=…&brand=… prefills the request.
+    // From a store item («اطلب عروض أسعار لهذه القطعة» / «قارن بأسعار تجار آخرين»):
+    // /market?from=item&title=…&brand=…&categoryId=…&quantity=…&photo=… starts a
+    // request for that item (lib/market/item-request). The delivery place stays the
+    // picker's default (the account's country, else the last one used).
     try {
       const q = new URLSearchParams(window.location.search);
-      const title = q.get("title")?.trim();
-      if (title) setD((x) => ({ ...x, title: title.slice(0, 200), brand: q.get("brand")?.trim().slice(0, 100) || x.brand }));
+      const pre = readItemPrefill(q);
+      if (pre && q.get("from") === "item") {
+        setD({
+          ...EMPTY,
+          title: pre.title,
+          brand: pre.brand,
+          categoryId: pre.categoryId,
+          quantity: pre.quantity,
+          images: pre.photo ? [pre.photo] : [],
+        });
+      } else if (pre) {
+        // Older links: name (and brand) only, merged into the saved draft.
+        setD((x) => ({ ...x, title: pre.title, brand: pre.brand || x.brand }));
+      }
     } catch {
       /* no query */
     }
@@ -185,6 +202,12 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
       toast.success(c.market.sent(Number(created.tradersNotified) || 0));
       router.push(`/market/requests/${created.id}?sent=${Math.max(0, Number(created.tradersNotified) || 0)}`);
     } catch (err) {
+      // A prefilled store photo the API does not take as ours: drop it so the next send goes through.
+      const refused = (err as { response?: { data?: { code?: string; urls?: unknown } } })?.response?.data;
+      if (refused?.code === "MEDIA_NOT_ALLOWED" && Array.isArray(refused.urls)) {
+        const bad = new Set(refused.urls as string[]);
+        setD((x) => ({ ...x, images: x.images.filter((u) => !bad.has(u)) }));
+      }
       toast.error(apiError(err, c.market.sendFailed));
     } finally {
       setSubmitting(false);
@@ -248,7 +271,7 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
                 className={cn("focus-ring block size-14 overflow-hidden rounded-sm bg-ink-3", i === active && "ring-2 ring-signal")}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={src} alt="" className="size-full object-cover" />
+                <img src={src.startsWith("/") ? trimmedSrc(src) : src} alt="" className="size-full object-cover" />
               </button>
               <button
                 type="button"

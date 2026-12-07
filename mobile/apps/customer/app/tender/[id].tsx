@@ -144,7 +144,9 @@ export default function TenderScreen() {
           ) : null}
         </Card>
       ) : null}
-      {tn.status === 'OPEN' && !tn.bidsRevealed ? <SealedBox deadline={tn.deadline} count={tn.bidsCount} /> : null}
+      {tn.status === 'OPEN' && !tn.bidsRevealed ? (
+        <SealedBox deadline={tn.deadline} count={tn.bidsCount} envelopes={tn.sealedBids} formatTime={(iso) => formatDate(iso, locale, true)} />
+      ) : null}
 
       {tn.bids ? (
         <>

@@ -87,7 +87,7 @@ export const store = {
     related: 'Related products',
     priceOnRequest: 'Price on request',
     quoteBadge: 'Available on quote',
-    quoteHint: 'It has no online price. Add it to your cart and send it as a quote request — the Montra team will call you with a price. Nothing to pay now.',
+    quoteHint: 'Traders in your area send you offers. The request is free.',
     inStock: 'In stock',
     inStockCount: {
       zero: 'Out of stock',

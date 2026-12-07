@@ -348,8 +348,13 @@ currency, inStock}, score}], used: [listing…], acceptUsed, usedWantedId, rescu
 (`ClientItemsService.findAll`, the price this customer sees; no pricing code touched), one best item per PART line (name match ≥ 0.6), only
 where the store sells (`geo_countries.storeEnabled`). The request page shows «هذه القطعة متوفرة في المتجر بسعر X» + «اشترِ الآن» whenever a
 line matches, and matching used listings when the customer accepts used parts, the rescue ran, or there is no offer yet.
-Store item pages (storefront `/items/[slug]`, customer app `shop/item/[id]`) show «اطلب عروض أسعار من تجار آخرين» → the request form
-prefilled with the item name and brand (`/market?title=&brand=`, app `request/new?title=&brand=`). The saved draft shape
+Store item pages (storefront `/items/[slug]`, customer app `shop/item/[id]`) link to the request form prefilled with the item
+(owner decision 2026-12-07): a quote-only item (no online price) has ONE action, «اطلب عروض أسعار لهذه القطعة» («تصلك عروض من
+التجار في منطقتك. الطلب مجاني.»), and is no longer added to the cart (unpriced lines already in carts keep the cart → market flow);
+a priced item shows «قارن بأسعار تجار آخرين». The link is `/market?from=item&title=&brand=&categoryId=&quantity=&photo=` (app
+`request/new` with the same params, `photoUrl` for the photo): name (Arabic first), linked brand, category, quantity and the main
+photo when it is one of our own uploads; `from=item` starts a fresh draft, the delivery place stays the account's / last one
+(`frontend-client/lib/market/item-request.ts`, `apps/customer/src/features/market/itemRequest.ts`). The saved draft shape
 (`montra.market.draft`) is unchanged apart from an optional `acceptUsed`.
 
 ### «أقبل قطعًا مستعملة»

@@ -3,15 +3,19 @@ import { CREDS, cartCount, submitClientEmailLogin } from "./helpers";
 import { REGISTERED_CUSTOMER_PASSWORD, apiLogin, ok, registerCustomer } from "./money-flow-helpers";
 
 /**
- * Unpriced products in the cart (docs/STORE.md «Unpriced items»). The manual
- * quote request («طلب عرض سعر» priced by the Montra team) is retired:
- * POST /quote-requests answers 410 QUOTE_REQUESTS_RETIRED. Instead the cart
- * posts its unpriced items as ONE open-market request
- * (POST /quote-requests/to-market) that traders answer (docs/OPEN_MARKET.md);
- * the posted items leave the cart.
+ * Unpriced products (docs/STORE.md «Unpriced items»). The manual quote
+ * request («طلب عرض سعر» priced by the Montra team) is retired:
+ * POST /quote-requests answers 410 QUOTE_REQUESTS_RETIRED.
+ *
+ * Owner decision 2026-12-07: a quote-only product page has ONE action,
+ * «اطلب عروض أسعار لهذه القطعة», which opens the open-market request form
+ * prefilled with the item; it is no longer added to the cart. Unpriced lines
+ * already in a cart keep their flow: the cart posts them as ONE open-market
+ * request (POST /quote-requests/to-market) that traders answer
+ * (docs/OPEN_MARKET.md); the posted items leave the cart.
  *
  * Replaces quote-requests.spec.ts (the retired guest → admin pricing flow).
- * Writes (a new catalog item, a market request), so it runs only on the
+ * Writes (a new catalog item, market requests), so it runs only on the
  * isolated stack.
  */
 test("a cart with an unpriced product posts it to the open market instead of checking out", async ({ page }) => {
@@ -45,11 +49,38 @@ test("a cart with an unpriced product posts it to the open market instead of che
   await submitClientEmailLogin(page, customer.user.email, REGISTERED_CUSTOMER_PASSWORD);
   await page.waitForURL(/\/items(\?|$)/, { timeout: 30_000 });
 
-  // Product page: «متاح عبر السوق المفتوح», add it to the cart.
+  // Product page: «متاح عبر السوق المفتوح» with one action, the prefilled open-market request.
   await page.goto(`/items/${item.slug || item.id}`);
   await expect(page.getByText("متاح عبر السوق المفتوح")).toBeVisible();
+  await expect(page.getByText("تصلك عروض من التجار في منطقتك. الطلب مجاني.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "أضِف إلى السلة للسوق المفتوح" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "قارن بأسعار تجار آخرين" })).toHaveCount(0);
   const before = await cartCount(page);
-  await page.getByRole("button", { name: "أضِف إلى السلة للسوق المفتوح" }).filter({ visible: true }).first().click();
+  await page.getByRole("link", { name: "اطلب عروض أسعار لهذه القطعة" }).filter({ visible: true }).first().click();
+  await page.waitForURL(/\/market\?/, { timeout: 30_000 });
+  expect(await cartCount(page)).toBe(before);
+  await expect(page.locator("#pr-title")).toHaveValue(nameAr);
+  const send = page.getByRole("button", { name: /أرسل (الطلب )?لتجار|send to traders/i });
+  await expect(send).toBeEnabled();
+  await send.click();
+  await page.waitForURL(/\/market\/requests\/[0-9a-f-]{36}(\?sent=\d+)?$/, { timeout: 30_000 });
+  const direct = await ok(
+    customer.api.get(`market/requests/${new URL(page.url()).pathname.split("/").pop()}`),
+    "the request from the product page",
+  );
+  expect(direct).toMatchObject({ title: nameAr, quantity: 1, categoryId: sub!.id });
+
+  // An unpriced line already in a cart (added before the change) keeps its flow.
+  const stored = await ok<Record<string, unknown>>(customer.api.get(`client/items/${item.id}`), "the catalog item");
+  await page.evaluate(
+    ({ line }) => {
+      const raw = localStorage.getItem("cart-storage");
+      const parsed = raw ? JSON.parse(raw) : { state: { items: [] }, version: 0 };
+      parsed.state = { ...(parsed.state ?? {}), items: [...(parsed.state?.items ?? []), line] };
+      localStorage.setItem("cart-storage", JSON.stringify(parsed));
+    },
+    { line: { item: { ...stored, finalPrice: 0 }, quantity: 1, price: 0 } },
+  );
   await expect.poll(() => cartCount(page), { timeout: 10_000 }).toBe(before + 1);
 
   // The cart offers the open market for it, not checkout.

@@ -5,9 +5,10 @@
  * real data). Purely visual: it reads what the tender API already returns
  * and never changes behaviour.
  *
- *  - SealedBox: before the deadline the API hides every bid (no names, no
- *    prices: `bids` is null), so the box shows one sealed envelope per bid
- *    (`bidsCount`) and a live countdown to the opening.
+ *  - SealedBox: before the deadline the API hides every price (`bids` is
+ *    null); the box shows one sealed envelope per bid with the bidder's name,
+ *    verified badge and submission time (`sealedBids`, owner decision
+ *    2026-12-07) and a live countdown to the opening.
  *  - BidsOpening: once the bids are revealed, the envelopes open one by one,
  *    each showing the real company, total and days, then hand over to the
  *    comparison (played once per tender on this device; skipped with reduced
@@ -17,7 +18,8 @@
  * CSS keyframes only (transform/opacity); prefers-reduced-motion = final state.
  */
 import { useEffect, useMemo, useState } from "react";
-import { Lock } from "lucide-react";
+import { BadgeCheck, Lock } from "lucide-react";
+import type { SealedEnvelope } from "@/lib/tenders/types";
 import { cn } from "@/lib/utils";
 
 const CSS = `
@@ -80,14 +82,22 @@ export function useCountdown(iso: string): { text: string; days: number; done: b
 export function SealedBox({
   deadline,
   bidsCount,
+  envelopes,
+  time,
   L,
 }: {
   deadline: string;
   bidsCount: number;
+  /** Owner view: who submitted and when (API `sealedBids`); without it, anonymous envelopes per `bidsCount`. */
+  envelopes?: SealedEnvelope[] | null;
+  /** Formats a submission time in the page's locale. */
+  time?: (iso: string) => string;
   L: (ar: string, en: string) => string;
 }) {
   const cd = useCountdown(deadline);
   const shown = Math.min(bidsCount, 12);
+  const named = envelopes && envelopes.length > 0 ? envelopes : null;
+  const fmt = (iso: string) => (time ? time(iso) : iso);
   return (
     <div className="rounded-lg bg-card p-4 shadow-1">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -109,7 +119,28 @@ export function SealedBox({
           </span>
         </p>
       </div>
-      {shown > 0 ? (
+      {named ? (
+        <ul className="m-0 mt-4 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3 lg:grid-cols-4">
+          {named.map((e, i) => (
+            <li
+              key={`${e.submittedAt}-${i}`}
+              className="tm-drop flex flex-col gap-2 rounded-md border border-border p-3"
+              style={{ animationDelay: `${Math.min(i, 6) * 90}ms` }}
+            >
+              <Envelope />
+              <p className="m-0 flex min-w-0 items-start gap-1 text-[13px] font-semibold leading-snug">
+                <span className="line-clamp-2 min-w-0 break-words">{e.companyName}</span>
+                {e.verified ? (
+                  <BadgeCheck className="mt-px size-4 shrink-0 text-success" aria-label={L("موثّقة", "Verified")} />
+                ) : null}
+              </p>
+              <p className="m-0 text-xs text-muted-foreground">
+                {L("تم التقديم", "Submitted")} · <bdi className="tabular-nums">{fmt(e.submittedAt)}</bdi>
+              </p>
+            </li>
+          ))}
+        </ul>
+      ) : shown > 0 ? (
         <ul className="m-0 mt-4 grid list-none grid-cols-3 gap-3 p-0 sm:grid-cols-6" aria-hidden>
           {Array.from({ length: shown }, (_, i) => (
             <li key={i} className="tm-drop" style={{ animationDelay: `${Math.min(i, 6) * 90}ms` }}>
@@ -121,7 +152,10 @@ export function SealedBox({
         <p className="m-0 mt-3 text-[13px] text-muted-foreground">{L("لم يصل أي عطاء بعد.", "No bid has arrived yet.")}</p>
       )}
       <p className="m-0 mt-3 text-xs text-muted-foreground">
-        {L("لا يرى أحد الأسعار ولا أسماء الشركات قبل الموعد، ولا أنت.", "Nobody sees prices or company names before the deadline, not even you.")}
+        {L(
+          "ترى أسماء الشركات التي قدّمت ووقت التقديم فقط؛ الأسعار والتفاصيل تبقى مختومة حتى الموعد، ولا ترى أي شركة عطاءات غيرها.",
+          "You see only which companies submitted and when; prices and details stay sealed until the deadline, and no company sees the others’ bids.",
+        )}
       </p>
     </div>
   );
