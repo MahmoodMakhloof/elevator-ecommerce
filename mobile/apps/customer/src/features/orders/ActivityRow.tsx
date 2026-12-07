@@ -8,6 +8,7 @@ import { StyleSheet, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { Badge, Card, Text, formatDate, localizedName, placeLabel, relativeTime, useI18n } from '@montra/core';
 import { RequestCard } from '../market/RequestCard';
+import { BatchCard } from '../market/BatchCard';
 import { OrderCard } from '../store/components/OrderCard';
 import { returnTone } from '../store/lib/status';
 import { CabinOrderCard } from '../projects/cabin/CabinOrderCard';
@@ -26,6 +27,7 @@ function Body({ item }: { item: ActivityItem }) {
   const { t, locale } = useI18n();
   switch (item.kind) {
     case 'request':
+      if (item.batch) return <BatchCard batchId={item.batch.batchId} size={item.batch.size} requests={item.batch.requests} />;
       return <RequestCard item={item.data} onPress={() => go({ pathname: '/request/[id]', params: { id: item.data.id } })} />;
     case 'order':
       return <OrderCard order={item.data} />;

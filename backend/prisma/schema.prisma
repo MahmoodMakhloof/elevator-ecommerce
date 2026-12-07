@@ -3921,6 +3921,13 @@ model PartRequest {
   lineCount            Int               @default(1)
   /// Private files (Excel/PDF/…): [{ url, name, size, mime }], see MarketFile.
   attachments          Json?
+  /// Quote cart (v11): requests posted together by POST /market/requests/batch share this id.
+  batchId              String?           @db.VarChar(36)
+  /// The store catalog item (Item.id) this request came from; no FK (the item may be deleted).
+  /// Title, description, category and catalog photos are snapshots of it.
+  storeItemId          String?
+  /// The customer's own note on a catalog-linked request (size, model, spec); `description` keeps the catalog text.
+  customerNote         String?           @db.Text
   createdAt            DateTime          @default(now())
   updatedAt            DateTime          @updatedAt
 
@@ -3937,6 +3944,8 @@ model PartRequest {
   @@index([userId, createdAt])
   @@index([categoryId, status])
   @@index([status, expiryNoticeAt])
+  @@index([batchId])
+  @@index([storeItemId])
   @@map("part_requests")
 }
 

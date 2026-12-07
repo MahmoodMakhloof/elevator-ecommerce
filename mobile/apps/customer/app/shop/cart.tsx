@@ -4,21 +4,33 @@
  * Works for guests (the cart is on the device). Every time the screen gains
  * focus it re-checks live stock and prices (POST /client/items/availability),
  * so problems surface here — where they can be fixed — not at the last step.
- * A cart holding any unpriced line is sent as a quote request instead of
- * checked out, exactly like the web.
+ *
+ * v11 quote cart (owner decisions 2026-12-07): two sections.
+ *  - A «اشترِ من مونترا»: priced BUY lines → normal checkout (the only lines it takes).
+ *  - B «اطلب عروض أسعار»: quote-only lines and priced lines the customer moved
+ *    there → ONE batch quote request (/shop/quote). Each priced line can move
+ *    between A and B; quote-only lines stay in B.
+ * The footer holds the cart's main action: checkout when A has lines, else the
+ * quote request; with both, B carries its own button at the end of its section.
  */
 
 import { useCallback, useMemo, type ReactNode } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { Button, Card, EmptyState, Icon, Input, ListSkeleton, Price, Screen, storeApi, Text, useI18n, useTheme, type IconName } from '@montra/core';
-import { cartNeedsQuote, cartProSavings, cartProType, cartSubtotal, computeStockIssues, useCart, type CartLine } from '../../src/features/store/cart/cartStore';
+import { buyLines, cartProSavings, cartProType, cartSubtotal, computeStockIssues, quoteLines, useCart, type CartLine } from '../../src/features/store/cart/cartStore';
 import { CartLineRow } from '../../src/features/store/components/CartLineRow';
 import { useMoney } from '../../src/features/store/lib/format';
 import { useRequireAuth } from '../../src/lib/auth';
 import { useStoreAvailability } from '../../src/features/store/availability/useStoreAvailability';
 import { StoreUnavailableBanner } from '../../src/features/store/availability/StoreUnavailableBanner';
 import { ShareCartButton } from '../../src/features/store/cartShare/ShareCartButton';
+
+type Row =
+  | { type: 'head'; key: string; section: 'buy' | 'quote'; count: number }
+  | { type: 'line'; key: string; line: CartLine }
+  | { type: 'buyTotals'; key: string }
+  | { type: 'quoteAction'; key: string };
 
 export default function ShopCartScreen() {
   const { t } = useI18n();
@@ -43,23 +55,37 @@ export default function ShopCartScreen() {
     }, []),
   );
 
+  const buy = useMemo(() => buyLines(lines), [lines]);
+  const quote = useMemo(() => quoteLines(lines), [lines]);
   const issues = useMemo(() => computeStockIssues(lines, stock), [lines, stock]);
-  const needsQuote = cartNeedsQuote(lines);
   const subtotal = cartSubtotal(lines);
-  // Pro savings vs the regular prices (server-checked lines only).
+  // Pro savings vs the regular prices (server-checked BUY lines only).
   const proSavings = cartProSavings(lines);
   const proType = cartProType(lines);
   const hasPriceChanges = Object.keys(priceChanges).length > 0;
 
-  const proceed = () => {
-    if (!store.available) return;
-    if (needsQuote) {
-      router.push('/shop/quote');
-      return;
+  const rows = useMemo<Row[]>(() => {
+    const out: Row[] = [];
+    if (buy.length) {
+      out.push({ type: 'head', key: 'head-buy', section: 'buy', count: buy.length });
+      for (const l of buy) out.push({ type: 'line', key: `buy-${l.itemId}`, line: l });
+      out.push({ type: 'buyTotals', key: 'buy-totals' });
     }
+    if (quote.length) {
+      out.push({ type: 'head', key: 'head-quote', section: 'quote', count: quote.length });
+      for (const l of quote) out.push({ type: 'line', key: `quote-${l.itemId}`, line: l });
+      // With both sections the footer is checkout: B gets its own button.
+      if (buy.length) out.push({ type: 'quoteAction', key: 'quote-action' });
+    }
+    return out;
+  }, [buy, quote]);
+
+  const checkout = () => {
+    if (!store.available || buy.length === 0) return;
     if (!requireAuth('/shop/checkout')) return;
     router.push('/shop/checkout');
   };
+  const askQuotes = () => router.push('/shop/quote');
 
   if (!hydrated) {
     return (
@@ -84,9 +110,9 @@ export default function ShopCartScreen() {
     );
   }
 
-  // ONE notice for everything the cart has to say (stock › prices › unpriced),
+  // ONE notice for what the BUY section has to say (stock › prices),
   // tinted by the most urgent message, the others as divider rows inside it.
-  type NoticeRow = { key: string; tone: 'danger' | 'warning' | 'primary'; icon: IconName; text: string; action?: ReactNode };
+  type NoticeRow = { key: string; tone: 'danger' | 'warning'; icon: IconName; text: string; action?: ReactNode };
   const noticeRows: NoticeRow[] = [];
   if (issues.length > 0) {
     noticeRows.push({
@@ -106,11 +132,8 @@ export default function ShopCartScreen() {
       action: <Button label={t('store.cart.gotIt')} variant="ghost" size="sm" onPress={() => useCart.getState().dismissPriceChanges()} />,
     });
   }
-  if (needsQuote) {
-    noticeRows.push({ key: 'quote', tone: 'primary', icon: 'document-text-outline', text: t('store.cart.quoteNotice') });
-  }
-  const noticeBg = { danger: theme.colors.dangerSoft, warning: theme.colors.warningSoft, primary: theme.colors.accent };
-  const noticeFg = { danger: theme.colors.danger, warning: theme.colors.warning, primary: theme.colors.accentText };
+  const noticeBg = { danger: theme.colors.dangerSoft, warning: theme.colors.warningSoft };
+  const noticeFg = { danger: theme.colors.danger, warning: theme.colors.warning };
 
   const header =
     noticeRows.length > 0 ? (
@@ -134,71 +157,101 @@ export default function ShopCartScreen() {
       </View>
     ) : null;
 
-  const summary = (
-    <View style={styles.summary}>
-      <Input
-        label={t('store.cart.notes')}
-        value={notes}
-        onChangeText={(v) => useCart.getState().setNotes(v)}
-        placeholder={t('store.cart.notesPlaceholder')}
-        multiline
-        maxLength={500}
-      />
-      {!needsQuote ? (
-        <Card style={styles.totals}>
-          <View style={styles.totalRow}>
-            <Text variant="bodyStrong">{t('store.cart.subtotal')}</Text>
-            <Price amount={subtotal} currency={storeApi.STORE_CURRENCY} variant="heading" currencyStyle={styles.currency} />
-          </View>
-          {proSavings > 0 ? (
-            <View style={styles.totalRow}>
-              <Text variant="body" tone="success" style={styles.flex}>
-                {t(proType === 'COMPANY' ? 'store.pro.savedCompany' : 'store.pro.savedTechnician', { amount: money(proSavings) })}
+  const renderRow = ({ item }: { item: Row }) => {
+    switch (item.type) {
+      case 'head': {
+        const isBuy = item.section === 'buy';
+        return (
+          <View style={[styles.head, { borderBottomColor: theme.colors.border }]} accessibilityRole="header">
+            <View style={styles.headTitle}>
+              <Icon name={isBuy ? 'bag-check-outline' : 'pricetags-outline'} size={20} color={theme.colors.action} />
+              <Text variant="heading" style={styles.flex}>
+                {isBuy ? t('store.quoteCart.sectionBuy') : t('store.quoteCart.sectionQuote')}
+              </Text>
+              <Text variant="small" tone="muted" tabular>
+                {t('store.quoteCart.parts', { count: item.count })}
               </Text>
             </View>
-          ) : null}
-          <Text variant="small" tone="muted">
-            {t('store.cart.shippingNote')}
-          </Text>
-        </Card>
-      ) : null}
-    </View>
-  );
+            <Text variant="small" tone="muted">
+              {isBuy ? t('store.quoteCart.sectionBuyHint') : t('store.quoteCart.sectionQuoteHint')}
+            </Text>
+          </View>
+        );
+      }
+      case 'line':
+        return <CartLineRow line={item.line} stock={stock[item.line.itemId]} priceFrom={priceChanges[item.line.itemId]?.from} />;
+      case 'buyTotals':
+        return (
+          <View style={styles.summary}>
+            <Input
+              label={t('store.cart.notes')}
+              value={notes}
+              onChangeText={(v) => useCart.getState().setNotes(v)}
+              placeholder={t('store.cart.notesPlaceholder')}
+              multiline
+              maxLength={500}
+            />
+            <Card style={styles.totals}>
+              <View style={styles.totalRow}>
+                <Text variant="bodyStrong">{t('store.cart.subtotal')}</Text>
+                <Price amount={subtotal} currency={storeApi.STORE_CURRENCY} variant="heading" currencyStyle={styles.currency} />
+              </View>
+              {proSavings > 0 ? (
+                <View style={styles.totalRow}>
+                  <Text variant="body" tone="success" style={styles.flex}>
+                    {t(proType === 'COMPANY' ? 'store.pro.savedCompany' : 'store.pro.savedTechnician', { amount: money(proSavings) })}
+                  </Text>
+                </View>
+              ) : null}
+              <Text variant="small" tone="muted">
+                {t('store.cart.shippingNote')}
+              </Text>
+            </Card>
+          </View>
+        );
+      case 'quoteAction':
+        return (
+          <View style={styles.summary}>
+            <Button label={t('store.quoteCart.send')} variant="outline" size="lg" icon="pricetags-outline" onPress={askQuotes} fullWidth />
+          </View>
+        );
+    }
+  };
 
-  return (
-    <Screen
-      padded={false}
-      footer={
-        !store.available ? (
-          <StoreUnavailableBanner />
-        ) : (
+  const footer =
+    buy.length > 0 ? (
+      !store.available ? (
+        <StoreUnavailableBanner />
+      ) : (
         <Button
-          label={needsQuote ? t('store.cart.sendQuote') : t('store.cart.checkout')}
+          label={t('store.cart.checkout')}
           variant="electric"
           size="lg"
-          icon={needsQuote ? 'document-text-outline' : 'lock-closed-outline'}
+          icon="lock-closed-outline"
           disabled={issues.length > 0 || checking}
-          loading={checking && lines.length > 0}
-          onPress={proceed}
+          loading={checking && buy.length > 0}
+          onPress={checkout}
           fullWidth
         />
-        )
-      }
-    >
+      )
+    ) : (
+      // Only quote lines: the open market works in every country.
+      <Button label={t('store.quoteCart.send')} variant="electric" size="lg" icon="pricetags-outline" onPress={askQuotes} fullWidth />
+    );
+
+  return (
+    <Screen padded={false} footer={footer}>
       <Stack.Screen
         options={{
           title: t('store.cart.titleCount', { count: lines.length }),
-          headerRight: () => (needsQuote ? null : <ShareCartButton lines={lines} />),
+          headerRight: () => <ShareCartButton lines={lines} />,
         }}
       />
       <FlatList
-        data={lines}
-        keyExtractor={(l: CartLine) => l.itemId}
-        renderItem={({ item }: { item: CartLine }) => (
-          <CartLineRow line={item} stock={stock[item.itemId]} priceFrom={priceChanges[item.itemId]?.from} />
-        )}
+        data={rows}
+        keyExtractor={(r: Row) => r.key}
+        renderItem={renderRow}
         ListHeaderComponent={header}
-        ListFooterComponent={summary}
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
@@ -219,6 +272,8 @@ const styles = StyleSheet.create({
   noticeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12 },
   noticeBody: { flex: 1, gap: 8 },
   noticeAction: { alignSelf: 'flex-start' },
+  head: { paddingHorizontal: 16, paddingTop: 24, paddingBottom: 12, gap: 4, borderBottomWidth: StyleSheet.hairlineWidth },
+  headTitle: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   currency: { fontSize: 12 },
   summary: { padding: 16, gap: 16 },
   totals: { gap: 8 },

@@ -23,8 +23,9 @@ import { CartNotice, type CartNoticeRow } from "@/components/cart/CartNotice";
 import { StoreAvailabilityBanner } from "@/components/store/StoreAvailabilityBanner";
 import { useStoreAvailability } from "@/lib/store/store-availability";
 import { productPath } from "@/lib/seo/site";
-import { cartNeedsQuote, lineNeedsQuote } from "@/lib/quotes/quote-request";
-import { SendUnpricedToMarket } from "@/components/quote/SendUnpricedToMarket";
+import { lineNeedsQuote } from "@/lib/quotes/quote-request";
+import { buyLines, isQuoteLine, isQuoteOnly, MAX_BATCH_ITEMS, quoteLines } from "@/lib/quotes/cart-mode";
+import { useV11 } from "@/lib/i18n/v11";
 import {
   Trash2,
   ShoppingBag,
@@ -36,6 +37,7 @@ import {
   Loader2,
   FileText,
   TrendingUp,
+  ShoppingCart,
 } from "lucide-react";
 
 export default function CartPage() {
@@ -56,7 +58,9 @@ export default function CartPage() {
     resolveStockIssues,
     priceChanges,
     dismissPriceChanges,
+    setLineMode,
   } = useCartStore();
+  const v11 = useV11();
   const { user } = useAuthStore();
 
   useEffect(() => {
@@ -84,7 +88,8 @@ export default function CartPage() {
       if (!known) continue;
       if (known.exists && known.available >= ci.quantity) continue;
       // Priced by the Montra team on a quote: only a vanished product is an issue.
-      if (lineNeedsQuote(ci) && known.exists) continue;
+      // Section B is quoted, not shipped from stock: only a vanished product is an issue.
+      if ((lineNeedsQuote(ci) || isQuoteLine(ci)) && known.exists) continue;
       map.set(ci.item.id, {
         available: known.exists ? known.available : 0,
         exists: known.exists,
@@ -94,9 +99,15 @@ export default function CartPage() {
     return map;
   }, [items, stock]);
 
+  // Decision 3: section A (buy) and section B (one batch quote request).
+  const buy = useMemo(() => buyLines(items), [items]);
+  const quote = useMemo(() => quoteLines(items), [items]);
   const hasStockIssues = stockIssues.size > 0;
-  // One product without a price turns the whole cart into a quote request.
-  const needsQuote = cartNeedsQuote(items);
+
+  const moveLine = (itemId: string, mode: "BUY" | "QUOTE") => {
+    setLineMode(itemId, mode);
+    toast.success(mode === "QUOTE" ? v11.cart.movedToQuote : v11.cart.movedToBuy);
+  };
 
   const handleFixCart = () => {
     resolveStockIssues();
@@ -105,15 +116,15 @@ export default function CartPage() {
 
   // Calculate total from items to ensure reactivity
   const total = useMemo(() => {
-    return items.reduce(
+    return buy.reduce(
       (sum, cartItem) => sum + cartItem.price * cartItem.quantity,
       0
     );
-  }, [items]);
+  }, [buy]);
 
   // Verified pro savings, from the last server check (the prices checkout charges).
-  const proSavings = useMemo(() => cartProSavings(items), [items]);
-  const proType = useMemo(() => cartProType(items), [items]);
+  const proSavings = useMemo(() => cartProSavings(buy), [buy]);
+  const proType = useMemo(() => cartProType(buy), [buy]);
 
   const unitCount = useMemo(
     () => items.reduce((sum, ci) => sum + ci.quantity, 0),
@@ -222,15 +233,174 @@ export default function CartPage() {
       ),
     });
   }
-  if (needsQuote) {
-    notices.push({
-      key: "quote",
-      tone: "info",
-      icon: FileText,
-      title: copy.cart.quoteTitle,
-      body: copy.cart.quoteBody,
-    });
-  }
+
+  const renderLine = (cartItem: (typeof items)[number], i: number, section: "BUY" | "QUOTE") => {
+    const issue = stockIssues.get(cartItem.item.id);
+    // Section B: a quote line shows no price; a quote-only line can't move to A.
+    const inB = section === "QUOTE";
+    const quoteOnly = isQuoteOnly(cartItem);
+    const pro = inB ? null : cartLinePro(cartItem);
+    const change = priceChanges[cartItem.item.id];
+    const name = itemName(cartItem) || "";
+    return (
+      <li
+        key={cartItem.item.id}
+        data-cart-line={cartItem.item.id}
+        className="v2-rise flex gap-3 p-4"
+        style={{ "--i": i } as CSSProperties}
+      >
+        {/* Thumbnail 80 / radius 8 on the well */}
+        <Link
+          href={productPath(cartItem.item)}
+          className="focus-ring relative h-20 w-20 shrink-0 overflow-hidden rounded-sm bg-well"
+          tabIndex={-1}
+          aria-hidden
+        >
+          {cartItem.item.images?.[0] ? (
+            <Image
+              src={cartItem.item.images[0]}
+              alt=""
+              fill
+              sizes="80px"
+              className="object-contain p-1"
+            />
+          ) : (
+            <ProductImagePlaceholder className="bg-well" iconClassName="h-6 w-6" />
+          )}
+        </Link>
+
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <div className="flex items-start gap-2">
+            <Link
+              href={productPath(cartItem.item)}
+              className="focus-ring line-clamp-2 min-w-0 flex-1 rounded-sm text-[15px] font-medium leading-snug text-foreground hover:text-action-text"
+            >
+              {name}
+            </Link>
+            <button
+              type="button"
+              onClick={() => removeItem(cartItem.item.id)}
+              aria-label={`${t.cart.removeItem}: ${name}`}
+              className="focus-ring -me-2 -mt-2 grid h-11 w-11 shrink-0 place-items-center rounded text-muted-foreground transition-colors duration-200 hover:bg-destructive-soft hover:text-destructive"
+            >
+              <Trash2 className="h-5 w-5" strokeWidth={1.75} />
+            </button>
+          </div>
+
+          {issue && (
+            <p className="flex flex-wrap items-center gap-x-2 text-[13px] text-destructive">
+              <span>
+                {issue.available <= 0
+                  ? t.cart.noLongerAvailable
+                  : t.cart.onlyLeft.replace("{count}", String(issue.available))}
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  issue.available > 0
+                    ? updateQuantity(cartItem.item.id, issue.available)
+                    : removeItem(cartItem.item.id)
+                }
+                className="focus-ring inline-flex min-h-11 items-center rounded-sm font-medium underline underline-offset-2"
+              >
+                {issue.available > 0
+                  ? t.cart.reduceToAvailable.replace("{count}", String(issue.available))
+                  : t.cart.removeItem}
+              </button>
+            </p>
+          )}
+
+          {/* Footer: stepper at the start, the line total at the end */}
+          <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
+            <div
+              role="group"
+              aria-label={t.cart.quantity}
+              className="inline-flex h-11 items-center rounded border-[1.5px] border-input bg-card"
+            >
+              <button
+                type="button"
+                onClick={() => updateQuantity(cartItem.item.id, Math.max(1, cartItem.quantity - 1))}
+                disabled={cartItem.quantity <= 1}
+                aria-label={copy.product.decrease}
+                className="focus-ring grid h-full w-11 place-items-center rounded text-foreground transition-colors duration-200 hover:bg-surface disabled:opacity-40"
+              >
+                <Minus className="h-4 w-4" strokeWidth={1.75} />
+              </button>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                value={cartItem.quantity}
+                onChange={(e) => {
+                  const value = Number(e.target.value);
+                  if (value >= 1 && !isNaN(value)) {
+                    updateQuantity(cartItem.item.id, value);
+                  }
+                }}
+                onBlur={(e) => {
+                  const value = Number(e.target.value);
+                  if (value < 1 || isNaN(value)) {
+                    updateQuantity(cartItem.item.id, 1);
+                  }
+                }}
+                className="h-full w-12 bg-transparent text-center text-[15px] font-medium tabular-nums text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-action/40 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                aria-label={t.cart.quantity}
+              />
+              <button
+                type="button"
+                onClick={() => updateQuantity(cartItem.item.id, cartItem.quantity + 1)}
+                aria-label={copy.product.increase}
+                className="focus-ring grid h-full w-11 place-items-center rounded text-foreground transition-colors duration-200 hover:bg-surface"
+              >
+                <Plus className="h-4 w-4" strokeWidth={1.75} />
+              </button>
+            </div>
+
+            {inB ? (
+              <Badge variant="secondary" className="gap-1">
+                <FileText className="h-3 w-3" />
+                {quoteOnly ? v11.cart.quoteOnly : copy.cart.onQuote}
+              </Badge>
+            ) : (
+              <div className="flex flex-col items-end gap-1 text-end">
+                <Price amount={cartItem.price * cartItem.quantity} currency="EGP" size="md" className="text-foreground" />
+                {pro ? (
+                  <ProPriceBadge
+                    type={pro.type}
+                    regularPrice={pro.regularPrice * cartItem.quantity}
+                    size="sm"
+                    className="justify-end"
+                  />
+                ) : null}
+                {change ? (
+                  <span className="text-[13px] font-medium text-warning">{copy.cart.was(copy.money(change.from))}</span>
+                ) : null}
+                {cartItem.quantity > 1 && (
+                  <span className="text-[13px] text-muted-foreground">{copy.cart.each(copy.money(cartItem.price))}</span>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Move between A and B (decision 3). Quote-only lines stay in B. */}
+          {inB && quoteOnly ? null : (
+            <button
+              type="button"
+              onClick={() => moveLine(cartItem.item.id, inB ? "BUY" : "QUOTE")}
+              className="focus-ring inline-flex min-h-11 items-center gap-2 self-start rounded-sm text-[13px] font-semibold text-action-text hover:underline"
+            >
+              {inB ? (
+                <ShoppingCart className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
+              ) : (
+                <FileText className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
+              )}
+              {inB ? v11.cart.toBuy : v11.cart.toQuote}
+            </button>
+          )}
+        </div>
+      </li>
+    );
+  };
 
   return (
     <div className="container px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
@@ -259,157 +429,30 @@ export default function CartPage() {
 
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1fr_380px]">
         {/* Line items — one surface, divider rows, line totals on one edge */}
-        <div className="min-w-0">
-          <ul className="divide-y divide-divider rounded-lg bg-card shadow-1">
-            {items.map((cartItem, i) => {
-              const issue = stockIssues.get(cartItem.item.id);
-              const quote = lineNeedsQuote(cartItem);
-              const pro = quote ? null : cartLinePro(cartItem);
-              const change = priceChanges[cartItem.item.id];
-              const name = itemName(cartItem) || "";
-              return (
-                <li
-                  key={cartItem.item.id}
-                  className="v2-rise flex gap-3 p-4"
-                  style={{ "--i": i } as CSSProperties}
-                >
-                  {/* Thumbnail 80 / radius 8 on the well */}
-                  <Link
-                    href={productPath(cartItem.item)}
-                    className="focus-ring relative h-20 w-20 shrink-0 overflow-hidden rounded-sm bg-well"
-                    tabIndex={-1}
-                    aria-hidden
-                  >
-                    {cartItem.item.images?.[0] ? (
-                      <Image
-                        src={cartItem.item.images[0]}
-                        alt=""
-                        fill
-                        sizes="80px"
-                        className="object-contain p-1"
-                      />
-                    ) : (
-                      <ProductImagePlaceholder className="bg-well" iconClassName="h-6 w-6" />
-                    )}
-                  </Link>
+        <div className="min-w-0 space-y-6">
+          {buy.length > 0 && (
+            <section aria-labelledby="cart-a-title">
+              <div className="mb-3">
+                <h2 id="cart-a-title" className="text-lg font-bold text-foreground">{v11.cart.buyTitle}</h2>
+                <p className="mt-1 text-[13px] text-muted-foreground">{v11.cart.buySub}</p>
+              </div>
+              <ul className="divide-y divide-divider rounded-lg bg-card shadow-1">
+                {buy.map((cartItem, i) => renderLine(cartItem, i, "BUY"))}
+              </ul>
+            </section>
+          )}
 
-                  <div className="flex min-w-0 flex-1 flex-col gap-2">
-                    <div className="flex items-start gap-2">
-                      <Link
-                        href={productPath(cartItem.item)}
-                        className="focus-ring line-clamp-2 min-w-0 flex-1 rounded-sm text-[15px] font-medium leading-snug text-foreground hover:text-action-text"
-                      >
-                        {name}
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => removeItem(cartItem.item.id)}
-                        aria-label={`${t.cart.removeItem}: ${name}`}
-                        className="focus-ring -me-2 -mt-2 grid h-11 w-11 shrink-0 place-items-center rounded text-muted-foreground transition-colors duration-200 hover:bg-destructive-soft hover:text-destructive"
-                      >
-                        <Trash2 className="h-5 w-5" strokeWidth={1.75} />
-                      </button>
-                    </div>
-
-                    {issue && (
-                      <p className="flex flex-wrap items-center gap-x-2 text-[13px] text-destructive">
-                        <span>
-                          {issue.available <= 0
-                            ? t.cart.noLongerAvailable
-                            : t.cart.onlyLeft.replace("{count}", String(issue.available))}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            issue.available > 0
-                              ? updateQuantity(cartItem.item.id, issue.available)
-                              : removeItem(cartItem.item.id)
-                          }
-                          className="focus-ring inline-flex min-h-11 items-center rounded-sm font-medium underline underline-offset-2"
-                        >
-                          {issue.available > 0
-                            ? t.cart.reduceToAvailable.replace("{count}", String(issue.available))
-                            : t.cart.removeItem}
-                        </button>
-                      </p>
-                    )}
-
-                    {/* Footer: stepper at the start, the line total at the end */}
-                    <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
-                      <div
-                        role="group"
-                        aria-label={t.cart.quantity}
-                        className="inline-flex h-11 items-center rounded border-[1.5px] border-input bg-card"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => updateQuantity(cartItem.item.id, Math.max(1, cartItem.quantity - 1))}
-                          disabled={cartItem.quantity <= 1}
-                          aria-label={copy.product.decrease}
-                          className="focus-ring grid h-full w-11 place-items-center rounded text-foreground transition-colors duration-200 hover:bg-surface disabled:opacity-40"
-                        >
-                          <Minus className="h-4 w-4" strokeWidth={1.75} />
-                        </button>
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          min={1}
-                          value={cartItem.quantity}
-                          onChange={(e) => {
-                            const value = Number(e.target.value);
-                            if (value >= 1 && !isNaN(value)) {
-                              updateQuantity(cartItem.item.id, value);
-                            }
-                          }}
-                          onBlur={(e) => {
-                            const value = Number(e.target.value);
-                            if (value < 1 || isNaN(value)) {
-                              updateQuantity(cartItem.item.id, 1);
-                            }
-                          }}
-                          className="h-full w-12 bg-transparent text-center text-[15px] font-medium tabular-nums text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-action/40 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                          aria-label={t.cart.quantity}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => updateQuantity(cartItem.item.id, cartItem.quantity + 1)}
-                          aria-label={copy.product.increase}
-                          className="focus-ring grid h-full w-11 place-items-center rounded text-foreground transition-colors duration-200 hover:bg-surface"
-                        >
-                          <Plus className="h-4 w-4" strokeWidth={1.75} />
-                        </button>
-                      </div>
-
-                      {quote ? (
-                        <Badge variant="secondary" className="gap-1">
-                          <FileText className="h-3 w-3" />
-                          {copy.cart.onQuote}
-                        </Badge>
-                      ) : (
-                        <div className="flex flex-col items-end gap-1 text-end">
-                          <Price amount={cartItem.price * cartItem.quantity} currency="EGP" size="md" className="text-foreground" />
-                          {pro ? (
-                            <ProPriceBadge
-                              type={pro.type}
-                              regularPrice={pro.regularPrice * cartItem.quantity}
-                              size="sm"
-                              className="justify-end"
-                            />
-                          ) : null}
-                          {change ? (
-                            <span className="text-[13px] font-medium text-warning">{copy.cart.was(copy.money(change.from))}</span>
-                          ) : null}
-                          {cartItem.quantity > 1 && (
-                            <span className="text-[13px] text-muted-foreground">{copy.cart.each(copy.money(cartItem.price))}</span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          {quote.length > 0 && (
+            <section aria-labelledby="cart-b-title" data-testid="cart-quote-section">
+              <div className="mb-3">
+                <h2 id="cart-b-title" className="text-lg font-bold text-foreground">{v11.cart.quoteTitle}</h2>
+                <p className="mt-1 text-[13px] text-muted-foreground">{v11.cart.quoteSub}</p>
+              </div>
+              <ul className="divide-y divide-divider rounded-lg bg-card shadow-1">
+                {quote.map((cartItem, i) => renderLine(cartItem, i, "QUOTE"))}
+              </ul>
+            </section>
+          )}
 
           <Link
             href="/items"
@@ -422,22 +465,7 @@ export default function CartPage() {
 
         {/* Order summary — or, with unpriced products, the open-market request */}
         <div className="min-w-0 space-y-4 xl:sticky xl:top-24">
-          {needsQuote ? (
-            <section className="rounded-xl bg-card p-5 shadow-2" aria-labelledby="cart-ask-title">
-              <h2 id="cart-ask-title" className="text-base font-bold text-foreground">
-                {copy.cart.askTitle}
-              </h2>
-              <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{copy.cart.askSub}</p>
-              <div className="mt-4">
-                {hasStockIssues ? (
-                  <p className="text-[13px] font-medium text-destructive">{t.cart.checkoutBlocked}</p>
-                ) : (
-                  <SendUnpricedToMarket lines={items as any} />
-                )}
-              </div>
-              <p className="mt-3 text-[13px] text-muted-foreground">{copy.cart.offersHint}</p>
-            </section>
-          ) : (
+          {buy.length > 0 && (
             <section className="rounded-xl bg-card p-5 shadow-2" aria-labelledby="cart-summary-title">
               <h2 id="cart-summary-title" className="text-base font-bold text-foreground">
                 {copy.cart.summary}
@@ -481,7 +509,7 @@ export default function CartPage() {
                   variant="electric"
                   className="mt-5 w-full"
                   onClick={handleCheckout}
-                  disabled={items.length === 0 || hasStockIssues || checkingStock}
+                  disabled={buy.length === 0 || hasStockIssues || checkingStock}
                 >
                   {checkingStock ? (
                     <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" />
@@ -494,6 +522,32 @@ export default function CartPage() {
 
               {/* The one reassurance line, where the customer hesitates (ق١٠) */}
               <p className="mt-3 text-center text-[13px] text-muted-foreground">{copy.cart.reassure}</p>
+              {quote.length > 0 && (
+                <p className="mt-2 text-center text-[13px] text-muted-foreground">{v11.cart.checkoutOnlyA}</p>
+              )}
+            </section>
+          )}
+
+          {quote.length > 0 && (
+            <section className="rounded-xl bg-card p-5 shadow-2" aria-labelledby="cart-ask-title">
+              <h2 id="cart-ask-title" className="text-base font-bold text-foreground">
+                {v11.batch.title}
+              </h2>
+              <p className="mt-1 text-[13px] tabular-nums text-muted-foreground">{v11.cart.pieces(quote.length)}</p>
+              {buy.length === 0 ? (
+                <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">{v11.cart.noBuyLines}</p>
+              ) : null}
+              {quote.length > MAX_BATCH_ITEMS ? (
+                <p className="mt-3 text-[13px] font-medium text-destructive">{v11.batch.max(MAX_BATCH_ITEMS)}</p>
+              ) : null}
+              {/* One filled primary per screen: checkout owns it when section A has lines. */}
+              <Button size="cta" variant={buy.length > 0 ? "outline" : "electric"} className="mt-4 w-full whitespace-nowrap" asChild>
+                <Link href="/cart/quote">
+                  <FileText className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+                  {v11.cart.send}
+                </Link>
+              </Button>
+              <p className="mt-3 text-[13px] text-muted-foreground">{copy.cart.offersHint}</p>
             </section>
           )}
 

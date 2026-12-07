@@ -19,11 +19,13 @@ import {
   useApi,
   type PartRequestSummary,
 } from '@montra/core';
+import { groupRequests } from '../market/batches';
 
 export type ActivityKind = 'request' | 'order' | 'job' | 'tender' | 'cabin' | 'contract' | 'service' | 'maintenance' | 'project' | 'used' | 'return';
 
 export type ActivityItem =
-  | { kind: 'request'; key: string; at: string; data: PartRequestSummary }
+  /** v11: `batch` holds every loaded request of one batch (shown as one row); `data` is its newest. */
+  | { kind: 'request'; key: string; at: string; data: PartRequestSummary; batch?: { batchId: string; size: number; requests: PartRequestSummary[] } }
   | { kind: 'order'; key: string; at: string; data: storeApi.StoreOrder }
   | { kind: 'job'; key: string; at: string; data: servicesApi.JobSummary }
   | { kind: 'tender'; key: string; at: string; data: tendersApi.MyTenderRow }
@@ -59,7 +61,18 @@ const latest = (...dates: Array<string | null | undefined>): string => dates.fil
 async function load(kind: ActivityKind, signal: AbortSignal): Promise<ActivityItem[]> {
   switch (kind) {
     case 'request':
-      return (await marketApi.listMyRequests({ page: 1, limit: PAGE })).items.map((d) => ({ kind, key: `${kind}:${d.id}`, at: latest(d.createdAt, d.extendedAt), data: d }));
+      // v11: one row per batch (requests sent together from the cart).
+      return groupRequests((await marketApi.listMyRequests({ page: 1, limit: PAGE })).items).map((row) =>
+        row.kind === 'batch'
+          ? {
+              kind,
+              key: `${kind}:${row.key}`,
+              at: latest(...row.requests.map((d) => latest(d.createdAt, d.extendedAt))),
+              data: row.requests[0],
+              batch: { batchId: row.batchId, size: row.size, requests: row.requests },
+            }
+          : { kind, key: `${kind}:${row.request.id}`, at: latest(row.request.createdAt, row.request.extendedAt), data: row.request },
+      );
     case 'order':
       return (await storeApi.listOrders(signal)).map((d) => ({ kind, key: `${kind}:${d.id}`, at: latest(d.createdAt, d.updatedAt), data: d }));
     case 'job':

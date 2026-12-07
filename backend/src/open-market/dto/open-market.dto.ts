@@ -23,6 +23,7 @@ import {
 import { MAX_IMAGES, MAX_OPTIONS } from '../open-market.util';
 import { MAX_LINE_IMAGES, MAX_LINES } from '../market-lines';
 import { MAX_OFFER_FILES, MAX_REQUEST_FILES } from '../market-files';
+import { MAX_BATCH_ITEMS, MAX_BATCH_QUANTITY, MAX_CUSTOMER_NOTE, STORE_ITEM_ID } from '../market-batch';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -122,7 +123,7 @@ export class CreatePartRequestDto {
    * or voice note is attached (the server then sets a neutral MSA title, see API_V2.md).
    */
   @ApiPropertyOptional({ example: 'ماكينة مونتناري 10 حصان' })
-  @ValidateIf((o: CreatePartRequestDto) => (!o.lines?.length && !o.images?.length && !o.voiceNoteUrl) || o.title !== undefined)
+  @ValidateIf((o: CreatePartRequestDto) => (!o.lines?.length && !o.images?.length && !o.voiceNoteUrl && !o.storeItemId) || o.title !== undefined)
   @Transform(trim)
   @IsString()
   @MinLength(2)
@@ -221,6 +222,127 @@ export class CreatePartRequestDto {
   @IsOptional()
   @IsBoolean()
   acceptUsed?: boolean;
+
+  /**
+   * Quote cart (v11): the store catalog item this request is for. The server then takes the
+   * title, description, category and catalog photos from the catalog (client values for those
+   * are ignored); `images` are added as the customer's own extra photos.
+   */
+  @ApiPropertyOptional({ description: 'Store catalog item id (GET /items/…); locks title, description, category and catalog photos' })
+  @IsOptional()
+  @IsString()
+  @Matches(STORE_ITEM_ID)
+  storeItemId?: string;
+
+  /** The customer's own note (size, model, spec), kept apart from the catalog description. */
+  @ApiPropertyOptional({ example: 'مقاس 90 سم، موديل 2019' })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(MAX_CUSTOMER_NOTE)
+  customerNote?: string;
+}
+
+/** One item of POST /market/requests/batch (a quote-cart line). */
+export class PartRequestBatchItemDto {
+  /** Catalog-linked line: title, description, category and catalog photos come from the catalog. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @Matches(STORE_ITEM_ID)
+  storeItemId?: string;
+
+  /** Free line: a title and/or photos are needed (ignored with `storeItemId`). */
+  @ApiPropertyOptional({ example: 'كارتة تحكم مونارك NICE3000' })
+  @ValidateIf((o: PartRequestBatchItemDto) => (!o.storeItemId && !o.images?.length) || o.title !== undefined)
+  @Transform(trim)
+  @IsString()
+  @MinLength(2)
+  @MaxLength(200)
+  title?: string;
+
+  /** Free line only (ignored with `storeItemId`: the catalog description is used). */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(4000)
+  description?: string;
+
+  @ApiPropertyOptional({ example: 'مقاس 90 سم' })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(MAX_CUSTOMER_NOTE)
+  customerNote?: string;
+
+  /** The customer's own photos (private uploads from POST /market/files/photo, or our public uploads). */
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_IMAGES)
+  @IsString({ each: true })
+  @MaxLength(500, { each: true })
+  images?: string[];
+
+  @ApiPropertyOptional({ example: 2, minimum: 1, maximum: MAX_BATCH_QUANTITY, default: 1 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(MAX_BATCH_QUANTITY)
+  quantity?: number;
+
+  /** NEW: new only; ANY: new or used (stored as «أقبل قطع مستعملة»). */
+  @ApiPropertyOptional({ enum: ['NEW', 'ANY'], default: 'NEW' })
+  @IsOptional()
+  @IsIn(['NEW', 'ANY'])
+  condition?: 'NEW' | 'ANY';
+
+  /** Free line only (ignored with `storeItemId`). */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  categoryId?: string;
+}
+
+/** POST /market/requests/batch — one quote request for several products (the cart's «اطلب عروض أسعار» group). */
+export class CreatePartRequestBatchDto {
+  @ApiProperty({ example: 'EG' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @Matches(/^[A-Z]{2}$/)
+  countryCode!: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  regionId?: string;
+
+  @ApiPropertyOptional({ example: 'منوف' })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  city?: string;
+
+  /** One voice note for the whole batch (it is attached to every request of the batch). */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  voiceNoteUrl?: string;
+
+  @ApiProperty({ type: [PartRequestBatchItemDto], description: `1..${MAX_BATCH_ITEMS} items` })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_BATCH_ITEMS)
+  @ValidateNested({ each: true })
+  @Type(() => PartRequestBatchItemDto)
+  items!: PartRequestBatchItemDto[];
+
+  @ApiPropertyOptional({ enum: ['APP', 'WEB'] })
+  @IsOptional()
+  @IsIn(['APP', 'WEB'])
+  source?: 'APP' | 'WEB';
 }
 
 /** POST /market/requests/:id/deal — «اشتريت؟ من مين؟ بكام تقريبًا؟» */
@@ -330,6 +452,14 @@ export class UpdatePartRequestDto {
   @IsString({ each: true })
   @MaxLength(300, { each: true })
   attachments?: string[];
+
+  /** The customer's own note ('' clears it). On a catalog-linked request this is the editable part. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(MAX_CUSTOMER_NOTE)
+  customerNote?: string;
 }
 
 /** A trader's price for one line of the request. */

@@ -27,6 +27,8 @@ import { MAX_REQUEST_FILES, type MarketFileRef } from "@/lib/market/types";
 import { buildRequestLines, validTitle } from "@/lib/market/request-lines";
 import { readItemPrefill } from "@/lib/market/item-request";
 import { trimmedSrc } from "@/lib/media/trimmed";
+import { useV11 } from "@/lib/i18n/v11";
+import { CatalogCard } from "./CatalogCard";
 
 const MAX_IMAGES = 6;
 const DRAFT_KEY = "montra.market.draft";
@@ -47,6 +49,16 @@ interface Draft {
   files: MarketFileRef[];
   /** «أقبل قطعًا مستعملة» (COMPLETE-MARKET). */
   acceptUsed: boolean;
+  /**
+   * v11 decision 4: the catalog item this request is for. Its name and photo
+   * are shown locked (catalogName / catalogImage) and the server takes them
+   * from the catalog; `images` are then the customer's extra photos.
+   */
+  storeItemId: string;
+  catalogName: string;
+  catalogImage: string | null;
+  /** The customer's note on a catalog-linked request (size, model, spec). */
+  customerNote: string;
 }
 
 const EMPTY: Draft = {
@@ -63,6 +75,10 @@ const EMPTY: Draft = {
   lines: [],
   files: [],
   acceptUsed: false,
+  storeItemId: "",
+  catalogName: "",
+  catalogImage: null,
+  customerNote: "",
 };
 
 /**
@@ -74,6 +90,7 @@ const EMPTY: Draft = {
 export function PartRequestForm({ compact = false, sticky = false }: { compact?: boolean; sticky?: boolean }) {
   const { name } = useMarket();
   const c = useV2();
+  const v11 = useV11();
   const [placeName, setPlaceName] = useState("");
   const [active, setActive] = useState(0);
   const router = useRouter();
@@ -99,14 +116,47 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
     } catch {
       /* no draft */
     }
-    // From a store item («اطلب عروض أسعار لهذه القطعة» / «قارن بأسعار تجار آخرين»):
-    // /market?from=item&title=…&brand=…&categoryId=…&quantity=…&photo=… starts a
-    // request for that item (lib/market/item-request). The delivery place stays the
+    // From a store item («اطلب عرض سعر»):
+    // /market?from=item&storeItemId=…&title=…&categoryId=…&quantity=…&photo=… starts a
+    // request for that catalog item (lib/market/item-request). The delivery place stays the
     // picker's default (the account's country, else the last one used).
     try {
       const q = new URLSearchParams(window.location.search);
       const pre = readItemPrefill(q);
-      if (pre && q.get("from") === "item") {
+      if (pre && q.get("from") === "item" && pre.storeItemId) {
+        // v11 decision 4: the catalog identity is locked. The name and photo are
+        // shown as a catalog card (not an editable title, not the customer's
+        // gallery); the server takes them from the catalog by storeItemId.
+        const storeItemId = pre.storeItemId;
+        setD({
+          ...EMPTY,
+          storeItemId,
+          catalogName: pre.title,
+          catalogImage: pre.photo,
+          title: pre.title,
+          categoryId: pre.categoryId,
+          quantity: pre.quantity,
+        });
+        apiClient
+          .getItem(storeItemId)
+          .then((it: { id?: string; name?: string; nameAr?: string | null; images?: string[] | null; category?: { id: string } | null }) => {
+            if (it?.id !== storeItemId) return;
+            const nm = (it.nameAr || it.name || "").trim();
+            setD((x) =>
+              x.storeItemId === storeItemId
+                ? {
+                    ...x,
+                    catalogName: nm || x.catalogName,
+                    title: nm || x.title,
+                    catalogImage: it.images?.[0] ?? x.catalogImage,
+                    categoryId: it.category?.id ?? x.categoryId,
+                  }
+                : x,
+            );
+          })
+          .catch(() => undefined);
+      } else if (pre && q.get("from") === "item") {
+        // A link from before v11 (no catalog id): the old prefill.
         setD({
           ...EMPTY,
           title: pre.title,
@@ -163,7 +213,18 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
 
   // A photo or a voice note is enough: the name becomes optional (backend: optional title with media).
   const hasMedia = d.images.length > 0 || !!voice;
-  const canSubmit = (d.title.trim().length >= 2 || hasMedia) && !!place.countryCode && uploading === 0;
+  const linked = !!d.storeItemId;
+  const canSubmit = (linked || d.title.trim().length >= 2 || hasMedia) && !!place.countryCode && uploading === 0;
+
+  /** «احذف»: the customer wants a different part → an empty free request. */
+  const unlink = () => {
+    setD({ ...EMPTY, quantity: d.quantity, acceptUsed: d.acceptUsed });
+    try {
+      window.history.replaceState(null, "", "/market");
+    } catch {
+      /* ignore */
+    }
+  };
 
   const submit = async () => {
     if (!user) {
@@ -181,15 +242,18 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
       }
       const hp = Number(d.horsepower);
       const lines = buildRequestLines(d);
+      const note = d.customerNote.trim();
       const created = await apiClient.createPartRequest({
+        // v11: the catalog link (the server locks title, description, category and photos).
+        ...(linked ? { storeItemId: d.storeItemId, ...(note ? { customerNote: note.slice(0, 1000) } : {}) } : {}),
         ...(lines ? { lines } : {}),
         ...(d.files.length ? { attachments: d.files.map((f) => f.url) } : {}),
         ...(title ? { title } : {}),
-        description: d.description.trim() || undefined,
+        description: linked ? undefined : d.description.trim() || undefined,
         images: d.images.length ? d.images : undefined,
         voiceNoteUrl,
         categoryId: d.categoryId || undefined,
-        brand: d.brand.trim() || undefined,
+        brand: linked ? undefined : d.brand.trim() || undefined,
         quantity: d.quantity > 0 ? d.quantity : 1,
         specs: {
           ...(Number.isFinite(hp) && hp > 0 ? { horsepower: hp } : {}),
@@ -327,6 +391,38 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
 
       <VoiceNoteRecorder value={voice} onChange={setVoice} />
 
+      {linked ? (
+        <div className="flex flex-col gap-3 rounded-lg bg-card p-4 shadow-1" data-testid="catalog-card">
+          <CatalogCard
+            name={d.catalogName || d.title}
+            image={d.catalogImage}
+            action={
+              <button
+                type="button"
+                onClick={unlink}
+                aria-label={v11.batch.removeLine(d.catalogName || d.title)}
+                className="focus-ring -me-2 -mt-2 inline-flex h-11 shrink-0 items-center rounded-md px-3 text-[13px] font-semibold text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+              >
+                {v11.batch.remove}
+              </button>
+            }
+          />
+          <p className="m-0 text-[13px] text-muted-foreground">{v11.batch.lockedHint}</p>
+          <label htmlFor="pr-note" className={label}>
+            {v11.batch.note}
+            <Textarea
+              id="pr-note"
+              rows={2}
+              maxLength={1000}
+              placeholder={v11.batch.notePh}
+              value={d.customerNote}
+              onChange={(e) => set("customerNote", e.target.value)}
+              className="font-normal"
+            />
+            <ContactHint text={d.customerNote} side="customer" />
+          </label>
+        </div>
+      ) : (
       <label htmlFor="pr-title" className={label}>
         <span>
           {c.market.partName}{" "}
@@ -347,6 +443,7 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
           </span>
         ) : null}
       </label>
+      )}
 
       <div className="flex flex-wrap gap-2">
         <span role="radiogroup" aria-label={c.market.acceptUsed} className="contents">
@@ -402,7 +499,7 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
             <CountryRegionPicker value={place} onChange={setPlace} defaultCountry={user?.countryCode} onPlaceName={setPlaceName} />
           </div>
 
-          {!compact && (
+          {!compact && !linked && (
             <label className={label}>
               {c.form.moreDetails}
               <Textarea id="pr-desc" rows={3} maxLength={4000} value={d.description} onChange={(e) => set("description", e.target.value)} className="font-normal" />
@@ -420,6 +517,8 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
             {c.market.needInstall}
           </Link>
 
+          {/* A catalog-linked request takes its category and brand from the catalog. */}
+          {!linked && (
           <div className="grid gap-4 sm:grid-cols-2">
             <label className={cn(label, "sm:col-span-2")}>
               {c.form.category}
@@ -461,8 +560,9 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
               </>
             )}
           </div>
+          )}
 
-          {!compact && <QuoteLinesEditor lines={d.lines} onChange={(lines) => set("lines", lines)} />}
+          {!compact && !linked && <QuoteLinesEditor lines={d.lines} onChange={(lines) => set("lines", lines)} />}
 
           {!compact && (
             <div className="flex flex-col gap-2">

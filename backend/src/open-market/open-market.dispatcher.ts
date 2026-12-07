@@ -10,6 +10,7 @@ import { t, localizedName } from '../i18n/i18n';
 import { notMutedTrader } from './open-market-admin.filters';
 import { marketLimits } from './market-policy';
 import { traderHeadline } from './market-text';
+import { groupByBatch } from './market-batch';
 
 /** What the dispatcher needs of a request to pick its traders. */
 export interface DispatchTarget {
@@ -111,6 +112,34 @@ export class OpenMarketDispatcher {
     });
     this.kick();
     return traderIds.length;
+  }
+
+  /**
+   * Quote cart (POST /market/requests/batch): the dispatch rows of every item
+   * in ONE createMany, then one kick, so the worker sees the whole batch at
+   * once and a trader matched by several items gets one grouped notice.
+   * Returns the number of traders per request id.
+   */
+  async enqueueMany(requests: DispatchTarget[], now = new Date()): Promise<Map<string, number>> {
+    const counts = new Map<string, number>();
+    const memo = new Map<string, string[]>();
+    const data: Array<{ requestId: string; traderId: string; notifyPending: true }> = [];
+    for (const r of requests) {
+      // Items of one batch share the customer and country: same categories → same traders.
+      const key = `${r.categoryId ?? ''}|${[...(r.categoryIds ?? [])].sort().join(',')}`;
+      let traderIds = memo.get(key);
+      if (!traderIds) {
+        traderIds = await this.matchTraders(r, now);
+        memo.set(key, traderIds);
+      }
+      counts.set(r.id, traderIds.length);
+      for (const traderId of traderIds) data.push({ requestId: r.id, traderId, notifyPending: true });
+    }
+    if (data.length) {
+      await this.prisma.partRequestDispatch.createMany({ data, skipDuplicates: true });
+      this.kick();
+    }
+    return counts;
   }
 
   /** Runs the worker soon, outside the caller's request. */
@@ -232,6 +261,7 @@ export class OpenMarketDispatcher {
             reference: true,
             title: true,
             lineCount: true,
+            batchId: true,
             createdAt: true,
             city: true,
             region: { select: { nameAr: true, nameEn: true } },
@@ -246,15 +276,21 @@ export class OpenMarketDispatcher {
     const byTrader = new Map<string, Row[]>();
     for (const r of rows) byTrader.set(r.traderId, [...(byTrader.get(r.traderId) ?? []), r]);
 
-    // Live requests: one notice per (request, trader). Backfill: one summary per trader.
+    // Live requests: one notice per (request, trader), except several items of
+    // one quote-cart batch reaching the same trader: one grouped notice.
+    // Backfill: one summary per trader.
     const single = new Map<string, Row[]>(); // requestId → rows
+    const batches: Row[][] = []; // one trader, ≥ 2 items of the same batch
     const summaries: Row[][] = [];
     for (const list of byTrader.values()) {
       const backfilled = list.filter((r) => r.backfill);
       const live = list.filter((r) => !r.backfill);
       if (backfilled.length === 1) live.push(backfilled[0]);
       else if (backfilled.length > 1) summaries.push(backfilled);
-      for (const r of live) single.set(r.request.id, [...(single.get(r.request.id) ?? []), r]);
+      for (const g of groupByBatch(live, (r) => r.request.batchId)) {
+        if (g.length > 1) batches.push(g);
+        else single.set(g[0].request.id, [...(single.get(g[0].request.id) ?? []), g[0]]);
+      }
     }
 
     const pushed: string[] = [];
@@ -286,6 +322,38 @@ export class OpenMarketDispatcher {
           .sendToUsers(members, (locale) => ({ ...texts(locale), data: { screen: 'trader-request', id: req.id } }))
           .catch(() => undefined);
       }
+    }
+
+    for (const list of batches) {
+      const first = list[0];
+      const req = first.request;
+      const texts = (locale: string) => ({
+        title: t(locale, 'market.newBatch.title'),
+        body: t(locale, 'market.newBatch.body', {
+          count: list.length,
+          title: traderHeadline(req.title, req.lineCount, locale),
+          place: placeOf(req, locale),
+        }),
+      });
+      await this.inApp([{ traderId: first.traderId, locale: first.trader.user?.locale ?? 'ar' }], (locale) => ({
+        ...texts(locale),
+        link: `/dashboard/market/${req.id}`,
+        metadata: { partRequestId: req.id, reference: req.reference, batchId: req.batchId, count: list.length },
+      }));
+      const reached = await this.push.sendToUsers([first.trader.userId], (locale) => ({
+        ...texts(locale),
+        data: { screen: 'trader-request', id: req.id },
+      }));
+      if (reached.has(first.trader.userId)) pushed.push(...list.map((r) => r.id));
+      const team = await teamMemberUserIds(this.prisma as any, [first.traderId], ['SALES']);
+      const members = [...team.values()].flat();
+      if (members.length) {
+        await this.push
+          .sendToUsers(members, (locale) => ({ ...texts(locale), data: { screen: 'trader-request', id: req.id } }))
+          .catch(() => undefined);
+      }
+      // One WhatsApp fallback for the group (the first item; its page lists the others).
+      quietBackfill.push(...list.slice(1).map((r) => r.id));
     }
 
     for (const list of summaries) {

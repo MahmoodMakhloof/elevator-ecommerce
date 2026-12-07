@@ -46,6 +46,15 @@ interface Detail {
   deal?: { outcome: string; traderId: string | null; amount: number | null; currency: string | null; answeredAt: string; sellerName?: string | null } | null;
   rescueAt?: string | null;
   acceptUsed?: boolean;
+  /** Quote cart (v11): requests sent together share a batch; the other requests of it. */
+  batchId?: string | null;
+  batchSize?: number;
+  batchSiblings?: Array<{ id: string; reference: string; title: string; quantity: number; status: string; offersCount: number; storeItemId: string | null; hiddenAt: string | null }>;
+  /** The store catalog item the request came from (title, description and catalog photos are locked to it). */
+  storeItemId?: string | null;
+  catalogItem?: { id: string; name: string; image: string | null } | null;
+  /** The customer's own note on a catalog-linked request. */
+  customerNote?: string | null;
   offers: Array<{
     id: string;
     options: Array<{ label: string; price: number }>;
@@ -233,7 +242,21 @@ export default function PartRequestDetailPage() {
             </div>
           ) : null}
           {r.voiceNoteUrl && <audio controls src={fullImageUrl(r.voiceNoteUrl) ?? undefined} className="h-10" />}
+          {r.storeItemId && (
+            <p>
+              <span className="rounded-full bg-muted px-2 py-0.5 text-xs">من كتالوج مونترا</span>{" "}
+              <Link href={`/dashboard/items/${r.storeItemId}`} className="text-primary hover:underline">
+                {r.catalogItem?.name ?? "المنتج محذوف من الكتالوج"}
+              </Link>
+            </p>
+          )}
           {r.description && <p className="whitespace-pre-line">{r.description}</p>}
+          {r.customerNote && (
+            <p className="whitespace-pre-line">
+              <span className="font-semibold">ملاحظة العميل: </span>
+              {r.customerNote}
+            </p>
+          )}
           <p className="text-muted-foreground">
             {r.category ? `${r.category.nameAr || r.category.name} · ` : "بدون قسم · "}
             {r.brand ? `${r.brand} · ` : ""}الكمية {r.quantity} · أُنشئ <DateText value={r.createdAt} withTime /> · ينتهي <DateText value={r.expiresAt} withTime />
@@ -246,6 +269,29 @@ export default function PartRequestDetailPage() {
           ) : null}
         </div>
       </Section>
+
+      {r.batchId && (
+        <Section title={`ضمن طلب من ${r.batchSize ?? (r.batchSiblings?.length ?? 0) + 1} قطع`}>
+          {r.batchSiblings?.length ? (
+            <ul className="divide-y text-sm">
+              {r.batchSiblings.map((b) => (
+                <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <Link href={`/dashboard/part-requests/${b.id}`} className="min-w-0 truncate text-primary hover:underline">
+                    <span dir="ltr">{b.reference}</span> · {b.title}
+                  </Link>
+                  <span className="text-xs text-muted-foreground">
+                    الكمية <span dir="ltr">{b.quantity}</span> · {PART_REQUEST_STATUS[b.status] ?? b.status} · العروض <span dir="ltr">{b.offersCount}</span>
+                    {b.storeItemId ? " · من الكتالوج" : ""}
+                    {b.hiddenAt ? " · مخفي" : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">لا توجد طلبات أخرى في هذه الدفعة.</p>
+          )}
+        </Section>
+      )}
 
       {r.lines?.length > 1 && (
         <Section title={`البنود (${r.lines.length})`}>

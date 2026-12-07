@@ -3,7 +3,27 @@ import type { Messages } from '@montra/core';
 
 export const market = {
   /** COMPLETE-MARKET: deal confirmation, alternatives, store link, badges. */
-  storeLink: { askTraders: 'Compare other traders’ prices', askThisPart: 'Ask traders for prices on this part' },
+  catalog: {
+    chip: 'From the Montra catalog',
+    a11y: 'From the Montra catalog: {name}',
+    locked: 'The name and photos come from the catalog and cannot be changed.',
+    other: 'Ask for a different part',
+    remove: 'Remove {name} from the request',
+    extraPhotos: 'Add your photos (optional)',
+    noteLabel: 'Note (optional)',
+    notePlaceholder: 'Size, model, specs',
+    noteTitle: 'Your note',
+  },
+  batch: {
+    title: 'Quote request',
+    cardTitle: { zero: 'Quote request', one: 'Request for 1 part', other: 'Request for {count} parts' },
+    partOf: { zero: 'Part of a request', one: 'Part of a 1-part request', other: 'Part of a {count}-part request' },
+    intro: 'Each part gets its own offers. Open a part to see them.',
+    qty: 'Qty {count}',
+    ended: 'Request ended',
+    empty: 'No parts in this request',
+    toList: 'My requests',
+  },
   deal: {
     title: 'Did you buy?',
     subtitle: 'From whom, and for about how much? Your answer helps others choose.',
@@ -51,7 +71,7 @@ export const market = {
     photosLabel: 'Photos of the part or its nameplate',
     photosHint: 'A clear photo saves you typing. Up to {max} photos.',
     camera: 'Camera',
-    gallery: 'Photos',
+    gallery: 'From gallery',
     photoUploading: 'Uploading',
     photoFailed: 'Not uploaded',
     photoDone: 'Uploaded',

@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { notifyMarket } from './market-notify';
+import { groupByBatch } from './market-batch';
 import { TRADER_DEAL_ASK_MS } from './market-deals';
 import { VISIBLE_REQUEST, notMutedTrader } from './open-market-admin.filters';
 import { Interval } from '@nestjs/schedule';
@@ -12,7 +13,7 @@ import { PushService } from './push.service';
 import { GeoService } from '../geo/geo.service';
 import { placeLabel } from './open-market.service';
 import { t, whatsappLang } from '../i18n/i18n';
-import { requestHeadline, traderHeadline } from './market-text';
+import { batchHeadline, requestHeadline, traderHeadline } from './market-text';
 import { readMarketSettings } from './market-settings';
 import { rescueDue } from './market-match';
 import { notificationI18n } from '../notifications/notification-i18n';
@@ -157,9 +158,35 @@ export class OpenMarketScheduler {
       where: { status: 'EXPIRED', expiryNoticeAt: null, offers: { none: {} } },
       take: BATCH,
       orderBy: { expiresAt: 'asc' },
-      select: { id: true, reference: true, title: true, lineCount: true, userId: true, user: { select: { locale: true } } },
+      select: { id: true, reference: true, title: true, lineCount: true, userId: true, batchId: true, user: { select: { locale: true } } },
     });
-    for (const r of due) {
+    // Quote cart: the items of one batch that expired together get ONE notice (their batch page).
+    const groups = groupByBatch(due, (r) => r.batchId);
+    for (const group of groups) {
+      if (group.length < 2) continue;
+      const r = group[0];
+      const texts = (locale: string) => ({
+        title: t(locale, 'market.expired.title'),
+        body: t(locale, 'market.expired.body', { title: batchHeadline(r.title, group.length, locale) }),
+      });
+      const inApp = texts(r.user?.locale ?? 'ar');
+      await this.notifications
+        .create({
+          userId: r.userId,
+          type: 'PART_OFFER_RECEIVED',
+          title: inApp.title,
+          message: inApp.body,
+          link: `/market/batches/${r.batchId}`,
+          metadata: { partRequestId: r.id, reference: r.reference, batchId: r.batchId, count: group.length, requestIds: group.map((x) => x.id), kind: 'REQUEST_EXPIRED', action: 'repost' },
+        })
+        .catch(() => undefined);
+      await this.push.sendToUsers([r.userId], (locale) => ({
+        ...texts(locale),
+        data: { screen: 'request', id: r.id, action: 'repost' },
+      }));
+      await this.prisma.partRequest.updateMany({ where: { id: { in: group.map((x) => x.id) } }, data: { expiryNoticeAt: now } });
+    }
+    for (const r of groups.filter((g) => g.length === 1).map((g) => g[0])) {
       const texts = (locale: string) => ({
         title: t(locale, 'market.expired.title'),
         body: t(locale, 'market.expired.body', { title: requestHeadline(r.title, r.lineCount, locale) }),

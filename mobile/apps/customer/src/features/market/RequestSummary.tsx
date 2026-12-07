@@ -2,7 +2,10 @@
 
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
 import {
+  Badge,
+  Button,
   Card,
   ImageGrid,
   Text,
@@ -42,7 +45,24 @@ export function RequestSummary({ request }: { request: PartRequestDetail }) {
         ) : null}
         {images.length ? <ImageGrid images={images} size={84} onPressImage={setViewer} /> : null}
         {request.voiceNoteUrl ? <VoiceNotePlayer uri={request.voiceNoteUrl} /> : null}
+        {request.storeItemId ? <Badge label={t('market.catalog.chip')} icon="lock-closed-outline" tone="primary" size="sm" style={styles.start} /> : null}
         {request.description ? <Text variant="body">{request.description}</Text> : null}
+        {request.customerNote ? (
+          <View style={styles.note}>
+            <Text variant="label">{t('market.catalog.noteTitle')}</Text>
+            <Text variant="body">{request.customerNote}</Text>
+          </View>
+        ) : null}
+        {request.batchId && (request.batchSize ?? 0) > 1 ? (
+          <Button
+            label={t('market.batch.partOf', { count: request.batchSize ?? 0 })}
+            variant="ghost"
+            size="sm"
+            icon="layers-outline"
+            style={styles.start}
+            onPress={() => router.push({ pathname: '/request/batch/[batchId]', params: { batchId: request.batchId ?? '' } })}
+          />
+        ) : null}
         <SpecsChips request={request} />
         {(request.lines?.length ?? 0) > 1 ? <RequestLines lines={request.lines!} /> : null}
         <MarketFiles files={request.attachments ?? []} title={t('market.lines.files')} />
@@ -56,4 +76,6 @@ const styles = StyleSheet.create({
   gap: { gap: 10 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   flex: { flex: 1 },
+  start: { alignSelf: 'flex-start' },
+  note: { gap: 2 },
 });

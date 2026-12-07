@@ -21,11 +21,13 @@ interface Props {
   onOpen: (index: number) => void;
   onCamera: () => void;
   onGallery: () => void;
+  /** Smaller stage (180) when the photos are extras next to a catalog card. */
+  compact?: boolean;
 }
 
 const THUMB = 56;
 
-export function PhotoStage({ photos, statusOf, onRetry, onRemove, onOpen, onCamera, onGallery }: Props) {
+export function PhotoStage({ photos, statusOf, onRetry, onRemove, onOpen, onCamera, onGallery, compact }: Props) {
   const theme = useTheme();
   const reduce = useReducedMotion();
   const { t } = useI18n();
@@ -41,7 +43,7 @@ export function PhotoStage({ photos, statusOf, onRetry, onRemove, onOpen, onCame
     setShown((i) => (grew ? photos.length - 1 : Math.min(i, Math.max(0, photos.length - 1))));
   }, [photos.length]);
 
-  const stage = [styles.stage, { backgroundColor: c.ink2, borderRadius: theme.radius.xl }];
+  const stage = [styles.stage, compact && styles.stageCompact, { backgroundColor: c.ink2, borderRadius: theme.radius.xl }];
 
   if (!photos.length) {
     return (
@@ -64,12 +66,21 @@ export function PhotoStage({ photos, statusOf, onRetry, onRemove, onOpen, onCame
             {t('journey.request.snapHint')}
           </Text>
         </Pressable>
-        <Pressable onPress={onGallery} accessibilityRole="button" style={styles.galleryLink}>
-          <Icon name="images-outline" size={18} color={c.onInk} />
-          <Text variant="label" style={{ color: c.onInk }}>
-            {t('market.new.gallery')}
-          </Text>
-        </Pressable>
+        {/* A full-width bar gives the chip a definite width to measure in: an absolute box with
+            only top/end let Android squeeze the label to «من». */}
+        <View style={styles.galleryBar} pointerEvents="box-none">
+          <Pressable
+            onPress={onGallery}
+            accessibilityRole="button"
+            accessibilityLabel={t('market.new.gallery')}
+            style={[styles.galleryLink, { backgroundColor: 'rgba(11,27,58,0.6)', borderRadius: theme.radius.md }]}
+          >
+            <Icon name="images-outline" size={18} color={c.onInk} />
+            <Text variant="label" numberOfLines={1} style={[styles.galleryText, { color: c.onInk }]}>
+              {t('market.new.gallery')}
+            </Text>
+          </Pressable>
+        </View>
       </View>
     );
   }
@@ -142,10 +153,13 @@ export function PhotoStage({ photos, statusOf, onRetry, onRemove, onOpen, onCame
 
 const styles = StyleSheet.create({
   stage: { height: 250, overflow: 'hidden' },
+  stageCompact: { height: 180 },
   center: { alignItems: 'center', justifyContent: 'center', gap: 8 },
   frame: { position: 'absolute', top: 16, bottom: 16, start: 16, end: 16, borderWidth: 2, borderStyle: 'dashed' },
   cameraCircle: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
-  galleryLink: { position: 'absolute', top: 20, end: 20, flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: 8 },
+  galleryBar: { position: 'absolute', top: 12, start: 12, end: 12, flexDirection: 'row', justifyContent: 'flex-end' },
+  galleryLink: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, flexShrink: 0 },
+  galleryText: { flexShrink: 0 },
   remove: { position: 'absolute', top: 12, end: 12, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   strip: { position: 'absolute', bottom: 12, start: 12, end: 12, flexDirection: 'row', gap: 8 },
   thumb: { width: THUMB, height: THUMB, borderWidth: 2, overflow: 'hidden' },

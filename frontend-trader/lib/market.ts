@@ -80,6 +80,24 @@ export interface MyOffer {
   proPrice?: boolean | null;
 }
 
+/**
+ * v11 quote cart: a request the customer sent with others (one batchId).
+ * `batchSiblings` lists only the siblings THIS trader also received.
+ */
+export interface BatchSibling {
+  id: string;
+  reference: string;
+  title: string;
+  quantity: number;
+}
+
+export interface BatchInfo {
+  batchId?: string | null;
+  /** How many requests the customer's batch holds (1 = a single request). */
+  batchSize?: number | null;
+  batchSiblings?: BatchSibling[] | null;
+}
+
 export type InboxTab = "new" | "offered" | "closed" | "history";
 
 export interface MarketStats {
@@ -135,7 +153,7 @@ export interface TraderMarketPlan {
   }>;
 }
 
-export interface InboxItem extends Place {
+export interface InboxItem extends Place, BatchInfo {
   id: string;
   reference: string;
   title: string;
@@ -153,7 +171,7 @@ export interface InboxItem extends Place {
   myOffer: MyOffer | null;
 }
 
-export interface MarketRequest extends Place {
+export interface MarketRequest extends Place, BatchInfo {
   id: string;
   reference: string;
   title: string;
@@ -177,6 +195,11 @@ export interface MarketRequest extends Place {
   myOffer: MyOffer | null;
   /** v2 (optional): the backend accepts the per-offer PRO flag for this request. */
   proPriceAllowed?: boolean;
+  /** v11: the catalog item the request is for (identity locked), and a small card of it. */
+  storeItemId?: string | null;
+  catalogItem?: { id: string; name: string; image: string | null } | null;
+  /** v11: the customer's own note on a catalog-linked request. */
+  customerNote?: string | null;
 }
 
 export function localName(row: { nameAr?: string | null; nameEn?: string | null; name?: string | null } | null | undefined, locale: string): string {
