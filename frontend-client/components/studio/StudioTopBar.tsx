@@ -244,9 +244,14 @@ export function StudioTopBar({
       <span className="text-xs font-medium text-muted-foreground max-sm:sr-only">{t("price.label")}</span>
       {quoteError && !quoteLoading && quoteRetry ? (
         // Nothing came back: say so in words and offer Retry (never an endless spinner).
+        // Compact in the bar (⚠ + Retry); the sentence is spoken, shown on wide screens and in the tooltip.
         <span className="flex items-center gap-1" data-testid="studio-price-failed">
-          <AlertTriangle className="size-4 shrink-0 text-warning" aria-hidden />
-          <span className="text-sm font-medium text-foreground max-sm:text-xs">{quoteError}</span>
+          <Tip label={quoteError} align="end">
+            <span tabIndex={0} className="flex items-center gap-1 outline-none">
+              <AlertTriangle className="size-4 shrink-0 text-warning" aria-hidden />
+              <span className="whitespace-nowrap text-sm font-medium text-foreground max-2xl:sr-only">{quoteError}</span>
+            </span>
+          </Tip>
           <Button
             variant="ghost"
             size="sm"
