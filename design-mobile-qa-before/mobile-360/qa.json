@@ -1,0 +1,176 @@
+{
+  "m01-home": {
+    "overflow": 0,
+    "small": [
+      "92x38 ابحث عن قطعة...",
+      "42x38 بحث",
+      "53x26 موتور",
+      "65x26 حبال جر",
+      "52x26 أبواب",
+      "80x26 لوحة تحكم",
+      "57x26 فرامل",
+      "140x41 حذاء توجيه الوزن الموازن",
+      "140x41 جهاز الإنقاذ الأوتوماتيكي",
+      "140x21 مشغل الباب VVVF",
+      "140x21 جرس إنذار الطوارئ",
+      "140x41 لوحة تشغيل العربة ستانلس ستيل",
+      "140x21 مخمد نابضي 630 كجم",
+      "336x28 +201016180477",
+      "336x28 info@montralift.com",
+      "36x36 Facebook",
+      "36x36 LinkedIn"
+    ],
+    "smallCount": 17,
+    "wide": [
+      "div.pointer-events-none absolute -top-32 h-[28rem] w-[28rem] rou",
+      "div.pointer-events-none absolute bottom-[-10rem] h-[26rem] w-[26",
+      "span.flex shrink-0 items-center gap-2 whitespace-nowrap text-[13p",
+      "span.flex shrink-0 items-center gap-2 whitespace-nowrap text-[13p",
+      "span.shrink-0 text-xs text-muted-foreground",
+      "a.shrink-0 whitespace-nowrap rounded-md border border-border b",
+      "a.shrink-0 whitespace-nowrap rounded-md border border-border b",
+      "a.shrink-0 whitespace-nowrap rounded-md border border-border b"
+    ]
+  },
+  "m02-cart": {
+    "overflow": 0,
+    "small": [
+      "92x38 ابحث عن قطعة...",
+      "42x38 بحث",
+      "336x28 +201016180477",
+      "336x28 info@montralift.com"
+    ],
+    "smallCount": 4,
+    "wide": []
+  },
+  "m03-item": {
+    "overflow": 0,
+    "small": [
+      "92x38 ابحث عن قطعة...",
+      "42x38 بحث",
+      "196x41 محرك كوني بدون تروس 1000 كجم",
+      "196x41 محرك ميتسوبيشي بدون تروس 2000 كجم",
+      "196x41 محرك شيندلر بدون تروس 800 كجم",
+      "336x28 +201016180477",
+      "336x28 info@montralift.com",
+      "36x36 Facebook",
+      "36x36 LinkedIn"
+    ],
+    "smallCount": 9,
+    "wide": [
+      "div.w-[220px] shrink-0 snap-start",
+      "div.group relative flex h-full flex-col overflow-hidden rounded-",
+      "button.focus-ring absolute end-1 top-1 z-20 grid h-11 w-11 place-it",
+      "span.grid h-9 w-9 place-items-center rounded-full bg-card shadow-",
+      "div.flex flex-1 flex-col gap-1 p-3 sm:p-4",
+      "p.truncate text-[13px] text-muted-foreground",
+      "div.flex-1",
+      "a.focus-ring rounded-sm"
+    ]
+  },
+  "m04-market": {
+    "overflow": 0,
+    "small": [
+      "44x42 أقل",
+      "44x42 أكثر",
+      "104x38 إضافة بند",
+      "285x38 إرفاق ملف (Excel أو PDF أو Word أو صورة)"
+    ],
+    "smallCount": 4,
+    "wide": []
+  },
+  "m05-tenders": {
+    "overflow": 0,
+    "small": [],
+    "smallCount": 0,
+    "wide": []
+  },
+  "m06-studio": {
+    "overflow": 0,
+    "small": [
+      "60x32 بسيط",
+      "64x32 احترافي",
+      "38x36 ثلاثي الأبعاد",
+      "48x36 مسقط أفقي",
+      "53x36 واجهة أمامية",
+      "52x36 واجهة جانبية",
+      "64x20 حجم اللوحة: اسحب، أو انقر مرتين، أو استخ",
+      "77x36 المقاس — لم يتم بعد",
+      "70x36 الأبواب — لم يتم بعد",
+      "74x36 الجدران — لم يتم بعد",
+      "76x36 الأرضية — لم يتم بعد",
+      "124x36 السقف والإضاءة — لم يتم بعد",
+      "102x36 راجع واطلب",
+      "125x40 ابدأ من الصفر",
+      "328x30 تسع 8 أشخاص",
+      "57x40 تخطّي",
+      "262x40 أنا مهندس — افتح الوضع الاحترافي"
+    ],
+    "smallCount": 17,
+    "wide": [
+      "ul.flex gap-2 lg:flex-col lg:gap-1.5",
+      "li.shrink-0",
+      "span.group/tip relative inline-flex max-lg:[&>[role=tooltip]]:hid",
+      "button.relative flex items-center justify-center transition-colors ",
+      "span.whitespace-nowrap lg:sr-only",
+      "li.shrink-0",
+      "span.group/tip relative inline-flex max-lg:[&>[role=tooltip]]:hid",
+      "button.relative flex items-center justify-center transition-colors "
+    ]
+  },
+  "m07-join": {
+    "overflow": 0,
+    "small": [
+      "92x38 ابحث عن قطعة...",
+      "42x38 بحث",
+      "128x20 هل أنت جاهز؟ قدّم الآن",
+      "161x40 مورد قطع غيار",
+      "161x40 مصنع كبائن",
+      "161x40 مورد قطع غيار",
+      "161x40 مصنع كبائن",
+      "88x36 سعر موتور باب VVVF",
+      "68x36 مخزون موتور باب VVVF",
+      "88x36 سعر كالون باب أوتوماتيك",
+      "68x36 مخزون كالون باب أوتوماتيك",
+      "88x36 سعر شاشة مؤشر الدور LED",
+      "68x36 مخزون شاشة مؤشر الدور LED",
+      "88x36 سعر كابل متحرك 24 سلك (متر)",
+      "68x36 مخزون كابل متحرك 24 سلك (متر)",
+      "87x40 السابق",
+      "24x24 اذهب للخطوة 1: شيت الأسعار",
+      "24x24 اذهب للخطوة 2: طلب جديد",
+      "24x24 اذهب للخطوة 3: التسوية",
+      "76x40 التالي",
+      "1x1 INPUT",
+      "1x1 INPUT",
+      "302x40 اختر المحافظةالقاهرةالجيزةالإسكندريةالقل",
+      "157x24 INPUT",
+      "336x28 +201016180477",
+      "336x28 info@montralift.com"
+    ],
+    "smallCount": 26,
+    "wide": []
+  },
+  "m08-categories": {
+    "overflow": 0,
+    "small": [
+      "92x38 ابحث عن قطعة...",
+      "42x38 بحث",
+      "336x28 +201016180477",
+      "336x28 info@montralift.com"
+    ],
+    "smallCount": 4,
+    "wide": []
+  },
+  "h2-header-signed-in": {
+    "overflow": 0,
+    "small": [
+      "92x38 ابحث عن قطعة...",
+      "42x38 بحث",
+      "336x28 +201016180477",
+      "336x28 info@montralift.com"
+    ],
+    "smallCount": 4,
+    "wide": []
+  }
+}
