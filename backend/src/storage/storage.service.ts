@@ -16,7 +16,8 @@ import { S3Credentials, payloadHash, presignUrl, signRequest, EMPTY_SHA256 } fro
  *
  * Keys mirror the historical paths, so a URL keeps its shape across drivers:
  *   public   uploads/<file>, uploads/voice/<file>
- *   private  receipts/<file>, verification/<file>
+ *   private  receipts/, verification/, tenders/, market-files/ <file>
+ *            (PRIVATE_STORAGE_DIRS)
  */
 
 export type Visibility = "public" | "private";
@@ -55,20 +56,31 @@ export function readStorageConfig(env: NodeJS.ProcessEnv = process.env): Storage
   };
 }
 
+/**
+ * The folders (key prefixes) this service writes. The ONE list for the key
+ * check below, the readiness probe and scripts/migrate-uploads-to-s3.ts:
+ * a new folder added here is validated, probed and migrated everywhere.
+ *   public   under ./uploads locally, in the public bucket on S3
+ *   private  under ./private-uploads locally, in the private bucket on S3
+ */
+export const PUBLIC_STORAGE_DIRS = ["uploads", "uploads/voice"] as const;
+export const PRIVATE_STORAGE_DIRS = ["receipts", "verification", "tenders", "market-files"] as const;
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 /** Only our own key shapes: no "..", no absolute paths, no odd characters. */
-const KEY = /^(uploads(\/voice)?|receipts|verification|tenders|market-files)\/[0-9]+-[a-f0-9]+\.[a-z0-9]{2,5}$/;
+const KEY = new RegExp(
+  `^(${[...PUBLIC_STORAGE_DIRS, ...PRIVATE_STORAGE_DIRS].map(escapeRe).join("|")})/[0-9]+-[a-f0-9]+\\.[a-z0-9]{2,5}$`,
+);
 
 export function assertKey(key: string): void {
   if (!KEY.test(key)) throw new Error(`Refusing storage key ${JSON.stringify(key)}`);
 }
 
 /** Folders the local driver writes into (beside the two roots). */
-const LOCAL_SUBDIRS: Array<[Visibility, string]> = [
-  ["public", "uploads/voice"],
-  ["private", "receipts"],
-  ["private", "verification"],
-  ["private", "tenders"],
-  ["private", "market-files"],
+export const LOCAL_SUBDIRS: Array<[Visibility, string]> = [
+  ...PUBLIC_STORAGE_DIRS.filter((d) => d !== "uploads").map((d): [Visibility, string] => ["public", d]),
+  ...PRIVATE_STORAGE_DIRS.map((d): [Visibility, string] => ["private", d]),
 ];
 
 /** A key of the right shape that is never written: HEAD on it answers 404 when the bucket is reachable. */

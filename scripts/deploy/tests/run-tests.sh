@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Tests for the release scripts: gate.sh, plan.sh, deploy-release.sh,
-# rollback.sh, vps.sh, http-check.sh and the check-migrations.sh guard.
+# rollback.sh, vps.sh (incl. env-script and storage-script), http-check.sh
+# and the check-migrations.sh guard.
 #
 #   scripts/deploy/tests/run-tests.sh
 #
@@ -46,7 +47,8 @@ start() {
   mkdir -p "$SHIM_STATE"
   : >"$SHIM_LOG"
   unset SHIM_MYSQL_RUNNING SHIM_MIGRATE_RC SHIM_UP_RC SHIM_READINESS_BODY SHIM_READINESS_RC \
-    SHIM_FRONTEND_RC SHIM_NGINX_RC SHIM_UPLOADS_RC SHIM_BRANCH_HEAD SHIM_CI_ROW FORCE_REBUILD || true
+    SHIM_FRONTEND_RC SHIM_NGINX_RC SHIM_UPLOADS_RC SHIM_BRANCH_HEAD SHIM_CI_ROW FORCE_REBUILD \
+    SHIM_S3_READY_RC SHIM_S3_ENV_RC SHIM_MIGRATOR_RC SHIM_COPY_RC SHIM_STORAGE_REQUIRED || true
 }
 finish() {
   if $CASE_OK; then
@@ -704,6 +706,154 @@ bash "$T/rb.sh" >"$T/out" 2>&1
 assert_eq "$?" 0 "remote exit"
 assert_has "$SHIM_LOG" "file=docker-compose.staging.yml mark=staging-A cmd=\[up -d\]"
 assert_lacks "$SHIM_LOG" "nginx"
+finish
+
+start "env-script: syncs the S3/R2 settings that are set, never STORAGE_DRIVER; values are data, not code"
+mkdir -p "$T/vps"
+printf 'KEEP=1\nS3_ENDPOINT=https://old.example\nSTORAGE_DRIVER=local\n' >"$T/vps/.env"
+env -u S3_PUBLIC_BUCKET -u LLM_API_KEY S3_ENDPOINT="https://acc.r2.cloudflarestorage.com" S3_ACCESS_KEY_ID=AKID \
+  S3_SECRET_ACCESS_KEY="s3cr3t'\$(touch $T/pwned)" S3_PRIVATE_BUCKET=montra-private \
+  STORAGE_PUBLIC_URL=https://media.montralift.com STORAGE_DRIVER=s3 \
+  "$REPO/scripts/deploy/vps.sh" env-script "$T/vps" "$T/env.sh" >"$T/out" 2>&1
+assert_eq "$?" 0 "render exit"
+assert_eq "$(stat -c %a "$T/env.sh")" 600 "rendered script mode"
+bash "$T/env.sh" >"$T/out" 2>&1
+assert_eq "$?" 0 "remote exit"
+[ ! -e "$T/pwned" ] || fail "a value was evaluated as shell code"
+assert_has "$T/vps/.env" "^KEEP=1$"
+assert_has "$T/vps/.env" "^S3_ENDPOINT=https://acc.r2.cloudflarestorage.com$"
+assert_lacks "$T/vps/.env" "old.example"
+assert_has "$T/vps/.env" "^S3_ACCESS_KEY_ID=AKID$"
+assert_has "$T/vps/.env" "^S3_SECRET_ACCESS_KEY=s3cr3t'"
+assert_has "$T/vps/.env" "^S3_PRIVATE_BUCKET=montra-private$"
+assert_has "$T/vps/.env" "^STORAGE_PUBLIC_URL=https://media.montralift.com$"
+assert_lacks "$T/vps/.env" "^S3_PUBLIC_BUCKET="
+assert_has "$T/vps/.env" "^STORAGE_DRIVER=local$"
+assert_eq "$(grep -c '^S3_ENDPOINT=' "$T/vps/.env")" 1 "one S3_ENDPOINT line"
+assert_eq "$(stat -c %a "$T/vps/.env")" 600 ".env mode"
+assert_lacks "$T/out" "s3cr3t"
+assert_has "$T/out" "updated S3_SECRET_ACCESS_KEY in .env"
+env S3_ENDPOINT=$'a\nb' "$REPO/scripts/deploy/vps.sh" env-script "$T/vps" "$T/env2.sh" >/dev/null 2>&1 \
+  && fail "accepted a multi-line value"
+finish
+
+storage_run() { # storage_run <env> <mode>: render + run the storage script against the sandbox
+  env ENVIRONMENT="$1" MODE="$2" VPS_DIR="$VPS" "$REPO/scripts/deploy/vps.sh" storage-script "$T/storage.sh" >"$T/out" 2>&1 \
+    || return 99
+  bash "$T/storage.sh" >"$T/out" 2>&1
+}
+setup_storage() { # setup_storage <env>: sandbox at release A, backend running on local storage
+  make_vps
+  write_manifest "$VPS/.release/history/$ID_A.env" "$ID_A" "$1" "$SHA_A" "" a
+  cp "$VPS/.release/history/$ID_A.env" "$VPS/.release/current.env"
+  printf 'MYSQL_USER=u\nS3_ENDPOINT=https://acc.r2.cloudflarestorage.com\n' >"$VPS/.env"
+  echo local >"$SHIM_STATE/backend_driver"
+}
+
+start "storage-script renderer rejects unsafe inputs"
+for bad in "MODE=delete" "MODE=" "ENVIRONMENT=prodd" "VPS_DIR=relative/dir" "VPS_DIR=/var/www/x;rm"; do
+  env ENVIRONMENT=production MODE=copy VPS_DIR=/var/www/x "$bad" "$REPO/scripts/deploy/vps.sh" storage-script "$T/s.sh" >/dev/null 2>&1 \
+    && fail "accepted $bad"
+done
+env ENVIRONMENT=staging MODE=dry-run VPS_DIR=/var/www/x "$REPO/scripts/deploy/vps.sh" storage-script "$T/s.sh" >/dev/null 2>&1
+assert_eq "$?" 0 "staging is accepted (the test stack)"
+finish
+
+start "storage dry-run: runs the copy script with --dry-run in the running backend; changes nothing"
+setup_storage production
+cp "$VPS/.env" "$T/env.before"
+storage_run production dry-run
+assert_eq "$?" 0 "exit"
+assert_has "$SHIM_LOG" "mark=prod-A cmd=\[exec -T backend node dist/scripts/migrate-uploads-to-s3.js --dry-run\] backend=$(ref backend a)"
+assert_lacks "$SHIM_LOG" "cmd=\[up"
+cmp -s "$VPS/.env" "$T/env.before" || fail ".env changed"
+finish
+
+start "storage copy: refuses when the running backend has no S3 settings, or its image predates the fix"
+setup_storage production
+SHIM_S3_ENV_RC=1 storage_run production copy
+assert_eq "$?" 1 "exit (no settings)"
+assert_has "$T/out" "lacks S3_ENDPOINT"
+assert_lacks "$SHIM_LOG" "migrate-uploads-to-s3"
+SHIM_MIGRATOR_RC=1 storage_run production copy
+assert_eq "$?" 1 "exit (old image)"
+assert_has "$T/out" "deploy master first"
+assert_lacks "$SHIM_LOG" "migrate-uploads-to-s3"
+storage_run production copy
+assert_eq "$?" 0 "exit (ok)"
+assert_has "$SHIM_LOG" "cmd=\[exec -T backend node dist/scripts/migrate-uploads-to-s3.js\]"
+finish
+
+start "storage switch: refresh, copy, STORAGE_DRIVER=s3, recreate backend only, readiness, copy again"
+setup_storage production
+storage_run production switch
+assert_eq "$?" 0 "exit"
+assert_has "$VPS/.env" "^STORAGE_DRIVER=s3$"
+assert_has "$VPS/.env" "^MYSQL_USER=u$"
+assert_eq "$(grep -c '^STORAGE_DRIVER=' "$VPS/.env")" 1 "one STORAGE_DRIVER line"
+assert_eq "$(stat -c %a "$VPS/.env")" 600 ".env mode"
+assert_eq "$(cat "$SHIM_STATE/backend_driver")" s3 "backend driver"
+assert_before "$SHIM_LOG" "cmd=\[up -d --no-deps backend\]" "migrate-uploads-to-s3.js\]"
+assert_before "$SHIM_LOG" "migrate-uploads-to-s3.js\]" "cmd=\[up -d --no-deps --force-recreate backend\] backend=$(ref backend a)"
+assert_eq "$(grep -c 'migrate-uploads-to-s3.js\]' "$SHIM_LOG")" 2 "copies (before and after the switch)"
+assert_lacks "$SHIM_LOG" "cmd=\[up -d\]"
+assert_lacks "$SHIM_LOG" "frontend|nginx|mysql"
+assert_has "$T/out" "storage switched to s3"
+finish
+
+start "storage switch: readiness fails on s3 -> STORAGE_DRIVER=local again, backend recreated, job fails"
+setup_storage production
+SHIM_S3_READY_RC=1 storage_run production switch
+assert_eq "$?" 1 "exit"
+assert_has "$VPS/.env" "^STORAGE_DRIVER=local$"
+assert_eq "$(cat "$SHIM_STATE/backend_driver")" local "backend driver"
+assert_eq "$(grep -c 'cmd=\[up -d --no-deps --force-recreate backend\]' "$SHIM_LOG")" 2 "recreates (s3, then local)"
+assert_eq "$(grep -c 'migrate-uploads-to-s3.js\]' "$SHIM_LOG")" 1 "no copy after the failed switch"
+assert_has "$T/out" "switched back to local"
+finish
+
+start "storage switch: a failed first copy switches nothing"
+setup_storage production
+SHIM_COPY_RC=1 storage_run production switch
+assert_eq "$?" 1 "exit"
+assert_lacks "$VPS/.env" "^STORAGE_DRIVER=s3"
+assert_lacks "$SHIM_LOG" "force-recreate"
+finish
+
+start "storage switch: refused while READINESS_STORAGE_REQUIRED is off (the check would prove nothing)"
+setup_storage production
+SHIM_STORAGE_REQUIRED=false storage_run production switch
+assert_eq "$?" 1 "exit"
+assert_lacks "$VPS/.env" "^STORAGE_DRIVER=s3"
+assert_lacks "$SHIM_LOG" "migrate-uploads-to-s3"
+finish
+
+start "storage switch when already on s3: only copies stragglers"
+setup_storage production
+printf 'STORAGE_DRIVER=s3\n' >>"$VPS/.env"
+echo s3 >"$SHIM_STATE/backend_driver"
+storage_run production switch
+assert_eq "$?" 0 "exit"
+assert_lacks "$SHIM_LOG" "cmd=\[up"
+assert_eq "$(grep -c 'migrate-uploads-to-s3.js\]' "$SHIM_LOG")" 1 "one copy"
+finish
+
+start "storage rollback-local (staging): STORAGE_DRIVER=local, recreate the staging backend, no copy"
+setup_storage test
+printf 'STORAGE_DRIVER=s3\n' >>"$VPS/.env"
+echo s3 >"$SHIM_STATE/backend_driver"
+storage_run staging rollback-local
+assert_eq "$?" 0 "exit"
+assert_has "$VPS/.env" "^STORAGE_DRIVER=local$"
+assert_has "$SHIM_LOG" "file=docker-compose.staging.yml mark=staging-A cmd=\[up -d --no-deps --force-recreate backend\]"
+assert_lacks "$SHIM_LOG" "migrate-uploads-to-s3|nginx"
+finish
+
+start "storage script refuses a production run in the staging directory (manifest check)"
+setup_storage test
+storage_run production copy
+assert_eq "$?" 1 "exit"
+assert_lacks "$SHIM_LOG" "migrate-uploads-to-s3"
 finish
 
 ###########################################################################

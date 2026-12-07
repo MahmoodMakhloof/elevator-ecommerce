@@ -14,6 +14,14 @@
 #   SHIM_FRONTEND_RC         exit code of frontend probes
 #   SHIM_NGINX_RC            exit code of `nginx -t`
 #   SHIM_UPLOADS_RC          exit code of the uploads writability check
+#   SHIM_S3_READY_RC         readiness exit code while the backend runs STORAGE_DRIVER=s3
+#   SHIM_S3_ENV_RC           exit code of the in-container S3 settings check
+#   SHIM_MIGRATOR_RC         exit code of the "image has the migration script" check
+#   SHIM_COPY_RC             exit code of the storage migration script
+#   SHIM_STORAGE_REQUIRED    READINESS_STORAGE_REQUIRED inside the backend
+# Storage driver: `up` (re)creating the backend copies STORAGE_DRIVER from the
+# .env of the current directory into $SHIM_STATE/backend_driver, which
+# `exec -T backend printenv STORAGE_DRIVER` prints (like a real recreate).
 set -u
 : "${SHIM_LOG:?}" "${SHIM_STATE:?}"
 
@@ -70,9 +78,30 @@ case "${1:-}" in
         [ "$rc" = 0 ] || echo " /app/private-uploads"
         exit "$rc"
         ;;
-      "up -d"*) exit "${SHIM_UP_RC:-0}" ;;
+      "up -d"*)
+        rc="${SHIM_UP_RC:-0}"
+        if [ "$rc" = 0 ]; then
+          drv="$( (grep '^STORAGE_DRIVER=' .env 2>/dev/null || true) | tail -1 | cut -d= -f2)"
+          printf '%s\n' "${drv:-local}" >"$SHIM_STATE/backend_driver"
+        fi
+        exit "$rc"
+        ;;
+      *"exec -T backend printenv STORAGE_DRIVER"*)
+        [ -f "$SHIM_STATE/backend_driver" ] && cat "$SHIM_STATE/backend_driver"
+        exit 0
+        ;;
+      *"exec -T backend printenv READINESS_STORAGE_REQUIRED"*)
+        printf '%s\n' "${SHIM_STORAGE_REQUIRED:-true}"
+        exit 0
+        ;;
+      *"exec -T backend sh -c"*S3_ENDPOINT*) exit "${SHIM_S3_ENV_RC:-0}" ;;
+      *"exec -T backend test -f"*) exit "${SHIM_MIGRATOR_RC:-0}" ;;
+      *"exec -T backend node dist/scripts/migrate-uploads-to-s3.js"*) exit "${SHIM_COPY_RC:-0}" ;;
       *"exec -T backend wget"*readiness*)
         rc="${SHIM_READINESS_RC:-0}"
+        if [ -n "${SHIM_S3_READY_RC:-}" ] && [ "$(cat "$SHIM_STATE/backend_driver" 2>/dev/null)" = s3 ]; then
+          rc="$SHIM_S3_READY_RC"
+        fi
         body="${SHIM_READINESS_BODY:-}"
         [ -n "$body" ] || body='{"status":"ok"}'
         [ "$rc" = 0 ] && printf '%s' "$body"

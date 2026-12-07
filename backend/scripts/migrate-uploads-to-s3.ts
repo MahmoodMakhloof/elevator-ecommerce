@@ -2,43 +2,33 @@
  * Copies files from this server's disk to the object store (Cloudflare R2 or
  * any S3-compatible service), keeping their paths, so URLs keep working:
  *
- *   ./uploads/<path>                    → public bucket   uploads/<path>
- *   ./private-uploads/receipts/<file>   → private bucket  receipts/<file>
- *   ./private-uploads/verification/<f>  → private bucket  verification/<f>
+ *   ./uploads/<path>                  → public bucket   uploads/<path>   (incl. uploads/voice/)
+ *   ./private-uploads/<dir>/<path>    → private bucket  <dir>/<path>
+ *
+ * <dir> is every entry of PRIVATE_STORAGE_DIRS in src/storage/storage.service.ts
+ * (receipts, verification, tenders, market-files): the same list the service
+ * writes, so the two cannot drift apart (see src/storage/storage-migration.ts).
  *
  * Idempotent: files already in the bucket (same size) are skipped, so it can
  * run again after a failure or just before switching STORAGE_DRIVER=s3.
  * Local files are never deleted; remove them yourself once the site works.
  *
- *   npx ts-node scripts/migrate-uploads-to-s3.ts --dry-run
- *   npx ts-node scripts/migrate-uploads-to-s3.ts
+ * Built into the production image as dist/scripts/migrate-uploads-to-s3.js
+ * (tsconfig.json compiles scripts/ too; ts-node is not in the image):
  *
+ *   docker compose exec -T backend npm run -s storage:migrate -- --dry-run
+ *   docker compose exec -T backend npm run -s storage:migrate
+ *
+ * The "Storage migration" workflow (.github/workflows/storage-migrate.yml) runs it for you.
  * Needs the S3_* and STORAGE_PUBLIC_URL variables (STORAGE_DRIVER may still be "local").
+ * Prints keys and counts only, never a credential.
  */
-import { readdir, readFile, stat } from "fs/promises";
-import { join, relative, sep } from "path";
+import { readFile, stat } from "fs/promises";
 import { readStorageConfig } from "../src/storage/storage.service";
+import { contentTypeFor, planMigration } from "../src/storage/storage-migration";
 import { EMPTY_SHA256, payloadHash, rfc3986, signRequest } from "../src/storage/s3-signer";
 
-const TYPES: Record<string, string> = {
-  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif",
-  webm: "audio/webm", ogg: "audio/ogg", m4a: "audio/mp4", mp3: "audio/mpeg", pdf: "application/pdf",
-};
 const CONCURRENCY = 8;
-
-async function* walk(dir: string): AsyncGenerator<string> {
-  let entries;
-  try {
-    entries = await readdir(dir, { withFileTypes: true });
-  } catch {
-    return;
-  }
-  for (const e of entries) {
-    const full = join(dir, e.name);
-    if (e.isDirectory()) yield* walk(full);
-    else if (e.isFile()) yield full;
-  }
-}
 
 async function main() {
   const dryRun = process.argv.includes("--dry-run");
@@ -48,18 +38,16 @@ async function main() {
   }
   if (!cfg.creds.accessKeyId || !cfg.creds.secretAccessKey) throw new Error("Missing S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY");
 
-  const jobs: Array<{ path: string; key: string; bucket: string; isPublic: boolean }> = [];
-  const pub = join(process.cwd(), "uploads");
-  for await (const f of walk(pub)) {
-    jobs.push({ path: f, key: `uploads/${relative(pub, f).split(sep).join("/")}`, bucket: cfg.publicBucket, isPublic: true });
+  const { jobs, unknownPrivate } = await planMigration(process.cwd(), cfg);
+  for (const name of unknownPrivate) {
+    console.warn(`WARNING: private-uploads/${name} is not a known private folder; NOT copied (see PRIVATE_STORAGE_DIRS)`);
   }
-  for (const sub of ["receipts", "verification"]) {
-    const root = join(process.cwd(), "private-uploads", sub);
-    for await (const f of walk(root)) {
-      jobs.push({ path: f, key: `${sub}/${relative(root, f).split(sep).join("/")}`, bucket: cfg.privateBucket, isPublic: false });
-    }
+  const counts = new Map<string, number>();
+  for (const j of jobs) {
+    const dir = j.key.startsWith("uploads/voice/") ? "uploads/voice" : j.key.split("/")[0];
+    counts.set(dir, (counts.get(dir) ?? 0) + 1);
   }
-  console.log(`${jobs.length} file(s) found${dryRun ? " (dry run)" : ""}`);
+  console.log(`${jobs.length} file(s) found${dryRun ? " (dry run)" : ""}: ${[...counts].map(([d, n]) => `${d} ${n}`).join(", ") || "none"}`);
 
   let copied = 0, skipped = 0, failed = 0, bytes = 0;
   const run = async (job: (typeof jobs)[number]) => {
@@ -70,15 +58,21 @@ async function main() {
       skipped++;
       return;
     }
+    // 404 = not there yet. Anything else (403: wrong keys or bucket) is a failure,
+    // so a dry run already proves the credentials work.
+    if (!head.ok && head.status !== 404) {
+      failed++;
+      console.error(`FAILED ${job.key}: HEAD ${head.status}`);
+      return;
+    }
     if (dryRun) {
       console.log(`would copy ${job.key} (${size} B)`);
       copied++;
       return;
     }
     const body = await readFile(job.path);
-    const ext = job.key.slice(job.key.lastIndexOf(".") + 1).toLowerCase();
     const headers = {
-      "content-type": TYPES[ext] ?? "application/octet-stream",
+      "content-type": contentTypeFor(job.key),
       "cache-control": job.isPublic ? "public, max-age=31536000, immutable" : "private, no-store",
     };
     const res = await fetch(url, {
@@ -99,7 +93,11 @@ async function main() {
     await Promise.all(jobs.slice(i, i + CONCURRENCY).map((j) => run(j).catch((e) => { failed++; console.error(`FAILED ${j.key}: ${e.message}`); })));
     if ((i / CONCURRENCY) % 25 === 0) console.log(`… ${Math.min(i + CONCURRENCY, jobs.length)}/${jobs.length}`);
   }
-  console.log(`done: ${copied} copied (${(bytes / 1048576).toFixed(1)} MB), ${skipped} already there, ${failed} failed`);
+  console.log(
+    dryRun
+      ? `dry run: ${copied} would be copied, ${skipped} already there, ${failed} failed`
+      : `done: ${copied} copied (${(bytes / 1048576).toFixed(1)} MB), ${skipped} already there, ${failed} failed`,
+  );
   if (failed) process.exitCode = 1;
 }
 

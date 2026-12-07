@@ -259,13 +259,26 @@ jobs:
         # An API error fails the step.
         run: scripts/deploy/gate.sh
 
+      # Optional settings, written into the VPS .env only when set (see
+      # ENV_SCRIPT_VARS in scripts/deploy/vps.sh). The S3/R2 storage settings
+      # come from repository/environment variables except the two keys, which
+      # are secrets. STORAGE_DRIVER is never synced here: switching to R2 is
+      # the "Storage migration" workflow (storage-migrate.yml, mode=switch).
       - name: Sync app secrets into the VPS .env
         if: steps.recheck.outputs.deploy == 'true'
         env:
           VPS_DIR: ${{ steps.vars.outputs.VPS_DIR }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          S3_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
+          S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+          S3_ENDPOINT: ${{ vars.S3_ENDPOINT }}
+          S3_PUBLIC_BUCKET: ${{ vars.S3_PUBLIC_BUCKET }}
+          S3_PRIVATE_BUCKET: ${{ vars.S3_PRIVATE_BUCKET }}
+          STORAGE_PUBLIC_URL: ${{ vars.STORAGE_PUBLIC_URL }}
         run: |
-          if [ -z "$LLM_API_KEY" ]; then echo "No app secrets to sync."; exit 0; fi
+          if [ -z "$LLM_API_KEY$S3_ACCESS_KEY_ID$S3_SECRET_ACCESS_KEY$S3_ENDPOINT$S3_PUBLIC_BUCKET$S3_PRIVATE_BUCKET$STORAGE_PUBLIC_URL" ]; then
+            echo "No app secrets to sync."; exit 0
+          fi
           scripts/deploy/vps.sh env-script "$VPS_DIR" "$RUNNER_TEMP/remote-env.sh"
           rc=0; scripts/deploy/vps.sh run "$RUNNER_TEMP/remote-env.sh" || rc=$?
           rm -f "$RUNNER_TEMP/remote-env.sh"; exit "$rc"
