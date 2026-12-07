@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as authApi from '../api/auth';
-import type { AuthSession } from '../api/auth';
+import type { AuthSession, DeclaredRole } from '../api/auth';
 import type { Country } from '../api/geo';
 import { apiErrorMessage, isApiError } from '../api/http';
 import { normalizeDigits } from '../format';
@@ -55,7 +55,7 @@ export interface PhoneOtp {
   sentBy: authApi.OtpChannel;
   send: (channel?: authApi.OtpChannel) => Promise<boolean>;
   /** Verifies, stores the session and returns it (null on failure: `error` says why). */
-  verify: (opts?: { name?: string; code?: string }) => Promise<AuthSession | null>;
+  verify: (opts?: { name?: string; code?: string; declaredRole?: DeclaredRole | null }) => Promise<AuthSession | null>;
 }
 
 export function usePhoneOtp({ defaultCountry = 'EG', audience, noAccountMessage, onNoBusinessAccess }: UsePhoneOtpOptions = {}): PhoneOtp {
@@ -128,7 +128,7 @@ export function usePhoneOtp({ defaultCountry = 'EG', audience, noAccountMessage,
   );
 
   const verify = useCallback(
-    async (opts: { name?: string; code?: string } = {}): Promise<AuthSession | null> => {
+    async (opts: { name?: string; code?: string; declaredRole?: DeclaredRole | null } = {}): Promise<AuthSession | null> => {
       if (inFlight.current) return null;
       inFlight.current = true;
       setError(null);
@@ -139,6 +139,8 @@ export function usePhoneOtp({ defaultCountry = 'EG', audience, noAccountMessage,
           countryCode,
           code: opts.code ?? code,
           name: opts.name?.trim() ? opts.name.trim() : undefined,
+          // New accounts only (the server ignores it for an existing one).
+          ...(opts.declaredRole ? { declaredRole: opts.declaredRole } : {}),
           locale,
           ...(audience ? { audience } : {}),
         });

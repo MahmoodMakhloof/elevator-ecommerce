@@ -18,7 +18,7 @@ import { useRequireAuth } from '../../lib/auth';
 import { CartButton } from '../store/components/CartButton';
 import { ElevatorArt } from './ElevatorArt';
 import { BellButton, NeedsReplySection } from './HomeParts';
-import { DraftBanner } from './HomeBanners';
+import { AnswersBanner, DraftBanner } from './HomeBanners';
 import { HomeSections } from './HomeSections';
 import { HomeDiscover } from './HomeDiscover';
 import { HomeServices } from './HomeServices';
@@ -90,6 +90,7 @@ export function CustomerHome({ home, hasDraft, inCart }: { home: RoleHome; hasDr
         </View>
       </Rise>
 
+      <AnswersBanner />
       {hasDraft ? <DraftBanner /> : null}
       {home.signedIn ? <NeedsReplySection loading={home.requests.loading} needsReply={home.needsReply} open={[]} max={1} startIndex={1} /> : null}
 

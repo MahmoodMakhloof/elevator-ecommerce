@@ -180,7 +180,6 @@ export const services = {
     expires: 'ينتهي {time}',
     report: 'إبلاغ عن العرض',
     book: 'احجز عبر مونترا',
-    bookSoon: 'الحجز عبر مونترا قريبًا',
     viewProfile: 'عرض الملف',
     masked: 'أُخفيت أرقام من العرض حتى تتواصل.',
     actionFailed: 'تعذّر تنفيذ الطلب.',

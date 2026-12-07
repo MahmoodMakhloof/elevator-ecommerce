@@ -27,6 +27,7 @@ import { roleHome as roleHomeAr } from './ar/roleHome';
 import { journey as journeyAr } from './ar/journey';
 import { flows as flowsAr } from './ar/flows';
 import { guides as guidesAr } from './ar/guides';
+import { buyer as buyerAr } from './ar/buyer';
 
 import { account as accountEn } from './en/account';
 import { home as homeEn } from './en/home';
@@ -47,8 +48,9 @@ import { roleHome as roleHomeEn } from './en/roleHome';
 import { journey as journeyEn } from './en/journey';
 import { flows as flowsEn } from './en/flows';
 import { guides as guidesEn } from './en/guides';
+import { buyer as buyerEn } from './en/buyer';
 
 export const catalogs: Catalogs = {
-  ar: { nav: navAr, need: needAr, home: homeAr, market: marketAr, account: accountAr, store: storeAr, projects: projectsAr, growth: growthAr, services: servicesAr, tenders: tendersAr, used: usedAr, contracts: contractsAr, provider: providerAr, bids: bidsAr, onboarding: onboardingAr, roleHome: roleHomeAr, journey: journeyAr, flows: flowsAr, guides: guidesAr },
-  en: { nav: navEn, need: needEn, home: homeEn, market: marketEn, account: accountEn, store: storeEn, projects: projectsEn, growth: growthEn, services: servicesEn, tenders: tendersEn, used: usedEn, contracts: contractsEn, provider: providerEn, bids: bidsEn, onboarding: onboardingEn, roleHome: roleHomeEn, journey: journeyEn, flows: flowsEn, guides: guidesEn },
+  ar: { nav: navAr, need: needAr, home: homeAr, market: marketAr, account: accountAr, store: storeAr, projects: projectsAr, growth: growthAr, services: servicesAr, tenders: tendersAr, used: usedAr, contracts: contractsAr, provider: providerAr, bids: bidsAr, onboarding: onboardingAr, roleHome: roleHomeAr, journey: journeyAr, flows: flowsAr, guides: guidesAr, buyer: buyerAr },
+  en: { nav: navEn, need: needEn, home: homeEn, market: marketEn, account: accountEn, store: storeEn, projects: projectsEn, growth: growthEn, services: servicesEn, tenders: tendersEn, used: usedEn, contracts: contractsEn, provider: providerEn, bids: bidsEn, onboarding: onboardingEn, roleHome: roleHomeEn, journey: journeyEn, flows: flowsEn, guides: guidesEn, buyer: buyerEn },
 };

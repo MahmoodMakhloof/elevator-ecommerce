@@ -3,6 +3,9 @@
  * offers. Contact details typed into an offer stay masked until «تواصل»
  * (POST …/offers/:id/contact), which records the reveal and unlocks rating
  * 24 h later. `?rate=<offerId>` (rating reminder push) highlights that offer.
+ * v10: «وجدت فنيًا» asks «مع من اتفقت؟» (+ price) in the close sheet, cancel takes
+ * an optional reason, maintenance offers show their contract terms and «اقبل
+ * العقد». No booking through Montra (the endpoint always answers 409).
  */
 
 import { useState } from 'react';
@@ -49,7 +52,8 @@ import { ReportSheet } from '../../../src/features/services/ReportSheet';
 import { jobStatusTone } from '../../../src/features/services/status';
 import { DealBox } from '../../../src/features/services/ContractKit';
 import { GuestGate } from '../../../src/components/GuestGate';
-import { SHOW_MONTRA_BOOKING } from '../../../src/features/services/flags';
+import { AcceptContractSheet, CancelJobSheet, CloseJobSheet, ContractTerms } from '../../../src/features/services/JobSheets';
+import { SupportAboutRow } from '../../../src/features/support/ref';
 
 export default function MyJobScreen() {
   const { id, rate, sent } = useLocalSearchParams<{ id: string; rate?: string; sent?: string }>();
@@ -66,6 +70,8 @@ export default function MyJobScreen() {
   const [reportOffer, setReportOffer] = useState<string | null>(null);
   // ?rate=<offerId> (rating reminder) opens that offer's sheet.
   const [openId, setOpenId] = useState<string | null>(rate ? String(rate) : null);
+  const [jobSheet, setJobSheet] = useState<'close' | 'cancel' | null>(null);
+  const [contractOffer, setContractOffer] = useState<servicesApi.JobOffer | null>(null);
 
   if (!signedIn) return <Screen><GuestGate /></Screen>;
   if (loading && !job) return <Screen padded={false}><DetailSkeleton blocks={3} /></Screen>;
@@ -95,18 +101,7 @@ export default function MyJobScreen() {
     }
   };
 
-  const closeOrCancel = async (kind: 'close' | 'cancel') => {
-    setBusy(kind);
-    try {
-      const r = kind === 'close' ? await servicesApi.closeJob(job.id) : await servicesApi.cancelJob(job.id);
-      setData((prev) => (prev ? { ...prev, status: r.status, canClose: false } : prev));
-      toast.success(t('services.job.closed'));
-    } catch (err) {
-      toast.error(apiErrorMessage(err, t('services.job.actionFailed')));
-    } finally {
-      setBusy(null);
-    }
-  };
+  const onEnded = (r: { status: servicesApi.ServiceJobStatus }) => setData((prev) => (prev ? { ...prev, status: r.status, canClose: false } : prev));
 
   const c = theme.colors;
   const sel = openId ? job.offers.find((o) => o.id === openId) ?? null : null;
@@ -191,8 +186,8 @@ export default function MyJobScreen() {
 
       {job.canClose ? (
         <View style={styles.gapSm}>
-          <Button label={t('services.job.close')} variant="outline" loading={busy === 'close'} onPress={() => void closeOrCancel('close')} fullWidth />
-          <Pressable onPress={() => void closeOrCancel('cancel')} disabled={!!busy} accessibilityRole="button" style={styles.quiet}>
+          <Button label={t('services.job.close')} variant="outline" onPress={() => setJobSheet('close')} fullWidth />
+          <Pressable onPress={() => setJobSheet('cancel')} disabled={!!busy} accessibilityRole="button" style={styles.quiet}>
             <Text variant="bodyStrong" tone="danger">{t('services.job.cancel')}</Text>
           </Pressable>
         </View>
@@ -240,8 +235,20 @@ export default function MyJobScreen() {
               </View>
             ) : null}
             {sel.note ? <Text tone="muted">{sel.note}</Text> : null}
+            <ContractTerms offer={sel} decimals={job.country.currencyDecimals} />
+            {sel.contractOffer ? (
+              <Button
+                label={t('buyer.contract.accept')}
+                variant="electric"
+                icon="document-text-outline"
+                onPress={() => {
+                  setOpenId(null);
+                  setContractOffer(sel);
+                }}
+                fullWidth
+              />
+            ) : null}
             {sel.contactMasked ? <Text variant="caption" tone="warning">{t('services.job.masked')}</Text> : null}
-            {SHOW_MONTRA_BOOKING && sel.bookingAvailable ? <Button label={t('services.job.bookSoon')} variant="outline" size="sm" disabled /> : null}
             <Button
               label={t('services.job.viewProfile')}
               variant="ghost"
@@ -265,6 +272,10 @@ export default function MyJobScreen() {
           </View>
         ) : null}
       </Modal>
+      <SupportAboutRow type="JOB" id={job.id} label={t('buyer.job.ref', { reference: job.reference })} />
+      <CloseJobSheet visible={jobSheet === 'close'} onClose={() => setJobSheet(null)} job={job} onClosed={onEnded} />
+      <CancelJobSheet visible={jobSheet === 'cancel'} onClose={() => setJobSheet(null)} job={job} onCancelled={onEnded} />
+      <AcceptContractSheet visible={!!contractOffer} onClose={() => setContractOffer(null)} offer={contractOffer} onAccepted={() => void refresh()} />
       <ContactSheet visible={!!contact} onClose={() => setContact(null)} name={contact?.name ?? ''} contact={contact?.c ?? null} />
       <ReportSheet visible={!!reportOffer} onClose={() => setReportOffer(null)} target={reportOffer ? { targetType: 'OFFER', offerId: reportOffer } : null} />
     </Screen>

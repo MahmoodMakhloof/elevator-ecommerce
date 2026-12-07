@@ -30,6 +30,8 @@ import {
 } from '@montra/core';
 import { SignInPrompt } from '../../src/components/SignInPrompt';
 import { openSupport, openWebPage, supportWhatsapp } from '../../src/features/account/links';
+import { usePendingAnswers } from '../../src/features/answers/pending';
+import { CountBadge } from '../../src/features/answers/CountBadge';
 import { ProfileHeader } from '../../src/features/account/ProfileHeader';
 import { getLastCountry } from '../../src/features/market/storage';
 
@@ -72,6 +74,7 @@ export default function TabsAccountScreen() {
   const countries = useCountries(false);
   const [countryCode, setCountryCode] = useState<string | null>(null);
   const [infoOpen, setInfoOpen] = useState(false);
+  const answers = usePendingAnswers();
 
   // Refresh cheap things whenever the tab is shown (after reading notifications, changing country…).
   useFocusEffect(
@@ -160,6 +163,15 @@ export default function TabsAccountScreen() {
   }
 
   const mine: Row[] = [
+    // v10: «بانتظار إجابتك» — deal questions and ratings waiting for me (count badge).
+    {
+      key: 'answers',
+      icon: 'help-circle-outline',
+      title: t('buyer.answers.title'),
+      subtitle: answers.total > 0 ? t('buyer.answers.rowWaiting', { count: answers.total }) : t('buyer.answers.rowNone'),
+      trailing: <CountBadge count={answers.total} />,
+      onPress: () => router.push('/answers'),
+    },
     // Verification applies to customer accounts only (the backend refuses other roles).
     ...(isCustomer(user)
       ? [

@@ -2,11 +2,13 @@
  * «تذكرة جديدة»: open a support ticket (POST /support/tickets) with a topic,
  * a subject, details and optional photos (compressed and uploaded as picked).
  * Same flow as the business app and the web /support/new.
+ * Params (v10): `refType` + `refId` (+ `refLabel`) when opened from an order /
+ * request / job / tender / cabin page → sent as `ref`; the chip can be removed.
  */
 
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { router, Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import {
   apiErrorMessage,
   Button,
@@ -21,8 +23,12 @@ import {
   useI18n,
   useSession,
   useTheme,
+  type TicketRef,
+  type TicketRefType,
 } from '@montra/core';
 import { CUSTOMER_SUPPORT_CATEGORIES } from '../../src/features/support/categories';
+import { REF_CATEGORY, isTicketRefType } from '../../src/features/support/ref';
+import { TicketRefChip } from '../../src/features/support/TicketRefChip';
 import { GuestGate } from '../../src/components/GuestGate';
 import { pickPhoto } from '../../src/features/support/pickPhoto';
 
@@ -32,7 +38,11 @@ export default function NewSupportTicketScreen() {
   const { t } = useI18n();
   const theme = useTheme();
   const signedIn = useSession((s) => s.status === 'signedIn');
-  const [category, setCategory] = useState<cabinApi.SupportCategory | null>(null);
+  const params = useLocalSearchParams<{ refType?: string; refId?: string; refLabel?: string }>();
+  const refType: TicketRefType | null = isTicketRefType(params.refType) ? params.refType : null;
+  const initialRef: TicketRef | null = refType && params.refId ? { type: refType, id: String(params.refId) } : null;
+  const [ref, setRef] = useState(initialRef);
+  const [category, setCategory] = useState<cabinApi.SupportCategory | null>(initialRef ? REF_CATEGORY[initialRef.type] : null);
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
@@ -75,6 +85,7 @@ export default function NewSupportTicketScreen() {
         message: message.trim().slice(0, cabinApi.SUPPORT_MESSAGE_MAX),
         category: category ?? undefined,
         attachments: photos.filter((p) => /^https?:/.test(p)),
+        ref: ref ?? undefined,
       });
       toast.success(t('account.support.created'));
       router.replace({ pathname: '/support/[id]', params: { id: ticket.id } });
@@ -112,6 +123,7 @@ export default function NewSupportTicketScreen() {
       }
     >
       <Stack.Screen options={{ title: t('account.support.newTicket') }} />
+      {ref ? <TicketRefChip label={params.refLabel ? String(params.refLabel) : t(`buyer.support.refType.${ref.type}`)} onRemove={() => setRef(null)} /> : null}
       <Text variant="label">{t('account.support.categoryLabel')}</Text>
       <View style={styles.chips}>
         {CUSTOMER_SUPPORT_CATEGORIES.map((c) => (

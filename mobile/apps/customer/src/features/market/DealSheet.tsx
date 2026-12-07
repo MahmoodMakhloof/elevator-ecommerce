@@ -7,6 +7,9 @@
  * when that offer can be rated now (rateableAt passed, not rated yet).
  * Changing an earlier answer preselects it (outcome, trader, amount). A price is only prefilled
  * when it is a positive number (never «0»). Double taps send once (ref guard).
+ * v10: the choices follow `request.dealOutcomes` (no reveal → only «من مكان آخر» /
+ * «لم أشترِ بعد» / «لم أعد أحتاجها», with the «هل حصلت على القطعة؟» title), and
+ * «من مكان آخر» takes an optional seller name (sellerName).
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -14,6 +17,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import {
   Button,
   FloorIndicator,
+  Input,
   Stars,
   Text,
   currencyLabel,
@@ -31,6 +35,9 @@ import {
   type PartRequestDetail,
 } from '@montra/core';
 import { FLOOR } from './stage';
+
+/** Backend market-deals.SELLER_NAME_MAX. */
+const SELLER_NAME_MAX = 150;
 
 type Choice = { key: string; outcome: DealOutcome; traderId?: string; label: string };
 
@@ -52,15 +59,19 @@ export function DealSheet({ visible, onClose, request, traderId, onDone }: Props
   const { t, locale } = useI18n();
   const c = theme.colors;
   const fontFamily = useFontFamily()('700');
-  const traders = request.revealedTraders ?? [];
+  // The server says which answers fit (no reveal: they cannot have bought from a Montra trader).
+  const allowed = request.dealOutcomes ?? null;
+  const noReveal = !!allowed && !allowed.includes('BOUGHT');
+  const traders = noReveal ? [] : request.revealedTraders ?? [];
   const choices: Choice[] = useMemo(
-    () => [
-      ...traders.map((x) => ({ key: `b:${x.id}`, outcome: 'BOUGHT' as const, traderId: x.id, label: t('journey.deal.boughtFrom', { name: x.companyName }) })),
-      { key: 'else', outcome: 'BOUGHT_ELSEWHERE' as const, label: t('journey.deal.elsewhere') },
-      { key: 'not', outcome: 'NOT_YET' as const, label: t('journey.deal.notYet') },
-      { key: 'gave', outcome: 'GAVE_UP' as const, label: t('journey.deal.gaveUp') },
-    ],
-    [traders, t],
+    () =>
+      [
+        ...traders.map((x) => ({ key: `b:${x.id}`, outcome: 'BOUGHT' as const, traderId: x.id, label: t('journey.deal.boughtFrom', { name: x.companyName }) })),
+        { key: 'else', outcome: 'BOUGHT_ELSEWHERE' as const, label: t('journey.deal.elsewhere') },
+        { key: 'not', outcome: 'NOT_YET' as const, label: t('journey.deal.notYet') },
+        { key: 'gave', outcome: 'GAVE_UP' as const, label: t('journey.deal.gaveUp') },
+      ].filter((x) => !allowed || allowed.includes(x.outcome)),
+    [traders, allowed, t],
   );
   // An earlier answer wins (the sheet is then «change my answer»), then the trader we were opened for.
   const previous = request.deal ?? null;
@@ -71,6 +82,7 @@ export function DealSheet({ visible, onClose, request, traderId, onDone }: Props
     previousChoice || (traderId && choices.find((x) => x.traderId === traderId)) || (traders.length === 1 ? choices[0] : null);
   const [choice, setChoice] = useState<Choice | null>(initial);
   const [amount, setAmount] = useState('');
+  const [sellerName, setSellerName] = useState(request.deal?.sellerName ?? '');
   const sending = useRef(false);
   const [rating, setRating] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -105,6 +117,7 @@ export function DealSheet({ visible, onClose, request, traderId, onDone }: Props
         outcome: choice.outcome,
         traderId: choice.outcome === 'BOUGHT' ? choice.traderId : undefined,
         amount: bought && n > 0 ? n : undefined,
+        sellerName: choice.outcome === 'BOUGHT_ELSEWHERE' && sellerName.trim() ? sellerName.trim().slice(0, SELLER_NAME_MAX) : undefined,
       });
       if (canRate && rating > 0 && offer) {
         await marketApi.rateOffer(offer.id, { rating }).catch(() => toast.info(t('journey.deal.rateLater')));
@@ -129,10 +142,10 @@ export function DealSheet({ visible, onClose, request, traderId, onDone }: Props
       <FloorIndicator steps={marketFloors(t)} current={FLOOR.deal} />
       <View style={styles.heading}>
         <Text variant="title" accessibilityRole="header" style={styles.h1}>
-          {t('journey.deal.title', { title: request.title })}
+          {noReveal ? t('buyer.deal.noRevealTitle', { title: request.title }) : t('journey.deal.title', { title: request.title })}
         </Text>
         <Text variant="caption" tone="muted">
-          {t('journey.deal.subtitle')}
+          {noReveal ? t('buyer.deal.noRevealSubtitle') : t('journey.deal.subtitle')}
         </Text>
       </View>
       <View style={styles.options} accessibilityRole="radiogroup">
@@ -165,6 +178,16 @@ export function DealSheet({ visible, onClose, request, traderId, onDone }: Props
           );
         })}
       </View>
+      {choice?.outcome === 'BOUGHT_ELSEWHERE' ? (
+        <Input
+          label={t('buyer.deal.sellerName')}
+          placeholder={t('buyer.deal.sellerNamePlaceholder')}
+          value={sellerName}
+          onChangeText={setSellerName}
+          maxLength={SELLER_NAME_MAX}
+          returnKeyType="done"
+        />
+      ) : null}
       {bought ? (
         <View style={styles.pair}>
           <View style={styles.flexGap}>

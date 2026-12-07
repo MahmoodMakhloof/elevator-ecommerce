@@ -3,6 +3,10 @@
  * ones this app has screens for; never open the web path itself.
  * Backend: open-market.service.ts (PART_OFFER_RECEIVED → /market/requests/:id,
  * metadata.partRequestId) and verification.service.ts (/profile/verification).
+ * v10: «اشتريت؟» (metadata.action 'deal', with or without a reveal) opens the
+ * deal sheet; store / cabin orders (incl. PAYMENT_DUE reminders), wallet
+ * withdrawals (kind WALLET_WITHDRAWAL), returns and support tickets open
+ * their screens. CABIN_REFUND_DUE is an admin-only notice (never in this inbox).
  */
 
 import type { Href } from 'expo-router';
@@ -15,8 +19,19 @@ export function notificationTarget(n: AppNotification): Href | null {
       ? meta.partRequestId
       : n.link?.match(/^\/market\/requests\/([^/?#]+)/)?.[1] ?? null;
   if (requestId && n.type !== 'PART_REQUEST_NEW') {
-    return { pathname: '/request/[id]', params: { id: requestId } } as Href;
+    return { pathname: '/request/[id]', params: meta.action === 'deal' ? { id: requestId, deal: '1' } : { id: requestId } } as Href;
   }
+  const s = (v: unknown) => (typeof v === 'string' && v.trim() ? v : null);
+  const cabinOrderId = s(meta.cabinOrderId);
+  if (cabinOrderId) return { pathname: '/project/cabin-orders/[id]', params: { id: cabinOrderId } } as Href;
+  const returnId = s(meta.returnId);
+  if (returnId) return { pathname: '/shop/returns/[id]', params: { id: returnId } } as Href;
+  const orderId = s(meta.orderId);
+  if (orderId) return { pathname: '/shop/orders/[id]', params: { id: orderId } } as Href;
+  if (meta.kind === 'WALLET_WITHDRAWAL' || s(meta.withdrawalId)) return { pathname: '/shop/wallet', params: { tab: 'withdrawals' } } as Href;
+  if (s(meta.transactionId) || n.link === '/wallet' || n.link === '/account/wallet') return '/shop/wallet' as Href;
+  const ticketId = s(meta.ticketId);
+  if (ticketId) return { pathname: '/support/[id]', params: { id: ticketId } } as Href;
   if (n.type === 'PRO_VERIFICATION_REVIEWED' || n.link === '/profile/verification') {
     return '/settings/verification' as Href;
   }

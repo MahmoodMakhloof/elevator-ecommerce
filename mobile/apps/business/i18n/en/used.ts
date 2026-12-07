@@ -268,5 +268,16 @@ export const used = {
     answered: 'Your answer: {answer}',
     confirmedBuyers: '{count} buyer(s) confirmed buying',
   },
+  sold: {
+    title: 'Mark as sold',
+    hint: 'Tell us the price and who bought it (optional). The price is never shown to anyone; it only helps us track market prices.',
+    price: 'Sold for ({currency}) — optional',
+    buyer: 'Who bought it? (optional)',
+    outside: 'Someone outside Montra',
+    unnamed: 'A Montra buyer',
+    contactedOn: 'Contacted you on {date}',
+    buyersFailed: 'Could not load the people who contacted you; you can continue without it.',
+    confirm: 'Confirm sale',
+  },
   errors: { load: 'Could not load' },
 };

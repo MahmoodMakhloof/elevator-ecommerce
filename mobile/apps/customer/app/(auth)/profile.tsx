@@ -4,13 +4,16 @@
  * verification for technicians/companies (step 4), or done.
  * Not built (no API yet): profile photo, governorate, specialties chips — see the V2 report.
  * Android back is blocked with an explanation (a signed-in account without a name is not left behind).
+ * v10: «ما الذي يصفك؟» (declaredRole, optional) prefilled from the role picked on
+ * A-Welcome; a change also updates that choice (it shapes the Home and step 4).
  * Params: `returnTo`, `from`, `role`.
  */
 
 import { useState } from 'react';
 import { Alert } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { Button, Input, authApi, errorMessage, useI18n, useSession } from '@montra/core';
+import { Button, Input, authApi, errorMessage, useI18n, useSession, type DeclaredRole } from '@montra/core';
+import { DeclaredRolePicker } from '../../src/features/account/DeclaredRolePicker';
 import { finish, goStep, type FlowParams } from '../../src/features/onboarding/flow';
 import { OnboardingHeading, OnboardingLayout } from '../../src/features/onboarding/OnboardingLayout';
 import { isProRole, onboardingTotal, parseRole, useAppRole } from '../../src/features/onboarding/role';
@@ -23,6 +26,7 @@ export default function OnboardingProfileScreen() {
   const role = parseRole(params.role) ?? useAppRole.getState().chosen;
   const user = useSession((s) => s.user);
   const [name, setName] = useState(user?.name ?? '');
+  const [declared, setDeclared] = useState<DeclaredRole | null>(user?.declaredRole ?? role ?? null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -32,7 +36,10 @@ export default function OnboardingProfileScreen() {
     return true;
   });
 
-  const next = () => (isProRole(role) ? goStep('verify', flow, role) : finish(flow));
+  const next = () => {
+    const effective = declared ?? role;
+    return isProRole(effective) ? goStep('verify', flow, effective) : finish(flow);
+  };
 
   const save = async () => {
     const trimmed = name.trim();
@@ -40,13 +47,15 @@ export default function OnboardingProfileScreen() {
       setError(t('account.profile.nameTooShort'));
       return;
     }
-    if (trimmed === user?.name) {
+    const roleChanged = declared !== (user?.declaredRole ?? null);
+    if (declared && declared !== useAppRole.getState().chosen) useAppRole.getState().choose(declared);
+    if (trimmed === user?.name && !roleChanged) {
       next();
       return;
     }
     setSaving(true);
     try {
-      await authApi.updateProfile({ name: trimmed });
+      await authApi.updateProfile({ name: trimmed, ...(roleChanged ? { declaredRole: declared } : {}) });
       await useSession.getState().refreshMe().catch(() => undefined);
       next();
     } catch (err) {
@@ -78,6 +87,7 @@ export default function OnboardingProfileScreen() {
         }}
         onSubmitEditing={() => void save()}
       />
+      <DeclaredRolePicker value={declared} onChange={setDeclared} />
     </OnboardingLayout>
   );
 }

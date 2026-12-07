@@ -32,7 +32,7 @@ import {
 } from '@montra/core';
 import { summaryFloor } from '../market/stage';
 import { BellButton, SectionTitle } from './HomeParts';
-import { DraftBanner, VerifyBanner } from './HomeBanners';
+import { AnswersBanner, DraftBanner, VerifyBanner } from './HomeBanners';
 import { HomeSections } from './HomeSections';
 import { HomeDiscover } from './HomeDiscover';
 import { HomeServices } from './HomeServices';
@@ -115,6 +115,7 @@ export function CompanyHome({ home, hasDraft }: { home: RoleHome; hasDraft: bool
       </View>
 
       <View style={styles.body}>
+        <AnswersBanner />
         {hasDraft ? <DraftBanner /> : null}
         <View style={styles.gap}>
           <SectionTitle

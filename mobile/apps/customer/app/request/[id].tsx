@@ -49,6 +49,7 @@ import { SignInPrompt } from '../../src/components/SignInPrompt';
 import { ContactSheet } from '../../src/features/market/ContactSheet';
 import { OfferRow, sortOffersBy, type OfferSort } from '../../src/features/market/OfferRow';
 import { DealSheet } from '../../src/features/market/DealSheet';
+import { SupportAboutRow } from '../../src/features/support/ref';
 import { detailFloor } from '../../src/features/market/stage';
 import { CompareOffers } from '../../src/features/market/CompareOffers';
 import { RequestSummary } from '../../src/features/market/RequestSummary';
@@ -116,7 +117,9 @@ export default function RequestIdScreen() {
     if (!data || dealAsked.has(data.id)) return;
     const unanswered = !data.deal || data.deal.outcome === 'NOT_YET';
     const due = deal === '1' || (!!data.dealAskAt && new Date(data.dealAskAt).getTime() <= Date.now());
-    if (data.dealCard && unanswered && due && (data.revealedTraders?.length ?? 0) > 0) {
+    // v10: asked even without a reveal (the push carries deal=1; the sheet offers the fitting answers).
+    const noReveal = !!data.dealOutcomes && !data.dealOutcomes.includes('BOUGHT');
+    if (data.dealCard && unanswered && due && ((data.revealedTraders?.length ?? 0) > 0 || (noReveal && deal === '1'))) {
       dealAsked.add(data.id);
       setDealOpen(true);
     }
@@ -250,7 +253,7 @@ export default function RequestIdScreen() {
   const contactedAny = data.offers.some((o) => o.contacted);
   const multiLine = (data.lineCount ?? 1) > 1;
   const primaryKind: 'deal' | 'compare' | 'repost' | null =
-    showDealRow && !dealAnswered && contactedAny ? 'deal' : !contactedAny && activeCount > 1 ? 'compare' : data.canRepost && offers.length === 0 ? 'repost' : null;
+    showDealRow && !dealAnswered && (contactedAny || !!data.dealCard) ? 'deal' : !contactedAny && activeCount > 1 ? 'compare' : data.canRepost && offers.length === 0 ? 'repost' : null;
   const primary =
     primaryKind === 'deal' ? (
       <Button label={t('market.deal.title')} size="lg" icon="bag-check-outline" fullWidth onPress={() => setDealOpen(true)} />
@@ -382,7 +385,11 @@ export default function RequestIdScreen() {
               <Text variant="small" tone="muted" numberOfLines={1}>
                 {dealAnswered
                   ? t(`market.deal.${data.deal!.outcome}`) +
-                    (data.deal!.traderId ? ` — ${data.revealedTraders?.find((x) => x.id === data.deal!.traderId)?.companyName ?? ''}` : '')
+                    (data.deal!.traderId
+                      ? ` — ${data.revealedTraders?.find((x) => x.id === data.deal!.traderId)?.companyName ?? ''}`
+                      : data.deal!.sellerName
+                        ? ` — ${data.deal!.sellerName}`
+                        : '')
                   : t('journey.deal.rowHint')}
               </Text>
             </View>
@@ -452,6 +459,8 @@ export default function RequestIdScreen() {
       ) : (
         <Button label={t('market.detail.requestAgain')} variant="outline" icon="camera" fullWidth onPress={() => router.push('/request/new')} />
       )}
+
+      <SupportAboutRow type="PART_REQUEST" id={data.id} label={t('buyer.request.ref', { reference: data.reference })} />
 
       </View>
 
