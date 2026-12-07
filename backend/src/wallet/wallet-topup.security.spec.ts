@@ -27,6 +27,9 @@ describe("WalletTopupService security fixes", () => {
       "systemSetting",
       "activityLog",
       "notification",
+      "user",
+      "businessMember",
+      "walletAdjustmentRequest",
     ]);
     prisma.$transaction = jest.fn(async (arg: any) =>
       typeof arg === "function" ? arg(prisma) : Promise.all(arg)
@@ -98,7 +101,7 @@ describe("WalletTopupService security fixes", () => {
       prisma.customerWallet.update.mockResolvedValue({});
 
       const request = {
-        amount: 5000,
+        amount: 500,
         reason: "COMPENSATION" as const,
         note: "Refund for complaint #1234",
         reference: "REF-1234",
@@ -120,7 +123,7 @@ describe("WalletTopupService security fixes", () => {
       prisma.customerWallet.update.mockResolvedValue({});
 
       const request = {
-        amount: 2000,
+        amount: 200,
         reason: "PENALTY_FAILED_DELIVERY" as const,
         note: "No-show delivery penalty",
         reference: "PEN-5678",
@@ -140,8 +143,8 @@ describe("WalletTopupService security fixes", () => {
       mockIdempotencyTracking(prisma);
       prisma.customerWallet.update.mockResolvedValue({});
       const request = { amount: 100, reason: "COMPENSATION" as const, note: "n", idempotencyKey: "idemp-once" };
-      const first = await wallet.manualCredit("u1", request, "finance-1");
-      const again = await wallet.manualCredit("u1", request, "finance-1");
+      const first: any = await wallet.manualCredit("u1", request, "finance-1");
+      const again: any = await wallet.manualCredit("u1", request, "finance-1");
       expect(again.transactionId).toBe(first.transactionId);
       expect(again.replayed).toBe(true);
       expect(prisma.notification.create).toHaveBeenCalledTimes(1);

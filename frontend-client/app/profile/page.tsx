@@ -26,6 +26,7 @@ import { WhatsAppLinkRow } from "@/components/whatsapp/WhatsAppLinkCard";
 import { DeleteAccountCard } from "@/components/account/DeleteAccountCard";
 import { LinkPhoneRow } from "@/components/account/LinkPhoneCard";
 import { AccountGroup, AccountRow } from "@/components/account/AccountRow";
+import { VerifyEmailCard } from "@/components/account/VerifyEmailCard";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useAccountCopy } from "@/lib/i18n/account";
 import { apiClient, type DeclaredRole } from "@/lib/api/client";
@@ -98,6 +99,9 @@ export default function ProfilePage() {
     <PageContainer>
       <div className="mx-auto max-w-2xl space-y-6">
         <IdentityHeader user={user} />
+
+        {/* Email accounts: confirm the address before linking a phone */}
+        <VerifyEmailCard />
 
         <AccountGroup title={c.groupAccount}>
           {user.role === "CUSTOMER" && (

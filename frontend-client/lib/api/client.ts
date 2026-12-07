@@ -1143,6 +1143,16 @@ class ApiClient {
    * Attach a WhatsApp-verified phone to the signed-in (e.g. email-only) account so it can
    * sign in to the phone-only app. Send the code first with requestPhoneOtp. 409 = number taken.
    */
+  /** POST /auth/email/verify: the 6-digit code emailed at sign-up (security audit 2026-12-07). */
+  async verifyEmail(code: string): Promise<{ verified: true; emailVerifiedAt: string }> {
+    return (await this.client.post("/auth/email/verify", { code })).data;
+  }
+
+  /** POST /auth/email/resend: a new code (60 s apart, 5 an hour). */
+  async resendEmailCode(): Promise<{ sent: boolean; verified: boolean; resendInSeconds?: number }> {
+    return (await this.client.post("/auth/email/resend", {})).data;
+  }
+
   async linkPhone(input: { phone: string; countryCode: string; code: string }): Promise<{ linked: true; phone: string }> {
     return (await this.client.post("/auth/otp/link", input)).data;
   }
@@ -1196,6 +1206,20 @@ class ApiClient {
     const formData = new FormData();
     formData.append("file", file, filename);
     return (await this.client.post("/upload/voice-note", formData, { headers: { "Content-Type": undefined } })).data;
+  }
+
+  /** Part-request photo, stored privately (security audit 2026-12-07): send `url`, show `signedUrl`. */
+  async uploadRequestPhoto(file: File): Promise<{ url: string; signedUrl: string; expiresAt: string }> {
+    const formData = new FormData();
+    formData.append("file", file);
+    return (await this.client.post("/market/files/photo", formData, { headers: { "Content-Type": undefined } })).data;
+  }
+
+  /** Part-request voice note, stored privately (security audit 2026-12-07). */
+  async uploadRequestVoice(file: Blob, filename = "voice.webm"): Promise<{ url: string; signedUrl: string; expiresAt: string }> {
+    const formData = new FormData();
+    formData.append("file", file, filename);
+    return (await this.client.post("/market/files/voice", formData, { headers: { "Content-Type": undefined } })).data;
   }
 
   async createPartRequest(input: CreatePartRequestInput): Promise<{ id: string; reference: string; tradersNotified: number }> {

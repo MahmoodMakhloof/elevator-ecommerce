@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { AuthShell, FloorsArt, useLeaveAuth } from "@/components/auth/AuthShell";
 import { PhoneOtpLogin } from "@/components/market/PhoneOtpLogin";
+import { VerifyEmailCard } from "@/components/account/VerifyEmailCard";
 import { useV2 } from "@/lib/i18n/v2";
 import { cn } from "@/lib/utils";
 import { rememberRole, type SignupRole } from "@/lib/home/role";
@@ -50,6 +51,8 @@ export default function RegisterPage() {
   const [method, setMethod] = useState<"phone" | "email">("phone");
   const [role, setRole] = useState<SignupRole>("TECHNICIAN");
   const [otpStep, setOtpStep] = useState(1);
+  // After an email sign-up: «أدخل رمز التحقق المرسل لبريدك» (skippable; only phone linking waits for it).
+  const [verifyEmail, setVerifyEmail] = useState(false);
   // Where to go after signing up — e.g. back to the studio that asked for an
   // account. Same-origin paths only (see safeRedirectPath), as on /login.
   // Read from the URL on the client only; the server render has no target.
@@ -82,7 +85,7 @@ export default function RegisterPage() {
       rememberRole(role);
       // The email sign-up has no role field: save the «من أنت؟» answer on the new account (best effort).
       void apiClient.updateUserProfile({ declaredRole: role }).catch(() => undefined);
-      router.push(nextAfterSignup("/items"));
+      setVerifyEmail(true);
     } catch (err: any) {
       toast.error(
         err?.response?.data?.message || t.auth.register.registerError
@@ -156,6 +159,15 @@ export default function RegisterPage() {
             </Link>
           </p>
         </div>
+      </AuthShell>
+    );
+  }
+
+  if (verifyEmail) {
+    const next = () => router.push(nextAfterSignup("/items"));
+    return (
+      <AuthShell onBack={next}>
+        <VerifyEmailCard onDone={next} onSkip={next} />
       </AuthShell>
     );
   }

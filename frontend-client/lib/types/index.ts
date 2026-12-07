@@ -5,6 +5,8 @@ export interface User {
   id: string;
   /** Null for accounts created by WhatsApp-code sign-in. */
   email: string | null;
+  /** Set once the email was proven with the emailed code (null = not yet). */
+  emailVerifiedAt?: string | null;
   name: string;
   phone?: string;
   /** E.164 mobile proven by a WhatsApp code. */

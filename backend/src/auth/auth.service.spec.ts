@@ -27,6 +27,7 @@ describe("AuthService", () => {
       findUnique: jest.fn(),
       update: jest.fn(),
       updateMany: jest.fn(),
+      findFirst: jest.fn(),
     },
     traderProfile: {
       findUnique: jest.fn().mockResolvedValue(null),
@@ -426,7 +427,27 @@ describe("AuthService", () => {
   });
 
   describe("resetPassword", () => {
+    const CREATED = new Date("2026-01-01T00:00:00Z");
+    const resetUser = (over: Record<string, unknown> = {}) => ({
+      id: "u1",
+      createdAt: CREATED,
+      emailVerifiedAt: CREATED,
+      loginPhone: null,
+      loginPhoneVerifiedAt: null,
+      ...over,
+    });
+
     it("rejects an unknown, used or expired token (no row matched)", async () => {
+      prisma.user.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.resetPassword({ token: "tok", newPassword: "newpass" })
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.user.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("rejects when another request consumed the token first", async () => {
+      prisma.user.findFirst.mockResolvedValue(resetUser());
       prisma.user.updateMany.mockResolvedValue({ count: 0 });
 
       await expect(
@@ -435,12 +456,14 @@ describe("AuthService", () => {
     });
 
     it("consumes the token atomically: match + expiry + clear in one update", async () => {
+      prisma.user.findFirst.mockResolvedValue(resetUser());
       prisma.user.updateMany.mockResolvedValue({ count: 1 });
 
       await service.resetPassword({ token: "tok", newPassword: "newpass" });
 
       expect(prisma.user.updateMany).toHaveBeenCalledWith({
         where: {
+          id: "u1",
           passwordResetToken: expect.stringMatching(/^[a-f0-9]{64}$/),
           passwordResetExpires: { gt: expect.any(Date) },
         },
@@ -451,6 +474,43 @@ describe("AuthService", () => {
           tokenVersion: { increment: 1 },
         },
       });
+    });
+
+    it("never-verified email: removes a phone linked after sign-up, bumps tokenVersion, marks the email verified", async () => {
+      prisma.user.findFirst.mockResolvedValue(
+        resetUser({ emailVerifiedAt: null, loginPhone: "+201012345678", loginPhoneVerifiedAt: new Date("2026-01-02T00:00:00Z") }),
+      );
+      prisma.user.updateMany.mockResolvedValue({ count: 1 });
+
+      await service.resetPassword({ token: "tok", newPassword: "newpass" });
+
+      const data = prisma.user.updateMany.mock.calls[0][0].data;
+      expect(data.loginPhone).toBeNull();
+      expect(data.loginPhoneVerifiedAt).toBeNull();
+      expect(data.tokenVersion).toEqual({ increment: 1 });
+      expect(data.emailVerifiedAt).toEqual(expect.any(Date));
+    });
+
+    it("a verified email keeps the linked phone", async () => {
+      prisma.user.findFirst.mockResolvedValue(
+        resetUser({ loginPhone: "+201012345678", loginPhoneVerifiedAt: new Date("2026-01-02T00:00:00Z") }),
+      );
+      prisma.user.updateMany.mockResolvedValue({ count: 1 });
+
+      await service.resetPassword({ token: "tok", newPassword: "newpass" });
+
+      expect("loginPhone" in prisma.user.updateMany.mock.calls[0][0].data).toBe(false);
+    });
+
+    it("a phone-first account (phone proven at sign-up) keeps its phone even with an unverified email", async () => {
+      prisma.user.findFirst.mockResolvedValue(
+        resetUser({ emailVerifiedAt: null, loginPhone: "+201012345678", loginPhoneVerifiedAt: CREATED }),
+      );
+      prisma.user.updateMany.mockResolvedValue({ count: 1 });
+
+      await service.resetPassword({ token: "tok", newPassword: "newpass" });
+
+      expect("loginPhone" in prisma.user.updateMany.mock.calls[0][0].data).toBe(false);
     });
   });
 });

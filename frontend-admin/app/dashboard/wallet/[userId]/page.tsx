@@ -136,12 +136,12 @@ export default function CustomerWalletPage() {
         payload.reference = reference.trim();
       }
 
-      if (entryType === "CREDIT") {
-        await apiClient.creditWallet(userId, payload);
-        toast.success("تمت إضافة الرصيد بنجاح");
+      const res = entryType === "CREDIT" ? await apiClient.creditWallet(userId, payload) : await apiClient.debitWallet(userId, payload);
+      if (res?.pending) {
+        // Above the approval threshold: a second admin approves it (Wallet → manual entries awaiting approval).
+        toast.success("المبلغ أعلى من حد الاعتماد: أُرسل القيد إلى مشرف آخر للموافقة");
       } else {
-        await apiClient.debitWallet(userId, payload);
-        toast.success("تم خصم الرصيد بنجاح");
+        toast.success(entryType === "CREDIT" ? "تمت إضافة الرصيد بنجاح" : "تم خصم الرصيد بنجاح");
       }
 
       // Reset form

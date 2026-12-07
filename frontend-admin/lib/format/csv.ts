@@ -7,6 +7,9 @@
  */
 export function csvCell(value: unknown): string {
   if (value === null || value === undefined) return "";
+  // Real numbers are formatted explicitly and keep their sign (security audit
+  // 2026-12-07); every string is guarded whatever follows its first character.
+  if (typeof value === "number") return Number.isFinite(value) ? `"${String(value)}"` : "";
   let str = String(value);
   if (/^[=+\-@\t\r]/.test(str)) str = `'${str}`;
   return `"${str.replace(/"/g, '""')}"`;

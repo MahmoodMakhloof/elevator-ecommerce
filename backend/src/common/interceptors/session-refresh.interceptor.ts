@@ -14,6 +14,13 @@ import {
   setSessionCookie,
   sessionTtlMs,
 } from '../auth/session-cookie';
+import {
+  APP_MAX_SESSION_AGE_MS,
+  APP_TOKEN_TTL,
+  APP_TOKEN_TTL_MS,
+  WEB_MAX_SESSION_AGE_MS,
+  sessionClass,
+} from '../auth/session-policy';
 
 /**
  * Keeps a signed-in browser signed in.
@@ -45,14 +52,15 @@ export class SessionRefreshInterceptor implements NestInterceptor {
   /** Renew once less than this share of the token's life is left. */
   private static readonly RENEW_BELOW = 0.5;
 
-  /** Absolute cap on a session's age, measured from the original login. */
-  static readonly MAX_SESSION_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+  /** Absolute cap on a web session's age, measured from the original login. */
+  static readonly MAX_SESSION_AGE_MS = WEB_MAX_SESSION_AGE_MS;
 
   /**
    * Phones stay signed in longer than browsers (a technician should not need a
-   * new WhatsApp code every month), still with an absolute cap.
+   * new WhatsApp code every month): rolling 30-day inactivity, 180-day
+   * absolute cap — the same caps JwtStrategy enforces (session-policy.ts).
    */
-  static readonly APP_MAX_SESSION_AGE_MS = 180 * 24 * 60 * 60 * 1000;
+  static readonly APP_MAX_SESSION_AGE_MS = APP_MAX_SESSION_AGE_MS;
 
   constructor(private readonly jwtService: JwtService) {}
 
@@ -67,19 +75,29 @@ export class SessionRefreshInterceptor implements NestInterceptor {
     if (!payload?.exp || !payload?.sub) return;
     // Scoped tokens (Cabin Studio) are never renewed into full sessions.
     if (payload.scope) return;
-    if (payload.exp * 1000 - Date.now() >= sessionTtlMs() * SessionRefreshInterceptor.RENEW_BELOW) return;
+    // A web session (cookie token replayed as Bearer) is never turned into an app session.
+    if (payload.cls === 'web') return;
+    if (payload.exp * 1000 - Date.now() >= APP_TOKEN_TTL_MS * SessionRefreshInterceptor.RENEW_BELOW) return;
     const nowSec = Math.floor(Date.now() / 1000);
     const oiat = typeof payload.oiat === 'number' ? payload.oiat : nowSec;
-    if ((nowSec - oiat) * 1000 >= SessionRefreshInterceptor.APP_MAX_SESSION_AGE_MS) return;
+    const age = (nowSec - oiat) * 1000;
+    // Legacy tokens (no cls, minted before session classes) are upgraded only
+    // while still inside the 30-day cap JwtStrategy applied to them.
+    const cap = sessionClass(payload) === 'app' ? SessionRefreshInterceptor.APP_MAX_SESSION_AGE_MS : WEB_MAX_SESSION_AGE_MS;
+    if (age >= cap) return;
     res.setHeader(
       APP_TOKEN_HEADER,
-      this.jwtService.sign({
-        sub: payload.sub,
-        email: payload.email,
-        role: payload.role,
-        tokenVersion: payload.tokenVersion ?? 0,
-        oiat,
-      }),
+      this.jwtService.sign(
+        {
+          sub: payload.sub,
+          email: payload.email,
+          role: payload.role,
+          tokenVersion: payload.tokenVersion ?? 0,
+          oiat,
+          cls: 'app',
+        },
+        { expiresIn: APP_TOKEN_TTL },
+      ),
     );
   }
 
@@ -145,6 +163,7 @@ export class SessionRefreshInterceptor implements NestInterceptor {
         role: payload.role,
         tokenVersion: payload.tokenVersion ?? 0,
         oiat,
+        cls: 'web',
       }),
     );
   }

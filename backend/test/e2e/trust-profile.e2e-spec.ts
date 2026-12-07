@@ -38,7 +38,32 @@ describe('Trust profile (e2e)', () => {
     admin = await createActor(app, 'ADMIN');
   });
 
+  /** The trader answered an open-market request, so it is named there (and resolves publicly). */
+  async function offered() {
+    const req = await prisma.partRequest.create({
+      data: {
+        userId: customer.id,
+        reference: `PR-TP${String(process.pid % 10000).padStart(4, '0')}`,
+        title: 'Machine',
+        countryCode: 'EG',
+        status: 'OPEN' as any,
+        expiresAt: new Date(Date.now() + 7 * 86_400_000),
+      },
+    });
+    await prisma.partOffer.create({
+      data: {
+        requestId: req.id,
+        traderId: trader.traderProfileId!,
+        options: [{ label: 'x', price: 100 }],
+        minPrice: 100,
+        currency: 'EGP',
+        validUntil: new Date(Date.now() + 86_400_000),
+      },
+    });
+  }
+
   async function seed() {
+    await offered();
     // Open-market rating (no order, no item) + a used-seller rating.
     await prisma.review.create({ data: { userId: customer.id, traderId: trader.traderProfileId!, rating: 5 } });
     await prisma.review.create({ data: { userId: buyer.id, traderId: trader.traderProfileId!, rating: 4 } });
@@ -93,6 +118,18 @@ describe('Trust profile (e2e)', () => {
     expect(res.body.deals.total).toBe(0);
     expect(res.body.reports.count).toBe(0);
     expect(res.body.badges).toEqual([]);
+  });
+
+  // Security audit 2026-12-07: same anonymity rule as /trust/trader/:id, and customers are never named.
+  it('a store-only supplier (no open-market offer) is 404 by user id', async () => {
+    await http().get(`${P}/trust/${trader.id}`).expect(404);
+    await offered();
+    await http().get(`${P}/trust/${trader.id}`).expect(200);
+  });
+
+  it("never shows a plain customer's name", async () => {
+    const res = await http().get(`${P}/trust/${customer.id}`).expect(200);
+    expect(res.body.displayName).toBe('—');
   });
 
   it('unknown user is 404 and a non-uuid is 400', async () => {

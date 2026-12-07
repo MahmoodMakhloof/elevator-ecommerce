@@ -5,7 +5,9 @@ import {
   displayFileName,
   marketFileName,
   marketFileUrl,
+  signMediaDeep,
   signedFilePath,
+  signedMediaUrl,
   verifyFileLink,
 } from './market-files';
 
@@ -79,5 +81,49 @@ describe('market files', () => {
     expect(verifyFileLink(name, String(Number(exp) + 1000), sig, now, e)).toBe(false); // extended
     expect(verifyFileLink(name, exp, sig, now, { JWT_SECRET: 's2' } as NodeJS.ProcessEnv)).toBe(false); // other secret
     expect(verifyFileLink(name, exp, 'x', now, e)).toBe(false);
+  });
+});
+
+describe('private request media (security audit 2026-12-07)', () => {
+  const env = { API_PREFIX: 'api/v1', JWT_SECRET: 's1' } as NodeJS.ProcessEnv;
+  const now = Date.UTC(2026, 11, 7, 10);
+  const photo = '/api/v1/market/files/1764590000000-0123456789ab.jpg';
+  const voice = '/api/v1/market/files/1764590000000-0123456789ab.m4a';
+
+  it('voice note names are addressable market files; documents still are', () => {
+    expect(MARKET_FILE_NAME.test('1764590000000-0123456789ab.m4a')).toBe(true);
+    expect(MARKET_FILE_NAME.test('1764590000000-0123456789ab.exe')).toBe(false);
+    // The generic upload still refuses audio (no byte check for it there).
+    expect(detectMarketFile(Buffer.from('OggS0000000000'), 'note.ogg')).toBeNull();
+  });
+
+  it('signs a private URL for an hour, with the API prefix; leaves public URLs alone', () => {
+    const signed = signedMediaUrl(photo, now, env);
+    expect(signed.startsWith('/api/v1/market/files/dl/')).toBe(true);
+    const [, , , , , , exp, sig, file] = signed.split('/');
+    expect(file).toBe('1764590000000-0123456789ab.jpg');
+    expect(verifyFileLink(file, exp, sig, now + 3_500_000, env)).toBe(true);
+    expect(verifyFileLink(file, exp, sig, now + 3_700_000, env)).toBe(false);
+    expect(signedMediaUrl('https://cdn.montralift.com/uploads/a.jpg', now, env)).toBe('https://cdn.montralift.com/uploads/a.jpg');
+    // Absolute on the API host when BACKEND_URL is set (web pages use it as is).
+    expect(signedMediaUrl(photo, now, { ...env, BACKEND_URL: 'https://api.montralift.com' } as NodeJS.ProcessEnv)).toMatch(/^https:\/\/api\.montralift\.com\/api\/v1\/market\/files\/dl\//);
+  });
+
+  it('rewrites only images / image / voiceNoteUrl, deeply; never attachments', () => {
+    const body = {
+      items: [{ images: [photo, '/uploads/old.jpg'], voiceNoteUrl: voice, attachments: [{ url: photo }], lines: [{ images: [photo] }] }],
+      image: photo,
+    };
+    signMediaDeep(body, now, env);
+    expect(body.items[0].images[0]).toMatch(/^\/api\/v1\/market\/files\/dl\//);
+    expect(body.items[0].images[1]).toBe('/uploads/old.jpg');
+    expect(body.items[0].voiceNoteUrl).toMatch(/\/dl\/.*\.m4a$/);
+    expect(body.items[0].lines[0].images[0]).toMatch(/\/dl\//);
+    expect(body.image).toMatch(/\/dl\//);
+    expect(body.items[0].attachments[0].url).toBe(photo);
+    // Idempotent: a signed link is not signed again.
+    const again = body.image;
+    signMediaDeep(body, now, env);
+    expect(body.image).toBe(again);
   });
 });
