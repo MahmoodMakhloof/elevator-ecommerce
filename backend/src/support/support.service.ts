@@ -12,7 +12,7 @@ import { CreateTicketDto } from "./dto/create-ticket.dto";
 import { NotificationsService } from "../notifications/notifications.service";
 import { labelParam, notificationI18n } from "../notifications/notification-i18n";
 import { StorageService } from "../storage/storage.service";
-import { normalizeReplyAttachments, readReplyAttachments } from "./reply-attachments";
+import { normalizeReplyAttachments, parseTicketAttachments, readReplyAttachments } from "./reply-attachments";
 
 const SUPPORT_STATUS_LABELS: Record<SupportStatus, string> = {
   OPEN: "مفتوحة",
@@ -50,13 +50,16 @@ export class SupportService {
   }
 
   async createTicket(userId: string, dto: CreateTicketDto) {
+    // Same rules as reply photos (security audit 2026-12-07): only images we
+    // stored ourselves (REPLY_ATTACHMENT_URL under our upload bases), at most 4.
+    const attachments = normalizeReplyAttachments(parseTicketAttachments(dto.attachments), this.uploadBases());
     const ticket = await this.prisma.supportTicket.create({
       data: {
         userId,
         title: dto.title,
         message: dto.message,
         category: dto.category,
-        attachments: dto.attachments,
+        attachments: attachments.length ? JSON.stringify(attachments) : null,
       },
       include: {
         user: {
