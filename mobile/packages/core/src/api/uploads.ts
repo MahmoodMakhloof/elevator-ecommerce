@@ -22,3 +22,22 @@ export function uploadVoiceNote(file: UploadFile): Promise<{ url: string }> {
 export function uploadVerificationDoc(file: UploadFile): Promise<{ url: string }> {
   return upload('/upload/verification-doc', file);
 }
+
+/** What POST /market/files/photo|voice answers: `url` goes into the request, `signedUrl` shows it now. */
+export interface PrivateMediaUpload {
+  url: string;
+  signedUrl: string;
+  expiresAt: string;
+  mime: string;
+  size: number;
+}
+
+/** Part-request photo, stored privately (security audit 2026-12-07). */
+export function uploadRequestPhotoFile(file: UploadFile): Promise<PrivateMediaUpload> {
+  return upload('/market/files/photo', file);
+}
+
+/** Part-request voice note, stored privately (security audit 2026-12-07). */
+export function uploadRequestVoiceFile(file: UploadFile): Promise<PrivateMediaUpload> {
+  return upload('/market/files/voice', file);
+}

@@ -5,18 +5,23 @@ import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { t } from '../i18n/i18n';
 import { DAY_MS } from './market-policy';
+import { detectAudio } from '../upload/upload.service';
 import {
   MARKET_FILES_PER_DAY,
   MARKET_FILE_BYTES_PER_DAY,
   MARKET_FILE_MAX_BYTES,
   MARKET_FILE_NAME,
   MARKET_FILE_TYPES,
+  MARKET_IMAGE_EXTS,
+  MARKET_MEDIA_LINK_SECONDS,
+  MARKET_MEDIA_MAX_BYTES,
   MarketFileRef,
   detectMarketFile,
   displayFileName,
   marketFileName,
   marketFileUrl,
   signedFilePath,
+  signedMediaUrl,
   verifyFileLink,
 } from './market-files';
 
@@ -30,6 +35,36 @@ export class MarketFilesService {
     private readonly storage: StorageService,
   ) {}
 
+  /**
+   * A part-request photo or voice note, stored PRIVATELY (security audit
+   * 2026-12-07; it used to be a public /uploads file). Returns the stable URL
+   * to send in the request (`url`) and a signed link to show it now
+   * (`signedUrl`, resolve against the API origin).
+   */
+  async uploadMedia(user: { id: string }, file: Express.Multer.File | undefined, kind: 'photo' | 'voice') {
+    const locale = (await this.prisma.user.findUnique({ where: { id: user.id }, select: { locale: true } }))?.locale ?? 'ar';
+    if (!file?.buffer?.length) throw new BadRequestException('No file uploaded');
+    if (file.buffer.length > MARKET_MEDIA_MAX_BYTES) {
+      throw new BadRequestException({ statusCode: 400, code: 'FILE_TOO_LARGE', message: t(locale, 'market.files.tooLarge') });
+    }
+    let detected: { ext: string; mime: string } | null = null;
+    if (kind === 'voice') {
+      detected = detectAudio(file.buffer);
+    } else {
+      // The extension is read from the bytes, whatever the phone called the file.
+      for (const ext of MARKET_IMAGE_EXTS) {
+        detected = detectMarketFile(file.buffer, `photo.${ext}`);
+        if (detected) break;
+      }
+    }
+    if (!detected || !MARKET_FILE_TYPES[detected.ext]) {
+      throw new BadRequestException({ statusCode: 400, code: 'FILE_TYPE', message: t(locale, kind === 'voice' ? 'upload.voiceType' : 'market.files.type') });
+    }
+    const ref = await this.store(user.id, file.buffer, detected, `${kind === 'voice' ? 'voice' : 'photo'}.${detected.ext}`, locale);
+    const name = marketFileName(ref.url)!;
+    return { ...ref, signedUrl: signedMediaUrl(ref.url), expiresAt: new Date((Math.floor(Date.now() / 1000) + MARKET_MEDIA_LINK_SECONDS) * 1000), filename: name };
+  }
+
   async upload(user: { id: string }, file: Express.Multer.File | undefined): Promise<MarketFileRef> {
     const locale = (await this.prisma.user.findUnique({ where: { id: user.id }, select: { locale: true } }))?.locale ?? 'ar';
     if (!file?.buffer?.length) throw new BadRequestException('No file uploaded');
@@ -40,6 +75,13 @@ export class MarketFilesService {
     if (!detected) {
       throw new BadRequestException({ statusCode: 400, code: 'FILE_TYPE', message: t(locale, 'market.files.type') });
     }
+    return this.store(user.id, file.buffer, detected, String(file.originalname ?? ''), locale);
+  }
+
+  /** Daily cap, private storage, MarketFile row. */
+  private async store(uploaderId: string, buffer: Buffer, detected: { ext: string; mime: string }, originalName: string, locale: string): Promise<MarketFileRef> {
+    const user = { id: uploaderId };
+    const file = { buffer, originalname: originalName };
     const since = new Date(Date.now() - DAY_MS);
     const agg = await this.prisma.marketFile.aggregate({
       where: { uploaderId: user.id, createdAt: { gte: since } },
@@ -86,7 +128,8 @@ export class MarketFilesService {
       where: { filename: { in: names.filter((n): n is string => !!n) }, uploaderId: userId },
       select: { filename: true, name: true, sizeBytes: true, mimeType: true },
     });
-    const byName = new Map(rows.map((r) => [r.filename, r]));
+    // Voice notes are request media (voiceNoteUrl), not attachments.
+    const byName = new Map(rows.filter((r) => !r.mimeType.startsWith('audio/')).map((r) => [r.filename, r]));
     names.forEach((n, i) => {
       if (n && !byName.has(n)) bad.push(list[i]);
     });
@@ -97,6 +140,27 @@ export class MarketFilesService {
       const r = byName.get(n!)!;
       return { url: marketFileUrl(r.filename), name: r.name, size: r.sizeBytes, mime: r.mimeType };
     });
+  }
+
+  /**
+   * Request photos / voice notes that are private market files must be this
+   * user's own uploads of the right kind (an image, an audio file). Returns
+   * the URLs that are not (public legacy URLs are checked elsewhere).
+   */
+  async foreignPrivateMedia(userId: string, images: string[], voiceNoteUrl: string | null | undefined): Promise<string[]> {
+    const items = [
+      ...images.map((u) => ({ url: u, kind: 'image' as const })),
+      ...(voiceNoteUrl ? [{ url: voiceNoteUrl, kind: 'audio' as const }] : []),
+    ]
+      .map((x) => ({ ...x, name: marketFileName(x.url) }))
+      .filter((x): x is { url: string; kind: 'image' | 'audio'; name: string } => !!x.name);
+    if (!items.length) return [];
+    const rows = await this.prisma.marketFile.findMany({
+      where: { filename: { in: [...new Set(items.map((x) => x.name))] }, uploaderId: userId },
+      select: { filename: true, mimeType: true },
+    });
+    const mime = new Map(rows.map((r) => [r.filename, r.mimeType]));
+    return items.filter((x) => !String(mime.get(x.name) ?? '').startsWith(`${x.kind}/`)).map((x) => x.url);
   }
 
   /**
@@ -122,11 +186,17 @@ export class MarketFilesService {
     if (trader) {
       const requests = await this.prisma.partRequest.findMany({
         where: { userId: file.uploaderId, hiddenAt: null, dispatches: { some: { traderId: trader.id } } },
-        select: { attachments: true },
+        select: { attachments: true, images: true, voiceNoteUrl: true, lines: true },
         orderBy: { createdAt: 'desc' },
         take: 200,
       });
-      if (requests.some((r) => refers(r.attachments))) return ok;
+      // Attachments, and (security audit 2026-12-07) private request photos / voice notes.
+      const mediaOf = (r: { images: unknown; voiceNoteUrl: string | null; lines: unknown }) => [
+        ...(Array.isArray(r.images) ? r.images : []),
+        r.voiceNoteUrl,
+        ...(Array.isArray(r.lines) ? r.lines.flatMap((l: any) => (Array.isArray(l?.images) ? l.images : [])) : []),
+      ];
+      if (requests.some((r) => refers(r.attachments) || mediaOf(r).includes(url))) return ok;
     }
     // Offer file: the offer's trader (the uploader) answered my request.
     const offers = await this.prisma.partOffer.findMany({

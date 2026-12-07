@@ -10,7 +10,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { uploadCompressedImage } from '@montra/core';
+import { uploadCompressedRequestPhoto } from '@montra/core';
 import type { DraftPhoto, RequestDraft } from './draft';
 
 export type PhotoStatus = 'waiting' | 'uploading' | 'done' | 'failed';
@@ -35,7 +35,7 @@ export function usePhotoUploads(
     for (const photo of candidates.slice(0, Math.max(0, room))) {
       inFlight.current.add(photo.key);
       setStatus((s) => ({ ...s, [photo.key]: 'uploading' }));
-      uploadCompressedImage({ uri: photo.localUri, width: photo.width, height: photo.height })
+      uploadCompressedRequestPhoto({ uri: photo.localUri, width: photo.width, height: photo.height })
         .then(
           (url) => {
             // Free the slot before the state change so the next effect run can start another upload.

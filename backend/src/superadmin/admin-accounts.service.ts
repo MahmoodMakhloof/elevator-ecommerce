@@ -69,6 +69,8 @@ export class AdminAccountsService {
         phone: dto.phone,
         password: await bcrypt.hash(dto.password, 10),
         role: UserRole.ADMIN,
+        // Created by a superadmin, who vouches for the address.
+        emailVerifiedAt: new Date(),
         isActive: true,
         // Stated rather than left to the schema default, so that reading this
         // file answers "can the API mint a superadmin?" without a detour.

@@ -21,6 +21,10 @@ describe("auth credential endpoints are rate limited", () => {
     ["register", AuthController.prototype.register],
     ["forgotPassword", AuthController.prototype.forgotPassword],
     ["resetPassword", AuthController.prototype.resetPassword],
+    ["verifyEmail", AuthController.prototype.verifyEmail],
+    ["resendEmailCode", AuthController.prototype.resendEmailCode],
+    ["requestOtp", AuthController.prototype.requestOtp],
+    ["linkPhone", AuthController.prototype.linkPhone],
   ] as const;
 
   it.each(handlers)("%s declares a throttle", (_name, handler) => {

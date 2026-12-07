@@ -10,6 +10,8 @@ export interface User {
   id: string;
   name: string;
   email: string | null;
+  /** Set once the email was proven with the emailed 6-digit code; older APIs omit it. */
+  emailVerifiedAt?: IsoDate | null;
   phone: string | null;
   /** The WhatsApp-verified number used to sign in; null for email-only accounts. */
   loginPhone: string | null;
@@ -202,6 +204,16 @@ export function changePassword(input: { currentPassword: string; newPassword: st
 }
 
 /** Attach a WhatsApp-verified phone to the signed-in account (send the code with requestOtp first). */
+/** POST /auth/email/verify: the 6-digit code emailed at sign-up (linking a phone waits for it). */
+export function verifyEmail(code: string): Promise<{ verified: true; emailVerifiedAt: IsoDate }> {
+  return http.post('/auth/email/verify', { code });
+}
+
+/** POST /auth/email/resend: a new code (60 s apart, 5 an hour). */
+export function resendEmailCode(): Promise<{ sent: boolean; verified: boolean; resendInSeconds?: number }> {
+  return http.post('/auth/email/resend', {});
+}
+
 export function linkPhone(input: { phone: string; countryCode: string; code: string }): Promise<{ linked: true; phone: string }> {
   return http.post('/auth/otp/link', input);
 }
