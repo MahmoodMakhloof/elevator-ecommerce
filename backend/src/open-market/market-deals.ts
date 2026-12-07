@@ -11,6 +11,8 @@ export type DealOutcome = (typeof DEAL_OUTCOMES)[number];
 
 /** First question this long after the first contact reveal. */
 export const DEAL_ASK_DELAY_MS = 24 * 3_600_000;
+/** The trader is asked «هل تمت الصفقة؟» (and may answer) this long after a customer revealed their contact. */
+export const TRADER_DEAL_ASK_MS = 48 * 3_600_000;
 /** At most this many prompts per request / per used reveal (after the reveal, then at close/expiry or «مباع»). */
 export const DEAL_MAX_ASKS = 2;
 

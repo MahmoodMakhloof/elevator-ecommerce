@@ -1,4 +1,5 @@
 import { MemberAccess } from '../business/member-access';
+import { DeclineRequestDto, TraderDealReportDto } from './dto/seller-ops.dto';
 import {
   BadRequestException,
   Body,
@@ -296,9 +297,17 @@ export class OpenMarketTraderController {
   @MemberAccess('requests.respond')
   @Post('requests/:id/decline')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Not available: hide it and stop reminders' })
-  async decline(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string) {
-    return this.market.declineRequest(await this.market.traderIdFor(userId), id);
+  @ApiOperation({ summary: 'Not available: hide it and stop reminders (optional reason OUT_OF_STOCK | NOT_MY_CATEGORY | PRICE_UNKNOWN | OTHER + note)' })
+  async decline(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string, @Body() dto: DeclineRequestDto) {
+    return this.market.declineRequest(await this.market.traderIdFor(userId), id, new Date(), dto ?? {});
+  }
+
+  @MemberAccess('requests.respond')
+  @Post('offers/:offerId/deal')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: '«هل تمت الصفقة؟» — the trader reports SOLD / NOT_SOLD (optional amount) on an offer a customer revealed, from 48 h after the reveal' })
+  async reportDeal(@CurrentUser('id') userId: string, @Param('offerId', ParseUUIDPipe) offerId: string, @Body() dto: TraderDealReportDto) {
+    return this.market.reportTraderDeal(await this.market.traderIdFor(userId), offerId, dto);
   }
 }
 

@@ -327,6 +327,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'used.err.duplicatePhoto': 'This photo is in one of your live listings ({reference}). Mark the old listing sold or edit it instead of posting it again.',
   'market.revealed.title': 'A customer viewed your number',
   'market.revealed.body': 'A customer viewed your number about the request «{title}». They may call or message you on WhatsApp soon.',
+  'market.traderDeal.title': 'Did the deal happen?',
+  'market.traderDeal.body': 'A customer contacted you about «{title}». Tell us if you sold it and for about how much; it keeps market prices accurate.',
   'services.revealed.title': 'A customer viewed your number',
   'services.revealed.body': 'A customer viewed your number about the request «{title}». They may call or message you on WhatsApp soon.',
 };

@@ -156,6 +156,15 @@ export class ListingStatusDto {
   @ApiProperty({ enum: ['ACTIVE', 'RESERVED', 'SOLD'] })
   @IsIn(['ACTIVE', 'RESERVED', 'SOLD'])
   status!: 'ACTIVE' | 'RESERVED' | 'SOLD';
+
+  /** SOLD only (optional): what it sold for, in the listing currency («بكم بعت؟»). */
+  @ApiPropertyOptional({ example: 4500 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0)
+  @Max(1_000_000_000)
+  soldPrice?: number;
 }
 
 export const BROWSE_SORTS = ['newest', 'priceAsc', 'priceDesc'] as const;

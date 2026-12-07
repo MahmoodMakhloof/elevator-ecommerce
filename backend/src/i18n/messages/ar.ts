@@ -333,6 +333,8 @@ export const ar = {
   // Contact reveals (seller/ops audit): the seller learns a customer took their number. Never the customer's phone.
   'market.revealed.title': 'عميل اطّلع على رقمك',
   'market.revealed.body': 'عميل اطّلع على رقمك بخصوص طلب «{title}». قد يتصل بك أو يراسلك على واتساب قريبًا.',
+  'market.traderDeal.title': 'هل تمت الصفقة؟',
+  'market.traderDeal.body': 'تواصل معك عميل بخصوص طلب «{title}». أخبرنا إن تمّ البيع وبكم تقريبًا؛ يساعدنا ذلك على عرض أسعار السوق بدقة.',
   'services.revealed.title': 'عميل اطّلع على رقمك',
   'services.revealed.body': 'عميل اطّلع على رقمك بخصوص طلب «{title}». قد يتصل بك أو يراسلك على واتساب قريبًا.',
 } as const;
