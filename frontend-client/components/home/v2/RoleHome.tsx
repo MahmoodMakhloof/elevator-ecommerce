@@ -23,6 +23,7 @@ import { CompanyHome } from "./CompanyHome";
 import { CustomerHome } from "./CustomerHome";
 import { TechHome } from "./TechHome";
 import { greet } from "./parts";
+import { PendingAnswersBanner, usePendingAnswers } from "@/components/v10/PendingAnswers";
 
 export function RoleHome() {
   const { user, sessionState } = useAuthStore();
@@ -46,9 +47,29 @@ export function RoleHome() {
   }
   const role = homeRole(user, hint);
   const verified = !!(user.proType && user.proVerifiedAt);
-  if (role === "tech") return <TechLoader name={user.name} verified={verified} />;
-  if (role === "company") return <CompanyLoader name={user.proCompanyName || user.name} verified={verified} />;
-  return <SignedInCustomer name={user.name} />;
+  return (
+    <>
+      <HomePending />
+      {role === "tech" ? (
+        <TechLoader name={user.name} verified={verified} />
+      ) : role === "company" ? (
+        <CompanyLoader name={user.proCompanyName || user.name} verified={verified} />
+      ) : (
+        <SignedInCustomer name={user.name} />
+      )}
+    </>
+  );
+}
+
+/** «بانتظار إجابتك» above every signed-in home, only when something waits. */
+function HomePending() {
+  const { total } = usePendingAnswers();
+  if (!total) return null;
+  return (
+    <div className="mx-auto w-full max-w-6xl px-4 pt-4 lg:px-8">
+      <PendingAnswersBanner />
+    </div>
+  );
 }
 
 function useLoad<T>(fetcher: () => Promise<T>) {

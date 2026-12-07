@@ -36,7 +36,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { badgeVariants } from "@/components/ui/badge";
 import { assetUrl, usedApi, usedError } from "@/lib/used/api";
 import { notify, usedRoutes, useUsedLocale } from "@/lib/used/adapter";
-import type { Contact, Listing, ListingStatus, PriceMode, ReportReason, Seller, UsedCategory, UsedFile, Wanted } from "@/lib/used/types";
+import type { Contact, Listing, ListingBuyer, ListingStatus, PriceMode, ReportReason, Seller, UsedCategory, UsedFile, Wanted } from "@/lib/used/types";
 
 // ── copy ────────────────────────────────────────────────────────────────────
 
@@ -403,6 +403,7 @@ export function UsedError({ message, onRetry }: { message: string; onRetry?: () 
 export function OwnerQuickActions({ item, onChanged }: { item: Listing; onChanged: (l: Listing) => void }) {
   const c = useUsedCopy();
   const [busy, setBusy] = useState(false);
+  const [soldOpen, setSoldOpen] = useState(false);
   const run = async (fn: () => Promise<Listing>, done: string) => {
     setBusy(true);
     try {
@@ -416,10 +417,21 @@ export function OwnerQuickActions({ item, onChanged }: { item: Listing; onChange
   };
   if (item.status === "ACTIVE" || item.status === "RESERVED") {
     return (
-      <button type="button" className={`${btn.outline} w-full`} disabled={busy} onClick={() => void run(() => usedApi.setStatus(item.id, "SOLD"), c.L("عُلّم الإعلان «مباع»", "Marked as sold"))}>
-        <Check aria-hidden strokeWidth={1.75} />
-        {c.L("تم البيع", "Mark as sold")}
-      </button>
+      <>
+        <button type="button" className={`${btn.outline} w-full`} disabled={busy} onClick={() => setSoldOpen(true)}>
+          <Check aria-hidden strokeWidth={1.75} />
+          {c.L("تم البيع", "Mark as sold")}
+        </button>
+        <SoldDialog
+          open={soldOpen}
+          item={item}
+          onClose={() => setSoldOpen(false)}
+          onDone={(l) => {
+            setSoldOpen(false);
+            onChanged(l);
+          }}
+        />
+      </>
     );
   }
   if (item.canRenew) {
@@ -431,6 +443,129 @@ export function OwnerQuickActions({ item, onChanged }: { item: Listing; onChange
     );
   }
   return null;
+}
+
+/** Western digits from what was typed (Arabic-Indic digits, separators). */
+const toNumber = (v: string) => Number(v.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[,،\s]/g, ""));
+
+/**
+ * «تم البيع»: optional sold price and the buyer — one of the people who took my
+ * number on this listing (GET /used/me/listings/:id/buyers) or «خارج مونترا».
+ * Both optional: a plain «تأكيد» still marks it sold (year-1 deal data).
+ */
+export function SoldDialog({ open, item, onClose, onDone }: { open: boolean; item: Listing; onClose: () => void; onDone: (l: Listing) => void }) {
+  const c = useUsedCopy();
+  const [buyers, setBuyers] = useState<ListingBuyer[] | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [buyer, setBuyer] = useState<string | null>(null);
+  const [price, setPrice] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    setBuyers(null);
+    setLoadFailed(false);
+    setBuyer(null);
+    setPrice("");
+    usedApi
+      .buyers(item.id)
+      .then((r) => live && setBuyers(r.items ?? []))
+      .catch(() => {
+        if (!live) return;
+        setBuyers([]);
+        setLoadFailed(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [open, item.id]);
+
+  const n = toNumber(price);
+  const priceBad = price.trim() !== "" && !(Number.isFinite(n) && n > 0);
+  const send = async () => {
+    if (priceBad) return;
+    setBusy(true);
+    try {
+      const l = await usedApi.setStatus(item.id, "SOLD", {
+        ...(price.trim() ? { soldPrice: n } : {}),
+        ...(buyer === "outside" ? { soldOutside: true } : buyer ? { buyerRevealId: buyer } : {}),
+      });
+      notify.ok(c.L("عُلّم الإعلان «مباع»", "Marked as sold"));
+      onDone(l);
+    } catch (err) {
+      notify.err(usedError(err, c.L("تعذّر تنفيذ الطلب", "Something went wrong")));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const choices: Array<{ key: string; label: string; hint?: string }> = [
+    ...(buyers ?? []).map((b) => ({ key: b.revealId, label: b.name || c.L("مشترٍ من مونترا", "A Montra buyer"), hint: `${c.L("تواصل معك", "Contacted you")} ${c.date(b.contactedAt)}` })),
+    { key: "outside", label: c.L("من خارج مونترا", "Outside Montra") },
+  ];
+  return (
+    <Dialog open={open} onClose={onClose} title={c.L("تم البيع", "Mark as sold")}>
+      <p className="text-sm leading-relaxed text-muted-foreground">
+        {c.L("أخبرنا لمن بعت وبكم تقريبًا. الإجابة اختيارية ولا تظهر لأحد.", "Tell us who bought it and for about how much. Optional, and never shown to anyone.")}
+      </p>
+      <fieldset className="space-y-2">
+        <legend className="mb-2 text-[13px] font-semibold">{c.L("لمن بعت؟", "Who bought it?")}</legend>
+        {buyers === null ? (
+          <div className="space-y-2" aria-busy>
+            <div className="skeleton h-12 rounded-md" />
+            <div className="skeleton h-12 rounded-md" />
+          </div>
+        ) : (
+          <div role="radiogroup" aria-label={c.L("لمن بعت؟", "Who bought it?")} className="space-y-2">
+            {loadFailed ? <p className="text-[13px] text-muted-foreground">{c.L("تعذّر تحميل من تواصلوا معك.", "Could not load who contacted you.")}</p> : null}
+            {choices.map((x) => {
+              const on = buyer === x.key;
+              return (
+                <button
+                  key={x.key}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => setBuyer(on ? null : x.key)}
+                  className={`press flex min-h-12 w-full items-center gap-3 rounded-md px-4 py-2 text-start text-[15px] ${focus} ${on ? "border-2 border-action bg-action-soft" : "border border-border bg-card"}`}
+                >
+                  <span aria-hidden className={`grid size-5 shrink-0 place-items-center rounded-full border-2 ${on ? "border-action" : "border-border-strong"}`}>
+                    <span className={`size-2 rounded-full ${on ? "bg-action" : "bg-transparent"}`} />
+                  </span>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="font-medium">{x.label}</span>
+                    {x.hint ? <span className="text-[13px] text-muted-foreground">{x.hint}</span> : null}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </fieldset>
+      <label className="block space-y-2">
+        <span className="text-[13px] font-semibold">
+          {c.L("بكم بعت؟", "Sold for")} <span className="font-normal text-muted-foreground">{c.L("(اختياري)", "(optional)")}</span>
+        </span>
+        <span className="flex items-center gap-2">
+          <input
+            className={input}
+            inputMode="decimal"
+            dir="ltr"
+            maxLength={14}
+            value={price}
+            aria-invalid={priceBad || undefined}
+            onChange={(e) => setPrice(e.target.value)}
+          />
+          <span className="shrink-0 text-[13px] text-muted-foreground">{item.currency}</span>
+        </span>
+        {priceBad ? <span className="block text-[13px] text-destructive">{c.L("أدخل مبلغًا صحيحًا.", "Enter a valid amount.")}</span> : null}
+      </label>
+      <button type="button" className={`${btn.primary} w-full`} disabled={busy || priceBad} onClick={() => void send()}>
+        {c.L("تأكيد البيع", "Confirm sale")}
+      </button>
+    </Dialog>
+  );
 }
 
 // ── the used-market home: two equal paths ──────────────────────────────────

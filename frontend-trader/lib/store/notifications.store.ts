@@ -98,6 +98,9 @@ const metaStr = (v: unknown) => (typeof v === "string" && v.trim() ? encodeURICo
  */
 export function resolveNotificationHref(link?: string | null, metadata?: Record<string, unknown> | null): string | null {
   const m = metadata && typeof metadata === "object" ? metadata : {};
+  // «هل تمت الصفقة؟» (open-market.scheduler traderDealAsk): the request page opens the deal question.
+  const dealRequestId = m.action === "trader-deal" ? metaStr(m.partRequestId) : undefined;
+  if (dealRequestId) return `/dashboard/market/${dealRequestId}?deal=1`;
   if (metaStr(m.usedRevealId)) return "/dashboard/used/contacts";
   const usedWantedId = metaStr(m.usedWantedId);
   if (usedWantedId) return `/dashboard/used/wanted/${usedWantedId}`;

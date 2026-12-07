@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 
+import { ShipCabinDialog } from "@/components/cabin/ShipCabinDialog";
 import { RoleGate } from "@/components/RoleGate";
 import {
   ConfirmDialog,
@@ -87,6 +88,7 @@ function CabinOrderDetailInner() {
   const [order, setOrder] = React.useState<CabinOrderDetail | null>(null);
   const [error, setError] = React.useState<unknown>(null);
   const [busy, setBusy] = React.useState<string | null>(null);
+  const [shipOpen, setShipOpen] = React.useState(false);
   const [declineOpen, setDeclineOpen] = React.useState(false);
 
   const load = React.useCallback(async () => {
@@ -132,6 +134,11 @@ function CabinOrderDetailInner() {
 
   const advance = async () => {
     if (!nextStep) return;
+    // «تم الشحن» asks for an optional shipping note and expected arrival.
+    if (nextStep.status === "SHIPPED") {
+      setShipOpen(true);
+      return;
+    }
     const { confirmed } = await confirm({
       title: nextStep.confirmTitle,
       description: nextStep.confirmDescription,
@@ -141,6 +148,19 @@ function CabinOrderDetailInner() {
     setBusy(nextStep.status);
     try {
       setOrder({ ...(await apiClient.updateCabinOrderStatus(order.id, nextStep.status)), offer: null });
+      toast.success(d.statusUpdated);
+    } catch (err) {
+      toast.error(getErrorMessage(err, t));
+      void load();
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const ship = async (shipping: { shippingNote?: string; shippingEta?: string }) => {
+    setBusy("SHIPPED");
+    try {
+      setOrder({ ...(await apiClient.updateCabinOrderStatus(order.id, "SHIPPED", undefined, shipping)), offer: null });
       toast.success(d.statusUpdated);
     } catch (err) {
       toast.error(getErrorMessage(err, t));
@@ -221,6 +241,16 @@ function CabinOrderDetailInner() {
   return (
     <div className="flex flex-col gap-6">
       {confirmDialog}
+      {nextStep?.status === "SHIPPED" ? (
+        <ShipCabinDialog
+          open={shipOpen}
+          onOpenChange={setShipOpen}
+          title={nextStep.confirmTitle}
+          description={nextStep.confirmDescription}
+          confirmLabel={nextStep.label}
+          onConfirm={ship}
+        />
+      ) : null}
       <ConfirmDialog
         open={declineOpen}
         onOpenChange={setDeclineOpen}

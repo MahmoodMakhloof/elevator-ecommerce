@@ -15,6 +15,7 @@ import { VerifyEmailCard } from "@/components/account/VerifyEmailCard";
 import { useV2 } from "@/lib/i18n/v2";
 import { cn } from "@/lib/utils";
 import { rememberRole, type SignupRole } from "@/lib/home/role";
+import { apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "react-hot-toast";
@@ -82,6 +83,8 @@ export default function RegisterPage() {
       await registerUser(data);
       toast.success(t.auth.register.registerSuccess);
       rememberRole(role);
+      // The email sign-up has no role field: save the «من أنت؟» answer on the new account (best effort).
+      void apiClient.updateUserProfile({ declaredRole: role }).catch(() => undefined);
       setVerifyEmail(true);
     } catch (err: any) {
       toast.error(
@@ -172,7 +175,7 @@ export default function RegisterPage() {
   if (method === "phone") {
     return (
       <AuthShell step={otpStep} onBack={backToWho}>
-        <PhoneOtpLogin onStepChange={(st) => setOtpStep(st === "phone" ? 1 : st === "code" ? 2 : 3)} onSuccess={finish} />
+        <PhoneOtpLogin declaredRole={role} onStepChange={(st) => setOtpStep(st === "phone" ? 1 : st === "code" ? 2 : 3)} onSuccess={finish} />
         <button type="button" onClick={() => setMethod("email")} className="focus-ring mt-4 min-h-11 self-center rounded-xs text-sm font-semibold text-action-text">
           {c.auth.emailRegister}
         </button>

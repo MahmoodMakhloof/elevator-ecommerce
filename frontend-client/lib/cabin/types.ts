@@ -275,4 +275,14 @@ export interface CabinOrder {
   depositReceiptUrl?: string | null;
   depositReference?: string | null;
   depositSettledAt?: string | null;
+  /** Total − deposit: paid in cash to the factory on delivery (never through Montra). */
+  remainingAmount?: number | null;
+  /** The customer may still cancel (no factory accepted it, no receipt under review). */
+  canCancel?: boolean;
+  /** When the order is cancelled if the deposit never arrives (null: not waiting). */
+  paymentDueAt?: string | null;
+  /** SHIPPED: the factory's note (carrier, driver phone…) and expected arrival. */
+  shippingNote?: string | null;
+  shippingEta?: string | null;
+  cancellationReason?: string | null;
 }

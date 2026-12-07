@@ -31,7 +31,9 @@ import {
   Bell,
   Gavel,
   ListChecks,
+  MessageCircleQuestion,
 } from "lucide-react";
+import { PendingCount } from "@/components/v10/PendingAnswers";
 import { Button } from "@/components/ui/button";
 import { MontraLogo } from "@/components/brand/MontraLogo";
 import { useI18n } from "@/lib/i18n";
@@ -43,6 +45,8 @@ interface NavLink {
   href: string;
   label: string;
   icon: LucideIcon;
+  /** Shown before the chevron (a count badge). */
+  badge?: React.ReactNode;
 }
 
 interface MobileDrawerProps {
@@ -169,6 +173,7 @@ export function MobileDrawer({
 
   const myWork: NavLink[] = user
     ? [
+        { href: "/answers", label: L("بانتظار إجابتك", "Waiting for your answer"), icon: MessageCircleQuestion, badge: <PendingCount /> },
         { href: "/orders", label: t.nav.orders, icon: Package },
         { href: "/notifications", label: L("الإشعارات", "Notifications"), icon: Bell },
         { href: "/market/requests", label: L("طلبات القطع وعروضها", "Part requests & offers"), icon: Zap },
@@ -392,6 +397,7 @@ function LinkGroup({
                 <Icon className="size-4" />
               </span>
               <span className="flex-1">{link.label}</span>
+              {link.badge}
               <ChevronRight className="size-4 text-muted-foreground/60 rtl:rotate-180" />
             </Link>
           </li>

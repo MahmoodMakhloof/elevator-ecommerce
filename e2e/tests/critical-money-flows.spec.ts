@@ -439,6 +439,14 @@ test("deposit transfer: checkout, receipt upload, admin confirmation, customer s
   expect(Number(placed.depositAmount)).toBeLessThan(Number(placed.total));
   await expectTransferInstructions(page, "DEPOSIT", Number(placed.depositAmount));
   await expect(page.getByText(/25% من إجمالي الطلب/)).toBeVisible();
+  // «ادفع قبل …» follows paymentDueAt (null when the hold window is off).
+  if (placed.paymentDueAt) await expect(page.getByTestId("pay-deadline")).toBeVisible();
+  else await expect(page.getByTestId("pay-deadline")).toHaveCount(0);
+
+  // The neutral WhatsApp link /go/order/<id> lands on the same order page.
+  await page.goto(`/go/order/${orderId}`);
+  await page.waitForURL(new RegExp(`/orders/${orderId}$`), { timeout: 30_000 });
+  await expectTransferInstructions(page, "DEPOSIT", Number(placed.depositAmount));
 
   await submitReceiptFromOrderPage(page, `DEP-${Date.now()}`);
 

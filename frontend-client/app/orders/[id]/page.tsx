@@ -32,6 +32,8 @@ import { Sheet } from "@/components/v2/Sheet";
 import { StatusBadge, type StatusTone } from "@/components/v2/StatusBadge";
 import { ErrorState, OfflineBanner, useOnReconnect } from "@/components/v2/StateView";
 import { cn, humanizeEnum } from "@/lib/utils";
+import { PayDeadline } from "@/components/v10/PayDeadline";
+import { supportHref } from "@/lib/support-ref";
 
 const CUR = "EGP";
 
@@ -258,7 +260,7 @@ export default function OrderDetailsPage() {
       ? [{ key: "returns", icon: <RotateCcw strokeWidth={1.75} />, title: o.returns, sub: o.returnsSub(returns.length), onClick: () => setSheet("returns") }]
       : []),
     { key: "invoice", icon: <Receipt strokeWidth={1.75} />, title: o.invoice, sub: o.invoiceSub, href: `/orders/${order.id}/invoice` },
-    { key: "help", icon: <Headphones strokeWidth={1.75} />, title: o.help, sub: o.helpSub, href: "/support" },
+    { key: "help", icon: <Headphones strokeWidth={1.75} />, title: o.help, sub: o.helpSub, href: supportHref("ORDER", order.id, `#${ref}`) },
   ];
 
   return (
@@ -304,6 +306,7 @@ export default function OrderDetailsPage() {
 
           {needsPayment && (
             <section aria-label={o.payTitle} className="flex flex-col gap-3">
+              {order.depositStatus === "PENDING" && <PayDeadline dueAt={order.paymentDueAt} />}
               <WalletPayCard
                   due={Math.max(0, Number(order.depositAmount ?? 0) - Number(order.walletPaidAmount ?? 0))}
                   walletPaid={Number(order.walletPaidAmount ?? 0)}

@@ -52,7 +52,10 @@ export function notificationHref(n: WebNotification): string | null {
   const projectId = str(m.projectId);
   if (projectId) return `/projects/${enc(projectId)}`;
   const partRequestId = str(m.partRequestId) ?? str(m.requestId);
-  if (partRequestId) return `/market/requests/${enc(partRequestId)}`;
+  // «اشتريت؟» (market.deal / market.dealNoReveal, action 'deal'): straight to the deal card.
+  if (partRequestId) return `/market/requests/${enc(partRequestId)}${m.action === "deal" ? "#deal" : ""}`;
+  // «سحب الرصيد» paid / rejected (kind WALLET_WITHDRAWAL; the stored link is the app path /account/wallet).
+  if (m.kind === "WALLET_WITHDRAWAL" || str(m.withdrawalId)) return "/wallet";
   const orderId = str(m.orderId);
   if (orderId) return `/orders/${enc(orderId)}`;
   if (type.startsWith("WALLET") || str(m.walletEntryId) || str(m.transactionId)) return "/wallet";

@@ -8,7 +8,7 @@ export default function Page() {
   return (
     <RoleGate allow={["TRADER", "CABIN_MANUFACTURER"]}>
       <div className="mx-auto max-w-3xl space-y-3 p-4">
-        <TrustCard target={{ by: "me" }} />
+        <TrustCard target={{ by: "me" }} showError />
       </div>
     </RoleGate>
   );

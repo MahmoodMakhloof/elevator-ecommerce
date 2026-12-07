@@ -171,6 +171,9 @@ const API_URL =
   process.env.NEXT_PUBLIC_API_URL ||
   "http://localhost:4422/api/v1";
 
+export type DeclineReason = "OUT_OF_STOCK" | "NOT_MY_CATEGORY" | "PRICE_UNKNOWN" | "OTHER";
+export type TraderDealOutcome = "SOLD" | "NOT_SOLD";
+
 class ApiClient {
   private client: AxiosInstance;
   /** Business a delegated team member acts for (sent as X-Business-Id); null for owners. */
@@ -488,6 +491,10 @@ class ApiClient {
     categoryNote?: string;
     brand?: string;
     images?: string[];
+    /** Optional: my price (store currency); with `stock`, approval also creates my listing. */
+    price?: number;
+    /** Optional: pieces in stock for that listing. */
+    stock?: number;
   }) {
     const response = await this.client.post("/item-requests", data);
     return response.data;
@@ -713,6 +720,11 @@ class ApiClient {
   /** Act for this business on every call (team members); null = the account's own business. */
   setBusinessId(id: string | null) {
     this.businessId = id;
+  }
+
+  /** The business a team member acts for (null for owners): other axios instances send it too. */
+  getBusinessId(): string | null {
+    return this.businessId;
   }
 
   /** GET /business-invitations/access: businesses I may act for as a team member, most recent first. */
@@ -948,8 +960,14 @@ class ApiClient {
   }
 
   /** Cancelling always refunds the customer's deposit and costs reliability points. */
-  async updateCabinOrderStatus(id: string, status: CabinOrderStatus, cancellationReason?: string): Promise<CabinOrder> {
-    return (await this.client.patch(`/cabin/manufacturer/orders/${id}/status`, { status, cancellationReason })).data;
+  async updateCabinOrderStatus(
+    id: string,
+    status: CabinOrderStatus,
+    cancellationReason?: string,
+    /** SHIPPED only (optional): the factory's note and the expected arrival (YYYY-MM-DD). */
+    shipping?: { shippingNote?: string; shippingEta?: string },
+  ): Promise<CabinOrder> {
+    return (await this.client.patch(`/cabin/manufacturer/orders/${id}/status`, { status, cancellationReason, ...(status === "SHIPPED" ? shipping ?? {} : {}) })).data;
   }
 
   // ── Open market (part requests answered with offers) ──────────────────────
@@ -1040,8 +1058,19 @@ class ApiClient {
     return (await this.client.post("/market/reports", input)).data;
   }
 
-  async declineMarketRequest(id: string) {
-    return (await this.client.post(`/trader/market/requests/${encodeURIComponent(id)}/decline`)).data;
+  /** «غير متاح»: hides the request; the reason (and an OTHER note) feeds supply analytics. */
+  async declineMarketRequest(id: string, why?: { reason: DeclineReason; note?: string }) {
+    return (await this.client.post(`/trader/market/requests/${encodeURIComponent(id)}/decline`, why ?? {})).data;
+  }
+
+  /** «هل تمت الصفقة؟» on an offer a customer revealed (from 48 h after the reveal; 400 DEAL_REPORT_TOO_SOON before). */
+  async reportTraderDeal(offerId: string, input: { outcome: TraderDealOutcome; amount?: number }): Promise<{ offerId: string; outcome: TraderDealOutcome; amount: number | null; currency: string | null }> {
+    return (await this.client.post(`/trader/market/offers/${encodeURIComponent(offerId)}/deal`, input)).data;
+  }
+
+  /** «تعذّر التوفير»: the assigned supplier cannot source this sub-order (ASSIGNED only). */
+  async cannotSourceSubOrder(id: string, reason: string): Promise<{ subOrderId: string; reassigned: boolean; needsSourcing: boolean }> {
+    return (await this.client.post(`/sub-orders/${encodeURIComponent(id)}/cannot-source`, { reason })).data;
   }
 
   async getMarketCategories(): Promise<Array<{ id: string; name: string; nameAr: string | null; parentId: string | null }>> {

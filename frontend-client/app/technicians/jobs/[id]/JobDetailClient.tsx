@@ -9,7 +9,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Flag, Loader2, MessageCircle } from "lucide-react";
+import { Flag, Headphones, Loader2, MessageCircle } from "lucide-react";
+import { AcceptContract, JobCloseActions, OfferContractTerms } from "@/components/v10/JobSheets";
+import { useV10 } from "@/lib/i18n/v10";
+import { supportHref } from "@/lib/support-ref";
 import { toast } from "sonner";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { BackButton } from "@/components/v2/AppBar";
@@ -41,6 +44,7 @@ export function JobDetailClient() {
   const router = useRouter();
   const { L, ar, name, place, ago } = useMarket();
   const f = useFlows();
+  const v10 = useV10();
   const [openId, setOpenId] = useState<string | null>(null);
   const { user, sessionState } = useAuthStore();
   const [job, setJob] = useState<JobDetail | null>(null);
@@ -102,18 +106,6 @@ export function JobDetailClient() {
       setBusy(null);
     }
   };
-  const close = async (kind: "close" | "cancel") => {
-    setBusy(kind);
-    try {
-      const r = await servicesApi.closeJob(job.id, kind);
-      setJob((prev) => (prev ? { ...prev, status: r.status, canClose: false } : prev));
-    } catch (err) {
-      toast.error(apiError(err, L("تعذّر تنفيذ الطلب", "Could not complete the action")));
-    } finally {
-      setBusy(null);
-    }
-  };
-
   return (
     <div data-v2 className="min-h-[100dvh] bg-background pb-8 lg:min-h-0">
       {/* Hero: the job's floors on navy. */}
@@ -211,16 +203,14 @@ export function JobDetailClient() {
           {job.voiceNoteUrl && <audio controls src={assetUrl(job.voiceNoteUrl)} className="h-11 w-full" />}
         </section>
 
-        {job.canClose && (
-          <div className="flex flex-col gap-2">
-            <button type="button" onClick={() => void close("close")} disabled={!!busy} className="focus-ring press flex h-12 items-center justify-center rounded-md border-[1.5px] border-border-strong bg-card px-5 text-[15px] font-semibold disabled:opacity-60">
-              {L("وجدت فنيًا", "I found a technician")}
-            </button>
-            <button type="button" onClick={() => void close("cancel")} disabled={!!busy} className="focus-ring flex min-h-11 items-center justify-center rounded-md text-sm font-semibold text-destructive disabled:opacity-50">
-              {L("إلغاء الطلب", "Cancel request")}
-            </button>
-          </div>
-        )}
+        <JobCloseActions job={job} onChanged={(status) => setJob((prev) => (prev ? { ...prev, status, canClose: false } : prev))} />
+        <Link
+          href={supportHref("JOB", job.id, job.reference)}
+          className="focus-ring flex min-h-11 items-center justify-center gap-2 self-center rounded-md px-3 text-[13px] font-semibold text-action-text"
+        >
+          <Headphones aria-hidden className="size-4" strokeWidth={1.75} />
+          {v10.support.help}
+        </Link>
       </div>
 
       {/* The offer sheet: the only «تواصل», then rating and report. */}
@@ -274,6 +264,8 @@ export function JobDetailClient() {
                 </div>
               )}
             </dl>
+            <OfferContractTerms offer={selected} decimals={d} />
+            <AcceptContract offer={selected} />
             {selected.note && <p className="m-0 whitespace-pre-line text-sm text-muted-foreground">{selected.note}</p>}
             {selected.contactMasked && <p className="m-0 rounded-md bg-signal-soft px-3 py-2 text-[13px] text-signal-soft-foreground">{L("أُخفيت أرقام من العرض حتى تتواصل.", "Numbers in this offer are hidden until you contact.")}</p>}
             <Link href={`/technicians/${selected.provider.id}`} className="focus-ring flex min-h-11 items-center self-start rounded-xs text-sm font-semibold text-action-text">
