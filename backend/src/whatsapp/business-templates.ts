@@ -41,6 +41,7 @@ export interface TemplateCall {
 interface NoticeLike {
   traderId?: string | null;
   type?: string | null;
+  link?: string | null;
   message?: string | null;
   metadata?: unknown;
 }
