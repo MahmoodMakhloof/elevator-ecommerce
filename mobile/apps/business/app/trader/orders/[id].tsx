@@ -6,12 +6,14 @@
  *  - ASSIGNED / ACCEPTED / RE_SCHEDULED → SHIPPED with a shipment size (PATCH …/status)
  *  - SHIPPED → DELIVERED (PATCH …/status), or report a failed delivery (POST …/delivery-failed)
  *  - SHIPPED / DELIVERY_FAILED → correct the shipment size (PATCH …/delivery-fee)
+ *  - ASSIGNED / ACCEPTED → «تعذّر التوفير» with a reason (POST …/cannot-source, v10): the order
+ *    goes to the next supplier (or the admin sourcing queue) and leaves my list.
  * Customer name, phone and allow-listed address are what the API exposes to the supplier for delivery.
  */
 
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { Button, DetailSkeleton, Divider, ErrorState, formatDate, formatMoney, listSeparator, Price, Screen, Text, toast, traderApi, useApi, useI18n, useTheme } from '@montra/core';
 import { ShipSheet } from '../../../src/features/trader/orders/ShipSheet';
 import {
@@ -36,12 +38,16 @@ import { useErrorToast } from '../../../src/features/trader/shared/useErrorToast
 
 const CUR = traderApi.STORE_CURRENCY;
 
+/** Quick reasons for «تعذّر التوفير» (sent as text; the API takes a free reason). */
+const CANNOT_SOURCE_REASONS = ['OUT_OF_STOCK', 'SUPPLIER_DELAY', 'PRICE_CHANGED', 'OTHER'] as const;
+type CannotSourceReason = (typeof CANNOT_SOURCE_REASONS)[number];
+
 export default function TraderOrderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useI18n();
   const theme = useTheme();
   const { data: order, error, loading, refreshing, refresh, reload } = useApi(() => traderApi.getSubOrder(String(id)), [id], { enabled: !!id });
-  const [sheet, setSheet] = useState<'ship' | 'repick' | 'failure' | null>(null);
+  const [sheet, setSheet] = useState<'ship' | 'repick' | 'failure' | 'cannot' | null>(null);
   const [delivering, setDelivering] = useState(false);
   useErrorToast(error, !!order);
 
@@ -128,9 +134,31 @@ export default function TraderOrderScreen() {
     }
   };
 
+  // «تعذّر التوفير»: the assigned supplier hands the order back (it leaves my list).
+  const canDecline = order.status === 'ASSIGNED' || order.status === 'ACCEPTED';
+  const cannotSource = async (reason: CannotSourceReason | null, notes: string) => {
+    if (!reason) return;
+    const label = t(`seller.cannotSource.reasons.${reason}`);
+    const text = (reason === 'OTHER' ? notes : notes ? `${label}: ${notes}` : label).slice(0, 500);
+    try {
+      const r = await traderApi.cannotSource(order.id, text);
+      toast.success(r.reassigned ? t('seller.cannotSource.doneReassigned') : t('seller.cannotSource.done'));
+      setSheet(null);
+      if (router.canGoBack()) router.back();
+      else router.replace('/trader/orders');
+    } catch (err) {
+      onActionError(err);
+    }
+  };
+
   const footer =
     action === 'ship' ? (
-      <Button label={t('trader.orders.shipAction')} icon="cube-outline" variant="electric" size="lg" fullWidth onPress={() => setSheet('ship')} />
+      <View style={{ gap: theme.spacing.sm }}>
+        <Button label={t('trader.orders.shipAction')} icon="cube-outline" variant="electric" size="lg" fullWidth onPress={() => setSheet('ship')} />
+        {canDecline ? (
+          <Button label={t('seller.cannotSource.action')} icon="close-circle-outline" variant="outline" fullWidth onPress={() => setSheet('cannot')} />
+        ) : null}
+      </View>
     ) : action === 'deliver' ? (
       <View style={{ gap: theme.spacing.sm }}>
         <Button label={t('trader.orders.deliverAction')} icon="checkmark-done" variant="electric" size="lg" fullWidth loading={delivering} onPress={() => void deliver()} />
@@ -276,6 +304,19 @@ export default function TraderOrderScreen() {
         notesPlaceholder={t('trader.orders.failureNotesPlaceholder')}
         submitLabel={t('trader.orders.confirmFailure')}
         onSubmit={reportFailure}
+      />
+      <ReasonSheet<CannotSourceReason>
+        visible={sheet === 'cannot'}
+        onClose={() => setSheet(null)}
+        title={t('seller.cannotSource.title')}
+        hint={t('seller.cannotSource.hint')}
+        reasons={CANNOT_SOURCE_REASONS.map((r) => ({ key: r, label: t(`seller.cannotSource.reasons.${r}`) }))}
+        notesRequiredFor="OTHER"
+        notesLabel={t('seller.cannotSource.notes')}
+        notesPlaceholder={t('seller.cannotSource.notesPlaceholder')}
+        submitLabel={t('seller.cannotSource.confirm')}
+        destructive
+        onSubmit={cannotSource}
       />
     </Screen>
   );

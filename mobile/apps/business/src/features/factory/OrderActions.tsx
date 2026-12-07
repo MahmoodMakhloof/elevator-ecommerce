@@ -5,6 +5,7 @@
  * production") or straight to SHIPPED, PROCESSING→SHIPPED, SHIPPED→DELIVERED,
  * and cancel from any open state. Delivery reminds the amount to collect, since
  * the cash collected at the door is never seen by the platform.
+ * v10: «تم الشحن» opens ShipSheet (optional note + expected arrival for the customer).
  */
 
 import { useState } from 'react';
@@ -13,6 +14,7 @@ import { Button, Card, cabinApi, formatMoney, SectionHeader, Text, toast, useI18
 import { confirmAction } from '../shared/confirm';
 import { statusErrorMessage } from './errors';
 import { ReasonSheet } from './ReasonSheet';
+import { ShipSheet } from './ShipSheet';
 
 const DEPOSIT_UNCONFIRMED: cabinApi.CabinDepositStatus[] = ['PENDING', 'RECEIPT_SUBMITTED'];
 
@@ -27,6 +29,7 @@ export function OrderActions({ order, onUpdated, onStale }: { order: cabinApi.Ca
   const { t, locale } = useI18n();
   const [busy, setBusy] = useState<cabinApi.CabinOrderStatus | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [shipOpen, setShipOpen] = useState(false);
 
   const allowed = cabinApi.CABIN_STATUS_TRANSITIONS[order.status] ?? [];
   const collect = order.amountToCollectFromCustomer;
@@ -47,7 +50,26 @@ export function OrderActions({ order, onUpdated, onStale }: { order: cabinApi.Ca
 
   const depositGated = DEPOSIT_UNCONFIRMED.includes(order.depositStatus);
 
+  const ship = async (shipping: { shippingNote?: string; shippingEta?: string }) => {
+    setBusy('SHIPPED');
+    try {
+      onUpdated(await cabinApi.updateOrderStatus(order.id, 'SHIPPED', undefined, shipping));
+      setShipOpen(false);
+      toast.success(t('factory.detail.statusUpdated'));
+    } catch (err) {
+      toast.error(statusErrorMessage(err, t));
+      setShipOpen(false);
+      onStale();
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const advance = async (step: Step) => {
+    if (step.status === 'SHIPPED') {
+      setShipOpen(true);
+      return;
+    }
     const ok = await confirmAction({ title: step.label, message: step.body, confirmLabel: step.label });
     if (!ok) return;
     setBusy(step.status);
@@ -106,6 +128,7 @@ export function OrderActions({ order, onUpdated, onStale }: { order: cabinApi.Ca
           <Button label={t('factory.detail.cancel')} variant="ghost" disabled={busy !== null} onPress={() => setCancelOpen(true)} />
         </View>
       ) : null}
+      <ShipSheet visible={shipOpen} busy={busy === 'SHIPPED'} onClose={() => setShipOpen(false)} onConfirm={(s) => void ship(s)} />
       <ReasonSheet
         visible={cancelOpen}
         title={t('factory.detail.cancelTitle')}

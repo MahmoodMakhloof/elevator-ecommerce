@@ -10,10 +10,14 @@
  * (features/projects/cabin/floors.ts, port of the web lib/cabin/floors.ts). From shipping on: «اطلب فني للتركيب» opens the
  * open-market technician request (installation pre-selected): the factory makes
  * and ships; installation is done by the customer's own technician or company.
+ * v10: «ادفع قبل …» (paymentDueAt), the remaining amount paid in cash to the
+ * factory on delivery, the factory's shipping note / expected arrival, cancel
+ * until a factory accepts (canCancel), and «تحتاج مساعدة؟» with the order ref.
  */
 
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
 import {
   Button,
   Card,
@@ -40,6 +44,9 @@ import { CabinDeliveryCard } from '../../../src/features/projects/cabin/CabinDel
 import { WalletPayButton } from '../../../src/features/store/components/WalletPayButton';
 import { GuestGate } from '../../../src/components/GuestGate';
 import { technicianRequestHref } from '../../../src/features/services/technicianRequest';
+import { PaymentDueBanner } from '../../../src/components/PaymentDueBanner';
+import { CabinCancelSheet } from '../../../src/features/projects/cabin/CabinCancelSheet';
+import { SupportAboutRow } from '../../../src/features/support/ref';
 import { CABIN_FLOOR_KEYS, cabinFloor, cabinNeedsInstaller } from '../../../src/features/projects/cabin/floors';
 
 export default function ProjectCabinOrdersIdScreen() {
@@ -48,6 +55,7 @@ export default function ProjectCabinOrdersIdScreen() {
   const theme = useTheme();
   const signedIn = useSession((s) => s.status === 'signedIn');
   const { data: order, error, loading, refreshing, refresh, reload, setData } = useApi((signal) => projectsApi.cabinOrder(id, signal), [id], { enabled: signedIn && !!id });
+  const [cancelOpen, setCancelOpen] = useState(false);
 
   const title = <Stack.Screen options={{ title: t('projects.screens.cabinOrder') }} />;
   if (!signedIn) return <Screen>{title}<GuestGate /></Screen>;
@@ -75,12 +83,35 @@ export default function ProjectCabinOrdersIdScreen() {
           ) : null}
           <InfoRow label={t('projects.cabin.orderedOn')} value={formatDate(order.createdAt, locale)} />
           <InfoRow label={t('projects.orders.total')} value={<Price amount={order.total} currency={order.currency} />} />
+          {order.status !== 'CANCELLED' && order.remainingAmount != null && order.remainingAmount > 0 ? (
+            <View style={{ gap: 2 }}>
+              <InfoRow label={t('buyer.cabin.remaining')} value={<Price amount={order.remainingAmount} currency={order.currency} />} />
+              <Text variant="caption" tone="muted">
+                {t('buyer.cabin.remainingNote')}
+              </Text>
+            </View>
+          ) : null}
           <InfoRow label={t('projects.cabin.payment')} value={t(`projects.status.payment.${order.paymentStatus}`)} />
           {order.shippedAt ? <InfoRow label={t('projects.cabin.shippedOn')} value={formatDate(order.shippedAt, locale)} /> : null}
+          {order.shippedAt && order.shippingEta && !order.deliveredAt ? (
+            <InfoRow label={t('buyer.cabin.eta')} value={formatDate(order.shippingEta, locale)} />
+          ) : null}
+          {order.shippedAt && order.shippingNote ? (
+            <View style={{ gap: 2 }}>
+              <Text variant="caption" tone="muted">
+                {t('buyer.cabin.shippingNote')}
+              </Text>
+              <Text variant="body" selectable>
+                {order.shippingNote}
+              </Text>
+            </View>
+          ) : null}
           {order.deliveredAt ? <InfoRow label={t('projects.cabin.deliveredOn')} value={formatDate(order.deliveredAt, locale)} /> : null}
           {order.cancellationReason ? <Text variant="caption" tone="danger">{order.cancellationReason}</Text> : null}
         </View>
       </Card>
+
+      {order.status !== 'CANCELLED' ? <PaymentDueBanner dueAt={order.paymentDueAt} /> : null}
 
       {/* Wallet pays (the rest of) the deposit; the transfer covers whatever is left. */}
       {order.status !== 'CANCELLED' && (order.depositStatus === 'PENDING' || order.depositStatus === 'RECEIPT_SUBMITTED') ? (
@@ -144,6 +175,24 @@ export default function ProjectCabinOrdersIdScreen() {
             <Text variant="body">{order.notes}</Text>
           </View>
         </Card>
+      ) : null}
+
+      <SupportAboutRow type="CABIN_ORDER" id={order.id} label={t('buyer.cabin.ref', { number: order.orderNumber })} />
+
+      {order.canCancel ? (
+        <Pressable
+          onPress={() => setCancelOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={t('buyer.cabin.cancel')}
+          style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Text variant="bodyStrong" tone="danger">
+            {t('buyer.cabin.cancel')}
+          </Text>
+        </Pressable>
+      ) : null}
+      {order.canCancel ? (
+        <CabinCancelSheet visible={cancelOpen} onClose={() => setCancelOpen(false)} order={order} onCancelled={(o) => setData(o)} />
       ) : null}
     </Screen>
   );

@@ -34,6 +34,10 @@ function detail(pathname: string, id: string | null, fallback: string): Href {
 function traderRoute(data: PushData): Href | null {
   switch (data.screen) {
     case 'trader-request':
+      // «هل تمت الصفقة؟» (market.traderDeal, action 'trader-deal') opens the request with the deal sheet.
+      if (data.action === 'trader-deal' && pick(data, 'id')) {
+        return { pathname: '/trader/request/[id]', params: { id: pick(data, 'id')!, deal: '1' } } as Href;
+      }
       return detail('/trader/request/[id]', pick(data, 'id'), '/trader/market');
     case 'trader-order':
       // id = sub-order id: a trader's order IS their sub-order.

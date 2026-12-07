@@ -43,6 +43,8 @@ import { OrderItemRow } from '../../../src/features/store/components/OrderItemRo
 import { OrderPaymentCard } from '../../../src/features/store/components/OrderPaymentCard';
 import { orderRef, toNumber, useMoney } from '../../../src/features/store/lib/format';
 import { OrderReviewCard } from '../../../src/features/store/reviews/OrderReviewCard';
+import { PaymentDueBanner } from '../../../src/components/PaymentDueBanner';
+import { openSupportAbout } from '../../../src/features/support/ref';
 import { canCancelOrder, canRequestReturn, returnTone, subOrderTone } from '../../../src/features/store/lib/status';
 
 const inactiveSub = (s: storeApi.SubOrderStatus) => s === 'REJECTED' || s === 'CANCELLED';
@@ -189,6 +191,7 @@ export default function ShopOrdersIdScreen() {
         </View>
       ) : null}
 
+      {order.status !== 'CANCELLED' ? <PaymentDueBanner dueAt={order.paymentDueAt} /> : null}
       {order.status !== 'CANCELLED' ? <OrderPaymentCard order={order} onChanged={() => void refresh()} /> : null}
 
       <SectionHeader title={t('store.order.items', { count: items.length })} />
@@ -253,7 +256,7 @@ export default function ShopOrdersIdScreen() {
           onPress={() => router.push({ pathname: '/shop/invoice/[id]', params: { id: order.id, order: '1' } })}
         />
         <Divider />
-        <ListItem leading="help-circle-outline" title={t('flows.order.help')} subtitle={t('flows.order.helpSub')} onPress={() => router.push('/support')} />
+        <ListItem leading="help-circle-outline" title={t('flows.order.help')} subtitle={t('flows.order.helpSub')} onPress={() => openSupportAbout('ORDER', order.id, t('store.orders.number', { ref }))} />
       </Card>
 
       {order.notes ? (

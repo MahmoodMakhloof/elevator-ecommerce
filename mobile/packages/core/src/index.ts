@@ -51,6 +51,9 @@ export * as businessApi from './api/business';
 export * as trustApi from './api/trust';
 // V2 role homes: GET /home/technician, /home/company (null on an older API)
 export * as homeApi from './api/home';
+// V10: «بانتظار إجابتك» (GET /me/pending-answers), both apps
+export * as pendingAnswersApi from './api/pending';
+export type { PendingAnswer, PendingAnswers, PendingAnswerType } from './api/pending';
 export type { TechnicianHome, CompanyHome, CompanyProjectRequest, WaitingRequest, NearbyJob, HomeRequestCounts } from './api/home';
 export type { PublicTrustProfile, TrustTarget, TrustKind, TrustBadgeKey, TrustRating } from './api/trust';
 
@@ -102,7 +105,20 @@ export type {
   UsedMatch,
   MarketPhase,
   TraderMarketPlan,
+  // V10 follow-ups
+  DeclineReason,
+  TraderDealOutcome,
+  TraderDealReport,
 } from './api/market';
+export { DECLINE_REASONS, NO_REVEAL_DEAL_OUTCOMES } from './api/market';
+export type { DeclaredRole } from './api/auth';
+export { DECLARED_ROLES } from './api/auth';
+export type { WalletWithdrawal, WithdrawalMethod, WithdrawalStatus, RequestWithdrawalInput } from './api/store';
+export { WITHDRAWAL_METHODS, WITHDRAWAL_DETAILS_MAX } from './api/store';
+export type { TicketRef, TicketRefType } from './api/cabin';
+export type { CloseJobDeal, AcceptContractInput } from './api/services';
+export type { SoldDetails, ListingBuyer } from './api/used';
+export type { CannotSourceResult } from './api/trader';
 export { MAX_REQUEST_IMAGES, MAX_OFFER_OPTIONS, MAX_REQUEST_LINES, MAX_LINE_IMAGES, MAX_REQUEST_FILES, MAX_OFFER_FILES, MARKET_FILE_MAX_MB } from './api/market';
 export type { MyVerification, SubmitVerificationInput, ProDocKind, VerificationStatus } from './api/verification';
 export type { AppNotification, NotificationType } from './api/notifications';

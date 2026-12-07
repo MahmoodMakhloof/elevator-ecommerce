@@ -3,7 +3,7 @@
  * sees it (docs/TRUST_PROFILE.md). Same card as the customer app (`TrustCardView` in @montra/core).
  */
 import { Stack } from 'expo-router';
-import { ErrorState, Loading, Screen, TrustCardView, trustApi, useApi, useI18n } from '@montra/core';
+import { EmptyState, ErrorState, Loading, Screen, TrustCardView, trustApi, useApi, useI18n } from '@montra/core';
 
 export default function TrustProfileScreen() {
   const { t } = useI18n();
@@ -13,7 +13,8 @@ export default function TrustProfileScreen() {
   return (
     <Screen scroll refreshing={refreshing} onRefresh={refresh}>
       <Stack.Screen options={{ title: t('common.trust.title') }} />
-      {data ? <TrustCardView trust={data} title={false} /> : null}
+      {/* 404 (nothing public to show yet) → null: an empty state, not an error. */}
+      {data ? <TrustCardView trust={data} title={false} /> : <EmptyState icon="shield-checkmark-outline" title={t('seller.trust.emptyTitle')} message={t('seller.trust.emptyBody')} />}
     </Screen>
   );
 }

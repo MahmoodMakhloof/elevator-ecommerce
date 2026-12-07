@@ -442,6 +442,19 @@ export function reportDeliveryFailure(id: string, reason: DeliveryFailureReason,
   return http.post(`/sub-orders/${encodeURIComponent(id)}/delivery-failed`, { reason, ...(notes ? { notes } : {}) });
 }
 
+export interface CannotSourceResult {
+  subOrderId: string;
+  /** Re-sourced to the next eligible supplier. */
+  reassigned: boolean;
+  /** No other supplier: joins the admin needs-sourcing queue. */
+  needsSourcing: boolean;
+}
+
+/** «تعذّر التوفير»: ASSIGNED only, reason required (≤ 500). 400 when not ASSIGNED, 403 when not mine. */
+export function cannotSource(id: string, reason: string): Promise<CannotSourceResult> {
+  return http.post(`/sub-orders/${encodeURIComponent(id)}/cannot-source`, { reason });
+}
+
 // ---------------------------------------------------------------- returns
 
 export type ReturnStatus = 'REQUESTED' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED' | 'PROCESSING' | 'COMPLETED' | 'CANCELLED';
@@ -542,6 +555,9 @@ export interface ItemRequest {
   status: ItemRequestStatus;
   rejectionReason: string | null;
   resultingItemId: string | null;
+  /** The price / stock I proposed (listing created on approval). */
+  price?: number | string | null;
+  stock?: number | null;
   createdAt: IsoDate;
   category: CatalogCategory | null;
   resultingItem: { id: string; name: string; nameAr: string | null } | null;
@@ -557,6 +573,10 @@ export interface CreateItemRequestInput {
   categoryNote?: string;
   brand?: string;
   images?: string[];
+  /** Optional supplier price (EGP, > 0); with `stock` the listing is created on approval. */
+  price?: number;
+  /** Optional pieces in stock (default 0 when only a price is given). */
+  stock?: number;
 }
 
 export function myItemRequests(): Promise<ItemRequest[]> {

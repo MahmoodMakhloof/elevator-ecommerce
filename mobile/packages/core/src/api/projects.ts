@@ -478,6 +478,16 @@ export interface CabinOrder {
   customerConfirmedAt?: IsoDate | null;
   disputeOpenedAt?: IsoDate | null;
   disputeReason?: string | null;
+  /** Total − deposit: paid in cash to the factory on delivery (never through Montra). */
+  remainingAmount?: number | null;
+  /** Until a factory accepts it (and no receipt under review): POST /cabin/orders/:id/cancel. */
+  canCancel?: boolean;
+  /** Waiting for the deposit: the order is cancelled at this time if it never arrives (null → hide). */
+  paymentDueAt?: IsoDate | null;
+  /** SHIPPED: the factory's note (carrier, driver phone…) and expected arrival. */
+  shippingNote?: string | null;
+  shippingEta?: IsoDate | null;
+  cancelledBy?: string | null;
 }
 
 export interface CabinDeliveryState {
@@ -554,6 +564,14 @@ export function studioToken(): Promise<{ token: string; expiresIn: number }> {
 
 export function cabinOrders(signal?: AbortSignal): Promise<CabinOrder[]> {
   return http.get('/cabin/orders', undefined, { signal });
+}
+
+/**
+ * Cancel my cabin order before a factory accepts it. 409 CABIN_ALREADY_ACCEPTED / CABIN_RECEIPT_UNDER_REVIEW,
+ * 400 CABIN_NOT_CANCELLABLE. Wallet part returns at once; a bank deposit is refunded by finance.
+ */
+export function cancelCabinOrder(id: string, reason?: string): Promise<CabinOrder> {
+  return http.post(`/cabin/orders/${encodeURIComponent(id)}/cancel`, reason ? { reason } : {});
 }
 
 export function cabinOrder(id: string, signal?: AbortSignal): Promise<CabinOrder> {

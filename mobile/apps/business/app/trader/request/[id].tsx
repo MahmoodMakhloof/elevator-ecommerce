@@ -5,13 +5,38 @@
  *
  * Opening the request (GET /trader/market/requests/:id) marks it seen server-side.
  * Send/update = PUT …/offer, withdraw = DELETE …/offer, «غير متوفر» = POST …/decline.
+ * v10: «غير متوفر» asks why (OUT_OF_STOCK / NOT_MY_CATEGORY / PRICE_UNKNOWN / OTHER + note);
+ * «هل تمت الصفقة؟» card + sheet when a customer took my number (`contacted=1` from the
+ * list, `deal=1` from the push / notice, which also opens the sheet once).
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Pressable } from 'react-native';
-import { Button, DetailSkeleton, ErrorState, formatMoney, isApiError, marketApi, Price, Screen, SuccessPop, Text, toast, useApi, useCountUp, useI18n, useReducedMotion, useTheme } from '@montra/core';
+import {
+  Button,
+  DECLINE_REASONS,
+  DetailSkeleton,
+  ErrorState,
+  formatMoney,
+  isApiError,
+  marketApi,
+  Price,
+  Screen,
+  SuccessPop,
+  Text,
+  toast,
+  useApi,
+  useCountUp,
+  useI18n,
+  useReducedMotion,
+  useTheme,
+  type DeclineReason,
+  type TraderDealReport,
+} from '@montra/core';
+import { ReasonSheet } from '../../../src/features/trader/shared/ReasonSheet';
+import { TraderDealCard, TraderDealSheet } from '../../../src/features/trader/market/TraderDeal';
 import { space } from '../../../src/features/business/dense/tokens';
 import { RequestDetails } from '../../../src/features/trader/market/RequestDetails';
 import { OfferForm } from '../../../src/features/trader/market/OfferForm';
@@ -22,7 +47,7 @@ import { ReportButton } from '../../../src/features/reports/ReportButton';
 import { actionErrorMessage, isConflict } from '../../../src/features/trader/shared/errors';
 
 export default function TraderRequestScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, deal, contacted } = useLocalSearchParams<{ id: string; deal?: string; contacted?: string }>();
   const { t, locale } = useI18n();
   const theme = useTheme();
   const { data: request, error, loading, refreshing, refresh, reload } = useApi(() => marketApi.traderGetRequest(String(id)), [id], {
@@ -38,6 +63,17 @@ export default function TraderRequestScreen() {
   const reduced = useReducedMotion();
   const rawTotal = request && form ? offerTotal(form, requestLinesOf(request), request.country.currencyDecimals) : 0;
   const animatedTotal = useCountUp(rawTotal, 400);
+  const [declineOpen, setDeclineOpen] = useState(false);
+  const [dealOpen, setDealOpen] = useState(false);
+  const [dealAnswer, setDealAnswer] = useState<TraderDealReport | null>(null);
+  const dealAsked = useRef(false);
+  // The push / notice «هل تمت الصفقة؟» opens the sheet once the offer is loaded.
+  useEffect(() => {
+    if (deal === '1' && request?.myOffer && !dealAsked.current) {
+      dealAsked.current = true;
+      setDealOpen(true);
+    }
+  }, [deal, request?.myOffer]);
 
   // Fill the form for a new request or when my offer changed server-side —
   // not on every pull-to-refresh, which would wipe what the trader is typing.
@@ -119,17 +155,14 @@ export default function TraderRequestScreen() {
     }
   };
 
-  const decline = async () => {
-    const ok = await confirmAction({
-      title: t('trader.offer.declineConfirm'),
-      message: t('trader.offer.declineConfirmBody'),
-      confirmLabel: t('trader.offer.decline'),
-    });
-    if (!ok) return;
+  // «غير متوفر»: why (optional analytics for supply), then hide it and stop reminders.
+  const decline = async (reason: DeclineReason | null, note: string) => {
+    if (!reason) return;
     setBusy('decline');
     try {
-      await marketApi.declineRequest(request.id);
+      await marketApi.declineRequest(request.id, { reason, ...(note ? { note: note.slice(0, 500) } : {}) });
       toast.success(t('trader.offer.declined'));
+      setDeclineOpen(false);
       backToInbox();
     } catch (err) {
       toast.error(actionErrorMessage(err, t));
@@ -185,7 +218,7 @@ export default function TraderRequestScreen() {
   // Secondary (withdraw / «غير متوفر») stays a quiet text action under the form.
   const secondary = open ? (
     <Pressable
-      onPress={() => void (hasOffer ? withdraw() : decline())}
+      onPress={() => (hasOffer ? void withdraw() : setDeclineOpen(true))}
       disabled={busy !== null}
       accessibilityRole="button"
       accessibilityLabel={hasOffer ? t('trader.offer.withdraw') : t('trader.offer.decline')}
@@ -204,6 +237,9 @@ export default function TraderRequestScreen() {
   return (
     <Screen scroll refreshing={refreshing} onRefresh={() => void refresh()} footer={footer}>
       <Stack.Screen options={{ title: request.title || t('trader.screens.request') }} />
+      {request.myOffer && (deal === '1' || contacted === '1' || request.myOffer.contacted) ? (
+        <TraderDealCard answer={dealAnswer} onPress={() => setDealOpen(true)} />
+      ) : null}
       <RequestDetails request={request} />
       {open ? (
         <View style={{ gap: theme.spacing.sm }}>
@@ -238,6 +274,29 @@ export default function TraderRequestScreen() {
       )}
       {secondary}
       <ReportButton requestId={request.id} />
+      <ReasonSheet<DeclineReason>
+        visible={declineOpen}
+        onClose={() => setDeclineOpen(false)}
+        title={t('seller.decline.title')}
+        hint={t('seller.decline.hint')}
+        reasons={DECLINE_REASONS.map((r) => ({ key: r, label: t(`seller.decline.reasons.${r}`) }))}
+        notesRequiredFor="OTHER"
+        notesLabel={t('seller.decline.note')}
+        notesPlaceholder={t('seller.decline.notePlaceholder')}
+        submitLabel={t('seller.decline.confirm')}
+        onSubmit={decline}
+      />
+      {request.myOffer ? (
+        <TraderDealSheet
+          visible={dealOpen}
+          onClose={() => setDealOpen(false)}
+          offerId={request.myOffer.id}
+          currency={request.country.currency}
+          decimals={request.country.currencyDecimals}
+          title={request.title}
+          onAnswered={setDealAnswer}
+        />
+      ) : null}
     </Screen>
   );
 }

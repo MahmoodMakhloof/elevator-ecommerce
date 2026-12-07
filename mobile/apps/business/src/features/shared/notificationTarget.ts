@@ -5,6 +5,9 @@
  * everything else just gets marked read (never open web paths in-app).
  * Routes in app/trader/** belong to the trader agent and follow the contract
  * in mobile/AGENTS.md §2.
+ * v10: `/dashboard/market/settings` → trader/market-settings (it used to be read
+ * as a request id); «هل تمت الصفقة؟» (metadata.action 'trader-deal') opens the
+ * request with the trader's deal sheet (`deal=1`).
  */
 
 import type { Href } from 'expo-router';
@@ -12,7 +15,11 @@ import type { BusinessMode } from '@montra/core';
 
 const UUIDISH = '([A-Za-z0-9-]+)';
 
-export function notificationTarget(link: string | null | undefined, mode: BusinessMode | null): Href | null {
+export function notificationTarget(
+  link: string | null | undefined,
+  mode: BusinessMode | null,
+  meta?: Record<string, unknown> | null,
+): Href | null {
   if (!link) return null;
   // Absolute portal links ("https://trader.montralift.com/dashboard/…") → path only.
   const path = link.replace(/^https?:\/\/[^/]+/i, '').split(/[?#]/)[0].replace(/\/+$/, '');
@@ -48,7 +55,11 @@ export function notificationTarget(link: string | null | undefined, mode: Busine
   if ((m = match(`/dashboard/orders/${UUIDISH}`))) return { pathname: '/trader/orders/[id]', params: { id: m[1] } } as Href;
   if ((m = match(`/dashboard/sub-orders/${UUIDISH}`))) return { pathname: '/trader/orders/[id]', params: { id: m[1] } } as Href;
   if ((m = match(`/dashboard/returns/${UUIDISH}`))) return { pathname: '/trader/returns/[id]', params: { id: m[1] } } as Href;
-  if ((m = match(`/dashboard/market/${UUIDISH}`))) return { pathname: '/trader/request/[id]', params: { id: m[1] } } as Href;
+  if (path === '/dashboard/market/settings') return '/trader/market-settings' as Href;
+  if ((m = match(`/dashboard/market/${UUIDISH}`))) {
+    const deal = meta?.action === 'trader-deal';
+    return { pathname: '/trader/request/[id]', params: deal ? { id: m[1], deal: '1' } : { id: m[1] } } as Href;
+  }
   if (path === '/dashboard/orders') return '/trader/orders' as Href;
   if (path.startsWith('/dashboard/listings')) return '/(trader)/products' as Href;
   if (path === '/dashboard/item-requests') return '/trader/item-requests' as Href;

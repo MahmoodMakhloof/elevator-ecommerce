@@ -34,6 +34,7 @@ import {
   type IconName,
 } from '@montra/core';
 import { useUsedGate } from './gate';
+import { SoldSheet } from './SoldSheet';
 
 /** Screens that need an account: returns the user (null while a guest is sent to sign-in). */
 export function useSignedInUser() {
@@ -478,6 +479,7 @@ export function WantedCard({ w }: { w: usedApi.Wanted }) {
 export function OwnerQuickActions({ item, onChanged }: { item: usedApi.Listing; onChanged: (l: usedApi.Listing) => void }) {
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
+  const [soldOpen, setSoldOpen] = useState(false);
   const run = async (fn: () => Promise<usedApi.Listing>, done: string) => {
     setBusy(true);
     try {
@@ -490,8 +492,12 @@ export function OwnerQuickActions({ item, onChanged }: { item: usedApi.Listing; 
     }
   };
   if (item.status === 'ACTIVE' || item.status === 'RESERVED') {
+    // «تم البيع» asks (optionally) for how much and to whom (SoldSheet).
     return (
-      <Button label={t('used.listing.markSold')} icon="checkmark-done-outline" fullWidth loading={busy} onPress={() => void run(() => usedApi.setStatus(item.id, 'SOLD'), t('used.listing.soldDone'))} />
+      <>
+        <Button label={t('used.listing.markSold')} icon="checkmark-done-outline" fullWidth onPress={() => setSoldOpen(true)} />
+        <SoldSheet visible={soldOpen} onClose={() => setSoldOpen(false)} listing={item} onSold={onChanged} />
+      </>
     );
   }
   if (item.canRenew) {

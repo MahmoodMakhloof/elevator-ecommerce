@@ -17,6 +17,7 @@ import {
   ErrorState,
   ImageGrid,
   Input,
+  normalizeDigits,
   Loading,
   Screen,
   Text,
@@ -56,7 +57,10 @@ export default function NewItemRequestScreen() {
   const [categoryNote, setCategoryNote] = useState('');
   const [brand, setBrand] = useState('');
   const [description, setDescription] = useState('');
-  const [errors, setErrors] = useState<{ name?: string; category?: string }>({});
+  // v10: optional price + stock → the listing is created for me when the item is approved.
+  const [price, setPrice] = useState('');
+  const [stock, setStock] = useState('');
+  const [errors, setErrors] = useState<{ name?: string; category?: string; price?: string; stock?: string }>({});
   const [similar, setSimilar] = useState<traderApi.CatalogItem[]>([]);
   const [saving, setSaving] = useState(false);
   const seq = useRef(0);
@@ -121,6 +125,10 @@ export default function NewItemRequestScreen() {
     const errs: typeof errors = {};
     if (!nameAr.trim() && !name.trim()) errs.name = t('trader.itemRequests.nameRequired');
     if (!categoryId) errs.category = t('trader.itemRequests.categoryRequired');
+    const priceN = price.trim() ? Number(normalizeDigits(price).replace(/[,\s]/g, '')) : null;
+    const stockN = stock.trim() ? Number(normalizeDigits(stock)) : null;
+    if (priceN !== null && !(Number.isFinite(priceN) && priceN > 0 && priceN <= 100_000_000)) errs.price = t('seller.itemRequest.priceInvalid');
+    if (stockN !== null && !(Number.isInteger(stockN) && stockN >= 0 && stockN <= 1_000_000)) errs.stock = t('seller.itemRequest.stockInvalid');
     setErrors(errs);
     if (Object.keys(errs).length || !categoryId) return;
     setSaving(true);
@@ -133,6 +141,8 @@ export default function NewItemRequestScreen() {
         brand: brand.trim() || undefined,
         description: description.trim() || undefined,
         images: photos.map((p) => p.url).filter((u): u is string => !!u),
+        ...(priceN !== null ? { price: Math.round(priceN * 100) / 100 } : {}),
+        ...(stockN !== null ? { stock: stockN } : {}),
       });
       toast.success(t('trader.itemRequests.submitted'));
       if (router.canGoBack()) router.back();
@@ -202,6 +212,40 @@ export default function NewItemRequestScreen() {
         <Input label={`${t('trader.itemRequests.categoryNote')} (${t('common.optional')})`} placeholder={t('trader.itemRequests.categoryNotePlaceholder')} value={categoryNote} maxLength={500} onChangeText={setCategoryNote} />
         <Input label={`${t('trader.itemRequests.brand')} (${t('common.optional')})`} value={brand} maxLength={191} onChangeText={setBrand} />
         <Input label={`${t('trader.itemRequests.description')} (${t('common.optional')})`} placeholder={t('trader.itemRequests.descriptionPlaceholder')} value={description} multiline onChangeText={setDescription} />
+      </Section>
+
+      <Section title={t('seller.itemRequest.offerTitle')} icon="pricetag-outline">
+        <Text variant="caption">{t('seller.itemRequest.offerHint')}</Text>
+        <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
+          <View style={{ flex: 1 }}>
+            <Input
+              label={t('seller.itemRequest.price', { currency: traderApi.STORE_CURRENCY })}
+              value={price}
+              onChangeText={(v) => {
+                setPrice(normalizeDigits(v).replace(/[^\d.,]/g, ''));
+                setErrors((e) => ({ ...e, price: undefined }));
+              }}
+              keyboardType="decimal-pad"
+              maxLength={12}
+              ltr
+              error={errors.price}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Input
+              label={t('seller.itemRequest.stock')}
+              value={stock}
+              onChangeText={(v) => {
+                setStock(normalizeDigits(v).replace(/\D/g, ''));
+                setErrors((e) => ({ ...e, stock: undefined }));
+              }}
+              keyboardType="number-pad"
+              maxLength={7}
+              ltr
+              error={errors.stock}
+            />
+          </View>
+        </View>
       </Section>
     </Screen>
   );

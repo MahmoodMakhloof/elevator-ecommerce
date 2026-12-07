@@ -505,6 +505,8 @@ export interface StoreOrder {
   walletPaidAmount?: Money;
   /** Delivery fee estimate at checkout (all shipments). */
   shippingEstimate?: Money | null;
+  /** Waiting for the transfer: the order is cancelled at this time if no receipt arrives (null → hide). */
+  paymentDueAt?: IsoDate | null;
 }
 
 /** All my orders, newest first (the API does not paginate this list). */
@@ -682,6 +684,49 @@ export function submitTopupReceipt(id: string, proofImageUrl: string): Promise<W
 
 export function cancelTopup(id: string): Promise<WalletTopup> {
   return http.post(`/wallet/topups/${encodeURIComponent(id)}/cancel`, {});
+}
+
+// ─────────────────────────────────────────────────────────── withdrawals («سحب الرصيد»)
+
+export type WithdrawalMethod = 'BANK_TRANSFER' | 'INSTAPAY' | 'MOBILE_WALLET';
+export const WITHDRAWAL_METHODS: readonly WithdrawalMethod[] = ['BANK_TRANSFER', 'INSTAPAY', 'MOBILE_WALLET'];
+export type WithdrawalStatus = 'PENDING' | 'PAID' | 'REJECTED';
+/** Backend WITHDRAWAL_DETAILS_MAX (min 4). */
+export const WITHDRAWAL_DETAILS_MAX = 500;
+
+export interface WalletWithdrawal {
+  id: string;
+  amount: number;
+  currency: string;
+  method: WithdrawalMethod;
+  accountDetails: string;
+  status: WithdrawalStatus;
+  /** Bank transfer reference once paid. */
+  reference: string | null;
+  rejectReason: string | null;
+  paidAt: IsoDate | null;
+  processedAt: IsoDate | null;
+  createdAt: IsoDate;
+}
+
+export interface RequestWithdrawalInput {
+  method: WithdrawalMethod;
+  accountDetails: string;
+  /** Default: the whole balance. */
+  amount?: number;
+}
+
+/**
+ * The amount is reserved from the balance at once; one PENDING request at a time
+ * (409 WITHDRAWAL_PENDING), 400 WITHDRAWAL_BALANCE | WITHDRAWAL_AMOUNT | WITHDRAWAL_DETAILS. CUSTOMER accounts only.
+ */
+export function requestWithdrawal(input: RequestWithdrawalInput): Promise<WalletWithdrawal> {
+  return http.post('/wallet/withdrawals', input);
+}
+
+/** My withdrawal requests, newest first. */
+export function myWithdrawals(signal?: AbortSignal): Promise<WalletWithdrawal[]> {
+  return http.get<WalletWithdrawal[]>('/wallet/withdrawals', undefined, { signal });
 }
 
 // ─────────────────────────────────────────────────────────── loyalty

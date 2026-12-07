@@ -2,6 +2,8 @@
  * OWNER: foundation. Shown to signed-in users whose role has no business mode (e.g. CUSTOMER),
  * and, signed out, after a phone sign-in the API refused with NO_BUSINESS_ACCESS
  * (`kind=provider|customer`, from the business sign-in screen).
+ * v10: the customer copy matches the backend's auth.business.noAccess message and
+ * offers «انضم إلى مونترا» (the supplier application) first.
  */
 
 import { Linking } from 'react-native';
@@ -40,9 +42,18 @@ export default function UnsupportedRoleScreen() {
         action={
           provider
             ? { label: t('nav.unsupported.openProviderArea'), onPress: () => void openCustomerApp('provider'), icon: 'open-outline' }
-            : { label: t('nav.unsupported.openCustomerApp'), onPress: () => void openCustomerApp(), icon: 'open-outline' }
+            : {
+                label: t('nav.unsupported.join'),
+                icon: 'storefront-outline',
+                onPress: async () => {
+                  // The join form is in the signed-out (auth) group.
+                  if (status === 'signedIn') await signOut();
+                  router.replace('/(auth)/join');
+                },
+              }
         }
       />
+      {!provider ? <Button label={t('nav.unsupported.openCustomerApp')} variant="outline" icon="open-outline" onPress={() => void openCustomerApp()} /> : null}
       <Button
         label={t('nav.unsupported.useAnotherAccount')}
         variant="ghost"

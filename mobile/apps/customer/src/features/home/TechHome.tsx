@@ -10,7 +10,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Badge, Icon, Rise, Text, localizedName, useI18n, useReducedMotion, useSession, useTheme, type IconName } from '@montra/core';
 import { BellButton, NeedsReplySection } from './HomeParts';
-import { DraftBanner, VerifyBanner } from './HomeBanners';
+import { AnswersBanner, DraftBanner, VerifyBanner } from './HomeBanners';
 import { HomeSections } from './HomeSections';
 import { NearbyJobs } from './NearbyJobs';
 import { GuidesTile } from '../guides/GuidesTile';
@@ -62,6 +62,7 @@ export function TechHome({ home, hasDraft }: { home: RoleHome; hasDraft: boolean
       </View>
 
       <View style={styles.body}>
+        <AnswersBanner />
         {hasDraft ? <DraftBanner /> : null}
         {home.signedIn ? (
           <NeedsReplySection loading={home.requests.loading} needsReply={home.needsReply} open={home.open} newOffers={home.newOffers} startIndex={1} />

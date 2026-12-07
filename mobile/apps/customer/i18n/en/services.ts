@@ -180,7 +180,6 @@ export const services = {
     expires: 'Ends {time}',
     report: 'Report offer',
     book: 'Book through Montra',
-    bookSoon: 'Booking through Montra is coming soon',
     viewProfile: 'View profile',
     masked: 'Numbers in this offer are hidden until you contact.',
     actionFailed: 'Could not complete the action.',
