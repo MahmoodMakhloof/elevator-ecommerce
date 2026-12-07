@@ -184,11 +184,18 @@ describe('Users (e2e)', () => {
         .expect(200);
     });
 
-    it('200: role change is persisted', async () => {
+    // Security audit 2026-12-07: granting FINANCE is a superadmin decision.
+    it('403: an ordinary admin cannot grant FINANCE', async () => {
       const target = await createActor(app, 'CUSTOMER');
+      await http().patch(`${P}/users/${target.id}`).set(auth(admin)).send({ role: 'FINANCE' }).expect(403);
+    });
+
+    it('200: role change (by a superadmin) is persisted', async () => {
+      const target = await createActor(app, 'CUSTOMER');
+      const superadmin = await createActor(app, 'ADMIN', { isSuperAdmin: true });
       const res = await http()
         .patch(`${P}/users/${target.id}`)
-        .set(auth(admin))
+        .set(auth(superadmin))
         .send({ role: 'FINANCE' })
         .expect(200);
       expect(res.body.role).toBe('FINANCE');

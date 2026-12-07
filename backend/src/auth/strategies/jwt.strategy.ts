@@ -6,6 +6,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { getJwtSecret } from '../../common/config/jwt.config';
 import { extractSession } from '../../common/auth/session-cookie';
 import { tokenAllowedFor } from '../../cabin/studio-session';
+import { WEB_MAX_SESSION_AGE_MS, maxSessionAgeMs } from '../../common/auth/session-policy';
 
 function extractJwtFromCookieOrHeader(req: Request): string | null {
   const token = extractSession(req)?.token ?? null;
@@ -25,16 +26,17 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  /** Absolute session lifetime from the original login (oiat), however often the cookie was renewed. */
-  static readonly MAX_SESSION_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+  /** Absolute web session lifetime from the original login (oiat); app sessions: see session-policy.ts. */
+  static readonly MAX_SESSION_AGE_MS = WEB_MAX_SESSION_AGE_MS;
 
   async validate(payload: any) {
-    // The refresh interceptor stops renewing at 30 days, but its last renewal
+    // The refresh interceptor stops renewing at the cap, but its last renewal
     // is a fresh full-length token, so the token's own exp alone let a session
-    // live ~60 days. Tokens minted before oiat existed are bounded by exp.
+    // outlive it. Same caps as the interceptor (session-policy.ts): web 30 days,
+    // app 180 days. Tokens minted before oiat existed are bounded by exp.
     if (
       typeof payload?.oiat === 'number' &&
-      Date.now() - payload.oiat * 1000 > JwtStrategy.MAX_SESSION_AGE_MS
+      Date.now() - payload.oiat * 1000 > maxSessionAgeMs(payload)
     ) {
       throw new UnauthorizedException('Session expired');
     }

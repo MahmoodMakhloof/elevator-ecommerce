@@ -163,7 +163,7 @@ test("simple flow: start screen → reference → finish → price → order", a
   await start.getByRole("button", { name: "Use this design" }).first().click();
 
   await expect(page.getByRole("heading", { name: "Start from a reference" })).toHaveCount(0);
-  await expect(page.locator("canvas")).toBeVisible();
+  await expect(page.locator("canvas[data-engine]")).toBeVisible();
   // Focus is handed to the active tool-rail button, not dropped to <body>.
   await expect(page.locator("[data-studio-rail] button[aria-pressed='true']")).toBeFocused();
 
@@ -223,7 +223,7 @@ test("type switch: a home lift caps the width at 1400 mm", async ({ page }) => {
 test("anonymous save asks for an account and returns to the studio", async ({ page }) => {
   await onboarded(page);
   await page.goto("/studio");
-  await expect(page.locator("canvas")).toBeVisible();
+  await expect(page.locator("canvas[data-engine]")).toBeVisible();
 
   await page.getByRole("button", { name: "Save", exact: true }).click();
   const dialog = page.getByRole("dialog");
@@ -240,7 +240,7 @@ test("mobile RTL: rail scrolls, canvas shows, no page overflow", async ({ page }
   await page.goto("/studio");
 
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-  await expect(page.locator("canvas")).toBeVisible();
+  await expect(page.locator("canvas[data-engine]")).toBeVisible();
 
   const rail = page.getByRole("navigation", { name: "أدوات التصميم" });
   await expect(rail).toBeVisible();
@@ -253,7 +253,7 @@ test("mobile RTL: rail scrolls, canvas shows, no page overflow", async ({ page }
   }));
   expect(page_.scroll).toBeLessThanOrEqual(page_.inner);
 
-  const bounds = await page.locator("canvas").boundingBox();
+  const bounds = await page.locator("canvas[data-engine]").boundingBox();
   expect(bounds!.x).toBeGreaterThanOrEqual(0);
   expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(390);
 });
@@ -272,7 +272,7 @@ test("no WebGL falls back to the Top view plan", async ({ page }) => {
   await expect(page.getByRole("tab", { name: "Top" })).toHaveAttribute("aria-selected", "true");
   const canvasArea = page.getByRole("region", { name: "Top" });
   await expect(canvasArea.locator("svg").first()).toBeVisible();
-  await expect(page.locator("canvas")).toHaveCount(0);
+  await expect(page.locator("canvas[data-engine]")).toHaveCount(0);
 
   // Asking for 3D again explains why it is not there.
   await page.getByRole("tab", { name: "3D", exact: true }).click();
@@ -463,7 +463,7 @@ const withFixtureGroups = [
 test("walls: one wall gets its own finish and two tones, each one undo step", async ({ page }) => {
   await onboarded(page);
   await page.goto("/studio");
-  await expect(page.locator("canvas")).toBeVisible();
+  await expect(page.locator("canvas[data-engine]")).toBeVisible();
   await page.getByRole("button", { name: "Walls" }).click();
 
   const selector = page.getByRole("radiogroup", { name: "Choose a wall" });
@@ -567,7 +567,7 @@ test("tapping a wall on the 3D cabin opens that wall's controls", async ({ page 
   await page.setViewportSize({ width: 1280, height: 800 });
   await onboarded(page);
   await page.goto("/studio");
-  const canvas = page.locator("canvas");
+  const canvas = page.locator("canvas[data-engine]");
   await expect(canvas).toBeVisible();
   // Let the scene build and the camera settle.
   await page.waitForTimeout(1200);
@@ -586,7 +586,7 @@ test("tapping a wall on the 3D cabin opens that wall's controls", async ({ page 
 test("a ready style in Simple dresses the whole cabin, and one Undo takes it all back", async ({ page }) => {
   await onboarded(page);
   await page.goto("/studio");
-  await expect(page.locator("canvas")).toBeVisible();
+  await expect(page.locator("canvas[data-engine]")).toBeVisible();
 
   // Simple mode opens on References, ready styles first.
   const themes = page.getByRole("region", { name: "Ready styles" });
@@ -615,7 +615,7 @@ test("standards check: the accessible-lift toggle turns advice into requirements
   await page.route("**/cabin/catalog", (route) => route.fulfill({ json: { groups: withFixtureGroups } }));
   await onboarded(page);
   await page.goto("/studio");
-  await expect(page.locator("canvas")).toBeVisible();
+  await expect(page.locator("canvas[data-engine]")).toBeVisible();
 
   await page.getByRole("button", { name: "Standards check" }).click();
   await expect(page.locator("#studio-inspector-title")).toHaveText("Standards check");
@@ -651,7 +651,7 @@ test("standards check: the accessible-lift toggle turns advice into requirements
 test("Top view: Tab to a door, arrow keys move it 10 / 1 / 100 mm with announcements, one undo; a wall click opens it", async ({ page }) => {
   await onboarded(page);
   await page.goto("/studio");
-  await expect(page.locator("canvas")).toBeVisible();
+  await expect(page.locator("canvas[data-engine]")).toBeVisible();
   await page.getByRole("tab", { name: "Top" }).click();
 
   const door = page.locator("[data-plan-key^='door:']").first();
@@ -690,7 +690,7 @@ test("Top view: Tab to a door, arrow keys move it 10 / 1 / 100 mm with announcem
 test("Ctrl+K finds a finish, opens its panel and applies it; ? shows the shortcuts", async ({ page }) => {
   await onboarded(page);
   await page.goto("/studio");
-  await expect(page.locator("canvas")).toBeVisible();
+  await expect(page.locator("canvas[data-engine]")).toBeVisible();
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 
   await page.keyboard.press("Control+k");
@@ -728,7 +728,7 @@ test("first visit: a short tour follows the start screen, never blocks the studi
   // The steps checklist ticks what was opened.
   await expect(page.getByRole("button", { name: "Wall finish — done" })).toBeVisible();
   await page.reload();
-  await expect(page.locator("canvas")).toBeVisible();
+  await expect(page.locator("canvas[data-engine]")).toBeVisible();
   await expect(page.locator("[data-studio-tour]")).toHaveCount(0);
 });
 
@@ -766,7 +766,7 @@ test("walk-in: step inside the cabin, then out with Esc or the button", async ({
   page.on("pageerror", (error) => errors.push(error.message));
   await onboarded(page);
   await page.goto("/studio");
-  await expect(page.locator("canvas")).toBeVisible();
+  await expect(page.locator("canvas[data-engine]")).toBeVisible();
 
   const tools = page.getByRole("group", { name: "Immersive views" });
   await tools.getByRole("button", { name: "Walk in" }).click();
@@ -778,7 +778,7 @@ test("walk-in: step inside the cabin, then out with Esc or the button", async ({
   await expect(tools).toHaveCount(0);
 
   // Look around and take a step: nothing breaks.
-  const box = (await page.locator("canvas").boundingBox())!;
+  const box = (await page.locator("canvas[data-engine]").boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 - 120, box.y + box.height / 2, { steps: 4 });
@@ -804,8 +804,8 @@ test("photo mode downloads a branded PNG at twice the view's size", async ({ pag
   await signedIn(page);
   await onboarded(page);
   await page.goto("/studio");
-  await expect(page.locator("canvas")).toBeVisible();
-  const view = await page.locator("canvas").evaluate((c) => ({ width: c.clientWidth, height: c.clientHeight }));
+  await expect(page.locator("canvas[data-engine]")).toBeVisible();
+  const view = await page.locator("canvas[data-engine]").evaluate((c) => ({ width: c.clientWidth, height: c.clientHeight }));
 
   await page.getByRole("button", { name: "Export" }).click();
   await page.getByRole("menuitem", { name: /Professional photo/ }).click();
@@ -830,7 +830,7 @@ test("GLB export downloads a real glTF 2 model", async ({ page }) => {
   await signedIn(page);
   await onboarded(page);
   await page.goto("/studio");
-  await expect(page.locator("canvas")).toBeVisible();
+  await expect(page.locator("canvas[data-engine]")).toBeVisible();
 
   await page.getByRole("button", { name: "Export" }).click();
   const [download] = await Promise.all([
@@ -849,7 +849,7 @@ test("GLB export downloads a real glTF 2 model", async ({ page }) => {
 test("AR on a desktop hands over to a phone with a QR code of the ?ar=1 link", async ({ page }) => {
   await sharedDesign(page);
   await page.goto("/studio/shared/tok-ar");
-  await expect(page.locator("canvas")).toBeVisible();
+  await expect(page.locator("canvas[data-engine]")).toBeVisible();
 
   await page.getByRole("button", { name: "See it in your space" }).click();
   const dialog = page.getByRole("dialog", { name: "See it in your space" });
@@ -865,7 +865,7 @@ test("AR on a desktop hands over to a phone with a QR code of the ?ar=1 link", a
 test("AR from your own design needs a share link, behind the account gate", async ({ page }) => {
   await onboarded(page);
   await page.goto("/studio");
-  await expect(page.locator("canvas")).toBeVisible();
+  await expect(page.locator("canvas[data-engine]")).toBeVisible();
   await page.getByRole("button", { name: "See it in your space" }).click();
   await page.getByRole("button", { name: "Create a phone link" }).click();
   await expect(page.getByRole("heading", { name: "Create a free account to share" })).toBeVisible();
@@ -879,7 +879,7 @@ test("pro v2: panels, mirror shape, ceiling lights, floor border and the landing
   await page.route("**/cabin/catalog", (route) => route.fulfill({ json: { groups: withFixtureGroups } }));
   await onboarded(page);
   await page.goto("/studio?mode=pro");
-  await expect(page.locator("canvas")).toBeVisible();
+  await expect(page.locator("canvas[data-engine]")).toBeVisible();
 
   await page.getByRole("button", { name: "Accessories" }).click();
   await page.getByRole("radio", { name: "MIRROR one" }).click();

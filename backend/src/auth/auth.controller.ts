@@ -35,6 +35,8 @@ import { AccountDeletionService } from './account-deletion.service';
 import { issuePhoneProof } from './otp/phone-proof';
 import { localeFromHeader } from '../i18n/i18n';
 import { PhoneAuthService } from './phone-auth.service';
+import { EmailVerificationService } from './email-verification.service';
+import { VerifyEmailCodeDto } from './dto/verify-email.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -80,6 +82,7 @@ export class AuthController {
     private readonly authService: AuthService,
     private readonly phoneAuth: PhoneAuthService,
     private readonly accountDeletion: AccountDeletionService,
+    private readonly emailVerification: EmailVerificationService,
   ) {}
 
   @Public()
@@ -90,7 +93,8 @@ export class AuthController {
   @ApiResponse({ status: 200, description: 'Code sent; `channel` says where, `smsAvailable` whether SMS can be offered' })
   @ApiResponse({ status: 429, description: 'Too many codes for this number' })
   requestOtp(@Body() dto: RequestPhoneOtpDto, @Req() req: Request) {
-    return this.phoneAuth.requestCode(dto.phone, new Date(), localeFromHeader(req.headers['accept-language']), dto.channel);
+    // req.ip is the client address nginx saw (trust proxy 1): per-IP daily OTP cap.
+    return this.phoneAuth.requestCode(dto.phone, new Date(), localeFromHeader(req.headers['accept-language']), dto.channel, req.ip);
   }
 
   @Public()
@@ -178,7 +182,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const locale = dto.locale ?? localeFromHeader(req.headers['accept-language']) ?? undefined;
-    const result = await this.phoneAuth.verify(dto.phone, dto.code, dto.name, new Date(), locale, dto.audience);
+    const result = await this.phoneAuth.verify(dto.phone, dto.code, dto.name, new Date(), locale, dto.audience, dto.client === 'app' ? 'app' : 'web');
     if (dto.client === 'app') return result; // Bearer token kept by the app
     setSessionCookie(req, res, result.token);
     return withoutToken(result);
@@ -198,8 +202,35 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Attach a WhatsApp-verified phone to the signed-in account' })
-  linkPhone(@CurrentUser('id') userId: string, @Body() dto: LinkPhoneDto) {
-    return this.phoneAuth.link(userId, dto.phone, dto.code);
+  @ApiResponse({ status: 403, description: 'EMAIL_NOT_VERIFIED: an email-registered account verifies its email first' })
+  linkPhone(@CurrentUser('id') userId: string, @Body() dto: LinkPhoneDto, @Req() req: Request) {
+    return this.phoneAuth.link(userId, dto.phone, dto.code, new Date(), localeFromHeader(req.headers['accept-language']));
+  }
+
+  // ── Email verification (security audit 2026-12-07) ──────────────────────
+
+  @Post('email/verify')
+  @UseGuards(JwtAuthGuard)
+  @Throttle(AUTH_THROTTLE)
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Verify my email with the 6-digit code sent to it' })
+  @ApiResponse({ status: 200, description: '{ verified: true, emailVerifiedAt }' })
+  @ApiResponse({ status: 400, description: 'EMAIL_CODE_INVALID: wrong, used or expired code' })
+  verifyEmail(@CurrentUser('id') userId: string, @Body() dto: VerifyEmailCodeDto, @Req() req: Request) {
+    return this.emailVerification.verify(userId, dto.code, new Date(), localeFromHeader(req.headers['accept-language']));
+  }
+
+  @Post('email/resend')
+  @UseGuards(JwtAuthGuard)
+  @Throttle(AUTH_THROTTLE)
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Send a new email verification code (60 s apart, 5 an hour)' })
+  @ApiResponse({ status: 200, description: '{ sent, verified, expiresInSeconds?, resendInSeconds? }' })
+  @ApiResponse({ status: 429, description: 'EMAIL_CODE_WAIT / EMAIL_CODE_TOO_MANY' })
+  resendEmailCode(@CurrentUser('id') userId: string, @Req() req: Request) {
+    return this.emailVerification.send(userId, new Date(), localeFromHeader(req.headers['accept-language']));
   }
 
   @Public()

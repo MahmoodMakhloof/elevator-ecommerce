@@ -18,7 +18,7 @@ import {
   useAudioRecorderState,
   type RecordingOptions,
 } from 'expo-audio';
-import { uploadImage, uploadVerificationDoc, uploadVoiceNote } from './api/uploads';
+import { uploadImage, uploadRequestPhotoFile, uploadRequestVoiceFile, uploadVerificationDoc, uploadVoiceNote } from './api/uploads';
 import { getT } from './i18n/I18nProvider';
 
 export interface PickedImage {
@@ -121,6 +121,16 @@ export async function compressImage(
 export async function uploadCompressedImage(input: PickedImage | string): Promise<string> {
   const file = await compressImage(input, 'photo');
   return (await uploadImage(file)).url;
+}
+
+/**
+ * Compress + POST /market/files/photo → the private URL to send with a part
+ * request (security audit 2026-12-07). The API answers request reads with
+ * signed links, so screens keep rendering what it returns.
+ */
+export async function uploadCompressedRequestPhoto(input: PickedImage | string): Promise<string> {
+  const file = await compressImage(input, 'photo');
+  return (await uploadRequestPhotoFile(file)).url;
 }
 
 /** Compress (document settings) + POST /upload/verification-doc → private URL. */
@@ -252,6 +262,14 @@ export async function uploadVoice(uri: string): Promise<string> {
   const ext = /\.([a-z0-9]{2,4})$/i.exec(uri)?.[1]?.toLowerCase() ?? 'm4a';
   const type = ext === '3gp' ? 'audio/3gpp' : ext === 'aac' ? 'audio/aac' : ext === 'webm' ? 'audio/webm' : 'audio/mp4';
   const res = await uploadVoiceNote({ uri, name: `voice-${Date.now()}.${ext}`, type });
+  return res.url;
+}
+
+/** Part-request voice note → POST /market/files/voice (private, security audit 2026-12-07) → URL to send. */
+export async function uploadRequestVoice(uri: string): Promise<string> {
+  const ext = /\.([a-z0-9]{2,4})$/i.exec(uri)?.[1]?.toLowerCase() ?? 'm4a';
+  const type = ext === '3gp' ? 'audio/3gpp' : ext === 'aac' ? 'audio/aac' : ext === 'webm' ? 'audio/webm' : 'audio/mp4';
+  const res = await uploadRequestVoiceFile({ uri, name: `voice-${Date.now()}.${ext}`, type });
   return res.url;
 }
 

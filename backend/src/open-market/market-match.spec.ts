@@ -60,5 +60,7 @@ describe('price intelligence', () => {
   });
   it('writes CSV safely', () => {
     expect(toCsv(['a', 'b'], [['=1+1', 'x,"y"'], [-5, null]])).toBe('﻿a,b\r\n\'=1+1,"x,""y"""\r\n-5,\r\n');
+    // Security audit 2026-12-07: every string is guarded, even after a sign and a digit.
+    expect(toCsv(['a'], [['-1+cmd|calc'], ['+201012345678'], ['@SUM(1)'], [-2.5]])).toBe("\uFEFFa\r\n'-1+cmd|calc\r\n'+201012345678\r\n'@SUM(1)\r\n-2.5\r\n");
   });
 });

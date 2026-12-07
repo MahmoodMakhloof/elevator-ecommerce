@@ -376,6 +376,11 @@ model User {
   businessInvitesSent  BusinessMember[] @relation("BusinessMemberInviter")
   /// Null for phone-only accounts (WhatsApp OTP sign-in).
   email                String?          @unique
+  /// Set when the owner proved the address with a 6-digit emailed code
+  /// (EmailVerificationCode). Existing accounts were backfilled to createdAt.
+  /// Linking a sign-in phone (POST /auth/otp/link) requires it (security audit
+  /// 2026-12-07: pre-account takeover).
+  emailVerifiedAt      DateTime?
   /// Phone-only accounts get a random, unusable hash: they sign in by OTP.
   password             String
   name                 String
@@ -3682,11 +3687,69 @@ model PhoneOtp {
   attempts   Int       @default(0)
   consumedAt DateTime?
   createdAt  DateTime  @default(now())
+  /// Set once WhatsApp/SMS accepted the message. Only delivered codes count
+  /// toward the global and per-country daily caps (security audit 2026-12-07).
+  deliveredAt DateTime?
+  /// Client address that asked for the code (per-IP daily cap).
+  requestIp  String?   @db.VarChar(45)
+  /// ISO country of the destination number (per-country daily cap).
+  country    String?   @db.Char(2)
 
   @@index([phone, createdAt])
   /// Global daily OTP cap.
   @@index([createdAt])
+  @@index([deliveredAt])
+  @@index([requestIp, createdAt])
+  @@index([country, deliveredAt])
   @@map("phone_otps")
+}
+
+/// A 6-digit code proving an email address (security audit 2026-12-07).
+/// Single use, 15 minutes, 5 attempts; only hashes are stored (the address as
+/// emailHash, so an anonymised account leaves no address behind).
+model EmailVerificationCode {
+  id         String    @id @default(uuid())
+  userId     String
+  /// sha256 of the lower-cased address the code was sent to.
+  emailHash  String    @db.Char(64)
+  codeHash   String    @db.Char(64)
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@map("email_verification_codes")
+}
+
+/// A manual wallet credit/debit above the approval threshold (setting
+/// wallet_manual_approval_threshold, default 1000 EGP): parked here until a
+/// second staff user (an admin or a superadmin, never the requester) approves
+/// it; the ledger entry is posted in the same transaction as the approval.
+/// Security audit 2026-12-07.
+model WalletAdjustmentRequest {
+  id            String    @id @default(uuid())
+  targetUserId  String
+  /// WalletEntryType (CREDIT | DEBIT).
+  type          String    @db.VarChar(10)
+  /// WalletEntryReason.
+  reason        String    @db.VarChar(40)
+  amount        Decimal   @db.Decimal(12, 2)
+  note          String    @db.VarChar(1000)
+  reference     String?   @db.VarChar(191)
+  requestedById String
+  /// PENDING | APPROVED | REJECTED
+  status        String    @default("PENDING") @db.VarChar(16)
+  decidedById   String?
+  decidedAt     DateTime?
+  decisionNote  String?   @db.VarChar(1000)
+  transactionId String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status, createdAt])
+  @@index([targetUserId, createdAt])
+  @@map("wallet_adjustment_requests")
 }
 
 /// A push-notification device (Expo push token) of a signed-in user.

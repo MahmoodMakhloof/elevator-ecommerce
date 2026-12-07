@@ -80,11 +80,23 @@ describe('UsersService', () => {
       expect(activityLogs.logUserUpdated).not.toHaveBeenCalled();
     });
 
+    it('only a superadmin can grant FINANCE (security audit 2026-12-07)', async () => {
+      prisma.user.findUnique.mockResolvedValue(dbUser);
+      await expect(service.update('u1', { role: 'FINANCE' }, 'admin1')).rejects.toThrow('superadmin');
+      await expect(service.update('u1', { role: 'FINANCE' }, 'admin1', { isSuperAdmin: false })).rejects.toThrow('superadmin');
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('only a superadmin can remove FINANCE', async () => {
+      prisma.user.findUnique.mockResolvedValue({ ...dbUser, role: 'FINANCE' });
+      await expect(service.update('u1', { role: 'CUSTOMER' }, 'admin1')).rejects.toThrow('superadmin');
+    });
+
     it('role change updates role and logs via logUserUpdated', async () => {
       prisma.user.findUnique.mockResolvedValue(dbUser);
       prisma.user.update.mockResolvedValue({ ...dbUser, role: 'FINANCE' });
 
-      await service.update('u1', { role: 'FINANCE' }, 'admin1');
+      await service.update('u1', { role: 'FINANCE' }, 'admin1', { isSuperAdmin: true });
 
       expect(prisma.user.update).toHaveBeenCalledWith(
         expect.objectContaining({ data: { role: 'FINANCE', tokenVersion: { increment: 1 } } }),

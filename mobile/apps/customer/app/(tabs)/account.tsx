@@ -168,6 +168,12 @@ export default function TabsAccountScreen() {
   return (
     <Screen scroll>
       <ProfileHeader user={user} />
+      {/* Email sign-ups that have not entered the emailed code yet (security audit 2026-12-07). */}
+      {user.email && user.emailVerifiedAt === null ? (
+        <Card padded={false}>
+          <ListItem leading="mail-unread-outline" title={t('onboarding.email.verifyBanner')} onPress={() => router.push('/settings/verify-email')} />
+        </Card>
+      ) : null}
       <Section title={t('account.sections.mine')} rows={mine} />
       <Section title={t('account.sections.settings')} rows={settings} />
       <Section title={t('account.sections.learn')} rows={learn} />
