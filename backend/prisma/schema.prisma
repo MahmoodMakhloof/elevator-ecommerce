@@ -5133,6 +5133,12 @@ model UsedListing {
   expiredNotifiedAt DateTime?
   reservedAt        DateTime?
   soldAt            DateTime?
+  /// «مباع» details from the seller (optional; seller and admins only): price, and the
+  /// buyer — one of the listing's contacts (reveal + its buyer) or outside Montra.
+  soldPrice         Decimal?          @db.Decimal(15, 3)
+  soldRevealId      String?
+  soldBuyerUserId   String?
+  soldOutside       Boolean?
   reviewedById      String?
   reviewedAt        DateTime?
   rejectionReason   String?           @db.Text

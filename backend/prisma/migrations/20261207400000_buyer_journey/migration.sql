@@ -20,3 +20,9 @@ ALTER TABLE `service_jobs` ADD COLUMN `cancelReason` TEXT NULL;
 ALTER TABLE `service_job_offers` ADD COLUMN `monthlyPrice` DECIMAL(15, 3) NULL,
     ADD COLUMN `visitsPerMonth` INTEGER NULL,
     ADD COLUMN `months` INTEGER NULL;
+
+-- Used market «مباع»: optional price and buyer (a revealed contact, or outside Montra).
+ALTER TABLE `used_listings` ADD COLUMN `soldPrice` DECIMAL(15, 3) NULL,
+    ADD COLUMN `soldRevealId` VARCHAR(191) NULL,
+    ADD COLUMN `soldBuyerUserId` VARCHAR(191) NULL,
+    ADD COLUMN `soldOutside` BOOLEAN NULL;
