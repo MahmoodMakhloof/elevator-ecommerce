@@ -48,6 +48,8 @@ const LINK_PATH_PREFIXES = [
   '/cabin-orders/',
   '/used/',
   '/support/',
+  // Maintenance guide hub and articles (native screens app/guides).
+  '/guides',
 ];
 const hasProject = !PROJECT_ID.startsWith('REPLACE_');
 

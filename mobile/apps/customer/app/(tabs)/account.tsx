@@ -109,12 +109,19 @@ export default function TabsAccountScreen() {
     void openWebPage(path);
   };
 
-  // Guides, service pages and legal live on the website, grouped in one sheet.
+  // Opens a native screen after the sheet closes.
+  const openScreen = (path: '/guides') => () => {
+    setInfoOpen(false);
+    router.push(path);
+  };
+
+  // Service pages and legal live on the website, grouped in one sheet; the
+  // maintenance guide is native (app/guides).
   const info: Row[] = [
     { key: 'how', icon: 'help-circle-outline', title: t('account.learn.howItWorks'), onPress: openInfo('/how-it-works') },
     { key: 'installation', icon: 'business-outline', title: t('account.learn.installation'), onPress: openInfo('/services/installation') },
     { key: 'maintenance', icon: 'construct-outline', title: t('account.learn.maintenance'), onPress: openInfo('/services/maintenance') },
-    { key: 'guides', icon: 'book-outline', title: t('account.learn.guides'), onPress: openInfo('/guides') },
+    { key: 'guides', icon: 'book-outline', title: t('account.learn.guides'), onPress: openScreen('/guides') },
     { key: 'blog', icon: 'newspaper-outline', title: t('account.learn.blog'), onPress: openInfo('/blog') },
     { key: 'warranty', icon: 'shield-checkmark-outline', title: t('account.learn.warranty'), onPress: openInfo('/warranty') },
     { key: 'about', icon: 'information-circle-outline', title: t('account.menu.about'), onPress: openInfo('/about') },

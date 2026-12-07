@@ -10,6 +10,7 @@ import {
 import type { MaintenanceGuide } from '@/content/guides/types'
 import { STEP_TITLES_AR } from '@/content/guides/types'
 import { guideBySlug } from '@/content/guides'
+import { CATEGORY_LABELS_AR } from '@/content/guides/hub'
 import { GuideSteps } from './GuideSteps'
 import { SafetyCallout } from './SafetyCallout'
 import { GuideFaq } from './GuideFaq'
@@ -18,12 +19,7 @@ import { GuideJsonLd } from './GuideJsonLd'
 import { GuideConceptDiagram } from './GuideConceptDiagram'
 import { GuideChecklist } from './GuideChecklist'
 import { GuideLocationMap } from './GuideLocationMap'
-const CATEGORIES = {
-  symptom: 'من العَرَض إلى الفحص',
-  electrical: 'الكهرباء والتحكم',
-  mechanical: 'الميكانيكا والسلامة',
-  foundational: 'الاستخدام والمعرفة الأساسية',
-}
+const CATEGORIES = CATEGORY_LABELS_AR
 
 export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
   const related = (guide.relatedGuides ?? [])

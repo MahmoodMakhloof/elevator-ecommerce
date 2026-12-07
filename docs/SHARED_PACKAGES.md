@@ -1,6 +1,6 @@
 # Shared packages: design and migration plan
 
-Status (Phase 3, item 7 of `docs/MASTER_PLAN.md`): approach C approved and started. Migrated through `scripts/sync-shared.mjs`: the used-market kit (client + trader), `lib/monitoring.ts` (3 apps, `{{APP}}` placeholder), and the analytics event names (3 apps + mobile core). The dead `shared/` folder and the `@shared/*` aliases are removed. API types are NOT generated yet (section 6).
+Status (Phase 3, item 7 of `docs/MASTER_PLAN.md`): approach C approved and started. Migrated through `scripts/sync-shared.mjs`: the used-market kit (client + trader), `lib/monitoring.ts` (3 apps, `{{APP}}` placeholder), the analytics event names (3 apps + mobile core), and the maintenance guides content `packages/guides` (pure TS data + hub helpers → `frontend-client/content/guides` and the customer app `mobile/apps/customer/src/features/guides/content`; `frontend-client/content/guides/index.test.ts` stays web-only). The dead `shared/` folder and the `@shared/*` aliases are removed. API types are NOT generated yet (section 6).
 
 How it works today: `packages/<name>/` holds the source; `scripts/sync-shared.mjs` has a MANIFEST of `source -> consumer paths` (optional `{{VAR}}` per target), writes the copies with a GENERATED header, and `--check` exits 1 on drift. CI runs `node scripts/sync-shared.mjs --check` as a step of the existing "Deploy scripts" job (no new required job). Edit the source, run the script, commit both.
 
