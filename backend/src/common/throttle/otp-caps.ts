@@ -117,11 +117,11 @@ export interface OtpSentCounts {
  * number already signs in to an account: the global and country caps (abuse of
  * new numbers) do not apply to it.
  */
-export function otpCapHit(sent: OtpSentCounts, caps: OtpCaps, opts: { known?: boolean; country?: string | null } = {}): OtpCapHit {
+export function otpCapHit(sent: OtpSentCounts, caps: Pick<OtpCaps, 'perPhonePerDay' | 'globalPerDay'> & Partial<OtpCaps>, opts: { known?: boolean; country?: string | null } = {}): OtpCapHit {
   if (caps.perPhonePerDay > 0 && sent.phone >= caps.perPhonePerDay) return 'PHONE';
-  if ((caps.perIpPerDay ?? 0) > 0 && (sent.ip ?? 0) >= caps.perIpPerDay) return 'IP';
+  if ((caps.perIpPerDay ?? 0) > 0 && (sent.ip ?? 0) >= (caps.perIpPerDay ?? 0)) return 'IP';
   if (opts.known) return null;
-  const perCountry = caps.countryCaps ? countryCap(caps, opts.country ?? null) : 0;
+  const perCountry = caps.countryCaps ? countryCap(caps as OtpCaps, opts.country ?? null) : 0;
   if (perCountry > 0 && (sent.country ?? 0) >= perCountry) return 'COUNTRY';
   if (caps.globalPerDay > 0 && sent.global >= caps.globalPerDay) return 'GLOBAL';
   return null;

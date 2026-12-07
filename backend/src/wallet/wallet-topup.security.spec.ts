@@ -143,8 +143,8 @@ describe("WalletTopupService security fixes", () => {
       mockIdempotencyTracking(prisma);
       prisma.customerWallet.update.mockResolvedValue({});
       const request = { amount: 100, reason: "COMPENSATION" as const, note: "n", idempotencyKey: "idemp-once" };
-      const first = await wallet.manualCredit("u1", request, "finance-1");
-      const again = await wallet.manualCredit("u1", request, "finance-1");
+      const first: any = await wallet.manualCredit("u1", request, "finance-1");
+      const again: any = await wallet.manualCredit("u1", request, "finance-1");
       expect(again.transactionId).toBe(first.transactionId);
       expect(again.replayed).toBe(true);
       expect(prisma.notification.create).toHaveBeenCalledTimes(1);

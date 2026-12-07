@@ -419,12 +419,12 @@ export class PhoneAuthService {
     if (hit === 'GLOBAL') this.logger.error(`Global OTP daily cap reached (${globalCount}/${caps.globalPerDay} delivered); sign-in paused for NEW numbers`);
     if (hit === 'COUNTRY') this.logger.error(`OTP daily cap for ${ctx.country} reached (${countryCount}/${perCountry} delivered); paused for new numbers there`);
     if (hit === 'IP') this.logger.warn(`OTP daily cap for one client address reached (${ipCount}/${caps.perIpPerDay})`);
-    const key = {
+    const key = ({
       PHONE: ['OTP_PHONE_DAILY_CAP', 'auth.otp.phoneDailyCap'],
       IP: ['OTP_IP_DAILY_CAP', 'auth.otp.ipDailyCap'],
       COUNTRY: ['OTP_COUNTRY_DAILY_CAP', 'auth.otp.globalDailyCap'],
       GLOBAL: ['OTP_GLOBAL_DAILY_CAP', 'auth.otp.globalDailyCap'],
-    }[hit];
+    } as const)[hit];
     throw new HttpException(
       { statusCode: HttpStatus.TOO_MANY_REQUESTS, code: key[0], message: t(locale, key[1]) },
       HttpStatus.TOO_MANY_REQUESTS,

@@ -78,7 +78,7 @@ describe("WalletService manual entries", () => {
   });
   it("manualCredit posts a CREDIT entry with the note as description", async () => {
     prisma.$queryRaw.mockResolvedValue([{ balance: 0 }]);
-    const res = await service.manualCredit("u1", { amount: 25, reason: "CASHBACK", note: "loyalty" }, "f1");
+    const res: any = await service.manualCredit("u1", { amount: 25, reason: "CASHBACK", note: "loyalty" }, "f1");
     expect(res.balanceAfter).toBe(25);
     expect(prisma.walletTransaction.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ type: "CREDIT", reason: "CASHBACK", description: "loyalty", createdById: "f1" }) }));
   });
@@ -96,7 +96,7 @@ describe("WalletService manual entries", () => {
     await expect(
       service.manualCredit("u1", { amount: 101, reason: "CASHBACK", note: "x" }, "f1"),
     ).rejects.toBeInstanceOf(BadRequestException);
-    const res = await service.manualCredit("u1", { amount: 99, reason: "CASHBACK", note: "x" }, "f1");
+    const res: any = await service.manualCredit("u1", { amount: 99, reason: "CASHBACK", note: "x" }, "f1");
     expect(res.balanceAfter).toBe(99);
   });
 });
