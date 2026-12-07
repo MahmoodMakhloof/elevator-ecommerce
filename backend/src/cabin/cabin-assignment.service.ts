@@ -466,10 +466,10 @@ export class CabinAssignmentService {
           traderId: member.manufacturerId,
           type: 'ORDER_STATUS_CHANGED',
           title: 'طلب تصنيع كابينة جديد',
-          message: `عندك طلب ${order.orderNumber} في انتظار الموافقة. لو مردتش خلال ${timeoutHours} ساعة هيتحوّل لمصنع تاني.`,
+          message: `لديك طلب ${order.orderNumber} ينتظر موافقتك. إن لم ترد خلال ${timeoutHours} ساعة فسيُحوَّل إلى مصنع آخر.`,
           link: `/dashboard/cabin-orders/${order.id}`,
           // `offer` tells the app push this is an expiring offer, not an assigned order.
-          metadata: { cabinOrderId: order.id, timeoutAt, offer: true },
+          metadata: { cabinOrderId: order.id, orderNumber: order.orderNumber, timeoutAt, offer: true },
         },
       }));
       return;
@@ -487,8 +487,8 @@ export class CabinAssignmentService {
     await this.prisma.notification.create({
       data: {
         type: 'SYSTEM_ALERT',
-        title: 'طلب كابينة محتاج إسناد يدوي',
-        message: `الطلب ${order.orderNumber} اترفض من كل المصانع المرشحة. محتاج إسناد يدوي.`,
+        title: 'طلب كابينة يحتاج إسنادًا يدويًا',
+        message: `رفضت كل المصانع المرشحة الطلب ${order.orderNumber} أو لم ترد عليه، ويحتاج إلى إسناد يدوي.`,
         link: `/dashboard/cabin-orders/${order.id}`,
         metadata: { cabinOrderId: order.id },
       },

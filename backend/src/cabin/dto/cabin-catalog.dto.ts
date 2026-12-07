@@ -1,5 +1,7 @@
 import {
   IsBoolean,
+  IsDateString,
+  MaxLength,
   IsEnum,
   IsInt,
   IsNumber,
@@ -231,4 +233,17 @@ export class UpdateCabinOrderStatusDto {
   @IsOptional()
   @IsString()
   cancellationReason?: string;
+
+  /** SHIPPED only (optional): carrier, driver phone, anything the customer should know. */
+  @ApiPropertyOptional({ maxLength: 1000 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  shippingNote?: string;
+
+  /** SHIPPED only (optional): expected arrival (ISO date or date-time). */
+  @ApiPropertyOptional({ example: '2026-12-10' })
+  @IsOptional()
+  @IsDateString()
+  shippingEta?: string;
 }

@@ -211,8 +211,8 @@ export class ServiceJobsService {
           revealId: reveal?.id ?? null,
           rateableAt: reveal ? rateableAt(reveal.createdAt, limits) : null,
           myReview: reveal?.review ?? null,
-          // Phase 3 flag: the button shows; the payment flow is not built yet (POST …/book answers 501).
-          bookingAvailable: settings.phase === 'BOOKING' && o.status === 'ACTIVE' && o.visitFee != null && Number(o.visitFee) > 0,
+          // Booking through Montra is not part of the year-1 model (BOOKING phase removed): always false, kept for old clients.
+          bookingAvailable: false,
         };
         return reveal ? { ...base, contactMasked: false } : maskOfferText(base, placeholder);
       }),
@@ -255,9 +255,8 @@ export class ServiceJobsService {
   async bookOffer(userId: string, offerId: string) {
     const offer = await this.prisma.serviceJobOffer.findUnique({ where: { id: offerId }, select: { job: { select: { userId: true } }, hiddenAt: true } });
     if (!offer || offer.job.userId !== userId || offer.hiddenAt) throw new NotFoundException('Offer not found');
-    const settings = await readProviderSettings(this.prisma);
-    if (settings.phase !== 'BOOKING') throw new ConflictException({ statusCode: 409, code: 'BOOKING_OFF', message: 'Booking through Montra is not available' });
-    throw new HttpException({ statusCode: 501, code: 'BOOKING_NOT_READY', message: 'Booking through Montra is coming soon' }, HttpStatus.NOT_IMPLEMENTED);
+    // Year-1 model: no bookings or fees through Montra (BOOKING phase removed).
+    throw new ConflictException({ statusCode: 409, code: 'BOOKING_OFF', message: 'Booking through Montra is not available' });
   }
 
   /** In-app notice + push (central mirror) to the customer, at most every OFFER_NOTICE_GAP_MS per job. */

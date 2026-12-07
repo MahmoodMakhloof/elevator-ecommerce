@@ -5,7 +5,7 @@ import { labelParam, money, msg, notificationI18n, renderI18n, renderNotificatio
 describe('renderNotificationText', () => {
   const shipped = {
     title: 'طلبك في الطريق',
-    message: 'اتشحن جزء من طلبك وهو في الطريق إليك. الطلب: ORD-1',
+    message: 'شُحن جزء من طلبك وهو في الطريق إليك. الطلب: ORD-1',
     metadata: { orderId: 'o1', ...notificationI18n('subOrder.SHIPPED.title', 'subOrder.SHIPPED.body', { orderNumber: 'ORD-1' }) },
   };
 

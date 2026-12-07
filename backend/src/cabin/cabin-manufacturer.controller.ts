@@ -251,6 +251,7 @@ export class CabinManufacturerController {
       id,
       dto.status,
       dto.cancellationReason,
+      { shippingNote: dto.shippingNote, shippingEta: dto.shippingEta },
     );
   }
 }

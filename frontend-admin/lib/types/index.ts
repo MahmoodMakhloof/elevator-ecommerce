@@ -516,6 +516,9 @@ export interface CabinOrder {
   depositConfirmedAt?: string | null;
   depositSettledAt?: string | null;
   depositTransactions?: DepositTransaction[];
+  /** Customer reported a problem: escrow auto-release stops until an admin settles. */
+  disputeOpenedAt?: string | null;
+  disputeReason?: string | null;
   // Design
   configSnapshot?: any;
 }

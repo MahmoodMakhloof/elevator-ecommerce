@@ -34,6 +34,10 @@ import {
 
 const ALL = "ALL";
 const STATUSES = ["PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"] as const;
+/** Work queues (GET /admin/cabin/orders?attention=…), linked from the home «تحتاج إجراء» box. */
+const ATTENTION = { DISPUTED: "نزاعات (العربون محجوز)", ESCALATED: "تحتاج إسنادًا يدويًا" } as const;
+type Attention = keyof typeof ATTENTION;
+const isAttention = (v: string | null): v is Attention => v === "DISPUTED" || v === "ESCALATED";
 
 type ApiError = { response?: { data?: { message?: unknown }; status?: number }; message?: string };
 const reason = (e: unknown) => {
@@ -114,14 +118,18 @@ function AssignmentBadge({ state }: { state?: string | null }) {
 }
 
 export default function AdminCabinOrdersPage() {
-  const [status, setStatus] = useState<string>(ALL);
+  const [status, setStatus] = useState<string>(() => {
+    if (typeof window === "undefined") return ALL;
+    const a = new URLSearchParams(window.location.search).get("attention");
+    return isAttention(a) ? a : ALL;
+  });
   const [processingId, setProcessingId] = useState<string | null>(null);
   const { confirm, confirmDialog } = useConfirm();
 
   const { data, error, loading, refreshing, reload } = useAsync(
     async () =>
       ((await apiClient.get("/admin/cabin/orders", {
-        params: status !== ALL ? { status } : {},
+        params: isAttention(status) ? { attention: status } : status !== ALL ? { status } : {},
       })) as CabinOrder[] | null) ?? [],
     [status],
   );
@@ -182,6 +190,7 @@ export default function AdminCabinOrdersPage() {
     <span className="flex flex-col items-start gap-1.5">
       <StatusBadge status={o.status} />
       <AssignmentBadge state={o.assignmentState} />
+      {o.disputeOpenedAt ? <StatusBadge status="DISPUTED" label="نزاع مفتوح" tone="danger" /> : null}
     </span>
   );
 
@@ -205,7 +214,11 @@ export default function AdminCabinOrdersPage() {
           value={status}
           onChange={setStatus}
           ariaLabel="تصفية طلبات الكبائن حسب الحالة"
-          options={[{ value: ALL, label: "الكل" }, ...STATUSES.map((s) => ({ value: s, label: arabicLabel(s) }))]}
+          options={[
+            { value: ALL, label: "الكل" },
+            ...STATUSES.map((s) => ({ value: s, label: arabicLabel(s) })),
+            ...(Object.keys(ATTENTION) as Attention[]).map((a) => ({ value: a, label: ATTENTION[a] })),
+          ]}
         />
       </div>
 
@@ -224,7 +237,15 @@ export default function AdminCabinOrdersPage() {
             empty={
               <EmptyState
                 icon={<Boxes />}
-                title={status === ALL ? "لا توجد طلبات كبائن" : "لا توجد طلبات كبائن بهذه الحالة"}
+                title={
+                  status === ALL
+                    ? "لا توجد طلبات كبائن"
+                    : status === "DISPUTED"
+                      ? "لا توجد نزاعات مفتوحة"
+                      : status === "ESCALATED"
+                        ? "لا توجد طلبات تنتظر إسنادًا يدويًا"
+                        : "لا توجد طلبات كبائن بهذه الحالة"
+                }
                 description={
                   status === ALL
                     ? "ستظهر طلبات الكبائن هنا فور أن يطلب العملاء تصميمًا."

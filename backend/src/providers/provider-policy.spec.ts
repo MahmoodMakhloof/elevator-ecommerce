@@ -24,7 +24,7 @@ const DAY = 86_400_000;
 describe('settings', () => {
   it('defaults to the OPEN phase and sane numbers', () => {
     const s = parseProviderSettings({});
-    expect(s).toEqual({ phase: 'OPEN', freeJobsPerMonth: 5, subscriptionPrices: {}, bookingCommissionPercent: 10, jobTtlDays: 7, contractBilling: false, contractCommissionPercent: 5 });
+    expect(s).toEqual({ phase: 'OPEN', freeJobsPerMonth: 5, subscriptionPrices: {}, jobTtlDays: 7, contractBilling: false, contractCommissionPercent: 5 });
     expect(parseProviderSettings({ 'providers.contractBilling': '1', 'providers.contractCommissionPercent': '7.5' })).toMatchObject({ contractBilling: true, contractCommissionPercent: 7.5 });
   });
 
@@ -39,9 +39,11 @@ describe('settings', () => {
     expect(s.phase).toBe('SUBSCRIPTION');
     expect(s.freeJobsPerMonth).toBe(3);
     expect(s.subscriptionPrices).toEqual({ EG: 300, SA: 99 });
-    expect(s.bookingCommissionPercent).toBe(10);
+    expect((s as any).bookingCommissionPercent).toBeUndefined();
     expect(s.jobTtlDays).toBe(7);
     expect(parseProviderSettings({ 'providers.phase': 'FREE4ALL', 'providers.subscriptionPrices': 'not json' }).phase).toBe('OPEN');
+    // The removed BOOKING phase (kept in old rows) reads as OPEN.
+    expect(parseProviderSettings({ 'providers.phase': 'BOOKING' }).phase).toBe('OPEN');
   });
 
   it('prices a subscription per country and month count', () => {
@@ -73,10 +75,10 @@ describe('phase gating and the monthly quota', () => {
     expect(offerGate({ ...base, phase: 'SUBSCRIPTION', tier: 'FREE', freeJobsPerMonth: 0 }).allowed).toBe(false);
   });
 
-  it('subscribers and exempt providers have no limit, also in BOOKING', () => {
+  it('subscribers and exempt providers have no limit', () => {
     expect(offerGate({ ...base, phase: 'SUBSCRIPTION', tier: 'SUBSCRIBED', usedThisMonth: 500 }).allowed).toBe(true);
-    expect(offerGate({ ...base, phase: 'BOOKING', tier: 'EXEMPT', usedThisMonth: 500 })).toEqual({ allowed: true, countsAgainstQuota: false, remaining: null });
-    expect(offerGate({ ...base, phase: 'BOOKING', tier: 'FREE', usedThisMonth: 5 }).allowed).toBe(false);
+    expect(offerGate({ ...base, phase: 'SUBSCRIPTION', tier: 'EXEMPT', usedThisMonth: 500 })).toEqual({ allowed: true, countsAgainstQuota: false, remaining: null });
+    expect(offerGate({ ...base, phase: 'SUBSCRIPTION', tier: 'FREE', usedThisMonth: 5 }).allowed).toBe(false);
   });
 
   it('the quota window is the UTC calendar month', () => {
@@ -180,7 +182,7 @@ describe('directory ranking', () => {
     expect(rankProviders(list, 'SUBSCRIPTION', NOW).map((x) => x.id)).toEqual(['paid', 'top']);
     // A lapsed subscription gets no boost.
     const lapsed = [p('top', 4.9, 40), p('lapsed', 4.0, 5, { tier: 'SUBSCRIBED', subscribedUntil: new Date(NOW.getTime() - DAY) })];
-    expect(rankProviders(lapsed, 'BOOKING', NOW).map((x) => x.id)).toEqual(['top', 'lapsed']);
+    expect(rankProviders(lapsed, 'SUBSCRIPTION', NOW).map((x) => x.id)).toEqual(['top', 'lapsed']);
   });
 
   it('ties break on response rate then review count', () => {

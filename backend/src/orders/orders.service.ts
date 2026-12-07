@@ -2527,8 +2527,8 @@ export class OrdersService {
             title: "تم إلغاء طلب",
             message:
               cancelledBy === "customer"
-                ? `العميل لغى الطلب رقم ${order.orderNumber}. متجهزش الشحنة، والمخزون رجع لرصيدك.`
-                : `الإدارة لغت الطلب رقم ${order.orderNumber}. متجهزش الشحنة، والمخزون رجع لرصيدك.`,
+                ? `ألغى العميل الطلب رقم ${order.orderNumber}. لا تجهّز الشحنة، وقد أُعيد المخزون إلى رصيدك.`
+                : `ألغت الإدارة الطلب رقم ${order.orderNumber}. لا تجهّز الشحنة، وقد أُعيد المخزون إلى رصيدك.`,
             metadata: {
               orderId: id,
               subOrderId: cancelled.id,

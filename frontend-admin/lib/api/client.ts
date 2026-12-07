@@ -1428,6 +1428,10 @@ class ApiClient {
   ) {
     return (await this.client.post(`/admin/partner-applications/${encodeURIComponent(id)}/approve`, data)).data as {
       loginPhone: string | null;
+      /** Email set on the account (dialog or application); a temporary password was generated for it. */
+      loginEmail?: string | null;
+      /** The temporary password email was accepted by the mail service (the password is never returned). */
+      temporaryPasswordEmailed?: boolean;
       warnings: string[];
       trader: { id: string } | null;
     };

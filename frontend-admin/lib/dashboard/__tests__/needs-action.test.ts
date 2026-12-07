@@ -32,6 +32,15 @@ test("covers all five receipt pages, verification, partner applications, the thr
   }
 });
 
+test("covers disputes and stuck fulfilment: cabin disputes, visit disputes, escalated cabins, unsourced and failed sub-orders", () => {
+  const byKey = new Map(NEEDS_ACTION_SOURCES.map((s) => [s.key, s.href]));
+  assert.equal(byKey.get("cabinDisputes"), "/dashboard/cabin-orders?attention=DISPUTED");
+  assert.equal(byKey.get("cabinEscalated"), "/dashboard/cabin-orders?attention=ESCALATED");
+  assert.equal(byKey.get("contractVisitDisputes"), "/dashboard/providers/contracts?disputed=1");
+  assert.equal(byKey.get("subOrdersNeedSourcing"), "/dashboard/fulfilment?kind=needsSourcing");
+  assert.equal(byKey.get("subOrdersDeliveryFailed"), "/dashboard/fulfilment?kind=deliveryFailed");
+});
+
 test("all answered: one row per source in source order, with label, href and count", () => {
   const rows = buildNeedsAction(all(2));
   assert.deepEqual(rows.map((r) => r.key), NEEDS_ACTION_SOURCES.map((s) => s.key));

@@ -2,11 +2,16 @@ import { Controller, Get, Patch, Param, Query, UseGuards, ForbiddenException } f
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { NotificationsService } from './notifications.service';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../common/guards/roles.guard';
+import { MemberAccess } from '../business/member-access';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 
 @ApiTags('notifications')
 @Controller('notifications')
-@UseGuards(JwtAuthGuard)
+// RolesGuard only adds the team-member path: with X-Business-Id an ACTIVE SALES /
+// ACCOUNTS member reads the business inbox filtered by role (business/notice-audience.ts).
+@UseGuards(JwtAuthGuard, RolesGuard)
+@MemberAccess('inbox.read')
 @ApiBearerAuth()
 export class NotificationsController {
   constructor(private readonly notificationsService: NotificationsService) {}
