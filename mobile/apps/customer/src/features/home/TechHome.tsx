@@ -2,7 +2,7 @@
  * S-Tech — the technician's Home. Ink header (greeting, «فني موثّق» + PRO,
  * bell) with the three quick actions: «صوّر واطلب سعرًا» (the hero: camera
  * opens the quick request), «بالصوت», «المتجر». Then «يحتاج ردك» (offers to
- * compare, on the floors), «شغل قريب منك» (provider jobs), and the sections.
+ * compare, on the floors), «شغل قريب منك» (provider jobs), «دليل الصيانة», and the sections.
  */
 
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -13,6 +13,7 @@ import { BellButton, NeedsReplySection } from './HomeParts';
 import { DraftBanner, VerifyBanner } from './HomeBanners';
 import { HomeSections } from './HomeSections';
 import { NearbyJobs } from './NearbyJobs';
+import { GuidesTile } from '../guides/GuidesTile';
 import { firstName, greetingKey, type RoleHome } from './useRoleHome';
 
 export function TechHome({ home, hasDraft }: { home: RoleHome; hasDraft: boolean }) {
@@ -67,6 +68,7 @@ export function TechHome({ home, hasDraft }: { home: RoleHome; hasDraft: boolean
         ) : null}
         {!home.verified && !home.pending ? <VerifyBanner /> : null}
         {home.signedIn ? <NearbyJobs tech={home.tech} /> : null}
+        <GuidesTile />
         <HomeSections />
       </View>
     </ScrollView>

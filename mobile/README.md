@@ -80,6 +80,7 @@ Storefront links shared on WhatsApp open in the app when it is installed:
 | `https://montralift.com/cabin-orders/<id>` | `/project/cabin-orders/<id>` |
 | `https://montralift.com/used/<id>` (and `new`, `mine`, `seller/<id>`, `wanted/<id>`…) | same path |
 | `https://montralift.com/support/<id>` | `/support/<id>` |
+| `https://montralift.com/guides` and `/guides/<slug>` | same path (native maintenance guide) |
 
 `apps/customer/app.config.ts` declares `ios.associatedDomains` (`applinks:montralift.com`, `applinks:www.montralift.com`)
 and an Android `intentFilters` entry with `autoVerify` for those path prefixes; `app/+native-intent.tsx` rewrites the
@@ -106,7 +107,9 @@ HTTPS from both hosts with `Content-Type: application/json` and **no redirect**:
           { "/": "/orders/*" },
           { "/": "/cabin-orders/*" },
           { "/": "/used/*" },
-          { "/": "/support/*" }
+          { "/": "/support/*" },
+          { "/": "/guides" },
+          { "/": "/guides/*" }
         ]
       }
     ]

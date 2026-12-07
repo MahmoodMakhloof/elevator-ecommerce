@@ -16,6 +16,7 @@
  *   https://montralift.com/cabin-orders/<id>     → /project/cabin-orders/<id>
  *   https://montralift.com/used/<id|new|mine…>   → /used/<…>  (same routes in the app, incl. seller/<id>, wanted/<id>)
  *   https://montralift.com/support/<id|new>      → /support/<id|new>
+ *   https://montralift.com/guides[/<slug>]        → /guides[/<slug>]  (native maintenance guide; Arabic slug, encoded or not)
  *
  * Anything else passes through unchanged (montra:// links already use app routes).
  * Parsed with a regex: React Native's URL polyfill does not implement pathname/hostname everywhere.
@@ -23,6 +24,8 @@
 
 const WEB_URL = /^https?:\/\/(?:www\.)?[^/?#]+(\/[^?#]*)?(?:[?#].*)?$/i;
 const SEGMENT = /^[A-Za-z0-9._~%-]{1,200}$/;
+/** Guide slugs are Arabic words joined by hyphens: percent-encoded in a URL, sometimes already decoded. */
+const GUIDE_SLUG = /^[^/?#\s]{1,300}$/;
 
 /** Exported for tests: maps a web path ("/items/x") to an app path, or null when it is not a storefront link we handle. */
 export function appPathForWebPath(webPath: string): string | null {
@@ -40,6 +43,10 @@ export function appPathForWebPath(webPath: string): string | null {
   if (parts[0] === 'support' && id(1) && parts.length === 2) return `/support/${parts[1]}`;
   if (parts[0] === 'used' && (parts.length === 2 || parts.length === 3) && parts.slice(1).every((x) => SEGMENT.test(x))) {
     return `/${parts.join('/')}`;
+  }
+  if (parts[0] === 'guides') {
+    if (parts.length === 1) return '/guides';
+    if (parts.length === 2 && GUIDE_SLUG.test(parts[1])) return `/guides/${parts[1]}`;
   }
   if (parts[0] === 'market' && parts[1] === 'requests') {
     if (parts.length === 2) return '/requests';

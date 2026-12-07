@@ -106,12 +106,12 @@ export default function TabsAccountScreen() {
     ...(signedIn ? [] : [{ key: 'deletion-info', icon: 'information-circle-outline' as IconName, title: t('common.legal.deletion'), onPress: () => void openWebPage('/account/delete') }]),
   ];
 
-  // Guides and service pages live on the website (in-app browser tab).
+  // Service pages live on the website (in-app browser tab); the maintenance guide is native (app/guides).
   const learn: Row[] = [
     { key: 'how', icon: 'help-circle-outline', title: t('account.learn.howItWorks'), onPress: () => void openWebPage('/how-it-works') },
     { key: 'installation', icon: 'business-outline', title: t('account.learn.installation'), onPress: () => void openWebPage('/services/installation') },
     { key: 'maintenance', icon: 'construct-outline', title: t('account.learn.maintenance'), onPress: () => void openWebPage('/services/maintenance') },
-    { key: 'guides', icon: 'book-outline', title: t('account.learn.guides'), onPress: () => void openWebPage('/guides') },
+    { key: 'guides', icon: 'book-outline', title: t('account.learn.guides'), onPress: () => router.push('/guides') },
     { key: 'blog', icon: 'newspaper-outline', title: t('account.learn.blog'), onPress: () => void openWebPage('/blog') },
     { key: 'warranty', icon: 'shield-checkmark-outline', title: t('account.learn.warranty'), onPress: () => void openWebPage('/warranty') },
   ];
