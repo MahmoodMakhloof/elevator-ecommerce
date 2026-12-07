@@ -128,7 +128,10 @@ export class AccountDeletionService {
       db.tenderBid.count({ where: { status: 'SUBMITTED', participant: { userId }, tender: { status: 'OPEN' } } }),
     ]);
 
+    const walletWithdrawalsPending = await db.walletWithdrawal.count({ where: { userId, status: 'PENDING' } });
+
     return {
+      walletWithdrawalsPending,
       tendersOpen,
       activeServiceContracts,
       openServiceJobs,

@@ -2963,6 +2963,38 @@ model WalletTransaction {
   @@map("wallet_transactions")
 }
 
+enum WalletWithdrawalStatus {
+  PENDING
+  PAID
+  REJECTED
+}
+
+/// «سحب الرصيد»: the amount is reserved (debited) when asked; finance pays it
+/// (reference) or rejects it (credited back). wallet/wallet-withdrawal.service.ts.
+model WalletWithdrawal {
+  id             String                 @id @default(uuid())
+  walletId       String
+  userId         String
+  amount         Decimal                @db.Decimal(19, 4)
+  currency       String                 @default("EGP")
+  /// BANK_TRANSFER | INSTAPAY | MOBILE_WALLET
+  method         String                 @db.VarChar(20)
+  accountDetails String                 @db.Text
+  status         WalletWithdrawalStatus @default(PENDING)
+  reference      String?                @db.VarChar(120)
+  rejectReason   String?                @db.Text
+  processedById  String?
+  processedAt    DateTime?
+  paidAt         DateTime?
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+  @@index([walletId, status])
+  @@map("wallet_withdrawals")
+}
+
 model WalletTopup {
   id              String            @id @default(uuid())
   walletId        String

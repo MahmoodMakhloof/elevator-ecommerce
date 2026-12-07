@@ -26,3 +26,27 @@ ALTER TABLE `used_listings` ADD COLUMN `soldPrice` DECIMAL(15, 3) NULL,
     ADD COLUMN `soldRevealId` VARCHAR(191) NULL,
     ADD COLUMN `soldBuyerUserId` VARCHAR(191) NULL,
     ADD COLUMN `soldOutside` BOOLEAN NULL;
+
+-- Wallet withdrawals («سحب الرصيد»).
+CREATE TABLE `wallet_withdrawals` (
+    `id` VARCHAR(191) NOT NULL,
+    `walletId` VARCHAR(191) NOT NULL,
+    `userId` VARCHAR(191) NOT NULL,
+    `amount` DECIMAL(19, 4) NOT NULL,
+    `currency` VARCHAR(191) NOT NULL DEFAULT 'EGP',
+    `method` VARCHAR(20) NOT NULL,
+    `accountDetails` TEXT NOT NULL,
+    `status` ENUM('PENDING', 'PAID', 'REJECTED') NOT NULL DEFAULT 'PENDING',
+    `reference` VARCHAR(120) NULL,
+    `rejectReason` TEXT NULL,
+    `processedById` VARCHAR(191) NULL,
+    `processedAt` DATETIME(3) NULL,
+    `paidAt` DATETIME(3) NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updatedAt` DATETIME(3) NOT NULL,
+
+    INDEX `wallet_withdrawals_status_createdAt_idx`(`status`, `createdAt`),
+    INDEX `wallet_withdrawals_userId_createdAt_idx`(`userId`, `createdAt`),
+    INDEX `wallet_withdrawals_walletId_status_idx`(`walletId`, `status`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;

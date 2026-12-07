@@ -13,6 +13,8 @@ export interface DeletionFacts {
   /** Customer wallet balance (positive: Montra owes the user; negative: the user owes). */
   walletBalance: number;
   walletTopupsUnderReview: number;
+  /** Wallet withdrawal requests finance has not paid or rejected yet. */
+  walletWithdrawalsPending?: number;
   /** Open-market requests that will be cancelled. */
   openPartRequests: number;
   /** Orders / invoices kept anonymized for accounting. */
@@ -106,6 +108,15 @@ const RULES: Array<{ code: string; severity: 'BLOCK' | 'WARN'; count: (f: Deleti
     msg: (n) => [
       `لديك ${n} عملية شحن للمحفظة بانتظار المراجعة. انتظر حتى تُراجَع.`,
       `You have ${n} wallet top-up(s) awaiting review. Wait until they are reviewed.`,
+    ],
+  },
+  {
+    code: 'WALLET_WITHDRAWAL_PENDING',
+    severity: 'BLOCK',
+    count: (f) => f.walletWithdrawalsPending ?? 0,
+    msg: () => [
+      'لديك طلب سحب رصيد قيد المعالجة. انتظر حتى يُحوَّل المبلغ إلى حسابك، ثم احذف حسابك.',
+      'You have a wallet withdrawal being processed. Wait until the amount reaches your account, then delete your account.',
     ],
   },
   {
