@@ -15,6 +15,7 @@ import { tenders as tendersAr } from './ar/tenders';
 import { used as usedAr } from './ar/used';
 import { contracts as contractsAr } from './ar/contracts';
 import { business as businessAr } from './ar/business';
+import { flows as flowsAr } from './ar/flows';
 
 import { factory as factoryEn } from './en/factory';
 import { nav as navEn } from './en/nav';
@@ -24,8 +25,9 @@ import { tenders as tendersEn } from './en/tenders';
 import { used as usedEn } from './en/used';
 import { contracts as contractsEn } from './en/contracts';
 import { business as businessEn } from './en/business';
+import { flows as flowsEn } from './en/flows';
 
 export const catalogs: Catalogs = {
-  ar: { nav: navAr, trader: traderAr, factory: factoryAr, shared: sharedAr, tenders: tendersAr, used: usedAr, contracts: contractsAr, business: businessAr },
-  en: { nav: navEn, trader: traderEn, factory: factoryEn, shared: sharedEn, tenders: tendersEn, used: usedEn, contracts: contractsEn, business: businessEn },
+  ar: { nav: navAr, trader: traderAr, factory: factoryAr, shared: sharedAr, tenders: tendersAr, used: usedAr, contracts: contractsAr, business: businessAr, flows: flowsAr },
+  en: { nav: navEn, trader: traderEn, factory: factoryEn, shared: sharedEn, tenders: tendersEn, used: usedEn, contracts: contractsEn, business: businessEn, flows: flowsEn },
 };

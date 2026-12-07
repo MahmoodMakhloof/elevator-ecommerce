@@ -2,7 +2,7 @@
 
 import { FlatList } from 'react-native';
 import { Stack, router } from 'expo-router';
-import { EmptyState, Loading, Screen, ScreenState, Text, contractsApi, usePagedList, useI18n, useTheme, useSession } from '@montra/core';
+import { EmptyState, ListSkeleton, Screen, ScreenState, Text, contractsApi, usePagedList, useI18n, useTheme, useSession } from '@montra/core';
 import { ContractRow } from '../../../src/features/services/ContractKit';
 import { GuestGate } from '../../../src/components/GuestGate';
 
@@ -29,7 +29,7 @@ export default function MyContractsScreen() {
           renderItem={({ item }) => (
             <ContractRow c={item} party={item.provider.displayName} onPress={() => router.push({ pathname: '/technicians/contracts/[id]', params: { id: item.id } })} />
           )}
-          ListEmptyComponent={list.loading ? <Loading /> : <EmptyState icon="document-text-outline" title={t('contracts.empty.customer')} />}
+          ListEmptyComponent={list.loading ? <ListSkeleton /> : <EmptyState icon="document-text-outline" title={t('contracts.empty.customer')} />}
           onEndReached={() => void list.loadMore()}
           onEndReachedThreshold={0.4}
           refreshing={list.refreshing}

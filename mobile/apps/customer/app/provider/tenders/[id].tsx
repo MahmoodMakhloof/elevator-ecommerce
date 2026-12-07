@@ -4,20 +4,20 @@
  * or withdrawable until the deadline → outcome (customer contact if won).
  */
 import { useEffect, useState } from 'react';
-import { Alert, Linking, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import {
   Button,
   Card,
   ErrorState,
   Input,
-  Loading,
+  DetailSkeleton,
+  Price,
   Screen,
   SectionHeader,
   Text,
   apiErrorMessage,
   formatDate,
-  formatMoney,
   localizedName,
   normalizeDigits,
   tendersApi,
@@ -26,6 +26,7 @@ import {
   useI18n,
 } from '@montra/core';
 import { AttachmentsPicker, FeePanel, ServiceBadges, TenderFiles, TenderStatusBadge, useServiceLabel } from '../../../src/features/tenders/kit';
+import { TenderHero, tenderFloor } from '../../../src/features/tenders/flows';
 import { FollowUpBox, TeaserTrust } from '../../../src/features/services/ContractKit';
 
 interface Form {
@@ -63,10 +64,9 @@ export default function BidderTenderScreen() {
     }
   }, [d]);
 
-  if (loading && !d) return <Loading />;
-  if (error || !d) return <ErrorState error={error} onRetry={reload} />;
+  if (loading && !d) return <Screen padded={false}><DetailSkeleton blocks={3} /></Screen>;
+  if (error || !d) return <Screen padded={false}><ErrorState error={error} onRetry={reload} /></Screen>;
   const tz = d.teaser;
-  const money = (n: number) => formatMoney(n, tz.currency, tz.currencyDecimals, locale);
   const num = (v: string) => Number(normalizeDigits(v).replace(',', '.'));
 
   const save = async () => {
@@ -118,14 +118,14 @@ export default function BidderTenderScreen() {
   return (
     <Screen scroll refreshing={refreshing} onRefresh={refresh}>
       <Stack.Screen options={{ title: tz.reference }} />
-      <View style={styles.head}>
-        <Text variant="heading" style={styles.flex}>{tz.title}</Text>
-        <TenderStatusBadge status={tz.status} />
-      </View>
+      <TenderHero
+        title={tz.title}
+        badge={<TenderStatusBadge status={tz.status} />}
+        meta={`${[localizedName(tz.region ?? null, locale), tz.countryCode].filter(Boolean).join(' · ')} · ${t('bids.list.deadlineAt', { date: formatDate(tz.deadline, locale, true) })}`}
+        floor={tenderFloor(tz.status)}
+        deadline={tz.status === 'OPEN' ? tz.deadline : null}
+      />
       <ServiceBadges services={tz.services} />
-      <Text variant="caption" tone="muted">
-        {`${[localizedName(tz.region ?? null, locale), tz.countryCode].filter(Boolean).join(' · ')} · ${t('bids.list.deadlineAt', { date: formatDate(tz.deadline, locale, true) })}`}
-      </Text>
       <TeaserTrust teaser={tz} />
 
       {!d.joined ? (
@@ -184,12 +184,17 @@ export default function BidderTenderScreen() {
           {d.outcome === 'EXPIRED' ? <Card><Text>{t('bids.bidder.expired')}</Text></Card> : null}
 
           <SectionHeader title={t('bids.bidder.file')} />
-          {d.tender.description ? <Text>{d.tender.description}</Text> : null}
-          {d.tender.siteVisitNote ? <Text variant="small">{t('bids.bidder.siteVisit', { value: d.tender.siteVisitNote })}</Text> : null}
-          <TenderFiles files={d.tender.files} />
-          {d.tender.items.map((it) => (
-            <Text key={it.id} variant="small">{`${it.name} — ${it.quantity} ${it.unit ?? ''}`}</Text>
-          ))}
+          <Card style={styles.gap}>
+            {d.tender.description ? <Text>{d.tender.description}</Text> : null}
+            {d.tender.siteVisitNote ? <Text variant="caption">{t('bids.bidder.siteVisit', { value: d.tender.siteVisitNote })}</Text> : null}
+            <TenderFiles files={d.tender.files} />
+            {d.tender.items.map((it) => (
+              <View key={it.id} style={styles.head}>
+                <Text variant="body" style={styles.flex}>{it.name}</Text>
+                <Text variant="body" tabular style={styles.ltr}>{`${it.quantity} ${it.unit ?? ''}`.trim()}</Text>
+              </View>
+            ))}
+          </Card>
 
           {d.canBid ? (
             <Card style={styles.gap}>
@@ -214,9 +219,11 @@ export default function BidderTenderScreen() {
               <Text variant="label">{t('bids.bidder.attachments')}</Text>
               <AttachmentsPicker value={form.files} onChange={(files) => setForm({ ...form, files })} max={10} />
               <Text variant="caption" tone="muted">{t('bids.bidder.sealedHint')}</Text>
-              <Button label={t('bids.bidder.save')} variant="electric" loading={busy === 'save'} disabled={!!busy} onPress={() => void save()} />
+              <Button label={t('bids.bidder.save')} size="lg" loading={busy === 'save'} disabled={!!busy} onPress={() => void save()} fullWidth />
               {d.myBid?.status === 'SUBMITTED' ? (
-                <Button label={t('bids.bidder.withdraw')} variant="ghost" loading={busy === 'withdraw'} disabled={!!busy} onPress={withdraw} />
+                <Pressable onPress={withdraw} disabled={!!busy} accessibilityRole="button" style={styles.quiet}>
+                  <Text variant="bodyStrong" tone="danger">{t('bids.bidder.withdraw')}</Text>
+                </Pressable>
               ) : null}
             </Card>
           ) : d.myBid ? (
@@ -226,7 +233,10 @@ export default function BidderTenderScreen() {
                 <Text>{t('bids.bidder.withdrawn')}</Text>
               ) : (
                 <>
-                  <Text>{t('bids.bidder.yourTotal', { total: money(d.myBid.totalAmount) })}</Text>
+                  <View style={styles.head}>
+                    <Text variant="body" tone="muted" style={styles.flex}>{t('flows.tender.total')}</Text>
+                    <Price amount={d.myBid.totalAmount} currency={tz.currency} decimals={tz.currencyDecimals} variant="title" currencyStyle={{ fontSize: 13 }} />
+                  </View>
                   <TenderFiles files={d.myBid.files} />
                 </>
               )}
@@ -242,4 +252,6 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   flex: { flex: 1 },
   gap: { gap: 8 },
+  ltr: { writingDirection: 'ltr' },
+  quiet: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
 });

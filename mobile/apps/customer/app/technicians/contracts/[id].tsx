@@ -1,7 +1,7 @@
 /** OWNER: agent "COMPLETE-SERVICES". One maintenance contract (customer): accept/decline, confirm or dispute visits, request a needed part, cancel. */
 
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { ErrorState, Loading, Screen, contractsApi, useApi, useI18n, useSession } from '@montra/core';
+import { ErrorState, DetailSkeleton, Screen, contractsApi, useApi, useI18n, useSession } from '@montra/core';
 import { ContractView } from '../../../src/features/services/ContractKit';
 import { EMPTY_DRAFT, hasContent, loadDraft } from '../../../src/features/market/draft';
 import { MarketKeys, setChunkedJson } from '../../../src/features/market/storage';
@@ -34,7 +34,7 @@ export default function ContractScreen() {
   const signedIn = useSession((s) => s.status === 'signedIn');
   const { data, error, loading, refreshing, refresh, reload, setData } = useApi((signal) => contractsApi.getContract(String(id), signal), [id], { enabled: signedIn });
   if (!signedIn) return <Screen><GuestGate /></Screen>;
-  if (loading && !data) return <Loading />;
+  if (loading && !data) return <DetailSkeleton />;
   if (error || !data) return <ErrorState error={error} onRetry={reload} />;
   return (
     <Screen scroll refreshing={refreshing} onRefresh={refresh}>

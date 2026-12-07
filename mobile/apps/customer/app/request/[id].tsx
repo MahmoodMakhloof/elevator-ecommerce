@@ -245,8 +245,41 @@ export default function RequestIdScreen() {
   const showDealRow = !!data.dealCard || !!data.deal;
   const sorts: OfferSort[] = ['price', 'rating', ...(hasDistance ? (['distance'] as const) : []), 'delivery'];
 
+  // One primary by stage: «هل اشتريت؟» once a trader was contacted and the deal is open;
+  // «قارن العروض» while offers wait to be compared; «أعد النشر» when it expired empty.
+  const contactedAny = data.offers.some((o) => o.contacted);
+  const multiLine = (data.lineCount ?? 1) > 1;
+  const primaryKind: 'deal' | 'compare' | 'repost' | null =
+    showDealRow && !dealAnswered && contactedAny ? 'deal' : !contactedAny && activeCount > 1 ? 'compare' : data.canRepost && offers.length === 0 ? 'repost' : null;
+  const primary =
+    primaryKind === 'deal' ? (
+      <Button label={t('market.deal.title')} size="lg" icon="bag-check-outline" fullWidth onPress={() => setDealOpen(true)} />
+    ) : primaryKind === 'compare' ? (
+      <Button
+        label={t('market.lines.compare')}
+        size="lg"
+        icon={multiLine ? 'grid-outline' : 'swap-vertical-outline'}
+        fullWidth
+        onPress={() =>
+          multiLine
+            ? setComparing(true)
+            : cheapestId
+              ? router.push({ pathname: '/request/offer/[offerId]', params: { offerId: cheapestId, requestId: data.id } })
+              : undefined
+        }
+      />
+    ) : primaryKind === 'repost' ? (
+      <Button label={t('market.detail.repost')} size="lg" icon="refresh" fullWidth loading={acting === 'repost'} disabled={!!acting} onPress={() => void repost()} />
+    ) : null;
+
   return (
-    <Screen scroll refreshing={refreshing} onRefresh={() => void refresh()} padded={false}>
+    <Screen
+      scroll
+      refreshing={refreshing}
+      onRefresh={() => void refresh()}
+      padded={false}
+      footer={primary ? <View style={[styles.footer, { backgroundColor: c.card, borderTopColor: c.divider }]}>{primary}</View> : undefined}
+    >
       <FocusedStatusBar style="light" />
       <Stack.Screen
         options={{
@@ -332,7 +365,7 @@ export default function RequestIdScreen() {
           </View>
         ) : null}
 
-        {(data.lineCount ?? 1) > 1 && activeCount > 1 ? (
+        {multiLine && activeCount > 1 && primaryKind !== 'compare' ? (
           <Button label={t('market.lines.compare')} variant="outline" icon="grid-outline" fullWidth onPress={() => setComparing(true)} />
         ) : null}
 
@@ -382,8 +415,8 @@ export default function RequestIdScreen() {
 
       {data.canEdit || data.canExtend || data.canRepost ? (
         <View style={styles.gap}>
-          {data.canRepost ? (
-            <Button label={t('market.detail.repost')} variant="electric" icon="refresh" fullWidth loading={acting === 'repost'} disabled={!!acting} onPress={() => void repost()} />
+          {data.canRepost && primaryKind !== 'repost' ? (
+            <Button label={t('market.detail.repost')} variant="outline" icon="refresh" fullWidth loading={acting === 'repost'} disabled={!!acting} onPress={() => void repost()} />
           ) : null}
           {data.canExtend ? (
             <Button
@@ -499,6 +532,7 @@ export default function RequestIdScreen() {
 }
 
 const styles = StyleSheet.create({
+  footer: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, borderTopWidth: StyleSheet.hairlineWidth },
   gap: { gap: 12 },
   flex: { flex: 1 },
   band: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16 },

@@ -4,11 +4,10 @@ import { SentPill, TweenMoney } from "@/components/portal/tween-money";
 import * as React from "react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
-import { EyeOff, Send, Trash2 } from "lucide-react";
+import { ChevronDown, EyeOff, Send, Trash2 } from "lucide-react";
 
 import { RoleGate } from "@/components/RoleGate";
-import { DateText, ErrorState, LoadingState, PageHeader, Section, useConfirm } from "@/components/portal";
-import { Button } from "@/components/ui/button";
+import { DateText, ErrorState, LoadingState, PageHeader, useConfirm } from "@/components/portal";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -21,6 +20,7 @@ import { formatMoney, localName, placeLabel, type MarketFileRef, type MarketRequ
 import { MarketFileList, OfferFilePicker } from "@/components/market/MarketFiles";
 import { UsageMeter } from "@/components/market/UsageMeter";
 import { resolveAssetUrl } from "@/lib/asset-url";
+import { cn } from "@/lib/utils";
 
 const VALIDITY = [
   { hours: 24, key: "hours24" },
@@ -203,8 +203,81 @@ function MarketRequestView() {
     }
   };
 
+  const dec = req.country.currencyDecimals;
+  const money = (n: number) => formatMoney(n, cur, dec, locale);
+  const CARD = "flex flex-col gap-4 rounded-lg bg-card p-4 shadow-1 sm:p-5";
+  const CHIP = "rounded-xs bg-divider px-2 py-1 text-xs font-medium text-muted-foreground";
+  const choice = (on: boolean) =>
+    cn(
+      "focus-ring press flex h-11 items-center justify-center rounded-md px-4 text-sm font-semibold",
+      on ? "bg-ink text-white" : "bg-card text-foreground shadow-[inset_0_0_0_1.5px_hsl(var(--border-strong))]",
+    );
+  const contactish = /\d[\d\s()\-]{7,}\d|[\u0660-\u0669]{9,}|@|wa\.me|whatsapp\.com/i.test(note);
+
+  const summary = (
+    <section className={CARD} aria-labelledby="req-details">
+      <h2 id="req-details" className="m-0 text-base font-bold">{m.details}</h2>
+      <RequesterBadge requester={req.requester} />
+      {req.images && req.images.length > 0 && (
+        <div className="flex flex-wrap gap-3">
+          {req.images.map((src) => (
+            <a key={src} href={src} target="_blank" rel="noreferrer" className="focus-ring rounded-sm">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={src} alt="" className="size-24 rounded-sm bg-surface object-cover" />
+            </a>
+          ))}
+        </div>
+      )}
+      {req.voiceNoteUrl && (
+        <div className="flex flex-col gap-2">
+          <p className="m-0 text-sm font-medium">{m.voiceNote}</p>
+          <audio controls src={resolveAssetUrl(req.voiceNoteUrl) ?? undefined} className="h-11 max-w-full" />
+        </div>
+      )}
+      {req.description && <p className="m-0 whitespace-pre-line text-sm leading-relaxed">{req.description}</p>}
+      <div className="flex flex-wrap gap-2">
+        {req.category && <span className={CHIP}>{localName({ nameAr: req.category.nameAr, nameEn: req.category.name }, locale)}</span>}
+        {req.brand && <span className={CHIP}>{req.brand}</span>}
+        {req.quantity > 1 && <span className={CHIP}>{interpolate(m.quantity, { count: req.quantity })}</span>}
+        {req.specs?.horsepower && <span className={CHIP}><bdi dir="ltr">{req.specs.horsepower} HP</bdi></span>}
+        {req.specs?.speed && <span className={CHIP}>{req.specs.speed}</span>}
+        {req.specs?.agentOnly && <span className="rounded-xs bg-signal-soft px-2 py-1 text-xs font-bold text-signal-soft-foreground">{m.agentOnly}</span>}
+        {req.specs?.withInstallation && <span className={CHIP}>{m.withInstallation}</span>}
+      </div>
+      {lineMode && (
+        <div className="flex flex-col">
+          <p className="m-0 pb-2 text-sm font-medium">{interpolate(m.linesTitle, { count: lines.length })}</p>
+          <ul className="m-0 flex list-none flex-col divide-y divide-divider border-t border-divider p-0 text-sm">
+            {lines.map((l) => (
+              <li key={l.no} className="flex flex-col gap-1 py-2">
+                <span className="flex items-baseline gap-2">
+                  <span className="tabular text-muted-foreground">{l.no}.</span>
+                  <span className="font-medium">{l.name}</span>
+                  {l.kind === "SERVICE" && <span className={CHIP}>{m.lineService}</span>}
+                </span>
+                <span className="text-[13px] text-muted-foreground">
+                  {[interpolate(m.lineQty, { count: l.quantity }) + (l.unit ? ` ${l.unit}` : ""), l.brand, l.partNumber, l.notes].filter(Boolean).join(" · ")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {!!req.attachments?.length && (
+        <div className="flex flex-col gap-2">
+          <p className="m-0 text-sm font-medium">{m.customerFiles}</p>
+          <MarketFileList files={req.attachments} />
+        </div>
+      )}
+      <p className="m-0 text-[13px] text-muted-foreground">
+        {interpolate(m.offers, { count: req.offersCount })} ·{" "}
+        {interpolate(m.expires, { date: new Date(req.expiresAt).toLocaleString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-US") })}
+      </p>
+    </section>
+  );
+
   return (
-    <div className="space-y-5">
+    <div data-v2 className="flex flex-col gap-6">
       {confirmDialog}
       <PageHeader
         title={req.title}
@@ -212,250 +285,217 @@ function MarketRequestView() {
         backLabel={m.title}
         meta={
           <span className="text-sm text-muted-foreground">
-            {req.reference} · {placeLabel(req, locale)} · <DateText value={req.createdAt} relative />
+            <bdi dir="ltr" className="tabular">{req.reference}</bdi> · {placeLabel(req, locale)} · <DateText value={req.createdAt} relative />
           </span>
         }
       />
 
-      <Section title={m.details}>
-        <div className="space-y-4">
-          <RequesterBadge requester={req.requester} />
-          {req.images && req.images.length > 0 && (
-            <div className="flex flex-wrap gap-3">
-              {req.images.map((src) => (
-                <a key={src} href={src} target="_blank" rel="noreferrer">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={src} alt="" className="size-28 rounded-md border object-cover" />
-                </a>
-              ))}
-            </div>
-          )}
-          {req.voiceNoteUrl && (
-            <div className="space-y-1">
-              <p className="text-sm font-medium">{m.voiceNote}</p>
-              <audio controls src={resolveAssetUrl(req.voiceNoteUrl) ?? undefined} className="h-10 max-w-full" />
-            </div>
-          )}
-          {req.description && <p className="whitespace-pre-line text-sm">{req.description}</p>}
-          <div className="flex flex-wrap gap-2 text-xs">
-            {req.category && <span className="rounded-full border px-2 py-0.5">{localName({ nameAr: req.category.nameAr, nameEn: req.category.name }, locale)}</span>}
-            {req.brand && <span className="rounded-full border px-2 py-0.5">{req.brand}</span>}
-            {req.quantity > 1 && <span className="rounded-full border px-2 py-0.5">{interpolate(m.quantity, { count: req.quantity })}</span>}
-            {req.specs?.horsepower && <span className="rounded-full border px-2 py-0.5">{req.specs.horsepower} HP</span>}
-            {req.specs?.speed && <span className="rounded-full border px-2 py-0.5">{req.specs.speed}</span>}
-            {req.specs?.agentOnly && <span className="rounded-full border border-amber-400 px-2 py-0.5 font-semibold">{m.agentOnly}</span>}
-            {req.specs?.withInstallation && <span className="rounded-full border px-2 py-0.5">{m.withInstallation}</span>}
-          </div>
-          {lineMode && (
-            <div className="overflow-x-auto rounded-md border">
-              <p className="border-b bg-muted/40 px-3 py-2 text-sm font-medium">{interpolate(m.linesTitle, { count: lines.length })}</p>
-              <ul className="divide-y text-sm">
-                {lines.map((l) => (
-                  <li key={l.no} className="flex flex-wrap items-baseline gap-x-2 px-3 py-2">
-                    <span className="text-muted-foreground">{l.no}.</span>
-                    <span className="font-medium">{l.name}</span>
-                    {l.kind === "SERVICE" && <span className="rounded bg-muted px-1.5 text-xs">{m.lineService}</span>}
-                    <span className="text-xs text-muted-foreground">
-                      {[interpolate(m.lineQty, { count: l.quantity }) + (l.unit ? ` ${l.unit}` : ""), l.brand, l.partNumber, l.notes].filter(Boolean).join(" · ")}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {!!req.attachments?.length && (
-            <div className="space-y-1.5">
-              <p className="text-sm font-medium">{m.customerFiles}</p>
-              <MarketFileList files={req.attachments} />
-            </div>
-          )}
-          <p className="text-xs text-muted-foreground">
-            {interpolate(m.offers, { count: req.offersCount })} · {interpolate(m.expires, { date: new Date(req.expiresAt).toLocaleString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-US") })}
-          </p>
-        </div>
-      </Section>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(380px,440px)] lg:items-start">
+        {summary}
 
-      {!open ? (
-        <p className="rounded-lg border bg-muted/40 p-4 text-sm">{m.closed}</p>
-      ) : (
-        <Section title={hasOffer ? m.editOfferTitle : m.yourOfferTitle}>
+        {!open ? (
+          <p className="m-0 rounded-lg bg-divider p-4 text-sm">{m.closed}</p>
+        ) : (
           <form
-            className="space-y-5"
+            aria-labelledby="offer-title"
+            className="flex flex-col gap-5 rounded-lg bg-card p-4 shadow-2 sm:p-5 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-120px)] lg:overflow-y-auto"
             onSubmit={(e) => {
               e.preventDefault();
               if (canSend && !saving) void send();
             }}
           >
+            <h2 id="offer-title" className="m-0 text-base font-bold">{hasOffer ? m.editOfferTitle : m.yourOfferTitle}</h2>
             {!hasOffer && <UsageMeter />}
-            {(
-              <div className="space-y-3">
-                <div>
-                  <Label>{m.linePricesTitle}</Label>
-                  <p className="text-xs text-muted-foreground">{m.linePricesHint}</p>
-                </div>
-                <div className="overflow-x-auto rounded-md border">
-                  <table className="w-full min-w-[640px] text-sm">
-                    <tbody className="divide-y">
-                      {lines.map((l) => {
-                        const r = lineRows[l.no] ?? EMPTY_LINE;
-                        const sub = Number(r.price) > 0 ? Number(r.price) * l.quantity : null;
-                        return (
-                          <tr key={l.no} className="align-top">
-                            <td className="w-1/3 px-3 py-2">
-                              <span className="font-medium">
-                                {l.no}. {l.name}
-                              </span>
-                              <p className="text-xs text-muted-foreground">{interpolate(m.lineQty, { count: l.quantity })}{l.unit ? ` ${l.unit}` : ""}</p>
-                            </td>
-                            <td className="px-2 py-2">
-                              <Input
-                                type="number"
-                                inputMode="decimal"
-                                min={0}
-                                step={step}
-                                dir="ltr"
-                                aria-label={interpolate(m.lineUnitPrice, { currency: cur })}
-                                placeholder={m.lineNotPriced}
-                                value={r.price}
-                                onChange={(e) => setLine(l.no, { price: e.target.value })}
-                              />
-                              {sub != null && (
-                                <p className="mt-1 text-xs text-muted-foreground" dir="ltr">
-                                  = {formatMoney(sub, cur, req.country.currencyDecimals, locale)}
-                                </p>
-                              )}
-                            </td>
-                            <td className="w-24 px-2 py-2">
-                              <Input type="number" min={0} max={365} aria-label={m.lineLead} placeholder={m.lineLead} value={r.lead} onChange={(e) => setLine(l.no, { lead: e.target.value })} />
-                            </td>
-                            <td className="px-2 py-2">
-                              <label className="mb-1 flex items-center gap-1.5 text-xs">
-                                <input type="checkbox" checked={r.alternative} onChange={(e) => setLine(l.no, { alternative: e.target.checked })} />
-                                {m.lineAlternative}
-                              </label>
-                              <Input maxLength={300} aria-label={m.lineNote} placeholder={m.lineNote} value={r.note} onChange={(e) => setLine(l.no, { note: e.target.value })} />
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-                <p className="text-xs text-muted-foreground">{interpolate(m.lineCoverage, { priced: pricedLines.length, of: lines.length })}</p>
-                <p className="text-sm font-semibold">{interpolate(m.linesSum, { price: formatMoney(linesTotal, cur, req.country.currencyDecimals, locale) })}</p>
-                <label className="block max-w-xs space-y-1.5 text-sm">
-                  <span className="font-medium">{interpolate(m.lineTotal, { currency: cur })}</span>
-                  <Input type="number" inputMode="decimal" min={0} step={step} dir="ltr" placeholder={String(linesTotal || "")} value={total} onChange={(e) => setTotal(e.target.value)} />
-                  <span className={`block text-xs ${totalError ? "text-destructive" : "text-muted-foreground"}`}>{totalError ?? m.lineTotalHint}</span>
-                </label>
-              </div>
-            )}
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="space-y-1.5 text-sm">
-                <span className="font-medium">{m.isAgent}</span>
-                <select className="h-10 w-full rounded-md border bg-background px-3" value={isAgent} onChange={(e) => setIsAgent(e.target.value as "" | "yes" | "no")}>
-                  <option value="">{m.agentUnset}</option>
-                  <option value="yes">{m.agentYes}</option>
-                  <option value="no">{m.agentNo}</option>
-                </select>
+            {/* Line prices as stacked rows: name, price (h-12, LTR), subtotal. */}
+            <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
+              <legend className="mb-1 flex flex-col gap-1 p-0">
+                <span className="text-sm font-medium">{m.linePricesTitle}</span>
+                <span className="text-[13px] text-muted-foreground">{m.linePricesHint}</span>
+              </legend>
+              <ul className="m-0 flex list-none flex-col divide-y divide-divider p-0">
+                {lines.map((l) => {
+                  const r = lineRows[l.no] ?? EMPTY_LINE;
+                  const sub = Number(r.price) > 0 ? Number(r.price) * l.quantity : null;
+                  return (
+                    <li key={l.no} className="flex flex-col gap-2 py-3 first:pt-0">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="min-w-0 text-[15px] font-medium">
+                          {lineMode && <span className="tabular text-muted-foreground">{l.no}. </span>}
+                          {l.name}
+                        </span>
+                        <span className="shrink-0 text-[13px] text-muted-foreground">
+                          {interpolate(m.lineQty, { count: l.quantity })}
+                          {l.unit ? ` ${l.unit}` : ""}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <Input
+                          type="number"
+                          inputMode="decimal"
+                          min={0}
+                          step={step}
+                          dir="ltr"
+                          aria-label={interpolate(m.lineUnitPrice, { currency: cur })}
+                          placeholder={m.lineNotPriced}
+                          value={r.price}
+                          onChange={(e) => setLine(l.no, { price: e.target.value })}
+                          className="h-12 flex-1 text-[17px] font-bold tabular"
+                        />
+                        <span className="flex w-28 shrink-0 flex-col items-end">
+                          <span className="text-xs text-muted-foreground">{m.lineSubtotal}</span>
+                          <bdi dir="ltr" className="text-sm font-medium tabular">{sub != null ? money(sub) : "—"}</bdi>
+                        </span>
+                      </div>
+                      <details className="group">
+                        <summary className="focus-ring flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-xs text-[13px] font-semibold text-action-text [&::-webkit-details-marker]:hidden">
+                          <ChevronDown aria-hidden className="size-4 transition-transform duration-200 group-open:rotate-180" strokeWidth={1.75} />
+                          {m.lineMore}
+                        </summary>
+                        <div className="flex flex-col gap-3 pt-2">
+                          <div className="flex items-center gap-3">
+                            <Input type="number" inputMode="numeric" dir="ltr" min={0} max={365} aria-label={m.lineLead} placeholder={m.lineLead} value={r.lead} onChange={(e) => setLine(l.no, { lead: e.target.value })} className="h-11 w-36 tabular" />
+                            <button type="button" role="switch" aria-checked={r.alternative} onClick={() => setLine(l.no, { alternative: !r.alternative })} className={choice(r.alternative)}>
+                              {m.lineAlternative}
+                            </button>
+                          </div>
+                          <Input maxLength={300} aria-label={m.lineNote} placeholder={m.lineNote} value={r.note} onChange={(e) => setLine(l.no, { note: e.target.value })} className="h-11" />
+                        </div>
+                      </details>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="flex items-baseline justify-between gap-3 border-t border-divider pt-3 text-sm">
+                <span className="text-muted-foreground">{interpolate(m.lineCoverage, { priced: pricedLines.length, of: lines.length })}</span>
+                <span className="font-medium">{interpolate(m.linesSum, { price: money(linesTotal) })}</span>
+              </div>
+              <label className="flex flex-col gap-2 text-sm">
+                <span className="font-medium">{interpolate(m.lineTotal, { currency: cur })}</span>
+                <Input type="number" inputMode="decimal" min={0} step={step} dir="ltr" placeholder={String(linesTotal || "")} value={total} onChange={(e) => setTotal(e.target.value)} className="h-12 tabular" />
+                <span className={cn("text-xs", totalError ? "text-destructive" : "text-muted-foreground")}>{totalError ?? m.lineTotalHint}</span>
               </label>
-              <label className="space-y-1.5 text-sm">
+            </fieldset>
+
+            {/* Agent and validity as choices, not native selects. */}
+            <div role="radiogroup" aria-label={m.isAgent} className="flex flex-col gap-2">
+              <span className="text-sm font-medium">{m.isAgent}</span>
+              <div className="grid grid-cols-3 gap-2">
+                {([["", m.agentUnset], ["yes", m.agentYes], ["no", m.agentNo]] as const).map(([v, label]) => (
+                  <button key={v || "unset"} type="button" role="radio" aria-checked={isAgent === v} onClick={() => setIsAgent(v)} className={choice(isAgent === v)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div role="radiogroup" aria-label={m.validity} className="flex flex-col gap-2">
+              <span className="text-sm font-medium">{m.validity}</span>
+              <div className="grid grid-cols-4 gap-2">
+                {VALIDITY.map((v) => (
+                  <button key={v.hours} type="button" role="radio" aria-checked={validHours === v.hours} onClick={() => setValidHours(v.hours)} className={cn(choice(validHours === v.hours), "px-2")}>
+                    {m[v.key]}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
+              <label className="flex flex-col gap-2 text-sm">
                 <span className="font-medium">{m.origin}</span>
-                <Input maxLength={100} placeholder={m.originPlaceholder} value={origin} onChange={(e) => setOrigin(e.target.value)} />
+                <Input maxLength={100} placeholder={m.originPlaceholder} value={origin} onChange={(e) => setOrigin(e.target.value)} className="h-11" />
               </label>
-              <label className="space-y-1.5 text-sm">
+              <label className="flex flex-col gap-2 text-sm">
                 <span className="font-medium">{m.warranty}</span>
-                <Input type="number" min={0} max={120} value={warranty} onChange={(e) => setWarranty(e.target.value)} />
+                <Input type="number" inputMode="numeric" dir="ltr" min={0} max={120} value={warranty} onChange={(e) => setWarranty(e.target.value)} className="h-11 tabular" />
               </label>
-              <label className="space-y-1.5 text-sm">
+              <label className="flex flex-col gap-2 text-sm">
                 <span className="font-medium">{m.delivery}</span>
-                <Input type="number" min={0} max={365} placeholder={m.deliveryHint} value={delivery} onChange={(e) => setDelivery(e.target.value)} />
-              </label>
-              <label className="space-y-1.5 text-sm">
-                <span className="font-medium">{m.validity}</span>
-                <select className="h-10 w-full rounded-md border bg-background px-3" value={validHours} onChange={(e) => setValidHours(Number(e.target.value))}>
-                  {VALIDITY.map((v) => (
-                    <option key={v.hours} value={v.hours}>
-                      {m[v.key]}
-                    </option>
-                  ))}
-                </select>
+                <Input type="number" inputMode="numeric" dir="ltr" min={0} max={365} placeholder={m.deliveryHint} value={delivery} onChange={(e) => setDelivery(e.target.value)} className="h-11 tabular" />
               </label>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="flex flex-col gap-2">
               <Label htmlFor="offer-note">{m.note}</Label>
               <Textarea id="offer-note" rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
-              {/\d[\d\s()\-]{7,}\d|[\u0660-\u0669]{9,}|@|wa\.me|whatsapp\.com/i.test(note) && (
-                <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{m.noteHint}</p>
-              )}
+              {contactish && <p className="m-0 rounded-md bg-signal-soft px-3 py-2 text-[13px] leading-relaxed text-signal-soft-foreground">{m.noteHint}</p>}
             </div>
             <OfferFilePicker file={file} onChange={setFile} />
             {req.proPriceAllowed ? (
-              <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-                <input type="checkbox" className="size-5 accent-[hsl(var(--action))]" checked={pro} onChange={(e) => setPro(e.target.checked)} />
-                <span className="flex flex-col">
-                  <span className="flex items-center gap-2 font-medium">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={pro}
+                onClick={() => setPro((v) => !v)}
+                className="focus-ring flex min-h-14 w-full items-center gap-3 rounded-md text-start"
+              >
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="flex items-center gap-2 text-sm font-medium">
                     {m.proPrice}
-                    <span className="rounded-md bg-ink px-1.5 text-xs font-bold text-signal">{m.proBadge}</span>
+                    <span className="rounded-xs bg-ink px-2 text-xs font-bold text-signal">{m.proBadge}</span>
                   </span>
                   <span className="text-xs text-muted-foreground">{m.proPriceHint}</span>
                 </span>
-              </label>
+                <span aria-hidden className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors duration-200", pro ? "bg-action" : "bg-border-strong")}>
+                  <span className={cn("absolute top-1 size-5 rounded-full bg-white shadow-1 transition-[inset-inline-start] duration-200", pro ? "start-6" : "start-1")} />
+                </span>
+              </button>
             ) : null}
             {hasOffer && (
-              <p className="text-xs text-muted-foreground">
+              <p className="m-0 text-xs text-muted-foreground">
                 {m.priceUpdatedNote}
                 {req.myOffer?.previousMinPrice != null && (
                   <>
                     {" "}
-                    {interpolate(m.previousPrice, {
-                      price: formatMoney(req.myOffer.previousMinPrice, req.myOffer.currency, req.country.currencyDecimals, locale),
-                    })}
+                    {interpolate(m.previousPrice, { price: formatMoney(req.myOffer.previousMinPrice, req.myOffer.currency, dec, locale) })}
                   </>
                 )}
               </p>
             )}
 
-            {/* Sticky total bar: the offer total is the page's hero number; one primary action. */}
-            <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-t-2xl bg-card px-4 py-4 shadow-2 sm:-mx-6 sm:px-6">
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="text-xs text-muted-foreground">
-                  {m.totalLabel}
-                  {lineMode ? <> · <span className="tabular">{interpolate(m.lineCoverage, { priced: pricedLines.length, of: lines.length })}</span></> : null}
+            {/* Sticky total: the offer total is the hero number, above the one primary action. */}
+            <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-col gap-3 rounded-b-lg bg-card px-4 pb-4 pt-3 shadow-[0_-1px_0_hsl(var(--divider))] sm:-mx-5 sm:-mb-5 sm:px-5 sm:pb-5">
+              <div className="flex items-end justify-between gap-3">
+                <span className="flex flex-col gap-1">
+                  <span className="text-[13px] text-muted-foreground">{m.totalLabel}</span>
+                  <span className="price-ltr text-[28px] font-bold leading-none" aria-live="polite">
+                    <TweenMoney value={offerTotal} format={(n) => money(n)} />
+                  </span>
                 </span>
-                <span className="price-ltr text-2xl font-bold" aria-live="polite">
-                  <TweenMoney value={offerTotal} format={(n) => formatMoney(n, cur, req.country.currencyDecimals, locale)} />
-                </span>
-                <span className="text-xs text-muted-foreground">{m.reassure}</span>
+                {lineMode && <span className="text-[13px] tabular text-muted-foreground">{interpolate(m.lineCoverage, { priced: pricedLines.length, of: lines.length })}</span>}
               </div>
               {sent ? (
                 <SentPill label={hasOffer ? m.updated : m.sent} />
               ) : (
-                <Button type="submit" variant="electric" size="lg" disabled={!canSend || saving}>
-                  <Send className="size-4 rtl:-scale-x-100" />
+                <button
+                  type="submit"
+                  disabled={!canSend || saving}
+                  className="focus-ring press flex h-[54px] w-full items-center justify-center gap-2 rounded-md bg-action text-base font-semibold text-action-foreground hover:bg-action-hover disabled:opacity-50"
+                >
+                  <Send aria-hidden className="size-5 rtl:-scale-x-100" strokeWidth={1.75} />
                   {hasOffer ? m.updateOffer : m.sendOfferToCustomer}
-                </Button>
+                </button>
               )}
-            </div>
-
-            <div className="flex flex-wrap gap-3">
-              {hasOffer ? (
-                <Button type="button" variant="ghost" onClick={() => void withdraw()}>
-                  <Trash2 className="size-4" />
-                  {m.withdraw}
-                </Button>
-              ) : (
-                <Button type="button" variant="ghost" onClick={() => void decline()}>
-                  <EyeOff className="size-4" />
-                  {m.decline}
-                </Button>
-              )}
-              <ReportButton requestId={id} />
+              <p className="m-0 text-center text-xs text-muted-foreground">{m.reassure}</p>
             </div>
           </form>
-        </Section>
+        )}
+      </div>
+
+      {open && (
+        <div className="flex flex-wrap items-center gap-2">
+          {hasOffer ? (
+            <button type="button" onClick={() => void withdraw()} className="focus-ring flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-semibold text-destructive">
+              <Trash2 aria-hidden className="size-5" strokeWidth={1.75} />
+              {m.withdraw}
+            </button>
+          ) : (
+            <button type="button" onClick={() => void decline()} className="focus-ring flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-semibold text-muted-foreground hover:text-foreground">
+              <EyeOff aria-hidden className="size-5" strokeWidth={1.75} />
+              {m.decline}
+            </button>
+          )}
+          <ReportButton requestId={id} />
+        </div>
       )}
     </div>
   );

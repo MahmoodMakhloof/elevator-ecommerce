@@ -14,17 +14,17 @@ import { CheckCircle2, Loader2, MessageCircle, Phone, Plus, Trash2 } from "lucid
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { RowsSkeleton } from "./list";
+import { ErrorState } from "@/components/v2/StateView";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { apiClient } from "@/lib/api/client";
 import { compressImage } from "@/lib/market/compress";
 import { apiError, useMarket } from "@/components/market/shared";
 import { VISIT_STATUS_LABEL, contractsApi, partDraftUrl, type Contract, type ContractVisit, type PartyContact } from "../_lib/contracts";
 import { ContractStatusBadge } from "./trust";
-import { DetailPageSkeleton } from "@/components/ui/list-page-skeleton";
 
 type Role = "customer" | "provider";
 
@@ -68,8 +68,8 @@ export function ContractDetail({ role }: { role: Role }) {
     }
   };
 
-  if (error) return <p className="mx-auto max-w-3xl px-4 py-8 text-destructive">{error}</p>;
-  if (!c) return <DetailPageSkeleton />;
+  if (error && !c) return <ErrorState className="mx-auto max-w-xl" message={error} onRetry={() => window.location.reload()} />;
+  if (!c) return <div className="mx-auto max-w-3xl px-4 py-6"><RowsSkeleton rows={3} height="h-32" /></div>;
   const d = c.currencyDecimals;
   const date = (s: string | null) => (s ? new Date(s).toLocaleDateString("en-GB") : "—");
   const other: PartyContact | null = role === "customer" ? c.providerContact : c.customerContact;
@@ -91,7 +91,7 @@ export function ContractDetail({ role }: { role: Role }) {
         </p>
       </div>
 
-      <Card className="grid gap-3 p-4 text-sm sm:grid-cols-2">
+      <section className="rounded-lg bg-card shadow-1 grid gap-4 p-4 text-sm sm:grid-cols-2">
         <p>{L("عدد المصاعد", "Elevators")}: <b>{c.elevatorsCount}</b>{c.brand ? ` (${c.brand})` : ""}</p>
         <p>{L("الزيارات", "Visits")}: <b>{L(`${c.visitsPerMonth} شهريًا`, `${c.visitsPerMonth} / month`)}</b></p>
         <p>{L("السعر الشهري", "Monthly price")}: <b>{money(c.monthlyPrice, c.currency, d)}</b></p>
@@ -107,10 +107,10 @@ export function ContractDetail({ role }: { role: Role }) {
         {c.proposalExpiresAt && <p className="text-xs text-muted-foreground sm:col-span-2">{L("صالح للرد حتى", "Answer before")} {date(c.proposalExpiresAt)}</p>}
         {c.cancelReason && <p className="text-destructive sm:col-span-2">{L("سبب الإلغاء", "Cancel reason")}: {c.cancelReason}</p>}
         {c.declineReason && <p className="text-muted-foreground sm:col-span-2">{L("سبب الرفض", "Decline reason")}: {c.declineReason}</p>}
-      </Card>
+      </section>
 
       {other && (other.phone || other.whatsapp) && (
-        <Card className="flex flex-wrap items-center gap-2 p-4">
+        <section className="rounded-lg bg-card shadow-1 flex flex-wrap items-center gap-2 p-4">
           <span className="text-sm font-semibold">{role === "customer" ? L("تواصل مع مقدّم الخدمة", "Contact the provider") : L("بيانات العميل", "Customer contact")}</span>
           {other.phone && (
             <Button asChild size="sm" variant="outline">
@@ -122,7 +122,7 @@ export function ContractDetail({ role }: { role: Role }) {
               <a href={other.whatsappUrl} target="_blank" rel="noreferrer"><MessageCircle />{L("واتساب", "WhatsApp")}</a>
             </Button>
           )}
-        </Card>
+        </section>
       )}
 
       <div className="flex flex-wrap gap-2">
@@ -163,7 +163,7 @@ export function ContractDetail({ role }: { role: Role }) {
             </span>
           </h2>
           {c.visits.map((v) => (
-            <Card key={v.id} className="space-y-2 p-3">
+            <section key={v.id} className="rounded-lg bg-card shadow-1 flex flex-col gap-2 p-4">
               <div className="flex items-center justify-between gap-2 text-sm">
                 <span>
                   #{v.seq} · {L("موعدها", "due")} {date(v.dueDate)}
@@ -213,7 +213,7 @@ export function ContractDetail({ role }: { role: Role }) {
                   </Button>
                 )}
               </div>
-            </Card>
+            </section>
           ))}
         </section>
       )}

@@ -17,8 +17,7 @@ import {
   ErrorState,
   ImageGrid,
   Input,
-  Loading,
-  Screen,
+  DetailSkeleton, Screen,
   SectionHeader,
   Text,
   apiErrorMessage,
@@ -77,7 +76,7 @@ export default function ProviderEditScreen() {
     setReady(true);
   }, [me.data, ready]);
 
-  if (me.loading && !me.data) return <Loading />;
+  if (me.loading && !me.data) return <DetailSkeleton />;
   if (me.error || !me.data) return <ErrorState error={me.error} onRetry={me.reload} />;
 
   const upload = async (max: number, onUrl: (url: string) => void) => {

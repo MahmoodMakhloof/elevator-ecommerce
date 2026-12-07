@@ -7,13 +7,12 @@
  * frontend-client /provider/tenders/[id] and the business app tenders/[id].
  */
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Loader2, Lock, MessageCircle, Phone } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { RoleGate } from "@/components/RoleGate";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { ErrorState } from "@/components/portal/error-state";
+import { TenderHero, TenderSkeleton, tenderFloor } from "@/components/tenders/flows";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,7 +21,6 @@ import type { BidderTender, TenderFile, TenderService } from "@/lib/tenders/type
 import { FollowUpBox, TeaserTrust } from "@/components/tenders/trust";
 import { AttachmentsInput, FeePanel, FileList, ServiceChips, TenderStatusBadge, apiError, useTenders } from "@/components/tenders/kit";
 import { OutcomeBanner, SealedBid } from "@/components/tenders/BidMotion";
-import { LoadingState } from "@/components/portal/loading-state";
 
 interface BidForm {
   totalAmount: string;
@@ -37,7 +35,7 @@ interface BidForm {
 const emptyForm: BidForm = { totalAmount: "", breakdown: {}, executionDays: "", warranty: "", paymentTerms: "", notes: "", files: [] };
 
 function TraderTender() {
-  const { L, money, name, date, left, serviceLabel } = useTenders();
+  const { L, ar, money, name, date, serviceLabel } = useTenders();
   const { id } = useParams<{ id: string }>();
   const [d, setD] = useState<BidderTender | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -74,10 +72,13 @@ function TraderTender() {
     void load();
   }, [load]);
 
-  if (error) return <p className="mx-auto max-w-3xl text-destructive">{error}</p>;
-  if (!d) return <LoadingState variant="detail" />;
+  if (error && !d) return <ErrorState className="mx-auto max-w-3xl" description={error} onRetry={() => { setError(null); void load(); }} />;
+  if (!d) return <TenderSkeleton />;
   const t = d.teaser;
   const cur = (n: number) => money(n, t.currency, t.currencyDecimals);
+  const CARD = "flex flex-col gap-3 rounded-lg bg-card p-4 shadow-1";
+  const NOTE = "m-0 rounded-md bg-divider px-4 py-3 text-sm leading-relaxed";
+  const SECONDARY = "focus-ring press flex h-12 items-center justify-center gap-2 rounded-md border-[1.5px] border-border-strong bg-card px-4 text-[15px] font-semibold disabled:opacity-60";
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -124,27 +125,26 @@ function TraderTender() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div className="space-y-2">
-        <Link href="/dashboard/tenders" className="text-sm text-muted-foreground hover:underline">{L("← المناقصات", "← Tenders")}</Link>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-2xl font-bold">{t.title}</h1>
-          <TenderStatusBadge status={t.status} />
-        </div>
-        <ServiceChips services={t.services} />
-        <p className="text-sm text-muted-foreground">
-          {t.reference} · {[name(t.region ?? null), t.countryCode].filter(Boolean).join("، ")} · {L("نُشرت", "Published")} {date(t.createdAt)} ·{" "}
-          {L("آخر موعد", "Deadline")}: {date(t.deadline)} {t.status === "OPEN" && `(${left(t.deadline)})`}
-        </p>
-        <TeaserTrust scale={t.scale} companiesJoined={t.companiesJoined} customer={t.customer} currency={t.currency} />
-      </div>
+    <div data-v2 className="mx-auto flex max-w-3xl flex-col gap-4">
+      <TenderHero
+        title={t.title}
+        back={{ href: "/dashboard/tenders", label: L("المناقصات", "Tenders") }}
+        badge={<TenderStatusBadge status={t.status} />}
+        meta={[t.reference, [name(t.region ?? null), t.countryCode].filter(Boolean).join("، "), `${L("آخر موعد", "Deadline")}: ${date(t.deadline)}`].join(" · ")}
+        floor={tenderFloor(t.status)}
+        deadline={t.status === "OPEN" ? t.deadline : null}
+        L={L}
+        ar={ar}
+      />
+      <ServiceChips services={t.services} />
+      <TeaserTrust scale={t.scale} companiesJoined={t.companiesJoined} customer={t.customer} currency={t.currency} />
 
       {!d.joined && (
         <>
-          <Card className="p-4 text-sm">
+          <p className={NOTE}>
             {L(`تحتوي المناقصة على ${t.linesCount} بند و${t.filesCount} ملف. ادفع رسوم الدخول لرؤية الوصف الكامل والملفات وتقديم عرضك.`,
               `This tender has ${t.linesCount} lines and ${t.filesCount} files. Pay the entry fee to see the full description and files and to bid.`)}
-          </Card>
+          </p>
           {d.canJoin ? (
             <FeePanel
               title={L("رسوم دخول المناقصة", "Tender entry fee")}
@@ -163,9 +163,9 @@ function TraderTender() {
               onChanged={() => void load()}
             />
           ) : d.pendingPayment?.status === "RECEIPT_SUBMITTED" ? (
-            <Card className="p-4 text-sm">{L("إيصالك قيد المراجعة.", "Your receipt is under review.")}</Card>
+            <p role="status" className="m-0 rounded-md bg-signal-soft px-4 py-3 text-sm text-signal-soft-foreground">{L("إيصالك قيد المراجعة.", "Your receipt is under review.")}</p>
           ) : !d.eligible ? (
-            <Card className="p-4 text-sm">{L("هذه المناقصة لا تطلب توريد قطع، فهي متاحة للشركات الموثّقة فقط.", "This tender does not ask for parts supply: it is open to verified companies only.")}</Card>
+            <p className={NOTE}>{L("هذه المناقصة لا تطلب توريد قطع، فهي متاحة للشركات الموثّقة فقط.", "This tender does not ask for parts supply: it is open to verified companies only.")}</p>
           ) : null}
         </>
       )}
@@ -174,14 +174,24 @@ function TraderTender() {
         <>
           {d.outcome === "WON" && <OutcomeBanner outcome="WON" L={L} />}
           {d.outcome === "WON" && d.customerContact && (
-            <Card className="space-y-2 border-electric p-4">
-              <h2 className="font-semibold">{L("رست عليك المناقصة — تواصل مع العميل", "You won — contact the customer")}</h2>
-              <p>{d.customerContact.name}</p>
-              <div className="flex flex-wrap gap-2">
-                {d.customerContact.phone && (<Button asChild size="sm" variant="outline"><a href={`tel:${d.customerContact.phone}`} dir="ltr"><Phone className="size-4" />{d.customerContact.phone}</a></Button>)}
-                {d.customerContact.whatsappUrl && (<Button asChild size="sm" variant="outline"><a href={d.customerContact.whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle className="size-4" />WhatsApp</a></Button>)}
+            <section className={CARD}>
+              <h2 className="m-0 text-base font-bold">{L("رست عليك المناقصة. تواصل مع العميل", "You won. Contact the customer")}</h2>
+              <p className="m-0 text-[15px]">{d.customerContact.name}</p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {d.customerContact.phone && (
+                  <a href={`tel:${d.customerContact.phone}`} className={SECONDARY}>
+                    <Phone aria-hidden className="size-5" strokeWidth={1.75} />
+                    <bdi dir="ltr" className="tabular">{d.customerContact.phone}</bdi>
+                  </a>
+                )}
+                {d.customerContact.whatsappUrl && (
+                  <a href={d.customerContact.whatsappUrl} target="_blank" rel="noopener noreferrer" className={SECONDARY}>
+                    <MessageCircle aria-hidden className="size-5" strokeWidth={1.75} />
+                    {L("واتساب", "WhatsApp")}
+                  </a>
+                )}
               </div>
-            </Card>
+            </section>
           )}
           {d.outcome === "WON" && d.followUp && (
             <FollowUpBox
@@ -192,26 +202,37 @@ function TraderTender() {
             />
           )}
           {d.outcome === "LOST" && <OutcomeBanner outcome="LOST" L={L} />}
-          {d.outcome === "CANCELLED" && <Card className="p-4 text-sm">{L("أُلغيت المناقصة.", "The tender was cancelled.")}{d.participantStatus === "REFUNDED" && L(" أُعيدت رسوم الدخول إلى محفظتك.", " Your entry fee went back to your wallet.")}</Card>}
+          {d.outcome === "CANCELLED" && (
+            <p className={NOTE}>
+              {L("أُلغيت المناقصة.", "The tender was cancelled.")}
+              {d.participantStatus === "REFUNDED" && L(" أُعيدت رسوم الدخول إلى محفظتك.", " Your entry fee went back to your wallet.")}
+            </p>
+          )}
 
-          <Card className="space-y-3 p-4">
-            <h2 className="font-semibold">{L("ملف المناقصة", "Tender file")}</h2>
-            {d.tender.description && <p className="whitespace-pre-line text-sm">{d.tender.description}</p>}
-            {d.tender.siteVisitNote && <p className="text-sm"><strong>{L("معاينة الموقع: ", "Site visit: ")}</strong>{d.tender.siteVisitNote}</p>}
+          <section className={CARD}>
+            <h2 className="m-0 text-base font-bold">{L("ملف المناقصة", "Tender file")}</h2>
+            {d.tender.description && <p className="m-0 whitespace-pre-line text-sm leading-relaxed">{d.tender.description}</p>}
+            {d.tender.siteVisitNote && (
+              <p className="m-0 text-sm">
+                <span className="font-medium">{L("معاينة الموقع: ", "Site visit: ")}</span>
+                {d.tender.siteVisitNote}
+              </p>
+            )}
             <FileList files={d.tender.files} />
             {d.tender.items.length > 0 && (
-              <table className="w-full text-sm">
-                <tbody>
-                  {d.tender.items.map((it) => (
-                    <tr key={it.id} className="border-b">
-                      <td className="p-1">{it.name}{it.specs && <span className="block text-xs text-muted-foreground">{it.specs}</span>}</td>
-                      <td className="p-1 text-end" dir="ltr">{it.quantity} {it.unit ?? ""}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <ul className="m-0 flex list-none flex-col divide-y divide-divider border-t border-divider p-0">
+                {d.tender.items.map((it) => (
+                  <li key={it.id} className="flex items-baseline justify-between gap-3 py-2 text-sm">
+                    <span className="min-w-0">
+                      {it.name}
+                      {it.specs && <span className="block text-[13px] text-muted-foreground">{it.specs}</span>}
+                    </span>
+                    <bdi dir="ltr" className="shrink-0 tabular">{it.quantity} {it.unit ?? ""}</bdi>
+                  </li>
+                ))}
+              </ul>
             )}
-          </Card>
+          </section>
 
           {/* The submitted bid, sealed: real submitted time + live countdown to the opening. */}
           {d.myBid?.status === "SUBMITTED" && !d.outcome && t.status === "OPEN" && (
@@ -219,64 +240,82 @@ function TraderTender() {
           )}
 
           {d.canBid ? (
-            <form onSubmit={submit}>
-              <Card className="space-y-4 p-4">
-                <h2 className="flex items-center gap-2 font-semibold"><Lock className="size-4" />{d.myBid?.status === "SUBMITTED" ? L("عرضك (يمكنك تعديله)", "Your bid (editable)") : L("قدّم عرضك", "Place your bid")}</h2>
-                <div className="space-y-1">
-                  <Label htmlFor="b-total">{L(`السعر الإجمالي (${t.currency})`, `Total price (${t.currency})`)}</Label>
-                  <Input id="b-total" type="number" min={0.001} step="any" required value={form.totalAmount} onChange={(e) => setForm({ ...form, totalAmount: e.target.value })} />
+            <form onSubmit={submit} className={CARD}>
+              <h2 className="m-0 flex items-center gap-2 text-base font-bold">
+                <Lock aria-hidden className="size-5" strokeWidth={1.75} />
+                {d.myBid?.status === "SUBMITTED" ? L("عرضك (يمكنك تعديله)", "Your bid (editable)") : L("قدّم عرضك", "Place your bid")}
+              </h2>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="b-total">{L(`السعر الإجمالي (${t.currency})`, `Total price (${t.currency})`)}</Label>
+                <Input id="b-total" type="number" inputMode="decimal" dir="ltr" min={0.001} step="any" required value={form.totalAmount} onChange={(e) => setForm({ ...form, totalAmount: e.target.value })} className="h-12 text-[17px] font-bold tabular" />
+              </div>
+              {t.services.length > 1 && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {t.services.map((s) => (
+                    <div key={s} className="flex flex-col gap-2">
+                      <Label htmlFor={`b-${s}`}>{serviceLabel(s)} {L("(اختياري)", "(optional)")}</Label>
+                      <Input id={`b-${s}`} type="number" inputMode="decimal" dir="ltr" min={0} step="any" value={form.breakdown[s] ?? ""} onChange={(e) => setForm({ ...form, breakdown: { ...form.breakdown, [s]: e.target.value } })} className="h-12 tabular" />
+                    </div>
+                  ))}
                 </div>
-                {t.services.length > 1 && (
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {t.services.map((s) => (
-                      <div key={s} className="space-y-1">
-                        <Label htmlFor={`b-${s}`}>{serviceLabel(s)} {L("(اختياري)", "(optional)")}</Label>
-                        <Input id={`b-${s}`} type="number" min={0} step="any" value={form.breakdown[s] ?? ""} onChange={(e) => setForm({ ...form, breakdown: { ...form.breakdown, [s]: e.target.value } })} />
-                      </div>
-                    ))}
-                  </div>
+              )}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="b-days">{L("مدة التنفيذ أو التوريد (أيام)", "Execution / delivery (days)")}</Label>
+                  <Input id="b-days" type="number" inputMode="numeric" dir="ltr" min={0} max={3650} value={form.executionDays} onChange={(e) => setForm({ ...form, executionDays: e.target.value })} className="h-12 tabular" />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="b-warranty">{L("الضمان", "Warranty")}</Label>
+                  <Input id="b-warranty" maxLength={200} value={form.warranty} onChange={(e) => setForm({ ...form, warranty: e.target.value })} className="h-12" />
+                </div>
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="b-terms">{L("شروط الدفع", "Payment terms")}</Label>
+                <Textarea id="b-terms" rows={2} maxLength={2000} value={form.paymentTerms} onChange={(e) => setForm({ ...form, paymentTerms: e.target.value })} />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="b-notes">{L("ملاحظات", "Notes")}</Label>
+                <Textarea id="b-notes" rows={3} maxLength={4000} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label>{L("مرفقات العرض (مثل جدول الكميات مسعّرًا)", "Bid attachments (e.g. the priced bill of quantities)")}</Label>
+                <AttachmentsInput value={form.files} onChange={(files) => setForm({ ...form, files })} max={10} />
+              </div>
+              <div className="flex flex-col gap-2 border-t border-divider pt-4">
+                <p className="m-0 text-center text-[13px] text-muted-foreground">{L("لا يرى العميل ولا المشاركون الآخرون سعرك قبل الموعد النهائي.", "Neither the customer nor other bidders see your price before the deadline.")}</p>
+                <button type="submit" disabled={busy} className="focus-ring press flex h-[52px] w-full items-center justify-center gap-2 rounded-md bg-action text-base font-semibold text-action-foreground hover:bg-action-hover disabled:opacity-60">
+                  {busy && <Loader2 aria-hidden className="size-5 animate-spin" />}
+                  {d.myBid?.status === "SUBMITTED" ? L("احفظ التعديل", "Save changes") : L("قدّم العرض مختومًا", "Submit the sealed bid")}
+                </button>
+                {d.myBid?.status === "SUBMITTED" && (
+                  <button type="button" disabled={busy} onClick={() => void withdraw()} className="focus-ring flex min-h-11 items-center justify-center rounded-md text-sm font-semibold text-destructive disabled:opacity-50">
+                    {L("اسحب العرض", "Withdraw")}
+                  </button>
                 )}
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <Label htmlFor="b-days">{L("مدة التنفيذ / التوريد (أيام)", "Execution / delivery (days)")}</Label>
-                    <Input id="b-days" type="number" min={0} max={3650} value={form.executionDays} onChange={(e) => setForm({ ...form, executionDays: e.target.value })} />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="b-warranty">{L("الضمان", "Warranty")}</Label>
-                    <Input id="b-warranty" maxLength={200} value={form.warranty} onChange={(e) => setForm({ ...form, warranty: e.target.value })} />
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="b-terms">{L("شروط الدفع", "Payment terms")}</Label>
-                  <Textarea id="b-terms" rows={2} maxLength={2000} value={form.paymentTerms} onChange={(e) => setForm({ ...form, paymentTerms: e.target.value })} />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="b-notes">{L("ملاحظات", "Notes")}</Label>
-                  <Textarea id="b-notes" rows={3} maxLength={4000} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
-                </div>
-                <div className="space-y-1">
-                  <Label>{L("مرفقات العرض (مثل جدول الكميات مسعّرًا)", "Bid attachments (e.g. the priced bill of quantities)")}</Label>
-                  <AttachmentsInput value={form.files} onChange={(files) => setForm({ ...form, files })} max={10} />
-                </div>
-                <p className="text-xs text-muted-foreground">{L("لا يرى العميل ولا المشاركون الآخرون سعرك قبل الموعد النهائي.", "Neither the customer nor other bidders see your price before the deadline.")}</p>
-                <div className="flex flex-wrap gap-2">
-                  <Button type="submit" variant="electric" disabled={busy}>{busy && <Loader2 className="size-4 animate-spin" />}{L("حفظ العرض", "Save bid")}</Button>
-                  {d.myBid?.status === "SUBMITTED" && (<Button type="button" variant="ghost" className="text-destructive" disabled={busy} onClick={() => void withdraw()}>{L("سحب العرض", "Withdraw")}</Button>)}
-                </div>
-              </Card>
+              </div>
             </form>
           ) : (
             d.myBid && (
-              <Card className="space-y-1 p-4 text-sm">
-                <h2 className="font-semibold">{L("عرضك", "Your bid")}</h2>
-                {d.myBid.status === "WITHDRAWN" ? <p>{L("سحبت عرضك.", "You withdrew your bid.")}</p> : (
+              <section className={CARD}>
+                <h2 className="m-0 text-base font-bold">{L("عرضك", "Your bid")}</h2>
+                {d.myBid.status === "WITHDRAWN" ? (
+                  <p className="m-0 text-sm text-muted-foreground">{L("سحبت عرضك.", "You withdrew your bid.")}</p>
+                ) : (
                   <>
-                    <p>{L("الإجمالي: ", "Total: ")}{cur(d.myBid.totalAmount)}</p>
-                    {d.myBid.executionDays != null && <p>{L("المدة: ", "Time: ")}{d.myBid.executionDays} {L("يوم", "days")}</p>}
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="text-sm text-muted-foreground">{L("الإجمالي", "Total")}</span>
+                      <bdi dir="ltr" className="text-[22px] font-bold tabular">{cur(d.myBid.totalAmount)}</bdi>
+                    </div>
+                    {d.myBid.executionDays != null && (
+                      <div className="flex items-baseline justify-between gap-3 text-sm">
+                        <span className="text-muted-foreground">{L("مدة التنفيذ", "Delivery time")}</span>
+                        <span>{L(`${d.myBid.executionDays} يوم`, `${d.myBid.executionDays} days`)}</span>
+                      </div>
+                    )}
                     <FileList files={d.myBid.files} />
                   </>
                 )}
-              </Card>
+              </section>
             )
           )}
         </>

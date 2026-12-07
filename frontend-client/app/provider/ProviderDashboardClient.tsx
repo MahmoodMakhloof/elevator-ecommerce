@@ -5,15 +5,17 @@
  * monthly quota, numbers, and the jobs inbox (new / offered / closed / history).
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { ChevronLeft, ChevronRight, Inbox } from "lucide-react";
+import { Rating } from "@/components/v2/Rating";
+import { StatusBadge } from "@/components/v2/StatusBadge";
+import { OfflineBanner } from "@/components/v2/StateView";
+import { cn } from "@/lib/utils";
+import { ListState, ROW } from "../technicians/_ui/list";
 import { apiError, useMarket } from "@/components/market/shared";
 import { servicesApi, type InboxItem, type InboxTab, type ProviderStats } from "../technicians/_lib/api";
 import { ProviderGate, useMyProvider } from "./_guard";
-import { RowsSkeleton } from "@/components/ui/list-page-skeleton";
 
 const TABS: Array<[InboxTab, string, string]> = [
   ["new", "جديدة", "New"],
@@ -23,7 +25,7 @@ const TABS: Array<[InboxTab, string, string]> = [
 ];
 
 export function ProviderDashboardClient() {
-  const { L, name, place, ago } = useMarket();
+  const { L, ar, name, place, ago } = useMarket();
   const { me, error } = useMyProvider("/provider");
   const [tab, setTab] = useState<InboxTab>("new");
   const [items, setItems] = useState<InboxItem[] | null>(null);
@@ -62,75 +64,97 @@ export function ProviderDashboardClient() {
         ? L("أوقفت استقبال الطلبات الجديدة.", "You paused new jobs.")
         : null;
 
+  const Chevron = ar ? ChevronLeft : ChevronRight;
+  const tabCls = (on: boolean) =>
+    cn("focus-ring press flex h-11 shrink-0 items-center rounded-md px-4 text-sm font-semibold", on ? "bg-ink text-white" : "bg-card text-foreground shadow-1");
+  const statRows: Array<[string, ReactNode]> = stats
+    ? [
+        [L("طلبات وصلتك (30 يومًا)", "Jobs received (30 d)"), <span key="a" className="tabular">{stats.jobsReceived}</span>],
+        [L("عروض أرسلتها", "Offers sent"), <span key="b" className="tabular">{stats.offersSent}</span>],
+        [L("معدل الرد", "Response rate"), stats.responseRate == null ? "—" : <bdi key="c" dir="ltr" className="tabular">{stats.responseRate}%</bdi>],
+        [L("التقييم", "Rating"), stats.ratingCount ? <Rating key="d" value={stats.rating} count={stats.ratingCount} /> : "—"],
+      ]
+    : [];
+
   return (
     <ProviderGate me={me} error={error}>
-      <div className="mx-auto max-w-4xl space-y-6 px-4 py-8">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold">{p?.displayName}</h1>
-            <p className="text-sm text-muted-foreground">{L("لوحة مقدّم الخدمة", "Provider dashboard")}</p>
+      <div data-v2 className="mx-auto flex max-w-4xl flex-col gap-4 px-4 py-6 lg:py-10">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <h1 className="m-0 text-2xl font-bold leading-[1.35]">{p?.displayName}</h1>
+            <p className="m-0 text-[13px] text-muted-foreground">{L("لوحة مقدّم الخدمة", "Provider dashboard")}</p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline"><Link href="/provider/profile">{L("تعديل الملف", "Edit profile")}</Link></Button>
-            <Button asChild variant="outline"><Link href="/provider/subscription">{L("الاشتراك", "Subscription")}</Link></Button>
-            {p && <Button asChild variant="ghost"><Link href={`/technicians/${p.id}`}>{L("كما يراه العملاء", "As customers see it")}</Link></Button>}
-          </div>
-        </div>
-        {banner && <Card className="border-warning bg-warning-soft p-3 text-sm">{banner}</Card>}
+          <nav className="flex flex-wrap items-center gap-1">
+            <Link href="/provider/profile" className="focus-ring flex min-h-11 items-center rounded-md px-3 text-sm font-semibold text-action-text">{L("عدّل الملف", "Edit profile")}</Link>
+            <Link href="/provider/subscription" className="focus-ring flex min-h-11 items-center rounded-md px-3 text-sm font-semibold text-action-text">{L("الاشتراك", "Subscription")}</Link>
+            {p && <Link href={`/technicians/${p.id}`} className="focus-ring flex min-h-11 items-center rounded-md px-3 text-sm font-semibold text-action-text">{L("كما يراه العملاء", "As customers see it")}</Link>}
+          </nav>
+        </header>
+        <OfflineBanner />
+        {banner && <p role="status" className="m-0 rounded-md bg-signal-soft px-4 py-3 text-sm text-signal-soft-foreground">{banner}</p>}
         {plan?.limited && (
-          <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
-            <p className="text-sm font-semibold">
+          <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-card p-4 shadow-1">
+            <p className="m-0 text-sm font-medium">
               {L(`بقي لك ${plan.remaining ?? 0} من ${plan.limit} ردود مجانية هذا الشهر`, `${plan.remaining ?? 0} of ${plan.limit} free answers left this month`)}
             </p>
-            <Button asChild size="sm" variant="electric"><Link href="/provider/subscription">{L("اشترك للرد بلا حدود", "Subscribe for unlimited answers")}</Link></Button>
-          </Card>
+            <Link href="/provider/subscription" className="focus-ring flex min-h-11 items-center rounded-md px-3 text-sm font-semibold text-action-text">
+              {L("اشترك للرد بلا حدود", "Subscribe for unlimited answers")}
+            </Link>
+          </section>
         )}
         {stats && (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {[
-              [L("طلبات وصلتك (30 يومًا)", "Jobs received (30 d)"), String(stats.jobsReceived)],
-              [L("عروض أرسلتها", "Offers sent"), String(stats.offersSent)],
-              [L("معدل الرد", "Response rate"), stats.responseRate == null ? "—" : `${stats.responseRate}%`],
-              [L("التقييم", "Rating"), stats.ratingCount ? `${stats.rating.toFixed(1)} (${stats.ratingCount})` : "—"],
-            ].map(([k, v]) => (
-              <Card key={k} className="p-3">
-                <p className="text-xs text-muted-foreground">{k}</p>
-                <p className="text-lg font-bold">{v}</p>
-              </Card>
+          <dl className="m-0 grid grid-cols-2 gap-4 rounded-lg bg-card p-4 shadow-1 sm:grid-cols-4">
+            {statRows.map(([k, v]) => (
+              <div key={k} className="flex flex-col gap-1">
+                <dt className="text-xs text-muted-foreground">{k}</dt>
+                <dd className="m-0 text-lg font-bold">{v}</dd>
+              </div>
             ))}
-          </div>
+          </dl>
         )}
 
-        <div className="flex flex-wrap gap-2">
-          {TABS.map(([k, ar, en]) => (
-            <Button key={k} size="sm" variant={tab === k ? "default" : "outline"} onClick={() => setTab(k)}>{L(ar, en)}</Button>
+        <div role="tablist" className="-mx-4 flex gap-2 overflow-x-auto px-4">
+          {TABS.map(([k, a, en]) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} className={tabCls(tab === k)} onClick={() => setTab(k)}>
+              {L(a, en)}
+            </button>
           ))}
         </div>
-        {listError && <p className="text-sm text-destructive">{listError}</p>}
-        {!items && !listError && <RowsSkeleton />}
-        {items?.length === 0 && <Card className="p-6 text-center text-sm text-muted-foreground">{L("لا توجد طلبات هنا الآن.", "Nothing here right now.")}</Card>}
-        <ul className="space-y-3">
-          {items?.map((j) => (
-            <li key={j.id}>
-              <Link href={`/provider/jobs/${j.id}`} className="block">
-                <Card className={`space-y-1 p-4 hover:bg-muted/40 ${!j.seen && !j.myOffer ? "border-electric" : ""}`}>
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="truncate font-semibold">{j.title}</p>
-                    <div className="flex gap-1">
-                      {j.urgent && <Badge variant="destructive">{L("عاجل", "Urgent")}</Badge>}
-                      {j.myOffer && <Badge variant="primary">{L("عرضك", "Your offer")}</Badge>}
-                      {j.myOffer?.contacted && <Badge variant="success">{L("تواصل معك العميل", "Contacted you")}</Badge>}
-                    </div>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    {name(j.category)} · {place(j)} · {ago(j.createdAt)}
-                    {j.requester.proType ? ` · ${j.requester.proType === "COMPANY" ? L("شركة", "Company") : L("فني", "Technician")}` : ""}
-                  </p>
-                </Card>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <ListState
+          loading={!items}
+          error={listError}
+          onRetry={() => window.location.reload()}
+          empty={items?.length === 0}
+          emptyIcon={<Inbox strokeWidth={1.75} />}
+          emptyTitle={L("لا توجد طلبات هنا الآن", "Nothing here right now")}
+        >
+          <ul className="m-0 flex list-none flex-col gap-3 p-0">
+            {items?.map((j, i) => (
+              <li key={j.id} className="v2-rise" style={{ ["--i" as string]: i }}>
+                <Link href={`/provider/jobs/${j.id}`} className={cn(ROW, !j.seen && !j.myOffer && "shadow-[inset_0_0_0_2px_hsl(var(--action)),var(--shadow-1)]")}>
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="truncate text-[15px] font-medium">{j.title}</span>
+                      <span className="flex shrink-0 gap-1">
+                        {j.urgent && <StatusBadge tone="danger">{L("عاجل", "Urgent")}</StatusBadge>}
+                        {j.myOffer?.contacted ? (
+                          <StatusBadge tone="success">{L("تواصل معك العميل", "Contacted you")}</StatusBadge>
+                        ) : j.myOffer ? (
+                          <StatusBadge tone="verified">{L("عرضك", "Your offer")}</StatusBadge>
+                        ) : null}
+                      </span>
+                    </span>
+                    <span className="text-[13px] text-muted-foreground">
+                      {name(j.category)} · {place(j)} · {ago(j.createdAt)}
+                      {j.requester.proType ? ` · ${j.requester.proType === "COMPANY" ? L("شركة", "Company") : L("فني", "Technician")}` : ""}
+                    </span>
+                  </span>
+                  <Chevron aria-hidden className="size-5 shrink-0 text-text-faint" strokeWidth={1.75} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </ListState>
       </div>
     </ProviderGate>
   );

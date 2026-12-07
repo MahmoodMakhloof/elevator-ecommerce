@@ -11,27 +11,37 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Flag, Loader2, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { BackButton } from "@/components/v2/AppBar";
+import { Avatar } from "@/components/v2/Avatar";
+import { FloorIndicator } from "@/components/v2/FloorIndicator";
+import { Img } from "@/components/v2/Img";
+import { Price } from "@/components/v2/Price";
+import { Rating } from "@/components/v2/Rating";
+import { Sheet } from "@/components/v2/Sheet";
+import { StatusBadge } from "@/components/v2/StatusBadge";
+import { ErrorState, OfflineBanner, SignInState } from "@/components/v2/StateView";
+import { useFlows } from "@/lib/i18n/flows";
+import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { apiError, useMarket } from "@/components/market/shared";
 import { servicesApi, type Contact, type JobDetail, type JobOffer } from "../../_lib/api";
 import { KIND_LABEL } from "../../_lib/labels";
 import { Radiating } from "@/components/market/v2/Radiating";
 import { useFlip } from "@/components/motion/useFlip";
-import { ContactDialog, RateBox, ReportDialog, Stars } from "../../_ui/bits";
+import { ContactDialog, RateBox, ReportDialog } from "../../_ui/bits";
 import { JobStatusBadge } from "../MyJobsClient";
 import { DealBox } from "../../_ui/trust";
 import { contractsApi } from "../../_lib/contracts";
 import { assetUrl } from "@/lib/used/asset";
-import { DetailPageSkeleton } from "@/components/ui/list-page-skeleton";
 
 export function JobDetailClient() {
   const { id } = useParams<{ id: string }>();
   const rate = useSearchParams().get("rate");
   const router = useRouter();
-  const { L, name, money, place, ago } = useMarket();
+  const { L, ar, name, place, ago } = useMarket();
+  const f = useFlows();
+  const [openId, setOpenId] = useState<string | null>(null);
   const { user, sessionState } = useAuthStore();
   const [job, setJob] = useState<JobDetail | null>(null);
   // v7 motion (visual only): the reach passed as ?sent= after sending, and offers that polling brings drop in.
@@ -43,6 +53,10 @@ export function JobDetailClient() {
   const [busy, setBusy] = useState<string | null>(null);
   const [contact, setContact] = useState<{ name: string; c: Contact } | null>(null);
   const [report, setReport] = useState<string | null>(null);
+  // ?rate=<offerId> (rating reminder) opens that offer.
+  useEffect(() => {
+    if (rate) setOpenId(rate);
+  }, [rate]);
 
   useEffect(() => {
     if (sessionState === "anonymous") router.replace(`/login?redirect=${encodeURIComponent(`/technicians/jobs/${id}`)}`);
@@ -60,9 +74,19 @@ export function JobDetailClient() {
     return () => clearInterval(t);
   }, [user, load]);
 
-  if (error) return <p className="mx-auto max-w-3xl px-4 py-8 text-destructive">{error}</p>;
-  if (!job) return <DetailPageSkeleton />;
+  if (sessionState === "anonymous") return <SignInState redirect={`/technicians/jobs/${id}`} />;
+  if (error && !job) {
+    return (
+      <div data-v2 className="mx-auto max-w-xl">
+        <OfflineBanner className="mx-4 mt-4" />
+        <ErrorState message={error} onRetry={() => { setError(null); load(); }} />
+      </div>
+    );
+  }
+  if (!job) return <JobSkeleton />;
   const d = job.country.currencyDecimals;
+  const Chevron = ar ? ChevronLeft : ChevronRight;
+  const selected = openId ? job.offers.find((o) => o.id === openId) ?? null : null;
 
   const onContact = async (o: JobOffer) => {
     setBusy(o.id);
@@ -91,92 +115,220 @@ export function JobDetailClient() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5 px-4 py-8">
-      <div className="space-y-1">
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="text-xl font-bold">{job.title}</h1>
-          <JobStatusBadge status={job.status} />
-        </div>
-        <p className="text-xs text-muted-foreground">
-          {name(job.category)} · {job.reference} · {place(job)} · {ago(job.createdAt)}
-        </p>
-        {job.hiddenAt && <Badge variant="warning">{L("أخفت الإدارة هذا الطلب عن مقدّمي الخدمة.", "Montra hid this request from providers.")}</Badge>}
-        {job.description && <p className="whitespace-pre-line pt-2">{job.description}</p>}
-        {job.images?.length ? (
-          <div className="flex flex-wrap gap-2 pt-2">
-            {job.images.map((u) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img key={u} src={u} alt="" className="size-20 rounded-md object-cover" />
-            ))}
+    <div data-v2 className="min-h-[100dvh] bg-background pb-8 lg:min-h-0">
+      {/* Hero: the job's floors on navy. */}
+      <header className="bg-ink text-white">
+        <div className="mx-auto w-full max-w-3xl px-2 pb-6 pt-2 lg:px-8 lg:pt-6">
+          <div className="flex min-h-[52px] items-start gap-1">
+            <BackButton href="/technicians/jobs" label={L("طلباتي", "My requests")} tone="ink" />
+            <div className="flex min-w-0 flex-1 flex-col gap-1 pe-2 pt-2">
+              <h1 className="m-0 text-[22px] font-bold leading-[1.35]">{job.title}</h1>
+              <p className="m-0 flex flex-wrap items-center gap-2 text-[13px] text-on-ink-muted">
+                <JobStatusBadge status={job.status} />
+                <span>{[name(job.category), job.reference, place(job), ago(job.createdAt)].filter(Boolean).join(" · ")}</span>
+              </p>
+            </div>
           </div>
-        ) : null}
-        {job.voiceNoteUrl && <audio controls src={assetUrl(job.voiceNoteUrl)} className="mt-2 w-full" />}
+          <FloorIndicator current={jobFloor(job)} floors={f.provider.jobFloors} tone="dark" label={f.provider.floorsLabel} className="mt-4 px-2 lg:px-0" />
+        </div>
+      </header>
+
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pt-4 lg:px-8 lg:pt-8">
+        <OfflineBanner />
+        {job.hiddenAt && (
+          <p role="status" className="m-0 rounded-md bg-signal-soft px-4 py-3 text-sm text-signal-soft-foreground">
+            {L("أخفت الإدارة هذا الطلب عن مقدّمي الخدمة.", "Montra hid this request from providers.")}
+          </p>
+        )}
+
+        <DealBox deal={job.deal ?? null} submit={(b) => contractsApi.answerJobDeal(job.id, b)} onDone={(dv) => setJob((prev) => (prev ? { ...prev, deal: dv } : prev))} />
+
+        <section className="flex flex-col gap-3" aria-labelledby="offers-h">
+          <h2 id="offers-h" className="m-0 text-base font-bold">{L("العروض", "Offers")}</h2>
+          {job.offers.length === 0 && job.status === "OPEN" ? (
+            // v7 motion: the request reaching nearby providers; the real reach (providersNotified) when we have it.
+            <div className="flex flex-col items-center gap-2 rounded-lg bg-card px-4 py-6 text-center shadow-1">
+              <Radiating />
+              {reach ? <p className="m-0 text-sm font-medium">{L(`أُرسل طلبك إلى ${reach} مقدّم خدمة.`, `Your request was sent to ${reach} providers.`)}</p> : null}
+              <p className="m-0 text-sm text-muted-foreground">{L("لم تصل عروض بعد. سنبلغك فور وصول أول عرض.", "No offers yet. We will tell you as soon as the first one arrives.")}</p>
+            </div>
+          ) : job.offers.length === 0 ? (
+            <p className="m-0 rounded-lg bg-card p-4 text-sm text-muted-foreground shadow-1">{L("لم تصل عروض.", "No offers arrived.")}</p>
+          ) : (
+            <div ref={offersRef} className="contents">
+              <ul className="m-0 flex list-none flex-col divide-y divide-divider rounded-lg bg-card p-0 shadow-1">
+                {job.offers.map((o) => (
+                  <li key={o.id} data-flip={o.id}>
+                    <button
+                      type="button"
+                      data-testid="job-offer-row"
+                      onClick={() => setOpenId(o.id)}
+                      className={cn(
+                        "focus-ring flex min-h-[72px] w-full items-center gap-3 rounded-lg px-4 py-3 text-start transition-colors duration-200 hover:bg-muted",
+                        rate === o.id && "bg-action-soft/60",
+                      )}
+                    >
+                      <Avatar name={o.provider.displayName} src={o.provider.logo} shape="round" size="sm" />
+                      <span className="flex min-w-0 flex-1 flex-col gap-1">
+                        <span className="truncate text-[15px] font-medium">{o.provider.displayName}</span>
+                        <span className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
+                          {o.provider.ratingCount > 0 && <Rating value={o.provider.rating} count={o.provider.ratingCount} />}
+                          <span>{L(...KIND_LABEL[o.provider.kind])}</span>
+                          {o.contacted && <StatusBadge tone="verified">{L("تواصلت", "Contacted")}</StatusBadge>}
+                        </span>
+                      </span>
+                      <span className="flex shrink-0 flex-col items-end gap-1">
+                        {o.visitFee != null ? (
+                          Number(o.visitFee) > 0 ? (
+                            <Price amount={o.visitFee} currency={o.currency} decimals={d} size="sm" />
+                          ) : (
+                            <span className="text-[13px] font-medium text-success">{L("معاينة مجانية", "Free visit")}</span>
+                          )
+                        ) : o.estimateMin != null ? (
+                          <Price amount={o.estimateMin} currency={o.currency} decimals={d} size="sm" />
+                        ) : null}
+                        {o.visitFee != null && <span className="text-xs text-muted-foreground">{L("رسوم المعاينة", "Visit fee")}</span>}
+                      </span>
+                      <Chevron aria-hidden className="size-5 shrink-0 text-text-faint" strokeWidth={1.75} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+
+        <section className="flex flex-col gap-3 rounded-lg bg-card p-4 shadow-1">
+          <h2 className="m-0 text-base font-bold">{L("تفاصيل الطلب", "Request details")}</h2>
+          {job.description && <p className="m-0 whitespace-pre-line text-[15px] leading-relaxed">{job.description}</p>}
+          {job.images?.length ? (
+            <div className="flex flex-wrap gap-2">
+              {job.images.map((u) => (
+                <Img key={u} src={u} frameClassName="size-20 rounded-sm" />
+              ))}
+            </div>
+          ) : null}
+          {job.voiceNoteUrl && <audio controls src={assetUrl(job.voiceNoteUrl)} className="h-11 w-full" />}
+        </section>
+
+        {job.canClose && (
+          <div className="flex flex-col gap-2">
+            <button type="button" onClick={() => void close("close")} disabled={!!busy} className="focus-ring press flex h-12 items-center justify-center rounded-md border-[1.5px] border-border-strong bg-card px-5 text-[15px] font-semibold disabled:opacity-60">
+              {L("وجدت فنيًا", "I found a technician")}
+            </button>
+            <button type="button" onClick={() => void close("cancel")} disabled={!!busy} className="focus-ring flex min-h-11 items-center justify-center rounded-md text-sm font-semibold text-destructive disabled:opacity-50">
+              {L("إلغاء الطلب", "Cancel request")}
+            </button>
+          </div>
+        )}
       </div>
 
-      <DealBox deal={job.deal ?? null} submit={(b) => contractsApi.answerJobDeal(job.id, b)} onDone={(d) => setJob((prev) => (prev ? { ...prev, deal: d } : prev))} />
-      <h2 className="font-semibold">{L("العروض", "Offers")}</h2>
-      {job.offers.length === 0 && job.status === "OPEN" && (
-        // v7 motion: the request reaching nearby providers; the real reach (providersNotified) when we have it.
-        <div className="flex flex-col items-center gap-2 rounded-lg bg-card py-6 shadow-1">
-          <Radiating />
-          {reach ? <p className="m-0 text-sm font-semibold">{L(`أُرسل طلبك إلى ${reach} مقدّم خدمة.`, `Your request was sent to ${reach} providers.`)}</p> : null}
-        </div>
-      )}
-      {job.offers.length === 0 && <p className="text-sm text-muted-foreground">{L("لم تصل عروض بعد. سنبلغك فور وصول أول عرض.", "No offers yet. We will tell you as soon as the first one arrives.")}</p>}
-      <div ref={offersRef} className="contents">
-      {job.offers.map((o) => (
-        <Card key={o.id} data-flip={o.id} className={`space-y-2 p-4 ${rate === o.id ? "border-2 border-electric" : ""}`}>
-          <div className="flex items-center justify-between gap-2">
-            <Link href={`/technicians/${o.provider.id}`} className="font-semibold hover:underline">{o.provider.displayName}</Link>
-            <span className="flex items-center gap-1 text-xs text-muted-foreground">
-              {o.provider.ratingCount > 0 && <Stars value={o.provider.rating} size={3} />}
-              {L(...KIND_LABEL[o.provider.kind])}
-            </span>
-          </div>
-          {o.visitFee != null && (
-            <p className="text-sm">
-              {L("رسوم المعاينة", "Visit fee")}: {Number(o.visitFee) > 0 ? money(o.visitFee, o.currency, d) : L("معاينة مجانية", "Free visit")}
-            </p>
-          )}
-          {o.estimateMin != null && (
-            <p className="text-sm">
-              {L("التكلفة التقديرية", "Estimate")}: {money(o.estimateMin, o.currency, d)}
-              {o.estimateMax != null ? ` – ${money(o.estimateMax, o.currency, d)}` : ""}
-            </p>
-          )}
-          {o.availability && <p className="text-sm">{L("المواعيد المتاحة", "Availability")}: {o.availability}</p>}
-          {o.note && <p className="whitespace-pre-line text-sm text-muted-foreground">{o.note}</p>}
-          {o.contactMasked && <p className="text-xs text-warning">{L("أُخفيت أرقام من العرض حتى تتواصل.", "Numbers in this offer are hidden until you contact.")}</p>}
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="success" onClick={() => onContact(o)} disabled={busy === o.id}>
-              {busy === o.id ? <Loader2 className="animate-spin" /> : <MessageCircle />}
-              {o.contacted ? L("تم التواصل", "Contacted") : L("تواصل", "Contact")}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setReport(o.id)}>
-              <Flag />
+      {/* The offer sheet: the only «تواصل», then rating and report. */}
+      <Sheet
+        open={!!selected}
+        onOpenChange={(v) => !v && setOpenId(null)}
+        title={selected?.provider.displayName ?? ""}
+        description={selected ? L(...KIND_LABEL[selected.provider.kind]) : undefined}
+        closeLabel={L("إغلاق", "Close")}
+        footer={
+          selected ? (
+            <button
+              type="button"
+              onClick={() => void onContact(selected)}
+              disabled={busy === selected.id}
+              className="focus-ring press flex h-[54px] w-full items-center justify-center gap-2 rounded-md bg-action text-base font-semibold text-action-foreground hover:bg-action-hover disabled:opacity-60"
+            >
+              {busy === selected.id ? <Loader2 aria-hidden className="size-5 animate-spin" /> : <MessageCircle aria-hidden className="size-5" strokeWidth={1.75} />}
+              {selected.contacted ? L("بيانات التواصل", "Contact details") : L("تواصل مع الفني", "Contact the technician")}
+            </button>
+          ) : undefined
+        }
+      >
+        {selected && (
+          <div className="flex flex-col gap-4">
+            <dl className="m-0 flex flex-col divide-y divide-divider text-sm">
+              {selected.visitFee != null && (
+                <div className="flex items-baseline justify-between gap-4 py-2">
+                  <dt className="text-muted-foreground">{L("رسوم المعاينة", "Visit fee")}</dt>
+                  <dd className="m-0">{Number(selected.visitFee) > 0 ? <Price amount={selected.visitFee} currency={selected.currency} decimals={d} size="sm" /> : L("معاينة مجانية", "Free visit")}</dd>
+                </div>
+              )}
+              {selected.estimateMin != null && (
+                <div className="flex items-baseline justify-between gap-4 py-2">
+                  <dt className="text-muted-foreground">{L("التكلفة التقديرية", "Estimate")}</dt>
+                  <dd className="m-0 flex items-baseline gap-1" dir="ltr">
+                    <Price amount={selected.estimateMin} currency={selected.currency} decimals={d} size="sm" />
+                    {selected.estimateMax != null && (
+                      <>
+                        <span aria-hidden>–</span>
+                        <Price amount={selected.estimateMax} currency={selected.currency} decimals={d} size="sm" />
+                      </>
+                    )}
+                  </dd>
+                </div>
+              )}
+              {selected.availability && (
+                <div className="flex items-baseline justify-between gap-4 py-2">
+                  <dt className="shrink-0 text-muted-foreground">{L("المواعيد المتاحة", "Availability")}</dt>
+                  <dd className="m-0 text-end">{selected.availability}</dd>
+                </div>
+              )}
+            </dl>
+            {selected.note && <p className="m-0 whitespace-pre-line text-sm text-muted-foreground">{selected.note}</p>}
+            {selected.contactMasked && <p className="m-0 rounded-md bg-signal-soft px-3 py-2 text-[13px] text-signal-soft-foreground">{L("أُخفيت أرقام من العرض حتى تتواصل.", "Numbers in this offer are hidden until you contact.")}</p>}
+            <Link href={`/technicians/${selected.provider.id}`} className="focus-ring flex min-h-11 items-center self-start rounded-xs text-sm font-semibold text-action-text">
+              {f.provider.viewProfile}
+            </Link>
+            {selected.contacted && (
+              <div className="border-t border-divider pt-4">
+                <RateBox
+                  rateableAt={selected.rateableAt}
+                  myReview={selected.myReview}
+                  submit={(b) => servicesApi.rateOffer(selected.id, b)}
+                  onDone={(r) => setJob((prev) => (prev ? { ...prev, offers: prev.offers.map((x) => (x.id === selected.id ? { ...x, myReview: r } : x)) } : prev))}
+                />
+              </div>
+            )}
+            <button type="button" onClick={() => setReport(selected.id)} className="focus-ring flex min-h-11 items-center gap-2 self-start rounded-md text-sm font-semibold text-muted-foreground hover:text-foreground">
+              <Flag aria-hidden className="size-5" strokeWidth={1.75} />
               {L("إبلاغ", "Report")}
-            </Button>
+            </button>
           </div>
-          {o.contacted && (
-            <RateBox
-              rateableAt={o.rateableAt}
-              myReview={o.myReview}
-              submit={(b) => servicesApi.rateOffer(o.id, b)}
-              onDone={(r) => setJob((prev) => (prev ? { ...prev, offers: prev.offers.map((x) => (x.id === o.id ? { ...x, myReview: r } : x)) } : prev))}
-            />
-          )}
-        </Card>
-      ))}
-      </div>
-
-      {job.canClose && (
-        <div className="flex flex-wrap gap-2">
-          <Button onClick={() => close("close")} disabled={!!busy}>{L("وجدت فنيًا", "I found a technician")}</Button>
-          <Button variant="ghost" onClick={() => close("cancel")} disabled={!!busy}>{L("إلغاء الطلب", "Cancel request")}</Button>
-        </div>
-      )}
+        )}
+      </Sheet>
       <ContactDialog contact={contact?.c ?? null} name={contact?.name ?? ""} onClose={() => setContact(null)} />
       <ReportDialog target={report ? { targetType: "OFFER", offerId: report } : null} onClose={() => setReport(null)} />
+    </div>
+  );
+}
+
+/** Where a job stands as floors: request → offers → contact → work → rating. */
+function jobFloor(job: JobDetail): number {
+  if (job.offers.some((o) => o.myReview)) return 5;
+  if (job.deal?.answer === "HIRED") return 4;
+  if (job.offers.some((o) => o.contacted)) return 3;
+  if (job.offers.length > 0) return 2;
+  return 1;
+}
+
+function JobSkeleton() {
+  return (
+    <div aria-busy className="min-h-[100dvh] bg-background lg:min-h-0">
+      <div className="bg-ink">
+        <div className="mx-auto max-w-3xl px-4 pb-6 pt-4 lg:px-8">
+          <div className="h-[52px]" />
+          <div className="mt-4 flex justify-between px-2">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <span key={i} className="size-[30px] rounded-full bg-ink-2" />
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="mx-auto flex max-w-3xl flex-col gap-3 px-4 pt-4 lg:px-8 lg:pt-8">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="skeleton h-[72px] rounded-lg" />
+        ))}
+      </div>
     </div>
   );
 }

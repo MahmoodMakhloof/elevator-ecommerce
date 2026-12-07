@@ -124,7 +124,7 @@ export function OffersList({
                   ) : null}
                   {isBest && active.length > 1 ? (
                     // keyed by the cheapest offer: the pill pops again when a cheaper one takes over
-                    <span key={best ?? ""} className="mx-pop shrink-0 rounded-full bg-success-soft px-2 py-0.5 text-xs font-medium text-success">
+                    <span key={best ?? ""} className="mx-pop shrink-0 rounded-xs bg-success-soft px-2 py-1 text-xs font-medium text-success">
                       {m.live.lowest}
                     </span>
                   ) : null}

@@ -16,8 +16,7 @@ import {
   Card,
   ErrorState,
   Icon,
-  Loading,
-  Screen,
+  DetailSkeleton, Screen,
   SectionHeader,
   Stars,
   Text,
@@ -48,7 +47,7 @@ export default function ProviderProfileScreen() {
   const [contacting, setContacting] = useState(false);
   const [reporting, setReporting] = useState(false);
 
-  if (loading && !p) return <Loading />;
+  if (loading && !p) return <DetailSkeleton />;
   if (error || !p) return <ErrorState error={error} onRetry={reload} />;
 
   const onContact = async () => {

@@ -9,8 +9,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Wrench } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { ErrorState, StateView } from "@/components/v2/StateView";
+import { RowsSkeleton } from "./_ui/list";
 import { Input } from "@/components/ui/input";
 import { apiClient } from "@/lib/api/client";
 import type { Country, Region } from "@/lib/market/types";
@@ -18,7 +18,6 @@ import { apiError, useMarket } from "@/components/market/shared";
 import { servicesApi, type Paged, type ProKind, type ProviderCard } from "./_lib/api";
 import { CategoryOptions, ProviderCardView, useCategories } from "./_ui/bits";
 import { FeatureScene } from "@/components/motion/FeatureScene";
-import { RowsSkeleton } from "@/components/ui/list-page-skeleton";
 
 export function DirectoryClient() {
   const { L, name } = useMarket();
@@ -73,76 +72,74 @@ export function DirectoryClient() {
       <div className="mb-6 grid items-center gap-6 md:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex flex-col gap-4">
           <div>
-            <h1 className="text-2xl font-bold">{L("الفنيون والشركات", "Technicians and companies")}</h1>
+            <h1 className="m-0 text-2xl font-bold leading-[1.35]">{L("الفنيون والشركات", "Technicians and companies")}</h1>
             <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
               {L("فنيون وشركات تركيب وصيانة موثّقون من مونترا. تواصل مباشرة أو اطلب عروضًا من عدة فنيين.", "Installation and maintenance technicians and companies verified by Montra. Contact one directly or get offers from several.")}
             </p>
           </div>
           <div className="flex gap-2">
-            <Button asChild variant="electric">
-              <Link href="/technicians/request">
-                <Wrench />
-                {L("اطلب فني", "Request a technician")}
-              </Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href="/technicians/jobs">{L("طلباتي", "My requests")}</Link>
-            </Button>
+            <Link href="/technicians/request" className="focus-ring press flex h-12 items-center gap-2 rounded-md bg-action px-5 text-[15px] font-semibold text-action-foreground hover:bg-action-hover">
+              <Wrench aria-hidden className="size-5" strokeWidth={1.75} />
+              {L("اطلب فني", "Request a technician")}
+            </Link>
+            <Link href="/technicians/jobs" className="focus-ring flex min-h-11 items-center rounded-md px-3 text-sm font-semibold text-action-text">
+              {L("طلباتي", "My requests")}
+            </Link>
           </div>
         </div>
         {/* The «اطلب فني» flow in motion: urgent pulse → nearby verified technicians → visit-fee offers → on the way. */}
         <FeatureScene scene="techs" className="max-md:hidden" />
       </div>
 
-      <Card className="mb-6 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
-        <select className="h-10 rounded border bg-card px-3 text-sm" value={countryCode} onChange={(e) => { setCountryCode(e.target.value); setPage(1); }} aria-label={L("الدولة", "Country")}>
+      <section className="mb-6 grid gap-3 rounded-lg bg-card p-4 shadow-1 sm:grid-cols-2 lg:grid-cols-3">
+        <select className="focus-ring h-11 rounded-md border border-border-strong bg-card px-3 text-sm" value={countryCode} onChange={(e) => { setCountryCode(e.target.value); setPage(1); }} aria-label={L("الدولة", "Country")}>
           {countries.map((c) => (
             <option key={c.code} value={c.code}>{name(c)}</option>
           ))}
         </select>
-        <select className="h-10 rounded border bg-card px-3 text-sm" value={regionId} onChange={(e) => { setRegionId(e.target.value); setPage(1); }} aria-label={L("المنطقة", "Region")}>
+        <select className="focus-ring h-11 rounded-md border border-border-strong bg-card px-3 text-sm" value={regionId} onChange={(e) => { setRegionId(e.target.value); setPage(1); }} aria-label={L("المنطقة", "Region")}>
           <option value="">{L("كل المناطق", "All regions")}</option>
           {regions.map((r) => (
             <option key={r.id} value={r.id}>{name(r)}</option>
           ))}
         </select>
-        <select className="h-10 rounded border bg-card px-3 text-sm" value={categoryId} onChange={(e) => { setCategoryId(e.target.value); setPage(1); }} aria-label={L("الخدمة", "Service")}>
+        <select className="focus-ring h-11 rounded-md border border-border-strong bg-card px-3 text-sm" value={categoryId} onChange={(e) => { setCategoryId(e.target.value); setPage(1); }} aria-label={L("الخدمة", "Service")}>
           <option value="">{L("كل الخدمات", "All services")}</option>
           <CategoryOptions list={categories} />
         </select>
-        <Input value={brand} onChange={(e) => { setBrand(e.target.value); setPage(1); }} placeholder={L("ماركة المصعد (Otis، Kone…)", "Elevator brand (Otis, Kone…)")} />
-        <Input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder={L("ابحث بالاسم", "Search by name")} />
+        <Input className="h-11" value={brand} onChange={(e) => { setBrand(e.target.value); setPage(1); }} placeholder={L("ماركة المصعد (Otis، Kone…)", "Elevator brand (Otis, Kone…)")} />
+        <Input className="h-11" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder={L("ابحث بالاسم", "Search by name")} />
         <div className="flex flex-wrap items-center gap-3 text-sm">
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={minRating} onChange={(e) => { setMinRating(e.target.checked); setPage(1); }} />
+          <label className="flex min-h-11 items-center gap-2">
+            <input type="checkbox" className="size-5 accent-[hsl(var(--action))]" checked={minRating} onChange={(e) => { setMinRating(e.target.checked); setPage(1); }} />
             {L("تقييم 4 فأعلى", "Rated 4+")}
           </label>
-          <select className="h-9 rounded border bg-card px-2" value={kind} onChange={(e) => { setKind(e.target.value as ProKind | ""); setPage(1); }} aria-label={L("النوع", "Type")}>
+          <select className="focus-ring h-11 rounded-md border border-border-strong bg-card px-3 text-sm" value={kind} onChange={(e) => { setKind(e.target.value as ProKind | ""); setPage(1); }} aria-label={L("النوع", "Type")}>
             <option value="">{L("فنيون وشركات", "Technicians and companies")}</option>
             <option value="TECHNICIAN">{L("فنيون", "Technicians")}</option>
             <option value="COMPANY">{L("شركات", "Companies")}</option>
           </select>
         </div>
-      </Card>
+      </section>
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
-      {loading && !data && <RowsSkeleton />}
+      {error && !data && <ErrorState message={error} />}
+      {loading && !data && !error && <RowsSkeleton rows={4} height="h-[104px]" />}
       {data?.items.length === 0 && !loading && (
-        <Card className="p-8 text-center">
-          <p className="mb-4 text-muted-foreground">{L("لا يوجد مقدّمو خدمة مطابقون بعد.", "No matching providers yet.")}</p>
-          <Button asChild variant="electric">
-            <Link href="/technicians/request">{L("اطلب فني وسنرسل طلبك للمتاحين", "Request a technician and we will send it to those available")}</Link>
-          </Button>
-        </Card>
+        <StateView
+          icon={<Wrench strokeWidth={1.75} />}
+          title={L("لا يوجد مقدّمو خدمة مطابقون بعد", "No matching providers yet")}
+          body={L("أرسل طلبك وسنوصله إلى المتاحين في منطقتك.", "Send your request and we will pass it to those available in your area.")}
+          className="rounded-lg bg-card shadow-1"
+        />
       )}
       <div className={`grid gap-3 sm:grid-cols-2 ${loading ? "opacity-60" : ""}`} aria-busy={loading}>
         {data?.items.map((p) => <ProviderCardView key={p.id} p={p} />)}
       </div>
       {pages > 1 && (
         <div className="mt-6 flex items-center justify-center gap-3">
-          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>{L("السابق", "Previous")}</Button>
-          <span className="text-sm text-muted-foreground">{page} / {pages}</span>
-          <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>{L("التالي", "Next")}</Button>
+          <button type="button" className="focus-ring press flex h-11 items-center rounded-md border-[1.5px] border-border-strong bg-card px-4 text-sm font-semibold disabled:opacity-50" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>{L("السابق", "Previous")}</button>
+          <span dir="ltr" className="text-sm tabular text-muted-foreground">{page} / {pages}</span>
+          <button type="button" className="focus-ring press flex h-11 items-center rounded-md border-[1.5px] border-border-strong bg-card px-4 text-sm font-semibold disabled:opacity-50" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>{L("التالي", "Next")}</button>
         </div>
       )}
     </div>

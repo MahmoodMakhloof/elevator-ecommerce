@@ -95,7 +95,7 @@ export default function TechniciansDirectoryScreen() {
         />
         <Button
           label={t('services.directory.myJobs')}
-          variant="outline"
+          variant="ghost"
           style={styles.flex}
           onPress={() => {
             if (requireAuth('/technicians/jobs')) router.push('/technicians/jobs');

@@ -8,10 +8,9 @@
 import { useState } from "react";
 import { Award, CalendarClock, Clock, Handshake, Loader2, ShieldCheck, Wrench } from "lucide-react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { StatusBadge } from "@/components/v2/StatusBadge";
+import { cn } from "@/lib/utils";
 import { apiError, useMarket } from "@/components/market/shared";
 import {
   BADGE_LABEL,
@@ -47,22 +46,22 @@ export function TrustBadges({ trust, full = false }: { trust?: TrustView | null;
           ? L("يرد عادة خلال أيام", "Usually replies within days")
           : null;
   return (
-    <div className="space-y-2">
+    <div className="flex flex-col gap-3">
       {trust.badges.length > 0 && (
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap gap-2">
           {trust.badges.map((b) => {
             const Icon = BADGE_ICON[b];
             return (
-              <Badge key={b} variant="secondary" className="gap-1">
-                <Icon className="size-3" />
+              <StatusBadge key={b} tone="neutral">
+                <Icon aria-hidden className="size-4" strokeWidth={1.75} />
                 {L(...BADGE_LABEL[b])}
-              </Badge>
+              </StatusBadge>
             );
           })}
         </div>
       )}
       {full && (
-        <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
+        <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3">
           <Stat label={L("صفقات مؤكدة", "Confirmed deals")} value={String(trust.confirmedDeals)} />
           <Stat label={L("عضو منذ", "Member since")} value={String(year)} />
           <Stat label={L("سرعة الرد", "Response time")} value={response ?? L("لا بيانات كافية", "Not enough data")} />
@@ -79,9 +78,9 @@ export function TrustBadges({ trust, full = false }: { trust?: TrustView | null;
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-md bg-muted/50 p-2">
+    <div className="flex flex-col gap-1">
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="font-semibold">{value}</dd>
+      <dd className="m-0 text-[15px] font-bold tabular">{value}</dd>
     </div>
   );
 }
@@ -100,14 +99,14 @@ export function DealBox({ deal, submit, onDone }: { deal: DealView | null; submi
   if (!deal.pending && deal.answer) {
     const who = deal.options.find((o) => o.id === deal.providerId)?.displayName;
     return (
-      <Card className="flex items-center gap-2 p-3 text-sm">
-        <Handshake className="size-4 text-success" />
+      <p className="m-0 flex items-center gap-2 rounded-lg bg-card p-4 text-sm shadow-1">
+        <Handshake aria-hidden className="size-5 shrink-0 text-success" strokeWidth={1.75} />
         <span>
           {L(...DEAL_LABEL[deal.answer])}
-          {who ? ` — ${who}` : ""}
-          {deal.price != null && deal.currency ? ` · ${money(deal.price, deal.currency)}` : ""}
+          {who ? ` · ${who}` : ""}
+          {deal.price != null && deal.currency ? <> · <bdi dir="ltr" className="tabular">{money(deal.price, deal.currency)}</bdi></> : ""}
         </span>
-      </Card>
+      </p>
     );
   }
   const send = async () => {
@@ -129,23 +128,32 @@ export function DealBox({ deal, submit, onDone }: { deal: DealView | null; submi
     }
   };
   return (
-    <Card className="space-y-3 border-electric/40 p-4">
-      <p className="flex items-center gap-2 font-semibold">
-        <Handshake className="size-4" />
+    <section className="flex flex-col gap-3 rounded-lg bg-card p-4 shadow-1">
+      <p className="m-0 flex items-center gap-2 text-[15px] font-medium">
+        <Handshake aria-hidden className="size-5" strokeWidth={1.75} />
         {L("مع من تعاقدت؟ وبكم؟", "Who did you hire, and for how much?")}
       </p>
-      <p className="text-xs text-muted-foreground">
+      <p className="m-0 text-[13px] text-muted-foreground">
         {L("إجابتك سرية ولا تُنشر بالأرقام، وتظهر لمقدّم الخدمة كـ«صفقة مؤكدة» فقط.", "Your answer is private; the provider only gets a «confirmed deal».")}
       </p>
       <div className="flex flex-wrap gap-2">
         {(Object.keys(DEAL_LABEL) as DealAnswer[]).map((a) => (
-          <Button key={a} size="sm" variant={answer === a ? "default" : "outline"} onClick={() => setAnswer(a)}>
+          <button
+            key={a}
+            type="button"
+            aria-pressed={answer === a}
+            onClick={() => setAnswer(a)}
+            className={cn(
+              "focus-ring press flex h-11 items-center rounded-md px-4 text-sm font-semibold",
+              answer === a ? "bg-ink text-white" : "bg-card shadow-[inset_0_0_0_1.5px_hsl(var(--border-strong))]",
+            )}
+          >
             {L(...DEAL_LABEL[a])}
-          </Button>
+          </button>
         ))}
       </div>
       {answer === "HIRED" && deal.options.length > 1 && (
-        <select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={providerId} onChange={(e) => setProviderId(e.target.value)} aria-label={L("مع من؟", "Who?")}>
+        <select className="focus-ring h-12 w-full rounded-md border border-border-strong bg-card px-3 text-[15px]" value={providerId} onChange={(e) => setProviderId(e.target.value)} aria-label={L("مع من؟", "Who?")}>
           <option value="">{L("اختر مقدّم الخدمة", "Choose the provider")}</option>
           {deal.options.map((o) => (
             <option key={o.id} value={o.id}>
@@ -155,18 +163,23 @@ export function DealBox({ deal, submit, onDone }: { deal: DealView | null; submi
         </select>
       )}
       {(answer === "HIRED" || answer === "HIRED_ELSEWHERE") && (
-        <Input inputMode="decimal" dir="ltr" placeholder={L("المبلغ المتفق عليه (اختياري)", "Agreed price (optional)")} value={price} onChange={(e) => setPrice(e.target.value)} />
+        <Input inputMode="decimal" dir="ltr" className="h-12 tabular" placeholder={L("المبلغ المتفق عليه (اختياري)", "Agreed price (optional)")} value={price} onChange={(e) => setPrice(e.target.value)} />
       )}
-      <Button size="sm" onClick={send} disabled={!answer || busy || (answer === "HIRED" && deal.options.length > 1 && !providerId)}>
-        {busy && <Loader2 className="animate-spin" />}
-        {L("إرسال", "Send")}
-      </Button>
-    </Card>
+      <button
+        type="button"
+        onClick={() => void send()}
+        disabled={!answer || busy || (answer === "HIRED" && deal.options.length > 1 && !providerId)}
+        className="focus-ring press flex h-12 items-center justify-center gap-2 rounded-md bg-action px-5 text-[15px] font-semibold text-action-foreground hover:bg-action-hover disabled:opacity-60"
+      >
+        {busy && <Loader2 aria-hidden className="size-5 animate-spin" />}
+        {L("أرسل الإجابة", "Send answer")}
+      </button>
+    </section>
   );
 }
 
 export function ContractStatusBadge({ status }: { status: ContractStatus }) {
   const { L } = useMarket();
-  const variant = status === "ACTIVE" ? "success" : status === "PROPOSED" ? "warning" : "secondary";
-  return <Badge variant={variant as "secondary"}>{L(...CONTRACT_STATUS_LABEL[status])}</Badge>;
+  const tone = status === "ACTIVE" ? "success" : status === "PROPOSED" ? "signal-soft" : "neutral";
+  return <StatusBadge tone={tone}>{L(...CONTRACT_STATUS_LABEL[status])}</StatusBadge>;
 }

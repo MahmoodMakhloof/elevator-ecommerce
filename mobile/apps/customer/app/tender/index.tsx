@@ -7,7 +7,7 @@
  */
 import { FlatList, StyleSheet, View } from 'react-native';
 import { Stack, router, type Href } from 'expo-router';
-import { Button, Card, EmptyState, ErrorState, Loading, Screen, TenderScene, Text, formatDate, tendersApi, useApi, useI18n, useSession } from '@montra/core';
+import { Button, Card, EmptyState, ErrorState, ListSkeleton, Screen, TenderScene, Text, formatDate, tendersApi, useApi, useI18n, useSession } from '@montra/core';
 import { ServiceBadges, TenderStatusBadge } from '../../src/features/tenders/kit';
 import { GuestGate } from '../../src/components/GuestGate';
 
@@ -34,7 +34,7 @@ export default function MyTendersScreen() {
       </Screen>
     );
   }
-  if (loading && !data) return <Loading />;
+  if (loading && !data) return <Screen padded={false}><ListSkeleton rows={4} height={96} /></Screen>;
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
 
   return (

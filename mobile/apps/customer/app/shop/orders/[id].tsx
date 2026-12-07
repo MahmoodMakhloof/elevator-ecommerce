@@ -9,7 +9,7 @@
  * listed apart and never added to the total.
  */
 
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import {
   apiErrorMessage,
@@ -17,11 +17,14 @@ import {
   Button,
   Card,
   Divider,
+  DetailSkeleton,
   ErrorState,
+  FloorIndicator,
   formatDate,
   Icon,
   ListItem,
-  Loading,
+  Modal,
+  Price,
   Screen,
   SectionHeader,
   storeApi,
@@ -38,10 +41,9 @@ import { useState } from 'react';
 import { SignInPrompt } from '../../../src/components/SignInPrompt';
 import { OrderItemRow } from '../../../src/features/store/components/OrderItemRow';
 import { OrderPaymentCard } from '../../../src/features/store/components/OrderPaymentCard';
-import { OrderTimeline } from '../../../src/features/store/components/OrderTimeline';
 import { orderRef, toNumber, useMoney } from '../../../src/features/store/lib/format';
 import { OrderReviewCard } from '../../../src/features/store/reviews/OrderReviewCard';
-import { canCancelOrder, canRequestReturn, orderTone, returnTone, subOrderTone } from '../../../src/features/store/lib/status';
+import { canCancelOrder, canRequestReturn, returnTone, subOrderTone } from '../../../src/features/store/lib/status';
 
 const inactiveSub = (s: storeApi.SubOrderStatus) => s === 'REJECTED' || s === 'CANCELLED';
 
@@ -58,6 +60,7 @@ export default function ShopOrdersIdScreen() {
   const delivered = order?.status === 'DELIVERED';
   const returns = useApi((signal) => storeApi.returnsForOrder(orderId, signal), [orderId, delivered], { enabled: signedIn && !!delivered });
   const [cancelling, setCancelling] = useState(false);
+  const [sheet, setSheet] = useState<'shipments' | 'address' | 'returns' | null>(null);
 
   // While a receipt is under review the admin may confirm any minute.
   usePolling(refresh, 30000, order?.depositStatus === 'RECEIPT_SUBMITTED');
@@ -74,7 +77,7 @@ export default function ShopOrdersIdScreen() {
     return (
       <Screen padded={false}>
         <Stack.Screen options={{ title: t('store.screens.order') }} />
-        <Loading />
+        <DetailSkeleton blocks={3} />
       </Screen>
     );
   }
@@ -124,37 +127,67 @@ export default function ShopOrdersIdScreen() {
       },
     ]);
 
+  // One primary by state: pay → the payment card carries it; in transit → track; delivered → return.
+  const needsPayment = order.depositStatus === 'PENDING' || order.depositStatus === 'RECEIPT_SUBMITTED';
+  const inTransit = order.status === 'SHIPPED' || order.status === 'DELIVERY_FAILED' || shipments.some((so) => so.status === 'SHIPPED');
+  const primary = needsPayment || order.status === 'CANCELLED' ? null : inTransit ? (
+    <Button label={t('flows.order.track')} icon="car-outline" size="lg" onPress={() => setSheet('shipments')} fullWidth />
+  ) : delivered && canRequestReturn(order.status) ? (
+    <Button
+      label={t('store.order.requestReturn')}
+      icon="return-down-back-outline"
+      size="lg"
+      onPress={() => router.push({ pathname: '/shop/returns/new', params: { orderId: order.id } })}
+      fullWidth
+    />
+  ) : null;
+  const c = theme.colors;
+  const units = items.reduce((s, i) => s + (Number(i.quantity) || 0), 0);
+  const floors = ['placed', 'confirmed', 'shipped', 'delivered'].map((k) => t(`flows.floors.order.${k}`));
+  const returnsList = returns.data ?? [];
+
   return (
-    <Screen scroll refreshing={refreshing} onRefresh={refresh}>
+    <Screen
+      scroll
+      refreshing={refreshing}
+      onRefresh={refresh}
+      footer={primary ? <View style={[styles.footer, { backgroundColor: c.card, borderTopColor: c.divider }]}>{primary}</View> : undefined}
+    >
       <Stack.Screen options={{ title: t('store.orders.number', { ref }) }} />
 
       {placed === '1' ? (
-        <Card style={[styles.success, { backgroundColor: theme.colors.successSoft, borderColor: theme.colors.successSoft }]}>
-          <Icon name="checkmark-circle" size={32} color={theme.colors.success} />
+        <View style={[styles.notice, { backgroundColor: c.successSoft }]} accessibilityRole="alert">
+          <Icon name="checkmark-circle" size={24} color={c.success} />
           <View style={styles.flex}>
-            <Text variant="subheading" tone="success">
+            <Text variant="bodyStrong" tone="success">
               {t('store.order.placedTitle')}
             </Text>
             <Text variant="caption">{t('store.order.placedHint')}</Text>
           </View>
-        </Card>
+        </View>
       ) : null}
 
-      <Card style={styles.card}>
+      {/* Hero: the order floors on navy (≤ 1/3 of the screen). */}
+      <Card tone="ink" style={styles.hero}>
         <View style={styles.row}>
-          <Text variant="heading" style={styles.flex} accessibilityRole="header">
+          <Text variant="title" tone="onInk" tabular style={styles.flex} accessibilityRole="header">
             {t('store.orders.number', { ref })}
           </Text>
-          <Badge label={t(`store.orderStatus.${order.status}`)} tone={orderTone(order.status)} />
+          <Badge label={t(`store.orderStatus.${order.status}`)} tone={order.status === 'CANCELLED' || order.status === 'DELIVERY_FAILED' ? 'danger' : 'onInk'} />
         </View>
-        <Text variant="caption">{formatDate(order.createdAt, locale, true)}</Text>
-        <OrderTimeline status={order.status} />
-        {order.status === 'DELIVERY_FAILED' ? (
-          <Text variant="caption" tone="danger">
-            {t('store.order.deliveryFailed')}
-          </Text>
-        ) : null}
+        <Text variant="caption" tone="onInkMuted">
+          {[t('flows.order.placedOn', { date: formatDate(order.createdAt, locale) }), t('store.order.items', { count: units })].join(' · ')}
+        </Text>
+        {order.status !== 'CANCELLED' ? <FloorIndicator steps={floors} current={orderFloor(order.status)} variant="dark" size="md" style={styles.floors} /> : null}
       </Card>
+      {order.status === 'DELIVERY_FAILED' || order.status === 'CANCELLED' ? (
+        <View style={[styles.notice, { backgroundColor: c.dangerSoft }]}>
+          <Icon name="alert-circle-outline" size={20} color={c.danger} />
+          <Text variant="body" tone="danger" style={styles.flex}>
+            {order.status === 'CANCELLED' ? t('store.orderStatus.CANCELLED') : t('store.order.deliveryFailed')}
+          </Text>
+        </View>
+      ) : null}
 
       {order.status !== 'CANCELLED' ? <OrderPaymentCard order={order} onChanged={() => void refresh()} /> : null}
 
@@ -165,140 +198,192 @@ export default function ShopOrdersIdScreen() {
         ))}
       </Card>
 
-      {shipments.length > 0 ? (
-        <>
-          <SectionHeader title={t('store.order.shipments')} />
-          <Card style={styles.card}>
-            {shipments.map((so, idx) => (
-              <View key={so.id} style={styles.shipment}>
-                <View style={styles.row}>
-                  <Text variant="label" style={styles.flex}>
-                    {t('store.order.shipmentN', { n: idx + 1 })}
-                  </Text>
-                  <Badge label={t(`store.subOrderStatus.${so.status}`)} tone={subOrderTone(so.status)} />
-                </View>
-                <Text variant="caption">{t('store.order.shipmentUnits', { count: so.subOrderItems?.length ?? 0 })}</Text>
-                {so.deliveryFee != null ? (
-                  <Text variant="caption">
-                    {t(`store.order.fee${feeState(so)}`, { amount: money(so.deliveryFee, order.currency) })}
-                  </Text>
-                ) : so.deliveryFeeEstimate != null ? (
-                  <Text variant="caption">{t('store.estimate.shipmentLine', { amount: money(so.deliveryFeeEstimate, order.currency) })}</Text>
-                ) : (
-                  <Text variant="caption">{t('store.order.feePending')}</Text>
-                )}
-                {so.deliveredAt ? <Text variant="small">{t('store.order.deliveredOn', { date: formatDate(so.deliveredAt, locale) })}</Text> : null}
-                {so.invoices?.[0] ? (
-                  <Button
-                    label={t('store.invoice.shippingInvoice')}
-                    variant="ghost"
-                    size="sm"
-                    icon="receipt-outline"
-                    onPress={() => router.push({ pathname: '/shop/invoice/[id]', params: { id: so.invoices![0].id } })}
-                    style={styles.start}
-                  />
-                ) : null}
-                {idx < shipments.length - 1 ? <Divider /> : null}
-              </View>
-            ))}
-          </Card>
-        </>
-      ) : null}
-
-      <SectionHeader title={t('store.order.totals')} />
       <Card style={styles.card}>
         <View style={styles.row}>
-          <Text variant="body">{t('store.cart.subtotal')}</Text>
-          <Text variant="bodyStrong">{money(itemsSubtotal, order.currency)}</Text>
+          <Text variant="body" tone="muted">{t('store.cart.subtotal')}</Text>
+          <Price amount={itemsSubtotal} currency={order.currency} variant="bodyStrong" />
         </View>
         {loyaltyDiscount > 0 ? (
           <View style={styles.row}>
             <Text variant="body" tone="success">
               {t('store.order.loyaltyDiscount')}
             </Text>
-            <Text variant="bodyStrong" tone="success">{`− ${money(loyaltyDiscount, order.currency)}`}</Text>
+            <Text variant="bodyStrong" tone="success" tabular style={styles.ltr}>{`− ${money(loyaltyDiscount, order.currency)}`}</Text>
           </View>
         ) : null}
         <Divider />
-        <View style={styles.row}>
-          <Text variant="bodyStrong">{t('store.checkout.total')}</Text>
-          <Text variant="heading">{money(order.total, order.currency)}</Text>
+        <View style={styles.rowEnd}>
+          <View style={styles.flex}>
+            <Text variant="bodyStrong">{t('store.checkout.total')}</Text>
+            <Text variant="caption" tone="muted">{t('flows.order.totalNote')}</Text>
+          </View>
+          <Price amount={order.total} currency={order.currency} variant="title" currencyStyle={{ fontSize: 13 }} />
         </View>
-        <Text variant="caption">
+        <Text variant="caption" tone="muted">
           {shippingDue > 0 ? t('store.order.shippingDue', { amount: money(shippingDue, order.currency) }) : t('store.cart.shippingNote')}
         </Text>
       </Card>
 
-      {address ? (
-        <>
-          <SectionHeader title={t('store.order.address')} />
-          <Card style={styles.card}>
-            <Text variant="bodyStrong">{address.fullName}</Text>
-            {address.phone ? (
-              <Text variant="caption" style={styles.ltr}>
-                {address.phone}
-              </Text>
-            ) : null}
-            <Text variant="body">{[address.street, address.landmark, address.city, address.governorate].filter(Boolean).join(listSeparator())}</Text>
-          </Card>
-        </>
-      ) : null}
+      {/* Everything else as rows that open sheets or screens. */}
+      <Card padded={false}>
+        <ListItem
+          leading="car-outline"
+          title={t('store.order.shipments')}
+          subtitle={shipments.length ? t('flows.order.shipmentsSub', { n: String(shipments.length) }) : t('flows.order.shipmentsPreparing')}
+          onPress={() => setSheet('shipments')}
+        />
+        <Divider />
+        <ListItem
+          leading="location-outline"
+          title={t('flows.order.addressTitle')}
+          subtitle={address ? [address.street, address.city, address.governorate].filter(Boolean).join(listSeparator()) : undefined}
+          onPress={() => setSheet('address')}
+        />
+        {delivered && returnsList.length > 0 ? (
+          <>
+            <Divider />
+            <ListItem leading="return-down-back-outline" title={t('store.order.returnsTitle')} subtitle={t('flows.order.returnsSub', { n: String(returnsList.length) })} onPress={() => setSheet('returns')} />
+          </>
+        ) : null}
+        <Divider />
+        <ListItem
+          leading="receipt-outline"
+          title={t('store.order.viewInvoice')}
+          subtitle={t('flows.order.invoiceSub')}
+          onPress={() => router.push({ pathname: '/shop/invoice/[id]', params: { id: order.id, order: '1' } })}
+        />
+        <Divider />
+        <ListItem leading="help-circle-outline" title={t('flows.order.help')} subtitle={t('flows.order.helpSub')} onPress={() => router.push('/support')} />
+      </Card>
 
       {order.notes ? (
         <Card style={styles.card}>
-          <Text variant="label">{t('store.cart.notes')}</Text>
+          <Text variant="label" tone="muted">{t('store.cart.notes')}</Text>
           <Text variant="body">{order.notes}</Text>
         </Card>
       ) : null}
 
       {delivered ? <OrderReviewCard orderId={order.id} /> : null}
 
-      {delivered ? (
-        <>
-          <SectionHeader title={t('store.order.returnsTitle')} />
-          {(returns.data ?? []).map((r) => (
+      {canCancelOrder(order.status) ? (
+        <Pressable
+          onPress={cancel}
+          disabled={cancelling}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: cancelling, busy: cancelling }}
+          style={styles.quiet}
+        >
+          <Text variant="bodyStrong" tone="danger">
+            {t('store.order.cancel')}
+          </Text>
+        </Pressable>
+      ) : null}
+
+      <Modal visible={sheet === 'shipments'} onClose={() => setSheet(null)} title={t('store.order.shipments')}>
+        {shipments.length === 0 ? (
+          <Text variant="body" tone="muted">{t('flows.order.shipmentsPreparing')}</Text>
+        ) : (
+          shipments.map((so, idx) => (
+            <View key={so.id} style={styles.shipment}>
+              <View style={styles.row}>
+                <Text variant="bodyStrong" style={styles.flex}>
+                  {t('store.order.shipmentN', { n: idx + 1 })}
+                </Text>
+                <Badge label={t(`store.subOrderStatus.${so.status}`)} tone={subOrderTone(so.status)} />
+              </View>
+              <Text variant="caption" tone="muted">{t('store.order.shipmentUnits', { count: so.subOrderItems?.length ?? 0 })}</Text>
+              {so.deliveryFee != null ? (
+                <Text variant="caption">{t(`store.order.fee${feeState(so)}`, { amount: money(so.deliveryFee, order.currency) })}</Text>
+              ) : so.deliveryFeeEstimate != null ? (
+                <Text variant="caption">{t('store.estimate.shipmentLine', { amount: money(so.deliveryFeeEstimate, order.currency) })}</Text>
+              ) : (
+                <Text variant="caption" tone="muted">{t('store.order.feePending')}</Text>
+              )}
+              {so.deliveredAt ? <Text variant="caption" tone="muted">{t('store.order.deliveredOn', { date: formatDate(so.deliveredAt, locale) })}</Text> : null}
+              {so.invoices?.[0] ? (
+                <Button
+                  label={t('store.invoice.shippingInvoice')}
+                  variant="ghost"
+                  size="sm"
+                  icon="receipt-outline"
+                  onPress={() => {
+                    setSheet(null);
+                    router.push({ pathname: '/shop/invoice/[id]', params: { id: so.invoices![0].id } });
+                  }}
+                  style={styles.start}
+                />
+              ) : null}
+              {idx < shipments.length - 1 ? <Divider /> : null}
+            </View>
+          ))
+        )}
+      </Modal>
+
+      <Modal visible={sheet === 'address'} onClose={() => setSheet(null)} title={t('flows.order.addressTitle')}>
+        {address ? (
+          <View style={styles.card}>
+            <Text variant="bodyStrong">{address.fullName}</Text>
+            {address.phone ? (
+              <Text variant="body" tone="muted" tabular style={styles.ltr}>
+                {address.phone}
+              </Text>
+            ) : null}
+            <Text variant="body">{[address.street, address.landmark, address.city, address.governorate].filter(Boolean).join(listSeparator())}</Text>
+          </View>
+        ) : (
+          <Text variant="body">{String(order.shippingAddress ?? '')}</Text>
+        )}
+      </Modal>
+
+      <Modal visible={sheet === 'returns'} onClose={() => setSheet(null)} title={t('store.order.returnsTitle')}>
+        {returnsList.map((r, i) => (
+          <View key={r.id}>
             <ListItem
-              key={r.id}
               title={t('store.returns.number', { ref: r.returnNumber })}
               subtitle={formatDate(r.requestedAt, locale)}
               trailing={<Badge label={t(`store.returnStatus.${r.aggregateStatus ?? r.status}`)} tone={returnTone(r.aggregateStatus ?? r.status)} />}
-              onPress={() => router.push({ pathname: '/shop/returns/[id]', params: { id: r.id } })}
+              onPress={() => {
+                setSheet(null);
+                router.push({ pathname: '/shop/returns/[id]', params: { id: r.id } });
+              }}
             />
-          ))}
-          {canRequestReturn(order.status) ? (
-            <Button
-              label={t('store.order.requestReturn')}
-              variant="outline"
-              icon="return-down-back-outline"
-              onPress={() => router.push({ pathname: '/shop/returns/new', params: { orderId: order.id } })}
-              fullWidth
-            />
-          ) : null}
-        </>
-      ) : null}
-
-      {/* Native invoice (PDF share); the web viewer is its secondary link. */}
-      <Button
-        label={t('store.order.viewInvoice')}
-        variant="outline"
-        icon="receipt-outline"
-        onPress={() => router.push({ pathname: '/shop/invoice/[id]', params: { id: order.id, order: '1' } })}
-        fullWidth
-      />
-
-      {canCancelOrder(order.status) ? (
-        <Button label={t('store.order.cancel')} variant="destructive" icon="close-circle-outline" loading={cancelling} onPress={cancel} fullWidth />
-      ) : null}
+            {i < returnsList.length - 1 ? <Divider /> : null}
+          </View>
+        ))}
+      </Modal>
     </Screen>
   );
 }
 
+/** Index of the floor waiting now; 4 = delivered. */
+function orderFloor(s: storeApi.OrderStatus): number {
+  switch (s) {
+    case 'PENDING':
+      return 1;
+    case 'CONFIRMED':
+    case 'PROCESSING':
+      return 2;
+    case 'SHIPPED':
+    case 'DELIVERY_FAILED':
+      return 3;
+    case 'DELIVERED':
+      return 4;
+    default:
+      return 1;
+  }
+}
+
 const styles = StyleSheet.create({
   card: { gap: 8 },
+  hero: { gap: 8 },
+  floors: { marginTop: 8 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  rowEnd: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 },
   flex: { flex: 1 },
-  success: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  shipment: { gap: 4 },
+  notice: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  shipment: { gap: 4, paddingVertical: 8 },
   ltr: { writingDirection: 'ltr', alignSelf: 'flex-start' },
   start: { alignSelf: 'flex-start' },
+  quiet: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  footer: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, borderTopWidth: StyleSheet.hairlineWidth },
 });
