@@ -249,3 +249,17 @@ export interface WantedInput {
   countryCode: string;
   regionId?: string;
 }
+
+/** «تم البيع» details (all optional): price, and the buyer (a reveal on this listing) or «خارج مونترا». */
+export interface SoldDetails {
+  soldPrice?: number;
+  buyerRevealId?: string;
+  soldOutside?: boolean;
+}
+
+/** GET /used/me/listings/:id/buyers — someone who revealed my number (first name only). */
+export interface ListingBuyer {
+  revealId: string;
+  name: string | null;
+  contactedAt: string;
+}
