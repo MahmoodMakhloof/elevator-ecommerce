@@ -3,7 +3,7 @@ import { WalletService } from "./wallet.service";
 import { createMockPrisma } from "../../test/helpers/prisma.mock";
 
 function mockPrisma() {
-  const prisma = createMockPrisma(["customerWallet", "walletTransaction", "walletTopup", "systemSetting", "activityLog", "notification"]);
+  const prisma = createMockPrisma(["customerWallet", "walletTransaction", "walletTopup", "systemSetting", "activityLog", "notification", "user", "businessMember", "walletAdjustmentRequest"]);
   (prisma as any).$transaction = jest.fn((cb: any) => cb(prisma));
   (prisma as any).$queryRaw = jest.fn().mockResolvedValue([{ balance: 0 }]);
   return prisma;
@@ -62,7 +62,7 @@ describe("WalletService manual entries", () => {
   let prisma: any;
   let service: WalletService;
   beforeEach(() => {
-    prisma = createMockPrisma(["customerWallet", "walletTransaction", "walletTopup", "systemSetting", "activityLog", "notification"]);
+    prisma = createMockPrisma(["customerWallet", "walletTransaction", "walletTopup", "systemSetting", "activityLog", "notification", "user", "businessMember", "walletAdjustmentRequest"]);
     prisma.$transaction = jest.fn((cb: any) => cb(prisma));
     prisma.$queryRaw = jest.fn().mockResolvedValue([{ balance: 0 }]);
     prisma.customerWallet.upsert.mockResolvedValue({ id: "w1", userId: "u1", balance: 0 });
@@ -105,7 +105,7 @@ describe("WalletService.getWalletSummary / getTransactions", () => {
   let prisma: any;
   let service: WalletService;
   beforeEach(() => {
-    prisma = createMockPrisma(["customerWallet", "walletTransaction", "walletTopup", "systemSetting", "activityLog", "notification"]);
+    prisma = createMockPrisma(["customerWallet", "walletTransaction", "walletTopup", "systemSetting", "activityLog", "notification", "user", "businessMember", "walletAdjustmentRequest"]);
     prisma.customerWallet.upsert.mockResolvedValue({ id: "w1", userId: "u1", balance: -30, currency: "EGP" });
     service = new WalletService(prisma as any);
   });
@@ -129,7 +129,7 @@ describe("WalletService.reconcile", () => {
   let prisma: any;
   let service: WalletService;
   beforeEach(() => {
-    prisma = createMockPrisma(["customerWallet", "walletTransaction", "walletTopup", "systemSetting", "activityLog", "notification"]);
+    prisma = createMockPrisma(["customerWallet", "walletTransaction", "walletTopup", "systemSetting", "activityLog", "notification", "user", "businessMember", "walletAdjustmentRequest"]);
     service = new WalletService(prisma as any);
   });
   it("reports consistent when cached balance equals sum(CREDIT) - sum(DEBIT)", async () => {

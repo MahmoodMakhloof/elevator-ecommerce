@@ -61,7 +61,7 @@ export class UsersController {
     @Body() data: UpdateUserAdminDto,
     @CurrentUser() user: any,
   ) {
-    return this.usersService.update(id, data, user.id);
+    return this.usersService.update(id, data, user.id, { isSuperAdmin: !!user.isSuperAdmin });
   }
 
   @Patch(':id/unblock-ordering')

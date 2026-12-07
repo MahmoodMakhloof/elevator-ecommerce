@@ -2285,6 +2285,19 @@ class ApiClient {
     return (await this.client.post(`/admin/wallet/${userId}/debit`, data)).data;
   }
 
+  /** Manual wallet entries above the approval threshold (security audit 2026-12-07). */
+  async getWalletAdjustments(status = "PENDING") {
+    return (await this.client.get(`/admin/wallet/adjustments?status=${encodeURIComponent(status)}`)).data;
+  }
+
+  async approveWalletAdjustment(id: string) {
+    return (await this.client.post(`/admin/wallet/adjustments/${id}/approve`, {})).data;
+  }
+
+  async rejectWalletAdjustment(id: string, reason: string) {
+    return (await this.client.post(`/admin/wallet/adjustments/${id}/reject`, { reason })).data;
+  }
+
   // --- Maintenance contracts (admin) ----------------------------------------
 
   async getMaintenanceContracts(params: MaintenanceListParams = {}): Promise<Paged<MaintenanceSubscription>> {
