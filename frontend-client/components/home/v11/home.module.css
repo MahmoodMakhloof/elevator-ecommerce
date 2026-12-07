@@ -2,13 +2,14 @@
  * Home v11 motion (docs/DESIGN_PREMIUM.md ق١١): one entrance per block when it
  * scrolls in (rise: opacity + 14px, 550ms, 60ms stagger for the first 6),
  * press/hover states, and the guides card's small loop. The hidden state only
- * exists under `.ready`, which Reveal adds on the client after it has marked
- * what is already on screen: without JS (crawlers, slow phones) everything is
+ * exists under `.ready` and only for blocks Reveal registered (data-pending)
+ * after marking what is already on screen; blocks rendered later (a client
+ * fallback fetch) are simply visible: without JS (crawlers, slow phones) everything is
  * visible, and nothing above the fold ever flashes. Reduced motion: Reveal
  * never adds `.ready`, and every animation below is switched off.
  */
 
-.ready :global([data-reveal]:not([data-shown])) {
+.ready :global([data-reveal][data-pending]) {
   opacity: 0;
   transform: translateY(14px);
 }

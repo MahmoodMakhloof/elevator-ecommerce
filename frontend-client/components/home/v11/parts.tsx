@@ -12,8 +12,9 @@ import s from "./home.module.css";
 
 /**
  * Wraps the page. On mount (motion allowed, IntersectionObserver available)
- * it marks every [data-reveal] already on screen as shown, then adds `.ready`
- * so the rest waits hidden until it scrolls in. Each block is revealed once.
+ * it registers every [data-reveal] below the fold (data-pending) and adds
+ * `.ready`, so those wait hidden until they scroll in (each once). Blocks on
+ * screen at mount, or rendered later, are never hidden.
  */
 export function RevealRoot({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -23,20 +24,27 @@ export function RevealRoot({ children }: { children: ReactNode }) {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const nodes = [...root.querySelectorAll<HTMLElement>("[data-reveal]")];
     const vh = window.innerHeight;
-    for (const n of nodes) if (n.getBoundingClientRect().top < vh) n.setAttribute("data-shown", "");
+    // Only the blocks registered here (data-pending) are ever hidden; anything
+    // rendered later (e.g. a client fallback fetch) just appears.
+    const pending = nodes.filter((n) => n.getBoundingClientRect().top >= vh);
+    for (const n of pending) n.setAttribute("data-pending", "");
     root.classList.add(s.ready);
     const io = new IntersectionObserver(
       (es) => {
         for (const e of es) {
           if (!e.isIntersecting) continue;
+          e.target.removeAttribute("data-pending");
           e.target.setAttribute("data-shown", "");
           io.unobserve(e.target);
         }
       },
       { rootMargin: "0px 0px -8% 0px" },
     );
-    for (const n of nodes) if (!n.hasAttribute("data-shown")) io.observe(n);
-    return () => io.disconnect();
+    for (const n of pending) io.observe(n);
+    return () => {
+      io.disconnect();
+      for (const n of pending) n.removeAttribute("data-pending");
+    };
   }, []);
   return <div ref={ref}>{children}</div>;
 }
