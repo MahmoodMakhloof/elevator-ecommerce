@@ -17,6 +17,7 @@ import { StarPicker } from "@/components/v2/Rating";
 import { Sheet } from "@/components/v2/Sheet";
 import { apiClient } from "@/lib/api/client";
 import { useV2 } from "@/lib/i18n/v2";
+import { useV10 } from "@/lib/i18n/v10";
 import { FLOOR } from "@/lib/market/floors";
 import type { DealOutcome, PartRequestDetail } from "@/lib/market/types";
 import { cn } from "@/lib/utils";
@@ -37,16 +38,23 @@ export function DealSheet({
   onAnswered: () => void;
 }) {
   const c = useV2();
+  const v10 = useV10();
   const traders = req.revealedTraders ?? [];
-  const choices: Choice[] = [
-    ...traders.map((t) => ({ key: `b:${t.id}`, outcome: "BOUGHT" as const, traderId: t.id, label: c.market.boughtFrom(t.companyName) })),
-    ...(traders.length === 0 ? [{ key: "b", outcome: "BOUGHT" as const, label: c.market.boughtHere }] : []),
-    { key: "else", outcome: "BOUGHT_ELSEWHERE", label: c.market.boughtElsewhere },
-    { key: "not", outcome: "NOT_YET", label: c.market.notYet },
-    { key: "gave", outcome: "GAVE_UP", label: c.market.gaveUp },
-  ];
+  // The API says which answers fit: without a reveal only «elsewhere / not yet / gave up».
+  const allowed = req.dealOutcomes?.length ? req.dealOutcomes : null;
+  const noReveal = !!allowed && !allowed.includes("BOUGHT");
+  const choices: Choice[] = (
+    [
+      ...traders.map((t) => ({ key: `b:${t.id}`, outcome: "BOUGHT" as const, traderId: t.id, label: c.market.boughtFrom(t.companyName) })),
+      ...(traders.length === 0 ? [{ key: "b", outcome: "BOUGHT" as const, label: c.market.boughtHere }] : []),
+      { key: "else", outcome: "BOUGHT_ELSEWHERE", label: noReveal ? v10.deal.elsewhere : c.market.boughtElsewhere },
+      { key: "not", outcome: "NOT_YET", label: c.market.notYet },
+      { key: "gave", outcome: "GAVE_UP", label: c.market.gaveUp },
+    ] as Choice[]
+  ).filter((x) => !allowed || allowed.includes(x.outcome));
   const [pick, setPick] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
+  const [sellerName, setSellerName] = useState("");
   const [stars, setStars] = useState(0);
   const [busy, setBusy] = useState(false);
 
@@ -58,8 +66,10 @@ export function DealSheet({
       const k = d.outcome === "BOUGHT" ? (d.traderId ? `b:${d.traderId}` : traders.length ? null : "b") : d.outcome === "BOUGHT_ELSEWHERE" ? "else" : d.outcome === "NOT_YET" ? "not" : "gave";
       setPick(k);
       setAmount(d.amount ? String(d.amount) : "");
+      setSellerName(d.sellerName ?? "");
     } else {
-      setPick(traders.length === 1 ? `b:${traders[0].id}` : null);
+      setPick(traders.length === 1 && !noReveal ? `b:${traders[0].id}` : null);
+      setSellerName("");
     }
     setStars(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -83,6 +93,7 @@ export function DealSheet({
         outcome: choice.outcome,
         traderId: choice.outcome === "BOUGHT" ? choice.traderId : undefined,
         amount: bought && n > 0 ? n : undefined,
+        sellerName: choice.outcome === "BOUGHT_ELSEWHERE" && sellerName.trim() ? sellerName.trim().slice(0, 150) : undefined,
       });
       if (rateable && stars > 0) {
         try {
@@ -105,7 +116,7 @@ export function DealSheet({
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
-      title={short ? c.market.didYouBuy(short) : c.market.didYouBuyShort}
+      title={noReveal ? v10.deal.noRevealTitle : short ? c.market.didYouBuy(short) : c.market.didYouBuyShort}
       description={c.market.dealBody}
       closeLabel={c.nav.close}
       footer={
@@ -147,6 +158,21 @@ export function DealSheet({
           })}
         </div>
 
+        {choice?.outcome === "BOUGHT_ELSEWHERE" && (
+          <label className="v2-fade flex flex-col gap-2 text-[13px] font-semibold">
+            <span>
+              {v10.deal.sellerName} <span className="font-normal text-muted-foreground">{c.market.optional}</span>
+            </span>
+            <input
+              data-testid="deal-seller-name"
+              maxLength={150}
+              value={sellerName}
+              placeholder={v10.deal.sellerPlaceholder}
+              onChange={(e) => setSellerName(e.target.value)}
+              className="h-12 rounded-md border-[1.5px] border-input bg-card px-3 text-[15px] font-normal outline-none focus:border-action focus:shadow-focus"
+            />
+          </label>
+        )}
         {bought && (
           <div className="v2-fade grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-2 text-[13px] font-semibold">

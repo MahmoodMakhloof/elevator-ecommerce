@@ -67,6 +67,38 @@ const API_URL =
 /** What a person says they are at sign-up (User.declaredRole, unverified). */
 export type DeclaredRole = "TECHNICIAN" | "COMPANY" | "OWNER";
 
+export type WithdrawalMethod = "BANK_TRANSFER" | "INSTAPAY" | "MOBILE_WALLET";
+export interface WalletWithdrawal {
+  id: string;
+  amount: number;
+  currency: string;
+  method: WithdrawalMethod;
+  accountDetails: string;
+  status: "PENDING" | "PAID" | "REJECTED";
+  reference: string | null;
+  rejectReason: string | null;
+  paidAt: string | null;
+  processedAt: string | null;
+  createdAt: string;
+}
+
+export type PendingAnswerType = "MARKET_DEAL" | "JOB_DEAL" | "PROFILE_DEAL" | "USED_DEAL" | "RATE_TRADER" | "RATE_PROVIDER" | "RATE_TENDER";
+export interface PendingAnswer {
+  type: PendingAnswerType;
+  /** The id the answer endpoint takes (request, job, reveal, offer or tender id). */
+  id: string;
+  title: string;
+  /** Web path of the page that answers it. */
+  link: string;
+  dueAt: string;
+  context?: Record<string, string>;
+}
+export interface PendingAnswers {
+  items: PendingAnswer[];
+  total: number;
+  counts: Record<PendingAnswerType, number>;
+}
+
 export interface OtpRequestResult {
   sent: true;
   expiresInSeconds: number;
@@ -1049,6 +1081,15 @@ class ApiClient {
     return (await this.client.delete("/client/whatsapp")).data;
   }
 
+  /** «سحب الرصيد»: one pending request at a time; amount defaults to the whole balance. */
+  async requestWalletWithdrawal(input: { method: WithdrawalMethod; accountDetails: string; amount?: number }): Promise<WalletWithdrawal> {
+    return (await this.client.post("/wallet/withdrawals", input)).data;
+  }
+
+  async getWalletWithdrawals(): Promise<WalletWithdrawal[]> {
+    return (await this.client.get("/wallet/withdrawals")).data;
+  }
+
   async getWalletTopups() {
     return (await this.client.get("/wallet/topups")).data;
   }
@@ -1194,7 +1235,7 @@ class ApiClient {
   }
 
   /** «هل اشتريت؟ ممّن؟ وبكم تقريبًا؟» (deal confirmation, COMPLETE-MARKET). */
-  async answerMarketDeal(requestId: string, input: { outcome: string; traderId?: string; amount?: number }) {
+  async answerMarketDeal(requestId: string, input: { outcome: string; traderId?: string; amount?: number; sellerName?: string }) {
     return (await this.client.post(`/market/requests/${encodeURIComponent(requestId)}/deal`, input)).data;
   }
 
@@ -1214,6 +1255,11 @@ class ApiClient {
   // ── Role homes (docs/API_V2.md §5) ────────────────────────────────────────
 
   /** S-Tech: requests waiting for me + nearby «اطلب فني» jobs (when I am a provider). */
+  /** «بانتظار إجابتك»: deal questions and ratings waiting for me (GET /me/pending-answers). */
+  async getPendingAnswers(): Promise<PendingAnswers> {
+    return (await this.client.get("/me/pending-answers")).data;
+  }
+
   async getTechnicianHome(): Promise<import("@/lib/home/types").TechnicianHome> {
     return (await this.client.get("/home/technician")).data;
   }

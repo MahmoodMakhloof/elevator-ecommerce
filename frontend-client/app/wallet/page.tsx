@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { WalletTopUpCard } from "@/components/wallet/WalletTopUpCard";
+import { WalletWithdrawCard } from "@/components/wallet/WalletWithdrawCard";
 import { useRequireAuth } from "@/hooks/use-require-auth";
 import { useI18n } from "@/lib/i18n";
 import { formatCreditAmount, formatCurrency, formatDate, cn } from "@/lib/utils";
@@ -171,6 +172,7 @@ export default function WalletPage() {
 
           {/* Top-up card */}
           <WalletTopUpCard onDone={load} />
+          {wallet && <WalletWithdrawCard balance={Math.max(0, Number(wallet.balance) || 0)} currency={wallet.currency || "EGP"} onDone={load} />}
 
           {/* Transaction history */}
           <section>

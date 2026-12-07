@@ -17,7 +17,9 @@ import { Radiating } from "@/components/market/v2/Radiating";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ChevronDown, ChevronLeft, ChevronRight, Clock, Inbox, MessageCircleQuestion } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Clock, Headphones, Inbox, MessageCircleQuestion } from "lucide-react";
+import { useV10 } from "@/lib/i18n/v10";
+import { supportHref } from "@/lib/support-ref";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -56,6 +58,7 @@ function readOfferParam(): string | null {
 export function RequestDetailClient() {
   const { place, ago } = useMarket();
   const c = useV2();
+  const v10 = useV10();
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const desktop = useIsDesktop();
@@ -313,7 +316,9 @@ export function RequestDetailClient() {
         ? c.market.boughtFrom(dealWho)
         : c.market.boughtHere
       : deal.outcome === "BOUGHT_ELSEWHERE"
-        ? c.market.boughtElsewhere
+        ? deal.sellerName
+          ? `${c.market.boughtElsewhere} (${deal.sellerName})`
+          : c.market.boughtElsewhere
         : deal.outcome === "NOT_YET"
           ? c.market.notYet
           : c.market.gaveUp
@@ -324,7 +329,9 @@ export function RequestDetailClient() {
         <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-action-soft text-action-text">
           <MessageCircleQuestion className="size-5" strokeWidth={1.75} />
         </span>
-        <p className="m-0 min-w-0 flex-1 text-sm font-semibold">{c.market.dealPrompt}</p>
+        <p className="m-0 min-w-0 flex-1 text-sm font-semibold">
+          {req.dealOutcomes && !req.dealOutcomes.includes("BOUGHT") ? v10.deal.noRevealPrompt : c.market.dealPrompt}
+        </p>
         <button
           type="button"
           onClick={() => setDealOpen(true)}
@@ -403,6 +410,13 @@ export function RequestDetailClient() {
       )}
       {/* Store link + used listings (alternatives / no-response rescue). */}
       <Alternatives req={req} />
+      <Link
+        href={supportHref("PART_REQUEST", req.id, req.reference)}
+        className="focus-ring flex min-h-11 items-center justify-center gap-2 self-center rounded-md px-3 text-[13px] font-semibold text-action-text"
+      >
+        <Headphones aria-hidden className="size-4" strokeWidth={1.75} />
+        {v10.support.help}
+      </Link>
       {!desktop && (
         <details className="group rounded-lg bg-card shadow-1 [&_summary::-webkit-details-marker]:hidden">
           <summary className="focus-ring flex min-h-[52px] cursor-pointer list-none items-center justify-between rounded-lg px-4 text-[15px] font-semibold">

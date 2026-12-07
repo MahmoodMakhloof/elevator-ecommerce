@@ -50,6 +50,8 @@ import { StatusBadge } from "@/components/v2/StatusBadge";
 import { cn } from "@/lib/utils";
 import { HeaderSearch } from "./HeaderSearch";
 import { MobileDrawer } from "./MobileDrawer";
+import { PendingCount } from "@/components/v10/PendingAnswers";
+import { useV10 } from "@/lib/i18n/v10";
 import { UtilityBar } from "./UtilityBar";
 import { SECTIONS, activeTab, isFocusRoute } from "./chrome";
 
@@ -83,6 +85,7 @@ export function Header() {
   const { items } = useCartStore();
   const { t } = useI18n();
   const c = useV2();
+  const v10 = useV10();
   const salesPhone = useSiteConfig().contact.phonePrimary;
   const mounted = useMounted();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -212,6 +215,12 @@ export function Header() {
           </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild className="min-h-11 px-3 text-sm">
+          <Link href="/answers" data-testid="menu-pending-answers" className="flex items-center justify-between gap-2">
+            {v10.answers.entry}
+            <PendingCount />
+          </Link>
+        </DropdownMenuItem>
         {menuLink("/market/requests", c.market.myRequests)}
         {menuLink("/orders", t.nav.orders)}
         {menuLink("/projects", t.nav.projects)}
