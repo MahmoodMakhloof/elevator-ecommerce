@@ -21,7 +21,8 @@ import { CabinOrdersService, toCustomerCabinOrderView } from './cabin-orders.ser
 import { DepositEscrowService } from './deposit-escrow.service';
 import { CabinCommerceService } from './cabin-commerce.service';
 import { clientIdempotencyKey } from '../orders/order-wallet';
-import { CabinDisputeDto, CabinFactoryOffersDto, CabinWalletPayDto } from './dto/cabin-commerce.dto';
+import { CabinCustomerCancelDto, CabinDisputeDto, CabinFactoryOffersDto, CabinWalletPayDto } from './dto/cabin-commerce.dto';
+import { CabinAssignmentService } from './cabin-assignment.service';
 import { SubmitCabinOrderDto } from './dto/cabin-design.dto';
 import { SubmitDepositReceiptDto } from './dto/deposit.dto';
 import {
@@ -41,6 +42,7 @@ export class CabinClientController {
     private readonly ordersService: CabinOrdersService,
     private readonly escrowService: DepositEscrowService,
     private readonly commerce: CabinCommerceService,
+    private readonly assignment: CabinAssignmentService,
   ) {}
 
   // ── Designs (DRAFT) ──
@@ -150,6 +152,20 @@ export class CabinClientController {
       throw new BadRequestException({ statusCode: 400, code: 'INVALID_IDEMPOTENCY_KEY', message: 'Invalid idempotency key' });
     }
     return this.commerce.payDepositFromWallet(user.id, id, dto?.amount, key);
+  }
+
+  /** The customer cancels until a factory accepts the order (cabin-cancel-policy.ts). */
+  @Post('orders/:id/cancel')
+  @ApiOperation({
+    summary: 'Cancel my cabin order before a factory accepts it',
+    description:
+      'Wallet part of the deposit returns to the wallet at once (exactly once); a confirmed bank-transfer deposit is ' +
+      'flagged for finance (financeRefundDueAt) and refunded by bank. 409 CABIN_ALREADY_ACCEPTED after a factory accepted, ' +
+      '409 CABIN_RECEIPT_UNDER_REVIEW while a receipt is being reviewed.',
+  })
+  async cancel(@CurrentUser() user: any, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CabinCustomerCancelDto) {
+    await this.assignment.cancelBeforeAcceptance(id, { userId: user.id, by: 'CUSTOMER', reason: dto?.reason });
+    return this.ordersService.getMyOrder(user.id, id).then(toCustomerCabinOrderView);
   }
 
   // ── Delivery confirmation («استلمت الكابينة») and disputes ──

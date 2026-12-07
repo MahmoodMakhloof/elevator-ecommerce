@@ -14,8 +14,7 @@ describe('dealPromptDue', () => {
     expect(dealPromptDue({ ...base, status: 'CLOSED', closedAt: at(2) }, at(3))).toBe(true);
     expect(dealPromptDue({ ...base, expiresAt: at(5) }, at(6))).toBe(true);
   });
-  it('never without a reveal, after a final answer, or for a cancelled request', () => {
-    expect(dealPromptDue({ ...base, firstRevealAt: null }, at(48))).toBe(false);
+  it('never after a final answer or for a cancelled request', () => {
     expect(dealPromptDue({ ...base, outcome: 'BOUGHT' }, at(48))).toBe(false);
     expect(dealPromptDue({ ...base, status: 'CANCELLED', closedAt: at(1) }, at(48))).toBe(false);
   });
@@ -28,7 +27,37 @@ describe('dealPromptDue', () => {
   });
 });
 
+describe('dealPromptDue without a reveal', () => {
+  const none = { ...base, firstRevealAt: null };
+  it('does not ask while the request is open', () => {
+    expect(dealPromptDue(none, at(48))).toBe(false);
+  });
+  it('asks once as soon as a request with offers ends', () => {
+    expect(dealPromptDue({ ...none, status: 'CLOSED', closedAt: at(10) }, at(11))).toBe(true);
+    expect(dealPromptDue({ ...none, expiresAt: at(5) }, at(6))).toBe(true);
+    expect(dealPromptDue({ ...none, status: 'CLOSED', closedAt: at(10), dealAskCount: 1, dealAskedAt: at(11) }, at(80))).toBe(false);
+    expect(dealPromptDue({ ...none, status: 'CLOSED', closedAt: at(10), outcome: 'NOT_YET' }, at(11))).toBe(false);
+  });
+  it('waits a day after an expiry without offers (the repost notice goes first)', () => {
+    const expired = { ...none, status: 'EXPIRED', closedAt: at(72), hasOffers: false };
+    expect(dealPromptDue(expired, at(80))).toBe(false);
+    expect(dealPromptDue(expired, at(96))).toBe(true);
+  });
+  it('never asks about requests that ended long ago', () => {
+    expect(dealPromptDue({ ...none, status: 'CLOSED', closedAt: at(0) }, at(24 * 9))).toBe(false);
+  });
+});
+
 describe('showDealCard', () => {
+  it('without a reveal: only once the request has ended', () => {
+    const none = { ...base, firstRevealAt: null };
+    expect(showDealCard(none, at(30))).toBe(false);
+    expect(showDealCard({ ...none, status: 'EXPIRED' }, at(80))).toBe(true);
+    expect(showDealCard({ ...none, expiresAt: at(5) }, at(6))).toBe(true);
+    expect(showDealCard({ ...none, status: 'CLOSED', outcome: 'BOUGHT_ELSEWHERE' }, at(6))).toBe(false);
+    expect(showDealCard({ ...none, status: 'CANCELLED' }, at(6))).toBe(false);
+  });
+
   it('shows after an hour, after an ask, or once ended; never after a final answer', () => {
     expect(showDealCard(base, at(0.5))).toBe(false);
     expect(showDealCard(base, at(1))).toBe(true);
@@ -43,7 +72,7 @@ describe('cleanDealAnswer', () => {
   it('needs a revealed trader for BOUGHT (the only one is picked by default)', () => {
     expect(cleanDealAnswer({ outcome: 'BOUGHT' }, ['t1', 't2'])).toEqual({ ok: false, code: 'TRADER_REQUIRED' });
     expect(cleanDealAnswer({ outcome: 'BOUGHT', traderId: 't3' }, ['t1'])).toEqual({ ok: false, code: 'TRADER_NOT_REVEALED' });
-    expect(cleanDealAnswer({ outcome: 'bought' }, ['t1'])).toEqual({ ok: true, outcome: 'BOUGHT', traderId: 't1', amount: null });
+    expect(cleanDealAnswer({ outcome: 'bought' }, ['t1'])).toEqual({ ok: true, outcome: 'BOUGHT', traderId: 't1', amount: null, sellerName: null });
   });
   it('rounds the amount and refuses bad ones', () => {
     expect(cleanDealAnswer({ outcome: 'BOUGHT', traderId: 't1', amount: '1,250.456' }, ['t1'], 2)).toMatchObject({ ok: true, amount: 1250.46 });
@@ -51,6 +80,19 @@ describe('cleanDealAnswer', () => {
     expect(cleanDealAnswer({ outcome: 'BOUGHT', traderId: 't1', amount: -5 }, ['t1'])).toEqual({ ok: false, code: 'BAD_AMOUNT' });
     expect(cleanDealAnswer({ outcome: 'NOT_YET', amount: 50 }, [])).toMatchObject({ ok: true, amount: null });
     expect(cleanDealAnswer({ outcome: 'MAYBE' }, [])).toEqual({ ok: false, code: 'UNKNOWN_OUTCOME' });
+  });
+  it('without a reveal only bought elsewhere / gave up / not yet are accepted', () => {
+    const opts = { requireTrader: true, noReveal: true };
+    expect(cleanDealAnswer({ outcome: 'BOUGHT' }, [], 2, opts)).toEqual({ ok: false, code: 'NO_REVEAL_OUTCOME' });
+    expect(cleanDealAnswer({ outcome: 'GAVE_UP' }, [], 2, opts)).toMatchObject({ ok: true, outcome: 'GAVE_UP' });
+    expect(cleanDealAnswer({ outcome: 'NOT_YET' }, [], 2, opts)).toMatchObject({ ok: true, outcome: 'NOT_YET' });
+    expect(cleanDealAnswer({ outcome: 'BOUGHT_ELSEWHERE', amount: 700 }, [], 2, opts)).toMatchObject({ ok: true, amount: 700 });
+  });
+  it('keeps an optional seller name on BOUGHT_ELSEWHERE only', () => {
+    expect(cleanDealAnswer({ outcome: 'BOUGHT_ELSEWHERE', sellerName: '  محل   النور ' }, [])).toMatchObject({ ok: true, sellerName: 'محل النور' });
+    expect(cleanDealAnswer({ outcome: 'BOUGHT_ELSEWHERE', sellerName: '   ' }, [])).toMatchObject({ ok: true, sellerName: null });
+    expect(cleanDealAnswer({ outcome: 'GAVE_UP', sellerName: 'x' }, [])).toMatchObject({ ok: true, sellerName: null });
+    expect((cleanDealAnswer({ outcome: 'BOUGHT_ELSEWHERE', sellerName: 'x'.repeat(400) }, []) as any).sellerName).toHaveLength(150);
   });
   it('used market: BOUGHT without a trader', () => {
     expect(cleanDealAnswer({ outcome: 'BOUGHT', amount: 10 }, [], 2, { requireTrader: false })).toMatchObject({ ok: true, traderId: null, amount: 10 });

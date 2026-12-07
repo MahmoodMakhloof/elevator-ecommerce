@@ -44,6 +44,7 @@ import {
 } from './used-policy';
 import { isUniqueViolation, notifyAdmins, notifyUsed, readUsedSettings, toNum, usedError } from './used-market.util';
 import { track } from '../analytics/track';
+import { soldDetails } from './used-sold';
 
 export interface SellerInfo {
   userId: string;
@@ -256,6 +257,10 @@ export class UsedMarketService {
       documentsCount: docs.length,
       documents: viewer === 'other' ? [] : docs,
       isMine: viewer === 'seller',
+      // «مباع» details: the seller's own word, for the seller and admins only.
+      sold: own && l.status === 'SOLD'
+        ? { soldAt: l.soldAt, soldPrice: toNum((l as any).soldPrice), buyerRevealId: (l as any).soldRevealId ?? null, outside: (l as any).soldOutside ?? null }
+        : null,
       isFavorite: !!ctx.isFavorite,
       reveal: ctx.reveal
         ? { id: ctx.reveal.id, createdAt: ctx.reveal.createdAt, rateableAt: rateableAt(ctx.reveal.createdAt, limits), reviewed: ctx.reveal.reviewed }
@@ -652,17 +657,46 @@ export class UsedMarketService {
     if (l.hiddenAt || l.fraudAt || !sellerTransitionAllowed(l.status as ListingStatus, dto.status)) {
       throw usedError(HttpStatus.CONFLICT, 'BAD_TRANSITION', locale, 'used.err.transition');
     }
+    // SOLD: optional price and buyer (a contact who revealed my number here, or outside Montra).
+    let sold: Record<string, unknown> = {};
+    if (dto.status === 'SOLD') {
+      const wantsBuyer = !!dto.buyerRevealId;
+      const reveals = wantsBuyer
+        ? await this.prisma.usedContactReveal.findMany({ where: { listingId: id, sellerUserId: userId }, select: { id: true, buyerUserId: true } })
+        : [];
+      const clean = soldDetails(dto, reveals, l.currencyDecimals);
+      if (clean.ok === false) {
+        if (clean.code === 'BUYER_NOT_REVEALED' || clean.code === 'BOTH') throw usedError(HttpStatus.BAD_REQUEST, `SOLD_${clean.code}`, locale, 'used.err.soldBuyer');
+        throw usedError(HttpStatus.BAD_REQUEST, 'SOLD_PRICE', locale, 'used.err.badPrice');
+      }
+      sold = { soldPrice: clean.soldPrice, soldRevealId: clean.soldRevealId, soldBuyerUserId: clean.soldBuyerUserId, soldOutside: clean.soldOutside };
+    }
     const row = await this.prisma.usedListing.update({
       where: { id },
       data: {
         status: dto.status,
         ...(dto.status === 'RESERVED' ? { reservedAt: now } : {}),
-        ...(dto.status === 'SOLD' ? { soldAt: now } : {}),
+        ...(dto.status === 'SOLD' ? { soldAt: now, ...sold } : {}),
         ...(dto.status === 'ACTIVE' ? { reservedAt: null } : {}),
       },
     });
     if (dto.status === 'SOLD') track('used.listing_sold', { userId, countryCode: l.countryCode, props: { listingId: id } });
     return (await this.views([row], { id: userId }))[0];
+  }
+
+  /** Contacts on my listing (reveal id, first name, when), newest first: the «مباع لمن؟» choices. */
+  async listingBuyers(userId: string, id: string) {
+    await this.ownListing(userId, id);
+    const reveals = await this.prisma.usedContactReveal.findMany({
+      where: { listingId: id, sellerUserId: userId },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      select: { id: true, buyerUserId: true, createdAt: true },
+    });
+    const users = await this.prisma.user.findMany({ where: { id: { in: reveals.map((r) => r.buyerUserId) } }, select: { id: true, name: true } });
+    const name = new Map(users.map((u) => [u.id, u.name]));
+    // First name only: enough to recognise who called, nothing more.
+    return { items: reveals.map((r) => ({ revealId: r.id, name: String(name.get(r.buyerUserId) ?? '').trim().split(/\s+/)[0] || null, contactedAt: r.createdAt })) };
   }
 
   async renew(userId: string, id: string, now = new Date()) {

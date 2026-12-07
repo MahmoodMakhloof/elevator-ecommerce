@@ -1,3 +1,4 @@
+import { DECLARED_ROLES, DeclaredRole } from '../declared-role';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsIn, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
@@ -53,6 +54,12 @@ export class VerifyPhoneOtpDto extends RequestPhoneOtpDto {
   @IsString()
   @MaxLength(100)
   name?: string;
+
+  /** New accounts only: what the person says they are (unverified). Later changed with PATCH /auth/me. */
+  @ApiPropertyOptional({ enum: DECLARED_ROLES })
+  @IsOptional()
+  @IsIn(DECLARED_ROLES as unknown as string[])
+  declaredRole?: DeclaredRole;
 
   /** Language for a new account (later changed with PATCH /auth/me/locale). */
   @ApiPropertyOptional({ enum: SUPPORTED_LOCALES })

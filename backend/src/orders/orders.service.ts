@@ -29,6 +29,8 @@ import {
   ActivityType,
 } from "@prisma/client";
 import {
+  POLICY_KEYS,
+  getNumericSetting,
   getOrderDepositPolicy,
   getPlatformBankDetails,
 } from "../common/platform-settings.util";
@@ -60,6 +62,11 @@ import { SupplierSelector } from "../supplier-selection/supplier-selector";
 import { WALLET_CHECKOUT_KEY, clientPayKey, orderWalletKeys, transferDue, walletSplit } from "./order-wallet";
 import { auditRefund, refundOrderHeldMoneyTx } from "./wallet-refund";
 import { track } from "../analytics/track";
+import { formatMoney, t } from "../i18n/i18n";
+import { awaitingTransfer, paymentDueAt } from "./payment-deadline";
+
+/** An EGP amount as the stored (Arabic) notification text shows it: "85,000 ج.م". */
+const arMoney = (amount: DecimalLike | number) => formatMoney(toNumber(amount as any), t("ar", "currency.EGP"), 2, "ar");
 
 /** The assignment outcome, or why releasing fulfillment failed outright. */
 type FulfillmentSettleOutcome =
@@ -81,7 +88,7 @@ export function paymentHoldMessageAr(
   if (deposit.depositPercent >= 1) {
     return "بانتظار تأكيد استلام التحويل البنكي بكامل قيمة الطلب. سيتم تأكيد الطلب وبدء التنفيذ فور مراجعة الإدارة للإيصال.";
   }
-  return `بانتظار تأكيد استلام عربون ${Math.round(deposit.depositPercent * 100)}% (${deposit.depositAmount} ج). هنأكد الطلب ونبدأ التنفيذ أول ما الإدارة تراجع الإيصال، والباقي (${balance} ج) بيتدفع كاش عند الاستلام.`;
+  return `بانتظار تأكيد استلام عربون ${Math.round(deposit.depositPercent * 100)}% (${deposit.depositAmount} ج). سنؤكد الطلب ونبدأ التنفيذ فور مراجعة الإدارة للإيصال، ويُدفع الباقي (${balance} ج) نقدًا عند الاستلام.`;
 }
 
 @Injectable()
@@ -1300,10 +1307,15 @@ export class OrdersService {
     await this.notificationsService.create({
       userId,
       type: "SYSTEM_ALERT" as any,
-      title: isFullPrepayment ? "بانتظار تأكيد التحويل البنكي" : "بانتظار تأكيد العربون",
+      title: t("ar", isFullPrepayment ? "order.depositFull.title" : "order.deposit.title"),
       message: isFullPrepayment
-        ? `طلبك رقم ${orderNumber} بانتظار تأكيد استلام تحويلك البنكي بقيمة ${deposit.depositAmount} ج. سيتم تأكيد الطلب وبدء التنفيذ فور مراجعة الإيصال.`
-        : `طلبك رقم ${orderNumber} محجوز لحد ما يوصل عربون ${percent}% (${deposit.depositAmount} ج) بالتحويل البنكي. هنأكد الطلب ونبدأ التنفيذ فور مراجعة الإيصال، والباقي (${deposit.balance} ج) بيتدفع كاش عند الاستلام.`,
+        ? t("ar", "order.depositFull.body", { orderNumber, amount: arMoney(deposit.depositAmount) })
+        : t("ar", "order.deposit.body", {
+            orderNumber,
+            percent,
+            amount: arMoney(deposit.depositAmount),
+            balance: arMoney(deposit.balance),
+          }),
       metadata: {
         orderId,
         depositAmount: deposit.depositAmount,
@@ -1592,14 +1604,14 @@ export class OrdersService {
         await this.notificationsService.create({
           userId: order.userId,
           type: "SYSTEM_ALERT" as any,
-          title: "تم تأكيد طلبك",
-          message: preparing
-            ? action === "WAIVE"
-              ? `تم إعفاء العربون وتأكيد طلبك رقم ${order.orderNumber}. جارٍ تجهيزه.`
-              : `تم استلام المبلغ وتأكيد طلبك رقم ${order.orderNumber}. جارٍ تجهيزه.`
-            : action === "WAIVE"
-              ? `تم تأكيد طلبك رقم ${order.orderNumber}، وجاري توفير المنتج من أحد الموردين. هنبلغك أول ما يبدأ تجهيزه.`
-              : `تم استلام المبلغ لطلبك رقم ${order.orderNumber}، وجاري توفير المنتج من أحد الموردين. هنبلغك أول ما يبدأ تجهيزه.`,
+          title: t("ar", "order.confirmed.title"),
+          message: t(
+            "ar",
+            preparing
+              ? action === "WAIVE" ? "order.confirmed.waivedPreparing" : "order.confirmed.paidPreparing"
+              : action === "WAIVE" ? "order.confirmed.waivedSourcing" : "order.confirmed.paidSourcing",
+            { orderNumber: order.orderNumber },
+          ),
           metadata: {
             orderId,
             ...notificationI18n(
@@ -1676,11 +1688,10 @@ export class OrdersService {
       await this.notificationsService.create({
         userId: order.userId,
         type: NotificationType.PAYMENT_RECEIVED,
-        title: "تم تأكيد الدفع",
-        message:
-          fulfillment.status === "ASSIGNED"
-            ? `تم استلام الدفع وتأكيد طلبك رقم ${order.orderNumber}. جارٍ تجهيزه.`
-            : `تم استلام الدفع لطلبك رقم ${order.orderNumber}، وجاري توفير المنتج من أحد الموردين. هنبلغك أول ما يبدأ تجهيزه.`,
+        title: t("ar", "order.paid.title"),
+        message: t("ar", fulfillment.status === "ASSIGNED" ? "order.paid.preparing" : "order.paid.sourcing", {
+          orderNumber: order.orderNumber,
+        }),
         metadata: {
           orderId,
           ...notificationI18n(
@@ -2055,6 +2066,7 @@ export class OrdersService {
       orderBy: { createdAt: "desc" },
     });
 
+    const holdHours = orders.some((o) => awaitingTransfer(o)) ? await this.paymentHoldHours() : 0;
     if (userRole === "CUSTOMER") {
       // Order.traderId ("the selected supplier") is a plain scalar column,
       // not a relation — `include` can't omit it, so it has to be dropped
@@ -2063,10 +2075,13 @@ export class OrdersService {
       // fields (what the supplier is paid, and the platform's margin) get
       // the cost treatment (stripInternalCostFields) — both are recursive,
       // so a single pass over the whole order covers orderItems too.
-      return orders.map((o) => stripInternalCostFields(stripSupplierIdentity(o as any)));
+      return orders.map((o) => ({
+        ...stripInternalCostFields(stripSupplierIdentity(o as any)),
+        paymentDueAt: paymentDueAt(o, holdHours),
+      }));
     }
 
-    return orders;
+    return orders.map((o) => ({ ...o, paymentDueAt: paymentDueAt(o, holdHours) }));
   }
 
   /** The caller's supplier profile id, or null when they have none. */
@@ -2274,7 +2289,19 @@ export class OrdersService {
         ? await getPlatformBankDetails(this.prisma)
         : null;
 
-    return { ...customerSafeOrder, companyAccount };
+    // When the expiry cron cancels the order if the transfer never arrives
+    // (null once a receipt is uploaded or the hold is settled).
+    const due = awaitingTransfer(order as any) ? paymentDueAt(order as any, await this.paymentHoldHours()) : null;
+    return { ...customerSafeOrder, companyAccount, paymentDueAt: due };
+  }
+
+  /** `order_deposit_hold_hours` (0 = holds never expire). */
+  private async paymentHoldHours(): Promise<number> {
+    try {
+      return (await getNumericSetting(this.prisma, POLICY_KEYS.ORDER_DEPOSIT_HOLD_HOURS)) ?? 0;
+    } catch {
+      return 0;
+    }
   }
 
   // Explicit order-status state machine. Forward progress + cancellation from
@@ -2701,10 +2728,10 @@ export class OrdersService {
       select: { ordersEnabled: true },
     });
     if (!section) {
-      throw new BadRequestException('المحافظة دي مش موجودة');
+      throw new BadRequestException(t("ar", "order.err.sectionUnknown"));
     }
     if (section.ordersEnabled === false) {
-      throw new BadRequestException('مابنشحنش للمحافظة دي حالياً');
+      throw new BadRequestException(t("ar", "order.err.sectionClosed"));
     }
   }
 }

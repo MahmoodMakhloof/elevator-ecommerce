@@ -14,14 +14,27 @@ export const DEAL_ASK_DELAY_MS = 24 * 3_600_000;
 /** At most this many prompts per request / per used reveal (after the reveal, then at close/expiry or «مباع»). */
 export const DEAL_MAX_ASKS = 2;
 
+/**
+ * Answers allowed when the customer never revealed a trader's contact on the
+ * request (the request ended without a reveal): they cannot have bought on Montra.
+ */
+export const NO_REVEAL_OUTCOMES: readonly DealOutcome[] = ['BOUGHT_ELSEWHERE', 'GAVE_UP', 'NOT_YET'];
+
+/** A request that ended without offers is asked this long after it ended (the «repost?» notice goes first). */
+export const NO_OFFERS_ASK_DELAY_MS = 24 * 3_600_000;
+/** Requests that ended longer ago than this without a reveal are never asked (no backlog blast). */
+export const NO_REVEAL_ASK_WINDOW_MS = 7 * 86_400_000;
+
 /** An answer that ends the questions (NOT_YET keeps the card open). */
 export function isFinalOutcome(o: DealOutcome | string | null | undefined): boolean {
   return o === 'BOUGHT' || o === 'BOUGHT_ELSEWHERE' || o === 'GAVE_UP';
 }
 
 export interface DealPromptInput {
-  /** First contact reveal on the request (null: nobody revealed → nothing to ask). */
+  /** First contact reveal on the request (null: nobody revealed → asked once, when it ends). */
   firstRevealAt: Date | null;
+  /** The request received at least one offer (no reveal + no offers: asked a day after it ended). Default true. */
+  hasOffers?: boolean;
   /** OPEN | CLOSED | EXPIRED | CANCELLED (an open request past expiresAt counts as ended). */
   status: string;
   expiresAt: Date;
@@ -45,9 +58,16 @@ export function endedAt(i: Pick<DealPromptInput, 'status' | 'expiresAt' | 'close
  *  - never after a final answer, never more than DEAL_MAX_ASKS times. CANCELLED requests are not asked.
  */
 export function dealPromptDue(i: DealPromptInput, now: Date): boolean {
-  if (!i.firstRevealAt || isFinalOutcome(i.outcome) || i.status === 'CANCELLED') return false;
+  if (isFinalOutcome(i.outcome) || i.status === 'CANCELLED') return false;
   if (i.dealAskCount >= DEAL_MAX_ASKS) return false;
   const ended = endedAt(i, now);
+  if (!i.firstRevealAt) {
+    // Every ended request is asked once («اشتريت؟ من مين؟ بكام؟»), even without a reveal.
+    if (i.dealAskCount > 0 || i.outcome || !ended) return false;
+    const since = now.getTime() - ended.getTime();
+    const wait = i.hasOffers === false ? NO_OFFERS_ASK_DELAY_MS : 0;
+    return since >= wait && since <= NO_REVEAL_ASK_WINDOW_MS + wait;
+  }
   if (i.dealAskCount === 0) {
     return now.getTime() - i.firstRevealAt.getTime() >= DEAL_ASK_DELAY_MS || (!!ended && ended >= i.firstRevealAt);
   }
@@ -55,8 +75,16 @@ export function dealPromptDue(i: DealPromptInput, now: Date): boolean {
 }
 
 /** Whether the request page shows the «اشتريت؟» card (any time after a reveal until a final answer). */
-export function showDealCard(i: Pick<DealPromptInput, 'firstRevealAt' | 'outcome' | 'status' | 'dealAskCount'>, now: Date): boolean {
-  if (!i.firstRevealAt || isFinalOutcome(i.outcome) || i.status === 'CANCELLED') return false;
+export function showDealCard(
+  i: Pick<DealPromptInput, 'firstRevealAt' | 'outcome' | 'status' | 'dealAskCount'> & Partial<Pick<DealPromptInput, 'expiresAt' | 'closedAt'>>,
+  now: Date,
+): boolean {
+  if (isFinalOutcome(i.outcome) || i.status === 'CANCELLED') return false;
+  if (!i.firstRevealAt) {
+    // No reveal: the card (limited to NO_REVEAL_OUTCOMES) once the request has ended.
+    if (i.status === 'CLOSED' || i.status === 'EXPIRED') return true;
+    return i.status === 'OPEN' && !!i.expiresAt && i.expiresAt <= now;
+  }
   // Right after the reveal the customer is still talking to the trader: wait for the first ask (or an hour).
   return i.dealAskCount > 0 || i.status !== 'OPEN' || now.getTime() - i.firstRevealAt.getTime() >= 3_600_000;
 }
@@ -66,9 +94,13 @@ export interface DealAnswerInput {
   /** BOUGHT: the trader the customer bought from (open market). */
   traderId?: string | null;
   amount?: number | string | null;
+  /** BOUGHT_ELSEWHERE: free text, who they bought from (a shop, a person); optional. */
+  sellerName?: string | null;
 }
 
-export type DealAnswerError = 'UNKNOWN_OUTCOME' | 'TRADER_REQUIRED' | 'TRADER_NOT_REVEALED' | 'BAD_AMOUNT';
+export type DealAnswerError = 'UNKNOWN_OUTCOME' | 'TRADER_REQUIRED' | 'TRADER_NOT_REVEALED' | 'BAD_AMOUNT' | 'NO_REVEAL_OUTCOME';
+
+export const SELLER_NAME_MAX = 150;
 
 /**
  * Checks an open-market answer. BOUGHT needs one of the traders whose contact
@@ -79,10 +111,14 @@ export function cleanDealAnswer(
   input: DealAnswerInput,
   revealedTraderIds: string[],
   currencyDecimals = 2,
-  opts: { requireTrader?: boolean } = { requireTrader: true },
-): { ok: true; outcome: DealOutcome; traderId: string | null; amount: number | null } | { ok: false; code: DealAnswerError } {
+  opts: { requireTrader?: boolean; noReveal?: boolean } = { requireTrader: true },
+):
+  | { ok: true; outcome: DealOutcome; traderId: string | null; amount: number | null; sellerName: string | null }
+  | { ok: false; code: DealAnswerError } {
   const outcome = String(input.outcome ?? '').toUpperCase() as DealOutcome;
   if (!(DEAL_OUTCOMES as readonly string[]).includes(outcome)) return { ok: false, code: 'UNKNOWN_OUTCOME' };
+  // Nobody's contact was revealed: they cannot have bought from a Montra trader.
+  if (opts.noReveal && !NO_REVEAL_OUTCOMES.includes(outcome)) return { ok: false, code: 'NO_REVEAL_OUTCOME' };
   let traderId: string | null = null;
   if (outcome === 'BOUGHT' && opts.requireTrader !== false) {
     traderId = input.traderId ? String(input.traderId) : revealedTraderIds.length === 1 ? revealedTraderIds[0] : null;
@@ -98,7 +134,12 @@ export function cleanDealAnswer(
     amount = Math.round(n * f) / f;
     if (amount <= 0) return { ok: false, code: 'BAD_AMOUNT' };
   }
-  return { ok: true, outcome, traderId, amount };
+  let sellerName: string | null = null;
+  if (outcome === 'BOUGHT_ELSEWHERE' && typeof input.sellerName === 'string') {
+    const v = input.sellerName.replace(/\s+/g, ' ').trim().slice(0, SELLER_NAME_MAX);
+    sellerName = v || null;
+  }
+  return { ok: true, outcome, traderId, amount, sellerName };
 }
 
 // ── used market ─────────────────────────────────────────────────────────────
