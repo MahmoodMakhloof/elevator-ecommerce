@@ -88,7 +88,7 @@ export default function ServiceReportsPage() {
                       </>
                     )}
                     {(r.reviews as any[]).map((v) => (
-                      <Button key={v.id} size="sm" variant="outline" onClick={() => resolve(r.id, "HIDE_REVIEW", { reviewId: v.id })}>إخفاء التقييم ({v.rating}★)</Button>
+                      <Button key={v.id} size="sm" variant="outline" onClick={() => resolve(r.id, "HIDE_REVIEW", { reviewId: v.id })}>إخفاء التقييم (<span dir="ltr">{v.rating}/5</span>)</Button>
                     ))}
                   </div>
                 )}

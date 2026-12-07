@@ -54,7 +54,7 @@ const DialogContent = React.forwardRef<
       >
         {children}
         {showCloseButton && (
-          <DialogPrimitive.Close className="absolute end-3 top-3 rounded-sm p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none sm:end-4 sm:top-4">
+          <DialogPrimitive.Close className="absolute end-3 top-3 rounded-sm p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none sm:end-4 sm:top-4">
             <X className="size-4" />
             <span className="sr-only">{i18n?.t.ui.close ?? "Close"}</span>
           </DialogPrimitive.Close>

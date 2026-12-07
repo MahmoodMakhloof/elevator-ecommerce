@@ -216,7 +216,7 @@ export function StepElevator({
               onChange({ floors: n as number | undefined });
             }}
             aria-invalid={floorsInvalid}
-            placeholder={L("مثال: ٦", "e.g. 6")}
+            placeholder={L("مثال: 6", "e.g. 6")}
           />
           {floorsInvalid && (
             <p className="text-xs text-destructive" data-invalid="true">
@@ -336,7 +336,7 @@ export function StepElevator({
 
       {/* Photos */}
       <div className="space-y-2">
-        <Label>{L("صور (اختياري، حتى ٨ صور)", "Photos (optional, up to 8)")}</Label>
+        <Label>{L("صور (اختياري، حتى 8 صور)", "Photos (optional, up to 8)")}</Label>
         {isLoggedIn && (
           <input
             ref={fileInputRef}

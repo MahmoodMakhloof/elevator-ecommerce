@@ -15,6 +15,7 @@ import { tendersApi } from "@/lib/tenders/api";
 import type { BidderTender, TenderFile, TenderService } from "@/lib/tenders/types";
 import { FollowUpBox, TeaserTrust } from "@/lib/tenders/trust";
 import { AttachmentsInput, FeePanel, FileList, ServiceChips, TenderStatusBadge, apiError, useTenders } from "@/components/tenders/shared";
+import { DetailPageSkeleton } from "@/components/ui/list-page-skeleton";
 
 interface BidForm {
   totalAmount: string;
@@ -71,7 +72,7 @@ export function ProviderTenderClient() {
   }, [user, load]);
 
   if (error) return <p className="mx-auto max-w-3xl px-4 py-8 text-destructive">{error}</p>;
-  if (!d) return <Loader2 className="mx-auto my-16 size-6 animate-spin text-muted-foreground" />;
+  if (!d) return <DetailPageSkeleton />;
   const t = d.teaser;
   const cur = (n: number) => money(n, t.currency, t.currencyDecimals);
 

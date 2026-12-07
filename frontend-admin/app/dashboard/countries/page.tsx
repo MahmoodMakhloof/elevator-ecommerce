@@ -8,7 +8,6 @@ import { toast } from "react-hot-toast";
 import { apiClient } from "@/lib/api/client";
 import { apiErrorText } from "@/lib/i18n";
 import { useAsync } from "@/lib/use-async";
-import { flag } from "@/lib/market";
 import { ErrorState, LoadingState, PageHeader, useConfirm } from "@/components/admin";
 
 interface Country {
@@ -101,7 +100,7 @@ export default function CountriesPage() {
             {data.map((c) => (
               <TableRow key={c.code} className="border-t">
                 <TableCell className="p-3 font-medium">
-                  {flag(c.code)} {c.nameAr} <span className="text-xs text-muted-foreground">{c.nameEn}</span>
+                  {c.nameAr} <span className="text-xs text-muted-foreground">{c.nameEn}</span>
                 </TableCell>
                 <TableCell className="p-3">
                   {c.currency} <span className="text-xs text-muted-foreground">({c.currencyDecimals} خانات عشرية)</span>

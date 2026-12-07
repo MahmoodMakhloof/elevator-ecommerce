@@ -14,6 +14,7 @@ import { apiClient } from "@/lib/api/client";
 import { apiErrorText } from "@/lib/i18n";
 import { flag, toggleIn } from "@/lib/market";
 import { CountrySelect, useCountries, useFlatCategories } from "./pickers";
+import { RatingStars } from "@/components/ui/rating-stars";
 
 export interface ModeratedRequest {
   id: string;
@@ -312,7 +313,7 @@ function InviteTradersDialog({
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {t.user?.name} · <span dir="ltr">{t.user?.loginPhone ?? t.phone ?? t.user?.phone ?? "—"}</span>
-                    {t.rating ? ` · ★ ${t.rating.toFixed(1)}` : ""}
+                    {t.rating ? <> · <RatingStars compact value={t.rating} /></> : null}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
                     {t.categories.map((c) => c.nameAr || c.name).join("، ") || "بدون أقسام"}

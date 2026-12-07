@@ -307,7 +307,7 @@ function ReportCard({ report: r, onChanged }: { report: Report; onChanged: () =>
                   .filter((v) => v.isPublic)
                   .map((v) => (
                     <option key={v.id} value={v.id}>
-                      {"★".repeat(v.rating)} {v.comment ? `— ${v.comment.slice(0, 60)}` : ""}
+                      {`${v.rating}/5`} {v.comment ? `— ${v.comment.slice(0, 60)}` : ""}
                     </option>
                   ))}
               </select>

@@ -34,7 +34,8 @@ const buttonVariants = cva(
           "bg-success text-success-foreground hover:bg-success/90",
       },
       size: {
-        sm: "h-9 rounded-sm px-3 text-[13px]",
+        // sm is 40 tall with an invisible 44×44 hit area (rule 9: row buttons 40 + touch padding).
+        sm: "hit-44 h-10 px-3 text-[13px]",
         default: "h-11 px-4 py-2 text-sm",
         // v2 primary sizes: 48 (lg) · 52 (xl) · 54 (cta), text 15–16 / 600–700.
         lg: "h-12 px-5 text-[15px]",

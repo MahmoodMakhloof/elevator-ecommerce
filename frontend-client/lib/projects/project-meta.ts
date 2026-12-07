@@ -67,7 +67,7 @@ export function formatDate(
   if (!value) return "—";
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB", {
+  return d.toLocaleDateString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB", {
     year: "numeric",
     month: "short",
     day: "numeric",

@@ -207,7 +207,11 @@ export function elevation(level: 0 | 1 | 2 | 3): {
 }
 /** Body text never goes below 14 (11 is the floor for labels). `base` 15 = body copy. */
 export const fontSize = { xxs: 11, xs: 12, sm: 14, base: 15, md: 16, lg: 18, xl: 22, xxl: 28 } as const;
-export const fontWeight = { regular: '400', medium: '500', semibold: '600', bold: '700' } as const;
+/**
+ * Tajawal has no 600 (it rendered Bold). docs/DESIGN_PREMIUM.md rule 5: 700 is for
+ * titles and prices only, so «semibold» is the Medium cut, same as the web apps.
+ */
+export const fontWeight = { regular: '400', medium: '500', semibold: '500', bold: '700' } as const;
 /** Minimum touch target (Material 48dp; the doc's floor is 44). */
 export const touchSize = 48;
 

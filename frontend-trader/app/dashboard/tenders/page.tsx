@@ -7,7 +7,6 @@
  */
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Loader2 } from "lucide-react";
 import { RoleGate } from "@/components/RoleGate";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -15,6 +14,7 @@ import { ServiceChips, ServiceOptions, TenderStatusBadge, apiError, useTenders }
 import { TeaserTrust } from "@/components/tenders/trust";
 import { tendersApi } from "@/lib/tenders/api";
 import type { BrowseRow, Eligibility, ParticipationRow, TenderTeaser } from "@/lib/tenders/types";
+import { LoadingState } from "@/components/portal/loading-state";
 
 function TraderTenders() {
   const { L, name, left, money } = useTenders();
@@ -97,14 +97,14 @@ function TraderTenders() {
       {error && <p className="text-sm text-destructive">{error}</p>}
       {tab === "open" && elig?.eligible && (
         <>
-          {!open && !error && <Loader2 className="mx-auto size-6 animate-spin text-muted-foreground" />}
+          {!open && !error && <LoadingState variant="list" count={3} />}
           {open?.length === 0 && <Card className="p-8 text-center text-muted-foreground">{L("لا توجد مناقصات مفتوحة الآن.", "No open tenders right now.")}</Card>}
           <ul className="space-y-3">{open?.map((t) => row(t, t.myStatus === "JOINED" ? <Badge variant="primary">{L("منضم", "Joined")}</Badge> : null))}</ul>
         </>
       )}
       {tab === "mine" && (
         <>
-          {!mine && <Loader2 className="mx-auto size-6 animate-spin text-muted-foreground" />}
+          {!mine && <LoadingState variant="list" count={3} />}
           {mine?.length === 0 && <Card className="p-8 text-center text-muted-foreground">{L("لم تنضم إلى أي مناقصة بعد.", "You have not joined a tender yet.")}</Card>}
           <ul className="space-y-3">
             {mine?.map((t) =>

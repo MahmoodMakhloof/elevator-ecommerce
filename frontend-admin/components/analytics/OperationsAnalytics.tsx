@@ -73,9 +73,9 @@ interface OperationsData {
 }
 
 const WINDOWS = [
-  { days: 7, label: "٧ أيام" },
-  { days: 30, label: "٣٠ يوم" },
-  { days: 90, label: "٩٠ يوم" },
+  { days: 7, label: "7 أيام" },
+  { days: 30, label: "30 يوم" },
+  { days: 90, label: "90 يوم" },
   { days: 365, label: "سنة" },
 ];
 
@@ -89,9 +89,9 @@ const FUNNEL_LABELS: Record<string, string> = {
 const money = (v: number | null | undefined) =>
   v == null
     ? "—"
-    : new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP", maximumFractionDigits: 0 }).format(v);
-const pct = (v: number | null | undefined) => (v == null ? "—" : `${v.toLocaleString("ar-EG")}٪`);
-const n = (v: number | null | undefined) => (v == null ? "—" : v.toLocaleString("ar-EG"));
+    : new Intl.NumberFormat("ar-EG-u-nu-latn", { style: "currency", currency: "EGP", maximumFractionDigits: 0 }).format(v);
+const pct = (v: number | null | undefined) => (v == null ? "—" : `${v.toLocaleString("ar-EG-u-nu-latn")}%`);
+const n = (v: number | null | undefined) => (v == null ? "—" : v.toLocaleString("ar-EG-u-nu-latn"));
 const duration = (hours: number | null) =>
   hours == null ? "—" : hours < 48 ? `${n(Math.round(hours))} ساعة` : `${n(Math.round(hours / 24))} يوم`;
 

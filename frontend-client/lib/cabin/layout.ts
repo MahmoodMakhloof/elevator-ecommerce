@@ -719,7 +719,7 @@ function validateDesign(layout: CabinLayout, ctx: LayoutContext): LayoutIssue[] 
         code: "LIGHTING_INVALID",
         element: "LIGHTING",
         message: {
-          ar: `يجب أن تكون الإضاءة دافئة أو محايدة أو باردة، وشدتها بين ${BRIGHTNESS_MIN} و${BRIGHTNESS_MAX}٪.`,
+          ar: `يجب أن تكون الإضاءة دافئة أو محايدة أو باردة، وشدتها بين ${BRIGHTNESS_MIN} و${BRIGHTNESS_MAX}%.`,
           en: `Lighting must be warm, neutral or cool, at ${BRIGHTNESS_MIN}–${BRIGHTNESS_MAX}% brightness.`,
         },
         fix: {

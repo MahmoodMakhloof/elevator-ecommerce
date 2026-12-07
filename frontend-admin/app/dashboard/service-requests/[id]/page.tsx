@@ -285,7 +285,7 @@ export default function ServiceRequestDetailPage() {
                     <Money amount={request.quote.total} />
                   </div>
                   <div className="flex justify-between text-muted-foreground">
-                    <span>المقدم ({formatNumber(Math.round(request.quote.depositPercent))}٪)</span>
+                    <span>المقدم ({formatNumber(Math.round(request.quote.depositPercent))}%)</span>
                     <Money amount={request.quote.depositAmount} />
                   </div>
                 </div>

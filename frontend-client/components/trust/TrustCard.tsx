@@ -8,8 +8,9 @@
  * data, report details or reviewer identities.
  */
 import { useEffect, useState } from "react";
+import { BadgeCheck } from "lucide-react";
 import { usedHttp, useUsedLocale } from "@/lib/used/adapter";
-import { Pill, StarsView, card } from "@/components/used/kit";
+import { Pill, RatingText, card } from "@/components/used/kit";
 
 interface Rating { average: number; count: number }
 export interface PublicTrust {
@@ -71,10 +72,13 @@ export function TrustCard({ target, title = true }: { target: TrustTarget; title
   ];
   return (
     <section className={`${card} space-y-3`} aria-label={L("ملف الثقة", "Trust profile")}>
-      {title ? <h2 className="text-lg font-bold">{L("ملف الثقة", "Trust profile")}</h2> : null}
+      {title ? <h2 className="text-base font-bold">{L("ملف الثقة", "Trust profile")}</h2> : null}
       <div className="flex flex-wrap items-center gap-2">
         {t.badges.map((b) => (
-          <Pill key={b} tone="bg-emerald-100 text-emerald-800">✓ {ar ? BADGE[b][0] : BADGE[b][1]}</Pill>
+          <Pill key={b} tone="success">
+            <BadgeCheck aria-hidden strokeWidth={1.75} />
+            {ar ? BADGE[b][0] : BADGE[b][1]}
+          </Pill>
         ))}
         {t.verifications.phone ? <Pill>{L("رقم موبايل مؤكَّد", "Phone confirmed")}</Pill> : null}
         {t.verifications.business ? <Pill>{L("نشاط تجاري موثّق", "Verified business")}</Pill> : null}
@@ -83,23 +87,23 @@ export function TrustCard({ target, title = true }: { target: TrustTarget; title
       <div className="text-sm">
         {t.ratings.overall.count ? (
           <span>
-            <StarsView rating={t.ratings.overall.average} /> {t.ratings.overall.average.toFixed(1)} ({t.ratings.overall.count}) {L("تقييمًا من كل الأسواق", "ratings across all markets")}
+            <RatingText rating={t.ratings.overall.average} count={t.ratings.overall.count} /> {L("تقييمًا من كل الأسواق", "ratings across all markets")}
           </span>
         ) : (
-          <span className="text-gray-500">{L("لا تقييمات بعد", "No ratings yet")}</span>
+          <span className="text-muted-foreground">{L("لا تقييمات بعد", "No ratings yet")}</span>
         )}
       </div>
-      <ul className="grid gap-1 text-xs text-gray-600 sm:grid-cols-3">
+      <ul className="grid gap-1 text-[13px] text-muted-foreground sm:grid-cols-3">
         {rows.filter(([, r]) => r.count > 0).map(([label, r]) => (
-          <li key={label}>{label}: {r.average.toFixed(1)} ({r.count})</li>
+          <li key={label}>{label}: <span dir="ltr" className="tabular-nums">{r.average.toFixed(1)} ({r.count})</span></li>
         ))}
       </ul>
       <p className="text-sm">
         {L("صفقات مؤكدة", "Confirmed deals")}: <strong>{t.deals.total}</strong>
-        {t.deals.total > 0 ? <span className="text-xs text-gray-500"> — {dealRows.filter(([, n]) => n > 0).map(([l, n]) => `${l} ${n}`).join("، ")}</span> : null}
+        {t.deals.total > 0 ? <span className="text-[13px] text-muted-foreground"> — {dealRows.filter(([, n]) => n > 0).map(([l, n]) => `${l} ${n}`).join("، ")}</span> : null}
       </p>
-      <p className="text-xs text-gray-500">
-        {L("بلاغات مؤكَّدة من الإدارة", "Reports upheld by admins")}: {t.reports.count} · {L("عضو منذ", "Member since")} {new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", { dateStyle: "medium" }).format(new Date(t.memberSince))}
+      <p className="text-[13px] text-muted-foreground">
+        {L("بلاغات مؤكَّدة من الإدارة", "Reports upheld by admins")}: {t.reports.count} · {L("عضو منذ", "Member since")} {new Intl.DateTimeFormat(ar ? "ar-EG-u-nu-latn" : "en-GB", { dateStyle: "medium" }).format(new Date(t.memberSince))}
       </p>
     </section>
   );

@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useSearchParams } from "next/navigation";
-import { Info } from "lucide-react";
+import { Info, AlertTriangle } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 import { apiClient } from "@/lib/api/client";
@@ -39,6 +39,6 @@ export async function markPartnerApplicationApproved(applicationId: string | nul
   try {
     await apiClient.updatePartnerApplication(applicationId, { status: "APPROVED" });
   } catch {
-    toast("تم إنشاء الحساب، لكن حالة طلب الانضمام لم تتحدّث — حدّثها من صفحة طلبات الانضمام", { icon: "⚠️", duration: 8000 });
+    toast("تم إنشاء الحساب، لكن حالة طلب الانضمام لم تتحدّث — حدّثها من صفحة طلبات الانضمام", { icon: <AlertTriangle aria-hidden className="size-4 shrink-0 text-warning" strokeWidth={1.75} />, duration: 8000 });
   }
 }

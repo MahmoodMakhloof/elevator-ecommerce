@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertOctagon, AlertTriangle, CheckCircle2, Info, ScanEye, ShieldCheck, Wand2 } from "lucide-react";
+import { AlertOctagon, AlertTriangle, Check, CheckCircle2, Info, ScanEye, ShieldCheck, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
@@ -147,7 +147,7 @@ export function CompliancePill({ className }: { className?: string }) {
       )}
     >
       <ShieldCheck className="size-4" aria-hidden />
-      <span className="tabular-nums">{open || "✓"}</span>
+      {open ? <span className="tabular-nums">{open}</span> : <Check className="size-4" aria-hidden strokeWidth={1.75} />}
     </button>
   );
 }

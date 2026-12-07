@@ -19,7 +19,7 @@ import { flag, isoDay, money, percentText } from "@/lib/market";
 import { DEAL_OUTCOME_AR, marketCompleteAdmin, type DealKpiBlock } from "@/lib/market-complete";
 import { useAsync } from "@/lib/use-async";
 
-const n = (v: number) => v.toLocaleString("ar-EG");
+const n = (v: number) => v.toLocaleString("ar-EG-u-nu-latn");
 
 function KpiRow({ title, k, revealedLabel }: { title: string; k: DealKpiBlock; revealedLabel: string }) {
   return (

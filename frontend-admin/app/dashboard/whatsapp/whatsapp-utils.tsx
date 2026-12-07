@@ -73,7 +73,7 @@ export function usePolling(callback: () => void, ms: number, enabled = true) {
   }, [ms, enabled]);
 }
 
-const rtf = new Intl.RelativeTimeFormat("ar-EG", { numeric: "auto" });
+const rtf = new Intl.RelativeTimeFormat("ar-EG-u-nu-latn", { numeric: "auto" });
 
 /** "من ٥ دقائق" style label; falls back to a date after a week. */
 export function relativeTime(iso: string | null | undefined): string {
@@ -86,11 +86,11 @@ export function relativeTime(iso: string | null | undefined): string {
   if (abs < 3600) return rtf.format(Math.round(diffSec / 60), "minute");
   if (abs < 86400) return rtf.format(Math.round(diffSec / 3600), "hour");
   if (abs < 7 * 86400) return rtf.format(Math.round(diffSec / 86400), "day");
-  return new Date(iso).toLocaleDateString("ar-EG", { day: "numeric", month: "short" });
+  return new Date(iso).toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "short" });
 }
 
 export function clockTime(iso: string): string {
-  return new Date(iso).toLocaleString("ar-EG", {
+  return new Date(iso).toLocaleString("ar-EG-u-nu-latn", {
     hour: "numeric",
     minute: "2-digit",
     day: "numeric",

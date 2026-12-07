@@ -133,7 +133,7 @@ test("a customer never sees a supplier name", async ({ page }) => {
     await page.getByRole("button", { name: "إضافة مادة" }).click();
     const addRow = bomRows.last();
     // The row has two comboboxes: the item picker (BOMItemSelector, class
-    // h-10) and the unit picker (class "h-9 w-24"). The item picker also
+    // h-10) and the unit picker (class "h-11 w-24"). The item picker also
     // renders a loading <Skeleton> (no combobox role) until it has fetched
     // the catalog, so `.first()` right after the row appears can resolve to
     // the unit combobox instead — scope by its distinct class and wait for

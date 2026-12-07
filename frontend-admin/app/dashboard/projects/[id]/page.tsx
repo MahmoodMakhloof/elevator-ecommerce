@@ -246,7 +246,7 @@ export default function AdminProjectDetailsPage() {
               <div className="flex-1">
                 <p className="text-xs text-muted-foreground mb-1">تاريخ الإنشاء</p>
                 <p className="font-medium">
-                  {new Date(project.createdAt).toLocaleDateString("ar-EG", {
+                  {new Date(project.createdAt).toLocaleDateString("ar-EG-u-nu-latn", {
                     year: "numeric",
                     month: "long",
                     day: "numeric",

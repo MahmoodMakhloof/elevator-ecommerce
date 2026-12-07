@@ -21,7 +21,7 @@ export function useTenders() {
   // Category names from GET /service-categories; SUPPLY / OTHER / legacy values have fixed labels.
   const serviceLabel: (s: TenderService) => string = useServiceLabel();
   const date = (iso: string | null | undefined) =>
-    iso ? new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso)) : "—";
+    iso ? new Intl.DateTimeFormat(ar ? "ar-EG-u-nu-latn" : "en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso)) : "—";
   const left = (iso: string) => {
     const ms = new Date(iso).getTime() - Date.now();
     if (ms <= 0) return L("انتهى الموعد", "Deadline passed");

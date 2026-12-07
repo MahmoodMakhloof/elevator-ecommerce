@@ -17,7 +17,7 @@ import { ReportButton } from "@/components/market/ReportButton";
 import { apiClient } from "@/lib/api/client";
 import { getErrorMessage } from "@/lib/api/errors";
 import { interpolate, useI18n } from "@/lib/i18n";
-import { flag, formatMoney, localName, placeLabel, type MarketFileRef, type MarketRequest } from "@/lib/market";
+import { formatMoney, localName, placeLabel, type MarketFileRef, type MarketRequest } from "@/lib/market";
 import { MarketFileList, OfferFilePicker } from "@/components/market/MarketFiles";
 import { UsageMeter } from "@/components/market/UsageMeter";
 import { resolveAssetUrl } from "@/lib/asset-url";
@@ -212,7 +212,7 @@ function MarketRequestView() {
         backLabel={m.title}
         meta={
           <span className="text-sm text-muted-foreground">
-            {req.reference} · {flag(req.countryCode)} {placeLabel(req, locale)} · <DateText value={req.createdAt} relative />
+            {req.reference} · {placeLabel(req, locale)} · <DateText value={req.createdAt} relative />
           </span>
         }
       />

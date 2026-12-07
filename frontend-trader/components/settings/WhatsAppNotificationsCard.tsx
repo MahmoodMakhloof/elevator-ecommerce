@@ -31,6 +31,7 @@ import {
   type TraderWhatsAppStatus,
 } from "@/lib/api/client";
 import { useI18n } from "@/lib/i18n";
+import { LoadingState } from "@/components/portal/loading-state";
 
 /** How often we ask the API whether the trader's message has arrived. */
 const POLL_MS = 4000;
@@ -216,9 +217,7 @@ export function WhatsAppNotificationsCard() {
 
   if (loading) {
     body = (
-      <div className="flex items-center justify-center py-8">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
+      <LoadingState variant="list" count={2} />
     );
   } else if (loadFailed || !status) {
     body = (

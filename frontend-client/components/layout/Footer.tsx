@@ -122,7 +122,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
                     onClick={() => setOpenGroup(open ? null : group.id)}
                     aria-expanded={open}
                     aria-controls={`footer-${group.id}`}
-                    className="flex w-full items-center justify-between py-3.5 text-sm font-semibold text-foreground lg:hidden"
+                    className="flex w-full items-center justify-between py-4 text-sm font-semibold text-foreground lg:hidden"
                   >
                     {group.title}
                     <ChevronDown

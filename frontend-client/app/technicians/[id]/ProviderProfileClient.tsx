@@ -22,6 +22,7 @@ import { KIND_LABEL } from "../_lib/labels";
 import { ContactDialog, RateBox, ReportDialog, Stars } from "../_ui/bits";
 import { DealBox, TrustBadges } from "../_ui/trust";
 import { contractsApi } from "../_lib/contracts";
+import { DetailPageSkeleton } from "@/components/ui/list-page-skeleton";
 
 export function ProviderProfileClient() {
   const { id } = useParams<{ id: string }>();
@@ -60,7 +61,7 @@ export function ProviderProfileClient() {
   };
 
   if (error) return <p className="mx-auto max-w-3xl px-4 py-8 text-destructive">{error}</p>;
-  if (!p) return <Loader2 className="mx-auto my-16 size-6 animate-spin text-muted-foreground" />;
+  if (!p) return <DetailPageSkeleton />;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-8">
@@ -165,7 +166,7 @@ export function ProviderProfileClient() {
         {p.reviews.items.map((r) => (
           <Card key={r.id} className="space-y-1 p-3">
             <p className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Stars value={r.rating} size={3} /> {r.authorName ?? ""} · {new Date(r.createdAt).toLocaleDateString()}
+              <Stars value={r.rating} size={3} /> {r.authorName ?? ""} · {new Date(r.createdAt).toLocaleDateString("en-GB")}
               {r.confirmedDeal && <Badge variant="success">{L("صفقة مؤكدة", "Confirmed deal")}</Badge>}
             </p>
             {r.comment && <p className="text-sm">{r.comment}</p>}

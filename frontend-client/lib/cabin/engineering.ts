@@ -138,7 +138,7 @@ export function evaluateDesign(input: {
       level: 'warning',
       code: 'BED_DEPTH',
       message: {
-        ar: `النقالة القياسية تحتاج عمق ٢١٠٠ مم على الأقل`,
+        ar: `النقالة القياسية تحتاج عمق 2100 مم على الأقل`,
         en: `A standard stretcher needs 2100 mm depth`,
       },
     });

@@ -87,11 +87,14 @@
   --info-soft: 213 71.4% 94.5%;
 
   /* Geometry */
-  --radius: 0.625rem;
-  --radius-sm: 0.5rem;
-  --radius-md: 0.75rem;
-  --radius-lg: 0.875rem;
-  --radius-xl: 1rem;
+  /* docs/DESIGN_PREMIUM.md ق٣: badge 6 · thumbnail 8 · button and field 12 ·
+     card 16 · hero 20 · sheet 24 · round. Nothing else. */
+  --radius: 0.75rem;                   /* 12px — buttons, inputs, chips */
+  --radius-sm: 0.5rem;                 /*  8px — thumbnails */
+  --radius-md: 0.75rem;                /* 12px */
+  --radius-lg: 1rem;                   /* 16px — cards */
+  --radius-xl: 1.25rem;                /* 20px — hero */
+  --radius-sheet: 1.5rem;              /* 24px — sheets and dialogs */
   --radius-full: 9999px;
 
   /* Elevation — single light source, restrained */
@@ -203,6 +206,16 @@
 }
 
 @theme inline {
+  /* Tajawal ships 400/500/700/800 only, so a real 600 renders as 700 and every
+     «semibold» label shouted like a title. docs/DESIGN_PREMIUM.md rule 5: 700 is
+     for titles and prices only, so `font-semibold` is the 500 (Medium) cut. */
+  --font-weight-semibold: 500;
+  /* Semantic status tokens (dark-mode safe; docs/DESIGN_PREMIUM.md). Use these
+     instead of raw palette classes (gray/amber/emerald/sky/red-*, bg-white),
+     which scripts/ci/check-ui-tokens.mjs bans: success|warning|danger|info
+     (+ -soft wash, warning-text for amber text), surface-sunken for image wells. */
+  --color-warning-text: hsl(var(--warning));
+  --color-surface-sunken: hsl(var(--well));
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
   --color-surface: hsl(var(--surface));
@@ -286,8 +299,10 @@
   --color-chart-4: hsl(var(--warning));
   --color-chart-5: hsl(var(--muted-foreground));
 
+  --radius-xs: 0.375rem;               /* 6px — badges */
+  --radius-sheet: var(--radius-sheet);
   --radius-sm: var(--radius-sm);
-  /* Bare `rounded` = 10px (buttons/inputs). */
+  /* Bare `rounded` = 12px (buttons/inputs). */
   --radius: var(--radius);
   --radius-md: var(--radius-md);
   --radius-lg: var(--radius-lg);
@@ -539,3 +554,32 @@ body {
 .bg-ink .bg-card .text-electric,
 .bg-ink .bg-card .text-primary,
 .bg-ink .bg-card .text-action-text { color: hsl(var(--action-text)); }
+
+/* Touch target (docs/DESIGN_PREMIUM.md rule 9): a control drawn smaller than
+   44px (sm buttons are 40) keeps an invisible 44×44 hit area. Components
+   layer, so a utility like `absolute` on the same element still wins. */
+@layer components {
+  .hit-44 {
+    position: relative;
+  }
+  .hit-44::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* Arabic copy (docs/DESIGN_PREMIUM.md rule 5, audit item 10): capitals and
+   letter-spacing break Arabic joining and read as shouting. Unlayered, so it
+   overrides the `uppercase` / `tracking-*` utilities wherever the page is RTL
+   or Arabic; English pages keep them. */
+:where(html[lang="ar"], [dir="rtl"]) .uppercase {
+  text-transform: none;
+}
+:where(html[lang="ar"], [dir="rtl"]) [class*="tracking-"] {
+  letter-spacing: normal;
+}

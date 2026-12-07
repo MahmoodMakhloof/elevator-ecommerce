@@ -35,6 +35,7 @@ import { cn } from "@/lib/utils";
 import { formatNumber } from "@/lib/format/format";
 import { SegmentedControl } from "@/components/admin";
 import { Linkified, clockTime, conversationTitle, formatPhone, relativeTime, usePolling, errorMessage } from "./whatsapp-utils";
+import { LoadingState } from "@/components/admin/loading-state";
 
 const LIST_LIMIT = 30;
 const THREAD_LIMIT = 50;
@@ -461,9 +462,7 @@ export function Inbox({ handoffHours }: Props) {
 
           <div className="min-h-0 flex-1 overflow-y-auto">
             {listLoading ? (
-              <div className="flex justify-center py-12">
-                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-              </div>
+              <LoadingState variant="list" count={6} className="p-3" />
             ) : conversations.length === 0 ? (
               <div className="flex flex-col items-center gap-2 px-6 py-12 text-center text-sm text-muted-foreground">
                 <MessageCircle className="h-10 w-10 opacity-40" />
@@ -593,9 +592,7 @@ export function Inbox({ handoffHours }: Props) {
                 className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-muted/30 p-3 md:p-4"
               >
                 {threadLoading ? (
-                  <div className="flex justify-center py-12">
-                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                  </div>
+                  <LoadingState variant="list" count={4} className="p-3" />
                 ) : (
                   <>
                     {hasOlder && (

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { Chip, Text, flag, localizedName, useI18n, useTheme, type Country } from '@montra/core';
+import { Chip, Text, localizedName, useI18n, useTheme, type Country } from '@montra/core';
 import { SearchBar } from '../shared/SearchBar';
 import { matchesQuery } from '../shared/format';
 
@@ -33,12 +33,12 @@ export function CountryChecklist({
   return (
     <View style={{ gap: theme.spacing.md }}>
       {homeCountry ? (
-        <Text variant="label">{t('trader.settings.homeCountry', { country: `${flag(homeCountry.code)} ${localizedName(homeCountry, locale)}` })}</Text>
+        <Text variant="label">{t('trader.settings.homeCountry', { country: localizedName(homeCountry, locale) })}</Text>
       ) : null}
       {countries.length > 8 ? <SearchBar value={query} onChange={setQuery} placeholder={t('trader.settings.searchCountries')} /> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
         {others.map((c) => (
-          <Chip key={c.code} label={`${flag(c.code)} ${localizedName(c, locale)}`} selected={selected.has(c.code)} onPress={() => onToggle(c.code)} />
+          <Chip key={c.code} label={localizedName(c, locale)} selected={selected.has(c.code)} onPress={() => onToggle(c.code)} />
         ))}
       </View>
     </View>

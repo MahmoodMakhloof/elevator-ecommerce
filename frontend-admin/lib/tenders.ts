@@ -39,7 +39,7 @@ export const TENDER_PAYMENT_METHOD_LABELS: Record<string, string> = { WALLET: "Ø
 
 export function fmtAmount(amount: number | string | null | undefined, currency: string): string {
   const n = Number(amount ?? 0);
-  return `${new Intl.NumberFormat("ar-EG", { maximumFractionDigits: 3 }).format(Number.isFinite(n) ? n : 0)} ${currency}`;
+  return `${new Intl.NumberFormat("ar-EG-u-nu-latn", { maximumFractionDigits: 3 }).format(Number.isFinite(n) ? n : 0)} ${currency}`;
 }
 
 const enc = encodeURIComponent;

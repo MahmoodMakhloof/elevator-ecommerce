@@ -266,7 +266,7 @@ export default function TicketDetailsPage() {
               label="الحالة"
               value={
                 <Select value={ticket.status} onValueChange={(v) => void handleStatusUpdate(v)}>
-                  <SelectTrigger className="h-9 w-[150px]" aria-label="تحديث حالة التذكرة">
+                  <SelectTrigger className="h-10 w-[150px]" aria-label="تحديث حالة التذكرة">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

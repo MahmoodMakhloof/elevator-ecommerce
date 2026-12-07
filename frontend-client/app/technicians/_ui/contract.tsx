@@ -24,6 +24,7 @@ import { compressImage } from "@/lib/market/compress";
 import { apiError, useMarket } from "@/components/market/shared";
 import { VISIT_STATUS_LABEL, contractsApi, partDraftUrl, type Contract, type ContractVisit, type PartyContact } from "../_lib/contracts";
 import { ContractStatusBadge } from "./trust";
+import { DetailPageSkeleton } from "@/components/ui/list-page-skeleton";
 
 type Role = "customer" | "provider";
 
@@ -68,9 +69,9 @@ export function ContractDetail({ role }: { role: Role }) {
   };
 
   if (error) return <p className="mx-auto max-w-3xl px-4 py-8 text-destructive">{error}</p>;
-  if (!c) return <Loader2 className="mx-auto my-16 size-6 animate-spin text-muted-foreground" />;
+  if (!c) return <DetailPageSkeleton />;
   const d = c.currencyDecimals;
-  const date = (s: string | null) => (s ? new Date(s).toLocaleDateString() : "—");
+  const date = (s: string | null) => (s ? new Date(s).toLocaleDateString("en-GB") : "—");
   const other: PartyContact | null = role === "customer" ? c.providerContact : c.customerContact;
 
   return (

@@ -7,13 +7,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { apiError, useMarket } from "@/components/market/shared";
 import { servicesApi, type InboxItem, type InboxTab, type ProviderStats } from "../technicians/_lib/api";
 import { ProviderGate, useMyProvider } from "./_guard";
+import { RowsSkeleton } from "@/components/ui/list-page-skeleton";
 
 const TABS: Array<[InboxTab, string, string]> = [
   ["new", "جديدة", "New"],
@@ -107,7 +107,7 @@ export function ProviderDashboardClient() {
           ))}
         </div>
         {listError && <p className="text-sm text-destructive">{listError}</p>}
-        {!items && !listError && <Loader2 className="mx-auto size-6 animate-spin text-muted-foreground" />}
+        {!items && !listError && <RowsSkeleton />}
         {items?.length === 0 && <Card className="p-6 text-center text-sm text-muted-foreground">{L("لا توجد طلبات هنا الآن.", "Nothing here right now.")}</Card>}
         <ul className="space-y-3">
           {items?.map((j) => (

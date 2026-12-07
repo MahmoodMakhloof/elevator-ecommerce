@@ -14,7 +14,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { usedApi, usedError, type GeoCountry } from "@/lib/used/api";
 import { usedRoutes, useUsedSession } from "@/lib/used/adapter";
 import type { Listing, ListingStatus, Page, UsedCondition } from "@/lib/used/types";
-import { CONDITIONS, Chip, ListingCard, Pager, UsedEmpty, UsedLinks, UsedSideSwitch, btn, input, useUsedCategories, useUsedCopy, type UsedSide } from "./kit";
+import { Search } from "lucide-react";
+import { CONDITIONS, Chip, ListingCard, ListingSkeleton, Pager, UsedEmpty, UsedError, UsedHeader, UsedLinks, UsedSideSwitch, btn, input, useUsedCategories, useUsedCopy, type UsedSide } from "./kit";
 
 export function UsedBrowse({ hero }: { hero?: ReactNode } = {}) {
   const c = useUsedCopy();
@@ -24,14 +25,12 @@ export function UsedBrowse({ hero }: { hero?: ReactNode } = {}) {
   const side: UsedSide = params.get("side") === "sell" ? "sell" : "buy";
   const setSide = (s: UsedSide) => router.replace(s === "sell" ? `${pathname}?side=sell` : pathname, { scroll: false });
   return (
-    <div className="mx-auto max-w-5xl space-y-5 px-4 py-8">
-      <div className={hero ? "grid items-center gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,360px)]" : undefined}>
-        <div className="space-y-1">
-          <h1 className="text-2xl font-bold">{c.L("سوق المستعمل", "Used market")}</h1>
-          <p className="text-sm text-gray-600">
-            {c.L("معدات وقطع مستعملة وفائض مخزون من البائعين مباشرة. مونترا ليست طرفًا في البيع.", "Used equipment, parts and surplus stock straight from sellers. Montra is not a party to the sale.")}
-          </p>
-        </div>
+    <div className="mx-auto max-w-5xl space-y-6 px-4 py-8">
+      <div className={hero ? "grid items-center gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,360px)]" : undefined}>
+        <UsedHeader
+          title={c.L("سوق المستعمل", "Used market")}
+          subtitle={c.L("معدات وقطع مستعملة وفائض مخزون من البائعين مباشرة. مونترا ليست طرفًا في البيع.", "Used equipment, parts and surplus stock straight from sellers. Montra is not a party to the sale.")}
+        />
         {/* Optional visual beside the title (the storefront passes its motion scene). */}
         {hero}
       </div>
@@ -63,9 +62,11 @@ function BuySide() {
     usedApi.countries().then(setCountries).catch(() => undefined);
   }, []);
 
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
     setError(null);
+    setData(null);
     usedApi
       .browse({
         q: query || undefined,
@@ -84,7 +85,7 @@ function BuySide() {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, categoryId, condition, countryCode, minPrice, maxPrice, sort, page]);
+  }, [query, categoryId, condition, countryCode, minPrice, maxPrice, sort, page, attempt]);
 
   const reset = () => setPage(1);
   const gated = (e: React.MouseEvent) => {
@@ -109,11 +110,14 @@ function BuySide() {
           reset();
         }}
       >
-        <input className={input} value={q} onChange={(e) => setQ(e.target.value)} aria-label={c.L("ابحث في سوق المستعمل", "Search the used market")} placeholder={c.L("ابحث: ماكينة، كنترول، باب…", "Search: machine, controller, door…")} />
-        <button type="submit" className={btn.outline}>{c.L("بحث", "Search")}</button>
+        <input className={input} type="search" value={q} onChange={(e) => setQ(e.target.value)} aria-label={c.L("ابحث في سوق المستعمل", "Search the used market")} placeholder={c.L("ابحث: ماكينة، كنترول، باب…", "Search: machine, controller, door…")} />
+        <button type="submit" className={`${btn.outline} h-12`}>
+          <Search aria-hidden strokeWidth={1.75} />
+          {c.L("ابحث", "Search")}
+        </button>
       </form>
 
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1">
         <Chip active={!categoryId} onClick={() => { setCategoryId(""); reset(); }}>{c.L("كل الأقسام", "All categories")}</Chip>
         {cats.map((x) => (
           <Chip key={x.id} active={categoryId === x.id} onClick={() => { setCategoryId(categoryId === x.id ? "" : x.id); reset(); }}>
@@ -122,7 +126,7 @@ function BuySide() {
         ))}
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-5">
+      <div className="grid gap-3 sm:grid-cols-5">
         <select className={input} value={condition} onChange={(e) => { setCondition(e.target.value as UsedCondition | ""); reset(); }} aria-label={c.L("الحالة", "Condition")}>
           <option value="">{c.L("كل الحالات", "Any condition")}</option>
           {CONDITIONS.map((x) => (
@@ -144,8 +148,8 @@ function BuySide() {
         </select>
       </div>
 
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
-      {!data && !error ? <ListSkeleton /> : null}
+      {error ? <UsedError message={error} onRetry={() => setAttempt((n) => n + 1)} /> : null}
+      {!data && !error ? <ListingSkeleton /> : null}
       {data && !data.items.length ? (
         <UsedEmpty
           title={c.L("لا توجد قطع مطابقة", "No matching parts")}
@@ -161,16 +165,6 @@ function BuySide() {
   );
 }
 
-function ListSkeleton() {
-  return (
-    <div className="grid gap-3 md:grid-cols-2" aria-busy="true">
-      {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="h-36 animate-pulse rounded-xl bg-gray-100 motion-reduce:animate-none" />
-      ))}
-    </div>
-  );
-}
-
 const SELL_STATUSES: ListingStatus[] = ["ACTIVE", "PENDING_REVIEW", "RESERVED", "SOLD", "EXPIRED", "REJECTED"];
 
 /** «بِع قطعتك»: «اعرض قطعتك», my listings at a glance (status counts, latest with contacts), buyer requests. */
@@ -179,19 +173,21 @@ function SellSide() {
   const session = useUsedSession();
   const [data, setData] = useState<(Page<Listing> & { counts: Partial<Record<ListingStatus, number>> }) | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!session.signedIn) return;
+    setError(null);
     usedApi
       .mine({ page: 1, limit: 4 })
       .then(setData)
       .catch((e) => setError(usedError(e, c.L("تعذّر التحميل", "Could not load"))));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session.signedIn]);
+  }, [session.signedIn, attempt]);
   const gated = (e: React.MouseEvent) => {
     if (!session.requireSignIn()) e.preventDefault();
   };
   const create = (
-    <Link href={usedRoutes.create} className={`${btn.primary} min-h-11 px-6`} onClick={gated}>
+    <Link href={usedRoutes.create} className={btn.primary} onClick={gated}>
       {c.L("اعرض قطعتك", "List your part")}
     </Link>
   );
@@ -204,8 +200,8 @@ function SellSide() {
           { href: `${usedRoutes.wanted}?tab=matching`, icon: "megaphone", title: c.L("طلبات المشترين", "Buyer requests"), subtitle: c.L("ردّ بقطعة تملكها", "Reply with a part you have"), onClick: gated },
         ]}
       />
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
-      {session.signedIn && !data && !error ? <ListSkeleton /> : null}
+      {error ? <UsedError message={error} onRetry={() => setAttempt((n) => n + 1)} /> : null}
+      {session.signedIn && !data && !error ? <ListingSkeleton count={2} /> : null}
       {!session.signedIn || (data && !total) ? (
         <UsedEmpty
           title={c.L("اعرض قطعتك في دقيقة", "List your part in a minute")}
@@ -218,7 +214,7 @@ function SellSide() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-2">
               {SELL_STATUSES.filter((s) => data.counts[s]).map((s) => (
-                <Link key={s} href={`${usedRoutes.mine}?status=${s}`} className="inline-flex min-h-9 items-center rounded-full border border-gray-300 bg-white px-3 text-sm hover:bg-gray-50">
+                <Link key={s} href={`${usedRoutes.mine}?status=${s}`} className="hit-44 inline-flex h-10 items-center rounded border-[1.5px] border-border-strong bg-card px-4 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   {c.status(s)} <span dir="ltr" className="ms-1 tabular-nums">({data.counts[s]})</span>
                 </Link>
               ))}
@@ -226,8 +222,8 @@ function SellSide() {
             {create}
           </div>
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-lg font-bold">{c.L("أحدث إعلاناتك", "Your latest listings")}</h2>
-            <Link href={usedRoutes.mine} className="text-sm font-medium text-[#0A5FC2] hover:underline">{c.L("كل إعلاناتي", "All my listings")}</Link>
+            <h2 className="text-base font-bold">{c.L("أحدث إعلاناتك", "Your latest listings")}</h2>
+            <Link href={usedRoutes.mine} className={btn.link}>{c.L("كل إعلاناتي", "All my listings")}</Link>
           </div>
           <div className="grid gap-3 md:grid-cols-2">
             {data.items.map((l) => (

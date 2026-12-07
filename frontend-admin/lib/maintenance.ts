@@ -98,5 +98,5 @@ export const VISIT_STATUS_LABELS: Record<MaintenanceVisitStatus, string> = {
 
 /** Calendar dates are stored as UTC midnight — format them in UTC so the day never shifts. */
 export function formatContractDate(input: string): string {
-  return new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(input));
+  return new Intl.DateTimeFormat("ar-EG-u-nu-latn", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(input));
 }

@@ -22,7 +22,6 @@ import {
   apiErrorMessage,
   assetUrl,
   config,
-  flag,
   formatDate,
   formatMoney,
   marketApi,
@@ -466,7 +465,7 @@ export function WantedCard({ w }: { w: usedApi.Wanted }) {
           {w.isMine && w.repliesCount != null ? <Badge label={t('used.wanted.replies', { count: w.repliesCount })} tone="primary" /> : null}
         </View>
         <Text variant="caption" tone="muted">
-          {flag(w.countryCode)} {w.brand ? `${w.brand} · ` : ''}
+          {w.brand ? `${w.brand} · ` : ''}
           {w.maxBudget ? `${t('used.wanted.budgetLine', { amount: formatMoney(w.maxBudget, w.currency, 2, locale) })} · ` : ''}
           {t('used.wanted.expires', { date: formatDate(w.expiresAt, locale) })}
         </Text>

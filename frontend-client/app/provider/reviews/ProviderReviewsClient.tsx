@@ -6,7 +6,6 @@
  */
 
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -14,6 +13,7 @@ import { apiError, useMarket } from "@/components/market/shared";
 import { servicesApi, type ProviderOwnReview } from "../../technicians/_lib/api";
 import { Stars } from "../../technicians/_ui/bits";
 import { ProviderGate, useMyProvider } from "../_guard";
+import { RowsSkeleton } from "@/components/ui/list-page-skeleton";
 
 export function ProviderReviewsClient() {
   const { L, ago } = useMarket();
@@ -60,7 +60,7 @@ export function ProviderReviewsClient() {
           </p>
         </div>
         {listError && <p className="text-sm text-destructive">{listError}</p>}
-        {!items && !listError && <Loader2 className="mx-auto size-6 animate-spin text-muted-foreground" />}
+        {!items && !listError && <RowsSkeleton />}
         {items?.length === 0 && <Card className="p-6 text-center text-sm text-muted-foreground">{L("لا توجد تقييمات بعد.", "No reviews yet.")}</Card>}
         <ul className="space-y-3">
           {items?.map((r) => (

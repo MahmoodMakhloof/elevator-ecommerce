@@ -18,6 +18,7 @@ import { flag } from "@/lib/market";
 import { providersAdmin } from "@/lib/providers";
 import { useAsync } from "@/lib/use-async";
 import { ServicesNav } from "../_nav";
+import { RatingStars } from "@/components/ui/rating-stars";
 
 const EXCLUDED_AR: Record<string, string> = {
   NEW_ACCOUNT: "حساب جديد",
@@ -65,7 +66,7 @@ export default function ProviderReviewsAdminPage() {
               <li key={r.id} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border bg-card p-3">
                 <div className="space-y-1">
                   <p className="text-sm">
-                    <span className="font-semibold">{"★".repeat(r.rating)}{"☆".repeat(Math.max(0, 5 - r.rating))}</span> ·{" "}
+                    <RatingStars value={r.rating} /> ·{" "}
                     <Link href={`/dashboard/providers/${r.provider?.id}`} className="hover:underline">{flag(r.provider?.countryCode)} {r.provider?.displayName}</Link> · {r.user?.name} ·{" "}
                     <DateText value={r.createdAt} relative />
                   </p>

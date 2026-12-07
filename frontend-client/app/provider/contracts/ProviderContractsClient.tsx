@@ -18,6 +18,7 @@ import { apiError, useMarket } from "@/components/market/shared";
 import { contractsApi, type Candidate, type Contract } from "../../technicians/_lib/contracts";
 import { ContractRow } from "../../technicians/contracts/ContractsClient";
 import { ProviderGate, useMyProvider } from "../_guard";
+import { RowsSkeleton } from "@/components/ui/list-page-skeleton";
 
 export function ProviderContractsClient() {
   const { me, error, reload } = useMyProvider("/provider/contracts");
@@ -96,7 +97,7 @@ function Inner({ onReload: _ }: { onReload: () => void }) {
                   </option>
                 ) : (
                   <option key={`reveal:${c.revealId}`} value={`reveal:${c.revealId}`}>
-                    {L("عميل تواصل معك من ملفك في", "A customer who contacted you on")} {new Date(c.contactedAt).toLocaleDateString()}
+                    {L("عميل تواصل معك من ملفك في", "A customer who contacted you on")} {new Date(c.contactedAt).toLocaleDateString("en-GB")}
                   </option>
                 ),
               )}
@@ -117,7 +118,7 @@ function Inner({ onReload: _ }: { onReload: () => void }) {
         </Card>
       )}
 
-      {!items && <Loader2 className="mx-auto size-6 animate-spin text-muted-foreground" />}
+      {!items && <RowsSkeleton />}
       {items?.length === 0 && <Card className="p-8 text-center text-muted-foreground">{L("لا توجد عقود بعد.", "No contracts yet.")}</Card>}
       <ul className="space-y-3">
         {items?.map((c) => (

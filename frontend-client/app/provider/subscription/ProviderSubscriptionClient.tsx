@@ -16,6 +16,7 @@ import { apiClient } from "@/lib/api/client";
 import { apiError, useMarket } from "@/components/market/shared";
 import { servicesApi, type Plan } from "../../technicians/_lib/api";
 import { ProviderGate, useMyProvider } from "../_guard";
+import { RowsSkeleton } from "@/components/ui/list-page-skeleton";
 
 const STATUS: Record<string, [string, string]> = {
   PENDING: ["بانتظار الإيصال", "Waiting for receipt"],
@@ -86,11 +87,11 @@ export function ProviderSubscriptionClient() {
         <h1 className="text-2xl font-bold">{L("الاشتراك", "Subscription")}</h1>
         <p className="text-sm text-muted-foreground">{L("المشتركون يردون على الطلبات بلا حدود ويظهرون أولًا في الدليل.", "Subscribers answer jobs without limits and appear first in the directory.")}</p>
         {!plan ? (
-          <Loader2 className="mx-auto size-6 animate-spin text-muted-foreground" />
+          <RowsSkeleton />
         ) : (
           <>
             {plan.subscribedUntil && plan.tier !== "FREE" && (
-              <Badge variant="success">{L(`اشتراكك ساري حتى ${new Date(plan.subscribedUntil).toLocaleDateString()}`, `Subscribed until ${new Date(plan.subscribedUntil).toLocaleDateString()}`)}</Badge>
+              <Badge variant="success">{L(`اشتراكك ساري حتى ${new Date(plan.subscribedUntil).toLocaleDateString("en-GB")}`, `Subscribed until ${new Date(plan.subscribedUntil).toLocaleDateString("en-GB")}`)}</Badge>
             )}
             {plan.phase === "OPEN" ? (
               <Card className="p-4 text-sm">{L("الاشتراكات غير مفعّلة حاليًا: الرد على الطلبات مجاني.", "Subscriptions are off for now: answering jobs is free.")}</Card>
@@ -131,7 +132,7 @@ export function ProviderSubscriptionClient() {
                   </p>
                   <Badge variant={s.status === "ACTIVE" ? "success" : s.status === "REJECTED" ? "destructive" : "secondary"}>{L(...STATUS[s.status])}</Badge>
                 </div>
-                <p className="text-xs text-muted-foreground">{s.referenceCode} · {new Date(s.createdAt).toLocaleDateString()}</p>
+                <p className="text-xs text-muted-foreground">{s.referenceCode} · {new Date(s.createdAt).toLocaleDateString("en-GB")}</p>
                 {s.status === "REJECTED" && s.rejectionReason && <p className="text-xs text-destructive">{s.rejectionReason}</p>}
                 {(s.status === "PENDING" || s.status === "RECEIPT_SUBMITTED") && (
                   <div className="space-y-2 rounded-md bg-muted p-3 text-sm">

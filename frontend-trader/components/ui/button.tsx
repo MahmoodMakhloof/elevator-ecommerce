@@ -34,13 +34,15 @@ const buttonVariants = cva(
           "bg-success text-success-foreground shadow-sm hover:bg-success/90 active:translate-y-px",
       },
       size: {
-        sm: "h-9 px-3 text-[13px]",
-        default: "h-10 px-4 py-2",
-        lg: "h-11 px-5",
-        xl: "h-12 px-7 text-base",
-        icon: "size-10",
-        "icon-sm": "size-9",
-        "icon-lg": "size-11",
+        // docs/DESIGN_PREMIUM.md rule 9: touch ≥ 44. sm/icon-sm are 40 tall
+        // with an invisible 44×44 hit area (.hit-44 in globals.css).
+        sm: "hit-44 h-10 px-3 text-[13px]",
+        default: "h-11 px-4 py-2",
+        lg: "h-12 px-5",
+        xl: "h-[52px] px-7 text-base",
+        icon: "size-11",
+        "icon-sm": "hit-44 size-10",
+        "icon-lg": "size-12",
       },
     },
     defaultVariants: {

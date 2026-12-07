@@ -46,6 +46,7 @@ import { toast } from "react-hot-toast";
 import Image from "next/image";
 import { TraderMarketSection } from "@/components/market/trader-market-section";
 import { BusinessTeamSection } from "@/components/business/business-team-section";
+import { LoadingState } from "@/components/admin/loading-state";
 
 export default function TraderDetailsPage() {
   const params = useParams();
@@ -255,9 +256,7 @@ export default function TraderDetailsPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
+      <LoadingState variant="detail" />
     );
   }
 
@@ -575,7 +574,7 @@ export default function TraderDetailsPage() {
                   {listingsCount > 0 && (
                     <span className="block mt-3 p-3 bg-destructive/10 border border-destructive/20 rounded-md">
                       <span className="font-semibold text-destructive block mb-1">
-                        ⚠️ سيؤدي هذا أيضًا إلى حذف:
+                        سيؤدي هذا أيضًا إلى حذف:
                       </span>
                       <ul className="text-sm space-y-1 ms-4 list-disc">
                         <li>
@@ -791,7 +790,7 @@ export default function TraderDetailsPage() {
                     <p className="font-medium">{listing.item?.name}</p>
                     <p className="text-sm text-muted-foreground">
                       {arabicName(listing.item?.category)} • السعر:{" "}
-                      {listing.supplierPrice?.toLocaleString("ar-EG")} ج.م
+                      {listing.supplierPrice?.toLocaleString("ar-EG-u-nu-latn")} ج.م
                     </p>
                   </div>
                   <div className="flex items-center gap-2">

@@ -48,7 +48,7 @@ export function SpecsEditor({
     <div className="space-y-2">
       <Label>المواصفات الفنية</Label>
       <p className="text-xs text-muted-foreground">
-        مواصفات حقيقية فقط (مثال: power = ١٠ حصان، origin = إيطاليا). تظهر في جدول المواصفات
+        مواصفات حقيقية فقط (مثال: power = 10 حصان، origin = إيطاليا). تظهر في جدول المواصفات
         في صفحة الصنف، ولا داعي لتكرار الاسم أو العلامة التجارية هنا.
       </p>
 

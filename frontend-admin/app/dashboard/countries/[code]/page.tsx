@@ -14,7 +14,7 @@ import { ErrorState, LoadingState, PageHeader, Section, useConfirm } from "@/com
 import type { AdminCountry } from "@/components/market/pickers";
 import { apiClient } from "@/lib/api/client";
 import { apiErrorText } from "@/lib/i18n";
-import { DOC_KIND, flag, PRO_TYPE, toggleIn, WEEKDAYS } from "@/lib/market";
+import { DOC_KIND, PRO_TYPE, toggleIn, WEEKDAYS } from "@/lib/market";
 import { useAsync } from "@/lib/use-async";
 
 interface Region {
@@ -75,7 +75,7 @@ export default function CountrySettingsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title={`${flag(c.code)} ${c.nameAr}`}
+        title={c.nameAr}
         description={`${c.nameEn} · ${c.currency} · +${c.dialCode} · ${c.isEnabled ? "مفعّلة" : "غير مفعّلة"}`}
         backHref="/dashboard/countries"
       />

@@ -149,10 +149,12 @@ export function placeLabel(place: PlaceLike | null | undefined, locale: Locale):
   return unique.join(listSeparator(locale));
 }
 
-/** ISO2 → flag emoji ("EG" → 🇪🇬). Empty for invalid codes. */
-export function flag(code: string | null | undefined): string {
-  if (!code || !/^[A-Za-z]{2}$/.test(code)) return '';
-  return String.fromCodePoint(...code.toUpperCase().split('').map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
+/**
+ * @deprecated docs/DESIGN_PREMIUM.md rule 8 bans emoji, so flag glyphs are gone:
+ * show the country name instead. Always returns ''. Kept so stray callers compile.
+ */
+export function flag(_code: string | null | undefined): string {
+  return '';
 }
 
 /** "منذ 5 دقائق" / "in 2 days", using the common.time catalog. */
@@ -194,11 +196,10 @@ export function formatPhone(e164: string | null | undefined): string {
 }
 
 /**
- * Small counters in the reading script (v2: floor numbers, «٣ عروض» badges):
- * Arabic-Indic digits in Arabic, Latin otherwise. Prices keep Latin digits (formatMoney).
+ * Small counters (floor numbers, «3 عروض» badges). docs/DESIGN_PREMIUM.md rule 6:
+ * one digit system everywhere, Latin 0–9 in both languages, so this now returns
+ * the value as-is. Kept so existing callers stay valid.
  */
-export function localDigits(value: number | string, locale: Locale): string {
-  const s = String(value);
-  if (locale !== 'ar') return s;
-  return s.replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]).replace(/\./g, '٫');
+export function localDigits(value: number | string, _locale: Locale): string {
+  return String(value);
 }

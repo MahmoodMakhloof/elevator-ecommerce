@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { useAuthStore } from "@/lib/store/auth.store";
@@ -12,6 +11,7 @@ import { TenderServiceOptions } from "@/lib/tenders/services";
 import { type BrowseRow, type Eligibility, type ParticipationRow, type TenderTeaser } from "@/lib/tenders/types";
 import { ServiceChips, TenderStatusBadge, apiError, useTenders } from "@/components/tenders/shared";
 import { TeaserTrust } from "@/lib/tenders/trust";
+import { RowsSkeleton } from "@/components/ui/list-page-skeleton";
 
 /** Companies (and traders, for supply): open tenders as teasers, and the ones I joined. */
 export function ProviderTendersClient() {
@@ -96,14 +96,14 @@ export function ProviderTendersClient() {
       {error && <p className="text-sm text-destructive">{error}</p>}
       {tab === "open" && elig?.eligible && (
         <>
-          {!open && !error && <Loader2 className="mx-auto size-6 animate-spin text-muted-foreground" />}
+          {!open && !error && <RowsSkeleton />}
           {open?.length === 0 && <Card className="p-8 text-center text-muted-foreground">{L("لا توجد مناقصات مفتوحة الآن.", "No open tenders right now.")}</Card>}
           <ul className="space-y-3">{open?.map((t) => row(t, t.myStatus === "JOINED" ? <Badge variant="electric">{L("منضم", "Joined")}</Badge> : null))}</ul>
         </>
       )}
       {tab === "mine" && (
         <>
-          {!mine && <Loader2 className="mx-auto size-6 animate-spin text-muted-foreground" />}
+          {!mine && <RowsSkeleton />}
           {mine?.length === 0 && <Card className="p-8 text-center text-muted-foreground">{L("لم تنضم إلى أي مناقصة بعد.", "You have not joined a tender yet.")}</Card>}
           <ul className="space-y-3">
             {mine?.map((t) =>

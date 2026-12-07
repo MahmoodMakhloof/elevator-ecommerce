@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
 
 import { isAuthPage } from "@/lib/auth-redirect";
 import { useAuthStore } from "@/lib/store/auth.store";
+import { LoadingState } from "@/components/portal/loading-state";
 
 /**
  * Bootstraps the session once and guards routes.
@@ -46,8 +46,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   if (!bootstrapped && !onAuthPage) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-background" role="status" aria-busy="true">
-        <Loader2 className="size-7 animate-spin text-muted-foreground" aria-hidden="true" />
+      <div className="min-h-dvh bg-background p-6">
+        <LoadingState variant="page" className="mx-auto max-w-5xl" />
       </div>
     );
   }

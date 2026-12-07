@@ -70,7 +70,7 @@ export default function ReturnsAnalyticsPage() {
   const header = (
     <PageHeader
       title="تحليلات المرتجعات"
-      description="تحليل شامل لطلبات المرتجعات خلال آخر ٣٠ يومًا"
+      description="تحليل شامل لطلبات المرتجعات خلال آخر 30 يومًا"
       backHref="/dashboard/returns"
       backLabel="المرتجعات"
     />
@@ -129,7 +129,7 @@ export default function ReturnsAnalyticsPage() {
           />
           <StatCard
             label="معدل الموافقة"
-            value={`${formatNumber(overview?.approvalRate)}٪`}
+            value={`${formatNumber(overview?.approvalRate)}%`}
             icon={<Percent />}
             tone="info"
           />

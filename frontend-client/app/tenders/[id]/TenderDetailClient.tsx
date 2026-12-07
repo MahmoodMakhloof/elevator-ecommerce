@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { BadgeCheck, Loader2, Lock, MessageCircle, Phone, Trophy } from "lucide-react";
+import { Rating, StarPicker } from "@/components/v2/Rating";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,7 @@ import type { OwnerBid, OwnerTender } from "@/lib/tenders/types";
 import { FollowUpBox, TeaserTrust } from "@/lib/tenders/trust";
 import { FeePanel, FileList, ServiceChips, TenderStatusBadge, apiError, useTenders } from "@/components/tenders/shared";
 import { BidsOpening, SealedBox, TenderMotionStyles, WinnerStamp, openingPending } from "@/components/tenders/TenderMotion";
+import { DetailPageSkeleton } from "@/components/ui/list-page-skeleton";
 
 /** The owner's tender: pay to publish, follow, close, compare the sealed bids after close, award, rate. */
 export function TenderDetailClient() {
@@ -70,7 +72,7 @@ export function TenderDetailClient() {
   };
 
   if (error) return <p className="mx-auto max-w-3xl px-4 py-8 text-destructive">{error}</p>;
-  if (!t) return <Loader2 className="mx-auto my-16 size-6 animate-spin text-muted-foreground" />;
+  if (!t) return <DetailPageSkeleton />;
 
   const pendingCreation = t.payments.find((p) => p.purpose === "CREATION" && ["PENDING", "RECEIPT_SUBMITTED", "REJECTED"].includes(p.status)) ?? null;
   const cur = (n: number) => money(n, t.currency, t.currencyDecimals);
@@ -258,11 +260,7 @@ export function TenderDetailClient() {
             <p className="text-sm text-muted-foreground">{L("يمكنك التقييم بعد ", "You can rate after ")}{date(t.rateableAt)}</p>
           ) : (
             <>
-              <div className="flex gap-1">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <button key={n} type="button" onClick={() => setRating(n)} aria-label={`${n}`} className={`text-2xl ${n <= rating ? "text-warning" : "text-muted-foreground"}`}>★</button>
-                ))}
-              </div>
+              <StarPicker value={rating} onChange={setRating} label={L("التقييم", "Rating")} starLabel={(n) => L(`${n} من 5`, `${n} of 5`)} />
               <Textarea rows={3} maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} placeholder={L("تعليقك (اختياري)", "Your comment (optional)")} />
               <Button size="sm" variant="electric" disabled={!rating || !!busy} onClick={() => void act("rate", () => tendersApi.review(t.id, rating, comment.trim() || undefined), L("شكرًا لتقييمك", "Thanks for rating"))}>
                 {L("إرسال التقييم", "Send rating")}
@@ -271,7 +269,7 @@ export function TenderDetailClient() {
           )}
         </Card>
       )}
-      {t.review && <p className="text-sm text-muted-foreground">{L("تقييمك: ", "Your rating: ")}{"★".repeat(t.review.rating)}</p>}
+      {t.review && <p className="text-sm text-muted-foreground">{L("تقييمك: ", "Your rating: ")}<Rating value={t.review.rating} /></p>}
 
       {t.status === "AWARDED" && t.followUp && (
         <FollowUpBox
@@ -282,7 +280,7 @@ export function TenderDetailClient() {
         />
       )}
       {t.companyReview && (
-        <p className="text-sm text-muted-foreground">{L("تقييم الشركة لجديتك: ", "The company rated your reliability: ")}{"★".repeat(t.companyReview.rating)}</p>
+        <p className="text-sm text-muted-foreground">{L("تقييم الشركة لجديتك: ", "The company rated your reliability: ")}<Rating value={t.companyReview.rating} /></p>
       )}
 
       <Card className="space-y-3 p-4">

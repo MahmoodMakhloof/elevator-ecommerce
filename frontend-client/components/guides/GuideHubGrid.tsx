@@ -54,7 +54,7 @@ export function normalizeGuideSearch(value: string) {
     .trim()
 }
 
-const ar = (n: number) => n.toLocaleString('ar-EG')
+const ar = (n: number) => n.toLocaleString('ar-EG-u-nu-latn')
 
 function Chip({
   on,

@@ -22,6 +22,7 @@ import type { BidderTender, TenderFile, TenderService } from "@/lib/tenders/type
 import { FollowUpBox, TeaserTrust } from "@/components/tenders/trust";
 import { AttachmentsInput, FeePanel, FileList, ServiceChips, TenderStatusBadge, apiError, useTenders } from "@/components/tenders/kit";
 import { OutcomeBanner, SealedBid } from "@/components/tenders/BidMotion";
+import { LoadingState } from "@/components/portal/loading-state";
 
 interface BidForm {
   totalAmount: string;
@@ -74,7 +75,7 @@ function TraderTender() {
   }, [load]);
 
   if (error) return <p className="mx-auto max-w-3xl text-destructive">{error}</p>;
-  if (!d) return <Loader2 className="mx-auto my-16 size-6 animate-spin text-muted-foreground" />;
+  if (!d) return <LoadingState variant="detail" />;
   const t = d.teaser;
   const cur = (n: number) => money(n, t.currency, t.currencyDecimals);
 

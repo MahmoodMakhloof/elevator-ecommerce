@@ -53,7 +53,7 @@ export default async function SharedRequestPage({ params }: { params: Promise<{ 
           </li>
           <li className="flex items-center gap-2">
             <Package className="size-4 text-muted-foreground" aria-hidden />
-            {STATUS_AR[r.status] ?? r.status}
+            {STATUS_AR[r.status] ?? ""}
           </li>
         </ul>
         <p className="mt-4 text-sm text-muted-foreground">تفاصيل الطلب يراها صاحبه والتجار المختصون فقط.</p>

@@ -105,6 +105,12 @@ jobs:
       - name: Shared packages in sync
         run: node scripts/sync-shared.mjs --check
 
+      # Premium design tokens (docs/DESIGN_PREMIUM.md): no off-grid padding,
+      # no text under 12px, no rounded-3xl, no gradients, no raw palette
+      # colours in web app code. Legacy files are a ratchet allowlist.
+      - name: UI tokens
+        run: node scripts/ci/check-ui-tokens.mjs
+
   # The e2e suite above builds its schema with `prisma db push`, so it never
   # exercises the migration history production actually runs. This job does:
   # `migrate deploy` from an empty database, then `migrate diff` must show no

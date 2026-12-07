@@ -323,7 +323,7 @@ export function JoinContent() {
                 <span className="relative grid size-10 shrink-0 place-items-center rounded-full bg-accent text-primary">
                   <s.icon className="size-5" aria-hidden />
                   <span className="absolute -end-1 -top-1 grid size-5 place-items-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground">
-                    {(i + 1).toLocaleString(dir === "rtl" ? "ar-EG" : "en-EG")}
+                    {(i + 1).toLocaleString(dir === "rtl" ? "ar-EG-u-nu-latn" : "en-EG")}
                   </span>
                 </span>
                 <span className="min-w-0">

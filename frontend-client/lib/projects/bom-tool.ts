@@ -325,12 +325,12 @@ export function stashMarketDraft(prefill: MarketRequestPrefill, description = ""
 
 /** "12,300 – 15,000 EGP" */
 export function formatEstimateRange(est: BomEstimate["summary"], locale: string): string {
-  const fmt = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US", { maximumFractionDigits: 0 });
+  const fmt = new Intl.NumberFormat(locale === "ar" ? "ar-EG-u-nu-latn" : "en-US", { maximumFractionDigits: 0 });
   return `${fmt.format(est.low)} – ${fmt.format(est.high)} ${est.currency === "EGP" ? (locale === "ar" ? "ج.م" : "EGP") : est.currency}`;
 }
 
 export function formatEstimateMoney(value: number | null | undefined, locale: string): string | null {
   if (typeof value !== "number" || !(value > 0)) return null;
-  return new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US", { maximumFractionDigits: 2 }).format(value);
+  return new Intl.NumberFormat(locale === "ar" ? "ar-EG-u-nu-latn" : "en-US", { maximumFractionDigits: 2 }).format(value);
 }
 

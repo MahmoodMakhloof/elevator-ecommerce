@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Briefcase, Loader2, Plus } from "lucide-react";
+import { Briefcase, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useAuthStore } from "@/lib/store/auth.store";
@@ -11,6 +11,7 @@ import { tendersApi } from "@/lib/tenders/api";
 import type { MyTenderRow } from "@/lib/tenders/types";
 import { FeatureScene } from "@/components/motion/FeatureScene";
 import { ServiceChips, TenderStatusBadge, apiError, useTenders } from "@/components/tenders/shared";
+import { RowsSkeleton } from "@/components/ui/list-page-skeleton";
 
 /** The customer's tenders, newest first. */
 export function TendersListClient() {
@@ -60,7 +61,7 @@ export function TendersListClient() {
       <FeatureScene scene="tenders" className="mb-6" />
 
       {error && <p className="text-sm text-destructive">{error}</p>}
-      {!items && !error && <Loader2 className="mx-auto size-6 animate-spin text-muted-foreground" />}
+      {!items && !error && <RowsSkeleton />}
       {items?.length === 0 && (
         <Card className="p-8 text-center text-muted-foreground">{L("لم تنشئ أي مناقصة بعد.", "You have not created a tender yet.")}</Card>
       )}

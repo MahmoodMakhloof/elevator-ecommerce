@@ -146,7 +146,7 @@ export default async function TraderProfilePage({ params }: { params: Promise<{ 
                   <div className="flex items-center justify-between gap-2 text-sm">
                     <Stars value={r.rating} />
                     <time className="text-muted-foreground" dateTime={r.createdAt}>
-                      {new Date(r.createdAt).toLocaleDateString("ar-EG", { year: "numeric", month: "long" })}
+                      {new Date(r.createdAt).toLocaleDateString("ar-EG-u-nu-latn", { year: "numeric", month: "long" })}
                     </time>
                   </div>
                   {r.comment && <p className="mt-2 whitespace-pre-line text-sm leading-7">{r.comment}</p>}

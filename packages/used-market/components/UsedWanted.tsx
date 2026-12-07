@@ -11,7 +11,8 @@ import { useSearchParams } from "next/navigation";
 import { usedApi, usedError, type GeoCountry } from "@/lib/used/api";
 import { notify, usedRoutes, useUsedSession } from "@/lib/used/adapter";
 import type { Contact, Listing, Page, Wanted } from "@/lib/used/types";
-import { BackToUsed, Chip, ContactDialog, UsedEmpty, Pager, Pill, RateDialog, ReportDialog, SellerLine, WantedCard, btn, card, flag, input, useUsedCategories, useUsedCopy, type ReportTarget } from "./kit";
+import { Flag, MessageCircle, Plus, Star } from "lucide-react";
+import { BackToUsed, Chip, ContactDialog, ListingSkeleton, UsedEmpty, UsedError, UsedHeader, Pager, Pill, RateDialog, ReportDialog, SellerLine, WantedCard, btn, card, input, textarea, useUsedCategories, useUsedCopy, type ReportTarget } from "./kit";
 
 function useSignedIn() {
   const session = useUsedSession();
@@ -30,28 +31,39 @@ export function UsedWantedList() {
   const [tab, setTab] = useState<"matching" | "all" | "mine">(initial === "mine" || initial === "all" ? initial : "matching");
   const [page, setPage] = useState(1);
   const [data, setData] = useState<Page<Wanted> | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!session.signedIn) return;
     setData(null);
+    setError(null);
     (tab === "mine" ? usedApi.wantedMine(page) : usedApi.wantedBrowse({ matching: tab === "matching", page }))
       .then(setData)
-      .catch(() => setData({ items: [], total: 0, page, limit: 30 }));
-  }, [session.signedIn, tab, page]);
+      .catch((e) => setError(usedError(e, c.L("تعذّر التحميل", "Could not load"))));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session.signedIn, tab, page, attempt]);
   return (
-    <div className="mx-auto max-w-4xl space-y-4 px-4 py-8">
+    <div className="mx-auto max-w-4xl space-y-6 px-4 py-8">
       <BackToUsed side={tab === "mine" ? "buy" : "sell"} />
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold">{c.L("مطلوب", "Wanted")}</h1>
-        <Link href={usedRoutes.wantedNew} className={btn.primary}>{c.L("أضف طلب «مطلوب»", "Post a «wanted» request")}</Link>
-      </div>
-      <p className="text-sm text-gray-600">{c.L("اكتب ما تبحث عنه، فيصل إلى البائعين المناسبين في دولتك ويردّون عليك.", "Describe what you need; matching sellers in your country get it and reply.")}</p>
-      <div className="flex gap-2">
+      <UsedHeader
+        title={c.L("مطلوب", "Wanted")}
+        subtitle={c.L("اكتب ما تبحث عنه، فيصل إلى البائعين المناسبين في دولتك ويردّون عليك.", "Describe what you need; matching sellers in your country get it and reply.")}
+        action={
+          <Link href={usedRoutes.wantedNew} className={btn.primary}>
+            <Plus aria-hidden strokeWidth={1.75} />
+            {c.L("أضف طلب «مطلوب»", "Post a «wanted» request")}
+          </Link>
+        }
+      />
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1">
         {(["matching", "all", "mine"] as const).map((x) => (
           <Chip key={x} active={tab === x} onClick={() => { setTab(x); setPage(1); }}>
             {x === "matching" ? c.L("تناسب قطعي", "Fit my parts") : x === "all" ? c.L("كل الطلبات", "All requests") : c.L("طلباتي", "My requests")}
           </Chip>
         ))}
       </div>
+      {error ? <UsedError message={error} onRetry={() => setAttempt((n) => n + 1)} /> : null}
+      {session.signedIn && !data && !error ? <ListingSkeleton count={2} /> : null}
       {data && !data.items.length ? (
         tab === "mine" ? (
           <UsedEmpty title={c.L("لم تضف طلب «مطلوب» بعد", "You have not posted a «wanted» request yet")} body={c.L("اكتب القطعة التي تبحث عنها، فتصل إلى البائعين المناسبين في دولتك.", "Describe the part you need; it reaches the right sellers in your country.")} />
@@ -102,10 +114,10 @@ export function UsedWantedForm() {
     }
   };
   return (
-    <form onSubmit={(e) => void submit(e)} className="mx-auto max-w-2xl space-y-4 px-4 py-8">
+    <form onSubmit={(e) => void submit(e)} className="mx-auto max-w-2xl space-y-6 px-4 py-8">
       <BackToUsed />
-      <h1 className="text-2xl font-bold">{c.L("أضف طلب «مطلوب»", "Post a «wanted» request")}</h1>
-      <label className="block space-y-1">
+      <UsedHeader title={c.L("أضف طلب «مطلوب»", "Post a «wanted» request")} />
+      <label className="block space-y-2">
         <span className="text-sm font-medium">{c.L("ماذا تبحث عنه؟", "What are you looking for?")}</span>
         <input className={input} required minLength={3} maxLength={150} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={c.L("مثال: كنترول مستعمل لمصعد 6 أدوار", "E.g. used controller for a 6-stop elevator")} />
       </label>
@@ -115,13 +127,13 @@ export function UsedWantedForm() {
         ))}
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
-        <input className={input} maxLength={80} value={brand} onChange={(e) => setBrand(e.target.value)} placeholder={c.L("الماركة (اختياري)", "Brand (optional)")} />
+        <input className={input} maxLength={80} value={brand} onChange={(e) => setBrand(e.target.value)} aria-label={c.L("الماركة (اختياري)", "Brand (optional)")} placeholder={c.L("الماركة (اختياري)", "Brand (optional)")} />
         <select className={input} value={countryCode} onChange={(e) => setCountryCode(e.target.value)} aria-label={c.L("الدولة", "Country")}>
           {countries.map((x) => <option key={x.code} value={x.code}>{c.ar ? x.nameAr : x.nameEn}</option>)}
         </select>
-        <input className={input} dir="ltr" inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value.replace(/[^\d.]/g, ""))} placeholder={`${c.L("الميزانية القصوى", "Max budget")} ${currency}`} />
+        <input className={input} dir="ltr" inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value.replace(/[^\d.]/g, ""))} aria-label={c.L("الميزانية القصوى", "Max budget")} placeholder={`${c.L("الميزانية القصوى", "Max budget")} ${currency}`} />
       </div>
-      <textarea className={input} rows={4} maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} placeholder={c.L("تفاصيل (اختياري)", "Details (optional)")} />
+      <textarea className={textarea} aria-label={c.L("تفاصيل (اختياري)", "Details (optional)")} rows={4} maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} placeholder={c.L("تفاصيل (اختياري)", "Details (optional)")} />
       <button type="submit" className={`${btn.primary} w-full`} disabled={busy}>{c.L("أرسل الطلب للبائعين", "Send to sellers")}</button>
     </form>
   );
@@ -149,7 +161,14 @@ export function UsedWantedDetail({ id }: { id: string }) {
   useEffect(() => {
     if (w && !w.isMine) usedApi.mine({ status: "ACTIVE", limit: 50 }).then((r) => setMine(r.items.filter((l) => l.countryCode === w.countryCode))).catch(() => undefined);
   }, [w]);
-  if (!w) return <div className="px-4 py-10 text-center text-gray-600">{error ?? "…"}</div>;
+  if (!w) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-6 px-4 py-8">
+        <BackToUsed />
+        {error ? <UsedError message={error} onRetry={load} /> : <ListingSkeleton count={1} />}
+      </div>
+    );
+  }
   const run = async (key: string, fn: () => Promise<unknown>, done?: string) => {
     setBusy(key);
     try {
@@ -163,31 +182,42 @@ export function UsedWantedDetail({ id }: { id: string }) {
   };
   const myReply = w.replies?.find((r) => r.isMine);
   return (
-    <div className="mx-auto max-w-3xl space-y-4 px-4 py-8">
-      <nav className="text-sm text-gray-500">
-        <Link href={usedRoutes.wanted} className="hover:underline">{c.L("مطلوب", "Wanted")}</Link> / {w.reference}
+    <div className="mx-auto max-w-3xl space-y-6 px-4 py-8">
+      <nav className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
+        <BackToUsed side={w.isMine ? "buy" : "sell"} />
+        <span aria-hidden>/</span>
+        <Link href={usedRoutes.wanted} className="inline-flex min-h-11 items-center hover:underline">{c.L("مطلوب", "Wanted")}</Link>
+        <span aria-hidden>/</span>
+        <span dir="ltr" className="tabular-nums">{w.reference}</span>
       </nav>
-      <h1 className="text-2xl font-bold">{w.title}</h1>
-      <div className="flex flex-wrap gap-1">
-        {w.category ? <Pill>{c.cat(w.category)}</Pill> : null}
-        {w.brand ? <Pill>{w.brand}</Pill> : null}
-        <Pill>{w.status === "OPEN" ? c.L("مفتوح", "Open") : w.status === "EXPIRED" ? c.L("منتهي", "Expired") : c.L("مغلق", "Closed")}</Pill>
+      <div className="space-y-2">
+        <h1 className="text-2xl font-bold leading-[1.35]">{w.title}</h1>
+        <div className="flex flex-wrap gap-1">
+          {w.category ? <Pill>{c.cat(w.category)}</Pill> : null}
+          {w.brand ? <Pill>{w.brand}</Pill> : null}
+          <Pill tone={w.status === "OPEN" ? "success" : "neutral"}>{c.wantedStatus(w.status)}</Pill>
+        </div>
       </div>
-      {w.description ? <p className="whitespace-pre-line">{w.description}</p> : null}
-      <p className="text-xs text-gray-500">
-        {flag(w.countryCode)} {w.maxBudget ? `${c.L("حتى", "Up to")} ${c.money(w.maxBudget, w.currency)} · ` : ""}
+      {w.description ? <p className="whitespace-pre-line text-[15px] leading-relaxed">{w.description}</p> : null}
+      <p className="text-[13px] text-muted-foreground">
+        {w.maxBudget ? `${c.L("حتى", "Up to")} ${c.money(w.maxBudget, w.currency)} · ` : ""}
         {c.L("ينتهي", "Expires")} {c.date(w.expiresAt)}
       </p>
 
       {w.isMine ? (
         <>
           {w.status === "OPEN" ? (
-            <button type="button" className={btn.outline} disabled={busy === "close"} onClick={() => void run("close", async () => { await usedApi.wantedClose(w.id); load(); }, c.L("أُغلق الإعلان", "Ad closed"))}>
+            <button type="button" className={btn.small} disabled={busy === "close"} onClick={() => void run("close", async () => { await usedApi.wantedClose(w.id); load(); }, c.L("أُغلق الإعلان", "Ad closed"))}>
               {c.L("إغلاق الإعلان", "Close the ad")}
             </button>
           ) : null}
-          <h2 className="text-lg font-bold">{c.L("الردود", "Replies")} ({w.replies?.length ?? 0})</h2>
-          {!w.replies?.length ? <p className="text-sm text-gray-500">{c.L("لا ردود بعد. سنخبرك عند وصول رد.", "No replies yet. We will tell you when one arrives.")}</p> : null}
+          <h2 className="text-base font-bold">
+            {c.L("الردود", "Replies")}{" "}
+            <span dir="ltr" className="tabular-nums text-muted-foreground">
+              ({w.replies?.length ?? 0})
+            </span>
+          </h2>
+          {!w.replies?.length ? <p className="text-sm text-muted-foreground">{c.L("لا ردود بعد. سنخبرك عند وصول رد.", "No replies yet. We will tell you when one arrives.")}</p> : null}
           <ul className="space-y-3">
             {w.replies?.map((r) => {
               const rateOpen = r.reveal && !r.reveal.reviewed && new Date(r.reveal.rateableAt).getTime() <= Date.now();
@@ -195,17 +225,29 @@ export function UsedWantedDetail({ id }: { id: string }) {
                 <li key={r.id} className={`${card} space-y-2`}>
                   <SellerLine seller={r.seller} />
                   {r.listing ? (
-                    <Link href={usedRoutes.listing(r.listing.id)} className="block rounded-lg bg-gray-50 p-2 hover:bg-gray-100">
-                      <span className="font-semibold">{r.listing.title}</span> · <span dir="ltr" className="tabular-nums">{c.amount(r.listing) ?? "—"}</span>
+                    <Link href={usedRoutes.listing(r.listing.id)} className="flex items-center justify-between gap-3 rounded bg-surface-sunken px-3 py-3 hover:bg-muted">
+                      <span className="min-w-0 truncate font-medium">{r.listing.title}</span>
+                      <span dir="ltr" className="shrink-0 font-bold tabular-nums">{c.amount(r.listing) ?? "—"}</span>
                     </Link>
                   ) : null}
                   {r.note ? <p className="text-sm">{r.note}</p> : null}
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" className={btn.whatsapp} disabled={busy === r.id} onClick={() => void run(r.id, async () => { setContact(await usedApi.wantedContact(r.id)); if (!r.reveal) load(); })}>
-                      {r.reveal ? c.L("بيانات التواصل", "Contact details") : c.L("تواصل", "Contact")}
+                    <button type="button" className={btn.small} disabled={busy === r.id} onClick={() => void run(r.id, async () => { setContact(await usedApi.wantedContact(r.id)); if (!r.reveal) load(); })}>
+                      <MessageCircle aria-hidden strokeWidth={1.75} />
+                      {r.reveal ? c.L("بيانات التواصل", "Contact details") : c.L("تواصل مع البائع", "Contact the seller")}
                     </button>
-                    {rateOpen ? <button type="button" className={btn.outline} onClick={() => setRateId(r.reveal!.id)}>★ {c.L("قيّم البائع", "Rate")}</button> : null}
-                    {r.seller ? <button type="button" className={btn.ghost} onClick={() => setReport({ targetType: "SELLER", sellerUserId: r.seller!.userId })}>{c.L("إبلاغ", "Report")}</button> : null}
+                    {rateOpen ? (
+                      <button type="button" className={btn.small} onClick={() => setRateId(r.reveal!.id)}>
+                        <Star aria-hidden strokeWidth={1.75} />
+                        {c.L("قيّم البائع", "Rate")}
+                      </button>
+                    ) : null}
+                    {r.seller ? (
+                      <button type="button" className={btn.ghost} onClick={() => setReport({ targetType: "SELLER", sellerUserId: r.seller!.userId })}>
+                        <Flag aria-hidden strokeWidth={1.75} />
+                        {c.L("إبلاغ", "Report")}
+                      </button>
+                    ) : null}
                   </div>
                 </li>
               );
@@ -215,35 +257,38 @@ export function UsedWantedDetail({ id }: { id: string }) {
       ) : (
         <>
           {myReply ? (
-            <div className={`${card} text-sm`}>
-              <p className="font-semibold">{c.L("ردك", "Your reply")}</p>
+            <div className={`${card} space-y-1 text-sm`}>
+              <p className="font-medium">{c.L("ردك", "Your reply")}</p>
               {myReply.listing ? <p>{myReply.listing.title}</p> : null}
-              {myReply.note ? <p className="text-gray-600">{myReply.note}</p> : null}
+              {myReply.note ? <p className="text-muted-foreground">{myReply.note}</p> : null}
             </div>
           ) : null}
           {w.status === "OPEN" ? (
-            <div className={`${card} space-y-2`}>
-              <p className="font-semibold">{c.L("رد بأحد إعلاناتك", "Reply with one of your listings")}</p>
+            <div className={`${card} space-y-3`}>
+              <p className="text-[15px] font-medium">{c.L("رد بأحد إعلاناتك", "Reply with one of your listings")}</p>
               {mine.length ? (
                 <select className={input} value={listingId} onChange={(e) => setListingId(e.target.value)} aria-label={c.L("اختر إعلانًا", "Pick a listing")}>
                   <option value="">—</option>
                   {mine.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}
                 </select>
               ) : (
-                <p className="text-xs text-gray-500">{c.L("ليس لديك إعلانات نشطة في هذه الدولة. يمكنك إرسال ملاحظة فقط.", "No active listings in this country; you can send a note only.")}</p>
+                <p className="text-[13px] text-muted-foreground">{c.L("ليس لديك إعلانات نشطة في هذه الدولة. يمكنك إرسال ملاحظة فقط.", "No active listings in this country; you can send a note only.")}</p>
               )}
-              <textarea className={input} rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder={c.L("ملاحظة قصيرة (اختياري)", "Short note (optional)")} />
+              <textarea className={textarea} aria-label={c.L("ملاحظة قصيرة (اختياري)", "Short note (optional)")} rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder={c.L("ملاحظة قصيرة (اختياري)", "Short note (optional)")} />
               <button
                 type="button"
-                className={btn.primary}
+                className={`${btn.primary} w-full`}
                 disabled={busy === "reply" || (!listingId && !note.trim())}
                 onClick={() => void run("reply", async () => { await usedApi.wantedReply(w.id, { listingId: listingId || undefined, note: note.trim() || undefined }); load(); }, c.L("أُرسل ردك", "Reply sent"))}
               >
-                {c.L("إرسال الرد", "Send reply")}
+                {c.L("أرسل الرد", "Send reply")}
               </button>
             </div>
           ) : null}
-          <button type="button" className={btn.ghost} onClick={() => setReport({ targetType: "WANTED", wantedId: w.id })}>{c.L("إبلاغ عن الإعلان", "Report this ad")}</button>
+          <button type="button" className={btn.ghost} onClick={() => setReport({ targetType: "WANTED", wantedId: w.id })}>
+            <Flag aria-hidden strokeWidth={1.75} />
+            {c.L("إبلاغ عن الإعلان", "Report this ad")}
+          </button>
         </>
       )}
       <ContactDialog contact={contact} onClose={() => setContact(null)} />

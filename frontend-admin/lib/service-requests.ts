@@ -331,7 +331,7 @@ export function formatCairoDate(
   input: string | Date,
   options?: Intl.DateTimeFormatOptions,
 ): string {
-  return new Intl.DateTimeFormat("ar-EG", {
+  return new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
     dateStyle: "medium",
     timeStyle: "short",
     timeZone: "Africa/Cairo",

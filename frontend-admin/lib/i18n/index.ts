@@ -1,5 +1,5 @@
 /** Arabic labels for API values. Translate display text, never request values. */
-export const ADMIN_LOCALE = "ar-EG";
+export const ADMIN_LOCALE = "ar-EG-u-nu-latn";
 export const ADMIN_DIRECTION = "rtl";
 
 const labels: Record<string, string> = {

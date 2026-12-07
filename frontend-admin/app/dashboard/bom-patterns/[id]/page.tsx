@@ -9,7 +9,7 @@ import type { BomPattern } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, Edit, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, Edit, Trash2 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import NextImage from "next/image";
@@ -279,7 +279,8 @@ export default function ViewBomPatternPage() {
                                           variant="default"
                                           className="text-[10px]"
                                         >
-                                          ✓ افتراضي
+                                          <Check aria-hidden strokeWidth={1.75} />
+                                          افتراضي
                                         </Badge>
                                       )}
                                     </div>
