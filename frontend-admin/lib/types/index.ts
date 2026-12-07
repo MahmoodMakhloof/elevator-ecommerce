@@ -1,5 +1,5 @@
 // User types
-export type UserRole = "ADMIN" | "TRADER" | "CUSTOMER" | "CABIN_MANUFACTURER";
+export type UserRole = "ADMIN" | "TRADER" | "CUSTOMER" | "CABIN_MANUFACTURER" | "FINANCE";
 
 export interface User {
   id: string;
