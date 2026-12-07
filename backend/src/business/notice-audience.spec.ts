@@ -31,13 +31,13 @@ describe('business notice audience (team fan-out by role)', () => {
   });
 
   it('teamMemberUserIds: ACTIVE bound members of the wanted roles only; a failed read is owner-only', async () => {
-    const prisma = { businessMember: { findMany: jest.fn(async () => [{ businessId: 'b1', userId: 'u2', role: 'SALES' }]) } };
+    const prisma = { businessMember: { findMany: jest.fn(async (..._a: any[]) => [{ businessId: 'b1', userId: 'u2', role: 'SALES' }]) } };
     const map = await teamMemberUserIds(prisma, ['b1'], ['OWNER', 'SALES']);
     expect(map.get('b1')).toEqual(['u2']);
     expect(prisma.businessMember.findMany.mock.calls[0][0].where).toEqual({
       businessId: { in: ['b1'] }, status: 'ACTIVE', role: { in: ['SALES'] }, userId: { not: null },
     });
-    const broken = { businessMember: { findMany: jest.fn(async () => { throw new Error('db'); }) } };
+    const broken = { businessMember: { findMany: jest.fn(async (..._a: any[]) => { throw new Error('db'); }) } };
     expect((await teamMemberUserIds(broken, ['b1'], ['SALES'])).size).toBe(0);
   });
 });
@@ -50,10 +50,10 @@ describe('NotificationsService: a member reading the business inbox (X-Business-
   ];
   const make = () => ({
     notification: {
-      findMany: jest.fn(async () => rows),
+      findMany: jest.fn(async (..._a: any[]) => rows),
       findFirst: jest.fn(async ({ where }: any) => rows.find((r) => r.id === where.id) ?? null),
-      updateMany: jest.fn(async () => ({ count: 1 })),
-      count: jest.fn(async () => 99),
+      updateMany: jest.fn(async (..._a: any[]) => ({ count: 1 })),
+      count: jest.fn(async (..._a: any[]) => 99),
     },
   });
   const viewer = (role: string) => ({ id: 'owner', role: 'TRADER', traderProfile: { id: 'b1' }, actingMember: { userId: 'm1', role } });
@@ -87,8 +87,8 @@ describe('NotificationsService: a member reading the business inbox (X-Business-
 describe('NotificationPushService: business notices also reach the right team members', () => {
   it('a work notice pushes the owner, then the SALES members', async () => {
     const prisma: any = {
-      traderProfile: { findUnique: jest.fn(async () => ({ userId: 'owner', user: { locale: 'ar' } })) },
-      businessMember: { findMany: jest.fn(async () => [{ businessId: 'b1', userId: 'sales1', role: 'SALES' }]) },
+      traderProfile: { findUnique: jest.fn(async (..._a: any[]) => ({ userId: 'owner', user: { locale: 'ar' } })) },
+      businessMember: { findMany: jest.fn(async (..._a: any[]) => [{ businessId: 'b1', userId: 'sales1', role: 'SALES' }]) },
     };
     const push = { sendToUsers: jest.fn(async (ids: string[]) => new Set(ids)) };
     const svc = new NotificationPushService(prisma, push as any);
@@ -100,8 +100,8 @@ describe('NotificationPushService: business notices also reach the right team me
 
   it('an owner-only notice is not fanned out', async () => {
     const prisma: any = {
-      traderProfile: { findUnique: jest.fn(async () => ({ userId: 'owner', user: { locale: 'ar' } })) },
-      businessMember: { findMany: jest.fn(async () => []) },
+      traderProfile: { findUnique: jest.fn(async (..._a: any[]) => ({ userId: 'owner', user: { locale: 'ar' } })) },
+      businessMember: { findMany: jest.fn(async (..._a: any[]) => []) },
     };
     const push = { sendToUsers: jest.fn(async (ids: string[]) => new Set(ids)) };
     await new NotificationPushService(prisma, push as any).handle({ id: 'n1', traderId: 'b1', type: 'SYSTEM_ALERT', title: 't', message: 'm', link: '/dashboard/settings' });

@@ -37,9 +37,9 @@ describe('business WhatsApp templates', () => {
 
   it('service: sends only when WhatsApp is enabled and the template is configured, to the business WhatsApp number', async () => {
     const prisma: any = {
-      traderProfile: { findUnique: jest.fn(async () => ({ whatsappPhone: '+201001234567', phone: null, user: { loginPhone: null, locale: 'ar' } })) },
+      traderProfile: { findUnique: jest.fn(async (..._a: any[]) => ({ whatsappPhone: '+201001234567', phone: null, user: { loginPhone: null, locale: 'ar' } })) },
     };
-    const wa = { sendTemplate: jest.fn(async () => ({ id: 'm1' })) };
+    const wa = { sendTemplate: jest.fn(async (..._a: any[]) => ({ id: 'm1' })) };
     const n: any = { id: 'n1', traderId: 't1', type: 'ORDER_CREATED', title: 't', message: 'm', metadata: { subOrderId: 's1', orderNumber: 'ORD-1' } };
     const on = new WhatsAppBusinessTemplatesService(prisma, wa as any, { enabled: true } as any);
     expect(await on.handle(n, NOW, {})).toBeNull();

@@ -9,7 +9,7 @@ const NOW = new Date('2026-12-07T12:00:00Z');
 
 describe('open market: decline reasons', () => {
   it('stores the optional reason and note; no body keeps the old behaviour', async () => {
-    const prisma: any = { partRequestDispatch: { updateMany: jest.fn(async () => ({ count: 1 })) } };
+    const prisma: any = { partRequestDispatch: { updateMany: jest.fn(async (..._a: any[]) => ({ count: 1 })) } };
     await svc(prisma).declineRequest('t1', 'r1', NOW, { reason: 'OUT_OF_STOCK', note: 'نفد' });
     expect(prisma.partRequestDispatch.updateMany.mock.calls[0][0].data).toEqual({
       declinedAt: NOW, seenAt: NOW, declineReason: 'OUT_OF_STOCK', declineNote: 'نفد',
@@ -29,7 +29,7 @@ describe('open market: trader deal self-report', () => {
 
   it('from 48 h after the reveal: SOLD with an amount is stored on the reveal row', async () => {
     const prisma: any = {
-      partOfferContactReveal: { findFirst: jest.fn(async () => reveal(TRADER_DEAL_ASK_MS + 1)), update: jest.fn(async () => ({})) },
+      partOfferContactReveal: { findFirst: jest.fn(async (..._a: any[]) => reveal(TRADER_DEAL_ASK_MS + 1)), update: jest.fn(async (..._a: any[]) => ({})) },
     };
     const out = await svc(prisma).reportTraderDeal('t1', 'o1', { outcome: 'SOLD', amount: 1234.567 }, NOW);
     expect(out).toEqual({ offerId: 'o1', outcome: 'SOLD', amount: 1234.57, currency: 'EGP' });
@@ -39,12 +39,12 @@ describe('open market: trader deal self-report', () => {
 
   it('NOT_SOLD drops any amount; too soon or never revealed is refused', async () => {
     const prisma: any = {
-      partOfferContactReveal: { findFirst: jest.fn(async () => reveal(TRADER_DEAL_ASK_MS)), update: jest.fn(async () => ({})) },
+      partOfferContactReveal: { findFirst: jest.fn(async (..._a: any[]) => reveal(TRADER_DEAL_ASK_MS)), update: jest.fn(async (..._a: any[]) => ({})) },
     };
     expect((await svc(prisma).reportTraderDeal('t1', 'o1', { outcome: 'NOT_SOLD', amount: 50 }, NOW)).amount).toBeNull();
-    prisma.partOfferContactReveal.findFirst = jest.fn(async () => reveal(TRADER_DEAL_ASK_MS - 60_000));
+    prisma.partOfferContactReveal.findFirst = jest.fn(async (..._a: any[]) => reveal(TRADER_DEAL_ASK_MS - 60_000));
     await expect(svc(prisma).reportTraderDeal('t1', 'o1', { outcome: 'SOLD' }, NOW)).rejects.toThrow('48 hours');
-    prisma.partOfferContactReveal.findFirst = jest.fn(async () => null);
+    prisma.partOfferContactReveal.findFirst = jest.fn(async (..._a: any[]) => null);
     await expect(svc(prisma).reportTraderDeal('t1', 'o1', { outcome: 'SOLD' }, NOW)).rejects.toThrow('No customer contacted you');
   });
 });

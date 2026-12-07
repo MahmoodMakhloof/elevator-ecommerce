@@ -31,9 +31,9 @@ function makePrisma() {
           : [{ currency: "EGP", awardedBidId: "b1" }],
       ),
     },
-    tenderBid: { findMany: jest.fn(async () => [{ id: "b1", totalAmount: 250000 }]) },
-    traderProfile: { findMany: jest.fn(async () => [{ id: "t1", companyName: "مورد" }]) },
-    user: { findMany: jest.fn(async () => [{ id: "s1", name: "بائع" }]) },
+    tenderBid: { findMany: jest.fn(async (..._a: any[]) => [{ id: "b1", totalAmount: 250000 }]) },
+    traderProfile: { findMany: jest.fn(async (..._a: any[]) => [{ id: "t1", companyName: "مورد" }]) },
+    user: { findMany: jest.fn(async (..._a: any[]) => [{ id: "s1", name: "بائع" }]) },
   };
 }
 

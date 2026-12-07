@@ -126,16 +126,14 @@ export class AdminDealsService {
     });
     const traderIds = [...new Set(rows.map((r) => r.traderId).filter((x): x is string => !!x))];
     const sellerIds = [...new Set(rows.map((r) => r.sellerUserId).filter((x): x is string => !!x))];
-    const [traders, sellers] = await Promise.all([
-      traderIds.length
-        ? this.prisma.traderProfile.findMany({ where: { id: { in: traderIds } }, select: { id: true, companyName: true } })
-        : [],
-      sellerIds.length
-        ? this.prisma.user.findMany({ where: { id: { in: sellerIds } }, select: { id: true, name: true } })
-        : [],
-    ]);
-    const traderName = new Map(traders.map((t) => [t.id, t.companyName]));
-    const sellerName = new Map(sellers.map((u) => [u.id, u.name]));
+    const traders: Array<{ id: string; companyName: string }> = traderIds.length
+      ? await this.prisma.traderProfile.findMany({ where: { id: { in: traderIds } }, select: { id: true, companyName: true } })
+      : [];
+    const sellers: Array<{ id: string; name: string | null }> = sellerIds.length
+      ? await this.prisma.user.findMany({ where: { id: { in: sellerIds } }, select: { id: true, name: true } })
+      : [];
+    const traderName = new Map<string, string>(traders.map((t) => [t.id, t.companyName] as [string, string]));
+    const sellerName = new Map<string, string | null>(sellers.map((u) => [u.id, u.name] as [string, string | null]));
     return rows.map((r) => ({
       market: (market === "OPEN" ? "MARKET" : "USED") as DealMarket,
       id: r.id,

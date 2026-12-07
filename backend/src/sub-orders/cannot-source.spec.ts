@@ -5,20 +5,20 @@ import { SubOrdersService } from "./sub-orders.service";
 function makeService(opts: { status?: string; traderId?: string | null; best?: any; automatic?: boolean; history?: any[] } = {}) {
   const service = Object.create(SubOrdersService.prototype) as any;
   const tx: any = {
-    $queryRaw: jest.fn(async () => []),
+    $queryRaw: jest.fn(async (..._a: any[]) => []),
     subOrder: {
-      findUnique: jest.fn(async () => ({ traderId: opts.traderId === undefined ? "t1" : opts.traderId, status: opts.status ?? "ASSIGNED" })),
-      update: jest.fn(async () => ({})),
+      findUnique: jest.fn(async (..._a: any[]) => ({ traderId: opts.traderId === undefined ? "t1" : opts.traderId, status: opts.status ?? "ASSIGNED" })),
+      update: jest.fn(async (..._a: any[]) => ({})),
     },
     subOrderAssignment: {
-      findFirst: jest.fn(async () => ({ id: "as1" })),
-      update: jest.fn(async () => ({})),
+      findFirst: jest.fn(async (..._a: any[]) => ({ id: "as1" })),
+      update: jest.fn(async (..._a: any[]) => ({})),
     },
   };
   const prisma: any = {
     $transaction: jest.fn(async (cb: any) => cb(tx)),
     subOrder: {
-      findUnique: jest.fn(async () => ({
+      findUnique: jest.fn(async (..._a: any[]) => ({
         id: "so1",
         traderId: null,
         order: { destinationSectionId: "sec1", userId: "cust1" },
@@ -27,17 +27,17 @@ function makeService(opts: { status?: string; traderId?: string | null; best?: a
       })),
     },
   };
-  const selector = { rankForGroup: jest.fn(async () => (opts.best === undefined ? [] : [opts.best])) };
+  const selector = { rankForGroup: jest.fn(async (..._a: any[]) => (opts.best === undefined ? [] : [opts.best])) };
   service.prisma = prisma;
   service.logger = { log: jest.fn(), error: jest.fn(), warn: jest.fn() };
   Object.defineProperty(service, "selector", { get: () => selector });
-  service.withdrawAssignmentInTx = jest.fn(async () => ({ traderId: "t1", orderId: "o1", orderNumber: "ORD-1", previousStatus: "ASSIGNED" }));
-  service.cancelShippingInvoiceSafely = jest.fn(async () => undefined);
-  service.isAutomaticAssignment = jest.fn(async () => opts.automatic ?? true);
-  service.assignSubOrderToTrader = jest.fn(async () => undefined);
-  service.updateOrderStatusBasedOnSubOrders = jest.fn(async () => undefined);
-  service.activityLogsService = { create: jest.fn(async () => ({})) };
-  service.notificationsService = { create: jest.fn(async () => ({})) };
+  service.withdrawAssignmentInTx = jest.fn(async (..._a: any[]) => ({ traderId: "t1", orderId: "o1", orderNumber: "ORD-1", previousStatus: "ASSIGNED" }));
+  service.cancelShippingInvoiceSafely = jest.fn(async (..._a: any[]) => undefined);
+  service.isAutomaticAssignment = jest.fn(async (..._a: any[]) => opts.automatic ?? true);
+  service.assignSubOrderToTrader = jest.fn(async (..._a: any[]) => undefined);
+  service.updateOrderStatusBasedOnSubOrders = jest.fn(async (..._a: any[]) => undefined);
+  service.activityLogsService = { create: jest.fn(async (..._a: any[]) => ({})) };
+  service.notificationsService = { create: jest.fn(async (..._a: any[]) => ({})) };
   return { service, tx, prisma, selector };
 }
 
