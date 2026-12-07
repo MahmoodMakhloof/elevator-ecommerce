@@ -268,6 +268,12 @@ export class AdminContractsQueryDto extends ContractListQueryDto {
   @IsString()
   @MaxLength(100)
   search?: string;
+
+  @ApiPropertyOptional({ description: 'Only contracts with a visit the customer disputed (waiting for an admin)' })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true' || value === '1')
+  @IsBoolean()
+  disputed?: boolean;
 }
 
 /** «اتفقت مع مين؟ بكام؟» — POST /service-jobs/:id/deal, POST /providers/reveals/:revealId/deal. */

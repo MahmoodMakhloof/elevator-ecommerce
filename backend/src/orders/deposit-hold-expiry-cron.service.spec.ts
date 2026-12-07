@@ -57,7 +57,8 @@ describe("DepositHoldExpiryCronService", () => {
   it("only considers orders still awaiting the transfer", async () => {
     await service.expireStaleDepositHolds();
 
-    const where = prisma.order.findMany.mock.calls[0][0].where;
+    // The expiry query (the reminder query before it looks at the next 24 h only).
+    const where = prisma.order.findMany.mock.calls.find((c: any[]) => c[0].where.createdAt.lt)[0].where;
     expect(where.status).toBe("PENDING");
     // RECEIPT_SUBMITTED is excluded on purpose: the customer has paid and is
     // waiting on an admin, so cancelling would punish them for our queue.
@@ -71,10 +72,84 @@ describe("DepositHoldExpiryCronService", () => {
     expect(notifications.create).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: "customer-1",
-        title: "تم إلغاء طلبك لعدم وصول التحويل",
+        title: "أُلغي طلبك لعدم وصول التحويل",
         message: expect.not.stringContaining("العربون"),
       }),
     );
+  });
+
+  it("explains in Modern Standard Arabic what to do if the money was already sent", async () => {
+    await service.expireStaleDepositHolds();
+
+    const expiry = notifications.create.mock.calls.find((c: any[]) => c[0].metadata?.reason === "DEPOSIT_HOLD_EXPIRED")[0];
+    expect(expiry.message).toContain("إذا حوّلت المبلغ، ارفع الإيصال من صفحة الطلب أو تواصل مع الدعم");
+    expect(expiry.message).not.toContain("لغينا");
+    // The push renders in the customer's language.
+    expect(expiry.metadata.i18n.body).toBe("order.expired.body");
+  });
+
+  describe("payment reminders", () => {
+    const H = 3_600_000;
+    const now = new Date("2026-12-07T12:00:00Z");
+    const row = (hoursAgo: number, extra: object = {}) => ({
+      id: "order-9",
+      orderNumber: "ORD-9",
+      userId: "customer-9",
+      status: "PENDING",
+      depositStatus: "PENDING",
+      depositAmount: 1500,
+      walletPaidAmount: 500,
+      createdAt: new Date(now.getTime() - hoursAgo * H),
+      paymentReminder24At: null,
+      paymentReminder3At: null,
+      ...extra,
+    });
+
+    beforeEach(() => {
+      prisma.order.updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    });
+
+    it("sends the 24 h reminder with the transfer still due and a WhatsApp fallback", async () => {
+      prisma.order.findMany.mockResolvedValue([row(50)]);
+
+      const sent = await service.sendPaymentReminders(72, now);
+
+      expect(sent).toBe(1);
+      expect(prisma.order.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { paymentReminder24At: now } }),
+      );
+      const n = notifications.create.mock.calls[0][0];
+      expect(n.title).toBe("تذكير: أكمل دفع طلبك");
+      expect(n.message).toContain("ORD-9");
+      expect(n.message).toContain("1,000");
+      expect(n.metadata.paymentDueAt).toBe(new Date(now.getTime() + 22 * H).toISOString());
+      expect(n.metadata.whatsappFallback.template).toBe("montra_payment_due");
+      expect(n.metadata.whatsappFallback.params).toEqual(["ORD-9", expect.stringContaining("1,000"), "22"]);
+    });
+
+    it("sends the 3 h reminder once the deadline is close", async () => {
+      prisma.order.findMany.mockResolvedValue([row(70, { paymentReminder24At: new Date(now.getTime() - 20 * H) })]);
+
+      await service.sendPaymentReminders(72, now);
+
+      expect(prisma.order.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expect.objectContaining({ paymentReminder3At: null }) }),
+      );
+      expect(notifications.create.mock.calls[0][0].metadata.stage).toBe(3);
+    });
+
+    it("never sends a stage another instance already claimed", async () => {
+      prisma.order.findMany.mockResolvedValue([row(50)]);
+      prisma.order.updateMany.mockResolvedValue({ count: 0 });
+
+      expect(await service.sendPaymentReminders(72, now)).toBe(0);
+      expect(notifications.create).not.toHaveBeenCalled();
+    });
+
+    it("does nothing with the hold window disabled", async () => {
+      expect(await service.sendPaymentReminders(0, now)).toBe(0);
+      expect(prisma.order.findMany).not.toHaveBeenCalled();
+    });
   });
 
   it("does nothing at all when the hold window is disabled (0)", async () => {

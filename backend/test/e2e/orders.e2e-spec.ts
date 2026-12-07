@@ -146,7 +146,7 @@ describe('Orders (e2e)', () => {
     it('400: cash on delivery is no longer accepted', async () => {
       const { item } = await listedItem(traderA.traderProfileId!);
       const res = await postOrder(customerA, [{ itemId: item.id, quantity: 1 }], { paymentMethod: 'CASH_ON_DELIVERY' }).expect(400);
-      expect(JSON.stringify(res.body.message)).toContain('الدفع عند الاستلام مش متاح');
+      expect(JSON.stringify(res.body.message)).toContain('الدفع عند الاستلام غير متاح');
     });
 
     it('400: the FULL/DEPOSIT choice is required', async () => {
@@ -605,7 +605,7 @@ describe('Orders (e2e)', () => {
       const res = await postOrder(customerA, [{ itemId: item.id, quantity: 1 }], {
         destinationSectionId: closed.id,
       }).expect(400);
-      expect(res.body.message).toContain('مابنشحنش');
+      expect(res.body.message).toContain('لا نشحن');
 
       const dbListing = await prisma.supplierListing.findUniqueOrThrow({ where: { id: listing.id } });
       expect(dbListing.stock).toBe(5);

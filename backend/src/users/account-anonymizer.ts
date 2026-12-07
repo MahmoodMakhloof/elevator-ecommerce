@@ -95,6 +95,10 @@ export async function anonymizeUserAccount(tx: Tx, userId: string, now = new Dat
   counts.usedWantedClosed = (await tx.usedWantedAd.updateMany({ where: { buyerUserId: userId, status: 'OPEN' }, data: { status: 'CLOSED', closedAt: now } })).count;
   counts.usedFavorites = (await tx.usedFavorite.deleteMany({ where: { userId } })).count;
 
+  // Services (providers/, service-jobs/, tenders/): open jobs close, the provider
+  // profile leaves the directory, live offers and sealed bids are withdrawn.
+  Object.assign(counts, await retireServicesFootprint(tx, userId, now));
+
   if (before.loginPhone) {
     counts.phoneOtps = (await tx.phoneOtp.deleteMany({ where: { phone: before.loginPhone } })).count;
   }
@@ -131,6 +135,46 @@ export async function deactivateTraderProfile(tx: Tx, traderId: string, now = ne
   // No push / WhatsApp fallback / reminder for requests already dispatched.
   counts.dispatchesDeclined = (
     await tx.partRequestDispatch.updateMany({ where: { traderId, declinedAt: null }, data: { declinedAt: now } })
+  ).count;
+  return Object.fromEntries(Object.entries(counts).filter(([, n]) => n > 0));
+}
+
+/**
+ * What a deleted account leaves behind on the services side. Blocking states
+ * (ACTIVE contracts, tenders awaiting a decision) are refused before this runs
+ * (auth/account-deletion.rules.ts); this cleans what is safe to close.
+ */
+export async function retireServicesFootprint(tx: Tx, userId: string, now = new Date()): Promise<AnonymizeCounts> {
+  const counts: AnonymizeCounts = {};
+  counts.serviceJobsCancelled = (
+    await tx.serviceJob.updateMany({ where: { userId, status: 'OPEN' }, data: { status: 'CANCELLED', closedAt: now } })
+  ).count;
+  const provider = await tx.serviceProviderProfile.findUnique({ where: { userId }, select: { id: true } });
+  if (provider) {
+    counts.providerProfileHidden = (
+      await tx.serviceProviderProfile.updateMany({
+        where: { id: provider.id },
+        data: { hiddenAt: now, hiddenReason: 'ACCOUNT_DELETED', acceptingJobs: false },
+      })
+    ).count;
+    const offers = await tx.serviceJobOffer.findMany({ where: { providerId: provider.id, status: 'ACTIVE' }, select: { jobId: true } });
+    counts.serviceOffersWithdrawn = (
+      await tx.serviceJobOffer.updateMany({ where: { providerId: provider.id, status: 'ACTIVE' }, data: { status: 'WITHDRAWN' } })
+    ).count;
+    // offersCount tracks active offers on each job.
+    for (const jobId of new Set(offers.map((o) => o.jobId))) {
+      const active = await tx.serviceJobOffer.count({ where: { jobId, status: 'ACTIVE' } });
+      await tx.serviceJob.update({ where: { id: jobId }, data: { offersCount: active } });
+    }
+    counts.serviceDispatchesDeclined = (
+      await tx.serviceJobDispatch.updateMany({ where: { providerId: provider.id, declinedAt: null }, data: { declinedAt: now } })
+    ).count;
+  }
+  counts.tenderBidsWithdrawn = (
+    await tx.tenderBid.updateMany({
+      where: { status: 'SUBMITTED', participant: { userId }, tender: { status: 'OPEN' } },
+      data: { status: 'WITHDRAWN', withdrawnAt: now },
+    })
   ).count;
   return Object.fromEntries(Object.entries(counts).filter(([, n]) => n > 0));
 }

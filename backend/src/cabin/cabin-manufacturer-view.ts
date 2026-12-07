@@ -439,6 +439,8 @@ export function toManufacturerOrderView(
     createdAt: order.createdAt,
     updatedAt: order.updatedAt,
     shippedAt: order.shippedAt,
+    shippingNote: order.shippingNote ?? null,
+    shippingEta: order.shippingEta ?? null,
     deliveredAt: order.deliveredAt,
     cancellationReason: order.cancellationReason,
     cancelledBy: order.cancelledBy,

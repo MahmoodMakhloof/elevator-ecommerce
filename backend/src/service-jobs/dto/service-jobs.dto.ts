@@ -210,4 +210,85 @@ export class SubmitServiceOfferDto {
   @IsString()
   @MaxLength(2000)
   note?: string;
+
+  /** Maintenance jobs only: a contract offer (all three or none). The customer accepts it in one tap. */
+  @ApiPropertyOptional({ example: 1500, description: 'Maintenance jobs: monthly contract price' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(100_000_000)
+  monthlyPrice?: number;
+
+  @ApiPropertyOptional({ example: 2, description: 'Maintenance jobs: visits per month' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(8)
+  visitsPerMonth?: number;
+
+  @ApiPropertyOptional({ example: 12, description: 'Maintenance jobs: contract length in months' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(36)
+  months?: number;
+}
+
+/** Optional «اتفقت مع مين؟ بكام؟» answer given when closing a job. */
+export class CloseJobDealDto {
+  @ApiPropertyOptional({ description: 'A provider who sent an offer on this job' })
+  @IsOptional()
+  @IsUUID()
+  providerId?: string;
+
+  @ApiPropertyOptional({ description: 'Hired someone outside Montra' })
+  @IsOptional()
+  @IsBoolean()
+  outside?: boolean;
+
+  @ApiPropertyOptional({ example: 2500, description: 'Agreed price, in the job currency' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(1_000_000_000_000)
+  price?: number;
+}
+
+export class CloseServiceJobDto {
+  @ApiPropertyOptional({ type: CloseJobDealDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CloseJobDealDto)
+  deal?: CloseJobDealDto;
+}
+
+export class CancelServiceJobDto {
+  @ApiPropertyOptional({ example: 'تم الإصلاح بنفسي', maxLength: 500 })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
+}
+
+/** «اقبل العقد»: the customer accepts a maintenance-contract offer. */
+export class AcceptContractOfferDto {
+  @ApiProperty({ example: 'عمارة 12، شارع النصر، المعادي' })
+  @Transform(trim)
+  @IsString()
+  @MinLength(3)
+  @MaxLength(300)
+  buildingAddress!: string;
+
+  @ApiPropertyOptional({ example: 1, default: 1 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  elevatorsCount?: number;
+
+  @ApiPropertyOptional({ example: '2026-12-15', description: 'Default: today' })
+  @IsOptional()
+  @IsDateString()
+  startDate?: string;
 }

@@ -15,6 +15,14 @@ export class CabinWalletPayDto {
   idempotencyKey?: string;
 }
 
+export class CabinCustomerCancelDto {
+  @ApiPropertyOptional({ example: 'غيّرت المقاسات', maxLength: 500 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
+}
+
 export class CabinDisputeDto {
   @ApiProperty({ example: 'لون الكسوة مختلف عن التصميم' })
   @IsString()

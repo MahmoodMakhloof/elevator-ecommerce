@@ -40,6 +40,8 @@ import {
   RenewContractDto,
 } from './dto/contracts.dto';
 import { readRegistryNumber } from '../settings/settings-reader';
+import { isContractCategory } from './job-close-policy';
+import { dayStart as dayStartOf } from './contract-policy';
 
 /** New proposals one provider may send per rolling day (anti-spam): admin setting services.contractProposalsPerDay. */
 const PROPOSALS_PER_DAY_KEY = 'services.contractProposalsPerDay';
@@ -431,6 +433,103 @@ export class ServiceContractsService {
     return this.customerGet(userId, id, now);
   }
 
+  /**
+   * «اقبل العقد»: the customer accepts a provider's maintenance-contract offer
+   * on their job. The contract is created ACTIVE straight from the offer's
+   * terms (monthlyPrice, visitsPerMonth, months) with its visit schedule; money
+   * stays between the two parties (billing OFF_PLATFORM: Montra is not a party).
+   * The job stops taking offers.
+   */
+  async acceptOfferContract(
+    userId: string,
+    offerId: string,
+    dto: { buildingAddress: string; elevatorsCount?: number; startDate?: string },
+    now = new Date(),
+  ) {
+    const offer = await this.prisma.serviceJobOffer.findUnique({
+      where: { id: offerId },
+      select: {
+        id: true,
+        status: true,
+        hiddenAt: true,
+        providerId: true,
+        monthlyPrice: true,
+        visitsPerMonth: true,
+        months: true,
+        provider: { select: { id: true, userId: true, displayName: true, hiddenAt: true } },
+        job: { select: { id: true, userId: true, status: true, countryCode: true, regionId: true, city: true, brand: true, category: { select: { slug: true } } } },
+      },
+    });
+    if (!offer || offer.job.userId !== userId || offer.hiddenAt || offer.provider.hiddenAt) throw new NotFoundException('Offer not found');
+    const locale = (await this.prisma.user.findUnique({ where: { id: userId }, select: { locale: true } }))?.locale ?? 'ar';
+    if (!isContractCategory(offer.job.category?.slug) || offer.monthlyPrice == null || offer.visitsPerMonth == null || offer.months == null) {
+      throw this.error(HttpStatus.BAD_REQUEST, 'CONTRACT_NO_OFFER_TERMS', t(locale, 'contracts.err.noContractOffer'));
+    }
+    if (offer.status !== 'ACTIVE') throw this.error(HttpStatus.CONFLICT, 'CONTRACT_STATE', 'This offer is no longer available');
+    const existing = await this.prisma.serviceContract.findFirst({ where: { jobId: offer.job.id, customerId: userId, status: { in: ['PROPOSED', 'ACTIVE'] }, providerId: offer.providerId } });
+    if (existing?.status === 'ACTIVE') throw this.error(HttpStatus.CONFLICT, 'CONTRACT_ALREADY_ACCEPTED', t(locale, 'contracts.err.alreadyAccepted'));
+    const startDate = dto.startDate ? new Date(dto.startDate) : dayStartOf(now);
+    const terms = {
+      elevatorsCount: dto.elevatorsCount ?? 1,
+      monthlyPrice: Number(offer.monthlyPrice),
+      visitsPerMonth: offer.visitsPerMonth,
+      months: offer.months,
+      startDate,
+    };
+    const problem = contractTermsProblem(terms, now);
+    if (problem) throw this.error(HttpStatus.BAD_REQUEST, `CONTRACT_${problem}`, `Invalid contract terms: ${problem}`);
+    const country = await this.geo.enabledCountry(offer.job.countryCode);
+    const schedule = buildVisitSchedule(startDate, terms.months, terms.visitsPerMonth);
+
+    let createdId: string | null = null;
+    for (let attempt = 0; attempt < 4 && !createdId; attempt++) {
+      try {
+        createdId = await this.prisma.$transaction(async (tx) => {
+          const c = await tx.serviceContract.create({
+            data: {
+              reference: newReference('SC'),
+              providerId: offer.providerId,
+              customerId: userId,
+              jobId: offer.job.id,
+              status: 'ACTIVE',
+              acceptedAt: now,
+              elevatorsCount: terms.elevatorsCount,
+              buildingAddress: dto.buildingAddress.trim(),
+              brand: offer.job.brand ?? null,
+              countryCode: country.code,
+              regionId: offer.job.regionId,
+              city: offer.job.city,
+              monthlyPrice: roundMoney(terms.monthlyPrice, country.currencyDecimals) ?? 0,
+              currency: country.currency,
+              currencyDecimals: country.currencyDecimals,
+              visitsPerMonth: terms.visitsPerMonth,
+              months: terms.months,
+              startDate,
+              endDate: contractEndDate(startDate, terms.months),
+              // Montra is not a party: the price is recorded, never billed.
+              billing: 'OFF_PLATFORM',
+            },
+            select: { id: true },
+          });
+          await tx.serviceContractVisit.createMany({ data: schedule.map((v) => ({ contractId: c.id, seq: v.seq, dueDate: v.dueDate })) });
+          // A provider proposal on the same job is superseded by the accepted offer.
+          if (existing?.status === 'PROPOSED') {
+            await tx.serviceContract.updateMany({ where: { id: existing.id, status: 'PROPOSED' }, data: { status: 'WITHDRAWN', withdrawnAt: now } });
+          }
+          await tx.serviceJob.updateMany({ where: { id: offer.job.id, status: 'OPEN' }, data: { status: 'CLOSED', closedAt: now } });
+          return c.id;
+        });
+      } catch (err) {
+        if (!isUniqueViolation(err)) throw err;
+      }
+    }
+    if (!createdId) throw new ConflictException('Please try again');
+    const c = await this.load(createdId);
+    await this.notify(offer.provider.userId, 'provider', c, 'accepted');
+    await this.providers.refreshBadges(offer.providerId, now).catch(() => undefined);
+    return this.view(c, 'customer', now);
+  }
+
   async decline(userId: string, id: string, reason: string | undefined, now = new Date()) {
     const c = await this.load(id);
     if (c.customerId !== userId) throw new NotFoundException('Contract not found');
@@ -513,6 +612,7 @@ export class ServiceContractsService {
     const and: Prisma.ServiceContractWhereInput[] = [];
     if (q.status) and.push({ status: q.status });
     if (q.countryCode) and.push({ countryCode: q.countryCode });
+    if (q.disputed) and.push({ visits: { some: { status: 'DISPUTED' } } });
     if (q.search) and.push({ OR: [{ reference: { contains: q.search } }, { buildingAddress: { contains: q.search } }, { provider: { displayName: { contains: q.search } } }] });
     return this.list(and.length ? { AND: and } : {}, q, 'admin', now);
   }

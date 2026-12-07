@@ -3,8 +3,11 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
+import { SupplierListingsService } from "../supplier-listings/supplier-listings.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { CreateItemRequestDto } from "./dto/create-item-request.dto";
@@ -15,9 +18,13 @@ import { assertIsSubCategory } from "../common/category.util";
 
 @Injectable()
 export class ItemRequestsService {
+  private readonly logger = new Logger(ItemRequestsService.name);
+
   constructor(
     private prisma: PrismaService,
-    private notifications: NotificationsService
+    private notifications: NotificationsService,
+    // Optional so specs that build the service by hand keep working.
+    @Optional() private listings?: SupplierListingsService
   ) {}
 
   /** Resolves the caller's trader profile or throws 403. */
@@ -101,6 +108,8 @@ export class ItemRequestsService {
         brand: dto.brand,
         specifications: dto.specifications,
         images: dto.images,
+        price: dto.price ?? null,
+        stock: dto.price != null ? dto.stock ?? 0 : dto.stock ?? null,
       },
       include: { category: true },
     });
@@ -230,19 +239,53 @@ export class ItemRequestsService {
       });
     });
 
+    const listing = updated.resultingItemId ? await this.createProposedListing(request, updated.resultingItemId, adminUserId) : null;
+
     await this.notifications.create({
       traderId: request.supplierId,
       type: "ITEM_REQUEST_REVIEWED",
       title: "تمت الموافقة على طلب إضافة الصنف",
-      message: `طلبك لإضافة "${request.nameAr || request.name}" اتوافق عليه. تقدر تضيف سعرك ومخزونك على الصنف دلوقتي.`,
-      // Deep link: preselects the new item in the "add listing" form.
-      link: updated.resultingItemId
-        ? `/dashboard/listings/new?itemId=${updated.resultingItemId}`
-        : "/dashboard/listings",
-      metadata: { itemRequestId: id, itemId: updated.resultingItemId },
+      message: listing
+        ? `تمت الموافقة على طلبك لإضافة «${request.nameAr || request.name}»، وأُنشئ عرضك عليه بالسعر والمخزون اللذين أرسلتهما${listing.status === "PENDING_REVIEW" ? "، والسعر قيد مراجعة الإدارة" : ""}.`
+        : `تمت الموافقة على طلبك لإضافة «${request.nameAr || request.name}». يمكنك الآن إضافة سعرك ومخزونك على الصنف.`,
+      // Deep link: the new listing, or preselects the new item in the "add listing" form.
+      link: listing
+        ? "/dashboard/listings"
+        : updated.resultingItemId
+          ? `/dashboard/listings/new?itemId=${updated.resultingItemId}`
+          : "/dashboard/listings",
+      metadata: { itemRequestId: id, itemId: updated.resultingItemId, listingId: listing?.id ?? null },
     });
 
-    return updated;
+    return { ...updated, listing };
+  }
+
+  /**
+   * The listing the supplier proposed with the request (price, stock), created
+   * through the normal listing path (price guard, history) as if the supplier
+   * added it. Best-effort: a failure leaves the approval done and the supplier
+   * adds the listing by hand from the notice link.
+   */
+  private async createProposedListing(
+    request: { supplierId: string; price?: unknown; stock?: number | null },
+    itemId: string,
+    adminUserId: string
+  ): Promise<{ id: string; status: string } | null> {
+    const price = request.price != null ? Number((request.price as any)?.toString?.() ?? request.price) : NaN;
+    if (!this.listings || !Number.isFinite(price) || price <= 0) return null;
+    try {
+      const supplier = await this.prisma.traderProfile.findUnique({ where: { id: request.supplierId }, select: { userId: true } });
+      if (!supplier?.userId) return null;
+      const listing: any = await this.listings.create(
+        supplier.userId,
+        { itemId, supplierPrice: price, stock: Math.max(0, Math.floor(request.stock ?? 0)), leadTimeDays: 0 } as any,
+        adminUserId
+      );
+      return listing ? { id: listing.id, status: listing.status } : null;
+    } catch (error) {
+      this.logger.warn(`Listing from item request for item ${itemId} not created: ${(error as Error).message}`);
+      return null;
+    }
   }
 
   async merge(adminUserId: string, id: string, dto: MergeItemRequestDto) {
@@ -272,7 +315,7 @@ export class ItemRequestsService {
       traderId: request.supplierId,
       type: "ITEM_REQUEST_REVIEWED",
       title: "الصنف موجود بالفعل في الكتالوج",
-      message: `"${request.nameAr || request.name}" موجود بالفعل في الكتالوج باسم "${item.nameAr || item.name}". تقدر تضيف سعرك عليه.`,
+      message: `«${request.nameAr || request.name}» موجود بالفعل في الكتالوج باسم «${item.nameAr || item.name}». يمكنك إضافة سعرك عليه.`,
       link: `/dashboard/listings/new?itemId=${item.id}`,
       metadata: { itemRequestId: id, itemId: item.id },
     });
@@ -296,8 +339,8 @@ export class ItemRequestsService {
     await this.notifications.create({
       traderId: request.supplierId,
       type: "ITEM_REQUEST_REVIEWED",
-      title: "طلب إضافة الصنف اترفض",
-      message: `طلبك لإضافة "${request.nameAr || request.name}" اترفض. السبب: ${dto.reason}`,
+      title: "رُفض طلب إضافة الصنف",
+      message: `رُفض طلبك لإضافة «${request.nameAr || request.name}». السبب: ${dto.reason}`,
       link: "/dashboard/item-requests",
       metadata: { itemRequestId: id },
     });

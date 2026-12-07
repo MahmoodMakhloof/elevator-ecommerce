@@ -888,10 +888,10 @@ export class TradersService {
       await this.notifySafely({
         traderId: id,
         type: "SYSTEM_ALERT",
-        title: data.isVerified ? "حسابك اتوثّق" : "توثيق حسابك اتلغى",
+        title: data.isVerified ? "تم توثيق حسابك" : "أُلغي توثيق حسابك",
         message: data.isVerified
-          ? "فريق المنصة وثّق حساب شركتك."
-          : "فريق المنصة لغى توثيق حساب شركتك. كلّم الدعم لو محتاج تعرف التفاصيل.",
+          ? "وثّق فريق المنصة حساب شركتك."
+          : "ألغى فريق المنصة توثيق حساب شركتك. تواصل مع الدعم لمعرفة التفاصيل.",
         link: "/dashboard/settings",
         metadata: { traderId: id, isVerified: data.isVerified },
       });
@@ -900,10 +900,10 @@ export class TradersService {
       await this.notifySafely({
         traderId: id,
         type: "SYSTEM_ALERT",
-        title: data.isActive ? "حسابك اتفعّل" : "حسابك اتوقف",
+        title: data.isActive ? "تم تفعيل حسابك" : "أُوقف حسابك",
         message: data.isActive
-          ? "فريق المنصة فعّل حساب شركتك."
-          : "فريق المنصة وقّف حساب شركتك مؤقتًا. كلّم الدعم لو محتاج تعرف التفاصيل.",
+          ? "فعّل فريق المنصة حساب شركتك."
+          : "أوقف فريق المنصة حساب شركتك مؤقتًا. تواصل مع الدعم لمعرفة التفاصيل.",
         link: "/dashboard/settings",
         metadata: { traderId: id, isActive: data.isActive },
       });

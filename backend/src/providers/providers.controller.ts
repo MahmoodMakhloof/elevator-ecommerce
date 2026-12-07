@@ -432,7 +432,7 @@ export class ProvidersAdminController {
   }
 
   @Get('settings')
-  @ApiOperation({ summary: 'Phase (OPEN | SUBSCRIPTION | BOOKING), free jobs per month, prices per country, booking commission, job TTL' })
+  @ApiOperation({ summary: 'Phase (OPEN | SUBSCRIPTION; a stored BOOKING reads as OPEN), free jobs per month, prices per country, job TTL' })
   settings() {
     return this.admin.settings();
   }

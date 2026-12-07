@@ -9,6 +9,7 @@ import {
 import { SupportStatus, UserRole } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateTicketDto } from "./dto/create-ticket.dto";
+import { assertTicketRef } from "./ticket-ref";
 import { NotificationsService } from "../notifications/notifications.service";
 import { labelParam, notificationI18n } from "../notifications/notification-i18n";
 import { StorageService } from "../storage/storage.service";
@@ -50,6 +51,9 @@ export class SupportService {
   }
 
   async createTicket(userId: string, dto: CreateTicketDto) {
+    // Optional «about this order / request / job…»: must be the user's own record.
+    const locale = dto.ref ? (await this.prisma.user.findUnique({ where: { id: userId }, select: { locale: true } }))?.locale ?? "ar" : "ar";
+    const ref = await assertTicketRef(this.prisma as any, dto.ref, userId, locale);
     const ticket = await this.prisma.supportTicket.create({
       data: {
         userId,
@@ -57,6 +61,7 @@ export class SupportService {
         message: dto.message,
         category: dto.category,
         attachments: dto.attachments,
+        ...(ref ? { refType: ref.type, refId: ref.id } : {}),
       },
       include: {
         user: {

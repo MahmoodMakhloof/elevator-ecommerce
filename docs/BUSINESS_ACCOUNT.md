@@ -115,3 +115,25 @@ deadline, link}` (no customer identity, no money, no margin):
   request/offer/order endpoints needs those controllers to resolve the business through `BusinessGuard`.
 - The invitee is not notified (no push/WhatsApp message on invite); the owner tells them.
 - New profiles get their OWNER row lazily (first team access), not at creation.
+
+## Team notifications (seller/ops audit, v9)
+
+Business notices (`notification.traderId = business`) fan out by role
+(`backend/src/business/notice-audience.ts`):
+
+| Class | Examples | Who |
+|---|---|---|
+| work | new requests, reveals, sub-orders, returns, cabin offers/orders, item requests, tenders | OWNER + SALES |
+| money | invoices, dues, payments, balance, statements, payouts, market plan | OWNER + ACCOUNTS |
+| owner | account standing, verification, settings, anything unclassified | OWNER only |
+
+A producer can force the class with `metadata.audience`.
+
+- **Push**: the central mirror (`open-market/notification-push.service.ts`) pushes the owner, then
+  the ACTIVE bound members of the matching roles, each in their own locale. New part-request
+  pushes from the open-market dispatcher also reach SALES members.
+- **In-app**: `GET /notifications`, `/notifications/unread-count`, `PATCH /notifications/:id/read`,
+  `PATCH /notifications/mark-all-read` accept `X-Business-Id` from a delegated member
+  (`@MemberAccess('inbox.read')`): the member sees the business's notices their role works on
+  (from the latest 300), never the owner's personal (userId) notices. Read state is shared by the
+  team (one row per notice). Without the header a member keeps their personal inbox.

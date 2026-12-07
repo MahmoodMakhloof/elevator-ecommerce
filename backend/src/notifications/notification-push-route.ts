@@ -210,6 +210,8 @@ export function pushDataFor(
     // «اشتريت؟» (open-market/market-deals.service.ts): the app opens the screen
     // with the deal sheet up instead of just the page.
     if (meta(n).action === 'deal') data.action = 'deal';
+    // «هل تمت الصفقة؟» for the trader (open-market.scheduler.ts traderDealAsk): the business app opens its deal sheet.
+    if (meta(n).action === 'trader-deal') data.action = 'trader-deal';
   }
   if (n.id) data.notificationId = n.id;
   return data;

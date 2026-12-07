@@ -14,6 +14,12 @@ export type NeedsActionKey =
   | "tenderPayments"
   | "providerSubscriptions"
   | "serviceRequests"
+  // stuck fulfilment and disputes
+  | "cabinDisputes"
+  | "contractVisitDisputes"
+  | "cabinEscalated"
+  | "subOrdersNeedSourcing"
+  | "subOrdersDeliveryFailed"
   // verification and joining
   | "customerVerifications"
   | "partnerApplications"
@@ -50,7 +56,7 @@ export interface OpsInboxItem {
   oldestAgeHours?: number | null;
 }
 
-/** Fixed order of the panel: receipts, verification, reports, content, then the rest. */
+/** Fixed order of the panel: receipts, disputes and stuck fulfilment, verification, reports, content, then the rest. */
 export const NEEDS_ACTION_SOURCES: readonly NeedsActionSource[] = [
   { key: "orderDeposits", label: "إيصالات عربون الطلبات", href: "/dashboard/order-deposits" },
   { key: "cabinDeposits", label: "إيصالات عربون الكبائن", href: "/dashboard/cabin-orders/deposits" },
@@ -58,6 +64,11 @@ export const NEEDS_ACTION_SOURCES: readonly NeedsActionSource[] = [
   { key: "tenderPayments", label: "إيصالات رسوم المناقصات", href: "/dashboard/tenders/payments" },
   { key: "providerSubscriptions", label: "إيصالات اشتراك الفنيين", href: "/dashboard/providers/subscriptions" },
   { key: "serviceRequests", label: "طلبات خدمة تحتاج إجراء", href: "/dashboard/service-requests" },
+  { key: "cabinDisputes", label: "نزاعات كبائن والعربون محجوز", href: "/dashboard/cabin-orders?attention=DISPUTED" },
+  { key: "contractVisitDisputes", label: "زيارات صيانة اعترض عليها العملاء", href: "/dashboard/providers/contracts?disputed=1" },
+  { key: "cabinEscalated", label: "كبائن رفضتها كل المصانع (إسناد يدوي)", href: "/dashboard/cabin-orders?attention=ESCALATED" },
+  { key: "subOrdersNeedSourcing", label: "طلبات فرعية تحتاج توفير مورّد", href: "/dashboard/fulfilment?kind=needsSourcing" },
+  { key: "subOrdersDeliveryFailed", label: "طلبات فرعية تعذّر توصيلها", href: "/dashboard/fulfilment?kind=deliveryFailed" },
   { key: "customerVerifications", label: "طلبات توثيق الفنيين والشركات", href: "/dashboard/verifications" },
   { key: "partnerApplications", label: "طلبات انضمام شركاء", href: "/dashboard/partner-applications" },
   { key: "marketReports", label: "بلاغات السوق المفتوح", href: "/dashboard/market-reports" },

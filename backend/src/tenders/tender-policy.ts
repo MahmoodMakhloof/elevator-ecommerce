@@ -184,6 +184,9 @@ export function feesFor(s: TenderSettings, countryCode: string): TenderFees | nu
   const code = countryCode.toUpperCase();
   if (s.byCountry[code]) return s.byCountry[code];
   if (code === DEFAULT_FEE_COUNTRY) return s.defaultFees;
+  // Tenders are free (both fees 0): nothing to charge in any currency, so a
+  // country missing from the map is free too instead of refused.
+  if (!(s.defaultFees.creation > 0) && !(s.defaultFees.entry > 0)) return { creation: 0, entry: 0 };
   return null;
 }
 

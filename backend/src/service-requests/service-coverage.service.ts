@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { SettingsFacadeService } from '../settings/settings-facade.service';
 import { readServicesConfig } from './service-settings';
 import { toDecimal, toNumber } from '../common/money.util';
+import { t } from '../i18n/i18n';
 
 const SERVICE_TYPES: ServiceType[] = [
   'NEW_INSTALLATION',
@@ -81,7 +82,7 @@ export class ServiceCoverageService {
       include: { section: true },
     });
     if (!row || !row.isEnabled || !row.section.isActive) {
-      throw new BadRequestException('المحافظة دي مش متاحة للخدمة دي حالياً');
+      throw new BadRequestException(t('ar', 'services.err.coverageClosed'));
     }
     const { fees } = await readServicesConfig(this.settings);
     const fee = toNumber(row.inspectionFee ?? fees[type]);
@@ -177,7 +178,7 @@ export class ServiceCoverageService {
       select: { id: true },
     });
     if (!section) {
-      throw new BadRequestException('المحافظة دي مش موجودة');
+      throw new BadRequestException(t('ar', 'order.err.sectionUnknown'));
     }
     await this.prisma.section.update({ where: { id: sectionId }, data: { ordersEnabled } });
     return this.listAdmin();
