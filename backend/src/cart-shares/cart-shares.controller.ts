@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Get, HttpCode, HttpStatus, Param
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsInt, IsString, Matches, Max, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsOptional, IsString, Matches, Max, Min, ValidateNested } from 'class-validator';
 import { Public } from '../common/decorators/public.decorator';
 import { CartSharesService } from './cart-shares.service';
 import { CART_SHARE_MAX_LINES, CART_SHARE_MAX_QTY, cartShareUrl } from './cart-share.util';
@@ -16,6 +16,11 @@ class CartShareLineDto {
   @Min(1)
   @Max(CART_SHARE_MAX_QTY)
   quantity: number;
+
+  /** v11 quote cart: the line's cart section (omitted = BUY). QUOTE lines may be quote-only (unpriced) items. */
+  @IsOptional()
+  @IsIn(['BUY', 'QUOTE'])
+  mode?: 'BUY' | 'QUOTE';
 }
 
 class CreateCartShareDto {

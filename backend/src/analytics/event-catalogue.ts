@@ -84,7 +84,7 @@ export const EVENT_CATALOGUE = {
 
   // ------------------------------------------------------------ domain (server)
   'auth.signed_up': { label: 'حساب جديد', sources: SERVER, props: { role: oneOf('CUSTOMER', 'TRADER', 'CABIN_MANUFACTURER', 'PROVIDER', 'OTHER'), method: oneOf('PHONE', 'EMAIL', 'OTHER') } },
-  'market.request_posted': { label: 'نشر طلب قطعة', sources: SERVER, props: { requestId: id, lineCount: int(100), hasPhotos: bool, hasVoice: bool, source: oneOf('APP', 'WEB', 'WHATSAPP', 'OTHER'), repost: bool } },
+  'market.request_posted': { label: 'نشر طلب قطعة', sources: SERVER, props: { requestId: id, lineCount: int(100), hasPhotos: bool, hasVoice: bool, source: oneOf('APP', 'WEB', 'WHATSAPP', 'OTHER'), repost: bool, storeItemId: id, batchId: id, batchSize: int(20) } },
   'market.offer_sent': { label: 'إرسال عرض سعر', sources: SERVER, props: { requestId: id, offerId: id, optionCount: int(20) } },
   'market.contact_revealed': { label: 'كشف رقم التاجر', sources: SERVER, props: { requestId: id, offerId: id } },
   'deal.answered': { label: 'إجابة «اشتريت؟ من مين؟»', sources: SERVER, props: { market, outcome: oneOf('BOUGHT', 'NOT_YET', 'BOUGHT_ELSEWHERE', 'GAVE_UP', 'HIRED', 'HIRED_ELSEWHERE', 'NO_DEAL'), hasAmount: bool, refId: id } },
