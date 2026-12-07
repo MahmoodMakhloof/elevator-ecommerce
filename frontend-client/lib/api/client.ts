@@ -1155,6 +1155,20 @@ class ApiClient {
     return (await this.client.post("/upload/voice-note", formData, { headers: { "Content-Type": undefined } })).data;
   }
 
+  /** Part-request photo, stored privately (security audit 2026-12-07): send `url`, show `signedUrl`. */
+  async uploadRequestPhoto(file: File): Promise<{ url: string; signedUrl: string; expiresAt: string }> {
+    const formData = new FormData();
+    formData.append("file", file);
+    return (await this.client.post("/market/files/photo", formData, { headers: { "Content-Type": undefined } })).data;
+  }
+
+  /** Part-request voice note, stored privately (security audit 2026-12-07). */
+  async uploadRequestVoice(file: Blob, filename = "voice.webm"): Promise<{ url: string; signedUrl: string; expiresAt: string }> {
+    const formData = new FormData();
+    formData.append("file", file, filename);
+    return (await this.client.post("/market/files/voice", formData, { headers: { "Content-Type": undefined } })).data;
+  }
+
   async createPartRequest(input: CreatePartRequestInput): Promise<{ id: string; reference: string; tradersNotified: number }> {
     return (await this.client.post("/market/requests", { source: "WEB", ...input })).data;
   }
