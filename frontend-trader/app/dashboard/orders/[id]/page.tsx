@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import {
   AlertCircle,
@@ -16,6 +16,7 @@ import {
   Info,
   MapPin,
   Package,
+  PackageX,
   Phone,
   Printer,
   Truck,
@@ -25,6 +26,7 @@ import {
 } from "lucide-react";
 
 import { RoleGate } from "@/components/RoleGate";
+import { useV10 } from "@/lib/i18n/v10";
 import {
   DateText,
   EmptyState,
@@ -92,6 +94,8 @@ export default function OrderDetailPage() {
 
 function OrderDetail() {
   const { t } = useI18n();
+  const v10 = useV10();
+  const router = useRouter();
   const params = useParams<{ id: string }>();
   const id = typeof params?.id === "string" ? params.id : "";
 
@@ -164,6 +168,28 @@ function OrderDetail() {
       if (!handleConflict(err)) toast.error(getErrorMessage(err, t));
     } finally {
       setDelivering(false);
+    }
+  };
+
+  // «تعذّر التوفير»: the assigned supplier hands the order back with a reason (re-sourced by Montra).
+  const cannotSource = async () => {
+    if (!order) return;
+    const { confirmed, reason } = await confirm({
+      title: v10.cannotSource.title,
+      description: v10.cannotSource.body,
+      confirmLabel: v10.cannotSource.confirm,
+      tone: "destructive",
+      reasonRequired: true,
+      reasonLabel: v10.cannotSource.reason,
+      reasonPlaceholder: v10.cannotSource.placeholder,
+    });
+    if (!confirmed || !reason?.trim()) return;
+    try {
+      await apiClient.cannotSourceSubOrder(order.id, reason.trim().slice(0, 500));
+      toast.success(v10.cannotSource.done);
+      router.push("/dashboard/orders");
+    } catch (err) {
+      if (!handleConflict(err)) toast.error(getErrorMessage(err, t));
     }
   };
 
@@ -258,6 +284,17 @@ function OrderDetail() {
             <MoneySection order={order} />
             <TimelineSection order={order} />
             <DocumentsSection order={order} />
+            {order.status === "ASSIGNED" ? (
+              <button
+                type="button"
+                data-testid="cannot-source"
+                onClick={() => void cannotSource()}
+                className="flex min-h-11 items-center justify-center gap-2 rounded-md px-3 text-sm font-semibold text-destructive hover:bg-destructive-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <PackageX aria-hidden="true" className="size-4" />
+                {v10.cannotSource.action}
+              </button>
+            ) : null}
           </div>
         </div>
       </div>

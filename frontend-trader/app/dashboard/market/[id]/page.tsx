@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { RequesterBadge } from "@/components/market/RequesterBadge";
 import { ReportButton } from "@/components/market/ReportButton";
+import { DeclineDialog, TraderDealCard } from "@/components/market/SellerOps";
 import { apiClient } from "@/lib/api/client";
 import { getErrorMessage } from "@/lib/api/errors";
 import { interpolate, useI18n } from "@/lib/i18n";
@@ -80,6 +81,12 @@ function MarketRequestView() {
   const [sent, setSent] = React.useState(false);
   const [file, setFile] = React.useState<MarketFileRef | null>(null);
   const [pro, setPro] = React.useState(false);
+  const [declining, setDeclining] = React.useState(false);
+  // ?deal=1 (the «هل تمت الصفقة؟» notification) opens the deal question at once.
+  const [askDeal, setAskDeal] = React.useState(false);
+  React.useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("deal")) setAskDeal(true);
+  }, []);
 
   const fill = React.useCallback((r: MarketRequest) => {
     const o = r.myOffer;
@@ -193,14 +200,10 @@ function MarketRequestView() {
     }
   };
 
-  const decline = async () => {
-    try {
-      await apiClient.declineMarketRequest(id);
-      toast.success(m.declined);
-      router.push("/dashboard/market");
-    } catch (err) {
-      toast.error(getErrorMessage(err, t));
-    }
+  // «غير متاح» asks why (DeclineDialog), then hides the request.
+  const onDeclined = () => {
+    toast.success(m.declined);
+    router.push("/dashboard/market");
   };
 
   const dec = req.country.currencyDecimals;
@@ -289,6 +292,10 @@ function MarketRequestView() {
           </span>
         }
       />
+
+      {req.myOffer?.contacted && req.myOffer.id ? (
+        <TraderDealCard offerId={req.myOffer.id} currency={cur} autoOpen={askDeal} />
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(380px,440px)] lg:items-start">
         {summary}
@@ -489,7 +496,7 @@ function MarketRequestView() {
               {m.withdraw}
             </button>
           ) : (
-            <button type="button" onClick={() => void decline()} className="focus-ring flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-semibold text-muted-foreground hover:text-foreground">
+            <button type="button" onClick={() => setDeclining(true)} className="focus-ring flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-semibold text-muted-foreground hover:text-foreground">
               <EyeOff aria-hidden className="size-5" strokeWidth={1.75} />
               {m.decline}
             </button>
@@ -497,6 +504,7 @@ function MarketRequestView() {
           <ReportButton requestId={id} />
         </div>
       )}
+      <DeclineDialog requestId={id} open={declining} onOpenChange={setDeclining} onDeclined={onDeclined} />
     </div>
   );
 }

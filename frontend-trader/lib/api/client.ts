@@ -171,6 +171,9 @@ const API_URL =
   process.env.NEXT_PUBLIC_API_URL ||
   "http://localhost:4422/api/v1";
 
+export type DeclineReason = "OUT_OF_STOCK" | "NOT_MY_CATEGORY" | "PRICE_UNKNOWN" | "OTHER";
+export type TraderDealOutcome = "SOLD" | "NOT_SOLD";
+
 class ApiClient {
   private client: AxiosInstance;
   /** Business a delegated team member acts for (sent as X-Business-Id); null for owners. */
@@ -715,6 +718,11 @@ class ApiClient {
     this.businessId = id;
   }
 
+  /** The business a team member acts for (null for owners): other axios instances send it too. */
+  getBusinessId(): string | null {
+    return this.businessId;
+  }
+
   /** GET /business-invitations/access: businesses I may act for as a team member, most recent first. */
   async getBusinessAccess(): Promise<MemberBusiness[]> {
     const response = await this.client.get("/business-invitations/access");
@@ -1040,8 +1048,19 @@ class ApiClient {
     return (await this.client.post("/market/reports", input)).data;
   }
 
-  async declineMarketRequest(id: string) {
-    return (await this.client.post(`/trader/market/requests/${encodeURIComponent(id)}/decline`)).data;
+  /** «غير متاح»: hides the request; the reason (and an OTHER note) feeds supply analytics. */
+  async declineMarketRequest(id: string, why?: { reason: DeclineReason; note?: string }) {
+    return (await this.client.post(`/trader/market/requests/${encodeURIComponent(id)}/decline`, why ?? {})).data;
+  }
+
+  /** «هل تمت الصفقة؟» on an offer a customer revealed (from 48 h after the reveal; 400 DEAL_REPORT_TOO_SOON before). */
+  async reportTraderDeal(offerId: string, input: { outcome: TraderDealOutcome; amount?: number }): Promise<{ offerId: string; outcome: TraderDealOutcome; amount: number | null; currency: string | null }> {
+    return (await this.client.post(`/trader/market/offers/${encodeURIComponent(offerId)}/deal`, input)).data;
+  }
+
+  /** «تعذّر التوفير»: the assigned supplier cannot source this sub-order (ASSIGNED only). */
+  async cannotSourceSubOrder(id: string, reason: string): Promise<{ subOrderId: string; reassigned: boolean; needsSourcing: boolean }> {
+    return (await this.client.post(`/sub-orders/${encodeURIComponent(id)}/cannot-source`, { reason })).data;
   }
 
   async getMarketCategories(): Promise<Array<{ id: string; name: string; nameAr: string | null; parentId: string | null }>> {

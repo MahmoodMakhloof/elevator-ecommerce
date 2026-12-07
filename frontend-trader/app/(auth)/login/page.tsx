@@ -20,6 +20,8 @@ import { getErrorMessage } from "@/lib/api/errors";
 import { interpolate, useI18n } from "@/lib/i18n";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { cn } from "@/lib/utils";
+import { useV10 } from "@/lib/i18n/v10";
+import { CHANGE_PASSWORD_HREF, looksTemporaryPassword } from "@/lib/temp-password";
 
 const PASSWORD_MIN = 6;
 
@@ -39,6 +41,7 @@ export default function LoginPage() {
   const router = useRouter();
   const login = useAuthStore((s) => s.login);
   const { t } = useI18n();
+  const v10 = useV10();
   const [error, setError] = useState<string | null>(null);
   const [method, setMethod] = useState<Method>("phone");
 
@@ -91,7 +94,21 @@ export default function LoginPage() {
     setError(null);
     try {
       await login(data.email, data.password);
-      await finishSignIn();
+      const ok = await finishSignIn();
+      // Accounts opened by a partner approval get an emailed temporary password (no API flag yet).
+      if (ok && looksTemporaryPassword(data.password)) {
+        toast(
+          (tt) => (
+            <span className="flex flex-col gap-2">
+              <span>{v10.tempPassword}</span>
+              <Link href={CHANGE_PASSWORD_HREF} onClick={() => toast.dismiss(tt.id)} className="font-semibold text-action-text underline-offset-4 hover:underline">
+                {v10.tempPasswordCta}
+              </Link>
+            </span>
+          ),
+          { duration: 12_000, id: "temp-password" },
+        );
+      }
     } catch (err) {
       setError(getErrorMessage(err, t, t.auth.login.loginError));
     }
