@@ -30,6 +30,8 @@ export interface PartnerApplicationInput {
 export interface PartnerApplicationResult {
   ok: true;
   reference: string;
+  /** A supplier who proved the phone gets an (unverified) account at once: «حسابك جاهز». */
+  autoApproved?: boolean;
 }
 
 /**

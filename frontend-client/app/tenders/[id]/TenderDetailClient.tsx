@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Rating, StarPicker } from "@/components/v2/Rating";
 import { ErrorState, OfflineBanner, SignInState } from "@/components/v2/StateView";
 import { useFlows } from "@/lib/i18n/flows";
+import { supportHref } from "@/lib/support-ref";
 import { BidRows, BidSheet, TenderHero, TenderSkeleton, tenderFloor } from "@/components/tenders/flows";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { tendersApi } from "@/lib/tenders/api";
@@ -321,6 +322,12 @@ export function TenderDetailClient() {
               )}
             </div>
           )}
+          <Link
+            href={supportHref("TENDER", t.id, t.reference)}
+            className="focus-ring flex min-h-11 items-center justify-center rounded-md text-[13px] font-semibold text-action-text"
+          >
+            {L("تحتاج مساعدة في هذه المناقصة؟ تواصل مع الدعم", "Need help with this tender? Contact support")}
+          </Link>
         </aside>
       </div>
 

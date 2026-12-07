@@ -22,6 +22,9 @@ import {
 } from "@/lib/join/application";
 import { useJoinFormat } from "./shared";
 
+/** The trader portal, where an auto-approved supplier signs in with the same phone number. */
+const TRADER_PORTAL = (process.env.NEXT_PUBLIC_TRADER_URL || "https://trader.montralift.com").replace(/\/+$/, "");
+
 type SubmitError = { title: string; body: string; tone: "warning" | "destructive" };
 
 export function JoinForm({
@@ -32,7 +35,7 @@ export function JoinForm({
   onKindChange: (kind: PartnerKind) => void;
 }) {
   const { L } = useJoinFormat();
-  const [result, setResult] = useState<{ reference: string; phone: string } | null>(null);
+  const [result, setResult] = useState<{ reference: string; phone: string; autoApproved?: boolean } | null>(null);
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
   const successRef = useRef<HTMLHeadingElement>(null);
   // Governorates come from the geo API (docs/GEOGRAPHY.md); free text only if it is unreachable.
@@ -86,7 +89,7 @@ export function JoinForm({
     if (region) payload.regionId = region.id;
     try {
       const res = await apiClient.submitPartnerApplication(payload);
-      setResult({ reference: res.reference, phone: payload.phone });
+      setResult({ reference: res.reference, phone: payload.phone, autoApproved: res.autoApproved === true });
     } catch (err) {
       const status = axios.isAxiosError(err) ? err.response?.status : undefined;
       if (status === 429) {
@@ -118,6 +121,39 @@ export function JoinForm({
       }
     }
   };
+
+  if (result?.autoApproved) {
+    // partners.autoApproveSuppliers: the account is open now (unverified); no «قيد المراجعة».
+    return (
+      <div data-testid="join-ready" className="space-y-5 rounded-xl border border-success/30 bg-card p-5 shadow-sm" role="status">
+        <div className="flex items-start gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-success-soft text-success">
+            <CheckCircle2 className="size-6" aria-hidden />
+          </span>
+          <div className="min-w-0 space-y-1">
+            <h3 ref={successRef} tabIndex={-1} className="text-xl font-bold focus:outline-none">
+              {L("حسابك جاهز", "Your account is ready")}
+            </h3>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {L(
+                "وثّقنا رقمك وفتحنا حسابك. سجّل الدخول بالرقم نفسه لتبدأ، وستراجع الإدارة بيانات نشاطك لاحقًا.",
+                "We verified your number and opened your account. Sign in with the same number to start; our team will review your business details later.",
+              )}
+            </p>
+            <p dir="ltr" className="inline-block rounded-md border border-border bg-surface px-3 py-1 font-mono text-sm font-bold tracking-wider">
+              {result.reference}
+            </p>
+          </div>
+        </div>
+        <a
+          href={`${TRADER_PORTAL}/login`}
+          className="focus-ring press flex h-12 w-full items-center justify-center rounded-md bg-action px-5 text-[15px] font-semibold text-action-foreground hover:bg-action-hover"
+        >
+          {L("سجّل الدخول", "Sign in")}
+        </a>
+      </div>
+    );
+  }
 
   if (result) {
     return (
