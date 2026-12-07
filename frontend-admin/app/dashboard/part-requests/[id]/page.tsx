@@ -14,6 +14,7 @@ import { DateText, ErrorState, LoadingState, PageHeader, Section } from "@/compo
 import { DEAL_OUTCOME_AR } from "@/lib/market-complete";
 import { HiddenBanner, OfferModerationButton, RequestModerationBar } from "@/components/market/request-moderation";
 import { fullImageUrl } from "@/lib/content";
+import { TRADER_DEAL_AR, declineReasonText, reportsDisagree, traderReportOf, type RevealWithReport, type TraderDealReport } from "@/lib/seller-ops";
 
 interface Detail {
   id: string;
@@ -42,7 +43,7 @@ interface Detail {
   attachments: MarketFile[];
   user: { name: string; loginPhone: string | null; phone: string | null; proType: string | null; proCompanyName: string | null };
   /** «هل اشتريت؟» answer (deal confirmation), and when the no-response rescue ran. */
-  deal?: { outcome: string; traderId: string | null; amount: number | null; currency: string | null; answeredAt: string } | null;
+  deal?: { outcome: string; traderId: string | null; amount: number | null; currency: string | null; answeredAt: string; sellerName?: string | null } | null;
   rescueAt?: string | null;
   acceptUsed?: boolean;
   offers: Array<{
@@ -60,7 +61,7 @@ interface Detail {
     hiddenAt: string | null;
     hiddenReason: string | null;
     trader: { id: string; companyName: string; countryCode: string };
-    reveals: Array<{ createdAt: string }>;
+    reveals: RevealWithReport[];
     reviews: Array<{ rating: number; comment: string | null }>;
   }>;
   dispatches: Array<{
@@ -70,6 +71,9 @@ interface Detail {
     seenAt: string | null;
     whatsappAt: string | null;
     declinedAt: string | null;
+    /** OUT_OF_STOCK | NOT_MY_CATEGORY | PRICE_UNKNOWN | OTHER (null: declined without a reason). */
+    declineReason?: string | null;
+    declineNote?: string | null;
     invitedById?: string | null;
     trader: { id: string; companyName: string };
   }>;
@@ -100,6 +104,26 @@ interface OfferLine {
   alternative: boolean;
   note: string | null;
   leadTimeDays: number | null;
+}
+
+/** The trader's own «هل تمت الصفقة؟» answer, beside the customer's. */
+function TraderReport({ report, currency, dec, disagree }: { report: TraderDealReport; currency: string; dec: number; disagree?: boolean }) {
+  if (!report.outcome) {
+    return <span className="text-muted-foreground">{report.asked ? "سُئل التاجر عن الصفقة ولم يُجب بعد" : "لم يُسأل التاجر عن الصفقة بعد"}</span>;
+  }
+  return (
+    <span className={report.outcome === "SOLD" ? "font-semibold text-success" : "font-semibold text-muted-foreground"}>
+      تقرير التاجر: {TRADER_DEAL_AR[report.outcome] ?? report.outcome}
+      {report.amount != null ? ` · ${money(report.amount, currency, dec)}` : ""}
+      {report.reportedAt && (
+        <span className="font-normal text-muted-foreground">
+          {" "}
+          (<DateText value={report.reportedAt} relative />)
+        </span>
+      )}
+      {disagree && <span className="ms-2 rounded-full bg-warning-soft px-2 py-0.5 text-xs text-warning-text">يخالف إجابة العميل</span>}
+    </span>
+  );
 }
 
 /** Private market files (Excel/PDF/…): each click asks for a 5-minute link. */
@@ -146,6 +170,10 @@ export default function PartRequestDetailPage() {
   if (loading || !data) return <LoadingState variant="detail" />;
   const r = data;
   const dec = r.country.currencyDecimals;
+  // The trader the customer named (BOUGHT) and that trader's own report.
+  const namedOffer = r.deal?.traderId ? r.offers.find((o) => o.trader.id === r.deal!.traderId) : undefined;
+  const namedReport = namedOffer ? traderReportOf(namedOffer.reveals) : null;
+  const namedDisagree = !!namedOffer && reportsDisagree(r.deal?.outcome, r.deal?.traderId, namedOffer.trader.id, namedReport);
 
   return (
     <div className="space-y-5">
@@ -156,7 +184,7 @@ export default function PartRequestDetailPage() {
         actions={<RequestModerationBar key={openInvite ? "invite" : "bar"} request={r} onChanged={reload} openInvite={openInvite} />}
       />
 
-      {(r.rescueAt || r.acceptUsed || r.deal) && (
+      {(r.rescueAt || r.acceptUsed || r.deal || namedReport?.outcome) && (
         <div className="flex flex-wrap gap-2 text-xs">
           {r.rescueAt && (
             <span className="rounded-full bg-warning-soft px-2 py-0.5 text-warning-text">
@@ -168,9 +196,17 @@ export default function PartRequestDetailPage() {
             <span className={`rounded-full px-2 py-0.5 ${r.deal.outcome === "BOUGHT" ? "bg-success-soft text-success" : "bg-muted"}`}>
               إجابة العميل: {DEAL_OUTCOME_AR[r.deal.outcome] ?? r.deal.outcome}
               {r.deal.traderId ? ` — ${r.offers.find((o) => o.trader.id === r.deal!.traderId)?.trader.companyName ?? ""}` : ""}
+              {r.deal.outcome === "BOUGHT_ELSEWHERE" && r.deal.sellerName ? ` — من: ${r.deal.sellerName}` : ""}
               {r.deal.amount != null ? ` · ${money(r.deal.amount, r.deal.currency ?? r.country.currency, dec)}` : ""}
             </span>
           )}
+          {namedReport?.outcome && (
+            <span className={`rounded-full px-2 py-0.5 ${namedReport.outcome === "SOLD" ? "bg-success-soft text-success" : "bg-muted"}`}>
+              تقرير التاجر: {TRADER_DEAL_AR[namedReport.outcome] ?? namedReport.outcome}
+              {namedReport.amount != null ? ` · ${money(namedReport.amount, r.country.currency, dec)}` : ""}
+            </span>
+          )}
+          {namedDisagree && <span className="rounded-full bg-warning-soft px-2 py-0.5 text-warning-text">إجابتا العميل والتاجر مختلفتان</span>}
         </div>
       )}
 
@@ -272,6 +308,14 @@ export default function PartRequestDetailPage() {
                     {o.reveals.length > 0 && <span className="ms-2 font-semibold text-success">تواصل معه العميل</span>}
                     {o.reviews[0] && <span className="ms-2">تقييم {o.reviews[0].rating}/5</span>}
                   </p>
+                  {(() => {
+                    const report = traderReportOf(o.reveals);
+                    return report ? (
+                      <p className="mt-1 text-xs">
+                        <TraderReport report={report} currency={r.country.currency} dec={dec} disagree={reportsDisagree(r.deal?.outcome, r.deal?.traderId, o.trader.id, report)} />
+                      </p>
+                    ) : null;
+                  })()}
                 </div>
                 <div className="text-end">
                   <OfferModerationButton offer={o} onChanged={reload} />
@@ -351,7 +395,12 @@ export default function PartRequestDetailPage() {
                   <TableCell className="py-2">
                     {d.trader.companyName}
                     {d.invitedById && <span className="ms-2 text-xs text-primary">(دعوة من الإدارة)</span>}
-                    {d.declinedAt && <span className="ms-2 text-xs text-muted-foreground">(غير متوفر)</span>}
+                    {d.declinedAt && (
+                      <span className="ms-2 text-xs text-muted-foreground">
+                        (اعتذر: {declineReasonText(d.declineReason)})
+                      </span>
+                    )}
+                    {d.declinedAt && d.declineNote && <span className="block text-xs text-muted-foreground">«{d.declineNote}»</span>}
                   </TableCell>
                   <TableCell className="py-2">{d.pushSentAt ? <DateText value={d.pushSentAt} relative /> : "—"}</TableCell>
                   <TableCell className="py-2">{d.whatsappAt ? <DateText value={d.whatsappAt} relative /> : "—"}</TableCell>

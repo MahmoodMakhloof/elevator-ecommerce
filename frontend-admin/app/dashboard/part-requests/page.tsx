@@ -3,7 +3,8 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useState } from "react";
 import Link from "next/link";
-import { Zap } from "lucide-react";
+import { ThumbsDown, Zap } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
@@ -53,7 +54,18 @@ export default function PartRequestsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="السوق المفتوح" description="طلبات القطع من العملاء وعروض التجار عليها. تابع الطلبات التي لم يصلها أي عرض." />
+      <PageHeader
+        title="السوق المفتوح"
+        description="طلبات القطع من العملاء وعروض التجار عليها. تابع الطلبات التي لم يصلها أي عرض."
+        actions={
+          <Button asChild variant="outline" size="sm">
+            <Link href="/dashboard/part-requests/declines">
+              <ThumbsDown aria-hidden="true" />
+              أسباب اعتذار التجار
+            </Link>
+          </Button>
+        }
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <FilterTabs

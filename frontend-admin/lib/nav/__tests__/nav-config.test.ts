@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   NAV_ITEMS, NAV_GROUPS, REDIRECT_STUBS, getNavItems, getSidebarGroups,
-  isNavItemActive, findActiveItem, resolveBreadcrumbs,
+  isNavItemActive, findActiveItem, resolveBreadcrumbs, canRoleOpen, FINANCE_HOME,
 } from "../nav-config";
 import { parseStoredJSON } from "../storage";
 
@@ -97,4 +97,24 @@ test("corrupted or wrong-shaped storage falls back", () => {
   assert.deepEqual(parseStoredJSON('{"a":1}', ["x"], isArr), ["x"]);
   assert.deepEqual(parseStoredJSON(null, [], isArr), []);
   assert.deepEqual(parseStoredJSON('["a"]', [], isArr), ["a"]);
+});
+
+test("FINANCE sees only finance-marked pages and lands on the withdrawals queue", () => {
+  const fin = getNavItems(false, "FINANCE").map((i) => i.key);
+  assert.ok(fin.includes("wallet-withdrawals") && fin.includes("wallets"));
+  assert.ok(!fin.includes("overview") && !fin.includes("orders") && !fin.includes("admins"));
+  assert.deepEqual(getSidebarGroups(false, "FINANCE").map((g) => g.group.key), ["finance", "system"]);
+  assert.equal(canRoleOpen(FINANCE_HOME, "FINANCE"), true);
+  assert.equal(canRoleOpen("/dashboard/wallet/some-user-id", "FINANCE"), true);
+  assert.equal(canRoleOpen("/dashboard", "FINANCE"), false);
+  assert.equal(canRoleOpen("/dashboard/orders/x", "FINANCE"), false);
+  assert.equal(canRoleOpen("/dashboard/orders/x", "ADMIN"), true);
+  // ADMIN keeps the full list (the default role).
+  assert.equal(getNavItems(true).length, getNavItems(true, "ADMIN").length);
+});
+
+test("the withdrawals queue wins over the wallet detail route", () => {
+  const items = getNavItems(true);
+  assert.equal(findActiveItem("/dashboard/wallet/withdrawals", "", items)?.key, "wallet-withdrawals");
+  assert.equal(findActiveItem("/dashboard/wallet/abc", "", items)?.key, "wallets");
 });

@@ -490,7 +490,10 @@ export interface CabinOrder {
   orderNumber: string;
   status: CabinOrderStatus | string;
   cancelledFromStatus?: CabinOrderStatus | string | null;
-  cancelledBy?: "MANUFACTURER" | "ADMIN" | string | null;
+  /** SYSTEM = cancelled automatically because the deposit never arrived in time. */
+  cancelledBy?: "MANUFACTURER" | "ADMIN" | "CUSTOMER" | "SYSTEM" | string | null;
+  /** Cancelled before acceptance with a confirmed bank-transfer deposit: finance owes the transfer back; refund-deposit clears it. */
+  financeRefundDueAt?: string | null;
   cancellationOutcome?: "REFUND" | "FORFEIT" | string | null;
   cancellationReason?: string | null;
   assignmentState?: string | null;
