@@ -591,6 +591,8 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
     renderer.domElement.style.display = "block";
+    // The main 3D view (the dissolve canvas below sits over it, aria-hidden); e2e targets it by this id.
+    renderer.domElement.setAttribute("data-testid", "cabin-studio-canvas");
     container.appendChild(renderer.domElement);
     // Smooth finish changes: the previous frame is copied here and dissolved over the new one.
     const fade = document.createElement("canvas");
