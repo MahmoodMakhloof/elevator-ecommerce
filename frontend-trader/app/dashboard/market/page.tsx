@@ -15,6 +15,7 @@ import { pluralize } from "@/lib/catalog";
 import { interpolate, useI18n } from "@/lib/i18n";
 import { appendPage, mergeFirstPage } from "@/lib/inbox";
 import { formatMoney, placeLabel, type InboxItem, type InboxTab, type MarketStats } from "@/lib/market";
+import { useV11 } from "@/lib/i18n/v11";
 
 const POLL_MS = 30_000;
 /** Same page size as the business app's full list (trader/market.tsx). */
@@ -36,6 +37,7 @@ function MarketInbox() {
   const isOwner = useBusinessRole() === "OWNER";
   const { t, locale } = useI18n();
   const m = t.market;
+  const v11 = useV11();
   const statusLabel = (s: NonNullable<InboxItem["status"]>) =>
     ({ OPEN: m.statusOpen, CLOSED: m.statusClosed, EXPIRED: m.statusExpired, CANCELLED: m.statusCancelled })[s];
   const [tab, setTab] = React.useState<InboxTab>("new");
@@ -208,6 +210,11 @@ function MarketInbox() {
                   )}
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <span className="truncate font-semibold">{r.title}</span>
+                    {(r.batchSize ?? 1) > 1 ? (
+                      <span className="w-fit rounded-xs bg-action-soft px-2 py-0.5 text-xs font-semibold text-action-text">
+                        {v11.inBatch(r.batchSize ?? 2)}
+                      </span>
+                    ) : null}
                     <span className="truncate text-xs font-normal text-muted-foreground">
                       {placeLabel(r, locale)}
                       {(r.lineCount ?? 1) > 1

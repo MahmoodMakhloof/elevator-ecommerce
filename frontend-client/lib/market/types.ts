@@ -110,9 +110,75 @@ export interface CreatePartRequestInput {
   source?: "WEB" | "APP";
   /** «أقبل قطعًا مستعملة»: matching used-market sellers are told too. */
   acceptUsed?: boolean;
+  /**
+   * v11: the catalog item this request is for. The server then takes the
+   * title, description, category and catalog photos from the catalog (locked);
+   * `images` are the customer's extra photos.
+   */
+  storeItemId?: string;
+  /** v11: the customer's own note on a catalog-linked request. */
+  customerNote?: string;
 }
 
-export interface PartRequestSummary extends PlaceInfo {
+/** v11 batch fields on a customer's request (GET /market/requests, /:id). */
+export interface BatchFields {
+  batchId?: string | null;
+  /** How many requests the batch holds (1 for a single request). */
+  batchSize?: number | null;
+  storeItemId?: string | null;
+  customerNote?: string | null;
+}
+
+/** One item of POST /market/requests/batch (1..20 items). */
+export interface BatchRequestItemInput {
+  storeItemId?: string;
+  title?: string;
+  description?: string;
+  customerNote?: string;
+  images?: string[];
+  /** 1..999 */
+  quantity: number;
+  condition?: "NEW" | "ANY";
+  categoryId?: string;
+}
+
+export interface CreateBatchRequestInput {
+  countryCode: string;
+  regionId?: string;
+  city?: string;
+  voiceNoteUrl?: string;
+  items: BatchRequestItemInput[];
+}
+
+export interface CreateBatchRequestResult {
+  batchId: string;
+  /** The first request's reference. */
+  reference: string;
+  requests: Array<{ id: string; reference: string; title: string }>;
+}
+
+/** GET /market/requests/batches/:batchId — the customer's grouped view. */
+export interface RequestBatch {
+  batchId: string;
+  reference?: string | null;
+  createdAt?: string | null;
+  requests: Array<
+    BatchFields & {
+      id: string;
+      reference: string;
+      title: string;
+      status: PartRequestStatus;
+      offersCount: number;
+      quantity?: number | null;
+      images?: string[] | null;
+      bestPrice?: string | number | null;
+      createdAt?: string;
+      country?: { currency: string; currencyDecimals: number } | null;
+    }
+  >;
+}
+
+export interface PartRequestSummary extends PlaceInfo, BatchFields {
   id: string;
   reference: string;
   title: string;
@@ -241,7 +307,7 @@ export interface RequestAlternatives {
   rescueAt: string | null;
 }
 
-export interface PartRequestDetail extends PlaceInfo {
+export interface PartRequestDetail extends PlaceInfo, BatchFields {
   id: string;
   reference: string;
   title: string;

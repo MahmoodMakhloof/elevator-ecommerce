@@ -7,12 +7,30 @@ import { toGaItem, trackEvent } from "@/lib/analytics/track";
 import { CONVERSION_EVENTS } from "@/lib/analytics/config";
 import type { Item } from "@/lib/types";
 import { lineNeedsQuote } from "@/lib/quotes/quote-request";
+import {
+  buyLines,
+  cleanDetails,
+  isBuyLine,
+  isQuoteLine,
+  nextMode,
+  parseMode,
+  type CartLineMode,
+  type QuoteLineDetails,
+} from "@/lib/quotes/cart-mode";
 
 export interface CartItem {
   item: Item;
   quantity: number;
   selectedSupplierId?: string; // Track which supplier listing was selected
   price: number; // Store the price at time of adding to cart
+  /**
+   * v11 quote cart: BUY → section A (checkout), QUOTE → section B (one batch
+   * quote request). Absent on carts saved before v11: read as BUY. A line with
+   * no price is always QUOTE (lib/quotes/cart-mode).
+   */
+  mode?: CartLineMode;
+  /** Section B only: condition, note and extra photos the customer added. */
+  quote?: QuoteLineDetails;
 }
 
 /** Live stock for one cart line, refreshed from the server (never persisted). */
@@ -55,11 +73,21 @@ interface CartState {
     item: Item,
     quantity?: number,
     supplierId?: string,
-    price?: number
+    price?: number,
+    mode?: CartLineMode
   ) => boolean | string;
   removeItem: (itemId: string) => void;
+  /** Move a line between A and B; a quote-only line stays in B. */
+  setLineMode: (itemId: string, mode: CartLineMode) => void;
+  /** Section B: edit a line's condition / note / extra photos. */
+  updateQuoteDetails: (itemId: string, patch: QuoteLineDetails) => void;
+  /** Drop several lines at once (after the batch request succeeds). */
+  removeLines: (itemIds: string[]) => void;
+  /** After an order: drop section A, keep the quote lines. */
+  clearBuyLines: () => void;
   updateQuantity: (itemId: string, quantity: number) => void;
   clearCart: () => void;
+  /** Section A total only: quote lines have no price to charge. */
   getTotal: () => number;
   getItemCount: () => number;
   validateSingleTrader: () => boolean;
@@ -95,9 +123,11 @@ export const useCartStore = create<CartState>()(
 
       dismissPriceChanges: () => set({ priceChanges: {} }),
 
-      addItem: (item, quantity = 1, supplierId, price) => {
+      addItem: (item, quantity = 1, supplierId, price, mode) => {
         const { items } = get();
         const finalPrice = price || item.finalPrice || 0;
+        // Unpriced → always QUOTE; otherwise what the caller asked, BUY by default.
+        const lineMode = nextMode({ price: finalPrice }, parseMode(mode) ?? "BUY");
         trackEvent(CONVERSION_EVENTS.addToCart, {
           currency: "EGP",
           value: finalPrice ? finalPrice * quantity : undefined,
@@ -123,6 +153,7 @@ export const useCartStore = create<CartState>()(
                 quantity,
                 selectedSupplierId: supplierId,
                 price: finalPrice,
+                mode: lineMode,
               },
             ],
             error: null,
@@ -138,6 +169,41 @@ export const useCartStore = create<CartState>()(
           items: get().items.filter((cartItem) => cartItem.item.id !== itemId),
           priceChanges,
         });
+      },
+
+      setLineMode: (itemId, mode) =>
+        set({
+          items: get().items.map((ci) =>
+            ci.item.id === itemId ? { ...ci, mode: nextMode(ci, mode) } : ci
+          ),
+        }),
+
+      updateQuoteDetails: (itemId, patch) =>
+        set({
+          items: get().items.map((ci) =>
+            ci.item.id === itemId
+              ? { ...ci, quote: cleanDetails({ ...ci.quote, ...patch }) }
+              : ci
+          ),
+        }),
+
+      removeLines: (itemIds) => {
+        const drop = new Set(itemIds);
+        const priceChanges = { ...get().priceChanges };
+        itemIds.forEach((id) => delete priceChanges[id]);
+        set({
+          items: get().items.filter((ci) => !drop.has(ci.item.id)),
+          priceChanges,
+        });
+      },
+
+      clearBuyLines: () => {
+        const keep = get().items.filter(isQuoteLine);
+        if (keep.length === 0) {
+          get().clearCart();
+          return;
+        }
+        set({ items: keep, error: null, priceChanges: {} });
       },
 
       updateQuantity: (itemId, quantity) => {
@@ -163,7 +229,7 @@ export const useCartStore = create<CartState>()(
         }),
 
       getTotal: () =>
-        get().items.reduce(
+        buyLines<CartItem>(get().items).reduce(
           (total, cartItem) => total + cartItem.price * cartItem.quantity,
           0
         ),
@@ -173,7 +239,7 @@ export const useCartStore = create<CartState>()(
 
       validateSingleTrader: () => {
         try {
-          const items = get().items;
+          const items = get().items.filter(isBuyLine);
           if (!items || items.length === 0) return true;
           if (items.length === 1) return true;
 
@@ -297,7 +363,7 @@ export const useCartStore = create<CartState>()(
           if (!known) continue; // never checked — not an issue we can claim
           // An unpriced line is sourced by the Montra team on a quote, not
           // from stock: only a product gone from the catalogue is an issue.
-          if (lineNeedsQuote(ci) && known.exists) continue;
+          if ((lineNeedsQuote(ci) || isQuoteLine(ci)) && known.exists) continue;
           if (known.exists && known.available >= ci.quantity) continue;
           issues.push({
             itemId: ci.item.id,
@@ -314,7 +380,7 @@ export const useCartStore = create<CartState>()(
         const next: CartItem[] = [];
         for (const ci of items) {
           const known = stock[ci.item.id];
-          if (!known || (lineNeedsQuote(ci) && known.exists)) {
+          if (!known || ((lineNeedsQuote(ci) || isQuoteLine(ci)) && known.exists)) {
             next.push(ci);
             continue;
           }

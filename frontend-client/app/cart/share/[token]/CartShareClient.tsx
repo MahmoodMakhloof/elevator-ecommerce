@@ -15,6 +15,11 @@ import { useCartStore } from "@/lib/store/cart.store";
 import { formatCurrency } from "@/lib/utils";
 import { productPath } from "@/lib/seo/site";
 import type { Item } from "@/lib/types";
+import { lineMode, parseMode } from "@/lib/quotes/cart-mode";
+import { useV11 } from "@/lib/i18n/v11";
+
+/** v11: a shared line's section; old links have no mode (→ BUY, or QUOTE when unpriced). */
+const shareMode = (line: CartShare["items"][number]) => lineMode({ price: line.price, mode: parseMode(line.mode) });
 
 type State =
   | { kind: "loading" }
@@ -46,16 +51,22 @@ export default function CartShareClient({ token }: { token: string }) {
   const addAllAndCheckout = async (share: CartShare) => {
     setAdding(true);
     try {
-      const { items: cart, addItem, updateQuantity } = useCartStore.getState();
+      const { items: cart, addItem, updateQuantity, setLineMode } = useCartStore.getState();
       let added = 0;
+      let toBuy = 0;
       for (const line of share.items) {
         try {
           const item = (await apiClient.getItem(line.itemId)) as Item;
+          const mode = shareMode(line);
           // The link says "this many": opening it twice must not double the cart.
-          if (cart.some((c) => c.item.id === line.itemId)) updateQuantity(line.itemId, line.quantity);
+          if (cart.some((c) => c.item.id === line.itemId)) {
+            updateQuantity(line.itemId, line.quantity);
+            setLineMode(line.itemId, mode);
+          }
           // No supplierId: the storefront never names a supplier; checkout plans them.
-          else addItem(item, line.quantity, undefined, line.price);
+          else addItem(item, line.quantity, undefined, line.price, mode);
           added++;
+          if (mode === "BUY") toBuy++;
         } catch {
           // A line that vanished since the page loaded is skipped; the rest still go through.
         }
@@ -64,7 +75,8 @@ export default function CartShareClient({ token }: { token: string }) {
         toast.error("هذه القطع لم تعد متاحة. تواصل معنا على واتساب نساعدك.");
         return;
       }
-      router.push("/checkout");
+      // Quote lines only: the cart, where section B sends them as one request.
+      router.push(toBuy > 0 ? "/checkout" : "/cart");
     } finally {
       setAdding(false);
     }
@@ -128,7 +140,9 @@ function ShareBody({
   adding: boolean;
   onAdd: (share: CartShare) => void;
 }) {
-  const total = share.items.reduce((sum, i) => sum + i.price * i.quantity, 0);
+  const v11 = useV11();
+  // Checkout charges the BUY lines only; quote lines go out as a quote request.
+  const total = share.items.reduce((sum, i) => (shareMode(i) === "BUY" ? sum + i.price * i.quantity : sum), 0);
 
   return (
     <>
@@ -169,8 +183,12 @@ function ShareBody({
                       {name}
                     </Link>
                     <p className="mt-0.5 text-sm text-muted-foreground">
-                      الكمية: <span className="tabular-nums">{line.quantity}</span> ×{" "}
-                      <span dir="ltr">{formatCurrency(line.price)}</span>
+                      الكمية: <span className="tabular-nums">{line.quantity}</span>
+                      {shareMode(line) === "BUY" ? (
+                        <>
+                          {" "}× <span dir="ltr">{formatCurrency(line.price)}</span>
+                        </>
+                      ) : null}
                     </p>
                     {!line.inStock && (
                       <p className="mt-0.5 text-xs text-muted-foreground">
@@ -178,9 +196,13 @@ function ShareBody({
                       </p>
                     )}
                   </div>
-                  <p className="shrink-0 font-semibold tabular-nums" dir="ltr">
-                    {formatCurrency(line.price * line.quantity)}
-                  </p>
+                  {shareMode(line) === "BUY" ? (
+                    <p className="shrink-0 font-semibold tabular-nums" dir="ltr">
+                      {formatCurrency(line.price * line.quantity)}
+                    </p>
+                  ) : (
+                    <p className="shrink-0 text-sm font-semibold text-action-text">{v11.cart.quoteTitle}</p>
+                  )}
                 </div>
               );
             })}

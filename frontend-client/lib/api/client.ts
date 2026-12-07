@@ -36,6 +36,9 @@ import type { PartnerApplicationInput, PartnerApplicationResult } from "@/lib/jo
 import type {
   Country,
   CreatePartRequestInput,
+  CreateBatchRequestInput,
+  CreateBatchRequestResult,
+  RequestBatch,
   MarketFileRef,
   MyVerification,
   Paged,
@@ -1231,6 +1234,16 @@ class ApiClient {
     return (await this.client.post("/market/reports", input)).data;
   }
 
+  /** v11: several products in ONE quote request (each becomes a PartRequest sharing a batchId). */
+  async createPartRequestBatch(input: CreateBatchRequestInput): Promise<CreateBatchRequestResult> {
+    return (await this.client.post("/market/requests/batch", input)).data;
+  }
+
+  /** v11: the customer's grouped view of one batch. */
+  async getMyRequestBatch(batchId: string): Promise<RequestBatch> {
+    return (await this.client.get(`/market/requests/batches/${encodeURIComponent(batchId)}`)).data;
+  }
+
   async getMyPartRequests(page = 1): Promise<Paged<PartRequestSummary>> {
     return (await this.client.get("/market/requests", { params: { page } })).data;
   }
@@ -1318,6 +1331,8 @@ class ApiClient {
 
 export interface CartShareItem {
   itemId: string;
+  /** v11: the line's cart section; absent on older links (→ BUY, or QUOTE when unpriced). */
+  mode?: "BUY" | "QUOTE";
   slug: string | null;
   name: string;
   nameAr: string | null;

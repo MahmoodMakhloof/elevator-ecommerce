@@ -280,3 +280,56 @@ describe("cart price revalidation", () => {
     expect(useCartStore.getState().items[0].price).toBe(300);
   });
 });
+
+describe("quote cart modes (v11)", () => {
+  const line = (id: string, price: number, mode?: "BUY" | "QUOTE") => ({
+    item: { ...item(id), finalPrice: price },
+    quantity: 2,
+    price,
+    ...(mode ? { mode } : {}),
+  });
+
+  beforeEach(() => {
+    useCartStore.setState({ items: [], stock: {}, stockChecked: false, priceChanges: {}, error: null });
+  });
+
+  it("reads an old saved line (no mode) as BUY and totals section A only", () => {
+    useCartStore.setState({ items: [line("a", 100), line("b", 0), line("c", 50, "QUOTE")] });
+    expect(useCartStore.getState().getTotal()).toBe(200);
+    expect(useCartStore.getState().getItemCount()).toBe(6);
+  });
+
+  it("moves a priced line to B and back; a quote-only line stays in B", () => {
+    useCartStore.setState({ items: [line("a", 100), line("b", 0)] });
+    useCartStore.getState().setLineMode("a", "QUOTE");
+    expect(useCartStore.getState().items[0].mode).toBe("QUOTE");
+    expect(useCartStore.getState().getTotal()).toBe(0);
+    useCartStore.getState().setLineMode("a", "BUY");
+    expect(useCartStore.getState().items[0].mode).toBe("BUY");
+    useCartStore.getState().setLineMode("b", "BUY");
+    expect(useCartStore.getState().items[1].mode).toBe("QUOTE");
+  });
+
+  it("keeps the quote lines when an order clears section A", () => {
+    useCartStore.setState({ items: [line("a", 100), line("b", 0), line("c", 50, "QUOTE")] });
+    useCartStore.getState().clearBuyLines();
+    expect(useCartStore.getState().items.map((l) => l.item.id)).toEqual(["b", "c"]);
+    useCartStore.getState().removeLines(["b", "c"]);
+    expect(useCartStore.getState().items).toEqual([]);
+  });
+
+  it("stores the customer's condition, note and photos on a quote line", () => {
+    useCartStore.setState({ items: [line("b", 0)] });
+    useCartStore.getState().updateQuoteDetails("b", { condition: "ANY", note: "8 mm" });
+    useCartStore.getState().updateQuoteDetails("b", { images: ["/m/1.jpg"] });
+    expect(useCartStore.getState().items[0].quote).toEqual({ condition: "ANY", note: "8 mm", images: ["/m/1.jpg"] });
+  });
+
+  it("never reports stock issues for a line moved to B", () => {
+    useCartStore.setState({
+      items: [line("a", 100, "QUOTE")],
+      stock: { a: { available: 0, exists: true } },
+    });
+    expect(useCartStore.getState().getStockIssues()).toEqual([]);
+  });
+});

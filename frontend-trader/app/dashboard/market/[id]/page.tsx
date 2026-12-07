@@ -4,7 +4,7 @@ import { SentPill, TweenMoney } from "@/components/portal/tween-money";
 import * as React from "react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
-import { ChevronDown, EyeOff, Send, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, EyeOff, Lock, Package, Send, Trash2 } from "lucide-react";
 
 import { RoleGate } from "@/components/RoleGate";
 import { DateText, ErrorState, LoadingState, PageHeader, useConfirm } from "@/components/portal";
@@ -22,6 +22,11 @@ import { MarketFileList, OfferFilePicker } from "@/components/market/MarketFiles
 import { UsageMeter } from "@/components/market/UsageMeter";
 import { resolveAssetUrl } from "@/lib/asset-url";
 import { cn } from "@/lib/utils";
+import Link from "next/link";
+import { useV11 } from "@/lib/i18n/v11";
+
+/** The storefront, for the catalog item's own page (the id URL redirects to the slug). */
+const STOREFRONT = (process.env.NEXT_PUBLIC_CLIENT_URL || "https://montralift.com").replace(/\/+$/, "");
 
 const VALIDITY = [
   { hours: 24, key: "hours24" },
@@ -64,6 +69,7 @@ const roundTo = (n: number, decimals: number) => Math.round(n * 10 ** decimals) 
 function MarketRequestView() {
   const { t, locale } = useI18n();
   const m = t.market;
+  const v11 = useV11();
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { confirm, confirmDialog } = useConfirm();
@@ -221,6 +227,43 @@ function MarketRequestView() {
     <section className={CARD} aria-labelledby="req-details">
       <h2 id="req-details" className="m-0 text-base font-bold">{m.details}</h2>
       <RequesterBadge requester={req.requester} />
+      {(req.batchSize ?? 1) > 1 ? (
+        <span className="w-fit rounded-xs bg-action-soft px-2 py-1 text-xs font-semibold text-action-text">{v11.inBatch(req.batchSize ?? 2)}</span>
+      ) : null}
+      {/* v11: a catalog-linked request: the part's identity comes from the Montra catalog. */}
+      {req.catalogItem ? (
+        <div className="flex items-start gap-3 rounded-md bg-surface p-3" aria-label={v11.catalogTitle}>
+          {req.catalogItem.image ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={resolveAssetUrl(req.catalogItem.image) ?? req.catalogItem.image} alt="" className="size-16 shrink-0 rounded-sm bg-card object-contain p-1" />
+          ) : (
+            <span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-sm bg-card text-muted-foreground">
+              <Package className="size-6" strokeWidth={1.5} />
+            </span>
+          )}
+          <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+            <span className="inline-flex items-center gap-1 rounded-full bg-action-soft px-2 py-0.5 text-xs font-semibold text-action-text">
+              <Lock aria-hidden className="size-3" strokeWidth={2} />
+              {v11.catalog}
+            </span>
+            <p className="m-0 line-clamp-2 text-[15px] font-semibold">{req.catalogItem.name}</p>
+            <a
+              href={`${STOREFRONT}/items/${encodeURIComponent(req.catalogItem.id)}`}
+              target="_blank"
+              rel="noreferrer"
+              className="focus-ring inline-flex min-h-11 items-center text-[13px] font-semibold text-action-text hover:underline"
+            >
+              {v11.viewInStore}
+            </a>
+          </div>
+        </div>
+      ) : null}
+      {req.customerNote ? (
+        <p className="m-0 whitespace-pre-line text-sm leading-relaxed">
+          <span className="font-semibold">{v11.customerNote}: </span>
+          {req.customerNote}
+        </p>
+      ) : null}
       {req.images && req.images.length > 0 && (
         <div className="flex flex-wrap gap-3">
           {req.images.map((src) => (
@@ -272,6 +315,34 @@ function MarketRequestView() {
           <MarketFileList files={req.attachments} />
         </div>
       )}
+      {req.batchSiblings?.length ? (
+        <div className="flex flex-col gap-2" aria-labelledby="req-siblings">
+          <p id="req-siblings" className="m-0 text-sm font-medium">{v11.siblingsTitle}</p>
+          <p className="m-0 text-[13px] text-muted-foreground">{v11.siblingsHint}</p>
+          <ul className="m-0 flex list-none flex-col divide-y divide-divider border-t border-divider p-0">
+            {req.batchSiblings.map((sib) => (
+              <li key={sib.id}>
+                <Link
+                  href={`/dashboard/market/${sib.id}`}
+                  className="focus-ring flex min-h-11 items-center justify-between gap-3 py-2 text-sm hover:text-action-text"
+                >
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate font-medium">{sib.title}</span>
+                    <span className="text-[13px] text-muted-foreground">
+                      <bdi dir="ltr" className="tabular">{sib.reference}</bdi> · {v11.qty(sib.quantity)}
+                    </span>
+                  </span>
+                  {locale === "ar" ? (
+                    <ChevronLeft aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                  ) : (
+                    <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                  )}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       <p className="m-0 text-[13px] text-muted-foreground">
         {interpolate(m.offers, { count: req.offersCount })} ·{" "}
         {interpolate(m.expires, { date: new Date(req.expiresAt).toLocaleString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-US") })}
