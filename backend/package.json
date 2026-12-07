@@ -8,6 +8,7 @@
   "scripts": {
     "build": "nest build",
     "openapi:generate": "ts-node --transpile-only scripts/generate-openapi.ts",
+    "storage:migrate": "node dist/scripts/migrate-uploads-to-s3.js",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
     "start:dev": "nest start --watch",

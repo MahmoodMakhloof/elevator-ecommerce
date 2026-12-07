@@ -1,0 +1,123 @@
+name: Storage migration (R2)
+
+# Moves uploaded files from the VPS disk to Cloudflare R2 (S3-compatible) and
+# switches the backend's STORAGE_DRIVER, in one environment. See docs/STORAGE.md.
+#
+#   dry-run         list what would be copied; proves the R2 keys and buckets work
+#   copy            copy local files to the buckets (idempotent; files already there are skipped)
+#   switch          copy -> STORAGE_DRIVER=s3 in the VPS .env -> recreate the backend only ->
+#                   wait for readiness (storage is a required check) -> copy again (stragglers).
+#                   If readiness fails, STORAGE_DRIVER=local is restored, the backend recreated
+#                   and the job fails.
+#   rollback-local  STORAGE_DRIVER=local in the VPS .env and recreate the backend
+#
+# Local files are never deleted. The remote steps are rendered by
+# scripts/deploy/vps.sh storage-script and run with the deployed checkout's
+# scripts/deploy/lib.sh (pinned images from .release/current.env, release lock).
+#
+# Settings: the secrets S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY and the
+# variables S3_ENDPOINT / S3_PUBLIC_BUCKET / S3_PRIVATE_BUCKET /
+# STORAGE_PUBLIC_URL (repository or environment level) are synced into the VPS
+# .env first, exactly as deploy.yml does.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Environment (staging = the test stack)"
+        required: true
+        type: choice
+        default: production
+        options:
+          - production
+          - staging
+      mode:
+        description: "dry-run | copy | switch | rollback-local"
+        required: true
+        type: choice
+        default: dry-run
+        options:
+          - dry-run
+          - copy
+          - switch
+          - rollback-local
+
+permissions:
+  contents: read
+
+jobs:
+  storage:
+    name: Storage ${{ inputs.mode }} · ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    # GitHub Environment of deploy.yml (production / test): same secrets, same
+    # required reviewers.
+    environment: ${{ inputs.environment == 'staging' && 'test' || 'production' }}
+    # Same group as deploy.yml's deploy job and rollback.yml: never overlaps a
+    # deploy or a rollback of the same environment. Never cancelled half-way.
+    concurrency:
+      group: deploy-${{ inputs.environment == 'staging' && 'test' || 'production' }}
+      cancel-in-progress: false
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    env:
+      ENVIRONMENT: ${{ inputs.environment == 'staging' && 'test' || 'production' }}
+      MODE: ${{ inputs.mode }}
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_USER: ${{ secrets.VPS_USER }}
+      VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+      VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+      VPS_PORT: ${{ secrets.VPS_SSH_PORT }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          sparse-checkout: scripts/deploy
+          persist-credentials: false
+
+      - name: Set variables
+        id: vars
+        run: |
+          case "$ENVIRONMENT" in
+            # Must match deploy.yml's VPS_DIR_PROD / VPS_DIR_TEST: the compose
+            # project name (and so the volumes) derives from the directory.
+            production) echo "VPS_DIR=/var/www/elevator-ecommerce" >>"$GITHUB_OUTPUT" ;;
+            test) echo "VPS_DIR=/var/www/elevator-ecommerce-test" >>"$GITHUB_OUTPUT" ;;
+            *) echo "::error::unknown environment '$ENVIRONMENT'"; exit 1 ;;
+          esac
+
+      - name: SSH setup
+        run: scripts/deploy/vps.sh setup
+
+      # Same step as deploy.yml: the S3/R2 settings reach the VPS .env without
+      # waiting for the next deploy. STORAGE_DRIVER is never synced from here.
+      - name: Sync app secrets into the VPS .env
+        env:
+          VPS_DIR: ${{ steps.vars.outputs.VPS_DIR }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          S3_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
+          S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+          S3_ENDPOINT: ${{ vars.S3_ENDPOINT }}
+          S3_PUBLIC_BUCKET: ${{ vars.S3_PUBLIC_BUCKET }}
+          S3_PRIVATE_BUCKET: ${{ vars.S3_PRIVATE_BUCKET }}
+          STORAGE_PUBLIC_URL: ${{ vars.STORAGE_PUBLIC_URL }}
+        run: |
+          if [ -z "$LLM_API_KEY$S3_ACCESS_KEY_ID$S3_SECRET_ACCESS_KEY$S3_ENDPOINT$S3_PUBLIC_BUCKET$S3_PRIVATE_BUCKET$STORAGE_PUBLIC_URL" ]; then
+            echo "No app secrets to sync."; exit 0
+          fi
+          scripts/deploy/vps.sh env-script "$VPS_DIR" "$RUNNER_TEMP/remote-env.sh"
+          rc=0; scripts/deploy/vps.sh run "$RUNNER_TEMP/remote-env.sh" || rc=$?
+          rm -f "$RUNNER_TEMP/remote-env.sh"; exit "$rc"
+
+      - name: Storage ${{ inputs.mode }} on VPS
+        timeout-minutes: 100
+        env:
+          VPS_DIR: ${{ steps.vars.outputs.VPS_DIR }}
+        run: |
+          # Validates the environment and mode before rendering.
+          scripts/deploy/vps.sh storage-script "$RUNNER_TEMP/remote-storage.sh"
+          rc=0
+          scripts/deploy/vps.sh run "$RUNNER_TEMP/remote-storage.sh" || rc=$?
+          rm -f "$RUNNER_TEMP/remote-storage.sh"
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::Storage $MODE failed on the VPS (exit $rc) — see the log above. A switch that failed after setting s3 has already put STORAGE_DRIVER=local back."
+            exit "$rc"
+          fi
