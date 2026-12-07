@@ -11,3 +11,6 @@ ALTER TABLE `market_deals` ADD COLUMN `sellerName` VARCHAR(150) NULL;
 ALTER TABLE `cabin_orders` ADD COLUMN `paymentReminder24At` DATETIME(3) NULL,
     ADD COLUMN `paymentReminder3At` DATETIME(3) NULL,
     ADD COLUMN `financeRefundDueAt` DATETIME(3) NULL;
+
+-- Self-declared role at sign-up (unverified).
+ALTER TABLE `users` ADD COLUMN `declaredRole` ENUM('TECHNICIAN', 'COMPANY', 'OWNER') NULL;
