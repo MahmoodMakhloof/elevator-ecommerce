@@ -191,6 +191,9 @@ export default function AdminCabinOrdersPage() {
       <StatusBadge status={o.status} />
       <AssignmentBadge state={o.assignmentState} />
       {o.disputeOpenedAt ? <StatusBadge status="DISPUTED" label="نزاع مفتوح" tone="danger" /> : null}
+      {o.financeRefundDueAt ? <StatusBadge status="REFUND_DUE" label="رد عربون مستحق" tone="warning" /> : null}
+      {o.status === "CANCELLED" && o.cancelledBy === "CUSTOMER" ? <span className="text-xs text-muted-foreground">ألغاه العميل</span> : null}
+      {o.status === "CANCELLED" && o.cancelledBy === "SYSTEM" ? <span className="text-xs text-muted-foreground">أُلغي تلقائيًا: لم يصل العربون</span> : null}
     </span>
   );
 

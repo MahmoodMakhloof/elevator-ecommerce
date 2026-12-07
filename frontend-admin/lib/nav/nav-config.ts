@@ -6,7 +6,7 @@ import {
   HandCoins, Landmark, PiggyBank, Store, Users, UserCog, Image, Newspaper, Star, Building,
   MapPinned, MessageCircle, Bell, Map as MapIcon, Settings, Skull, Plus, Building2, MessageSquare, TrendingUp,
   MapPin, Cog, LineChart, Scale, Handshake,
-  Zap, Globe2, Flag, Gavel, Recycle, Layers, Truck, Archive, PackageX,
+  Zap, Globe2, Flag, Gavel, Recycle, Layers, Truck, Archive, PackageX, Banknote, ThumbsDown,
 } from "lucide-react";
 
 export type NavGroupKey =
@@ -26,8 +26,15 @@ export interface NavItem {
   placement: "sidebar" | "palette";
   kind: "page" | "action";
   /** Live count shown on the sidebar item. */
-  badge?: "serviceActions";
+  badge?: "serviceActions" | "withdrawals";
+  /** Also open to the FINANCE role (default: ADMIN only). The server enforces the same roles. */
+  finance?: boolean;
 }
+
+/** Staff roles that may sign in to this panel. */
+export type StaffRole = "ADMIN" | "FINANCE";
+/** Where a FINANCE user lands (and is sent back to from pages they cannot open). */
+export const FINANCE_HOME = "/dashboard/wallet/withdrawals";
 
 export const NAV_GROUPS: NavGroup[] = [
   { key: "home", label: "الرئيسية" },
@@ -67,6 +74,7 @@ export const NAV_ITEMS: NavItem[] = [
   hidden("returns-analytics", "تحليلات المرتجعات", "/returns/analytics", LineChart, "operations"),
   page("part-requests", "السوق المفتوح", "/part-requests", Zap, "operations", { keywords: ["طلبات القطع", "عروض التجار", "سوق"] }),
   page("market-dashboard", "مؤشرات السوق المفتوح", "/market-dashboard", LineChart, "operations", { keywords: ["السوق المفتوح", "مؤشرات", "إحصائيات", "KPI"] }),
+  hidden("market-declines", "أسباب اعتذار التجار", "/part-requests/declines", ThumbsDown, "operations", { keywords: ["غير متوفر", "ليس من تخصصي", "لا أعرف السعر", "اعتذار", "رفض الطلب"] }),
   page("market-reports", "بلاغات السوق المفتوح", "/market-reports", Flag, "operations", { keywords: ["بلاغ", "شكوى", "نزاع", "إيقاف تاجر"] }),
   // COMPLETE-MARKET: deal confirmation (GMV), price intelligence, profit switch
   page("deals", "الصفقات المؤكدة", "/deals", HandCoins, "operations", { keywords: ["اشتريت", "GMV", "صفقة مؤكدة", "مستعمل", "خدمات", "مناقصات", "ترسية"] }),
@@ -113,8 +121,9 @@ export const NAV_ITEMS: NavItem[] = [
   page("margin-report", "الهامش المعروض والفعلي", "/financial/margins", Scale, "finance", { keywords: ["هامش", "مورد مسعر", "ربح"] }),
   page("shipping-estimates", "تقدير الشحن مقابل الفعلي", "/shipping-estimates", Truck, "finance", { keywords: ["شحن", "تقدير"] }),
   page("trader-balances", "أرصدة التجار", "/financial/traders", Landmark, "finance", { keywords: ["الشؤون المالية"] }),
-  page("wallets", "محافظ العملاء", "/wallet", PiggyBank, "finance", { keywords: ["رصيد"] }),
-  page("financial-reviews", "مراجعة مبالغ الإلغاء", "/financial-reviews", Scale, "finance", { keywords: ["استرداد", "إلغاء"] }),
+  page("wallets", "محافظ العملاء", "/wallet", PiggyBank, "finance", { keywords: ["رصيد"], finance: true }),
+  page("wallet-withdrawals", "طلبات سحب الرصيد", "/wallet/withdrawals", Banknote, "finance", { keywords: ["سحب", "تحويل", "محفظة", "مرجع التحويل"], badge: "withdrawals", finance: true }),
+  page("financial-reviews", "مراجعة مبالغ الإلغاء", "/financial-reviews", Scale, "finance", { keywords: ["استرداد", "إلغاء"], finance: true }),
   page("tender-payments", "إيصالات رسوم المناقصات", "/tenders/payments", Receipt, "finance", { keywords: ["مناقصة", "رسوم", "إيصال", "تحويل"] }),
   // الحسابات
   page("traders", "التجار", "/traders", Store, "accounts", { keywords: ["موردين"] }),
@@ -132,7 +141,7 @@ export const NAV_ITEMS: NavItem[] = [
   page("sections", "المناطق", "/sections", MapPinned, "content"),
   // النظام
   page("whatsapp", "واتساب", "/whatsapp", MessageCircle, "system"),
-  page("notifications", "الإشعارات", "/notifications", Bell, "system"),
+  page("notifications", "الإشعارات", "/notifications", Bell, "system", { finance: true }),
   page("countries", "الدول", "/countries", Globe2, "system", { keywords: ["دولة", "السعودية", "تفعيل", "عملة"] }),
   page("service-coverage", "تغطية المحافظات", "/service-coverage", MapIcon, "system"),
   page("settings", "الإعدادات", "/settings", Settings, "system"),
@@ -167,12 +176,13 @@ export const NAV_ITEMS: NavItem[] = [
 /** Legacy routes that only redirect to a settings tab. */
 export const REDIRECT_STUBS = [`${D}/settings/company`, `${D}/settings/system`, `${D}/shipping-rates`];
 
-export function getNavItems(isSuperAdmin: boolean): NavItem[] {
-  return NAV_ITEMS.filter((i) => !i.superAdminOnly || isSuperAdmin);
+/** FINANCE sees only the pages marked `finance`; ADMIN sees everything (super-admin pages aside). */
+export function getNavItems(isSuperAdmin: boolean, role: StaffRole = "ADMIN"): NavItem[] {
+  return NAV_ITEMS.filter((i) => (!i.superAdminOnly || isSuperAdmin) && (role === "ADMIN" || i.finance === true));
 }
 
-export function getSidebarGroups(isSuperAdmin: boolean) {
-  const items = getNavItems(isSuperAdmin).filter((i) => i.placement === "sidebar");
+export function getSidebarGroups(isSuperAdmin: boolean, role: StaffRole = "ADMIN") {
+  const items = getNavItems(isSuperAdmin, role).filter((i) => i.placement === "sidebar");
   return NAV_GROUPS.map((group) => ({ group, items: items.filter((i) => i.group === group.key) }))
     .filter((g) => g.items.length > 0);
 }
@@ -200,6 +210,16 @@ export function findActiveItem(pathname: string, _search: string, items: NavItem
 
 export function isNavItemActive(item: NavItem, pathname: string, search: string, items: NavItem[]): boolean {
   return findActiveItem(pathname, search, items)?.key === item.key;
+}
+
+/**
+ * May this role open the page? ADMIN: always. FINANCE: only pages under a
+ * `finance` item (its own path or a detail below it), never the overview.
+ */
+export function canRoleOpen(pathname: string, role: StaffRole): boolean {
+  if (role === "ADMIN") return true;
+  const active = findActiveItem(pathname, "", NAV_ITEMS);
+  return !!active && active.finance === true;
 }
 
 export interface Crumb { label: string; href?: string }

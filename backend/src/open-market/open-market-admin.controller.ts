@@ -7,6 +7,7 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { OpenMarketAdminService } from './open-market-admin.service';
 import { OpenMarketKpisService } from './open-market-admin.kpis';
+import { MarketDeclineReasonsService } from './market-decline-reasons';
 import {
   InviteCandidatesQueryDto,
   InviteTradersDto,
@@ -31,12 +32,19 @@ export class OpenMarketOpsController {
   constructor(
     private readonly ops: OpenMarketAdminService,
     private readonly kpisService: OpenMarketKpisService,
+    private readonly declineReasons: MarketDeclineReasonsService,
   ) {}
 
   @Get('kpis')
   @ApiOperation({ summary: 'Market KPIs for a date range (from/to, YYYY-MM-DD) and an optional country' })
   kpis(@Query() q: MarketKpiQueryDto) {
     return this.kpisService.kpis(q);
+  }
+
+  @Get('decline-reasons')
+  @ApiOperation({ summary: 'Why traders declined requests: counts per reason (by declinedAt, from/to YYYY-MM-DD, optional country) and the latest notes' })
+  declineReasonCounts(@Query() q: MarketKpiQueryDto) {
+    return this.declineReasons.breakdown(q);
   }
 
   // ── requests ──────────────────────────────────────────────────────────────

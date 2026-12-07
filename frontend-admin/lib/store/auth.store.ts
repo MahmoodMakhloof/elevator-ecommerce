@@ -20,6 +20,10 @@ interface AuthState {
   checkAuth: () => Promise<void>;
   isAdmin: () => boolean;
   isSuperAdmin: () => boolean;
+  /** ADMIN or FINANCE: may sign in; FINANCE sees only the finance pages (nav-config `finance`). */
+  isStaff: () => boolean;
+  /** The signed-in staff role, for nav filtering (FINANCE or ADMIN). */
+  staffRole: () => "ADMIN" | "FINANCE";
 }
 
 /**
@@ -101,6 +105,13 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     const { user } = get();
     return user?.role === "ADMIN";
   },
+
+  isStaff: () => {
+    const { user } = get();
+    return user?.role === "ADMIN" || user?.role === "FINANCE";
+  },
+
+  staffRole: () => (get().user?.role === "FINANCE" ? "FINANCE" : "ADMIN"),
 
   // Mirrors SuperAdminGuard on the server: both the role and the flag. This
   // only hides UI — the server is what actually refuses the request.

@@ -14,6 +14,7 @@ import { useAsync } from "@/lib/use-async";
 import { apiErrorText } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { DateText, Money, useConfirm } from "@/components/admin";
+import { useAuthStore } from "@/lib/store/auth.store";
 
 interface AdjustmentRequest {
   id: string;
@@ -29,6 +30,8 @@ interface AdjustmentRequest {
 export function PendingAdjustments() {
   const [busy, setBusy] = useState<string | null>(null);
   const { confirm, confirmDialog } = useConfirm();
+  // FINANCE can see the list; only an admin approves or rejects (server: @Roles("ADMIN")).
+  const canDecide = useAuthStore((s) => s.user?.role === "ADMIN");
   const { data, reload } = useAsync(async () => {
     const res = await apiClient.getWalletAdjustments("PENDING");
     return (Array.isArray(res) ? res : []) as AdjustmentRequest[];
@@ -89,6 +92,7 @@ export function PendingAdjustments() {
                 <Link href={`/dashboard/wallet/${r.targetUserId}`} className="underline">محفظة العميل</Link> · {r.note} · <DateText value={r.createdAt} />
               </p>
             </div>
+            {canDecide ? (
             <div className="flex gap-2">
               <Button variant="destructive" size="sm" disabled={busy === r.id} onClick={() => reject(r.id)}>
                 <XCircle aria-hidden="true" />
@@ -99,6 +103,9 @@ export function PendingAdjustments() {
                 اعتماد
               </Button>
             </div>
+            ) : (
+              <span className="text-xs text-muted-foreground">يعتمده مسؤول النظام</span>
+            )}
           </li>
         ))}
       </ul>

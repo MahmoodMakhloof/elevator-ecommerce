@@ -18,18 +18,19 @@ const groupLabel = (k: NavItem["group"]) => NAV_GROUPS.find((g) => g.key === k)?
 export function useRecentTracking() {
   const pathname = usePathname();
   const search = useSearchParams().toString();
-  const { isSuperAdmin } = useAuthStore();
+  const { isSuperAdmin, staffRole } = useAuthStore();
   useEffect(() => {
-    const active = findActiveItem(pathname, search, getNavItems(isSuperAdmin()));
+    const active = findActiveItem(pathname, search, getNavItems(isSuperAdmin(), staffRole()));
     if (!active) return;
     writeStored(RECENT_KEY, pushRecent(readStored(RECENT_KEY, [], isStringList), active.key));
-  }, [pathname, search, isSuperAdmin]);
+  }, [pathname, search, isSuperAdmin, staffRole]);
 }
 
 export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const router = useRouter();
-  const { isSuperAdmin } = useAuthStore();
-  const items = useMemo(() => getNavItems(isSuperAdmin()), [isSuperAdmin]);
+  const { isSuperAdmin, staffRole, user } = useAuthStore();
+  // `user` re-derives the list when the session (and so the role) changes.
+  const items = useMemo(() => getNavItems(isSuperAdmin(), staffRole()), [isSuperAdmin, staffRole, user]);
   const [query, setQuery] = useState("");
   const [recent, setRecent] = useState<string[]>([]);
 

@@ -4,19 +4,20 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { LoadingState } from "@/components/admin/loading-state";
+import { staffHome } from "@/components/providers/auth-provider";
 
 export default function Home() {
   const router = useRouter();
-  const { isAuthenticated, isAdmin, checkAuth } = useAuthStore();
+  const { isAuthenticated, isStaff, checkAuth } = useAuthStore();
 
   useEffect(() => {
     checkAuth();
-    if (isAuthenticated && isAdmin()) {
-      router.push("/dashboard");
+    if (isAuthenticated && isStaff()) {
+      router.push(staffHome());
     } else {
       router.push("/login");
     }
-  }, [isAuthenticated, isAdmin, router, checkAuth]);
+  }, [isAuthenticated, isStaff, router, checkAuth]);
 
   return (
     <div className="min-h-screen bg-background p-6">

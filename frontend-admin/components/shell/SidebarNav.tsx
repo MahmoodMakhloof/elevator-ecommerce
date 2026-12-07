@@ -16,11 +16,12 @@ const isKeyList = (v: unknown): v is NavGroupKey[] => Array.isArray(v) && v.ever
 export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const search = useSearchParams().toString();
-  const { isSuperAdmin } = useAuthStore();
+  const { isSuperAdmin, staffRole } = useAuthStore();
   const superAdmin = isSuperAdmin();
-  const groups = useMemo(() => getSidebarGroups(superAdmin), [superAdmin]);
-  const active = findActiveItem(pathname, search, getNavItems(superAdmin));
-  const { serviceActions } = useNavBadges();
+  const role = staffRole();
+  const groups = useMemo(() => getSidebarGroups(superAdmin, role), [superAdmin, role]);
+  const active = findActiveItem(pathname, search, getNavItems(superAdmin, role));
+  const { serviceActions, withdrawals } = useNavBadges();
 
   // Collapsed groups persist; the group holding the active page is always open.
   const [collapsed, setCollapsed] = useState<NavGroupKey[]>([]);
@@ -55,7 +56,7 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
                 {items.map((item) => {
                   const isActive = item.key === active?.key;
                   const Icon = item.icon;
-                  const count = item.badge === "serviceActions" ? serviceActions : 0;
+                  const count = item.badge === "serviceActions" ? serviceActions : item.badge === "withdrawals" ? withdrawals : 0;
                   return (
                     <li key={item.key}>
                       <Link
