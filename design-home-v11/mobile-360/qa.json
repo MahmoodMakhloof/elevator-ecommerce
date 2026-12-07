@@ -9,24 +9,18 @@
       "132x21 مشغل الباب VVVF",
       "132x21 جرس إنذار الطوارئ",
       "132x41 لوحة تشغيل العربة ستانلس ستيل",
-      "132x41 مخمد نابضي 630 كجم",
-      "336x28 +201016180477",
-      "336x28 info@montralift.com",
-      "36x36 Facebook",
-      "36x36 LinkedIn"
+      "132x41 مخمد نابضي 630 كجم"
     ],
-    "smallCount": 12,
+    "smallCount": 8,
     "wide": []
   },
   "m02-cart": {
     "overflow": 0,
     "small": [
       "148x42 ابحث عن قطعة…",
-      "42x42 بحث",
-      "336x28 +201016180477",
-      "336x28 info@montralift.com"
+      "42x42 بحث"
     ],
-    "smallCount": 4,
+    "smallCount": 2,
     "wide": []
   },
   "m03-item": {
@@ -34,15 +28,13 @@
     "small": [
       "148x42 ابحث عن قطعة…",
       "42x42 بحث",
-      "196x21 باب شيندلر أوتوماتيك 900 مم",
-      "196x21 باب أوتيس أوتوماتيك 800 مم",
-      "196x21 باب كوني أوتوماتيك 1000 مم",
-      "336x28 +201016180477",
-      "336x28 info@montralift.com",
-      "36x36 Facebook",
-      "36x36 LinkedIn"
+      "34x44 كابلات",
+      "196x21 كابل تعليق فولاذي 12 مم",
+      "196x21 كابل متحرك 24 نواة",
+      "196x21 كابل تعليق فولاذي 8 مم",
+      "196x21 سلسلة تعويض 5 كجم/متر"
     ],
-    "smallCount": 9,
+    "smallCount": 7,
     "wide": [
       "div.w-[220px] shrink-0 snap-start",
       "div.group relative flex h-full flex-col overflow-hidden rounded-",
@@ -109,7 +101,6 @@
     "small": [
       "148x42 ابحث عن قطعة…",
       "42x42 بحث",
-      "128x20 هل أنت جاهز؟ قدّم الآن",
       "161x40 مورد قطع غيار",
       "161x40 مصنع كبائن",
       "161x40 مورد قطع غيار",
@@ -130,33 +121,27 @@
       "1x1 INPUT",
       "1x1 INPUT",
       "302x40 اختر المحافظةالقاهرةالجيزةالإسكندريةالقل",
-      "157x24 INPUT",
-      "336x28 +201016180477",
-      "336x28 info@montralift.com"
+      "157x24 INPUT"
     ],
-    "smallCount": 26,
+    "smallCount": 23,
     "wide": []
   },
   "m08-categories": {
     "overflow": 0,
     "small": [
       "148x42 ابحث عن قطعة…",
-      "42x42 بحث",
-      "336x28 +201016180477",
-      "336x28 info@montralift.com"
+      "42x42 بحث"
     ],
-    "smallCount": 4,
+    "smallCount": 2,
     "wide": []
   },
   "h2-header-signed-in": {
     "overflow": 0,
     "small": [
       "148x42 ابحث عن قطعة…",
-      "42x42 بحث",
-      "336x28 +201016180477",
-      "336x28 info@montralift.com"
+      "42x42 بحث"
     ],
-    "smallCount": 4,
+    "smallCount": 2,
     "wide": []
   }
 }
