@@ -147,6 +147,7 @@ export interface CreateBatchRequestInput {
   regionId?: string;
   city?: string;
   voiceNoteUrl?: string;
+  source?: "APP" | "WEB";
   items: BatchRequestItemInput[];
 }
 

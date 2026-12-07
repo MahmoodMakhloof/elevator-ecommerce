@@ -119,7 +119,7 @@ describe('POST /market/requests/batch', () => {
 
     // ONE confirmation for the customer, not one per item.
     expect(notices).toHaveLength(1);
-    expect(notices[0]).toMatchObject({ userId: 'u1', link: `/market/requests/batches/${batchId}` });
+    expect(notices[0]).toMatchObject({ userId: 'u1', link: `/market/batches/${batchId}` });
     expect(notices[0].metadata).toMatchObject({ batchId, count: 3, kind: 'market.batchPosted' });
 
     expect(r).toEqual({
@@ -525,7 +525,7 @@ describe('deal question: one per batch', () => {
     expect(sent).toBe(3);
     expect(notices).toHaveLength(2);
     const grouped = notices.find((n) => n.metadata.batchId);
-    expect(grouped.link).toBe('/market/requests/batches/b1');
+    expect(grouped.link).toBe('/market/batches/b1');
     expect(grouped.metadata).toMatchObject({ partRequestId: 'a', count: 2, requestIds: ['a', 'b'], action: 'deal' });
   });
 });

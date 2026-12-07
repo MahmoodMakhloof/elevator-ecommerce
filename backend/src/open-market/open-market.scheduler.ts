@@ -176,7 +176,7 @@ export class OpenMarketScheduler {
           type: 'PART_OFFER_RECEIVED',
           title: inApp.title,
           message: inApp.body,
-          link: `/market/requests/batches/${r.batchId}`,
+          link: `/market/batches/${r.batchId}`,
           metadata: { partRequestId: r.id, reference: r.reference, batchId: r.batchId, count: group.length, requestIds: group.map((x) => x.id), kind: 'REQUEST_EXPIRED', action: 'repost' },
         })
         .catch(() => undefined);

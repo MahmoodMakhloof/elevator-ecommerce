@@ -649,7 +649,7 @@ export class OpenMarketService {
       { userId },
       'market.batchPosted',
       { count: rows.length },
-      `/market/requests/batches/${batchId}`,
+      `/market/batches/${batchId}`,
       { batchId, partRequestId: rows[0].id, reference: rows[0].reference, count: rows.length },
     );
 

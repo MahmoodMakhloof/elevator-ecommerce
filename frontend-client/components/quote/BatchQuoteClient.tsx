@@ -295,6 +295,7 @@ export function BatchQuoteClient() {
         ...(place.regionId ? { regionId: place.regionId } : {}),
         ...(place.city.trim() ? { city: place.city.trim() } : {}),
         ...(voiceNoteUrl ? { voiceNoteUrl } : {}),
+        source: "WEB",
         items: body,
       });
       // Decision 3: after the batch request succeeds, the B lines leave the cart.

@@ -234,7 +234,7 @@ export class MarketDealsService {
           { userId: r.userId },
           anyReveal ? 'market.deal' : 'market.dealNoReveal',
           { title: batchHeadline(r.title, group.length, 'ar') },
-          `/market/requests/batches/${r.batchId}`,
+          `/market/batches/${r.batchId}`,
           {
             partRequestId: r.id,
             reference: r.reference,
