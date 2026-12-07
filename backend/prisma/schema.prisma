@@ -2711,6 +2711,9 @@ model CabinOrder {
 
   // Status tracking (mirror ProjectOrder)
   shippedAt          DateTime?
+  /// Optional note and expected arrival the factory gave when marking SHIPPED.
+  shippingNote       String?   @db.Text
+  shippingEta        DateTime?
   deliveredAt        DateTime?
   cancellationReason String?   @db.Text
 
@@ -2856,6 +2859,9 @@ model ItemRequest {
   reviewedAt      DateTime?
   rejectionReason String?           @db.Text
   resultingItemId String? // Item created on APPROVED or linked on MERGED
+  /// Optional price and stock the supplier proposed: on approval the listing is created for them.
+  price           Decimal?          @db.Decimal(19, 4)
+  stock           Int?
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
 
@@ -3861,6 +3867,9 @@ model PartRequestDispatch {
   remindedAt    DateTime?
   /// "Not available": no reminder, hidden from the inbox.
   declinedAt    DateTime?
+  /// Why the trader declined (optional): OUT_OF_STOCK | NOT_MY_CATEGORY | PRICE_UNKNOWN | OTHER.
+  declineReason String?   @db.VarChar(20)
+  declineNote   String?   @db.VarChar(500)
   /// Set when an admin invited this trader by hand (no category/country match needed).
   invitedById   String?
   /// Waiting for the dispatcher (in-app + push). Only rows the market creates set it;
@@ -3941,6 +3950,13 @@ model PartOfferContactReveal {
   userId            String
   createdAt         DateTime  @default(now())
   reviewRequestedAt DateTime?
+  /// The trader was asked «هل تمت الصفقة؟» (48 h after the reveal), once.
+  traderAskedAt     DateTime?
+  /// The trader's own report, stored beside the customer's MarketDeal answer: SOLD | NOT_SOLD.
+  traderOutcome     String?   @db.VarChar(16)
+  /// Optional sold price the trader reported, in the request country's currency.
+  traderAmount      Decimal?  @db.Decimal(15, 3)
+  traderReportedAt  DateTime?
 
   offer PartOffer @relation(fields: [offerId], references: [id], onDelete: Cascade)
   user  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -5108,6 +5124,8 @@ model UsedListing {
   expiredNotifiedAt DateTime?
   reservedAt        DateTime?
   soldAt            DateTime?
+  /// Optional price the seller reported when marking the listing sold (listing currency).
+  soldPrice         Decimal?          @db.Decimal(15, 3)
   reviewedById      String?
   reviewedAt        DateTime?
   rejectionReason   String?           @db.Text

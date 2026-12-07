@@ -89,8 +89,8 @@ export default function ServiceRequestsPage() {
   return (
     <div>
       <PageHeader
-        title="طلبات الخدمة"
-        description={`${formatNumber(total)} طلب معاينة وتركيب وصيانة`}
+        title="حجوزات المعاينة السابقة"
+        description={`الأرشيف: ${formatNumber(total)} طلب معاينة وتركيب وصيانة من نظام الحجز السابق. طلبات الفنيين الحالية في «طلبات الفنيين».`}
       />
 
       <div className="mb-4 flex flex-col gap-3">

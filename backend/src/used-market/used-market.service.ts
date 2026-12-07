@@ -89,6 +89,13 @@ export const VISIBLE_LISTING: Prisma.UsedListingWhereInput = {
  * and reports. Montra is not a party: the reveal is the only record of a
  * contact. Rules live in used-policy.ts (pure, specs).
  */
+/** The seller's optional «sold for» amount, rounded to the listing currency; null when not given. */
+export function usedSoldPrice(v: number | null | undefined, decimals = 2): number | null {
+  if (v == null || !Number.isFinite(v) || v <= 0) return null;
+  const d = Number.isInteger(decimals) && decimals >= 0 && decimals <= 3 ? decimals : 2;
+  return Math.round(v * 10 ** d) / 10 ** d;
+}
+
 @Injectable()
 export class UsedMarketService {
   private readonly logger = new Logger(UsedMarketService.name);
@@ -272,6 +279,8 @@ export class UsedMarketService {
             canRenew: !l.removedAt && canRenew({ status: l.status as ListingStatus, expiresAt: l.expiresAt, hiddenAt: l.hiddenAt }, now),
             featuredUntil: l.featuredUntil,
             safetyFlag: l.safetyFlag,
+            // «بكم بعت؟» — private to the seller and admins.
+            soldPrice: toNum((l as any).soldPrice ?? null),
             // Admin hint only (the seller is not told which listing matched).
             ...(viewer === 'admin' ? { duplicateFlag: l.duplicateFlag, duplicateOfId: l.duplicateOfId } : {}),
           }
@@ -657,7 +666,7 @@ export class UsedMarketService {
       data: {
         status: dto.status,
         ...(dto.status === 'RESERVED' ? { reservedAt: now } : {}),
-        ...(dto.status === 'SOLD' ? { soldAt: now } : {}),
+        ...(dto.status === 'SOLD' ? { soldAt: now, soldPrice: usedSoldPrice(dto.soldPrice, l.currencyDecimals) } : {}),
         ...(dto.status === 'ACTIVE' ? { reservedAt: null } : {}),
       },
     });
@@ -680,7 +689,7 @@ export class UsedMarketService {
       where: { id },
       data: {
         status: relist ? (l.safetyCritical && !l.reviewedAt ? 'PENDING_REVIEW' : 'ACTIVE') : l.status,
-        ...(relist ? { soldAt: null, reservedAt: null } : {}),
+        ...(relist ? { soldAt: null, soldPrice: null, reservedAt: null } : {}),
         expiresAt: expiresAtFrom(now, settings.listingDays),
         renewedAt: now,
         expiryWarnedAt: null,

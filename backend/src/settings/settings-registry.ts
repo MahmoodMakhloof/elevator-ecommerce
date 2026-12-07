@@ -770,14 +770,13 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
     type: "select",
     domain: "services",
     label: "مرحلة الربح من مقدمي الخدمة",
-    description: "مفتوحة: مجانية للجميع. اشتراك: حصة شهرية مجانية ثم اشتراك. حجز: كالاشتراك مع «احجز عبر مونترا» وعمولة الحجز.",
+    description: "مفتوحة: مجانية للجميع. اشتراك: حصة شهرية مجانية ثم اشتراك.",
     labelEn: "Provider monetization phase",
-    descriptionEn: "OPEN: free for all. SUBSCRIPTION: monthly free quota, then a subscription. BOOKING: as subscription plus «Book via Montra» with a booking commission.",
+    descriptionEn: "OPEN: free for all. SUBSCRIPTION: monthly free quota, then a subscription.",
     defaultValue: "OPEN",
     options: [
       { value: "OPEN", labelAr: "مفتوحة (مجانًا)", labelEn: "Open (free)" },
       { value: "SUBSCRIPTION", labelAr: "اشتراك", labelEn: "Subscription" },
-      { value: "BOOKING", labelAr: "حجز عبر مونترا", labelEn: "Booking via Montra" },
     ],
     profitSwitch: true,
     profitOffValue: "OPEN",
@@ -788,9 +787,9 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
     type: "number",
     domain: "services",
     label: "الطلبات المجانية شهريًا لمقدم الخدمة",
-    description: "عدد طلبات الخدمة التي يرد عليها مقدم الخدمة غير المشترك شهريًا عندما تكون المرحلة «اشتراك» أو «حجز».",
+    description: "عدد طلبات الخدمة التي يرد عليها مقدم الخدمة غير المشترك شهريًا عندما تكون المرحلة «اشتراك».",
     labelEn: "Free jobs per provider per month",
-    descriptionEn: "Jobs a non-subscribed provider may answer per month when the phase is SUBSCRIPTION or BOOKING.",
+    descriptionEn: "Jobs a non-subscribed provider may answer per month when the phase is SUBSCRIPTION.",
     defaultValue: "5",
     min: 0,
     max: 10000,
@@ -806,19 +805,6 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
     descriptionEn: "In each country's currency, e.g. {\"EG\":300}. Edited on the services settings page.",
     defaultValue: "{}",
     adminHref: "/dashboard/providers/settings",
-  },
-  {
-    key: "providers.bookingCommissionPercent",
-    store: "system",
-    type: "number",
-    domain: "services",
-    label: "عمولة مونترا على رسوم الزيارة المحجوزة (%)",
-    description: "تُطبَّق فقط في مرحلة «حجز عبر مونترا».",
-    labelEn: "Montra commission on booked visit fees (%)",
-    descriptionEn: "Applies only in the BOOKING phase.",
-    defaultValue: "10",
-    min: 0,
-    max: 100,
   },
   {
     key: "providers.jobTtlDays",
@@ -1950,6 +1936,19 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
   },
 
   // ================================================================ identity
+  {
+    key: "partners.autoApproveSuppliers",
+    store: "system",
+    type: "boolean",
+    domain: "identity",
+    label: "قبول طلبات الموردين الموثّقة الرقم تلقائيًا",
+    description:
+      "عند التفعيل يُفتح حساب المورد فور إرسال طلب انضمام برقم موبايل موثّق، ويبدأ الحساب «غير موثّق» حتى تراجعه الإدارة. مصانع الكبائن تبقى بموافقة يدوية دائمًا.",
+    labelEn: "Auto-approve phone-verified supplier applications",
+    descriptionEn:
+      "When on, a supplier application sent with a verified mobile number opens the trader account at once, as UNVERIFIED until an admin reviews it. Cabin factories always stay manual.",
+    defaultValue: "1",
+  },
   {
     key: "customer_failed_warning_threshold",
     store: "system",

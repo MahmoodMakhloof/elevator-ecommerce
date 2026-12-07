@@ -74,8 +74,9 @@ import {
 import { MarketFileRef } from './market-files';
 import { MarketFilesService } from './market-files.service';
 import { requestHeadline } from './market-text';
+import { notifyMarket } from './market-notify';
 import { MarketInsightsService } from './market-insights.service';
-import { DEAL_ASK_DELAY_MS, endedAt, isFinalOutcome, showDealCard } from './market-deals';
+import { DEAL_ASK_DELAY_MS, TRADER_DEAL_ASK_MS, endedAt, isFinalOutcome, showDealCard } from './market-deals';
 import { regionDistances } from '../geo/region-distances';
 import { openingStatus, readOpeningHours } from '../traders/opening-hours';
 import { rankOffers } from './market-phase';
@@ -755,18 +756,33 @@ export class OpenMarketService {
     const offer = await this.prisma.partOffer.findUnique({
       where: { id: offerId },
       include: {
-        request: { select: { userId: true, countryCode: true } },
+        request: { select: { userId: true, countryCode: true, title: true, lineCount: true } },
         trader: { select: { ...TRADER_PUBLIC, ...TRADER_CONTACT } },
       },
     });
     if (!offer || offer.request.userId !== userId || offer.hiddenAt) throw new NotFoundException('Offer not found');
 
-    await this.prisma.partOfferContactReveal
+    const firstReveal = await this.prisma.partOfferContactReveal
       .create({ data: { offerId, userId } })
-      .then(() => track('market.contact_revealed', { userId, countryCode: offer.request.countryCode, props: { requestId: offer.requestId, offerId } }))
+      .then(() => {
+        track('market.contact_revealed', { userId, countryCode: offer.request.countryCode, props: { requestId: offer.requestId, offerId } });
+        return true;
+      })
       .catch((err) => {
         if (!isUniqueViolation(err)) throw err;
+        return false;
       });
+    if (firstReveal) {
+      // «عميل اطّلع على رقمك»: the trader (owner + SALES team) hears about it once; never the customer's phone.
+      await notifyMarket(
+        this.prisma,
+        { traderId: offer.traderId },
+        'market.revealed',
+        { title: requestHeadline(offer.request.title, offer.request.lineCount, 'ar') },
+        `/dashboard/market/${offer.requestId}`,
+        { partRequestId: offer.requestId, offerId, audience: 'work' },
+      );
+    }
 
     const tr = offer.trader;
     // International (E.164): the customer may be calling from another country.
@@ -1462,13 +1478,53 @@ export class OpenMarketService {
   }
 
   /** "Not available": hides the request and stops the reminder. */
-  async declineRequest(traderId: string, requestId: string, now = new Date()) {
+  async declineRequest(
+    traderId: string,
+    requestId: string,
+    now = new Date(),
+    why: { reason?: string; note?: string } = {},
+  ) {
     const r = await this.prisma.partRequestDispatch.updateMany({
       where: { requestId, traderId },
-      data: { declinedAt: now, seenAt: now },
+      data: {
+        declinedAt: now,
+        seenAt: now,
+        // Optional, for supply analytics (which categories lack stock, prices nobody knows).
+        declineReason: why.reason ?? null,
+        declineNote: why.reason ? why.note?.slice(0, 500) ?? null : null,
+      },
     });
     if (r.count !== 1) throw new NotFoundException('Request not found');
-    return { declined: true };
+    return { declined: true, reason: why.reason ?? null };
+  }
+
+  /**
+   * «هل تمت الصفقة؟» from the trader's side: from TRADER_DEAL_ASK_MS after a
+   * customer revealed the trader's contact on this offer, the trader may say
+   * SOLD (optional approximate amount, request currency) or NOT_SOLD. Stored
+   * on the reveal row, beside the customer's own MarketDeal answer (the
+   * customer's answer stays the reference for GMV). Re-answering overwrites.
+   */
+  async reportTraderDeal(traderId: string, offerId: string, dto: { outcome: 'SOLD' | 'NOT_SOLD'; amount?: number }, now = new Date()) {
+    const reveal = await this.prisma.partOfferContactReveal.findFirst({
+      where: { offerId, offer: { traderId } },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, createdAt: true, offer: { select: { request: { select: { country: { select: { currency: true, currencyDecimals: true } } } } } } },
+    });
+    if (!reveal) throw new NotFoundException('No customer contacted you on this offer');
+    if (now.getTime() - reveal.createdAt.getTime() < TRADER_DEAL_ASK_MS) {
+      throw new BadRequestException({ statusCode: 400, code: 'DEAL_REPORT_TOO_SOON', message: 'You can report the deal 48 hours after the customer contacted you', retryAt: new Date(reveal.createdAt.getTime() + TRADER_DEAL_ASK_MS) });
+    }
+    const decimals = reveal.offer?.request?.country?.currencyDecimals ?? 2;
+    const amount =
+      dto.outcome === 'SOLD' && dto.amount != null && Number.isFinite(dto.amount) && dto.amount > 0
+        ? Math.round(dto.amount * 10 ** decimals) / 10 ** decimals
+        : null;
+    await this.prisma.partOfferContactReveal.update({
+      where: { id: reveal.id },
+      data: { traderOutcome: dto.outcome, traderAmount: amount, traderReportedAt: now },
+    });
+    return { offerId, outcome: dto.outcome, amount, currency: reveal.offer?.request?.country?.currency ?? null };
   }
 
   // ── admin ─────────────────────────────────────────────────────────────────

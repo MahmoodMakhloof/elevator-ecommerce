@@ -1,6 +1,11 @@
+import { Type } from "class-transformer";
 import {
   ArrayMaxSize,
   IsArray,
+  IsInt,
+  IsNumber,
+  Max,
+  Min,
   IsNotEmpty,
   IsObject,
   IsOptional,
@@ -71,4 +76,22 @@ export class CreateItemRequestDto {
   @IsString({ each: true })
   @MaxLength(2048, { each: true })
   images?: string[];
+
+  /** Optional: the supplier's price for this item. With `stock`, approval also creates their listing. */
+  @ApiPropertyOptional({ example: 18500, description: "Supplier price (store currency, EGP); listing created on approval" })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  @Max(100_000_000)
+  price?: number;
+
+  /** Optional: pieces in stock for the listing created on approval (default 0 when only a price is given). */
+  @ApiPropertyOptional({ example: 3 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(1_000_000)
+  stock?: number;
 }

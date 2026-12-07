@@ -522,12 +522,137 @@ export class SubOrdersService {
         traderId: withdrawn.traderId,
         type: NotificationType.ORDER_STATUS_CHANGED,
         title: "إلغاء إسناد طلب",
-        message: `الإدارة سحبت الطلب ${withdrawn.orderNumber} منك. السبب: ${reason}. متجهزش الشحنة، والمخزون رجع لرصيدك.`,
+        message: `سحبت الإدارة الطلب ${withdrawn.orderNumber} منك. السبب: ${reason}. لا تجهّز الشحنة، وقد أُعيد المخزون إلى رصيدك.`,
         link: `/dashboard/sub-orders/${subOrderId}`,
         metadata: { subOrderId, orderId: withdrawn.orderId },
       });
     } catch (error) {
       this.logger.error(`Post-withdrawal follow-up failed for SubOrder ${subOrderId}:`, error);
+    }
+  }
+
+  /** Statuses in which the supplier may still say «تعذّر التوفير» (nothing has left their hands). */
+  private static readonly CANNOT_SOURCE_STATUSES: SubOrderStatus[] = [SubOrderStatus.ASSIGNED, SubOrderStatus.ACCEPTED];
+
+  /**
+   * «تعذّر التوفير»: the assigned supplier cannot source the sub-order. In one
+   * transaction the stock returns to them, the sub-order waits for a supplier
+   * again and the history row records REJECTED with the reason. Then the one
+   * supplier selector re-sources it, excluding everyone who already turned it
+   * down: the next eligible supplier gets it (automatic mode), otherwise it
+   * joins the needs-sourcing queue (ops inbox «طلبات فرعية تحتاج توفير مورّد»).
+   * Admins always hear about it; the customer only when it is delayed (queue),
+   * and never the supplier's name. No reliability penalty: an honest early
+   * «can't» is better than a late failure.
+   */
+  async cannotSource(subOrderId: string, traderId: string, actorUserId: string, reason: string) {
+    const text = reason?.trim();
+    if (!text) throw new BadRequestException("Reason is required");
+    const withdrawn = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM sub_orders WHERE id = ${subOrderId} FOR UPDATE`;
+      const current = await tx.subOrder.findUnique({ where: { id: subOrderId }, select: { traderId: true, status: true } });
+      if (!current) throw new NotFoundException("SubOrder not found");
+      if (current.traderId !== traderId) throw new ForbiddenException("SubOrder is not assigned to you");
+      if (!SubOrdersService.CANNOT_SOURCE_STATUSES.includes(current.status)) {
+        throw new BadRequestException(`Cannot report «unable to source» on a ${current.status} sub-order`);
+      }
+      const w = await this.withdrawAssignmentInTx(tx, subOrderId, text);
+      await tx.subOrder.update({
+        where: { id: subOrderId },
+        data: { rejectedAt: new Date(), rejectionCount: { increment: 1 }, rejectionReason: text },
+      });
+      const row = await tx.subOrderAssignment.findFirst({
+        where: { subOrderId, traderId, status: "CANCELLED" },
+        orderBy: { assignedAt: "desc" },
+        select: { id: true },
+      });
+      if (row) await tx.subOrderAssignment.update({ where: { id: row.id }, data: { status: "REJECTED" } });
+      return w;
+    });
+    await this.cancelShippingInvoiceSafely(subOrderId);
+
+    const outcome = await this.resourceAfterRefusal(subOrderId);
+
+    try {
+      await this.activityLogsService.create({
+        userId: actorUserId,
+        traderId,
+        type: ActivityType.SYSTEM_EVENT,
+        entityType: "subOrder",
+        entityId: subOrderId,
+        action: "cannot_source",
+        description: `SubOrder ${subOrderId}: supplier ${traderId} could not source it (${outcome.reassignedTo ? `re-sourced to ${outcome.reassignedTo}` : "needs sourcing"})`,
+        metadata: { orderId: withdrawn.orderId, reason: text, reassignedTo: outcome.reassignedTo },
+      });
+      await this.notificationsService.create({
+        type: NotificationType.ORDER_STATUS_CHANGED,
+        title: outcome.reassignedTo ? "أُعيد إسناد طلب فرعي تعذّر توفيره" : "طلب فرعي يحتاج توفير مورّد",
+        message: outcome.reassignedTo
+          ? `أبلغ المورد بتعذّر توفير جزء من الطلب ${withdrawn.orderNumber} (السبب: ${text})، وأُسند تلقائيًا إلى مورد آخر.`
+          : `أبلغ المورد بتعذّر توفير جزء من الطلب ${withdrawn.orderNumber} (السبب: ${text})، ولا يوجد مورد مؤهّل آخر. يحتاج إسنادًا يدويًا.`,
+        link: `/dashboard/orders/${withdrawn.orderId}`,
+        metadata: { subOrderId, orderId: withdrawn.orderId, reason: text, needsSourcing: !outcome.reassignedTo },
+      });
+      await this.notificationsService.create({
+        traderId,
+        type: NotificationType.ORDER_STATUS_CHANGED,
+        title: "سُجّل تعذّر التوفير",
+        message: `سجّلنا تعذّر توفيرك لجزء من الطلب ${withdrawn.orderNumber}، وأُعيد المخزون إلى رصيدك. لا تجهّز الشحنة.`,
+        link: `/dashboard/sub-orders/${subOrderId}`,
+        metadata: { subOrderId, orderId: withdrawn.orderId, audience: "work" },
+      });
+      if (!outcome.reassignedTo && outcome.customerId) {
+        await this.notificationsService.create({
+          userId: outcome.customerId,
+          type: NotificationType.ORDER_STATUS_CHANGED,
+          title: "نعمل على توفير جزء من طلبك",
+          message: `نعمل على توفير جزء من طلبك رقم ${withdrawn.orderNumber} من مورد آخر، وقد يتأخر تجهيزه قليلًا. سنبلغك فور شحنه.`,
+          link: `/orders/${withdrawn.orderId}`,
+          metadata: { orderId: withdrawn.orderId, subOrderId },
+        });
+      }
+    } catch (error) {
+      this.logger.error(`Follow-up of «cannot source» on SubOrder ${subOrderId} failed:`, error);
+    }
+    try {
+      await this.updateOrderStatusBasedOnSubOrders(withdrawn.orderId);
+    } catch (error) {
+      this.logger.error(`Order status refresh failed after «cannot source» on ${subOrderId}:`, error);
+    }
+    return { subOrderId, reassigned: !!outcome.reassignedTo, needsSourcing: !outcome.reassignedTo };
+  }
+
+  /**
+   * Next eligible supplier for a sub-order that came back, excluding every
+   * supplier who refused, could not source it or had it withdrawn. Only in
+   * automatic assignment mode; null leaves it in the needs-sourcing queue.
+   */
+  private async resourceAfterRefusal(subOrderId: string): Promise<{ reassignedTo: string | null; customerId: string | null }> {
+    const subOrder = await this.prisma.subOrder.findUnique({
+      where: { id: subOrderId },
+      include: {
+        order: { select: { destinationSectionId: true, userId: true } },
+        subOrderItems: { include: { orderItem: true } },
+        assignmentHistory: { select: { traderId: true, status: true } },
+      },
+    });
+    const customerId = (subOrder as any)?.order?.userId ?? null;
+    if (!subOrder || subOrder.traderId) return { reassignedTo: subOrder?.traderId ?? null, customerId };
+    try {
+      if (!(await this.isAutomaticAssignment())) return { reassignedTo: null, customerId };
+      const items = subOrder.subOrderItems.map((soi) => soi.orderItem);
+      if (!items.length || items.some((oi) => !oi.itemId)) return { reassignedTo: null, customerId };
+      const exclude = [...new Set(subOrder.assignmentHistory.filter((a) => a.status !== "PENDING").map((a) => a.traderId))];
+      const [best] = await this.selector.rankForGroup(items.map((oi) => selectionLineOf(oi)), {
+        destinationSectionId: (subOrder as any).order?.destinationSectionId ?? null,
+        excludeSupplierIds: exclude,
+      });
+      if (!best || !best.eligible || exclude.includes(best.supplierId)) return { reassignedTo: null, customerId };
+      await this.assignSubOrderToTrader(subOrderId, best.supplierId, "automatic", undefined, undefined, { reason: best.reason });
+      return { reassignedTo: best.supplierId, customerId };
+    } catch (error) {
+      this.logger.warn(`Re-sourcing SubOrder ${subOrderId} failed, it waits for an admin: ${(error as Error).message}`);
+      return { reassignedTo: null, customerId };
     }
   }
 
@@ -689,7 +814,7 @@ export class SubOrdersService {
           traderId: cancelled.traderId,
           type: NotificationType.ORDER_STATUS_CHANGED,
           title: "تم إلغاء طلب",
-          message: `الإدارة لغت جزء من الطلب ${cancelled.order.orderNumber}. السبب: ${trimmed}. متجهزش الشحنة، والمخزون رجع لرصيدك.`,
+          message: `ألغت الإدارة جزءًا من الطلب ${cancelled.order.orderNumber}. السبب: ${trimmed}. لا تجهّز الشحنة، وقد أُعيد المخزون إلى رصيدك.`,
           link: `/dashboard/sub-orders/${subOrderId}`,
           metadata: { subOrderId, orderId: cancelled.orderId },
         });

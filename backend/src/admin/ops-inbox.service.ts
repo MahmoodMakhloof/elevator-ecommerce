@@ -9,7 +9,7 @@ import { PrismaService } from "../prisma/prisma.service";
  * docs/OPS_INBOX.md.
  */
 
-export type OpsInboxGroup = "receipts" | "verification" | "reports" | "content" | "other";
+export type OpsInboxGroup = "receipts" | "verification" | "reports" | "content" | "fulfilment" | "disputes" | "other";
 
 export interface OpsInboxItem {
   key: string;
@@ -59,10 +59,24 @@ export const OPS_INBOX_SOURCES: readonly OpsInboxSource[] = [
   { key: "pendingReview", group: "content", model: "supplierListing", ageField: "updatedAt",
     where: { status: "PENDING_REVIEW" } },
   { key: "itemRequests", group: "content", model: "itemRequest", ageField: "createdAt", where: { status: "PENDING" } },
+  // Fulfilment stuck without a human: nobody took the work, or the delivery failed.
+  { key: "cabinEscalated", group: "fulfilment", model: "cabinOrder", ageField: "escalatedAt",
+    where: { assignmentState: "ESCALATED", status: { notIn: ["CANCELLED", "DELIVERED"] } } },
+  { key: "subOrdersNeedSourcing", group: "fulfilment", model: "subOrder", ageField: "createdAt",
+    where: { status: "CONFIRMED", traderId: null, order: { status: { in: ["CONFIRMED", "PROCESSING"] } } } },
+  { key: "subOrdersDeliveryFailed", group: "fulfilment", model: "subOrder", ageField: "deliveryFailedAt",
+    where: { status: "DELIVERY_FAILED" } },
+  // Disputes: money held or a visit contested until an admin settles it.
+  { key: "cabinDisputes", group: "disputes", model: "cabinOrder", ageField: "disputeOpenedAt",
+    where: { disputeOpenedAt: { not: null }, depositStatus: "CONFIRMED" } },
+  { key: "contractVisitDisputes", group: "disputes", model: "serviceContractVisit", ageField: "updatedAt",
+    where: { status: "DISPUTED" } },
   // Everything else.
   { key: "returns", group: "other", model: "returnRequest", ageField: "requestedAt", where: { status: "REQUESTED" } },
   { key: "supportTickets", group: "other", model: "supportTicket", ageField: "createdAt", where: { status: "OPEN" } },
 ];
+
+export type FulfilmentQueueKind = "needsSourcing" | "deliveryFailed";
 
 export function ageHours(oldest: Date | null, now: Date): number | null {
   if (!oldest) return null;
@@ -84,6 +98,56 @@ export class OpsInboxService {
       else this.logger.warn(`ops-inbox source ${OPS_INBOX_SOURCES[i].key} failed: ${r.reason}`);
     });
     return { generatedAt: now, items };
+  }
+
+  /**
+   * Rows behind the two sub-order fulfilment counters, for the admin
+   * «تنفيذ متعثّر» page: sub-orders waiting for a supplier (needs sourcing) or
+   * whose delivery failed. Each row links to its order page, where the admin
+   * assigns, reschedules or cancels (SubOrderControls).
+   */
+  async fulfilmentQueue(kind: FulfilmentQueueKind, limit = 100) {
+    const key = kind === "deliveryFailed" ? "subOrdersDeliveryFailed" : "subOrdersNeedSourcing";
+    const source = OPS_INBOX_SOURCES.find((s) => s.key === key)!;
+    const take = Math.min(Math.max(1, Math.floor(limit) || 100), 200);
+    const rows = await (this.prisma as any).subOrder.findMany({
+      where: source.where,
+      orderBy: { [source.ageField]: "asc" },
+      take,
+      select: {
+        id: true,
+        orderId: true,
+        status: true,
+        total: true,
+        createdAt: true,
+        deliveryFailedAt: true,
+        deliveryFailureReason: true,
+        rejectionCount: true,
+        rejectionReason: true,
+        order: { select: { orderNumber: true, status: true, user: { select: { name: true } } } },
+        trader: { select: { id: true, companyName: true } },
+        _count: { select: { subOrderItems: true } },
+      },
+    });
+    return {
+      kind,
+      items: rows.map((r: any) => ({
+        id: r.id,
+        orderId: r.orderId,
+        orderNumber: r.order?.orderNumber ?? null,
+        orderStatus: r.order?.status ?? null,
+        customerName: r.order?.user?.name ?? null,
+        status: r.status,
+        total: r.total,
+        lines: r._count?.subOrderItems ?? 0,
+        trader: r.trader ?? null,
+        waitingSince: (kind === "deliveryFailed" ? r.deliveryFailedAt : r.createdAt) ?? r.createdAt,
+        deliveryFailureReason: r.deliveryFailureReason ?? null,
+        /** How many suppliers turned it down or could not source it. */
+        rejectionCount: r.rejectionCount ?? 0,
+        lastRejectionReason: r.rejectionReason ?? null,
+      })),
+    };
   }
 
   private async load(s: OpsInboxSource, now: Date): Promise<OpsInboxItem> {

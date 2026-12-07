@@ -122,6 +122,15 @@ function toCustomerOrder(order: any) {
   return toCustomerCabinOrderView(order);
 }
 
+/** A valid expected-arrival date from the factory (not more than a year out), else null. */
+export function cabinEta(v: string | null | undefined, now = new Date()): Date | null {
+  if (!v) return null;
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return null;
+  if (d.getTime() > now.getTime() + 366 * 86_400_000) return null;
+  return d;
+}
+
 @Injectable()
 export class CabinOrdersService {
   private readonly logger = new Logger(CabinOrdersService.name);
@@ -448,6 +457,7 @@ export class CabinOrdersService {
     id: string,
     next: OrderStatus,
     cancellationReason?: string,
+    shipping: { shippingNote?: string; shippingEta?: string } = {},
   ) {
     const order = await this.prisma.cabinOrder.findUnique({ where: { id } });
     if (!order || order.manufacturerId !== manufacturerId) {
@@ -474,7 +484,13 @@ export class CabinOrdersService {
     }
 
     const data: Prisma.CabinOrderUpdateInput = { status: next };
-    if (next === 'SHIPPED') data.shippedAt = new Date();
+    const shipNote = next === 'SHIPPED' ? shipping.shippingNote?.trim() || null : null;
+    const shipEta = next === 'SHIPPED' ? cabinEta(shipping.shippingEta) : null;
+    if (next === 'SHIPPED') {
+      data.shippedAt = new Date();
+      if (shipNote) data.shippingNote = shipNote;
+      if (shipEta) data.shippingEta = shipEta;
+    }
     if (next === 'CANCELLED') {
       data.cancellationReason = cancellationReason ?? 'Cancelled by manufacturer';
       data.cancelledFromStatus = order.status;
@@ -568,7 +584,12 @@ export class CabinOrdersService {
     } else {
       const statusLabel = { CONFIRMED: 'تم تأكيد طلب الكابينة', PROCESSING: 'بدأ تصنيع الكابينة', SHIPPED: 'تم شحن الكابينة', DELIVERED: 'تم تسليم الكابينة' }[next as string] || 'تم تحديث طلب الكابينة';
       const statusKey = ['CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED'].includes(next as string) ? (next as string) : 'UPDATED';
-      await this.notifyOrder(updated, statusLabel, undefined, statusKey);
+      // SHIPPED with a note / expected arrival: the customer reads them in the notice.
+      const shippedText =
+        next === 'SHIPPED' && (shipNote || shipEta)
+          ? `${statusLabel} — رقم الطلب ${updated.orderNumber}.${shipEta ? ` الوصول المتوقع: ${shipEta.toISOString().slice(0, 10)}.` : ''}${shipNote ? ` ملاحظة المصنع: ${shipNote}` : ''}`
+          : undefined;
+      await this.notifyOrder(updated, statusLabel, shippedText, statusKey);
     }
     return this.assignedView(updated, await this.layoutOptionNames([updated]));
   }
@@ -594,11 +615,21 @@ export class CabinOrdersService {
 
   // ───────────────────────── Admin views ─────────────────────────
 
-  listAllOrders(filters: { manufacturerId?: string; status?: OrderStatus }) {
+  /**
+   * Admin list. `attention` narrows to a work queue: DISPUTED = the customer
+   * reported a problem while the deposit is still held (escrow stops, an admin
+   * settles by hand); ESCALATED = every factory in the chain refused or timed
+   * out (needs a manual assignment).
+   */
+  listAllOrders(filters: { manufacturerId?: string; status?: OrderStatus; attention?: 'DISPUTED' | 'ESCALATED' }) {
     return this.prisma.cabinOrder.findMany({
       where: {
         ...(filters.manufacturerId ? { manufacturerId: filters.manufacturerId } : {}),
         ...(filters.status ? { status: filters.status } : {}),
+        ...(filters.attention === 'DISPUTED' ? { disputeOpenedAt: { not: null }, depositStatus: 'CONFIRMED' as const } : {}),
+        ...(filters.attention === 'ESCALATED'
+          ? { assignmentState: 'ESCALATED' as const, status: { notIn: ['CANCELLED', 'DELIVERED'] as OrderStatus[] } }
+          : {}),
       },
       include: ORDER_INCLUDE,
       orderBy: { createdAt: 'desc' },

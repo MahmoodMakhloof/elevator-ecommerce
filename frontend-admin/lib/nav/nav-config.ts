@@ -6,11 +6,11 @@ import {
   HandCoins, Landmark, PiggyBank, Store, Users, UserCog, Image, Newspaper, Star, Building,
   MapPinned, MessageCircle, Bell, Map as MapIcon, Settings, Skull, Plus, Building2, MessageSquare, TrendingUp,
   MapPin, Cog, LineChart, Scale, Handshake,
-  Zap, Globe2, Flag, Gavel, Recycle, Layers, Truck,
+  Zap, Globe2, Flag, Gavel, Recycle, Layers, Truck, Archive, PackageX,
 } from "lucide-react";
 
 export type NavGroupKey =
-  | "home" | "operations" | "cabins" | "projects" | "catalog" | "finance" | "accounts" | "content" | "system";
+  | "home" | "operations" | "cabins" | "projects" | "catalog" | "finance" | "accounts" | "content" | "system" | "archive";
 
 export interface NavGroup { key: NavGroupKey; label: string }
 
@@ -39,6 +39,7 @@ export const NAV_GROUPS: NavGroup[] = [
   { key: "accounts", label: "الحسابات" },
   { key: "content", label: "المحتوى" },
   { key: "system", label: "النظام" },
+  { key: "archive", label: "الأرشيف" },
 ];
 
 const D = "/dashboard";
@@ -60,6 +61,7 @@ export const NAV_ITEMS: NavItem[] = [
   page("activity", "سجل النشاط", "/activity", History, "home", { keywords: ["لوج", "سجل"] }),
   // العمليات
   page("orders", "الطلبات", "/orders", ShoppingCart, "operations", { keywords: ["أوردر", "orders"] }),
+  page("fulfilment", "تنفيذ متعثّر", "/fulfilment", PackageX, "operations", { keywords: ["توفير مورد", "لا يوجد مورد", "فشل التوصيل", "تعذر التوفير", "إسناد يدوي"] }),
   page("order-deposits", "عربون طلبات الأصناف", "/order-deposits", Receipt, "operations", { keywords: ["دفعة مقدمة", "تحويل"] }),
   page("returns", "المرتجعات", "/returns", RotateCcw, "operations", { keywords: ["استرجاع", "استبدال"] }),
   hidden("returns-analytics", "تحليلات المرتجعات", "/returns/analytics", LineChart, "operations"),
@@ -67,23 +69,23 @@ export const NAV_ITEMS: NavItem[] = [
   page("market-dashboard", "مؤشرات السوق المفتوح", "/market-dashboard", LineChart, "operations", { keywords: ["السوق المفتوح", "مؤشرات", "إحصائيات", "KPI"] }),
   page("market-reports", "بلاغات السوق المفتوح", "/market-reports", Flag, "operations", { keywords: ["بلاغ", "شكوى", "نزاع", "إيقاف تاجر"] }),
   // COMPLETE-MARKET: deal confirmation (GMV), price intelligence, profit switch
-  page("market-deals", "الصفقات المؤكدة", "/market-deals", HandCoins, "operations", { keywords: ["اشتريت", "GMV", "تحويل", "صفقة مؤكدة", "مستعمل"] }),
+  page("deals", "الصفقات المؤكدة", "/deals", HandCoins, "operations", { keywords: ["اشتريت", "GMV", "صفقة مؤكدة", "مستعمل", "خدمات", "مناقصات", "ترسية"] }),
+  hidden("market-deals", "تفاصيل صفقات السوق المفتوح والمستعمل", "/market-deals", HandCoins, "operations", { keywords: ["اشتريت", "تحويل", "نسبة الإجابة", "صفقة مؤكدة"] }),
   page("market-prices", "ذكاء الأسعار", "/market-prices", TrendingUp, "operations", { keywords: ["أسعار", "متوسط السوق", "وسيط", "CSV"] }),
   page("market-settings", "تحقيق الدخل في السوق المفتوح", "/market-settings", Settings, "operations", { keywords: ["مرحلة", "اشتراك التجار", "حد شهري", "إنقاذ", "market.phase"] }),
   // PROVIDERS: services directory and «اطلب فني»
   page("providers", "الفنيون والشركات", "/providers", Users, "operations", { keywords: ["فني", "شركة صيانة", "اطلب فني", "مقدّم خدمة", "دليل"] }),
-  hidden("providers-jobs", "طلبات الفنيين", "/providers/jobs", Wrench, "operations", { keywords: ["اطلب فني", "طلب فني"] }),
+  page("providers-jobs", "طلبات الفنيين", "/providers/jobs", Wrench, "operations", { keywords: ["اطلب فني", "طلب فني"] }),
   hidden("providers-categories", "أقسام الخدمات", "/providers/categories", Layers, "operations", { keywords: ["قسم", "خدمة", "سقالات", "لف مواتير", "أوناش"] }),
-  hidden("providers-contracts", "عقود الصيانة", "/providers/contracts", FileText, "operations", { keywords: ["عقد", "صيانة شهرية", "زيارة", "فني"] }),
+  page("providers-contracts", "عقود الصيانة", "/providers/contracts", FileText, "operations", { keywords: ["عقد", "صيانة شهرية", "زيارة", "فني"] }),
   hidden("providers-reviews","تقييمات مقدّمي الخدمة", "/providers/reviews", Star, "operations", { keywords: ["تقييم", "فني"] }),
   hidden("providers-subscriptions", "اشتراكات مقدّمي الخدمة", "/providers/subscriptions", Wallet, "operations", { keywords: ["اشتراك", "إيصال", "فني"] }),
-  hidden("providers-reports", "بلاغات خدمات الفنيين", "/providers/reports", Flag, "operations", { keywords: ["بلاغ", "فني"] }),
+  page("providers-reports", "بلاغات خدمات الفنيين", "/providers/reports", Flag, "operations", { keywords: ["بلاغ", "فني"] }),
   hidden("providers-settings", "إعدادات خدمات الفنيين", "/providers/settings", Settings, "operations", { keywords: ["مرحلة", "اشتراك", "عمولة", "فني", "مؤشرات"] }),
   page("tenders", "المناقصات", "/tenders", Gavel, "operations", { keywords: ["مناقصة", "عطاءات", "ترسية", "شركات"] }),
   // USED-MARKET: سوق المستعمل (safety approvals, moderation, reports, KPIs)
   page("used-market", "سوق المستعمل", "/used-market", Recycle, "operations", { keywords: ["مستعمل", "فائض", "إعلانات", "قطع أمان", "مطلوب"] }),
-  page("service-requests", "طلبات الخدمة", "/service-requests", Wrench, "operations", { keywords: ["تركيب", "معاينة"], badge: "serviceActions" }),
-  page("maintenance", "عقود الصيانة", "/maintenance", CalendarCheck, "operations", { keywords: ["اشتراك", "زيارات"] }),
+
   page("support", "الدعم", "/support", LifeBuoy, "operations", { keywords: ["تذاكر", "شكاوى"] }),
   // الكبائن
   page("cabin-orders", "طلبات الكبائن", "/cabin-orders", Box, "cabins", { keywords: ["كابينة"] }),
@@ -135,6 +137,9 @@ export const NAV_ITEMS: NavItem[] = [
   page("service-coverage", "تغطية المحافظات", "/service-coverage", MapIcon, "system"),
   page("settings", "الإعدادات", "/settings", Settings, "system"),
   page("danger-zone", "منطقة الخطر", "/danger-zone", Skull, "system", { superAdminOnly: true }),
+  // الأرشيف: legacy flows kept readable (data is never deleted); the live ones are the providers pages.
+  page("service-requests", "حجوزات المعاينة السابقة", "/service-requests", Wrench, "archive", { keywords: ["تركيب", "معاينة", "طلبات الخدمة", "قديم"], badge: "serviceActions" }),
+  page("maintenance", "عقود الصيانة القديمة", "/maintenance", CalendarCheck, "archive", { keywords: ["اشتراك", "زيارات", "قديم"] }),
   // Settings tabs (palette only)
   hidden("settings-contact", "التواصل والسوشيال", "/settings?tab=contact", MessageSquare, "system", { keywords: ["إعدادات"] }),
   hidden("settings-company", "بيانات الشركة", "/settings?tab=company", Building2, "system", { keywords: ["إعدادات"] }),

@@ -59,13 +59,11 @@ export async function writeProviderSettings(
   adminId: string,
 ): Promise<ProviderSettings & { version: string | null }> {
   const entries: Array<[string, string, string]> = [];
-  if (patch.phase !== undefined) entries.push([PROVIDER_SETTING_KEYS.phase, patch.phase, 'Services phase: OPEN | SUBSCRIPTION | BOOKING']);
+  if (patch.phase !== undefined) entries.push([PROVIDER_SETTING_KEYS.phase, patch.phase, 'Services phase: OPEN | SUBSCRIPTION']);
   if (patch.freeJobsPerMonth !== undefined)
     entries.push([PROVIDER_SETTING_KEYS.freeJobsPerMonth, String(patch.freeJobsPerMonth), 'Free job answers per month without a subscription']);
   if (patch.subscriptionPrices !== undefined)
     entries.push([PROVIDER_SETTING_KEYS.subscriptionPrices, JSON.stringify(cleanPrices(patch.subscriptionPrices)), 'Monthly provider subscription price per country']);
-  if (patch.bookingCommissionPercent !== undefined)
-    entries.push([PROVIDER_SETTING_KEYS.bookingCommissionPercent, String(patch.bookingCommissionPercent), 'Montra commission on booked visit fees (%)']);
   if (patch.jobTtlDays !== undefined) entries.push([PROVIDER_SETTING_KEYS.jobTtlDays, String(patch.jobTtlDays), 'Days a job stays open for offers']);
   if (patch.contractBilling !== undefined)
     entries.push([PROVIDER_SETTING_KEYS.contractBilling, patch.contractBilling ? '1' : '0', 'Maintenance contracts billed in-app (profit switch, default off)']);

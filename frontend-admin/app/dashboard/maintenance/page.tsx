@@ -75,7 +75,10 @@ export default function MaintenanceContractsPage() {
 
   return (
     <div>
-      <PageHeader title="عقود الصيانة" description={`${formatNumber(total)} عقد صيانة شهري`} />
+      <PageHeader
+        title="عقود الصيانة القديمة"
+        description={`الأرشيف: ${formatNumber(total)} عقد صيانة شهري من النظام السابق. عقود الصيانة الحالية بين الفنيين والعملاء في «عقود الصيانة» ضمن الفنيين والشركات.`}
+      />
 
       <div className="mb-4 flex flex-col gap-3">
         <FilterTabs

@@ -4,13 +4,25 @@ import { NotificationType, Prisma } from '@prisma/client';
 import { orderStatusAr } from '../common/status-ar';
 import { emitNotificationCreated } from './notification-events';
 import { labelParam, notificationI18n } from './notification-i18n';
+import { roleSeesNotice } from '../business/notice-audience';
 
 /** The authenticated caller, as the JWT strategy attaches it to the request. */
 export interface NotificationViewer {
   id?: string;
   role?: string;
   traderProfile?: { id?: string | null } | null;
+  /**
+   * Set by RolesGuard when a delegated team member acts for the business
+   * (@MemberAccess, X-Business-Id): the viewer is then the business owner and
+   * this records the member's role. The inbox shows only the business's
+   * notices that role works on (business/notice-audience.ts), never the
+   * owner's personal ones.
+   */
+  actingMember?: { userId?: string; role?: string | null } | null;
 }
+
+/** How many recent business notices a member's filtered inbox is built from. */
+const MEMBER_WINDOW = 300;
 
 @Injectable()
 export class NotificationsService {
@@ -71,7 +83,25 @@ export class NotificationsService {
     }
   }
 
+  /** The delegated role when a team member reads the business inbox, else null. */
+  private memberRole(viewer: NotificationViewer | undefined): string | null {
+    const role = viewer?.actingMember?.role;
+    return role && role !== 'OWNER' && viewer?.traderProfile?.id ? role : null;
+  }
+
+  /** Recent business notices this member's role may see (read state is shared by the team). */
+  private async memberNotices(viewer: NotificationViewer, role: string, unreadOnly: boolean) {
+    const rows = await this.prisma.notification.findMany({
+      where: { traderId: viewer.traderProfile!.id!, ...(unreadOnly ? { read: false } : {}) },
+      orderBy: { createdAt: 'desc' },
+      take: MEMBER_WINDOW,
+    });
+    return rows.filter((n) => roleSeesNotice(role, n));
+  }
+
   async findAll(viewer: NotificationViewer | undefined, unreadOnly = false) {
+    const role = this.memberRole(viewer);
+    if (role) return (await this.memberNotices(viewer!, role, unreadOnly)).slice(0, 100);
     return this.prisma.notification.findMany({
       where: { ...this.scope(viewer), ...(unreadOnly ? { read: false } : {}) },
       orderBy: { createdAt: 'desc' }, take: 100,
@@ -79,6 +109,12 @@ export class NotificationsService {
   }
 
   async markAsRead(id: string, viewer: NotificationViewer | undefined) {
+    const role = this.memberRole(viewer);
+    if (role) {
+      const n = await this.prisma.notification.findFirst({ where: { id, traderId: viewer!.traderProfile!.id! } });
+      if (!n || !roleSeesNotice(role, n)) return { count: 0 };
+      return this.prisma.notification.updateMany({ where: { id: n.id }, data: { read: true, readAt: new Date() } });
+    }
     return this.prisma.notification.updateMany({
       where: { id, ...this.scope(viewer) },
       data: { read: true, readAt: new Date() },
@@ -86,6 +122,12 @@ export class NotificationsService {
   }
 
   async markAllAsRead(viewer: NotificationViewer | undefined) {
+    const role = this.memberRole(viewer);
+    if (role) {
+      const ids = (await this.memberNotices(viewer!, role, true)).map((n) => n.id);
+      if (!ids.length) return { count: 0 };
+      return this.prisma.notification.updateMany({ where: { id: { in: ids } }, data: { read: true, readAt: new Date() } });
+    }
     return this.prisma.notification.updateMany({
       where: { read: false, ...this.scope(viewer) },
       data: { read: true, readAt: new Date() },
@@ -93,6 +135,8 @@ export class NotificationsService {
   }
 
   async getUnreadCount(viewer: NotificationViewer | undefined): Promise<number> {
+    const role = this.memberRole(viewer);
+    if (role) return (await this.memberNotices(viewer!, role, true)).length;
     return this.prisma.notification.count({ where: { read: false, ...this.scope(viewer) } });
   }
 
@@ -129,7 +173,7 @@ export class NotificationsService {
       userId: customerId,
       type: NotificationType.ORDER_STATUS_CHANGED,
       title: 'تحديث حالة طلبك',
-      message: `حالة طلبك رقم ${orderNumber} بقت: ${orderStatusAr(newStatus)}`,
+      message: `أصبحت حالة طلبك رقم ${orderNumber}: ${orderStatusAr(newStatus)}`,
       link: `/orders/${orderId}`,
       metadata: {
         orderId,
@@ -148,7 +192,7 @@ export class NotificationsService {
         traderId,
         type: NotificationType.ORDER_STATUS_CHANGED,
         title: 'تحديث حالة الطلب',
-        message: `حالة الطلب رقم ${orderNumber} بقت: ${orderStatusAr(newStatus)}`,
+        message: `أصبحت حالة الطلب رقم ${orderNumber}: ${orderStatusAr(newStatus)}`,
         // The trader portal routes orders by sub-order id, not order id.
         link: `/dashboard/orders`,
         metadata: {
@@ -272,31 +316,31 @@ export class NotificationsService {
     const statusMessages: Record<string, { title: string; message: string }> = {
       SHIPPED: {
         title: "طلبك في الطريق",
-        message: `اتشحن جزء من طلبك وهو في الطريق إليك. الطلب: ${orderNumber || subOrderId}`,
+        message: `شُحن جزء من طلبك وهو في الطريق إليك. الطلب: ${orderNumber || subOrderId}`,
       },
       DELIVERED: {
         title: "تم تسليم طلبك",
-        message: `اتسلّم جزء من طلبك. الطلب: ${orderNumber || subOrderId}`,
+        message: `سُلِّم جزء من طلبك. الطلب: ${orderNumber || subOrderId}`,
       },
       CASH_RECEIVED: {
         title: "تم استلام المبلغ",
-        message: `استلمنا مبلغ طلبك نقدًا. الطلب: ${orderNumber || subOrderId}`,
+        message: `استلمنا قيمة طلبك نقدًا. الطلب: ${orderNumber || subOrderId}`,
       },
       // A failed delivery or cancellation is exactly when the customer must
       // hear from us — these used to fall through `if (!statusInfo) return`.
       DELIVERY_FAILED: {
         title: "تعذّر توصيل طلبك",
-        message: `معرفناش نوصّل جزء من طلبك. هنتواصل معك لتحديد ميعاد توصيل جديد. الطلب: ${orderNumber || subOrderId}`,
+        message: `تعذّر توصيل جزء من طلبك، وسنتواصل معك لتحديد موعد توصيل جديد. الطلب: ${orderNumber || subOrderId}`,
       },
       CANCELLED: {
-        title: "اتلغى جزء من طلبك",
-        message: `اتلغى جزء من طلبك. الطلب: ${orderNumber || subOrderId}`,
+        title: "أُلغي جزء من طلبك",
+        message: `أُلغي جزء من طلبك. الطلب: ${orderNumber || subOrderId}`,
       },
       // Keyed on RE_SCHEDULED, not ASSIGNED: the generic status updater also
       // forwards ASSIGNED, and a first assignment is not a reschedule.
       RE_SCHEDULED: {
-        title: "اتحدد ميعاد توصيل جديد",
-        message: `اتحدد ميعاد توصيل جديد لطلبك وجاري تجهيزه تاني. الطلب: ${orderNumber || subOrderId}`,
+        title: "تحدّد موعد توصيل جديد",
+        message: `تحدّد موعد جديد لتوصيل طلبك، ويجري تجهيزه من جديد. الطلب: ${orderNumber || subOrderId}`,
       },
     };
 
@@ -351,7 +395,7 @@ export class NotificationsService {
       await this.create({
         type: NotificationType.ORDER_STATUS_CHANGED,
         title: 'المورد رفض الطلب',
-        message: `اترفض الطلب الفرعي ضمن الطلب رقم ${subOrder.order.orderNumber}. السبب: ${reason}`,
+        message: `رُفض الطلب الفرعي ضمن الطلب رقم ${subOrder.order.orderNumber}. السبب: ${reason}`,
         link: `/dashboard/orders/${subOrder.orderId}`,
         metadata: { subOrderId, orderId: subOrder.orderId, traderId, reason },
       });
