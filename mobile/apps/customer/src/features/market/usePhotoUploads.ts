@@ -11,16 +11,17 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { uploadCompressedRequestPhoto } from '@montra/core';
-import type { DraftPhoto, RequestDraft } from './draft';
+import type { DraftPhoto } from './draft';
 
 export type PhotoStatus = 'waiting' | 'uploading' | 'done' | 'failed';
 
 /** Two at a time: faster than one on 4G, gentle on weak 3G links. */
 const CONCURRENCY = 2;
 
-export function usePhotoUploads(
-  photos: DraftPhoto[],
-  update: (fn: (d: RequestDraft) => Partial<RequestDraft>) => void,
+/** Works for any draft holding `photos` (the request draft, the batch quote draft). */
+export function usePhotoUploads<P extends DraftPhoto, D extends { photos: P[] }>(
+  photos: P[],
+  update: (fn: (d: D) => Partial<D>) => void,
   enabled: boolean,
 ) {
   const [status, setStatus] = useState<Record<string, PhotoStatus>>({});
@@ -41,7 +42,7 @@ export function usePhotoUploads(
             // Free the slot before the state change so the next effect run can start another upload.
             inFlight.current.delete(photo.key);
             // The photo may have been removed meanwhile: map() only patches it if still there.
-            update((d) => ({ photos: d.photos.map((p) => (p.key === photo.key ? { ...p, url } : p)) }));
+            update((d) => ({ photos: d.photos.map((p) => (p.key === photo.key ? { ...p, url } : p)) }) as Partial<D>);
             setStatus((s) => ({ ...s, [photo.key]: 'done' }));
           },
           () => {

@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Button, Card, EmptyState, ErrorState, Loading, Screen, Text, storeApi, toast, useApi, useI18n, type ApiError } from '@montra/core';
-import { useCart } from '../../../src/features/store/cart/cartStore';
+import { normalizeMode, useCart } from '../../../src/features/store/cart/cartStore';
 import { ProductImage } from '../../../src/features/store/components/ProductImage';
 import { productName, useMoney } from '../../../src/features/store/lib/format';
 import { useStoreAvailability } from '../../../src/features/store/availability/useStoreAvailability';
@@ -69,7 +69,8 @@ export default function SharedCartScreen() {
         finalPrice: line.price,
         stockAvailability: { totalStock: line.inStock ? line.quantity : 0, lowestLeadTime: 0, isAvailable: line.inStock },
       };
-      if (useCart.getState().add(item, line.quantity) === 'added') added += 1;
+      // v11: keep the sender's section (no mode = BUY; an unpriced line is always QUOTE).
+      if (useCart.getState().add(item, line.quantity, normalizeMode(line.mode)) === 'added') added += 1;
     }
     setAdding(false);
     if (added < data.items.length) toast.error(t('store.cartShare.cartFull'));
@@ -77,7 +78,8 @@ export default function SharedCartScreen() {
     router.replace('/shop/cart');
   };
 
-  const total = data.items.reduce((s, l) => s + l.price * l.quantity, 0);
+  // Quote lines («اطلب عروض أسعار») have no price to pay.
+  const total = data.items.filter((l) => l.price > 0 && normalizeMode(l.mode) === 'BUY').reduce((s, l) => s + l.price * l.quantity, 0);
 
   return (
     <Screen

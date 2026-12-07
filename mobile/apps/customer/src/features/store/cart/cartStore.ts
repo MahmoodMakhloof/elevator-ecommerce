@@ -11,6 +11,13 @@
  *
  * Prices are snapshotted at add time; `checkAvailability()` refreshes live
  * stock + price so the cart never shows a total the order endpoint won't charge.
+ *
+ * v11 quote cart (owner decisions 2026-12-07): every line has a mode.
+ *  - BUY   → section A «اشترِ من مونترا», checked out as an order;
+ *  - QUOTE → section B «اطلب عروض أسعار», sent as ONE batch quote request.
+ * A quote-only item (no online price) is always QUOTE; a priced line may be
+ * moved to QUOTE and back. Carts saved before v11 have no mode: read as BUY
+ * (an unpriced old line still reads as QUOTE, through `lineMode`).
  */
 
 import { create } from 'zustand';
@@ -25,8 +32,12 @@ const INDEX_KEY = 'montra.cart.index';
 const NOTES_KEY = 'montra.cart.notes';
 const lineKey = (id: string) => `montra.cart.line.${id.replace(/[^A-Za-z0-9_-]/g, '')}`;
 
+export type CartMode = 'BUY' | 'QUOTE';
+
 export interface CartLine {
   itemId: string;
+  /** v11: absent on carts saved before v11 → BUY (see lineMode). */
+  mode?: CartMode;
   slug?: string | null;
   name: string;
   nameAr?: string | null;
@@ -67,10 +78,17 @@ interface CartState {
   /** itemId → price movement the customer has not acknowledged. */
   priceChanges: Record<string, { from: number; to: number }>;
   hydrate: () => Promise<void>;
-  add: (item: storeApi.StoreItem, quantity: number) => AddResult;
+  /** `mode` defaults to the line's current mode (BUY for a new priced line); unpriced is always QUOTE. */
+  add: (item: storeApi.StoreItem, quantity: number, mode?: CartMode) => AddResult;
   setQuantity: (itemId: string, quantity: number) => void;
+  /** Move a priced line between «اشترِ من مونترا» and «اطلب عروض أسعار» (unpriced lines stay QUOTE). */
+  setMode: (itemId: string, mode: CartMode) => void;
   remove: (itemId: string) => void;
+  /** Drop several lines at once (after a batch quote request was sent). */
+  removeMany: (itemIds: string[]) => void;
   clear: () => void;
+  /** After an order: drop the bought (BUY) lines and the order notes; quote lines stay. */
+  clearBought: () => void;
   setNotes: (notes: string) => void;
   dismissPriceChanges: () => void;
   /** Refresh stock + prices; returns lines that can no longer be fulfilled. Never throws. */
@@ -81,10 +99,20 @@ interface CartState {
   applyServerShortfalls: (list: Array<{ itemId: string; available: number }>) => void;
 }
 
-/** An unpriced line cannot be bought directly; the whole cart becomes a quote request. */
+/** An unpriced line cannot be bought directly: it can only be sent for quotes. */
 export const lineNeedsQuote = (line: Pick<CartLine, 'price'>) => !(line.price > 0);
-export const cartNeedsQuote = (lines: CartLine[]) => lines.some(lineNeedsQuote);
-export const cartSubtotal = (lines: CartLine[]) => lines.reduce((sum, l) => sum + l.price * l.quantity, 0);
+/** The line's section: unpriced → QUOTE always; otherwise its saved mode, BUY when none (pre-v11 carts). */
+export const lineMode = (line: Pick<CartLine, 'price' | 'mode'>): CartMode => (lineNeedsQuote(line) || line.mode === 'QUOTE' ? 'QUOTE' : 'BUY');
+export const isBuyLine = (line: Pick<CartLine, 'price' | 'mode'>) => lineMode(line) === 'BUY';
+export const isQuoteLine = (line: Pick<CartLine, 'price' | 'mode'>) => lineMode(line) === 'QUOTE';
+/** Section A «اشترِ من مونترا»: the only lines checkout takes. */
+export const buyLines = (lines: CartLine[]) => lines.filter(isBuyLine);
+/** Section B «اطلب عروض أسعار»: sent as one batch quote request. */
+export const quoteLines = (lines: CartLine[]) => lines.filter(isQuoteLine);
+/** True when the cart holds anything for the quote request. */
+export const cartNeedsQuote = (lines: CartLine[]) => lines.some(isQuoteLine);
+/** Σ price × quantity of the BUY lines (quote lines have no price to pay). */
+export const cartSubtotal = (lines: CartLine[]) => buyLines(lines).reduce((sum, l) => sum + l.price * l.quantity, 0);
 /** The line's pro price info, only when it really is below the regular price. */
 export function linePro(line: Pick<CartLine, 'price' | 'regularPrice' | 'proDiscountType'>): { regularPrice: number; type: 'TECHNICIAN' | 'COMPANY' } | null {
   if (!line.proDiscountType || typeof line.regularPrice !== 'number') return null;
@@ -93,12 +121,12 @@ export function linePro(line: Pick<CartLine, 'price' | 'regularPrice' | 'proDisc
 }
 /** Σ (regular − pro price) × quantity: the «وفّرت X» line in the totals. */
 export const cartProSavings = (lines: CartLine[]) =>
-  lines.reduce((sum, l) => {
+  buyLines(lines).reduce((sum, l) => {
     const pro = linePro(l);
     return pro ? sum + (pro.regularPrice - l.price) * l.quantity : sum;
   }, 0);
 /** The pro type the savings were made with (one account, so one type). */
-export const cartProType = (lines: CartLine[]) => lines.map(linePro).find((p) => p)?.type ?? null;
+export const cartProType = (lines: CartLine[]) => buyLines(lines).map(linePro).find((p) => p)?.type ?? null;
 export const cartCount = (lines: CartLine[]) => lines.reduce((sum, l) => sum + l.quantity, 0);
 
 /**
@@ -111,8 +139,8 @@ export function computeStockIssues(lines: CartLine[], stock: Record<string, Line
   for (const l of lines) {
     const known = stock[l.itemId];
     if (!known) continue;
-    // Unpriced lines are sourced by the Montra team, not from stock.
-    if (lineNeedsQuote(l) && known.exists) continue;
+    // Quote lines are answered by traders, not from stock, and never block checkout.
+    if (isQuoteLine(l)) continue;
     if (known.exists && known.available >= l.quantity) continue;
     issues.push({ itemId: l.itemId, requested: l.quantity, available: known.exists ? known.available : 0, exists: known.exists });
   }
@@ -124,9 +152,16 @@ function clampQty(q: number): number {
   return Math.min(MAX_LINE_QUANTITY, Math.max(1, Math.round(q)));
 }
 
-function snapshot(item: storeApi.StoreItem, quantity: number, previous?: CartLine): CartLine {
+/** Stored mode → a valid one (anything else, or none, is BUY). */
+export function normalizeMode(mode: unknown): CartMode {
+  return mode === 'QUOTE' ? 'QUOTE' : 'BUY';
+}
+
+function snapshot(item: storeApi.StoreItem, quantity: number, previous?: CartLine, mode?: CartMode): CartLine {
+  const price = Number(item.finalPrice) || 0;
   return {
     itemId: item.id,
+    mode: !(price > 0) ? 'QUOTE' : mode ?? (previous ? normalizeMode(previous.mode) : 'BUY'),
     slug: item.slug ?? null,
     // Trimmed so one line stays well under the SecureStore value limit.
     name: (item.name || '').slice(0, 160),
@@ -166,7 +201,10 @@ export const useCart = create<CartState>()((set, get) => ({
     hydrating = (async () => {
       const ids = (await getJson<string[]>(INDEX_KEY)) ?? [];
       const loaded = await Promise.all(ids.slice(0, MAX_CART_LINES).map((id) => getJson<CartLine>(lineKey(id))));
-      const lines = loaded.filter((l): l is CartLine => !!l && typeof l.itemId === 'string');
+      const lines = loaded
+        .filter((l): l is CartLine => !!l && typeof l.itemId === 'string')
+        // Pre-v11 lines have no mode: BUY (an unpriced one still reads as QUOTE via lineMode).
+        .map((l) => ({ ...l, mode: normalizeMode(l.mode) }));
       const notes = (await getItem(NOTES_KEY)) ?? '';
       // Lines added before hydration finished (fast tap) win over stored ones.
       const current = get().lines;
@@ -176,11 +214,11 @@ export const useCart = create<CartState>()((set, get) => ({
     return hydrating;
   },
 
-  add: (item, quantity) => {
+  add: (item, quantity, mode) => {
     const { lines } = get();
     const existing = lines.find((l) => l.itemId === item.id);
     if (!existing && lines.length >= MAX_CART_LINES) return 'full';
-    const line = snapshot(item, quantity, existing);
+    const line = snapshot(item, quantity, existing, mode);
     const next = existing ? lines.map((l) => (l.itemId === item.id ? line : l)) : [...lines, line];
     set({ lines: next });
     persistLine(line);
@@ -193,6 +231,43 @@ export const useCart = create<CartState>()((set, get) => ({
     set({ lines: next });
     const line = next.find((l) => l.itemId === itemId);
     if (line) persistLine(line);
+  },
+
+  setMode: (itemId, mode) => {
+    let changed: CartLine | null = null;
+    const next = get().lines.map((l) => {
+      if (l.itemId !== itemId) return l;
+      // Quote-only lines cannot move to «اشترِ من مونترا».
+      const target: CartMode = lineNeedsQuote(l) ? 'QUOTE' : mode;
+      if (normalizeMode(l.mode) === target) return l;
+      changed = { ...l, mode: target };
+      return changed;
+    });
+    if (!changed) return;
+    set({ lines: next });
+    persistLine(changed);
+  },
+
+  removeMany: (itemIds) => {
+    if (!itemIds.length) return;
+    const drop = new Set(itemIds);
+    const next = get().lines.filter((l) => !drop.has(l.itemId));
+    const priceChanges = { ...get().priceChanges };
+    for (const id of drop) {
+      delete priceChanges[id];
+      dropLine(id);
+    }
+    set({ lines: next, priceChanges });
+    persistIndex(next);
+  },
+
+  clearBought: () => {
+    const { lines } = get();
+    const keep = quoteLines(lines);
+    for (const l of lines) if (!keep.includes(l)) dropLine(l.itemId);
+    set({ lines: keep, notes: '', stock: {}, priceChanges: {} });
+    persistIndex(keep);
+    void setItem(NOTES_KEY, null);
   },
 
   remove: (itemId) => {
@@ -255,7 +330,9 @@ export const useCart = create<CartState>()((set, get) => ({
         delete updated.regularPrice;
         delete updated.proDiscountType;
         if (pro) Object.assign(updated, pro);
-        if (price !== l.price) {
+        // Quote lines are not paid at checkout: a new price there is no change to flag.
+        if (price !== l.price && isQuoteLine(l)) delete priceChanges[l.itemId];
+        else if (price !== l.price) {
           const from = priceChanges[l.itemId]?.from ?? l.price;
           // Signing in as a verified pro turns the regular price into the pro
           // price: the badge explains that, it is not a price change to flag.
@@ -282,7 +359,7 @@ export const useCart = create<CartState>()((set, get) => ({
     const next: CartLine[] = [];
     for (const l of lines) {
       const known = stock[l.itemId];
-      if (!known || (lineNeedsQuote(l) && known.exists)) {
+      if (!known || isQuoteLine(l)) {
         next.push(l);
         continue;
       }

@@ -130,6 +130,7 @@ Customer (`apps/customer/app`): guests can browse everything.
 (tabs)/index | requests | store | projects | account      tabs (root Stack hides header for the group); Account carries the unread badge
 (auth)/sign-in                                            modal; params: returnTo, from (set by requireAuth)
 request/new  request/[id]?rate=<offerId>  request/offer/[offerId]?requestId=     request/new attaches files (AttachFiles → marketApi.uploadMarketFile)
+request/batch/[batchId]   v11 batch quote request (several parts sent together from the cart's «اطلب عروض أسعار» section via shop/quote)
 notifications   settings/{verification,language,country,profile,delete-account}
 shop/{search,brands,cart,checkout,quote,wallet,loyalty}  shop/category/[id]  shop/item/[id] (id or slug)  shop/brand/[id]
 shop/orders/{index,[id]}  shop/returns/{index,new,[id]}

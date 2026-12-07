@@ -9,6 +9,12 @@
  *   `mode`  — 'camera' | 'gallery' | 'voice': run that input once on open (home shortcuts)
  *   `photo` — optional local uri to add (kept for links that already carry a photo)
  *
+ *   `from=item` + `storeItemId` (+ title, brand, categoryId, quantity, photoUrl) — v11 decision 4:
+ *           a request for that catalog item. Its name and catalog photo are LOCKED and shown as a
+ *           catalog card («من كتالوج مونترا»), not as an editable title or a gallery photo; the
+ *           note, extra photos, voice, quantity and condition stay editable. «اطلب قطعة أخرى»
+ *           unlinks it (a free request).
+ *
  * Guests fill everything; sign-in is asked only on "send". The draft is kept
  * on the device, so it survives the sign-in modal and app restarts, and the
  * request is sent automatically once they are signed in and photos are up.
@@ -40,7 +46,6 @@ import {
   useTheme,
   type PickedImage,
   ImageViewer,
-  assetUrl,
 } from '@montra/core';
 import { useRequireAuth } from '../../src/lib/auth';
 import { CategoryPicker } from '../../src/features/market/CategoryPicker';
@@ -57,6 +62,7 @@ import { effectiveTitle, submitRequest, VoiceUploadError } from '../../src/featu
 import { usePhotoUploads } from '../../src/features/market/usePhotoUploads';
 import { useScreenFocused } from '../../src/features/market/useScreenFocused';
 import { VoiceNoteField } from '../../src/features/market/VoiceNoteField';
+import { CatalogCard } from '../../src/features/market/CatalogCard';
 import { LinesEditor } from '../../src/features/market/LinesEditor';
 import { AttachFiles } from '../../src/features/market/AttachFiles';
 
@@ -65,10 +71,20 @@ type Mode = 'camera' | 'gallery' | 'voice';
 export default function RequestNewScreen() {
   const theme = useTheme();
   const { t } = useI18n();
-  // `title`/`brand`: «اطلب عروض أسعار من تجار تانيين» from a store item (prefilled request).
-  // `from=item` (+ categoryId, quantity, photoUrl): a store item's «اطلب عروض أسعار لهذه القطعة» /
-  // «قارن بأسعار تجار آخرين» starts a request for that item (src/features/market/itemRequest).
-  const params = useLocalSearchParams<{ mode?: string; photo?: string; title?: string; brand?: string; from?: string; categoryId?: string; quantity?: string; photoUrl?: string }>();
+  // `title`/`brand`: a prefilled free request (older links).
+  // `from=item` + `storeItemId` (+ categoryId, quantity, photoUrl): a store item's «اطلب عرض سعر»
+  // starts a catalog-linked request for that item (src/features/market/itemRequest).
+  const params = useLocalSearchParams<{
+    mode?: string;
+    photo?: string;
+    title?: string;
+    brand?: string;
+    from?: string;
+    storeItemId?: string;
+    categoryId?: string;
+    quantity?: string;
+    photoUrl?: string;
+  }>();
   const mode = (['camera', 'gallery', 'voice'] as const).find((m) => m === params.mode) as Mode | undefined;
   const signedIn = useSession((s) => s.status === 'signedIn');
   const requireAuth = useRequireAuth();
@@ -138,19 +154,16 @@ export default function RequestNewScreen() {
     if (typeof params.photo === 'string' && /^(file|content):/.test(params.photo)) addPicked([{ uri: params.photo }]);
     const pre = readItemPrefill(params);
     if (pre) {
-      // A request for this store item: a fresh draft (the delivery place is kept; the
-      // account's country fills it when none was chosen before). The store photo is
-      // already ours on the server, so it is not uploaded again.
+      // A request for this catalog item: a fresh draft (the delivery place is kept; the
+      // account's country fills it when none was chosen before). The catalog identity is
+      // locked in `catalog` (card), never put in the title field or the photo gallery.
       update((d) => ({
         ...EMPTY_DRAFT,
         countryCode: d.countryCode || user?.countryCode || '',
         regionId: d.countryCode ? d.regionId : '',
         city: d.countryCode ? d.city : '',
-        title: pre.title,
-        brand: pre.brand,
-        categoryId: pre.categoryId,
         quantity: pre.quantity,
-        photos: pre.photo ? [{ key: newPhotoKey(), localUri: assetUrl(pre.photo) ?? pre.photo, url: pre.photo }] : [],
+        catalog: { storeItemId: pre.storeItemId, name: pre.title, image: pre.photo, categoryId: pre.categoryId, brand: pre.brand },
       }));
     } else if (typeof params.title === 'string' && params.title.trim()) {
       update({ title: params.title.trim().slice(0, 200), ...(typeof params.brand === 'string' && params.brand.trim() ? { brand: params.brand.trim().slice(0, 100) } : {}) });
@@ -218,6 +231,7 @@ export default function RequestNewScreen() {
       { text: t('market.new.clearDraft'), style: 'destructive', onPress: clear },
     ]);
 
+  const catalog = draft.catalog ?? null;
   const busy = submitting || (sendWhenReady && signedIn);
   const hasMedia = draft.photos.length > 0 || !!draft.voiceUri;
   // «أرسل لتجار القاهرة»: the region, else the city, else the country the request goes to.
@@ -250,8 +264,20 @@ export default function RequestNewScreen() {
         }}
       />
 
-      <Rise>
+      {catalog ? (
+        <Rise>
+          <CatalogCard
+            name={catalog.name}
+            image={catalog.image}
+            itemKey={catalog.storeItemId}
+            onUnlink={() => update({ catalog: null, note: '', title: '', categoryId: '', brand: '' })}
+          />
+        </Rise>
+      ) : null}
+      {catalog ? <Text variant="label">{t('market.catalog.extraPhotos')}</Text> : null}
+      <Rise index={catalog ? 1 : 0}>
         <PhotoStage
+          compact={!!catalog}
           photos={draft.photos}
           statusOf={uploads.statusOf}
           onRetry={uploads.retry}
@@ -269,6 +295,17 @@ export default function RequestNewScreen() {
         <VoiceNoteField uri={draft.voiceUri} onChange={(voiceUri) => update({ voiceUri })} autoStart={ready && mode === 'voice'} />
       </Rise>
 
+      {catalog ? (
+        <Input
+          label={t('market.catalog.noteLabel')}
+          placeholder={t('market.catalog.notePlaceholder')}
+          hint={looksLikeContact(draft.note ?? '') ? t('market.new.contactHint') : undefined}
+          value={draft.note ?? ''}
+          maxLength={2000}
+          multiline
+          onChangeText={(note) => update({ note })}
+        />
+      ) : (
       <View style={styles.section}>
         <Input
           label={t('journey.request.nameLabel')}
@@ -292,6 +329,7 @@ export default function RequestNewScreen() {
           </ScrollView>
         ) : null}
       </View>
+      )}
 
       {/* Condition is the radio group; the quantity chip opens a stepper, so it sits outside it. */}
       <View style={styles.chipsWrap}>
@@ -330,6 +368,7 @@ export default function RequestNewScreen() {
 
       {moreOpen ? (
         <View style={styles.section}>
+          {catalog ? null : (
           <Input
             label={t('market.new.detailsLabel')}
             placeholder={t('market.new.detailsPlaceholder')}
@@ -338,13 +377,15 @@ export default function RequestNewScreen() {
             multiline
             maxLength={4000}
           />
+          )}
           <View style={styles.chipsWrap}>
             <Chip label={t('market.new.agentOnly')} icon="shield-checkmark-outline" selected={draft.agentOnly} onPress={() => update({ agentOnly: !draft.agentOnly })} />
           </View>
           <NeedInstallLink />
-          <CategoryPicker value={draft.categoryId} onChange={(categoryId) => update({ categoryId })} />
+          {/* Catalog-linked: the category comes from the catalog, more parts go through the cart. */}
+          {catalog ? null : <CategoryPicker value={draft.categoryId} onChange={(categoryId) => update({ categoryId })} />}
           <SpecsFields draft={draft} update={update} />
-          <LinesEditor lines={draft.lines} onChange={(lines) => update({ lines })} />
+          {catalog ? null : <LinesEditor lines={draft.lines} onChange={(lines) => update({ lines })} />}
           <AttachFiles value={draft.files} onChange={(files) => update({ files })} max={MAX_REQUEST_FILES} beforePick={() => requireAuth()} />
           {hasContent(draft) ? (
             <Button label={t('market.new.clearDraft')} variant="ghost" icon="trash-outline" onPress={confirmClear} />

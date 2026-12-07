@@ -22,12 +22,12 @@
  * after a timeout cannot place the order twice.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router, Stack } from 'expo-router';
 import { apiErrorMessage, Button, Card, Chip, DetailSkeleton, Divider, EmptyState, Input, isApiError, Screen, SectionHeader, storeApi, Text, toast, useApi, useI18n, useSession, useTheme } from '@montra/core';
 import { SignInPrompt } from '../../src/components/SignInPrompt';
-import { cartNeedsQuote, cartProSavings, cartProType, cartSubtotal, linePro, useCart } from '../../src/features/store/cart/cartStore';
+import { buyLines, cartProSavings, cartProType, cartSubtotal, linePro, useCart } from '../../src/features/store/cart/cartStore';
 import { ProDiscountBadge } from '../../src/features/store/components/ProDiscountBadge';
 import { EMPTY_ADDRESS, fromSaved, toOrderAddress, validateAddress, type AddressErrors, type AddressFormValue } from '../../src/features/store/checkout/addressForm';
 import { SavedAddresses } from '../../src/features/store/checkout/SavedAddresses';
@@ -45,7 +45,9 @@ export default function ShopCheckoutScreen() {
   const money = useMoney();
   const user = useSession((s) => s.user);
   const signedIn = useSession((s) => s.status === 'signedIn');
-  const lines = useCart((s) => s.lines);
+  const allLines = useCart((s) => s.lines);
+  // v11: checkout takes section A «اشترِ من مونترا» only; quote lines stay in the cart.
+  const lines = useMemo(() => buyLines(allLines), [allLines]);
   const notes = useCart((s) => s.notes);
   const hydrated = useCart((s) => s.hydrated);
   // Store countries only (Egypt today); the API refuses other countries too (STORE_NOT_AVAILABLE).
@@ -112,8 +114,8 @@ export default function ShopCheckoutScreen() {
       </Screen>
     );
   }
-  if (lines.length === 0 || cartNeedsQuote(lines)) {
-    // Empty after placing (cart cleared) or a quote cart: nothing to pay here.
+  if (lines.length === 0) {
+    // Empty after placing (bought lines cleared) or only quote lines: nothing to pay here.
     return (
       <Screen padded={false}>
         <Stack.Screen options={{ title: t('store.screens.checkout') }} />
@@ -175,7 +177,7 @@ export default function ShopCheckoutScreen() {
       const current = useCart.getState();
       const shipping = toOrderAddress(address);
       const request = {
-        items: current.lines.map((l) => ({ itemId: l.itemId, quantity: l.quantity, expectedPrice: l.price })),
+        items: buyLines(current.lines).map((l) => ({ itemId: l.itemId, quantity: l.quantity, expectedPrice: l.price })),
         paymentMethod: 'BANK_TRANSFER' as const,
         bankTransferAmount: chosen,
         shippingAddress: shipping,
@@ -202,7 +204,8 @@ export default function ShopCheckoutScreen() {
           })
           .catch(() => undefined);
       }
-      useCart.getState().clear();
+      // Only the bought lines leave the cart: «اطلب عروض أسعار» lines wait for their request.
+      useCart.getState().clearBought();
       toast.success(t('store.checkout.placed'));
       router.replace({ pathname: '/shop/orders/[id]', params: { id: result.order.id, placed: '1' } });
     } catch (err) {

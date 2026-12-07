@@ -854,6 +854,8 @@ export interface SharedCartItem {
   price: number;
   quantity: number;
   inStock: boolean;
+  /** v11: the line's cart section; absent (older links) = BUY. */
+  mode?: 'BUY' | 'QUOTE';
 }
 
 export interface SharedCart {
@@ -863,7 +865,7 @@ export interface SharedCart {
 }
 
 /** Ready cart link (7 days, ≤ 20 lines); `url` is the storefront /cart/share/<token> page. */
-export function shareCart(items: Array<{ itemId: string; quantity: number }>): Promise<SharedCart & { token: string; url: string }> {
+export function shareCart(items: Array<{ itemId: string; quantity: number; mode?: 'BUY' | 'QUOTE' }>): Promise<SharedCart & { token: string; url: string }> {
   return http.post('/client/cart-shares', { items });
 }
 

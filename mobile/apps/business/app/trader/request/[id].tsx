@@ -39,6 +39,7 @@ import { ReasonSheet } from '../../../src/features/trader/shared/ReasonSheet';
 import { TraderDealCard, TraderDealSheet } from '../../../src/features/trader/market/TraderDeal';
 import { space } from '../../../src/features/business/dense/tokens';
 import { RequestDetails } from '../../../src/features/trader/market/RequestDetails';
+import { RequestBatchSection, RequestCatalogCard } from '../../../src/features/trader/market/BatchAndCatalog';
 import { OfferForm } from '../../../src/features/trader/market/OfferForm';
 import { buildOffer, initialState, offerTotal, requestLinesOf, type OfferErrors, type OfferFormState } from '../../../src/features/trader/market/offerFormState';
 import { UsageMeter } from '../../../src/features/trader/market/UsageMeter';
@@ -240,6 +241,9 @@ export default function TraderRequestScreen() {
       {request.myOffer && (deal === '1' || contacted === '1' || request.myOffer.contacted) ? (
         <TraderDealCard answer={dealAnswer} onPress={() => setDealOpen(true)} />
       ) : null}
+      {/* v11: batch chip + sibling parts this trader also got; catalog card + customer note. */}
+      <RequestBatchSection request={request} />
+      <RequestCatalogCard request={request} />
       <RequestDetails request={request} />
       {open ? (
         <View style={{ gap: theme.spacing.sm }}>
