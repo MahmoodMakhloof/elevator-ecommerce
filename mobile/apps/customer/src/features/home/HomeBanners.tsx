@@ -1,8 +1,12 @@
-/** Small tinted rows on the Home: continue an unsent draft, and the verification invitation. */
+/**
+ * Small tinted rows on the Home: continue an unsent draft, the verification
+ * invitation, and (v10) «بانتظار إجابتك» when deal questions / ratings wait.
+ */
 
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { Icon, Text, useI18n, useTheme, type IconName } from '@montra/core';
+import { usePendingAnswers } from '../answers/pending';
 
 function Banner({ icon, title, body, onPress, tone }: { icon: IconName; title: string; body: string; onPress: () => void; tone: 'accent' | 'warning' }) {
   const theme = useTheme();
@@ -39,6 +43,22 @@ export function DraftBanner() {
       title={t('home.continueDraft')}
       body={t('home.continueDraftHint')}
       onPress={() => router.push('/request/new')}
+    />
+  );
+}
+
+/** Shown only to a signed-in user with at least one question waiting. */
+export function AnswersBanner() {
+  const { t } = useI18n();
+  const { total } = usePendingAnswers();
+  if (total <= 0) return null;
+  return (
+    <Banner
+      icon="help-circle-outline"
+      tone="accent"
+      title={t('buyer.answers.bannerTitle', { count: total })}
+      body={t('buyer.answers.bannerBody')}
+      onPress={() => router.push('/answers')}
     />
   );
 }

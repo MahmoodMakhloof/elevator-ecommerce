@@ -61,7 +61,7 @@ export const auth: typeof Ar = {
     wrongCode: "The code is wrong or has expired",
     phoneNoAccount: "No business account uses this number. Sign in with your email and link your number in Settings, or apply to join.",
     phoneProviderAccount: "Your account is a service provider account (technician or installation and maintenance company); it lives in the Montra app under Account > My provider account. This portal is for suppliers, cabin factories and their teams.",
-    phoneNoBusinessAccess: "This number is not an active member of any business team. Ask the account owner to invite you, or sign in with your email.",
+    phoneNoBusinessAccess: "This number does not own a business account and is not an active member of a business team. Ask the account owner to invite you, apply as a supplier from «Join Montra», or sign in with your email.",
     tooManyCodes: "Too many codes for this number. Wait a little and try again.",
   },
   forgotPassword: {

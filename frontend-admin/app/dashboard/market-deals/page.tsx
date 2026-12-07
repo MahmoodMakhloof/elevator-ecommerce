@@ -18,6 +18,7 @@ import { CountrySelect, useCountries } from "@/components/market/pickers";
 import { flag, isoDay, money, percentText } from "@/lib/market";
 import { DEAL_OUTCOME_AR, marketCompleteAdmin, type DealKpiBlock } from "@/lib/market-complete";
 import { useAsync } from "@/lib/use-async";
+import { TraderReportCell } from "@/components/market/trader-report-cell";
 
 const n = (v: number) => v.toLocaleString("ar-EG-u-nu-latn");
 
@@ -63,7 +64,7 @@ export default function MarketDealsPage() {
     <div className="space-y-5">
       <PageHeader
         title="الصفقات المؤكدة"
-        description="بعد التواصل يُسأل العميل: هل اشتريت؟ ممّن؟ وبكم تقريبًا؟ المبالغ يذكرها العميل بنفسه، فهي تقديرية."
+        description="بعد التواصل يُسأل العميل: هل اشتريت؟ ممّن؟ وبكم تقريبًا؟ ويُسأل التاجر في السوق المفتوح: هل تمّ البيع؟ المبالغ يذكرها كل طرف بنفسه، فهي تقديرية."
       />
 
       <div className="flex flex-wrap items-end gap-3">
@@ -122,9 +123,10 @@ export default function MarketDealsPage() {
                 <TableRow>
                   <TableHead className="p-3 text-start">التاريخ</TableHead>
                   <TableHead className="p-3 text-start">الطلب / الإعلان</TableHead>
-                  <TableHead className="p-3 text-start">الإجابة</TableHead>
+                  <TableHead className="p-3 text-start">إجابة العميل</TableHead>
                   <TableHead className="p-3 text-start">التاجر</TableHead>
                   <TableHead className="p-3 text-start">المبلغ</TableHead>
+                  <TableHead className="p-3 text-start">تقرير التاجر</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -147,7 +149,12 @@ export default function MarketDealsPage() {
                         "—"
                       )}
                     </TableCell>
-                    <TableCell className="p-3">{DEAL_OUTCOME_AR[d.outcome] ?? d.outcome}</TableCell>
+                    <TableCell className="p-3">
+                      {DEAL_OUTCOME_AR[d.outcome] ?? d.outcome}
+                      {d.outcome === "BOUGHT_ELSEWHERE" && d.sellerName && (
+                        <span className="block text-xs text-muted-foreground">من: {d.sellerName}</span>
+                      )}
+                    </TableCell>
                     <TableCell className="p-3">
                       {d.trader ? (
                         <Link className="hover:underline" href={`/dashboard/traders/${d.trader.id}`}>
@@ -158,6 +165,13 @@ export default function MarketDealsPage() {
                       )}
                     </TableCell>
                     <TableCell className="p-3">{d.amount != null ? money(d.amount, d.currency ?? "EGP") : "—"}</TableCell>
+                    <TableCell className="p-3 text-sm">
+                      {d.market === "OPEN" && d.request ? (
+                        <TraderReportCell requestId={d.request.id} traderId={d.traderId} customerOutcome={d.outcome} currency={d.currency} listReport={d.traderReport} />
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>

@@ -34,7 +34,8 @@ export interface ServiceCategory {
 }
 export type ProKind = "TECHNICIAN" | "COMPANY";
 export type JobStatus = "OPEN" | "CLOSED" | "EXPIRED" | "CANCELLED";
-export type Phase = "OPEN" | "SUBSCRIPTION" | "BOOKING";
+/** A stored BOOKING phase is read as OPEN by the API (booking through Montra was removed for year 1). */
+export type Phase = "OPEN" | "SUBSCRIPTION";
 
 export interface Named {
   id: string;
@@ -134,7 +135,14 @@ export interface JobOffer {
   rateableAt: string | null;
   myReview: MyReview | null;
   contactMasked: boolean;
+  /** Always false: booking through Montra is not part of the year-1 model (kept by the API for old clients). */
   bookingAvailable: boolean;
+  /** Maintenance jobs: contract terms on the offer (all three or none). */
+  monthlyPrice?: string | number | null;
+  visitsPerMonth?: number | null;
+  months?: number | null;
+  /** «اقبل العقد» is open (terms present, offer active, job open). */
+  contractOffer?: boolean;
 }
 export interface JobDetail extends Place {
   id: string;
@@ -231,6 +239,9 @@ export interface InboxItem extends Place {
 }
 export interface MyOffer {
   id: string;
+  monthlyPrice?: string | number | null;
+  visitsPerMonth?: number | null;
+  months?: number | null;
   visitFee: string | number | null;
   estimateMin: string | number | null;
   estimateMax: string | number | null;
@@ -262,7 +273,23 @@ export interface ProviderJob extends Place {
   canOffer: boolean;
   quota: { remaining: number | null; limit?: number; resetsAt?: string };
 }
+/** POST /service-jobs/:id/close — optional «مع من اتفقت؟» answer. */
+export interface CloseJobBody {
+  deal?: { providerId?: string; outside?: boolean; price?: number };
+}
+export interface CancelJobBody {
+  reason?: string;
+}
+export interface AcceptContractBody {
+  buildingAddress: string;
+  elevatorsCount?: number;
+  startDate?: string;
+}
 export interface OfferInput {
+  /** Maintenance jobs only: contract terms, all three or none. */
+  monthlyPrice?: number;
+  visitsPerMonth?: number;
+  months?: number;
   visitFee?: number;
   estimateMin?: number;
   estimateMax?: number;
@@ -329,7 +356,10 @@ export const servicesApi = {
   createJob: (body: CreateJobInput) => data<JobDetail & { providersNotified: number }>(http.post("/service-jobs", body)),
   myJobs: (page = 1) => data<Paged<JobSummary>>(http.get("/service-jobs", { params: { page, limit: 20 } })),
   myJob: (id: string) => data<JobDetail>(http.get(`/service-jobs/${id}`)),
-  closeJob: (id: string, kind: "close" | "cancel") => data<{ status: JobStatus }>(http.post(`/service-jobs/${id}/${kind}`)),
+  closeJob: (id: string, kind: "close" | "cancel", body?: CloseJobBody | CancelJobBody) =>
+    data<{ status: JobStatus }>(http.post(`/service-jobs/${id}/${kind}`, body ?? {})),
+  /** «اقبل العقد»: the contract starts ACTIVE from the offer's terms (off-platform billing). */
+  acceptContract: (offerId: string, body: AcceptContractBody) => data<{ id: string }>(http.post(`/service-jobs/offers/${offerId}/accept-contract`, body)),
   contactOffer: (offerId: string) => data<Contact>(http.post(`/service-jobs/offers/${offerId}/contact`)),
   rateOffer: (offerId: string, body: { rating: number; comment?: string }) => data<{ counted: boolean }>(http.post(`/service-jobs/offers/${offerId}/review`, body)),
   report: (body: { targetType: "OFFER" | "PROVIDER" | "JOB"; reason: ReportReason; note?: string; offerId?: string; providerId?: string; jobId?: string }) =>

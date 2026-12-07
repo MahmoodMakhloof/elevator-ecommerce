@@ -150,6 +150,9 @@ export interface CabinOrder {
   createdAt: IsoDate;
   updatedAt: IsoDate;
   shippedAt: IsoDate | null;
+  /** SHIPPED: the note and expected arrival the factory gave the customer. */
+  shippingNote?: string | null;
+  shippingEta?: IsoDate | null;
   deliveredAt: IsoDate | null;
   cancellationReason: string | null;
   cancelledBy: 'MANUFACTURER' | 'ADMIN' | 'CUSTOMER' | string | null;
@@ -239,10 +242,18 @@ export function rejectOffer(id: string, reason: string): Promise<{ ok: true }> {
  * PROCESSING→SHIPPED|CANCELLED, SHIPPED→DELIVERED|CANCELLED. CONFIRMED needs a confirmed deposit.
  * Returns the updated order without `offer`.
  */
-export function updateOrderStatus(id: string, status: CabinOrderStatus, cancellationReason?: string): Promise<CabinOrder> {
+export function updateOrderStatus(
+  id: string,
+  status: CabinOrderStatus,
+  cancellationReason?: string,
+  /** SHIPPED only (both optional): a note for the customer and the expected arrival (ISO date). */
+  shipping: { shippingNote?: string; shippingEta?: string } = {},
+): Promise<CabinOrder> {
   return http.patch(`/cabin/manufacturer/orders/${id}/status`, {
     status,
     ...(cancellationReason ? { cancellationReason } : {}),
+    ...(status === 'SHIPPED' && shipping.shippingNote ? { shippingNote: shipping.shippingNote } : {}),
+    ...(status === 'SHIPPED' && shipping.shippingEta ? { shippingEta: shipping.shippingEta } : {}),
   });
 }
 
@@ -563,6 +574,9 @@ export interface SupportTicket {
   status: SupportStatus;
   /** JSON string of image URLs, as stored by the API. Use parseAttachments(). */
   attachments?: string | null;
+  /** What the ticket is about (set when opened from that record's page). */
+  refType?: TicketRefType | null;
+  refId?: string | null;
   createdAt: IsoDate;
   updatedAt: IsoDate;
 }
@@ -582,10 +596,19 @@ export interface SupportMessage {
   ticketStatus: SupportStatus;
 }
 
+/** What a ticket is about (backend support/ticket-ref.ts); must be one of my own records. */
+export type TicketRefType = 'ORDER' | 'PART_REQUEST' | 'JOB' | 'TENDER' | 'CABIN_ORDER';
+export interface TicketRef {
+  type: TicketRefType;
+  id: string;
+}
+
 export interface CreateTicketInput {
   title: string;
   message: string;
   category?: SupportCategory;
+  /** Optional: the record the ticket is about (400 SUPPORT_REF_INVALID when not mine). */
+  ref?: TicketRef;
   /** Uploaded image URLs; sent as the JSON string the API stores. */
   attachments?: string[];
 }

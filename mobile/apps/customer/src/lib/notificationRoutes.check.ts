@@ -44,4 +44,11 @@ assert.equal(resolveNotification({ screen: 'nope' }), '/inbox');
 assert.deepEqual(resolveNotification({ screen: 'support-ticket', id: 't1' }), { pathname: '/support/[id]', params: { id: 't1' } });
 assert.equal(resolveNotification({ screen: 'support-ticket' }), '/support');
 
+// Wallet: plain pushes open the history; «سحب الرصيد» answers open the withdrawals tab.
+assert.equal(resolveNotification({ screen: 'wallet' }), '/shop/wallet');
+assert.deepEqual(resolveNotification({ screen: 'wallet', id: 'w1', withdrawalId: 'w1', tab: 'withdrawals' }), {
+  pathname: '/shop/wallet',
+  params: { tab: 'withdrawals', withdrawalId: 'w1' },
+});
+
 console.log('notificationRoutes.check: ok');

@@ -27,6 +27,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { toast } from "react-hot-toast";
+import { readSupportRef, refCategory, type TicketRef } from "@/lib/support-ref";
+import { useV10 } from "@/lib/i18n/v10";
 
 const categories: { value: string; ar: string; en: string }[] = [
   { value: "Quote Request", ar: "طلب عرض سعر", en: "Quote Request" },
@@ -53,6 +55,16 @@ export default function NewTicketPage() {
     message: "",
   });
   const [prefilled, setPrefilled] = useState(false);
+  const v10 = useV10();
+  // Opened from an order / request / job / tender / cabin page: the ticket carries `ref`.
+  const [ref, setRef] = useState<(TicketRef & { label: string | null }) | null>(null);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const r = readSupportRef(window.location.search);
+    if (!r) return;
+    setRef(r);
+    setFormData((prev) => (prev.category ? prev : { ...prev, category: refCategory(r.type) }));
+  }, []);
 
   // Prefill from a "Request a quote" link on an item's page, e.g.
   // /support/new?itemId=...&itemName=.... Read from window (not
@@ -84,7 +96,7 @@ export default function NewTicketPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      await apiClient.createTicket(formData);
+      await apiClient.createTicket({ ...formData, ...(ref ? { ref: { type: ref.type, id: ref.id } } : {}) });
       toast.success(L("تم إنشاء التذكرة بنجاح", "Ticket created successfully"));
       router.push("/support");
     } catch (error: any) {
@@ -141,6 +153,12 @@ export default function NewTicketPage() {
             </CardHeader>
             <CardContent className="pt-6">
               <form onSubmit={handleSubmit} className="space-y-4">
+                {ref ? (
+                  <p data-testid="support-ref" className="m-0 flex flex-wrap items-center gap-2 rounded-md bg-action-soft px-3 py-2 text-[13px] text-action-text">
+                    <span className="font-semibold">{v10.support.about}:</span>
+                    <span>{v10.support.refs[ref.type]?.(ref.label ?? "") ?? ref.type}</span>
+                  </p>
+                ) : null}
                 <div className="space-y-2">
                   <Label htmlFor="title" className="flex items-center gap-1.5">
                     <Type className="size-3.5 text-muted-foreground" />

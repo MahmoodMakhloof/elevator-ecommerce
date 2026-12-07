@@ -19,6 +19,9 @@
  * `action: 'deal'` (from metadata.action) rides along on a routed push: the
  * «اشتريت؟» deal question, e.g. `{ screen: 'request', id, action: 'deal' }`.
  *
+ * `wallet` may carry `tab: 'withdrawals'` + `withdrawalId` (= `id`) for a
+ * «سحب الرصيد» answer; without them it is the wallet history.
+ *
  * `id` is always the id the app route needs. A few screens also carry the
  * same id under a descriptive key (orderId, returnId, projectId…) for
  * resolvers that read those.
@@ -145,9 +148,16 @@ function customerRoute(n: RoutableNotification): PushRoute | null {
   const orderId = str(m.orderId);
   if (orderId) return { screen: 'store-order', id: orderId, extra: { orderId } };
 
-  // Wallet credits/debits (wallet.service): a transaction, no order.
   const path = typeof n.link === 'string' ? n.link.split(/[?#]/)[0] : '';
-  if (str(m.transactionId) || path === '/wallet' || path.startsWith('/wallet/')) {
+  // «سحب الرصيد» paid / rejected (wallet/wallet-withdrawal.service.ts, link /account/wallet):
+  // the wallet on its withdrawals tab. The finance queue alert (/dashboard/…) is staff-only: not routed.
+  const withdrawalId = str(m.withdrawalId);
+  if (withdrawalId && !path.startsWith('/dashboard/')) {
+    return { screen: 'wallet', id: withdrawalId, extra: { withdrawalId, tab: 'withdrawals' } };
+  }
+
+  // Wallet credits/debits (wallet.service): a transaction, no order.
+  if (str(m.transactionId) || path === '/wallet' || path.startsWith('/wallet/') || path === '/account/wallet') {
     return { screen: 'wallet' };
   }
   return null;

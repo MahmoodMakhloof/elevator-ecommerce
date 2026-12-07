@@ -7,6 +7,7 @@ import { toast } from "react-hot-toast";
 import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
 import { cn } from "@/lib/utils";
+import { TICKET_REF_AR } from "@/lib/seller-ops";
 import { Button } from "@/components/ui/button";
 import {
   DateText,
@@ -26,6 +27,9 @@ interface SupportTicket {
   title: string;
   message: string;
   status: string;
+  /** What the ticket is about, when opened from that page. */
+  refType?: string | null;
+  refId?: string | null;
   user: {
     id: string;
     name: string;
@@ -150,7 +154,21 @@ export default function SupportPage() {
               />
             }
             columns={[
-              { key: "title", header: "العنوان", cell: (t) => t.title, mobile: "title" },
+              {
+                key: "title",
+                header: "العنوان",
+                mobile: "title",
+                cell: (t) => (
+                  <span className="flex flex-col items-start gap-1">
+                    <span>{t.title}</span>
+                    {t.refType && (
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                        بخصوص {TICKET_REF_AR[t.refType] ?? t.refType}
+                      </span>
+                    )}
+                  </span>
+                ),
+              },
               {
                 key: "message",
                 header: "الرسالة",

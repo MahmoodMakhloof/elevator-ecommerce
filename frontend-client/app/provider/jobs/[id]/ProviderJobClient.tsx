@@ -43,7 +43,7 @@ export function ProviderJobClient() {
   const { user, sessionState } = useAuthStore();
   const [job, setJob] = useState<ProviderJob | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [f, setF] = useState({ visitFee: "", estimateMin: "", estimateMax: "", availability: "", note: "" });
+  const [f, setF] = useState({ visitFee: "", estimateMin: "", estimateMax: "", availability: "", note: "", monthlyPrice: "", visitsPerMonth: "", months: "" });
   const [busy, setBusy] = useState<string | null>(null);
   const [reporting, setReporting] = useState(false);
 
@@ -56,7 +56,17 @@ export function ProviderJobClient() {
       .then((j) => {
         setJob(j);
         const o = j.myOffer;
-        if (o) setF({ visitFee: str(o.visitFee), estimateMin: str(o.estimateMin), estimateMax: str(o.estimateMax), availability: o.availability ?? "", note: o.note ?? "" });
+        if (o)
+          setF({
+            visitFee: str(o.visitFee),
+            estimateMin: str(o.estimateMin),
+            estimateMax: str(o.estimateMax),
+            availability: o.availability ?? "",
+            note: o.note ?? "",
+            monthlyPrice: str(o.monthlyPrice),
+            visitsPerMonth: str(o.visitsPerMonth),
+            months: str(o.months),
+          });
       })
       .catch((err) => setError(apiError(err, L("تعذّر تحميل الطلب", "Could not load the job"))));
   }, [id, L]);
@@ -77,15 +87,29 @@ export function ProviderJobClient() {
   const open = job.status === "OPEN";
   const offer = job.myOffer;
 
+  // Maintenance jobs: the offer may carry contract terms (all three or none).
+  const slug = String(job.category?.slug ?? "").toLowerCase();
+  const contractJob = slug === "maintenance" || slug.startsWith("maintenance-");
   const send = async () => {
+    const terms = contractJob ? [num(f.monthlyPrice), num(f.visitsPerMonth), num(f.months)] : [undefined, undefined, undefined];
+    const given = terms.filter((v) => v != null).length;
+    if (given > 0 && given < 3) {
+      return toast.error(L("أدخل السعر الشهري وعدد الزيارات في الشهر ومدة العقد بالأشهر، أو اترك الثلاثة فارغة.", "Enter the monthly price, visits per month and contract months, or leave all three empty."));
+    }
+    const [monthlyPrice, visitsPerMonth, months] = terms;
+    if (given === 3 && (!Number.isInteger(visitsPerMonth) || visitsPerMonth! < 1 || visitsPerMonth! > 8 || !Number.isInteger(months) || months! < 1 || months! > 36 || !(monthlyPrice! > 0))) {
+      return toast.error(L("الزيارات من 1 إلى 8 شهريًا، والمدة من 1 إلى 36 شهرًا، والسعر أكبر من صفر.", "Visits 1–8 per month, length 1–36 months, and a price above zero."));
+    }
     const body: OfferInput = {
+      ...(given === 3 ? { monthlyPrice, visitsPerMonth, months } : {}),
       visitFee: num(f.visitFee),
       estimateMin: num(f.estimateMin),
       estimateMax: num(f.estimateMax),
       availability: f.availability.trim() || undefined,
       note: f.note.trim() || undefined,
     };
-    if (body.visitFee == null && body.estimateMin == null && !body.note) return toast.error(L("أدخل رسوم المعاينة أو التكلفة أو ملاحظة.", "Enter a visit fee, an estimate or a note."));
+    if (body.visitFee == null && body.estimateMin == null && !body.note && body.monthlyPrice == null)
+      return toast.error(L("أدخل رسوم المعاينة أو التكلفة أو شروط العقد أو ملاحظة.", "Enter a visit fee, an estimate, contract terms or a note."));
     setBusy("send");
     try {
       await servicesApi.submitOffer(job.id, body);
@@ -204,6 +228,28 @@ export function ProviderJobClient() {
                   <Input dir="ltr" inputMode="decimal" className="h-12 tabular" value={f.estimateMax} onChange={(ev) => setF({ ...f, estimateMax: ev.target.value })} />
                 </label>
               </div>
+              {contractJob && (
+                <fieldset data-testid="offer-contract-fields" className="m-0 flex flex-col gap-3 rounded-md border border-divider p-3">
+                  <legend className="px-1 text-sm font-semibold">{L("عقد صيانة شهري (اختياري)", "Monthly maintenance contract (optional)")}</legend>
+                  <p className="m-0 text-[13px] text-muted-foreground">
+                    {L("أدخل الثلاثة معًا ليقبل العميل العقد بضغطة واحدة، أو اتركها فارغة.", "Fill all three so the customer can accept in one tap, or leave them empty.")}
+                  </p>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <label className={FIELD}>
+                      <span className="font-medium">{L(`السعر الشهري (${job.country.currency})`, `Monthly price (${job.country.currency})`)}</span>
+                      <Input dir="ltr" inputMode="decimal" className="h-12 tabular" value={f.monthlyPrice} onChange={(ev) => setF({ ...f, monthlyPrice: ev.target.value })} />
+                    </label>
+                    <label className={FIELD}>
+                      <span className="font-medium">{L("الزيارات شهريًا", "Visits per month")}</span>
+                      <Input dir="ltr" inputMode="numeric" className="h-12 tabular" value={f.visitsPerMonth} onChange={(ev) => setF({ ...f, visitsPerMonth: ev.target.value })} placeholder="1–8" />
+                    </label>
+                    <label className={FIELD}>
+                      <span className="font-medium">{L("المدة بالأشهر", "Months")}</span>
+                      <Input dir="ltr" inputMode="numeric" className="h-12 tabular" value={f.months} onChange={(ev) => setF({ ...f, months: ev.target.value })} placeholder="1–36" />
+                    </label>
+                  </div>
+                </fieldset>
+              )}
               <label className={FIELD}>
                 <span className="font-medium">{L("المواعيد المتاحة", "Availability")}</span>
                 <Input className="h-12" value={f.availability} maxLength={200} onChange={(ev) => setF({ ...f, availability: ev.target.value })} placeholder={L("مثال: غدًا بعد العصر", "e.g. tomorrow afternoon")} />

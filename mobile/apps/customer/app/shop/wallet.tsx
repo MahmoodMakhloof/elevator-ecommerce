@@ -5,11 +5,14 @@
  * top-ups confirmed by finance (it is not a checkout payment method on the
  * backend). A negative balance blocks new orders, so it is called out.
  * Transactions page 20 at a time (`{ data, total, page, pageSize }`).
+ * v10: «سحب الرصيد» (WithdrawSheet → POST /wallet/withdrawals) and the
+ * «السحوبات» tab (GET /wallet/withdrawals); one pending request at a time.
+ * `?tab=withdrawals` (withdrawal notice) opens that tab.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import {
   apiErrorMessage,
   Button,
@@ -32,8 +35,10 @@ import { ListSkeleton } from '../../src/features/store/components/Skeleton';
 import { useMoney } from '../../src/features/store/lib/format';
 import { TopupRow, TransactionRow, TX_ROW_HEIGHT } from '../../src/features/store/wallet/rows';
 import { TopupSheet } from '../../src/features/store/wallet/TopupSheet';
+import { WithdrawSheet } from '../../src/features/store/wallet/WithdrawSheet';
+import { WithdrawalRow } from '../../src/features/store/wallet/WithdrawalRow';
 
-type Tab = 'history' | 'topups';
+type Tab = 'history' | 'topups' | 'withdrawals';
 
 export default function ShopWalletScreen() {
   const { t } = useI18n();
@@ -42,7 +47,10 @@ export default function ShopWalletScreen() {
   const signedIn = useSession((s) => s.status === 'signedIn');
   const summary = useApi((signal) => storeApi.wallet(signal), [signedIn], { enabled: signedIn });
   const topups = useApi((signal) => storeApi.walletTopups(signal), [signedIn], { enabled: signedIn });
-  const [tab, setTab] = useState<Tab>('history');
+  const withdrawals = useApi((signal) => storeApi.myWithdrawals(signal), [signedIn], { enabled: signedIn });
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<Tab>(params.tab === 'withdrawals' ? 'withdrawals' : 'history');
+  const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [sheet, setSheet] = useState<{ open: boolean; resume: storeApi.WalletTopup | null }>({ open: false, resume: null });
 
   // Transactions: manual paging (different page shape from the catalogue).
@@ -78,6 +86,7 @@ export default function ShopWalletScreen() {
   const refreshAll = () => {
     void summary.refresh();
     void topups.refresh();
+    void withdrawals.refresh();
     loadingRef.current = false;
     void loadTx(1);
   };
@@ -109,6 +118,8 @@ export default function ShopWalletScreen() {
 
   const w = summary.data;
   const currency = w.currency || storeApi.STORE_CURRENCY;
+  const balance = Number(w.balance) || 0;
+  const pendingWithdrawal = (withdrawals.data ?? []).find((x) => x.status === 'PENDING') ?? null;
 
   const cancelTopup = (tp: storeApi.WalletTopup) =>
     Alert.alert(t('store.wallet.cancelTopupTitle'), money(tp.amount, currency), [
@@ -136,7 +147,17 @@ export default function ShopWalletScreen() {
         <Text variant="title" tone="inverse" accessibilityRole="header">
           {money(w.balance, currency)}
         </Text>
-        <Button label={t('store.wallet.topup')} variant="electric" icon="add-circle-outline" onPress={() => setSheet({ open: true, resume: null })} />
+        <View style={styles.actions}>
+          <Button label={t('store.wallet.topup')} variant="electric" icon="add-circle-outline" onPress={() => setSheet({ open: true, resume: null })} style={styles.flex} />
+          {balance > 0 && !pendingWithdrawal ? (
+            <Button label={t('buyer.withdraw.cta')} variant="outline" icon="arrow-up-circle" onPress={() => setWithdrawOpen(true)} style={styles.flex} />
+          ) : null}
+        </View>
+        {pendingWithdrawal ? (
+          <Text variant="caption" tone="inverse">
+            {t('buyer.withdraw.pendingNote', { amount: money(pendingWithdrawal.amount, pendingWithdrawal.currency) })}
+          </Text>
+        ) : null}
       </Card>
       {w.isInDebt ? (
         <Card style={{ backgroundColor: theme.colors.dangerSoft, borderColor: theme.colors.dangerSoft }}>
@@ -152,6 +173,7 @@ export default function ShopWalletScreen() {
         options={[
           { key: 'history', label: t('store.wallet.history') },
           { key: 'topups', label: t('store.wallet.topups'), badge: (topups.data ?? []).filter((x) => x.status === 'PENDING').length || undefined },
+          { key: 'withdrawals', label: t('buyer.withdraw.tab'), badge: pendingWithdrawal ? 1 : undefined },
         ]}
       />
     </View>
@@ -189,6 +211,24 @@ export default function ShopWalletScreen() {
           // Rows are fixed height, but the header is not: no getItemLayout here.
           initialNumToRender={Math.ceil(800 / TX_ROW_HEIGHT)}
         />
+      ) : tab === 'withdrawals' ? (
+        <FlatList
+          data={withdrawals.data ?? []}
+          keyExtractor={(x: storeApi.WalletWithdrawal) => x.id}
+          renderItem={({ item }: { item: storeApi.WalletWithdrawal }) => <WithdrawalRow w={item} />}
+          ListHeaderComponent={header}
+          ListEmptyComponent={
+            withdrawals.loading ? (
+              <ListSkeleton rows={3} />
+            ) : withdrawals.error ? (
+              <ErrorState error={withdrawals.error} onRetry={withdrawals.reload} />
+            ) : (
+              <EmptyState icon="arrow-up-circle" title={t('buyer.withdraw.empty')} message={t('buyer.withdraw.emptyHint')} />
+            )
+          }
+          refreshControl={refreshControl}
+          contentContainerStyle={styles.content}
+        />
       ) : (
         <FlatList
           data={topups.data ?? []}
@@ -204,6 +244,19 @@ export default function ShopWalletScreen() {
           contentContainerStyle={styles.content}
         />
       )}
+      <WithdrawSheet
+        visible={withdrawOpen}
+        onClose={() => setWithdrawOpen(false)}
+        balance={balance}
+        currency={currency}
+        onRequested={() => {
+          setTab('withdrawals');
+          void withdrawals.refresh();
+          void summary.refresh();
+          loadingRef.current = false;
+          void loadTx(1);
+        }}
+      />
       <TopupSheet
         visible={sheet.open}
         resume={sheet.resume}
@@ -221,5 +274,7 @@ export default function ShopWalletScreen() {
 const styles = StyleSheet.create({
   header: { padding: 16, gap: 12 },
   balance: { gap: 8 },
+  actions: { flexDirection: 'row', gap: 8 },
+  flex: { flex: 1 },
   content: { flexGrow: 1, paddingBottom: 24 },
 });

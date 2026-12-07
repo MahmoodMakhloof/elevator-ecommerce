@@ -213,6 +213,8 @@ export interface MarketDeal {
   traderId: string | null;
   amount: number | null;
   currency: string | null;
+  /** BOUGHT_ELSEWHERE: who they bought from (free text). */
+  sellerName?: string | null;
   answeredAt: string;
 }
 
@@ -266,6 +268,8 @@ export interface PartRequestDetail extends PlaceInfo {
   /** «هل اشتريت؟»: my answer, whether to show the card, and the «ممّن؟» choices. */
   deal?: MarketDeal | null;
   dealCard?: boolean;
+  /** The answers the card may offer: all four after a reveal, else BOUGHT_ELSEWHERE / GAVE_UP / NOT_YET. */
+  dealOutcomes?: DealOutcome[];
   revealedTraders?: Array<{ id: string; companyName: string }>;
   acceptUsed?: boolean;
   rescueAt?: string | null;

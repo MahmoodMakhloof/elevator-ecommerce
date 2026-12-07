@@ -65,7 +65,8 @@ export default function SignInScreen() {
 
   const confirm = async (code?: string) => {
     if ((code ?? otp.code).length !== OTP_CODE_LENGTH) return;
-    const session = await otp.verify({ code });
+    // The role picked on A-Welcome becomes the new account's declaredRole (optional, unverified).
+    const session = await otp.verify({ code, declaredRole: role });
     if (session) afterSignIn(session);
   };
 

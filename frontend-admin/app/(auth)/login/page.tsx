@@ -16,6 +16,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useAuthStore } from "@/lib/store/auth.store";
+import { staffHome } from "@/components/providers/auth-provider";
 import { apiClient } from "@/lib/api/client";
 import { toast } from "react-hot-toast";
 import { Loader2, Shield } from "lucide-react";
@@ -48,7 +49,7 @@ export default function LoginPage() {
 
       const { user: loggedInUser } = useAuthStore.getState();
 
-      if (loggedInUser?.role !== "ADMIN") {
+      if (loggedInUser?.role !== "ADMIN" && loggedInUser?.role !== "FINANCE") {
         toast.error("هذه اللوحة متاحة للمسؤولين فقط");
         void useAuthStore.getState().logout();
         return;
@@ -59,7 +60,7 @@ export default function LoginPage() {
       // login() already set the authenticated state in the store; a soft
       // navigation keeps it instead of discarding it and re-deriving it from
       // a fresh /auth/me round-trip immediately after we just proved it.
-      router.push("/dashboard");
+      router.push(staffHome());
     } catch (err: unknown) {
       const errorMessage =
         err instanceof Error ? err.message : "تعذر تسجيل الدخول. يرجى المحاولة مرة أخرى.";

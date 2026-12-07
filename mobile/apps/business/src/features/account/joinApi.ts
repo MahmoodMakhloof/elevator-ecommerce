@@ -37,14 +37,17 @@ export interface SubmittedApplication {
   kind: PartnerKind;
   companyName: string;
   submittedAt: string;
+  /** v10: suppliers may be approved at once (admin setting): the account is ready, sign in. */
+  autoApproved?: boolean;
 }
 
 const KEY = 'montra.business.joinApplication';
 
 export async function submitJoinApplication(input: JoinApplicationInput): Promise<SubmittedApplication> {
-  const res = await http.post<{ ok: true; reference: string }>('/partner-applications', input, { auth: false });
+  const res = await http.post<{ ok: true; reference: string; autoApproved?: boolean }>('/partner-applications', input, { auth: false });
   const saved: SubmittedApplication = {
     reference: res.reference,
+    ...(res.autoApproved ? { autoApproved: true } : {}),
     kind: input.kind,
     companyName: input.companyName,
     submittedAt: new Date().toISOString(),

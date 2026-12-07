@@ -58,17 +58,18 @@ const statusLabel = (status: string, locale: string) => {
   const ar: Record<string, string> = {
     PENDING: "قيد الانتظار",
     CONFIRMED: "مؤكد",
-    PROCESSING: "قيد المعالجة",
+    // Same words as the order page (lib/i18n/flows.ts order.status).
+    PROCESSING: "قيد التجهيز",
     SHIPPED: "تم الشحن",
     DELIVERED: "تم التسليم",
-    DELIVERY_FAILED: "فشل التسليم",
+    DELIVERY_FAILED: "تعذّر التسليم",
     COMPLETED: "مكتمل",
-    CANCELLED: "ملغي",
+    CANCELLED: "ملغى",
   };
   const en: Record<string, string> = {
     PENDING: "Pending",
     CONFIRMED: "Confirmed",
-    PROCESSING: "Processing",
+    PROCESSING: "Preparing",
     SHIPPED: "Shipped",
     DELIVERED: "Delivered",
     DELIVERY_FAILED: "Delivery failed",

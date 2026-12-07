@@ -29,6 +29,7 @@ import {
   useConfirm,
 } from "@/components/admin";
 import { PendingAdjustments } from "./PendingAdjustments";
+import { PendingWithdrawals } from "./PendingWithdrawals";
 
 interface WalletTopup {
   id: string;
@@ -120,6 +121,7 @@ export default function WalletTopupsPage() {
   return (
     <div>
       <PageHeader title="محافظ العملاء" description="مراجعة طلبات شحن المحافظ وإدارتها" />
+      <PendingWithdrawals />
       <PendingAdjustments />
 
       <FilterTabs

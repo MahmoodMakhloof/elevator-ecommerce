@@ -3,12 +3,13 @@
  * «متابعة الطلبات على واتساب» card (web WhatsAppLinkCard twin).
  * Only the name is editable from the app: changing the email revokes every
  * session server-side (see authApi.updateProfile), and the login phone is
- * WhatsApp-verified.
+ * WhatsApp-verified. v10: «ما الذي يصفك؟» (declaredRole, optional, unverified).
  */
 
 import { useEffect, useState } from 'react';
 import { Stack, router } from 'expo-router';
-import { Button, Input, Screen, authApi, errorMessage, formatPhone, toast, useI18n, useSession } from '@montra/core';
+import { Button, Input, Screen, authApi, errorMessage, formatPhone, toast, useI18n, useSession, type DeclaredRole } from '@montra/core';
+import { DeclaredRolePicker } from '../../src/features/account/DeclaredRolePicker';
 import { SignInPrompt } from '../../src/components/SignInPrompt';
 import { WhatsAppUpdatesCard } from '../../src/features/account/WhatsAppUpdatesCard';
 
@@ -17,6 +18,7 @@ export default function SettingsProfileScreen() {
   const user = useSession((s) => s.user);
   const signedIn = useSession((s) => s.status === 'signedIn');
   const [name, setName] = useState(user?.name ?? '');
+  const [declared, setDeclared] = useState<DeclaredRole | null>(user?.declaredRole ?? null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -24,6 +26,9 @@ export default function SettingsProfileScreen() {
     if (user?.name && !name) setName(user.name);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.name]);
+  useEffect(() => {
+    setDeclared(user?.declaredRole ?? null);
+  }, [user?.declaredRole]);
 
   const header = <Stack.Screen options={{ title: t('account.screens.profile') }} />;
   if (!signedIn || !user) {
@@ -43,7 +48,8 @@ export default function SettingsProfileScreen() {
     }
     setSaving(true);
     try {
-      await authApi.updateProfile({ name: trimmed });
+      const roleChanged = declared !== (user.declaredRole ?? null);
+      await authApi.updateProfile({ name: trimmed, ...(roleChanged ? { declaredRole: declared } : {}) });
       await useSession.getState().refreshMe().catch(() => undefined);
       toast.success(t('account.profile.saved'));
       if (router.canGoBack()) router.back();
@@ -65,7 +71,7 @@ export default function SettingsProfileScreen() {
           size="lg"
           fullWidth
           loading={saving}
-          disabled={name.trim() === user.name}
+          disabled={name.trim() === user.name && declared === (user.declaredRole ?? null)}
           onPress={() => void save()}
         />
       }
@@ -85,6 +91,7 @@ export default function SettingsProfileScreen() {
         returnKeyType="done"
         onSubmitEditing={() => void save()}
       />
+      <DeclaredRolePicker value={declared} onChange={setDeclared} />
       {phone ? (
         <Input label={t('account.profile.phoneLabel')} hint={t('account.profile.phoneHint')} value={formatPhone(phone)} editable={false} ltr />
       ) : null}

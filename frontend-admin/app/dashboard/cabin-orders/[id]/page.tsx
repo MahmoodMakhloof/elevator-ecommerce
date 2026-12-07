@@ -4,7 +4,7 @@ import { arabicLabel, ADMIN_LOCALE } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Loader2, Package, Receipt, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Clock, Loader2, Package, Receipt, ShieldCheck } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,7 @@ import { toast } from "react-hot-toast";
 import type { CabinOrder } from "@/lib/types/index";
 import { cabinFinishGroupAr } from "@/lib/orders/cabin-finish-label";
 import { CabinDeliveryAdminPanel } from "@/components/commerce/CabinDeliveryAdminPanel";
+import { DateText } from "@/components/admin";
 
 /** Width of the control panel opening (mirrors backend COP_WIDTH_MM). */
 const COP_WIDTH_MM = 300;
@@ -375,7 +376,11 @@ export default function AdminCabinOrderDetail() {
               ? "ألغاه المصنع"
               : order.cancelledBy === "ADMIN"
                 ? "ألغته الإدارة"
-                : "ملغي"}
+                : order.cancelledBy === "CUSTOMER"
+                  ? "ألغاه العميل قبل قبول المصنع"
+                  : order.cancelledBy === "SYSTEM"
+                    ? "أُلغي تلقائيًا: لم يصل العربون في الموعد"
+                    : "ملغي"}
             {" · "}
             {refundable ? "العربون يُرد للعميل" : "العربون يُحوَّل للمصنع (خطأ العميل)"}
           </p>
@@ -383,6 +388,31 @@ export default function AdminCabinOrderDetail() {
             <p className="text-xs text-muted-foreground">السبب: {order.cancellationReason}</p>
           )}
         </Card>
+      )}
+
+      {order.financeRefundDueAt && (
+        <div role="alert" className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-warning/40 bg-warning-soft p-4 text-sm">
+          <div className="flex min-w-0 items-start gap-3">
+            <Clock className="mt-0.5 size-5 shrink-0 text-warning-text" aria-hidden="true" />
+            <div className="space-y-1">
+              <p className="font-semibold text-warning-text">على المالية رد العربون بالتحويل البنكي</p>
+              <p className="text-xs text-muted-foreground">
+                مستحق منذ <DateText value={order.financeRefundDueAt} withTime />
+                {transferPart > 0 && (
+                  <>
+                    {" "}· المبلغ المستحق بالتحويل: {transferPart.toLocaleString(ADMIN_LOCALE)} {arabicLabel(cur)}
+                  </>
+                )}
+                {walletPart > 0 ? " · جزء المحفظة عاد إلى العميل تلقائيًا" : ""}
+              </p>
+            </div>
+          </div>
+          {showCancelActions && refundable && (
+            <Button size="sm" disabled={processing} onClick={() => setRefundOpen(true)}>
+              تسجيل رد العربون
+            </Button>
+          )}
+        </div>
       )}
 
       <Card className="grid gap-4 p-5 sm:grid-cols-4">

@@ -22,6 +22,7 @@ import { CountrySelect, useCountries } from "@/components/market/pickers";
 import { apiClient } from "@/lib/api/client";
 import { flag, isoDay, money } from "@/lib/market";
 import { useAsync } from "@/lib/use-async";
+import { TraderReportCell, type ListTraderReport } from "@/components/market/trader-report-cell";
 
 type DealMarket = "MARKET" | "USED" | "SERVICES" | "TENDERS";
 
@@ -34,6 +35,8 @@ interface ConfirmedDeal {
   currency: string | null;
   counterparty: string | null;
   href: string | null;
+  /** MARKET rows: the named trader's «هل تمت الصفقة؟» answer, or null. */
+  traderReport?: ListTraderReport | null;
 }
 
 interface MarketTotals {
@@ -51,6 +54,10 @@ interface DealsResponse {
 }
 
 const PAGE_SIZE = 30;
+
+/** Open-market rows link to their request: its id is where the trader's own report lives. */
+const marketRequestId = (d: ConfirmedDeal) =>
+  d.market === "MARKET" && d.href?.startsWith("/dashboard/part-requests/") ? d.href.slice("/dashboard/part-requests/".length) || null : null;
 
 const MARKETS: Array<{ key: DealMarket; label: string; what: string; icon: ReactNode; detail?: string }> = [
   { key: "MARKET", label: "السوق المفتوح", what: "أكّد العميل الشراء من تاجر", icon: <Zap />, detail: "/dashboard/market-deals" },
@@ -160,6 +167,7 @@ export default function ConfirmedDealsPage() {
                         <TableHead className="p-3 text-start">السوق</TableHead>
                         <TableHead className="p-3 text-start">الطرف الآخر</TableHead>
                         <TableHead className="p-3 text-start">المبلغ</TableHead>
+                        <TableHead className="p-3 text-start">تقرير التاجر</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -188,6 +196,13 @@ export default function ConfirmedDealsPage() {
                               </span>
                             ) : (
                               <span className="text-muted-foreground">لم يُذكر</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="p-3 text-sm">
+                            {marketRequestId(d) ? (
+                              <TraderReportCell requestId={marketRequestId(d)!} customerOutcome="BOUGHT" currency={d.currency} listReport={d.traderReport} />
+                            ) : (
+                              <span className="text-muted-foreground">—</span>
                             )}
                           </TableCell>
                         </TableRow>

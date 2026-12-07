@@ -15,8 +15,9 @@ export const nav = {
     goHome: 'Back to home',
   },
   unsupported: {
-    title: 'This app is for traders and factories',
-    message: 'Yours is a customer account. To request parts and follow offers, use the Montra app. If you are a technician or an installation/maintenance company, your provider account is in the Montra app (Account > My provider account), where you apply for verification.',
+    title: 'This number has no business account',
+    message: 'This number neither owns a business account nor is an active member of a business team. Ask the account owner to invite you, or apply as a supplier from «Join Montra» in this app. To request parts, use the Montra app.',
+    join: 'Join Montra',
     openCustomerApp: 'Open the Montra app',
     providerTitle: 'Your provider account moved to the Montra app',
     providerMessage: 'Technician job requests, your offers, maintenance contracts and reviews now live in the Montra app, under Account > My provider account. Sign in there with the same account.',

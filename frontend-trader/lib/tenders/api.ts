@@ -5,6 +5,7 @@
  * trader-portal session (cookie + X-Montra-App: trader).
  */
 import axios from "axios";
+import { apiClient } from "@/lib/api/client";
 import type { BidInput, BidderTender, BrowseRow, Eligibility, ParticipationRow, PayMethod, PayResult, TenderFile, TenderPayment } from "./types";
 
 const API_URL =
@@ -15,6 +16,13 @@ const http = axios.create({
   timeout: 30_000,
   withCredentials: true,
   headers: { "Content-Type": "application/json", "X-Montra-App": "trader" },
+});
+
+// Team members (SALES) browse and bid for the business they act for: same X-Business-Id as the main client.
+http.interceptors.request.use((config) => {
+  const businessId = apiClient.getBusinessId();
+  if (businessId) config.headers.set("X-Business-Id", businessId);
+  return config;
 });
 
 const enc = encodeURIComponent;

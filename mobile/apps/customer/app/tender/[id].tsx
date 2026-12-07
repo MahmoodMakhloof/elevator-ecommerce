@@ -39,6 +39,7 @@ import { FeePanel, ServiceBadges, TenderFiles, TenderStatusBadge, useServiceLabe
 import { FollowUpBox, TeaserTrust } from '../../src/features/services/ContractKit';
 import { GuestGate } from '../../src/components/GuestGate';
 import { BidRow, TenderHero, tenderFloor } from '../../src/features/tenders/flows';
+import { SupportAboutRow } from '../../src/features/support/ref';
 
 export default function TenderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -285,6 +286,7 @@ export default function TenderScreen() {
           </View>
         ) : null}
       </Modal>
+      <SupportAboutRow type="TENDER" id={tn.id} label={t('buyer.tender.ref', { reference: tn.reference })} />
     </Screen>
   );
 }

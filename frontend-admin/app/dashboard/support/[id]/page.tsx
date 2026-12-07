@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
-import { ImagePlus, Loader2, MessageSquare, MessagesSquare, Send, Ticket, User, X } from "lucide-react";
+import Link from "next/link";
+import { ImagePlus, Link2, Loader2, MessageSquare, MessagesSquare, Send, Ticket, User, X } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 import { arabicErrorMessage, arabicLabel } from "@/lib/i18n";
@@ -10,6 +11,7 @@ import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
 import { fullImageUrl } from "@/lib/content";
 import { cn } from "@/lib/utils";
+import { TICKET_REF_AR, ticketRefHref } from "@/lib/seller-ops";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -38,6 +40,9 @@ interface SupportTicket {
   status: string;
   /** JSON string of photo URLs sent with the ticket. */
   attachments?: string | null;
+  /** What the ticket is about (opened from that page): ORDER | PART_REQUEST | JOB | TENDER | CABIN_ORDER. */
+  refType?: string | null;
+  refId?: string | null;
   user: {
     id: string;
     name: string;
@@ -280,6 +285,24 @@ export default function TicketDetailsPage() {
               }
             />
             <InfoRow label="تاريخ الإنشاء" value={<DateText value={ticket.createdAt} withTime />} />
+            {ticket.refType && ticket.refId && (
+              <InfoRow
+                label="بخصوص"
+                value={
+                  ticketRefHref(ticket.refType, ticket.refId) ? (
+                    <Link href={ticketRefHref(ticket.refType, ticket.refId)!} className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
+                      <Link2 className="size-4" aria-hidden="true" />
+                      {TICKET_REF_AR[ticket.refType] ?? ticket.refType}
+                      <bdi dir="ltr" className="font-mono text-xs text-muted-foreground">#{ticket.refId.slice(0, 8)}</bdi>
+                    </Link>
+                  ) : (
+                    <span>
+                      {TICKET_REF_AR[ticket.refType] ?? ticket.refType} <bdi dir="ltr" className="font-mono text-xs">{ticket.refId}</bdi>
+                    </span>
+                  )
+                }
+              />
+            )}
           </InfoList>
         </Section>
 

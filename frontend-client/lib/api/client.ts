@@ -64,6 +64,41 @@ const API_URL =
   process.env.NEXT_PUBLIC_API_URL ||
   "http://localhost:4422/api/v1";
 
+/** What a person says they are at sign-up (User.declaredRole, unverified). */
+export type DeclaredRole = "TECHNICIAN" | "COMPANY" | "OWNER";
+
+export type WithdrawalMethod = "BANK_TRANSFER" | "INSTAPAY" | "MOBILE_WALLET";
+export interface WalletWithdrawal {
+  id: string;
+  amount: number;
+  currency: string;
+  method: WithdrawalMethod;
+  accountDetails: string;
+  status: "PENDING" | "PAID" | "REJECTED";
+  reference: string | null;
+  rejectReason: string | null;
+  paidAt: string | null;
+  processedAt: string | null;
+  createdAt: string;
+}
+
+export type PendingAnswerType = "MARKET_DEAL" | "JOB_DEAL" | "PROFILE_DEAL" | "USED_DEAL" | "RATE_TRADER" | "RATE_PROVIDER" | "RATE_TENDER";
+export interface PendingAnswer {
+  type: PendingAnswerType;
+  /** The id the answer endpoint takes (request, job, reveal, offer or tender id). */
+  id: string;
+  title: string;
+  /** Web path of the page that answers it. */
+  link: string;
+  dueAt: string;
+  context?: Record<string, string>;
+}
+export interface PendingAnswers {
+  items: PendingAnswer[];
+  total: number;
+  counts: Record<PendingAnswerType, number>;
+}
+
 export interface OtpRequestResult {
   sent: true;
   expiresInSeconds: number;
@@ -214,6 +249,8 @@ class ApiClient {
     name?: string;
     email?: string;
     phone?: string;
+    /** What the user says they are (unverified); null clears it. */
+    declaredRole?: DeclaredRole | null;
   }) {
     const response = await this.client.patch("/auth/me", data);
     return response.data;
@@ -689,6 +726,8 @@ class ApiClient {
     message: string;
     category?: string;
     attachments?: string;
+    /** What the ticket is about (validated for ownership by the API). */
+    ref?: { type: "ORDER" | "PART_REQUEST" | "JOB" | "TENDER" | "CABIN_ORDER"; id: string };
   }) {
     const response = await this.client.post("/support/tickets", data);
     return response.data;
@@ -987,6 +1026,11 @@ class ApiClient {
     return (await this.client.post(`/cabin/orders/${orderId}/pay-from-wallet`, idempotencyKey ? { idempotencyKey } : {})).data;
   }
 
+  /** Cancel my cabin order before a factory accepts it (409 CABIN_ALREADY_ACCEPTED / CABIN_RECEIPT_UNDER_REVIEW). */
+  async cancelCabinOrder(orderId: string, reason?: string): Promise<CabinOrder> {
+    return (await this.client.post(`/cabin/orders/${orderId}/cancel`, reason ? { reason } : {})).data;
+  }
+
   async getCabinDelivery(orderId: string): Promise<CabinDeliveryState> {
     return (await this.client.get(`/cabin/orders/${orderId}/delivery`)).data;
   }
@@ -1037,6 +1081,15 @@ class ApiClient {
     return (await this.client.delete("/client/whatsapp")).data;
   }
 
+  /** «سحب الرصيد»: one pending request at a time; amount defaults to the whole balance. */
+  async requestWalletWithdrawal(input: { method: WithdrawalMethod; accountDetails: string; amount?: number }): Promise<WalletWithdrawal> {
+    return (await this.client.post("/wallet/withdrawals", input)).data;
+  }
+
+  async getWalletWithdrawals(): Promise<WalletWithdrawal[]> {
+    return (await this.client.get("/wallet/withdrawals")).data;
+  }
+
   async getWalletTopups() {
     return (await this.client.get("/wallet/topups")).data;
   }
@@ -1082,7 +1135,7 @@ class ApiClient {
     return (await this.client.post("/auth/me/delete", input)).data;
   }
 
-  async verifyPhoneOtp(input: { phone: string; countryCode: string; code: string; name?: string; locale?: string }) {
+  async verifyPhoneOtp(input: { phone: string; countryCode: string; code: string; name?: string; locale?: string; declaredRole?: DeclaredRole }) {
     return (await this.client.post("/auth/otp/verify", { ...input, client: "web" })).data;
   }
 
@@ -1206,7 +1259,7 @@ class ApiClient {
   }
 
   /** «هل اشتريت؟ ممّن؟ وبكم تقريبًا؟» (deal confirmation, COMPLETE-MARKET). */
-  async answerMarketDeal(requestId: string, input: { outcome: string; traderId?: string; amount?: number }) {
+  async answerMarketDeal(requestId: string, input: { outcome: string; traderId?: string; amount?: number; sellerName?: string }) {
     return (await this.client.post(`/market/requests/${encodeURIComponent(requestId)}/deal`, input)).data;
   }
 
@@ -1226,6 +1279,11 @@ class ApiClient {
   // ── Role homes (docs/API_V2.md §5) ────────────────────────────────────────
 
   /** S-Tech: requests waiting for me + nearby «اطلب فني» jobs (when I am a provider). */
+  /** «بانتظار إجابتك»: deal questions and ratings waiting for me (GET /me/pending-answers). */
+  async getPendingAnswers(): Promise<PendingAnswers> {
+    return (await this.client.get("/me/pending-answers")).data;
+  }
+
   async getTechnicianHome(): Promise<import("@/lib/home/types").TechnicianHome> {
     return (await this.client.get("/home/technician")).data;
   }

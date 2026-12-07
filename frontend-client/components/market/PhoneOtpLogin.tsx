@@ -12,7 +12,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { Loader2, MessageCircle } from "lucide-react";
-import { apiClient } from "@/lib/api/client";
+import { apiClient, type DeclaredRole } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
 import type { Country } from "@/lib/market/types";
 import { useV2 } from "@/lib/i18n/v2";
@@ -34,10 +34,13 @@ export function PhoneOtpLogin({
   onSuccess,
   onStepChange,
   embedded = false,
+  declaredRole,
 }: {
   onSuccess: () => void;
   onStepChange?: (step: OtpStep) => void;
   embedded?: boolean;
+  /** Sign-up: the «من أنت؟» answer, saved on a new account (ignored for existing ones). */
+  declaredRole?: DeclaredRole;
 }) {
   const { name, locale } = useMarket();
   const c = useV2();
@@ -108,7 +111,7 @@ export function PhoneOtpLogin({
     setError(null);
     setBusy(true);
     try {
-      await apiClient.verifyPhoneOtp({ phone, countryCode, code: value, locale });
+      await apiClient.verifyPhoneOtp({ phone, countryCode, code: value, locale, ...(declaredRole ? { declaredRole } : {}) });
       const user = await fetchUser();
       if (user && !hasRealName(user.name)) {
         setStep("profile");

@@ -3,7 +3,8 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useState } from "react";
 import Link from "next/link";
-import { Activity, Banknote, Clock, Eye, MessageSquareReply, Percent, Star, Zap } from "lucide-react";
+import { Activity, Banknote, Clock, Eye, MessageSquareReply, Percent, Star, ThumbsDown, Zap } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -69,7 +70,18 @@ export default function MarketDashboardPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="مؤشرات السوق المفتوح" description="الطلبات والعروض والتواصل والتقييمات وتجاوب التجار، حسب الفترة والدولة." />
+      <PageHeader
+        title="مؤشرات السوق المفتوح"
+        description="الطلبات والعروض والتواصل والتقييمات وتجاوب التجار، حسب الفترة والدولة."
+        actions={
+          <Button asChild variant="outline" size="sm">
+            <Link href="/dashboard/part-requests/declines">
+              <ThumbsDown aria-hidden="true" />
+              أسباب اعتذار التجار
+            </Link>
+          </Button>
+        }
+      />
 
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1">

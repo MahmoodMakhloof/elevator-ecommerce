@@ -303,8 +303,13 @@ export interface MarketDeal {
   offerId?: string | null;
   amount: number | null;
   currency: string | null;
+  /** BOUGHT_ELSEWHERE: who they bought from (free text, optional). */
+  sellerName?: string | null;
   answeredAt: IsoDate;
 }
+
+/** Answers allowed when no trader contact was revealed on the request (backend market-deals.NO_REVEAL_OUTCOMES). */
+export const NO_REVEAL_DEAL_OUTCOMES: readonly DealOutcome[] = ['BOUGHT_ELSEWHERE', 'GAVE_UP', 'NOT_YET'];
 
 export interface PartRequestDetail extends PlaceInfo {
   id: string;
@@ -337,6 +342,8 @@ export interface PartRequestDetail extends PlaceInfo {
   /** «اشتريت؟ من مين؟ بكام تقريبًا؟»: my answer, and whether to show the card. */
   deal?: MarketDeal | null;
   dealCard?: boolean;
+  /** The answers the deal card offers: all four after a reveal, else BOUGHT_ELSEWHERE / GAVE_UP / NOT_YET. */
+  dealOutcomes?: DealOutcome[];
   /** Traders whose contact I revealed (the «من مين؟» choices). */
   revealedTraders?: Array<{ id: string; companyName: string }>;
   acceptUsed?: boolean;
@@ -479,7 +486,10 @@ export function revealContact(offerId: string): Promise<TraderContact> {
 
 /** 403 RATING_TOO_SOON before `rateableAt`; `counted` is false for very new accounts. */
 /** POST /market/requests/:id/deal — BOUGHT needs one of `revealedTraders` (auto when only one). */
-export function answerDeal(requestId: string, input: { outcome: DealOutcome; traderId?: string; amount?: number }): Promise<MarketDeal> {
+export function answerDeal(
+  requestId: string,
+  input: { outcome: DealOutcome; traderId?: string; amount?: number; sellerName?: string },
+): Promise<MarketDeal> {
   return http.post(`/market/requests/${requestId}/deal`, input);
 }
 
@@ -526,6 +536,8 @@ export interface MyOffer {
   /** History: the customer confirmed buying from me (CONFIRMED) or from someone else / gave up (LOST). */
   deal?: { status: 'CONFIRMED'; amount: number | null; currency: string | null } | { status: 'LOST' } | null;
   dealConfirmed?: boolean;
+  /** My own «هل تمت الصفقة؟» answer (POST /trader/market/offers/:offerId/deal), list and detail; null until answered. */
+  dealReport?: { outcome: 'SOLD' | 'NOT_SOLD'; amount: number | null; currency: string | null; reportedAt: IsoDate } | null;
   /** v2 (optional until the backend ships it): this offer is a «سعر PRO» for a verified technician/company. */
   proPrice?: boolean | null;
 }
@@ -719,9 +731,32 @@ export function withdrawOffer(requestId: string): Promise<{ withdrawn: true }> {
   return http.delete(`/trader/market/requests/${requestId}/offer`);
 }
 
-/** "Not available": hides it and stops reminders. */
-export function declineRequest(requestId: string): Promise<{ declined: true }> {
-  return http.post(`/trader/market/requests/${requestId}/decline`);
+export type DeclineReason = 'OUT_OF_STOCK' | 'NOT_MY_CATEGORY' | 'PRICE_UNKNOWN' | 'OTHER';
+export const DECLINE_REASONS: readonly DeclineReason[] = ['OUT_OF_STOCK', 'NOT_MY_CATEGORY', 'PRICE_UNKNOWN', 'OTHER'];
+
+/** "Not available": hides it and stops reminders. Reason + note optional (supply analytics). */
+export function declineRequest(
+  requestId: string,
+  input: { reason?: DeclineReason; note?: string } = {},
+): Promise<{ declined: true; reason?: DeclineReason | null }> {
+  return http.post(`/trader/market/requests/${requestId}/decline`, input);
+}
+
+export type TraderDealOutcome = 'SOLD' | 'NOT_SOLD';
+
+export interface TraderDealReport {
+  offerId: string;
+  outcome: TraderDealOutcome;
+  amount: number | null;
+  currency: string | null;
+}
+
+/**
+ * «هل تمت الصفقة؟» from the trader: allowed 48 h after a customer revealed this offer's contact
+ * (400 DEAL_REPORT_TOO_SOON before, with `retryAt`). Re-answering overwrites.
+ */
+export function reportTraderDeal(offerId: string, input: { outcome: TraderDealOutcome; amount?: number }): Promise<TraderDealReport> {
+  return http.post(`/trader/market/offers/${offerId}/deal`, input);
 }
 
 export function getTraderCategories(): Promise<TraderCategory[]> {

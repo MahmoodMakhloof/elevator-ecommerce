@@ -27,6 +27,11 @@ import { FloorIndicator } from "@/components/v2/FloorIndicator";
 import type { CabinOrder } from "@/lib/cabin/types";
 import type { DoorPlacement } from "@/lib/cabin/geometry";
 import { formatCurrency } from "@/lib/utils";
+import { PayDeadline } from "@/components/v10/PayDeadline";
+import { CabinCancel, CabinRemainingCard, CabinShippingCard } from "@/components/v10/CabinOrderExtras";
+import { supportHref } from "@/lib/support-ref";
+import { useV10 } from "@/lib/i18n/v10";
+import { Headphones } from "lucide-react";
 
 export default function CabinOrderPage() {
   const params = useParams();
@@ -34,6 +39,7 @@ export default function CabinOrderPage() {
   const { locale } = useI18n();
   const { ready } = useRequireAuth();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
+  const v10 = useV10();
 
   const [order, setOrder] = useState<CabinOrder | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -121,6 +127,16 @@ export default function CabinOrderPage() {
             </CardContent>
           </Card>
 
+          {order.status === "CANCELLED" && (
+            <p role="status" className="m-0 rounded-md bg-destructive-soft px-4 py-3 text-sm text-destructive">
+              {v10.cabin.cancelledNote}
+              {order.cancellationReason ? ` ${order.cancellationReason}` : ""}
+            </p>
+          )}
+          {order.status !== "CANCELLED" && order.depositStatus === "PENDING" && <PayDeadline dueAt={order.paymentDueAt} />}
+          <CabinShippingCard order={order} />
+          <CabinRemainingCard order={order} />
+
           {order.status !== "CANCELLED" && (order.depositStatus === "PENDING" || order.depositStatus === "RECEIPT_SUBMITTED") && (
             <WalletPayCard
               due={Math.max(0, Number(order.depositAmount) - Number(order.walletPaidAmount ?? 0))}
@@ -171,6 +187,17 @@ export default function CabinOrderPage() {
               <CabinDesignSummary data={summary} />
             </CardContent>
           </Card>
+
+          <div className="flex flex-col gap-1">
+            <Link
+              href={supportHref("CABIN_ORDER", order.id, order.orderNumber)}
+              className="focus-ring flex min-h-11 items-center justify-center gap-2 rounded-md text-sm font-semibold text-action-text"
+            >
+              <Headphones aria-hidden className="size-4" strokeWidth={1.75} />
+              {v10.support.contact}
+            </Link>
+            <CabinCancel order={order} onCancelled={setOrder} />
+          </div>
 
           {order.notes && (
             <Card>
