@@ -84,7 +84,7 @@ export function HeroOffers() {
   if (sorted) order.sort((x, y) => PRICES[x] - PRICES[y]);
   useFlip(list, `${round}:${order.join(",")}`);
 
-  const status = phase === "best" ? b.best : phase === "open" ? b.opening : b.sealed;
+  const status = phase === "best" ? b.sorted : phase === "open" ? b.opening : b.sealed;
 
   return (
     <div ref={root} className="rounded-xl bg-ink p-5 text-ink-foreground lg:p-6">
@@ -97,10 +97,6 @@ export function HeroOffers() {
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-[15px] font-semibold">{b.part}</span>
             <span className="text-[13px] text-on-ink-muted">{b.city}</span>
-          </span>
-          <span className="flex shrink-0 items-center gap-1 rounded-full bg-ink-2 px-3 py-1 text-xs font-medium text-on-ink-muted">
-            {phase === "sealed" || phase === "clear" ? <Lock className="size-3.5" strokeWidth={1.75} /> : null}
-            {status}
           </span>
         </div>
 
@@ -155,7 +151,13 @@ export function HeroOffers() {
             );
           })}
         </ul>
-        <figcaption className="text-xs text-on-ink-faint">{b.example}</figcaption>
+        <div className="flex items-center justify-between gap-3" aria-hidden>
+          <span className="flex items-center gap-1 rounded-full bg-ink-2 px-3 py-1 text-xs font-medium text-on-ink-muted">
+            {phase === "sealed" || phase === "clear" ? <Lock className="size-3.5" strokeWidth={1.75} /> : null}
+            {status}
+          </span>
+          <span className="text-xs text-on-ink-faint">{b.example}</span>
+        </div>
       </figure>
     </div>
   );

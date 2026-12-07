@@ -45,7 +45,9 @@ export function AppSection() {
             ) : null}
           </div>
         ) : (
-          <p className="m-0 text-[15px] font-medium text-muted-foreground lg:max-w-xs">{c.app.soon}</p>
+          <p className="m-0 text-[15px] font-medium text-muted-foreground lg:max-w-xs">
+            {c.app.soon} <bdi dir="ltr">App Store</bdi> {c.app.and} <bdi dir="ltr">Google Play</bdi>.
+          </p>
         )}
       </div>
     </Band>

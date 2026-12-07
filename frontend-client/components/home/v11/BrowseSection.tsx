@@ -5,10 +5,14 @@
  * data, so tiles and names are in the first HTML for crawlers), the searches
  * customers type most, the featured products and the brands with the most
  * products. Every part links to its indexable page. A block with no data is
- * left out (never a fake tile); with no data at all the section is not shown.
+ * left out (never a fake tile). When the server could not reach the API (the
+ * ISR render keeps that for up to five minutes) the categories are fetched
+ * once in the browser, as the old home did.
  */
 import { Package } from "lucide-react";
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { apiClient } from "@/lib/api/client";
 import { ProductGrid } from "@/components/product/ProductGrid";
 import { Img } from "@/components/v2/Img";
 import { useHomeCopy } from "@/lib/i18n/home";
@@ -20,8 +24,20 @@ import { Band, SectionHead, TextLink, liftClass } from "./parts";
 const CHIP =
   "focus-ring press inline-flex min-h-11 items-center gap-2 rounded-md border border-border-strong bg-card px-4 text-sm font-medium text-foreground hover:border-action hover:text-action-text";
 
-export function BrowseSection({ categories, featuredItems, brands }: { categories: Category[]; featuredItems: Item[]; brands: Brand[] }) {
+export function BrowseSection({ categories: initial, featuredItems, brands }: { categories: Category[]; featuredItems: Item[]; brands: Brand[] }) {
   const c = useHomeCopy();
+  const [categories, setCategories] = useState<Category[]>(initial);
+  useEffect(() => {
+    if (initial.length) return;
+    let alive = true;
+    apiClient
+      .getCategories()
+      .then((list) => alive && Array.isArray(list) && setCategories(list))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [initial.length]);
   const name = (x: { name: string; nameAr?: string | null }) => (c.ar ? x.nameAr || x.name : x.name);
   const tiles = categories.slice(0, 8);
   const showBrands = brands.length >= 4;
