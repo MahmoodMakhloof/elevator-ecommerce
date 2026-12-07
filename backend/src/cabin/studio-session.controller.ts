@@ -23,13 +23,14 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { getJwtSecret } from '../common/config/jwt.config';
-import { SESSION_COOKIES } from '../common/auth/session-cookie';
+import { SESSION_COOKIES, extractSession } from '../common/auth/session-cookie';
 import {
   STUDIO_EXCHANGE_SCOPE,
   STUDIO_EXCHANGE_TTL_S,
   STUDIO_SCOPE,
   STUDIO_SESSION_TTL_S,
   UsedJtiRegistry,
+  studioSessionTtlS,
   unverifiedScope,
 } from './studio-session';
 
@@ -63,17 +64,39 @@ export class StudioSessionController {
   @Throttle(EXCHANGE_THROTTLE)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'One-time, 10-minute token the app hands to the studio WebView (exchange at POST /auth/exchange)' })
-  async studioToken(@CurrentUser('id') userId: string) {
+  async studioToken(@CurrentUser('id') userId: string, @Req() req: Request) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { id: true, tokenVersion: true, isActive: true },
     });
     if (!user?.isActive) throw new UnauthorizedException();
+    // The parent session's class and original login travel with the exchange
+    // token, so the studio session it becomes never outlives the parent's
+    // absolute cap (session-policy.ts). JwtAuthGuard has verified the token.
+    const parent = this.parentSession(req);
     const token = this.jwt.sign(
-      { sub: user.id, tokenVersion: user.tokenVersion ?? 0, scope: STUDIO_EXCHANGE_SCOPE, jti: randomUUID() },
+      {
+        sub: user.id,
+        tokenVersion: user.tokenVersion ?? 0,
+        scope: STUDIO_EXCHANGE_SCOPE,
+        jti: randomUUID(),
+        ...(parent.oiat !== undefined ? { poiat: parent.oiat } : {}),
+        ...(parent.cls !== undefined ? { pcls: parent.cls } : {}),
+      },
       { expiresIn: STUDIO_EXCHANGE_TTL_S },
     );
     return { token, expiresIn: STUDIO_EXCHANGE_TTL_S };
+  }
+
+  /** `oiat` / `cls` of the session that called (decoded only: the guard verified it). */
+  private parentSession(req: Request): { oiat?: number; cls?: string } {
+    const raw = extractSession(req)?.token;
+    if (!raw) return {};
+    const payload: any = this.jwt.decode(raw);
+    return {
+      oiat: typeof payload?.oiat === 'number' ? payload.oiat : undefined,
+      cls: typeof payload?.cls === 'string' ? payload.cls : undefined,
+    };
   }
 
   @Public()
@@ -101,6 +124,10 @@ export class StudioSessionController {
     if (!user?.isActive || (user.tokenVersion ?? 0) !== (payload.tokenVersion ?? 0)) {
       throw new UnauthorizedException();
     }
+    const ttl = studioSessionTtlS(
+      typeof payload.poiat === 'number' ? { oiat: payload.poiat, cls: payload.pcls } : null,
+    );
+    if (ttl <= 0) throw new UnauthorizedException('Session expired');
     const session = this.jwt.sign(
       {
         sub: user.id,
@@ -108,13 +135,16 @@ export class StudioSessionController {
         role: user.role,
         tokenVersion: user.tokenVersion ?? 0,
         scope: STUDIO_SCOPE,
+        // A storefront cookie: web class, so nothing ever renews it into an
+        // app session (SessionRefreshInterceptor also skips every scoped token).
+        cls: 'web',
         oiat: Math.floor(Date.now() / 1000),
       },
-      { expiresIn: STUDIO_SESSION_TTL_S },
+      { expiresIn: ttl },
     );
     // Always the storefront's cookie: the studio is a storefront page.
-    res.cookie(SESSION_COOKIES.client, session, { ...cookieOptions(), maxAge: STUDIO_SESSION_TTL_S * 1000 });
-    return { ok: true, expiresIn: STUDIO_SESSION_TTL_S };
+    res.cookie(SESSION_COOKIES.client, session, { ...cookieOptions(), maxAge: ttl * 1000 });
+    return { ok: true, expiresIn: ttl };
   }
 
   /**

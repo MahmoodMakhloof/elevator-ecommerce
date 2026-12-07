@@ -243,6 +243,21 @@ let previewStash: PersistedDesign | null = null;
 export const QUOTE_THROTTLED = "__quote_throttled__";
 const THROTTLE_RETRY_DEFAULT_MS = 5000;
 
+/**
+ * `quoteError` when no usable answer came back: no response (offline, a
+ * stalled connection), a 5xx, or nothing within QUOTE_TIMEOUT_MS. The UI shows
+ * its localized "couldn't price" text with a Retry button, never a spinner
+ * that waits forever.
+ */
+export const QUOTE_FAILED = "__quote_failed__";
+/**
+ * The longest the price pill says «جارٍ التسعير…». The HTTP client has its own
+ * 30 s timeout, but that clock only starts once the request is actually sent:
+ * inside the Montra app the WebView bridge may hold requests back until the
+ * session handoff settles, so the store keeps its own watchdog.
+ */
+export const QUOTE_TIMEOUT_MS = 20_000;
+
 const DESIGN_STORAGE_KEY = "cabin-design-storage";
 
 /**
@@ -1532,12 +1547,29 @@ export const useCabinDesignStore = create<CabinDesignState>()(
 
           const run = ++quoteRun;
           set({ quoteLoading: true, quoteError: null });
+          const abort = typeof AbortController !== "undefined" ? new AbortController() : null;
+          let watchdog: ReturnType<typeof setTimeout> | null = null;
+          const timedOut = new Promise<never>((_, reject) => {
+            watchdog = setTimeout(() => {
+              abort?.abort();
+              reject({ quoteTimeout: true });
+            }, QUOTE_TIMEOUT_MS);
+          });
           try {
-            const quote = await apiClient.quoteCabin(get().buildInput());
+            const quote = await Promise.race([
+              apiClient.quoteCabin(get().buildInput(), { signal: abort?.signal }),
+              timedOut,
+            ]);
             if (run !== quoteRun) return; // a newer edit already asked
             set({ quote, quoteLoading: false, quoteError: null });
           } catch (e: any) {
             if (run !== quoteRun) return;
+            const status: number | undefined = e?.response?.status;
+            if (e?.quoteTimeout || !status || status >= 500) {
+              // No usable answer: say so (the pill offers Retry) instead of spinning.
+              set({ quote: null, quoteLoading: false, quoteError: QUOTE_FAILED });
+              return;
+            }
             if (e?.response?.status === 429) {
               // Rate limited: never show the raw ThrottlerException text; retry
               // shortly (unless an edit reschedules first — it clears the timer).
@@ -1557,9 +1589,10 @@ export const useCabinDesignStore = create<CabinDesignState>()(
             set({
               quote: null,
               quoteLoading: false,
-              quoteError:
-                e?.response?.data?.message || "We could not price this design",
+              quoteError: e?.response?.data?.message || QUOTE_FAILED,
             });
+          } finally {
+            if (watchdog) clearTimeout(watchdog);
           }
         },
 

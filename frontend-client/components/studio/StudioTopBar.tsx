@@ -14,6 +14,7 @@ import {
   Moon,
   Pencil,
   Redo2,
+  RotateCw,
   Save,
   Share2,
   Sun,
@@ -37,7 +38,7 @@ import { useI18n } from "@/lib/i18n";
 import { useStudioText } from "@/lib/cabin/studio-i18n";
 import { useTheme } from "@/lib/theme";
 import type { ElevatorType } from "@/lib/cabin/types";
-import { QUOTE_THROTTLED, useCabinDesignStore } from "@/lib/store/cabinDesign.store";
+import { QUOTE_FAILED, QUOTE_THROTTLED, useCabinDesignStore } from "@/lib/store/cabinDesign.store";
 import { designHash } from "@/lib/cabin/saved-designs";
 import { useStudioUiStore, type StudioMode } from "@/lib/store/studioUi.store";
 import { useInMontraApp } from "@/lib/studio/app-bridge";
@@ -112,7 +113,15 @@ export function StudioTopBar({
   const quoteLoading = useCabinDesignStore((s) => s.quoteLoading);
   const quoteErrorRaw = useCabinDesignStore((s) => s.quoteError);
   // A rate-limited quote shows localized "retrying shortly" text, never the raw 429 message.
-  const quoteError = quoteErrorRaw === QUOTE_THROTTLED ? t("price.throttled") : quoteErrorRaw;
+  const quoteError =
+    quoteErrorRaw === QUOTE_THROTTLED
+      ? t("price.throttled")
+      : quoteErrorRaw === QUOTE_FAILED
+        ? t("price.failed")
+        : quoteErrorRaw;
+  // No usable answer (offline, stalled, 5xx, timed out): the customer can ask again.
+  const quoteRetry = quoteErrorRaw === QUOTE_FAILED;
+  const refreshQuote = useCabinDesignStore((s) => s.refreshQuote);
 
   const mode = useStudioUiStore((s) => s.mode);
   const setMode = useStudioUiStore((s) => s.setMode);
@@ -222,7 +231,8 @@ export function StudioTopBar({
     );
 
   // Phones keep the row for what is there: no amount and nothing in flight → no chip (no «⚠ —» placeholder).
-  const priceEmpty = !quote && !quoteLoading;
+  // A price that could not be fetched is something to say (with Retry), so it stays.
+  const priceEmpty = !quote && !quoteLoading && !quoteRetry;
   const price = (
     <div
       className={cn(
@@ -232,7 +242,22 @@ export function StudioTopBar({
       aria-live="polite"
     >
       <span className="text-xs font-medium text-muted-foreground max-sm:sr-only">{t("price.label")}</span>
-      {quoteError && !quoteLoading ? (
+      {quoteError && !quoteLoading && quoteRetry ? (
+        // Nothing came back: say so in words and offer Retry (never an endless spinner).
+        <span className="flex items-center gap-1" data-testid="studio-price-failed">
+          <AlertTriangle className="size-4 shrink-0 text-warning" aria-hidden />
+          <span className="text-sm font-medium text-foreground max-sm:text-xs">{quoteError}</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-me-2 h-8 gap-1 px-2 text-sm font-semibold text-electric"
+            onClick={() => void refreshQuote()}
+          >
+            <RotateCw className="size-3.5" aria-hidden />
+            {t("price.retry")}
+          </Button>
+        </span>
+      ) : quoteError && !quoteLoading ? (
         // The server's message names what to change; the generic text is the fallback.
         <Tip label={quoteError || t("price.error")} align="end">
           <span tabIndex={0} className="flex items-center gap-1.5 text-sm font-semibold text-warning outline-none">

@@ -8,7 +8,8 @@
     "packages/*"
   ],
   "scripts": {
-    "check": "node scripts/check.js && node scripts/check-routes.js && node scripts/check-i18n.js && node scripts/check-imports.js && node scripts/check-rtl.js && node scripts/check-states.mjs && node scripts/check-uploads.mjs && node scripts/check-icons.js",
+    "check": "node scripts/check.js && node scripts/check-routes.js && node scripts/check-i18n.js && node scripts/check-imports.js && node scripts/check-rtl.js && node scripts/check-states.mjs && node scripts/check-uploads.mjs && node scripts/check-icons.js && node scripts/check-studio-bridge.js",
+    "check:studio-bridge": "node scripts/check-studio-bridge.js",
     "check:icons": "node scripts/check-icons.js",
     "check:uploads": "node scripts/check-uploads.mjs",
     "check:syntax": "node scripts/check.js",

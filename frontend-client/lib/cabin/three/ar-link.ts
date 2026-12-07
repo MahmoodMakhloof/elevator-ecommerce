@@ -51,3 +51,38 @@ export function wantsAr(search: string): boolean {
 export function quickLookHref(usdzUrl: string): string {
   return `${usdzUrl}#allowsContentScaling=0`;
 }
+
+/**
+ * How the AR dialog serves a device:
+ *  - "quick-look": iPhone/iPad browser → a USDZ behind an AR Quick Look link;
+ *  - "viewer": Android browser → <model-viewer> with a GLB (WebXR / Scene Viewer);
+ *  - "qr": desktop → a QR code that opens the design's shared link on a phone;
+ *  - "browser": inside the Montra app's WebView, where AR cannot start at all
+ *    (WKWebView has no AR Quick Look; Android's WebView has no WebXR, and
+ *    Scene Viewer cannot read a model the page made) → say so, and hand the
+ *    design to the phone's browser through its shared link.
+ */
+export type ArRoute = "quick-look" | "viewer" | "qr" | "browser";
+
+export function arRoute(platform: ArPlatform, inApp: boolean): ArRoute {
+  if (platform === "desktop") return "qr";
+  if (inApp) return "browser";
+  return platform === "ios" ? "quick-look" : "viewer";
+}
+
+/** Longest the dialog shows «Preparing the 3D model…» before it says it failed (with Retry). */
+export const AR_PREPARE_TIMEOUT_MS = 30_000;
+/** Longest <model-viewer> may take to load the prepared model before the dialog says so. */
+export const AR_VIEWER_TIMEOUT_MS = 20_000;
+
+/**
+ * Settles with `work`, or rejects with `Error("timeout")` after `ms`. The
+ * timer is always cleared, so a quick answer leaves nothing behind.
+ */
+export function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("timeout")), ms);
+  });
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
+}

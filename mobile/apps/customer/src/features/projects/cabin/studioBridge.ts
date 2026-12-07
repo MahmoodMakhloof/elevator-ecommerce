@@ -16,7 +16,9 @@
  *      exchange token lives in a closure and is dropped right after use.
  *      Until the exchange settles, the page's own API requests (fetch/XHR to
  *      the API origin only) are held back, so its first /auth/me already
- *      sees the session; `__MONTRA_APP__.session` is that promise.
+ *      sees the session; `__MONTRA_APP__.session` is that promise. The wait is
+ *      capped at EXCHANGE_TIMEOUT_MS (then the page goes on signed out), and a
+ *      held request its caller aborted meanwhile is dropped, not sent.
  *      For guests the script instead calls DELETE /auth/exchange, which
  *      clears a leftover studio cookie (previous user) without revoking
  *      anything.
@@ -36,6 +38,15 @@
  * 3. parseStudioMessage(): validates messages from the page bridge
  *    (contract: frontend-client/lib/studio/app-bridge.ts).
  */
+
+/**
+ * Longest the injected script waits for the session exchange (POST
+ * /auth/exchange). The page's API requests are held until it settles, and an
+ * XHR's own timeout only starts once it is really sent, so without this cap a
+ * stalled exchange left every API call — the price first — waiting forever.
+ * After it the page goes on as signed out (designing works; saving asks again).
+ */
+export const EXCHANGE_TIMEOUT_MS = 10_000;
 
 /** Largest export the page sends over the bridge (base64 adds a third; bigger GLBs stay web-only). */
 export const MAX_DOWNLOAD_BYTES = 15 * 1024 * 1024;
@@ -63,6 +74,7 @@ export function buildStudioInjection(o: StudioInjectionOptions): string {
     version: o.appVersion,
     maxDownload: MAX_DOWNLOAD_BYTES,
     maxPrint: MAX_PRINT_CHARS,
+    exchangeTimeout: EXCHANGE_TIMEOUT_MS,
   }).replace(/</g, '\\u003c');
   return `(function () {
   var cfg = ${cfg};
@@ -73,13 +85,18 @@ export function buildStudioInjection(o: StudioInjectionOptions): string {
   var nativeFetch = window.fetch;
   var settled = false;
   var appHeaders = { 'Content-Type': 'application/json', 'X-Montra-App': 'client' };
-  var ready = !nativeFetch
+  var abort = typeof AbortController === 'function' ? new AbortController() : null;
+  var call = !nativeFetch
     ? Promise.resolve(false)
     : exchange
-      ? nativeFetch.call(window, cfg.api + '/auth/exchange', { method: 'POST', credentials: 'include', headers: appHeaders, body: JSON.stringify({ token: exchange }) })
+      ? nativeFetch.call(window, cfg.api + '/auth/exchange', { method: 'POST', credentials: 'include', headers: appHeaders, body: JSON.stringify({ token: exchange }), signal: abort ? abort.signal : undefined })
           .then(function (r) { return r.ok; }, function () { return false; })
-      : nativeFetch.call(window, cfg.api + '/auth/exchange', { method: 'DELETE', credentials: 'include', headers: appHeaders })
+      : nativeFetch.call(window, cfg.api + '/auth/exchange', { method: 'DELETE', credentials: 'include', headers: appHeaders, signal: abort ? abort.signal : undefined })
           .then(function () { return false; }, function () { return false; });
+  // Never hold the page's requests longer than cfg.exchangeTimeout.
+  var ready = Promise.race([call, new Promise(function (resolve) {
+    setTimeout(function () { try { if (abort) { abort.abort(); } } catch (e) {} resolve(false); }, cfg.exchangeTimeout);
+  })]);
   exchange = null;
   ready.then(function () { settled = true; });
   function post(type, payload) {
@@ -146,12 +163,14 @@ export function buildStudioInjection(o: StudioInjectionOptions): string {
   }
   var XHR = window.XMLHttpRequest && window.XMLHttpRequest.prototype;
   if (XHR) {
-    var open = XHR.open, send = XHR.send;
-    XHR.open = function (method, url) { this.__montraApi = isApi(url); return open.apply(this, arguments); };
+    var open = XHR.open, send = XHR.send, abortXhr = XHR.abort;
+    XHR.open = function (method, url) { this.__montraApi = isApi(url); this.__montraAborted = false; return open.apply(this, arguments); };
+    XHR.abort = function () { this.__montraAborted = true; return abortXhr.apply(this, arguments); };
     XHR.send = function () {
       var xhr = this, args = arguments;
       if (xhr.__montraApi && !settled) {
-        ready.then(function () { try { send.apply(xhr, args); } catch (e) {} });
+        // A request its caller gave up on while held (timeout, abort) is never sent.
+        ready.then(function () { if (!xhr.__montraAborted && xhr.readyState === 1) { try { send.apply(xhr, args); } catch (e) {} } });
         return;
       }
       return send.apply(xhr, args);

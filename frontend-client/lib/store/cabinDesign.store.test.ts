@@ -16,6 +16,8 @@ const {
   FALLBACK_PROFILES,
   DIMENSION_LIMITS,
   QUOTE_THROTTLED,
+  QUOTE_FAILED,
+  QUOTE_TIMEOUT_MS,
 } = await import("./cabinDesign.store");
 const useCabinDesignStore = store;
 const quote = {
@@ -110,6 +112,46 @@ describe("cabin design integrity", () => {
     expect(store.getState().quoteLoading).toBe(false);
     await vi.advanceTimersByTimeAsync(5000);
     expect(quoteCabin).toHaveBeenCalledTimes(2);
+    expect(store.getState().quote).toEqual(quote);
+    expect(store.getState().quoteError).toBeNull();
+  });
+});
+describe("price that never comes back", () => {
+  it("stops «Pricing…» after QUOTE_TIMEOUT_MS, aborts the request and says so; Retry asks again", async () => {
+    let signal: AbortSignal | undefined;
+    quoteCabin.mockImplementationOnce((_design: unknown, opts?: { signal?: AbortSignal }) => {
+      signal = opts?.signal;
+      return new Promise(() => {});
+    });
+    const request = store.getState().refreshQuote();
+    expect(store.getState().quoteLoading).toBe(true);
+    await vi.advanceTimersByTimeAsync(QUOTE_TIMEOUT_MS);
+    await request;
+    expect(store.getState().quoteLoading).toBe(false);
+    expect(store.getState().quoteError).toBe(QUOTE_FAILED);
+    expect(signal?.aborted).toBe(true);
+
+    quoteCabin.mockResolvedValueOnce(quote);
+    await store.getState().refreshQuote();
+    expect(store.getState().quote).toEqual(quote);
+    expect(store.getState().quoteError).toBeNull();
+  });
+  it("no response or a 5xx is QUOTE_FAILED; a 422 keeps the server's words", async () => {
+    quoteCabin.mockRejectedValueOnce({ code: "ERR_NETWORK", message: "Network Error" });
+    await store.getState().refreshQuote();
+    expect(store.getState().quoteError).toBe(QUOTE_FAILED);
+    quoteCabin.mockRejectedValueOnce({ response: { status: 502, data: "Bad Gateway", headers: {} } });
+    await store.getState().refreshQuote();
+    expect(store.getState().quoteError).toBe(QUOTE_FAILED);
+    quoteCabin.mockRejectedValueOnce({ response: { status: 422, data: { message: "No factory builds glass walls this tall" }, headers: {} } });
+    await store.getState().refreshQuote();
+    expect(store.getState().quoteError).toBe("No factory builds glass walls this tall");
+    expect(store.getState().quoteLoading).toBe(false);
+  });
+  it("a quick answer leaves no watchdog behind", async () => {
+    quoteCabin.mockResolvedValueOnce(quote);
+    await store.getState().refreshQuote();
+    await vi.advanceTimersByTimeAsync(QUOTE_TIMEOUT_MS * 2);
     expect(store.getState().quote).toEqual(quote);
     expect(store.getState().quoteError).toBeNull();
   });

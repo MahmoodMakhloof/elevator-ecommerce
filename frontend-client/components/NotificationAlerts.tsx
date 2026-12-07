@@ -2,10 +2,16 @@
 import { useEffect, useState } from "react";
 import { apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
+import { useInMontraApp } from "@/lib/studio/app-bridge";
 
 type Notice = { id: string; title: string; message: string };
 export function NotificationAlerts() {
-  const userId = useAuthStore((state) => state.user?.id);
+  // Inside the Montra app (Cabin Studio WebView) the app shows notifications
+  // natively, and the page's studio-scoped session cannot read them (401):
+  // polling there only produced errors every 15 seconds.
+  const inApp = useInMontraApp();
+  const signedInUserId = useAuthStore((state) => state.user?.id);
+  const userId = inApp ? undefined : signedInUserId;
   const [alerts, setAlerts] = useState<Notice[]>([]);
   const [alertUserId, setAlertUserId] = useState<string>();
   useEffect(() => {

@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { arLink, arPlatform, quickLookHref, wantsAr } from "./ar-link";
+import { describe, expect, it, vi } from "vitest";
+import { arLink, arPlatform, arRoute, quickLookHref, wantsAr, withTimeout } from "./ar-link";
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
 const IPAD_DESKTOP_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
@@ -42,5 +42,44 @@ describe("AR links", () => {
 
   it("pins Quick Look to real size", () => {
     expect(quickLookHref("blob:https://x/1")).toBe("blob:https://x/1#allowsContentScaling=0");
+  });
+});
+
+describe("AR route", () => {
+  it("serves each device the AR it can start", () => {
+    expect(arRoute("ios", false)).toBe("quick-look");
+    expect(arRoute("android", false)).toBe("viewer");
+    expect(arRoute("desktop", false)).toBe("qr");
+  });
+
+  it("inside the Montra app's WebView hands the design to the phone's browser", () => {
+    expect(arRoute("ios", true)).toBe("browser");
+    expect(arRoute("android", true)).toBe("browser");
+    // A tablet/desktop-class device in the app still gets the QR hand-off.
+    expect(arRoute("desktop", true)).toBe("qr");
+  });
+});
+
+describe("withTimeout", () => {
+  it("passes a quick answer through and leaves no timer behind", async () => {
+    vi.useFakeTimers();
+    try {
+      await expect(withTimeout(Promise.resolve(7), 1000)).resolves.toBe(7);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("rejects work that never settles once the time is up", async () => {
+    vi.useFakeTimers();
+    try {
+      const pending = withTimeout(new Promise(() => {}), 1000);
+      const check = expect(pending).rejects.toThrow("timeout");
+      await vi.advanceTimersByTimeAsync(1000);
+      await check;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -53,7 +53,16 @@ describe('originCheckMiddleware (CSRF defence in depth)', () => {
   it('lets a mobile app request through when a WebView cookie rides along (Bearer authenticates it)', () => {
     const appHeaders = { 'x-montra-client': 'customer-app', authorization: 'Bearer t' };
     expect(run({ cookies: session, headers: appHeaders, originalUrl: '/api/v1/upload/image' }).next).toHaveBeenCalled();
-    // Without the Bearer token the cookie is what authenticates: still checked.
-    expect(run({ cookies: session, headers: { 'x-montra-client': 'customer-app' } }).res.status).toHaveBeenCalledWith(403);
+  });
+
+  it('lets a signed-out app request through too: an app request never authenticates with the cookie', () => {
+    // Android shares the WebView cookie jar with native networking: after the
+    // Cabin Studio ran, the studio cookie rides along on the sign-in calls,
+    // which carry no Bearer and no Origin. extractSession ignores the cookie
+    // for any X-Montra-Client app request, so there is nothing to protect.
+    const signedOut = { 'x-montra-client': 'customer-app' };
+    expect(run({ cookies: session, headers: signedOut, originalUrl: '/api/v1/auth/otp/request' }).next).toHaveBeenCalled();
+    // Anything that is not one of the apps' names is still checked.
+    expect(run({ cookies: session, headers: { 'x-montra-client': 'evil' } }).res.status).toHaveBeenCalledWith(403);
   });
 });

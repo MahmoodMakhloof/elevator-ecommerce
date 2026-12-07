@@ -54,6 +54,17 @@
  *   Messages are accepted only from the storefront origin.
  * - If the token request fails (offline, old API) the studio opens as for a
  *   guest; the page's auth-required then hits the loop guard below.
+ * - The studio session only authenticates cabin routes and GET /auth/me. The
+ *   page must therefore never read a 401 from another storefront route as
+ *   "signed out": in the app the web client does not jump to /login on a 401
+ *   and the storefront's notification poller stays off (frontend-client
+ *   lib/api/client.ts, components/NotificationAlerts.tsx). Before that fix the
+ *   poller's 401 every 15 s reached us as a /login navigation, so a signed-in
+ *   customer saw `sessionRejected` over and over and the WebView was reloaded
+ *   about once a minute.
+ * - The injected script never holds the page's requests longer than
+ *   EXCHANGE_TIMEOUT_MS (studioBridge.ts); a 403 from /cabin/studio-token
+ *   (account that is not a customer) shows `customerOnly` instead of reloading.
  * - Limitation: if EXPO_PUBLIC_API_URL differs from the storefront's
  *   NEXT_PUBLIC_API_URL (e.g. staging app vs production web) the cookie is
  *   set on the wrong API host and the studio behaves as for a guest.
@@ -68,7 +79,7 @@ import { router, Stack, useNavigation, type Href } from 'expo-router';
 import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import Constants from 'expo-constants';
-import { ErrorState, Icon, Loading, Screen, config, projectsApi, toast, useI18n, useSession, useTheme } from '@montra/core';
+import { ErrorState, Icon, Loading, Screen, config, isApiError, projectsApi, toast, useI18n, useSession, useTheme } from '@montra/core';
 import { requireAuth } from '../../src/lib/auth';
 import { buildStudioInjection, classifyStudioUrl, parseStudioMessage } from '../../src/features/projects/cabin/studioBridge';
 import { printStudioHtml, shareStudioFile } from '../../src/features/projects/cabin/studioFiles';
@@ -102,10 +113,16 @@ export default function ProjectStudioScreen() {
    * (`${token}|${nonce}`): a token from an earlier mount was already used, so
    * the WebView waits until the current mount's token (or its failure) is in.
    */
-  const [exchangeFor, setExchangeFor] = useState<{ key: string; token: string | null } | null>(null);
+  const [exchangeFor, setExchangeFor] = useState<{ key: string; token: string | null; refused: boolean } | null>(null);
   const mountKey = token ? `${token}|${nonce}` : null;
   const preparing = !!mountKey && exchangeFor?.key !== mountKey;
   const exchange = !mountKey || preparing ? null : exchangeFor?.token ?? null;
+  /** The API refused this account a studio session (403): reloading would not help. */
+  const refused = !!mountKey && !preparing && !!exchangeFor?.refused;
+  const refusedRef = useRef(refused);
+  useEffect(() => {
+    refusedRef.current = refused;
+  }, [refused]);
 
   // Every (re)mount needs a fresh exchange token: each is accepted once.
   useEffect(() => {
@@ -114,11 +131,13 @@ export default function ProjectStudioScreen() {
     projectsApi
       .studioToken()
       .then(
-        (r) => (typeof r?.token === 'string' ? r.token : null),
-        () => null,
+        (r) => ({ token: typeof r?.token === 'string' ? r.token : null, refused: false }),
+        // 403: this account may not use the studio's account features (they are
+        // for customer accounts); a reload would not change that.
+        (e: unknown) => ({ token: null, refused: isApiError(e) && e.status === 403 }),
       )
       .then((value) => {
-        if (!off) setExchangeFor({ key: mountKey, token: value });
+        if (!off) setExchangeFor({ key: mountKey, ...value });
       });
     return () => {
       off = true;
@@ -176,9 +195,17 @@ export default function ProjectStudioScreen() {
 
   const askSignIn = useCallback(() => {
     if (!requireAuth(RETURN_TO)) return;
+    // Signed in, but the API would not give this account a studio session.
+    if (refusedRef.current) {
+      toast.error(t('projects.studio.customerOnly'));
+      return;
+    }
     // Already signed in but the page still asked. Once, remount so the current
     // token is injected; asking again right after means the API does not accept
     // it here (reloading again would loop), so explain instead.
+    // (The page only asks when saving/ordering really needs the session: a 401
+    // from a storefront route outside the studio scope no longer sends it to
+    // /login — frontend-client lib/api/client.ts.)
     if (Date.now() - sessionLoadAtRef.current < AUTH_RETRY_WINDOW_MS) {
       toast.error(t('projects.studio.sessionRejected'));
       return;

@@ -11,7 +11,9 @@
  *    STUDIO_EXCHANGE_TTL_S (10 min), usable once.
  * 2. The injected page script posts it to `POST /auth/exchange` (credentials
  *    included). The API answers with an httpOnly session cookie for the
- *    storefront holding a STUDIO token (`scope: "studio"`, STUDIO_SESSION_TTL_S),
+ *    storefront holding a STUDIO token (`scope: "studio"`, `cls: "web"`,
+ *    STUDIO_SESSION_TTL_S, cut short so it never outlives the parent app
+ *    session's absolute cap — the exchange token carries `poiat`/`pcls`),
  *    and forgets nothing else: page JS never sees a reusable credential.
  * 3. Every request is filtered in the JWT extractor (jwt.strategy.ts):
  *    - an exchange token never authenticates anything;
@@ -23,6 +25,8 @@
  *    does not stay signed in as the previous user.
  *    SessionRefreshInterceptor never renews a scoped token into a full one.
  */
+
+import { maxSessionAgeMs } from '../common/auth/session-policy';
 
 export const STUDIO_EXCHANGE_SCOPE = 'studio-exchange';
 export const STUDIO_SCOPE = 'studio';
@@ -43,6 +47,23 @@ export function studioScopeAllows(method: string, path: string): boolean {
   if (/^\/cabin(\/|$)/.test(p)) return true;
   if (p === '/auth/me') return m === 'GET';
   return false;
+}
+
+/**
+ * Seconds the studio session may live, given the parent (app) session it was
+ * minted from: never past STUDIO_SESSION_TTL_S, and never past the parent's
+ * absolute cap (session-policy.ts: app 180 days, web 30 days from the original
+ * login), so a studio cookie cannot outlive the session that asked for it.
+ * 0 when the parent is already past its cap. Parents without `oiat` (legacy
+ * tokens) are bounded by the studio TTL alone.
+ */
+export function studioSessionTtlS(
+  parent: { oiat?: unknown; cls?: unknown } | null | undefined,
+  nowMs = Date.now(),
+): number {
+  if (typeof parent?.oiat !== 'number') return STUDIO_SESSION_TTL_S;
+  const left = Math.floor((parent.oiat * 1000 + maxSessionAgeMs(parent) - nowMs) / 1000);
+  return Math.max(0, Math.min(STUDIO_SESSION_TTL_S, left));
 }
 
 /** Strips the API's global prefix (`/api/v1`) from a request URL. */

@@ -126,6 +126,14 @@ export interface AccountDeletionPreview {
   issues: AccountDeletionIssue[];
 }
 
+/**
+ * `isInMontraApp()` (lib/studio/app-bridge.ts) without importing that
+ * client-only module: this client also runs during SSR.
+ */
+function inMontraAppWebView(): boolean {
+  return typeof window !== "undefined" && !!(window as { __MONTRA_APP__?: unknown }).__MONTRA_APP__;
+}
+
 class ApiClient {
   private client: AxiosInstance;
 
@@ -169,7 +177,15 @@ class ApiClient {
         // it would bounce people off the homepage. Pages that need a session
         // redirect themselves once the store says the visitor is anonymous.
         const isSessionProbe = (error.config?.url ?? "").endsWith("/auth/me");
-        if (error.response?.status === 401 && !isSessionProbe) {
+        // Inside the Montra app (the Cabin Studio WebView) the session is a
+        // studio-scoped cookie that only authenticates /cabin/* and GET
+        // /auth/me (backend cabin/studio-session.ts): any other route answers
+        // 401 although the customer IS signed in. A full-page jump to /login
+        // there is caught by the app as "the studio refused your session"
+        // (and remounts the WebView), so in the app a 401 is just an error for
+        // the caller; flows that really need a session ask the app natively
+        // (lib/studio/app-bridge.ts, `auth-required`).
+        if (error.response?.status === 401 && !isSessionProbe && !inMontraAppWebView()) {
           // Unauthorized - redirect to login, preserving the current location
           // so the user returns here after login. The access token lives in an
           // httpOnly cookie and is cleared by the backend logout endpoint.
@@ -943,8 +959,8 @@ class ApiClient {
    * The only source of a cabin price. The design is priced against every factory
    * that can build it, so this cannot be computed in the browser.
    */
-  async quoteCabin(design: CabinDesignInput): Promise<CabinQuote> {
-    const res = await this.client.post("/cabin/quote", design);
+  async quoteCabin(design: CabinDesignInput, opts: { signal?: AbortSignal } = {}): Promise<CabinQuote> {
+    const res = await this.client.post("/cabin/quote", design, opts.signal ? { signal: opts.signal } : undefined);
     return res.data;
   }
 
