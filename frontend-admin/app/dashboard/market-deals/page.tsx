@@ -167,7 +167,7 @@ export default function MarketDealsPage() {
                     <TableCell className="p-3">{d.amount != null ? money(d.amount, d.currency ?? "EGP") : "—"}</TableCell>
                     <TableCell className="p-3 text-sm">
                       {d.market === "OPEN" && d.request ? (
-                        <TraderReportCell requestId={d.request.id} traderId={d.traderId} customerOutcome={d.outcome} currency={d.currency} />
+                        <TraderReportCell requestId={d.request.id} traderId={d.traderId} customerOutcome={d.outcome} currency={d.currency} listReport={d.traderReport} />
                       ) : (
                         <span className="text-muted-foreground">—</span>
                       )}

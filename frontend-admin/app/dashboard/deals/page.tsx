@@ -22,7 +22,7 @@ import { CountrySelect, useCountries } from "@/components/market/pickers";
 import { apiClient } from "@/lib/api/client";
 import { flag, isoDay, money } from "@/lib/market";
 import { useAsync } from "@/lib/use-async";
-import { TraderReportCell } from "@/components/market/trader-report-cell";
+import { TraderReportCell, type ListTraderReport } from "@/components/market/trader-report-cell";
 
 type DealMarket = "MARKET" | "USED" | "SERVICES" | "TENDERS";
 
@@ -35,6 +35,8 @@ interface ConfirmedDeal {
   currency: string | null;
   counterparty: string | null;
   href: string | null;
+  /** MARKET rows: the named trader's «هل تمت الصفقة؟» answer, or null. */
+  traderReport?: ListTraderReport | null;
 }
 
 interface MarketTotals {
@@ -198,7 +200,7 @@ export default function ConfirmedDealsPage() {
                           </TableCell>
                           <TableCell className="p-3 text-sm">
                             {marketRequestId(d) ? (
-                              <TraderReportCell requestId={marketRequestId(d)!} customerOutcome="BOUGHT" currency={d.currency} />
+                              <TraderReportCell requestId={marketRequestId(d)!} customerOutcome="BOUGHT" currency={d.currency} listReport={d.traderReport} />
                             ) : (
                               <span className="text-muted-foreground">—</span>
                             )}
