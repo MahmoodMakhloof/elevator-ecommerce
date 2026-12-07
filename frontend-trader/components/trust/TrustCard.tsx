@@ -28,9 +28,15 @@ export type TrustTarget = { by: "user" | "provider" | "trader"; id: string } | {
 
 const path = (t: TrustTarget) => (t.by === "me" ? "/trust/me" : t.by === "user" ? `/trust/${t.id}` : `/trust/${t.by}/${t.id}`);
 
+/**
+ * 404 = this account has no public trust card (store-only and tender-only
+ * suppliers stay anonymous): "none", never an error. Anything else that fails
+ * is "error" (the card hides on public pages; the owner's own page can retry).
+ */
 export function useTrust(target: TrustTarget) {
   const [data, setData] = useState<PublicTrust | null>(null);
-  const [state, setState] = useState<"loading" | "ok" | "none">("loading");
+  const [state, setState] = useState<"loading" | "ok" | "none" | "error">("loading");
+  const [attempt, setAttempt] = useState(0);
   const key = path(target);
   useEffect(() => {
     let live = true;
@@ -38,12 +44,12 @@ export function useTrust(target: TrustTarget) {
     usedHttp
       .get<PublicTrust>(key)
       .then((r) => live && (setData(r.data), setState("ok")))
-      .catch(() => live && setState("none"));
+      .catch((err: { response?: { status?: number } }) => live && setState(err?.response?.status === 404 ? "none" : "error"));
     return () => {
       live = false;
     };
-  }, [key]);
-  return { data, state };
+  }, [key, attempt]);
+  return { data, state, retry: () => setAttempt((n) => n + 1) };
 }
 
 const BADGE: Record<string, [string, string]> = {
@@ -52,12 +58,23 @@ const BADGE: Record<string, [string, string]> = {
   TOP_RATED: ["تقييم مرتفع", "Top rated"],
 };
 
-export function TrustCard({ target, title = true }: { target: TrustTarget; title?: boolean }) {
+export function TrustCard({ target, title = true, showError = false }: { target: TrustTarget; title?: boolean; showError?: boolean }) {
   const ar = useUsedLocale() === "ar";
   const L = (a: string, e: string) => (ar ? a : e);
-  const { data: t, state } = useTrust(target);
+  const { data: t, state, retry } = useTrust(target);
   if (state === "loading") return <div aria-busy className="skeleton h-40 rounded-lg" />;
-  if (state === "none" || !t) return null;
+  if (state === "error" && showError) {
+    return (
+      <p role="alert" className="m-0 flex flex-wrap items-center gap-2 rounded-lg bg-card p-4 text-sm text-destructive shadow-1">
+        {L("تعذّر تحميل ملف الثقة.", "Could not load the trust profile.")}
+        <button type="button" onClick={retry} className="min-h-11 rounded-md px-2 font-semibold text-action-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          {L("أعد المحاولة", "Try again")}
+        </button>
+      </p>
+    );
+  }
+  // 404 (no public card for this account) and, on public pages, any failure: nothing to show.
+  if (state !== "ok" || !t) return null;
   const rows: Array<[string, Rating]> = [
     [L("السوق المفتوح", "Open market"), t.ratings.openMarket],
     [L("الخدمات", "Services"), t.ratings.services],
