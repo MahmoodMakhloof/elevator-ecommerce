@@ -312,7 +312,22 @@ export const contacts = (q: { page?: number; limit?: number } = {}, signal?: Abo
 
 export const create = (input: ListingInput) => http.post<Listing>('/used/listings', input);
 export const update = (id: string, input: Partial<ListingInput>) => http.patch<Listing>(`/used/listings/${id}`, input);
-export const setStatus = (id: string, status: 'ACTIVE' | 'RESERVED' | 'SOLD') => http.post<Listing>(`/used/listings/${id}/status`, { status });
+/** «تم البيع» details (all optional): sold price, and the buyer (a contact who revealed my number) or «خارج مونترا». */
+export interface SoldDetails {
+  soldPrice?: number;
+  buyerRevealId?: string;
+  soldOutside?: boolean;
+}
+export const setStatus = (id: string, status: 'ACTIVE' | 'RESERVED' | 'SOLD', sold: SoldDetails = {}) =>
+  http.post<Listing>(`/used/listings/${id}/status`, { status, ...(status === 'SOLD' ? sold : {}) });
+/** A person who revealed my number on this listing (first name only). */
+export interface ListingBuyer {
+  revealId: string;
+  name: string | null;
+  contactedAt: string;
+}
+/** GET /used/me/listings/:id/buyers — pick the buyer when marking it «مباع» (newest first, ≤ 50). */
+export const listingBuyers = (id: string, signal?: AbortSignal) => http.get<{ items: ListingBuyer[] }>(`/used/me/listings/${id}/buyers`, undefined, { signal });
 export const renew = (id: string) => http.post<Listing>(`/used/listings/${id}/renew`);
 export const remove = (id: string) => http.delete<{ ok: true }>(`/used/listings/${id}`);
 export const favorite = (id: string) => http.post<{ favorite: boolean }>(`/used/listings/${id}/favorite`);

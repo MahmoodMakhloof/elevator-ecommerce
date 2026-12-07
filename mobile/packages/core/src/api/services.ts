@@ -211,8 +211,14 @@ export interface JobOffer {
   rateableAt: IsoDate | null;
   myReview: { rating: number; comment: string | null; excludedReason: string | null } | null;
   contactMasked: boolean;
-  /** Phase 3: shows «احجز عبر مونترا» (payment flow not built yet). */
+  /** Always false (year-1 model: no bookings through Montra; POST …/book answers 409 BOOKING_OFF). Never show booking UI. */
   bookingAvailable: boolean;
+  /** Maintenance jobs: contract terms on the offer (all three or none). */
+  monthlyPrice?: Money | null;
+  visitsPerMonth?: number | null;
+  months?: number | null;
+  /** The offer carries contract terms, is active and the job open: show «اقبل العقد». */
+  contractOffer?: boolean;
 }
 
 export interface JobDetail extends PlaceInfo {
@@ -252,12 +258,36 @@ export function getMyJob(id: string, signal?: AbortSignal): Promise<JobDetail> {
   return http.get(`/service-jobs/${id}`, undefined, { signal });
 }
 
-export function closeJob(id: string): Promise<{ id: string; status: ServiceJobStatus }> {
-  return http.post(`/service-jobs/${id}/close`);
+/** «مع من اتفقت؟»: a provider who sent an offer, or someone outside Montra; price optional. */
+export interface CloseJobDeal {
+  providerId?: string;
+  outside?: boolean;
+  price?: number;
 }
 
-export function cancelJob(id: string): Promise<{ id: string; status: ServiceJobStatus }> {
-  return http.post(`/service-jobs/${id}/cancel`);
+/** «وجدت فنيًا»: stop offers; the optional deal answer is recorded with it (400 on a provider who did not offer). */
+export function closeJob(id: string, deal?: CloseJobDeal): Promise<{ id: string; status: ServiceJobStatus; deal?: unknown }> {
+  return http.post(`/service-jobs/${id}/close`, deal && (deal.providerId || deal.outside) ? { deal } : {});
+}
+
+export function cancelJob(id: string, reason?: string): Promise<{ id: string; status: ServiceJobStatus; cancelReason?: string }> {
+  return http.post(`/service-jobs/${id}/cancel`, reason ? { reason } : {});
+}
+
+export interface AcceptContractInput {
+  buildingAddress: string;
+  /** Default 1. */
+  elevatorsCount?: number;
+  /** ISO date; default today. */
+  startDate?: string;
+}
+
+/**
+ * «اقبل العقد»: accept a maintenance-contract offer; the contract starts ACTIVE (billing off-platform)
+ * and the job stops taking offers. Returns the contract (customer view). 409 CONTRACT_ALREADY_ACCEPTED.
+ */
+export function acceptContractOffer(offerId: string, input: AcceptContractInput): Promise<import('./contracts').Contract> {
+  return http.post(`/service-jobs/offers/${offerId}/accept-contract`, input);
 }
 
 export function contactOffer(offerId: string): Promise<ProviderContact> {
@@ -363,6 +393,10 @@ export interface MyServiceOffer {
   availability: string | null;
   availableFrom: IsoDate | null;
   note: string | null;
+  /** Maintenance contract terms on my offer (all three or none). */
+  monthlyPrice?: Money | null;
+  visitsPerMonth?: number | null;
+  months?: number | null;
   status: ServiceOfferStatus;
   hiddenAt?: IsoDate | null;
   hiddenReason?: string | null;
@@ -401,6 +435,16 @@ export interface SubmitServiceOfferInput {
   availability?: string;
   availableFrom?: string;
   note?: string;
+  /** Maintenance jobs only: all three or none (400 CONTRACT_OFFER_INCOMPLETE | _TERMS | _NOT_MAINTENANCE). */
+  monthlyPrice?: number;
+  visitsPerMonth?: number;
+  months?: number;
+}
+
+/** Backend service-jobs/job-close-policy.isContractCategory: maintenance offers may carry contract terms. */
+export function isContractCategory(slug: string | null | undefined): boolean {
+  const s = String(slug ?? '').toLowerCase();
+  return s === 'maintenance' || s.startsWith('maintenance-');
 }
 
 export interface ProviderStats {

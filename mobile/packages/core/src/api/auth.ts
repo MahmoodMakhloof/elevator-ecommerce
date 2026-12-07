@@ -23,9 +23,15 @@ export interface User {
   serviceProviderId?: string | null;
   role: UserRole;
   isActive: boolean;
+  /** What the person says they are (unverified, informational; verification is `proType`). */
+  declaredRole?: DeclaredRole | null;
   createdAt: IsoDate;
   updatedAt: IsoDate;
 }
+
+/** Backend auth/declared-role.ts: «فني» / «شركة مصاعد» / «مالك عقار / مدير مبنى». */
+export type DeclaredRole = 'TECHNICIAN' | 'COMPANY' | 'OWNER';
+export const DECLARED_ROLES: readonly DeclaredRole[] = ['TECHNICIAN', 'COMPANY', 'OWNER'];
 
 /**
  * Supplier / cabin-factory profile (TraderProfile row). Only the fields the
@@ -69,6 +75,8 @@ export interface VerifyOtpInput {
    * (the business app; traders and factories register on the trader portal).
    */
   audience?: 'customer' | 'business';
+  /** New accounts only (optional): what the person says they are. */
+  declaredRole?: DeclaredRole;
 }
 
 export interface AuthSession {
@@ -167,7 +175,7 @@ export function setLocale(locale: string): Promise<{ locale: string }> {
  * Only the display name: an email change revokes every session and the
  * replacement token is sent as a cookie the app never sees.
  */
-export function updateProfile(input: { name: string }): Promise<User> {
+export function updateProfile(input: { name?: string; declaredRole?: DeclaredRole | null }): Promise<User> {
   return http.patch('/auth/me', input);
 }
 
