@@ -751,7 +751,8 @@ export class DepositEscrowService {
       });
       await tx.cabinOrder.update({
         where: { id: order.id },
-        data: { depositStatus: type },
+        // A refund settles the finance flag of a customer cancel (financeRefundDueAt).
+        data: { depositStatus: type, ...(type === 'REFUNDED' ? { financeRefundDueAt: null } : {}) },
       });
       // REFUNDED: the wallet part goes back to the wallet in the same
       // transaction; `reference` covers only the bank-transfer part.

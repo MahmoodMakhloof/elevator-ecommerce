@@ -18,5 +18,5 @@ ALTER TABLE `item_requests` ADD COLUMN `price` DECIMAL(19, 4) NULL,
 ALTER TABLE `cabin_orders` ADD COLUMN `shippingNote` TEXT NULL,
     ADD COLUMN `shippingEta` DATETIME(3) NULL;
 
--- Used market: optional sold price when the seller marks a listing sold.
-ALTER TABLE `used_listings` ADD COLUMN `soldPrice` DECIMAL(15, 3) NULL;
+-- Used market: `used_listings.soldPrice` is added by 20261207400000_buyer_journey
+-- (with soldRevealId / soldBuyerUserId / soldOutside); not repeated here.

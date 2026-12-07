@@ -89,7 +89,7 @@ describe('Prepaid orders (e2e)', () => {
         shippingAddress: TEST_SHIPPING_ADDRESS,
       });
     expect(res.status).toBe(400);
-    expect(JSON.stringify(res.body.message)).toContain('الدفع عند الاستلام مش متاح');
+    expect(JSON.stringify(res.body.message)).toContain('الدفع عند الاستلام غير متاح');
   });
 
   it('DEPOSIT: receipt → admin confirm → deliver → PAID, dues accrued exactly once', async () => {

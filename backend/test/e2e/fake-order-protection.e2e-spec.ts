@@ -109,7 +109,7 @@ describe('Fake-order protection (e2e)', () => {
         shippingAddress: { name: 'Buyer', phone: '01000000000', street: 'X', city: 'Cairo', governorate: 'Cairo' },
       });
     expect(res.status).toBe(400);
-    expect(JSON.stringify(res.body.message)).toContain('الدفع عند الاستلام مش متاح');
+    expect(JSON.stringify(res.body.message)).toContain('الدفع عند الاستلام غير متاح');
   });
 
   it('holds a DEPOSIT order of any size until an admin confirms; confirm releases fulfillment', async () => {
@@ -149,7 +149,7 @@ describe('Fake-order protection (e2e)', () => {
 
     const deposit = await placeOrder(customer, item.id, 1, 'DEPOSIT');
     expect(deposit.status).toBe(400);
-    expect(JSON.stringify(deposit.body.message)).toContain('مقفول');
+    expect(JSON.stringify(deposit.body.message)).toContain('غير متاح حاليًا');
 
     const full = await placeOrder(customer, item.id, 1, 'FULL');
     expect(full.status).toBe(201);

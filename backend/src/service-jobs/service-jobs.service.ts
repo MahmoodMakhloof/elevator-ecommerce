@@ -34,6 +34,8 @@ import { CreateServiceJobDto, JobListQueryDto, ProviderInboxQueryDto, SubmitServ
 import { ServiceJobsDispatcher } from './service-jobs.dispatcher';
 import { ServiceCategoriesService } from '../providers/service-categories';
 import { track } from '../analytics/track';
+import { contractOfferProblem, hasContractTerms } from './job-close-policy';
+import { FALLBACK_TEMPLATES, whatsappFallback } from '../notifications/whatsapp-fallback';
 import { readRegistryNumber, readRegistryNumbers } from '../settings/settings-reader';
 
 /**
@@ -211,6 +213,8 @@ export class ServiceJobsService {
           revealId: reveal?.id ?? null,
           rateableAt: reveal ? rateableAt(reveal.createdAt, limits) : null,
           myReview: reveal?.review ?? null,
+          // Maintenance contract offer: «اقبل العقد» (POST /service-jobs/offers/:id/accept-contract).
+          contractOffer: hasContractTerms(o as any) && o.status === 'ACTIVE' && job.status === 'OPEN',
           // Booking through Montra is not part of the year-1 model (BOOKING phase removed): always false, kept for old clients.
           bookingAvailable: false,
         };
@@ -219,10 +223,19 @@ export class ServiceJobsService {
     };
   }
 
-  async closeJob(userId: string, id: string, status: 'CLOSED' | 'CANCELLED', now = new Date()) {
-    const r = await this.prisma.serviceJob.updateMany({ where: { id, userId, status: 'OPEN' }, data: { status, closedAt: now } });
+  /**
+   * Close («وجدت فنيًا») or cancel my job. Cancel takes an optional reason; the
+   * deal answer given with a close is recorded by the controller
+   * (ServiceDealsService.recordAtClose) after this succeeds.
+   */
+  async closeJob(userId: string, id: string, status: 'CLOSED' | 'CANCELLED', now = new Date(), opts: { reason?: string | null } = {}) {
+    const reason = status === 'CANCELLED' ? opts.reason?.trim().slice(0, 500) || null : null;
+    const r = await this.prisma.serviceJob.updateMany({
+      where: { id, userId, status: 'OPEN' },
+      data: { status, closedAt: now, ...(reason ? { cancelReason: reason } : {}) },
+    });
     if (r.count !== 1) throw new NotFoundException('Open job not found');
-    return { id, status };
+    return { id, status, ...(reason ? { cancelReason: reason } : {}) };
   }
 
   /** The provider's numbers for an offer on my job; the reveal allows a rating later. */
@@ -286,7 +299,13 @@ export class ServiceJobsService {
       title: t(locale, 'services.newOffer.title'),
       message: fresh === 1 && name ? t(locale, 'services.newOffer.body', { title: job.title, name }) : t(locale, 'services.newOffers.body', { title: job.title, count: fresh }),
       link: `/technicians/jobs/${job.id}`,
-      metadata: { kind: 'SERVICE_OFFER', serviceJobId: job.id, reference: job.reference },
+      metadata: {
+        kind: 'SERVICE_OFFER',
+        serviceJobId: job.id,
+        reference: job.reference,
+        // No app: the montra_job_offers template ({{1}} offers so far, {{2}} job title; button: job id).
+        ...whatsappFallback(FALLBACK_TEMPLATES.jobOffers, [job.offersCount, job.title], job.id),
+      },
     });
     return true;
   }
@@ -430,14 +449,31 @@ export class ServiceJobsService {
 
   async submitOffer(userId: string, jobId: string, dto: SubmitServiceOfferDto, now = new Date()) {
     const p = await this.providers.requireProvider(userId, { forOffer: true }, now);
-    if (dto.visitFee == null && dto.estimateMin == null && !dto.note) throw new BadRequestException('Add a visit fee, an estimate or a note');
+    if (dto.visitFee == null && dto.estimateMin == null && !dto.note && dto.monthlyPrice == null) throw new BadRequestException('Add a visit fee, an estimate, contract terms or a note');
     if (dto.estimateMin != null && dto.estimateMax != null && dto.estimateMax < dto.estimateMin) throw new BadRequestException('estimateMax is below estimateMin');
     const dispatch = await this.prisma.serviceJobDispatch.findUnique({ where: { jobId_providerId: { jobId, providerId: p.id } }, select: { id: true, seenAt: true } });
     const job = await this.prisma.serviceJob.findFirst({
       where: { id: jobId, hiddenAt: null },
-      select: { id: true, status: true, expiresAt: true, userId: true, countryCode: true, country: { select: { currency: true, currencyDecimals: true } } },
+      select: {
+        id: true,
+        status: true,
+        expiresAt: true,
+        userId: true,
+        countryCode: true,
+        category: { select: { slug: true } },
+        country: { select: { currency: true, currencyDecimals: true } },
+      },
     });
     if (!job || !dispatch) throw new NotFoundException('Job not found');
+    // Maintenance jobs: the offer may carry contract terms (all three or none).
+    const contractProblem = contractOfferProblem(dto, job.category?.slug);
+    if (contractProblem) {
+      throw new BadRequestException({
+        statusCode: 400,
+        code: `CONTRACT_OFFER_${contractProblem}`,
+        message: t(p.locale, contractProblem === 'NOT_MAINTENANCE' ? 'contracts.err.notMaintenance' : 'contracts.err.offerTerms'),
+      });
+    }
     if (job.status !== 'OPEN' || job.expiresAt <= now) throw new ConflictException({ statusCode: 409, code: 'JOB_CLOSED', message: 'This job no longer accepts offers' });
     if (job.userId === userId) throw new ForbiddenException('This is your own job');
     const d = job.country.currencyDecimals;
@@ -449,6 +485,9 @@ export class ServiceJobsService {
       availability: dto.availability ?? null,
       availableFrom: dto.availableFrom ? new Date(dto.availableFrom) : null,
       note: dto.note ?? null,
+      monthlyPrice: hasContractTerms(dto) ? roundMoney(dto.monthlyPrice, d) : null,
+      visitsPerMonth: hasContractTerms(dto) ? dto.visitsPerMonth! : null,
+      months: hasContractTerms(dto) ? dto.months! : null,
       status: 'ACTIVE' as const,
     };
     const existing = await this.prisma.serviceJobOffer.findUnique({ where: { jobId_providerId: { jobId, providerId: p.id } }, select: { id: true } });
@@ -492,7 +531,7 @@ export class ServiceJobsService {
     if (!dispatch.seenAt) await this.prisma.serviceJobDispatch.update({ where: { id: dispatch.id }, data: { seenAt: now } }).catch(() => undefined);
     return this.prisma.serviceJobOffer.findUniqueOrThrow({
       where: { id: offerId },
-      select: { id: true, visitFee: true, estimateMin: true, estimateMax: true, currency: true, availability: true, availableFrom: true, note: true, status: true, quotaCounted: true, createdAt: true, updatedAt: true },
+      select: { id: true, visitFee: true, estimateMin: true, estimateMax: true, currency: true, availability: true, availableFrom: true, note: true, monthlyPrice: true, visitsPerMonth: true, months: true, status: true, quotaCounted: true, createdAt: true, updatedAt: true },
     });
   }
 

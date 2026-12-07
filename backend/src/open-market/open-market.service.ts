@@ -76,7 +76,7 @@ import { MarketFilesService } from './market-files.service';
 import { requestHeadline } from './market-text';
 import { notifyMarket } from './market-notify';
 import { MarketInsightsService } from './market-insights.service';
-import { DEAL_ASK_DELAY_MS, TRADER_DEAL_ASK_MS, endedAt, isFinalOutcome, showDealCard } from './market-deals';
+import { DEAL_ASK_DELAY_MS, DEAL_OUTCOMES, NO_REVEAL_OUTCOMES, TRADER_DEAL_ASK_MS, endedAt, isFinalOutcome, showDealCard } from './market-deals';
 import { regionDistances } from '../geo/region-distances';
 import { openingStatus, readOpeningHours } from '../traders/opening-hours';
 import { rankOffers } from './market-phase';
@@ -744,6 +744,8 @@ export class OpenMarketService {
       offers: rankOffers(offers, settings.phase, subscribers),
       deal: deal ? { ...deal, amount: deal.amount === null ? null : Number(deal.amount) } : null,
       dealCard: showDealCard({ firstRevealAt, outcome: deal?.outcome ?? null, status: endedAt(request, now) && request.status === 'OPEN' ? 'EXPIRED' : request.status, dealAskCount: request.dealAskCount }, now),
+      // Without a reveal the card offers only «اشتريت من مكان آخر / لم أشترِ بعد / عدلت عن الشراء».
+      dealOutcomes: firstRevealAt ? DEAL_OUTCOMES : NO_REVEAL_OUTCOMES,
       revealedTraders,
       subscribers,
       confirmed,

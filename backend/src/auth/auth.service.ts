@@ -326,6 +326,8 @@ export class AuthService {
         proType: true,
         proCompanyName: true,
         proVerifiedAt: true,
+        // What the person said they are at sign-up (TECHNICIAN | COMPANY | OWNER; unverified).
+        declaredRole: true,
         role: true,
         createdAt: true,
         updatedAt: true,
@@ -387,11 +389,13 @@ export class AuthService {
       emailChanged = true;
     }
     if (dto.phone !== undefined) updateData.phone = dto.phone;
+    // Self-declared, unverified (null clears it): TECHNICIAN | COMPANY | OWNER.
+    if (dto.declaredRole !== undefined) updateData.declaredRole = dto.declaredRole;
 
     const updatedUser = await this.prisma.user.update({
       where: { id: userId },
       data: updateData,
-      select: { ...SAFE_USER_SELECT, tokenVersion: true },
+      select: { ...SAFE_USER_SELECT, tokenVersion: true, declaredRole: true },
     });
 
     const { tokenVersion, ...safeUser } = updatedUser;

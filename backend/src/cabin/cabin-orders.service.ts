@@ -34,6 +34,22 @@ import { stripSupplierIdentity, stripInternalCostFields } from '../common/suppli
 import { defaultCopPlacement } from './cop-placement';
 import { layoutProblem, type LayoutInput } from './layout-check';
 import { firstNonWallFinish, notAWallFinish } from './layout-finishes';
+import { cabinRemainingAmount, canCustomerCancel } from './cabin-cancel-policy';
+import { FALLBACK_TEMPLATES, whatsappFallback } from '../notifications/whatsapp-fallback';
+import { awaitingTransfer, paymentDueAt } from '../orders/payment-deadline';
+import { readRegistryNumber } from '../settings/settings-reader';
+
+export const CABIN_HOLD_HOURS_KEY = 'cabin.depositHoldHours';
+
+/** `cabin.depositHoldHours` (default 72; 0 = unpaid cabin orders never expire). */
+export async function readCabinHoldHours(prisma: PrismaService): Promise<number> {
+  try {
+    const n = await readRegistryNumber(prisma as any, CABIN_HOLD_HOURS_KEY);
+    return Number.isFinite(n) ? n : 72;
+  } catch {
+    return 72;
+  }
+}
 
 /**
  * Cabin order status state machine.
@@ -114,6 +130,10 @@ export function toCustomerCabinOrderView(order: any) {
       ...safe,
       configSnapshot: snapshot,
       user: user ? { id: user.id, name: user.name, phone: user.phone } : user,
+      // 60% (total − deposit) is paid in cash to the factory on delivery.
+      remainingAmount: cabinRemainingAmount(order),
+      // Computed on the raw row only (the factory fields are stripped below); kept on a re-run.
+      canCancel: 'canCancel' in order ? order.canCancel : canCustomerCancel({ ...order, assignmentState }),
     }),
   );
 }
@@ -346,7 +366,21 @@ export class CabinOrdersService {
           )
         : {};
       const [customerNotice] = await Promise.all([
-        this.prisma.notification.create({ data: { userId: order.userId, type: 'SYSTEM_ALERT', title, message: customerMessage ?? message, link: `/cabin-orders/${order.id}`, metadata: { cabinOrderId: order.id, ...(customerMessage && !customerBodyKey ? {} : i18n) } } }),
+        this.prisma.notification.create({
+          data: {
+            userId: order.userId,
+            type: 'SYSTEM_ALERT',
+            title,
+            message: customerMessage ?? message,
+            link: `/cabin-orders/${order.id}`,
+            metadata: {
+              cabinOrderId: order.id,
+              ...(customerMessage && !customerBodyKey ? {} : i18n),
+              // No app: the montra_order_update template ({{1}} order number, {{2}} status text).
+              ...whatsappFallback(FALLBACK_TEMPLATES.orderUpdate, [order.orderNumber, title], order.id),
+            } as any,
+          },
+        }),
         this.prisma.notification.create({ data: { type: 'SYSTEM_ALERT', title, message, link: `/dashboard/cabin-orders/${order.id}`, metadata: { cabinOrderId: order.id } } }),
       ]);
       // App push for the customer; the admin row is never pushed. Never throws.
@@ -602,7 +636,8 @@ export class CabinOrdersService {
       include: ORDER_INCLUDE,
       orderBy: { createdAt: 'desc' },
     });
-    return orders.map((order) => toCustomerOrder(order));
+    const hours = orders.some((o) => awaitingTransfer(o)) ? await readCabinHoldHours(this.prisma) : 0;
+    return orders.map((order) => ({ ...toCustomerOrder(order), paymentDueAt: paymentDueAt(order, hours) }));
   }
 
   async getMyOrder(userId: string, id: string) {
@@ -610,7 +645,9 @@ export class CabinOrdersService {
     if (!order || order.userId !== userId) {
       throw new NotFoundException('Cabin order not found');
     }
-    return toCustomerOrder(order);
+    // When the order is cancelled if the deposit never arrives (cabin.depositHoldHours).
+    const due = awaitingTransfer(order) ? paymentDueAt(order, await readCabinHoldHours(this.prisma)) : null;
+    return { ...toCustomerOrder(order), paymentDueAt: due };
   }
 
   // ───────────────────────── Admin views ─────────────────────────

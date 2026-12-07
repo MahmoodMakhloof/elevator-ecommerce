@@ -5,6 +5,8 @@ import { orderStatusAr } from '../common/status-ar';
 import { emitNotificationCreated } from './notification-events';
 import { labelParam, notificationI18n } from './notification-i18n';
 import { roleSeesNotice } from '../business/notice-audience';
+import { FALLBACK_TEMPLATES, whatsappFallback } from './whatsapp-fallback';
+import { t } from '../i18n/i18n';
 
 /** The authenticated caller, as the JWT strategy attaches it to the request. */
 export interface NotificationViewer {
@@ -172,8 +174,8 @@ export class NotificationsService {
     await this.create({
       userId: customerId,
       type: NotificationType.ORDER_STATUS_CHANGED,
-      title: 'تحديث حالة طلبك',
-      message: `أصبحت حالة طلبك رقم ${orderNumber}: ${orderStatusAr(newStatus)}`,
+      title: t('ar', 'order.statusChanged.title'),
+      message: t('ar', 'order.statusChanged.body', { orderNumber, status: orderStatusAr(newStatus) }),
       link: `/orders/${orderId}`,
       metadata: {
         orderId,
@@ -183,6 +185,8 @@ export class NotificationsService {
           orderNumber,
           status: labelParam('orderStatus', newStatus),
         }),
+        // No app: the montra_order_update template (unless their WhatsApp is linked for order updates).
+        ...whatsappFallback(FALLBACK_TEMPLATES.orderUpdate, [orderNumber, orderStatusAr(newStatus)], orderId, { skipIfLinked: true }),
       },
     });
 

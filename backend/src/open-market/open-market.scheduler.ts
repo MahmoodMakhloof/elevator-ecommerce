@@ -37,6 +37,8 @@ export const TEMPLATES = {
   partRequest: 'montra_part_request',
   offersReceived: 'montra_offers_received',
   rateTrader: 'montra_rate_trader',
+  /** «اشتريت؟» for app-less customers, every ended request ({{1}} request title; button: request id). */
+  dealCheck: 'montra_deal_check',
 } as const;
 
 const TICK_MS = 60_000;

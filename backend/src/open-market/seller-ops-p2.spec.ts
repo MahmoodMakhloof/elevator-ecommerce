@@ -1,7 +1,7 @@
 import { OpenMarketService } from './open-market.service';
 import { TRADER_DEAL_ASK_MS } from './market-deals';
 import { cabinEta } from '../cabin/cabin-orders.service';
-import { usedSoldPrice } from '../used-market/used-market.service';
+import { soldDetails } from '../used-market/used-sold';
 import { DECLINE_REASONS } from './dto/seller-ops.dto';
 
 const svc = (prisma: any) => new OpenMarketService(prisma, {} as any, {} as any, {} as any, {} as any, {} as any);
@@ -57,10 +57,14 @@ describe('cabin SHIPPED eta and used sold price helpers', () => {
     expect(cabinEta(undefined, NOW)).toBeNull();
   });
 
-  it('usedSoldPrice rounds to the currency and ignores empty or non-positive values', () => {
-    expect(usedSoldPrice(1500.555, 2)).toBe(1500.56);
-    expect(usedSoldPrice(12.3456, 3)).toBe(12.346);
-    expect(usedSoldPrice(0)).toBeNull();
-    expect(usedSoldPrice(undefined)).toBeNull();
+  it('used sold price (canonical soldDetails) rounds to the currency; empty is null, non-positive is rejected', () => {
+    const price = (v: number | undefined, d?: number) => {
+      const r = soldDetails({ soldPrice: v }, [], d);
+      return r.ok ? r.soldPrice : r.code;
+    };
+    expect(price(1500.555, 2)).toBe(1500.56);
+    expect(price(12.3456, 3)).toBe(12.346);
+    expect(price(undefined)).toBeNull();
+    expect(price(0)).toBe('PRICE');
   });
 });
