@@ -43,4 +43,23 @@ describe('deletionIssues', () => {
       'ACTIVE_OFFERS:WARN',
     ]);
   });
+
+  it('blocks on tenders awaiting a decision and active maintenance contracts', () => {
+    const issues = deletionIssues({ ...none, tendersOpen: 1, activeServiceContracts: 2 }, 'en');
+    expect(issues.map((i) => `${i.code}:${i.severity}`)).toEqual(['TENDERS_OPEN:BLOCK', 'SERVICE_CONTRACTS_ACTIVE:BLOCK']);
+    expect(hasBlockers(issues)).toBe(true);
+  });
+
+  it('warns that open jobs are cancelled and the provider profile is hidden with offers withdrawn', () => {
+    const issues = deletionIssues({ ...none, openServiceJobs: 2, provider: { activeOffers: 3, activeBids: 1 } });
+    expect(issues.map((i) => `${i.code}:${i.severity}`)).toEqual(['OPEN_SERVICE_JOBS:WARN', 'PROVIDER_PROFILE_HIDDEN:WARN']);
+    expect(hasBlockers(issues)).toBe(false);
+    expect(issues[0].message).toMatch(/طلب فني/);
+  });
+
+  it('points a wallet balance to the withdrawal request', () => {
+    const [ar] = deletionIssues({ ...none, walletBalance: 10 });
+    expect(ar.message).toContain('سحب');
+    expect(deletionIssues({ ...none, walletBalance: 10 }, 'en')[0].message).toMatch(/Withdraw/);
+  });
 });

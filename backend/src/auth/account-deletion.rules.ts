@@ -17,6 +17,17 @@ export interface DeletionFacts {
   openPartRequests: number;
   /** Orders / invoices kept anonymized for accounting. */
   financialRecords: number;
+  /** Tenders this user owns that are OPEN, or CLOSED and not awarded yet (bidders are waiting for a decision). */
+  tendersOpen?: number;
+  /** ACTIVE maintenance contracts, as the customer or as the provider. */
+  activeServiceContracts?: number;
+  /** Open «اطلب فني» jobs: cancelled automatically. */
+  openServiceJobs?: number;
+  /** Service provider side: the profile is hidden and these are withdrawn. */
+  provider?: null | {
+    activeOffers: number;
+    activeBids: number;
+  };
   trader: null | {
     subOrdersInFlight: number;
     returnsOpen: number;
@@ -75,8 +86,8 @@ const RULES: Array<{ code: string; severity: 'BLOCK' | 'WARN'; count: (f: Deleti
     severity: 'BLOCK',
     count: (f) => (f.walletBalance > 0 ? 1 : 0),
     msg: () => [
-      'في محفظتك رصيد لم يُسترد. اطلب استرداده أو استخدمه أولاً، لأن حذف الحساب يُفقدك الوصول إليه.',
-      'Your wallet still holds a balance. Use it or ask for a refund first: deleting the account would lose access to it.',
+      'في محفظتك رصيد لم يُسترد. اطلب سحبه إلى حسابك من صفحة المحفظة (سحب الرصيد) أو استخدمه أولاً، لأن حذف الحساب يُفقدك الوصول إليه.',
+      'Your wallet still holds a balance. Withdraw it to your account from the wallet page (Withdraw balance) or use it first: deleting the account would lose access to it.',
     ],
   },
   {
@@ -119,6 +130,42 @@ const RULES: Array<{ code: string; severity: 'BLOCK' | 'WARN'; count: (f: Deleti
     msg: () => [
       'عليك عمولة مستحقة للمنصة. سدّدها من صفحة الرصيد أولاً.',
       'You have commission due to the platform. Settle it from the balance page first.',
+    ],
+  },
+  {
+    code: 'TENDERS_OPEN',
+    severity: 'BLOCK',
+    count: (f) => f.tendersOpen ?? 0,
+    msg: (n) => [
+      `لديك ${n} مناقصة مفتوحة أو مغلقة بانتظار قرارك. اختر الفائز أو ألغِ المناقصة أولاً.`,
+      `You have ${n} tender(s) open or closed awaiting your decision. Award or cancel them first.`,
+    ],
+  },
+  {
+    code: 'SERVICE_CONTRACTS_ACTIVE',
+    severity: 'BLOCK',
+    count: (f) => f.activeServiceContracts ?? 0,
+    msg: (n) => [
+      `لديك ${n} عقد صيانة ساري. أنهِ العقد أو ألغِه بالاتفاق مع الطرف الآخر أولاً.`,
+      `You have ${n} active maintenance contract(s). End or cancel them with the other party first.`,
+    ],
+  },
+  {
+    code: 'OPEN_SERVICE_JOBS',
+    severity: 'WARN',
+    count: (f) => f.openServiceJobs ?? 0,
+    msg: (n) => [
+      `سيُلغى ${n} طلب فني مفتوح، ولن تصلك عروض عليه.`,
+      `${n} open technician request(s) will be cancelled and will receive no more offers.`,
+    ],
+  },
+  {
+    code: 'PROVIDER_PROFILE_HIDDEN',
+    severity: 'WARN',
+    count: (f) => (f.provider ? 1 + f.provider.activeOffers + f.provider.activeBids : 0),
+    msg: (n) => [
+      'سيُخفى ملفك كمقدّم خدمة من الدليل، وستُسحب عروضك على طلبات الفنيين والمناقصات المفتوحة.',
+      'Your service provider profile will be hidden from the directory, and your offers on open jobs and tenders will be withdrawn.',
     ],
   },
   {
