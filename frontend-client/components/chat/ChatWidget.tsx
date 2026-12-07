@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { Check, Image as ImageIcon, MessageCircle, X } from "lucide-react";
+import { Check, Image as ImageIcon, X } from "lucide-react";
 import { apiClient } from "@/lib/api/client";
 import { PartCard } from "./PartCard";
 import { useCartStore } from "@/lib/store/cart.store";
@@ -130,29 +130,13 @@ export function ChatWidget() {
     }
   };
 
-  // The launcher lives in the bottom *inline-start* corner on purpose: data
-  // tables (the project BOM) put their row action buttons at the inline end,
-  // which is exactly where a bottom-end bubble would sit in both RTL and LTR.
-  // z-30 keeps it under the header, dialogs, toasts and the mobile purchase bar.
-  if (!open) {
-    return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label={copy.open}
-        className="group fixed bottom-[calc(var(--bottom-nav-h)+var(--page-bar-h)+1.5rem)] start-6 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/25 ring-1 ring-primary/20 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-      >
-        <span className="absolute -end-0.5 -top-0.5 flex h-3 w-3">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-electric/70" />
-          <span className="relative inline-flex h-3 w-3 rounded-full bg-electric ring-2 ring-background" />
-        </span>
-        <MessageCircle className="h-6 w-6" />
-      </button>
-    );
-  }
+  // Closed: nothing here. The one floating «مساعدة» button (components/layout/
+  // HelpFab) opens the panel through openChat(); it hides while this panel,
+  // a role="dialog", is on screen, and the panel opens in its corner.
+  if (!open) return null;
 
   return (
-    <div dir={copy.dir} role="dialog" aria-label={copy.title} className="fixed bottom-[calc(var(--bottom-nav-h)+var(--page-bar-h)+1.5rem)] start-6 z-30 flex h-[min(36rem,calc(100dvh-7rem))] w-[min(24rem,calc(100vw-3rem))] flex-col rounded-xl border border-border bg-popover text-popover-foreground shadow-lg">
+    <div dir={copy.dir} role="dialog" aria-label={copy.title} className="fixed bottom-[calc(var(--bottom-nav-h)+var(--page-bar-h)+1rem)] end-4 z-30 flex h-[min(36rem,calc(100dvh-var(--bottom-nav-h)-var(--page-bar-h)-6rem))] w-[min(24rem,calc(100vw-2rem))] lg:bottom-6 lg:end-6 flex-col rounded-xl border border-border bg-popover text-popover-foreground shadow-lg">
       <div className="flex items-center justify-between border-b border-border p-3">
         <span className="font-semibold">{copy.title}</span>
         <button

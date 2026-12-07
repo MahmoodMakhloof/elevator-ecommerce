@@ -98,7 +98,11 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
   ];
 
   return (
-    <footer className="relative mt-8 overflow-hidden border-t border-border bg-surface md:mt-12">
+    <footer
+      // Clearance for the floating «مساعدة» button (HelpFab: 48px tall, 16px/24px
+      // off the bottom), so the last footer line always scrolls clear of it.
+      className="relative mt-8 overflow-hidden border-t border-border bg-surface pb-[72px] md:mt-12 lg:pb-[88px]"
+    >
 
       <div className="container mx-auto px-3 sm:px-5 lg:px-8">
         <div className="grid grid-cols-1 gap-4 py-6 sm:grid-cols-2 sm:gap-6 lg:grid-cols-12 lg:gap-5 lg:py-10">

@@ -10,7 +10,7 @@ import { Footer } from "@/components/layout/Footer";
 import { Toaster } from "sonner";
 import { LazyChatWidget } from "@/components/chat/LazyChatWidget";
 import { SiteJsonLd } from "@/components/seo/SiteJsonLd";
-import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
+import { HelpFab } from "@/components/layout/HelpFab";
 import { SiteChrome } from "@/components/layout/SiteChrome";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { FocusGate } from "@/components/layout/FocusGate";
@@ -172,7 +172,8 @@ export default async function RootLayout({
           <SiteChrome>
             <FocusGate>
               <LazyChatWidget />
-              <WhatsAppButton />
+              {/* One «مساعدة» button: the assistant + WhatsApp (replaced the two stacked bubbles). */}
+              <HelpFab />
             </FocusGate>
             <BottomNav />
           </SiteChrome>

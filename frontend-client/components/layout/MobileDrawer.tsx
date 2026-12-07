@@ -195,7 +195,8 @@ export function MobileDrawer({
         // PROVIDERS: verified technicians/companies manage jobs, profile and plan here.
         ...(user.serviceProviderId || (user.proType && user.proVerifiedAt)
           ? [{ href: "/provider", label: L("لوحة مقدّم الخدمة", "Provider dashboard"), icon: LayoutDashboard }]
-          : []),
+          : // The phone header's one menu button replaced the account dropdown: keep its «become pro» entry.
+            [{ href: "/profile/verification", label: L("سجّل كفني أو شركة", "Register as a technician or company"), icon: BadgeCheck }]),
         { href: "/wallet", label: t.nav.wallet, icon: Wallet },
         { href: "/favorites", label: t.nav.favorites, icon: Heart },
       ]
