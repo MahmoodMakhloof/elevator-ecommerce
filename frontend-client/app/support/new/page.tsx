@@ -138,8 +138,8 @@ export default function NewTicketPage() {
                 </h1>
                 <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
                   {L(
-                    "أخبرنا بالمشكلة وسنرد عليك في أقرب وقت.",
-                    "Tell us what's wrong and we'll get back to you shortly."
+                    "أخبرنا بالمشكلة وسنرد عليك في أقرب وقت. نتابع طلبات المتجر والكبائن، ونستقبل بلاغات إساءة الاستخدام في الصفقات المباشرة مع التجار والفنيين.",
+                    "Tell us what's wrong and we'll get back to you shortly. We follow up on store and cabin orders, and take abuse reports about direct deals with traders and technicians."
                   )}
                 </p>
               </div>

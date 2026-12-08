@@ -8,7 +8,6 @@ import {
   Banknote,
   ChevronDown,
   ClipboardCheck,
-  EyeOff,
   FileSpreadsheet,
   Handshake,
   KeyRound,
@@ -78,16 +77,16 @@ export function JoinContent() {
           icon: Palette,
           title: L("العميل يصمّم ويُحسب سعرك تلقائيًا", "Customers design, your price is computed"),
           body: L(
-            "العميل يصمّم الكابينة في استوديو مونترا، والسعر يُحسب من قائمة أسعارك أنت — دون مكالمات أو عروض أسعار يدوية.",
-            "Customers design the cabin in the Montra studio and the price comes from YOUR price list — no back-and-forth quoting."
+            "العميل يصمّم الكابينة في استوديو مونترا، والسعر يُحسب من قائمة أسعارك أنت — دون مكالمات أو عروض أسعار يدوية. أنت تصنّع وتشحن، والعميل يركّبها بفنيّه.",
+            "Customers design the cabin in the Montra studio and the price comes from YOUR price list — no back-and-forth quoting. You build and ship; the customer's own technician installs it."
           ),
         },
         {
           icon: Lock,
           title: L("العربون محجوز عند المنصة", "Deposit held by the platform"),
           body: L(
-            "قبل أن تبدأ تصنيع، العميل يدفع عربونًا يبقى محجوزًا عند مونترا حتى التسليم — عملك مضمون.",
-            "Before you start building, the customer pays a deposit that Montra holds until delivery — your work is covered."
+            "قبل أن تبدأ التصنيع، يدفع العميل عربونًا قدره 40% يبقى محجوزًا عند مونترا، وتستلم الـ60% الباقية نقدًا من العميل عند التسليم.",
+            "Before you start building, the customer pays a 40% deposit that Montra holds in escrow; you collect the remaining 60% in cash from the customer on delivery."
           ),
         },
         {
@@ -99,21 +98,21 @@ export function JoinContent() {
           ),
         },
         {
-          icon: EyeOff,
-          title: L("هويتك وهامشك سرّ", "Your identity and margins stay private"),
+          icon: BadgeCheck,
+          title: L("مصنع موثّق باسمك", "A verified factory under your name"),
           body: L(
-            "العملاء يتعاملون مع مونترا فقط — اسم مصنعك وأسعارك الأصلية لا تظهر لأحد.",
-            "Customers deal with Montra only — your factory's name and base prices are never shown."
+            "تظهر شارة «موثّق» على صفحة مصنعك بعد مراجعة فريق مونترا، ويرى العملاء تقييماتك وأعمالك السابقة.",
+            "A «Verified» badge appears on your factory page after the Montra team reviews it, and customers see your ratings and previous work."
           ),
         },
       ]
     : [
         {
           icon: ShoppingBag,
-          title: L("الطلبات تصلك مباشرة", "Orders come to you"),
+          title: L("طلبات عملاء تصلك حسب أقسامك وبلدك", "Customer requests by your categories and country"),
           body: L(
-            "مونترا تجلب العملاء وتُسند لك الطلبات — تصلك على واتساب وعلى بوابة الموردين.",
-            "Montra brings the customers and assigns you orders — they reach you on WhatsApp and in the supplier portal."
+            "كل طلب عرض سعر في أقسامك وبلدك يصلك على التطبيق وواتساب. ترسل عرضك، فيكشف العميل رقمك إن اختارك ويتفق معك مباشرة.",
+            "Every quote request in your categories and country reaches you in the app and on WhatsApp. You send an offer; if the customer picks you they reveal your number and deal with you directly."
           ),
         },
         {
@@ -125,19 +124,19 @@ export function JoinContent() {
           ),
         },
         {
-          icon: EyeOff,
-          title: L("هويتك وهامشك سرّ", "Your identity and margins stay private"),
+          icon: BadgeCheck,
+          title: L("شارة «موثّق» وتقييمات حقيقية", "A «Verified» badge and real ratings"),
           body: L(
-            "العملاء يتعاملون مع مونترا فقط — اسمك وأسعارك الأصلية لا تظهر لأحد.",
-            "Customers deal with Montra only — your name and your base prices are never shown."
+            "بعد مراجعة بياناتك تحصل على صفحة موثّقة يراها العملاء. لا يُقيَّم التاجر إلا بعد أن يكشف العميل رقمه، فتعكس التقييمات تعاملات حقيقية.",
+            "After review you get a verified page customers can see. A trader can only be rated after the customer revealed their number, so ratings reflect real dealings."
           ),
         },
         {
           icon: Banknote,
-          title: L("تسوية واضحة مع المنصة", "Clear settlement with the platform"),
+          title: L("وأيضًا بيع في متجر مونترا", "Also sell in the Montra store"),
           body: L(
-            "كشف حساب واضح لكل طلب، ومستحقاتك تصلك بتحويل بنكي أو إنستاباي.",
-            "A clear ledger for every order, and you're paid by bank transfer or InstaPay."
+            "ارفع أسعارك ومخزونك فتظهر قطعك في المتجر، وتصلك طلبات الشراء المباشر، ويظهر كل طلب في كشف حساب واضح.",
+            "Upload your prices and stock to list parts in the store; direct purchase orders reach you and each one appears in a clear ledger."
           ),
         },
       ];
@@ -146,10 +145,10 @@ export function JoinContent() {
     { icon: Send, title: L("قدّم طلبك", "Apply"), body: L("املا النموذج الذي تحت في دقيقتين.", "Fill in the form below in two minutes.") },
     {
       icon: ClipboardCheck,
-      title: L("فريق مونترا يراجع", "The Montra team reviews"),
+      title: L("فريق مونترا يوثّقك", "The Montra team verifies you"),
       body: L(
-        "نراجع بياناتك وننشئ لك حسابًا ونرسل لك البريد الإلكتروني وكلمة المرور.",
-        "We review your details, create your account and send you the email and password."
+        "نراجع بياناتك ونتحقق من نشاطك، ثم ننشئ حسابك ونرسل لك بيانات الدخول وتظهر شارة «موثّق».",
+        "We review your details and confirm your business, then create your account, send your login and show the «Verified» badge."
       ),
     },
     {
@@ -166,18 +165,24 @@ export function JoinContent() {
     },
     {
       icon: Store,
-      title: L("استقبل الطلبات", "Receive orders"),
-      body: L("على واتساب وفي البوابة.", "On WhatsApp and in the portal."),
+      title: L("استقبل الطلبات", "Receive requests"),
+      body: isFactory
+        ? L("طلبات الكبائن على واتساب وفي البوابة.", "Cabin orders on WhatsApp and in the portal.")
+        : L("طلبات عروض الأسعار وطلبات المتجر على واتساب وفي البوابة.", "Quote requests and store orders on WhatsApp and in the portal."),
     },
     {
       icon: Truck,
-      title: L("اشحن وسلّم", "Ship & deliver"),
-      body: L("حدّث حالة الطلب حتى يتم تسليمه.", "Update the order status until it's delivered."),
+      title: isFactory ? L("صنّع واشحن", "Build & ship") : L("أرسل عرضك أو اشحن", "Send an offer or ship"),
+      body: isFactory
+        ? L("حدّث حالة الطلب حتى يصل للعميل.", "Update the order status until it reaches the customer.")
+        : L("أرسل عرضك للعميل، أو اشحن طلب المتجر وحدّث حالته.", "Send your offer to the customer, or ship a store order and update its status."),
     },
     {
       icon: Handshake,
       title: L("التسوية", "Settlement"),
-      body: L("مستحقك يصلك بتحويل بنكي أو إنستاباي.", "Your payout arrives by bank transfer or InstaPay."),
+      body: isFactory
+        ? L("تحصّل 60% نقدًا عند التسليم، ويُسوّى العربون المحجوز لك.", "You collect 60% in cash on delivery and the escrowed deposit is settled to you.")
+        : L("صفقات السوق المفتوح تتم بينك وبين العميل مباشرة، ومستحقات طلبات المتجر تصلك بتحويل بنكي أو إنستاباي.", "Open-market deals are between you and the customer; store-order payouts reach you by bank transfer or InstaPay."),
     },
   ];
 
@@ -185,29 +190,29 @@ export function JoinContent() {
     {
       q: L("هل يوجد اشتراك أو رسوم؟", "Is there a subscription or fee?"),
       a: L(
-        "التقديم مجاني ولا توجد رسوم للانضمام. مونترا تأخذ عمولة على كل طلب يتم، ونسبتها يُتَّفق عليها مع الفريق قبل أن تبدأ.",
-        "Applying is free and there's no fee to join. Montra takes a commission on each completed order, agreed with the team before you start."
+        "الانضمام مجاني ولا يوجد اشتراك في الفترة الحالية، ولا تأخذ مونترا شيئًا من صفقاتك المباشرة مع العملاء. شروط طلبات المتجر والكبائن تظهر لك في البوابة قبل أن تبدأ.",
+        "Joining is free and there is no subscription for now, and Montra takes nothing from your direct deals with customers. The terms for store and cabin orders are shown in your portal before you start."
       ),
     },
     {
-      q: L("هل سيرى العملاء اسمي؟", "Will customers see my name?"),
+      q: L("هل سيرى العملاء اسمي ورقمي؟", "Will customers see my name and number?"),
       a: L(
-        "لا. العميل يتعامل مع مونترا فقط، واسمك وأسعارك الأصلية لا تظهر له.",
-        "No. Customers deal with Montra only; your name and base prices aren't shown to them."
+        "يظهر اسم متجرك وتقييماتك على عروضك. أما رقمك فلا يظهر إلا بعد أن يختارك العميل ويكشفه، ثم تتفقان مباشرة.",
+        "Your store name and ratings show on your offers. Your number is shown only after the customer picks you and reveals it, and then you deal directly."
       ),
     },
     {
       q: L("كيف أستلم مستحقاتي؟", "How do I get paid?"),
       a: L(
-        "بتحويل بنكي أو إنستاباي من المنصة بعد تأكيد التسليم، ويظهر كل شيء في كشف حسابك.",
-        "By bank transfer or InstaPay from the platform once delivery is confirmed — everything shows in your ledger."
+        "في السوق المفتوح تستلم من العميل مباشرة وفق اتفاقكما. وفي طلبات المتجر والكبائن تُسوّى مستحقاتك بتحويل بنكي أو إنستاباي بعد تأكيد التسليم، ويظهر كل شيء في كشف حسابك.",
+        "In the open market you are paid by the customer directly as agreed. For store and cabin orders your payout is settled by bank transfer or InstaPay once delivery is confirmed, and everything shows in your ledger."
       ),
     },
     {
       q: L("ماذا لو كان منتجي غير موجود في الكتالوج؟", "What if a product isn't in the catalog?"),
       a: L(
-        "اطلب إضافته من البوابة، وفريق مونترا يضيفه للكتالوج ثم تسعّره كالمعتاد.",
-        "Request it from the portal; the Montra team adds it to the catalog and then you price it as usual."
+        "اطلب إضافته من البوابة، وفريق مونترا يضيفه للكتالوج ثم تسعّره كالمعتاد. ويمكنك في كل الأحوال الرد على طلبات عروض الأسعار حتى للقطع غير المدرجة.",
+        "Request it from the portal; the Montra team adds it to the catalog and then you price it as usual. You can always answer quote requests, even for parts that aren't listed."
       ),
     },
     {
@@ -232,13 +237,13 @@ export function JoinContent() {
           <div className="mx-auto max-w-3xl space-y-4 text-center">
             <Badge variant="electric" className="bg-electric/15">
               <BadgeCheck className="size-3.5" />
-              {L("للموردين ومصانع الكبائن", "For parts suppliers & cabin factories")}
+              {L("للتجار ومصانع الكبائن والفنيين والشركات", "For traders, cabin factories, technicians and companies")}
             </Badge>
-            <h1 className="text-4xl font-bold tracking-tight md:text-5xl">{L("بيع على مونترا", "Sell on Montra")}</h1>
+            <h1 className="text-4xl font-bold tracking-tight md:text-5xl">{L("انضم إلى سوق مونترا المفتوح", "Join the Montra open market")}</h1>
             <p className="mx-auto max-w-2xl text-lg leading-relaxed text-ink-foreground/75">
               {L(
-                "إذا كنت تبيع قطع غيار المصاعد أو تصنّع الكبائن، تجلب لك مونترا الطلبات وتركّز أنت على عملك.",
-                "If you sell elevator parts or build cabins, Montra brings the orders to you — so you can focus on your work."
+                "إذا كنت تبيع قطع غيار المصاعد أو تصنّع الكبائن أو تركّب المصاعد وتصيّنها، تصلك طلبات عملاء جادّين في بلدك وترسل عروضك بنفسك. الانضمام مجاني.",
+                "If you sell elevator parts, build cabins, or install and maintain elevators, serious customer requests in your country reach you and you send your own offers. Joining is free."
               )}
             </p>
             <div className="mx-auto grid max-w-xl gap-3 pt-2 sm:grid-cols-2">
@@ -275,6 +280,30 @@ export function JoinContent() {
       </section>
 
       <div className="container mx-auto mt-14 space-y-20 px-3 md:mt-16 md:px-6">
+        {/* TECHNICIANS & COMPANIES */}
+        <section aria-labelledby="pros-title">
+          <motion.div {...fadeUp}>
+            <Card className="border-primary/20 bg-accent/40">
+              <CardContent className="flex flex-col items-start gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="space-y-1.5">
+                  <h2 id="pros-title" className="text-lg font-bold">
+                    {L("فني أو شركة تركيب وصيانة؟", "A technician or an installation and maintenance company?")}
+                  </h2>
+                  <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+                    {L(
+                      "التركيب والصيانة والإصلاح والتحديث سوق مفتوح: يصلك طلب العميل، وترسل عرضك برسومك أنت، ويتفق معك العميل مباشرة. توثّق حسابك مجانًا، وتضيف صور أعمالك السابقة إلى ملفك. مونترا لا تنفّذ الأعمال ولا تأخذ منك عمولة.",
+                      "Installation, maintenance, repair and modernization are an open market: the customer's request reaches you, you send an offer with your own fees, and the customer deals with you directly. Verify your account for free and add photos of previous work to your profile. Montra does not do the work and takes no commission from you."
+                    )}
+                  </p>
+                </div>
+                <Button asChild variant="electric" size="lg" className="shrink-0">
+                  <a href="/provider/profile">{L("أنشئ ملفك المهني", "Set up your professional profile")}</a>
+                </Button>
+              </CardContent>
+            </Card>
+          </motion.div>
+        </section>
+
         {/* WHY */}
         <section aria-labelledby="why-title">
           <motion.div {...fadeUp} className="mb-8 flex flex-col items-center gap-5">
@@ -404,8 +433,8 @@ export function JoinContent() {
             }
             title={L("قدّم طلب الانضمام", "Apply to join")}
             description={L(
-              "بياناتك تصل إلى فريق مونترا، ونتواصل معك خلال يوم عمل.",
-              "Your details go to the Montra team, and we'll call you within one working day."
+              "هذا النموذج للتجار ومصانع الكبائن. بياناتك تصل إلى فريق مونترا، ونتواصل معك خلال يوم عمل.",
+              "This form is for traders and cabin factories. Your details go to the Montra team, and we'll contact you within one working day."
             )}
           />
           <JoinForm kind={track} onKindChange={setTrack} />

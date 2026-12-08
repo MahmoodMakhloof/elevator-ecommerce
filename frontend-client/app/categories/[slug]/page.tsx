@@ -69,7 +69,7 @@ export async function generateMetadata({
     : clampDescription(
         category.descriptionAr ||
           category.description ||
-          `${name} للمصاعد والأسانسير في مصر: أسعار محدّثة من موردين معتمدين، ضمان الأصالة، وإرجاع خلال 14 يوم. اطلب من مونترا.`,
+          `${name} للمصاعد والأسانسير: اشترِ بسعر واضح من متجر مونترا، أو اطلب عروض أسعار من تجار موثّقين في بلدك وقارن بينها.`,
       );
 
   return {
@@ -105,7 +105,7 @@ export default async function CategoryPage({
     content?.leadAr ||
     category.descriptionAr ||
     category.description ||
-    `${name} للمصاعد والأسانسير بأسعار محدّثة وضمان مونترا.`;
+    `${name} للمصاعد والأسانسير: أسعار واضحة في المتجر، أو اطلب عروض أسعار من تجار موثّقين.`;
 
   const [{ items, total }, allCategories] = await Promise.all([
     fetchCatalogPage({ categoryId: category.id, limit: SNAPSHOT_LIMIT }),

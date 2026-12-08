@@ -64,7 +64,7 @@ export async function generateMetadata({
   const title = brand.seoTitle?.trim() || `أسعار منتجات ${arabicName(brand)} للمصاعد | مونترا`;
   const description = clampDescription(
     brand.seoDescription?.trim() ||
-      `كل منتجات ${displayName(brand)} لقطع غيار المصاعد في مصر: ${brand.productCount} منتج. اطلب عرض سعر من مونترا.`,
+      `كل منتجات ${displayName(brand)} لقطع غيار المصاعد في مصر: ${brand.productCount} منتج. اشترِ من المتجر أو اطلب عروض أسعار من تجار موثّقين.`,
     160,
   );
 

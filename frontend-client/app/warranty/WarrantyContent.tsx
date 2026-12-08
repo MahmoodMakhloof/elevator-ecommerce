@@ -38,8 +38,8 @@ export function WarrantyContent() {
       icon: BadgeCheck,
       title: L("ضمان الأصالة", "Authenticity guarantee"),
       description: L(
-        "مونترا تختار وتعتمد مصدر كل قطعة تبيعها. إذا وصلتك قطعة غير أصلية أو مختلفة عن الوصف، نردّ لك المبلغ بالكامل.",
-        "Montra selects and approves the source of every part it sells. If you receive a non-genuine part or one different from its description, you get a full refund."
+        "مونترا تعتمد مصدر كل قطعة تبيعها في المتجر. إذا وصلتك قطعة غير أصلية أو مختلفة عن الوصف، نردّ لك المبلغ بالكامل.",
+        "Montra approves the source of every part it sells in the store. If you receive a non-genuine part or one different from its description, you get a full refund."
       ),
     },
     {
@@ -60,18 +60,18 @@ export function WarrantyContent() {
     },
     {
       icon: Handshake,
-      title: L("وساطة المنصّة في النزاعات", "Platform-mediated disputes"),
+      title: L("متابعة مشكلات طلباتك", "We follow up on order problems"),
       description: L(
-        "في أي مشكلة في طلبك — تأخير، قطعة ناقصة، جودة مختلفة — مونترا هي التي تتدخل وتحلّ الأمر نيابة عنك. أنت تتعامل مع مونترا فقط.",
-        "If anything goes wrong with your order — delays, missing parts, quality issues — Montra steps in and resolves it on your behalf. You only ever deal with Montra."
+        "في أي مشكلة في طلب المتجر أو طلب الكابينة — تأخير، قطعة ناقصة، جودة مختلفة — تتدخل مونترا وتحلّ الأمر نيابةً عنك.",
+        "If anything goes wrong with a store or cabin order — delays, missing parts, quality issues — Montra steps in and resolves it on your behalf."
       ),
     },
   ];
 
   const notCovered = [
     L(
-      "أي صفقة تتم خارج مونترا — إذا اشتريت من أي طرف آخر مباشرة (هاتف، واتساب، زيارة) تفقد كل الحماية والضمانات نهائياً.",
-      "Any deal made outside Montra — if you buy directly from anyone else (phone, WhatsApp, in person) you lose all protection and guarantees entirely."
+      "الصفقات المباشرة: ما تتفق عليه مع تاجر أو فني أو شركة بعد كشف رقمه (سوق عروض الأسعار، دليل الفنيين، المناقصات، المستعمل) هو اتفاق بينك وبينه، ولا يشمله الإرجاع ولا ضمان الأصالة. نوفّر التوثيق والتقييمات والإبلاغ عن أي إساءة.",
+      "Direct deals: whatever you agree with a trader, technician or company after revealing their contact (quote requests, the technician directory, tenders, used market) is between you and them, and is not covered by returns or the authenticity guarantee. We provide verification, ratings and abuse reporting."
     ),
     L(
       "التلف الناتج عن سوء التركيب أو الاستخدام الخاطئ بعد الاستلام.",
@@ -130,8 +130,8 @@ export function WarrantyContent() {
             </h1>
             <p className="mx-auto max-w-2xl text-lg leading-relaxed text-ink-foreground/75">
               {L(
-                "كل طلب يتم من خلال مونترا محمي بالكامل: إرجاع واستبدال خلال 14 يوم، ضمان الأصالة، ووساطة كاملة من مونترا في أي مشكلة في طلبك.",
-                "Every order placed through Montra is fully protected: 14-day returns and exchanges, an authenticity guarantee, and Montra mediates any problem with your order."
+                "كل طلب من متجر مونترا محمي: إرجاع واستبدال خلال 14 يوم، ضمان الأصالة، ومتابعة مونترا لأي مشكلة في طلبك. وطلبات الكبائن تُحفظ عربونها (40%) في حساب ضمان حتى التسليم.",
+                "Every Montra store order is protected: 14-day returns and exchanges, an authenticity guarantee, and Montra follows up on any problem. Cabin order deposits (40%) are held in escrow until delivery."
               )}
             </p>
             <div className="flex flex-wrap justify-center gap-2 pt-2">
@@ -160,8 +160,8 @@ export function WarrantyContent() {
               eyebrow={L("التغطية", "Coverage")}
               title={L("ما الذي يغطيه الضمان؟", "What does the guarantee cover?")}
               description={L(
-                "أربع طبقات حماية لكل طلب يتم من خلال المنصّة.",
-                "Four layers of protection for every order placed through the platform."
+                "أربع طبقات حماية لطلبات المتجر وطلبات الكبائن.",
+                "Four layers of protection for store and cabin orders."
               )}
             />
           </motion.div>
@@ -227,8 +227,8 @@ export function WarrantyContent() {
                   <AlertTriangle className="mt-0.5 size-4 shrink-0" />
                   <span className="leading-relaxed">
                     {L(
-                      "ابقَ دائمًا داخل المنصّة: الشراء خارج مونترا يعني لا إرجاع، لا ضمان أصالة، ولا أحد يقف إلى جانبك إن حدث نزاع.",
-                      "Always stay on-platform: buying outside Montra means no returns, no authenticity guarantee, and no one on your side if a dispute happens."
+                      "للحصول على هذه الحماية، اشترِ من المتجر أو ادفع طلب الكابينة عبر مونترا. وفي الصفقات المباشرة، اتفق على السعر والضمان كتابةً مع الطرف الآخر.",
+                      "To get this protection, buy from the store or pay for the cabin order through Montra. In direct deals, agree on price and warranty in writing with the other party."
                     )}
                   </span>
                 </div>
@@ -249,8 +249,8 @@ export function WarrantyContent() {
                 "How to open a return or dispute"
               )}
               description={L(
-                "ثلاث خطوات بسيطة — ومونترا تتولّى الباقي بالكامل.",
-                "Three simple steps — Montra handles everything else."
+                "ثلاث خطوات بسيطة لطلبات المتجر.",
+                "Three simple steps for store orders."
               )}
             />
           </motion.div>
@@ -314,8 +314,8 @@ export function WarrantyContent() {
               </h2>
               <p className="mx-auto max-w-xl leading-relaxed text-muted-foreground">
                 {L(
-                  "كل طلب من خلال مونترا محمي بضمان كامل. ابدأ التسوق الآن.",
-                  "Every order through Montra is fully protected. Start shopping now."
+                  "كل طلب من متجر مونترا محمي بالضمان. ابدأ التسوق الآن.",
+                  "Every Montra store order is protected by the guarantee. Start shopping now."
                 )}
               </p>
               <Button size="lg" variant="electric" asChild>

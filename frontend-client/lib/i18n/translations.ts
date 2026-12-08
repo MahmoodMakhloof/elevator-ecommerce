@@ -653,14 +653,14 @@ export const translations = {
     // Montra Guarantee (buyer protection)
     guarantee: {
       title: 'ضمان مونترا',
-      badge: 'حماية مشترين السوق',
-      onPlatformOnly: 'الضمان ساري على الطلبات التي تتم من خلال المنصّة فقط.',
+      badge: 'حماية مشتريات المتجر',
+      onPlatformOnly: 'الضمان ساري على طلبات المتجر وطلبات الكبائن التي تُدفع عبر مونترا فقط. الصفقات التي تتم مباشرة مع التجار والفنيين تكون بين الطرفين.',
       returnsTitle: 'إرجاع واستبدال خلال 14 يوم',
       returnsDescription: 'إذا وصلت القطعة معيبة أو غير مطابقة للوصف، يمكنك إرجاعها أو استبدالها خلال 14 يومًا من الاستلام.',
       authenticityTitle: 'ضمان الأصالة من مونترا',
       authenticityDescription: 'تختار مونترا مصدر كل قطعة وتعتمده — جودة موثّقة ومضمونة.',
       mediationTitle: 'مونترا وسيطك في أي نزاع',
-      mediationDescription: 'مونترا وسيطك في أي مشكلة في طلبك — تتعامل مع مونترا فقط.',
+      mediationDescription: 'في طلبات المتجر والكبائن، تتولى مونترا متابعة أي مشكلة في طلبك وحلّها نيابةً عنك.',
       learnMore: 'اعرف تفاصيل ضمان مونترا',
       compactReturns: 'إرجاع خلال 14 يوم',
       compactAuthenticity: 'ضمان الأصالة',
@@ -669,7 +669,7 @@ export const translations = {
       productReturnsSub: 'إذا كانت معيبة أو غير مطابقة للوصف، أو كان مقاسها غير مناسب وهي ما زالت بغلافها. القطع التي رُكّبت مستثناة إلا إذا كان فيها عيب مصنعي.',
       productAuthenticityTitle: 'أصلية ومعتمدة من مونترا',
       productAuthenticitySub: 'إذا وصلتك قطعة غير أصلية أو مختلفة عن الوصف، فسيُردّ لك المبلغ كاملًا.',
-      productMediationSub: 'تتعامل مع مونترا فقط — وتحلّ مونترا أي مشكلة نيابة عنك.',
+      productMediationSub: 'عند الشراء من المتجر، تتابع مونترا أي مشكلة في الطلب وتحلّها نيابةً عنك.',
       details: 'تفاصيل الضمان',
     },
     productDelivery: {
@@ -709,129 +709,13 @@ export const translations = {
       goldPerk1: 'خصم 2% تلقائي على كل طلب',
       goldPerk2: 'أولوية تجهيز وشحن',
       goldPerk3: 'مهلة إرجاع ممتدة',
-      autoApplyNote: 'يُحتسب الخصم تلقائيًا عند إتمام الطلب ويظهر في ملخص السلة — دون كوبونات.',
+      autoApplyNote: 'يُحتسب الخصم تلقائيًا عند إتمام طلب من المتجر ويظهر في ملخص السلة — دون كوبونات.',
       estimatedDiscount: 'خصم عميل {tier} (~{percent}%)',
       finalizedAtOrderNote: 'يتأكد الخصم النهائي عند إنشاء الطلب ويُموَّل من هامش المنصّة.',
       loyaltyDiscountLabel: 'خصم الولاء',
       completeMotivator: 'هذا الطلب قرّبك من الدرجة التالية 🎉',
       seeRewards: 'اعرف أكتر عن مكافآت مونترا',
       guaranteeFooter: 'وكل مشترياتك محمية بـ',
-    },
-
-    // How It Works
-    howItWorks: {
-      title: 'ثلاث طرق للحصول على قطع الغيار',
-      subtitle: 'اختر الطريقة الأنسب لاحتياجاتك',
-      description: 'سواء كنت تبحث عن قطعة واحدة أو مشروع كامل، نوفر لك الحل الأمثل',
-      badge: 'دليل الاستخدام',
-      
-      // Option 1: Regular Shopping
-      option1: {
-        title: 'تصفح واطلب مباشرة',
-        description: 'يمكنك تصفّح كتالوج المنتجات كأي متجر إلكتروني عادي، وإضافة ما تحتاجه إلى السلة، وطلب كل ما تحتاجه في طلب واحد',
-        step1: 'تصفح المنتجات المتاحة',
-        step2: 'أضف للسلة',
-        step3: 'أكمل الطلب',
-        step4: 'استلم طلبك',
-        whenToUse: 'مناسب للطلبات السريعة والقطع الفردية',
-      },
-      
-      // Option 2: Project-Based (BOM)
-      option2: {
-        title: 'أنشئ مشروع واحصل على عرض سعر',
-        description: 'فقط أدخل مواصفات مشروعك، ونحن نولد قائمة المواد (BOM) تلقائياً! وفريق مونترا يجهّز لك عرض سعر واحد للمشروع كله. توفر وقت ومجهود وتحصل على أفضل الأسعار',
-        step1: 'أدخل مواصفات المشروع',
-        step2: 'نولد قائمة المواد (BOM) تلقائياً',
-        step3: 'استلم عروض من موردين متعددين',
-        step4: 'قارن واختر الأفضل',
-        step5: 'أكد الطلب وتتبع التنفيذ',
-        whenToUse: 'مثالي للمشاريع الكبيرة والتركيبات الكاملة',
-        autoBom: 'توليد تلقائي لقائمة المواد',
-        autoBomDesc: 'لا داعي لإنشاء قائمة المواد يدوياً - فقط أدخل المواصفات ونحن نتولى الباقي',
-      },
-      
-      // Option 3: Cabin Designer
-      option3: {
-        title: 'صمم كابينتك بنفسك',
-        description: 'لدينا خدمة تصميم الكبائن — يمكنك تصميم كابينة المصعد بالكامل بنفسك، واختيار الألوان والخامات والمقاسات وكل التفاصيل التي تريدها، والحصول على عرض سعر فوري',
-        step1: 'اختر نوع الكابينة',
-        step2: 'حدد المقاسات',
-        step3: 'اختر الألوان والخامات',
-        step4: 'أضف التفاصيل والإكسسوارات',
-        step5: 'احصل على عرض السعر',
-        whenToUse: 'مثالي للتصميمات المخصصة والفريدة',
-      },
-      
-      whyChoose: 'لماذا تستخدم منصتنا؟',
-      
-      benefit1: {
-        title: 'وفر وقتك',
-        description: 'كل ما يحتاجه مصعدك في مكان واحد',
-      },
-      
-      benefit2: {
-        title: 'أفضل الأسعار',
-        description: 'سعر واحد واضح من مونترا',
-      },
-      
-      benefit3: {
-        title: 'مصادر معتمدة',
-        description: 'تفحص مونترا مصدر كل قطعة وتعتمده',
-      },
-      
-      benefit4: {
-        title: 'دعم متواصل',
-        description: 'فريق دعم جاهز لمساعدتك في أي وقت',
-      },
-      
-      faqTitle: 'الأسئلة الشائعة',
-      faqDescription: 'كل ما تحتاج معرفته عن استخدام المنصة',
-      
-      faq1: {
-        question: 'ما الفرق بين الطرق الثلاثة؟',
-        answer: 'التسوق العادي للطلبات السريعة، المشاريع المخصصة للتركيبات الكاملة مع عرض سعر من مونترا، ومصمم الكابينة للتصميمات المخصصة بالكامل.',
-      },
-      
-      faq2: {
-        question: 'هل يمكنني استخدام أكثر من طريقة؟',
-        answer: 'بالتأكيد! يمكنك استخدام أي طريقة حسب احتياجاتك. مثلاً، اطلب قطع سريعة عبر التسوق العادي وأنشئ مشروع للتركيب الكامل.',
-      },
-      
-      faq3: {
-        question: 'كم يستغرق الحصول على عرض السعر؟',
-        answer: 'في المشاريع، يبدأ تجهيز عرض سعر مونترا عادةً خلال يوم أو يومين. أما في مصمم الكابينة فالتقدير فوري.',
-      },
-      
-      faq4: {
-        question: 'هل يمكنني تعديل تصميم الكابينة بعد الطلب؟',
-        answer: 'يمكنك تعديل التصميم قبل تأكيد الطلب. بعد التأكيد، تواصل مع مونترا لمناقشة أي تعديلات.',
-      },
-      
-      faq5: {
-        question: 'هل كل القطع من مصادر معتمدة؟',
-        answer: 'نعم، تعتمد مونترا مصدر كل قطعة بعد التحقق من التراخيص ومعايير الجودة والسجل.',
-      },
-      
-      faq6: {
-        question: 'ما هي طرق الدفع المتاحة؟',
-        answer: 'يكون الدفع بتحويل بنكي أو إنستاباي إلى حساب مونترا. يمكنك تحويل كامل قيمة الطلب، أو — إذا كان العربون متاحًا — تحويل عربون ودفع الباقي نقدًا عند الاستلام. يتأكد الطلب بعد مراجعة إيصال التحويل.',
-      },
-
-      faq7: {
-        question: 'هل يجب أن أدفع مبلغًا مقدّمًا؟',
-        answer: 'نعم، يتأكد كل طلب بتحويل إلى حساب المنصة: إمّا كامل قيمة الطلب، أو عربون (إن كان متاحًا) والباقي نقدًا عند الاستلام. للمشاريع الكبيرة وطلبات الكبائن نظام دفعة مقدّمة خاص بها.',
-      },
-
-      faq8: {
-        question: 'وماذا إذا وصلتني قطعة بها مشكلة؟',
-        answer: 'يمكنك أن تطلب الإرجاع أو الاستبدال من صفحة طلباتك خلال فترة الإرجاع، ونتابع الأمر نيابةً عنك لحد ما يتحل.',
-      },
-
-      readyTitle: 'هل أنت مستعد للبدء؟',
-      readyDescription: 'اختر الطريقة المناسبة لك وابدأ الآن',
-      startShopping: 'ابدأ التسوق',
-      createProject: 'أنشئ مشروع',
-      designCabin: 'صمم كابينة',
     },
 
     // Guidance
@@ -875,42 +759,43 @@ export const translations = {
     // About
     about: {
       badge: 'عن مونترا',
-      title: 'أول سوق متخصّص لقطع غيار المصاعد في مصر',
-      description: 'مونترا منصّة متخصصة تمنح شركات التركيب والصيانة كل قطع المصاعد في مكان واحد — بسعر فوري عادل وأصالة مضمونة — لتسعّر لعميلك وتُتمّ الصفقة بثقة، دون تأخير.',
+      title: 'سوق المصاعد المفتوح في العالم العربي',
+      description: 'مونترا تجمع أصحاب المصاعد بالتجار والفنيين والشركات والمصانع الموثّقين في بلدهم: تطلب ما تحتاجه فتصلك العروض، وتقارن وتختار وتتعامل مباشرة، بلا رسوم خدمة على العميل.',
       story: {
         eyebrow: 'لماذا مونترا؟',
-        title: 'وُلدنا من جوّه صناعة المصاعد',
-        p1: 'يتواصل العميل مع شركة التركيب طالبًا سعرًا، والشركة غير قادرة على الرد بسرعة: السعر يتغيّر كل يوم، والمورّد يتأخر، وكل مورّد يعطي سعرًا مختلفًا حسب هوية السائل. النتيجة؟ ينتقل العميل إلى شركة ردّت أسرع.',
-        p2: 'أُنشئت مونترا لحل هذه المشكلة تحديدًا: مكان واحد تعرف فيه سعر أي قطعة فورًا، وتجمع مكوّنات مصعد كامل بأسعار جاهزة، وتصدر لعميلك عرضًا احترافيًا في دقائق — بأصالة وضمان وشفافية كاملة.',
+        title: 'وُلدنا من داخل صناعة المصاعد',
+        p1: 'من يحتاج قطعة غيار أو فنيًا يمرّ بسلسلة اتصالات: كل تاجر يذكر سعرًا مختلفًا، والأسعار تتغيّر كل يوم، ولا يعرف العميل من يثق به. أما التاجر الجيد والفني المتقن فلا يصل إلى كل من يحتاجه.',
+        p2: 'أنشئت مونترا لتجمع الطرفين في مكان واحد. يكتب العميل طلبه مرة واحدة، فتصل عروض موثّقة بأسعارها وتقييمات أصحابها، ثم يختار ويتفق مباشرة. نحن لا نركّب ولا نصون ولا نتقاضى رسوم خدمة من العميل، بل نوصّل الطلب إلى الجهة المناسبة ونوثّقها ونعرض تقييماتها.',
       },
       mission: {
         eyebrow: 'مهمتنا',
-        title: 'كل شركة تعرف، تسعّر، وتكسب',
-        description: 'إن كل شركة تركيب وصيانة تلاقي القطعة الصح بسعر عادل وفي وقتها — وتقدر تسعّر لعميلها وتقفل الصفقة بثقة، بشفافية كاملة.',
+        title: 'سوق واحد شفّاف للمصاعد',
+        description: 'أن يجد كل عميل القطعة والفني والمصنع المناسبين بسعر واضح وجهة موثّقة، وأن يصل كل مورّد جاد إلى العملاء في بلده.',
       },
       buyers: {
-        title: 'لشركات التركيب والصيانة',
-        point1: 'سعر فوري عادل لكل قطعة — تسعّر لعميلك في ثواني',
-        point2: 'من القطعة الواحدة لحد المصعد الكامل — مجمّعة في عرض واحد',
-        point3: 'قطع أصلية موثّقة، وضمان، ودفع آمن على حساب المنصة — سمعتك في أمان',
+        title: 'للعملاء: ملاك ومهندسون وشركات',
+        point1: 'اطلب عروض أسعار مجانًا لقطعة أو عدة قطع، أو اشترِ من المتجر بسعر معروض',
+        point2: 'مناقصات بعطاءات مختومة للمشاريع، وطلب فني أو شركة للتركيب والصيانة',
+        point3: 'تقييمات حقيقية بعد التعامل، وأرقام مخفية حتى تكشفها، وحماية لطلبات المتجر',
       },
       suppliers: {
-        title: 'للموردين والمصنّعين',
-        point1: 'وصول مباشر لشركات تركيب وصيانة جادّة في مصر والخليج',
-        point2: 'إدارة المنتجات والعروض والطلبات من لوحة واحدة',
-        point3: 'مدفوعات منظمة وتقارير واضحة',
+        title: 'للتجار والمصانع والفنيين والشركات',
+        point1: 'طلبات عملاء جادّين تصلك حسب أقسامك وبلدك',
+        point2: 'صفحة موثّقة تعرض أعمالك السابقة وتقييماتك',
+        point3: 'انضمام مجاني، وترسل عروضك من الموقع أو من تطبيق «مونترا للأعمال»',
+        cta: 'انضم إلى مونترا',
       },
       values: {
         eyebrow: 'قيمنا',
         title: 'ما نلتزم به',
-        trust: { title: 'سعر شفّاف وأمان', description: 'سعر واحد عادل للجميع، ضمان استرجاع، ودفع آمن على حساب المنصة' },
-        quality: { title: 'أصالة وجودة هندسية', description: 'موردون متحقَّق منهم وقطع أمان بإثبات مصدر — ما تركّبه يحمي عميلك واسمك' },
-        region: { title: 'خبرة إقليمية', description: 'متخصّصون في قطع المصاعد وفاهمين سوق مصر والخليج ومتطلباته' },
+        trust: { title: 'وضوح وثقة', description: 'توثيق للتجار والفنيين، وتقييمات لا تُكتب إلا بعد التعامل، وبلا رسوم خفية على العميل' },
+        quality: { title: 'جودة وأصالة', description: 'نراجع بيانات من ينضم إلينا، ونحمي طلبات المتجر بالإرجاع والاستبدال، ونحفظ عربون الكابينة في ضمان حتى التسليم' },
+        region: { title: 'خبرة إقليمية', description: 'متخصّصون في المصاعد، نخدم مصر والخليج والعالم العربي بلغتكم وأسعاركم' },
       },
       cta: {
         title: 'جاهز تبدأ؟',
-        description: 'تصفّح الكتالوج، أو سعّر مصعد كامل وخُد عرض جاهز لعميلك في دقايق.',
-        browse: 'تصفّح القطع',
+        description: 'اطلب عروض أسعار مجانًا، أو تصفّح القطع، أو انضم كتاجر أو فني.',
+        browse: 'اطلب عروض أسعار',
         contact: 'تواصل معنا',
       },
     },
@@ -1703,14 +1588,14 @@ export const translations = {
     // Montra Guarantee (buyer protection)
     guarantee: {
       title: 'Montra Guarantee',
-      badge: 'Marketplace buyer protection',
-      onPlatformOnly: 'The guarantee applies only to orders placed through the platform.',
+      badge: 'Store purchase protection',
+      onPlatformOnly: 'The guarantee applies only to store orders and cabin orders paid through Montra. Deals made directly with traders and technicians are between the two parties.',
       returnsTitle: 'Returns & exchanges within 14 days',
       returnsDescription: 'If a part arrives defective or not as described, return or exchange it within 14 days of delivery.',
       authenticityTitle: 'Authenticity guaranteed by Montra',
       authenticityDescription: 'Montra selects and approves the source of every part — documented, guaranteed quality.',
       mediationTitle: 'Montra mediates any dispute',
-      mediationDescription: 'Montra mediates any problem with your order — you only ever deal with Montra.',
+      mediationDescription: 'For store and cabin orders, Montra follows up and resolves any problem with your order on your behalf.',
       learnMore: 'Learn more about the Montra Guarantee',
       compactReturns: '14-day returns',
       compactAuthenticity: 'Authenticity guarantee',
@@ -1718,7 +1603,7 @@ export const translations = {
       productReturnsSub: 'If defective or not as described, or the wrong size while still in its packaging. Installed parts are excluded unless there is a manufacturing defect.',
       productAuthenticityTitle: 'Genuine, approved by Montra',
       productAuthenticitySub: 'If you receive a non-genuine part or one different from its description, you get a full refund.',
-      productMediationSub: 'You only ever deal with Montra — and Montra resolves any issue for you.',
+      productMediationSub: 'When you buy from the store, Montra follows up and resolves any issue with the order for you.',
       details: 'Guarantee details',
     },
     productDelivery: {
@@ -1758,131 +1643,13 @@ export const translations = {
       goldPerk1: 'Automatic 2% off every order',
       goldPerk2: 'Priority preparation & shipping',
       goldPerk3: 'Extended return window',
-      autoApplyNote: 'The discount is calculated automatically at checkout and appears in your cart summary — no coupons needed.',
+      autoApplyNote: 'The discount is calculated automatically when you complete a store order and appears in your cart summary — no coupons needed.',
       estimatedDiscount: '{tier} customer discount (~{percent}%)',
       finalizedAtOrderNote: 'The final discount is confirmed when the order is created and is funded from the platform margin.',
       loyaltyDiscountLabel: 'Loyalty discount',
       completeMotivator: 'This order brought you closer to the next tier 🎉',
       seeRewards: 'Learn more about Montra Rewards',
       guaranteeFooter: 'And every purchase is protected by the',
-    },
-
-    // How It Works
-    howItWorks: {
-      title: 'Three Ways to Get Spare Parts',
-      subtitle: 'Choose the Method That Suits Your Needs',
-      description: 'Whether you need a single part or a complete project, we have the perfect solution',
-      badge: 'User Guide',
-      
-      // Option 1: Regular Shopping
-      option1: {
-        title: 'Browse and Order Directly',
-        description: 'You can browse the product catalog like any regular online store, add what you need to cart, and order everything you need in one order',
-        step1: 'Browse available products',
-        step2: 'Add to cart',
-        step3: 'Complete order',
-        step4: 'Receive your order',
-        whenToUse: 'Suitable for quick orders and individual parts',
-      },
-      
-      // Option 2: Project-Based (BOM)
-      option2: {
-        title: 'Create Project and Get a Quote',
-        description: 'Just enter your project specifications, and we generate the Bill of Materials (BOM) automatically! The Montra team prepares one quotation for the whole project. Save time and effort while getting the best prices',
-        step1: 'Enter project specifications',
-        step2: 'We generate BOM automatically',
-        step3: 'Receive quotes from multiple suppliers',
-        step4: 'Compare and choose the best',
-        step5: 'Confirm order and track execution',
-        whenToUse: 'Perfect for large projects and complete installations',
-        autoBom: 'Automatic BOM Generation',
-        autoBomDesc: 'No need to create BOM manually - just enter specs and we handle the rest',
-      },
-      
-      // Option 3: Cabin Designer
-      option3: {
-        title: 'Design Your Own Cabin',
-        description: 'We have a cabin design service - you can design the complete elevator cabin yourself, choose colors, materials, dimensions, and all the details you want, and get an instant price quote',
-        step1: 'Choose cabin type',
-        step2: 'Set dimensions',
-        step3: 'Select colors and materials',
-        step4: 'Add details and accessories',
-        step5: 'Get price quote',
-        whenToUse: 'Perfect for custom and unique designs',
-      },
-      
-      whyChoose: 'Why Use Our Platform?',
-      
-      benefit1: {
-        title: 'Save Your Time',
-        description: 'Everything your elevator needs, in one place',
-      },
-      
-      benefit2: {
-        title: 'Best Prices',
-        description: 'One clear price from Montra',
-      },
-      
-      benefit3: {
-        title: 'Verified Sources',
-        description: 'Montra vets and approves the source of every part',
-      },
-      
-      benefit4: {
-        title: 'Continuous Support',
-        description: 'Support team ready to help you anytime',
-      },
-      
-      faqTitle: 'Frequently Asked Questions',
-      faqDescription: 'Everything you need to know about using the platform',
-      
-      faq1: {
-        question: 'What is the difference between the three methods?',
-        answer: 'Regular shopping for quick orders, custom projects for complete installations with a Montra quotation, and cabin designer for fully customized designs.',
-      },
-      
-      faq2: {
-        question: 'Can I use more than one method?',
-        answer: 'Absolutely! You can use any method based on your needs. For example, order quick parts via regular shopping and create a project for complete installation.',
-      },
-      
-      faq3: {
-        question: 'How long does it take to get a quote?',
-        answer: "For projects, Montra usually starts preparing your quotation within a day or two. In the cabin designer, the estimate is instant.",
-      },
-      
-      faq4: {
-        question: 'Can I modify the cabin design after ordering?',
-        answer: 'You can modify the design before confirming the order. After confirmation, contact Montra to discuss any modifications.',
-      },
-      
-      faq5: {
-        question: 'Are all parts from verified sources?',
-        answer: 'Yes. Montra approves the source of every part after checking licences, quality standards and track record.',
-      },
-      
-      faq6: {
-        question: 'What payment methods are available?',
-        answer: "Payment is by bank transfer or InstaPay to Montra's account. You can transfer the full order value or — when deposits are available — a deposit, paying the balance in cash on delivery. Your order is confirmed once we verify the transfer receipt.",
-      },
-
-      faq7: {
-        question: 'Do I need to pay upfront?',
-        answer: 'Yes. Every order is confirmed by a transfer to the platform account: either the full order value or, when available, a deposit with the balance paid in cash on delivery. Large projects and custom cabins have their own deposit terms.',
-      },
-
-      faq8: {
-        question: 'What if a part arrives with a problem?',
-        answer: "You can request a return or exchange from your orders page within the return window, and we follow it through on your behalf until it's resolved.",
-      },
-
-      readyTitle: 'Ready to Get Started?',
-      readyDescription: 'Choose the right method for you and start now',
-      startShopping: 'Start Shopping',
-      createProject: 'Create Project',
-      designCabin: 'Design Cabin',
-      createFirstProject: 'Create Your First Project',
-      browseCatalog: 'Browse Catalog',
     },
 
     // Guidance
@@ -1926,107 +1693,44 @@ export const translations = {
     // About
     about: {
       badge: 'About Montra',
-      title: 'Egypt\'s first specialized marketplace for elevator parts',
-      description: 'Montra is a specialized platform that gives elevator installation and maintenance companies every part in one place — at an instant, fair price, with guaranteed authenticity — so you can quote your customer and close the deal with confidence, without the runaround or the wait.',
+      title: 'The open elevator market for the Arab world',
+      description: 'Montra connects lift owners with verified traders, technicians, companies and factories in their own country: ask for what you need, get offers, compare, choose and deal directly, with no service fee for customers.',
       story: {
         eyebrow: 'Why Montra?',
         title: 'Born inside the elevator industry',
-        p1: 'A customer calls an installation company asking for a price, and the company can\'t answer fast: prices change daily, suppliers are slow, and every supplier quotes a different price depending on who\'s asking. The result? The customer goes to whoever replied first.',
-        p2: 'Montra was built to fix exactly that: one place to know any part\'s price instantly, assemble a full elevator\'s components at ready prices, and hand your customer a professional quote in minutes — with authenticity, guarantees, and full transparency.',
+        p1: 'Anyone who needs a spare part or a technician goes through a chain of calls: every trader quotes a different price, prices move daily, and the customer cannot tell whom to trust. Meanwhile the good trader and the skilled technician do not reach everyone who needs them.',
+        p2: 'Montra puts both sides in one place. A customer writes the request once, verified offers arrive with their prices and ratings, then the customer chooses and agrees directly. We do not install, maintain or charge customers a service fee; we route the request, verify the other side and show their ratings.',
       },
       mission: {
         eyebrow: 'Our mission',
-        title: 'Every company can know, quote, and win',
-        description: 'Every installation and maintenance company should find the right part at a fair price, on time — and be able to quote its customer and close the deal with confidence, in full transparency.',
+        title: 'One transparent market for elevators',
+        description: 'Every customer finds the right part, technician and factory at a clear price from a verified source, and every serious supplier reaches customers in their own country.',
       },
       buyers: {
-        title: 'For installation & maintenance companies',
-        point1: 'An instant, fair price on every part — quote your customer in seconds',
-        point2: 'From a single part to a full elevator — bundled into one offer',
-        point3: 'Genuine verified parts, guarantees, and secure payment through the platform — your reputation stays safe',
+        title: 'For customers: owners, engineers and companies',
+        point1: 'Request quotes free for one or more parts, or buy from the store at a listed price',
+        point2: 'Sealed-bid tenders for projects, and technician or company offers for installation and maintenance',
+        point3: 'Real ratings after dealing, phone numbers hidden until you reveal them, and protection for store orders',
       },
       suppliers: {
-        title: 'For suppliers & manufacturers',
-        point1: 'Direct access to serious installation & maintenance companies in Egypt and the Gulf',
-        point2: 'Manage products, offers, and orders from one dashboard',
-        point3: 'Organized payouts and clear reporting',
+        title: 'For traders, factories, technicians and companies',
+        point1: 'Serious customer requests reach you by your categories and country',
+        point2: 'A verified page that shows your past work and ratings',
+        point3: 'Free to join; send offers from the site or the Montra Business app',
+        cta: 'Join Montra',
       },
       values: {
         eyebrow: 'Our values',
         title: 'What we stand for',
-        trust: { title: 'Transparent pricing & safety', description: 'One fair price for everyone, return guarantees, and secure payment through the platform' },
-        quality: { title: 'Authenticity & engineering quality', description: 'Verified suppliers and safety parts with proof of origin — what you install protects your customer and your name' },
-        region: { title: 'Regional expertise', description: 'Specialists in elevator parts who understand the Egypt & Gulf market' },
+        trust: { title: 'Clarity and trust', description: 'Verified traders and technicians, ratings only after dealing, and no hidden fees for customers' },
+        quality: { title: 'Quality and authenticity', description: 'We review who joins, protect store orders with returns and exchanges, and hold the cabin deposit in escrow until delivery' },
+        region: { title: 'Regional expertise', description: 'Elevator specialists serving Egypt, the Gulf and the wider Arab world in your language and prices' },
       },
       cta: {
         title: 'Ready to start?',
-        description: 'Browse the catalog, or price a full elevator and get a ready quote for your customer in minutes.',
-        browse: 'Browse parts',
+        description: 'Request quotes free, browse parts, or join as a trader or technician.',
+        browse: 'Request quotes',
         contact: 'Contact us',
-      },
-    },
-
-    projectDetails: {
-      title: 'Project Details',
-      description: 'Description',
-      noDescription: 'No description provided.',
-      buildings: 'Buildings',
-      floorsPerBuilding: 'Floors/Building',
-      elevators: 'Elevators',
-      specification: 'Specification',
-      capacity: 'Capacity',
-      speed: 'Speed',
-      stops: 'Stops',
-      door: 'Door',
-      machine: 'Machine',
-      control: 'Control',
-      
-      bom: {
-        title: 'Bill of Materials',
-        confirmed: 'Confirmed',
-        notConfirmed: 'Not Confirmed',
-        confirmButton: 'Confirm BOM',
-        unconfirmButton: 'Unconfirm BOM',
-        confirmSuccess: 'BOM confirmed successfully',
-        unconfirmSuccess: 'BOM unconfirmed. You can now edit items.',
-        confirmError: 'Failed to confirm BOM',
-        unconfirmError: 'Failed to unconfirm BOM',
-        confirmWarning: 'Please confirm the BOM so the Montra team can prepare your quotation.',
-        confirmedMessage: 'Your BOM is confirmed with {count} items. Montra is now preparing one quotation for the whole project for you.',
-        notConfirmedTitle: 'BOM Not Confirmed',
-        notConfirmedMessage: 'Please confirm the BOM before generating offers',
-      },
-      
-      
-      errors: {
-        loadFailed: 'Failed to load project',
-      },
-      
-      bomTable: {
-        item: 'Item',
-        category: 'Category',
-        quantity: 'Quantity',
-        unit: 'Unit',
-        actions: 'Actions',
-        noItems: 'No bill of materials generated yet.',
-        addItem: 'Add Item',
-        selectItem: 'Please select an item',
-        unknownItem: 'Unknown Item',
-        updateSuccess: 'BOM item updated successfully',
-        updateError: 'Failed to update BOM item',
-        deleteConfirm: 'Are you sure you want to delete this BOM item?',
-        deleteSuccess: 'BOM item deleted successfully',
-        deleteError: 'Failed to delete BOM item',
-        addSuccess: 'BOM item added successfully',
-        addError: 'Failed to add BOM item',
-        maskedHint:
-          'Category, quantity, and a generic description are shown now. Brands, part numbers, and full specs are revealed once you place the order.',
-        generic: 'Generic description',
-      },
-
-      bomLocked: {
-        title: 'BOM Locked',
-        message: 'The Bill of Materials is locked because this project was awarded through the former Montra quotation system; it stays read-only.',
       },
     },
 

@@ -61,8 +61,8 @@ export function TermsContent() {
       title: L("2. أدوار المستخدمين", "2. User roles"),
       paragraphs: [
         L(
-          "تخدم المنصة: العميل (فني أو شركة أو مالك مبنى) الذي يطلب القطع ويشتري، والتاجر الذي يرسل عروض الأسعار ويبيع في المتجر، ومصنع الكبائن الذي يصنّع الكبائن حسب الطلب. تُنشأ حسابات التجار والمصانع بعد مراجعة طلب انضمام.",
-          "The platform serves the customer (a technician, company or building owner) who requests and buys parts, the trader who sends price offers and sells in the store, and the cabin factory that builds cabins to order. Trader and factory accounts are created after a join application is reviewed.",
+          "تخدم المنصة: العميل (فني أو شركة أو مالك مبنى) الذي يطلب القطع ويشتري، والتاجر الذي يرسل عروض الأسعار ويبيع في المتجر، ومصنع الكبائن الذي يصنّع الكبائن حسب الطلب، والفني أو الشركة الذي يرسل عروض التركيب والصيانة والإصلاح. تُنشأ حسابات التجار والمصانع بعد مراجعة طلب انضمام، ويُوثَّق الفنيون والشركات قبل ظهورهم في الدليل.",
+          "The platform serves the customer (a technician, company or building owner) who requests and buys parts, the trader who sends price offers and sells in the store, the cabin factory that builds cabins to order, and the technician or company that sends installation, maintenance and repair offers. Trader and factory accounts are created after a join application is reviewed, and technicians and companies are verified before appearing in the directory.",
         ),
       ],
     },
@@ -85,22 +85,40 @@ export function TermsContent() {
       ],
     },
     {
+      icon: Handshake,
+      title: L("4. الفنيون والشركات والمناقصات والمستعمل والكبائن", "4. Technicians, companies, tenders, used market and cabins"),
+      paragraphs: [
+        L(
+          "مونترا لا تركّب ولا تصيّن ولا تصلح المصاعد. الفنيون وشركات التركيب والصيانة الموثّقون في الدليل يرسلون عروضهم برسومهم، ويتفق العميل معهم مباشرة، وهم المسؤولون عن عملهم وضمانه. ينطبق الأمر نفسه على عقود المناقصات وعلى بيع المستعمل بين المستخدمين: الصفقة بين طرفيها، ومونترا ليست طرفاً فيها ولا تأخذ عليها رسوم خدمة.",
+          "Montra does not install, maintain or repair elevators. Verified technicians and installation/maintenance companies in the directory send offers with their own fees and the customer agrees with them directly; they are responsible for their work and its warranty. The same applies to tender contracts and to used-market sales between users: the deal is between its two parties, and Montra is not a party and charges no service fee on it.",
+        ),
+        L(
+          "في الكبائن المصنّعة حسب الطلب: يصنّعها المصنع ويشحنها، ويركّبها الفني الذي يختاره العميل. يُدفع عربون 40% عبر المنصة ويُحفظ في حساب ضمان حتى التسليم، ويُدفع الباقي (60%) نقداً للمصنع عند التسليم.",
+          "For made-to-order cabins: the factory builds and ships them and the technician the customer chooses installs them. A 40% deposit is paid through the platform and held in escrow until delivery, and the remaining 60% is paid in cash to the factory on delivery.",
+        ),
+        L(
+          "نوفّر لهذه الصفقات التوثيق والتقييمات وآليات الإبلاغ، دون ضمان الإرجاع أو الأصالة أو جودة التنفيذ.",
+          "For these deals we provide verification, ratings and reporting tools, without guaranteeing returns, authenticity or quality of workmanship.",
+        ),
+      ],
+    },
+    {
       icon: ShoppingCart,
-      title: L("4. طلبات المتجر والدفع", "4. Store orders and payment"),
+      title: L("5. طلبات المتجر والدفع", "5. Store orders and payment"),
       paragraphs: [
         L(
           "في الدول التي يتوفر فيها المتجر، يكون الدفع بتحويل بنكي أو إنستاباي إلى حساب مونترا، كاملاً أو بعربون بالنسبة المعروضة عند الطلب مع دفع الباقي عند الاستلام. يبقى الطلب محجوزاً حتى نتحقق من وصول التحويل، ويُلغى تلقائياً إن لم يصل خلال المدة المحددة.",
           "Where the store is available, payment is by bank transfer or InstaPay to Montra's account, in full or as a deposit at the percentage shown at checkout with the balance paid on delivery. An order stays on hold until we confirm the transfer, and is cancelled automatically if it does not arrive in time.",
         ),
         L(
-          "الأسعار المعروضة في المتجر تشمل رسوم خدمة المنصة، ولا تشمل الشحن والضرائب إلا إذا ذُكر ذلك. قد نعدّل الأسعار والرسوم دون أن يمس ذلك الطلبات المؤكدة.",
-          "Store prices include the platform service fee and exclude shipping and taxes unless stated. We may change prices and fees without affecting confirmed orders.",
+          "السعر المعروض في المتجر هو سعر القطعة شاملاً أي رسوم للمنصة، ولا يشمل الشحن والضرائب إلا إذا ذُكر ذلك. قد نعدّل الأسعار دون أن يمس ذلك الطلبات المؤكدة.",
+          "The store price is the part price including any platform fees, and excludes shipping and taxes unless stated. We may change prices without affecting confirmed orders.",
         ),
       ],
     },
     {
       icon: Store,
-      title: L("5. التزامات التجار والمصانع", "5. Trader and factory obligations"),
+      title: L("6. التزامات التجار والمصانع", "6. Trader and factory obligations"),
       paragraphs: [
         L(
           "يلتزم التاجر بأن تكون عروضه صادقة: السعر بعملة دولة التسليم، والحالة (جديد أو مستعمل، وكالة أو بديل) والمنشأ والضمان ومدة التوريد كما هي فعلاً، وأن يلتزم بالسعر خلال مدة صلاحية العرض. ويلتزم في طلبات المتجر بالمواعيد وبالتعاون في الإرجاع، ولا يجوز له إتمام طلبات المتجر خارج المنصة.",
@@ -114,7 +132,7 @@ export function TermsContent() {
     },
     {
       icon: Star,
-      title: L("6. قواعد التقييم", "6. Rating rules"),
+      title: L("7. قواعد التقييم", "7. Rating rules"),
       paragraphs: [
         L(
           "يستطيع العميل تقييم التاجر بعد أن يتواصل معه بشأن عرض. يجب أن يعبّر التقييم عن تجربتك الحقيقية مع ذلك التاجر. يُمنع التقييم مقابل مال أو خصم، والتقييمات المزيفة أو المكررة، وتقييم التاجر لنفسه أو لمنافسه، والضغط على العميل لتغيير تقييمه. التقييمات آراء أصحابها وليست شهادة من مونترا، ويحق لنا حذف ما يخالف هذه القواعد.",
@@ -124,7 +142,7 @@ export function TermsContent() {
     },
     {
       icon: Ban,
-      title: L("7. المحتوى الممنوع", "7. Prohibited content"),
+      title: L("8. المحتوى الممنوع", "8. Prohibited content"),
       paragraphs: [
         L(
           "يجب أن تتعلق الصور والرسائل الصوتية والأوصاف والعروض بقطع المصاعد وخدماتها. يُمنع: المحتوى المخالف للقانون، وعرض قطع مقلدة على أنها أصلية أو قطع غير آمنة، ونشر بيانات شخص آخر، والمحتوى المسيء أو الذي يحض على الكراهية، والإعلانات والروابط والرسائل المزعجة، وانتحال صفة شخص أو جهة، وانتهاك حقوق الملكية الفكرية.",
@@ -134,7 +152,7 @@ export function TermsContent() {
     },
     {
       icon: ShieldAlert,
-      title: L("8. الإشراف وإيقاف الحسابات", "8. Moderation and suspension"),
+      title: L("9. الإشراف وإيقاف الحسابات", "9. Moderation and suspension"),
       paragraphs: [
         L(
           "يحق لمونترا مراجعة الطلبات والعروض والتقييمات وإخفاء أو حذف ما يخالف هذه الشروط، وتعليق أي حساب أو إغلاقه عند المخالفة أو الاحتيال أو إساءة الاستخدام، دون إشعار مسبق عند الضرورة. يمكنك الاعتراض على أي قرار عبر الدعم.",
@@ -144,7 +162,7 @@ export function TermsContent() {
     },
     {
       icon: RotateCcw,
-      title: L("9. الإرجاع في طلبات المتجر", "9. Returns on store orders"),
+      title: L("10. الإرجاع في طلبات المتجر", "10. Returns on store orders"),
       paragraphs: [
         L(
           "تخضع طلبات المتجر لضمان مونترا: الإرجاع أو الاستبدال خلال 14 يوماً من الاستلام، وضمان الأصالة، ووساطة المنصة في النزاعات.",
@@ -155,7 +173,7 @@ export function TermsContent() {
     },
     {
       icon: Scale,
-      title: L("10. حدود المسؤولية", "10. Limitation of liability"),
+      title: L("11. حدود المسؤولية", "11. Limitation of liability"),
       paragraphs: [
         L(
           "لا تتحمل مونترا أي مسؤولية عن صفقات السوق المفتوح أو عن أفعال التجار والعملاء أو أقوالهم. وتقتصر مسؤوليتنا في طلبات المتجر على قيمة الطلب محل النزاع، ولا نتحمل الأضرار غير المباشرة. لا نضمن عمل الخدمة دون انقطاع، مع بذلنا أقصى جهد لتكون مستقرة وآمنة. لا يمس ذلك أي حق لا يجوز التنازل عنه بموجب قوانين حماية المستهلك في دولتك.",
@@ -165,7 +183,7 @@ export function TermsContent() {
     },
     {
       icon: Trash2,
-      title: L("11. حذف الحساب", "11. Deleting your account"),
+      title: L("12. حذف الحساب", "12. Deleting your account"),
       paragraphs: [
         L(
           "يمكنك حذف حسابك في أي وقت من التطبيق أو الموقع. نحذف بياناتك الشخصية ونحتفظ بالسجلات المالية بعد إزالة هويتك منها كما توضح سياسة الخصوصية. قد يتأخر الحذف حتى تُنهى الطلبات المفتوحة أو يُسوّى رصيد المحفظة أو العمولة المستحقة.",
@@ -176,7 +194,7 @@ export function TermsContent() {
     },
     {
       icon: Landmark,
-      title: L("12. القانون الواجب التطبيق", "12. Governing law"),
+      title: L("13. القانون الواجب التطبيق", "13. Governing law"),
       paragraphs: [
         L(
           "تخضع هذه الشروط لقوانين جمهورية مصر العربية، وتختص المحاكم المصرية بالفصل في أي نزاع ينشأ عنها، مع مراعاة القواعد الآمرة في دولة إقامتك.",

@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { absoluteUrl, SITE_NAME_AR } from "@/lib/seo/site";
 import { JoinContent } from "./JoinContent";
 
-const TITLE = "انضم لمونترا كمورد أو مصنع كبائن | Montra";
+const TITLE = "انضم لمونترا: تاجر قطع غيار أو مصنع كبائن أو فني | Montra";
 const DESCRIPTION =
-  "بيع قطع غيار الأسانسير أو كبائنك على مونترا: الطلبات تصلك على واتساب وبوابة الشركاء، أسعارك في شيت واحد، هويتك سرّ، وتسوية واضحة بتحويل بنكي أو إنستاباي. جرّب الديمو وقدّم في دقيقتين.";
+  "انضم مجانًا إلى سوق مونترا المفتوح للمصاعد: تصلك طلبات عملاء جادّين في بلدك، وترسل عروضك بنفسك، وتحصل على شارة «موثّق» وصفحة يراها العملاء. للتجار ومصانع الكبائن والفنيين وشركات التركيب والصيانة.";
 
 export const metadata: Metadata = {
   // Absolute: the root layout's template would append the brand a second time.
