@@ -1,0 +1,299 @@
+name: Mobile · OTA update
+
+# Ships JS/asset-only changes to the installed Montra apps with EAS Update
+# (free on the Expo Free plan up to its monthly-active-users limit). Guide:
+# docs/MOBILE_RELEASES.md.
+#
+# - Manual: Actions → "Mobile · OTA update" → Run workflow (app, channel,
+#   message, platform, dry run).
+# - Automatic: every push to master that touches mobile/** or packages/**
+#   publishes both apps to channel preview-prod (Android), but only when the
+#   EXPO_TOKEN repository secret exists; without it the run is a notice, green.
+#
+# Safety: an update reaches EVERY binary on the same channel + runtime version
+# (runtimeVersion policy 'appVersion' = the app's `version`, 1.0.0). Before
+# publishing, mobile/scripts/ota-native-guard.mjs compares the native inputs
+# (dependency maps, app.config, config plugins) of HEAD with the commit of the
+# newest installed binary (EAS cloud builds + "apk-<app>-*" releases of
+# mobile-apk-local.yml) and fails when they differ: then a new APK is needed.
+# The bundle is exported first and checked to carry the build profile's API URL.
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Which app
+        type: choice
+        options: [both, customer, business]
+        default: both
+      channel:
+        description: Update channel (= eas.json build profile of the installed binary)
+        type: choice
+        options: [preview-prod, preview, production, development]
+        default: preview-prod
+      message:
+        description: Update message (shown on expo.dev)
+        type: string
+        required: false
+      platform:
+        description: Platform (no iOS binary is installed yet; android is enough)
+        type: choice
+        options: [android, ios, all]
+        default: android
+      dry_run:
+        description: Dry run (guard + bundle check, publish nothing). Forced when EXPO_TOKEN is missing.
+        type: boolean
+        default: false
+      base_sha:
+        description: Optional. Commit the installed binary was built from (overrides the automatic lookup).
+        type: string
+        required: false
+  push:
+    branches: [master]
+    paths:
+      - 'mobile/**'
+      - 'packages/**'
+
+# One publish per channel at a time, in order; never cancel a publish midway.
+concurrency:
+  group: mobile-update-${{ github.event.inputs.channel || 'preview-prod' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      apps: ${{ steps.plan.outputs.apps }}
+      publish: ${{ steps.plan.outputs.publish }}
+      has_token: ${{ steps.plan.outputs.has_token }}
+      channel: ${{ steps.plan.outputs.channel }}
+      platform: ${{ steps.plan.outputs.platform }}
+    steps:
+      - name: Decide what runs
+        id: plan
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EVENT: ${{ github.event_name }}
+          IN_APP: ${{ github.event.inputs.app }}
+          IN_CHANNEL: ${{ github.event.inputs.channel }}
+          IN_PLATFORM: ${{ github.event.inputs.platform }}
+          IN_DRY: ${{ github.event.inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          has_token=false
+          [ -n "${EXPO_TOKEN:-}" ] && has_token=true
+          if [ "$EVENT" = "push" ]; then
+            apps='["customer","business"]'; channel=preview-prod; platform=android; publish=true
+            if [ "$has_token" != true ]; then
+              echo "::notice title=OTA skipped::EXPO_TOKEN secret is not set, so no update was published. Add it (docs/MOBILE_RELEASES.md) to publish automatically on every mobile change."
+              apps='[]'; publish=false
+            fi
+          else
+            case "$IN_APP" in
+              customer|business) apps="[\"$IN_APP\"]" ;;
+              *) apps='["customer","business"]' ;;
+            esac
+            channel="${IN_CHANNEL:-preview-prod}"; platform="${IN_PLATFORM:-android}"
+            publish=true
+            [ "$IN_DRY" = "true" ] && publish=false
+            if [ "$has_token" != true ] && [ "$publish" = true ]; then
+              echo "::notice title=Dry run::EXPO_TOKEN secret is not set: running as a dry run (guard + bundle check only, nothing is published)."
+              publish=false
+            fi
+          fi
+          {
+            echo "apps=$apps"; echo "publish=$publish"; echo "has_token=$has_token"
+            echo "channel=$channel"; echo "platform=$platform"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### OTA plan"
+            echo "- apps: \`$apps\` · channel: \`$channel\` · platform: \`$platform\`"
+            echo "- publish: **$publish** (EXPO_TOKEN set: $has_token)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  update:
+    name: OTA · ${{ matrix.app }}
+    needs: plan
+    if: needs.plan.outputs.apps != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.plan.outputs.apps) }}
+    env:
+      APP: ${{ matrix.app }}
+      APP_DIR: mobile/apps/${{ matrix.app }}
+      CHANNEL: ${{ needs.plan.outputs.channel }}
+      PLATFORM: ${{ needs.plan.outputs.platform }}
+      PUBLISH: ${{ needs.plan.outputs.publish }}
+      HAS_TOKEN: ${{ needs.plan.outputs.has_token }}
+      BASE_SHA_INPUT: ${{ github.event.inputs.base_sha }}
+      GH_TOKEN: ${{ github.token }}
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      # Full history: the guard diffs against the commit of the installed build.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          # No lockfile in mobile/ (see ci.yml): key the cache on the manifests.
+          cache-dependency-path: |
+            mobile/package.json
+            mobile/apps/*/package.json
+            mobile/packages/*/package.json
+
+      - name: EAS CLI (with EXPO_TOKEN)
+        if: env.HAS_TOKEN == 'true'
+        uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
+        with:
+          eas-version: latest
+          packager: npm
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      # Same values the build profile gave the installed binary (eas.json is the
+      # single source): EXPO_PUBLIC_API_URL, plus the EAS environment name.
+      - name: Build profile env (${{ env.CHANNEL }})
+        run: |
+          set -euo pipefail
+          node mobile/scripts/eas-profile-env.mjs "$APP_DIR/eas.json" "$CHANNEL" | tee -a "$GITHUB_ENV"
+          ch=$(node mobile/scripts/eas-profile-env.mjs "$APP_DIR/eas.json" "$CHANNEL" | sed -n 's/^EAS_UPDATE_CHANNEL=//p')
+          if [ "$ch" != "$CHANNEL" ]; then
+            echo "::error::Profile $CHANNEL of $APP publishes to channel '$ch', not '$CHANNEL'."; exit 1
+          fi
+
+      - name: Shared packages in sync
+        run: node scripts/sync-shared.mjs --check
+
+      # Same install as the CI Mobile job (npm workspaces, no lockfile yet).
+      # --no-package-lock keeps the tree clean for eas-cli, like the cloud build.
+      - name: Install dependencies
+        working-directory: mobile
+        run: |
+          npm install --no-audit --no-fund --no-package-lock
+          echo "$GITHUB_WORKSPACE/mobile/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Runtime version
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          set -euo pipefail
+          # runtimeVersion policy 'appVersion' → the runtime is the app's version.
+          rv=$(expo config --type public --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const c=JSON.parse(s);const r=c.runtimeVersion;if(r&&typeof r==="object"&&r.policy!=="appVersion"){console.error("runtimeVersion policy is "+r.policy+", expected appVersion");process.exit(1)}process.stdout.write(typeof r==="string"?r:c.version)})')
+          echo "RUNTIME_VERSION=$rv" >> "$GITHUB_ENV"
+          echo "Runtime version: $rv"
+
+      # Newest binary on this channel + runtime = the guard's base. Sources:
+      # EAS cloud builds (needs the token) and the GitHub releases
+      # apk-<app>-<sha> made by mobile-apk-local.yml (always preview-prod).
+      - name: Find the installed builds
+        id: base
+        run: |
+          set -euo pipefail
+          : > "$RUNNER_TEMP/builds.tsv"
+          if [ -n "${BASE_SHA_INPUT:-}" ]; then
+            echo "Base given by hand: $BASE_SHA_INPUT"
+            printf '%s\t%s\t%s\n' "9999-12-31T00:00:00Z" "$BASE_SHA_INPUT" "input" >> "$RUNNER_TEMP/builds.tsv"
+          else
+            if [ "$HAS_TOKEN" = "true" ]; then
+              (cd "$APP_DIR" && eas build:list --platform android --channel "$CHANNEL" --status finished \
+                --runtime-version "$RUNTIME_VERSION" --limit 20 --json --non-interactive) > "$RUNNER_TEMP/eas-builds.json"
+              jq -r '.[] | select(.gitCommitHash != null) | [.createdAt, .gitCommitHash, ("eas build " + .id)] | @tsv' \
+                "$RUNNER_TEMP/eas-builds.json" >> "$RUNNER_TEMP/builds.tsv"
+            fi
+            if [ "$CHANNEL" = "preview-prod" ]; then
+              gh release list --repo "$GITHUB_REPOSITORY" --limit 50 --json tagName,createdAt \
+                --jq ".[] | select(.tagName | startswith(\"apk-$APP-\")) | [.createdAt, .tagName] | @tsv" \
+                | while IFS=$'\t' read -r created tag; do
+                    git fetch --quiet origin "refs/tags/$tag:refs/tags/$tag" || continue
+                    printf '%s\t%s\t%s\n' "$created" "$(git rev-parse "$tag^{commit}")" "release $tag" >> "$RUNNER_TEMP/builds.tsv"
+                  done
+            fi
+          fi
+          sort -r "$RUNNER_TEMP/builds.tsv" | awk -F'\t' '!seen[$2]++' > "$RUNNER_TEMP/builds.sorted.tsv"
+          echo "Installed builds (newest first):"; cat "$RUNNER_TEMP/builds.sorted.tsv" || true
+          latest=$(head -n1 "$RUNNER_TEMP/builds.sorted.tsv" | cut -f2)
+          echo "sha=$latest" >> "$GITHUB_OUTPUT"
+
+      - name: Runtime-safety guard (native layer unchanged?)
+        env:
+          BASE: ${{ steps.base.outputs.sha }}
+        run: |
+          set -euo pipefail
+          if [ -z "$BASE" ]; then
+            if [ "$PUBLISH" = "true" ]; then
+              echo "::error title=OTA guard ($APP)::No installed build found for channel $CHANNEL, runtime $RUNTIME_VERSION. Refusing to publish blind; pass base_sha (the commit the installed APK was built from)."
+              exit 1
+            fi
+            echo "::warning title=OTA guard ($APP)::No base build known (no EXPO_TOKEN and no apk release); guard skipped in this dry run."
+            exit 0
+          fi
+          node mobile/scripts/ota-native-guard.mjs --app "$APP" --base "$BASE"
+          # Older binaries on the same runtime get the update too: warn for each.
+          tail -n +2 "$RUNNER_TEMP/builds.sorted.tsv" | cut -f2 | while read -r old; do
+            node mobile/scripts/ota-native-guard.mjs --app "$APP" --base "$old" --warn || true
+          done
+
+      # Bundle exactly what will ship, then prove it carries the profile's API
+      # URL (EAS server env could override eas.json; this catches it).
+      - name: Export bundle + check its env
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/ota-$APP"
+          plats=(--platform android); [ "$PLATFORM" = "ios" ] && plats=(--platform ios)
+          [ "$PLATFORM" = "all" ] && plats=(--platform android --platform ios)
+          cmd="expo export ${plats[*]} --output-dir $out"
+          if [ "$HAS_TOKEN" = "true" ]; then
+            # Same EAS server variables the build and `eas update` use; the
+            # profile env exported above stays unless the server overrides it.
+            eas env:exec "$EAS_ENVIRONMENT" "$cmd" --non-interactive
+          else
+            $cmd
+          fi
+          found=$(grep -raohE 'https?://[A-Za-z0-9.-]*api\.montralift\.com/api/v1' "$out/_expo" | sort -u | tr '\n' ' ' || true)
+          echo "API URLs in the bundle: $found"
+          # Must contain the profile's URL; any other API host except the code's
+          # default (packages/core/src/config.ts) means the env did not apply.
+          bad=""
+          case " $found " in *" $EXPO_PUBLIC_API_URL "*) ;; *) bad="missing $EXPO_PUBLIC_API_URL" ;; esac
+          for u in $found; do
+            [ "$u" = "$EXPO_PUBLIC_API_URL" ] || [ "$u" = "https://api.montralift.com/api/v1" ] || bad="$bad unexpected $u"
+          done
+          if [ -n "$bad" ]; then
+            echo "::error title=OTA env ($APP)::Bundle API URLs do not match the build profile ($bad). Check eas.json and the EAS '$EAS_ENVIRONMENT' environment variables."
+            exit 1
+          fi
+          {
+            echo "### $APP"
+            echo "- runtime \`$RUNTIME_VERSION\` · channel \`$CHANNEL\` · base \`${{ steps.base.outputs.sha }}\`"
+            echo "- bundle: $(du -sh "$out" | cut -f1), API \`$EXPO_PUBLIC_API_URL\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish (eas update)
+        if: env.PUBLISH == 'true'
+        working-directory: ${{ env.APP_DIR }}
+        env:
+          IN_MESSAGE: ${{ github.event.inputs.message }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          msg="${IN_MESSAGE:-}"
+          [ -n "$msg" ] || msg="$(printf '%s\n' "${COMMIT_MESSAGE:-}" | head -n1)"
+          [ -n "$msg" ] || msg="$(git log -1 --format=%s)"
+          msg="$msg (${GITHUB_SHA::8})"
+          eas update --channel "$CHANNEL" --message "$msg" --platform "$PLATFORM" \
+            --environment "$EAS_ENVIRONMENT" --non-interactive --json | tee "$RUNNER_TEMP/update.json"
+          {
+            echo "- **published** to \`$CHANNEL\` ($PLATFORM): $msg"
+            jq -r '.[] | "  - \(.platform): group `\(.group)` runtime `\(.runtimeVersion)`"' "$RUNNER_TEMP/update.json" 2>/dev/null || true
+            echo "- Phones get it on the next cold start (open, close fully, open again)."
+          } >> "$GITHUB_STEP_SUMMARY"

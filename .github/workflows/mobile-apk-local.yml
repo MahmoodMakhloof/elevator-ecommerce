@@ -1,0 +1,180 @@
+name: Mobile · APK (local build)
+
+# Builds an installable Android APK on this GitHub runner with
+# `eas build --local`: no EAS cloud build minutes are used, and EAS still
+# provides the same signing keystore (remote credentials), so the APK installs
+# over the current one. Profile preview-prod (eas.json: internal, buildType
+# apk, channel preview-prod, production API). Guide: docs/MOBILE_RELEASES.md.
+#
+# Output: a prerelease "apk-<app>-<shortsha>" on GitHub Releases (public repo:
+# downloadable from a phone without a GitHub login) + a workflow artifact.
+# mobile-update.yml reads these release tags to know which commit is
+# installed, so OTA updates are checked against the newest APK.
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Which app
+        type: choice
+        options: [customer, business]
+        default: customer
+
+concurrency:
+  group: mobile-apk-${{ github.event.inputs.app }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write # create the release and attach the APK
+
+env:
+  PROFILE: preview-prod
+
+jobs:
+  preflight:
+    name: Preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      has_token: ${{ steps.check.outputs.has_token }}
+    steps:
+      - name: EXPO_TOKEN present?
+        id: check
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -n "${EXPO_TOKEN:-}" ]; then
+            echo "has_token=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_token=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=APK build skipped::EXPO_TOKEN secret is not set. The build needs it for the signing keystore; see docs/MOBILE_RELEASES.md."
+            echo "APK build skipped: add the EXPO_TOKEN secret (docs/MOBILE_RELEASES.md)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  apk:
+    name: APK · ${{ github.event.inputs.app }}
+    needs: preflight
+    if: needs.preflight.outputs.has_token == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      APP: ${{ github.event.inputs.app }}
+      APP_DIR: mobile/apps/${{ github.event.inputs.app }}
+      EXPO_NO_TELEMETRY: '1'
+      GH_TOKEN: ${{ github.token }}
+      # Same heap as an EAS "medium" Android builder (4 vCPU / 16 GB, like this runner).
+      GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" -Dorg.gradle.parallel=true -Dorg.gradle.daemon=false
+    steps:
+      # A React Native release build needs ~15 GB; drop toolchains we never use
+      # (keeps the Android SDK in /usr/local/lib/android).
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h /
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # Java 17 = the EAS sdk-58 Android image (docs.expo.dev/build-reference/infrastructure).
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            mobile/package.json
+            mobile/apps/*/package.json
+            mobile/packages/*/package.json
+
+      - name: Gradle cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ env.APP }}-${{ hashFiles('mobile/package.json', 'mobile/apps/*/package.json', 'mobile/packages/*/package.json') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-${{ env.APP }}-
+            gradle-${{ runner.os }}-
+
+      - name: EAS CLI (with EXPO_TOKEN)
+        uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
+        with:
+          eas-version: latest
+          packager: npm
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Android SDK
+        run: |
+          set -euo pipefail
+          : "${ANDROID_HOME:?the runner image should provide the Android SDK}"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Check the build profile
+        run: |
+          set -euo pipefail
+          jq -e --arg p "$PROFILE" '.build[$p].android.buildType == "apk" and .build[$p].channel == $p' "$APP_DIR/eas.json" > /dev/null \
+            || { echo "::error::$APP_DIR/eas.json profile $PROFILE must have android.buildType apk and channel $PROFILE"; exit 1; }
+
+      - name: Shared packages in sync
+        run: node scripts/sync-shared.mjs --check
+
+      # eas-cli evaluates app.config.ts with the workspace's expo; the build
+      # itself installs again in its own copy of the repo (like the cloud).
+      - name: Install dependencies
+        working-directory: mobile
+        run: npm install --no-audit --no-fund --no-package-lock
+
+      - name: Build APK (eas build --local)
+        working-directory: ${{ env.APP_DIR }}
+        env:
+          EAS_LOCAL_BUILD_WORKINGDIR: ${{ runner.temp }}/eas-build
+        run: |
+          set -euo pipefail
+          short="${GITHUB_SHA::8}"
+          out="$RUNNER_TEMP/montra-$APP-$short.apk"
+          eas build --local --platform android --profile "$PROFILE" --non-interactive --output "$out"
+          ls -l "$out"
+          {
+            echo "APK_PATH=$out"
+            echo "APK_NAME=montra-$APP-$short.apk"
+            echo "TAG=apk-$APP-$short"
+          } >> "$GITHUB_ENV"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ env.APK_NAME }}
+          path: ${{ env.APK_PATH }}
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: GitHub release (public download link)
+        run: |
+          set -euo pipefail
+          sha256=$(sha256sum "$APK_PATH" | cut -d' ' -f1)
+          # runtimeVersion policy 'appVersion': the runtime is the app's version.
+          rv=$(cd "$APP_DIR" && "$GITHUB_WORKSPACE/mobile/node_modules/.bin/expo" config --type public --json | jq -r '.version')
+          notes=$(printf 'Montra %s app, profile %s (channel %s, runtime %s), commit %s.\nsha256: %s\nInstall: open the .apk link on the phone and allow installs from the browser.\nBuilt by %s/%s/actions/runs/%s' \
+            "$APP" "$PROFILE" "$PROFILE" "$rv" "$GITHUB_SHA" "$sha256" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_PATH" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes "$notes" --prerelease
+          else
+            gh release create "$TAG" "$APK_PATH" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --prerelease --title "Montra $APP APK ($PROFILE) ${GITHUB_SHA::8}" --notes "$notes"
+          fi
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/$APK_NAME"
+          {
+            echo "### Montra $APP APK ($PROFILE)"
+            echo ""
+            echo "Download on the phone (no GitHub login needed): $url"
+            echo ""
+            echo "- runtime \`$rv\`, channel \`$PROFILE\`, commit \`$GITHUB_SHA\`"
+            echo "- sha256 \`$sha256\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Download: $url"

@@ -278,6 +278,11 @@ jobs:
         working-directory: mobile
         run: bash scripts/typecheck-lite.sh all
 
+      # OTA runtime-safety guard + build-profile env (mobile-update.yml).
+      - name: Release script tests (node --test)
+        working-directory: mobile
+        run: node --test scripts/*.test.mjs
+
       # `npm install`, not `npm ci`: there is no lockfile to install from.
       - name: Install dependencies (no lockfile; advisory)
         id: install
