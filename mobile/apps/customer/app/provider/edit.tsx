@@ -3,6 +3,8 @@
  * (PUT /provider/profile): name, logo, bio, services, country + regions (or the
  * whole country), brands, years, portfolio photos, and the pause switch.
  * Saving also puts the matching open jobs in my inbox (server backfill).
+ * v11: «خدمات أخرى» asks which (otherServices, free text); a link opens «أعمال سابقة»
+ * (proof photos per service, app/provider/works.tsx).
  */
 
 import { useEffect, useState } from 'react';
@@ -49,9 +51,13 @@ export default function ProviderEditScreen() {
   const [years, setYears] = useState('');
   const [portfolio, setPortfolio] = useState<string[]>([]);
   const [accepting, setAccepting] = useState(true);
+  const [otherServices, setOtherServices] = useState('');
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const regions = useRegions(countryCode);
+  const cats = useApi(() => servicesApi.categories(countryCode), [countryCode]);
+  const otherId = cats.data?.find((c) => c.slug === servicesApi.OTHER_CATEGORY_SLUG)?.id ?? null;
+  const offersOther = !!otherId && categoryIds.includes(otherId);
 
   useEffect(() => {
     const d = me.data;
@@ -69,6 +75,7 @@ export default function ProviderEditScreen() {
       setYears(p.yearsExperience != null ? String(p.yearsExperience) : '');
       setPortfolio(p.portfolio);
       setAccepting(p.acceptingJobs);
+      setOtherServices(p.otherServices ?? '');
     } else if (d.suggested) {
       setDisplayName(d.suggested.displayName);
       setCountryCode(d.suggested.countryCode);
@@ -98,6 +105,7 @@ export default function ProviderEditScreen() {
     if (displayName.trim().length < 2) return toast.error(t('provider.edit.nameRequired'));
     if (!categoryIds.length) return toast.error(t('provider.edit.servicesRequired'));
     if (!whole && !regionIds.length) return toast.error(t('provider.edit.regionsRequired'));
+    if (offersOther && otherServices.trim().length < 2) return toast.error(t('provider.edit.otherServicesRequired'));
     setBusy(true);
     try {
       const y = parseInt(normalizeDigits(years), 10);
@@ -116,6 +124,7 @@ export default function ProviderEditScreen() {
         yearsExperience: Number.isFinite(y) && y >= 0 ? y : undefined,
         portfolio,
         acceptingJobs: accepting,
+        otherServices: offersOther ? otherServices.trim() : '',
       });
       toast.success(t('provider.edit.saved'));
       router.back();
@@ -139,6 +148,16 @@ export default function ProviderEditScreen() {
 
         <SectionHeader title={t('provider.edit.services')} />
         <CategoryPicker countryCode={countryCode} selected={categoryIds} onToggle={(id) => setCategoryIds((prev) => toggle(prev, id))} />
+        {offersOther ? (
+          <Input
+            label={t('provider.edit.otherServices')}
+            hint={t('provider.edit.otherServicesHint')}
+            value={otherServices}
+            onChangeText={setOtherServices}
+            maxLength={200}
+          />
+        ) : null}
+        <Button label={t('provider.edit.worksLink')} variant="outline" icon="images-outline" fullWidth onPress={() => router.push('/provider/works')} />
 
         <CountryPicker
           countries={countries.data ?? []}

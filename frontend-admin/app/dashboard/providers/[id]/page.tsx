@@ -13,6 +13,7 @@ import { money } from "@/lib/market";
 import { KIND_AR, REPORT_TARGET_AR, SUB_STATUS_AR, TIER_AR, categoryNames, providersAdmin } from "@/lib/providers";
 import { useAsync } from "@/lib/use-async";
 import { RatingStars } from "@/components/ui/rating-stars";
+import { ProviderWorksReview } from "../_works";
 
 export default function ProviderDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -53,7 +54,9 @@ export default function ProviderDetailPage() {
           <InfoRow label="أُنشئ" value={<DateText value={v.createdAt} />} />
         </InfoList>
         {v.bio && <p className="mt-3 whitespace-pre-line text-sm">{v.bio}</p>}
+        {v.otherServices && <p className="mt-2 text-sm">خدمات أخرى: {v.otherServices}</p>}
       </Section>
+      {v.user?.id && <ProviderWorksReview userId={v.user.id} />}
       <Section title="آخر العروض">
         {!v.offers.length ? <p className="text-sm text-muted-foreground">لا توجد عروض.</p> : (
           <ul className="space-y-2 text-sm">

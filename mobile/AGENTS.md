@@ -142,7 +142,7 @@ project/calculator  project/gallery/{index,[id]}           price calculator; pro
 shop/favorites  shop/cart-share/[token]                    saved items; import a ready cart link
 tender  tender/new?fromProject=|fromDraft=|edit=  tender/[id]  TENDERS: my tenders, create (BOM hand-over), edit a draft, pay/compare/award/rate
                      services wanted = service category slugs (servicesApi.categories) + SUPPLY/OTHER: kit ServicePicker / useServiceLabel
-provider  provider/{profile,edit,reviews,subscription,contracts,tenders,tenders/[id]}  provider/job/[id]  provider/contract/{new,[id]}   PROVIDERS «حسابي كمقدّم خدمة» (Account tab row; unverified → status + `/settings/verification`)
+provider  provider/{profile,edit,works,reviews,subscription,contracts,tenders,tenders/[id]}  provider/job/[id]  provider/contract/{new,[id]}   PROVIDERS «حسابي كمقدّم خدمة» (Account tab row; unverified → status + `/settings/verification`)
 technicians  technicians/[id]?rate=1  technicians/request  technicians/jobs  technicians/jobs/[id]?rate=<offerId>   PROVIDERS: directory, profile, «اطلب فني», my jobs
 support  support/new  support/[id]   support tickets (GET/POST /support/tickets; Account tab + Inbox rows; WhatsApp kept)
 used  used/[id]  used/new?id=  used/mine  used/favorites  used/contacts  used/seller/[id]  used/wanted  used/wanted/new  used/wanted/[id]   USED-MARKET (also in the business app)

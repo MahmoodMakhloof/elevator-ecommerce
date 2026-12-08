@@ -137,6 +137,8 @@ describe('VerificationService', () => {
         where: { id: 'u1' },
         data: { proType: 'COMPANY', proCompanyName: 'شركة النور', proVerifiedAt: NOW },
       });
+      // v11 roles: declaredRole only filled when empty (an explicit OWNER is kept).
+      expect(prisma.user.updateMany).toHaveBeenCalledWith({ where: { id: 'u1', declaredRole: null }, data: { declaredRole: 'COMPANY' } });
       expect(notifications.create.mock.calls[0][0]).toMatchObject({ userId: 'u1', type: 'PRO_VERIFICATION_REVIEWED', link: '/profile/verification' });
       expect(push.sendToUsers.mock.calls[0][0]).toEqual(['u1']);
       const pushed = push.sendToUsers.mock.calls[0][1]('ar');

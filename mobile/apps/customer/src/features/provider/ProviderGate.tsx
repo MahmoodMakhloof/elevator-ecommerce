@@ -6,7 +6,7 @@
 
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { EmptyState, Text, useApi, useI18n, useTheme, verificationApi, type servicesApi } from '@montra/core';
+import { Button, EmptyState, Text, useApi, useI18n, useTheme, verificationApi, type servicesApi } from '@montra/core';
 import { VerificationStatus } from '../account/VerificationStatus';
 
 export function ProviderSetup({ me }: { me: servicesApi.MyProvider }) {
@@ -40,6 +40,8 @@ function VerificationGate() {
           icon: 'shield-checkmark-outline',
         }}
       />
+      {/* v11: applicants add proof photos per service; admins see them with the application. */}
+      <Button label={t('provider.inbox.addWorks')} variant="outline" icon="images-outline" fullWidth onPress={() => router.push('/provider/works')} />
     </View>
   );
 }

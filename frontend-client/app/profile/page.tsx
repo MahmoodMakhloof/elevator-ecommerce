@@ -75,7 +75,8 @@ export default function ProfilePage() {
         phone: formData.phone,
         ...(declaredRole !== (user?.declaredRole ?? null) ? { declaredRole } : {}),
       });
-      if (declaredRole) rememberRole(declaredRole);
+      // The home follows declaredRole (v11); keep the device hint in step (null → OWNER).
+      rememberRole(declaredRole ?? "OWNER");
       await fetchUser();
       toast.success(c.saved);
     } catch (error) {

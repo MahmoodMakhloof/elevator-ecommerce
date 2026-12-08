@@ -55,6 +55,30 @@ export interface Paged<T> {
   limit: number;
 }
 
+/** «أعمال سابقة» (v11): photos per service (backend providers/provider-works.ts). */
+export const MAX_WORK_PHOTOS = 8;
+export const MAX_WORK_CAPTION = 300;
+/** The «other» category (seeded 20261208100000): a job says which service in `otherService`. */
+export const OTHER_CATEGORY_SLUG = "other";
+export interface WorkGroup {
+  category: Pick<ServiceCategory, "id" | "slug" | "nameAr" | "nameEn" | "group"> & { icon?: string | null };
+  caption: string | null;
+  photos: Array<{ id: string; url: string }>;
+}
+export interface MyWork {
+  id: string;
+  category: WorkGroup["category"];
+  caption: string | null;
+  updatedAt: string;
+  photos: Array<{ id: string; url: string; hidden: boolean; hiddenReason: string | null }>;
+}
+export interface MyWorks {
+  max: number;
+  maxCaption: number;
+  offeredCategoryIds: string[];
+  items: MyWork[];
+}
+
 export interface ProviderCard {
   id: string;
   kind: ProKind;
@@ -72,6 +96,8 @@ export interface ProviderCard {
   responseMinutes: number | null;
   acceptingJobs: boolean;
   categories: ServiceCategory[];
+  /** With the «other» category: which other services (free text). */
+  otherServices?: string | null;
   regions: Named[];
   brands: string[];
   featured: boolean;
@@ -94,6 +120,8 @@ export interface MyReview {
   excludedReason: string | null;
 }
 export interface ProviderProfile extends ProviderCard {
+  /** «أعمال سابقة» grouped by offered service (older APIs omit it). */
+  works?: WorkGroup[];
   reviews: Paged<Review>;
   me: { isOwner: boolean; contactedAt: string | null; revealId: string | null; rateableAt: string | null; myReview: MyReview | null; deal?: DealView | null } | null;
 }
@@ -143,12 +171,16 @@ export interface JobOffer {
   months?: number | null;
   /** «اقبل العقد» is open (terms present, offer active, job open). */
   contractOffer?: boolean;
+  /** The provider's «أعمال سابقة» for this job's service. */
+  works?: WorkGroup | null;
 }
 export interface JobDetail extends Place {
   id: string;
   reference: string;
   category: ServiceCategory;
   title: string;
+  /** The «other» category: the service asked for. */
+  otherService?: string | null;
   description: string | null;
   brand: string | null;
   images: string[] | null;
@@ -168,6 +200,8 @@ export interface JobDetail extends Place {
 export interface CreateJobInput {
   categoryId: string;
   title: string;
+  /** Required with the «other» category. */
+  otherService?: string;
   description?: string;
   elevator?: { type?: string; floors?: number };
   brand?: string;
@@ -217,6 +251,7 @@ export interface ProfileInput {
   yearsExperience?: number;
   portfolio?: string[];
   acceptingJobs?: boolean;
+  otherServices?: string;
 }
 export type InboxTab = "new" | "offered" | "closed" | "history";
 export interface Requester {
@@ -258,6 +293,7 @@ export interface ProviderJob extends Place {
   reference: string;
   category: ServiceCategory;
   title: string;
+  otherService?: string | null;
   description: string | null;
   elevator: { type?: string; floors?: number } | null;
   brand: string | null;
@@ -367,6 +403,10 @@ export const servicesApi = {
   // provider
   me: () => data<MyProvider>(http.get("/provider/me")),
   saveProfile: (body: ProfileInput) => data<MyProvider>(http.put("/provider/profile", body)),
+  // «أعمال سابقة» (v11)
+  myWorks: () => data<MyWorks>(http.get("/provider/works")),
+  saveWork: (categoryId: string, body: { caption?: string | null; photos: string[] }) =>
+    data<MyWork | { deleted: true; categoryId: string }>(http.put(`/provider/works/${categoryId}`, body)),
   stats: () => data<ProviderStats>(http.get("/provider/stats")),
   myReviews: (page = 1) => data<Paged<ProviderOwnReview>>(http.get("/provider/reviews", { params: { page, limit: 20 } })),
   inbox: (tab: InboxTab, page = 1) => data<Paged<InboxItem>>(http.get("/provider/jobs", { params: { tab, page, limit: 20 } })),

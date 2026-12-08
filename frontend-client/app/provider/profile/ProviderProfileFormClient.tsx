@@ -3,9 +3,11 @@
 /**
  * OWNER: agent "PROVIDERS". Create / edit my public provider profile
  * (PUT /provider/profile). Verified technicians and companies only.
+ * v11: «خدمات أخرى» asks which (otherServices); «أعمال سابقة» per service lives at /provider/works.
  */
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ImagePlus, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -16,7 +18,7 @@ import { apiClient } from "@/lib/api/client";
 import { compressImage } from "@/lib/market/compress";
 import type { Country, Region } from "@/lib/market/types";
 import { apiError, useMarket } from "@/components/market/shared";
-import { servicesApi } from "../../technicians/_lib/api";
+import { OTHER_CATEGORY_SLUG, servicesApi } from "../../technicians/_lib/api";
 import { CategoryButtons, useCategories } from "../../technicians/_ui/bits";
 import { ProviderGate, useMyProvider } from "../_guard";
 
@@ -40,9 +42,12 @@ export function ProviderProfileFormClient() {
   const [years, setYears] = useState("");
   const [portfolio, setPortfolio] = useState<string[]>([]);
   const [accepting, setAccepting] = useState(true);
+  const [otherServices, setOtherServices] = useState("");
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const categoryList = useCategories(countryCode);
+  const otherId = categoryList.find((c) => c.slug === OTHER_CATEGORY_SLUG)?.id ?? null;
+  const offersOther = !!otherId && categoryIds.includes(otherId);
 
   useEffect(() => {
     apiClient.getCountries(true).then(setCountries).catch(() => undefined);
@@ -65,6 +70,7 @@ export function ProviderProfileFormClient() {
       setYears(p.yearsExperience != null ? String(p.yearsExperience) : "");
       setPortfolio(p.portfolio);
       setAccepting(p.acceptingJobs);
+      setOtherServices(p.otherServices ?? "");
     } else if (me.suggested) {
       setDisplayName(me.suggested.displayName);
       setCountryCode(me.suggested.countryCode);
@@ -89,6 +95,7 @@ export function ProviderProfileFormClient() {
     if (displayName.trim().length < 2) return toast.error(L("اكتب الاسم الظاهر.", "Enter the display name."));
     if (!categoryIds.length) return toast.error(L("اختر خدمة واحدة على الأقل.", "Choose at least one service."));
     if (!whole && !regionIds.length) return toast.error(L("اختر مناطق عملك أو كل الدولة.", "Choose your regions or the whole country."));
+    if (offersOther && otherServices.trim().length < 2) return toast.error(L("اكتب الخدمات الأخرى التي تقدّمها.", "Write the other services you offer."));
     setBusy(true);
     try {
       const y = parseInt(years, 10);
@@ -104,6 +111,7 @@ export function ProviderProfileFormClient() {
         yearsExperience: Number.isFinite(y) && y >= 0 ? y : undefined,
         portfolio,
         acceptingJobs: accepting,
+        otherServices: offersOther ? otherServices.trim() : "",
       });
       toast.success(L("تم حفظ ملفك.", "Your profile was saved."));
       router.push("/provider");
@@ -139,6 +147,21 @@ export function ProviderProfileFormClient() {
           <div className="space-y-2">
             <p className="text-sm font-semibold">{L("الخدمات", "Services")}</p>
             <CategoryButtons list={categoryList} selected={categoryIds} onToggle={(id) => setCategoryIds((p) => toggle(p, id))} />
+            {offersOther && (
+              <div className="space-y-1">
+                <Input
+                  value={otherServices}
+                  onChange={(e) => setOtherServices(e.target.value)}
+                  maxLength={200}
+                  placeholder={L("ما الخدمات الأخرى التي تقدّمها؟", "Which other services do you offer?")}
+                  aria-label={L("ما الخدمات الأخرى التي تقدّمها؟", "Which other services do you offer?")}
+                />
+                <p className="text-xs text-muted-foreground">{L("مثال: عزل الآبار، تركيب كاميرات المصاعد.", "For example: shaft waterproofing, elevator cameras.")}</p>
+              </div>
+            )}
+            <Link href="/provider/works" className="focus-ring inline-flex min-h-11 items-center text-sm font-semibold text-action-text">
+              {L("أضف صور أعمالك السابقة لكل خدمة", "Add photos of your past work for each service")}
+            </Link>
           </div>
           <div className="space-y-2">
             <p className="text-sm font-semibold">{L("مناطق العمل", "Coverage")}</p>

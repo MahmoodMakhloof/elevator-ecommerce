@@ -3,15 +3,16 @@
 /**
  * The top of the home page. Guests (and the server render, so crawlers) get
  * the S-Customer section; signed-in visitors get the home of their role:
- *   verified/declared technician → S-Tech   (GET /home/technician)
- *   verified/declared company    → S-Company (GET /home/company)
- *   anyone else                  → S-Customer + their latest requests.
- * The declared role is the sign-up answer kept on the device (lib/home/role).
+ *   declared technician → S-Tech   (GET /home/technician)
+ *   declared company    → S-Company (GET /home/company)
+ *   owner / none        → S-Customer + their latest requests.
+ * v11 roles: the server's declaredRole decides (lib/home/role); the device hint
+ * from sign-up is rewritten to match it (server wins).
  */
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { apiClient } from "@/lib/api/client";
-import { homeRole, readRoleHint, type SignupRole } from "@/lib/home/role";
+import { homeRole, syncRoleHint } from "@/lib/home/role";
 import type { CompanyHome as CompanyData, TechnicianHome } from "@/lib/home/types";
 import type { PartRequestSummary } from "@/lib/market/types";
 import { useAuthStore } from "@/lib/store/auth.store";
@@ -27,9 +28,12 @@ import { PendingAnswersBanner, usePendingAnswers } from "@/components/v10/Pendin
 
 export function RoleHome() {
   const { user, sessionState } = useAuthStore();
-  // Read on the first client render (not in an effect), so a technician never
-  // sees the customer home for a frame. Unused until the session is known.
-  const [hint] = useState<SignupRole | null>(() => (typeof window === "undefined" ? null : readRoleHint()));
+  const declared = user?.declaredRole;
+  // Server wins: a stale «من أنت؟» answer on this device is replaced by the account's.
+  useEffect(() => {
+    if (sessionState === "authenticated" && user) syncRoleHint(user);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionState, declared]);
 
   if (sessionState !== "authenticated" || !user) {
     // Guests (and crawlers) get the v11 hero in HomeContent, not a second
@@ -38,7 +42,7 @@ export function RoleHome() {
     // skeleton (session hint CSS; display:none for everyone else).
     return sessionState === "unknown" ? <HomeSkeleton /> : null;
   }
-  const role = homeRole(user, hint);
+  const role = homeRole(user);
   const verified = !!(user.proType && user.proVerifiedAt);
   return (
     <>

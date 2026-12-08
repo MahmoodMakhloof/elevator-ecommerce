@@ -49,6 +49,7 @@ import {
 import { ContactSheet } from '../../../src/features/services/ContactSheet';
 import { RateBox } from '../../../src/features/services/RateBox';
 import { ReportSheet } from '../../../src/features/services/ReportSheet';
+import { WorkGallery } from '../../../src/features/services/WorkGallery';
 import { jobStatusTone } from '../../../src/features/services/status';
 import { DealBox } from '../../../src/features/services/ContractKit';
 import { GuestGate } from '../../../src/components/GuestGate';
@@ -179,6 +180,7 @@ export default function MyJobScreen() {
 
       <SectionHeader title={t('flows.common.details')} />
       <Card style={styles.gap}>
+        {job.otherService ? <Text variant="bodyStrong">{job.otherService}</Text> : null}
         {job.description ? <Text>{job.description}</Text> : null}
         {job.images?.length ? <ImageGrid images={job.images} size={80} /> : null}
         {job.voiceNoteUrl ? <VoiceNotePlayer uri={job.voiceNoteUrl} /> : null}
@@ -235,6 +237,12 @@ export default function MyJobScreen() {
               </View>
             ) : null}
             {sel.note ? <Text tone="muted">{sel.note}</Text> : null}
+            {sel.works ? (
+              <View style={styles.gapSm}>
+                <Text variant="label">{t('services.works.inOffer', { service: localizedName(sel.works.category, locale) })}</Text>
+                <WorkGallery groups={[sel.works]} showService={false} />
+              </View>
+            ) : null}
             <ContractTerms offer={sel} decimals={job.country.currencyDecimals} />
             {sel.contractOffer ? (
               <Button

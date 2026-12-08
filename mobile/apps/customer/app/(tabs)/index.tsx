@@ -2,8 +2,9 @@
  * OWNER: agent "customer-market" — Home tab, role-aware (docs/design/montra-v2 S-*):
  *   technician → S-Tech (TechHome), company → S-Company (CompanyHome),
  *   building owner / guest → S-Customer (CustomerHome).
- * The role is the verified PRO type, else a pending application's type, else
- * the A-Welcome answer kept on the device (src/features/onboarding/role.ts).
+ * Signed in, the role is the server's declaredRole (Settings › Profile «ما الذي يصفك؟»;
+ * OWNER or none → S-Customer); a guest's is the A-Welcome answer kept on the device
+ * (src/features/onboarding/role.ts, v11 roles).
  * Every Home shows each platform tool once (HomeFeatures, v11 dedupe), keeps the
  * unsent draft banner and the floating assistant. First launch (guest, never asked)
  * opens A-Welcome once.

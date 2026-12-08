@@ -626,6 +626,7 @@ export class AuthService {
     proType?: string | null;
     proCompanyName?: string | null;
     proVerifiedAt?: Date | null;
+    declaredRole?: string | null;
     role: string;
     createdAt: Date;
     updatedAt: Date;
@@ -649,6 +650,8 @@ export class AuthService {
         // PROVIDERS: business-app «خدمات» mode (a verified pro, with or without a provider profile yet).
         proVerifiedAt: user.proVerifiedAt ?? null,
         serviceProviderId: user.serviceProviderProfile?.id ?? null,
+        // The role home follows it (v11): sent with the session so the app needs no extra /auth/me.
+        ...(user.declaredRole !== undefined ? { declaredRole: user.declaredRole } : {}),
         role: user.role,
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,

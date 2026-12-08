@@ -86,6 +86,8 @@ export default function ProviderJobsScreen() {
             <Card padded={false}>
               <ListItem leading="person-circle-outline" title={t('provider.hub.profile')} chevron onPress={() => router.push('/provider/profile')} />
               <Divider />
+              <ListItem leading="images-outline" title={t('provider.hub.works')} subtitle={t('provider.hub.worksHint')} chevron onPress={() => router.push('/provider/works')} />
+              <Divider />
               <ListItem leading="document-text-outline" title={t('provider.hub.contracts')} chevron onPress={() => router.push('/provider/contracts')} />
               <Divider />
               <ListItem leading="hammer-outline" title={t('provider.hub.tenders')} subtitle={t('provider.hub.tendersHint')} chevron onPress={() => router.push('/provider/tenders')} />

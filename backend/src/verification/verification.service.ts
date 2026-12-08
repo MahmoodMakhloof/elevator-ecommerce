@@ -181,6 +181,9 @@ export class VerificationService {
         where: { id: v.userId },
         data: { proType: v.type, proCompanyName: v.companyName, proVerifiedAt: now },
       });
+      // The role home follows declaredRole (v11): an approved pro who never said what they
+      // are gets the verified type. An explicit answer (OWNER included) is never overwritten.
+      await tx.user.updateMany({ where: { id: v.userId, declaredRole: null }, data: { declaredRole: v.type } });
     });
     track('provider.verified', { userId: v.userId, props: { kind: v.type } });
     await this.tellUser(v.userId, 'approved', { type: v.type });

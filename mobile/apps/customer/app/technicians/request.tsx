@@ -75,8 +75,22 @@ export default function RequestTechnicianScreen() {
   const [preferredTime, setPreferredTime] = useState('');
   const [urgent, setUrgent] = useState(!!prefill.urgent);
   const [busy, setBusy] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<{ service?: string; title?: string; region?: string }>({});
+  const [fieldErrors, setFieldErrors] = useState<{ service?: string; title?: string; region?: string; other?: string }>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // «خدمات أخرى» (v11): the customer says which service; dispatch goes to providers offering «other».
+  const [otherService, setOtherService] = useState('');
+  const [otherSlugId, setOtherSlugId] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    servicesApi
+      .categories(countryCode)
+      .then((list) => alive && setOtherSlugId(list.find((c) => c.slug === servicesApi.OTHER_CATEGORY_SLUG)?.id ?? null))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [countryCode]);
+  const isOther = !!categoryId && categoryId === otherSlugId;
   // Pre-select the service asked for by the entry point (once, for the first country).
   const preset = useRef(false);
   useEffect(() => {
@@ -98,7 +112,7 @@ export default function RequestTechnicianScreen() {
       alive = false;
     };
   }, [presetSlug, countryCode, t]);
-  const clearError = (k: 'service' | 'title' | 'region') => setFieldErrors((e) => (e[k] ? { ...e, [k]: undefined } : e));
+  const clearError = (k: 'service' | 'title' | 'region' | 'other') => setFieldErrors((e) => (e[k] ? { ...e, [k]: undefined } : e));
 
   const addPhotos = async () => {
     const res = await pickImages(servicesApi.MAX_JOB_IMAGES - images.length);
@@ -137,10 +151,11 @@ export default function RequestTechnicianScreen() {
       service: categoryId ? undefined : t('services.request.serviceRequired'),
       title: title.trim().length < 2 ? t('services.request.titleRequired') : undefined,
       region: regionId ? undefined : t('services.request.regionRequired'),
+      other: isOther && otherService.trim().length < 2 ? t('services.request.otherServiceRequired') : undefined,
     };
     setFieldErrors(found);
     setSubmitError(null);
-    if (!categoryId || !regionId || found.title) {
+    if (!categoryId || !regionId || found.title || found.other) {
       toast.error(t('common.states.fixFields'));
       return;
     }
@@ -152,6 +167,7 @@ export default function RequestTechnicianScreen() {
       const job = await servicesApi.createJob({
         categoryId,
         title: title.trim(),
+        otherService: isOther ? otherService.trim() : undefined,
         description: description.trim() || undefined,
         elevator: Object.keys(elevator).length ? elevator : undefined,
         brand: brand.trim() || undefined,
@@ -184,6 +200,16 @@ export default function RequestTechnicianScreen() {
         {submitError ? <Text variant="caption" tone="danger" accessibilityRole="alert">{submitError}</Text> : null}
         <CategoryPicker countryCode={countryCode} selected={categoryId ? [categoryId] : []} onToggle={(id) => { setCategoryId(id); clearError('service'); }} />
         {fieldErrors.service ? <Text variant="caption" tone="danger" accessibilityRole="alert">{fieldErrors.service}</Text> : null}
+        {isOther ? (
+          <Input
+            label={t('services.request.otherService')}
+            placeholder={t('services.request.otherServicePlaceholder')}
+            value={otherService}
+            onChangeText={(v) => { setOtherService(v); clearError('other'); }}
+            error={fieldErrors.other}
+            maxLength={120}
+          />
+        ) : null}
         <Input
           label={t('services.request.title')}
           placeholder={t('services.request.titlePlaceholder')}

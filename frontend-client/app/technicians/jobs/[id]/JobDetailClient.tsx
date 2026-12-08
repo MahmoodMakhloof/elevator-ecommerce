@@ -35,6 +35,7 @@ import { useFlip } from "@/components/motion/useFlip";
 import { ContactDialog, RateBox, ReportDialog } from "../../_ui/bits";
 import { JobStatusBadge } from "../MyJobsClient";
 import { DealBox } from "../../_ui/trust";
+import { WorkGallery } from "../../_ui/works";
 import { contractsApi } from "../../_lib/contracts";
 import { assetUrl } from "@/lib/used/asset";
 
@@ -192,6 +193,7 @@ export function JobDetailClient() {
 
         <section className="flex flex-col gap-3 rounded-lg bg-card p-4 shadow-1">
           <h2 className="m-0 text-base font-bold">{L("تفاصيل الطلب", "Request details")}</h2>
+          {job.otherService && <p className="m-0 text-[15px] font-semibold">{job.otherService}</p>}
           {job.description && <p className="m-0 whitespace-pre-line text-[15px] leading-relaxed">{job.description}</p>}
           {job.images?.length ? (
             <div className="flex flex-wrap gap-2">
@@ -267,6 +269,12 @@ export function JobDetailClient() {
             <OfferContractTerms offer={selected} decimals={d} />
             <AcceptContract offer={selected} />
             {selected.note && <p className="m-0 whitespace-pre-line text-sm text-muted-foreground">{selected.note}</p>}
+            {selected.works && (
+              <div className="flex flex-col gap-2 border-t border-divider pt-3">
+                <p className="m-0 text-sm font-semibold">{L(`أعماله السابقة في ${name(selected.works.category)}`, `Their past work in ${name(selected.works.category)}`)}</p>
+                <WorkGallery groups={[selected.works]} showService={false} />
+              </div>
+            )}
             {selected.contactMasked && <p className="m-0 rounded-md bg-signal-soft px-3 py-2 text-[13px] text-signal-soft-foreground">{L("أُخفيت أرقام من العرض حتى تتواصل.", "Numbers in this offer are hidden until you contact.")}</p>}
             <Link href={`/technicians/${selected.provider.id}`} className="focus-ring flex min-h-11 items-center self-start rounded-xs text-sm font-semibold text-action-text">
               {f.provider.viewProfile}

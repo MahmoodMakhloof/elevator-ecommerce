@@ -194,6 +194,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'services.managedPaused': 'Montra no longer takes managed installation or maintenance bookings. Request a technician to get offers from verified technicians and companies and deal with them directly.',
   'services.muted': 'Your account is paused from receiving and answering jobs.',
   'services.notProvider': 'This is available to verified technicians and companies only.',
+  'services.otherServiceRequired': 'Write which service you need when you choose «Other services».',
   'services.subscription.active.title': 'Your Montra services subscription is active',
   'services.subscription.active.body': 'Your subscription is valid until {date}.',
   'services.subscription.rejected.title': 'Subscription receipt not confirmed',

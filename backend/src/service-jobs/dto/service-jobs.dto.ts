@@ -70,6 +70,13 @@ export class CreateServiceJobDto {
   @MaxLength(200)
   title!: string;
 
+  @ApiPropertyOptional({ description: 'Required with the «other» category: which service (free text)', example: 'عزل البئر' })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(120)
+  otherService?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @Transform(trim)

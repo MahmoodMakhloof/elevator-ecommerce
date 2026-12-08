@@ -109,6 +109,7 @@ export const PROVIDER_PUBLIC_SELECT = {
   coversWholeCountry: true,
   yearsExperience: true,
   portfolio: true,
+  otherServices: true,
   rating: true,
   ratingCount: true,
   responseRate: true,
@@ -142,6 +143,8 @@ export function providerPublicView(p: ProviderPublicRow, locale: string, now = n
       now,
     ),
     bio: maskText(p.bio, t(locale, 'market.contactHidden')),
+    /** With the «other» category: which other services (free text, contact-masked). */
+    otherServices: maskText(p.otherServices, t(locale, 'market.contactHidden')),
     /** The categories offered (admin-managed; `group` for grouping). */
     categories: services.map((s) => s.category),
     regions: regions.map((r) => r.region),

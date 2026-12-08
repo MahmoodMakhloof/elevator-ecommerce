@@ -36,6 +36,7 @@ import {
   readProviderSettings,
 } from './providers.common';
 import { ServiceCategoriesService } from './service-categories';
+import { ProviderWorksService } from './provider-works';
 import { dealRatingShare } from './trust-badges';
 import { DEAL_ASK_DELAY_MS } from '../service-jobs/deal-policy';
 import { track } from '../analytics/track';
@@ -59,6 +60,7 @@ export class ProvidersService {
     private readonly prisma: PrismaService,
     private readonly geo: GeoService,
     private readonly categories: ServiceCategoriesService,
+    private readonly works: ProviderWorksService,
   ) {}
 
   private async localeOf(userId: string | null | undefined): Promise<string> {
@@ -124,7 +126,11 @@ export class ProvidersService {
     });
     if (!p) throw new NotFoundException('Provider not found');
     const { userId, ...row } = p;
-    const reviews = await this.publicReviews(id, { page: 1, limit: 5 });
+    const [reviews, works] = await Promise.all([
+      this.publicReviews(id, { page: 1, limit: 5 }),
+      // «أعمال سابقة»: grouped by the services this profile offers, hidden photos never.
+      this.works.publicFor(userId, row.services.map((s) => s.category.id), t(locale, 'market.contactHidden')).catch(() => []),
+    ]);
     let me: unknown = null;
     if (viewerId) {
       const reveal = await this.prisma.serviceContactReveal.findFirst({
@@ -140,7 +146,7 @@ export class ProvidersService {
         myReview: reveal?.review ?? null,
       };
     }
-    return { ...providerPublicView(row, locale, now), reviews, me };
+    return { ...providerPublicView(row, locale, now), works, reviews, me };
   }
 
   async publicReviews(providerId: string, q: { page?: number; limit?: number }) {
@@ -401,6 +407,7 @@ export class ProvidersService {
       profile: {
         ...providerPublicView(pub, user?.locale ?? 'ar', now),
         bio: p.bio, // my own text, unmasked
+        otherServices: p.otherServices,
         jobsReceived,
         offersSent,
         moderation: { muted: isMuted({ mutedAt, mutedUntil }, now), mutedUntil, muteReason, hidden: !!hiddenAt, hiddenReason },
@@ -435,6 +442,7 @@ export class ProvidersService {
       coversWholeCountry: !!dto.coversWholeCountry,
       yearsExperience: dto.yearsExperience ?? null,
       portfolio: dto.portfolio ?? [],
+      ...(dto.otherServices !== undefined ? { otherServices: dto.otherServices || null } : {}),
       ...(dto.acceptingJobs !== undefined ? { acceptingJobs: dto.acceptingJobs } : {}),
     };
     const providerId = await this.prisma.$transaction(async (tx) => {
