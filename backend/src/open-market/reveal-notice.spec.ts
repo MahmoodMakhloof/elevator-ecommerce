@@ -54,7 +54,7 @@ describe('services: contact for an offer notifies the provider', () => {
       serviceJob: { findUnique: jest.fn(async (..._a: any[]) => ({ title: 'صيانة مصعد' })) },
       notification: { create: jest.fn(async ({ data }: any) => ({ id: 'n2', ...data })) },
     };
-    const svc = new ProvidersService(prisma, {} as any, {} as any);
+    const svc = new ProvidersService(prisma, {} as any, {} as any, {} as any);
     (svc as any).trackDeal = jest.fn(async (..._a: any[]) => undefined);
     (svc as any).providerContact = jest.fn(async (..._a: any[]) => ({ phone: '+201000000000' }));
     await svc.contactForOffer('c1', { id: 'of1', providerId: 'p1', jobId: 'j1' });
@@ -70,7 +70,7 @@ describe('services: contact for an offer notifies the provider', () => {
       serviceContactReveal: { findUnique: jest.fn(async (..._a: any[]) => ({ id: 'rv1', createdAt: new Date() })) },
       notification: { create: jest.fn() },
     };
-    const svc = new ProvidersService(prisma, {} as any, {} as any);
+    const svc = new ProvidersService(prisma, {} as any, {} as any, {} as any);
     (svc as any).providerContact = jest.fn(async (..._a: any[]) => ({}));
     await svc.contactForOffer('c1', { id: 'of1', providerId: 'p1', jobId: 'j1' });
     expect(prisma.notification.create).not.toHaveBeenCalled();
