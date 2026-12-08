@@ -78,6 +78,9 @@ export const services = {
     wholeCountry: 'All of {country}',
     brands: 'Brands',
     portfolio: 'Past work',
+    works: 'Past work',
+    gallery: 'More photos',
+    otherServices: 'Other services: {list}',
     reviews: 'Reviews',
     contact: 'Contact',
     contactHint: 'Numbers are never public. The contact is recorded and you can rate afterwards.',
@@ -85,6 +88,10 @@ export const services = {
     notAccepting: 'Not taking new jobs right now',
     ownProfile: 'This is your profile.',
     report: 'Report',
+  },
+  works: {
+    photoA11y: '{service}: photo {index} of {count}',
+    inOffer: 'Their past work in {service}',
   },
   contact: {
     title: 'Contact {name}',
@@ -105,6 +112,9 @@ export const services = {
     pick: 'Choose the number of stars',
   },
   request: {
+    otherService: 'Which service do you need?',
+    otherServicePlaceholder: 'For example: shaft waterproofing',
+    otherServiceRequired: 'Write the service you need.',
     service: 'What service do you need?',
     title: 'Describe the problem in one line',
     titlePlaceholder: 'e.g. The elevator is stuck between floors',

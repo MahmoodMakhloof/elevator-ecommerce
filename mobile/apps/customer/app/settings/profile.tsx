@@ -4,6 +4,7 @@
  * Only the name is editable from the app: changing the email revokes every
  * session server-side (see authApi.updateProfile), and the login phone is
  * WhatsApp-verified. v10: «ما الذي يصفك؟» (declaredRole, optional, unverified).
+ * v11: declaredRole decides the Home, so saving it switches the Home right away.
  */
 
 import { useEffect, useState } from 'react';
@@ -50,6 +51,9 @@ export default function SettingsProfileScreen() {
     try {
       const roleChanged = declared !== (user.declaredRole ?? null);
       await authApi.updateProfile({ name: trimmed, ...(roleChanged ? { declaredRole: declared } : {}) });
+      // The Home follows declaredRole (v11): show the change at once, even if /auth/me is slow or offline.
+      const cur = useSession.getState().user;
+      if (cur) useSession.setState({ user: { ...cur, name: trimmed, declaredRole: declared } });
       await useSession.getState().refreshMe().catch(() => undefined);
       toast.success(t('account.profile.saved'));
       if (router.canGoBack()) router.back();

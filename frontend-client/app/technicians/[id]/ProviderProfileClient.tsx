@@ -24,6 +24,7 @@ import { servicesApi, type Contact, type ProviderProfile } from "../_lib/api";
 import { KIND_LABEL } from "../_lib/labels";
 import { ContactDialog, RateBox, ReportDialog } from "../_ui/bits";
 import { DealBox, TrustBadges } from "../_ui/trust";
+import { WorkGallery } from "../_ui/works";
 import { contractsApi } from "../_lib/contracts";
 
 export function ProviderProfileClient() {
@@ -159,6 +160,7 @@ export function ProviderProfileClient() {
             <StatusBadge key={c.id} tone="verified">{name(c)}</StatusBadge>
           ))}
         </div>
+        {p.otherServices && <p className="m-0 text-[13px] text-muted-foreground">{L(`خدمات أخرى: ${p.otherServices}`, `Other services: ${p.otherServices}`)}</p>}
         <dl className="m-0 flex flex-col divide-y divide-divider border-t border-divider text-sm">
           <div className="flex items-baseline justify-between gap-4 py-2">
             <dt className="shrink-0 text-muted-foreground">{L("مناطق العمل", "Coverage")}</dt>
@@ -173,9 +175,16 @@ export function ProviderProfileClient() {
         </dl>
       </section>
 
-      {p.portfolio.length > 0 && (
+      {p.works && p.works.length > 0 && (
         <section className={CARD}>
           <h2 className={H2}>{L("أعمال سابقة", "Past work")}</h2>
+          <WorkGallery groups={p.works} />
+        </section>
+      )}
+
+      {p.portfolio.length > 0 && (
+        <section className={CARD}>
+          <h2 className={H2}>{p.works?.length ? L("صور أخرى", "More photos") : L("أعمال سابقة", "Past work")}</h2>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {p.portfolio.map((u) => (
               <Img key={u} src={u} frameClassName="aspect-square rounded-sm" />

@@ -23,6 +23,27 @@ glass-cladding, painting-finishing (SITE_WORKS); cranes-transport (LOGISTICS); s
 - Other modules: `listActiveServiceCategories(prisma, countryCode?)` and `filterServiceCategorySlugs(prisma, slugs,
   countryCode?)` in `providers/service-categories.ts` (tenders «services wanted»).
 
+## «أعمال سابقة» and «خدمات أخرى» (v11 roles, migration `20261208100000_provider_works`)
+
+- **Service kinds** are the admin-managed categories above: installation, maintenance, repair, modernization, scaffolding
+  (`scaffolding` «سقالات»), civil works (`civil-works` «أعمال مدنية»)… plus the new `other` «خدمات أخرى». Installation is
+  open to technicians and companies alike (no rule restricts a category by provider kind). A provider picks the services
+  it offers (`categoryIds`); with `other` it says which in `otherServices` (≤ 200, public, contact-masked). A job in
+  `other` must say which in `otherService` (2–120 characters, else 400 `OTHER_SERVICE_REQUIRED`); dispatch is unchanged
+  (providers offering the job's category, in its country/region).
+- **Past work** (`ProviderWork` per user + service: `caption` ≤ 300; `ProviderWorkPhoto`: ≤ 8 per service, our
+  uploads only — `POST /upload/image`, refused otherwise with 400 `MEDIA_NOT_ALLOWED`). Keyed by the user so an applicant
+  can add proof before approval. Who: verified pros, users with a PENDING/APPROVED verification, or `declaredRole`
+  TECHNICIAN/COMPANY (else 403 `NOT_A_PROVIDER`).
+  - `GET /provider/works` → `{ max, maxCaption, offeredCategoryIds, items: [{ id, category, caption, updatedAt, photos: [{ id, url, hidden, hiddenReason }] }] }`
+  - `PUT /provider/works/:categoryId` `{ caption?, photos: string[] }` replaces that service (kept photos keep their
+    moderation; an empty caption + no photos deletes it) · `DELETE /provider/works/:categoryId`
+  - Public: `GET /providers/:id` adds `works: [{ category, caption, photos: [{ id, url }] }]` — only offered services,
+    hidden photos never; `GET /service-jobs/:id` adds `offers[].works` (the provider's group for the job's service, or null).
+  - Admin: `GET /admin/services/works?userId=` (hidden included), `POST /admin/services/works/photos/:id/hide {reason?}`,
+    `POST …/unhide` — shown on the verification detail and the provider page.
+- Year-1 truth unchanged: Montra does not do the work, providers set their own prices, no service fees.
+
 ## Who is a provider
 
 - A `User` whose pro verification an admin approved (`proType` TECHNICIAN | COMPANY + `proVerifiedAt`), who created a

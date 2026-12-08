@@ -19,7 +19,7 @@ import { useAuthStore } from "@/lib/store/auth.store";
 import { apiError, useMarket } from "@/components/market/shared";
 import { CountryRegionPicker, type PlaceValue } from "@/components/market/CountryRegionPicker";
 import { VoiceNoteRecorder } from "@/components/market/VoiceNoteRecorder";
-import { servicesApi } from "../_lib/api";
+import { OTHER_CATEGORY_SLUG, servicesApi } from "../_lib/api";
 import { ELEVATOR_LABEL } from "../_lib/labels";
 import { CategoryButtons, useCategories } from "../_ui/bits";
 import { parseOfferPrefill, prefillDetails, prefillTitle, type OfferPrefill } from "@/lib/services/offer-request";
@@ -44,6 +44,9 @@ export function RequestJobClient() {
   const [urgent, setUrgent] = useState(false);
   const [busy, setBusy] = useState(false);
   const categories = useCategories(place.countryCode);
+  // «خدمات أخرى» (v11): the customer says which service; it reaches providers offering «other».
+  const [otherService, setOtherService] = useState("");
+  const isOther = !!categoryId && categories.find((c) => c.id === categoryId)?.slug === OTHER_CATEGORY_SLUG;
 
   // Entry links (home, service pages, calculator, the old /services/book)
   // pre-select the service by slug and carry what the visitor already told
@@ -100,6 +103,7 @@ export function RequestJobClient() {
   const submit = async () => {
     if (!categoryId) return toast.error(L("اختر الخدمة.", "Choose the service."));
     if (title.trim().length < 2) return toast.error(L("اكتب المشكلة في سطر.", "Describe the problem in one line."));
+    if (isOther && otherService.trim().length < 2) return toast.error(L("اكتب الخدمة التي تحتاجها.", "Write the service you need."));
     if (!place.countryCode || !place.regionId) return toast.error(L("اختر الدولة والمنطقة.", "Choose the country and region."));
     if (!user) {
       router.push(`/login?redirect=${encodeURIComponent(`/technicians/request${query}`)}`);
@@ -117,6 +121,7 @@ export function RequestJobClient() {
       const job = await servicesApi.createJob({
         categoryId,
         title: title.trim(),
+        otherService: isOther ? otherService.trim() : undefined,
         description: description.trim() || undefined,
         elevator: Object.keys(elevator).length ? elevator : undefined,
         brand: brand.trim() || undefined,
@@ -158,6 +163,12 @@ export function RequestJobClient() {
           <p className="text-sm font-semibold">{L("ما الخدمة التي تحتاجها؟", "What service do you need?")}</p>
           <CategoryButtons list={categories} selected={categoryId ? [categoryId] : []} onToggle={setCategoryId} />
         </div>
+        {isOther && (
+          <div className="space-y-1">
+            <label className="text-sm font-semibold" htmlFor="job-other">{L("ما الخدمة المطلوبة؟", "Which service do you need?")}</label>
+            <Input id="job-other" value={otherService} onChange={(e) => setOtherService(e.target.value)} maxLength={120} placeholder={L("مثال: عزل البئر ضد المياه", "e.g. shaft waterproofing")} />
+          </div>
+        )}
         <div className="space-y-1">
           <label className="text-sm font-semibold" htmlFor="job-title">{L("اكتب المشكلة في سطر", "Describe the problem in one line")}</label>
           <Input id="job-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder={L("مثال: المصعد متوقف بين الدورين", "e.g. The elevator is stuck between floors")} />

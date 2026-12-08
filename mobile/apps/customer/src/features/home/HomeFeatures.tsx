@@ -41,7 +41,7 @@ export function HomeFeatures({ exclude = [], inset = 20 }: { exclude?: FeatureKe
     { key: 'used', href: '/used', render: (a) => <UsedScene active={a} height={H} replayable={false} /> },
     { key: 'guides', href: '/guides', render: () => <GuidePage /> },
   ];
-  const slides: FeatureSlide[] = all
+  const slides: FeatureSlide[] = guidesLast(all)
     .filter((f) => !exclude.includes(f.key))
     .map((f) => ({
       key: f.key,
@@ -52,6 +52,14 @@ export function HomeFeatures({ exclude = [], inset = 20 }: { exclude?: FeatureKe
     }));
   if (!slides.length) return null;
   return <FeatureCarousel title={t('roleHome.customer.features.title')} slides={slides} inset={inset} />;
+}
+
+/**
+ * The guides card is always the last slide, and HomeFeatures is the last section of
+ * the technician and company Homes: owner feedback v11 «نزّل دليل الصيانة تحت، خليه في الآخر».
+ */
+export function guidesLast<T extends { key: FeatureKey }>(list: T[]): T[] {
+  return [...list.filter((f) => f.key !== 'guides'), ...list.filter((f) => f.key === 'guides')];
 }
 
 /** A guide page (title bar, three lines) with a check: identity colours, no motion to play. */

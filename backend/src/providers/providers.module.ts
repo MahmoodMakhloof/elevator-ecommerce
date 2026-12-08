@@ -28,6 +28,7 @@ import {
   ServiceReportsController,
 } from './providers.controller';
 import { ServiceCategoriesService } from './service-categories';
+import { ProviderWorksService } from './provider-works';
 import { ProviderSubscriptionsService } from './provider-subscriptions.service';
 import { ProvidersAdminService } from './providers-admin.service';
 import { ProvidersService } from './providers.service';
@@ -57,6 +58,7 @@ import { ServiceReportsService } from './service-reports.service';
   ],
   providers: [
     ServiceCategoriesService,
+    ProviderWorksService,
     ProvidersService,
     ProvidersAdminService,
     ProviderSubscriptionsService,
@@ -71,6 +73,6 @@ import { ServiceReportsService } from './service-reports.service';
     userThrottleStorageProvider,
   ],
   // ServiceJobsService.createJob(userId, dto) is the stable entry for other modules (e.g. the WhatsApp bot).
-  exports: [ProvidersService, ServiceCategoriesService, ServiceJobsService],
+  exports: [ProvidersService, ServiceCategoriesService, ServiceJobsService, ProviderWorksService],
 })
 export class ProvidersModule {}

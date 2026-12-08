@@ -35,6 +35,7 @@ import { ContactSheet } from '../../src/features/services/ContactSheet';
 import { RateBox } from '../../src/features/services/RateBox';
 import { DealBox, TrustBadges } from '../../src/features/services/ContractKit';
 import { ReportSheet } from '../../src/features/services/ReportSheet';
+import { WorkGallery } from '../../src/features/services/WorkGallery';
 import { useRequireAuth } from '../../src/lib/auth';
 
 export default function ProviderProfileScreen() {
@@ -137,6 +138,18 @@ export default function ProviderProfileScreen() {
             <Badge key={c.id} label={localizedName(c, locale)} tone="primary" />
           ))}
         </View>
+        {p.otherServices ? (
+          <Text variant="caption" tone="muted">
+            {t('services.profile.otherServices', { list: p.otherServices })}
+          </Text>
+        ) : null}
+
+        {p.works?.length ? (
+          <>
+            <SectionHeader title={t('services.profile.works')} />
+            <WorkGallery groups={p.works} />
+          </>
+        ) : null}
 
         <SectionHeader title={t('services.profile.coverage')} />
         <Text>
@@ -154,7 +167,7 @@ export default function ProviderProfileScreen() {
 
         {p.portfolio.length ? (
           <>
-            <SectionHeader title={t('services.profile.portfolio')} />
+            <SectionHeader title={p.works?.length ? t('services.profile.gallery') : t('services.profile.portfolio')} />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
               {p.portfolio.map((uri) => (
                 <Image key={uri} source={{ uri }} style={[styles.photo, { borderRadius: theme.radius.md }]} accessibilityIgnoresInvertColors />

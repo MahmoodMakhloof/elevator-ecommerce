@@ -33,6 +33,8 @@ import {
 import { CreateServiceJobDto, JobListQueryDto, ProviderInboxQueryDto, SubmitServiceOfferDto } from './dto/service-jobs.dto';
 import { ServiceJobsDispatcher } from './service-jobs.dispatcher';
 import { ServiceCategoriesService } from '../providers/service-categories';
+import { ProviderWorksService } from '../providers/provider-works';
+import { otherServiceProblem } from './other-service';
 import { track } from '../analytics/track';
 import { contractOfferProblem, hasContractTerms } from './job-close-policy';
 import { FALLBACK_TEMPLATES, whatsappFallback } from '../notifications/whatsapp-fallback';
@@ -59,6 +61,8 @@ const OFFER_PROVIDER_SELECT = {
   ratingCount: true,
   responseRate: true,
   countryCode: true,
+  // Only to find the provider's «أعمال سابقة»; stripped before the customer sees the offer.
+  userId: true,
 } satisfies Prisma.ServiceProviderProfileSelect;
 
 /**
@@ -76,6 +80,7 @@ export class ServiceJobsService {
     private readonly providers: ProvidersService,
     private readonly dispatcher: ServiceJobsDispatcher,
     private readonly categories: ServiceCategoriesService,
+    private readonly works?: ProviderWorksService,
   ) {}
 
   private async localeOf(userId: string): Promise<string> {
@@ -102,6 +107,9 @@ export class ServiceJobsService {
     const country = await this.geo.enabledCountry(dto.countryCode);
     await this.geo.assertRegion(country.code, dto.regionId);
     const [categoryId] = await this.categories.assertUsable([dto.categoryId], country.code);
+    const cat = await this.prisma.serviceCategory.findUnique({ where: { id: categoryId }, select: { slug: true } });
+    const otherProblem = otherServiceProblem(cat?.slug, dto.otherService);
+    if (otherProblem) throw new BadRequestException({ statusCode: 400, code: otherProblem, message: t(locale, 'services.otherServiceRequired') });
     const settings = await readProviderSettings(this.prisma);
 
     let job: { id: string; reference: string } | null = null;
@@ -113,6 +121,7 @@ export class ServiceJobsService {
             userId,
             categoryId,
             title: dto.title,
+            otherService: cat?.slug === 'other' ? dto.otherService!.trim() : null,
             description: dto.description ?? null,
             elevator: (dto.elevator as unknown as Prisma.InputJsonValue) ?? undefined,
             brand: dto.brand ?? null,
@@ -200,14 +209,20 @@ export class ServiceJobsService {
     const limits = marketLimits();
     const placeholder = t(locale, 'market.contactHidden');
     const { hiddenById: _h, offers, ...rest } = job;
+    // «أعمال سابقة» of each provider for this job's service (visible photos only).
+    const works = this.works
+      ? await this.works.forOffers(offers.map((o) => o.provider.userId), job.categoryId, placeholder).catch(() => new Map())
+      : new Map();
     return {
       ...rest,
       phase: settings.phase,
       canClose: job.status === 'OPEN',
-      offers: offers.map(({ reveals, hiddenById: _x, quotaCounted: _q, ...o }) => {
+      offers: offers.map(({ reveals, hiddenById: _x, quotaCounted: _q, provider: { userId: providerUserId, ...provider }, ...o }) => {
         const reveal = reveals[0] ?? null;
         const base = {
           ...o,
+          provider,
+          works: works.get(providerUserId) ?? null,
           contacted: !!reveal,
           contactedAt: reveal?.createdAt ?? null,
           revealId: reveal?.id ?? null,
@@ -405,6 +420,7 @@ export class ServiceJobsService {
         reference: true,
         category: JOB_CATEGORY_SELECT,
         title: true,
+        otherService: true,
         description: true,
         elevator: true,
         brand: true,
@@ -434,6 +450,7 @@ export class ServiceJobsService {
     return {
       ...j,
       title: maskText(j.title, placeholder),
+      otherService: maskText(j.otherService, placeholder),
       description: maskText(j.description, placeholder),
       // Free text typed by the customer: masked like the title (contacts only after the reveal).
       brand: maskText(j.brand, placeholder),

@@ -78,6 +78,9 @@ export const services = {
     wholeCountry: 'كل مناطق {country}',
     brands: 'الماركات',
     portfolio: 'أعمال سابقة',
+    works: 'أعمال سابقة',
+    gallery: 'صور أخرى',
+    otherServices: 'خدمات أخرى: {list}',
     reviews: 'التقييمات',
     contact: 'تواصل',
     contactHint: 'لا تُعرض الأرقام للعامة. يُسجَّل التواصل ويمكنك التقييم بعده.',
@@ -85,6 +88,10 @@ export const services = {
     notAccepting: 'لا يستقبل طلبات جديدة حاليًا',
     ownProfile: 'هذا ملفك.',
     report: 'إبلاغ',
+  },
+  works: {
+    photoA11y: '{service}: الصورة {index} من {count}',
+    inOffer: 'أعماله السابقة في {service}',
   },
   contact: {
     title: 'التواصل مع {name}',
@@ -105,6 +112,9 @@ export const services = {
     pick: 'اختر عدد النجوم',
   },
   request: {
+    otherService: 'ما الخدمة المطلوبة؟',
+    otherServicePlaceholder: 'مثال: عزل البئر ضد المياه',
+    otherServiceRequired: 'اكتب الخدمة التي تحتاجها.',
     service: 'ما الخدمة التي تحتاجها؟',
     title: 'اكتب المشكلة في سطر',
     titlePlaceholder: 'مثال: المصعد متوقف بين طابقين',

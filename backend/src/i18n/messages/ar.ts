@@ -198,6 +198,7 @@ export const ar = {
   'services.managedPaused': 'لم تعد مونترا تستقبل طلبات تركيب أو صيانة مُدارة. اطلب فنيًا لتصلك عروض من فنيين وشركات موثّقين وتتعامل معهم مباشرة.',
   'services.muted': 'حسابك موقوف مؤقتًا عن استقبال الطلبات والرد عليها.',
   'services.notProvider': 'هذه الخدمة متاحة للفنيين والشركات الموثّقين فقط.',
+  'services.otherServiceRequired': 'اكتب الخدمة التي تحتاجها عند اختيار «خدمات أخرى».',
   'services.subscription.active.title': 'تم تفعيل اشتراكك في خدمات مونترا',
   'services.subscription.active.body': 'اشتراكك ساري حتى {date}.',
   'services.subscription.rejected.title': 'لم يتم تأكيد إيصال الاشتراك',

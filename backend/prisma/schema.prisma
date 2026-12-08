@@ -483,6 +483,8 @@ model User {
   serviceJobs              ServiceJob[]
   serviceReveals           ServiceContactReveal[]
   serviceReviews           ServiceProviderReview[]
+  // «أعمال سابقة»: proof photos per service a technician/company offers (v11 roles)
+  providerWorks            ProviderWork[]
 
   @@map("users")
 }
@@ -4333,6 +4335,7 @@ model ServiceCategory {
 
   providers ServiceProviderService[]
   jobs      ServiceJob[]
+  works     ProviderWork[]
 
   @@index([group, sortOrder])
   @@map("service_categories")
@@ -4360,6 +4363,8 @@ model ServiceProviderProfile {
   yearsExperience    Int?
   /// Work photos (our uploads): ["https://…/uploads/…"].
   portfolio          Json?
+  /// What the provider means by the «other» service (free text, shown on the profile).
+  otherServices      String?         @db.VarChar(200)
   rating             Float           @default(0)
   ratingCount        Int             @default(0)
   /// Offers ÷ jobs received in the last 90 days, % (null: nothing received yet).
@@ -4449,6 +4454,44 @@ model ServiceProviderBrand {
   @@map("service_provider_brands")
 }
 
+/// «أعمال سابقة»: what a technician/company shows as proof for one service it
+/// offers (caption + up to 8 photos). Keyed by the user, so an applicant can add
+/// them before the verification is approved (admins review them there). Public
+/// only for services the provider's profile offers; hidden photos never public.
+model ProviderWork {
+  id         String   @id @default(uuid())
+  userId     String
+  categoryId String
+  caption    String?  @db.VarChar(300)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user     User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category ServiceCategory     @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  photos   ProviderWorkPhoto[]
+
+  @@unique([userId, categoryId])
+  @@index([categoryId])
+  @@map("provider_works")
+}
+
+/// One «أعمال سابقة» photo (our uploads only). Admin can hide an inappropriate one.
+model ProviderWorkPhoto {
+  id           String    @id @default(uuid())
+  workId       String
+  url          String    @db.VarChar(500)
+  sortOrder    Int       @default(0)
+  hiddenAt     DateTime?
+  hiddenReason String?   @db.VarChar(300)
+  hiddenById   String?
+  createdAt    DateTime  @default(now())
+
+  work ProviderWork @relation(fields: [workId], references: [id], onDelete: Cascade)
+
+  @@index([workId, sortOrder])
+  @@map("provider_work_photos")
+}
+
 enum ServiceJobStatus {
   OPEN
   CLOSED
@@ -4464,6 +4507,8 @@ model ServiceJob {
   userId               String
   categoryId           String
   title                String            @db.VarChar(200)
+  /// The «other» category: what service the customer needs (free text).
+  otherService         String?           @db.VarChar(120)
   description          String?           @db.Text
   /// { type?, brand?, floors?, stops?, loadKg?, ageYears? }
   elevator             Json?

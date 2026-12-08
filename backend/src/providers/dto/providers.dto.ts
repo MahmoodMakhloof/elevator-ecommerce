@@ -98,6 +98,39 @@ export class UpsertProviderProfileDto {
   @IsOptional()
   @IsBoolean()
   acceptingJobs?: boolean;
+
+  @ApiPropertyOptional({ description: 'With the «other» category: which other services (free text, public)', example: 'عزل الآبار ضد المياه' })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(200)
+  otherServices?: string;
+}
+
+/** PUT /provider/works/:categoryId — «أعمال سابقة» of one service: caption + up to 8 photos (our uploads). */
+export class SaveProviderWorkDto {
+  @ApiPropertyOptional({ example: 'تركيب مصعد 8 أدوار في المعادي، 2025' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  caption?: string | null;
+
+  @ApiProperty({ type: [String], description: 'Photo URLs from POST /upload/image, in display order (at most 8)' })
+  @IsArray()
+  @ArrayMaxSize(8)
+  @IsString({ each: true })
+  @MaxLength(500, { each: true })
+  photos!: string[];
+}
+
+/** POST /admin/services/works/photos/:id/hide — the reason is optional (shown to the provider). */
+export class AdminHideWorkPhotoDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(300)
+  reason?: string;
 }
 
 /** GET /providers — the public directory. */

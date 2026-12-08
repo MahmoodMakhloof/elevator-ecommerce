@@ -11,6 +11,7 @@ import { useAsync } from "@/lib/use-async";
 import { DOC_KIND, flag, PRO_TYPE, VERIFICATION_STATUS } from "@/lib/market";
 import { Button } from "@/components/ui/button";
 import { DateText, ErrorState, LoadingState, PageHeader, Section, usePrompt } from "@/components/admin";
+import { ProviderWorksReview } from "../../providers/_works";
 
 interface Detail {
   id: string;
@@ -123,6 +124,9 @@ export default function VerificationDetailPage() {
           })}
         </div>
       </Section>
+
+      {/* v11: the applicant's «أعمال سابقة» (proof photos per service), reviewed with the documents. */}
+      <ProviderWorksReview userId={v.user.id} />
     </div>
   );
 }

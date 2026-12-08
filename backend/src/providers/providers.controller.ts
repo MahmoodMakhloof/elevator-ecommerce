@@ -43,6 +43,8 @@ import {
   AdminReviewsQueryDto,
   AdminSubscriptionsQueryDto,
   AdminTierDto,
+  AdminHideWorkPhotoDto,
+  SaveProviderWorkDto,
   CategoriesQueryDto,
   CreateServiceCategoryDto,
   CreateServiceReportDto,
@@ -56,6 +58,7 @@ import {
   UpsertProviderProfileDto,
 } from './dto/providers.dto';
 import { ServiceCategoriesService } from './service-categories';
+import { ProviderWorksService } from './provider-works';
 import { ProviderSubscriptionsService } from './provider-subscriptions.service';
 import { ProvidersAdminService } from './providers-admin.service';
 import { ProvidersService } from './providers.service';
@@ -181,7 +184,28 @@ export class ProviderSelfController {
     private readonly jobs: ServiceJobsService,
     private readonly dispatcher: ServiceJobsDispatcher,
     private readonly subscriptions: ProviderSubscriptionsService,
+    private readonly works: ProviderWorksService,
   ) {}
+
+  @Get('works')
+  @ApiOperation({ summary: '«أعمال سابقة»: my proof photos per service (with moderation state)' })
+  myWorks(@CurrentUser('id') userId: string) {
+    return this.works.mine(userId);
+  }
+
+  @Put('works/:categoryId')
+  @UserThrottle(WRITE)
+  @ApiOperation({ summary: 'Replace the caption and photos (≤ 8, our uploads) of one service I offer; empty removes it' })
+  saveWork(@CurrentUser('id') userId: string, @Param('categoryId', ParseUUIDPipe) categoryId: string, @Body() dto: SaveProviderWorkDto) {
+    return this.works.save(userId, categoryId, dto);
+  }
+
+  @Delete('works/:categoryId')
+  @UserThrottle(WRITE)
+  @ApiOperation({ summary: 'Remove the «أعمال سابقة» of one service' })
+  removeWork(@CurrentUser('id') userId: string, @Param('categoryId', ParseUUIDPipe) categoryId: string) {
+    return this.works.remove(userId, categoryId);
+  }
 
   @Get('me')
   @ApiOperation({ summary: 'Am I a verified pro, my profile (moderation state), phase and quota' })
@@ -307,7 +331,27 @@ export class ProvidersAdminController {
     private readonly categories: ServiceCategoriesService,
     private readonly contracts: ServiceContractsService,
     private readonly deals: ServiceDealsService,
+    private readonly works: ProviderWorksService,
   ) {}
+
+  @Get('works')
+  @ApiOperation({ summary: '«أعمال سابقة» of a user (verification review), hidden photos included' })
+  userWorks(@Query('userId', ParseUUIDPipe) userId: string) {
+    return this.works.adminFor(userId);
+  }
+
+  @Post('works/photos/:id/hide')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Hide an inappropriate «أعمال سابقة» photo (never public again until unhidden)' })
+  hideWorkPhoto(@Param('id', ParseUUIDPipe) id: string, @CurrentUser('id') adminId: string, @Body() dto: AdminHideWorkPhotoDto) {
+    return this.works.adminHidePhoto(id, adminId, dto.reason);
+  }
+
+  @Post('works/photos/:id/unhide')
+  @HttpCode(HttpStatus.OK)
+  unhideWorkPhoto(@Param('id', ParseUUIDPipe) id: string) {
+    return this.works.adminUnhidePhoto(id);
+  }
 
   @Get('categories')
   @ApiOperation({ summary: 'All service categories (active or not) with usage counts' })

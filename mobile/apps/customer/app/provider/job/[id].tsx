@@ -182,6 +182,7 @@ export default function ProviderJobScreen() {
             </Text>
           ) : null}
         </Card>
+        {job.otherService ? <Text variant="bodyStrong">{job.otherService}</Text> : null}
         {job.description ? <Text>{job.description}</Text> : null}
         {job.images?.length ? <ImageGrid images={job.images} size={80} /> : null}
         {job.voiceNoteUrl ? <VoiceNotePlayer uri={job.voiceNoteUrl} /> : null}

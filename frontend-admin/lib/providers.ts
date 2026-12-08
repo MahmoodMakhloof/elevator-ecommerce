@@ -49,6 +49,14 @@ export interface AdminServiceCategory {
 }
 export type CategoryInput = Partial<Omit<AdminServiceCategory, "id" | "providersCount" | "jobsCount">>;
 
+export interface AdminWork {
+  id: string;
+  category: { id: string; slug: string; nameAr: string; nameEn: string };
+  caption: string | null;
+  updatedAt: string;
+  photos: Array<{ id: string; url: string; hidden: boolean; hiddenReason: string | null }>;
+}
+
 export const providersAdmin = {
   categories: () => d<AdminServiceCategory[]>(http.get("/admin/services/categories")),
   createCategory: (body: CategoryInput) => d<AdminServiceCategory>(http.post("/admin/services/categories", body)),
@@ -60,6 +68,10 @@ export const providersAdmin = {
   unmute: (id: string) => d(http.post(`/admin/services/providers/${id}/unmute`)),
   hide: (id: string, reason: string) => d(http.post(`/admin/services/providers/${id}/hide`, { reason })),
   unhide: (id: string) => d(http.post(`/admin/services/providers/${id}/unhide`)),
+  /** «أعمال سابقة» (v11): a user's proof photos per service, hidden ones included. */
+  works: (userId: string) => d<AdminWork[]>(http.get("/admin/services/works", { params: { userId } })),
+  hideWorkPhoto: (photoId: string, reason?: string) => d(http.post(`/admin/services/works/photos/${photoId}/hide`, reason ? { reason } : {})),
+  unhideWorkPhoto: (photoId: string) => d(http.post(`/admin/services/works/photos/${photoId}/unhide`)),
   setTier: (id: string, tier: string, subscribedUntil?: string) => d(http.patch(`/admin/services/providers/${id}/tier`, { tier, ...(subscribedUntil ? { subscribedUntil } : {}) })),
   jobs: (q: Q) => d(http.get("/admin/services/jobs", { params: q })),
   job: (id: string) => d(http.get(`/admin/services/jobs/${id}`)),

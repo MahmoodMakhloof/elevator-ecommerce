@@ -1,14 +1,20 @@
 /**
  * «من أنت؟» (A-Welcome): the role a person picked before signing in, kept on
- * the device. It shapes the Home (S-Tech / S-Company / S-Customer) and the
- * onboarding steps until the server knows better: a verified `proType` always
- * wins, then a pending verification's type, then this choice.
+ * the device. It only seeds the account at sign-up (`declaredRole` sent with the
+ * OTP verify) and shapes the guest's Home and the onboarding steps.
+ *
+ * Signed in, the server's `User.declaredRole` (GET /auth/me, edited in
+ * Settings › Profile) is the single source of truth for the Home (v11 roles):
+ * OWNER or null → S-Customer, TECHNICIAN → S-Tech, COMPANY → S-Company. A
+ * verified provider profile adds provider widgets, never overrides an explicit
+ * OWNER. A device choice that disagrees with the server is overwritten (server wins).
  */
 
 import { create } from 'zustand';
-import { getItem, setItem, type ProType, type User } from '@montra/core';
+import { getItem, setItem, type ProType } from '@montra/core';
+import type { AppRole } from './roleRules';
 
-export type AppRole = 'TECHNICIAN' | 'COMPANY' | 'OWNER';
+export type { AppRole } from './roleRules';
 
 const ROLE_KEY = 'montra.customer.role';
 const WELCOME_KEY = 'montra.customer.welcomeSeen';
@@ -48,12 +54,7 @@ export function parseRole(v: unknown): AppRole | null {
   return isRole(v) ? v : null;
 }
 
-/** The Home to show: verified type → pending type → the device choice → owner. */
-export function effectiveRole(user: Pick<User, 'proType'> | null | undefined, chosen: AppRole | null, pendingType?: ProType | null): AppRole {
-  if (user?.proType) return user.proType;
-  if (pendingType) return pendingType;
-  return chosen ?? 'OWNER';
-}
+export { effectiveRole, syncedDeviceRole } from './roleRules';
 
 export const isProRole = (r: AppRole | null | undefined): r is ProType => r === 'TECHNICIAN' || r === 'COMPANY';
 

@@ -33,6 +33,34 @@ export type ServiceOfferStatus = 'ACTIVE' | 'WITHDRAWN' | 'EXPIRED';
 export type ElevatorKind = 'PASSENGER' | 'FREIGHT' | 'HOSPITAL' | 'HOME' | 'ESCALATOR' | 'OTHER';
 export const MAX_JOB_IMAGES = 6;
 export const MAX_PORTFOLIO = 12;
+/** «أعمال سابقة»: photos per service (backend providers/provider-works.ts). */
+export const MAX_WORK_PHOTOS = 8;
+export const MAX_WORK_CAPTION = 300;
+/** The «other» category (seeded 20261208100000): a job says which service in `otherService`. */
+export const OTHER_CATEGORY_SLUG = 'other';
+
+/** One service's «أعمال سابقة» as the public sees it (profile, offers). */
+export interface WorkGroup {
+  category: Pick<ServiceCategory, 'id' | 'slug' | 'nameAr' | 'nameEn' | 'icon' | 'group'>;
+  caption: string | null;
+  photos: Array<{ id: string; url: string }>;
+}
+
+/** Mine (GET /provider/works): every photo with its moderation state. */
+export interface MyWork {
+  id: string;
+  category: WorkGroup['category'];
+  caption: string | null;
+  updatedAt: IsoDate;
+  photos: Array<{ id: string; url: string; hidden: boolean; hiddenReason: string | null }>;
+}
+
+export interface MyWorks {
+  max: number;
+  maxCaption: number;
+  offeredCategoryIds: string[];
+  items: MyWork[];
+}
 
 export interface NamedRegion {
   id: string;
@@ -57,6 +85,8 @@ export interface ProviderCard {
   responseMinutes: number | null;
   acceptingJobs: boolean;
   categories: ServiceCategory[];
+  /** With the «other» category: which other services (free text); older APIs omit it. */
+  otherServices?: string | null;
   regions: NamedRegion[];
   brands: string[];
   verified: true;
@@ -78,6 +108,8 @@ export interface ProviderReview {
 }
 
 export interface ProviderProfile extends ProviderCard {
+  /** «أعمال سابقة» grouped by the services offered (older APIs omit it). */
+  works?: WorkGroup[];
   reviews: Paged<ProviderReview>;
   /** Signed-in viewer only. */
   me: {
@@ -166,6 +198,8 @@ export interface ElevatorDetails {
 export interface CreateJobInput {
   categoryId: string;
   title: string;
+  /** Required with the «other» category (400 OTHER_SERVICE_REQUIRED). */
+  otherService?: string;
   description?: string;
   elevator?: ElevatorDetails;
   brand?: string;
@@ -219,6 +253,8 @@ export interface JobOffer {
   months?: number | null;
   /** The offer carries contract terms, is active and the job open: show «اقبل العقد». */
   contractOffer?: boolean;
+  /** The provider's «أعمال سابقة» for this job's service (null: none; older APIs omit it). */
+  works?: WorkGroup | null;
 }
 
 export interface JobDetail extends PlaceInfo {
@@ -226,6 +262,8 @@ export interface JobDetail extends PlaceInfo {
   reference: string;
   category: ServiceCategory;
   title: string;
+  /** The «other» category: the service asked for. */
+  otherService?: string | null;
   description: string | null;
   elevator: ElevatorDetails | null;
   brand: string | null;
@@ -354,6 +392,8 @@ export interface UpsertProfileInput {
   yearsExperience?: number;
   portfolio?: string[];
   acceptingJobs?: boolean;
+  /** With the «other» category: which other services (≤ 200 characters). */
+  otherServices?: string;
 }
 
 export type ProviderInboxTab = 'new' | 'offered' | 'closed' | 'history';
@@ -410,6 +450,8 @@ export interface ProviderJob extends PlaceInfo {
   reference: string;
   category: ServiceCategory;
   title: string;
+  /** The «other» category: the service asked for (masked like the title). */
+  otherService?: string | null;
   description: string | null;
   elevator: ElevatorDetails | null;
   brand: string | null;
@@ -500,6 +542,20 @@ export function myProvider(signal?: AbortSignal): Promise<MyProvider> {
 
 export function saveProfile(input: UpsertProfileInput): Promise<MyProvider & { id: string }> {
   return http.put('/provider/profile', input);
+}
+
+/** «أعمال سابقة»: mine, per service (verified pros, applicants and declared technicians/companies). */
+export function myWorks(signal?: AbortSignal): Promise<MyWorks> {
+  return http.get('/provider/works', undefined, { signal });
+}
+
+/** Replace one service's caption and photos (≤ 8 URLs from uploadImage, in order); empty removes it. */
+export function saveWork(categoryId: string, input: { caption?: string | null; photos: string[] }): Promise<MyWork | { deleted: true; categoryId: string }> {
+  return http.put(`/provider/works/${categoryId}`, input);
+}
+
+export function removeWork(categoryId: string): Promise<{ deleted: true; categoryId: string }> {
+  return http.delete(`/provider/works/${categoryId}`);
 }
 
 export function providerStats(signal?: AbortSignal): Promise<ProviderStats> {

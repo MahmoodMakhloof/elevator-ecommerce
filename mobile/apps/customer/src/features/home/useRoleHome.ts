@@ -9,6 +9,7 @@
 import {
   homeApi,
   isCustomer,
+  isServiceProvider,
   marketApi,
   useApi,
   useSession,
@@ -20,7 +21,7 @@ import {
   type UseApiResult,
 } from '@montra/core';
 import { useEffect } from 'react';
-import { effectiveRole, useAppRole, type AppRole } from '../onboarding/role';
+import { effectiveRole, syncedDeviceRole, useAppRole, type AppRole } from '../onboarding/role';
 
 export interface RoleHome {
   role: AppRole;
@@ -29,6 +30,11 @@ export interface RoleHome {
   verified: boolean;
   /** A verification is waiting for review. */
   pending: boolean;
+  /**
+   * The person said OWNER (or nothing) but has a provider profile: the customer
+   * Home adds «شغل قريب منك» without becoming the technician Home.
+   */
+  providerExtras: boolean;
   requests: UseApiResult<Paged<PartRequestSummary>>;
   /** GET /home/technician (technician role only; null on an older API). */
   tech: UseApiResult<TechnicianHome | null>;
@@ -46,11 +52,21 @@ export function useRoleHome(): RoleHome {
   const user = useSession((s) => s.user);
   const signedIn = useSession((s) => s.status === 'signedIn');
   const chosen = useAppRole((s) => s.chosen);
+  const roleHydrated = useAppRole((s) => s.hydrated);
   const customer = signedIn && isCustomer(user);
+  const declared = user?.declaredRole;
 
   useEffect(() => {
     void useAppRole.getState().hydrate();
   }, []);
+
+  // Server wins (v11 roles): a device role that disagrees with /auth/me is replaced,
+  // so an old A-Welcome «فني» never brings the technician Home back.
+  useEffect(() => {
+    if (!signedIn || !roleHydrated) return;
+    const next = syncedDeviceRole(declared, useAppRole.getState().chosen);
+    if (next) useAppRole.getState().choose(next);
+  }, [signedIn, roleHydrated, declared]);
 
   // Only needed to know a pending application's type (the Home follows it before approval).
   const verification = useApi(() => verificationApi.myVerification(), [user?.id], { enabled: customer && !user?.proType });
@@ -58,9 +74,11 @@ export function useRoleHome(): RoleHome {
 
   const latest = verification.data?.latest;
   const pending = latest?.status === 'PENDING';
-  const role = effectiveRole(user, chosen, pending ? latest?.type : null);
-  const tech = useApi((signal) => homeApi.technicianHome(signal), [user?.id], { enabled: customer && role === 'TECHNICIAN' });
-  const company = useApi((signal) => homeApi.companyHome(signal), [user?.id], { enabled: customer && role === 'COMPANY' });
+  // declaredRole from the server decides; a pending application no longer switches the Home.
+  const role = effectiveRole(user, chosen, signedIn);
+  const providerExtras = customer && role === 'OWNER' && isServiceProvider(user);
+  const tech = useApi((signal) => homeApi.technicianHome(signal), [user?.id, role], { enabled: customer && (role === 'TECHNICIAN' || providerExtras) });
+  const company = useApi((signal) => homeApi.companyHome(signal), [user?.id, role], { enabled: customer && role === 'COMPANY' });
 
   const items = requests.data?.items ?? [];
   const open = items.filter((r) => r.status === 'OPEN');
@@ -79,6 +97,7 @@ export function useRoleHome(): RoleHome {
     // `proType` is only set once an admin approved the application.
     verified: !!user?.proType,
     pending,
+    providerExtras,
     requests,
     tech,
     company,
@@ -88,7 +107,7 @@ export function useRoleHome(): RoleHome {
     refresh: async () => {
       await Promise.all([
         requests.refresh(),
-        role === 'TECHNICIAN' && customer ? tech.refresh() : undefined,
+        (role === 'TECHNICIAN' || providerExtras) && customer ? tech.refresh() : undefined,
         role === 'COMPANY' && customer ? company.refresh() : undefined,
         customer && !user?.proType ? verification.refresh() : undefined,
       ]);
