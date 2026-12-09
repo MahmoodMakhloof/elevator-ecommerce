@@ -22,6 +22,6 @@ describe('ops permissions', () => {
 
   it('create endpoints carry their pilot section', () => {
     expect(Reflect.getMetadata(PILOT_SECTION_KEY, OpenMarketCustomerController.prototype.create)).toBe('market');
-    expect(Reflect.getMetadata(PILOT_SECTION_KEY, UsedOpenMarketCustomerController.prototype.create)).toBe('used');
+    expect(Reflect.getMetadata(PILOT_SECTION_KEY, UsedMarketController.prototype.create)).toBe('used');
   });
 });
