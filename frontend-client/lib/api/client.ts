@@ -1,3 +1,4 @@
+import type { ReferralMe } from "@/lib/referral/types";
 import { attributionPayload } from "@/lib/attribution/capture";
 import axios, { AxiosError, AxiosInstance } from "axios";
 import { trackEvent } from "@/lib/analytics/track";
@@ -472,6 +473,14 @@ class ApiClient {
     const response = await this.client.get("/client/loyalty/me");
     return response.data;
   }
+
+  /** «هات زميلك» (growth item 4): my invite code, share links, invited friends, rewards. */
+  async getMyReferral(locale: "ar" | "en"): Promise<ReferralMe> {
+    const response = await this.client.get("/referral/me", { params: { locale } });
+    return response.data;
+  }
+
+  // Admin side lives in frontend-admin.
 
   // Favorite methods
   async getFavorites() {

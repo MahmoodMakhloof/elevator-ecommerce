@@ -1,4 +1,5 @@
 import { GrowthModule } from '../growth/growth.module';
+import { ReferralModule } from '../referral/referral.module';
 import { Module } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
@@ -25,6 +26,7 @@ import { SessionRefreshInterceptor } from '../common/interceptors/session-refres
     BusinessModule,
     WhatsAppModule,
     GrowthModule,
+    ReferralModule,
     PassportModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],

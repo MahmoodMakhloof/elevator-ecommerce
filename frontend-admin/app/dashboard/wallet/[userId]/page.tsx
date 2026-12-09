@@ -52,6 +52,7 @@ const txTypeLabel: Record<string, string> = {
   REFUND: "استرداد",
   PENALTY_FAILED_DELIVERY: "غرامة فشل التسليم",
   DEPOSIT_FORFEIT: "مصادرة وديعة",
+  REFERRAL_REWARD: "مكافأة دعوة زميل",
   CASHBACK: "استرداد نقدي",
   COMPENSATION: "تعويض",
   ADJUSTMENT: "تعديل",

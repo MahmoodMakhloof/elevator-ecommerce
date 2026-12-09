@@ -50,6 +50,8 @@ const LINK_PATH_PREFIXES = [
   '/support/',
   // Maintenance guide hub and articles (native screens app/guides).
   '/guides',
+  // «هات زميلك» invite links (growth item 4). Native: active from the next APK build.
+  '/invite/',
 ];
 const hasProject = !PROJECT_ID.startsWith('REPLACE_');
 

@@ -389,6 +389,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'wallet.withdrawal.err.balance': 'Your wallet balance ({balance}) is lower than the requested amount.',
   'wallet.withdrawal.err.pending': 'You already have a withdrawal under review. Wait until it is processed.',
   'wallet.withdrawal.err.details': 'Enter the details of the account we should transfer to.',
+  'referral.reward.title': 'Invite reward received',
+  'referral.reward.body': 'Your friend completed their first order and {amount} was added to your wallet. Thanks for inviting them.',
   'wallet.withdrawal.requested.title': 'New wallet withdrawal request',
   'wallet.withdrawal.requested.body': '{name} — {amount} ({method})',
   'wallet.withdrawal.paid.title': 'Your balance was transferred',

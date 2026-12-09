@@ -21,4 +21,8 @@ describe("parseFirstTouch", () => {
     expect(parseFirstTouch("", "/", "www.google.com", now)).toMatchObject({ utmSource: "google", utmMedium: "organic" });
     expect(parseFirstTouch("?utm_source=fb", "/", "www.google.com", now)).toMatchObject({ utmSource: "fb" });
   });
+  it("reads a friend's code from an /invite/<CODE> link", () => {
+    expect(parseFirstTouch("", "/invite/ab3k7mn", "", now)).toMatchObject({ refCode: "AB3K7MN", landingPath: "/invite/ab3k7mn" });
+    expect(parseFirstTouch("", "/invite/x", "", now)).toBeNull();
+  });
 });

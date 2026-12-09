@@ -186,6 +186,8 @@ enum WalletEntryReason {
   PENALTY_FAILED_DELIVERY
   DEPOSIT_FORFEIT
   ADJUSTMENT
+  /// Growth item 4: a friend you invited made their first request. Internal credit, not withdrawable unless referral.withdrawable.
+  REFERRAL_REWARD
 }
 
 enum WalletTopupMethod {
@@ -5804,4 +5806,45 @@ model TraderMonthlyReport {
   @@unique([traderId, month])
   @@index([month])
   @@map("trader_monthly_reports")
+}
+
+/// Growth item 4 («هات زميلك»): one personal invite code per user.
+model ReferralCode {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  code      String   @unique @db.VarChar(12)
+  createdAt DateTime @default(now())
+
+  @@map("referral_codes")
+}
+
+/// One invited account. `phoneKey` (SHA-256 of the phone digits) is unique, so a phone number
+/// can earn a reward only once, even if the account is deleted and made again.
+/// `deviceKey` is a hash of the sign-up IP + browser; it is only used to flag look-alike sign-ups for review.
+/// status: PENDING (waiting for the first request) | FLAGGED (needs an admin) | REWARDED | CAPPED (monthly limit)
+///         | NO_REWARD (no amount set for the country) | HELD (wallet currency differs) | REJECTED.
+model Referral {
+  id             String    @id @default(uuid())
+  referrerId     String
+  referredUserId String    @unique
+  code           String    @db.VarChar(12)
+  countryCode    String?   @db.Char(2)
+  phoneKey       String    @unique @db.VarChar(64)
+  deviceKey      String?   @db.VarChar(64)
+  status         String    @default("PENDING") @db.VarChar(16)
+  flagReason     String?   @db.VarChar(40)
+  qualifiedAt    DateTime?
+  rewardAmount   Decimal?  @db.Decimal(19, 4)
+  rewardCurrency String?   @db.Char(3)
+  walletTxId     String?   @unique
+  rewardedAt     DateTime?
+  reviewedById   String?
+  reviewedAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([referrerId, createdAt])
+  @@index([referrerId, status, rewardedAt])
+  @@index([status, createdAt])
+  @@index([deviceKey])
+  @@map("referrals")
 }

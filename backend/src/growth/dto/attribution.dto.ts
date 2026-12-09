@@ -22,6 +22,8 @@ export class AttributionDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(600) landingPath?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(300) fbclid?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(300) gclid?: string;
+  /** Random install id (app / website), sent with a friend's code: only hashed for the referral review queue, never stored raw. */
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) deviceId?: string;
   /** ISO time of the first touch; older than the attribution window = ignored. */
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(40) capturedAt?: string;
 

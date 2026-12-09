@@ -7,7 +7,7 @@
  *
  * The apps feed it from the URL that opened them (apps/*\/app/_layout.tsx).
  */
-import { StorageKeys, getJson, setJson } from './storage';
+import { StorageKeys, getItem, getJson, setItem, setJson } from './storage';
 
 export interface AppFirstTouch {
   utmSource?: string;
@@ -42,7 +42,9 @@ function queryOf(url: string): URLSearchParams {
 export function parseAppFirstTouch(url: string, now = new Date()): AppFirstTouch | null {
   const p = queryOf(url);
   const qr = p.get('qr') ?? '';
-  const ref = p.get('ref') ?? '';
+  // «هات زميلك» links are https://<site>/invite/<CODE> (or ?ref=CODE).
+  const invite = /\/invite\/([A-Za-z0-9]{4,12})(?:[/?#]|$)/.exec(url);
+  const ref = invite?.[1] ?? p.get('ref') ?? '';
   const fb = p.get('fbclid') ?? '';
   const g = p.get('gclid') ?? '';
   const t: AppFirstTouch = {
@@ -75,13 +77,35 @@ export async function captureAppAttribution(url: string | null | undefined): Pro
   const t = parseAppFirstTouch(url);
   if (!t) return;
   const existing = await load();
-  if (existing && !(t.qrCode && !existing.qrCode)) return;
+  if (existing && !(t.qrCode && !existing.qrCode)) {
+    // A friend's invite is kept until sign-up even when another first touch came earlier.
+    if (t.refCode && !existing.refCode) {
+      cache = { ...existing, refCode: t.refCode };
+      await setJson(StorageKeys.firstTouch, cache);
+    }
+    return;
+  }
   cache = t;
   await setJson(StorageKeys.firstTouch, t);
 }
 
+/** A random id for this install (no device data), created once. */
+async function installId(): Promise<string | undefined> {
+  try {
+    const known = await getItem(StorageKeys.installId);
+    if (known) return known;
+    const id = Array.from({ length: 24 }, () => 'abcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(Math.random() * 36)]).join('');
+    await setItem(StorageKeys.installId, id);
+    return id;
+  } catch {
+    return undefined;
+  }
+}
+
 /** What the API calls send (undefined when nothing is known). */
-export async function appAttributionPayload(): Promise<(AppFirstTouch & { landingPath?: string }) | undefined> {
+export async function appAttributionPayload(): Promise<(AppFirstTouch & { landingPath?: string; deviceId?: string }) | undefined> {
   const t = await load();
-  return t ?? undefined;
+  if (!t) return undefined;
+  // The install id travels only with a friend's code: it lets the server hold look-alike invites for review.
+  return t.refCode ? { ...t, deviceId: await installId() } : t;
 }

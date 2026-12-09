@@ -15,6 +15,7 @@ import { Request, Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { AttributionService } from '../growth/attribution.service';
+import { ReferralService } from '../referral/referral.service';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { RegisterTraderDto } from './dto/register-trader.dto';
@@ -85,6 +86,7 @@ export class AuthController {
     private readonly accountDeletion: AccountDeletionService,
     private readonly emailVerification: EmailVerificationService,
     private readonly attribution: AttributionService,
+    private readonly referral: ReferralService,
   ) {}
 
   @Public()
@@ -188,6 +190,12 @@ export class AuthController {
     const r = result as { isNewUser?: boolean; user?: { id?: string } };
     if (r.isNewUser && r.user?.id && dto.attribution) {
       await this.attribution.recordUser(r.user.id, dto.attribution, dto.client === 'app' ? 'APP' : 'WEB');
+      // «هات زميلك»: bind the new account to the friend whose code it arrived with.
+      await this.referral.bindOnSignup(r.user.id, (dto.attribution as { refCode?: unknown }).refCode, {
+        ip: req.ip,
+        userAgent: typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : undefined,
+        deviceId: (dto.attribution as { deviceId?: string }).deviceId ?? null,
+      });
     }
     if (dto.client === 'app') return result; // Bearer token kept by the app
     setSessionCookie(req, res, result.token);
