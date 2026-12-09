@@ -208,6 +208,8 @@ export interface WhatsAppMessage {
   createdAt: string;
   sentAt: string | null;
   error: string | null;
+  /** A kept photo / voice note: short-lived signed link (no login needed to open it). */
+  media?: { kind: "IMAGE" | "VOICE"; mime: string; url: string } | null;
 }
 
 export interface WhatsAppConversationPage {
@@ -220,6 +222,63 @@ export interface WhatsAppConversationPage {
 export interface WhatsAppThread {
   conversation: WhatsAppConversationSummary;
   messages: WhatsAppMessage[];
+}
+
+export interface ConciergeLine {
+  name: string;
+  quantity?: number;
+  brand?: string;
+  partNumber?: string;
+}
+
+export interface ConciergeRequestInput {
+  source: "WHATSAPP" | "PHONE";
+  phone: string;
+  name?: string;
+  locale?: "ar" | "en";
+  countryCode: string;
+  regionId?: string;
+  city?: string;
+  lines: ConciergeLine[];
+  description?: string;
+  conversationId?: string;
+  mediaMessageIds?: string[];
+  channel?: string;
+  campaign?: string;
+  landingPath?: string;
+  notify?: boolean;
+}
+
+export interface ConciergeLookup {
+  phone: string;
+  exists: boolean;
+  shadow: boolean;
+  name: string | null;
+  locale: string | null;
+  requests: number;
+}
+
+export interface ConciergeResult {
+  request: { id: string; reference?: string | null; title: string };
+  customer: { id: string; created: boolean };
+  trackingUrl: string | null;
+  notified: { sent: true; via: "TEMPLATE" | "TEXT" } | { sent: false; reason: string };
+  skippedMedia?: unknown[];
+}
+
+export interface ConciergeRecent {
+  id: string;
+  reference: string | null;
+  title: string;
+  source: string;
+  status: string;
+  offersCount: number;
+  lineCount: number;
+  countryCode: string | null;
+  createdAt: string;
+  createdBy: { id: string; name: string | null } | null;
+  customer: { id: string; name: string | null; phone: string | null; shadow: boolean };
+  attribution: { channel: string; utmCampaign: string | null } | null;
 }
 
 class ApiClient {
@@ -2591,6 +2650,18 @@ class ApiClient {
 
   async replyWhatsApp(id: string, text: string) {
     return (await this.client.post(`/admin/whatsapp/conversations/${id}/reply`, { text })).data as WhatsAppMessage;
+  }
+
+  async conciergeLookup(phone: string, countryCode: string) {
+    return (await this.client.get("/admin/concierge/lookup", { params: { phone, countryCode } })).data as ConciergeLookup;
+  }
+
+  async conciergeRecent() {
+    return (await this.client.get("/admin/concierge/requests")).data as ConciergeRecent[];
+  }
+
+  async conciergeCreate(input: ConciergeRequestInput) {
+    return (await this.client.post("/admin/concierge/requests", input)).data as ConciergeResult;
   }
 
   async setWhatsAppMode(id: string, mode: WhatsAppConversationMode) {

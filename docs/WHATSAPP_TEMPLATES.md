@@ -95,6 +95,11 @@ login phone, else the business phone. Numbers in the text use Latin digits; mone
   - EN: "New price request on Montra: {{1}} — {{2}}. Tap to reply with your price, no sign-up or app needed." Button: "Send your price", dynamic URL `https://montralift.com/r/{{1}}`.
   - Category Utility; languages `ar` + `en`. Env var `WA_TPL_PART_REQUEST_LINK` (empty = the app keeps sending the old `montra_part_request` with the request id, so nothing breaks before Meta approves it).
 
+- **montra_request_tracking** (concierge item 1) — to the customer when an admin opens a request for them:
+  - AR: «طلبك رقم {{1}} ({{2}}) وصل مونترا واتبعت للتجار. تابع العروض من غير تسجيل دخول.» Button: «تابع طلبك», dynamic URL `https://montralift.com/t/{{1}}` (the suffix is the signed tracking token).
+  - EN: "Your request {{1}} ({{2}}) reached Montra and is going out to traders. Follow the offers without signing in." Button: "Track your request", dynamic URL `https://montralift.com/t/{{1}}`.
+  - Category Utility; languages `ar` + `en`. Env var `WA_TPL_REQUEST_TRACKING`. Empty or unapproved: if the customer's 24h window is open the same message goes as plain text (reference + link); otherwise nothing is sent and the admin sees the link to copy.
+
 Category: **Utility** for all seven (they follow an action of the business or the platform).
 
 ### Notes

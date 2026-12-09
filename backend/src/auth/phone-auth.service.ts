@@ -333,6 +333,22 @@ export class PhoneAuthService {
         .update({ where: { id: user.traderProfile.id }, data: { lightClaimedAt: now } })
         .catch((e) => this.logger.warn(`Marking a light trader claimed failed: ${e?.message ?? e}`));
     }
+    // A «shadow» customer (opened by an admin for someone who wrote or called) signing in with the
+    // number's code takes the SAME account over: requests, offers and notices stay. Only the
+    // WhatsApp/SMS code proves ownership of the number; an e-mail account is never merged into it.
+    if ((user as any).isShadow && !(user as any).claimedAt) {
+      await this.prisma.user
+        .update({
+          where: { id: user.id },
+          data: {
+            claimedAt: now,
+            loginPhoneVerifiedAt: now,
+            ...(name?.trim() && ['عميل مونترا', 'Montra customer'].includes(user.name) ? { name: name.trim() } : {}),
+          },
+        })
+        .catch((e) => this.logger.warn(`Marking a shadow customer claimed failed: ${e?.message ?? e}`));
+      track('auth.signed_up', { userId: user.id, props: { role: 'CUSTOMER', method: 'PHONE' } });
+    }
     // The code proved this number: bind (and activate) team invites addressed to it.
     if (this.team) {
       await this.team.bindInvites(user.id, phone).catch((e) => this.logger.warn(`Binding team invites failed: ${e?.message ?? e}`));

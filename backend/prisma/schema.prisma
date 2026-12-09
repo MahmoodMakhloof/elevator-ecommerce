@@ -402,6 +402,10 @@ model User {
   /// identity. Separate from `phone` (free text, not unique, legacy rows).
   loginPhone           String?          @unique @db.VarChar(20)
   loginPhoneVerifiedAt DateTime?
+  /// Concierge (item 1): created by an admin for a phone-only customer who has not signed in yet.
+  /// Signing in with this number's WhatsApp code takes the SAME account over (claimedAt), history included.
+  isShadow             Boolean          @default(false)
+  claimedAt            DateTime?
   /// UI and message language (ar | en | any added later).
   locale               String           @default("ar") @db.VarChar(10)
   /// Last country this user posted a request for: the default next time.
@@ -3311,6 +3315,10 @@ model WhatsAppMessage {
   waMessageId    String?               @unique
   notificationId String?
   sentByUserId   String? // admin who typed an AGENT reply
+  /// Inbound photo / voice note kept privately (concierge item 1): file name under `whatsapp-media/`, kind IMAGE | VOICE.
+  mediaFile      String?               @db.VarChar(64)
+  mediaKind      String?               @db.VarChar(10)
+  mediaMime      String?               @db.VarChar(100)
   attempts       Int                   @default(0)
   error          String?               @db.Text
   sendAfter      DateTime              @default(now())
@@ -3878,6 +3886,8 @@ enum PartRequestSource {
   APP
   WEB
   WHATSAPP
+  /// Logged by an admin from a phone call (concierge item 1).
+  PHONE
 }
 
 model PartRequest {
@@ -3936,6 +3946,8 @@ model PartRequest {
   widenSteps           Int       @default(0)
   /// Where it came from (growth item 5): UTM / QR / referral / click ids. One row, written at creation.
   attribution          PartRequestAttribution?
+  /// Concierge (item 1): the admin who opened this request for the customer (WhatsApp chat or phone call). Null = the customer did.
+  createdByAdminId     String?
   /// Founding-trader priority window: until this instant only founding traders were told;
   /// the dispatcher then (or when they all declined) dispatches everyone else and clears it.
   priorityReleaseAt    DateTime?
@@ -3978,6 +3990,7 @@ model PartRequest {
   @@index([batchId])
   @@index([storeItemId])
   @@index([createdAt])
+  @@index([createdByAdminId, createdAt])
   @@map("part_requests")
 }
 

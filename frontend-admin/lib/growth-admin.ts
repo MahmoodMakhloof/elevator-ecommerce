@@ -22,6 +22,7 @@ export const SOURCE_CHANNEL_AR: Record<string, string> = {
   REFERRAL: "دعوة زميل",
   SEO: "بحث (SEO)",
   WHATSAPP: "واتساب",
+  PHONE: "مكالمة",
   DIRECT: "مباشر",
   OTHER: "أخرى",
 };

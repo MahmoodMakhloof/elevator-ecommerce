@@ -7,7 +7,7 @@ import {
   MapPinned, MessageCircle, Bell, Map as MapIcon, Settings, Skull, Plus, Building2, MessageSquare, TrendingUp,
   MapPin, Cog, LineChart, Scale, Handshake,
   Zap, Globe2, Flag, QrCode, Gift, Gavel, Recycle, Layers, Truck, Archive, PackageX, Banknote, ThumbsDown,
-  ClipboardCheck, FlaskConical,
+  ClipboardCheck, FlaskConical, PhoneCall,
 } from "lucide-react";
 
 export type NavGroupKey =
@@ -85,6 +85,7 @@ export const NAV_ITEMS: NavItem[] = [
   page("referrals", "هات زميلك", "/referrals", Gift, "operations", { keywords: ["دعوة", "إحالة", "مكافأة", "referral", "زميل", "مشبوه"] }),
   page("approvals", "طابور الموافقات", "/approvals", ClipboardCheck, "operations", { keywords: ["موافقة", "مراجعة", "إيصالات", "مسؤول", "مهلة", "مكافأة صفقة", "approvals"] }),
   page("pilot", "المرحلة التجريبية", "/pilot", FlaskConical, "operations", { keywords: ["تجريبي", "pilot", "مناطق", "أقسام مخفية", "قائمة انتظار", "القاهرة الكبرى"] }),
+  page("concierge", "تسجيل طلب مكالمة", "/concierge", PhoneCall, "operations", { keywords: ["مكالمة", "تليفون", "واتساب", "طلب بالنيابة", "كونسيرج", "concierge"] }),
   page("market-prices", "ذكاء الأسعار", "/market-prices", TrendingUp, "operations", { keywords: ["أسعار", "متوسط السوق", "وسيط", "CSV"] }),
   page("market-settings", "تحقيق الدخل في السوق المفتوح", "/market-settings", Settings, "operations", { keywords: ["مرحلة", "اشتراك التجار", "حد شهري", "إنقاذ", "market.phase"] }),
   // PROVIDERS: services directory and «اطلب فني»

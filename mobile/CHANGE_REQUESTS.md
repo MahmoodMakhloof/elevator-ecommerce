@@ -269,3 +269,14 @@ Foundation files touched by the concierge agent (additive, as growth item 4 did 
 `/trader/reply-link/<token>`), `packages/core/src/api/market.ts` (`traderResolveReplyLink`). New screen `app/trader/reply-link/[token].tsx`
 + `trader.replyLink.*` strings. Needs a new native build; the owner must add the business app to the storefront's AASA / assetlinks.
 - Status: done.
+
+## CONCIERGE item 1 (2026-12-10): any-channel requests (WhatsApp / phone) — mobile impact
+
+- `packages/core/src/api/market.ts`: new read-side type `PartRequestSource` (`APP | WEB | WHATSAPP | PHONE`). Customer apps still send
+  only `APP` / `WEB`; the server sets `WHATSAPP` / `PHONE` for requests an admin opens (`POST /admin/concierge/requests`).
+- Business app: NO admin screen. The admin role has no mobile surface (admin work lives in frontend-admin: the WhatsApp inbox
+  «افتح طلب» and `/dashboard/concierge`), so there is nothing to mirror there; the mobile apps get no admin-only code.
+- Customer side: a shadow customer signs in with the normal phone OTP (same screen) and sees the request the team opened. The
+  tracking link is the web page `/t/<token>`; opening it in the app is not wired (needs the storefront in the apps' associated
+  domains, like growth item 4 / concierge item 2) — owner's call.
+- Status: types done; deep link for `/t/` open.

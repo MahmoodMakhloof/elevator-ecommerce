@@ -1,5 +1,5 @@
 import { Injectable, Logger } from "@nestjs/common";
-import { access, mkdir, stat, unlink, writeFile } from "fs/promises";
+import { access, mkdir, readFile, stat, unlink, writeFile } from "fs/promises";
 import { constants as fsConstants } from "fs";
 import { dirname, join, normalize, sep } from "path";
 import { S3Credentials, payloadHash, presignUrl, signRequest, EMPTY_SHA256 } from "./s3-signer";
@@ -64,7 +64,7 @@ export function readStorageConfig(env: NodeJS.ProcessEnv = process.env): Storage
  *   private  under ./private-uploads locally, in the private bucket on S3
  */
 export const PUBLIC_STORAGE_DIRS = ["uploads", "uploads/voice"] as const;
-export const PRIVATE_STORAGE_DIRS = ["receipts", "verification", "tenders", "market-files"] as const;
+export const PRIVATE_STORAGE_DIRS = ["receipts", "verification", "tenders", "market-files", "whatsapp-media"] as const;
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -182,6 +182,20 @@ export class StorageService {
     }
     const res = await this.s3("DELETE", this.objectUrl(key, visibility));
     if (!res.ok && res.status !== 404) throw new Error(`Storage DELETE ${key} → ${res.status}`);
+  }
+
+  /** The bytes of a private file (server-side copies, e.g. a WhatsApp photo into a customer's request); null when it is gone. */
+  async getPrivate(key: string): Promise<Buffer | null> {
+    if (this.config.driver === "local") {
+      return readFile(this.localPath(key, "private")).catch((err: NodeJS.ErrnoException) => {
+        if (err.code === "ENOENT") return null;
+        throw err;
+      });
+    }
+    const res = await this.s3("GET", this.objectUrl(key, "private"));
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`Storage GET ${key} → ${res.status}`);
+    return Buffer.from(await res.arrayBuffer());
   }
 
   async exists(key: string, visibility: Visibility): Promise<boolean> {

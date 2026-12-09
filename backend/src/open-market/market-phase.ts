@@ -48,6 +48,8 @@ export const MARKET_SETTING_KEYS = {
   traderLinkMaxReplies: 'market.traderLinkMaxReplies',
   traderLinkEditWindowMinutes: 'market.traderLinkEditWindowMinutes',
   traderLinkAppUrl: 'market.traderLinkAppUrl',
+  trackLinkTtlHours: 'market.trackLinkTtlHours',
+  conciergeRequestsPerHour: 'market.conciergeRequestsPerHour',
 } as const;
 
 export interface MarketSettings {
@@ -103,6 +105,10 @@ export interface MarketSettings {
   traderLinkEditWindowMinutes: number;
   /** «نزّل التطبيق» button at the end of the link page (https only; empty = the site's /download). */
   traderLinkAppUrl: string;
+  /** Customer tracking link (/t/<token>, sent when an admin opens a request for them): lifetime, hours. */
+  trackLinkTtlHours: number;
+  /** Requests one admin may open for customers per hour (concierge; a runaway-script / mistake guard). */
+  conciergeRequestsPerHour: number;
 }
 
 /** country → category id (or "*" for every category) → monthly price in the country currency. */
@@ -138,6 +144,8 @@ export const DEFAULT_MARKET_SETTINGS: MarketSettings = {
   traderLinkMaxReplies: 3,
   traderLinkEditWindowMinutes: 60,
   traderLinkAppUrl: '',
+  trackLinkTtlHours: 168,
+  conciergeRequestsPerHour: 40,
 };
 
 /** [key, min, max] of the numeric market knobs added after the profit switch (parse + validate + write share it). */
@@ -162,6 +170,8 @@ export const MARKET_NUMERIC_KNOBS = [
   ['traderLinkTtlHours', 1, 720],
   ['traderLinkMaxReplies', 1, 20],
   ['traderLinkEditWindowMinutes', 0, 1440],
+  ['trackLinkTtlHours', 1, 2160],
+  ['conciergeRequestsPerHour', 1, 500],
 ] as const satisfies ReadonlyArray<readonly [keyof MarketSettings, number, number]>;
 
 const HOUR_MS = 3_600_000;

@@ -66,17 +66,17 @@ export class GrowthKpisService {
         LIMIT ${GROWTH_ROW_CAP + 1}`,
       this.prisma.$queryRaw<Array<{ countryCode: string; channel: string; campaign: string | null; n: unknown }>>`
         SELECT r.countryCode AS countryCode,
-               COALESCE(a.channel, CASE WHEN r.source = 'WHATSAPP' THEN 'WHATSAPP' ELSE 'DIRECT' END) AS channel,
+               COALESCE(a.channel, CASE WHEN r.source = 'WHATSAPP' THEN 'WHATSAPP' WHEN r.source = 'PHONE' THEN 'PHONE' ELSE 'DIRECT' END) AS channel,
                a.utmCampaign AS campaign, COUNT(*) AS n
         FROM part_requests r
         LEFT JOIN part_request_attributions a ON a.requestId = r.id
         WHERE ${live} AND ${inRange} ${f}
-        GROUP BY r.countryCode, COALESCE(a.channel, CASE WHEN r.source = 'WHATSAPP' THEN 'WHATSAPP' ELSE 'DIRECT' END), a.utmCampaign`,
+        GROUP BY r.countryCode, COALESCE(a.channel, CASE WHEN r.source = 'WHATSAPP' THEN 'WHATSAPP' WHEN r.source = 'PHONE' THEN 'PHONE' ELSE 'DIRECT' END), a.utmCampaign`,
       this.prisma.$queryRaw<Array<{ channel: string; n: unknown }>>`
         SELECT COALESCE(ua.channel, 'DIRECT') AS channel, COUNT(*) AS n
         FROM users u
         LEFT JOIN user_attributions ua ON ua.userId = u.id
-        WHERE u.role = 'CUSTOMER' AND u.createdAt >= ${start} AND u.createdAt < ${end}
+        WHERE u.role = 'CUSTOMER' AND (u.isShadow = 0 OR u.claimedAt IS NOT NULL) AND u.createdAt >= ${start} AND u.createdAt < ${end}
           ${q.countryCode ? Prisma.sql`AND u.countryCode = ${q.countryCode}` : Prisma.empty}
         GROUP BY COALESCE(ua.channel, 'DIRECT')`,
       this.prisma.$queryRaw<Array<{ traderId: string; received: unknown; answered: unknown; avgSecs: unknown }>>`

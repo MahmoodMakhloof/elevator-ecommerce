@@ -19,7 +19,7 @@ export const MINUTE_MS = 60_000;
 export const GROWTH_ROW_CAP = 20_000;
 
 /** The attribution channels (see growth/attribution.ts), plus the order the admin page lists them in. */
-export const SOURCE_CHANNELS = ['ADS', 'QR', 'REFERRAL', 'SEO', 'WHATSAPP', 'DIRECT', 'OTHER'] as const;
+export const SOURCE_CHANNELS = ['ADS', 'QR', 'REFERRAL', 'SEO', 'WHATSAPP', 'PHONE', 'DIRECT', 'OTHER'] as const;
 export type SourceChannel = (typeof SOURCE_CHANNELS)[number];
 
 export function isSourceChannel(v: unknown): v is SourceChannel {

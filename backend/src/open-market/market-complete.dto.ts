@@ -90,6 +90,20 @@ export class MarketSettingsDto {
   @Max(1440)
   traderLinkEditWindowMinutes?: number;
 
+  @ApiPropertyOptional({ description: 'Customer tracking link lifetime, hours (1–2160)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(2160)
+  trackLinkTtlHours?: number;
+
+  @ApiPropertyOptional({ description: 'Requests one admin may open for customers per hour (1–500)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(500)
+  conciergeRequestsPerHour?: number;
+
   @ApiPropertyOptional({ description: 'App download link on the reply-link page (https, empty = site /download)' })
   @IsOptional()
   @IsString()

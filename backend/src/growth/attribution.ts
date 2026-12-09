@@ -5,13 +5,14 @@
  *    strings, no PII (an email or a phone number in a UTM field is dropped), the
  *    landing path without its query string, click ids in their own format, and
  *    nothing older than the attribution window.
- *  - channelOf: QR > REFERRAL > ADS > SEO > WHATSAPP > OTHER > DIRECT.
+ *  - channelOf: QR > REFERRAL > ADS > SEO > WHATSAPP > PHONE > OTHER > DIRECT.
  *  - parseWhatsAppTag: «#QR-ABCD2345», «#REF-AB12CD», «#C-spring_sale» in a wa.me prefill.
  */
 
-export const ATTRIBUTION_CHANNELS = ['QR', 'REFERRAL', 'ADS', 'SEO', 'WHATSAPP', 'DIRECT', 'OTHER'] as const;
+export const ATTRIBUTION_CHANNELS = ['QR', 'REFERRAL', 'ADS', 'SEO', 'WHATSAPP', 'PHONE', 'DIRECT', 'OTHER'] as const;
 export type AttributionChannel = (typeof ATTRIBUTION_CHANNELS)[number];
-export type AttributionSurface = 'WEB' | 'APP' | 'WHATSAPP';
+/** PHONE = an admin logged the customer's call (concierge). */
+export type AttributionSurface = 'WEB' | 'APP' | 'WHATSAPP' | 'PHONE';
 
 export interface RawAttribution {
   utmSource?: unknown;
@@ -107,6 +108,7 @@ export function channelOf(
   if (a.fbclid || a.gclid || PAID_MEDIUMS.has(medium)) return 'ADS';
   if (medium === 'organic' || (SEARCH_SOURCES.has(source) && !medium)) return 'SEO';
   if (surface === 'WHATSAPP' || source === 'whatsapp') return 'WHATSAPP';
+  if (surface === 'PHONE') return 'PHONE';
   if (a.utmSource || a.utmMedium || a.utmCampaign || a.utmContent || a.utmTerm) return 'OTHER';
   return 'DIRECT';
 }
