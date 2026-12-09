@@ -90,6 +90,7 @@ export const WEEKDAYS: string[] = ["الأحد", "الاثنين", "الثلاث
 export const TRADER_WARNING: Record<string, string> = {
   COUNTRY_DISABLED: "الدولة غير مفعّلة بعد في مونترا: لن تصل التاجر طلبات منها حتى تفعيلها.",
   NO_CATEGORIES: "لم تُحدَّد أقسام: لن تصل التاجر أي طلبات حتى يختار أقسامه.",
+  FOUNDING_LIMIT: "وصلت دولة التاجر للحد الأقصى من التجار المؤسسين: أُنشئ التاجر بدون شارة المؤسس.",
 };
 
 /** "12.5%" or "—" when there is no base to compute it on. */

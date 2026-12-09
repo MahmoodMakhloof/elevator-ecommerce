@@ -137,6 +137,46 @@ export class MarketSettingsDto {
   @IsBoolean()
   widenEnabled?: boolean;
 
+  @ApiPropertyOptional({ description: 'Founding traders allowed per country (1–1000)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(1000)
+  foundingMaxPerCountry?: number;
+
+  @ApiPropertyOptional({ description: 'Founding free period, months (1–60)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(60)
+  foundingFreeMonths?: number;
+
+  @ApiPropertyOptional({ description: 'Plan-ends-soon notice, days before (1–90)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(90)
+  planExpiryNoticeDays?: number;
+
+  @ApiPropertyOptional({ description: 'Founding priority window, minutes (1–120)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(120)
+  priorityWindowMinutes?: number;
+
+  @ApiPropertyOptional({ description: 'Min founding matches to hold a request back (1–50)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  priorityMinFounding?: number;
+
+  @ApiPropertyOptional({ description: 'Founding traders hear about new requests first' })
+  @IsOptional()
+  @IsBoolean()
+  priorityEnabled?: boolean;
+
   @ApiPropertyOptional({ description: '`version` the settings read returned; a newer stored value answers 409 SETTINGS_STALE' })
   @IsOptional()
   @IsString()

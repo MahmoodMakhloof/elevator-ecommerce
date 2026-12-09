@@ -3,6 +3,7 @@ import { Transform } from "class-transformer";
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsEmail,
   IsNotEmpty,
   IsOptional,
@@ -48,6 +49,12 @@ export class TraderMarketFieldsDto {
   @Transform(upperList)
   @Matches(/^[A-Z]{2}$/, { each: true })
   servedCountries?: string[];
+
+  /** Founding trader («تاجر مؤسس»): priority dispatch, free period, badge. Capped per country by market.foundingMaxPerCountry. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  isFoundingTrader?: boolean;
 }
 
 /** PATCH /traders/admin/:id — the profile fields plus open-market matching. */
@@ -72,6 +79,12 @@ export class AdminUpdateTraderDto extends UpdateTraderDto {
   @Transform(upperList)
   @Matches(/^[A-Z]{2}$/, { each: true })
   servedCountries?: string[];
+
+  /** Founding trader on/off (cap per country, free period and welcome notice when turned on). */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  isFoundingTrader?: boolean;
 }
 
 /**

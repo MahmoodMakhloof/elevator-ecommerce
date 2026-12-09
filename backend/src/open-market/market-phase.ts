@@ -35,6 +35,12 @@ export const MARKET_SETTING_KEYS = {
   widenMinOffers: 'market.widenMinOffers',
   widenMaxExtraTraders: 'market.widenMaxExtraTraders',
   widenMaxSteps: 'market.widenMaxSteps',
+  foundingMaxPerCountry: 'market.foundingMaxPerCountry',
+  foundingFreeMonths: 'market.foundingFreeMonths',
+  planExpiryNoticeDays: 'market.planExpiryNoticeDays',
+  priorityEnabled: 'market.priorityEnabled',
+  priorityWindowMinutes: 'market.priorityWindowMinutes',
+  priorityMinFounding: 'market.priorityMinFounding',
 } as const;
 
 export interface MarketSettings {
@@ -64,6 +70,18 @@ export interface MarketSettings {
   widenMinOffers: number;
   widenMaxExtraTraders: number;
   widenMaxSteps: number;
+  /** Founding traders allowed per country (admin-set flag, enforced server-side). */
+  foundingMaxPerCountry: number;
+  /** Free subscription granted to a founding trader, in months. */
+  foundingFreeMonths: number;
+  /** The "your plan ends soon" notice goes out this many days before the end. */
+  planExpiryNoticeDays: number;
+  /** Founding traders hear about a new request first (the switch). */
+  priorityEnabled: boolean;
+  /** …and everyone else this many minutes later (or sooner, see priorityMinFounding). */
+  priorityWindowMinutes: number;
+  /** Fewer founding matches than this and the request goes to everyone at once. */
+  priorityMinFounding: number;
 }
 
 export const DEFAULT_MARKET_SETTINGS: MarketSettings = {
@@ -83,6 +101,12 @@ export const DEFAULT_MARKET_SETTINGS: MarketSettings = {
   widenMinOffers: 2,
   widenMaxExtraTraders: 15,
   widenMaxSteps: 2,
+  foundingMaxPerCountry: 50,
+  foundingFreeMonths: 12,
+  planExpiryNoticeDays: 30,
+  priorityEnabled: true,
+  priorityWindowMinutes: 10,
+  priorityMinFounding: 3,
 };
 
 /** [key, min, max] of the numeric market knobs added after the profit switch (parse + validate + write share it). */
@@ -98,6 +122,11 @@ export const MARKET_NUMERIC_KNOBS = [
   ['widenMinOffers', 1, 20],
   ['widenMaxExtraTraders', 1, 100],
   ['widenMaxSteps', 1, 5],
+  ['foundingMaxPerCountry', 1, 1000],
+  ['foundingFreeMonths', 1, 60],
+  ['planExpiryNoticeDays', 1, 90],
+  ['priorityWindowMinutes', 1, 120],
+  ['priorityMinFounding', 1, 50],
 ] as const satisfies ReadonlyArray<readonly [keyof MarketSettings, number, number]>;
 
 const HOUR_MS = 3_600_000;
@@ -114,6 +143,7 @@ export function marketTimings(s: MarketSettings) {
     reviewRequestDelayMs: s.reviewRequestDelayHours * HOUR_MS,
     traderDealAskMs: s.traderDealAskHours * HOUR_MS,
     widenAfterMs: s.widenAfterMinutes * MIN_MS,
+    priorityWindowMs: s.priorityWindowMinutes * MIN_MS,
   };
 }
 
@@ -139,9 +169,11 @@ export function parseMarketSettings(raw: Record<string, string | undefined>): Ma
     MARKET_NUMERIC_KNOBS.map(([k, min, max]) => [k, Math.floor(num(raw[MARKET_SETTING_KEYS[k]], DEFAULT_MARKET_SETTINGS[k] as number, min, max))]),
   ) as Pick<MarketSettings, (typeof MARKET_NUMERIC_KNOBS)[number][0]>;
   const widen = String(raw[MARKET_SETTING_KEYS.widenEnabled] ?? '').trim();
+  const priority = String(raw[MARKET_SETTING_KEYS.priorityEnabled] ?? '').trim();
   return {
     ...knobs,
     widenEnabled: widen === '' ? DEFAULT_MARKET_SETTINGS.widenEnabled : widen === '1',
+    priorityEnabled: priority === '' ? DEFAULT_MARKET_SETTINGS.priorityEnabled : priority === '1',
     phase,
     freeOffersPerMonth: Math.floor(num(raw[MARKET_SETTING_KEYS.freeOffersPerMonth], DEFAULT_MARKET_SETTINGS.freeOffersPerMonth, 0, 10_000)),
     subscriptionPrices: prices,

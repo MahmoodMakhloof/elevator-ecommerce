@@ -47,6 +47,7 @@ export async function writeMarketSettings(
     if (patch[k] !== undefined) entries.push([MARKET_SETTING_KEYS[k], String(patch[k]), `Open market timing: ${k}`]);
   }
   if (patch.widenEnabled !== undefined) entries.push([MARKET_SETTING_KEYS.widenEnabled, patch.widenEnabled ? '1' : '0', 'Auto-widen requests without enough offers']);
+  if (patch.priorityEnabled !== undefined) entries.push([MARKET_SETTING_KEYS.priorityEnabled, patch.priorityEnabled ? '1' : '0', 'Founding traders hear about new requests first']);
   await guardOwnedSettingsWrite(
     prisma,
     entries.map(([key, value]) => ({ key, value })),

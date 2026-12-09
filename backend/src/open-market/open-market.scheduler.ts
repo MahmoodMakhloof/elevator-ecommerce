@@ -17,6 +17,7 @@ import { readMarketSettings } from './market-settings';
 import { rescueDue } from './market-match';
 import { OpenMarketDispatcher } from './open-market.dispatcher';
 import { nextWidenStep, widenDue, widenLimit } from './market-widen';
+import { daysLeft, expiryNoticeWindow } from './market-founding';
 import { notificationI18n } from '../notifications/notification-i18n';
 import { chatIdFor } from './open-market.util';
 import { marketTimings } from './market-phase';
@@ -85,6 +86,7 @@ export class OpenMarketScheduler {
     const steps: Array<[string, () => Promise<unknown>]> = [
       ['expire', () => this.expire(now)],
       ['expiry-notice', () => this.expiryNotice(now)],
+      ['plan-expiry-notice', () => this.planExpiryNotice(now)],
       ['trader-whatsapp', () => this.traderWhatsAppFallback(now)],
       ['trader-reminder', () => this.traderReminder(now)],
       ['customer-whatsapp', () => this.customerWhatsApp(now)],
@@ -414,6 +416,40 @@ export class OpenMarketScheduler {
   }
 
   /**
+   * "Your plan ends in N days" (market.planExpiryNoticeDays; 0 = off): one notice
+   * per period to traders whose paid/free period ends soon. EXEMPT plans never
+   * end. expiryNoticeFor remembers the period noticed, so a renewal re-arms it.
+   */
+  async planExpiryNotice(now: Date) {
+    const settings = await readMarketSettings(this.prisma);
+    if (!(settings.planExpiryNoticeDays > 0)) return;
+    const { from, to } = expiryNoticeWindow(now, settings.planExpiryNoticeDays);
+    const plans = await this.prisma.marketTraderPlan.findMany({
+      where: { tier: 'SUBSCRIBED', subscribedUntil: { gt: from, lte: to }, expiryNoticeFor: null },
+      orderBy: { subscribedUntil: 'asc' },
+      take: BATCH,
+      select: { traderId: true, subscribedUntil: true },
+    });
+    for (const p of plans) {
+      const until = p.subscribedUntil as Date;
+      // Claim first (atomic): a second worker finds nothing to notify.
+      const { count } = await this.prisma.marketTraderPlan.updateMany({
+        where: { traderId: p.traderId, expiryNoticeFor: null, subscribedUntil: until },
+        data: { expiryNoticeFor: until },
+      });
+      if (count !== 1) continue;
+      await notifyMarket(
+        this.prisma,
+        { traderId: p.traderId },
+        'market.plan.expiring',
+        { days: String(daysLeft(until, now)), date: until.toISOString().slice(0, 10) },
+        '/dashboard/market/plan',
+        { planEndsAt: until.toISOString() },
+      ).catch((err) => this.logger.warn(`Plan expiry notice failed: ${(err as Error).message}`));
+    }
+  }
+
+  /**
    * Auto-widening (market.widen* settings): an open request that has stayed
    * `widenAfterMinutes` with fewer than `widenMinOffers` active offers goes to
    * more traders of its own country (OpenMarketDispatcher.widenRequest), at
@@ -430,6 +466,8 @@ export class OpenMarketScheduler {
         hiddenAt: null,
         expiresAt: { gt: now },
         offersCount: { lt: settings.widenMinOffers },
+        // Founding-priority window still open: widening waits for the release.
+        priorityReleaseAt: null,
         widenSteps: { lt: settings.widenMaxSteps },
         createdAt: { lte: new Date(now.getTime() - settings.widenAfterMinutes * 60_000) },
         ...(quiet.length ? { countryCode: { notIn: quiet } } : {}),

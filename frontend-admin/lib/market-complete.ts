@@ -40,6 +40,12 @@ export interface MarketSettings {
   widenMinOffers: number;
   widenMaxExtraTraders: number;
   widenMaxSteps: number;
+  foundingMaxPerCountry: number;
+  foundingFreeMonths: number;
+  planExpiryNoticeDays: number;
+  priorityEnabled: boolean;
+  priorityWindowMinutes: number;
+  priorityMinFounding: number;
   /** Newest stored row, ISO; send back as `expectedVersion` on save (lost-update guard). */
   version?: string | null;
 }
@@ -60,6 +66,15 @@ export const WIDEN_FIELDS: ReadonlyArray<{ key: keyof MarketSettings; label: str
   { key: "widenMinOffers", label: "الحد الأدنى للعروض قبل التوسيع", hint: "الطلب بعروض أقل من هذا العدد يُوسَّع.", min: 1, max: 20 },
   { key: "widenMaxExtraTraders", label: "أقصى عدد تجار إضافيين في كل خطوة", hint: "من نفس دولة الطلب فقط.", min: 1, max: 100 },
   { key: "widenMaxSteps", label: "أقصى عدد خطوات التوسيع", hint: "", min: 1, max: 5 },
+];
+
+/** Founding traders («التجار المؤسسون»): same bounds as the backend MARKET_NUMERIC_KNOBS. */
+export const FOUNDING_FIELDS: ReadonlyArray<{ key: keyof MarketSettings; label: string; hint: string; min: number; max: number }> = [
+  { key: "foundingMaxPerCountry", label: "أقصى عدد تجار مؤسسين في كل دولة", hint: "بعده لا يمكن تعيين تاجر مؤسس جديد في الدولة.", min: 1, max: 1000 },
+  { key: "foundingFreeMonths", label: "أشهر الاشتراك المجاني للتاجر المؤسس", hint: "تُمنح عند التعيين، ولا تُقصّر اشتراكًا أطول ولا تمس الباقة المعفاة.", min: 1, max: 60 },
+  { key: "planExpiryNoticeDays", label: "تنبيه انتهاء الباقة قبل (أيام)", hint: "إشعار وواتساب مرة واحدة لكل فترة.", min: 1, max: 90 },
+  { key: "priorityWindowMinutes", label: "مهلة أولوية المؤسسين (دقائق)", hint: "الطلب الجديد يصل المؤسسين أولًا، ثم باقي التجار بعد هذه المدة.", min: 1, max: 120 },
+  { key: "priorityMinFounding", label: "أقل عدد مؤسسين مطابقين لتطبيق الأولوية", hint: "أقل من ذلك: الطلب يصل الجميع فورًا، فلا يتأخر أحد بلا فائدة.", min: 1, max: 50 },
 ];
 
 export const DEAL_OUTCOME_AR: Record<string, string> = {

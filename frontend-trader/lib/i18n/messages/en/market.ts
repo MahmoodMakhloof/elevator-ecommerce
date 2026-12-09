@@ -144,6 +144,8 @@ export const market: typeof Ar = {
   planNotAvailable: "Subscriptions are not available in your country yet.",
   planFree: "Free: {count} new offers per month",
   planSubscribedUntil: "Subscribed until {date}",
+  foundingTrader: "Founding trader",
+  foundingTraderNote: "New requests reach you before others, and customers see a «Founding trader» badge.",
   planPrice: "Monthly subscription: {price}",
   planMonths: "Duration (months)",
   planTotal: "Total: {amount}",

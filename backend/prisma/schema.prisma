@@ -522,6 +522,10 @@ model TraderProfile {
   /// Open market: set when the trader's categories/countries change (or it is activated);
   /// the dispatcher then sends it the matching open requests and clears it.
   marketBackfillDueAt DateTime?
+  /// Founding trader (admin-set, capped per country by market.foundingMaxPerCountry): badge,
+  /// first look at new requests, and a free period (see docs/OPEN_MARKET.md).
+  isFoundingTrader    Boolean   @default(false)
+  foundingSince       DateTime?
   totalSales          Int       @default(0)
   totalOrders         Int       @default(0)
   // Set when a superadmin ANONYMIZEs this trader. The row is kept rather than
@@ -621,6 +625,7 @@ model TraderProfile {
   @@index([marketMutedAt])
   @@index([marketBackfillDueAt])
   @@index([regionId])
+  @@index([isFoundingTrader, countryCode])
   @@map("trader_profiles")
 }
 
@@ -3914,6 +3919,9 @@ model PartRequest {
   /// Auto-widening (growth item 2): when the last step ran, and how many steps ran. Same country only.
   widenedAt            DateTime?
   widenSteps           Int       @default(0)
+  /// Founding-trader priority window: until this instant only founding traders were told;
+  /// the dispatcher then (or when they all declined) dispatches everyone else and clears it.
+  priorityReleaseAt    DateTime?
   /// «أقبل قطع مستعملة»: sellers of matching used listings are told too (through a wanted ad).
   acceptUsed           Boolean           @default(false)
   usedWantedId         String?
@@ -3949,6 +3957,7 @@ model PartRequest {
   @@index([userId, createdAt])
   @@index([categoryId, status])
   @@index([status, expiryNoticeAt])
+  @@index([priorityReleaseAt])
   @@index([batchId])
   @@index([storeItemId])
   @@map("part_requests")
@@ -5536,6 +5545,8 @@ model MarketTraderPlan {
   /// FREE | SUBSCRIBED | EXEMPT (never limited; set by an admin)
   tier            String    @default("FREE") @db.VarChar(12)
   subscribedUntil DateTime?
+  /// The `subscribedUntil` value the "ends soon" notice was sent for (once per period).
+  expiryNoticeFor DateTime?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 

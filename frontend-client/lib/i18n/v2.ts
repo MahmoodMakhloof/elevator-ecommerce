@@ -396,6 +396,7 @@ const ar = {
     rateLater: "يمكنك تقييم التاجر لاحقًا بعد التعامل معه. سنذكّرك.",
     yourRating: "تقييمك",
     verifiedTrader: "تاجر موثّق",
+    foundingTrader: "تاجر مؤسس",
     confirmedDeal: "صفقة مؤكدة",
     // Deal (T-Deal)
     didYouBuy: (title: string) => `هل اشتريت ${title}؟`,
@@ -807,6 +808,7 @@ const en: Dict = {
     rateLater: "You can rate the trader later, after dealing with them. We will remind you.",
     yourRating: "Your rating",
     verifiedTrader: "Verified trader",
+    foundingTrader: "Founding trader",
     confirmedDeal: "Confirmed deal",
     didYouBuy: (title) => `Did you buy the ${title}?`,
     didYouBuyShort: "Did you buy?",

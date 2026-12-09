@@ -214,6 +214,7 @@ export const market = {
     withdrawn: 'سحبه التاجر',
     price: 'السعر',
     verified: 'تاجر موثّق',
+    founding: 'تاجر مؤسس',
     foreign: 'تاجر من {country}',
     newTrader: 'تاجر جديد',
     agent: 'وكيل',

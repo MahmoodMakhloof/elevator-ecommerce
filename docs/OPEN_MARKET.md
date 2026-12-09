@@ -452,5 +452,18 @@ active offers `widenAfterMinutes` (60) after its last dispatch is sent to up to 
 category family; at most `widenMaxSteps` (2) times (`PartRequest.widenSteps/widenedAt`). Each step alerts the admins (`MARKET_WIDEN`).
 Switch off with `market.widenEnabled=0`.
 
+**Founding traders** («التاجر المؤسس», growth item 1; rules in `market-founding.ts`, no money logic beyond the free period):
+- Admin marks a trader founding (trader page toggle, `PATCH /traders/admin/:id {isFoundingTrader}` or the toggle on the new-trader page): capped per
+  country by `market.foundingMaxPerCountry` (50); stamps `TraderProfile.foundingSince`; grants `market.foundingFreeMonths` (12) as a SUBSCRIBED period
+  (never shortens a longer paid period, never touches EXEMPT) and sends the welcome notice (`market.founding.welcome`, template `montra_trader_welcome`).
+  Un-marking clears the flag only; the plan the trader already has stays.
+- Priority dispatch: a new request goes to matching founding traders first and to everyone else after `market.priorityWindowMinutes` (10), or sooner when
+  every founding trader that was told declined. Skipped (everyone at once) when `market.priorityEnabled=0` or fewer than `market.priorityMinFounding` (3)
+  founding traders match, so nobody waits for nothing. `PartRequest.priorityReleaseAt` holds the pending release; `OpenMarketDispatcher.releasePriority`
+  releases (atomic claim, one release per request); backfill and widening skip a request while it is held.
+- «تصلك باقتك تنتهي»: `market.planExpiryNoticeDays` (30) before `subscribedUntil` one notice per period (`MarketTraderPlan.expiryNoticeFor`, reset on
+  renewal; template `montra_plan_expiring`). EXEMPT plans never end.
+- Badge «تاجر مؤسس»: offer list and detail (web, customer app), public trader page, the trader's own plan page (portal, business app), admin trader pages.
+
 **Reach line** («اتبعت لـ N تاجر، شافه M، وجالك K عرض»): `GET /market/requests/:id` returns `reach { sentTo, seenBy, offers }` (counts only, no trader
 identity). Shown on the web request page, the customer app request screen and (with widening state) the admin request detail.

@@ -89,6 +89,7 @@ export default function TraderMarketPlanScreen() {
       <Stack.Screen options={{ title: t('trader.screens.marketPlan') }} />
       <View style={styles.gap}>
         <Text>{t('trader.plan.intro')}</Text>
+        {plan.isFoundingTrader ? <Badge label={t('trader.plan.founding')} tone="success" /> : null}
         <UsageMeter />
         {u.subscribedUntil && u.tier === 'SUBSCRIBED' ? (
           <Badge label={t('trader.plan.subscribedUntil', { date: formatDate(u.subscribedUntil, locale) })} tone="success" />

@@ -198,11 +198,16 @@ export class TradersController {
   @ApiBearerAuth()
   @ApiOperation({ summary: "Update trader by admin (also country, categories, export countries)" })
   async updateByAdmin(@Param("id") id: string, @Body() dto: AdminUpdateTraderDto) {
-    const { countryCode, interestCategoryIds, servedCountries, ...profile } = dto;
+    const { countryCode, interestCategoryIds, servedCountries, isFoundingTrader, ...profile } = dto;
     const updated = await this.tradersService.updateByAdmin(id, profile);
-    if (countryCode === undefined && interestCategoryIds === undefined && servedCountries === undefined) return updated;
-    const { warnings } = await this.traderAccounts.setMarketProfile(id, { countryCode, interestCategoryIds, servedCountries });
-    return { ...updated, countryCode: countryCode ?? (updated as { countryCode?: string }).countryCode, warnings };
+    // Country first: the founding cap is per country.
+    let warnings: string[] = [];
+    if (countryCode !== undefined || interestCategoryIds !== undefined || servedCountries !== undefined) {
+      warnings = (await this.traderAccounts.setMarketProfile(id, { countryCode, interestCategoryIds, servedCountries })).warnings;
+    }
+    if (isFoundingTrader !== undefined) await this.traderAccounts.setFounding(id, isFoundingTrader);
+    if (countryCode === undefined && interestCategoryIds === undefined && servedCountries === undefined && isFoundingTrader === undefined) return updated;
+    return { ...updated, countryCode: countryCode ?? (updated as { countryCode?: string }).countryCode, isFoundingTrader, warnings };
   }
 
   @Delete("admin/:id")

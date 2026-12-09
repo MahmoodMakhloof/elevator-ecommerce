@@ -118,6 +118,8 @@ export interface MarketStats {
 /** GET /trader/market/plan — the profit switch (market.phase) as the trader sees it. */
 export interface TraderMarketPlan {
   phase: "OPEN" | "QUOTA" | "SUBSCRIPTION";
+  /** «تاجر مؤسس»: priority dispatch, free period, badge for customers. */
+  isFoundingTrader?: boolean;
   usage: {
     show: boolean;
     tier: "FREE" | "SUBSCRIBED" | "EXEMPT";

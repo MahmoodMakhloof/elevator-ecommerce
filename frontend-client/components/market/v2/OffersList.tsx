@@ -122,6 +122,11 @@ export function OffersList({
                   {o.trader.isVerified ? (
                     <BadgeCheck role="img" aria-label={c.market.verifiedTrader} className="size-4 shrink-0 text-action-text" strokeWidth={2} />
                   ) : null}
+                  {o.trader.isFoundingTrader ? (
+                    <StatusBadge tone="signal-soft" size="sm">
+                      {c.market.foundingTrader}
+                    </StatusBadge>
+                  ) : null}
                   {isBest && active.length > 1 ? (
                     // keyed by the cheapest offer: the pill pops again when a cheaper one takes over
                     <span key={best ?? ""} className="mx-pop shrink-0 rounded-xs bg-success-soft px-2 py-1 text-xs font-medium text-success">

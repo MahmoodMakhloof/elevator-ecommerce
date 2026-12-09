@@ -145,6 +145,8 @@ export const market = {
   planNotAvailable: "الاشتراك غير متاح في دولتك بعد.",
   planFree: "مجاني: {count} عرضًا جديدًا كل شهر",
   planSubscribedUntil: "اشتراكك ساري حتى {date}",
+  foundingTrader: "تاجر مؤسس",
+  foundingTraderNote: "تصلك الطلبات الجديدة قبل غيرك، وتظهر شارة «تاجر مؤسس» لعملائك.",
   planPrice: "الاشتراك الشهري: {price}",
   planMonths: "المدة (أشهر)",
   planTotal: "الإجمالي: {amount}",

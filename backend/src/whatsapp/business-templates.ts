@@ -9,7 +9,7 @@
  * Pure: no Nest/Prisma imports.
  */
 
-export type BusinessTemplateKey = 'storeOrder' | 'cabinOffer' | 'duesDue' | 'partnerApproved';
+export type BusinessTemplateKey = 'storeOrder' | 'cabinOffer' | 'duesDue' | 'partnerApproved' | 'planExpiring' | 'traderWelcome';
 
 export interface BusinessTemplateDef {
   key: BusinessTemplateKey;
@@ -24,6 +24,8 @@ export const BUSINESS_TEMPLATES: Record<BusinessTemplateKey, BusinessTemplateDef
   cabinOffer: { key: 'cabinOffer', suggestedName: 'montra_cabin_offer', envVar: 'WA_TPL_CABIN_OFFER' },
   duesDue: { key: 'duesDue', suggestedName: 'montra_dues_due', envVar: 'WA_TPL_DUES_DUE' },
   partnerApproved: { key: 'partnerApproved', suggestedName: 'montra_partner_approved', envVar: 'WA_TPL_PARTNER_APPROVED' },
+  planExpiring: { key: 'planExpiring', suggestedName: 'montra_plan_expiring', envVar: 'WA_TPL_PLAN_EXPIRING' },
+  traderWelcome: { key: 'traderWelcome', suggestedName: 'montra_trader_welcome', envVar: 'WA_TPL_TRADER_WELCOME' },
 };
 
 /** The approved template name for a key, or null when the owner has not turned it on. */
@@ -62,6 +64,8 @@ export function waMoney(amount: number, currency = 'EGP'): string {
  *  - cabinOffer      expiring cabin offer (cabinOrderId + offer): {{1}} order number, {{2}} hours to answer; button → cabin order id
  *  - duesDue         dues reminder (metadata.kind DUES_DUE): {{1}} amount; button none (balance page)
  *  - partnerApproved approval notice (partnerApplicationId): {{1}} application reference; button none
+ *  - planExpiring    plan ends soon (metadata.kind market.plan.expiring): {{1}} days left, {{2}} end date; button none
+ *  - traderWelcome   founding trader welcome (metadata.kind market.founding.welcome): {{1}} free months; button none
  */
 export function businessTemplateFor(n: NoticeLike, now: Date = new Date()): TemplateCall | null {
   if (!n?.traderId) return null;
@@ -83,6 +87,15 @@ export function businessTemplateFor(n: NoticeLike, now: Date = new Date()): Temp
   if (m.kind === 'DUES_DUE') {
     const amount = Number(m.amount);
     if (Number.isFinite(amount) && amount > 0) return { key: 'duesDue', params: [waMoney(amount, str(m.currency) ?? 'EGP')] };
+  }
+  if (m.kind === 'market.plan.expiring') {
+    const days = str(i18nParams.days);
+    const date = str(i18nParams.date);
+    if (days && date) return { key: 'planExpiring', params: [days, date] };
+  }
+  if (m.kind === 'market.founding.welcome') {
+    const months = str(i18nParams.months);
+    if (months) return { key: 'traderWelcome', params: [months] };
   }
   const reference = str(m.partnerApplicationReference);
   if (str(m.partnerApplicationId) && reference) return { key: 'partnerApproved', params: [reference] };

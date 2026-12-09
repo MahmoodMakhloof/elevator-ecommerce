@@ -139,6 +139,7 @@ export const trader = {
     usage: 'You used {used} of {limit} offers this month',
     unlimited: 'Unlimited offers',
     resets: 'The limit resets on {date}',
+    founding: 'Founding trader: new requests reach you first and customers see the founder badge',
     subscribedUntil: 'Subscribed until {date}',
     exempt: 'Your account is exempt from the limit',
     free: 'Free: {count} new offers per month',

@@ -16,6 +16,7 @@ export interface User {
 
 export interface TraderProfile {
   id: string;
+  isFoundingTrader?: boolean;
   userId: string;
   companyName: string;
   companySlug?: string;

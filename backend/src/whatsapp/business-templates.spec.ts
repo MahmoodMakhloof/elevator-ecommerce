@@ -21,6 +21,16 @@ describe('business WhatsApp templates', () => {
     });
   });
 
+  it('maps the plan-ending and founding-welcome notices', () => {
+    expect(
+      businessTemplateFor({ traderId: 't1', type: 'SYSTEM_ALERT', metadata: { kind: 'market.plan.expiring', i18n: { params: { days: '12', date: '2027-01-01' } } } }),
+    ).toEqual({ key: 'planExpiring', params: ['12', '2027-01-01'] });
+    expect(
+      businessTemplateFor({ traderId: 't1', type: 'SYSTEM_ALERT', metadata: { kind: 'market.founding.welcome', i18n: { params: { months: '12' } } } }),
+    ).toEqual({ key: 'traderWelcome', params: ['12'] });
+    expect(businessTemplateFor({ traderId: 't1', type: 'SYSTEM_ALERT', metadata: { kind: 'market.plan.expiring' } })).toBeNull();
+  });
+
   it('nothing for customers, unrelated notices or incomplete data', () => {
     expect(businessTemplateFor({ type: 'ORDER_CREATED', metadata: { subOrderId: 's1', orderNumber: 'X' } })).toBeNull();
     expect(businessTemplateFor({ traderId: 't1', type: 'SYSTEM_ALERT', link: '/dashboard/settings' })).toBeNull();

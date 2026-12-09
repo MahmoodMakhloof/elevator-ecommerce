@@ -196,7 +196,8 @@ function traderRoute(n: RoutableNotification): PushRoute | null {
   if (partRequestId) return { screen: 'trader-request', id: partRequestId };
 
   // Open-market subscription (profit switch, open-market/market-subscriptions.service.ts).
-  if (str(m.marketSubscriptionId)) return { screen: 'market-plan' };
+  // Plan ends soon / founding welcome (open-market scheduler, trader-accounts.service).
+  if (str(m.marketSubscriptionId) || str(m.planEndsAt) || m.founding === true) return { screen: 'market-plan' };
 
   return null;
 }

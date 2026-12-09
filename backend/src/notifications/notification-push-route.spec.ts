@@ -137,6 +137,8 @@ describe('pushRouteFor — tenders for a trader bidder', () => {
 describe('pushRouteFor — open-market subscription (profit switch)', () => {
   it('routes a trader subscription notice to the plan screen', () => {
     expect(pushRouteFor({ type: 'SYSTEM_ALERT', metadata: { marketSubscriptionId: 'ms1' } }, 'trader')).toEqual({ screen: 'market-plan' });
+    expect(pushRouteFor({ type: 'SYSTEM_ALERT', metadata: { planEndsAt: '2027-01-01T00:00:00.000Z' } }, 'trader')).toEqual({ screen: 'market-plan' });
+    expect(pushRouteFor({ type: 'SYSTEM_ALERT', metadata: { founding: true } }, 'trader')).toEqual({ screen: 'market-plan' });
     // A deal confirmation on one of my requests still opens the request.
     expect(pushRouteFor({ type: 'SYSTEM_ALERT', metadata: { partRequestId: 'r1', kind: 'market.dealConfirmed' } }, 'trader')).toEqual({ screen: 'trader-request', id: 'r1' });
   });

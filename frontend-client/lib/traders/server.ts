@@ -15,6 +15,7 @@ export interface PublicTrader {
   rating: number;
   ratingCount: number;
   verified: boolean;
+  isFoundingTrader?: boolean;
   memberSince: string;
   reviews: { rating: number; comment: string | null; createdAt: string; author: string | null }[];
 }
