@@ -18,6 +18,7 @@ import { Sheet } from "@/components/v2/Sheet";
 import { apiClient } from "@/lib/api/client";
 import { useV2 } from "@/lib/i18n/v2";
 import { useV10 } from "@/lib/i18n/v10";
+import { useI18n } from "@/lib/i18n";
 import { FLOOR } from "@/lib/market/floors";
 import type { DealOutcome, PartRequestDetail } from "@/lib/market/types";
 import { cn } from "@/lib/utils";
@@ -39,6 +40,7 @@ export function DealSheet({
 }) {
   const c = useV2();
   const v10 = useV10();
+  const isAr = useI18n().locale === "ar";
   const traders = req.revealedTraders ?? [];
   // The API says which answers fit: without a reveal only «elsewhere / not yet / gave up».
   const allowed = req.dealOutcomes?.length ? req.dealOutcomes : null;
@@ -57,6 +59,21 @@ export function DealSheet({
   const [sellerName, setSellerName] = useState("");
   const [stars, setStars] = useState(0);
   const [busy, setBusy] = useState(false);
+  // «أكّد واكسب»: the deal-confirmation reward for this country (docs/DEAL_REWARD.md), if any.
+  const [reward, setReward] = useState<{ amount: number; currency: string } | null>(null);
+  useEffect(() => {
+    if (!open || noReveal || !req.countryCode) return;
+    let live = true;
+    apiClient
+      .getDealRewardOffer(req.countryCode)
+      .then((r) => {
+        if (live) setReward(r.amount && r.currency ? { amount: r.amount, currency: r.currency } : null);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [open, noReveal, req.countryCode]);
 
   // Start from the saved answer when changing it.
   useEffect(() => {
@@ -134,6 +151,13 @@ export function DealSheet({
     >
       <div className="flex flex-col gap-4">
         <FloorIndicator current={FLOOR.deal} size="sm" label={c.market.summary} className="px-1" />
+        {reward && !req.deal ? (
+          <p data-testid="deal-reward-hint" className="m-0 rounded-md bg-success-soft px-3 py-2 text-[13px] font-semibold leading-[1.7] text-success">
+            {isAr
+              ? `أكّد أنك اشتريت من التاجر وقيّمه، وتصلك مكافأة ${new Intl.NumberFormat("ar-EG-u-nu-latn").format(reward.amount)} ${currencyLabel(reward.currency, true)} في محفظتك.`
+              : `Confirm you bought from the trader and rate them to get ${new Intl.NumberFormat("en").format(reward.amount)} ${currencyLabel(reward.currency, false)} in your wallet.`}
+          </p>
+        ) : null}
         <div role="radiogroup" aria-label={c.market.didYouBuyShort} className="flex flex-col gap-2">
           {choices.map((x) => {
             const on = pick === x.key;

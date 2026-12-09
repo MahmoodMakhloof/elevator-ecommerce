@@ -424,4 +424,11 @@ export const en: Partial<Record<MessageKey, string>> = {
   'sr.cancelled.body': 'Request {ref} was cancelled: {reason}.',
   'sr.cancelled.bodyRefund': 'Request {ref} was cancelled: {reason}. Our accounts team will review the amount paid and contact you about it.',
   'support.err.ref': 'The item linked to the ticket does not exist or is not yours.',
+  'pilot.section.closed': 'This section is not available during the pilot. We are working on opening it soon.',
+  'pilot.area.closed': 'Montra has not reached your area yet. Leave your number and we will tell you as soon as we start there.',
+  'pilot.waitlist.phone': 'Enter a valid phone number.',
+  'dealReward.title': 'Deal confirmation reward',
+  'dealReward.body': 'We added {amount} to your wallet for confirming your deal and rating the trader. Thank you for helping others choose well.',
+  'approvals.digest.title': 'Approvals queue: {count} waiting',
+  'approvals.digest.body': '{lines}',
 };

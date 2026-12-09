@@ -73,6 +73,7 @@ export const journey = {
   deal: {
     title: 'Did you buy {title}?',
     subtitle: 'One question; your answer shows technicians the real prices.',
+    rewardHint: 'Confirm you bought from the trader and rate them to get {amount} {currency} in your wallet.',
     boughtFrom: 'Yes, from {name}',
     elsewhere: 'Yes, from another trader',
     notYet: 'Not yet',

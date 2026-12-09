@@ -34,7 +34,7 @@ const labels: Record<string, string> = {
   DRAFT: "مسودة", ISSUED: "صادرة", OVERDUE: "متأخرة", CREDIT: "إضافة رصيد",
   DEBIT: "خصم رصيد", CASHBACK: "استرداد نقدي", COMPENSATION: "تعويض",
   REFUND: "استرداد", TOPUP: "شحن المحفظة", PENALTY_FAILED_DELIVERY: "غرامة تعذر التسليم",
-  DEPOSIT_FORFEIT: "مصادرة العربون", ADJUSTMENT: "تعديل الرصيد", REFERRAL_REWARD: "مكافأة دعوة زميل",
+  DEPOSIT_FORFEIT: "مصادرة العربون", ADJUSTMENT: "تعديل الرصيد", REFERRAL_REWARD: "مكافأة دعوة زميل", DEAL_CONFIRM_REWARD: "مكافأة تأكيد صفقة",
   AUTO: "تلقائي", VENDOR_CLICK: "تأكيد المورد", CLIENT_ACK: "تأكيد العميل",
   ADMIN_OVERRIDE: "تأكيد الإدارة", PENDING_QUOTES: "بانتظار عروض الأسعار",
   QUOTED: "تم تقديم عروض", ORDERED: "تم الطلب", SUBMITTED: "تم الإرسال",

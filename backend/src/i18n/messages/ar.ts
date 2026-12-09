@@ -430,6 +430,13 @@ export const ar = {
   'sr.cancelled.body': 'أُلغي الطلب {ref}: {reason}.',
   'sr.cancelled.bodyRefund': 'أُلغي الطلب {ref}: {reason}. سيراجع فريق الحسابات المبلغ المدفوع ويتواصل معك بشأنه.',
   'support.err.ref': 'العنصر المرتبط بالتذكرة غير موجود أو لا يخص حسابك.',
+  'pilot.section.closed': 'هذا القسم غير متاح حاليًا خلال المرحلة التجريبية. نعمل على فتحه قريبًا.',
+  'pilot.area.closed': 'مونترا لم تصل إلى منطقتك بعد. اترك رقمك وسنخبرك أول ما نبدأ عندك.',
+  'pilot.waitlist.phone': 'أدخل رقم هاتف صحيح.',
+  'dealReward.title': 'وصلتك مكافأة تأكيد الصفقة',
+  'dealReward.body': 'أضفنا {amount} لمحفظتك لأنك أكدت صفقتك وقيّمت التاجر. شكرًا لأنك تساعد غيرك يختار صح.',
+  'approvals.digest.title': 'طابور الموافقات: {count} بانتظار المراجعة',
+  'approvals.digest.body': '{lines}',
 } as const;
 
 export type MessageKey = keyof typeof ar;

@@ -188,6 +188,8 @@ enum WalletEntryReason {
   ADJUSTMENT
   /// Growth item 4: a friend you invited made their first request. Internal credit, not withdrawable unless referral.withdrawable.
   REFERRAL_REWARD
+  /// Business gaps: the customer confirmed an open-market deal and rated the trader (docs/DEAL_REWARD.md). Not withdrawable unless dealReward.withdrawable.
+  DEAL_CONFIRM_REWARD
 }
 
 enum WalletTopupMethod {
@@ -5969,4 +5971,68 @@ model Referral {
   @@index([status, createdAt])
   @@index([deviceKey])
   @@map("referrals")
+}
+
+// ── Business gaps (docs/PILOT.md, docs/DEAL_REWARD.md, docs/APPROVALS.md) ──────
+
+/// Someone outside the pilot area (pilot.regions) asked to be told when Montra reaches them.
+model PilotWaitlistLead {
+  id          String    @id @default(uuid())
+  countryCode String    @db.Char(2)
+  regionId    String?
+  city        String?   @db.VarChar(100)
+  phone       String    @db.VarChar(20)
+  name        String?   @db.VarChar(120)
+  /// Which section they tried (market, technicians, store, …).
+  section     String?   @db.VarChar(20)
+  note        String?   @db.VarChar(500)
+  userId      String?
+  locale      String    @default("ar") @db.VarChar(5)
+  contactedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([phone, countryCode])
+  @@index([countryCode, createdAt])
+  @@map("pilot_waitlist_leads")
+}
+
+/// One reward per confirmed open-market deal (MarketDeal.requestId is unique, so once per request).
+model DealConfirmReward {
+  id           String    @id @default(uuid())
+  dealId       String    @unique
+  requestId    String    @unique
+  userId       String
+  traderId     String?
+  countryCode  String    @db.Char(2)
+  /// PENDING | PAID | HELD | CAPPED | REJECTED
+  status       String    @default("PENDING") @db.VarChar(12)
+  /// Why it is held / capped / rejected (TRADER_DISPUTE, MONTHLY_CAP, CURRENCY_MISMATCH, ADMIN).
+  reason       String?   @db.VarChar(40)
+  amount       Decimal?  @db.Decimal(15, 3)
+  currency     String?   @db.VarChar(3)
+  walletTxId   String?
+  paidAt       DateTime?
+  /// The trader said «ما تمتش» after the reward was paid: shown in the approvals queue.
+  disputedAt   DateTime?
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([userId, status, paidAt])
+  @@index([status, createdAt])
+  @@map("deal_confirm_rewards")
+}
+
+/// «طابور الموافقات»: which admin took an item of a manual queue (source + item id).
+model ApprovalAssignment {
+  id          String   @id @default(uuid())
+  source      String   @db.VarChar(40)
+  itemId      String   @db.VarChar(64)
+  adminId     String
+  assignedAt  DateTime @default(now())
+
+  @@unique([source, itemId])
+  @@index([adminId])
+  @@map("approval_assignments")
 }

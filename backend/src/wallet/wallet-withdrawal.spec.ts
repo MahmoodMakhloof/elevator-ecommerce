@@ -36,13 +36,22 @@ describe('WalletWithdrawalService', () => {
         findMany: jest.fn().mockResolvedValue([]),
       },
       notification: { create: jest.fn().mockResolvedValue({ id: 'n1' }) },
-      // Invite rewards are held back from cash-outs; none in these cases.
+      // Reward credits (invite, deal confirmation) are held back from cash-outs; none in these cases.
       walletTransaction: { aggregate: jest.fn().mockResolvedValue({ _sum: { amount: null } }) },
       systemSetting: { findMany: jest.fn().mockResolvedValue([]) },
     };
     prisma.$transaction = (fn: any) => fn(prisma);
     wallet = { applyEntryTx: jest.fn().mockResolvedValue({ transactionId: 't1', balanceAfter: 0, replayed: false }) };
     svc = new WalletWithdrawalService(prisma, wallet);
+  });
+
+  it('keeps invite and deal-confirmation rewards out of a withdrawal by default', async () => {
+    prisma.walletTransaction.aggregate.mockResolvedValue({ _sum: { amount: 300 } });
+    await svc.request('u1', { method: 'BANK', accountDetails: 'بنك مصر — IBAN EG38' });
+    expect(prisma.walletTransaction.aggregate).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ reason: { in: ['REFERRAL_REWARD', 'DEAL_CONFIRM_REWARD'] } }) }),
+    );
+    expect(prisma.walletWithdrawal.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ amount: 700 }) }));
   });
 
   it('reserves the amount under the wallet lock with a keyed debit and alerts finance', async () => {

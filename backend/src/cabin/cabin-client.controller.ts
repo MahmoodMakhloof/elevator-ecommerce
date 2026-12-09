@@ -11,6 +11,7 @@ import {
   Headers,
   BadRequestException,
 } from '@nestjs/common';
+import { PilotGate } from '../ops/pilot.guard';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
@@ -92,6 +93,7 @@ export class CabinClientController {
     return this.designsService.unshare(user.id, id);
   }
 
+  @PilotGate('studio')
   @Post('designs/:id/submit')
   @ApiOperation({ summary: 'Submit a design — creates a custom cabin order' })
   submit(

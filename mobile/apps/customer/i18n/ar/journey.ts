@@ -73,6 +73,7 @@ export const journey = {
   deal: {
     title: 'هل اشتريت {title}؟',
     subtitle: 'سؤال واحد، وإجابتك تُظهر الأسعار الحقيقية للفنيين.',
+    rewardHint: 'أكّد أنك اشتريت من التاجر وقيّمه، وتصلك مكافأة {amount} {currency} في محفظتك.',
     boughtFrom: 'نعم، من {name}',
     elsewhere: 'نعم، من تاجر آخر',
     notYet: 'لم أشترِ بعد',

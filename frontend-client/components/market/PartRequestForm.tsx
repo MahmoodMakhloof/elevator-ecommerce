@@ -30,6 +30,8 @@ import { readFaultPrefill } from "@/lib/fault-codes/request";
 import { trimmedSrc } from "@/lib/media/trimmed";
 import { useV11 } from "@/lib/i18n/v11";
 import { CatalogCard } from "./CatalogCard";
+import { WaitlistCard } from "@/components/pilot/WaitlistCard";
+import { pilotRefusal } from "@/lib/pilot";
 
 const MAX_IMAGES = 6;
 const DRAFT_KEY = "montra.market.draft";
@@ -232,6 +234,8 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
     }
   };
 
+  const [outOfArea, setOutOfArea] = useState<{ message?: string } | null>(null);
+
   const submit = async () => {
     if (!user) {
       setNeedLogin(true);
@@ -286,6 +290,11 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
         const bad = new Set(refused.urls as string[]);
         setD((x) => ({ ...x, images: x.images.filter((u) => !bad.has(u)) }));
       }
+      const pilot = pilotRefusal(err);
+      if (pilot?.code === "PILOT_OUT_OF_AREA") {
+        setOutOfArea({ message: pilot.message });
+        return;
+      }
       toast.error(apiError(err, c.market.sendFailed));
     } finally {
       setSubmitting(false);
@@ -316,6 +325,16 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
 
   return (
     <>
+    {outOfArea ? (
+      <WaitlistCard
+        countryCode={place.countryCode}
+        regionId={place.regionId || null}
+        city={place.city.trim() || null}
+        section="market"
+        phone={(user as { phone?: string | null } | null)?.phone ?? null}
+        message={outOfArea.message}
+      />
+    ) : null}
     <form
       data-v2
       className="flex flex-1 flex-col gap-4"

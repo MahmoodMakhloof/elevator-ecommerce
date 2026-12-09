@@ -53,6 +53,8 @@ export * as trustApi from './api/trust';
 export * as faultCodesApi from './api/faultCodes';
 export type { FaultCodeDetail, FaultSearchHit, FaultSourceType } from './api/faultCodes';
 export * as referralApi from './api/referral';
+export * as pilotApi from './api/pilot';
+export type { PilotScope, PilotSection } from './api/pilot';
 export type { ReferralMe, ReferralInviteState } from './api/referral';
 // V2 role homes: GET /home/technician, /home/company (null on an older API)
 export * as homeApi from './api/home';

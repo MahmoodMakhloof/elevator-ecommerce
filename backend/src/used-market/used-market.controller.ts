@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { PilotGate } from '../ops/pilot.guard';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
@@ -162,6 +163,7 @@ export class UsedMarketController {
     return this.market.listingBuyers(userId, id);
   }
 
+  @PilotGate('used')
   @Post('listings')
   @UserThrottle(POST)
   @ApiOperation({ summary: 'Create a listing (anyone; safety categories wait for admin review, or are refused by policy)' })
@@ -251,6 +253,7 @@ export class UsedMarketController {
     return this.wanted.myReplies(userId, q);
   }
 
+  @PilotGate('used')
   @Post('wanted')
   @UserThrottle(POST)
   wantedCreate(@CurrentUser('id') userId: string, @Body() dto: CreateWantedDto) {

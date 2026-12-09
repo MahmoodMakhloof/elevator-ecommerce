@@ -10,6 +10,8 @@ import { fetchUsedSitemap } from '@/lib/used/server'
 import { fetchProvidersSitemap } from './technicians/_lib/server'
 import { fetchFaultPaths } from '@/lib/fault-codes/api'
 import { faultSitemapEntries } from '@/lib/fault-codes/seo'
+import { fetchFromApi } from '@/lib/api/server'
+import { OPEN_PILOT, isHrefOpen, parsePilot } from '@/lib/pilot'
 
 const SITE = 'https://montralift.com'
 
@@ -125,5 +127,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Fault-code library: reviewed codes only, and nothing while it is empty (growth item 3).
   const faultEntries = faultSitemapEntries(await fetchFaultPaths())
 
-  return [...staticEntries, ...faultEntries, ...marketEntries, ...usedEntries, ...providerEntries, ...serviceEntries, ...calculatorEntries, ...categoryEntries, ...brandEntries, ...guideEntries, ...blogEntries, ...projectEntries, ...traderEntries, ...itemEntries]
+  // Pilot: sections hidden from the site are left out of the sitemap too (docs/PILOT.md).
+  const pilot = await fetchFromApi<unknown>('/public/pilot', undefined, { revalidate: 300 }).then(parsePilot).catch(() => OPEN_PILOT)
+  const all = [...staticEntries, ...faultEntries, ...marketEntries, ...usedEntries, ...providerEntries, ...serviceEntries, ...calculatorEntries, ...categoryEntries, ...brandEntries, ...guideEntries, ...blogEntries, ...projectEntries, ...traderEntries, ...itemEntries]
+  return all.filter((e) => isHrefOpen(pilot, e.url.startsWith(SITE) ? e.url.slice(SITE.length) || '/' : e.url))
 }
