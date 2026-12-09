@@ -4,7 +4,7 @@ import { WarrantyContent } from "./WarrantyContent";
 export const metadata: Metadata = {
   title: "ضمان مونترا — Montra Guarantee | Montra Marketplace",
   description:
-    "ضمان مونترا يحمي مشترياتك من خلال المنصّة: إرجاع واستبدال خلال 14 يوم، ضمان الأصالة من موردين معتمدين، ووساطة كاملة في أي نزاع.",
+    "ضمان مونترا يحمي طلبات المتجر والكبائن: إرجاع واستبدال خلال 14 يوم، ضمان الأصالة، ومتابعة أي مشكلة. الصفقات المباشرة مع التجار والفنيين بين الطرفين.",
 };
 
 export default function WarrantyPage() {

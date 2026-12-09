@@ -105,8 +105,8 @@ export default function MaintenancePage() {
         title={ar ? "عقود الصيانة" : "Maintenance contracts"}
         description={
           ar
-            ? "مواعيد زيارات الصيانة، تقارير الفنيين، والفواتير الشهرية لعقودك مع مونترا."
-            : "Your maintenance visits, technician reports and monthly invoices with Montra."
+            ? "مواعيد زيارات الصيانة، وتقارير الفنيين، والفواتير الشهرية لعقودك القائمة. العقود الجديدة تُبرم مباشرة مع الفني أو الشركة التي تختارها."
+            : "Your maintenance visits, technician reports and monthly invoices for your existing contracts. New contracts are signed directly with the technician or company you choose."
         }
       />
 

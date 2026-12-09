@@ -124,7 +124,7 @@ export function SupplierDemo() {
 
   return (
     <DemoFrame
-      title={L("بوابة الموردين — مونترا", "Montra supplier portal")}
+      title={L("بوابة التجار — مثال على طلب من المتجر", "Montra trader portal — a store order example")}
       steps={steps}
       step={step}
       onStepChange={setStep}
@@ -349,7 +349,7 @@ export function SupplierDemo() {
               </Button>
             }
           >
-            <p className="font-semibold">🔔 {L("طلب جديد مُسند إليك", "New order assigned to you")}</p>
+            <p className="font-semibold">🔔 {L("طلب شراء جديد من المتجر", "New store purchase order")}</p>
             <p className="mt-1 text-muted-foreground">
               {L(
                 `تم إسناد طلب جديد إليك ضمن الطلب رقم ${ORDER_REF}. جهّز الشحنة.`,
@@ -393,8 +393,8 @@ export function SupplierDemo() {
               </div>
               <p className="text-xs text-muted-foreground">
                 {L(
-                  "بيانات العميل لا تظهر لك — مونترا هي التي تتعامل معه وتستلم منك الشحنة.",
-                  "You never see the customer's details — Montra deals with them and collects the shipment from you."
+                  "في طلبات المتجر لا تظهر لك بيانات العميل، ومونترا تستلم منك الشحنة. أما طلبات عروض الأسعار فتتفق فيها مع العميل مباشرة بعد أن يكشف رقمك.",
+                  "On store orders you don't see the customer's details and Montra collects the shipment from you. On quote requests you deal with the customer directly once they reveal your number."
                 )}
               </p>
 
