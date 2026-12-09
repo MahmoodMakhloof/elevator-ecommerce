@@ -770,6 +770,35 @@ export interface TraderMarketStats {
   ratingCount: number;
   /** Customers who confirmed buying from me. */
   confirmedDeals?: number;
+  /** With ?period=: the monthly performance report. */
+  month?: TraderMonthReport | null;
+}
+
+/**
+ * GET /trader/market/stats?period=current|previous → `month` (growth item 6).
+ * Definitions: backend/src/open-market/trader-report.ts.
+ */
+export interface TraderMonthReport {
+  /** YYYY-MM in my country's time zone. */
+  month: string;
+  period: 'current' | 'previous';
+  from: string;
+  to: string;
+  timezone: string;
+  received: number;
+  seen: number;
+  replied: number;
+  declined: number;
+  chosen: number;
+  /** Median minutes from the request reaching me to my offer. */
+  responseMinutes: number | null;
+  replyRate: number | null;
+  rank: { rank: number; of: number } | null;
+  rankCategory: { id: string; name: string; nameAr: string | null } | null;
+  shopRequests: number;
+  missedCount: number;
+  missed: Array<{ requestId: string; reference: string; title: string; dispatchedAt: string; status: string }>;
+  monthlyReportOptOut: boolean;
 }
 
 export type MarketPhase = 'OPEN' | 'QUOTA' | 'SUBSCRIPTION';
@@ -842,6 +871,17 @@ export function cancelMarketSubscription(subscriptionId: string): Promise<NonNul
 
 export function traderStats(): Promise<TraderMarketStats> {
   return http.get('/trader/market/stats');
+}
+
+/** The monthly performance report (growth item 6): this month or last month. */
+export async function traderMonthReport(period: 'current' | 'previous'): Promise<TraderMonthReport | null> {
+  const data = await http.get<TraderMarketStats>('/trader/market/stats', { period });
+  return data?.month ?? null;
+}
+
+/** Receive the monthly summary message (WhatsApp / email / in-app) or not. */
+export function setMonthlyReport(enabled: boolean): Promise<{ monthlyReportOptOut: boolean }> {
+  return http.put('/trader/market/monthly-report', { enabled });
 }
 
 /** v2 (optional until the backend ships it): per-tab totals for the tab labels. */

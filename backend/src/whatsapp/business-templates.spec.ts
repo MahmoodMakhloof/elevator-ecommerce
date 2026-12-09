@@ -29,6 +29,20 @@ describe('business WhatsApp templates', () => {
       businessTemplateFor({ traderId: 't1', type: 'SYSTEM_ALERT', metadata: { kind: 'market.founding.welcome', i18n: { params: { months: '12' } } } }),
     ).toEqual({ key: 'traderWelcome', params: ['12'] });
     expect(businessTemplateFor({ traderId: 't1', type: 'SYSTEM_ALERT', metadata: { kind: 'market.plan.expiring' } })).toBeNull();
+    expect(
+      businessTemplateFor({
+        traderId: 't1',
+        type: 'SYSTEM_ALERT',
+        metadata: { kind: 'market.monthly.report', i18n: { params: { month: '2026-11', received: '12', replied: '9', minutes: '14' } } },
+      }),
+    ).toEqual({ key: 'traderMonthly', params: ['2026-11', '12', '9', '14'] });
+    expect(
+      businessTemplateFor({
+        traderId: 't1',
+        type: 'SYSTEM_ALERT',
+        metadata: { kind: 'market.monthly.report', i18n: { params: { month: '2026-11', received: '3', replied: '0', minutes: '—' } } },
+      }),
+    ).toEqual({ key: 'traderMonthly', params: ['2026-11', '3', '0', '—'] });
   });
 
   it('nothing for customers, unrelated notices or incomplete data', () => {

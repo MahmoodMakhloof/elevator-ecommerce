@@ -113,6 +113,38 @@ export interface MarketStats {
   ratingCount: number;
   /** Customers who confirmed buying from me. */
   confirmedDeals?: number;
+  /** With ?period=: the monthly performance report. */
+  month?: TraderMonthReport | null;
+}
+
+/**
+ * GET /trader/market/stats?period=current|previous → `month` (growth item 6).
+ * Definitions: backend/src/open-market/trader-report.ts.
+ */
+export interface TraderMonthReport {
+  month: string;
+  period: "current" | "previous";
+  from: string;
+  to: string;
+  timezone: string;
+  /** Requests that reached me in the month. */
+  received: number;
+  /** Of those, opened (or answered). */
+  seen: number;
+  /** Of those, answered with an offer. */
+  replied: number;
+  declined: number;
+  /** Of those, the customer revealed my contact. */
+  chosen: number;
+  /** Median minutes from the request reaching me to my offer. */
+  responseMinutes: number | null;
+  replyRate: number | null;
+  rank: { rank: number; of: number } | null;
+  rankCategory: { id: string; name: string; nameAr: string | null } | null;
+  shopRequests: number;
+  missedCount: number;
+  missed: Array<{ requestId: string; reference: string; title: string; dispatchedAt: string; status: string }>;
+  monthlyReportOptOut: boolean;
 }
 
 /** GET /trader/market/plan — the profit switch (market.phase) as the trader sees it. */
