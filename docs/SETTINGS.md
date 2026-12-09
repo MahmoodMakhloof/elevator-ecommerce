@@ -190,6 +190,7 @@ _No keys yet._
 | `usedMarket.featuredEnabled` | boolean | `0` |  | Featured listings (later phase). **profit switch** (off = `0`) |
 | `usedMarket.featuredPrice` | number | `0` | 0–10000000 | Featured listing price — Egypt (EGP) |
 | `usedMarket.featuredDays` | number | `7` | 1–90 | Featured duration (days) |
+| `growth.firstOfferMinutes` | number | `60` | 5–1440 | Growth dashboard: «first valid offer within N minutes» KPI (concierge item 5) |
 | `growth.traderReportEnabled` | boolean | `1` |  | Send traders the monthly performance summary (growth item 6) |
 | `growth.traderReportDay` | number | `1` | 1–28 | Day of the month (trader's country time) the summary starts going out |
 | `growth.traderReportHour` | number | `10` | 0–23 | Hour (trader's country time) sending starts; quiet hours delay it |

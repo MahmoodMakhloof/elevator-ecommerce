@@ -6,12 +6,13 @@ import { SOURCE_CHANNELS } from '../growth-kpis';
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 const upper = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().toUpperCase() : value);
 
-/** Period (YYYY-MM-DD, UTC days) + the four filters of the growth dashboard. */
+/** Period (YYYY-MM-DD, UTC days) + the five filters of the growth dashboard. */
 export class GrowthKpiQueryDto {
   @ApiPropertyOptional({ example: '2026-11-10' }) @IsOptional() @IsDateString() from?: string;
   @ApiPropertyOptional({ example: '2026-12-09' }) @IsOptional() @IsDateString() to?: string;
   @ApiPropertyOptional({ example: 'EG' }) @IsOptional() @Transform(upper) @Matches(/^[A-Z]{2}$/) countryCode?: string;
   @ApiPropertyOptional({ description: 'Governorate / region id (PartRequest.regionId)' }) @IsOptional() @IsString() @MaxLength(64) regionId?: string;
+  @ApiPropertyOptional({ enum: SOURCE_CHANNELS, description: 'Only requests that came through this channel' }) @IsOptional() @Transform(upper) @IsIn([...SOURCE_CHANNELS]) channel?: string;
   @ApiPropertyOptional({ description: 'Category id; its sub-categories are included' }) @IsOptional() @IsString() @MaxLength(64) categoryId?: string;
 }
 

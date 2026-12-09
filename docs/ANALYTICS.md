@@ -181,4 +181,13 @@ Currencies are never mixed. It is switched off under a governorate or category f
 
 **Limits:** at most 20 000 requests are read per query; the page warns when that cap is hit. No online payment or ad-platform integration: spend is entered by hand.
 
-Settings (domain *markets*): `growth.targetOffers`, `growth.targetMinutes`, `growth.slowestTopN`, `growth.slowestMinAnswered`.
+**Concierge KPIs (concierge item 5)** — same page, same filters plus **channel** (the attribution channel, with the same fallback rule as *Sources*):
+- *First valid offer within `growth.firstOfferMinutes`* (default 60): valid = not hidden by moderation and not withdrawn; same «settled / pending» rule as the headline.
+  The headline above already covers «2 offers within 2 hours» (`growth.targetOffers` / `growth.targetMinutes`).
+- *Funnel* contact → request → first valid offer → confirmed deal, per channel and per governorate. It is a cohort of the requests posted in the period (a deal counts for the day its request was posted).
+  «Contact» = new WhatsApp chats (not traders) in the period, shown on the WHATSAPP row; other channels start at the request. Chats have no country/region/category, so contacts are hidden under those filters.
+- *Confirmed deals* = `market_deals` BOUGHT on the open market: count, total and average value **per currency** (never added across currencies; Montra deals use the sell price), and Montra's margin from concierge deals (`marginAmount`, admin-only).
+- *Trader replies by link vs app*: a reply (non-hidden TRADER offer) counts as «link» when its dispatch has an `OFFER` row in `trader_link_uses`, otherwise «app»; share of link replies and average minutes from dispatch to reply for each.
+- Returning customers = the existing «came back within 30 / 60 days» cards. The Excel export gets two more sheets: «القمع» and «الصفقات والردود».
+
+Settings (domain *markets*): `growth.targetOffers`, `growth.targetMinutes`, `growth.firstOfferMinutes`, `growth.slowestTopN`, `growth.slowestMinAnswered`.
