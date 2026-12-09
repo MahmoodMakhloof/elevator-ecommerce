@@ -168,6 +168,11 @@ _No keys yet._
 |---|---|---|---|---|
 | `market.phase` | select | `OPEN` | OPEN / QUOTA / SUBSCRIPTION | Open market monetization phase. **profit switch** (off = `OPEN`) |
 | `market.freeOffersPerMonth` | number | `20` | 0–10000 | Free offers per trader per month |
+| `market.concierge.enabled` | json | `{}` (off) | `{"EG":true}` per country | «مونترا كوسيط»: admins may add offers for traders and sell under Montra's name. Off at any time |
+| `market.concierge.marginPercent` | json | `{}` | per country, 0–1000 | Default Montra margin on cost; editable per offer; none → the admin must give a margin or sell price |
+| `market.concierge.contactPhone` | json | `{}` | per country, E.164 | The number a customer reaches Montra on after choosing a Montra offer |
+| `market.unmetWindowDays` | number | `30` | 1–365 | How far back the unmet-demand list looks |
+| `market.supplierTaskBackfillMax` | number | `10` | 1–50 | Newest open requests a trader added from a supplier task receives |
 | `market.subscriptionPrices` | json | `{}` |  | Monthly trader subscription price per country. edited on `/dashboard/market-settings` |
 | `market.rescueHours` | number | `6` | 1–72 | Rescue a request without offers after (hours) |
 | `market.featuredEnabled` | boolean | `0` |  | Featured trader placement (purchase, badge, ranking). **profit switch** (off = `0`) |

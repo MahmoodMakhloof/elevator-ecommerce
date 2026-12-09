@@ -49,6 +49,7 @@ export const journey = {
     distance: 'Approx. distance',
     contact: 'Contact the trader',
     contactAgain: 'Contact details',
+    contactMontra: 'Order through Montra',
     direct: 'You agree and pay the trader directly.',
   },
   contact: {

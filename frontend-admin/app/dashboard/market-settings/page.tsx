@@ -200,6 +200,30 @@ function SettingsTab() {
           <NumberKnob key={f.key} form={form} setForm={setForm} field={f} />
         ))}
         <div className="space-y-2 sm:col-span-2">
+          <p className="text-sm font-semibold">مونترا كوسيط (لكل دولة)</p>
+          <p className="text-xs text-muted-foreground">
+            مقفول افتراضيًا. لما يتفتح لدولة، الأدمن يقدر يسجّل عرض مورّد وصلك على واتساب، باسمه أو باسم «مونترا» بهامش. العميل بيشوف سعر البيع ورقم مونترا بس، والتاجر بيشوف سعره هو، ولا حد منهم بيشوف الهامش. الدفع بإعدادات المحفظة/التحويل الحالية. اقفله أي وقت.
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="w-48"><CountrySelect value={priceCountry} onChange={setPriceCountry} countries={countries} /></div>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={form.conciergeEnabled?.[priceCountry] === true} onChange={(e) => setForm({ ...form, conciergeEnabled: { ...form.conciergeEnabled, [priceCountry]: e.target.checked } })} />
+              مفعّل
+            </label>
+            <Input className="w-32" dir="ltr" inputMode="decimal" aria-label="الهامش الافتراضي %" placeholder="هامش %" value={form.conciergeMarginPercent?.[priceCountry] != null ? String(form.conciergeMarginPercent[priceCountry]) : ""} onChange={(e) => {
+              const next = { ...form.conciergeMarginPercent };
+              const v = Number(e.target.value);
+              if (e.target.value.trim() && Number.isFinite(v) && v >= 0) next[priceCountry] = v; else delete next[priceCountry];
+              setForm({ ...form, conciergeMarginPercent: next });
+            }} />
+            <Input className="w-48" dir="ltr" inputMode="tel" aria-label="رقم مونترا للعميل" placeholder="رقم مونترا +20…" value={form.conciergeContactPhone?.[priceCountry] ?? ""} onChange={(e) => {
+              const next = { ...form.conciergeContactPhone };
+              if (e.target.value.trim()) next[priceCountry] = e.target.value; else delete next[priceCountry];
+              setForm({ ...form, conciergeContactPhone: next });
+            }} />
+          </div>
+        </div>
+        <div className="space-y-2 sm:col-span-2">
           <p className="text-sm font-semibold">التجار المؤسسون</p>
           <label className="flex items-center gap-2 text-sm">
             <input

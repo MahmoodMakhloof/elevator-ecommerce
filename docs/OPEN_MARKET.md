@@ -602,3 +602,42 @@ default 40/hour) opens the request for them:
 - **Attribution**: `PartRequestAttribution` (surface WHATSAPP / PHONE) with a channel the admin may override plus an optional campaign; the PHONE
   channel is counted in the growth KPIs.
 - **Retention**: whatsapp media files stay while the message exists (no auto-delete yet); the chat history purge should delete them (follow-up).
+
+## Unmet demand + «دوّر على مورّد» (concierge item 4)
+
+Any request that closed or expired with **no offers**, or with **one offer the customer neither contacted nor bought**, enters a list for admins
+(`GET /admin/market/unmet`, page `/dashboard/supplier-tasks`). Rules live in `open-market/unmet-demand.ts` (pure, tested): the look-back is
+`market.unmetWindowDays` (default 30); a request is unmet when it ended with 0 offers, or with exactly 1 offer and no contact reveal / BOUGHT answer. Groups are
+**category + governorate + part** (part = the first two meaningful words of the title, normalised; simple keyword matching, no NLP) with the request count and the latest request.
+
+- **Task**: «مهمة: دوّر على مورّد» creates a `SupplierTask` (`OPEN | IN_PROGRESS | TRADER_ADDED | NONE`; assignee = an admin; `traderId` once linked). One
+  active task per group. `NONE` = «مفيش مورّد» (reopenable). It shows in the ops inbox as `supplierTasks` (approvals registry) and on the page above.
+- **Add a trader from a task**: «ضيف مورّد» opens `/dashboard/traders/new?taskId=…` pre-filled with the country and category; after the trader (a light one
+  is fine) is created the page calls `POST /admin/market/supplier-tasks/:id/trader`. The trader then receives the **newest open requests** in the same category +
+  governorate through the normal dispatcher backfill (`PartRequestDispatch` with `backfill`), at most `market.supplierTaskBackfillMax` (default 10).
+  The customer is not messaged by this step; they simply get a new offer if the trader replies.
+
+## «مونترا كوسيط» (concierge item 3)
+
+Switch: `market.concierge.enabled` **per country** (JSON map, default off, switchable off at any time; off = every concierge endpoint answers
+`403 CONCIERGE_OFF`, Montra offers already made stay visible and fulfilable). Money paths follow the existing settings: wallet / bank transfer, **no payment gateway**.
+
+- **Add an offer for a trader who quoted on WhatsApp** (`POST /admin/concierge/offers`, role ADMIN, page `/dashboard/concierge-offers`): the request must be open and
+  single-line; the trader (light or registered) must serve the request's country. `display: TRADER` shows it under the trader's name at their price;
+  `display: MONTRA` shows it as «مونترا» at the sell price. Either way the row is `source = CONCIERGE` with `createdByAdminId` — internal, admin-only,
+  and the offer does **not** count against the trader's monthly quota or daily cap.
+- **Margin**: default `market.concierge.marginPercent` per country, editable per offer (percent or explicit sell price, never below cost; no default and none
+  given → `MARGIN_REQUIRED`). Cost, sell and margin are stored on `PartOffer` and copied to `MarketDeal` (decimals follow the country currency, no hardcoded EGP).
+- **What each side sees**: the customer a «مونترا» card, the sell price, and Montra's number (`market.concierge.contactPhone` per country) — never the trader's
+  name or number; "choose" is «اطلب عبر مونترا» and there is nothing to rate or report. The trader sees the price **they** quoted (the cost), never the sell price
+  or margin. `source`, `createdByAdminId`, `montraBranded`, `costAmount`, `sellAmount`, `marginAmount` are stripped from every non-admin payload
+  (`withoutInternals`, `traderOwnOffer`); the chatbot's reveal masks the name too.
+- **A deal is recorded when the customer picks a Montra offer** (`revealContact`): `MarketDeal` BOUGHT, source CONCIERGE, `fulfilmentStatus PENDING_PICKUP`. The reveal
+  row is created with the trader-ask and review-request steps already done, so the real trader is not asked «هل تمت الصفقة؟» and the customer is not asked to rate.
+  The customer cannot overwrite it from «هل اشتريت؟» (`409 DEAL_MONTRA`).
+- **Fulfilment** (admin, `PATCH /admin/concierge/deals/:id`): `PENDING_PICKUP → PICKED_UP → DELIVERED`, or `CANCELLED` from either open state; who and when are stamped. No skipping.
+- **Report**: `GET /admin/concierge/report` — per week, offers entered by admin as a share of all offers, how many were Montra-branded, plus sales and margin per currency.
+- **Limits**: single-line requests only (a multi-line quote keeps the trader link); the offer lasts 24 h by default (1–168).
+- **Consent policy for registered traders**: a *light* trader (WhatsApp-only) agreed when they quoted on WhatsApp. For a **registered** trader the admin must tick
+  «التاجر وافق» (`traderConsent`), otherwise `400 CONSENT_REQUIRED`. Ops should confirm the consent in writing on WhatsApp before ticking it; selling a trader's
+  price under Montra's name is never done without it. No WhatsApp template is added or changed by items 3 and 4.

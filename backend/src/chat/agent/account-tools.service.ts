@@ -795,10 +795,11 @@ export class AccountToolsService {
   private async prepareReveal(user: AccountUser, a: Record<string, any>, l: AgentLocale): Promise<ToolOutcome> {
     const offer = await this.prisma.partOffer.findFirst({
       where: { id: a.offerId, hiddenAt: null, request: { userId: user.id } },
-      select: { id: true, requestId: true, minPrice: true, currency: true, trader: { select: { companyName: true } } },
+      select: { id: true, requestId: true, minPrice: true, currency: true, montraBranded: true, trader: { select: { companyName: true } } },
     });
     if (!offer) throw new NotFoundException('Offer not found');
-    const name = offer.trader?.companyName ?? '';
+    // A Montra-branded offer never names the trader behind it.
+    const name = offer.montraBranded ? 'مونترا' : offer.trader?.companyName ?? '';
     const already = await this.prisma.partOfferContactReveal.findUnique({ where: { offerId_userId: { offerId: offer.id, userId: user.id } }, select: { id: true } });
     if (already) {
       // Already chosen: showing the number again changes nothing, so no confirmation.

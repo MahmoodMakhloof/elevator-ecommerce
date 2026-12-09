@@ -26,6 +26,7 @@ const DIGEST_LABELS: Record<string, string> = {
   referralReview: 'دعوات بانتظار المراجعة',
   dealRewards: 'مكافآت صفقات محجوزة',
   dealRewardDisputes: 'مكافآت صفقات اعترض عليها التاجر',
+  supplierTasks: 'مهام «دوّر على مورّد»',
   pilotWaitlist: 'قائمة انتظار المناطق',
   customerVerifications: 'طلبات توثيق',
   partnerApplications: 'طلبات انضمام',

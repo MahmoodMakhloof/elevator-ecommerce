@@ -20,6 +20,7 @@ describe('MarketDealsService — ended requests without a reveal', () => {
       },
       marketDeal: {
         upsert: jest.fn().mockImplementation(({ create }: any) => Promise.resolve({ id: 'd1', ...create })),
+        findUnique: jest.fn().mockResolvedValue(null),
         findMany: jest.fn().mockResolvedValue([]),
       },
       notification: { create: jest.fn().mockResolvedValue({ id: 'n1' }) },

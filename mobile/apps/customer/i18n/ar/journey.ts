@@ -49,6 +49,7 @@ export const journey = {
     distance: 'المسافة التقريبية',
     contact: 'تواصل مع التاجر',
     contactAgain: 'بيانات التواصل',
+    contactMontra: 'اطلب عبر مونترا',
     direct: 'الاتفاق والدفع بينك وبين التاجر مباشرة.',
   },
   contact: {

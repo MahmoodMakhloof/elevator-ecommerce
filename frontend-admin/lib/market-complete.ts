@@ -58,6 +58,13 @@ export interface MarketSettings {
   traderLinkAppUrl: string;
   /** Concierge: customer tracking link lifetime (hours) and the per-admin hourly cap on requests opened for customers. */
   trackLinkTtlHours: number;
+  /** «مونترا كوسيط» (concierge item 3): per country; off by default. */
+  conciergeEnabled: Record<string, boolean>;
+  conciergeMarginPercent: Record<string, number>;
+  conciergeContactPhone: Record<string, string>;
+  /** Unmet demand (item 4): how far back the list looks, and how many requests a newly added trader receives. */
+  unmetWindowDays: number;
+  supplierTaskBackfillMax: number;
   conciergeRequestsPerHour: number;
   /** Newest stored row, ISO; send back as `expectedVersion` on save (lost-update guard). */
   version?: string | null;
@@ -100,6 +107,8 @@ export const TRADER_LINK_FIELDS: ReadonlyArray<{ key: keyof MarketSettings; labe
 /** Concierge (WhatsApp / phone → request): same bounds as the backend MARKET_NUMERIC_KNOBS. */
 export const CONCIERGE_FIELDS: ReadonlyArray<{ key: keyof MarketSettings; label: string; hint: string; min: number; max: number }> = [
   { key: "trackLinkTtlHours", label: "مدة صلاحية رابط متابعة العميل (ساعات)", hint: "الرابط الذي يصل العميل على واتساب ليتابع عروضه بلا تسجيل.", min: 1, max: 2160 },
+  { key: "unmetWindowDays", label: "الطلب اللي ما اتلبّاش: نافذة البحث (أيام)", hint: "كم يومًا للخلف تبحث القائمة عن طلبات انتهت بلا عروض أو بعرض لم يشتره العميل.", min: 1, max: 365 },
+  { key: "supplierTaskBackfillMax", label: "أقصى طلبات تصل للتاجر الجديد من مهمة «دوّر على مورّد»", hint: "أحدث الطلبات المفتوحة في نفس القسم والمحافظة.", min: 1, max: 50 },
   { key: "conciergeRequestsPerHour", label: "أقصى طلبات يفتحها أدمن واحد في الساعة", hint: "حد أمان لطلبات الواتساب والمكالمات.", min: 1, max: 500 },
 ];
 
@@ -171,6 +180,16 @@ export interface PricePoint {
 }
 
 export const marketCompleteAdmin = {
+  unmet: (countryCode?: string) => d<{ windowDays: number; truncated: boolean; groups: UnmetGroup[] }>(http.get("/admin/market/unmet", { params: { countryCode } })),
+  supplierTasks: (status?: string) => d<SupplierTaskRow[]>(http.get("/admin/market/supplier-tasks", { params: { status } })),
+  createSupplierTask: (body: { countryCode: string; categoryId?: string | null; regionId?: string | null; partKey?: string; note?: string }) => d<SupplierTaskRow>(http.post("/admin/market/supplier-tasks", body)),
+  updateSupplierTask: (id: string, body: { status?: "OPEN" | "IN_PROGRESS" | "NONE"; assigneeId?: string | null; note?: string }) => d<SupplierTaskRow>(http.patch(`/admin/market/supplier-tasks/${id}`, body)),
+  linkSupplierTaskTrader: (id: string, traderId: string) => d<{ task: SupplierTaskRow; sent: number }>(http.post(`/admin/market/supplier-tasks/${id}/trader`, { traderId })),
+  conciergeStatus: (countryCode: string) => d<{ countryCode: string; enabled: boolean; defaultMarginPercent: number | null; montraContactSet: boolean }>(http.get("/admin/concierge/offers/status", { params: { countryCode } })),
+  addConciergeOffer: (body: ConciergeOfferInput) => d<any>(http.post("/admin/concierge/offers", body)),
+  conciergeDeals: (status?: string) => d<{ items: ConciergeDealRow[]; totals: Record<string, { sell: number; cost: number; margin: number; deals: number }> }>(http.get("/admin/concierge/deals", { params: { status } })),
+  updateConciergeDeal: (id: string, body: { status: "PICKED_UP" | "DELIVERED" | "CANCELLED"; note?: string }) => d<any>(http.patch(`/admin/concierge/deals/${id}`, body)),
+  conciergeReport: (q: Q) => d<{ weeks: ConciergeWeek[]; margin: Record<string, { sell: number; margin: number; deals: number }> }>(http.get("/admin/concierge/report", { params: q })),
   settings: () => d<MarketSettings>(http.get("/admin/market/settings")),
   saveSettings: (body: Partial<Omit<MarketSettings, "version">> & { expectedVersion?: string }) => d<MarketSettings>(http.patch("/admin/market/settings", body)),
   subscriptions: (q: Q) => d<{ items: any[]; total: number }>(http.get("/admin/market/subscriptions", { params: q })),
@@ -198,3 +217,88 @@ export const marketCompleteAdmin = {
     setTimeout(() => URL.revokeObjectURL(url), 5_000);
   },
 };
+
+
+/* ---------- Unmet demand + supplier tasks (concierge item 4) ---------- */
+export type SupplierTaskStatus = "OPEN" | "IN_PROGRESS" | "TRADER_ADDED" | "NONE";
+export const SUPPLIER_TASK_STATUS_AR: Record<SupplierTaskStatus, string> = {
+  OPEN: "مفتوحة",
+  IN_PROGRESS: "جارية",
+  TRADER_ADDED: "اتضاف مورّد",
+  NONE: "مفيش مورّد",
+};
+export interface UnmetGroup {
+  key: string;
+  countryCode: string;
+  categoryId: string | null;
+  regionId: string | null;
+  partKey: string;
+  label: string;
+  count: number;
+  noOffers: number;
+  oneOffer: number;
+  latestAt: string;
+  category: { id: string; name: string; nameAr: string | null } | null;
+  region: { id: string; nameAr: string | null; nameEn: string | null } | null;
+  task: { id: string; status: SupplierTaskStatus } | null;
+}
+export interface SupplierTaskRow {
+  id: string;
+  countryCode: string;
+  categoryId: string | null;
+  regionId: string | null;
+  partKey: string;
+  status: SupplierTaskStatus;
+  note: string | null;
+  assigneeId: string | null;
+  traderId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  category: { id: string; name: string; nameAr: string | null } | null;
+  region: { id: string; nameAr: string | null; nameEn: string | null } | null;
+  trader: { id: string; companyName: string; lightAt: string | null } | null;
+  assignee: { id: string; name: string | null } | null;
+  createdBy: { id: string; name: string | null } | null;
+  openRequests: number;
+}
+
+/* ---------- Concierge offers (item 3) ---------- */
+export type FulfilmentStatus = "PENDING_PICKUP" | "PICKED_UP" | "DELIVERED" | "CANCELLED";
+export const FULFILMENT_AR: Record<FulfilmentStatus, string> = {
+  PENDING_PICKUP: "بانتظار الاستلام من المورّد",
+  PICKED_UP: "اتسلّمت",
+  DELIVERED: "اتسلّمت للعميل",
+  CANCELLED: "اتلغت",
+};
+export interface ConciergeOfferInput {
+  requestId: string;
+  traderId: string;
+  price: number;
+  display: "TRADER" | "MONTRA";
+  sellPrice?: number;
+  marginPercent?: number;
+  traderConsent?: boolean;
+  isAgent?: boolean;
+  origin?: string;
+  warrantyMonths?: number;
+  deliveryDays?: number;
+  note?: string;
+  validHours?: number;
+}
+export interface ConciergeDealRow {
+  id: string;
+  requestId: string | null;
+  reference: string | null;
+  title: string | null;
+  customer: { name: string | null; phone: string | null } | null;
+  trader: { id: string; companyName: string; phone: string | null } | null;
+  currency: string | null;
+  costAmount: number | null;
+  sellAmount: number | null;
+  marginAmount: number | null;
+  fulfilmentStatus: FulfilmentStatus | null;
+  fulfilmentNote: string | null;
+  fulfilmentUpdatedAt: string | null;
+  answeredAt: string | null;
+}
+export interface ConciergeWeek { week: string; offers: number; concierge: number; montra: number; sharePercent: number }

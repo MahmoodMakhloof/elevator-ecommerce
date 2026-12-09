@@ -177,7 +177,7 @@ export default function RequestOfferOfferIdScreen() {
         offer.status === 'ACTIVE' || offer.contacted ? (
           <View style={styles.footer}>
             <Button
-              label={offer.contacted ? t('journey.offer.contactAgain') : t('journey.offer.contact')}
+              label={offer.contacted ? t('journey.offer.contactAgain') : offer.montra ? t('journey.offer.contactMontra') : t('journey.offer.contact')}
               icon={offer.contacted ? 'call-outline' : 'chatbubble-ellipses-outline'}
               size="lg"
               fullWidth
@@ -334,7 +334,7 @@ export default function RequestOfferOfferIdScreen() {
         {t('market.offer.received', { time: relativeTime(offer.createdAt, t) })}
       </Text>
 
-      {offer.myReview ? (
+      {offer.montra ? null : offer.myReview ? (
         thanks(offer.myReview.rating)
       ) : offer.contacted && offer.rateableAt && new Date(offer.rateableAt).getTime() <= Date.now() ? (
         <Card>
@@ -346,7 +346,7 @@ export default function RequestOfferOfferIdScreen() {
         </Card>
       ) : null}
 
-      <ReportButton offerId={offer.id} traderName={trader.companyName} />
+      {offer.montra ? null : <ReportButton offerId={offer.id} traderName={trader.companyName} />}
     </Screen>
   );
 }

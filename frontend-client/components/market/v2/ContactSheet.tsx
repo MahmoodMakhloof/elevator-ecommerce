@@ -123,19 +123,19 @@ export function ContactSheet({
         <div className="flex items-start gap-3 rounded-md bg-action-soft px-4 py-3 text-[13px] leading-[1.7]">
           <Info aria-hidden className="mt-1 size-5 shrink-0 text-action-text" strokeWidth={1.75} />
           <span>
-            {c.market.mentionMontra(price)}
-            {dealAnswered ? null : <> {askIn ? c.market.askLater(c.market.afterHours(askIn)) : c.market.askLaterGeneric}</>}
+            {offer.montra ? c.market.montraFulfils : c.market.mentionMontra(price)}
+            {dealAnswered || offer.montra ? null : <> {askIn ? c.market.askLater(c.market.afterHours(askIn)) : c.market.askLaterGeneric}</>}
           </span>
         </div>
 
         {data.note ? <p className="m-0 whitespace-pre-line rounded-md bg-background p-3 text-[13px] leading-relaxed text-muted-foreground">{data.note}</p> : null}
 
-        {!offer.myReview && rateLater(offer) ? (
+        {!offer.myReview && !offer.montra && rateLater(offer) ? (
           <p className="m-0 border-t border-divider pt-3 text-xs text-muted-foreground">
             {offer.rateableAt ? c.market.rateFrom(fmtDateTime(offer.rateableAt)) : c.market.rateLater}
           </p>
         ) : null}
-        {!offer.myReview && !rateLater(offer) ? (
+        {!offer.myReview && !offer.montra && !rateLater(offer) ? (
           <div className="border-t border-divider pt-3">
             <RateTrader offerId={offer.id} traderName={t.companyName} onDone={onRated} />
           </div>

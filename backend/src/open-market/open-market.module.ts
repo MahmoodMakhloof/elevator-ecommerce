@@ -16,6 +16,10 @@ import { TraderLinkController } from './trader-link.controller';
 import { TraderLinkService } from './trader-link.service';
 import { ConciergeController } from './concierge.controller';
 import { ConciergeService } from './concierge.service';
+import { ConciergeOffersController } from './concierge-offers.controller';
+import { ConciergeOffersService } from './concierge-offers.service';
+import { SupplierTasksController } from './supplier-tasks.controller';
+import { SupplierTasksService } from './supplier-tasks.service';
 import { RequestTrackController } from './request-track.controller';
 import { RequestTrackService } from './request-track.service';
 import { MarketFilesService } from './market-files.service';
@@ -35,7 +39,7 @@ import {
  */
 @Module({
   imports: [PrismaModule, NotificationsModule, WhatsAppModule, GrowthModule],
-  controllers: [TraderLinkController, RequestTrackController, ConciergeController, MarketFileLinksController, MarketFilesController, OpenMarketCustomerController, OpenMarketTraderController, OpenMarketAdminController, DevicesController],
+  controllers: [TraderLinkController, RequestTrackController, ConciergeController, ConciergeOffersController, SupplierTasksController, MarketFileLinksController, MarketFilesController, OpenMarketCustomerController, OpenMarketTraderController, OpenMarketAdminController, DevicesController],
   // NotificationPushService mirrors every user/trader notification to the apps as a push.
   // OpenMarketDispatcher sends the new-request notices off the request path (and the backfill).
   providers: [
@@ -47,6 +51,8 @@ import {
     TraderLinkService,
     RequestTrackService,
     ConciergeService,
+    SupplierTasksService,
+    ConciergeOffersService,
     TraderReportService,
     TraderMonthlyReportScheduler,
     PushService,

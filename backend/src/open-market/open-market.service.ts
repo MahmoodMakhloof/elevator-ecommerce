@@ -81,6 +81,8 @@ import { DEAL_ASK_DELAY_MS, DEAL_OUTCOMES, NO_REVEAL_OUTCOMES, TRADER_DEAL_REPOR
 import { regionDistances } from '../geo/region-distances';
 import { openingStatus, readOpeningHours } from '../traders/opening-hours';
 import { DEFAULT_MARKET_SETTINGS, marketTimings, rankOffers } from './market-phase';
+import { readMarketSettings } from './market-settings';
+import { MONTRA_TRADER_ID, montraContact, montraContactCard, montraTraderCard, traderOwnOffer, withoutInternals } from './concierge-offers';
 import { rankFeatured } from './market-featured';
 import { CatalogItemRow, acceptUsedOf, batchSizes, capUsage, catalogImages, catalogSnapshot, conditionOf, mergeImages, ownExtraImages } from './market-batch';
 
@@ -1005,6 +1007,8 @@ export class OpenMarketService {
     }, null);
     const batchSize = request.batchId ? (await this.batchSizesOf([request.batchId])).get(request.batchId) ?? 1 : 1;
     const reach = await this.requestReach(request.id, request.offersCount);
+    // Only read when a Montra offer is on the page: the number the customer reaches Montra on.
+    const montraNumber = sortedOffers.some((o) => o.montraBranded) ? montraContact(await readMarketSettings(this.prisma), request.countryCode) : null;
     return {
       ...rest,
       batchSize,
@@ -1024,25 +1028,35 @@ export class OpenMarketService {
         !request.extendedAt &&
         (request.status === 'OPEN' || (request.status === 'EXPIRED' && ended >= now.getTime() - EXTEND_EXPIRED_WINDOW_MS)),
       canRepost: request.status !== 'OPEN',
-      offers: offers.map(({ reveals, reviews, priceHistory, ...o }) => {
+      offers: offers.map(({ reveals, reviews, priceHistory, ...raw }) => {
         const contactedAt = reveals[0]?.createdAt ?? null;
+        // Admin-only columns (source, cost, sell, margin, who entered it) never leave in a customer payload.
+        const montra = raw.montraBranded === true;
+        const o = withoutInternals(raw);
         const base = {
           ...o,
+          // «مونترا»: no real trader id, name, rating, region distance or ranking hints.
+          montra,
+          traderId: montra ? MONTRA_TRADER_ID : o.traderId,
           contacted: !!contactedAt,
           contactedAt,
           rateableAt: contactedAt ? rateableAt(contactedAt, limits) : null,
           previousMinPrice: o.priceUpdatedAt ? previousMinPrice(priceHistory) : null,
           myReview: reviews[0] ?? null,
           ...offerFigures(o, request.lineCount),
-          subscriber: extras.subscribers.has(o.traderId),
+          subscriber: !montra && extras.subscribers.has(o.traderId),
           // «مميز»: the trader is featured in this request's category (only while the feature is on).
-          featured: extras.featured.has(o.traderId),
+          featured: !montra && extras.featured.has(o.traderId),
           // «صفقة مؤكدة»: I confirmed buying from this trader (my rating carries the badge).
-          confirmedDeal: extras.deal?.outcome === 'BOUGHT' && extras.deal.traderId === o.traderId,
-          trader: { ...withoutContact(o.trader), confirmedDeals: extras.confirmed.get(o.traderId) ?? 0 },
+          confirmedDeal: montra
+            ? extras.deal?.outcome === 'BOUGHT' && extras.deal.offerId === o.id
+            : extras.deal?.outcome === 'BOUGHT' && extras.deal.traderId === o.traderId,
+          trader: montra
+            ? montraTraderCard(request.countryCode, locale)
+            : { ...withoutContact(o.trader), confirmedDeals: extras.confirmed.get(o.traderId) ?? 0 },
           marketHints: extras.hintsFor(o),
           proPrice: !!o.proPrice,
-          distanceKm: distances.get(o.traderId) ?? null,
+          distanceKm: montra ? null : distances.get(o.traderId) ?? null,
         };
         // Phones typed in the note show only once the customer chose to contact.
         // Already contacted: the numbers come with the page, so the app never has to
@@ -1053,7 +1067,7 @@ export class OpenMarketService {
               lineItems: storedOfferLines(o.lineItems),
               attachment: fileRefs(o.attachment)[0] ?? null,
               contactMasked: false,
-              contact: traderContactCard(o.trader, now),
+              contact: montra ? montraContactCard(montraNumber) : traderContactCard(o.trader, now),
             }
           : { ...maskOffer(base, placeholder), contact: null };
       }),
@@ -1076,6 +1090,7 @@ export class OpenMarketService {
       options: unknown;
       reveals: Array<{ createdAt: Date }>;
       trader: { id: string; companyName: string };
+      montraBranded?: boolean;
     },
   >(
     request: {
@@ -1093,7 +1108,10 @@ export class OpenMarketService {
     now: Date,
   ) {
     const revealed = offers.filter((o) => o.reveals.length);
-    const revealedTraders = revealed.map((o) => ({ id: o.traderId, companyName: o.trader.companyName }));
+    // A Montra-branded offer never names the real trader («مونترا» instead).
+    const revealedTraders = revealed.map((o) =>
+      o.montraBranded ? { id: MONTRA_TRADER_ID, companyName: montraTraderCard(request.countryCode, 'ar').companyName } : { id: o.traderId, companyName: o.trader.companyName },
+    );
     const firstRevealAt = revealed.length ? new Date(Math.min(...revealed.map((o) => o.reveals[0].createdAt.getTime()))) : null;
     if (!this.insights) {
       return {
@@ -1116,7 +1134,7 @@ export class OpenMarketService {
       this.insights.confirmedDeals(traderIds),
       this.prisma.marketDeal.findUnique({
         where: { requestId: request.id },
-        select: { outcome: true, traderId: true, offerId: true, amount: true, currency: true, answeredAt: true },
+        select: { outcome: true, traderId: true, offerId: true, amount: true, currency: true, answeredAt: true, source: true },
       }),
       offers.length ? this.insights.lineMarketStats(request.countryCode, lines, now) : Promise.resolve({} as Record<number, { median: number; count: number; currency: string }>),
     ]);
@@ -1147,7 +1165,10 @@ export class OpenMarketService {
         (o) => Number(o.minPrice),
         (o) => o.status === 'ACTIVE',
       ),
-      deal: deal ? { ...deal, amount: deal.amount === null ? null : Number(deal.amount) } : null,
+      // A deal on a Montra offer names «مونترا», never the real trader.
+      deal: deal
+        ? (({ source, ...d }) => ({ ...d, traderId: source === 'CONCIERGE' ? MONTRA_TRADER_ID : d.traderId, amount: d.amount === null ? null : Number(d.amount) }))(deal)
+        : null,
       dealCard: showDealCard({ firstRevealAt, outcome: deal?.outcome ?? null, status: endedAt(request, now) && request.status === 'OPEN' ? 'EXPIRED' : request.status, dealAskCount: request.dealAskCount }, now),
       // Without a reveal the card offers only «اشتريت من مكان آخر / لم أشترِ بعد / عدلت عن الشراء».
       dealOutcomes: firstRevealAt ? DEAL_OUTCOMES : NO_REVEAL_OUTCOMES,
@@ -1169,6 +1190,7 @@ export class OpenMarketService {
       },
     });
     if (!offer || offer.request.userId !== userId || offer.hiddenAt) throw new NotFoundException('Offer not found');
+    if (offer.montraBranded) return this.revealMontraOffer(userId, offer);
 
     const firstReveal = await this.prisma.partOfferContactReveal
       .create({ data: { offerId, userId } })
@@ -1223,6 +1245,66 @@ export class OpenMarketService {
     };
   }
 
+  /**
+   * «اطلب عبر مونترا»: choosing a Montra-branded offer (concierge item 3). The customer gets Montra's number,
+   * never the trader's; the choice is recorded as a BOUGHT deal at the sell price with the margin and a
+   * fulfilment status Montra tracks (PENDING_PICKUP → PICKED_UP → DELIVERED). The real trader is not told, not asked
+   * «هل تمت الصفقة؟» and not rated: the reveal row is created with those steps already marked done.
+   */
+  private async revealMontraOffer(
+    userId: string,
+    offer: {
+      id: string;
+      requestId: string;
+      traderId: string;
+      currency: string;
+      note: string | null;
+      options: unknown;
+      origin: string | null;
+      costAmount: Prisma.Decimal | null;
+      sellAmount: Prisma.Decimal | null;
+      marginAmount: Prisma.Decimal | null;
+      request: { countryCode: string };
+    },
+  ) {
+    const now = new Date();
+    const first = await this.prisma.partOfferContactReveal
+      .create({ data: { offerId: offer.id, userId, traderAskedAt: now, reviewRequestedAt: now } })
+      .then(() => true)
+      .catch((err) => {
+        if (!isUniqueViolation(err)) throw err;
+        return false;
+      });
+    if (first) {
+      track('market.contact_revealed', { userId, countryCode: offer.request.countryCode, props: { requestId: offer.requestId, offerId: offer.id, montra: true } });
+      const money = { amount: offer.sellAmount, currency: offer.currency, costAmount: offer.costAmount, sellAmount: offer.sellAmount, marginAmount: offer.marginAmount };
+      await this.prisma.marketDeal.upsert({
+        where: { requestId: offer.requestId },
+        create: {
+          market: 'OPEN', userId, requestId: offer.requestId, offerId: offer.id, traderId: offer.traderId, outcome: 'BOUGHT',
+          countryCode: offer.request.countryCode, source: 'CONCIERGE', answeredAt: now, fulfilmentStatus: 'PENDING_PICKUP', fulfilmentUpdatedAt: now, ...money,
+        },
+        // The customer had answered «لسه» before: this choice replaces it.
+        update: { offerId: offer.id, traderId: offer.traderId, outcome: 'BOUGHT', source: 'CONCIERGE', answeredAt: now, fulfilmentStatus: 'PENDING_PICKUP', fulfilmentUpdatedAt: now, ...money },
+      });
+    }
+    const card = montraContactCard(montraContact(await readMarketSettings(this.prisma), offer.request.countryCode));
+    const trader = montraTraderCard(offer.request.countryCode, await this.localeOf(userId));
+    return {
+      trader: { ...trader, address: null, openingHours: null, openingStatus: null },
+      montra: true,
+      dealAskDelayMs: DEAL_ASK_DELAY_MS,
+      phone: card.phone,
+      whatsapp: card.whatsapp,
+      whatsappUrl: card.whatsappUrl,
+      note: offer.note,
+      options: offer.options,
+      origin: offer.origin,
+      lineItems: null,
+      attachment: null,
+    };
+  }
+
   async closeRequest(userId: string, id: string, status: 'CLOSED' | 'CANCELLED', now = new Date()) {
     const r = await this.prisma.partRequest.updateMany({
       where: { id, userId, status: 'OPEN' },
@@ -1246,12 +1328,15 @@ export class OpenMarketService {
         offer: {
           select: {
             traderId: true,
+            montraBranded: true,
             trader: { select: { userId: true, phone: true, whatsappPhone: true, user: { select: { loginPhone: true, phone: true } } } },
           },
         },
       },
     });
     if (!reveal) throw new ForbiddenException('You can rate a trader after contacting them');
+    // A Montra offer has no trader to rate: Montra answers for it.
+    if (reveal.offer.montraBranded) throw new ForbiddenException('This offer is fulfilled by Montra and cannot be rated');
     const limits = marketLimits();
     const tr = reveal.offer.trader;
     const locale = reveal.user.locale ?? 'ar';
@@ -1447,6 +1532,9 @@ export class OpenMarketService {
                 select: {
                   id: true,
                   minPrice: true,
+                  // Montra-branded offers: the trader is shown the price they quoted (cost), never the sell price.
+                  montraBranded: true,
+                  costAmount: true,
                   currency: true,
                   status: true,
                   createdAt: true,
@@ -1491,7 +1579,7 @@ export class OpenMarketService {
           myOffer: mine
             ? {
                 id: mine.id,
-                minPrice: mine.minPrice,
+                minPrice: mine.montraBranded && mine.costAmount != null ? mine.costAmount : mine.minPrice,
                 currency: mine.currency,
                 status: mine.status,
                 createdAt: mine.createdAt,
@@ -1501,7 +1589,11 @@ export class OpenMarketService {
                 deal: deal
                   ? deal.outcome === 'BOUGHT'
                     ? deal.traderId === traderId
-                      ? { status: 'CONFIRMED' as const, amount: deal.amount === null ? null : Number(deal.amount), currency: deal.currency }
+                      ? {
+                          status: 'CONFIRMED' as const,
+                          amount: mine.montraBranded && mine.costAmount != null ? Number(mine.costAmount) : deal.amount === null ? null : Number(deal.amount),
+                          currency: deal.currency,
+                        }
                       : { status: 'LOST' as const }
                     : deal.outcome === 'BOUGHT_ELSEWHERE' || deal.outcome === 'GAVE_UP'
                       ? { status: 'LOST' as const }
@@ -1510,7 +1602,7 @@ export class OpenMarketService {
                 dealConfirmed: deal?.outcome === 'BOUGHT' && deal.traderId === traderId,
                 // My «هل تمت الصفقة؟» answer (SOLD / NOT_SOLD): «تم الإبلاغ» instead of asking again.
                 dealReport: traderDealReport(mine.reveals[0], mine.currency),
-                total: Number(mine.minPrice),
+                total: Number(mine.montraBranded && mine.costAmount != null ? mine.costAmount : mine.minPrice),
                 coverage: coverage(mine.lineItems, r.lineCount),
               }
             : null,
@@ -1651,11 +1743,12 @@ export class OpenMarketService {
       proPriceAllowed: proPriceAllowed(user as Badge),
       myOffer: hasOffer
         ? {
-            ...mine,
+            // The trader's own row, minus the admin-only columns; a Montra-branded offer shows the quoted price.
+            ...traderOwnOffer(mine),
             lineItems: storedOfferLines(mine.lineItems),
             attachment: fileRefs(mine.attachment)[0] ?? null,
             previousMinPrice: mine.priceUpdatedAt ? previousMinPrice(mine.priceHistory) : null,
-            ...offerFigures(mine, request.lineCount),
+            ...offerFigures({ ...mine, minPrice: mine.montraBranded && mine.costAmount != null ? mine.costAmount : mine.minPrice }, request.lineCount),
             // Same as the list: the customer revealed my contact on this offer.
             contacted: (mineCount?.reveals ?? 0) > 0,
             // My «هل تمت الصفقة؟» answer (SOLD / NOT_SOLD + amount + reportedAt), else null.
@@ -1728,8 +1821,10 @@ export class OpenMarketService {
 
     const existing = await this.prisma.partOffer.findUnique({
       where: { requestId_traderId: { requestId, traderId } },
-      select: { id: true, status: true, options: true, lineItems: true, minPrice: true, priceHistory: true, priceUpdatedAt: true },
+      select: { id: true, status: true, source: true, options: true, lineItems: true, minPrice: true, priceHistory: true, priceUpdatedAt: true },
     });
+    // An offer an admin entered for the trader (concierge) is changed by that admin only.
+    if (existing?.source === 'CONCIERGE') throw new ConflictException('This offer was entered by Montra on your behalf; ask Montra to change it');
 
     const limits = marketLimits();
     if (!existing) {
@@ -1741,7 +1836,8 @@ export class OpenMarketService {
         select: { isVerified: true, user: { select: { locale: true } } },
       });
       const cap = offerCap(limits, !!trader?.isVerified);
-      const used = await this.prisma.partOffer.count({ where: { traderId, createdAt: { gte: new Date(now.getTime() - DAY_MS) } } });
+      // Offers an admin entered for the trader (concierge) do not use the trader's daily allowance.
+      const used = await this.prisma.partOffer.count({ where: { traderId, source: 'TRADER', createdAt: { gte: new Date(now.getTime() - DAY_MS) } } });
       if (used >= cap) {
         throw new HttpException(
           { statusCode: 429, code: 'MARKET_OFFER_CAP', message: t(trader?.user?.locale, 'market.cap.offers', { limit: cap }), limit: cap },
@@ -1829,7 +1925,8 @@ export class OpenMarketService {
     return offer;
   }
 
-  private async announceOffer(
+  /** In-app + push to the customer for a new offer (also used when an admin enters one: concierge). */
+  async announceOffer(
     req: { id: string; userId: string; title: string; lineCount: number },
     offerId: string,
     options: Options,
@@ -1913,9 +2010,10 @@ export class OpenMarketService {
   async withdrawOffer(traderId: string, requestId: string) {
     const offer = await this.prisma.partOffer.findUnique({
       where: { requestId_traderId: { requestId, traderId } },
-      select: { id: true, status: true },
+      select: { id: true, status: true, source: true },
     });
     if (!offer || offer.status !== 'ACTIVE') throw new NotFoundException('Active offer not found');
+    if (offer.source === 'CONCIERGE') throw new ConflictException('This offer was entered by Montra on your behalf; ask Montra to withdraw it');
     const [, r] = await this.prisma.$transaction([
       this.prisma.partOffer.update({ where: { id: offer.id }, data: { status: 'WITHDRAWN' } }),
       this.prisma.partRequest.update({

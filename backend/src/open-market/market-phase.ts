@@ -50,6 +50,11 @@ export const MARKET_SETTING_KEYS = {
   traderLinkAppUrl: 'market.traderLinkAppUrl',
   trackLinkTtlHours: 'market.trackLinkTtlHours',
   conciergeRequestsPerHour: 'market.conciergeRequestsPerHour',
+  conciergeEnabled: 'market.concierge.enabled',
+  conciergeMarginPercent: 'market.concierge.marginPercent',
+  conciergeContactPhone: 'market.concierge.contactPhone',
+  unmetWindowDays: 'market.unmetWindowDays',
+  supplierTaskBackfillMax: 'market.supplierTaskBackfillMax',
 } as const;
 
 export interface MarketSettings {
@@ -109,6 +114,16 @@ export interface MarketSettings {
   trackLinkTtlHours: number;
   /** Requests one admin may open for customers per hour (concierge; a runaway-script / mistake guard). */
   conciergeRequestsPerHour: number;
+  /** Manual concierge per country: { EG: true }. A country not listed (or false) = off. Admins may add offers on a trader's behalf only where it is on. */
+  conciergeEnabled: Record<string, boolean>;
+  /** Default Montra margin on a concierge offer, percent of the trader's price, per country: { EG: 10 }. Editable per offer. */
+  conciergeMarginPercent: Record<string, number>;
+  /** The number a customer reaches Montra on for a Montra-branded offer, per country (E.164): { EG: "+201000000000" }. */
+  conciergeContactPhone: Record<string, string>;
+  /** «الطلب اللي ما اتلبّاش»: how far back (days) the unmet-demand list looks. */
+  unmetWindowDays: number;
+  /** Open requests a trader added from a supplier task is sent at once (newest first). */
+  supplierTaskBackfillMax: number;
 }
 
 /** country → category id (or "*" for every category) → monthly price in the country currency. */
@@ -146,6 +161,11 @@ export const DEFAULT_MARKET_SETTINGS: MarketSettings = {
   traderLinkAppUrl: '',
   trackLinkTtlHours: 168,
   conciergeRequestsPerHour: 40,
+  conciergeEnabled: {},
+  conciergeMarginPercent: {},
+  conciergeContactPhone: {},
+  unmetWindowDays: 30,
+  supplierTaskBackfillMax: 10,
 };
 
 /** [key, min, max] of the numeric market knobs added after the profit switch (parse + validate + write share it). */
@@ -172,6 +192,8 @@ export const MARKET_NUMERIC_KNOBS = [
   ['traderLinkEditWindowMinutes', 0, 1440],
   ['trackLinkTtlHours', 1, 2160],
   ['conciergeRequestsPerHour', 1, 500],
+  ['unmetWindowDays', 1, 365],
+  ['supplierTaskBackfillMax', 1, 50],
 ] as const satisfies ReadonlyArray<readonly [keyof MarketSettings, number, number]>;
 
 const HOUR_MS = 3_600_000;
@@ -211,6 +233,54 @@ function num(v: string | undefined, def: number, min: number, max: number): numb
   return Number.isFinite(n) && n >= min && n <= max ? n : def;
 }
 
+function parseJsonObject(v: string | undefined): Record<string, unknown> {
+  try {
+    const parsed = JSON.parse(v || '{}');
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** `{ "eg": true, "SA": "1", "KW": false }` → { EG: true, SA: true }: upper-cased codes, only the countries that are on. Garbage → {}. */
+export function parseCountryFlags(v: unknown): Record<string, boolean> {
+  const obj = typeof v === 'string' || v === undefined || v === null ? parseJsonObject(v as string | undefined) : (v as Record<string, unknown>);
+  const out: Record<string, boolean> = {};
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return out;
+  for (const [k, val] of Object.entries(obj)) {
+    const code = k.trim().toUpperCase();
+    if (!/^[A-Z]{2}$/.test(code)) continue;
+    if (val === true || val === 1 || val === '1' || val === 'true') out[code] = true;
+  }
+  return out;
+}
+
+/** `{ "eg": 10 }` → { EG: 10 }: percent 0..100 (two decimals); anything else is dropped. Garbage → {}. */
+export function parseCountryPercents(v: unknown): Record<string, number> {
+  const obj = typeof v === 'string' || v === undefined || v === null ? parseJsonObject(v as string | undefined) : (v as Record<string, unknown>);
+  const out: Record<string, number> = {};
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return out;
+  for (const [k, val] of Object.entries(obj)) {
+    const code = k.trim().toUpperCase();
+    const n = typeof val === 'number' ? val : typeof val === 'string' && val.trim() ? Number(val) : NaN;
+    if (/^[A-Z]{2}$/.test(code) && Number.isFinite(n) && n >= 0 && n <= 100) out[code] = Math.round(n * 100) / 100;
+  }
+  return out;
+}
+
+/** `{ "eg": "+20 100 000 0000" }` → { EG: "+201000000000" }: digits with an optional leading +, 7–15 digits; anything else is dropped. Garbage → {}. */
+export function parseCountryPhones(v: unknown): Record<string, string> {
+  const obj = typeof v === 'string' || v === undefined || v === null ? parseJsonObject(v as string | undefined) : (v as Record<string, unknown>);
+  const out: Record<string, string> = {};
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return out;
+  for (const [k, val] of Object.entries(obj)) {
+    const code = k.trim().toUpperCase();
+    const digits = typeof val === 'string' ? val.replace(/[\s\-()]/g, '') : '';
+    if (/^[A-Z]{2}$/.test(code) && /^\+?[1-9]\d{6,14}$/.test(digits)) out[code] = digits.startsWith('+') ? digits : `+${digits}`;
+  }
+  return out;
+}
+
 /** Garbage in a stored value falls back to the default (a bad row must never break the market). */
 export function parseMarketSettings(raw: Record<string, string | undefined>): MarketSettings {
   const p = String(raw[MARKET_SETTING_KEYS.phase] ?? '').trim().toUpperCase();
@@ -230,6 +300,9 @@ export function parseMarketSettings(raw: Record<string, string | undefined>): Ma
   const featured = String(raw[MARKET_SETTING_KEYS.featuredEnabled] ?? '').trim();
   return {
     ...knobs,
+    conciergeEnabled: parseCountryFlags(raw[MARKET_SETTING_KEYS.conciergeEnabled]),
+    conciergeMarginPercent: parseCountryPercents(raw[MARKET_SETTING_KEYS.conciergeMarginPercent]),
+    conciergeContactPhone: parseCountryPhones(raw[MARKET_SETTING_KEYS.conciergeContactPhone]),
     featuredEnabled: featured === '' ? DEFAULT_MARKET_SETTINGS.featuredEnabled : featured === '1',
     featuredPrices: parseFeaturedPrices(raw[MARKET_SETTING_KEYS.featuredPrices]),
     traderLinkAppUrl: cleanHttpsUrl(raw[MARKET_SETTING_KEYS.traderLinkAppUrl]),

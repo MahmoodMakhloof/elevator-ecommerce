@@ -104,7 +104,7 @@ export function ContactSheet({ visible, onClose, offer, contact, request, onRate
         </View>
       ) : null}
 
-      {offer ? (
+      {offer && !offer.montra ? (
         <View style={styles.gap}>
           {!rateOnly ? <Divider /> : null}
           {offer.myReview ? (

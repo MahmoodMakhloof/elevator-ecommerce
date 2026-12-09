@@ -167,9 +167,9 @@ export function OfferDetail({
           className="focus-ring press flex h-[54px] w-full items-center justify-center gap-2 rounded-md bg-action text-base font-semibold text-action-foreground hover:bg-action-hover disabled:opacity-60"
         >
           {revealing ? <Loader2 aria-hidden className="size-5 animate-spin" /> : <Phone aria-hidden className="size-5" strokeWidth={1.75} />}
-          {offer.contacted ? c.market.contactDetails : c.market.contact}
+          {offer.contacted ? c.market.contactDetails : offer.montra ? c.market.contactMontra : c.market.contact}
         </button>
-        <p className="m-0 text-center text-xs text-muted-foreground">{c.market.offPlatform}</p>
+        <p className="m-0 text-center text-xs text-muted-foreground">{offer.montra ? c.market.montraFulfils : c.market.offPlatform}</p>
       </div>
     </div>
   );

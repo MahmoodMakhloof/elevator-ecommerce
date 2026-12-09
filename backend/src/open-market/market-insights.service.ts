@@ -37,7 +37,8 @@ export class MarketInsightsService {
 
   /** New offers this calendar month (UTC): what the quota counts (edits are free). */
   usedThisMonth(traderId: string, now = new Date(), db: { partOffer: { count: (a: any) => Promise<number> } } = this.prisma): Promise<number> {
-    return db.partOffer.count({ where: { traderId, createdAt: { gte: monthStart(now) } } });
+    // Offers an admin entered on the trader's behalf (concierge) are not the trader's quota.
+    return db.partOffer.count({ where: { traderId, source: 'TRADER', createdAt: { gte: monthStart(now) } } });
   }
 
   /** GET /trader/market/plan: phase, tier, usage meter («استخدمت ٧ من ٢٠ عرض هذا الشهر»). */

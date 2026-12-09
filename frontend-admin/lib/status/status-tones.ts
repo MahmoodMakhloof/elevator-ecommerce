@@ -43,6 +43,8 @@ export const STATUS_TONES: Record<string, Tone> = {
   LOGGED: "warning",
   DISPUTED: "danger",
   EXPIRED_NO_BIDS: "neutral",
+  // Concierge: find-a-supplier tasks and Montra fulfilment.
+  TRADER_ADDED: "success", PENDING_PICKUP: "warning", PICKED_UP: "info", NONE: "neutral",
 };
 
 export function getStatusTone(status: string | null | undefined): Tone {

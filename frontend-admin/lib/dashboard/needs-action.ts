@@ -25,6 +25,7 @@ export type NeedsActionKey =
   | "dealRewards"
   | "dealRewardDisputes"
   | "pilotWaitlist"
+  | "supplierTasks"
   // stuck fulfilment and disputes
   | "cabinDisputes"
   | "contractVisitDisputes"
@@ -96,6 +97,7 @@ export const NEEDS_ACTION_SOURCES: readonly NeedsActionSource[] = [
   { key: "referralReview", label: "دعوات «هات زميلك» بانتظار المراجعة", href: "/dashboard/referrals" },
   { key: "dealRewards", label: "مكافآت تأكيد صفقة محجوزة", href: "/dashboard/approvals?tab=dealRewards" },
   { key: "dealRewardDisputes", label: "مكافآت صفقة اعترض عليها التاجر", href: "/dashboard/approvals?tab=dealRewards" },
+  { key: "supplierTasks", label: "مهام «دوّر على مورّد» مفتوحة", href: "/dashboard/supplier-tasks" },
   { key: "pilotWaitlist", label: "قائمة انتظار خارج منطقة التجربة", href: "/dashboard/pilot" },
   { key: "returns", label: "مرتجعات جديدة", href: "/dashboard/returns" },
   { key: "supportTickets", label: "تذاكر دعم مفتوحة", href: "/dashboard/support" },
