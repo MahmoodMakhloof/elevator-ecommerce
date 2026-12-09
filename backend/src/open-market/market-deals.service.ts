@@ -10,6 +10,7 @@ import { kpiWindow, num } from './open-market-admin.util';
 import { batchHeadline, requestHeadline } from './market-text';
 import { groupByBatch } from './market-batch';
 import { notifyMarket } from './market-notify';
+import { NOT_CANCELLED_DEAL, traderDealAmount } from './concierge-offers';
 import { quietCountryCodes } from '../common/quiet-countries.util';
 import { DealOutcome, NO_OFFERS_ASK_DELAY_MS, NO_REVEAL_ASK_WINDOW_MS, cleanDealAnswer, dealKpis, dealPromptDue, endedAt, isFinalOutcome, usedDealPromptDue } from './market-deals';
 import { track } from '../analytics/track';
@@ -128,7 +129,8 @@ export class MarketDealsService {
   async traderDeals(traderId: string, q: { page?: number; limit?: number }) {
     const page = q.page ?? 1;
     const limit = Math.min(50, q.limit ?? 20);
-    const where: Prisma.MarketDealWhereInput = { traderId, outcome: 'BOUGHT' };
+    // A Montra deal Montra cancelled was never a sale for the trader.
+    const where: Prisma.MarketDealWhereInput = { traderId, outcome: 'BOUGHT', ...NOT_CANCELLED_DEAL };
     const [rows, total] = await Promise.all([
       this.prisma.marketDeal.findMany({ where, orderBy: { answeredAt: 'desc' }, skip: (page - 1) * limit, take: limit }),
       this.prisma.marketDeal.count({ where }),
@@ -142,7 +144,8 @@ export class MarketDealsService {
       items: rows.map((d) => ({
         requestId: d.requestId,
         request: d.requestId ? byId.get(d.requestId) ?? null : null,
-        amount: d.amount === null ? null : Number(d.amount),
+        // A Montra deal's `amount` is the customer's (sell) price: the trader sees the price they quoted.
+        amount: traderDealAmount(d),
         currency: d.currency,
         answeredAt: d.answeredAt,
       })),

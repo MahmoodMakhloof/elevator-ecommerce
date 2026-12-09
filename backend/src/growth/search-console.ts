@@ -101,7 +101,11 @@ export interface GscRow {
 /** Search Analytics API rows (dimensions date, page, query) → stored rows; rows we cannot key are dropped. */
 export function mapApiRows(apiRows: unknown): GscRow[] {
   if (!Array.isArray(apiRows)) return [];
-  const out: GscRow[] = [];
+  // Several API rows can map to ONE stored row: a domain property (sc-domain:) reports http/https/www
+  // variants of a URL separately, and the path drops the host and the query string. Stored one by one,
+  // the later row would overwrite the earlier (unique date+page+query). They are added up instead,
+  // with the position averaged by impressions (how Search Console itself averages it).
+  const merged = new Map<string, GscRow & { posWeight: number }>();
   for (const r of apiRows) {
     const keys = Array.isArray(r?.keys) ? r.keys : [];
     const [date, pageUrl, query] = keys as string[];
@@ -109,13 +113,24 @@ export function mapApiRows(apiRows: unknown): GscRow[] {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? '') || !page || typeof query !== 'string' || !query.trim()) continue;
     const impressions = Math.max(0, Math.round(Number(r.impressions) || 0));
     const clicks = Math.max(0, Math.round(Number(r.clicks) || 0));
-    out.push({
-      date, page, query: query.trim().slice(0, QUERY_MAX), clicks, impressions,
-      position: Math.max(0, Number(r.position) || 0),
-      ctr: impressions ? Math.min(1, clicks / impressions) : 0,
-    });
+    const position = Math.max(0, Number(r.position) || 0);
+    const q = query.trim().slice(0, QUERY_MAX);
+    const key = `${date}\u0000${page}\u0000${q}`;
+    const weight = Math.max(1, impressions);
+    const cur = merged.get(key);
+    if (!cur) {
+      merged.set(key, { date, page, query: q, clicks, impressions, position, ctr: 0, posWeight: weight });
+      continue;
+    }
+    cur.position = (cur.position * cur.posWeight + position * weight) / (cur.posWeight + weight);
+    cur.posWeight += weight;
+    cur.clicks += clicks;
+    cur.impressions += impressions;
   }
-  return out;
+  return [...merged.values()].map(({ posWeight: _w, ...row }) => ({
+    ...row,
+    ctr: row.impressions ? Math.min(1, row.clicks / row.impressions) : 0,
+  }));
 }
 
 // ── Report: pages that bring customers ──────────────────────────────────────

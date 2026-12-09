@@ -9,7 +9,7 @@ const OFFER = {
   trader: { id: 'REAL-TRADER', companyName: 'المورد الحقيقي', phone: '+201000009999', whatsappPhone: '+201000009999' },
 };
 
-function build(offer: any = OFFER, firstReveal = true) {
+function build(offer: any = OFFER, firstReveal = true, existingDeal: any = null) {
   resetMarketSettingsCache();
   const calls: any = { upserts: [], reveals: [] };
   const prisma: any = {
@@ -24,7 +24,7 @@ function build(offer: any = OFFER, firstReveal = true) {
       }),
       findUnique: jest.fn(async () => ({ createdAt: new Date(), user: {}, offer: { traderId: 'REAL-TRADER', montraBranded: offer?.montraBranded, trader: {} } })),
     },
-    marketDeal: { upsert: jest.fn(async (a: any) => (calls.upserts.push(a), {})) },
+    marketDeal: { upsert: jest.fn(async (a: any) => (calls.upserts.push(a), {})), findUnique: jest.fn(async () => existingDeal) },
   };
   return { svc: new OpenMarketService(prisma, {} as any, {} as any, {} as any, {} as any, {} as any), prisma, calls };
 }
@@ -56,6 +56,23 @@ describe('Montra offers — choosing one', () => {
     const { svc, calls } = build(OFFER, false);
     await svc.revealContact('cust', 'o1');
     expect(calls.upserts).toHaveLength(0);
+  });
+
+  it('never resets a Montra deal already picked up or delivered (a second Montra offer chosen later)', async () => {
+    for (const fulfilmentStatus of ['PICKED_UP', 'DELIVERED']) {
+      const { svc, calls } = build({ ...OFFER, id: 'o2' }, true, { source: 'CONCIERGE', fulfilmentStatus });
+      const r: any = await svc.revealContact('cust', 'o2');
+      expect(r.montra).toBe(true);
+      expect(calls.upserts).toHaveLength(0);
+    }
+  });
+
+  it('a second Montra offer still replaces a deal that is only pending pickup or was cancelled', async () => {
+    for (const fulfilmentStatus of ['PENDING_PICKUP', 'CANCELLED']) {
+      const { svc, calls } = build({ ...OFFER, id: 'o2' }, true, { source: 'CONCIERGE', fulfilmentStatus });
+      await svc.revealContact('cust', 'o2');
+      expect(calls.upserts).toHaveLength(1);
+    }
   });
 
   it('only the request owner can choose it', async () => {

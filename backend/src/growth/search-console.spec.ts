@@ -55,6 +55,20 @@ describe('normalizePath / mapApiRows', () => {
     expect(normalizePath(5 as any)).toBeNull();
     expect(normalizePath('/' + 'a'.repeat(400))).toBeNull();
   });
+  it('adds up rows that land on the same page + query (www / http variants of a domain property)', () => {
+    const rows = mapApiRows([
+      { keys: ['2026-12-07', 'https://montralift.com/a', 'q'], clicks: 2, impressions: 100, position: 4 },
+      { keys: ['2026-12-07', 'https://www.montralift.com/a/', 'q'], clicks: 1, impressions: 300, position: 8 },
+      { keys: ['2026-12-07', 'https://montralift.com/a', 'other'], clicks: 0, impressions: 10, position: 20 },
+    ]);
+    expect(rows).toHaveLength(2);
+    const a = rows.find((r) => r.query === 'q')!;
+    expect(a).toMatchObject({ page: '/a', clicks: 3, impressions: 400 });
+    expect(a.position).toBeCloseTo(7, 5);
+    expect(a.ctr).toBeCloseTo(3 / 400, 6);
+    expect(Object.keys(a)).not.toContain('posWeight');
+  });
+
   it('maps API rows and drops the ones it cannot key', () => {
     const rows = mapApiRows([
       { keys: ['2026-12-07', 'https://montralift.com/a/', ' ماكينة مصعد '], clicks: 3, impressions: 60, position: 4.2 },

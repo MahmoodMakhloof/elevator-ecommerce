@@ -82,7 +82,7 @@ import { regionDistances } from '../geo/region-distances';
 import { openingStatus, readOpeningHours } from '../traders/opening-hours';
 import { DEFAULT_MARKET_SETTINGS, marketTimings, rankOffers } from './market-phase';
 import { readMarketSettings } from './market-settings';
-import { MONTRA_TRADER_ID, montraContact, montraContactCard, montraTraderCard, traderOwnOffer, withoutInternals } from './concierge-offers';
+import { MONTRA_TRADER_ID, montraContact, montraContactCard, montraDealLocked, montraTraderCard, traderOwnOffer, withoutInternals } from './concierge-offers';
 import { rankFeatured } from './market-featured';
 import { CatalogItemRow, acceptUsedOf, batchSizes, capUsage, catalogImages, catalogSnapshot, conditionOf, mergeImages, ownExtraImages } from './market-batch';
 
@@ -1275,9 +1275,14 @@ export class OpenMarketService {
         if (!isUniqueViolation(err)) throw err;
         return false;
       });
-    if (first) {
+    // A Montra deal already on its way (picked up / delivered) is never replaced by choosing another Montra offer:
+    // that would reset the fulfilment Montra is tracking and swap the recorded price and margin.
+    const current = first
+      ? await this.prisma.marketDeal.findUnique({ where: { requestId: offer.requestId }, select: { source: true, fulfilmentStatus: true } })
+      : null;
+    if (first && !montraDealLocked(current)) {
       track('market.contact_revealed', { userId, countryCode: offer.request.countryCode, props: { requestId: offer.requestId, offerId: offer.id, montra: true } });
-      const money = { amount: offer.sellAmount, currency: offer.currency, costAmount: offer.costAmount, sellAmount: offer.sellAmount, marginAmount: offer.marginAmount };
+      const money ={ amount: offer.sellAmount, currency: offer.currency, costAmount: offer.costAmount, sellAmount: offer.sellAmount, marginAmount: offer.marginAmount };
       await this.prisma.marketDeal.upsert({
         where: { requestId: offer.requestId },
         create: {

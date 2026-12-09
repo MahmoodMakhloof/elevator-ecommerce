@@ -7,8 +7,11 @@ import { useStoreAvailability } from "@/lib/store/store-availability";
 /**
  * The currency the parts store shows prices in: the currency of the customer's
  * country (geo_countries.currency via GET /geo/countries/:code/commerce), found
- * the same way as the store's availability. EGP only until that is known or
- * when it cannot be read — it is the Egypt country value, not a hard-wired one.
+ * the same way as the store's availability — but ONLY where the store sells
+ * (storeEnabled). Catalogue prices are the store country's prices (Egypt, EGP):
+ * a visitor browsing from a country the store does not ship to must see them
+ * labelled in that currency, never relabelled as their own (1,000 EGP shown as
+ * «1,000 ر.س» would be a wrong price). EGP until known or when it cannot be read.
  */
 export const DEFAULT_STORE_CURRENCY = "EGP";
 
@@ -48,18 +51,27 @@ function load(code: string): Promise<string> {
   return p;
 }
 
+/** Whose currency the store shows: the customer's country only when the store sells there. Pure, exported for tests. */
+export function storeCurrencyCountry(a: { available: boolean; countryCode: string | null }): string | null {
+  return a.available && a.countryCode ? a.countryCode.toUpperCase() : null;
+}
+
 export function useStoreCurrency(): string {
-  const { countryCode } = useStoreAvailability();
-  const [currency, setCurrency] = useState<string>(() => (countryCode && cache.get(countryCode.toUpperCase())) || DEFAULT_STORE_CURRENCY);
+  const availability = useStoreAvailability();
+  const code = storeCurrencyCountry(availability);
+  const [currency, setCurrency] = useState<string>(() => (code && cache.get(code)) || DEFAULT_STORE_CURRENCY);
   useEffect(() => {
-    if (!countryCode) return;
+    if (!code) {
+      setCurrency(DEFAULT_STORE_CURRENCY);
+      return;
+    }
     let off = false;
-    void load(countryCode).then((c) => {
+    void load(code).then((c) => {
       if (!off) setCurrency(c);
     });
     return () => {
       off = true;
     };
-  }, [countryCode]);
+  }, [code]);
   return currency;
 }

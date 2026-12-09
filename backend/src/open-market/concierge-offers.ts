@@ -192,3 +192,25 @@ export function weeklyWindowStart(now: Date, weeks: number): Date {
   d.setUTCDate(d.getUTCDate() - (n - 1) * 7);
   return d;
 }
+
+/**
+ * Prisma filter: leaves out the Montra deals Montra cancelled (fulfilmentStatus CANCELLED). A NULL
+ * status (every ordinary deal) stays in: `NOT { fulfilmentStatus: 'CANCELLED' }` would drop NULLs in SQL.
+ */
+export const NOT_CANCELLED_DEAL = {
+  AND: [{ OR: [{ fulfilmentStatus: null }, { fulfilmentStatus: { not: 'CANCELLED' } }] }],
+};
+
+/**
+ * The deal amount a TRADER may see: for a Montra deal the price they quoted (the cost), never the
+ * customer's sell price (that would reveal the margin); otherwise the customer's own amount.
+ */
+export function traderDealAmount(d: { source?: string | null; amount: unknown; costAmount?: unknown }): number | null {
+  const v = d.source === 'CONCIERGE' ? d.costAmount ?? null : d.amount;
+  return v === null || v === undefined ? null : Number(v);
+}
+
+/** A Montra deal past PENDING_PICKUP (picked up or delivered): another Montra choice must not overwrite it. */
+export function montraDealLocked(deal: { source?: string | null; fulfilmentStatus?: string | null } | null | undefined): boolean {
+  return deal?.source === 'CONCIERGE' && (deal.fulfilmentStatus === 'PICKED_UP' || deal.fulfilmentStatus === 'DELIVERED');
+}
