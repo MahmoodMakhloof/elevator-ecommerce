@@ -2,6 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { AttributionService } from '../../growth/attribution.service';
+import { firstWhatsAppTag } from '../../growth/attribution';
 import { OpenMarketService } from '../../open-market/open-market.service';
 import { UploadService } from '../../upload/upload.service';
 import { listActiveServiceCategories } from '../../providers/service-categories';
@@ -175,6 +177,25 @@ export class MarketChatToolsService {
     };
   }
 
+  /**
+   * Source of a request posted from WhatsApp: the tag (#QR-… / #REF-… / #C-…) a wa.me link
+   * pre-filled in the customer's first messages, else plain WHATSAPP. Best effort.
+   */
+  private async recordWhatsAppSource(chatId: string, requestId: string): Promise<void> {
+    try {
+      const attribution = this.moduleRef.get(AttributionService, { strict: false });
+      const rows = await this.prisma.whatsAppMessage.findMany({
+        where: { direction: 'IN', conversation: { chatId } },
+        orderBy: { createdAt: 'asc' },
+        take: 20,
+        select: { body: true },
+      });
+      await attribution.recordRequest(requestId, firstWhatsAppTag(rows) ?? { utmSource: 'whatsapp' }, 'WHATSAPP');
+    } catch (err) {
+      this.logger.warn(`WhatsApp request source not saved: ${(err as Error)?.message}`);
+    }
+  }
+
   async confirmQuote(chatId: string, userId: string, args: any, siteUrl: string, now = new Date()) {
     const draft = await this.prisma.chatMarketDraft.findUnique({ where: { id: String(args.draftId ?? '') } });
     const state = draftUsable(draft && draft.kind === 'MARKET' && draft.userId === userId ? draft : null, chatId, now);
@@ -185,6 +206,7 @@ export class MarketChatToolsService {
     try {
       const created = await this.market.createRequest(userId, draft!.payload as any, now);
       await this.prisma.chatMarketDraft.update({ where: { id: draft!.id }, data: { postedId: created.id } });
+      await this.recordWhatsAppSource(chatId, created.id);
       return {
         ok: true,
         reference: created.reference,

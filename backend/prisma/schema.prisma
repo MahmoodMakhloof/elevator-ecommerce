@@ -379,6 +379,8 @@ enum UserDeclaredRole {
 
 model User {
   id                   String           @id @default(uuid())
+  /// First-touch source of the signup (growth item 5). Written once when the account is created.
+  attribution          UserAttribution?
   businessMemberships  BusinessMember[] @relation("BusinessMemberUser")
   businessInvitesSent  BusinessMember[] @relation("BusinessMemberInviter")
   /// Null for phone-only accounts (WhatsApp OTP sign-in).
@@ -3919,6 +3921,8 @@ model PartRequest {
   /// Auto-widening (growth item 2): when the last step ran, and how many steps ran. Same country only.
   widenedAt            DateTime?
   widenSteps           Int       @default(0)
+  /// Where it came from (growth item 5): UTM / QR / referral / click ids. One row, written at creation.
+  attribution          PartRequestAttribution?
   /// Founding-trader priority window: until this instant only founding traders were told;
   /// the dispatcher then (or when they all declined) dispatches everyone else and clears it.
   priorityReleaseAt    DateTime?
@@ -5658,4 +5662,94 @@ model AnalyticsEvent {
   @@index([surface, occurredAt])
   @@index([userId, occurredAt])
   @@map("analytics_events")
+}
+
+
+// ─── Growth item 5: QR codes and source tracking ─────────────────────────────
+
+enum GrowthQrKind {
+  /// A trader's shop sticker: requests from it count in that trader's report.
+  SHOP
+  /// A general sticker (machine rooms, flyers) with a campaign code.
+  CAMPAIGN
+}
+
+/// A printable QR: https://<site>/q/<code> records a scan, stores the attribution
+/// for the configured window and opens the quick request page. No FK to the trader:
+/// deleting a trader keeps the code's history.
+model GrowthQrCode {
+  id          String       @id @default(uuid())
+  kind        GrowthQrKind
+  /// Short, unambiguous, unique (the path segment of the QR).
+  code        String       @unique @db.VarChar(16)
+  label       String       @db.VarChar(120)
+  traderId    String?
+  campaign    String?      @db.VarChar(80)
+  countryCode String       @db.Char(2)
+  isActive    Boolean      @default(true)
+  scans       Int          @default(0)
+  lastScanAt  DateTime?
+  createdById String
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([traderId])
+  @@index([kind, isActive])
+  @@map("growth_qr_codes")
+}
+
+/// Where a part request came from. Created with the request, never edited.
+/// `channel`: QR | REFERRAL | ADS | SEO | WHATSAPP | DIRECT | OTHER (derived by growth/attribution.ts).
+model PartRequestAttribution {
+  id           String   @id @default(uuid())
+  requestId    String   @unique
+  channel      String   @db.VarChar(16)
+  utmSource    String?  @db.VarChar(80)
+  utmMedium    String?  @db.VarChar(80)
+  utmCampaign  String?  @db.VarChar(120)
+  utmContent   String?  @db.VarChar(120)
+  utmTerm      String?  @db.VarChar(120)
+  qrCode       String?  @db.VarChar(16)
+  /// The trader whose shop QR started it (counts in his report).
+  shopTraderId String?
+  refCode      String?  @db.VarChar(32)
+  landingPath  String?  @db.VarChar(300)
+  fbclid       String?  @db.VarChar(200)
+  gclid        String?  @db.VarChar(200)
+  capturedAt   DateTime?
+  createdAt    DateTime @default(now())
+
+  request PartRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([channel, createdAt])
+  @@index([shopTraderId, createdAt])
+  @@index([qrCode])
+  @@index([utmCampaign])
+  @@map("part_request_attributions")
+}
+
+/// First-touch source of an account (signup). Same shape as PartRequestAttribution.
+model UserAttribution {
+  id           String   @id @default(uuid())
+  userId       String   @unique
+  channel      String   @db.VarChar(16)
+  utmSource    String?  @db.VarChar(80)
+  utmMedium    String?  @db.VarChar(80)
+  utmCampaign  String?  @db.VarChar(120)
+  utmContent   String?  @db.VarChar(120)
+  utmTerm      String?  @db.VarChar(120)
+  qrCode       String?  @db.VarChar(16)
+  shopTraderId String?
+  refCode      String?  @db.VarChar(32)
+  landingPath  String?  @db.VarChar(300)
+  fbclid       String?  @db.VarChar(200)
+  gclid        String?  @db.VarChar(200)
+  capturedAt   DateTime?
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([channel, createdAt])
+  @@index([refCode])
+  @@map("user_attributions")
 }

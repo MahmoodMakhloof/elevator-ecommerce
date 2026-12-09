@@ -21,6 +21,7 @@ import { fetchCompletedProjects, fetchReviewSummary } from "@/lib/trust/server";
 import { SiteConfigProvider } from "@/components/providers/site-config-provider";
 import { SITE_URL, SITE_NAME_AR, SITE_NAME_EN } from "@/lib/seo/site";
 import { Analytics, AnalyticsNoScript } from "@/components/analytics/Analytics";
+import { AttributionCapture } from "@/components/analytics/AttributionCapture";
 import {
   BING_SITE_VERIFICATION,
   GOOGLE_SITE_VERIFICATION,
@@ -145,6 +146,7 @@ export default async function RootLayout({
       </head>
       <body className={`${appFont.variable} ${appFont.className}`}>
         <AnalyticsNoScript />
+        <AttributionCapture />
         <MonitoringInit />
         <UsageTracker />
         <SiteJsonLd config={siteConfig} reviewSummary={reviewSummary} />

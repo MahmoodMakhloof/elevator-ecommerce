@@ -20,6 +20,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { AttributionDto } from '../../growth/dto/attribution.dto';
 import { MAX_IMAGES, MAX_OPTIONS } from '../open-market.util';
 import { MAX_LINE_IMAGES, MAX_LINES } from '../market-lines';
 import { MAX_OFFER_FILES, MAX_REQUEST_FILES } from '../market-files';
@@ -216,6 +217,13 @@ export class CreatePartRequestDto {
   @IsIn(['APP', 'WEB'])
   /** WHATSAPP only from the bot (server side, never over HTTP). */
   source?: 'APP' | 'WEB' | 'WHATSAPP';
+
+  /** Where the visitor came from (UTM / QR / ref code); re-checked server-side, never trusted. */
+  @ApiPropertyOptional({ type: () => AttributionDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AttributionDto)
+  attribution?: AttributionDto;
 
   /** «أقبل قطع مستعملة»: sellers of matching used listings are told too, and matching listings show on the request. */
   @ApiPropertyOptional({ default: false })

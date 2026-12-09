@@ -4,6 +4,7 @@ import {
   CLARITY_PROJECT_ID,
   GA4_MEASUREMENT_ID,
   GTM_ID,
+  META_PIXEL_ID,
 } from "@/lib/analytics/config";
 import { ContactClickTracker } from "./ContactClickTracker";
 
@@ -53,6 +54,17 @@ gtag('js', new Date());
 gtag('config', '${GA4_MEASUREMENT_ID}', { anonymize_ip: true });`}
           </Script>
         </>
+      ) : null}
+
+      {META_PIXEL_ID ? (
+        <Script id="meta-pixel-init" strategy="lazyOnload">
+          {`!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
+n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
+t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
+document,'script','https://connect.facebook.net/en_US/fbevents.js');
+fbq('init','${META_PIXEL_ID}');fbq('track','PageView');`}
+        </Script>
       ) : null}
 
       {CLARITY_PROJECT_ID ? (

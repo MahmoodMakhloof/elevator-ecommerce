@@ -118,6 +118,8 @@ export interface CreatePartRequestInput {
   storeItemId?: string;
   /** v11: the customer's own note on a catalog-linked request. */
   customerNote?: string;
+  /** First touch + Meta event ids; filled by apiClient from lib/attribution when omitted. */
+  attribution?: Record<string, string | undefined>;
 }
 
 /** v11 batch fields on a customer's request (GET /market/requests, /:id). */

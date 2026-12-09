@@ -6,7 +6,7 @@
  */
 export function isFocusRoute(pathname: string | null): boolean {
   if (!pathname) return false;
-  if (["/login", "/register", "/forgot-password", "/reset-password", "/market", "/profile/verification"].includes(pathname)) return true;
+  if (["/login", "/register", "/forgot-password", "/reset-password", "/market", "/l/request", "/profile/verification"].includes(pathname)) return true;
   return /^\/market\/requests\/[^/]+\/?$/.test(pathname);
 }
 

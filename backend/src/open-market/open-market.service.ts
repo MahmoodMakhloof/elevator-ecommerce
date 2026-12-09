@@ -1487,7 +1487,17 @@ export class OpenMarketService {
       this.prisma.traderProfile.findUnique({ where: { id: traderId }, select: { rating: true, ratingCount: true } }),
     ]);
     const confirmedDeals = await this.prisma.marketDeal.count({ where: { traderId, outcome: 'BOUGHT' } });
+    // Requests that came through this trader's own shop QR sticker (growth item 5).
+    const [shopRequests, shopRequests30, scansAgg] = await Promise.all([
+      this.prisma.partRequestAttribution.count({ where: { shopTraderId: traderId } }),
+      this.prisma.partRequestAttribution.count({ where: { shopTraderId: traderId, createdAt: { gte: since30 } } }),
+      this.prisma.growthQrCode.aggregate({ where: { kind: 'SHOP', traderId }, _sum: { scans: true } }),
+    ]);
     return {
+      /** Requests from customers who scanned my shop's QR sticker. */
+      shopRequests,
+      shopRequests30d: shopRequests30,
+      shopScans: scansAgg._sum.scans ?? 0,
       /** Customers who confirmed they bought from me («صفقات مؤكدة»). */
       confirmedDeals,
       requestsReceived: received,

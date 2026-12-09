@@ -1,3 +1,4 @@
+import { attributionPayload } from "@/lib/attribution/capture";
 import axios, { AxiosError, AxiosInstance } from "axios";
 import { trackEvent } from "@/lib/analytics/track";
 import { CONVERSION_EVENTS } from "@/lib/analytics/config";
@@ -1155,7 +1156,8 @@ class ApiClient {
   }
 
   async verifyPhoneOtp(input: { phone: string; countryCode: string; code: string; name?: string; locale?: string; declaredRole?: DeclaredRole }) {
-    return (await this.client.post("/auth/otp/verify", { ...input, client: "web" })).data;
+    // First touch (UTM / QR / ref code): the server stores it only if this creates the account.
+    return (await this.client.post("/auth/otp/verify", { attribution: attributionPayload(), ...input, client: "web" })).data;
   }
 
   /**
@@ -1242,7 +1244,7 @@ class ApiClient {
   }
 
   async createPartRequest(input: CreatePartRequestInput): Promise<{ id: string; reference: string; tradersNotified: number }> {
-    return (await this.client.post("/market/requests", { source: "WEB", ...input })).data;
+    return (await this.client.post("/market/requests", { source: "WEB", attribution: attributionPayload(), ...input })).data;
   }
 
   /** Report an offer or its trader to Montra's moderation (POST /market/reports). */

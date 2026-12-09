@@ -109,3 +109,49 @@ The SDKs also derive funnel steps from routes (`ROUTE_EVENTS` in each SDK), so s
   never fails the request.
 - Web: batches ≤ 20 every 10 s and on tab hide (`fetch` keepalive, credentials included).
 - Mobile: batches ≤ 20 every 15 s and on background; offline batches persist in SecureStore (≤ 40 events) and retry.
+
+## Growth: where requests and sign-ups come from (QR, UTM, Meta)
+
+Growth item 5. Every request and every new account can carry its **source**, stored in
+`part_request_attributions` / `user_attributions` (additive tables; `PartRequestSource` is untouched).
+
+**What is stored** (`backend/src/growth/attribution.ts`): channel (`QR` > `REFERRAL` > `ADS` > `SEO` >
+`WHATSAPP` > `OTHER` > `DIRECT`), `utm_source/medium/campaign/content/term`, QR code, referral code
+(field only; the «هات زميلك» program fills it), landing path, `fbclid`, `gclid`, and the shop trader when
+the QR is a shop sticker. UTM values that look like a phone number or e-mail are dropped (no PII).
+First touch wins; one row per request/account, never overwritten. A first touch older than
+**`growth.attributionWindowDays`** (default 30) is ignored.
+
+**Capture**
+- Website: `AttributionCapture` (root layout) keeps the first landing's UTM / `fbclid` / `gclid` / `?ref=` / `?qr=`
+  in localStorage (a search-engine referrer with nothing else = organic). `apiClient.createPartRequest` and the OTP
+  sign-up send it. A QR scan replaces a weaker earlier touch.
+- Customer app: `@montra/core` `captureAppAttribution` reads the deep link that opened the app (same params);
+  `marketApi.createRequest` and `authApi.verifyOtp` send it.
+- WhatsApp: a `wa.me` link may pre-fill a tag in the first message: `#QR-<code>`, `#REF-<code>`, `#C-<campaign>`.
+  When the customer posts a request in the chat, the tag (else plain `WHATSAPP`) becomes its source.
+
+**QR stickers**: admin **ملصقات QR** (`/dashboard/growth-qr`; `GET/POST/PATCH /admin/growth/qr`, ADMIN).
+Two kinds: *shop* (requests count for that trader, shown as `shopRequests`/`shopScans` in
+`GET /trader/market/stats`) and *general* with a campaign code. A sticker encodes
+`<FRONTEND_CLIENT_URL>/q/<code>` (never hard-coded). `/q/<code>` records the scan
+(`GET /public/growth/qr/:code`, throttled; disabled/unknown codes are not counted) and lands on
+`/l/request`. Download SVG/PNG, or print (browser «Save as PDF»). Lists scans, requests and sign-ups per code.
+
+**Meta ads landing `/l/request`**: one screen (photo / text / voice note, country, WhatsApp code, WhatsApp button),
+`noindex`. On send, the browser fires Pixel `Lead` and the server fires Conversions API `Lead` with the
+**same `event_id`** (deduplication). The server hashes the phone and e-mail (SHA-256, normalised), sends the
+client IP/UA and the `_fbp`/`_fbc` cookies, never logs the token and fails silently.
+
+**Configuration** (secrets only in GitHub secrets / the server environment, never in git):
+
+| Where | Name | Notes |
+| --- | --- | --- |
+| frontend-client build | `NEXT_PUBLIC_META_PIXEL_ID` | public id; the Pixel loads only in production builds (`ANALYTICS_ENABLED`) |
+| backend env | `META_PIXEL_ID` | same id |
+| backend env | `META_CAPI_TOKEN` | **secret** (Events Manager → Settings → Conversions API) |
+| backend env | `META_CAPI_TEST_EVENT_CODE` | optional; Events Manager «Test events» only, remove in production |
+| backend env | `META_GRAPH_VERSION` | optional, default `v21.0` |
+| admin settings | `growth.attributionWindowDays`, `growth.metaCapiEnabled` | window (days) and the CAPI switch |
+
+There is no cookie-consent banner on the website; `ANALYTICS_ENABLED` is the only gate (as for GA4/Clarity).
