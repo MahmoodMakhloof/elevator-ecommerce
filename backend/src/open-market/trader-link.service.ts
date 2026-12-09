@@ -110,6 +110,26 @@ export class TraderLinkService {
   // ── internals ─────────────────────────────────────────────────────────────
 
   /** Token → dispatch row + everything the gates need. 404 for anything forged, 410 once it can no longer work. */
+  /**
+   * The business app opened `/r/<token>` as an app link: tells the SIGNED-IN trader which request
+   * the link is about, so the app can show its own request screen. Only answers when the token is
+   * valid and its dispatch belongs to this trader (someone else's link resolves to nothing).
+   * Does not stamp «seen» or write audit rows: the request screen's own load does that.
+   */
+  async resolveForTrader(token: string, traderId: string): Promise<{ requestId: string }> {
+    const v = verifyTraderLink(token);
+    if (v.ok === false) {
+      if (v.reason === 'EXPIRED') throw new GoneException({ statusCode: 410, code: 'LINK_EXPIRED', message: 'This link has expired' });
+      throw new NotFoundException({ statusCode: 404, code: 'LINK_INVALID', message: 'Invalid link' });
+    }
+    const d = await this.prisma.partRequestDispatch.findUnique({
+      where: { id: v.dispatchId },
+      select: { requestId: true, traderId: true },
+    });
+    if (!d || d.traderId !== traderId) throw new NotFoundException({ statusCode: 404, code: 'LINK_INVALID', message: 'Invalid link' });
+    return { requestId: d.requestId };
+  }
+
   private async resolve(token: string, who: LinkCaller, now: Date, _action: LinkAction) {
     this.rateLimit(token, who.ip, now.getTime());
     const v = verifyTraderLink(token, now.getTime());

@@ -7,6 +7,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   NotFoundException,
@@ -42,6 +43,7 @@ import { PushService, isExpoPushToken } from './push.service';
 import { MarketFilesService } from './market-files.service';
 import { MARKET_FILE_MAX_BYTES, MARKET_MEDIA_MAX_BYTES, contentDisposition } from './market-files';
 import { SignMarketMediaInterceptor } from './sign-media.interceptor';
+import { TraderLinkService } from './trader-link.service';
 import {
   AdminPartRequestQueryDto,
   CreatePartRequestBatchDto,
@@ -298,7 +300,17 @@ export class OpenMarketTraderController {
     private readonly market: OpenMarketService,
     // Optional so specs that build the controller by hand keep working.
     @Optional() private readonly reports?: TraderReportService,
+    @Optional() private readonly links?: TraderLinkService,
   ) {}
+
+  @MemberAccess('requests.respond')
+  @Header('Cache-Control', 'private, no-store')
+  @Get('reply-link/:token')
+  @ApiOperation({ summary: 'App link: which of MY requests does this reply-link token point at (the app opens its request screen)' })
+  async replyLink(@CurrentUser('id') userId: string, @Param('token') token: string) {
+    if (!this.links) throw new NotFoundException('Not available');
+    return this.links.resolveForTrader(token, await this.market.traderIdFor(userId));
+  }
 
   @MemberAccess('inbox.read')
   @Get('categories')

@@ -3,6 +3,7 @@ import type { Messages } from '@montra/core';
 
 export const trader = {
   screens: {
+    replyLink: 'Reply to request',
     market: 'Quote requests',
     orders: 'Shop orders',
     marketFeatured: 'Featured placement',
@@ -236,6 +237,12 @@ export const trader = {
     catalogChip: 'Exact product',
     catalogHint: 'The customer asked for this exact catalog product.',
     customerNote: 'Customer note',
+  },
+
+  replyLink: {
+    fallback: "We couldn't open this request in your account (the link may be for another account, or it expired). You can reply from the reply page.",
+    openPage: 'Open the reply page',
+    home: 'Home',
   },
 
   request: {

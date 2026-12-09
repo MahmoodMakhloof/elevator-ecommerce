@@ -79,6 +79,19 @@ const TRADER_WEB_HOST = (() => {
   return (m?.[1] ?? 'trader.montralift.com').toLowerCase();
 })();
 const TRADER_LINK_PATH_PREFIXES = ['/market/', '/dashboard'];
+/**
+ * The trader's signed reply link lives on the STOREFRONT host (`<site>/r/<token>`, a WhatsApp URL
+ * button): with the business app installed it opens the request screen in the app, otherwise the
+ * browser shows the light reply page. Only `/r/` is claimed on that host (the customer app owns the
+ * rest of it). Needs the storefront's apple-app-site-association / assetlinks.json to list this app too.
+ */
+const SITE_WEB_HOSTS = (() => {
+  const m = /^https?:\/\/([^/:?#]+)/i.exec(process.env.EXPO_PUBLIC_WEB_URL || 'https://montralift.com');
+  const host = (m?.[1] ?? 'montralift.com').toLowerCase();
+  const bare = host.replace(/^www\./, '');
+  return bare === host && !/^(localhost|\d)/.test(host) ? [host, `www.${host}`] : [host];
+})();
+const SITE_LINK_PATH_PREFIXES = ['/r/'];
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
@@ -94,7 +107,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ios: {
     bundleIdentifier: 'com.montralift.business',
     supportsTablet: false,
-    associatedDomains: [`applinks:${TRADER_WEB_HOST}`],
+    associatedDomains: [TRADER_WEB_HOST, ...SITE_WEB_HOSTS].map((h) => `applinks:${h}`),
     // HTTPS only (exempt): answers App Store Connect's export-compliance question (ITSAppUsesNonExemptEncryption).
     config: { usesNonExemptEncryption: false },
     privacyManifests: PRIVACY_MANIFESTS,
@@ -125,6 +138,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         action: 'VIEW',
         autoVerify: true,
         data: TRADER_LINK_PATH_PREFIXES.map((pathPrefix) => ({ scheme: 'https', host: TRADER_WEB_HOST, pathPrefix })),
+        category: ['BROWSABLE', 'DEFAULT'],
+      },
+      {
+        action: 'VIEW',
+        autoVerify: true,
+        data: SITE_WEB_HOSTS.flatMap((host) => SITE_LINK_PATH_PREFIXES.map((pathPrefix) => ({ scheme: 'https', host, pathPrefix }))),
         category: ['BROWSABLE', 'DEFAULT'],
       },
     ],

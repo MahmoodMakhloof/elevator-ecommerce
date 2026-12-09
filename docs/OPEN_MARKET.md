@@ -567,6 +567,11 @@ signature is valid. The token itself is never stored or logged. Admin trader lis
 **Delivery**: the dispatcher adds `metadata.replyUrl` to the in-app notice; the scheduler's WhatsApp fallback sends `montra_part_request_link` with the token as
 the button suffix when `WA_TPL_PART_REQUEST_LINK` is set, else the old `montra_part_request` with the request id.
 
+**Opens the app when installed**: the link is an app link of the business app (`/r/` on the storefront host; see `mobile/README.md` «Trader reply link»): installed + signed
+in as that trader → the request screen in the app (`GET /trader/market/reply-link/:token` resolves the token to the request id for its own trader only; another account gets
+404 and the web page); not installed, light trader, signed out or expired → the web reply page. Activates from the next APK/IPA build and once the storefront's
+`apple-app-site-association` / `assetlinks.json` list the business app; the web page covers everything until then.
+
 **«تاجر خفيف» (light trader)**: `POST /traders/admin` with `light: true` (admin «تاجر جديد» → «تاجر خفيف (واتساب فقط)») needs only name, phone, governorate and
 categories; company name defaults to the name. It creates the normal `User` + `TraderProfile` (so dispatch, offers, ratings and history all work) with an unusable
 random password and `TraderProfile.lightAt`. It gets requests on WhatsApp (no device, so the fallback goes out at once) and answers by link. When the same phone later

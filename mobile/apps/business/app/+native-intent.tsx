@@ -5,6 +5,7 @@
  * with the WEB path; this maps them to app routes:
  *
  *   /market/<id>                    → /trader/request/<id>   (WhatsApp template montra_part_request)
+ *   /r/<token>                      → /trader/reply-link/<token>   (signed reply link, storefront host: the screen resolves it to the request, or opens the web page)
  *   /dashboard/market               → /trader/market         (full quote-request list)
  *   /dashboard/market/settings      → /trader/market-settings
  *   /dashboard/market/<id>          → /trader/request/<id>
@@ -48,6 +49,7 @@ export function appPathForTraderPath(webPath: string): string | null {
   const p = webPath.split('/').filter(Boolean);
   const id = (i: number) => (p.length === i + 1 && SEGMENT.test(p[i]) ? p[i] : null);
   if (p[0] === 'market' && id(1)) return `/trader/request/${p[1]}`;
+  if (p[0] === 'r' && id(1)) return `/trader/reply-link/${p[1]}`;
   if (p[0] !== 'dashboard') return null;
   if (p.length === 1) return '/';
   switch (p[1]) {

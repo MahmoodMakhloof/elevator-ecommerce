@@ -193,6 +193,20 @@ Trader-portal links (the WhatsApp `montra_part_request` button, dashboard links)
 Unmapped dashboard pages (e.g. `/dashboard/balance`) open the app at its home; if that is unwanted, narrow the
 `components` above. Rebuild after changing associated domains.
 
+### Trader reply link (`/r/<token>`, storefront host)
+
+The signed reply link the market sends (`https://montralift.com/r/<token>`, WhatsApp URL button `montra_part_request_link`, in-app notice)
+also opens the business app: `app.config.ts` adds the storefront hosts (`EXPO_PUBLIC_WEB_URL`, default `montralift.com` + `www.`) to
+`ios.associatedDomains` and a second Android `intentFilters` entry that claims ONLY `/r/` there (the customer app keeps the rest).
+`+native-intent` maps `/r/<token>` → `/trader/reply-link/<token>`, which (signed in as the trader the link was sent to) asks
+`GET /trader/market/reply-link/:token` for the request id and replaces itself with `/trader/request/<id>`; signed out, another account's
+link, an expired/closed link or offline → it opens the light web reply page `…/r/<token>` in the in-app browser (never loops back).
+Without the app, the link opens that page in the browser. **Activation**: app-link claims only exist from the NEXT native build (APK/IPA) and
+only once the storefront serves the same two files as above with the business app added: in `apple-app-site-association` a
+component `{ "/": "/r/*" }` for appID `<APPLE_TEAM_ID>.com.montralift.business` (next to the customer app's entry), and in
+`assetlinks.json` the business app's package + fingerprint next to the customer app's. Until then (and on every device without the app) the web
+page handles the link.
+
 ## Native modules added during integration
 
 | Package | App | Used for |

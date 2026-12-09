@@ -215,4 +215,17 @@ describe('trader link service', () => {
     svc.rateLimit(t, '198.51.100.7', NOW.getTime() + 61_000);
     expect(prisma.partRequestDispatch.findUnique).not.toHaveBeenCalled();
   });
+  it('app link: resolves the request only for the trader the link was sent to', async () => {
+    const { svc, prisma } = build();
+    const t = issueTraderLink(D, 72 * HOUR); // real clock: resolveForTrader checks expiry against now
+    await expect(svc.resolveForTrader(t, 'tr-1')).resolves.toEqual({ requestId: 'req-1' });
+    const other = await rej(svc.resolveForTrader(t, 'tr-2'));
+    expect(other.getStatus()).toBe(404);
+    expect(body(other).code).toBe('LINK_INVALID');
+    const bad = await rej(svc.resolveForTrader(t.slice(0, -2) + 'xx', 'tr-1'));
+    expect(body(bad).code).toBe('LINK_INVALID');
+    const old = await rej(svc.resolveForTrader(issueTraderLink(D, -HOUR), 'tr-1'));
+    expect(old.getStatus()).toBe(410);
+    expect(prisma.traderLinkUse.create).not.toHaveBeenCalled();
+  });
 });
