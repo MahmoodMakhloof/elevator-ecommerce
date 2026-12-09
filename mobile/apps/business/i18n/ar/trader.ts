@@ -9,6 +9,7 @@ export const trader = {
   screens: {
     market: 'طلبات عرض سعر',
     orders: 'طلبات المتجر',
+    marketFeatured: 'الظهور المميز',
     marketPlan: 'خطة السوق المفتوح',
     request: 'طلب قطعة',
     marketSettings: 'إعدادات الطلبات',
@@ -204,6 +205,19 @@ export const trader = {
     upgrade: 'اشترك الآن',
   },
 
+  featured: {
+    entry: 'اظهر كتاجر مميز في قسمك',
+    intro: 'اظهر كتاجر «مميز» في قسم من أقسامك لمدة تختارها: شارة على عروضك، وتظهر عروضك بعد أرخص عرض مباشرة. أرخص عرض يبقى أولًا دائمًا.',
+    off: 'الظهور المميز غير متاح الآن.',
+    noCategories: 'اختر أقسامك في إعدادات الطلبات أولًا.',
+    category: 'القسم',
+    price: 'السعر الشهري: {price}',
+    noPrice: 'غير متاح لهذا القسم بعد',
+    full: 'اكتمل عدد المميزين في هذا القسم الآن',
+    until: 'أنت مميز حتى {date}',
+    activated: 'تم تفعيل ظهورك المميز',
+    byMontra: 'من الإدارة',
+  },
   requester: {
     individual: 'عميل',
     technician: 'فني موثّق',

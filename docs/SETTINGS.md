@@ -170,6 +170,9 @@ _No keys yet._
 | `market.freeOffersPerMonth` | number | `20` | 0–10000 | Free offers per trader per month |
 | `market.subscriptionPrices` | json | `{}` |  | Monthly trader subscription price per country. edited on `/dashboard/market-settings` |
 | `market.rescueHours` | number | `6` | 1–72 | Rescue a request without offers after (hours) |
+| `market.featuredEnabled` | boolean | `0` |  | Featured trader placement (purchase, badge, ranking). **profit switch** (off = `0`) |
+| `market.featuredMaxPerCategory` | number | `3` | 1–50 | Max featured traders per category and country |
+| `market.featuredPrices` | json | `{}` |  | Monthly featured price per country / category. edited on `/dashboard/market-settings` |
 | `usedMarket.enabled` | boolean | `1` |  | Enable the used market |
 | `usedMarket.listingDays` | number | `60` | 1–365 | Listing lifetime (days) |
 | `usedMarket.maxActive` | number | `30` | 1–10000 | Active listings per account |

@@ -6,6 +6,7 @@ import { readMarketSettings } from './market-settings';
 import { MarketSettings, MarketTier, effectiveTier, marketOfferGate, marketUsage, monthStart } from './market-phase';
 import { PriceStats, marketHint, partKey, pricePointsOf, priceStats } from './market-match';
 import { RequestLine } from './market-lines';
+import { placementCategoryKeys } from './market-featured';
 
 /** Price data behind the customer hint: last 180 days, per country, refreshed every 10 minutes. */
 const HINT_WINDOW_MS = 180 * DAY_MS;
@@ -78,6 +79,29 @@ export class MarketInsightsService {
     if (!traderIds.length) return new Set();
     const rows = await this.prisma.marketTraderPlan.findMany({ where: { traderId: { in: traderIds } } });
     return new Set(rows.filter((r) => effectiveTier({ tier: r.tier as MarketTier, subscribedUntil: r.subscribedUntil }, now) === 'SUBSCRIBED').map((r) => r.traderId));
+  }
+
+  /**
+   * «ظهور مميز»: of these traders, the ones featured right now in this category
+   * (or its parent) of this country. Always empty while `market.featuredEnabled`
+   * is off, so no badge and no ranking effect reach customers.
+   */
+  async featuredIds(traderIds: string[], categoryId: string | null | undefined, countryCode: string, now = new Date()): Promise<Set<string>> {
+    if (!traderIds.length || !categoryId) return new Set();
+    if (!(await this.settings()).featuredEnabled) return new Set();
+    const cat = await this.prisma.category.findUnique({ where: { id: categoryId }, select: { parentId: true } });
+    const rows = await this.prisma.marketFeaturedPlacement.findMany({
+      where: {
+        traderId: { in: traderIds },
+        categoryId: { in: placementCategoryKeys(categoryId, cat?.parentId) },
+        countryCode,
+        status: 'ACTIVE',
+        startsAt: { lte: now },
+        endsAt: { gt: now },
+      },
+      select: { traderId: true },
+    });
+    return new Set(rows.map((r) => r.traderId));
   }
 
   /** Confirmed (BOUGHT) open-market deals per trader: «صفقات مؤكدة». */

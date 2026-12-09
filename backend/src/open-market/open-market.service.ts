@@ -81,6 +81,7 @@ import { DEAL_ASK_DELAY_MS, DEAL_OUTCOMES, NO_REVEAL_OUTCOMES, TRADER_DEAL_REPOR
 import { regionDistances } from '../geo/region-distances';
 import { openingStatus, readOpeningHours } from '../traders/opening-hours';
 import { DEFAULT_MARKET_SETTINGS, marketTimings, rankOffers } from './market-phase';
+import { rankFeatured } from './market-featured';
 import { CatalogItemRow, acceptUsedOf, batchSizes, capUsage, catalogImages, catalogSnapshot, conditionOf, mergeImages, ownExtraImages } from './market-batch';
 
 /** A store item as the request pages show it (the «من كتالوج مونترا» card). */
@@ -1026,6 +1027,8 @@ export class OpenMarketService {
           myReview: reviews[0] ?? null,
           ...offerFigures(o, request.lineCount),
           subscriber: extras.subscribers.has(o.traderId),
+          // «مميز»: the trader is featured in this request's category (only while the feature is on).
+          featured: extras.featured.has(o.traderId),
           // «صفقة مؤكدة»: I confirmed buying from this trader (my rating carries the badge).
           confirmedDeal: extras.deal?.outcome === 'BOUGHT' && extras.deal.traderId === o.traderId,
           trader: { ...withoutContact(o.trader), confirmedDeals: extras.confirmed.get(o.traderId) ?? 0 },
@@ -1057,9 +1060,26 @@ export class OpenMarketService {
    * everything is neutral.
    */
   private async customerExtras<
-    O extends { traderId: string; lineItems: unknown; options: unknown; reveals: Array<{ createdAt: Date }>; trader: { id: string; companyName: string } },
+    O extends {
+      traderId: string;
+      status: string;
+      minPrice: unknown;
+      lineItems: unknown;
+      options: unknown;
+      reveals: Array<{ createdAt: Date }>;
+      trader: { id: string; companyName: string };
+    },
   >(
-    request: { id: string; status: string; expiresAt: Date; closedAt: Date | null; countryCode: string; quantity: number; dealAskCount: number },
+    request: {
+      id: string;
+      status: string;
+      expiresAt: Date;
+      closedAt: Date | null;
+      countryCode: string;
+      categoryId: string | null;
+      quantity: number;
+      dealAskCount: number;
+    },
     lines: RequestLine[],
     offers: O[],
     now: Date,
@@ -1068,12 +1088,23 @@ export class OpenMarketService {
     const revealedTraders = revealed.map((o) => ({ id: o.traderId, companyName: o.trader.companyName }));
     const firstRevealAt = revealed.length ? new Date(Math.min(...revealed.map((o) => o.reveals[0].createdAt.getTime()))) : null;
     if (!this.insights) {
-      return { offers, deal: null, dealCard: false, revealedTraders, subscribers: new Set<string>(), confirmed: new Map<string, number>(), hintsFor: () => [] as unknown[] };
+      return {
+        offers,
+        deal: null,
+        dealCard: false,
+        revealedTraders,
+        subscribers: new Set<string>(),
+        featured: new Set<string>(),
+        confirmed: new Map<string, number>(),
+        hintsFor: () => [] as unknown[],
+      };
     }
     const traderIds = offers.map((o) => o.traderId);
-    const [settings, subscribers, confirmed, deal, stats] = await Promise.all([
+    const [settings, subscribers, featured, confirmed, deal, stats] = await Promise.all([
       this.insights.settings(),
       this.insights.subscriberIds(traderIds, now),
+      // «ظهور مميز»: empty while market.featuredEnabled is off.
+      this.insights.featuredIds(traderIds, request.categoryId, request.countryCode, now),
       this.insights.confirmedDeals(traderIds),
       this.prisma.marketDeal.findUnique({
         where: { requestId: request.id },
@@ -1099,13 +1130,22 @@ export class OpenMarketService {
       return out;
     };
     return {
-      offers: rankOffers(offers, settings.phase, subscribers),
+      // Subscribers first (phase SUBSCRIPTION), then featured traders right after
+      // the cheapest active offer, which always stays first (market-featured.ts).
+      offers: rankFeatured(
+        rankOffers(offers, settings.phase, subscribers),
+        featured,
+        settings.featuredEnabled,
+        (o) => Number(o.minPrice),
+        (o) => o.status === 'ACTIVE',
+      ),
       deal: deal ? { ...deal, amount: deal.amount === null ? null : Number(deal.amount) } : null,
       dealCard: showDealCard({ firstRevealAt, outcome: deal?.outcome ?? null, status: endedAt(request, now) && request.status === 'OPEN' ? 'EXPIRED' : request.status, dealAskCount: request.dealAskCount }, now),
       // Without a reveal the card offers only «اشتريت من مكان آخر / لم أشترِ بعد / عدلت عن الشراء».
       dealOutcomes: firstRevealAt ? DEAL_OUTCOMES : NO_REVEAL_OUTCOMES,
       revealedTraders,
       subscribers,
+      featured,
       confirmed,
       hintsFor,
     };

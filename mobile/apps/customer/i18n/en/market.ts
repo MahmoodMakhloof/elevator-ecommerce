@@ -209,6 +209,7 @@ export const market = {
     price: 'Price',
     verified: 'Verified trader',
     founding: 'Founding trader',
+    featured: 'Featured',
     foreign: 'Trader in {country}',
     newTrader: 'New trader',
     agent: 'Authorised agent',

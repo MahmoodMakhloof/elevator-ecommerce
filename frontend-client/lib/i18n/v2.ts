@@ -397,6 +397,7 @@ const ar = {
     yourRating: "تقييمك",
     verifiedTrader: "تاجر موثّق",
     foundingTrader: "تاجر مؤسس",
+    featuredTrader: "مميز",
     confirmedDeal: "صفقة مؤكدة",
     // Deal (T-Deal)
     didYouBuy: (title: string) => `هل اشتريت ${title}؟`,
@@ -809,6 +810,7 @@ const en: Dict = {
     yourRating: "Your rating",
     verifiedTrader: "Verified trader",
     foundingTrader: "Founding trader",
+    featuredTrader: "Featured",
     confirmedDeal: "Confirmed deal",
     didYouBuy: (title) => `Did you buy the ${title}?`,
     didYouBuyShort: "Did you buy?",
