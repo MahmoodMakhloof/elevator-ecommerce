@@ -28,6 +28,7 @@ import {
   Factory,
   PackageX,
   Truck,
+  Search,
 } from "lucide-react";
 
 import { apiClient } from "@/lib/api/client";
@@ -106,6 +107,7 @@ const NEEDS_ACTION_ICONS: Record<NeedsActionKey, React.ReactNode> = {
   referralReview: <Users />,
   dealRewards: <HandCoins />,
   dealRewardDisputes: <Scale />,
+  supplierTasks: <Search />,
   pilotWaitlist: <Store />,
 };
 
