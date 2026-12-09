@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { Clock, Download, MessageSquareReply, Repeat, TrendingUp, Users, XCircle } from "lucide-react";
+import { BadgeDollarSign, Clock, Download, Link2, MessageSquareReply, Repeat, TrendingUp, Users, XCircle } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,7 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { DateText, ErrorState, LoadingState, PageHeader, Section, StatCard } from "@/components/admin";
 import { CountrySelect, useCountries, useFlatCategories } from "@/components/market/pickers";
 import { apiClient } from "@/lib/api/client";
-import { growthAdmin, SOURCE_CHANNELS, SOURCE_CHANNEL_AR } from "@/lib/growth-admin";
+import { growthAdmin, SOURCE_CHANNELS, SOURCE_CHANNEL_AR, type ConciergeKpis } from "@/lib/growth-admin";
 import { durationText, flag, isoDay, percentText } from "@/lib/market";
 import { useAsync } from "@/lib/use-async";
 
@@ -46,6 +46,7 @@ export default function GrowthDashboardPage() {
   const [countryCode, setCountryCode] = useState("");
   const [regionId, setRegionId] = useState("");
   const [categoryId, setCategoryId] = useState("");
+  const [channel, setChannel] = useState("");
   const [regions, setRegions] = useState<Array<{ id: string; nameAr: string }>>([]);
   const [exporting, setExporting] = useState(false);
 
@@ -63,8 +64,8 @@ export default function GrowthDashboardPage() {
     };
   }, [countryCode]);
 
-  const query = { from, to, countryCode: countryCode || undefined, regionId: regionId || undefined, categoryId: categoryId || undefined };
-  const { data, error, loading, reload } = useAsync(() => growthAdmin.kpis(query), [from, to, countryCode, regionId, categoryId]);
+  const query = { from, to, countryCode: countryCode || undefined, regionId: regionId || undefined, categoryId: categoryId || undefined, channel: channel || undefined };
+  const { data, error, loading, reload } = useAsync(() => growthAdmin.kpis(query), [from, to, countryCode, regionId, categoryId, channel]);
 
   async function download() {
     setExporting(true);
@@ -111,6 +112,10 @@ export default function GrowthDashboardPage() {
           <Label htmlFor="g-cat">القسم</Label>
           <Pick id="g-cat" value={categoryId} onChange={setCategoryId} allLabel="كل الأقسام" options={categories.map((c) => ({ value: c.id, label: c.nameAr || c.name }))} />
         </div>
+        <div className="w-44 space-y-1">
+          <Label htmlFor="g-channel">المصدر</Label>
+          <Pick id="g-channel" value={channel} onChange={setChannel} allLabel="كل المصادر" options={SOURCE_CHANNELS.map((c) => ({ value: c, label: SOURCE_CHANNEL_AR[c] }))} />
+        </div>
       </div>
 
       {error ? (
@@ -144,6 +149,8 @@ export default function GrowthDashboardPage() {
               <StatCard key={w.days} label={`رجعوا بطلب تاني خلال ${n(w.days)} يوم`} value={percentText(w.returnedPct)} hint={`${n(w.returned)} من ${n(w.eligible)} عميل`} icon={<Repeat />} />
             ))}
           </div>
+
+          <ConciergeSection c={data.concierge} />
 
           <Section title="الأسبوع بأسبوع" description="الأسبوع بيبدأ يوم الاثنين (توقيت UTC). طلبات الأسبوع الأخير ممكن تكون لسه في المهلة.">
             <Table className="w-full text-sm">
@@ -354,5 +361,65 @@ function SpendSection({ countries, onChanged }: { countries: ReturnType<typeof u
         </Table>
       )}
     </Section>
+  );
+}
+
+const money = (m: Array<{ currency: string; amount: number }>) => (m.length ? m.map((x) => `${n(x.amount)} ${x.currency}`).join(" + ") : "—");
+
+function FunnelTable({ rows, label, withContacts }: { rows: ConciergeKpis["funnel"]["byChannel"]; label: (r: ConciergeKpis["funnel"]["byChannel"][number]) => string; withContacts: boolean }) {
+  return (
+    <Table className="w-full text-sm">
+      <TableHeader className="bg-muted/50 text-xs text-muted-foreground">
+        <TableRow>
+          <TableHead className="p-3 text-start" />
+          {withContacts && <TableHead className="p-3 text-start">تواصل واتساب</TableHead>}
+          <TableHead className="p-3 text-start">طلبات</TableHead>
+          <TableHead className="p-3 text-start">جاله عرض</TableHead>
+          <TableHead className="p-3 text-start">أول عرض سريع</TableHead>
+          <TableHead className="p-3 text-start">صفقات مؤكدة</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((r) => (
+          <TableRow key={r.key || "none"} className="border-t">
+            <TableCell className="p-3">{label(r)}</TableCell>
+            {withContacts && <TableCell className="p-3">{r.contacts === null ? "—" : n(r.contacts)}</TableCell>}
+            <TableCell className="p-3">{n(r.requests)}</TableCell>
+            <TableCell className="p-3">{n(r.withOffer)} ({percentText(r.withOfferPct)})</TableCell>
+            <TableCell className="p-3">{n(r.fastFirst)} ({percentText(r.fastFirstPct)})</TableCell>
+            <TableCell className="p-3">{n(r.bought)} ({percentText(r.boughtPct)})</TableCell>
+          </TableRow>
+        ))}
+        {!rows.length && (
+          <TableRow><TableCell colSpan={withContacts ? 6 : 5} className="p-3 text-muted-foreground">مفيش طلبات في الفترة دي.</TableCell></TableRow>
+        )}
+      </TableBody>
+    </Table>
+  );
+}
+
+/** Concierge KPIs: funnel contact → request → first valid offer → deal, deal value and margin, trader replies by link vs app. */
+function ConciergeSection({ c }: { c: ConciergeKpis }) {
+  const f = c.funnel;
+  return (
+    <>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label={`أول عرض صالح خلال ${n(f.firstOfferMinutes)} دقيقة`} value={percentText(f.total.fastFirstPct)} hint={`${n(f.total.fastFirst)} من ${n(f.total.fastFirstSettled)} طلب محسوم`} icon={<Clock />} tone="success" />
+        <StatCard label="صفقات مؤكدة" value={n(f.deals.count)} hint={`قيمتها ${money(f.deals.value)} · المتوسط ${money(f.deals.average)}`} icon={<BadgeDollarSign />} />
+        <StatCard label="هامش مونترا من الشغل اليدوي" value={money(f.deals.margin)} hint={`${n(f.deals.conciergeCount)} صفقة عبر مونترا · ${money(f.deals.conciergeValue)}`} icon={<BadgeDollarSign />} />
+        <StatCard
+          label="ردود التجار بالرابط"
+          value={percentText(c.replies.linkSharePct)}
+          hint={`رابط ${n(c.replies.link.replies)} (متوسط ${durationText(c.replies.link.avgReplyMinutes)}) · تطبيق ${n(c.replies.app.replies)} (متوسط ${durationText(c.replies.app.avgReplyMinutes)})`}
+          icon={<Link2 />}
+        />
+      </div>
+      <Section title="من التواصل للصفقة — حسب المصدر" description={f.contactsAvailable ? "تواصل واتساب = محادثات جديدة (غير التجار) في الفترة. باقي المصادر بتبدأ من الطلب." : "عدد التواصل مقفول مع فلتر الدولة أو المحافظة أو القسم لأن محادثات واتساب مالهاش دولة."} flush>
+        <FunnelTable rows={f.byChannel} withContacts={f.contactsAvailable} label={(r) => SOURCE_CHANNEL_AR[r.key] ?? r.key} />
+      </Section>
+      <Section title="من الطلب للصفقة — حسب المحافظة" flush>
+        <FunnelTable rows={f.byRegion} withContacts={false} label={(r) => r.nameAr ?? (r.key ? r.key : "غير محددة")} />
+      </Section>
+    </>
   );
 }

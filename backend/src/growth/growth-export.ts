@@ -78,6 +78,38 @@ export function buildGrowthWorkbook(r: GrowthReport): Buffer {
     'العائدون',
   );
 
+  const c = r.concierge;
+  const money = (m: Array<{ currency: string; amount: number }>) => (m.length ? m.map((x) => `${x.amount} ${x.currency}`).join(' + ') : '');
+  const fr = (label: string, f: (typeof c.funnel.byChannel)[number]): Row => [label, f.contacts, f.requests, f.withOffer, f.withOfferPct, f.fastFirst, f.fastFirstPct, f.bought, f.boughtPct];
+  XLSX.utils.book_append_sheet(
+    wb,
+    sheet([
+      ['المصدر / المحافظة', 'تواصل (واتساب)', 'طلبات', 'جاله عرض', 'جاله عرض (٪)', `أول عرض خلال ${c.funnel.firstOfferMinutes} د`, 'أول عرض سريع (٪)', 'صفقات مؤكدة', 'صفقات (٪)'],
+      fr('الإجمالي', c.funnel.total),
+      ...c.funnel.byChannel.map((x) => fr(`مصدر: ${x.key}`, x)),
+      ...c.funnel.byRegion.map((x) => fr(`محافظة: ${x.nameAr ?? (x.key || 'غير محددة')}`, x)),
+    ]),
+    'القمع',
+  );
+  XLSX.utils.book_append_sheet(
+    wb,
+    sheet([
+      ['المؤشر', 'القيمة'],
+      ['صفقات مؤكدة', c.funnel.deals.count],
+      ['قيمة الصفقات', money(c.funnel.deals.value)],
+      ['متوسط الصفقة', money(c.funnel.deals.average)],
+      ['صفقات مونترا (وسيط)', c.funnel.deals.conciergeCount],
+      ['قيمة صفقات مونترا', money(c.funnel.deals.conciergeValue)],
+      ['هامش مونترا', money(c.funnel.deals.margin)],
+      ['ردود التجار بالرابط', c.replies.link.replies],
+      ['ردود التجار من التطبيق', c.replies.app.replies],
+      ['نسبة الرد بالرابط (٪)', c.replies.linkSharePct],
+      ['متوسط زمن الرد بالرابط (دقيقة)', c.replies.link.avgReplyMinutes],
+      ['متوسط زمن الرد من التطبيق (دقيقة)', c.replies.app.avgReplyMinutes],
+    ]),
+    'الصفقات والردود',
+  );
+
   wb.Workbook = { Views: [{ RTL: true }] } as any;
   return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
 }

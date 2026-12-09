@@ -4,16 +4,20 @@ import { PrismaService } from '../prisma/prisma.service';
 import { readRegistryNumbers } from '../settings/settings-reader';
 import { kpiWindow } from '../open-market/open-market-admin.util';
 import { CreateSpendDto, GrowthKpiQueryDto } from './dto/growth-kpis.dto';
+import { summarizeFunnel, summarizeReplyChannels, type FunnelFact, type ReplyVia } from './growth-funnel';
 import {
-  costPerRequest, GROWTH_ROW_CAP, pct, safeInt, summarizeRequests, summarizeReturns, totalsByChannel,
+  costPerRequest, GROWTH_ROW_CAP, pct, safeInt, SOURCE_CHANNELS, summarizeRequests, summarizeReturns, totalsByChannel,
   type RequestFact, type ReturnFact, type SourceGroup, type SpendEntry,
 } from './growth-kpis';
 
-const KEYS = ['growth.targetOffers', 'growth.targetMinutes', 'growth.slowestTopN', 'growth.slowestMinAnswered'] as const;
+const KEYS = ['growth.targetOffers', 'growth.targetMinutes', 'growth.firstOfferMinutes', 'growth.slowestTopN', 'growth.slowestMinAnswered'] as const;
 /** «عادوا خلال» windows of the returning-requesters KPI. */
 export const RETURN_WINDOWS_DAYS = [30, 60];
 const num = (v: unknown): number => (v === null || v === undefined ? 0 : typeof v === 'bigint' ? Number(v) : Number(v) || 0);
 const asDate = (v: unknown): Date | null => (v instanceof Date ? v : v ? new Date(String(v)) : null);
+
+/** The request's channel: its attribution row, else what the source says (same rule as the sources table). */
+const CHANNEL_SQL = Prisma.sql`COALESCE((SELECT a0.channel FROM part_request_attributions a0 WHERE a0.requestId = r.id), CASE r.source WHEN 'WHATSAPP' THEN 'WHATSAPP' WHEN 'PHONE' THEN 'PHONE' ELSE 'DIRECT' END)`;
 
 export type GrowthReport = Awaited<ReturnType<GrowthKpisService['report']>>;
 
@@ -34,6 +38,7 @@ export class GrowthKpisService {
       offers: safeInt(settings['growth.targetOffers'], 1, 20, 2),
       minutes: safeInt(settings['growth.targetMinutes'], 5, 1440, 120),
     };
+    const firstOfferMinutes = safeInt(settings['growth.firstOfferMinutes'], 5, 1440, 60);
     const topN = safeInt(settings['growth.slowestTopN'], 1, 50, 10);
     const minAnswered = safeInt(settings['growth.slowestMinAnswered'], 1, 100, 3);
 
@@ -42,8 +47,9 @@ export class GrowthKpisService {
     const live = Prisma.sql`r.hiddenAt IS NULL AND r.status <> 'CANCELLED'`;
     const inRange = Prisma.sql`r.createdAt >= ${start} AND r.createdAt < ${end}`;
     const nth = Prisma.raw(String(target.offers - 1));
+    const contactsApply = !q.countryCode && !q.regionId && !q.categoryId && (!q.channel || q.channel === 'WHATSAPP');
 
-    const [factRows, returnRows, sourceRows, signupRows, dispatchRows, spendRows] = await Promise.all([
+    const [factRows, returnRows, sourceRows, signupRows, dispatchRows, spendRows, funnelRows, replyRows, contactCount] = await Promise.all([
       this.prisma.$queryRaw<Array<{ createdAt: Date; firstOfferAt: unknown; nthOfferAt: unknown }>>`
         SELECT r.createdAt AS createdAt,
                (SELECT MIN(o.createdAt) FROM part_offers o WHERE o.requestId = r.id AND o.hiddenAt IS NULL) AS firstOfferAt,
@@ -96,6 +102,30 @@ export class GrowthKpisService {
         },
         orderBy: [{ periodStart: 'asc' }],
       }),
+      this.prisma.$queryRaw<Array<{ channel: string; regionId: string | null; createdAt: Date; firstValidAt: unknown; dealId: string | null; amount: unknown; currency: string | null; margin: unknown; dealSource: string | null }>>`
+        SELECT ${CHANNEL_SQL} AS channel, r.regionId AS regionId, r.createdAt AS createdAt,
+               (SELECT MIN(o.createdAt) FROM part_offers o WHERE o.requestId = r.id AND o.hiddenAt IS NULL AND o.status <> 'WITHDRAWN') AS firstValidAt,
+               d.id AS dealId, COALESCE(d.sellAmount, d.amount) AS amount, d.currency AS currency, d.marginAmount AS margin, d.source AS dealSource
+        FROM part_requests r
+        LEFT JOIN market_deals d ON d.requestId = r.id AND d.market = 'OPEN' AND d.outcome = 'BOUGHT'
+        WHERE ${live} AND ${inRange} ${f}
+        ORDER BY r.createdAt
+        LIMIT ${GROWTH_ROW_CAP + 1}`,
+      this.prisma.$queryRaw<Array<{ via: string; replies: unknown; traders: unknown; avgSecs: unknown }>>`
+        SELECT CASE WHEN EXISTS (SELECT 1 FROM trader_link_uses u JOIN part_request_dispatches d2 ON d2.id = u.dispatchId
+                                  WHERE u.action = 'OFFER' AND d2.requestId = o.requestId AND d2.traderId = o.traderId)
+                    THEN 'LINK' ELSE 'APP' END AS via,
+               COUNT(*) AS replies, COUNT(DISTINCT o.traderId) AS traders,
+               AVG(TIMESTAMPDIFF(SECOND, d.createdAt, o.createdAt)) AS avgSecs
+        FROM part_offers o
+        JOIN part_requests r ON r.id = o.requestId
+        LEFT JOIN part_request_dispatches d ON d.requestId = o.requestId AND d.traderId = o.traderId
+        WHERE o.source = 'TRADER' AND o.hiddenAt IS NULL AND ${live} AND ${inRange} ${f}
+        GROUP BY via`,
+      // WhatsApp chats have no country/region/category, so «contacts» exists only without those filters.
+      contactsApply
+        ? this.prisma.whatsAppConversation.count({ where: { traderId: null, createdAt: { gte: start, lt: end } } })
+        : Promise.resolve(null),
     ]);
 
     const truncated = factRows.length > GROWTH_ROW_CAP || returnRows.length > GROWTH_ROW_CAP;
@@ -120,11 +150,42 @@ export class GrowthKpisService {
 
     const traders = await this.traderSection(dispatchRows, topN, minAnswered);
 
+    const funnelFacts: FunnelFact[] = funnelRows.slice(0, GROWTH_ROW_CAP).map((r) => ({
+      channel: r.channel,
+      regionId: r.regionId,
+      createdAt: r.createdAt,
+      firstValidAt: asDate(r.firstValidAt),
+      bought: !!r.dealId,
+      dealAmount: r.amount === null || r.amount === undefined ? null : num(r.amount),
+      dealCurrency: r.currency,
+      dealMargin: r.margin === null || r.margin === undefined ? null : num(r.margin),
+      dealSource: r.dealSource,
+    }));
+    const funnel = summarizeFunnel(funnelFacts, { now, firstOfferMinutes, channelOrder: SOURCE_CHANNELS });
+    if (contactsApply && contactCount !== null) {
+      const wa = funnel.byChannel.find((c) => c.key === 'WHATSAPP');
+      if (wa) wa.contacts = contactCount;
+      funnel.total.contacts = contactCount;
+    }
+    const regionIds = funnel.byRegion.map((r) => r.key).filter(Boolean);
+    const regionNames = regionIds.length
+      ? await this.prisma.region.findMany({ where: { id: { in: regionIds } }, select: { id: true, nameAr: true, nameEn: true } })
+      : [];
+    const nameOf = new Map(regionNames.map((r) => [r.id, r]));
+    const concierge = {
+      funnel: {
+        ...funnel,
+        contactsAvailable: contactsApply,
+        byRegion: funnel.byRegion.map((r) => ({ ...r, nameAr: nameOf.get(r.key)?.nameAr ?? null, nameEn: nameOf.get(r.key)?.nameEn ?? null })),
+      },
+      replies: summarizeReplyChannels(replyRows.map((r): ReplyVia => ({ via: r.via === 'LINK' ? 'LINK' : 'APP', replies: num(r.replies), traders: num(r.traders), avgSecs: r.avgSecs === null ? null : num(r.avgSecs) }))),
+    };
+
     return {
       generatedAt: now.toISOString(),
       window: { from: start.toISOString().slice(0, 10), to: new Date(end.getTime() - 1).toISOString().slice(0, 10), days },
-      filters: { countryCode: q.countryCode ?? null, regionId: q.regionId ?? null, categoryId: q.categoryId ?? null },
-      truncated,
+      filters: { countryCode: q.countryCode ?? null, regionId: q.regionId ?? null, categoryId: q.categoryId ?? null, channel: q.channel ?? null },
+      truncated: truncated || funnelRows.length > GROWTH_ROW_CAP,
       rowCap: GROWTH_ROW_CAP,
       requests,
       returning,
@@ -136,6 +197,7 @@ export class GrowthKpisService {
         cost,
       },
       traders,
+      concierge,
     };
   }
 
@@ -144,6 +206,7 @@ export class GrowthKpisService {
     if (q.countryCode) parts.push(Prisma.sql`AND r.countryCode = ${q.countryCode}`);
     if (q.regionId) parts.push(Prisma.sql`AND r.regionId = ${q.regionId}`);
     if (categoryIds) parts.push(Prisma.sql`AND r.categoryId IN (${Prisma.join(categoryIds)})`);
+    if (q.channel) parts.push(Prisma.sql`AND ${CHANNEL_SQL} = ${q.channel}`);
     return parts.length ? Prisma.join(parts, ' ') : Prisma.empty;
   }
 

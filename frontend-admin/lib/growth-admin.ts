@@ -28,10 +28,41 @@ export const SOURCE_CHANNEL_AR: Record<string, string> = {
 };
 export const SOURCE_CHANNELS = Object.keys(SOURCE_CHANNEL_AR);
 
+export interface MoneyLine { currency: string; amount: number }
+export interface FunnelRow {
+  key: string;
+  nameAr?: string | null;
+  nameEn?: string | null;
+  contacts: number | null;
+  requests: number;
+  withOffer: number;
+  withOfferPct: number | null;
+  fastFirst: number;
+  fastFirstSettled: number;
+  fastFirstPct: number | null;
+  bought: number;
+  boughtPct: number | null;
+}
+export interface ConciergeKpis {
+  funnel: {
+    firstOfferMinutes: number;
+    contactsAvailable: boolean;
+    total: FunnelRow;
+    byChannel: FunnelRow[];
+    byRegion: FunnelRow[];
+    deals: { count: number; withAmount: number; value: MoneyLine[]; average: MoneyLine[]; conciergeCount: number; conciergeValue: MoneyLine[]; margin: MoneyLine[] };
+  };
+  replies: {
+    link: { replies: number; traders: number; avgReplyMinutes: number | null };
+    app: { replies: number; traders: number; avgReplyMinutes: number | null };
+    linkSharePct: number | null;
+  };
+}
+
 export interface GrowthReport {
   generatedAt: string;
   window: { from: string; to: string; days: number };
-  filters: { countryCode: string | null; regionId: string | null; categoryId: string | null };
+  filters: { countryCode: string | null; regionId: string | null; categoryId: string | null; channel: string | null };
   truncated: boolean;
   rowCap: number;
   requests: {
@@ -53,6 +84,7 @@ export interface GrowthReport {
     costAvailable: boolean;
     cost: Array<{ countryCode: string; channel: string; campaign: string | null; currency: string; spend: number; requests: number; costPerRequest: number | null }>;
   };
+  concierge: ConciergeKpis;
   traders: {
     dispatched: number;
     active: number;
