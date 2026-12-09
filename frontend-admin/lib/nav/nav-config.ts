@@ -6,7 +6,7 @@ import {
   HandCoins, Landmark, PiggyBank, Store, Users, UserCog, Image, Newspaper, Star, Building,
   MapPinned, MessageCircle, Bell, Map as MapIcon, Settings, Skull, Plus, Building2, MessageSquare, TrendingUp,
   MapPin, Cog, LineChart, Scale, Handshake,
-  Zap, Globe2, Flag, QrCode, Gavel, Recycle, Layers, Truck, Archive, PackageX, Banknote, ThumbsDown,
+  Zap, Globe2, Flag, QrCode, Gift, Gavel, Recycle, Layers, Truck, Archive, PackageX, Banknote, ThumbsDown,
 } from "lucide-react";
 
 export type NavGroupKey =
@@ -81,6 +81,7 @@ export const NAV_ITEMS: NavItem[] = [
   hidden("market-deals", "تفاصيل صفقات السوق المفتوح والمستعمل", "/market-deals", HandCoins, "operations", { keywords: ["اشتريت", "تحويل", "نسبة الإجابة", "صفقة مؤكدة"] }),
   page("growth", "مؤشرات النمو", "/growth", TrendingUp, "operations", { keywords: ["نمو", "سرعة العروض", "تكلفة الطلب", "مصادر", "إعلانات", "growth"] }),
   page("growth-qr", "ملصقات QR", "/growth-qr", QrCode, "operations", { keywords: ["qr", "ملصق", "كود", "حملة", "مصدر", "اعلان"] }),
+  page("referrals", "هات زميلك", "/referrals", Gift, "operations", { keywords: ["دعوة", "إحالة", "مكافأة", "referral", "زميل", "مشبوه"] }),
   page("market-prices", "ذكاء الأسعار", "/market-prices", TrendingUp, "operations", { keywords: ["أسعار", "متوسط السوق", "وسيط", "CSV"] }),
   page("market-settings", "تحقيق الدخل في السوق المفتوح", "/market-settings", Settings, "operations", { keywords: ["مرحلة", "اشتراك التجار", "حد شهري", "إنقاذ", "market.phase"] }),
   // PROVIDERS: services directory and «اطلب فني»
