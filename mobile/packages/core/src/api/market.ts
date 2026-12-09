@@ -329,6 +329,8 @@ export interface PartOffer {
   createdAt: IsoDate;
   /** The customer already revealed this trader's contact. */
   contacted: boolean;
+  /** A «مونترا» offer (concierge): the contact is Montra's, there is no trader to rate or report. */
+  montra?: boolean;
   contactedAt?: IsoDate | null;
   /** Rating opens at this time (a gap after the reveal). */
   rateableAt?: IsoDate | null;
@@ -513,6 +515,8 @@ export interface TraderOpeningStatus {
 }
 
 export interface TraderContact {
+  /** A Montra offer: phone/WhatsApp are Montra's, nobody to rate. */
+  montra?: boolean;
   trader: {
     id: string;
     companyName: string;

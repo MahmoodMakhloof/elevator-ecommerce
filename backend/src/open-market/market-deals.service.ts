@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { traderDealReportsFor, traderReportOf } from './trader-deal-reports';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -87,6 +87,11 @@ export class MarketDealsService {
       sellerName: clean.sellerName,
       answeredAt: now,
     };
+    // The customer chose a Montra-fulfilled offer: that deal is Montra's record (price, margin, fulfilment), not an answer to change.
+    const existing = await this.prisma.marketDeal.findUnique({ where: { requestId }, select: { source: true } });
+    if (existing?.source === 'CONCIERGE') {
+      throw new ConflictException({ statusCode: 409, code: 'DEAL_MONTRA', message: 'This deal is handled by Montra' });
+    }
     const deal = await this.prisma.marketDeal.upsert({
       where: { requestId },
       create: { market: 'OPEN', userId, requestId, countryCode: r.countryCode, ...data },

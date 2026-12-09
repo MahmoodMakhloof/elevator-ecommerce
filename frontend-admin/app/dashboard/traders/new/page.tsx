@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ButtonLoading } from "@/components/ui/loading";
 import { apiClient } from "@/lib/api/client";
+import { marketCompleteAdmin } from "@/lib/market-complete";
 import { apiErrorText } from "@/lib/i18n";
 import { LoadingState, PageHeader, Section } from "@/components/admin";
 import { CategoryChips, CountryChips, CountrySelect, useCountries, useFlatCategories } from "@/components/market/pickers";
@@ -70,12 +71,15 @@ export default function NewTraderPage() {
 function NewTraderForm() {
   const router = useRouter();
   const prefill = usePartnerPrefill();
+  // «مهمة: دوّر على مورّد»: the trader added from a task gets linked to it and receives the newest open matching requests.
+  const taskParams = useSearchParams();
+  const taskId = taskParams.get("taskId");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const countries = useCountries();
   const categories = useFlatCategories();
-  const [countryCode, setCountryCode] = useState(prefill.defaults.countryCode ?? "EG");
-  const [categoryIds, setCategoryIds] = useState<string[]>(() => splitList(prefill.defaults.categoryIds));
+  const [countryCode, setCountryCode] = useState(prefill.defaults.countryCode ?? taskParams.get("countryCode") ?? "EG");
+  const [categoryIds, setCategoryIds] = useState<string[]>(() => splitList(prefill.defaults.categoryIds ?? taskParams.get("categoryId") ?? undefined));
   const [served, setServed] = useState<string[]>(() => splitList(prefill.defaults.servedCountries));
   const [founding, setFounding] = useState(false);
   // «تاجر خفيف»: WhatsApp-only; name, phone, governorate and categories are enough.
@@ -123,6 +127,14 @@ function NewTraderForm() {
       toast.success("تم إنشاء التاجر بنجاح");
       for (const w of res.warnings ?? []) toast(TRADER_WARNING[w] ?? w, { icon: <AlertTriangle aria-hidden className="size-4 shrink-0 text-warning" strokeWidth={1.75} />, duration: 8000 });
       await markPartnerApplicationApproved(prefill.applicationId);
+      if (taskId && res.traderProfile) {
+        try {
+          const linked = await marketCompleteAdmin.linkSupplierTaskTrader(taskId, res.traderProfile.id);
+          toast.success(`اتربط بالمهمة، ووصله ${linked.sent} طلب مفتوح`);
+        } catch (e) {
+          toast.error(`التاجر اتعمل لكن ربطه بالمهمة فشل: ${apiErrorText(e)}`);
+        }
+      }
       router.push(res.traderProfile ? `/dashboard/traders/${res.traderProfile.id}` : "/dashboard/traders");
     } catch (e) {
       const message = `تعذّر إنشاء التاجر: ${apiErrorText(e)}`;

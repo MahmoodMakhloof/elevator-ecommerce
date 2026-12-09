@@ -56,3 +56,7 @@ needs an approved template.
 ## Added with the business gaps (docs/APPROVALS.md)
 
 `walletTopups`, `marketSubscriptions` (receipts), `walletWithdrawals`, `walletAdjustments`, `financialDispositions` (money, always manual), `referralReview`, `dealRewards`, `dealRewardDisputes`, `pilotWaitlist` (growth). The full page with deadline, owners and the daily digest is «طابور الموافقات» (`/dashboard/approvals`).
+
+## Added with unmet demand (concierge item 4)
+
+`supplierTasks` — open «دوّر على مورّد» tasks (status OPEN or IN_PROGRESS); label in `approvals.service.ts` and `needs-action.ts`; links to `/dashboard/supplier-tasks`.

@@ -58,6 +58,8 @@ export const OPS_INBOX_SOURCES: readonly OpsInboxSource[] = [
   { key: "dealRewards", group: "growth", model: "dealConfirmReward", ageField: "createdAt", where: { status: { in: ["HELD", "CAPPED"] } } },
   { key: "dealRewardDisputes", group: "growth", model: "dealConfirmReward", ageField: "disputedAt",
     where: { disputedAt: { not: null }, reviewedAt: null } },
+  // Requests nobody answered: a find-a-supplier task is open (docs/OPEN_MARKET.md «الطلب اللي ما اتلبّاش»).
+  { key: "supplierTasks", group: "growth", model: "supplierTask", ageField: "createdAt", where: { status: "OPEN" } },
   { key: "pilotWaitlist", group: "growth", model: "pilotWaitlistLead", ageField: "createdAt", where: { contactedAt: null } },
   // Verification and joining.
   { key: "customerVerifications", group: "verification", model: "customerVerification", ageField: "createdAt",

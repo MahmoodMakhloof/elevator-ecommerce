@@ -4084,6 +4084,44 @@ model TraderLinkUse {
   @@map("trader_link_uses")
 }
 
+enum SupplierTaskStatus {
+  OPEN
+  IN_PROGRESS
+  /// A trader was added (or linked) from the task; the matching open requests were sent to them.
+  TRADER_ADDED
+  /// Looked and found no supplier.
+  NONE
+}
+
+/// «مهمة: دوّر على مورّد» (concierge item 4): a group of requests nobody answered (same country +
+/// category + governorate + part keywords) that an admin must find a supplier for.
+model SupplierTask {
+  id            String             @id @default(uuid())
+  countryCode   String             @db.Char(2)
+  categoryId    String?
+  regionId      String?
+  /// Normalised first words of the part title (open-market/unmet-demand.ts), '' when none.
+  partKey       String             @default("") @db.VarChar(80)
+  /// What the admin sees (the newest request's title).
+  label         String             @db.VarChar(200)
+  /// Unmet requests in the group when the task was opened.
+  requestsCount Int                @default(0)
+  status        SupplierTaskStatus @default(OPEN)
+  assigneeId    String?
+  /// The trader added or linked from this task.
+  traderId      String?
+  note          String?            @db.Text
+  createdById   String
+  closedAt      DateTime?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  @@index([status, createdAt])
+  @@index([countryCode, categoryId, regionId])
+  @@index([traderId])
+  @@map("supplier_tasks")
+}
+
 enum PartOfferStatus {
   ACTIVE
   WITHDRAWN
@@ -4123,6 +4161,17 @@ model PartOffer {
   hiddenAt       DateTime?
   hiddenReason   String?         @db.Text
   hiddenById     String?
+  /// Concierge (item 3): TRADER (the trader sent it) | CONCIERGE (an admin entered the price a trader
+  /// gave on WhatsApp). Internal: never sent to the customer or the trader.
+  source         String          @default("TRADER") @db.VarChar(10)
+  createdByAdminId String?
+  /// CONCIERGE only: shown to the customer under «مونترا» (no trader name or contact).
+  montraBranded  Boolean         @default(false)
+  /// Montra-branded offers: the trader's price (cost), the customer's price (sell) and the margin.
+  /// Admin-only; `minPrice` carries the sell price. Null otherwise.
+  costAmount     Decimal?        @db.Decimal(15, 3)
+  sellAmount     Decimal?        @db.Decimal(15, 3)
+  marginAmount   Decimal?        @db.Decimal(15, 3)
   status         PartOfferStatus @default(ACTIVE)
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
@@ -4135,6 +4184,7 @@ model PartOffer {
   @@unique([requestId, traderId])
   @@index([requestId, status])
   @@index([requestId, createdAt])
+  @@index([source, createdAt])
   @@index([traderId, createdAt])
   @@map("part_offers")
 }
@@ -5581,8 +5631,17 @@ model MarketDeal {
   /// BOUGHT_ELSEWHERE: who they bought from instead (free text, optional).
   sellerName   String?           @db.VarChar(150)
   countryCode  String            @db.Char(2)
-  /// PROMPT (card/push) | SOLD (asked after the seller marked the listing «مباع»)
+  /// PROMPT (card/push) | SOLD (asked after the seller marked the listing «مباع») | CONCIERGE (the customer chose a Montra offer)
   source       String            @default("PROMPT") @db.VarChar(10)
+  /// Montra-fulfilled deals (concierge): cost, sell and margin in `currency`. Admin-only.
+  costAmount   Decimal?          @db.Decimal(15, 3)
+  sellAmount   Decimal?          @db.Decimal(15, 3)
+  marginAmount Decimal?          @db.Decimal(15, 3)
+  /// PENDING_PICKUP | PICKED_UP | DELIVERED | CANCELLED (admin-tracked; null for ordinary deals).
+  fulfilmentStatus    String?    @db.VarChar(16)
+  fulfilmentNote      String?    @db.VarChar(500)
+  fulfilmentUpdatedAt DateTime?
+  fulfilmentById      String?
   answeredAt   DateTime
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
@@ -5591,6 +5650,7 @@ model MarketDeal {
   @@index([traderId, outcome])
   @@index([sellerUserId, outcome])
   @@index([market, countryCode, answeredAt])
+  @@index([fulfilmentStatus, answeredAt])
   @@map("market_deals")
 }
 

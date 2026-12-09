@@ -376,6 +376,8 @@ const ar = {
     contact: "تواصل مع التاجر",
     contactDetails: "بيانات التواصل",
     offPlatform: "الاتفاق والدفع بينك وبين التاجر مباشرة.",
+    contactMontra: "اطلب عبر مونترا",
+    montraFulfils: "مونترا هي اللي بتوفّر لك القطعة وتتابع معاك التسليم والدفع.",
     revealFailed: "تعذّر جلب بيانات التاجر",
     otherCountry: "من دولة أخرى",
     // Contact (T-Contact)
@@ -790,6 +792,8 @@ const en: Dict = {
     contact: "Contact the trader",
     contactDetails: "Contact details",
     offPlatform: "The deal and payment are between you and the trader.",
+    contactMontra: "Order through Montra",
+    montraFulfils: "Montra sources the part and follows up with you on delivery and payment.",
     revealFailed: "Could not get the trader's details",
     otherCountry: "Another country",
     call: "Call",

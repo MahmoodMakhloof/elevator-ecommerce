@@ -52,7 +52,7 @@ interface Props {
 }
 
 function rateableNow(o: PartOffer | undefined): boolean {
-  return !!o && !o.myReview && !!o.rateableAt && new Date(o.rateableAt).getTime() <= Date.now();
+  return !!o && !o.montra && !o.myReview && !!o.rateableAt && new Date(o.rateableAt).getTime() <= Date.now();
 }
 
 export function DealSheet({ visible, onClose, request, traderId, onDone }: Props) {

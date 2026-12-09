@@ -215,6 +215,8 @@ export interface PartOffer {
   status: PartOfferStatus;
   createdAt: string;
   contacted: boolean;
+  /** «مونترا» offer (concierge): no trader to contact or rate; the contact is Montra's. */
+  montra?: boolean;
   contactedAt?: string | null;
   /** The customer may rate from this time on (a gap after the reveal). */
   rateableAt?: string | null;
@@ -387,6 +389,8 @@ export interface TraderOpeningStatus {
 }
 
 export interface TraderContact {
+  /** A Montra offer: phone/WhatsApp are Montra's, and there is nobody to rate. */
+  montra?: boolean;
   trader: {
     id: string;
     companyName: string;

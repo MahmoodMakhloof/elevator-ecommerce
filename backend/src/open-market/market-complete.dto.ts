@@ -104,6 +104,35 @@ export class MarketSettingsDto {
   @Max(500)
   conciergeRequestsPerHour?: number;
 
+  @ApiPropertyOptional({ description: 'Manual concierge per country: { "EG": true } (anything else = off)' })
+  @IsOptional()
+  @IsObject()
+  conciergeEnabled?: Record<string, boolean>;
+
+  @ApiPropertyOptional({ description: 'Default Montra margin percent per country: { "EG": 10 }' })
+  @IsOptional()
+  @IsObject()
+  conciergeMarginPercent?: Record<string, number>;
+
+  @ApiPropertyOptional({ description: 'Montra contact number per country for Montra-branded offers: { "EG": "+201000000000" }' })
+  @IsOptional()
+  @IsObject()
+  conciergeContactPhone?: Record<string, string>;
+
+  @ApiPropertyOptional({ description: 'Unmet-demand list window, days (1–365)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(365)
+  unmetWindowDays?: number;
+
+  @ApiPropertyOptional({ description: 'Open requests sent to a trader added from a supplier task (1–50)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  supplierTaskBackfillMax?: number;
+
   @ApiPropertyOptional({ description: 'App download link on the reply-link page (https, empty = site /download)' })
   @IsOptional()
   @IsString()
