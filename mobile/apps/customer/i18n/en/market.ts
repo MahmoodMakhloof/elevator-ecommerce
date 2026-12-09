@@ -65,6 +65,15 @@ export const market = {
     title: 'Permission needed',
     openSettings: 'Open settings',
   },
+  /** Out of the pilot area (PILOT_OUT_OF_AREA): waitlist card, docs/PILOT.md. */
+  waitlist: {
+    title: 'We are not in your area yet',
+    body: 'We are starting in a few areas first. Leave your number and we will tell you as soon as we start there.',
+    phone: 'WhatsApp number',
+    cta: 'Notify me',
+    done: 'Done. We will be in touch.',
+    error: 'Could not save. Check the number and try again.',
+  },
   new: {
     acceptUsed: 'I accept used parts',
     acceptUsedHint: 'We also tell used-market sellers with matching parts.',

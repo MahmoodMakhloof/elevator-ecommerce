@@ -47,3 +47,10 @@ export function pilotRefusalCode(err: unknown): 'PILOT_OUT_OF_AREA' | 'PILOT_SEC
   const code = e?.code ?? e?.body?.code ?? e?.data?.code;
   return code === 'PILOT_OUT_OF_AREA' || code === 'PILOT_SECTION_CLOSED' ? code : null;
 }
+
+/** The server's own wording for a pilot refusal (its `message`), or '' when it sent none. */
+export function pilotRefusalMessage(err: unknown): string {
+  const body = (err as { body?: unknown } | null)?.body;
+  const m = body && typeof body === 'object' ? (body as { message?: unknown }).message : undefined;
+  return typeof m === 'string' ? m.trim() : '';
+}

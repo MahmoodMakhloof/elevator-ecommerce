@@ -37,10 +37,12 @@ import {
   useSession,
   useVoiceRecorder,
   explainPermissionDenied,
+  pilotApi,
 } from '@montra/core';
 import { CategoryPicker } from '../../src/features/services/CategoryPicker';
 import { RegionChips } from '../../src/features/services/RegionChips';
 import { PRESET_TITLES, findCategoryBySlug, parseTechnicianPrefill, prefillDetailParts } from '../../src/features/services/technicianRequest';
+import { WaitlistCard } from '../../src/features/pilot/WaitlistCard';
 import { useRequireAuth } from '../../src/lib/auth';
 
 const KINDS: servicesApi.ElevatorKind[] = ['PASSENGER', 'FREIGHT', 'HOME', 'HOSPITAL', 'ESCALATOR', 'OTHER'];
@@ -77,6 +79,8 @@ export default function RequestTechnicianScreen() {
   const [busy, setBusy] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<{ service?: string; title?: string; region?: string; other?: string }>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
+  /** The pilot refused the area (PILOT_OUT_OF_AREA): the waitlist card replaces the error. */
+  const [outOfArea, setOutOfArea] = useState<string | null>(null);
   // «خدمات أخرى» (v11): the customer says which service; dispatch goes to providers offering «other».
   const [otherService, setOtherService] = useState('');
   const [otherSlugId, setOtherSlugId] = useState<string | null>(null);
@@ -155,6 +159,7 @@ export default function RequestTechnicianScreen() {
     };
     setFieldErrors(found);
     setSubmitError(null);
+    setOutOfArea(null);
     if (!categoryId || !regionId || found.title || found.other) {
       toast.error(t('common.states.fixFields'));
       return;
@@ -184,9 +189,13 @@ export default function RequestTechnicianScreen() {
       // `sent`: the real reach (providersNotified) for the waiting state.
       router.replace({ pathname: '/technicians/jobs/[id]', params: { id: job.id, sent: String(Math.max(0, job.providersNotified || 0)) } });
     } catch (err) {
-      const reason = apiErrorMessage(err, t('services.request.failed'));
-      setSubmitError(reason);
-      toast.error(reason);
+      if (pilotApi.pilotRefusalCode(err) === 'PILOT_OUT_OF_AREA') {
+        setOutOfArea(pilotApi.pilotRefusalMessage(err));
+      } else {
+        const reason = apiErrorMessage(err, t('services.request.failed'));
+        setSubmitError(reason);
+        toast.error(reason);
+      }
     } finally {
       setBusy(false);
     }
@@ -196,6 +205,10 @@ export default function RequestTechnicianScreen() {
     <Screen scroll>
       <Stack.Screen options={{ title: t('services.screens.request') }} />
       <View style={styles.gap}>
+        <Text variant="small" tone="muted">{t('services.request.intro')}</Text>
+        {outOfArea !== null ? (
+          <WaitlistCard countryCode={countryCode} regionId={regionId} city={city.trim() || null} section="technicians" message={outOfArea || undefined} />
+        ) : null}
         <SectionHeader title={t('services.request.service')} />
         {submitError ? <Text variant="caption" tone="danger" accessibilityRole="alert">{submitError}</Text> : null}
         <CategoryPicker countryCode={countryCode} selected={categoryId ? [categoryId] : []} onToggle={(id) => { setCategoryId(id); clearError('service'); }} />
