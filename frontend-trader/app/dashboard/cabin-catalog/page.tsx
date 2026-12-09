@@ -19,7 +19,8 @@ import type {
   CabinPricingInput,
   CabinPricingProfile,
 } from "@/lib/types";
-import { cn, formatNumber } from "@/lib/utils";
+import { usePortalCurrency } from "@/lib/portal-currency";
+import { cn, currencyParts, formatNumber } from "@/lib/utils";
 
 /**
  * The factory's cabin price book.
@@ -566,7 +567,9 @@ function BaseSection({
   disabled: boolean;
   onChange: React.Dispatch<React.SetStateAction<BaseDraft>>;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const currency = usePortalCurrency();
+  const cur = currencyParts(0, locale, currency).currency;
   const c = t.cabin.catalog;
   const b = c.base;
   const u = t.cabin.units;
@@ -629,9 +632,9 @@ function BaseSection({
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-3 text-sm font-semibold text-foreground">{b.prices}</legend>
         <div className="grid gap-4 sm:grid-cols-3">
-          {field("basePrice", b.basePrice, t.common.egp)}
-          {field("pricePerCubicMeter", b.pricePerCubicMeter, `${t.common.egp} / ${u.m3}`)}
-          {field("pricePerExtraDoor", b.pricePerExtraDoor, t.common.egp)}
+          {field("basePrice", b.basePrice, cur)}
+          {field("pricePerCubicMeter", b.pricePerCubicMeter, `${cur} / ${u.m3}`)}
+          {field("pricePerExtraDoor", b.pricePerExtraDoor, cur)}
         </div>
       </fieldset>
 
@@ -758,8 +761,11 @@ function GroupSection({
   onChange: (optionId: string, patch: Partial<RowDraft>) => void;
 }) {
   const { t, locale } = useI18n();
+  const currency = usePortalCurrency();
+  const cur = currencyParts(0, locale, currency).currency;
   const c = t.cabin.catalog;
-  const unit = c.units[group.pricingBasis] ?? t.common.egp;
+  const unitText = c.units[group.pricingBasis];
+  const unit = unitText ? interpolate(unitText, { cur }) : cur;
   const hint = c.unitHints[group.pricingBasis];
   const priced = group.options.filter((o) => isRowPriced(draft[o.optionId])).length;
   const n = (v: number) => formatNumber(v, locale);

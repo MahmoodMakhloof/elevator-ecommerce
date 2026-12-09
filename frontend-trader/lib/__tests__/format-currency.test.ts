@@ -66,3 +66,23 @@ test('formatRelativeTime uses relative units for recent dates', () => {
   assert.match(formatRelativeTime('2026-09-16T09:00:00Z', 'en', now), /3 hours ago/)
   assert.match(formatRelativeTime('2026-08-01T09:00:00Z', 'en', now), /2026/)
 })
+
+test('money follows the business currency once it is known (EGP before)', async () => {
+  const { setActiveCurrency, getActiveCurrency, currencyOfCommerce } = await import('../utils')
+  try {
+    assert.equal(getActiveCurrency(), 'EGP')
+    setActiveCurrency('SAR')
+    assert.equal(currencyParts(1200, 'en').currency, 'SAR')
+    assert.match(formatCurrency(1200, 'en'), /SAR/)
+    assert.doesNotMatch(formatCurrency(1200, 'en'), /EGP/)
+    // An explicit currency always wins; garbage is ignored.
+    assert.equal(currencyParts(1200, 'en', 'AED').currency, 'AED')
+    setActiveCurrency('nope')
+    assert.equal(getActiveCurrency(), 'SAR')
+  } finally {
+    setActiveCurrency('EGP')
+  }
+  assert.equal(currencyOfCommerce({ currency: 'aed' }), 'AED')
+  assert.equal(currencyOfCommerce({ currency: 'x' }), 'EGP')
+  assert.equal(currencyOfCommerce(null), 'EGP')
+})

@@ -828,6 +828,12 @@ class ApiClient {
     return response.data;
   }
 
+  /** Currency, VAT, payment methods of a country (GET /geo/countries/:code/commerce). */
+  async getCountryCommerce(code: string): Promise<{ code: string; currency: string; currencyDecimals: number }> {
+    const response = await this.client.get(`/geo/countries/${encodeURIComponent(code)}/commerce`);
+    return response.data;
+  }
+
   async getCountries() {
     const response = await this.client.get("/sections/countries/all");
     return response.data;

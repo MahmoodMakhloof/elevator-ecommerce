@@ -40,6 +40,7 @@ import type { PaymentOptions } from "@/lib/types";
 import { apiErrorMessage, transferAmounts } from "@/lib/payments/payment-options";
 import { StoreAvailabilityBanner } from "@/components/store/StoreAvailabilityBanner";
 import { useStoreAvailability } from "@/lib/store/store-availability";
+import { useStoreCurrency } from "@/lib/store/store-currency";
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -47,6 +48,7 @@ export default function CheckoutPage() {
   const copy = useShopCopy();
   // Store countries only (Egypt for now); the API refuses other addresses too.
   const store = useStoreAvailability();
+  const currency = useStoreCurrency();
   const {
     items: cartLines,
     getTotal,
@@ -370,7 +372,7 @@ export default function CheckoutPage() {
       const gaItems = items.map((ci) => toGaItem(ci.item, ci.quantity, ci.price));
       trackEvent(CONVERSION_EVENTS.orderCreated, {
         transaction_id: order.orderNumber || order.id,
-        currency: "EGP",
+        currency,
         value: Number(order.total) || gaItems.reduce((s, i) => s + (i.price ?? 0) * (i.quantity ?? 1), 0) || undefined,
         payment_type: chosenAmount === "DEPOSIT" ? "bank_transfer_deposit" : "bank_transfer_full",
         items: gaItems,
@@ -719,7 +721,7 @@ export default function CheckoutPage() {
                       <div key={sh.index} className="flex items-center justify-between gap-3 py-3">
                         <dt className="text-muted-foreground">{copy.checkout.shipment(sh.index)}</dt>
                         <dd>
-                          <Price amount={sh.estimate} currency="EGP" size="sm" className="text-[15px] font-medium text-foreground" />
+                          <Price amount={sh.estimate} currency={currency} size="sm" className="text-[15px] font-medium text-foreground" />
                         </dd>
                       </div>
                     ))}
@@ -729,7 +731,7 @@ export default function CheckoutPage() {
                       <span className="ms-1 text-[13px]">({ar ? shippingEstimate.label.ar : shippingEstimate.label.en})</span>
                     </dt>
                     <dd>
-                      <Price amount={shippingEstimate.total} currency="EGP" size="sm" className="text-[15px] font-medium text-foreground" />
+                      <Price amount={shippingEstimate.total} currency={currency} size="sm" className="text-[15px] font-medium text-foreground" />
                     </dd>
                   </div>
                 </dl>
@@ -788,7 +790,7 @@ export default function CheckoutPage() {
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                           <span className="text-[15px] font-medium text-foreground">{option.label}</span>
-                          <Price amount={option.amount} currency="EGP" size="sm" className="text-[15px] text-foreground" />
+                          <Price amount={option.amount} currency={currency} size="sm" className="text-[15px] text-foreground" />
                         </span>
                         <span className="mt-1 block text-[13px] leading-relaxed text-muted-foreground">{option.hint}</span>
                       </span>
@@ -848,7 +850,7 @@ export default function CheckoutPage() {
                         </p>
                         {pro ? <ProPriceBadge type={pro.type} regularPrice={pro.regularPrice} size="sm" className="mt-1" /> : null}
                       </div>
-                      <Price amount={unit * ci.quantity} currency="EGP" size="sm" className="shrink-0 text-[15px] font-medium text-foreground" />
+                      <Price amount={unit * ci.quantity} currency={currency} size="sm" className="shrink-0 text-[15px] font-medium text-foreground" />
                     </li>
                   );
                 })}
@@ -859,7 +861,7 @@ export default function CheckoutPage() {
                 <div className="flex items-center justify-between gap-3">
                   <dt className="text-muted-foreground">{t.cart.subtotal}</dt>
                   <dd>
-                    <Price amount={subtotal} currency="EGP" size="sm" className="text-[15px] font-medium text-foreground" />
+                    <Price amount={subtotal} currency={currency} size="sm" className="text-[15px] font-medium text-foreground" />
                   </dd>
                 </div>
                 {proSavings > 0 && (
@@ -875,7 +877,7 @@ export default function CheckoutPage() {
                       {copy.checkout.loyalty} · {tierName(loyalty.tier)} <span dir="ltr">{loyalty.discountPercent}%</span>
                     </dt>
                     <dd dir="ltr" className="font-medium text-success tabular-nums">
-                      −{formatAmount(estimatedLoyaltyDiscount)} {currencyLabel("EGP", ar)}
+                      −{formatAmount(estimatedLoyaltyDiscount)} {currencyLabel(currency, ar)}
                     </dd>
                   </div>
                 )}
@@ -883,7 +885,7 @@ export default function CheckoutPage() {
                   <dt className="text-muted-foreground">{t.cart.shipping}</dt>
                   <dd className="text-end">
                     {shippingTotal != null ? (
-                      <Price amount={shippingTotal} currency="EGP" size="sm" className="text-[15px] font-medium text-foreground" />
+                      <Price amount={shippingTotal} currency={currency} size="sm" className="text-[15px] font-medium text-foreground" />
                     ) : (
                       <span className="text-[13px] text-muted-foreground">{t.checkout.shippingLater}</span>
                     )}
@@ -893,11 +895,11 @@ export default function CheckoutPage() {
 
               <div className="mt-4 flex items-baseline justify-between gap-3 border-t border-divider pt-4">
                 <span className="text-[15px] font-medium text-foreground">{copy.checkout.total}</span>
-                <Price amount={checkoutTotal} currency="EGP" size="lg" className="text-foreground" />
+                <Price amount={checkoutTotal} currency={currency} size="lg" className="text-foreground" />
               </div>
               <div className="mt-2 flex items-baseline justify-between gap-3">
                 <span className="text-[13px] text-muted-foreground">{copy.checkout.transferNow}</span>
-                <Price amount={holdNow - walletPart} currency="EGP" size="sm" className="text-[15px] font-medium text-foreground" />
+                <Price amount={holdNow - walletPart} currency={currency} size="sm" className="text-[15px] font-medium text-foreground" />
               </div>
               <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
                 {copy.checkout.productsOnly}

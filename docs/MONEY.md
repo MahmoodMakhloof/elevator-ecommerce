@@ -140,3 +140,13 @@ rows. Code cannot write a row without a key: the writer refuses it.
 6. **Not changed, dead setting:** `platform_commission_rate` ("project offers", 2.5%) is still in admin settings, the DTO and the seed, but nothing reads it since the projects archive.
 7. **Not changed, reports by record status:** `GET /admin/commissions/reports/summary` and `CommissionService.getTraderBalance().breakdown` sum `margin` without subtracting `reversedAmount`. These are revenue reports, not balances, but they overstate dues after partial refunds.
 8. **Not changed, marketing demo:** `frontend-client/components/join/FactoryDemo.tsx` shows a 10% commission (`DEMO_COMMISSION_RATE`). The real cabin rate is 4% and store bands are 5/3/1.5%.
+
+## Currency on the screens (not EGP by default)
+
+Money is shown in the currency of the entity it belongs to, never a hard-wired pound:
+
+- Orders, cabin orders and wallets carry their own `currency` (default `EGP` = the Egypt country value); notifications, the payment start and the cabin deposit texts use it (`cabin/deposit-escrow.service.ts`, `orders.service.ts`).
+- The shipping estimate returns the currency of the destination zone's country (`ShippingEstimateService.currencyOfSection`, EGP when it cannot be read).
+- Storefront: `useStoreCurrency()` (cart, checkout, product card and page, analytics events) = the customer's country currency from `GET /geo/countries/:code/commerce`; the wallet page uses the wallet's currency.
+- Trader portal: `usePortalCurrency()` / `<Money />` / `formatCurrency` follow the business country's currency; the cabin price-list units are `{cur}` templates.
+- Unchanged on purpose: the wallet-payment gate `WALLET_CURRENCY = EGP` (wallets are single-currency; other countries pay by bank transfer) and the store pricing formula (owner decision).

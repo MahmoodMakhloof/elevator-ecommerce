@@ -1,5 +1,6 @@
 "use client";
 
+import { useStoreCurrency } from "@/lib/store/store-currency";
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { Heart, ShoppingCart, FileText } from "lucide-react";
@@ -44,6 +45,7 @@ export function ProductCard({
   const { t, locale } = useI18n();
   const copy = useShopCopy();
   const v11 = useV11();
+  const currency = useStoreCurrency();
 
   // Avoid hydration mismatch by deferring favorites state until after mount
   const [mounted, setMounted] = useState(false);
@@ -174,7 +176,7 @@ export function ProductCard({
         ) : (
           <div className="mt-2 flex items-end justify-between gap-2">
             <div className="flex min-w-0 flex-col gap-1">
-              <Price amount={price} currency="EGP" size="md" className="text-foreground" />
+              <Price amount={price} currency={currency} size="md" className="text-foreground" />
               {pro ? (
                 <ProPriceBadge type={pro.type} regularPrice={pro.regularPrice} size="sm" />
               ) : (

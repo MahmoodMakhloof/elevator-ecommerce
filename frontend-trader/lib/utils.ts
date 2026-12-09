@@ -21,8 +21,28 @@ function toNumber(amount: number | string | null | undefined): number {
 }
 
 /**
- * Money in whole Egyptian pounds everywhere: "75 ج.م" / "EGP 75", never
- * "75.00" (owner request). Accepts Prisma Decimal strings.
+ * The currency money is shown in: the business country's (lib/portal-currency.ts
+ * registers it once known). EGP is the Egypt country value and the fallback.
+ */
+let activeCurrency = "EGP";
+
+export function setActiveCurrency(code: string) {
+  if (/^[A-Z]{3}$/.test(code)) activeCurrency = code;
+}
+
+export function getActiveCurrency(): string {
+  return activeCurrency;
+}
+
+/** ISO 4217 from a country commerce answer, or the fallback (EGP). */
+export function currencyOfCommerce(commerce: { currency?: unknown } | null | undefined, fallback = "EGP"): string {
+  const code = String(commerce?.currency ?? "").trim().toUpperCase();
+  return /^[A-Z]{3}$/.test(code) ? code : fallback;
+}
+
+/**
+ * Money in whole units of the business's currency (Egyptian pounds by default):
+ * "75 ج.م" / "EGP 75", never "75.00" (owner request). Accepts Prisma Decimal strings.
  *
  * `locale` defaults to Arabic for backwards compatibility; components should
  * pass the active locale (or use <Money />).
@@ -30,10 +50,11 @@ function toNumber(amount: number | string | null | undefined): number {
 export function formatCurrency(
   amount: number | string | null | undefined,
   locale: AppLocale = "ar",
+  currency: string = activeCurrency,
 ): string {
   return new Intl.NumberFormat(INTL_LOCALE[locale].number, {
     style: "currency",
-    currency: "EGP",
+    currency,
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
   }).format(toNumber(amount));
@@ -46,7 +67,7 @@ export function formatCurrency(
 export function currencyParts(
   amount: number | string | null | undefined,
   locale: AppLocale = "ar",
-  currency = "EGP",
+  currency: string = activeCurrency,
   decimals = 0,
 ): { number: string; currency: string } {
   const parts = new Intl.NumberFormat(INTL_LOCALE[locale].number, {

@@ -22,6 +22,7 @@ import { cartLinePro, cartProSavings, cartProType } from "@/lib/catalog/pro-pric
 import { CartNotice, type CartNoticeRow } from "@/components/cart/CartNotice";
 import { StoreAvailabilityBanner } from "@/components/store/StoreAvailabilityBanner";
 import { useStoreAvailability } from "@/lib/store/store-availability";
+import { useStoreCurrency } from "@/lib/store/store-currency";
 import { productPath } from "@/lib/seo/site";
 import { lineNeedsQuote } from "@/lib/quotes/quote-request";
 import { buyLines, isQuoteLine, isQuoteOnly, MAX_BATCH_ITEMS, quoteLines } from "@/lib/quotes/cart-mode";
@@ -45,6 +46,7 @@ export default function CartPage() {
   const { t, locale } = useI18n();
   const copy = useShopCopy();
   const store = useStoreAvailability();
+  const currency = useStoreCurrency();
   const [mounted, setMounted] = useState(false);
   const {
     items,
@@ -363,7 +365,7 @@ export default function CartPage() {
               </Badge>
             ) : (
               <div className="flex flex-col items-end gap-1 text-end">
-                <Price amount={cartItem.price * cartItem.quantity} currency="EGP" size="md" className="text-foreground" />
+                <Price amount={cartItem.price * cartItem.quantity} currency={currency} size="md" className="text-foreground" />
                 {pro ? (
                   <ProPriceBadge
                     type={pro.type}
@@ -475,7 +477,7 @@ export default function CartPage() {
                 <div className="flex items-center justify-between gap-3">
                   <dt className="text-muted-foreground">{t.cart.subtotal}</dt>
                   <dd>
-                    <Price amount={total} currency="EGP" size="sm" className="text-[15px] font-medium text-foreground" />
+                    <Price amount={total} currency={currency} size="sm" className="text-[15px] font-medium text-foreground" />
                   </dd>
                 </div>
                 {proSavings > 0 && (
@@ -493,7 +495,7 @@ export default function CartPage() {
 
               <div className="mt-4 flex items-baseline justify-between gap-3 border-t border-divider pt-4">
                 <span className="text-[15px] font-medium text-foreground">{t.cart.total}</span>
-                <Price amount={total} currency="EGP" size="lg" className="text-foreground" />
+                <Price amount={total} currency={currency} size="lg" className="text-foreground" />
               </div>
 
               {error && <p className="mt-3 text-[13px] font-medium text-destructive">{error}</p>}

@@ -33,7 +33,7 @@ pilot.regions = { "EG": ["<cairo id>", "<giza id>", "<qalyubia id>"] }
 | used | `POST /used/listings`, `POST /used/wanted` |
 | studio | `POST /cabin/designs/:id/submit` |
 
-The area check reads `countryCode` / `regionId` from the request body. A request without a region is let through (the field is optional on most forms). Outside the pilot the answer is `403 PILOT_OUT_OF_AREA` with `waitlist: true`; the web request forms show the waitlist card (`components/pilot/WaitlistCard.tsx`), the apps show the server message.
+The area check reads `countryCode` / `regionId` from the request body. A request without a region is let through (the field is optional on most forms). Outside the pilot the answer is `403 PILOT_OUT_OF_AREA` with `waitlist: true`; the web request forms show the waitlist card (`components/pilot/WaitlistCard.tsx`), and so does the customer app (part request, «اطلب فني»: `mobile/apps/customer/src/features/pilot/WaitlistCard.tsx`). The trader portal reads the same scope (`lib/pilot.ts`): a closed section leaves the sidebar and its pages show the «not for your role» note.
 
 The settings are read with a 30 s cache and **fail open**: if they cannot be read, nothing is closed.
 

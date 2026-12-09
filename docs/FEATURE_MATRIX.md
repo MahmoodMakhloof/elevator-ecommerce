@@ -39,6 +39,8 @@ F cabin factory, P provider (verified technician / company), A admin.
 | «أقبل قطعًا مستعملة» (used sellers told; matching listings on the request) | C, A | ✓ | — | ✓ | — | ✓ request tag |
 | Trader profit switch `market.phase` (usage meter, upsell, subscription) | T, A | — | ✓ `trader/market-plan`, `UsageMeter` | — | ✓ `/dashboard/market/plan`, `UsageMeter` | ✓ `/market-settings`, trader page plan/exempt |
 | Price intelligence (+ «السعر قريب من متوسط السوق» hint) | C, A | ✓ offer badge | — | ✓ offer badge | — | ✓ `/market-prices` (drill-down, CSV) |
+| Pilot scope + waitlist (`docs/PILOT.md`): closed sections hidden, out-of-area refusal → waitlist card | C, T, F, A | ✚ `WaitlistCard` on the part request and «اطلب فني» (`features/pilot`); the technician intro states no Montra fee and no install/repair | — (no request form on the trader/factory side; sections follow the pilot) | ✓ `WaitlistCard` | ✚ closed sections leave the sidebar and their pages show the «not for your role» note (`lib/pilot.ts`, `lib/use-pilot.ts`) | ✓ `/dashboard/pilot` |
+| Money in the entity's currency (store prices, shipping estimate, cabin deposits, wallet, portal money) | C, T, F, A | — (apps format with the entity currency) | — | ✚ `useStoreCurrency` (cart, checkout, product card/page); wallet page uses the wallet's currency | ✚ `usePortalCurrency` → `<Money />`, `formatCurrency`, cabin price units | ✓ per-country settings |
 
 ## Accounts and trust
 
