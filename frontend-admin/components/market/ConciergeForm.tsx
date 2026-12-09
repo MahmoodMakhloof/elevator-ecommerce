@@ -221,7 +221,7 @@ export function ConciergeForm({
             {mediaMessages.map((m) => {
               const on = picked.includes(m.id);
               return (
-                <label key={m.id} className={`flex cursor-pointer flex-col gap-1 rounded border p-1.5 text-xs ${on ? "border-primary bg-primary/5" : "border-border"}`}>
+                <label key={m.id} className={`flex cursor-pointer flex-col gap-1 rounded border p-2 text-xs ${on ? "border-primary bg-primary/5" : "border-border"}`}>
                   <span className="flex items-center gap-1">
                     <input type="checkbox" checked={on} onChange={() => setPicked((p) => (on ? p.filter((x) => x !== m.id) : [...p, m.id]))} />
                     {m.media?.kind === "VOICE" ? "تسجيل صوتي" : "صورة"}

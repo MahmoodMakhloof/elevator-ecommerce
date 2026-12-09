@@ -6,7 +6,7 @@
  * lately (who, source, status, offers).
  */
 import { useCallback, useEffect, useState } from "react";
-import { PageHeader, Section, LoadingState, ErrorState, DateText } from "@/components/admin";
+import { PageHeader, Section, LoadingState, ErrorState, DateText, ResponsiveTable } from "@/components/admin";
 import { ConciergeForm } from "@/components/market/ConciergeForm";
 import { apiClient, type ConciergeRecent } from "@/lib/api/client";
 import { apiErrorText } from "@/lib/i18n";
@@ -36,26 +36,19 @@ export default function ConciergePage() {
         {error ? <ErrorState description={error} onRetry={load} /> : !rows ? <LoadingState variant="list" count={4} /> : rows.length === 0 ? (
           <p className="text-sm text-muted-foreground">لسه مفيش طلبات.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="text-start text-xs text-muted-foreground">
-                <tr><th className="p-2 text-start">الطلب</th><th className="p-2 text-start">العميل</th><th className="p-2 text-start">المصدر</th><th className="p-2 text-start">الحالة</th><th className="p-2 text-start">عروض</th><th className="p-2 text-start">بواسطة</th><th className="p-2 text-start">وقت</th></tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.id} className="border-t">
-                    <td className="p-2">{r.reference ?? "—"} · {r.title}</td>
-                    <td className="p-2" dir="ltr">{r.customer.phone ?? "—"}{r.customer.shadow ? " ·👻" : ""}</td>
-                    <td className="p-2">{SOURCE_AR[r.source] ?? r.source}{r.attribution?.utmCampaign ? ` · ${r.attribution.utmCampaign}` : ""}</td>
-                    <td className="p-2">{r.status}</td>
-                    <td className="p-2">{r.offersCount}</td>
-                    <td className="p-2">{r.createdBy?.name ?? "—"}</td>
-                    <td className="p-2"><DateText value={r.createdAt} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ResponsiveTable
+            data={rows}
+            getRowKey={(r) => r.id}
+            columns={[
+              { key: "req", header: "الطلب", mobile: "title", cell: (r) => `${r.reference ?? "—"} · ${r.title}` },
+              { key: "cust", header: "العميل", mobile: "subtitle", cell: (r) => <span dir="ltr">{r.customer.phone ?? "—"}{r.customer.shadow ? " · بدون دخول" : ""}</span> },
+              { key: "src", header: "المصدر", cell: (r) => `${SOURCE_AR[r.source] ?? r.source}${r.attribution?.utmCampaign ? ` · ${r.attribution.utmCampaign}` : ""}` },
+              { key: "status", header: "الحالة", mobile: "badge", cell: (r) => r.status },
+              { key: "offers", header: "عروض", cell: (r) => r.offersCount },
+              { key: "by", header: "بواسطة", cell: (r) => r.createdBy?.name ?? "—" },
+              { key: "at", header: "وقت", cell: (r) => <DateText value={r.createdAt} /> },
+            ]}
+          />
         )}
       </Section>
     </div>
