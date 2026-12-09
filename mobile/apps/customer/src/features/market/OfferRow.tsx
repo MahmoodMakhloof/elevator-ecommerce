@@ -25,6 +25,7 @@ export function OfferRow({ offer, decimals, best, onPress }: { offer: PartOffer;
     offer.trader.rating > 0 ? `${formatNumber(offer.trader.rating, 1)}${offer.trader.ratingCount ? ` (${offer.trader.ratingCount})` : ''}` : t('market.offer.newTrader'),
     offer.trader.confirmedDeals ? t('journey.offers.deals', { count: offer.trader.confirmedDeals }) : null,
     offer.trader.isFoundingTrader ? t('market.offer.founding') : null,
+    offer.featured ? t('market.offer.featured') : null,
     offer.distanceKm !== null && offer.distanceKm !== undefined ? t('roleHome.km', { km: offer.distanceKm }) : null,
   ].filter(Boolean) as string[];
   const price = offer.total ?? Number(offer.minPrice);

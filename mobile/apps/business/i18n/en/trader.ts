@@ -5,6 +5,7 @@ export const trader = {
   screens: {
     market: 'Quote requests',
     orders: 'Shop orders',
+    marketFeatured: 'Featured placement',
     marketPlan: 'Open market plan',
     request: 'Part request',
     marketSettings: 'Request settings',
@@ -166,6 +167,19 @@ export const trader = {
     upgrade: 'Subscribe now',
   },
 
+  featured: {
+    entry: 'Get featured in your category',
+    intro: 'Be a «featured» trader in one of your categories for a period you choose: a badge on your offers, and your offers right after the cheapest one. The cheapest offer always stays first.',
+    off: 'Featured placement is not available right now.',
+    noCategories: 'Choose your categories in the request settings first.',
+    category: 'Category',
+    price: 'Monthly price: {price}',
+    noPrice: 'Not available for this category yet',
+    full: 'This category has all its featured traders right now',
+    until: 'You are featured until {date}',
+    activated: 'Your featured placement is active',
+    byMontra: 'By Montra',
+  },
   requester: {
     individual: 'Customer',
     technician: 'Verified technician',

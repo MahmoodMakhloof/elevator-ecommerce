@@ -9,6 +9,7 @@ import { UserThrottleGuard, userThrottleStorageProvider } from '../common/thrott
 import { OpenMarketModule } from './open-market.module';
 import { MarketDealsService } from './market-deals.service';
 import { MarketSubscriptionsService } from './market-subscriptions.service';
+import { MarketFeaturedService } from './market-featured.service';
 import { MarketAlternativesService } from './market-alternatives.service';
 import { MarketPriceIntelService } from './market-price-intel.service';
 import { MarketCompleteScheduler } from './market-complete.scheduler';
@@ -28,6 +29,7 @@ import { ChatMarketModule } from '../chat/chat-market.module';
   providers: [
     MarketDealsService,
     MarketSubscriptionsService,
+    MarketFeaturedService,
     MarketAlternativesService,
     MarketPriceIntelService,
     MarketCompleteScheduler,

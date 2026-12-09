@@ -14,7 +14,8 @@
  *   both apps     — used-listing, used-wanted, used-contacts (used market, used-market/: any
  *                   account buys and sells, so both apps resolve these)
  *   business app  — trader-order, trader-return,
- *                   cabin-offer, cabin-order, support-ticket, trader-request, market-plan
+ *                   cabin-offer, cabin-order, support-ticket, trader-request, market-plan,
+ *                   market-featured
  *
  * `action: 'deal'` (from metadata.action) rides along on a routed push: the
  * «اشتريت؟» deal question, e.g. `{ screen: 'request', id, action: 'deal' }`.
@@ -198,6 +199,8 @@ function traderRoute(n: RoutableNotification): PushRoute | null {
   // Open-market subscription (profit switch, open-market/market-subscriptions.service.ts).
   // Plan ends soon / founding welcome (open-market scheduler, trader-accounts.service).
   if (str(m.marketSubscriptionId) || str(m.planEndsAt) || m.founding === true) return { screen: 'market-plan' };
+  // «ظهور مميز» (open-market/market-featured.service.ts).
+  if (str(m.marketFeaturedPlacementId)) return { screen: 'market-featured' };
 
   return null;
 }

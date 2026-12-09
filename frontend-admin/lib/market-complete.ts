@@ -46,6 +46,11 @@ export interface MarketSettings {
   priorityEnabled: boolean;
   priorityWindowMinutes: number;
   priorityMinFounding: number;
+  /** «ظهور مميز» (growth item 8): off by default; off = no purchase, badge or ranking. */
+  featuredEnabled: boolean;
+  featuredMaxPerCategory: number;
+  /** Monthly price: country → category id (or "*" for every category) → price in the country currency. */
+  featuredPrices: Record<string, Record<string, number>>;
   /** Newest stored row, ISO; send back as `expectedVersion` on save (lost-update guard). */
   version?: string | null;
 }
@@ -76,6 +81,29 @@ export const FOUNDING_FIELDS: ReadonlyArray<{ key: keyof MarketSettings; label: 
   { key: "priorityWindowMinutes", label: "مهلة أولوية المؤسسين (دقائق)", hint: "الطلب الجديد يصل المؤسسين أولًا، ثم باقي التجار بعد هذه المدة.", min: 1, max: 120 },
   { key: "priorityMinFounding", label: "أقل عدد مؤسسين مطابقين لتطبيق الأولوية", hint: "أقل من ذلك: الطلب يصل الجميع فورًا، فلا يتأخر أحد بلا فائدة.", min: 1, max: 50 },
 ];
+
+export interface FeaturedPlacement {
+  id: string;
+  traderId: string;
+  categoryId: string;
+  countryCode: string;
+  months: number;
+  amount: number;
+  currency: string;
+  method: "ADMIN" | "WALLET" | "BANK_TRANSFER";
+  status: "PENDING" | "RECEIPT_SUBMITTED" | "ACTIVE" | "REJECTED" | "CANCELLED";
+  referenceCode: string;
+  proofImageUrl: string | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  rejectionReason: string | null;
+  note: string | null;
+  createdAt: string;
+  /** ACTIVE and inside its period right now. */
+  live: boolean;
+  trader: { id: string; companyName: string; countryCode: string | null; user?: { name?: string; loginPhone?: string } } | null;
+  category: { id: string; name: string; nameAr: string | null } | null;
+}
 
 export const DEAL_OUTCOME_AR: Record<string, string> = {
   BOUGHT: "اشترى من تاجر/بائع على مونترا",
@@ -129,6 +157,11 @@ export const marketCompleteAdmin = {
   approveSubscription: (id: string) => d(http.post(`/admin/market/subscriptions/${id}/approve`)),
   rejectSubscription: (id: string, reason: string) => d(http.post(`/admin/market/subscriptions/${id}/reject`, { reason })),
   setTraderTier: (traderId: string, tier: "FREE" | "SUBSCRIBED" | "EXEMPT") => d(http.patch(`/admin/market/traders/${traderId}/plan`, { tier })),
+  featured: (q: Q) => d<{ enabled: boolean; items: FeaturedPlacement[]; total: number }>(http.get("/admin/market/featured", { params: q })),
+  createFeatured: (body: { traderId: string; categoryId: string; months: number; note?: string }) => d(http.post("/admin/market/featured", body)),
+  approveFeatured: (id: string) => d(http.post(`/admin/market/featured/${id}/approve`)),
+  rejectFeatured: (id: string, reason: string) => d(http.post(`/admin/market/featured/${id}/reject`, { reason })),
+  endFeatured: (id: string) => d(http.post(`/admin/market/featured/${id}/end`)),
   traderUsage: (traderId: string) => d<any>(http.get(`/admin/market/traders/${traderId}/plan`)),
   deals: (q: Q) => d<{ items: any[]; total: number }>(http.get("/admin/market/deals", { params: q })),
   dealKpis: (q: Q) => d<DealKpis>(http.get("/admin/market/deals/kpis", { params: q })),

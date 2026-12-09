@@ -50,6 +50,9 @@ function traderRoute(data: PushData): Href | null {
     case 'market-plan':
       // Open-market subscription activated / rejected (profit switch).
       return '/trader/market-plan' as Href;
+    case 'market-featured':
+      // «ظهور مميز» activated / receipt rejected.
+      return '/trader/market-featured' as Href;
     default:
       return null;
   }
@@ -68,7 +71,7 @@ function factoryRoute(data: PushData): Href | null {
 // «خدمات» moved to the customer app (docs/SERVICES.md): provider pushes that reach this app
 // (same account signed in here) show the "your provider account lives in the customer app" screen.
 const PROVIDER_SCREENS = new Set(['provider-job', 'provider-subscription', 'provider-contract']);
-const TRADER_SCREENS = new Set(['trader-request', 'trader-order', 'trader-return', 'trader-project-order', 'market-plan']);
+const TRADER_SCREENS = new Set(['trader-request', 'trader-order', 'trader-return', 'trader-project-order', 'market-plan', 'market-featured']);
 const FACTORY_SCREENS = new Set(['cabin-offer', 'cabin-order']);
 
 export const resolveNotification: NotificationResolver = (data) => {

@@ -998,6 +998,23 @@ class ApiClient {
     return (await this.client.post(`/trader/market/subscription/${encodeURIComponent(subscriptionId)}/cancel`)).data;
   }
 
+  // «ظهور مميز» (growth item 8): GET answers { enabled: false } while the feature is off.
+  async getMarketFeatured(): Promise<import("@/lib/market").TraderFeaturedPlan> {
+    return (await this.client.get("/trader/market/featured")).data;
+  }
+
+  async buyFeatured(categoryId: string, months: number, method: "WALLET" | "BANK_TRANSFER") {
+    return (await this.client.post("/trader/market/featured", { categoryId, months, method })).data;
+  }
+
+  async submitFeaturedReceipt(id: string, proofImageUrl: string) {
+    return (await this.client.post(`/trader/market/featured/${encodeURIComponent(id)}/receipt`, { proofImageUrl })).data;
+  }
+
+  async cancelFeatured(id: string) {
+    return (await this.client.post(`/trader/market/featured/${encodeURIComponent(id)}/cancel`)).data;
+  }
+
   async getMarketRequest(id: string) {
     return (await this.client.get(`/trader/market/requests/${encodeURIComponent(id)}`)).data;
   }

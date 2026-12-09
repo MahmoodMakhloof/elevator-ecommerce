@@ -13,6 +13,7 @@ const OWNER_ONLY = [
   '/trader/opening-hours',
   '/trader/market-settings',
   '/trader/market-plan',
+  '/trader/market-featured',
   '/trader/coverage',
   '/tenders',
   '/used',

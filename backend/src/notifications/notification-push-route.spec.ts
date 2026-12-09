@@ -139,6 +139,7 @@ describe('pushRouteFor — open-market subscription (profit switch)', () => {
     expect(pushRouteFor({ type: 'SYSTEM_ALERT', metadata: { marketSubscriptionId: 'ms1' } }, 'trader')).toEqual({ screen: 'market-plan' });
     expect(pushRouteFor({ type: 'SYSTEM_ALERT', metadata: { planEndsAt: '2027-01-01T00:00:00.000Z' } }, 'trader')).toEqual({ screen: 'market-plan' });
     expect(pushRouteFor({ type: 'SYSTEM_ALERT', metadata: { founding: true } }, 'trader')).toEqual({ screen: 'market-plan' });
+    expect(pushRouteFor({ type: 'SYSTEM_ALERT', metadata: { marketFeaturedPlacementId: 'mf1' } }, 'trader')).toEqual({ screen: 'market-featured' });
     // A deal confirmation on one of my requests still opens the request.
     expect(pushRouteFor({ type: 'SYSTEM_ALERT', metadata: { partRequestId: 'r1', kind: 'market.dealConfirmed' } }, 'trader')).toEqual({ screen: 'trader-request', id: 'r1' });
   });
