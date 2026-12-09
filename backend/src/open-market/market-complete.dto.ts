@@ -177,6 +177,23 @@ export class MarketSettingsDto {
   @IsBoolean()
   priorityEnabled?: boolean;
 
+  @ApiPropertyOptional({ description: 'Featured trader placement on/off (off: no purchase, badge or ranking)' })
+  @IsOptional()
+  @IsBoolean()
+  featuredEnabled?: boolean;
+
+  @ApiPropertyOptional({ description: 'Traders featured at once per category and country (1–50)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  featuredMaxPerCategory?: number;
+
+  @ApiPropertyOptional({ description: 'Monthly featured price per country, optionally per category: { "EG": { "*": 300, "<categoryId>": 500 } }' })
+  @IsOptional()
+  @IsObject()
+  featuredPrices?: Record<string, number | Record<string, number>>;
+
   @ApiPropertyOptional({ description: '`version` the settings read returned; a newer stored value answers 409 SETTINGS_STALE' })
   @IsOptional()
   @IsString()
@@ -236,4 +253,53 @@ export class PriceQueryDto extends RangeQueryDto {
 
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(500)
   limit?: number;
+}
+
+// ── featured placement («ظهور مميز») ────────────────────────────────────────
+
+/** POST /trader/market/featured */
+export class CreateFeaturedDto {
+  @ApiProperty() @IsUUID()
+  categoryId!: string;
+
+  @ApiProperty({ minimum: 1, maximum: 12, example: 1 })
+  @IsInt()
+  @Min(1)
+  @Max(12)
+  months!: number;
+
+  @ApiProperty({ enum: ['WALLET', 'BANK_TRANSFER'] })
+  @IsIn(['WALLET', 'BANK_TRANSFER'])
+  method!: 'WALLET' | 'BANK_TRANSFER';
+
+  @ApiPropertyOptional({ description: 'Client idempotency key (or the Idempotency-Key header): a retried WALLET purchase within 10 minutes replays' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Za-z0-9._:-]{8,80}$/)
+  idempotencyKey?: string;
+}
+
+/** POST /admin/market/featured — manual placement (free, active at once). */
+export class AdminCreateFeaturedDto {
+  @ApiProperty() @IsUUID()
+  traderId!: string;
+
+  @ApiProperty() @IsUUID()
+  categoryId!: string;
+
+  @ApiProperty({ minimum: 1, maximum: 12 })
+  @IsInt()
+  @Min(1)
+  @Max(12)
+  months!: number;
+
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(300)
+  note?: string;
+}
+
+export class FeaturedQueryDto extends PageQueryDto {
+  @ApiPropertyOptional({ enum: ['PENDING', 'RECEIPT_SUBMITTED', 'ACTIVE', 'REJECTED', 'CANCELLED'] })
+  @IsOptional()
+  @IsIn(['PENDING', 'RECEIPT_SUBMITTED', 'ACTIVE', 'REJECTED', 'CANCELLED'])
+  status?: string;
 }

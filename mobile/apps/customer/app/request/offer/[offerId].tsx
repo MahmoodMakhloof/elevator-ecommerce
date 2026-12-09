@@ -151,6 +151,7 @@ export default function RequestOfferOfferIdScreen() {
     // Verified reads as text: the hero keeps one distinction only (the «سعر PRO» badge).
     trader.isVerified ? t('market.offer.verified') : null,
     trader.isFoundingTrader ? t('market.offer.founding') : null,
+    offer.featured ? t('market.offer.featured') : null,
     trader.city,
   ].filter(Boolean) as string[];
 

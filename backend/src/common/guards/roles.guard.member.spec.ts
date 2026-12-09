@@ -121,7 +121,7 @@ describe('owner-only endpoints carry no @MemberAccess', () => {
     'traders/traders.controller.ts': ['updateMyProfile', 'initiateMySettlement', 'updateMySections', 'toggleMySection'],
     'commissions/trader-commission.controller.ts': ['payByTransfer', 'payFromHeld'],
     'open-market/open-market.controller.ts': ['setCategories', 'setCountries'],
-    'open-market/market-complete.controller.ts': ['subscribe', 'receipt', 'cancel'],
+    'open-market/market-complete.controller.ts': ['subscribe', 'receipt', 'cancel', 'buyFeatured', 'featuredReceipt', 'cancelFeatured'],
     'whatsapp/whatsapp-trader.controller.ts': ['status', 'linkCode', 'setNotify', 'unlink'],
   };
   /** The decorator lines right above `name(` (back to the previous handler body). */

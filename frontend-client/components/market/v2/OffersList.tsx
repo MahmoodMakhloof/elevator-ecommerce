@@ -127,6 +127,11 @@ export function OffersList({
                       {c.market.foundingTrader}
                     </StatusBadge>
                   ) : null}
+                  {o.featured ? (
+                    <StatusBadge tone="signal-soft" size="sm">
+                      {c.market.featuredTrader}
+                    </StatusBadge>
+                  ) : null}
                   {isBest && active.length > 1 ? (
                     // keyed by the cheapest offer: the pill pops again when a cheaper one takes over
                     <span key={best ?? ""} className="mx-pop shrink-0 rounded-xs bg-success-soft px-2 py-1 text-xs font-medium text-success">

@@ -9,7 +9,7 @@
 
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, router } from 'expo-router';
 import {
   Badge,
   Button,
@@ -38,6 +38,8 @@ const MONTHS = [1, 3, 6, 12];
 export default function TraderMarketPlanScreen() {
   const { t, locale } = useI18n();
   const { data: plan, error, loading, refreshing, refresh, reload } = useApi(() => marketApi.traderPlan(), []);
+  // «ظهور مميز»: the entry shows only while the feature is on.
+  const { data: featured } = useApi(() => marketApi.traderFeatured().catch(() => ({ enabled: false as const })), []);
   const [months, setMonths] = useState(1);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -91,6 +93,9 @@ export default function TraderMarketPlanScreen() {
         <Text>{t('trader.plan.intro')}</Text>
         {plan.isFoundingTrader ? <Badge label={t('trader.plan.founding')} tone="success" /> : null}
         <UsageMeter />
+        {featured?.enabled ? (
+          <Button label={t('trader.featured.entry')} variant="outline" icon="star-outline" onPress={() => router.push('/trader/market-featured')} />
+        ) : null}
         {u.subscribedUntil && u.tier === 'SUBSCRIBED' ? (
           <Badge label={t('trader.plan.subscribedUntil', { date: formatDate(u.subscribedUntil, locale) })} tone="success" />
         ) : plan.phase !== 'OPEN' && u.tier === 'FREE' ? (

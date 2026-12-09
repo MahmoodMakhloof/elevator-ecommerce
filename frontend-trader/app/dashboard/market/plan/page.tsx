@@ -16,6 +16,7 @@ import { UsageMeter } from "@/components/market/UsageMeter";
 import { apiClient } from "@/lib/api/client";
 import { getErrorMessage } from "@/lib/api/errors";
 import { interpolate, useI18n } from "@/lib/i18n";
+import Link from "next/link";
 import { formatMoney, type TraderMarketPlan } from "@/lib/market";
 
 const MONTHS = [1, 3, 6, 12];
@@ -37,11 +38,19 @@ function MarketPlanView() {
   const [busy, setBusy] = React.useState<string | null>(null);
   const fileRef = React.useRef<HTMLInputElement>(null);
   const [receiptFor, setReceiptFor] = React.useState<string | null>(null);
+  // «ظهور مميز»: the entry shows only while the feature is on.
+  const [featuredOn, setFeaturedOn] = React.useState(false);
 
   const load = React.useCallback(() => {
     apiClient.getMarketPlan().then(setPlan).catch(setError);
   }, []);
   React.useEffect(load, [load]);
+  React.useEffect(() => {
+    apiClient
+      .getMarketFeatured()
+      .then((f) => setFeaturedOn(f.enabled))
+      .catch(() => setFeaturedOn(false));
+  }, []);
 
   if (error) return <ErrorState error={error} />;
   if (!plan) return <LoadingState variant="detail" />;
@@ -75,6 +84,11 @@ function MarketPlanView() {
             </p>
           ) : null}
           <UsageMeter />
+          {featuredOn ? (
+            <Link href="/dashboard/market/featured" className="block rounded-md border px-3 py-2 font-semibold text-primary hover:bg-muted">
+              {m.featuredLink}
+            </Link>
+          ) : null}
           {plan.usage.tier === "SUBSCRIBED" && plan.usage.subscribedUntil ? (
             <p className="font-semibold text-emerald-700">{interpolate(m.planSubscribedUntil, { date: date(plan.usage.subscribedUntil) })}</p>
           ) : plan.phase !== "OPEN" && plan.usage.tier === "FREE" ? (

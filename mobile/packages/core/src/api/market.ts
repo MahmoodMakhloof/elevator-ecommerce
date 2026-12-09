@@ -346,6 +346,8 @@ export interface PartOffer {
   trader: OfferTrader;
   /** Subscribed trader (profit switch SUBSCRIPTION ranks them first). */
   subscriber?: boolean;
+  /** «مميز»: the trader is featured in this request's category (only while the feature is on). */
+  featured?: boolean;
   /** I confirmed buying from this trader: my rating carries «صفقة مؤكدة». */
   confirmedDeal?: boolean;
   marketHints?: MarketHint[];
@@ -867,6 +869,54 @@ export function submitMarketReceipt(subscriptionId: string, proofImageUrl: strin
 
 export function cancelMarketSubscription(subscriptionId: string): Promise<NonNullable<TraderMarketPlan['history']>[number]> {
   return http.post(`/trader/market/subscription/${subscriptionId}/cancel`);
+}
+
+/** GET /trader/market/featured («ظهور مميز», growth item 8). `enabled: false`: the feature is off — hide every entry to it. */
+export type TraderFeaturedPlan =
+  | { enabled: false }
+  | {
+      enabled: true;
+      currency: string | null;
+      currencyDecimals: number;
+      categories: Array<{ id: string; name: string; nameAr: string | null; monthlyPrice: number | null; available: boolean; featuredUntil: IsoDate | null }>;
+      /** Owner only (absent for a team member). */
+      methods?: { wallet: boolean; bankTransfer: boolean };
+      walletBalance?: number;
+      walletCurrency?: string;
+      bankDetails?: Record<string, string | null> | null;
+      history?: TraderFeaturedPlacement[];
+    };
+
+export interface TraderFeaturedPlacement {
+  id: string;
+  categoryId: string;
+  months: number;
+  amount: number;
+  currency: string;
+  method: 'ADMIN' | 'WALLET' | 'BANK_TRANSFER';
+  status: 'PENDING' | 'RECEIPT_SUBMITTED' | 'ACTIVE' | 'REJECTED' | 'CANCELLED';
+  referenceCode: string;
+  startsAt: IsoDate | null;
+  endsAt: IsoDate | null;
+  rejectionReason: string | null;
+  createdAt: IsoDate;
+  live: boolean;
+}
+
+export function traderFeatured(): Promise<TraderFeaturedPlan> {
+  return http.get('/trader/market/featured');
+}
+
+export function buyFeatured(input: { categoryId: string; months: number; method: 'WALLET' | 'BANK_TRANSFER' }): Promise<{ placement: TraderFeaturedPlacement; bankDetails?: Record<string, string | null> | null }> {
+  return http.post('/trader/market/featured', input);
+}
+
+export function submitFeaturedReceipt(id: string, proofImageUrl: string): Promise<TraderFeaturedPlacement> {
+  return http.post(`/trader/market/featured/${id}/receipt`, { proofImageUrl });
+}
+
+export function cancelFeatured(id: string): Promise<TraderFeaturedPlacement> {
+  return http.post(`/trader/market/featured/${id}/cancel`);
 }
 
 export function traderStats(): Promise<TraderMarketStats> {

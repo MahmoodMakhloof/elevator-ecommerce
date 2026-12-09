@@ -215,6 +215,7 @@ export const market = {
     price: 'السعر',
     verified: 'تاجر موثّق',
     founding: 'تاجر مؤسس',
+    featured: 'مميز',
     foreign: 'تاجر من {country}',
     newTrader: 'تاجر جديد',
     agent: 'وكيل',

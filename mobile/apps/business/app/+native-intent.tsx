@@ -25,6 +25,7 @@
  *   /dashboard/team                 → «الفريق» tab of the account's mode
  *   /dashboard/item-requests        → /trader/item-requests
  *   /dashboard/market/plan          → /trader/market-plan
+ *   /dashboard/market/featured      → /trader/market-featured
  *   /dashboard/trust                → /account/trust
  *   /dashboard/settings             → /account/company      (the portal's Settings opens on the company profile)
  * Tabs go through /account/open/<tab>, which picks the mode's group once the session is known.
@@ -54,6 +55,7 @@ export function appPathForTraderPath(webPath: string): string | null {
       if (p.length === 2) return '/trader/market';
       if (p[2] === 'settings' && p.length === 3) return '/trader/market-settings';
       if (p[2] === 'plan' && p.length === 3) return '/trader/market-plan';
+      if (p[2] === 'featured' && p.length === 3) return '/trader/market-featured';
       return id(2) ? `/trader/request/${p[2]}` : null;
     case 'orders':
       if (p.length === 2) return '/trader/orders';

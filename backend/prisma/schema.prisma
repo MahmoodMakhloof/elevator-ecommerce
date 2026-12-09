@@ -5594,6 +5594,43 @@ model MarketSubscription {
   @@map("market_subscriptions")
 }
 
+/// Growth item 8: «ظهور مميز» — a trader featured in one category of one
+/// country for a period (badge + ranking boost in that category's offers).
+/// Same payment flow as MarketSubscription (wallet: instant, idempotent ledger
+/// entry; bank transfer: receipt → admin approval) plus ADMIN (manual, free).
+/// No public effect while `market.featuredEnabled` is off. "Expired" is not
+/// stored: an ACTIVE row whose `endsAt` has passed.
+model MarketFeaturedPlacement {
+  id                  String                     @id @default(uuid())
+  traderId            String
+  categoryId          String
+  countryCode         String                     @db.Char(2)
+  months              Int
+  amount              Decimal                    @db.Decimal(15, 3)
+  currency            String                     @db.VarChar(3)
+  /// ADMIN | WALLET | BANK_TRANSFER
+  method              String                     @db.VarChar(20)
+  status              ProviderSubscriptionStatus @default(PENDING)
+  referenceCode       String                     @unique
+  proofImageUrl       String?                    @db.VarChar(500)
+  proofAssetId        String?                    @unique
+  walletTransactionId String?                    @unique
+  startsAt            DateTime?
+  endsAt              DateTime?
+  note                String?                    @db.VarChar(300)
+  createdById         String?
+  reviewedById        String?
+  reviewedAt          DateTime?
+  rejectionReason     String?                    @db.Text
+  createdAt           DateTime                   @default(now())
+  updatedAt           DateTime                   @updatedAt
+
+  @@index([status, createdAt])
+  @@index([traderId, createdAt])
+  @@index([categoryId, countryCode, status, endsAt], map: "market_featured_category_country_status_ends_idx")
+  @@map("market_featured_placements")
+}
+
 /// Content hash (SHA-256) of every photo of a used listing: blocks a seller from
 /// reposting the same photo, flags the same photo in another seller's listing.
 model UsedListingImageHash {
