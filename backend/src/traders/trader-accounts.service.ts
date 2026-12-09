@@ -6,9 +6,12 @@ import { GeoService } from "../geo/geo.service";
 import { OpenMarketService } from "../open-market/open-market.service";
 import { parsePhone } from "../common/phone/international-phone";
 import { AdminCreateTraderDto, TraderMarketFieldsDto } from "./dto/admin-trader.dto";
+import { readMarketSettings } from "../open-market/market-settings";
+import { foundingGrant } from "../open-market/market-founding";
+import { notifyMarket } from "../open-market/market-notify";
 
 /** Warnings the admin UI shows after a save (the save itself succeeded). */
-export type TraderWarning = "COUNTRY_DISABLED" | "NO_CATEGORIES";
+export type TraderWarning = "COUNTRY_DISABLED" | "NO_CATEGORIES" | "FOUNDING_LIMIT";
 
 /** "Elevator Parts Co." → "elevator-parts-co"; Arabic names get a unique generated slug. */
 export function companySlugBase(companyName: string): string {
@@ -37,6 +40,49 @@ export class TraderAccountsService {
     return this.market.queueBackfill(traderId).catch(() => undefined);
   }
 
+  /**
+   * Founding trader on/off. On: capped per country (market.foundingMaxPerCountry),
+   * stamps foundingSince, grants the free period (market.foundingFreeMonths; never
+   * shortens a longer paid period, never touches EXEMPT) and sends the welcome notice.
+   * Off: clears the flag; the plan the trader already has is left alone.
+   */
+  async setFounding(traderId: string, on: boolean, now = new Date()) {
+    const trader = await this.prisma.traderProfile.findUnique({
+      where: { id: traderId },
+      select: { id: true, countryCode: true, isFoundingTrader: true },
+    });
+    if (!trader) throw new NotFoundException("Trader not found");
+    if (!on) {
+      if (trader.isFoundingTrader) await this.prisma.traderProfile.update({ where: { id: traderId }, data: { isFoundingTrader: false, foundingSince: null } });
+      return { isFoundingTrader: false, subscribedUntil: null as Date | null };
+    }
+    if (trader.isFoundingTrader) return { isFoundingTrader: true, subscribedUntil: null as Date | null };
+    const settings = await readMarketSettings(this.prisma);
+    const taken = await this.prisma.traderProfile.count({ where: { isFoundingTrader: true, countryCode: trader.countryCode } });
+    if (taken >= settings.foundingMaxPerCountry) {
+      throw new BadRequestException(`Founding trader limit reached for ${trader.countryCode} (${settings.foundingMaxPerCountry})`);
+    }
+    await this.prisma.traderProfile.update({ where: { id: traderId }, data: { isFoundingTrader: true, foundingSince: now } });
+    const plan = await this.prisma.marketTraderPlan.findUnique({ where: { traderId }, select: { tier: true, subscribedUntil: true } });
+    const grant = foundingGrant(plan, now, settings.foundingFreeMonths);
+    if (grant) {
+      await this.prisma.marketTraderPlan.upsert({
+        where: { traderId },
+        create: { traderId, tier: "SUBSCRIBED", subscribedUntil: grant.subscribedUntil },
+        update: { tier: "SUBSCRIBED", subscribedUntil: grant.subscribedUntil, expiryNoticeFor: null },
+      });
+    }
+    await notifyMarket(
+      this.prisma,
+      { traderId },
+      "market.founding.welcome",
+      { months: String(settings.foundingFreeMonths) },
+      "/dashboard/market/plan",
+      { founding: true },
+    ).catch(() => undefined);
+    return { isFoundingTrader: true, subscribedUntil: grant?.subscribedUntil ?? plan?.subscribedUntil ?? null };
+  }
+
   /** The trader's matching settings, for the admin edit page. */
   async getMarketProfile(traderId: string) {
     const trader = await this.prisma.traderProfile.findUnique({
@@ -44,6 +90,8 @@ export class TraderAccountsService {
       select: {
         id: true,
         countryCode: true,
+        isFoundingTrader: true,
+        foundingSince: true,
         marketMutedAt: true,
         marketMutedUntil: true,
         marketMuteReason: true,
@@ -57,6 +105,8 @@ export class TraderAccountsService {
     return {
       traderId: trader.id,
       countryCode: trader.countryCode,
+      isFoundingTrader: trader.isFoundingTrader,
+      foundingSince: trader.foundingSince,
       countryEnabled: !!country?.isEnabled,
       loginPhone: trader.user?.loginPhone ?? null,
       email: trader.user?.email ?? null,
@@ -215,6 +265,9 @@ export class TraderAccountsService {
             data: { status: "APPROVED", traderId: user.traderProfile.id, reviewedAt: new Date() },
           })
           .catch(() => undefined);
+      }
+      if (user.traderProfile && dto.isFoundingTrader) {
+        await this.setFounding(user.traderProfile.id, true).catch(() => warnings.push("FOUNDING_LIMIT"));
       }
       if (user.traderProfile && categoryIds.length) await this.backfill(user.traderProfile.id);
       return { user, traderProfile: user.traderProfile, warnings };

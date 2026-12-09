@@ -293,6 +293,8 @@ export interface OfferTrader {
   /** Ratings counted in `rating` (show "(N)" next to the stars). */
   ratingCount?: number;
   isVerified: boolean;
+  /** «تاجر مؤسس» (optional: tolerate older APIs). */
+  isFoundingTrader?: boolean;
   countryCode: string;
   city: string | null;
   /** Customers who confirmed buying from this trader («صفقات مؤكدة»). */
@@ -773,6 +775,8 @@ export type MarketPhase = 'OPEN' | 'QUOTA' | 'SUBSCRIPTION';
 /** GET /trader/market/plan — the profit switch as the trader sees it. */
 export interface TraderMarketPlan {
   phase: MarketPhase;
+  /** «تاجر مؤسس» (optional: tolerate older APIs). */
+  isFoundingTrader?: boolean;
   usage: {
     phase: MarketPhase;
     /** Show the meter («استخدمت ٧ من ٢٠ عرض هذا الشهر») only when true (phase ≠ OPEN). */

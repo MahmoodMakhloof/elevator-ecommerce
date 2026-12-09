@@ -76,6 +76,7 @@ function NewTraderForm() {
   const [countryCode, setCountryCode] = useState(prefill.defaults.countryCode ?? "EG");
   const [categoryIds, setCategoryIds] = useState<string[]>(() => splitList(prefill.defaults.categoryIds));
   const [served, setServed] = useState<string[]>(() => splitList(prefill.defaults.servedCountries));
+  const [founding, setFounding] = useState(false);
   // The home country is never also an export country.
   useEffect(() => setServed((s) => s.filter((c) => c !== countryCode)), [countryCode]);
   // Guards a second Enter press before the disabled state renders.
@@ -103,6 +104,7 @@ function NewTraderForm() {
         countryCode,
         interestCategoryIds: categoryIds,
         servedCountries: served,
+        isFoundingTrader: founding || undefined,
         partnerApplicationId: prefill.applicationId ?? undefined,
       });
       toast.success("تم إنشاء التاجر بنجاح");
@@ -234,6 +236,13 @@ function NewTraderForm() {
             <div className="space-y-2">
               <Label>يصدّر أيضًا إلى (اختياري)</Label>
               <CountryChips value={served} onChange={setServed} countries={countries} exclude={countryCode} />
+            </div>
+            <div className="space-y-1">
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <input type="checkbox" checked={founding} onChange={(e) => setFounding(e.target.checked)} />
+                تاجر مؤسس
+              </label>
+              <p className="text-xs text-muted-foreground">يصله الطلب الجديد قبل غيره ويأخذ اشتراكًا مجانيًا (المدة والحد الأقصى من إعدادات السوق).</p>
             </div>
           </div>
 

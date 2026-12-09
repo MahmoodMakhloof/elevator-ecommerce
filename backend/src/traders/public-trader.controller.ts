@@ -53,6 +53,7 @@ export class PublicTraderController {
         rating: true,
         ratingCount: true,
         isVerified: true,
+        isFoundingTrader: true,
         createdAt: true,
         countryRef: { select: { code: true, nameAr: true, nameEn: true } },
         interestCategories: {

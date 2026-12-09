@@ -22,7 +22,7 @@ import { CountrySelect, useCountries } from "@/components/market/pickers";
 import { apiErrorText } from "@/lib/i18n";
 import { isStaleSettingsError, settingsSaveErrorMessage } from "@/lib/settings/stale-write";
 import { money } from "@/lib/market";
-import { MARKET_PHASE_AR, MARKET_TIMING_FIELDS, WIDEN_FIELDS, marketCompleteAdmin, type MarketPhase, type MarketSettings } from "@/lib/market-complete";
+import { MARKET_PHASE_AR, MARKET_TIMING_FIELDS, WIDEN_FIELDS, FOUNDING_FIELDS, marketCompleteAdmin, type MarketPhase, type MarketSettings } from "@/lib/market-complete";
 import { useAsync } from "@/lib/use-async";
 
 const SUB_STATUS_AR: Record<string, string> = {
@@ -175,6 +175,20 @@ function SettingsTab() {
           </label>
         </div>
         {WIDEN_FIELDS.map((f) => (
+          <NumberKnob key={f.key} form={form} setForm={setForm} field={f} />
+        ))}
+        <div className="space-y-2 sm:col-span-2">
+          <p className="text-sm font-semibold">التجار المؤسسون</p>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={form.priorityEnabled}
+              onChange={(e) => setForm({ ...form, priorityEnabled: e.target.checked })}
+            />
+            أولوية وصول الطلبات الجديدة للتجار المؤسسين
+          </label>
+        </div>
+        {FOUNDING_FIELDS.map((f) => (
           <NumberKnob key={f.key} form={form} setForm={setForm} field={f} />
         ))}
         <div className="space-y-2 sm:col-span-2">

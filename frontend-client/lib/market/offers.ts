@@ -91,6 +91,7 @@ export function savedContact(o: PartOffer): TraderContact | null {
       rating: o.trader.rating,
       ratingCount: o.trader.ratingCount,
       isVerified: o.trader.isVerified,
+      isFoundingTrader: o.trader.isFoundingTrader,
       address: k.address,
       openingHours: k.openingHours,
       openingStatus: k.openingStatus,

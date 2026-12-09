@@ -150,6 +150,7 @@ export default function RequestOfferOfferIdScreen() {
     trader.confirmedDeals ? t('journey.offer.confirmedDeals', { count: trader.confirmedDeals }) : null,
     // Verified reads as text: the hero keeps one distinction only (the «سعر PRO» badge).
     trader.isVerified ? t('market.offer.verified') : null,
+    trader.isFoundingTrader ? t('market.offer.founding') : null,
     trader.city,
   ].filter(Boolean) as string[];
 

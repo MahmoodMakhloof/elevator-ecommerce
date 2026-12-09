@@ -30,6 +30,7 @@ describe('market timings (admin settings replace the old constants)', () => {
       reviewRequestDelayMs: 72 * 3_600_000,
       traderDealAskMs: 48 * 3_600_000,
       widenAfterMs: 60 * 60_000,
+      priorityWindowMs: 10 * 60_000,
     });
   });
   it('overrides are read and converted; out-of-range values fall back to the default', () => {

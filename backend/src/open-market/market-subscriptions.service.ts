@@ -61,7 +61,7 @@ export class MarketSubscriptionsService {
   private async trader(userId: string) {
     const tr = await this.prisma.traderProfile.findUnique({
       where: { userId },
-      select: { id: true, isActive: true, countryCode: true, companyName: true, user: { select: { locale: true } } },
+      select: { id: true, isActive: true, isFoundingTrader: true, countryCode: true, companyName: true, user: { select: { locale: true } } },
     });
     if (!tr || !tr.isActive) throw new NotFoundException('Trader profile not found');
     return { ...tr, countryCode: tr.countryCode ?? 'EG', locale: tr.user?.locale ?? 'ar' };
@@ -90,6 +90,7 @@ export class MarketSubscriptionsService {
     if (member) {
       return {
         phase: settings.phase,
+        isFoundingTrader: tr.isFoundingTrader,
         usage,
         freeOffersPerMonth: settings.freeOffersPerMonth,
         available: settings.phase !== 'OPEN' && monthly != null,
@@ -100,6 +101,7 @@ export class MarketSubscriptionsService {
     }
     return {
       phase: settings.phase,
+      isFoundingTrader: tr.isFoundingTrader,
       usage,
       freeOffersPerMonth: settings.freeOffersPerMonth,
       available: settings.phase !== 'OPEN' && monthly != null,
@@ -195,7 +197,7 @@ export class MarketSubscriptionsService {
       await tx.marketSubscription.update({ where: { id: sub.id }, data: { walletTransactionId: entry.transactionId } });
       await tx.marketTraderPlan.update({
         where: { traderId: tr.id },
-        data: { subscribedUntil: period.endsAt, ...(plan.tier === 'EXEMPT' ? {} : { tier: 'SUBSCRIBED' }) },
+        data: { subscribedUntil: period.endsAt, expiryNoticeFor: null, ...(plan.tier === 'EXEMPT' ? {} : { tier: 'SUBSCRIBED' }) },
       });
       return { subId: sub.id, entry, period, replayed: false as const };
     });

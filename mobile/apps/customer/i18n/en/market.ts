@@ -208,6 +208,7 @@ export const market = {
     withdrawn: 'Withdrawn',
     price: 'Price',
     verified: 'Verified trader',
+    founding: 'Founding trader',
     foreign: 'Trader in {country}',
     newTrader: 'New trader',
     agent: 'Authorised agent',

@@ -12,6 +12,8 @@ import { marketLimits } from './market-policy';
 import { traderHeadline } from './market-text';
 import { groupByBatch } from './market-batch';
 import { widenCategoryFilter } from './market-widen';
+import { MatchedTrader, planPriority, shouldReleaseNow } from './market-founding';
+import { readMarketSettings } from './market-settings';
 
 /** What the dispatcher needs of a request to pick its traders. */
 export interface DispatchTarget {
@@ -68,6 +70,11 @@ export class OpenMarketDispatcher {
    * (verified first, then best rated) instead of everyone.
    */
   async matchTraders(request: DispatchTarget, now = new Date()): Promise<string[]> {
+    return (await this.matchTradersDetailed(request, now)).map((m) => m.id);
+  }
+
+  /** matchTraders with the founding flag (priority dispatch needs it). */
+  async matchTradersDetailed(request: DispatchTarget, now = new Date()): Promise<MatchedTrader[]> {
     // Multi-line requests match on the union of their categories.
     let wanted = request.categoryIds;
     if (!wanted) {
@@ -98,9 +105,58 @@ export class OpenMarketDispatcher {
       ...(categoryIds
         ? {}
         : { orderBy: [{ isVerified: 'desc' as const }, { rating: 'desc' as const }], take: marketLimits().uncategorizedFanout }),
-      select: { id: true },
+      select: { id: true, isFoundingTrader: true },
     });
-    return traders.map((tr) => tr.id);
+    return traders.map((tr) => ({ id: tr.id, isFounding: tr.isFoundingTrader }));
+  }
+
+  /**
+   * Who is told now and who after the founding-priority window
+   * (market.priority* settings; rules in market-founding.ts).
+   */
+  private async priorityPlan(matches: MatchedTrader[], now: Date) {
+    const settings = await readMarketSettings(this.prisma);
+    return planPriority(matches, settings, now);
+  }
+
+  /**
+   * Founding-priority release: for requests whose window is over (or whose
+   * founding traders all declined) dispatch everyone else who matches and
+   * clear the hold. The hold is cleared first, atomically, so a concurrent
+   * worker cannot release twice. Returns the number of requests released.
+   */
+  async releasePriority(now: Date): Promise<number> {
+    const held = await this.prisma.partRequest.findMany({
+      where: { priorityReleaseAt: { not: null } },
+      orderBy: { priorityReleaseAt: 'asc' },
+      take: 100,
+      select: { id: true, userId: true, categoryId: true, countryCode: true, status: true, expiresAt: true, hiddenAt: true, priorityReleaseAt: true },
+    });
+    let released = 0;
+    for (const r of held) {
+      const releaseAt = r.priorityReleaseAt as Date;
+      const founding = await this.prisma.partRequestDispatch.findMany({
+        where: { requestId: r.id, trader: { isFoundingTrader: true } },
+        select: { declinedAt: true },
+      });
+      if (!shouldReleaseNow({ releaseAt, now, foundingDispatches: founding })) continue;
+      const { count } = await this.prisma.partRequest.updateMany({ where: { id: r.id, priorityReleaseAt: { not: null } }, data: { priorityReleaseAt: null } });
+      if (count !== 1) continue;
+      const open = r.status === 'OPEN' && r.expiresAt > now && !r.hiddenAt;
+      if (!open) continue;
+      const matches = await this.matchTraders({ id: r.id, userId: r.userId, categoryId: r.categoryId, countryCode: r.countryCode }, now);
+      const already = new Set((await this.prisma.partRequestDispatch.findMany({ where: { requestId: r.id }, select: { traderId: true } })).map((d) => d.traderId));
+      const rest = matches.filter((id) => !already.has(id));
+      if (rest.length) {
+        await this.prisma.partRequestDispatch.createMany({
+          data: rest.map((traderId) => ({ requestId: r.id, traderId, notifyPending: true })),
+          skipDuplicates: true,
+        });
+      }
+      released += 1;
+    }
+    if (released) this.kick();
+    return released;
   }
 
   /**
@@ -154,14 +210,17 @@ export class OpenMarketDispatcher {
 
   /** Inserts the dispatch rows (one statement) and wakes the worker. Returns how many traders will be told. */
   async enqueue(request: DispatchTarget, now = new Date()): Promise<number> {
-    const traderIds = await this.matchTraders(request, now);
-    if (!traderIds.length) return 0;
+    const matches = await this.matchTradersDetailed(request, now);
+    if (!matches.length) return 0;
+    const plan = await this.priorityPlan(matches, now);
     await this.prisma.partRequestDispatch.createMany({
-      data: traderIds.map((traderId) => ({ requestId: request.id, traderId, notifyPending: true })),
+      data: plan.immediate.map((traderId) => ({ requestId: request.id, traderId, notifyPending: true })),
       skipDuplicates: true,
     });
+    // The others follow at releaseAt (releasePriority); the poster still sees one dispatch count.
+    if (plan.releaseAt) await this.prisma.partRequest.update({ where: { id: request.id }, data: { priorityReleaseAt: plan.releaseAt } });
     this.kick();
-    return traderIds.length;
+    return matches.length;
   }
 
   /**
@@ -172,23 +231,31 @@ export class OpenMarketDispatcher {
    */
   async enqueueMany(requests: DispatchTarget[], now = new Date()): Promise<Map<string, number>> {
     const counts = new Map<string, number>();
-    const memo = new Map<string, string[]>();
+    const memo = new Map<string, { total: number; plan: ReturnType<typeof planPriority> }>();
     const data: Array<{ requestId: string; traderId: string; notifyPending: true }> = [];
+    const held: Array<{ ids: string[]; releaseAt: Date }> = [];
     for (const r of requests) {
       // Items of one batch share the customer and country: same categories → same traders.
       const key = `${r.categoryId ?? ''}|${[...(r.categoryIds ?? [])].sort().join(',')}`;
-      let traderIds = memo.get(key);
-      if (!traderIds) {
-        traderIds = await this.matchTraders(r, now);
-        memo.set(key, traderIds);
+      let m = memo.get(key);
+      if (!m) {
+        const matches = await this.matchTradersDetailed(r, now);
+        m = { total: matches.length, plan: await this.priorityPlan(matches, now) };
+        memo.set(key, m);
       }
-      counts.set(r.id, traderIds.length);
-      for (const traderId of traderIds) data.push({ requestId: r.id, traderId, notifyPending: true });
+      counts.set(r.id, m.total);
+      for (const traderId of m.plan.immediate) data.push({ requestId: r.id, traderId, notifyPending: true });
+      if (m.plan.releaseAt) {
+        const slot = held.find((h) => h.releaseAt === m!.plan.releaseAt);
+        if (slot) slot.ids.push(r.id);
+        else held.push({ ids: [r.id], releaseAt: m.plan.releaseAt });
+      }
     }
     if (data.length) {
       await this.prisma.partRequestDispatch.createMany({ data, skipDuplicates: true });
       this.kick();
     }
+    for (const h of held) await this.prisma.partRequest.updateMany({ where: { id: { in: h.ids } }, data: { priorityReleaseAt: h.releaseAt } });
     return counts;
   }
 
@@ -210,6 +277,7 @@ export class OpenMarketDispatcher {
 
   async runOnce(now = new Date()): Promise<void> {
     for (const [name, step] of [
+      ['priority-release', () => this.releasePriority(now)],
       ['backfill', () => this.backfill(now)],
       ['notify', () => this.notifyPending(now)],
     ] as Array<[string, () => Promise<unknown>]>) {
@@ -260,6 +328,8 @@ export class OpenMarketDispatcher {
             status: 'OPEN',
             expiresAt: { gt: now },
             hiddenAt: null,
+            // Still inside the founding-priority window: the release will include this trader.
+            priorityReleaseAt: null,
             userId: { not: tr.userId },
             countryCode: { in: countries },
             OR: [{ categoryId: { in: ids } }, { categories: { some: { categoryId: { in: ids } } } }],

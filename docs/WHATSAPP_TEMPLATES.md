@@ -74,6 +74,8 @@ login phone, else the business phone. Numbers in the text use Latin digits; mone
 | Cabin offer | `montra_cabin_offer` | `WA_TPL_CABIN_OFFER` | a cabin order is offered to a factory (expiring offer) | `{{1}}` order number, `{{2}}` hours left to answer | suffix = cabin order id → `https://trader.montralift.com/dashboard/cabin-orders/` |
 | Dues due | `montra_dues_due` | `WA_TPL_DUES_DUE` | a dues reminder notice (`metadata.kind = "DUES_DUE"`, `amount`, `currency`) | `{{1}}` amount with currency, e.g. `12,500 ج.م` | static URL `https://trader.montralift.com/dashboard/balance` |
 | Partner approved | `montra_partner_approved` | `WA_TPL_PARTNER_APPROVED` | a supplier application is approved (admin or automatic) | `{{1}}` application reference (`PA-XXXXXX`) | static URL `https://trader.montralift.com/dashboard/market/settings` |
+| Plan ends soon | `montra_plan_expiring` | `WA_TPL_PLAN_EXPIRING` | the plan period ends within `market.planExpiryNoticeDays` (`metadata.kind = "market.plan.expiring"`) | `{{1}}` days left, `{{2}}` end date (`YYYY-MM-DD`) | static URL `https://trader.montralift.com/dashboard/market/plan` |
+| Founding trader welcome | `montra_trader_welcome` | `WA_TPL_TRADER_WELCOME` | an admin marks a trader as founding (`metadata.kind = "market.founding.welcome"`) | `{{1}}` free months | static URL `https://trader.montralift.com/dashboard/market/plan` |
 
 ### Suggested Arabic copy (MSA) to submit to Meta
 
@@ -82,7 +84,10 @@ login phone, else the business phone. Numbers in the text use Latin digits; mone
 - **montra_dues_due** — «تذكير: مستحقات المنصة عليك {{1}}. يمكنك السداد من صفحة الرصيد بالتحويل البنكي.» Button: «صفحة الرصيد».
 - **montra_partner_approved** — «تمت الموافقة على طلب انضمامك إلى مونترا ({{1}}). سجّل الدخول إلى تطبيق مونترا للأعمال برقم الموبايل نفسه، ثم اختر فئات السوق.» Button: «إعدادات السوق».
 
-Category: **Utility** for all four (they follow an action of the business or the platform).
+- **montra_plan_expiring** — «تنتهي باقتك في مونترا بعد {{1}} يوم (في {{2}}). جدّد من صفحة الباقة لتواصل استقبال العروض بلا حد.» Button: «صفحة الباقة».
+- **montra_trader_welcome** — «أهلًا بك تاجرًا مؤسسًا في مونترا. فعّلنا لك {{1}} شهرًا مجانًا، وتصلك الطلبات الجديدة قبل غيرك.» Button: «صفحة الباقة».
+
+Category: **Utility** for all six (they follow an action of the business or the platform).
 
 ### Notes
 

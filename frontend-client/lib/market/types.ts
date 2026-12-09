@@ -236,6 +236,8 @@ export interface PartOffer {
     rating: number;
     ratingCount?: number;
     isVerified: boolean;
+    /** «تاجر مؤسس» (optional: tolerate older APIs). */
+    isFoundingTrader?: boolean;
     countryCode: string;
     city: string | null;
     /** Customers who confirmed buying from this trader («صفقات مؤكدة»). */
@@ -388,6 +390,7 @@ export interface TraderContact {
     rating: number;
     ratingCount?: number;
     isVerified: boolean;
+    isFoundingTrader?: boolean;
     address: string | null;
     /** v2 (optional: tolerate older APIs). */
     openingHours?: TraderOpeningHours | null;

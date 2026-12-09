@@ -70,6 +70,7 @@ export default function TraderDetailsPage() {
     governorate: "",
     phone: "",
     isVerified: false,
+    isFoundingTrader: false,
     customCommissionRate: "",
     creditLimit: "",
     reliabilityScore: "",
@@ -100,6 +101,7 @@ export default function TraderDetailsPage() {
         governorate: data.governorate || "",
         phone: data.user?.phone || "",
         isVerified: data.isVerified === true,
+        isFoundingTrader: data.isFoundingTrader === true,
         customCommissionRate:
           data.customCommissionRate !== null &&
           data.customCommissionRate !== undefined
@@ -212,6 +214,8 @@ export default function TraderDetailsPage() {
         governorate: editForm.governorate,
         phone: editForm.phone,
         isVerified: editForm.isVerified,
+        // Sent only when changed: turning it on is capped per country and grants the free period.
+        ...(editForm.isFoundingTrader !== (trader.isFoundingTrader === true) ? { isFoundingTrader: editForm.isFoundingTrader } : {}),
         customCommissionRate,
         creditLimit,
         ...(reliabilityScore !== undefined ? { reliabilityScore } : {}),
@@ -445,6 +449,27 @@ export default function TraderDetailsPage() {
                     </Label>
                   </div>
 
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <Checkbox
+                        id="isFoundingTrader"
+                        checked={editForm.isFoundingTrader}
+                        onCheckedChange={(checked) =>
+                          setEditForm({
+                            ...editForm,
+                            isFoundingTrader: checked === true,
+                          })
+                        }
+                      />
+                      <Label htmlFor="isFoundingTrader" className="cursor-pointer">
+                        تاجر مؤسس
+                      </Label>
+                    </div>
+                    <p className="text-xs text-muted-foreground ps-6">
+                      يصله الطلب الجديد قبل غيره، ويأخذ اشتراكًا مجانيًا (المدة والحد الأقصى لكل دولة من إعدادات السوق)، وتظهر شارة «تاجر مؤسس» لعملائه.
+                    </p>
+                  </div>
+
                   <div className="grid gap-4 md:grid-cols-3">
                     <div className="space-y-2">
                       <Label htmlFor="creditLimit">الحد الائتماني (ج.م)</Label>
@@ -651,6 +676,11 @@ export default function TraderDetailsPage() {
             {trader.isVerified && (
               <Badge variant="outline" className="bg-success-soft ms-2">
                 موثّق
+              </Badge>
+            )}
+            {trader.isFoundingTrader && (
+              <Badge variant="outline" className="bg-warning-soft ms-2">
+                تاجر مؤسس
               </Badge>
             )}
           </CardContent>

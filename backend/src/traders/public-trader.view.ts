@@ -28,6 +28,8 @@ export interface PublicTraderView {
   rating: number;
   ratingCount: number;
   verified: boolean;
+  /** «تاجر مؤسس» */
+  isFoundingTrader: boolean;
   memberSince: Date;
   reviews: PublicTraderReview[];
 }
@@ -68,6 +70,7 @@ export function toPublicTraderView(t: any, reviews: any[]): PublicTraderView {
     rating: Number(t.rating ?? 0),
     ratingCount: Number(t.ratingCount ?? 0),
     verified: !!t.isVerified,
+    isFoundingTrader: !!t.isFoundingTrader,
     memberSince: t.createdAt,
     reviews: reviews.map((r) => ({
       rating: r.rating,
