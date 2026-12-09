@@ -76,7 +76,7 @@ function MarketReport() {
       setReport({ ...report, monthlyReportOptOut: r.monthlyReportOptOut });
       toast.success(c.saved);
     } catch (e) {
-      toast.error(getErrorMessage(e));
+      toast.error(getErrorMessage(e, t));
     } finally {
       setSaving(false);
     }
