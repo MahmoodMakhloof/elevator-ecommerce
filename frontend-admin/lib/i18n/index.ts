@@ -108,7 +108,7 @@ const labels: Record<string, string> = {
   VERIFICATION_DOC: "مستند توثيق", AUDIO: "تسجيل صوتي", HELD_BALANCE: "من المبالغ المحتجزة",
   PART_REQUEST_NEW: "طلب قطعة جديد", PART_OFFER_RECEIVED: "عرض سعر جديد على طلب قطعة",
   PRO_VERIFICATION_SUBMITTED: "طلب توثيق مهني جديد", PRO_VERIFICATION_REVIEWED: "مراجعة طلب التوثيق المهني",
-  APP: "التطبيق", WEB: "الموقع الإلكتروني", WHATSAPP: "واتساب",
+  APP: "التطبيق", WEB: "الموقع الإلكتروني", WHATSAPP: "واتساب", PHONE: "مكالمة هاتفية",
   SHOP: "محل تاجر", CAMPAIGN: "حملة",
   WITHDRAWN: "مسحوب", DISMISSED: "مرفوض", OFFER: "عرض سعر", REQUEST: "طلب قطعة",
   SPAM: "إزعاج أو محتوى غير متعلق", MISLEADING: "معلومات مضللة", ABUSIVE: "إساءة", FRAUD: "احتيال",
