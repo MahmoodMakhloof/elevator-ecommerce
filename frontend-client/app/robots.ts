@@ -5,6 +5,8 @@ export default function robots(): MetadataRoute.Robots {
     // The free BOM tool is public (home card, header) though it sits under /projects/.
     rules: { userAgent: '*', allow: ['/', '/projects/tool'], disallow: [
         '/api/',
+        // Signed trader reply links: private, one per trader and request.
+        '/r/',
         '/admin',
         // Account-only areas: nothing here is useful in a search result, and
         // crawling them burns budget that belongs to the catalogue.

@@ -1,4 +1,5 @@
 import { ConsoleLogger, LogLevel } from '@nestjs/common';
+import { redactUrl } from '../common/redact-url';
 import { hostname } from 'os';
 import { CaptureContext, LiteReporter, LiteTransport, scrubString } from './sentry-lite';
 import { LogFormat, formatJsonLine, logFormat, scrubLogMessage } from './log-format';
@@ -66,7 +67,7 @@ export function reportServerError(
   return reportError(exception, {
     mechanism: 'nest.exception-filter',
     tags: { status },
-    request: req ? { method: req.method, url: req.originalUrl || req.url, headers: req.headers } : undefined,
+    request: req ? { method: req.method, url: redactUrl(req.originalUrl || req.url), headers: req.headers } : undefined,
   });
 }
 

@@ -7,6 +7,7 @@ import type { Messages } from '@montra/core';
 
 export const trader = {
   screens: {
+    replyLink: 'الرد على الطلب',
     market: 'طلبات عرض سعر',
     orders: 'طلبات المتجر',
     marketFeatured: 'الظهور المميز',
@@ -241,6 +242,12 @@ export const trader = {
     catalogChip: 'منتج محدد',
     catalogHint: 'طلب العميل هذا المنتج من الكتالوج بعينه.',
     customerNote: 'ملاحظة العميل',
+  },
+
+  replyLink: {
+    fallback: 'مش قادرين نفتح الطلب في حسابك (ممكن الرابط لحساب تاني أو انتهى). تقدر ترد من صفحة الرد.',
+    openPage: 'افتح صفحة الرد',
+    home: 'الرئيسية',
   },
 
   request: {

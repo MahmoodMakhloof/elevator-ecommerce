@@ -12,6 +12,8 @@ import { NotificationPushService } from './notification-push.service';
 import { NotificationWhatsAppFallbackService } from './notification-whatsapp-fallback.service';
 import { OpenMarketDispatcher } from './open-market.dispatcher';
 import { UserThrottleGuard, userThrottleStorageProvider } from '../common/throttle/user-throttle.guard';
+import { TraderLinkController } from './trader-link.controller';
+import { TraderLinkService } from './trader-link.service';
 import { MarketFilesService } from './market-files.service';
 import { MarketInsightsService } from './market-insights.service';
 import {
@@ -29,7 +31,7 @@ import {
  */
 @Module({
   imports: [PrismaModule, NotificationsModule, WhatsAppModule, GrowthModule],
-  controllers: [MarketFileLinksController, MarketFilesController, OpenMarketCustomerController, OpenMarketTraderController, OpenMarketAdminController, DevicesController],
+  controllers: [TraderLinkController, MarketFileLinksController, MarketFilesController, OpenMarketCustomerController, OpenMarketTraderController, OpenMarketAdminController, DevicesController],
   // NotificationPushService mirrors every user/trader notification to the apps as a push.
   // OpenMarketDispatcher sends the new-request notices off the request path (and the backfill).
   providers: [
@@ -38,6 +40,7 @@ import {
     OpenMarketDispatcher,
     MarketFilesService,
     MarketInsightsService,
+    TraderLinkService,
     TraderReportService,
     TraderMonthlyReportScheduler,
     PushService,

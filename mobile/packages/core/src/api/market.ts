@@ -946,6 +946,14 @@ export function traderGetRequest(id: string): Promise<TraderMarketRequest> {
   return http.get(`/trader/market/requests/${id}`);
 }
 
+/**
+ * App link `/r/<token>` (the signed reply link the market sends): which of MY requests the token
+ * points at. 404 LINK_INVALID when it is not mine / malformed, 410 LINK_EXPIRED when it ran out.
+ */
+export function traderResolveReplyLink(token: string): Promise<{ requestId: string }> {
+  return http.get(`/trader/market/reply-link/${encodeURIComponent(token)}`);
+}
+
 /** Creates or updates my offer. */
 export function submitOffer(requestId: string, input: SubmitOfferInput): Promise<MyOffer> {
   return http.put(`/trader/market/requests/${requestId}/offer`, input);

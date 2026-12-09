@@ -1401,7 +1401,10 @@ class ApiClient {
   /** Trader with phone sign-in, country, categories and export countries (POST /traders/admin). */
   async createTraderAdmin(data: {
     name: string;
-    companyName: string;
+    /** Required unless `light` (then it defaults to the name). */
+    companyName?: string;
+    /** «تاجر خفيف»: WhatsApp-only trader (name, phone, governorate, categories). */
+    light?: boolean;
     phone: string;
     countryCode: string;
     email?: string;

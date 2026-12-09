@@ -69,6 +69,33 @@ export class MarketSettingsDto {
   @Max(72)
   traderReminderHours?: number;
 
+  @ApiPropertyOptional({ description: 'Trader reply link lifetime, hours (1–720)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(720)
+  traderLinkTtlHours?: number;
+
+  @ApiPropertyOptional({ description: 'Replies one trader link accepts, offer + edits (1–20)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(20)
+  traderLinkMaxReplies?: number;
+
+  @ApiPropertyOptional({ description: 'Minutes the link may still edit the sent offer (0–1440; 0 = no edits)' })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(1440)
+  traderLinkEditWindowMinutes?: number;
+
+  @ApiPropertyOptional({ description: 'App download link on the reply-link page (https, empty = site /download)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  traderLinkAppUrl?: string;
+
   @ApiPropertyOptional({ description: 'Customer WhatsApp offer notice gap, minutes (5–1440)' })
   @IsOptional()
   @IsInt()

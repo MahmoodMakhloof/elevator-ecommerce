@@ -539,6 +539,12 @@ model TraderProfile {
   // TraderLedger.traderId and CommissionLedgerEntry.traderId are all non-null:
   // there is nothing to point them at once the profile is gone.
   anonymizedAt        DateTime?
+  /// «تاجر خفيف»: added by an admin with minimal data to answer part requests from a
+  /// WhatsApp signed link only (no app, no password). Set once; kept as history.
+  lightAt             DateTime?
+  /// The same phone later signed in by OTP and took over this account (history/ratings kept).
+  lightClaimedAt      DateTime?
+  linkUses            TraderLinkUse[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -4034,6 +4040,7 @@ model PartRequestDispatch {
 
   request PartRequest   @relation(fields: [requestId], references: [id], onDelete: Cascade)
   trader  TraderProfile @relation(fields: [traderId], references: [id], onDelete: Cascade)
+  linkUses TraderLinkUse[]
 
   @@unique([requestId, traderId])
   @@index([traderId, createdAt])
@@ -4041,6 +4048,27 @@ model PartRequestDispatch {
   @@index([notifyPending, createdAt])
   @@index([createdAt])
   @@map("part_request_dispatches")
+}
+
+/// Audit of every use of a trader's signed reply link (/r/:token): one row per call, never
+/// the token itself (only a short hash), the IP is hashed. OFFER/EDIT/DECLINE rows count
+/// against `market.traderLinkMaxReplies`; DENIED_* rows record refused attempts.
+model TraderLinkUse {
+  id         String   @id @default(uuid())
+  dispatchId String
+  traderId   String
+  /// VIEW | OFFER | EDIT | DECLINE | DENIED_EXPIRED | DENIED_CLOSED | DENIED_USED | DENIED_QUOTA | DENIED_OTHER
+  action     String   @db.VarChar(20)
+  ipHash     String?  @db.VarChar(32)
+  userAgent  String?  @db.VarChar(255)
+  createdAt  DateTime @default(now())
+
+  dispatch PartRequestDispatch @relation(fields: [dispatchId], references: [id], onDelete: Cascade)
+  trader   TraderProfile       @relation(fields: [traderId], references: [id], onDelete: Cascade)
+
+  @@index([dispatchId, createdAt])
+  @@index([traderId, action, createdAt])
+  @@map("trader_link_uses")
 }
 
 enum PartOfferStatus {

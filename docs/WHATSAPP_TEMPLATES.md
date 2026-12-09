@@ -17,6 +17,7 @@ the storefront (e.g. `https://montralift.com/orders/`) and whose suffix
 |---|---|---|---|---|
 | `montra_otp` | Authentication | code | copy-code | `auth/otp/otp-channel.ts` |
 | `montra_part_request` | Utility | {{1}} request title, {{2}} place | request id (`/dashboard/market/`) | open market → traders |
+| `montra_part_request_link` | Utility | {{1}} request title, {{2}} place | **signed reply token** (`https://montralift.com/r/`), no login — replaces `montra_part_request` once its env var is set (`WA_TPL_PART_REQUEST_LINK`) | open market → traders (incl. «light» WhatsApp-only traders) |
 | `montra_offers_received` | Utility | {{1}} offers count, {{2}} request title | request id (`/market/requests/`) | open market → customers without the app |
 | `montra_rate_trader` | Utility | {{1}} trader name | offer id | open market → customers without the app |
 | `montra_service_job` | Utility | {{1}} service, {{2}} place | job id (`/provider/jobs/`) | «اطلب فني» → providers (`SERVICE_JOB_WA_TEMPLATE`) |
@@ -88,6 +89,11 @@ login phone, else the business phone. Numbers in the text use Latin digits; mone
 - **montra_plan_expiring** — «تنتهي باقتك في مونترا بعد {{1}} يوم (في {{2}}). جدّد من صفحة الباقة لتواصل استقبال العروض بلا حد.» Button: «صفحة الباقة».
 - **montra_trader_welcome** — «أهلًا بك تاجرًا مؤسسًا في مونترا. فعّلنا لك {{1}} شهرًا مجانًا، وتصلك الطلبات الجديدة قبل غيرك.» Button: «صفحة الباقة».
 - **montra_trader_monthly** — «ملخص أدائك في مونترا لشهر {{1}}: وصلك {{2}} طلب، ورددت على {{3}}، ومتوسط سرعة ردك {{4}} دقيقة. التفاصيل وترتيبك والطلبات الفائتة في صفحة التقرير.» Button: «تقرير الشهر».
+
+- **montra_part_request_link** (concierge item 2) — same body as `montra_part_request`, different button:
+  - AR: «طلب سعر جديد على مونترا: {{1}} — {{2}}. اضغط وردّ بسعرك مباشرة بدون تسجيل أو تطبيق.» Button: «ردّ بسعرك», dynamic URL `https://montralift.com/r/{{1}}` (the suffix is the signed token, about 70 characters).
+  - EN: "New price request on Montra: {{1}} — {{2}}. Tap to reply with your price, no sign-up or app needed." Button: "Send your price", dynamic URL `https://montralift.com/r/{{1}}`.
+  - Category Utility; languages `ar` + `en`. Env var `WA_TPL_PART_REQUEST_LINK` (empty = the app keeps sending the old `montra_part_request` with the request id, so nothing breaks before Meta approves it).
 
 Category: **Utility** for all seven (they follow an action of the business or the platform).
 

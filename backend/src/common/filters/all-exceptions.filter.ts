@@ -9,6 +9,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { Request, Response } from 'express';
 import { reportServerError } from '../../monitoring/monitoring';
+import { redactUrl } from '../redact-url';
 
 /**
  * Catches every unhandled exception and returns a consistent, safe error shape.
@@ -33,14 +34,14 @@ export class AllExceptionsFilter implements ExceptionFilter {
     // Log server-side: full detail for 5xx, terse for expected 4xx.
     if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
       this.logger.error(
-        `${request.method} ${request.url} -> ${status}`,
+        `${request.method} ${redactUrl(request.url)} -> ${status}`,
         exception instanceof Error ? exception.stack : String(exception),
       );
       // No-op unless SENTRY_DSN is set (docs/MONITORING.md).
       reportServerError(exception, request, status);
     } else {
       this.logger.warn(
-        `${request.method} ${request.url} -> ${status}: ${
+        `${request.method} ${redactUrl(request.url)} -> ${status}: ${
           Array.isArray(message) ? message.join('; ') : message
         }`,
       );
@@ -52,7 +53,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       statusCode: status,
       error,
       message,
-      path: request.url,
+      path: redactUrl(request.url),
       timestamp: new Date().toISOString(),
     });
   }

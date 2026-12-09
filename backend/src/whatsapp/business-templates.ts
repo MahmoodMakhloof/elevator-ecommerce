@@ -9,7 +9,7 @@
  * Pure: no Nest/Prisma imports.
  */
 
-export type BusinessTemplateKey = 'storeOrder' | 'cabinOffer' | 'duesDue' | 'partnerApproved' | 'planExpiring' | 'traderWelcome' | 'traderMonthly';
+export type BusinessTemplateKey = 'storeOrder' | 'cabinOffer' | 'duesDue' | 'partnerApproved' | 'planExpiring' | 'traderWelcome' | 'traderMonthly' | 'partRequestLink';
 
 export interface BusinessTemplateDef {
   key: BusinessTemplateKey;
@@ -27,6 +27,8 @@ export const BUSINESS_TEMPLATES: Record<BusinessTemplateKey, BusinessTemplateDef
   planExpiring: { key: 'planExpiring', suggestedName: 'montra_plan_expiring', envVar: 'WA_TPL_PLAN_EXPIRING' },
   traderWelcome: { key: 'traderWelcome', suggestedName: 'montra_trader_welcome', envVar: 'WA_TPL_TRADER_WELCOME' },
   traderMonthly: { key: 'traderMonthly', suggestedName: 'montra_trader_monthly', envVar: 'WA_TPL_TRADER_MONTHLY' },
+  /** montra_part_request with the signed reply link as the button suffix (no login). Off = the old template + request id. */
+  partRequestLink: { key: 'partRequestLink', suggestedName: 'montra_part_request_link', envVar: 'WA_TPL_PART_REQUEST_LINK' },
 };
 
 /** The approved template name for a key, or null when the owner has not turned it on. */

@@ -261,3 +261,11 @@ Format:
   (`services.screens.*`) and API (`servicesApi`) exist; until then the screens open only from pushes and links.
 - foundation (`+native-intent`): rewrite storefront links `/technicians[/<id>]`, `/technicians/jobs[/<id>]` to the same app paths
   (they match 1:1), and in the business app `/provider/jobs/<id>` → `/provider/job/<id>`.
+
+## CONCIERGE item 2 (2026-12-10): trader reply link opens the business app
+
+Foundation files touched by the concierge agent (additive, as growth item 4 did for the customer app): `apps/business/app.config.ts`
+(storefront hosts in `associatedDomains` + an Android intent filter for `/r/` only), `app/+native-intent.tsx` (`/r/<token>` →
+`/trader/reply-link/<token>`), `packages/core/src/api/market.ts` (`traderResolveReplyLink`). New screen `app/trader/reply-link/[token].tsx`
++ `trader.replyLink.*` strings. Needs a new native build; the owner must add the business app to the storefront's AASA / assetlinks.
+- Status: done.

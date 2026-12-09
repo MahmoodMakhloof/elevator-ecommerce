@@ -32,7 +32,8 @@ const registerTraderSchema = z.object({
   email: z.union([z.literal(""), z.string().email("البريد الإلكتروني غير صالح")]).optional(),
   password: z.union([z.literal(""), z.string().min(8, "يجب ألا تقل كلمة المرور عن 8 أحرف")]).optional(),
   phone: z.string().min(8, "رقم الجوال غير صحيح"),
-  companyName: z.string().min(2, "يجب ألا يقل اسم الشركة عن حرفين"),
+  // Required unless the trader is «خفيف» (checked in onSubmit); then it defaults to the name.
+  companyName: z.string().optional(),
   description: z.string().optional(),
   commercialRecord: z.string().optional(),
   taxId: z.string().optional(),
@@ -77,6 +78,8 @@ function NewTraderForm() {
   const [categoryIds, setCategoryIds] = useState<string[]>(() => splitList(prefill.defaults.categoryIds));
   const [served, setServed] = useState<string[]>(() => splitList(prefill.defaults.servedCountries));
   const [founding, setFounding] = useState(false);
+  // «تاجر خفيف»: WhatsApp-only; name, phone, governorate and categories are enough.
+  const [light, setLight] = useState(false);
   // The home country is never also an export country.
   useEffect(() => setServed((s) => s.filter((c) => c !== countryCode)), [countryCode]);
   // Guards a second Enter press before the disabled state renders.
@@ -93,14 +96,24 @@ function NewTraderForm() {
 
   const onSubmit = async (data: RegisterTraderFormData) => {
     if (submittingRef.current) return;
+    if (!light && (data.companyName?.trim().length ?? 0) < 2) {
+      setError("اسم الشركة مطلوب (حرفان على الأقل)");
+      return;
+    }
+    if (light && !(data.governorate ?? "").trim()) {
+      setError("المحافظة مطلوبة للتاجر الخفيف");
+      return;
+    }
     submittingRef.current = true;
     setError(null);
     setLoading(true);
     try {
       const res = await apiClient.createTraderAdmin({
         ...data,
-        email: data.email || undefined,
-        password: data.password || undefined,
+        companyName: data.companyName?.trim() || undefined,
+        email: light ? undefined : data.email || undefined,
+        password: light ? undefined : data.password || undefined,
+        ...(light ? { description: undefined, commercialRecord: undefined, taxId: undefined, address: undefined, city: undefined, light: true } : {}),
         countryCode,
         interestCategoryIds: categoryIds,
         servedCountries: served,
@@ -139,6 +152,16 @@ function NewTraderForm() {
             </div>
           )}
 
+          <div className="space-y-1 rounded-md border p-4">
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <input type="checkbox" checked={light} onChange={(e) => setLight(e.target.checked)} />
+              تاجر خفيف (واتساب فقط)
+            </label>
+            <p className="text-xs text-muted-foreground">
+              بالاسم والجوال والمحافظة والأقسام فقط: تصله الطلبات على واتساب ويردّ من رابط بلا تطبيق ولا كلمة مرور. لو سجّل لاحقًا بنفس الرقم (رمز واتساب) يدخل نفس الحساب بكل تاريخه وتقييماته.
+            </p>
+          </div>
+
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="name">الاسم الكامل *</Label>
@@ -146,11 +169,13 @@ function NewTraderForm() {
               {errors.name && <p className="text-sm text-destructive">{errors.name.message}</p>}
             </div>
 
+            {!light && (
             <div className="space-y-2">
               <Label htmlFor="email">البريد الإلكتروني (اختياري)</Label>
               <Input id="email" type="email" dir="ltr" placeholder="you@example.com" {...register("email")} />
               {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
             </div>
+            )}
 
             <div className="space-y-2">
               <Label htmlFor="phone">رقم الجوال (للدخول) *</Label>
@@ -159,6 +184,7 @@ function NewTraderForm() {
               {errors.phone && <p className="text-sm text-destructive">{errors.phone.message}</p>}
             </div>
 
+            {!light && (
             <div className="space-y-2">
               <Label htmlFor="password">كلمة المرور (اختياري، للدخول بالبريد)</Label>
               <Input
@@ -171,8 +197,11 @@ function NewTraderForm() {
               />
               {errors.password && <p className="text-sm text-destructive">{errors.password.message}</p>}
             </div>
+            )}
           </div>
 
+          {!light && (
+          <>
           <div className="space-y-2">
             <Label htmlFor="companyName">اسم الشركة *</Label>
             <Input id="companyName" type="text" placeholder="اسم الشركة" {...register("companyName")} />
@@ -218,6 +247,15 @@ function NewTraderForm() {
               <Input id="governorate" type="text" placeholder="القاهرة" {...register("governorate")} />
             </div>
           </div>
+          </>
+          )}
+
+          {light && (
+            <div className="space-y-2">
+              <Label htmlFor="governorate">المحافظة *</Label>
+              <Input id="governorate" type="text" placeholder="القاهرة" {...register("governorate")} />
+            </div>
+          )}
 
           <div className="space-y-4 rounded-md border p-4">
             <p className="font-semibold">السوق المفتوح</p>
@@ -237,6 +275,7 @@ function NewTraderForm() {
               <Label>يصدّر أيضًا إلى (اختياري)</Label>
               <CountryChips value={served} onChange={setServed} countries={countries} exclude={countryCode} />
             </div>
+            {!light && (
             <div className="space-y-1">
               <label className="flex items-center gap-2 text-sm font-medium">
                 <input type="checkbox" checked={founding} onChange={(e) => setFounding(e.target.checked)} />
@@ -244,6 +283,7 @@ function NewTraderForm() {
               </label>
               <p className="text-xs text-muted-foreground">يصله الطلب الجديد قبل غيره ويأخذ اشتراكًا مجانيًا (المدة والحد الأقصى من إعدادات السوق).</p>
             </div>
+            )}
           </div>
 
           <p className="text-sm text-muted-foreground">

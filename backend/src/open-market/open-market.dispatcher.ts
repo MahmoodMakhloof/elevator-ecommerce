@@ -14,6 +14,8 @@ import { groupByBatch } from './market-batch';
 import { widenCategoryFilter } from './market-widen';
 import { MatchedTrader, planPriority, shouldReleaseNow } from './market-founding';
 import { readMarketSettings } from './market-settings';
+import { issueTraderLink, traderLinkUrl } from './trader-link';
+import { clientBaseUrl } from './trader-link-url';
 
 /** What the dispatcher needs of a request to pick its traders. */
 export interface DispatchTarget {
@@ -415,6 +417,16 @@ export class OpenMarketDispatcher {
 
     const pushed: string[] = [];
     const quietBackfill: string[] = [];
+    // Every notice also carries the trader's signed reply link (no login needed, /r/<token>).
+    const linkTtlMs = (await readMarketSettings(this.prisma)).traderLinkTtlHours * 3_600_000;
+    const replyUrl = (dispatchId: string): string | undefined => {
+      try {
+        return traderLinkUrl(clientBaseUrl(), issueTraderLink(dispatchId, linkTtlMs, now.getTime()));
+      } catch {
+        // A notice never fails because of the extra link.
+        return undefined;
+      }
+    };
 
     for (const list of single.values()) {
       const req = list[0].request;
@@ -426,8 +438,12 @@ export class OpenMarketDispatcher {
         }),
       });
       await this.inApp(
-        list.map((r) => ({ traderId: r.traderId, locale: r.trader.user?.locale ?? 'ar' })),
-        (locale) => ({ ...texts(locale), link: `/dashboard/market/${req.id}`, metadata: { partRequestId: req.id, reference: req.reference } }),
+        list.map((r) => ({ traderId: r.traderId, locale: r.trader.user?.locale ?? 'ar', dispatchId: r.id })),
+        (locale, dispatchId) => ({
+          ...texts(locale),
+          link: `/dashboard/market/${req.id}`,
+          metadata: { partRequestId: req.id, reference: req.reference, ...(dispatchId && replyUrl(dispatchId) ? { replyUrl: replyUrl(dispatchId) } : {}) },
+        }),
       );
       const reached = await this.push.sendToUsers(
         list.map((r) => r.trader.userId),
@@ -455,10 +471,16 @@ export class OpenMarketDispatcher {
           place: placeOf(req, locale),
         }),
       });
-      await this.inApp([{ traderId: first.traderId, locale: first.trader.user?.locale ?? 'ar' }], (locale) => ({
+      await this.inApp([{ traderId: first.traderId, locale: first.trader.user?.locale ?? 'ar', dispatchId: first.id }], (locale, dispatchId) => ({
         ...texts(locale),
         link: `/dashboard/market/${req.id}`,
-        metadata: { partRequestId: req.id, reference: req.reference, batchId: req.batchId, count: list.length },
+        metadata: {
+          partRequestId: req.id,
+          reference: req.reference,
+          batchId: req.batchId,
+          count: list.length,
+          ...(dispatchId && replyUrl(dispatchId) ? { replyUrl: replyUrl(dispatchId) } : {}),
+        },
       }));
       const reached = await this.push.sendToUsers([first.trader.userId], (locale) => ({
         ...texts(locale),
@@ -516,14 +538,14 @@ export class OpenMarketDispatcher {
 
   /** In-app notices, a few at a time (each create also fires the notification hooks). */
   private async inApp(
-    to: Array<{ traderId: string; locale: string }>,
-    build: (locale: string) => { title: string; body: string; link: string; metadata: Prisma.InputJsonValue },
+    to: Array<{ traderId: string; locale: string; dispatchId?: string }>,
+    build: (locale: string, dispatchId?: string) => { title: string; body: string; link: string; metadata: Prisma.InputJsonValue },
   ): Promise<void> {
     const CHUNK = 20;
     for (let i = 0; i < to.length; i += CHUNK) {
       await Promise.all(
-        to.slice(i, i + CHUNK).map(({ traderId, locale }) => {
-          const n = build(locale);
+        to.slice(i, i + CHUNK).map(({ traderId, locale, dispatchId }) => {
+          const n = build(locale, dispatchId);
           return this.notifications
             .create({ traderId, type: 'PART_REQUEST_NEW', title: n.title, message: n.body, link: n.link, metadata: n.metadata })
             .catch((err) => this.logger.warn(`In-app notice failed for trader ${traderId}: ${(err as Error).message}`));

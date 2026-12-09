@@ -100,12 +100,23 @@ export class AdminCreateTraderDto extends TraderMarketFieldsDto {
   @MaxLength(100)
   name!: string;
 
-  @ApiProperty({ example: "Elevator Parts Co." })
-  @Transform(({ value }) => (typeof value === "string" ? value.trim() : value))
+  /** Required, except for a light trader (then it defaults to `name`). */
+  @ApiPropertyOptional({ example: "Elevator Parts Co." })
+  @Transform(optionalText)
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
   @MaxLength(150)
-  companyName!: string;
+  companyName?: string;
+
+  /**
+   * «تاجر خفيف»: WhatsApp-only trader. Needs just name, phone, governorate and categories; it
+   * receives requests on WhatsApp and answers from a signed link, without an app or a password.
+   * The same phone can later sign in by OTP and take over this account (history and ratings kept).
+   */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  light?: boolean;
 
   /** Mobile, local to countryCode ("0512345678") or international ("+966512345678"). Becomes the sign-in phone. */
   @ApiProperty({ example: "+966512345678" })
