@@ -19,7 +19,7 @@ search for a code, and every code page has «اطلب القطعة», which open
 - **Never generate or "fill in" code meanings with AI**, and never paste tables found online. The
   repo ships no codes at all; test fixtures are deliberately fake (`TEST-BRAND`, `X-00`).
 
-## Data (migration `20261209600000_fault_codes`, additive)
+## Data (migration `20261209950000_fault_codes`, additive)
 
 | Model | Notes |
 | --- | --- |
