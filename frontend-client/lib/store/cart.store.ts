@@ -1,5 +1,6 @@
 "use client";
 
+import { currentStoreCurrency } from "@/lib/store/store-currency";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { apiClient } from "@/lib/api/client";
@@ -129,7 +130,7 @@ export const useCartStore = create<CartState>()(
         // Unpriced → always QUOTE; otherwise what the caller asked, BUY by default.
         const lineMode = nextMode({ price: finalPrice }, parseMode(mode) ?? "BUY");
         trackEvent(CONVERSION_EVENTS.addToCart, {
-          currency: "EGP",
+          currency: currentStoreCurrency(),
           value: finalPrice ? finalPrice * quantity : undefined,
           items: [toGaItem(item, quantity, finalPrice)],
         });

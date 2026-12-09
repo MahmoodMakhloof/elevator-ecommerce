@@ -8,6 +8,8 @@ export interface User {
   /** E.164 mobile verified by a WhatsApp code: the sign-in number for the mobile app. */
   loginPhone?: string | null;
   phone?: string;
+  /** The business's country (ISO 3166-1 alpha-2): its currency is the portal's. */
+  countryCode?: string | null;
   role: UserRole;
   createdAt?: string;
   updatedAt?: string;

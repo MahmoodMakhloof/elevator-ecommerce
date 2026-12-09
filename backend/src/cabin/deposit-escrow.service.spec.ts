@@ -349,6 +349,18 @@ describe('DepositEscrowService', () => {
       expect(prisma.commissionLedgerEntry.create).not.toHaveBeenCalled();
     });
 
+    it('words the refund notification in the order\'s own currency, not a hard-wired pound', async () => {
+      prisma.cabinOrder.findUnique.mockResolvedValue({
+        ...baseOrder, currency: 'SAR', status: 'CANCELLED', cancelledFromStatus: 'PENDING',
+      });
+      await service.refundDeposit(orderId, adminId, 'OUT-REF');
+      const note = prisma.notification.create.mock.calls[0][0].data;
+      expect(note.message).toContain('SAR');
+      expect(note.message).not.toContain('EGP');
+      expect(JSON.stringify(note.metadata)).toContain('SAR');
+      expect(JSON.stringify(note.metadata)).not.toContain('EGP');
+    });
+
     it('refunds when the factory cancelled a job it had accepted (never forfeit to the canceller)', async () => {
       prisma.cabinOrder.findUnique.mockResolvedValue({
         ...baseOrder, status: 'CANCELLED', cancelledFromStatus: 'CONFIRMED',

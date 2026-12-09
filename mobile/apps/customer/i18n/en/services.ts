@@ -112,6 +112,7 @@ export const services = {
     pick: 'Choose the number of stars',
   },
   request: {
+    intro: 'Describe what you need and verified technicians and companies send offers with their visit fee and price. Compare them and contact the one you choose directly, with no fee to Montra. Montra does not install or repair; the agreement and payment are between you and the provider.',
     otherService: 'Which service do you need?',
     otherServicePlaceholder: 'For example: shaft waterproofing',
     otherServiceRequired: 'Write the service you need.',

@@ -183,10 +183,10 @@ export class DepositEscrowService {
     await this.notify(
       order.userId,
       'تم تأكيد استلام العربون',
-      `تم تأكيد استلام عربون طلب الكابينة ${order.orderNumber} (${order.depositAmount} ج) لدى المنصة. جاري بدء التصنيع.`,
+      `تم تأكيد استلام عربون طلب الكابينة ${order.orderNumber} (${order.depositAmount} ${order.currency || 'EGP'}) لدى المنصة. جاري بدء التصنيع.`,
       `/cabin-orders/${order.id}`,
       order.id,
-      notificationI18n('cabin.depositConfirmed.title', 'cabin.depositConfirmed.body', { orderNumber: order.orderNumber, amount: money(toNumber(order.depositAmount), 'EGP') }),
+      notificationI18n('cabin.depositConfirmed.title', 'cabin.depositConfirmed.body', { orderNumber: order.orderNumber, amount: money(toNumber(order.depositAmount), order.currency || 'EGP') }),
     );
     // Only orders assigned under the old manufacturer-first flow have someone to tell.
     // New orders have no manufacturer yet — the chain below is what finds one.
@@ -294,10 +294,10 @@ export class DepositEscrowService {
     await this.notify(
       order.userId,
       'تم تأكيد استلام العربون',
-      `تم دفع عربون طلب الكابينة ${order.orderNumber} (${order.depositAmount} ج) من محفظتك وهو محجوز لدى المنصة. جاري بدء التصنيع.`,
+      `تم دفع عربون طلب الكابينة ${order.orderNumber} (${order.depositAmount} ${order.currency || 'EGP'}) من محفظتك وهو محجوز لدى المنصة. جاري بدء التصنيع.`,
       `/cabin-orders/${order.id}`,
       order.id,
-      notificationI18n('cabin.depositConfirmed.title', 'cabin.depositConfirmed.body', { orderNumber: order.orderNumber, amount: money(toNumber(order.depositAmount), 'EGP') }),
+      notificationI18n('cabin.depositConfirmed.title', 'cabin.depositConfirmed.body', { orderNumber: order.orderNumber, amount: money(toNumber(order.depositAmount), order.currency || 'EGP') }),
     ).catch(() => undefined);
     await this.startAssignmentChain(orderId);
   }
@@ -502,10 +502,10 @@ export class DepositEscrowService {
       traderId,
       'تمت تسوية العربون',
       // The platform's cut is deliberately not shown to the factory.
-      `تمت تسوية عربون طلب الكابينة ${order.orderNumber}: تم تحويل ${toNumber(payout)} ج إليك.`,
+      `تمت تسوية عربون طلب الكابينة ${order.orderNumber}: تم تحويل ${toNumber(payout)} ${order.currency || 'EGP'} إليك.`,
       `/dashboard/cabin-orders/${order.id}`,
       order.id,
-      notificationI18n('cabin.depositSettled.title', 'cabin.depositSettled.body', { orderNumber: order.orderNumber, amount: money(toNumber(payout), 'EGP') }),
+      notificationI18n('cabin.depositSettled.title', 'cabin.depositSettled.body', { orderNumber: order.orderNumber, amount: money(toNumber(payout), order.currency || 'EGP') }),
     );
     this.logger.log(
       `Deposit settled for cabin order ${order.orderNumber}: payout ${toNumber(payout)}, dues ${toNumber(dues)} (by ${adminUserId})`,
@@ -603,10 +603,10 @@ export class DepositEscrowService {
     await this.notifyManufacturer(
       result.traderId,
       'تم تحرير العربون',
-      `أكد العميل استلام كابينة الطلب ${result.order.orderNumber}، وتم تحرير ${toNumber(result.payout)} ج لصالحك. سيتم تحويلها ضمن مستحقاتك.`,
+      `أكد العميل استلام كابينة الطلب ${result.order.orderNumber}، وتم تحرير ${toNumber(result.payout)} ${result.order.currency || 'EGP'} لصالحك. سيتم تحويلها ضمن مستحقاتك.`,
       `/dashboard/cabin-orders/${orderId}`,
       orderId,
-      notificationI18n('cabin.depositReleased.title', 'cabin.depositReleased.body', { orderNumber: result.order.orderNumber, amount: money(toNumber(result.payout), 'EGP') }),
+      notificationI18n('cabin.depositReleased.title', 'cabin.depositReleased.body', { orderNumber: result.order.orderNumber, amount: money(toNumber(result.payout), result.order.currency || 'EGP') }),
     );
     this.logger.log(`Escrow released to payables for cabin order ${result.order.orderNumber}: payout ${toNumber(result.payout)}`);
     return { payout: toNumber(result.payout), dues: toNumber(result.dues) };
@@ -629,10 +629,10 @@ export class DepositEscrowService {
     await this.notify(
       order.userId,
       'تم استرداد العربون',
-      `تم استرداد عربون طلب الكابينة ${order.orderNumber} (${order.depositAmount} ج) بالكامل.`,
+      `تم استرداد عربون طلب الكابينة ${order.orderNumber} (${order.depositAmount} ${order.currency || 'EGP'}) بالكامل.`,
       `/cabin-orders/${order.id}`,
       order.id,
-      notificationI18n('cabin.depositRefunded.title', 'cabin.depositRefunded.body', { orderNumber: order.orderNumber, amount: money(toNumber(order.depositAmount), 'EGP') }),
+      notificationI18n('cabin.depositRefunded.title', 'cabin.depositRefunded.body', { orderNumber: order.orderNumber, amount: money(toNumber(order.depositAmount), order.currency || 'EGP') }),
     );
     this.logger.log(`Deposit refunded for cabin order ${order.orderNumber} by ${adminUserId}`);
     return updated;
@@ -654,10 +654,10 @@ export class DepositEscrowService {
     await this.notifyManufacturer(
       order.manufacturerId!,
       'تعويض إلغاء طلب كابينة',
-      `تم تحويل عربون طلب الكابينة الملغى ${order.orderNumber} (${order.depositAmount} ج) إليك كتعويض عن بدء التصنيع.`,
+      `تم تحويل عربون طلب الكابينة الملغى ${order.orderNumber} (${order.depositAmount} ${order.currency || 'EGP'}) إليك كتعويض عن بدء التصنيع.`,
       `/dashboard/cabin-orders/${order.id}`,
       order.id,
-      notificationI18n('cabin.depositForfeited.title', 'cabin.depositForfeited.body', { orderNumber: order.orderNumber, amount: money(toNumber(order.depositAmount), 'EGP') }),
+      notificationI18n('cabin.depositForfeited.title', 'cabin.depositForfeited.body', { orderNumber: order.orderNumber, amount: money(toNumber(order.depositAmount), order.currency || 'EGP') }),
     );
     this.logger.log(`Deposit forfeited to manufacturer for cabin order ${order.orderNumber} by ${adminUserId}`);
     return updated;

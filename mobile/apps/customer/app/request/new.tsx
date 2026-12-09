@@ -37,6 +37,7 @@ import {
   errorMessage,
   localizedName,
   pickImages,
+  pilotApi,
   takePhoto,
   toast,
   useCountries,
@@ -55,6 +56,7 @@ import { explainDenied } from '../../src/features/market/permissions';
 import { PhotoStage } from '../../src/features/market/PhotoStage';
 import { looksLikeContact } from '../../src/features/market/contactHint';
 import { PlacePicker } from '../../src/features/market/PlacePicker';
+import { WaitlistCard } from '../../src/features/pilot/WaitlistCard';
 import { QuantityStepper } from '../../src/features/market/QuantityStepper';
 import { NeedInstallLink, SpecsFields } from '../../src/features/market/RequestFields';
 import { setLastCountry } from '../../src/features/market/storage';
@@ -97,6 +99,8 @@ export default function RequestNewScreen() {
   const [countryError, setCountryError] = useState<string | null>(null);
   // Why the last send failed, kept on screen (a toast vanishes); the send button retries.
   const [sendError, setSendError] = useState<string | null>(null);
+  // The pilot refused the area (PILOT_OUT_OF_AREA): the waitlist card replaces the error.
+  const [outOfArea, setOutOfArea] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   /** "Send" was pressed but we are waiting for sign-in or photo uploads. */
   const [sendWhenReady, setSendWhenReady] = useState(false);
@@ -186,6 +190,7 @@ export default function RequestNewScreen() {
   const doSubmit = useCallback(async () => {
     setSendWhenReady(false);
     setSubmitting(true);
+    setOutOfArea(null);
     try {
       const created = await submitRequest(draft, t('market.new.autoTitle'));
       void setLastCountry(draft.countryCode);
@@ -196,6 +201,11 @@ export default function RequestNewScreen() {
       // `sent`: the real reach (tradersNotified) for the waiting state's motion.
       router.replace({ pathname: '/request/[id]', params: { id: created.id, sent: String(Math.max(0, created.tradersNotified || 0)) } });
     } catch (err) {
+      if (!(err instanceof VoiceUploadError) && pilotApi.pilotRefusalCode(err) === 'PILOT_OUT_OF_AREA') {
+        setSendError(null);
+        setOutOfArea(pilotApi.pilotRefusalMessage(err));
+        return;
+      }
       const reason = err instanceof VoiceUploadError ? t('market.new.voiceUploadFailed') : `${t('market.new.sendFailed')} ${errorMessage(err, t)}`;
       setSendError(reason);
       toast.error(reason);
@@ -404,6 +414,7 @@ export default function RequestNewScreen() {
         </View>
       ) : null}
 
+      {outOfArea !== null ? <WaitlistCard countryCode={draft.countryCode} regionId={draft.regionId || null} city={draft.city.trim() || null} section="market" message={outOfArea || undefined} /> : null}
       {sendError ? <Text variant="caption" tone="danger" accessibilityRole="alert">{sendError}</Text> : null}
 
       <Modal visible={qtyOpen} onClose={() => setQtyOpen(false)} title={t('market.new.quantityLabel')} scroll={false}

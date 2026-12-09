@@ -26,3 +26,24 @@ test('each audience gets its own pages', () => {
     assert.ok(trader.includes(k) && cabin.includes(k))
   }
 })
+
+test('a section closed for the pilot disappears from the menu and its pages are blocked', async () => {
+  const { isBlockedForRole } = await import('../../components/shell/nav-config')
+  const { parsePilot, OPEN_PILOT } = await import('../pilot')
+  const closed = parsePilot({ hiddenSections: ['store', 'tenders', 'nonsense'] })
+  const keys = getNavigation('TRADER', ar, 'OWNER', false, closed).map((i) => i.key)
+  for (const k of ['orders', 'listings', 'item-requests', 'returns', 'tenders']) assert.ok(!keys.includes(k), k)
+  for (const k of ['home', 'inbox', 'market', 'used', 'balance', 'settings']) assert.ok(keys.includes(k), k)
+  assert.equal(isBlockedForRole('/dashboard/listings', 'TRADER', ar, 'OWNER', false, closed), true)
+  assert.equal(isBlockedForRole('/dashboard/market', 'TRADER', ar, 'OWNER', false, closed), false)
+  // Open scope, no scope, or an unreadable answer: nothing is closed (fail open).
+  assert.equal(getNavigation('TRADER', ar, 'OWNER', false, OPEN_PILOT).length, getNavigation('TRADER', ar).length)
+  assert.deepEqual(parsePilot(null), OPEN_PILOT)
+  assert.deepEqual(parsePilot({ hiddenSections: 'x' }), OPEN_PILOT)
+})
+
+test('the cabin factory menu follows the studio section', () => {
+  const closed = { hiddenSections: ['studio' as const] }
+  const keys = getNavigation('CABIN_MANUFACTURER', ar, 'OWNER', false, closed).map((i) => i.key)
+  assert.ok(!keys.includes('cabin-orders') && !keys.includes('cabin-catalog') && keys.includes('settings'))
+})

@@ -65,6 +65,15 @@ export const market = {
     title: 'الإذن مطلوب',
     openSettings: 'فتح الإعدادات',
   },
+  /** Out of the pilot area (PILOT_OUT_OF_AREA): waitlist card, docs/PILOT.md. */
+  waitlist: {
+    title: 'لم نصل إلى منطقتك بعد',
+    body: 'نبدأ في مناطق محددة أولًا. اترك رقمك وسنخبرك أول ما نبدأ عندك.',
+    phone: 'رقم الواتساب',
+    cta: 'أخبرني',
+    done: 'تم. سنتواصل معك.',
+    error: 'تعذّر الحفظ. تأكد من الرقم وحاول مرة أخرى.',
+  },
   new: {
     acceptUsed: 'أقبل قطعًا مستعملة',
     acceptUsedHint: 'نخبر أيضًا بائعي سوق المستعمل الذين لديهم قطع مطابقة.',

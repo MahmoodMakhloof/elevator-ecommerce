@@ -158,7 +158,7 @@ export default function WalletPage() {
                         )}
                         dir="ltr"
                       >
-                        {formatCurrency(wallet.balance)}
+                        {formatCurrency(wallet.balance, locale, wallet.currency || "EGP")}
                       </p>
                     </div>
                   </div>
@@ -242,11 +242,11 @@ export default function WalletPage() {
                           dir="ltr"
                         >
                           {isCredit
-                            ? formatCreditAmount(tx.amount, locale)
-                            : formatCurrency(tx.amount, locale)}
+                            ? formatCreditAmount(tx.amount, locale, wallet?.currency || "EGP")
+                            : formatCurrency(tx.amount, locale, wallet?.currency || "EGP")}
                         </p>
                         <p className="text-xs text-muted-foreground" dir="ltr">
-                          {formatCurrency(tx.balanceAfter)}
+                          {formatCurrency(tx.balanceAfter, locale, wallet?.currency || "EGP")}
                         </p>
                       </div>
                     </motion.div>

@@ -380,12 +380,12 @@ export const cabin: typeof Ar = {
     },
 
     units: {
-      FLAT: "EGP flat",
-      PER_SQM_WALL: "EGP / m² wall",
-      PER_SQM_CEILING: "EGP / m² ceiling",
-      PER_SQM_FLOOR: "EGP / m² floor",
-      PER_DOOR: "EGP / door",
-      PER_CBM: "EGP / m³",
+      FLAT: "{cur} flat",
+      PER_SQM_WALL: "{cur} / m² wall",
+      PER_SQM_CEILING: "{cur} / m² ceiling",
+      PER_SQM_FLOOR: "{cur} / m² floor",
+      PER_DOOR: "{cur} / door",
+      PER_CBM: "{cur} / m³",
     },
     unitHints: {
       FLAT: "Charged once per cabin.",

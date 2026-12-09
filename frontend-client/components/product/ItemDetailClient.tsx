@@ -40,6 +40,7 @@ import { MontraRatingLine } from "@/components/trust/MontraRatingLine";
 import type { ReviewSummary } from "@/lib/trust/types";
 import { StoreAvailabilityBanner } from "@/components/store/StoreAvailabilityBanner";
 import { useStoreAvailability } from "@/lib/store/store-availability";
+import { currentStoreCurrency, useStoreCurrency } from "@/lib/store/store-currency";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { storeItemRequestHref } from "@/lib/market/item-request";
 import { useV11 } from "@/lib/i18n/v11";
@@ -84,6 +85,7 @@ export function ItemDetailClient({
   const { addItem } = useCartStore();
   const { isFavorite, toggleFavorite } = useFavoritesStore();
   const store = useStoreAvailability();
+  const currency = useStoreCurrency();
   // Verified technicians/companies (proType is set only once verified) may
   // get Montra's pro discount: the page is rendered anonymously, so re-read it.
   const proUser = useAuthStore((s) => !!(s.user as { proType?: string | null } | null)?.proType);
@@ -113,7 +115,7 @@ export function ItemDetailClient({
   // is how demand for unpriced products shows up at all.
   useEffect(() => {
     trackEvent(CONVERSION_EVENTS.viewItem, {
-      currency: "EGP",
+      currency: currentStoreCurrency(),
       value: initialItem.finalPrice || undefined,
       items: [toGaItem(initialItem)],
     });
@@ -416,7 +418,7 @@ export function ItemDetailClient({
               ) : null}
               <Price
                 amount={item.finalPrice || 0}
-                currency="EGP"
+                currency={currency}
                 size="xl"
                 className="text-[32px] text-foreground"
                 currencyClassName="text-xs"
@@ -594,7 +596,7 @@ export function ItemDetailClient({
             <div className="container mx-auto flex items-center gap-3 px-1">
               <Price
                 amount={(item.finalPrice || 0) * quantity}
-                currency="EGP"
+                currency={currency}
                 size="md"
                 className="shrink-0 text-foreground"
               />

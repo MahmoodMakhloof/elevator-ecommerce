@@ -14,7 +14,8 @@ export interface CartShippingEstimate {
   /** One per expected shipment; suppliers are never named to the customer. */
   shipments: Array<{ index: number; itemIds: string[]; shippingClass: string | null; estimate: number; minCost: number | null; maxCost: number | null }>;
   total: number;
-  currency: 'EGP';
+  /** ISO 4217 of the destination's country (geo_countries.currency); EGP when it cannot be read. */
+  currency: string;
   isEstimate: true;
   label: { ar: string; en: string };
 }
@@ -88,11 +89,25 @@ export class ShippingEstimateService {
       view: {
         shipments,
         total,
-        currency: 'EGP',
+        currency: await this.currencyOfSection(destinationSectionId),
         isEstimate: true,
         label: { ar: SHIPPING_ESTIMATE_LABEL_AR, en: SHIPPING_ESTIMATE_LABEL_EN },
       },
       detail,
     };
+  }
+
+  /** The delivery zone's country currency (never throws: an estimate is not worth failing over). */
+  async currencyOfSection(sectionId: string): Promise<string> {
+    try {
+      const row: any = await this.prisma.section.findUnique({
+        where: { id: sectionId },
+        select: { region: { select: { country: { select: { currency: true } } } } } as any,
+      });
+      const code = String(row?.region?.country?.currency ?? '').trim().toUpperCase();
+      return /^[A-Z]{3}$/.test(code) ? code : 'EGP';
+    } catch {
+      return 'EGP';
+    }
   }
 }

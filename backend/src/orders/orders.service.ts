@@ -886,7 +886,7 @@ export class OrdersService {
       orderId: order.id,
       orderNumber: order.orderNumber,
       amount: transferDue(deposit.depositAmount, walletPaid),
-      currency: "EGP",
+      currency: String((order as any).currency || "EGP"),
     });
     return {
       order: stripInternalCostFields(stripSupplierIdentity(order)),

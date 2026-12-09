@@ -384,12 +384,12 @@ export const cabin = {
     },
 
     units: {
-      FLAT: "ج.م ثابت",
-      PER_SQM_WALL: "ج.م / م² جدران",
-      PER_SQM_CEILING: "ج.م / م² سقف",
-      PER_SQM_FLOOR: "ج.م / م² أرضية",
-      PER_DOOR: "ج.م / باب",
-      PER_CBM: "ج.م / م³",
+      FLAT: "{cur} ثابت",
+      PER_SQM_WALL: "{cur} / م² جدران",
+      PER_SQM_CEILING: "{cur} / م² سقف",
+      PER_SQM_FLOOR: "{cur} / م² أرضية",
+      PER_DOOR: "{cur} / باب",
+      PER_CBM: "{cur} / م³",
     },
     unitHints: {
       FLAT: "يُحتسب مرة واحدة على الكابينة.",

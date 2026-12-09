@@ -1411,7 +1411,7 @@ export interface MarketReportInput {
 export interface ShippingEstimate {
   shipments: Array<{ index: number; itemIds: string[]; shippingClass: string | null; estimate: number; minCost: number | null; maxCost: number | null }>;
   total: number;
-  currency: "EGP";
+  currency: string;
   isEstimate: true;
   label: { ar: string; en: string };
 }
