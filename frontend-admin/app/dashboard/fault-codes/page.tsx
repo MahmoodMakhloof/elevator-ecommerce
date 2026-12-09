@@ -354,8 +354,8 @@ function CodeForm({ brands, initial, onCancel, onSaved }: { brands: FaultBrand[]
   const [sourceType, setSourceType] = useState<FaultSource>(initial?.sourceType ?? "MANUFACTURER_MANUAL");
   const [sourceNote, setSourceNote] = useState(initial?.sourceNote ?? "");
   const [sourceUrl, setSourceUrl] = useState(initial?.sourceUrl ?? "");
-  const [items, setItems] = useState(initial?.relatedItems ?? []);
-  const [cats, setCats] = useState(initial?.relatedCategories ?? []);
+  const [items, setItems] = useState<Rel[]>(initial?.relatedItems ?? []);
+  const [cats, setCats] = useState<Rel[]>(initial?.relatedCategories ?? []);
   const [busy, setBusy] = useState(false);
 
   const valid = modelId && code.trim() && meaningAr.trim() && sourceNote.trim();

@@ -561,8 +561,8 @@ export class FaultCodesService {
       itemSlugs.length ? this.prisma.item.findMany({ where: { slug: { in: itemSlugs } }, select: { id: true, slug: true } }) : [],
       catSlugs.length ? this.prisma.category.findMany({ where: { slug: { in: catSlugs } }, select: { id: true, slug: true } }) : [],
     ]);
-    const itemBySlug = new Map(items.map((i) => [i.slug as string, i.id]));
-    const catBySlug = new Map(cats.map((c) => [c.slug, c.id]));
+    const itemBySlug = new Map<string, string>(items.map((i: { slug: string | null; id: string }) => [i.slug as string, i.id] as [string, string]));
+    const catBySlug = new Map<string, string>(cats.map((c: { slug: string | null; id: string }) => [c.slug as string, c.id] as [string, string]));
 
     const report: ImportReport = { dryRun, total: parsed.length, created: 0, updated: 0, skipped: 0, errors: 0, rows: [] };
     for (const p of parsed) {

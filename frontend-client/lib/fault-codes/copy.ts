@@ -47,9 +47,10 @@ const AR = {
   metaModel: (m: string) => `أكواد أعطال ${m} | مونترا`,
   metaModelDesc: (m: string, n: number) => `${n.toLocaleString("ar-EG-u-nu-latn")} كود عطل لـ ${m} بمعناها وأسبابها وخطوات الفحص الآمنة.`,
   langSwitch: "English",
-} as const;
+};
 
-const EN: typeof AR = {
+type Copy = typeof AR;
+const EN: Copy = {
   home: "Home",
   library: "Elevator fault codes",
   heroTitle: "Control-board and inverter fault-code library",
