@@ -15,6 +15,7 @@ import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DateText, EmptyState, ErrorState, LoadingState, PageHeader, Section } from "@/components/admin";
 import { CountrySelect, useCountries } from "@/components/market/pickers";
@@ -53,7 +54,7 @@ function downloadPng(code: string) {
     canvas.height = size;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    ctx.fillStyle = "#fff";
+    ctx.fillStyle = "white";
     ctx.fillRect(0, 0, size, size);
     ctx.drawImage(img, 0, 0, size, size);
     canvas.toBlob((b) => b && download(`montra-qr-${code}.png`, b), "image/png");
@@ -121,7 +122,7 @@ export default function GrowthQrPage() {
 
   return (
     <div className="space-y-5">
-      <style>{`@media print{body *{visibility:hidden}.qr-print,.qr-print *{visibility:visible}.qr-print{position:fixed;inset:0;display:flex!important;align-items:center;justify-content:center;background:#fff}}`}</style>
+      <style>{`@media print{body *{visibility:hidden}.qr-print,.qr-print *{visibility:visible}.qr-print{position:fixed;inset:0;display:flex!important;align-items:center;justify-content:center;background:white}}`}</style>
       <PageHeader
         title="ملصقات QR"
         description="ملصق للمحل: الطلبات اللي تيجي منه بتتحسب على التاجر. وملصق عام: لغرف الماكينات والإعلانات المطبوعة. اللي بيمسح بيروح لصفحة الطلب السريع، والمصدر بيتسجّل على الطلب والحساب."
@@ -131,13 +132,18 @@ export default function GrowthQrPage() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-1">
             <Label htmlFor="qr-kind">النوع</Label>
-            <select id="qr-kind" className="h-10 w-full rounded-md border bg-background px-2 text-sm" value={kind} onChange={(e) => setKind(e.target.value as QrKind)}>
-              {(Object.keys(QR_KIND_AR) as QrKind[]).map((k) => (
-                <option key={k} value={k}>
-                  {QR_KIND_AR[k]}
-                </option>
-              ))}
-            </select>
+            <Select value={kind} onValueChange={(v) => setKind(v as QrKind)}>
+              <SelectTrigger id="qr-kind" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(Object.keys(QR_KIND_AR) as QrKind[]).map((k) => (
+                  <SelectItem key={k} value={k}>
+                    {QR_KIND_AR[k]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-1">
             <Label htmlFor="qr-label">الاسم (للإدارة فقط)</Label>
