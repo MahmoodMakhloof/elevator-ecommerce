@@ -44,6 +44,7 @@ export type PushScreen =
   | 'trader-return'
   | 'trader-project-order'
   | 'market-plan'
+  | 'market-report'
   | 'cabin-offer'
   | 'support-ticket';
 

@@ -9,7 +9,7 @@
  * Pure: no Nest/Prisma imports.
  */
 
-export type BusinessTemplateKey = 'storeOrder' | 'cabinOffer' | 'duesDue' | 'partnerApproved' | 'planExpiring' | 'traderWelcome';
+export type BusinessTemplateKey = 'storeOrder' | 'cabinOffer' | 'duesDue' | 'partnerApproved' | 'planExpiring' | 'traderWelcome' | 'traderMonthly';
 
 export interface BusinessTemplateDef {
   key: BusinessTemplateKey;
@@ -26,6 +26,7 @@ export const BUSINESS_TEMPLATES: Record<BusinessTemplateKey, BusinessTemplateDef
   partnerApproved: { key: 'partnerApproved', suggestedName: 'montra_partner_approved', envVar: 'WA_TPL_PARTNER_APPROVED' },
   planExpiring: { key: 'planExpiring', suggestedName: 'montra_plan_expiring', envVar: 'WA_TPL_PLAN_EXPIRING' },
   traderWelcome: { key: 'traderWelcome', suggestedName: 'montra_trader_welcome', envVar: 'WA_TPL_TRADER_WELCOME' },
+  traderMonthly: { key: 'traderMonthly', suggestedName: 'montra_trader_monthly', envVar: 'WA_TPL_TRADER_MONTHLY' },
 };
 
 /** The approved template name for a key, or null when the owner has not turned it on. */
@@ -66,6 +67,8 @@ export function waMoney(amount: number, currency = 'EGP'): string {
  *  - partnerApproved approval notice (partnerApplicationId): {{1}} application reference; button none
  *  - planExpiring    plan ends soon (metadata.kind market.plan.expiring): {{1}} days left, {{2}} end date; button none
  *  - traderWelcome   founding trader welcome (metadata.kind market.founding.welcome): {{1}} free months; button none
+ *  - traderMonthly   monthly performance summary (metadata.kind market.monthly.report): {{1}} month (YYYY-MM),
+ *                    {{2}} requests received, {{3}} replied, {{4}} median reply minutes («—» with no reply); button none
  */
 export function businessTemplateFor(n: NoticeLike, now: Date = new Date()): TemplateCall | null {
   if (!n?.traderId) return null;
@@ -96,6 +99,13 @@ export function businessTemplateFor(n: NoticeLike, now: Date = new Date()): Temp
   if (m.kind === 'market.founding.welcome') {
     const months = str(i18nParams.months);
     if (months) return { key: 'traderWelcome', params: [months] };
+  }
+  if (m.kind === 'market.monthly.report') {
+    const month = str(i18nParams.month);
+    const received = str(i18nParams.received);
+    const replied = str(i18nParams.replied);
+    const minutes = str(i18nParams.minutes);
+    if (month && received && replied && minutes) return { key: 'traderMonthly', params: [month, received, replied, minutes] };
   }
   const reference = str(m.partnerApplicationReference);
   if (str(m.partnerApplicationId) && reference) return { key: 'partnerApproved', params: [reference] };

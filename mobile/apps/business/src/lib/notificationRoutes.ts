@@ -50,6 +50,9 @@ function traderRoute(data: PushData): Href | null {
     case 'market-plan':
       // Open-market subscription activated / rejected (profit switch).
       return '/trader/market-plan' as Href;
+    case 'market-report':
+      // Monthly performance summary: last month's report.
+      return '/trader/market-report?period=previous' as Href;
     default:
       return null;
   }
