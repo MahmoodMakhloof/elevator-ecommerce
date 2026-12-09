@@ -308,6 +308,13 @@ export interface RequestAlternatives {
   rescueAt: string | null;
 }
 
+/** «اتبعت لـ N تاجر، شافه M، وجالك K عرض» (GET /market/requests/:id → reach). */
+export interface RequestReach {
+  sentTo: number;
+  seenBy: number;
+  offers: number;
+}
+
 export interface PartRequestDetail extends PlaceInfo, BatchFields {
   id: string;
   reference: string;
@@ -320,6 +327,8 @@ export interface PartRequestDetail extends PlaceInfo, BatchFields {
   quantity: number;
   status: PartRequestStatus;
   offersCount: number;
+  /** How far the request got (counts only): traders it was sent to, how many looked at it, active offers. */
+  reach?: RequestReach;
   expiresAt: string;
   createdAt: string;
   category: { id: string; name: string; nameAr: string | null } | null;

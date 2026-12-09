@@ -11,6 +11,7 @@ import { notMutedTrader } from './open-market-admin.filters';
 import { marketLimits } from './market-policy';
 import { traderHeadline } from './market-text';
 import { groupByBatch } from './market-batch';
+import { widenCategoryFilter } from './market-widen';
 
 /** What the dispatcher needs of a request to pick its traders. */
 export interface DispatchTarget {
@@ -100,6 +101,55 @@ export class OpenMarketDispatcher {
       select: { id: true },
     });
     return traders.map((tr) => tr.id);
+  }
+
+  /**
+   * One auto-widening step (market.widen* settings; rules in market-widen.ts):
+   * dispatch rows for up to `limit` MORE traders of the request's own country
+   * who were not dispatched yet. Step 1 prefers adjacent categories, later
+   * steps any trader of the country (verified first, then best rated). The
+   * regular worker announces them (push, WhatsApp fallback, reminders) exactly
+   * like the first dispatch. Never crosses countries. Returns how many were added.
+   */
+  async widenRequest(request: Pick<DispatchTarget, 'id' | 'userId' | 'categoryId' | 'countryCode'>, step: number, limit: number, now = new Date()): Promise<number> {
+    if (limit < 1) return 0;
+    const rows = await this.prisma.partRequestCategory.findMany({ where: { requestId: request.id }, select: { categoryId: true } });
+    const own = [...new Set([...(request.categoryId ? [request.categoryId] : []), ...rows.map((r) => r.categoryId)])];
+    let categoryIds: string[] | null = null;
+    if (step <= 1 && own.length) {
+      const first = await this.prisma.category.findMany({ where: { id: { in: own } }, select: { id: true, parentId: true } });
+      const parentIds = first.map((c) => c.parentId).filter((p): p is string => !!p);
+      const family = await this.prisma.category.findMany({
+        where: { OR: [{ id: { in: own } }, { id: { in: parentIds } }, { parentId: { in: [...own, ...parentIds] } }] },
+        select: { id: true, parentId: true },
+      });
+      categoryIds = widenCategoryFilter(step, own, family);
+    }
+    const already = await this.prisma.partRequestDispatch.findMany({ where: { requestId: request.id }, select: { traderId: true } });
+    const traders = await this.prisma.traderProfile.findMany({
+      where: {
+        id: { notIn: already.map((d) => d.traderId) },
+        isActive: true,
+        userId: { not: request.userId },
+        user: { isActive: true },
+        AND: [
+          // The request's own country only: home country or an exporter to it.
+          { OR: [{ countryCode: request.countryCode }, { servedCountries: { some: { countryCode: request.countryCode } } }] },
+          notMutedTrader(now),
+        ],
+        interestCategories: categoryIds ? { some: { categoryId: { in: categoryIds } } } : { some: {} },
+      },
+      orderBy: [{ isVerified: 'desc' }, { rating: 'desc' }],
+      take: limit,
+      select: { id: true },
+    });
+    if (!traders.length) return 0;
+    await this.prisma.partRequestDispatch.createMany({
+      data: traders.map((tr) => ({ requestId: request.id, traderId: tr.id, notifyPending: true })),
+      skipDuplicates: true,
+    });
+    this.kick();
+    return traders.length;
   }
 
   /** Inserts the dispatch rows (one statement) and wakes the worker. Returns how many traders will be told. */

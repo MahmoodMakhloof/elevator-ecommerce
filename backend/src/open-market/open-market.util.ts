@@ -1,6 +1,12 @@
 import { randomInt } from 'crypto';
 import { chatIdFromE164, parsePhone } from '../common/phone/international-phone';
 
+/**
+ * DEFAULTS of the open-market timings. The market itself reads the admin
+ * settings (`market.*`, see market-phase.ts marketTimings); these remain for
+ * callers outside it (service jobs) and as the documented defaults, checked
+ * against DEFAULT_MARKET_SETTINGS in open-market.timing.spec.ts.
+ */
 /** How long a request accepts offers. */
 export const REQUEST_TTL_MS = 3 * 24 * 3_600_000;
 /** Default validity of an offer when the trader sets none (prices move daily). */

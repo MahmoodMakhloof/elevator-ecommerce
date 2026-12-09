@@ -1,3 +1,4 @@
+import { DEFAULT_MARKET_SETTINGS, marketTimings } from './market-phase';
 import {
   CUSTOMER_WHATSAPP_BATCH_MS,
   MAX_OPTIONS,
@@ -19,6 +20,16 @@ import {
  * common/quiet-hours.spec.ts) and the offer-option cleaning edge cases.
  */
 describe('open-market timing', () => {
+  it('the util constants are the defaults of the admin settings (no drift)', () => {
+    const t = marketTimings(DEFAULT_MARKET_SETTINGS);
+    expect(t.whatsappFallbackMs).toBe(WHATSAPP_FALLBACK_MS);
+    expect(t.traderReminderMs).toBe(TRADER_REMINDER_MS);
+    expect(t.customerWhatsappBatchMs).toBe(CUSTOMER_WHATSAPP_BATCH_MS);
+    expect(t.staleAlertMs).toBe(STALE_REQUEST_MS);
+    expect(t.requestTtlMs).toBe(REQUEST_TTL_MS);
+    expect(t.reviewRequestDelayMs).toBe(REVIEW_REQUEST_DELAY_MS);
+  });
+
   it('uses the intervals the market documentation promises', () => {
     expect(WHATSAPP_FALLBACK_MS).toBe(20 * 60_000);
     expect(TRADER_REMINDER_MS).toBe(3 * 3_600_000);

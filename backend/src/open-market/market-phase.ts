@@ -23,6 +23,18 @@ export const MARKET_SETTING_KEYS = {
   freeOffersPerMonth: 'market.freeOffersPerMonth',
   subscriptionPrices: 'market.subscriptionPrices',
   rescueHours: 'market.rescueHours',
+  whatsappFallbackMinutes: 'market.whatsappFallbackMinutes',
+  traderReminderHours: 'market.traderReminderHours',
+  customerWhatsappBatchMinutes: 'market.customerWhatsappBatchMinutes',
+  staleAlertHours: 'market.staleAlertHours',
+  requestTtlHours: 'market.requestTtlHours',
+  reviewRequestDelayHours: 'market.reviewRequestDelayHours',
+  traderDealAskHours: 'market.traderDealAskHours',
+  widenEnabled: 'market.widenEnabled',
+  widenAfterMinutes: 'market.widenAfterMinutes',
+  widenMinOffers: 'market.widenMinOffers',
+  widenMaxExtraTraders: 'market.widenMaxExtraTraders',
+  widenMaxSteps: 'market.widenMaxSteps',
 } as const;
 
 export interface MarketSettings {
@@ -32,6 +44,26 @@ export interface MarketSettings {
   subscriptionPrices: Record<string, number>;
   /** No-response rescue after this many awake hours (08–22 in the request country) without an offer. */
   rescueHours: number;
+  /** A trader who did not open the pushed request gets it on WhatsApp after this many minutes. */
+  whatsappFallbackMinutes: number;
+  /** One reminder for a trader who opened a request but neither offered nor declined, after this many hours. */
+  traderReminderHours: number;
+  /** A customer without the app hears about new offers on WhatsApp at most this often (minutes). */
+  customerWhatsappBatchMinutes: number;
+  /** The admin is told about a request still without offers after this many hours (never earlier than rescueHours). */
+  staleAlertHours: number;
+  /** How long a request accepts offers (hours). */
+  requestTtlHours: number;
+  /** «Rate the trader» request, hours after the contact was revealed. */
+  reviewRequestDelayHours: number;
+  /** The trader may report the deal, and is asked, this many hours after the contact was revealed. */
+  traderDealAskHours: number;
+  /** Auto-widening of requests that stay without enough offers (same country only). */
+  widenEnabled: boolean;
+  widenAfterMinutes: number;
+  widenMinOffers: number;
+  widenMaxExtraTraders: number;
+  widenMaxSteps: number;
 }
 
 export const DEFAULT_MARKET_SETTINGS: MarketSettings = {
@@ -39,7 +71,51 @@ export const DEFAULT_MARKET_SETTINGS: MarketSettings = {
   freeOffersPerMonth: 20,
   subscriptionPrices: {},
   rescueHours: 6,
+  whatsappFallbackMinutes: 20,
+  traderReminderHours: 3,
+  customerWhatsappBatchMinutes: 30,
+  staleAlertHours: 2,
+  requestTtlHours: 72,
+  reviewRequestDelayHours: 72,
+  traderDealAskHours: 48,
+  widenEnabled: true,
+  widenAfterMinutes: 60,
+  widenMinOffers: 2,
+  widenMaxExtraTraders: 15,
+  widenMaxSteps: 2,
 };
+
+/** [key, min, max] of the numeric market knobs added after the profit switch (parse + validate + write share it). */
+export const MARKET_NUMERIC_KNOBS = [
+  ['whatsappFallbackMinutes', 1, 1440],
+  ['traderReminderHours', 1, 72],
+  ['customerWhatsappBatchMinutes', 5, 1440],
+  ['staleAlertHours', 1, 72],
+  ['requestTtlHours', 6, 720],
+  ['reviewRequestDelayHours', 1, 720],
+  ['traderDealAskHours', 1, 720],
+  ['widenAfterMinutes', 5, 1440],
+  ['widenMinOffers', 1, 20],
+  ['widenMaxExtraTraders', 1, 100],
+  ['widenMaxSteps', 1, 5],
+] as const satisfies ReadonlyArray<readonly [keyof MarketSettings, number, number]>;
+
+const HOUR_MS = 3_600_000;
+const MIN_MS = 60_000;
+
+/** The timings as milliseconds, for the dispatcher/scheduler/service. */
+export function marketTimings(s: MarketSettings) {
+  return {
+    whatsappFallbackMs: s.whatsappFallbackMinutes * MIN_MS,
+    traderReminderMs: s.traderReminderHours * HOUR_MS,
+    customerWhatsappBatchMs: s.customerWhatsappBatchMinutes * MIN_MS,
+    staleAlertMs: s.staleAlertHours * HOUR_MS,
+    requestTtlMs: s.requestTtlHours * HOUR_MS,
+    reviewRequestDelayMs: s.reviewRequestDelayHours * HOUR_MS,
+    traderDealAskMs: s.traderDealAskHours * HOUR_MS,
+    widenAfterMs: s.widenAfterMinutes * MIN_MS,
+  };
+}
 
 function num(v: string | undefined, def: number, min: number, max: number): number {
   const s = String(v ?? '').trim();
@@ -59,7 +135,13 @@ export function parseMarketSettings(raw: Record<string, string | undefined>): Ma
   } catch {
     prices = {};
   }
+  const knobs = Object.fromEntries(
+    MARKET_NUMERIC_KNOBS.map(([k, min, max]) => [k, Math.floor(num(raw[MARKET_SETTING_KEYS[k]], DEFAULT_MARKET_SETTINGS[k] as number, min, max))]),
+  ) as Pick<MarketSettings, (typeof MARKET_NUMERIC_KNOBS)[number][0]>;
+  const widen = String(raw[MARKET_SETTING_KEYS.widenEnabled] ?? '').trim();
   return {
+    ...knobs,
+    widenEnabled: widen === '' ? DEFAULT_MARKET_SETTINGS.widenEnabled : widen === '1',
     phase,
     freeOffersPerMonth: Math.floor(num(raw[MARKET_SETTING_KEYS.freeOffersPerMonth], DEFAULT_MARKET_SETTINGS.freeOffersPerMonth, 0, 10_000)),
     subscriptionPrices: prices,

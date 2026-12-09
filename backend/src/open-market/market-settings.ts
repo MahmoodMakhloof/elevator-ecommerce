@@ -2,7 +2,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { registerSettingsCacheReset, resetSettingsCaches } from '../settings/settings-cache-registry';
 import { guardOwnedSettingsWrite, readOwnedSettingsVersion } from '../settings/settings-write-guard';
 import { cleanPrices } from '../providers/provider-policy';
-import { MARKET_SETTING_KEYS, MarketSettings, parseMarketSettings } from './market-phase';
+import { MARKET_NUMERIC_KNOBS, MARKET_SETTING_KEYS, MarketSettings, parseMarketSettings } from './market-phase';
 
 const CACHE_MS = 30_000;
 let cache: { at: number; value: MarketSettings } | null = null;
@@ -43,6 +43,10 @@ export async function writeMarketSettings(
   if (patch.subscriptionPrices !== undefined)
     entries.push([MARKET_SETTING_KEYS.subscriptionPrices, JSON.stringify(cleanPrices(patch.subscriptionPrices)), 'Monthly trader market subscription price per country']);
   if (patch.rescueHours !== undefined) entries.push([MARKET_SETTING_KEYS.rescueHours, String(patch.rescueHours), 'Awake hours without offers before the rescue']);
+  for (const [k] of MARKET_NUMERIC_KNOBS) {
+    if (patch[k] !== undefined) entries.push([MARKET_SETTING_KEYS[k], String(patch[k]), `Open market timing: ${k}`]);
+  }
+  if (patch.widenEnabled !== undefined) entries.push([MARKET_SETTING_KEYS.widenEnabled, patch.widenEnabled ? '1' : '0', 'Auto-widen requests without enough offers']);
   await guardOwnedSettingsWrite(
     prisma,
     entries.map(([key, value]) => ({ key, value })),

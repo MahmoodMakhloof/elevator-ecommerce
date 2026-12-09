@@ -9,7 +9,7 @@ import {
 } from "./settings-registry";
 import { POLICY_DEFAULTS } from "../common/platform-settings.util";
 import { DEFAULT_PROVIDER_SETTINGS, PROVIDER_SETTING_KEYS } from "../providers/provider-policy";
-import { DEFAULT_MARKET_SETTINGS, MARKET_SETTING_KEYS } from "../open-market/market-phase";
+import { DEFAULT_MARKET_SETTINGS, MARKET_NUMERIC_KNOBS, MARKET_SETTING_KEYS } from "../open-market/market-phase";
 import { DEFAULT_PRO_DISCOUNT_SETTINGS, PRO_DISCOUNT_KEYS } from "../pricing-engine/pro-discount";
 
 /**
@@ -131,6 +131,13 @@ describe("registry defaults match the code they replaced (behaviour unchanged)",
     expect(byKey(MARKET_SETTING_KEYS.phase).defaultValue).toBe(DEFAULT_MARKET_SETTINGS.phase);
     expect(num(MARKET_SETTING_KEYS.freeOffersPerMonth)).toBe(DEFAULT_MARKET_SETTINGS.freeOffersPerMonth);
     expect(num(MARKET_SETTING_KEYS.rescueHours)).toBe(DEFAULT_MARKET_SETTINGS.rescueHours);
+    // Timings and widening knobs: the registry default is the code default (behaviour unchanged).
+    for (const [k, min, max] of MARKET_NUMERIC_KNOBS) {
+      const def = byKey(MARKET_SETTING_KEYS[k]);
+      expect({ k, value: num(MARKET_SETTING_KEYS[k]) }).toEqual({ k, value: DEFAULT_MARKET_SETTINGS[k] });
+      expect({ k, min: def.min, max: def.max }).toEqual({ k, min, max });
+    }
+    expect(byKey(MARKET_SETTING_KEYS.widenEnabled).defaultValue).toBe(DEFAULT_MARKET_SETTINGS.widenEnabled ? "1" : "0");
   });
 
   it("pro discount settings", () => {

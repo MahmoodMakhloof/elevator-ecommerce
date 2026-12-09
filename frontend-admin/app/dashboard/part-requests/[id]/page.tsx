@@ -34,6 +34,9 @@ interface Detail {
   hiddenAt: string | null;
   hiddenReason: string | null;
   redispatchedAt: string | null;
+  /** Auto-widening (open-market scheduler): how many steps ran and when the last one did. */
+  widenSteps?: number;
+  widenedAt?: string | null;
   region: { nameAr: string } | null;
   country: { nameAr: string; currency: string; currencyDecimals: number };
   category: { name: string; nameAr: string | null } | null;
@@ -423,6 +426,15 @@ export default function PartRequestDetailPage() {
       </Section>
 
       <Section title={`التجار الذين وصلهم الطلب (${r.dispatches.length})`}>
+        <p className="mb-2 text-sm text-muted-foreground" data-testid="admin-request-reach">
+          أُرسل إلى {r.dispatches.length} تاجر · فتحه {r.dispatches.filter((d) => d.seenAt).length} · {r.offers.filter((o) => (o as { status?: string }).status === "ACTIVE").length} عرض فعّال
+          {r.widenSteps ? (
+            <>
+              {" · "}
+              وُسّع {r.widenSteps} مرة، آخرها <DateText value={r.widenedAt ?? r.redispatchedAt ?? r.createdAt} />
+            </>
+          ) : null}
+        </p>
         {r.dispatches.length === 0 ? (
           <p className="text-sm text-warning-text">لم يصل الطلب لأي تاجر — لا يوجد تاجر نشط اختار هذا القسم في هذه الدولة.</p>
         ) : (

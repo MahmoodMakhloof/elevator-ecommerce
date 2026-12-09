@@ -1,10 +1,11 @@
-import { marketOfferGate, marketSubscriptionAmount, marketUsage, parseMarketSettings, rankOffers } from './market-phase';
+import { DEFAULT_MARKET_SETTINGS, marketOfferGate, marketSubscriptionAmount, marketTimings, marketUsage, parseMarketSettings, rankOffers } from './market-phase';
 
 const now = new Date('2026-12-15T12:00:00Z');
 
 describe('parseMarketSettings', () => {
   it('defaults to OPEN, 20 free offers, 6 h rescue', () => {
-    expect(parseMarketSettings({})).toEqual({ phase: 'OPEN', freeOffersPerMonth: 20, subscriptionPrices: {}, rescueHours: 6 });
+    expect(parseMarketSettings({})).toEqual(DEFAULT_MARKET_SETTINGS);
+    expect(DEFAULT_MARKET_SETTINGS).toMatchObject({ phase: 'OPEN', freeOffersPerMonth: 20, subscriptionPrices: {}, rescueHours: 6 });
   });
   it('reads values and drops garbage', () => {
     const s = parseMarketSettings({
@@ -13,8 +14,40 @@ describe('parseMarketSettings', () => {
       'market.subscriptionPrices': '{"eg": 500, "SA": -1, "x": 3}',
       'market.rescueHours': 'abc',
     });
-    expect(s).toEqual({ phase: 'QUOTA', freeOffersPerMonth: 7, subscriptionPrices: { EG: 500 }, rescueHours: 6 });
+    expect(s).toEqual({ ...DEFAULT_MARKET_SETTINGS, phase: 'QUOTA', freeOffersPerMonth: 7, subscriptionPrices: { EG: 500 }, rescueHours: 6 });
     expect(parseMarketSettings({ 'market.phase': 'BOOKING' }).phase).toBe('OPEN');
+  });
+});
+
+describe('market timings (admin settings replace the old constants)', () => {
+  it('defaults keep the behaviour the constants had', () => {
+    expect(marketTimings(DEFAULT_MARKET_SETTINGS)).toEqual({
+      whatsappFallbackMs: 20 * 60_000,
+      traderReminderMs: 3 * 3_600_000,
+      customerWhatsappBatchMs: 30 * 60_000,
+      staleAlertMs: 2 * 3_600_000,
+      requestTtlMs: 72 * 3_600_000,
+      reviewRequestDelayMs: 72 * 3_600_000,
+      traderDealAskMs: 48 * 3_600_000,
+      widenAfterMs: 60 * 60_000,
+    });
+  });
+  it('overrides are read and converted; out-of-range values fall back to the default', () => {
+    const s = parseMarketSettings({
+      'market.whatsappFallbackMinutes': '5',
+      'market.traderReminderHours': '1',
+      'market.requestTtlHours': '168',
+      'market.traderDealAskHours': '24',
+      'market.customerWhatsappBatchMinutes': '1', // below the minimum of 5
+      'market.staleAlertHours': '500', // above the maximum
+    });
+    const t = marketTimings(s);
+    expect(t.whatsappFallbackMs).toBe(5 * 60_000);
+    expect(t.traderReminderMs).toBe(3_600_000);
+    expect(t.requestTtlMs).toBe(168 * 3_600_000);
+    expect(t.traderDealAskMs).toBe(24 * 3_600_000);
+    expect(t.customerWhatsappBatchMs).toBe(30 * 60_000);
+    expect(t.staleAlertMs).toBe(2 * 3_600_000);
   });
 });
 

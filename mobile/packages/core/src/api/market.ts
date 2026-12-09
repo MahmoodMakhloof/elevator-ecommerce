@@ -387,6 +387,13 @@ export interface MarketDeal {
 /** Answers allowed when no trader contact was revealed on the request (backend market-deals.NO_REVEAL_OUTCOMES). */
 export const NO_REVEAL_DEAL_OUTCOMES: readonly DealOutcome[] = ['BOUGHT_ELSEWHERE', 'GAVE_UP', 'NOT_YET'];
 
+/** Counts only: traders it was sent to, how many opened it, active offers (GET /market/requests/:id → reach). */
+export interface RequestReach {
+  sentTo: number;
+  seenBy: number;
+  offers: number;
+}
+
 export interface PartRequestDetail extends PlaceInfo {
   id: string;
   reference: string;
@@ -399,6 +406,7 @@ export interface PartRequestDetail extends PlaceInfo {
   quantity: number;
   status: PartRequestStatus;
   offersCount: number;
+  reach?: RequestReach;
   expiresAt: IsoDate;
   createdAt: IsoDate;
   category: CategoryRef | null;

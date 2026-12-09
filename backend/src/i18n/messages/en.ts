@@ -9,6 +9,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'market.traderReminder.title': 'A customer is still waiting for your price',
   'market.rate.title': 'Did you buy from {name}?',
   'market.rate.body': 'Rate the trader and help others choose',
+  'market.widen.title': 'Part request widened automatically',
+  'market.widen.body': 'Request {reference} ({title}) did not get enough offers, so it was sent to {count} more traders in the same country.',
   'market.stale.title': 'Part request without offers',
   'market.stale.body': '{reference} — {title} (sent to {count} traders)',
   // MARKET-CORE: lifecycle, integrity and limits

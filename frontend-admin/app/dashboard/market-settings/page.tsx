@@ -22,7 +22,7 @@ import { CountrySelect, useCountries } from "@/components/market/pickers";
 import { apiErrorText } from "@/lib/i18n";
 import { isStaleSettingsError, settingsSaveErrorMessage } from "@/lib/settings/stale-write";
 import { money } from "@/lib/market";
-import { MARKET_PHASE_AR, marketCompleteAdmin, type MarketPhase, type MarketSettings } from "@/lib/market-complete";
+import { MARKET_PHASE_AR, MARKET_TIMING_FIELDS, WIDEN_FIELDS, marketCompleteAdmin, type MarketPhase, type MarketSettings } from "@/lib/market-complete";
 import { useAsync } from "@/lib/use-async";
 
 const SUB_STATUS_AR: Record<string, string> = {
@@ -61,6 +61,35 @@ function MarketSettingsTabs() {
         ]}
       />
       {tab === "settings" ? <SettingsTab /> : tab === "subscriptions" ? <SubscriptionsTab /> : <SubscribersTab />}
+    </div>
+  );
+}
+
+function NumberKnob({
+  form,
+  setForm,
+  field,
+}: {
+  form: MarketSettings;
+  setForm: (f: MarketSettings) => void;
+  field: { key: keyof MarketSettings; label: string; hint: string; min: number; max: number };
+}) {
+  const id = `knob-${String(field.key)}`;
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={id}>{field.label}</Label>
+      <Input
+        id={id}
+        data-testid={id}
+        dir="ltr"
+        inputMode="numeric"
+        value={String(form[field.key])}
+        onChange={(e) => {
+          const n = Math.floor(Number(e.target.value.replace(/\D/g, "")) || field.min);
+          setForm({ ...form, [field.key]: Math.min(field.max, Math.max(field.min, n)) });
+        }}
+      />
+      {field.hint ? <p className="text-xs text-muted-foreground">{field.hint}</p> : null}
     </div>
   );
 }
@@ -128,6 +157,26 @@ function SettingsTab() {
           <Input id="rescue" dir="ltr" inputMode="decimal" value={String(form.rescueHours)} onChange={(e) => setForm({ ...form, rescueHours: Math.min(72, Math.max(1, Number(e.target.value) || 1)) })} />
           <p className="text-xs text-muted-foreground">تُحسب الساعات من 8 صباحًا إلى 10 مساءً فقط. بعدها: تنبيه للإدارة مع زر دعوة تجار، وبدائل للعميل (المتجر وسوق المستعمل).</p>
         </div>
+        <div className="space-y-2 sm:col-span-2">
+          <p className="text-sm font-semibold">سرعة الاستجابة</p>
+          <p className="text-xs text-muted-foreground">التغيير يسري خلال دقيقة بلا نشر. القيم الضيقة جدًا قد تزعج التجار برسائل كثيرة.</p>
+        </div>
+        {MARKET_TIMING_FIELDS.map((f) => (
+          <NumberKnob key={f.key} form={form} setForm={setForm} field={f} />
+        ))}
+        <div className="space-y-2 sm:col-span-2">
+          <label className="flex items-center gap-2 text-sm font-semibold">
+            <input
+              type="checkbox"
+              checked={form.widenEnabled}
+              onChange={(e) => setForm({ ...form, widenEnabled: e.target.checked })}
+            />
+            توسيع الطلبات بلا عروض كافية تلقائيًا (تجار إضافيون من نفس الدولة)
+          </label>
+        </div>
+        {WIDEN_FIELDS.map((f) => (
+          <NumberKnob key={f.key} form={form} setForm={setForm} field={f} />
+        ))}
         <div className="space-y-2 sm:col-span-2">
           <Label>سعر الاشتراك الشهري لكل دولة (بعملتها)</Label>
           <div className="flex flex-wrap items-center gap-2">

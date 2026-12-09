@@ -385,8 +385,30 @@ export function RequestDetailClient() {
       />
     ) : null;
 
+  const reach = req.status === "OPEN" ? req.reach : undefined;
+  const reachView = reach ? (
+    <p
+      data-testid="request-reach"
+      aria-live="polite"
+      className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-card px-4 py-3 text-[13px] text-muted-foreground shadow-1"
+    >
+      {reach.sentTo > 0 ? (
+        <>
+          <b className="font-semibold text-foreground">{c.market.reachSent(reach.sentTo)}</b>
+          <span aria-hidden>·</span>
+          <span>{c.market.reachSeen(reach.seenBy)}</span>
+          <span aria-hidden>·</span>
+          <span>{c.market.reachOffers(reach.offers)}</span>
+        </>
+      ) : (
+        <span>{c.market.reachPending}</span>
+      )}
+    </p>
+  ) : null;
+
   const listView = (
     <>
+      {reachView}
       {dealBlock}
       {waiting ?? (
         <OffersList offers={req.offers} decimals={dec} currency={cur} onOpen={openOffer} sort={sort} onSort={setSort} />

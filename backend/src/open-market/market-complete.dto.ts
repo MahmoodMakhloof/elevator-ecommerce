@@ -1,6 +1,6 @@
 import { ApiPropertyOptional, ApiProperty } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
 import { DEAL_OUTCOMES } from './market-deals';
 import { MARKET_PHASES } from './market-phase';
 
@@ -54,6 +54,88 @@ export class MarketSettingsDto {
   @Min(1)
   @Max(72)
   rescueHours?: number;
+
+  @ApiPropertyOptional({ description: 'WhatsApp fallback for an unopened request, minutes (1–1440)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(1440)
+  whatsappFallbackMinutes?: number;
+
+  @ApiPropertyOptional({ description: 'Trader reminder, hours (1–72)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(72)
+  traderReminderHours?: number;
+
+  @ApiPropertyOptional({ description: 'Customer WhatsApp offer notice gap, minutes (5–1440)' })
+  @IsOptional()
+  @IsInt()
+  @Min(5)
+  @Max(1440)
+  customerWhatsappBatchMinutes?: number;
+
+  @ApiPropertyOptional({ description: 'Admin stale-request alert, hours (1–72)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(72)
+  staleAlertHours?: number;
+
+  @ApiPropertyOptional({ description: 'Request lifetime, hours (6–720)' })
+  @IsOptional()
+  @IsInt()
+  @Min(6)
+  @Max(720)
+  requestTtlHours?: number;
+
+  @ApiPropertyOptional({ description: 'Rate-the-trader delay, hours (1–720)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(720)
+  reviewRequestDelayHours?: number;
+
+  @ApiPropertyOptional({ description: 'Trader deal question delay, hours (1–720)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(720)
+  traderDealAskHours?: number;
+
+  @ApiPropertyOptional({ description: 'Widen after, minutes (5–1440)' })
+  @IsOptional()
+  @IsInt()
+  @Min(5)
+  @Max(1440)
+  widenAfterMinutes?: number;
+
+  @ApiPropertyOptional({ description: 'Offers that stop widening (1–20)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(20)
+  widenMinOffers?: number;
+
+  @ApiPropertyOptional({ description: 'Max extra traders per step (1–100)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  widenMaxExtraTraders?: number;
+
+  @ApiPropertyOptional({ description: 'Max widening steps (1–5)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(5)
+  widenMaxSteps?: number;
+
+  @ApiPropertyOptional({ description: 'Auto-widen requests without enough offers (same country only)' })
+  @IsOptional()
+  @IsBoolean()
+  widenEnabled?: boolean;
 
   @ApiPropertyOptional({ description: '`version` the settings read returned; a newer stored value answers 409 SETTINGS_STALE' })
   @IsOptional()

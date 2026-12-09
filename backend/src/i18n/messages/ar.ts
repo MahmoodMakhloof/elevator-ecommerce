@@ -11,6 +11,8 @@ export const ar = {
   'market.traderReminder.title': 'العميل ما زال ينتظر سعرك',
   'market.rate.title': 'هل اشتريت من {name}؟',
   'market.rate.body': 'قيّم التاجر وساعد غيرك على الاختيار',
+  'market.widen.title': 'تم توسيع طلب قطعة تلقائيًا',
+  'market.widen.body': 'الطلب {reference} ({title}) لم يصله عروض كافية، فأُرسل إلى {count} تاجرًا إضافيًا في نفس الدولة.',
   'market.stale.title': 'طلب قطعة بدون عروض',
   'market.stale.body': '{reference} — {title} (أُرسل إلى {count} تاجر)',
   // MARKET-CORE: lifecycle, integrity and limits

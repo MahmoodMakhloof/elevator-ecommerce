@@ -440,3 +440,17 @@ customer sends are uploaded and attached (last 2 h, ≤ 6); drafts live 30 min a
 (`NEEDS_CONFIRMATION`) unless the customer wrote after the draft was prepared** (`confirmAllowed`, `lastInboundAt`), so prepare + confirm in one
 turn is impossible; each draft posts once. Note: `docs/SERVICES.md` does not yet document `createJob` as the stable public create method.
 
+
+## Response speed (growth item 2)
+
+All market timings are admin settings (`/dashboard/market-settings`, no deploy): `market.whatsappFallbackMinutes` (20), `traderReminderHours` (3),
+`customerWhatsappBatchMinutes` (30), `staleAlertHours` (2), `requestTtlHours` (72), `reviewRequestDelayHours` (72), `traderDealAskHours` (48).
+Read through the 30 s settings cache; defaults equal the old constants (a drift test pins them).
+
+**Auto-widening** (`OpenMarketScheduler.widen`, every minute, same country only): an open, visible request with fewer than `widenMinOffers` (2)
+active offers `widenAfterMinutes` (60) after its last dispatch is sent to up to `widenMaxExtraTraders` (15) more traders of its country and
+category family; at most `widenMaxSteps` (2) times (`PartRequest.widenSteps/widenedAt`). Each step alerts the admins (`MARKET_WIDEN`).
+Switch off with `market.widenEnabled=0`.
+
+**Reach line** («اتبعت لـ N تاجر، شافه M، وجالك K عرض»): `GET /market/requests/:id` returns `reach { sentTo, seenBy, offers }` (counts only, no trader
+identity). Shown on the web request page, the customer app request screen and (with widening state) the admin request detail.

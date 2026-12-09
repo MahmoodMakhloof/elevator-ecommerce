@@ -175,8 +175,10 @@ describe('v2: request view — distance, PRO flag and deal-ask delay', () => {
       partRequest: { findFirst: jest.fn(async () => row) },
       user: { findUnique: jest.fn(async () => ({ locale: 'ar' })) },
       region: { findMany: jest.fn(async () => [CAIRO, ALEX]) },
+      partRequestDispatch: { count: jest.fn(async (a: any) => (a.where.OR ? 3 : 5)) },
     };
     const v: any = await service(prisma).getMyRequest('c1', 'r1', new Date('2026-12-06T00:00:00Z'));
+    expect(v.reach).toEqual({ sentTo: 5, seenBy: 3, offers: undefined });
     const byId = Object.fromEntries(v.offers.map((o: any) => [o.id, o]));
     expect(byId.o1.distanceKm).toBeGreaterThan(170);
     expect(byId.o2.distanceKm).toBe(0);
@@ -209,6 +211,7 @@ describe('v2: request view — distance, PRO flag and deal-ask delay', () => {
       partRequest: { findFirst: jest.fn(async () => row) },
       user: { findUnique: jest.fn(async () => ({ locale: 'ar' })) },
       region: { findMany: jest.fn(async () => []) },
+      partRequestDispatch: { count: jest.fn(async (a: any) => (a.where.OR ? 3 : 5)) },
     };
     const v: any = await service(prisma).getMyRequest('c1', 'r1', new Date('2026-12-06T00:00:00Z'));
     const byId = Object.fromEntries(v.offers.map((o: any) => [o.id, o]));
@@ -238,6 +241,7 @@ describe('v2: request view — distance, PRO flag and deal-ask delay', () => {
         partRequest: { findFirst: jest.fn(async () => row) },
         user: { findUnique: jest.fn(async () => ({ locale: 'ar' })) },
         region: { findMany: jest.fn(async () => []) },
+        partRequestDispatch: { count: jest.fn(async (a: any) => (a.where.OR ? 3 : 5)) },
         marketDeal: { findUnique: jest.fn(async () => ({ outcome, traderId: 't1', offerId: 'o1', amount: null, currency: 'EGP', answeredAt: revealedAt })) },
       };
       const insights: any = {

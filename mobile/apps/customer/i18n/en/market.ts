@@ -163,6 +163,8 @@ export const market = {
     offersTitle: 'Offers ({count})',
     live: 'Updating live',
     expires: 'Stops receiving offers {time}',
+    reach: 'Sent to {sent} traders · {seen} opened it · {offers} offers so far',
+    reachPending: 'Delivering your request to traders now',
     noOffersAction: 'Browse the store',
     noOffersNewRequest: 'Create a new request',
     noOffersOpen: 'Your request went out to traders. Offers will appear here and on WhatsApp, usually within minutes.',
