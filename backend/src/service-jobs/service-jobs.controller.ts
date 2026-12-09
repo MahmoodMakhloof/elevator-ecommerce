@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
+import { PilotGate } from '../ops/pilot.guard';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -35,6 +36,7 @@ export class ServiceJobsController {
     private readonly contracts: ServiceContractsService,
   ) {}
 
+  @PilotGate('technicians')
   @Post()
   @UserThrottle(CREATE)
   @ApiOperation({ summary: 'Post a job; matching providers (service + coverage) are notified' })

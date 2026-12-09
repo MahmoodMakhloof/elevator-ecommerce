@@ -20,6 +20,8 @@ import type { SceneName } from "@/lib/motion/registry";
 import { offerRequestHref } from "@/lib/services/offer-request";
 import { cn } from "@/lib/utils";
 import { Band, SectionHead, TextLink, guideLineClass, guideTickClass } from "./parts";
+import { usePilot } from "@/components/providers/site-config-provider";
+import { isHrefOpen } from "@/lib/pilot";
 
 export interface HomeGuideLink {
   slug: string;
@@ -38,11 +40,13 @@ const CARDS: Array<{ key: Key; scene: Exclude<SceneName, "hero">; href: string; 
 export function PlatformSection({ guides }: { guides: HomeGuideLink[] }) {
   const c = useHomeCopy();
   const m = useMotionCopy();
+  const pilot = usePilot();
+  const cards = CARDS.filter((card) => isHrefOpen(pilot, card.href));
   return (
     <Band labelledBy="power-title" className="bg-card">
       <SectionHead id="power-title" title={c.power.title} lead={c.power.lead} />
       <div className="grid gap-4 lg:grid-cols-3">
-        {CARDS.map(({ key, scene, href, alt, wide, id }, i) => {
+        {cards.map(({ key, scene, href, alt, wide, id }, i) => {
           const copy = c.power[key] as { title: string; body: string; cta: string; alt?: string };
           return (
             <article
@@ -63,7 +67,7 @@ export function PlatformSection({ guides }: { guides: HomeGuideLink[] }) {
                   <TextLink href={href} testId={`power-cta-${key}`}>
                     {copy.cta}
                   </TextLink>
-                  {alt && copy.alt ? <TextLink href={alt}>{copy.alt}</TextLink> : null}
+                  {alt && copy.alt && isHrefOpen(pilot, alt) ? <TextLink href={alt}>{copy.alt}</TextLink> : null}
                 </div>
               </div>
             </article>

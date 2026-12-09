@@ -24,6 +24,7 @@ import {
   errorMessage,
   marketApi,
   marketFloors,
+  pilotApi,
   normalizeDigits,
   toast,
   useFontFamily,
@@ -87,6 +88,17 @@ export function DealSheet({ visible, onClose, request, traderId, onDone }: Props
   const body = useRef<ScrollView | null>(null);
   const [rating, setRating] = useState(0);
   const [busy, setBusy] = useState(false);
+  // «أكّد واكسب» (docs/DEAL_REWARD.md): the reward for confirming and rating, if this country has one.
+  const [reward, setReward] = useState<{ amount: number; currency: string } | null>(null);
+  useEffect(() => {
+    if (!visible || noReveal || request.deal || !request.countryCode) return undefined;
+    const ac = new AbortController();
+    pilotApi
+      .dealRewardOffer(request.countryCode, ac.signal)
+      .then((r) => setReward(r.amount && r.currency ? { amount: r.amount, currency: r.currency } : null))
+      .catch(() => undefined);
+    return () => ac.abort();
+  }, [visible, noReveal, request.deal, request.countryCode]);
 
   const offer = choice?.traderId ? request.offers.find((o) => o.trader.id === choice.traderId) : undefined;
   const bought = choice?.outcome === 'BOUGHT' || choice?.outcome === 'BOUGHT_ELSEWHERE';
@@ -158,6 +170,16 @@ export function DealSheet({ visible, onClose, request, traderId, onDone }: Props
           {noReveal ? t('buyer.deal.noRevealSubtitle') : t('journey.deal.subtitle')}
         </Text>
       </View>
+      {reward ? (
+        <View style={[styles.reward, { backgroundColor: c.successSoft }]} testID="deal-reward-hint">
+          <Text variant="caption" style={{ color: c.success }}>
+            {t('journey.deal.rewardHint', {
+              amount: new Intl.NumberFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en').format(reward.amount),
+              currency: currencyLabel(reward.currency, locale),
+            })}
+          </Text>
+        </View>
+      ) : null}
       <View style={styles.options} accessibilityRole="radiogroup">
         {choices.map((x) => {
           const on = choice?.key === x.key;
@@ -235,6 +257,7 @@ export function DealSheet({ visible, onClose, request, traderId, onDone }: Props
 
 const styles = StyleSheet.create({
   heading: { gap: 4 },
+  reward: { borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 },
   h1: { fontSize: 22, lineHeight: 30 },
   options: { gap: 8 },
   option: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, paddingVertical: 8 },

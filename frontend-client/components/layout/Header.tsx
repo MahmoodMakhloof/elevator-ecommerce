@@ -46,7 +46,8 @@ import { useMounted } from "@/lib/hooks/useMounted";
 import { useIsDesktop } from "@/lib/hooks/useMediaQuery";
 import { useI18n } from "@/lib/i18n";
 import { useV2 } from "@/lib/i18n/v2";
-import { useSiteConfig } from "@/components/providers/site-config-provider";
+import { usePilot, useSiteConfig } from "@/components/providers/site-config-provider";
+import { isHrefOpen } from "@/lib/pilot";
 import { StatusBadge } from "@/components/v2/StatusBadge";
 import { cn } from "@/lib/utils";
 import { HeaderSearch } from "./HeaderSearch";
@@ -91,6 +92,7 @@ export function Header() {
   const c = useV2();
   const v10 = useV10();
   const salesPhone = useSiteConfig().contact.phonePrimary;
+  const pilot = usePilot();
   const mounted = useMounted();
   // The account dropdown is desktop-only and the merged menu button phone-only;
   // only one of them is ever in the DOM (they share the account-menu test id).
@@ -286,7 +288,7 @@ export function Header() {
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="grid w-[560px] grid-cols-2 gap-1 rounded-lg p-2 shadow-3">
-        {SECTIONS.map((s) => {
+        {SECTIONS.filter((s) => isHrefOpen(pilot, s.href)).map((s) => {
           const Icon = SECTION_ICONS[s.key];
           const [title, sub] = c.sections[s.key];
           return (

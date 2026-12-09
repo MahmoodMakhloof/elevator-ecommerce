@@ -9,7 +9,7 @@ import { PrismaService } from "../prisma/prisma.service";
  * docs/OPS_INBOX.md.
  */
 
-export type OpsInboxGroup = "receipts" | "verification" | "reports" | "content" | "fulfilment" | "disputes" | "other";
+export type OpsInboxGroup = "receipts" | "verification" | "reports" | "content" | "fulfilment" | "disputes" | "money" | "growth" | "other";
 
 export interface OpsInboxItem {
   key: string;
@@ -44,6 +44,21 @@ export const OPS_INBOX_SOURCES: readonly OpsInboxSource[] = [
     where: { status: "RECEIPT_SUBMITTED" } },
   { key: "serviceRequests", group: "receipts", model: "serviceRequest", ageField: "updatedAt",
     where: { OR: [{ status: "RECEIPT_SUBMITTED" }, { status: "ACCEPTED", depositStatus: "RECEIPT_SUBMITTED" }] } },
+  { key: "walletTopups", group: "receipts", model: "walletTopup", ageField: "updatedAt",
+    where: { status: "RECEIPT_SUBMITTED" } },
+  { key: "marketSubscriptions", group: "receipts", model: "marketSubscription", ageField: "updatedAt",
+    where: { status: "RECEIPT_SUBMITTED" } },
+  // Money an admin must release by hand (never automated).
+  { key: "walletWithdrawals", group: "money", model: "walletWithdrawal", ageField: "createdAt", where: { status: "PENDING" } },
+  { key: "walletAdjustments", group: "money", model: "walletAdjustmentRequest", ageField: "createdAt", where: { status: "PENDING" } },
+  { key: "financialDispositions", group: "money", model: "financialDisposition", ageField: "createdAt",
+    where: { status: "AWAITING_REVIEW" } },
+  // Growth programmes: rewards held for a human (docs/REFERRAL.md, docs/DEAL_REWARD.md) and the pilot waitlist.
+  { key: "referralReview", group: "growth", model: "referral", ageField: "createdAt", where: { status: { in: ["FLAGGED", "HELD"] } } },
+  { key: "dealRewards", group: "growth", model: "dealConfirmReward", ageField: "createdAt", where: { status: { in: ["HELD", "CAPPED"] } } },
+  { key: "dealRewardDisputes", group: "growth", model: "dealConfirmReward", ageField: "disputedAt",
+    where: { disputedAt: { not: null }, reviewedAt: null } },
+  { key: "pilotWaitlist", group: "growth", model: "pilotWaitlistLead", ageField: "createdAt", where: { contactedAt: null } },
   // Verification and joining.
   { key: "customerVerifications", group: "verification", model: "customerVerification", ageField: "createdAt",
     where: { status: "PENDING" } },

@@ -52,3 +52,7 @@ Notices fire only on a real state change: a second approve answers 409 and sends
 notes on an already-rejected application stays silent. Each channel is best-effort and never fails the
 admin's decision. WhatsApp is not used for applicants: they have not written to us, and a cold message
 needs an approved template.
+
+## Added with the business gaps (docs/APPROVALS.md)
+
+`walletTopups`, `marketSubscriptions` (receipts), `walletWithdrawals`, `walletAdjustments`, `financialDispositions` (money, always manual), `referralReview`, `dealRewards`, `dealRewardDisputes`, `pilotWaitlist` (growth). The full page with deadline, owners and the daily digest is «طابور الموافقات» (`/dashboard/approvals`).

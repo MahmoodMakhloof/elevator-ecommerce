@@ -2,6 +2,7 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 import type { SiteConfig } from "@/lib/site-config";
+import { OPEN_PILOT, type PilotScope } from "@/lib/pilot";
 
 /**
  * Admin-managed contact details, fetched once in the root layout and shared
@@ -41,4 +42,9 @@ const EMPTY: SiteConfig = {
  */
 export function useSiteConfig(): SiteConfig {
   return useContext(SiteConfigContext) ?? EMPTY;
+}
+
+/** Pilot scope from the site config (everything open when absent). */
+export function usePilot(): PilotScope {
+  return useSiteConfig().pilot ?? OPEN_PILOT;
 }

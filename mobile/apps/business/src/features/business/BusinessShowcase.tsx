@@ -13,14 +13,17 @@ import {
   QuickQuoteScene,
   SealedBidScene,
   TeamScene,
+  pilotApi,
   useI18n,
   type FeatureSlide,
 } from '@montra/core';
+import { usePilot } from './usePilot';
 
 const H = 262;
 
 export function BusinessShowcase({ mode }: { mode: 'trader' | 'factory' }) {
   const { t } = useI18n();
+  const pilot = usePilot();
   const slide = (key: string, href: Href, render: FeatureSlide['render']): FeatureSlide => ({
     key,
     tag: t(`common.motion.biz.${key}.tag`),
@@ -36,7 +39,7 @@ export function BusinessShowcase({ mode }: { mode: 'trader' | 'factory' }) {
         ]
       : [
           slide('quote', '/trader/market', (a) => <QuickQuoteScene active={a} height={H} replayable={false} />),
-          slide('bid', '/tenders', (a) => <SealedBidScene active={a} height={H} replayable={false} />),
+          ...(pilotApi.isSectionOpen(pilot, 'tenders') ? [slide('bid', '/tenders', (a) => <SealedBidScene active={a} height={H} replayable={false} />)] : []),
           slide('orders', '/trader/orders', (a) => <OrdersFlowScene active={a} height={H} replayable={false} />),
           slide('team', '/(trader)/team', (a) => <TeamScene active={a} height={H} replayable={false} />),
         ];

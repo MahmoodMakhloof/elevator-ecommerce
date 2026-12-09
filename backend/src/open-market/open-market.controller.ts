@@ -1,4 +1,5 @@
 import { MemberAccess } from '../business/member-access';
+import { PilotGate } from '../ops/pilot.guard';
 import { DeclineRequestDto, TraderDealReportDto } from './dto/seller-ops.dto';
 import {
   BadRequestException,
@@ -176,6 +177,7 @@ export class OpenMarketCustomerController {
     private readonly attribution: AttributionService,
   ) {}
 
+  @PilotGate('market')
   @Post('requests')
   @UserThrottle(CREATE_THROTTLE)
   @ApiOperation({ summary: 'Post a part request; interested traders are notified' })
@@ -196,6 +198,7 @@ export class OpenMarketCustomerController {
   }
 
   /** Quote cart: several products in one go (1..20); counts once against the daily cap. */
+  @PilotGate('market')
   @Post('requests/batch')
   @UserThrottle(CREATE_THROTTLE)
   @ApiOperation({ summary: 'Post one quote request for several products (each becomes a request sharing a batchId)' })

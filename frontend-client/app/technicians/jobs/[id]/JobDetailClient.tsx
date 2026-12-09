@@ -38,6 +38,7 @@ import { DealBox } from "../../_ui/trust";
 import { WorkGallery } from "../../_ui/works";
 import { contractsApi } from "../../_lib/contracts";
 import { assetUrl } from "@/lib/used/asset";
+import { ProviderDisclaimer } from "@/components/legal/SafetyDisclaimer";
 
 export function JobDetailClient() {
   const { id } = useParams<{ id: string }>();
@@ -138,6 +139,7 @@ export function JobDetailClient() {
 
         <section className="flex flex-col gap-3" aria-labelledby="offers-h">
           <h2 id="offers-h" className="m-0 text-base font-bold">{L("العروض", "Offers")}</h2>
+          {job.offers.length > 0 ? <ProviderDisclaimer /> : null}
           {job.offers.length === 0 && job.status === "OPEN" ? (
             // v7 motion: the request reaching nearby providers; the real reach (providersNotified) when we have it.
             <div className="flex flex-col items-center gap-2 rounded-lg bg-card px-4 py-6 text-center shadow-1">

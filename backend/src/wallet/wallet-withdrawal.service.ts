@@ -9,6 +9,7 @@ import { WalletService } from './wallet.service';
 import { WithdrawalProblem, withdrawalAmount, withdrawalKeys } from './wallet-withdrawal';
 import { readRegistryNumber } from '../settings/settings-reader';
 import { SETTING_KEYS, withdrawableBalance } from '../referral/referral-rules';
+import { DEAL_REWARD_KEYS } from '../ops/deal-reward-rules';
 
 const ERR: Record<WithdrawalProblem, MessageKey> = {
   AMOUNT: 'wallet.withdrawal.err.amount',
@@ -45,17 +46,20 @@ export class WalletWithdrawalService {
     const wallet = await this.prisma.customerWallet.findUnique({ where: { userId }, select: { id: true, currency: true } });
     if (!wallet) throw this.fail(locale, 'BALANCE', 0);
 
-    // Invite rewards are internal credit: with referral.withdrawable off they stay out of a cash payout.
+    // Invite and deal-confirmation rewards are internal credit: with their *.withdrawable setting off
+    // they stay out of a cash payout.
     const referralCashable = (await readRegistryNumber(this.prisma as any, SETTING_KEYS.withdrawable)) === 1;
+    const dealRewardCashable = (await readRegistryNumber(this.prisma as any, DEAL_REWARD_KEYS.withdrawable)) === 1;
+    const nonCashableReasons = [...(referralCashable ? [] : ['REFERRAL_REWARD' as const]), ...(dealRewardCashable ? [] : ['DEAL_CONFIRM_REWARD' as const])];
     const created = await this.prisma.$transaction(async (tx) => {
       // Lock the wallet row first: a second request (or a spend) waits here and
       // then sees the reserved balance and the pending request.
       const rows = (await tx.$queryRaw`SELECT balance FROM customer_wallets WHERE id = ${wallet.id} FOR UPDATE`) as Array<{ balance: unknown }>;
       const fullBalance = toNumber(round2((rows[0]?.balance as any) ?? 0));
-      const credited = referralCashable
-        ? 0
-        : Number((await tx.walletTransaction.aggregate({ where: { walletId: wallet.id, reason: 'REFERRAL_REWARD', type: 'CREDIT' }, _sum: { amount: true } }))._sum.amount ?? 0);
-      const balance = withdrawableBalance(fullBalance, credited, referralCashable);
+      const credited = nonCashableReasons.length
+        ? Number((await tx.walletTransaction.aggregate({ where: { walletId: wallet.id, reason: { in: nonCashableReasons }, type: 'CREDIT' }, _sum: { amount: true } }))._sum.amount ?? 0)
+        : 0;
+      const balance = withdrawableBalance(fullBalance, credited, nonCashableReasons.length === 0);
       const pending = await tx.walletWithdrawal.count({ where: { walletId: wallet.id, status: 'PENDING' } });
       const clean = withdrawalAmount(dto, balance, pending);
       if (clean.ok === false) throw this.fail(locale, clean.code, balance, wallet.currency);

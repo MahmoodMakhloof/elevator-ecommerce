@@ -1252,6 +1252,16 @@ class ApiClient {
     return (await this.client.post("/market/files/voice", formData, { headers: { "Content-Type": undefined } })).data;
   }
 
+  /** Pilot waitlist (docs/PILOT.md): «tell me when Montra reaches my area». */
+  async joinPilotWaitlist(input: { countryCode: string; regionId?: string; city?: string; phone: string; name?: string; section?: string; note?: string }): Promise<{ ok: true }> {
+    return (await this.client.post("/public/pilot/waitlist", input)).data;
+  }
+
+  /** What the «did you buy?» card may promise in a country ({ amount: null } = no reward there). */
+  async getDealRewardOffer(countryCode: string): Promise<{ amount: number | null; currency: string | null }> {
+    return (await this.client.get("/public/deal-reward", { params: { country: countryCode } })).data;
+  }
+
   async createPartRequest(input: CreatePartRequestInput): Promise<{ id: string; reference: string; tradersNotified: number }> {
     return (await this.client.post("/market/requests", { source: "WEB", attribution: attributionPayload(), ...input })).data;
   }

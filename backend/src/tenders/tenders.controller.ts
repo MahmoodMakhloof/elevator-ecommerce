@@ -1,4 +1,5 @@
 import { MemberAccess } from '../business/member-access';
+import { PilotGate } from '../ops/pilot.guard';
 import {
   Body,
   Controller,
@@ -72,6 +73,7 @@ export class TendersCustomerController {
     private readonly payments: TenderPaymentsService,
   ) {}
 
+  @PilotGate('tenders')
   @Post()
   @UserThrottle(WRITE)
   @ApiOperation({ summary: 'Create a DRAFT tender (B↔C contract); pay the creation fee to publish it' })

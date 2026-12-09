@@ -10,6 +10,7 @@ import { aggregateRatings, marketLimits, rateableAt, ratingDecision } from '../o
 import { waLink } from '../common/phone/international-phone';
 import { t } from '../i18n/i18n';
 import { REPORTS_PER_DAY_KEY } from '../market-reports/reports.util';
+import { AUTO_HIDE_REPORTS_KEY, shouldAutoHide } from '../ops/approvals-rules';
 import { readRegistryNumber } from '../settings/settings-reader';
 import { duplicateDecision, uploadFilename } from './used-duplicates';
 import {
@@ -990,6 +991,9 @@ export class UsedMarketService {
       const l = await this.prisma.usedListing.findUnique({ where: { id: target.listingId }, select: { title: true, reference: true, status: true } });
       if (l && l.status !== 'SOLD') await notifyUsed(this.prisma, target.sellerUserId, 'soldReported', { title: l.title, reference: l.reference }, { listingId: target.listingId });
     }
+    // Optional safe auto-rule (approvals.autoHideReportedUsed, default off): enough distinct
+    // reporters hide the listing until an admin looks; nothing is deleted, the seller is not penalised.
+    if (target.listingId) await this.autoHideIfReported(target.listingId, now).catch(() => undefined);
     await notifyAdmins(
       this.prisma,
       'بلاغ جديد في سوق المستعمل',
@@ -998,5 +1002,14 @@ export class UsedMarketService {
       { usedReportId: report.id },
     );
     return report;
+  }
+
+  /** Hide a listing once `approvals.autoHideReportedUsed` distinct people reported it (0 = off). */
+  private async autoHideIfReported(listingId: string, now: Date): Promise<boolean> {
+    const threshold = await readRegistryNumber(this.prisma, AUTO_HIDE_REPORTS_KEY);
+    const reporters = await this.prisma.usedReport.groupBy({ by: ['reporterUserId'], where: { listingId, targetType: 'LISTING', status: 'OPEN' } });
+    if (!shouldAutoHide(threshold, reporters.length)) return false;
+    const r = await this.prisma.usedListing.updateMany({ where: { id: listingId, hiddenAt: null }, data: { hiddenAt: now } });
+    return r.count > 0;
   }
 }

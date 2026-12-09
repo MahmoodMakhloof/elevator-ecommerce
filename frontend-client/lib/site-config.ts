@@ -1,4 +1,5 @@
 import { fetchFromApi } from "@/lib/api/server";
+import { OPEN_PILOT, parsePilot, type PilotScope } from "@/lib/pilot";
 
 /**
  * Contact, social and company details the admin controls from the dashboard's
@@ -54,6 +55,8 @@ export interface SiteConfig {
      */
     minFees?: Record<string, number | null>;
   };
+  /** Pilot scope (GET /public/pilot): hidden sections. Absent = everything open. */
+  pilot?: PilotScope;
 }
 
 /**
@@ -97,7 +100,13 @@ export async function getSiteConfig(): Promise<SiteConfig> {
       .then((c) => c?.minFees ?? {})
       .catch(() => ({}));
 
+    // Pilot scope: its own endpoint, and a failure means «everything open».
+    const pilot = await fetchFromApi<unknown>("/public/pilot", undefined, { revalidate: 300 })
+      .then(parsePilot)
+      .catch(() => OPEN_PILOT);
+
     return {
+      pilot,
       contact: { ...FALLBACK.contact, ...(raw?.contact ?? {}) },
       social: { ...(raw?.social ?? {}) },
       company: { ...FALLBACK.company, ...(raw?.company ?? {}) },

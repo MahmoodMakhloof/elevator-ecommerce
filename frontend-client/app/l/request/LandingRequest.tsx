@@ -25,6 +25,8 @@ import { PhoneOtpLogin } from "@/components/market/PhoneOtpLogin";
 import { VoiceNoteRecorder } from "@/components/market/VoiceNoteRecorder";
 import { apiError, useMarket } from "@/components/market/shared";
 import { useSiteConfig } from "@/components/providers/site-config-provider";
+import { WaitlistCard } from "@/components/pilot/WaitlistCard";
+import { pilotRefusal } from "@/lib/pilot";
 
 const MAX_PHOTOS = 3;
 const control = "focus-ring h-12 w-full rounded-md border-[1.5px] border-input bg-card px-3 text-[15px]";
@@ -52,6 +54,7 @@ export function LandingRequest() {
   const [voice, setVoice] = useState<Blob | null>(null);
   const [needLogin, setNeedLogin] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [outOfArea, setOutOfArea] = useState<{ message?: string } | null>(null);
   const eventId = useRef<string>("");
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
@@ -100,6 +103,11 @@ export function LandingRequest() {
       toast.success(L("اتبعت طلبك للتجار", "Your request was sent to traders"));
       router.push(`/market/requests/${created.id}?sent=${Math.max(0, Number(created.tradersNotified) || 0)}`);
     } catch (err) {
+      const pilot = pilotRefusal(err);
+      if (pilot?.code === "PILOT_OUT_OF_AREA") {
+        setOutOfArea({ message: pilot.message });
+        return;
+      }
       toast.error(apiError(err, L("مقدرناش نبعت الطلب، جرّب تاني", "Could not send the request, try again")));
     } finally {
       setSubmitting(false);
@@ -140,6 +148,7 @@ export function LandingRequest() {
 
   return (
     <main data-v2 className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 px-4 py-6">
+      {outOfArea ? <WaitlistCard countryCode={countryCode} section="market" message={outOfArea.message} /> : null}
       <header className="flex flex-col gap-1">
         <h1 className="m-0 text-2xl font-extrabold leading-tight">{L("محتاج قطعة مصعد؟", "Need an elevator part?")}</h1>
         <p className="m-0 text-[14px] text-muted-foreground">

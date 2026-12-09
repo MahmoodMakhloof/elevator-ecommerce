@@ -24,16 +24,23 @@ import {
   UsedScene,
   useI18n,
   useTheme,
+  pilotApi,
   type FeatureSlide,
+  type PilotSection,
 } from '@montra/core';
+import { usePilot } from './usePilot';
 
 export type FeatureKey = 'tenders' | 'cabin' | 'used' | 'techs' | 'guides';
+
+/** Pilot section behind each card (guides belong to none and always show). */
+const SECTION: Partial<Record<FeatureKey, PilotSection>> = { tenders: 'tenders', cabin: 'studio', techs: 'technicians', used: 'used' };
 
 /** One height for every slide so the cards line up (the tender scene needs the most). */
 const H = 304;
 
 export function HomeFeatures({ exclude = [], inset = 20 }: { exclude?: FeatureKey[]; inset?: number }) {
   const { t } = useI18n();
+  const pilot = usePilot();
   const all: Array<{ key: FeatureKey; href: Href; render: FeatureSlide['render'] }> = [
     { key: 'tenders', href: '/tender', render: (a) => <TenderScene active={a} height={H} replayable={false} /> },
     { key: 'cabin', href: '/project/studio', render: (a) => <CabinScene active={a} height={H} replayable={false} /> },
@@ -43,6 +50,7 @@ export function HomeFeatures({ exclude = [], inset = 20 }: { exclude?: FeatureKe
   ];
   const slides: FeatureSlide[] = guidesLast(all)
     .filter((f) => !exclude.includes(f.key))
+    .filter((f) => !SECTION[f.key] || pilotApi.isSectionOpen(pilot, SECTION[f.key]!))
     .map((f) => ({
       key: f.key,
       tag: t(`roleHome.customer.features.${f.key}.tag`),
