@@ -43,6 +43,13 @@ export function RequestSummary({ request }: { request: PartRequestDetail }) {
             {t('market.detail.expires', { time: relativeTime(request.expiresAt, t) })}
           </Text>
         ) : null}
+        {request.status === 'OPEN' && request.reach ? (
+          <Text variant="small" tone="muted" testID="request-reach">
+            {request.reach.sentTo > 0
+              ? t('market.detail.reach', { sent: request.reach.sentTo, seen: request.reach.seenBy, offers: request.reach.offers })
+              : t('market.detail.reachPending')}
+          </Text>
+        ) : null}
         {images.length ? <ImageGrid images={images} size={84} onPressImage={setViewer} /> : null}
         {request.voiceNoteUrl ? <VoiceNotePlayer uri={request.voiceNoteUrl} /> : null}
         {request.storeItemId ? <Badge label={t('market.catalog.chip')} icon="lock-closed-outline" tone="primary" size="sm" style={styles.start} /> : null}

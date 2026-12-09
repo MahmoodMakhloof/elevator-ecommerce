@@ -30,7 +30,6 @@ import {
   UpdatePartRequestDto,
 } from './dto/open-market.dto';
 import {
-  REQUEST_TTL_MS,
   bestPhone,
   cleanOptions,
   minPrice,
@@ -78,10 +77,10 @@ import { MarketFilesService } from './market-files.service';
 import { requestHeadline } from './market-text';
 import { notifyMarket } from './market-notify';
 import { MarketInsightsService } from './market-insights.service';
-import { DEAL_ASK_DELAY_MS, DEAL_OUTCOMES, NO_REVEAL_OUTCOMES, TRADER_DEAL_ASK_MS, TRADER_DEAL_REPORT_SELECT, endedAt, isFinalOutcome, showDealCard, traderDealReport } from './market-deals';
+import { DEAL_ASK_DELAY_MS, DEAL_OUTCOMES, NO_REVEAL_OUTCOMES, TRADER_DEAL_REPORT_SELECT, endedAt, isFinalOutcome, showDealCard, traderDealReport } from './market-deals';
 import { regionDistances } from '../geo/region-distances';
 import { openingStatus, readOpeningHours } from '../traders/opening-hours';
-import { rankOffers } from './market-phase';
+import { DEFAULT_MARKET_SETTINGS, marketTimings, rankOffers } from './market-phase';
 import { CatalogItemRow, acceptUsedOf, batchSizes, capUsage, catalogImages, catalogSnapshot, conditionOf, mergeImages, ownExtraImages } from './market-batch';
 
 /** A store item as the request pages show it (the «من كتالوج مونترا» card). */
@@ -302,6 +301,11 @@ export class OpenMarketService {
     @Optional() private readonly insights?: MarketInsightsService,
   ) {}
 
+  /** The admin-configured timings (`market.*` settings), defaults when the insights service is absent (hand-built unit tests). */
+  private async timings() {
+    return marketTimings(this.insights ? await this.insights.settings() : DEFAULT_MARKET_SETTINGS);
+  }
+
   private async localeOf(userId: string): Promise<string> {
     const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { locale: true } });
     return u?.locale ?? 'ar';
@@ -491,7 +495,7 @@ export class OpenMarketService {
             city: dto.city ?? null,
             source: dto.source ?? 'APP',
             acceptUsed: !!dto.acceptUsed,
-            expiresAt: new Date(now.getTime() + REQUEST_TTL_MS),
+            expiresAt: new Date(now.getTime() + (await this.timings()).requestTtlMs),
             repostOfId: opts.repostOfId ?? null,
           },
           select: { id: true, reference: true, title: true, categoryId: true, lineCount: true, storeItemId: true, customerNote: true, ...REQUEST_PLACE },
@@ -576,7 +580,7 @@ export class OpenMarketService {
     }
 
     const batchId = randomUUID();
-    const expiresAt = new Date(now.getTime() + REQUEST_TTL_MS);
+    const expiresAt = new Date(now.getTime() + (await this.timings()).requestTtlMs);
     const source = dto.source ?? 'APP';
     let rows: Array<{ id: string; reference: string; title: string; categoryId: string | null }> = [];
     // One INSERT for the whole batch (all or nothing); a reference clash is retried with new ones.
@@ -721,7 +725,7 @@ export class OpenMarketService {
   }
 
   /**
-   * One more request period (REQUEST_TTL_MS), once: an open request gets it on
+   * One more request period (`market.requestTtlHours`), once: an open request gets it on
    * top of its current expiry; a request that expired in the last 7 days opens
    * again (its traders see it again).
    */
@@ -738,7 +742,7 @@ export class OpenMarketService {
       r.status === 'EXPIRED' && (r.closedAt ?? r.expiresAt).getTime() >= now.getTime() - EXTEND_EXPIRED_WINDOW_MS;
     if (r.status !== 'OPEN' && !recentlyExpired) throw new ConflictException('Only an open or recently expired request can be extended');
     const base = Math.max(now.getTime(), r.expiresAt.getTime());
-    const expiresAt = new Date(base + REQUEST_TTL_MS);
+    const expiresAt = new Date(base + (await this.timings()).requestTtlMs);
     const res = await this.prisma.partRequest.updateMany({
       where: { id, userId, extendedAt: null, status: r.status },
       data: { expiresAt, extendedAt: now, status: 'OPEN', closedAt: null, expiryNoticeAt: null },
@@ -937,6 +941,15 @@ export class OpenMarketService {
     };
   }
 
+  /** How far a request got: traders it was sent to, how many looked at it (opened or declined), and its active offers. */
+  async requestReach(requestId: string, offersCount: number) {
+    const [sentTo, seenBy] = await Promise.all([
+      this.prisma.partRequestDispatch.count({ where: { requestId } }),
+      this.prisma.partRequestDispatch.count({ where: { requestId, OR: [{ seenAt: { not: null } }, { declinedAt: { not: null } }] } }),
+    ]);
+    return { sentTo, seenBy: Math.min(seenBy, sentTo), offers: offersCount };
+  }
+
   async getMyRequest(userId: string, id: string, now = new Date()) {
     const [request, locale] = await Promise.all([
       this.prisma.partRequest.findFirst({
@@ -981,9 +994,12 @@ export class OpenMarketService {
       return at && (!min || at < min) ? at : min;
     }, null);
     const batchSize = request.batchId ? (await this.batchSizesOf([request.batchId])).get(request.batchId) ?? 1 : 1;
+    const reach = await this.requestReach(request.id, request.offersCount);
     return {
       ...rest,
       batchSize,
+      // «اتبعت لـ N تاجر، شافه M، وجالك K عرض»: counts only, never trader identities.
+      reach,
       // When the «اشتريت؟» question comes (DEAL_ASK_DELAY_MS after the first contact), for the UI copy.
       dealAskDelayMs: DEAL_ASK_DELAY_MS,
       // null once the customer gave a final answer (only NOT_YET keeps the question open).
@@ -1877,7 +1893,7 @@ export class OpenMarketService {
   }
 
   /**
-   * «هل تمت الصفقة؟» from the trader's side: from TRADER_DEAL_ASK_MS after a
+   * «هل تمت الصفقة؟» from the trader's side: from `market.traderDealAskHours` after a
    * customer revealed the trader's contact on this offer, the trader may say
    * SOLD (optional approximate amount, request currency) or NOT_SOLD. Stored
    * on the reveal row, beside the customer's own MarketDeal answer (the
@@ -1890,8 +1906,9 @@ export class OpenMarketService {
       select: { id: true, createdAt: true, offer: { select: { request: { select: { country: { select: { currency: true, currencyDecimals: true } } } } } } },
     });
     if (!reveal) throw new NotFoundException('No customer contacted you on this offer');
-    if (now.getTime() - reveal.createdAt.getTime() < TRADER_DEAL_ASK_MS) {
-      throw new BadRequestException({ statusCode: 400, code: 'DEAL_REPORT_TOO_SOON', message: 'You can report the deal 48 hours after the customer contacted you', retryAt: new Date(reveal.createdAt.getTime() + TRADER_DEAL_ASK_MS) });
+    const { traderDealAskMs } = await this.timings();
+    if (now.getTime() - reveal.createdAt.getTime() < traderDealAskMs) {
+      throw new BadRequestException({ statusCode: 400, code: 'DEAL_REPORT_TOO_SOON', message: `You can report the deal ${Math.round(traderDealAskMs / 3_600_000)} hours after the customer contacted you`, retryAt: new Date(reveal.createdAt.getTime() + traderDealAskMs) });
     }
     const decimals = reveal.offer?.request?.country?.currencyDecimals ?? 2;
     const amount =

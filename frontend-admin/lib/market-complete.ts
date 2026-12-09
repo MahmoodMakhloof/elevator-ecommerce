@@ -28,9 +28,39 @@ export interface MarketSettings {
   freeOffersPerMonth: number;
   subscriptionPrices: Record<string, number>;
   rescueHours: number;
+  whatsappFallbackMinutes: number;
+  traderReminderHours: number;
+  customerWhatsappBatchMinutes: number;
+  staleAlertHours: number;
+  requestTtlHours: number;
+  reviewRequestDelayHours: number;
+  traderDealAskHours: number;
+  widenEnabled: boolean;
+  widenAfterMinutes: number;
+  widenMinOffers: number;
+  widenMaxExtraTraders: number;
+  widenMaxSteps: number;
   /** Newest stored row, ISO; send back as `expectedVersion` on save (lost-update guard). */
   version?: string | null;
 }
+
+/** The response-speed knobs (key, Arabic label, hint, min, max): same bounds as the backend MARKET_NUMERIC_KNOBS. */
+export const MARKET_TIMING_FIELDS: ReadonlyArray<{ key: keyof MarketSettings; label: string; hint: string; min: number; max: number }> = [
+  { key: "whatsappFallbackMinutes", label: "واتساب للتاجر الذي لم يفتح الطلب بعد (دقائق)", hint: "يُرسل الطلب على واتساب لو لم يفتحه التاجر في التطبيق خلال هذه المدة.", min: 1, max: 1440 },
+  { key: "traderReminderHours", label: "تذكير التاجر الذي لم يرد (ساعات)", hint: "تذكير واحد للتاجر الذي فتح الطلب ولم يرسل عرضًا.", min: 1, max: 72 },
+  { key: "customerWhatsappBatchMinutes", label: "تجميع إشعارات العروض للعميل على واتساب (دقائق)", hint: "العروض التي تصل خلال هذه المدة تُرسل للعميل في رسالة واحدة.", min: 5, max: 1440 },
+  { key: "staleAlertHours", label: "تنبيه الإدارة لطلب بلا ردود (ساعات)", hint: "لا يقل عن ساعات الإنقاذ.", min: 1, max: 72 },
+  { key: "requestTtlHours", label: "مدة استقبال العروض على الطلب (ساعات)", hint: "الافتراضي 72 ساعة.", min: 6, max: 720 },
+  { key: "reviewRequestDelayHours", label: "طلب تقييم التاجر بعد الصفقة (ساعات)", hint: "", min: 1, max: 720 },
+  { key: "traderDealAskHours", label: "سؤال «هل اشتريت؟» بعد أول تواصل (ساعات)", hint: "الافتراضي 48 ساعة.", min: 1, max: 720 },
+];
+
+export const WIDEN_FIELDS: ReadonlyArray<{ key: keyof MarketSettings; label: string; hint: string; min: number; max: number }> = [
+  { key: "widenAfterMinutes", label: "التوسيع بعد (دقائق من وصول الطلب)", hint: "لو عروض الطلب أقل من الحد.", min: 5, max: 1440 },
+  { key: "widenMinOffers", label: "الحد الأدنى للعروض قبل التوسيع", hint: "الطلب بعروض أقل من هذا العدد يُوسَّع.", min: 1, max: 20 },
+  { key: "widenMaxExtraTraders", label: "أقصى عدد تجار إضافيين في كل خطوة", hint: "من نفس دولة الطلب فقط.", min: 1, max: 100 },
+  { key: "widenMaxSteps", label: "أقصى عدد خطوات التوسيع", hint: "", min: 1, max: 5 },
+];
 
 export const DEAL_OUTCOME_AR: Record<string, string> = {
   BOUGHT: "اشترى من تاجر/بائع على مونترا",

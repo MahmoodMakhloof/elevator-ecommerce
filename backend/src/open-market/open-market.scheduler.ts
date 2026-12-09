@@ -1,7 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { notifyMarket } from './market-notify';
 import { groupByBatch } from './market-batch';
-import { TRADER_DEAL_ASK_MS } from './market-deals';
 import { VISIBLE_REQUEST, notMutedTrader } from './open-market-admin.filters';
 import { Interval } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.service';
@@ -16,15 +15,11 @@ import { t, whatsappLang } from '../i18n/i18n';
 import { batchHeadline, requestHeadline, traderHeadline } from './market-text';
 import { readMarketSettings } from './market-settings';
 import { rescueDue } from './market-match';
+import { OpenMarketDispatcher } from './open-market.dispatcher';
+import { nextWidenStep, widenDue, widenLimit } from './market-widen';
 import { notificationI18n } from '../notifications/notification-i18n';
-import {
-  CUSTOMER_WHATSAPP_BATCH_MS,
-  REVIEW_REQUEST_DELAY_MS,
-  STALE_REQUEST_MS,
-  TRADER_REMINDER_MS,
-  WHATSAPP_FALLBACK_MS,
-  chatIdFor,
-} from './open-market.util';
+import { chatIdFor } from './open-market.util';
+import { marketTimings } from './market-phase';
 import { getQuietWindow, isQuietHours } from '../common/quiet-hours';
 
 const PLACE = {
@@ -52,7 +47,8 @@ const BATCH = 50;
  *  3. batched WhatsApp "you got N offers" for customers without the app;
  *  4. expiry of requests and offers, and "expired without offers — repost?" to the customer;
  *  5. "rate the trader" a few days after a contact was revealed;
- *  6. an admin alert for requests still without offers.
+ *  6. auto-widening of requests that stay without enough offers (same country);
+ *  7. an admin alert for requests still without offers.
  * Each step is idempotent (timestamps on the rows), so a crash only delays it.
  */
 @Injectable()
@@ -67,6 +63,7 @@ export class OpenMarketScheduler {
     private readonly whatsapp: WhatsAppProvider,
     @Inject(WHATSAPP_ENV) private readonly env: WhatsAppEnv,
     private readonly geo: GeoService,
+    private readonly dispatcher: OpenMarketDispatcher,
   ) {}
 
   /**
@@ -93,6 +90,7 @@ export class OpenMarketScheduler {
       ['customer-whatsapp', () => this.customerWhatsApp(now)],
       ['review-requests', () => this.reviewRequests(now)],
       ['trader-deal-ask', () => this.traderDealAsk(now)],
+      ['widen', () => this.widen(now)],
       ['stale-alert', () => this.staleAlert(now)],
     ];
     for (const [name, step] of steps) {
@@ -212,6 +210,7 @@ export class OpenMarketScheduler {
   }
 
   async traderWhatsAppFallback(now: Date) {
+    const timings = marketTimings(await readMarketSettings(this.prisma));
     const quiet = await this.quietCountries(now);
     const due = await this.prisma.partRequestDispatch.findMany({
       where: {
@@ -223,7 +222,7 @@ export class OpenMarketScheduler {
         request: { status: 'OPEN', expiresAt: { gt: now }, ...VISIBLE_REQUEST },
         trader: { ...notMutedTrader(now), ...(quiet.length ? { countryCode: { notIn: quiet } } : {}) },
         // No app: right away. App: after the push had its chance.
-        OR: [{ pushSentAt: null }, { createdAt: { lte: new Date(now.getTime() - WHATSAPP_FALLBACK_MS) } }],
+        OR: [{ pushSentAt: null }, { createdAt: { lte: new Date(now.getTime() - timings.whatsappFallbackMs) } }],
       },
       take: BATCH,
       orderBy: { createdAt: 'asc' },
@@ -259,9 +258,10 @@ export class OpenMarketScheduler {
   }
 
   async traderReminder(now: Date) {
+    const timings = marketTimings(await readMarketSettings(this.prisma));
     const due = await this.prisma.partRequestDispatch.findMany({
       where: {
-        seenAt: { lte: new Date(now.getTime() - TRADER_REMINDER_MS) },
+        seenAt: { lte: new Date(now.getTime() - timings.traderReminderMs) },
         remindedAt: null,
         declinedAt: null,
         request: { status: 'OPEN', expiresAt: { gt: now }, ...VISIBLE_REQUEST },
@@ -290,6 +290,7 @@ export class OpenMarketScheduler {
 
   /** Customers who were not reached by push hear about new offers on WhatsApp, batched. */
   async customerWhatsApp(now: Date) {
+    const timings = marketTimings(await readMarketSettings(this.prisma));
     const quiet = await this.quietCountries(now);
     const candidates = await this.prisma.partRequest.findMany({
       where: {
@@ -299,7 +300,7 @@ export class OpenMarketScheduler {
         // 30 minutes) fill the batch and starve the ones with new offers.
         offersCount: { gt: this.prisma.partRequest.fields.offersNotified },
         ...(quiet.length ? { countryCode: { notIn: quiet } } : {}),
-        OR: [{ lastCustomerNoticeAt: null }, { lastCustomerNoticeAt: { lte: new Date(now.getTime() - CUSTOMER_WHATSAPP_BATCH_MS) } }],
+        OR: [{ lastCustomerNoticeAt: null }, { lastCustomerNoticeAt: { lte: new Date(now.getTime() - timings.customerWhatsappBatchMs) } }],
       },
       take: BATCH * 4,
       orderBy: { updatedAt: 'asc' },
@@ -341,8 +342,9 @@ export class OpenMarketScheduler {
    * beside the customer's own answer.
    */
   async traderDealAsk(now: Date) {
+    const timings = marketTimings(await readMarketSettings(this.prisma));
     const due = await this.prisma.partOfferContactReveal.findMany({
-      where: { traderAskedAt: null, traderReportedAt: null, createdAt: { lte: new Date(now.getTime() - TRADER_DEAL_ASK_MS) } },
+      where: { traderAskedAt: null, traderReportedAt: null, createdAt: { lte: new Date(now.getTime() - timings.traderDealAskMs) } },
       orderBy: { createdAt: 'asc' },
       take: BATCH,
       select: { id: true, offerId: true, offer: { select: { traderId: true, requestId: true, request: { select: { title: true, lineCount: true } } } } },
@@ -366,11 +368,12 @@ export class OpenMarketScheduler {
   }
 
   async reviewRequests(now: Date) {
+    const timings = marketTimings(await readMarketSettings(this.prisma));
     const quiet = await this.quietCountries(now);
     const due = await this.prisma.partOfferContactReveal.findMany({
       where: {
         reviewRequestedAt: null,
-        createdAt: { lte: new Date(now.getTime() - REVIEW_REQUEST_DELAY_MS) },
+        createdAt: { lte: new Date(now.getTime() - timings.reviewRequestDelayMs) },
         ...(quiet.length ? { offer: { request: { countryCode: { notIn: quiet } } } } : {}),
       },
       orderBy: { createdAt: 'asc' },
@@ -411,6 +414,60 @@ export class OpenMarketScheduler {
   }
 
   /**
+   * Auto-widening (market.widen* settings): an open request that has stayed
+   * `widenAfterMinutes` with fewer than `widenMinOffers` active offers goes to
+   * more traders of its own country (OpenMarketDispatcher.widenRequest), at
+   * most `widenMaxSteps` times, and the admin is told. A step that finds nobody
+   * moves straight on to the next one. Skipped for countries at night.
+   */
+  async widen(now: Date) {
+    const settings = await readMarketSettings(this.prisma);
+    if (!settings.widenEnabled) return;
+    const quiet = await this.quietCountries(now);
+    const candidates = await this.prisma.partRequest.findMany({
+      where: {
+        status: 'OPEN',
+        hiddenAt: null,
+        expiresAt: { gt: now },
+        offersCount: { lt: settings.widenMinOffers },
+        widenSteps: { lt: settings.widenMaxSteps },
+        createdAt: { lte: new Date(now.getTime() - settings.widenAfterMinutes * 60_000) },
+        ...(quiet.length ? { countryCode: { notIn: quiet } } : {}),
+      },
+      orderBy: { createdAt: 'asc' },
+      take: BATCH,
+      select: {
+        id: true, userId: true, categoryId: true, countryCode: true, reference: true, title: true, lineCount: true,
+        status: true, hiddenAt: true, expiresAt: true, offersCount: true, widenSteps: true, widenedAt: true, createdAt: true,
+      },
+    });
+    for (const r of candidates) {
+      if (!widenDue(r, settings, now)) continue;
+      let steps = r.widenSteps;
+      let added = 0;
+      do {
+        steps += 1;
+        added = await this.dispatcher.widenRequest(r, nextWidenStep({ widenSteps: steps - 1 }), widenLimit(settings), now);
+      } while (added === 0 && steps < settings.widenMaxSteps);
+      // Counted only when the row still matches (an offer or a close may have landed meanwhile).
+      await this.prisma.partRequest.updateMany({
+        where: { id: r.id, status: 'OPEN', widenSteps: r.widenSteps },
+        data: { widenSteps: steps, widenedAt: now },
+      });
+      if (!added) continue;
+      await this.notifications
+        .create({
+          type: 'SYSTEM_ALERT',
+          title: t('ar', 'market.widen.title'),
+          message: t('ar', 'market.widen.body', { reference: r.reference, title: requestHeadline(r.title, r.lineCount, 'ar'), count: added }),
+          link: `/dashboard/part-requests/${r.id}`,
+          metadata: { partRequestId: r.id, kind: 'MARKET_WIDEN', step: steps, added },
+        })
+        .catch(() => undefined);
+    }
+  }
+
+  /**
    * No-response rescue: an open request still without offers after
    * `market.rescueHours` (default 6) awake hours in its country
    * (market-match.rescueDue) → an admin alert whose link opens the invite
@@ -420,6 +477,7 @@ export class OpenMarketScheduler {
    */
   async staleAlert(now: Date) {
     const settings = await readMarketSettings(this.prisma);
+    const timings = marketTimings(settings);
     const quiet = await this.quietCountries(now);
     const candidates = await this.prisma.partRequest.findMany({
       where: {
@@ -430,7 +488,7 @@ export class OpenMarketScheduler {
         expiresAt: { gt: now },
         // The customer notice is a push: night-time countries wait for the morning.
         ...(quiet.length ? { countryCode: { notIn: quiet } } : {}),
-        createdAt: { lte: new Date(now.getTime() - Math.max(STALE_REQUEST_MS, settings.rescueHours * 3_600_000)) },
+        createdAt: { lte: new Date(now.getTime() - Math.max(timings.staleAlertMs, settings.rescueHours * 3_600_000)) },
       },
       orderBy: { createdAt: 'asc' },
       take: BATCH,

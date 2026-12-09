@@ -3911,6 +3911,9 @@ model PartRequest {
   dealAskCount         Int               @default(0)
   /// No-response rescue: the customer was shown alternatives (store items, used listings).
   rescueAt             DateTime?
+  /// Auto-widening (growth item 2): when the last step ran, and how many steps ran. Same country only.
+  widenedAt            DateTime?
+  widenSteps           Int       @default(0)
   /// «أقبل قطع مستعملة»: sellers of matching used listings are told too (through a wanted ad).
   acceptUsed           Boolean           @default(false)
   usedWantedId         String?

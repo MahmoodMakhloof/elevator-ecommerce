@@ -15,6 +15,7 @@ import { arCount } from "./v2-count";
 
 const enCount = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const TRADERS: [string, string, string, string, string] = ["تاجر واحد", "تاجرَين", "تجار", "تاجرًا", "تاجر"];
+const OFFERS_AR: [string, string, string, string, string] = ["عرض واحد", "عرضان", "عروض", "عرضًا", "عرض"];
 
 const ar = {
   form: {
@@ -303,6 +304,10 @@ const ar = {
     withinDays: (n: number) => (n === 1 ? "خلال يوم" : n === 2 ? "خلال يومين" : `خلال ${n} أيام`),
     spread: (amount: string) => `الفرق بين أعلى وأقل سعر ${amount}. المقارنة وفّرت عليك.`,
     waitingTitle: (n: number | null) => (n ? `وصل طلبك إلى ${arCount(n, TRADERS)}` : "أرسلنا طلبك للتجار"),
+    reachSent: (n: number) => `أُرسل طلبك إلى ${arCount(n, TRADERS)}`,
+    reachSeen: (n: number) => (n === 0 ? "لم يفتحه أحد بعد" : n === 1 ? "فتحه تاجر واحد" : `فتحه ${n}`),
+    reachOffers: (n: number) => (n === 0 ? "ولا عروض بعد" : `ووصلك ${arCount(n, OFFERS_AR)}`),
+    reachPending: "نوصّل طلبك للتجار الآن",
     waitingBody: "تصل العروض عادةً خلال دقائق. سنبلغك على واتساب فور وصول أول عرض.",
     waitingUntil: (d: string) => `يبقى الطلب مفتوحًا حتى ${d}.`,
     live: "يتحدّث تلقائيًا",
@@ -713,6 +718,10 @@ const en: Dict = {
     withinDays: (n) => (n === 1 ? "Within a day" : `Within ${n} days`),
     spread: (amount) => `The gap between the highest and lowest price is ${amount}. Comparing saved you that.`,
     waitingTitle: (n) => (n ? `Your request reached ${enCount(n, "trader", "traders")}` : "Your request went out to traders"),
+    reachSent: (n) => `Sent to ${enCount(n, "trader", "traders")}`,
+    reachSeen: (n) => (n === 0 ? "nobody has opened it yet" : n === 1 ? "1 opened it" : `${n} opened it`),
+    reachOffers: (n) => (n === 0 ? "no offers yet" : `${enCount(n, "offer", "offers")} so far`),
+    reachPending: "Delivering your request to traders now",
     waitingBody: "Offers usually arrive within minutes. We will tell you on WhatsApp as soon as the first one lands.",
     waitingUntil: (d) => `The request stays open until ${d}.`,
     live: "Updates live",

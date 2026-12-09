@@ -169,6 +169,8 @@ export const market = {
     offersTitle: 'عروض الأسعار ({count})',
     live: 'يتحدّث تلقائياً',
     expires: 'ينتهي استقبال العروض {time}',
+    reach: 'اتبعت لـ {sent} تاجر · شافه {seen} · وجالك {offers} عرض',
+    reachPending: 'بنوصّل طلبك للتجار دلوقتي',
     noOffersOpen: 'أرسلنا طلبك إلى التجار. ستظهر العروض هنا وتصلك على واتساب، غالباً خلال دقائق.',
     noOffersClosed: 'لم تصل عروض على هذا الطلب.',
     noOffersAction: 'تصفّح المتجر',
