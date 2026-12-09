@@ -187,6 +187,36 @@ export interface TraderMarketPlan {
   }>;
 }
 
+/** GET /trader/market/featured («ظهور مميز»). `enabled: false`: the feature is off — hide every entry to it. */
+export type TraderFeaturedPlan =
+  | { enabled: false }
+  | {
+      enabled: true;
+      currency: string | null;
+      currencyDecimals: number;
+      categories: Array<{ id: string; name: string; nameAr: string | null; monthlyPrice: number | null; available: boolean; featuredUntil: string | null }>;
+      /** Owner only (absent for a team member). */
+      methods?: { wallet: boolean; bankTransfer: boolean };
+      walletBalance?: number;
+      walletCurrency?: string;
+      bankDetails?: Record<string, string | null> | null;
+      history?: Array<{
+        id: string;
+        categoryId: string;
+        months: number;
+        amount: number;
+        currency: string;
+        method: "ADMIN" | "WALLET" | "BANK_TRANSFER";
+        status: "PENDING" | "RECEIPT_SUBMITTED" | "ACTIVE" | "REJECTED" | "CANCELLED";
+        referenceCode: string;
+        startsAt: string | null;
+        endsAt: string | null;
+        rejectionReason: string | null;
+        createdAt: string;
+        live: boolean;
+      }>;
+    };
+
 export interface InboxItem extends Place, BatchInfo {
   id: string;
   reference: string;

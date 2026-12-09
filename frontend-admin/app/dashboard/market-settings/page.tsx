@@ -23,6 +23,7 @@ import { apiErrorText } from "@/lib/i18n";
 import { isStaleSettingsError, settingsSaveErrorMessage } from "@/lib/settings/stale-write";
 import { money } from "@/lib/market";
 import { MARKET_PHASE_AR, MARKET_TIMING_FIELDS, WIDEN_FIELDS, FOUNDING_FIELDS, marketCompleteAdmin, type MarketPhase, type MarketSettings } from "@/lib/market-complete";
+import { FeaturedSettings, FeaturedTab } from "@/components/market/featured-admin";
 import { useAsync } from "@/lib/use-async";
 
 const SUB_STATUS_AR: Record<string, string> = {
@@ -44,7 +45,8 @@ export default function MarketSettingsPage() {
 
 function MarketSettingsTabs() {
   const params = useSearchParams();
-  const [tab, setTab] = useState(params.get("tab") === "subscriptions" ? "subscriptions" : params.get("tab") === "subscribers" ? "subscribers" : "settings");
+  const initial = params.get("tab");
+  const [tab, setTab] = useState(initial === "subscriptions" || initial === "subscribers" || initial === "featured" ? initial : "settings");
   return (
     <div className="space-y-5">
       <PageHeader
@@ -58,9 +60,10 @@ function MarketSettingsTabs() {
           { value: "settings", label: "المرحلة والأسعار" },
           { value: "subscriptions", label: "اشتراكات التجار" },
           { value: "subscribers", label: "المشتركون الآن" },
+          { value: "featured", label: "الظهور المميز" },
         ]}
       />
-      {tab === "settings" ? <SettingsTab /> : tab === "subscriptions" ? <SubscriptionsTab /> : <SubscribersTab />}
+      {tab === "settings" ? <SettingsTab /> : tab === "subscriptions" ? <SubscriptionsTab /> : tab === "subscribers" ? <SubscribersTab /> : <FeaturedTab />}
     </div>
   );
 }
@@ -219,6 +222,7 @@ function SettingsTab() {
             الدفع من المحفظة بالجنيه المصري فقط؛ غيرها بالتحويل البنكي.
           </p>
         </div>
+        <FeaturedSettings form={form} setForm={setForm} countries={countries} />
         <div className="sm:col-span-2">
           <Button onClick={save} disabled={saving}>
             حفظ

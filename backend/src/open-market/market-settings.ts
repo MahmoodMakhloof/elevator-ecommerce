@@ -2,7 +2,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { registerSettingsCacheReset, resetSettingsCaches } from '../settings/settings-cache-registry';
 import { guardOwnedSettingsWrite, readOwnedSettingsVersion } from '../settings/settings-write-guard';
 import { cleanPrices } from '../providers/provider-policy';
-import { MARKET_NUMERIC_KNOBS, MARKET_SETTING_KEYS, MarketSettings, parseMarketSettings } from './market-phase';
+import { MARKET_NUMERIC_KNOBS, MARKET_SETTING_KEYS, MarketSettings, parseFeaturedPrices, parseMarketSettings } from './market-phase';
 
 const CACHE_MS = 30_000;
 let cache: { at: number; value: MarketSettings } | null = null;
@@ -33,7 +33,7 @@ export async function readMarketSettings(prisma: PrismaService, fresh = false): 
 
 export async function writeMarketSettings(
   prisma: PrismaService,
-  patch: Partial<MarketSettings> & { expectedVersion?: string },
+  patch: Partial<Omit<MarketSettings, 'featuredPrices'>> & { featuredPrices?: unknown; expectedVersion?: string },
   adminId: string,
 ): Promise<MarketSettings & { version: string | null }> {
   const entries: Array<[string, string, string]> = [];
@@ -48,6 +48,9 @@ export async function writeMarketSettings(
   }
   if (patch.widenEnabled !== undefined) entries.push([MARKET_SETTING_KEYS.widenEnabled, patch.widenEnabled ? '1' : '0', 'Auto-widen requests without enough offers']);
   if (patch.priorityEnabled !== undefined) entries.push([MARKET_SETTING_KEYS.priorityEnabled, patch.priorityEnabled ? '1' : '0', 'Founding traders hear about new requests first']);
+  if (patch.featuredEnabled !== undefined) entries.push([MARKET_SETTING_KEYS.featuredEnabled, patch.featuredEnabled ? '1' : '0', 'Featured trader placement (purchase, badge, ranking)']);
+  if (patch.featuredPrices !== undefined)
+    entries.push([MARKET_SETTING_KEYS.featuredPrices, JSON.stringify(parseFeaturedPrices(patch.featuredPrices)), 'Monthly featured placement price per country / category']);
   await guardOwnedSettingsWrite(
     prisma,
     entries.map(([key, value]) => ({ key, value })),

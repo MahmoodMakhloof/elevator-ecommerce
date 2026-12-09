@@ -247,6 +247,7 @@ describe('v2: request view — distance, PRO flag and deal-ask delay', () => {
       const insights: any = {
         settings: async () => ({ phase: 'FREE' }),
         subscriberIds: async () => new Set(),
+        featuredIds: async () => new Set(),
         confirmedDeals: async () => new Map(),
         lineMarketStats: async () => ({}),
         hintFor: () => null,

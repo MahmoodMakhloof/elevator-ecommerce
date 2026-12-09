@@ -166,4 +166,17 @@ export const market = {
   planStatusACTIVE: "مفعّل",
   planStatusREJECTED: "مرفوض",
   planStatusCANCELLED: "ملغى",
+  // «ظهور مميز» (growth item 8)
+  featured: "الظهور المميز",
+  featuredIntro: "اظهر كتاجر «مميز» في قسم من أقسامك لمدة تختارها: شارة على عروضك، وتظهر عروضك بعد أرخص عرض مباشرة. أرخص عرض يبقى أولًا دائمًا.",
+  featuredLink: "اظهر كتاجر مميز في قسمك",
+  featuredCategory: "القسم",
+  featuredPrice: "السعر الشهري: {price}",
+  featuredNoPrice: "غير متاح لهذا القسم بعد",
+  featuredFull: "اكتمل عدد المميزين في هذا القسم الآن",
+  featuredUntil: "أنت مميز حتى {date}",
+  featuredNoCategories: "اختر أقسامك في إعدادات السوق أولًا.",
+  featuredActivated: "تم تفعيل ظهورك المميز",
+  featuredMethodADMIN: "من الإدارة",
+  featuredOff: "الظهور المميز غير متاح الآن.",
 };

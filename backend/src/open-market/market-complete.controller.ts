@@ -11,7 +11,10 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { CreateSubscriptionDto, SubscriptionReceiptDto } from '../providers/dto/providers.dto';
 import { MarketDealAnswerDto } from './dto/open-market.dto';
 import {
+  AdminCreateFeaturedDto,
+  CreateFeaturedDto,
   DealsQueryDto,
+  FeaturedQueryDto,
   MarketSettingsDto,
   MarketSubscriptionsQueryDto,
   PageQueryDto,
@@ -23,6 +26,7 @@ import {
 } from './market-complete.dto';
 import { MarketDealsService } from './market-deals.service';
 import { MarketSubscriptionsService } from './market-subscriptions.service';
+import { MarketFeaturedService } from './market-featured.service';
 import { MarketAlternativesService } from './market-alternatives.service';
 import { MarketPriceIntelService } from './market-price-intel.service';
 import { MarketInsightsService } from './market-insights.service';
@@ -85,6 +89,7 @@ export class MarketCompleteTraderController {
     private readonly subs: MarketSubscriptionsService,
     private readonly deals: MarketDealsService,
     private readonly market: OpenMarketService,
+    private readonly featured: MarketFeaturedService,
   ) {}
 
   @MemberAccess('inbox.read')
@@ -116,6 +121,35 @@ export class MarketCompleteTraderController {
     return this.subs.cancel(userId, id);
   }
 
+  // ── «ظهور مميز» (growth item 8; off by default: GET answers { enabled: false }, POST 409 FEATURED_OFF) ──
+
+  @MemberAccess('inbox.read')
+  @Get('featured')
+  @ApiOperation({ summary: 'Featured placement: my categories with price and availability, methods, history ({ enabled: false } while off)' })
+  featuredPlan(@CurrentUser() user: { id: string; actingMember?: unknown }) {
+    return this.featured.plan(user.id, new Date(), { member: !!user.actingMember });
+  }
+
+  @Post('featured')
+  @UserThrottle(WRITE)
+  @ApiOperation({ summary: 'Buy a featured placement in one of my categories for N months (wallet: instant; bank transfer: then the receipt)' })
+  buyFeatured(@CurrentUser('id') userId: string, @Body() dto: CreateFeaturedDto, @Headers('idempotency-key') idemHeader?: string) {
+    return this.featured.create(userId, { ...dto, idempotencyKey: dto.idempotencyKey ?? (idemHeader || undefined) });
+  }
+
+  @Post('featured/:id/receipt')
+  @HttpCode(HttpStatus.OK)
+  @UserThrottle(WRITE)
+  featuredReceipt(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SubscriptionReceiptDto) {
+    return this.featured.submitReceipt(userId, id, dto);
+  }
+
+  @Post('featured/:id/cancel')
+  @HttpCode(HttpStatus.OK)
+  cancelFeatured(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string) {
+    return this.featured.cancel(userId, id);
+  }
+
   @MemberAccess('requests.respond')
   @Get('deals')
   @ApiOperation({ summary: 'Requests whose customer confirmed buying from me («صفقات مؤكدة»)' })
@@ -138,6 +172,7 @@ export class MarketCompleteAdminController {
     private readonly deals: MarketDealsService,
     private readonly prices: MarketPriceIntelService,
     private readonly insights: MarketInsightsService,
+    private readonly featured: MarketFeaturedService,
   ) {}
 
   @Get('settings')
@@ -172,6 +207,39 @@ export class MarketCompleteAdminController {
   @HttpCode(HttpStatus.OK)
   reject(@Param('id', ParseUUIDPipe) id: string, @Body() dto: RejectSubscriptionDto, @CurrentUser('id') adminId: string) {
     return this.subs.reject(id, adminId, dto.reason);
+  }
+
+  // ── «ظهور مميز» ──
+
+  @Get('featured')
+  @ApiOperation({ summary: 'Featured placements by status (default: receipts to review); `enabled` = the switch' })
+  featuredList(@Query() q: FeaturedQueryDto) {
+    return this.featured.adminList(q);
+  }
+
+  @Post('featured')
+  @ApiOperation({ summary: 'Feature a trader in a category for N months, free (works while the switch is off, for testing)' })
+  featuredCreate(@Body() dto: AdminCreateFeaturedDto, @CurrentUser('id') adminId: string) {
+    return this.featured.adminCreate(dto, adminId);
+  }
+
+  @Post('featured/:id/approve')
+  @HttpCode(HttpStatus.OK)
+  featuredApprove(@Param('id', ParseUUIDPipe) id: string, @CurrentUser('id') adminId: string) {
+    return this.featured.approve(id, adminId);
+  }
+
+  @Post('featured/:id/reject')
+  @HttpCode(HttpStatus.OK)
+  featuredReject(@Param('id', ParseUUIDPipe) id: string, @Body() dto: RejectSubscriptionDto, @CurrentUser('id') adminId: string) {
+    return this.featured.reject(id, adminId, dto.reason);
+  }
+
+  @Post('featured/:id/end')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'End a placement now (no automatic refund)' })
+  featuredEnd(@Param('id', ParseUUIDPipe) id: string, @CurrentUser('id') adminId: string) {
+    return this.featured.adminEnd(id, adminId);
   }
 
   @Patch('traders/:id/plan')

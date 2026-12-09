@@ -17,7 +17,7 @@ import { MarketTier, marketSubscriptionAmount } from './market-phase';
 import { notifyMarket } from './market-notify';
 
 /** The customer wallet holds this currency only (same rule as provider subscriptions). */
-const WALLET_CURRENCY = 'EGP';
+export const WALLET_CURRENCY = 'EGP';
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newRef = () => `MS-${Array.from({ length: 6 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('')}`;
 

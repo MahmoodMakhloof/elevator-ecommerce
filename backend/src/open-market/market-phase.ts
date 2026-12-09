@@ -41,6 +41,9 @@ export const MARKET_SETTING_KEYS = {
   priorityEnabled: 'market.priorityEnabled',
   priorityWindowMinutes: 'market.priorityWindowMinutes',
   priorityMinFounding: 'market.priorityMinFounding',
+  featuredEnabled: 'market.featuredEnabled',
+  featuredMaxPerCategory: 'market.featuredMaxPerCategory',
+  featuredPrices: 'market.featuredPrices',
 } as const;
 
 export interface MarketSettings {
@@ -82,7 +85,16 @@ export interface MarketSettings {
   priorityWindowMinutes: number;
   /** Fewer founding matches than this and the request goes to everyone at once. */
   priorityMinFounding: number;
+  /** «ظهور مميز»: the whole feature (purchase, badge, ranking). Off by default. */
+  featuredEnabled: boolean;
+  /** Traders featured at once in one category of one country. */
+  featuredMaxPerCategory: number;
+  /** Monthly featured price per country, optionally per category: { EG: { "*": 300, "<categoryId>": 500 } }. */
+  featuredPrices: FeaturedPrices;
 }
+
+/** country → category id (or "*" for every category) → monthly price in the country currency. */
+export type FeaturedPrices = Record<string, Record<string, number>>;
 
 export const DEFAULT_MARKET_SETTINGS: MarketSettings = {
   phase: 'OPEN',
@@ -107,6 +119,9 @@ export const DEFAULT_MARKET_SETTINGS: MarketSettings = {
   priorityEnabled: true,
   priorityWindowMinutes: 10,
   priorityMinFounding: 3,
+  featuredEnabled: false,
+  featuredMaxPerCategory: 3,
+  featuredPrices: {},
 };
 
 /** [key, min, max] of the numeric market knobs added after the profit switch (parse + validate + write share it). */
@@ -127,6 +142,7 @@ export const MARKET_NUMERIC_KNOBS = [
   ['planExpiryNoticeDays', 1, 90],
   ['priorityWindowMinutes', 1, 120],
   ['priorityMinFounding', 1, 50],
+  ['featuredMaxPerCategory', 1, 50],
 ] as const satisfies ReadonlyArray<readonly [keyof MarketSettings, number, number]>;
 
 const HOUR_MS = 3_600_000;
@@ -170,8 +186,11 @@ export function parseMarketSettings(raw: Record<string, string | undefined>): Ma
   ) as Pick<MarketSettings, (typeof MARKET_NUMERIC_KNOBS)[number][0]>;
   const widen = String(raw[MARKET_SETTING_KEYS.widenEnabled] ?? '').trim();
   const priority = String(raw[MARKET_SETTING_KEYS.priorityEnabled] ?? '').trim();
+  const featured = String(raw[MARKET_SETTING_KEYS.featuredEnabled] ?? '').trim();
   return {
     ...knobs,
+    featuredEnabled: featured === '' ? DEFAULT_MARKET_SETTINGS.featuredEnabled : featured === '1',
+    featuredPrices: parseFeaturedPrices(raw[MARKET_SETTING_KEYS.featuredPrices]),
     widenEnabled: widen === '' ? DEFAULT_MARKET_SETTINGS.widenEnabled : widen === '1',
     priorityEnabled: priority === '' ? DEFAULT_MARKET_SETTINGS.priorityEnabled : priority === '1',
     phase,
@@ -212,4 +231,51 @@ export function rankOffers<T extends { traderId: string }>(offers: T[], phase: M
     .map((o, i) => ({ o, i, s: subscriberIds.has(o.traderId) ? 0 : 1 }))
     .sort((a, b) => a.s - b.s || a.i - b.i)
     .map((x) => x.o);
+}
+
+/**
+ * `market.featuredPrices`: { "EG": 300 } (every category) or
+ * { "EG": { "*": 300, "<categoryId>": 500 } }. Country codes are upper-cased;
+ * non-positive or non-numeric prices are dropped; garbage → {}.
+ */
+export function parseFeaturedPrices(raw: unknown): FeaturedPrices {
+  let v: unknown = raw;
+  if (typeof raw === 'string') {
+    try {
+      v = JSON.parse(raw || '{}');
+    } catch {
+      return {};
+    }
+  }
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+  const out: FeaturedPrices = {};
+  const price = (x: unknown) => {
+    const n = Number(x);
+    return Number.isFinite(n) && n > 0 && n < 1e9 ? Math.round(n * 1000) / 1000 : null;
+  };
+  for (const [country, val] of Object.entries(v as Record<string, unknown>)) {
+    const code = country.trim().toUpperCase();
+    if (!/^[A-Z]{2}$/.test(code)) continue;
+    const byCat: Record<string, number> = {};
+    if (val && typeof val === 'object' && !Array.isArray(val)) {
+      for (const [cat, p] of Object.entries(val as Record<string, unknown>)) {
+        const key = cat.trim();
+        const n = price(p);
+        if (key && key.length <= 64 && n != null) byCat[key] = n;
+      }
+    } else {
+      const n = price(val);
+      if (n != null) byCat['*'] = n;
+    }
+    if (Object.keys(byCat).length) out[code] = byCat;
+  }
+  return out;
+}
+
+/** Monthly price for this category (its own price, else the country's "*") × months, or null. */
+export function featuredAmount(s: Pick<MarketSettings, 'featuredPrices'>, countryCode: string, categoryId: string, months: number): number | null {
+  const byCat = s.featuredPrices[countryCode.toUpperCase()];
+  const monthly = byCat?.[categoryId] ?? byCat?.['*'];
+  if (!monthly || !(months >= 1)) return null;
+  return Math.round(monthly * months * 1000) / 1000;
 }

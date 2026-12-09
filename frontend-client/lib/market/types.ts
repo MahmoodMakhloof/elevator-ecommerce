@@ -247,6 +247,8 @@ export interface PartOffer {
   };
   /** Subscribed trader (profit switch SUBSCRIPTION ranks them first). */
   subscriber?: boolean;
+  /** «مميز»: the trader is featured in this request's category (only while the feature is on). */
+  featured?: boolean;
   /** I confirmed buying from this trader: my rating carries «صفقة مؤكدة». */
   confirmedDeal?: boolean;
   /** «السعر قريب من متوسط السوق» per priced line (≥ 5 data points). */

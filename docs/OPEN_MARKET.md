@@ -468,6 +468,38 @@ Switch off with `market.widenEnabled=0`.
 **Reach line** («اتبعت لـ N تاجر، شافه M، وجالك K عرض»): `GET /market/requests/:id` returns `reach { sentTo, seenBy, offers }` (counts only, no trader
 identity). Shown on the web request page, the customer app request screen and (with widening state) the admin request detail.
 
+## Featured placement («ظهور مميز», growth item 8 — infrastructure, off by default)
+
+A trader can be featured in one category of their country for a fixed period (`MarketFeaturedPlacement`, migration
+`20261209800000_featured_placement`; rules in `open-market/market-featured.ts`, flow in `market-featured.service.ts`).
+
+- **Switch:** `market.featuredEnabled` (profit switch, default `0`). While off: `GET /trader/market/featured` answers `{ enabled: false }` and the
+  portal/app hide every entry; `POST /trader/market/featured` answers 409 `FEATURED_OFF`; customers see no badge and no ranking change
+  (`MarketInsightsService.featuredIds` returns nobody without reading placements). Admins can still create placements (to test); they have no public
+  effect and the trader is not notified.
+- **Price:** `market.featuredPrices` per country, optionally per category: `{ "EG": { "*": 300, "<categoryId>": 500 } }` (a plain number = every
+  category), monthly, in the country currency; × months (1–12). No price → 400 `FEATURED_NOT_AVAILABLE`. Edited on `/dashboard/market-settings`.
+- **Capacity:** at most `market.featuredMaxPerCategory` (3) different traders booked (ACTIVE, `endsAt` in the future) per category + country; a
+  trader already featured there may extend. Checked on purchase, approval and manual creation under a row lock on the category (409 `FEATURED_FULL`).
+  A pending bank transfer does not hold a slot.
+- **Payment** (same flow and helpers as the market subscription, no parallel payment logic): wallet = instant, one idempotent DEBIT
+  (`market-featured:<id>`, or `market-featured-client:<trader>:<key>` with a client idempotency key, which replays a retry); wallet currency only
+  (`WALLET_CURRENCY`), else bank transfer → receipt (`POST …/featured/:id/receipt`) → admin approve/reject. Manual (`method ADMIN`) is free.
+  Only one of the trader's own categories can be bought (400 `FEATURED_CATEGORY`). Team members see prices and status, never buy.
+- **Period:** starts now, or when the trader's current placement in the same category + country ends (`subscriptionPeriod`). "Expired" is not
+  stored: an ACTIVE row past `endsAt` simply stops counting. Admin «إنهاء الآن» sets CANCELLED with `endsAt = now` (no automatic refund; refund
+  from the wallet admin screen if needed).
+- **Effect (only while on):** a placement in category C applies to requests in C or a sub-category of C, in the same country.
+  - Ranking of the offers on a request (`customerExtras`, after the subscriber ranking): **the cheapest ACTIVE offer always stays first**, then the
+    offers of featured traders (their previous relative order), then the rest. Every offer stays listed; a cheaper offer is never hidden or pushed
+    below a featured one except the cheapest itself, which is pinned first.
+  - Badge «مميز» (`offer.featured`) on the offer list and offer detail (web, customer app).
+  - There is no public category directory of part traders yet, so trader lists are not affected; the invite-candidates list is admin-only.
+- **Surfaces:** admin `/dashboard/market-settings` (switch, cap, prices; tab «الظهور المميز»: receipts, approve/reject, end, manual placement);
+  trader portal `/dashboard/market/featured` (entry on the plan page while on); business app `trader/market-featured` (entry on the plan screen
+  while on; push `market-featured`).
+- **Endpoints:** `GET|POST /trader/market/featured`, `POST /trader/market/featured/:id/receipt|cancel`; `GET|POST /admin/market/featured`,
+  `POST /admin/market/featured/:id/approve|reject|end`.
 ## Trader performance report (growth item 6)
 
 Pure rules in `backend/src/open-market/trader-report.ts` (unit-tested), queries in `trader-report.service.ts`, monthly job in
