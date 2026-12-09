@@ -17,6 +17,7 @@ import { getNavigation, isBlockedForRole, isNavItemActive, type NavItem } from "
 import { EmptyState } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { useBusinessRole } from "@/lib/business-role";
+import { usePilot } from "@/lib/use-pilot";
 import { useI18n } from "@/lib/i18n";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { cn } from "@/lib/utils";
@@ -30,6 +31,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [mobileOpen, setMobileOpen] = useState(false);
   // Team role (GET /business/me): trims the sidebar like the app's tabs.
   const teamRole = useBusinessRole();
+  // Sections the admin closed for the pilot (docs/PILOT.md): hidden like the team-role ones.
+  const pilot = usePilot();
 
   // AuthProvider owns the redirect once checkAuth() has resolved.
   if (!isAuthenticated || !canAccessDashboard()) {
@@ -39,9 +42,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // Owners: their account role. Team members: the audience of the business they act for.
   const audience = portalRole() ?? undefined;
   const isMember = activeBusiness !== null;
-  const navigation = getNavigation(audience, t, teamRole, isMember);
+  const navigation = getNavigation(audience, t, teamRole, isMember, pilot);
   // A hidden section or an owner-only page opened by URL: a clear note, never a page of 403s.
-  const blocked = isBlockedForRole(pathname, audience, t, teamRole, isMember);
+  const blocked = isBlockedForRole(pathname, audience, t, teamRole, isMember, pilot);
   const portalName = audience === "CABIN_MANUFACTURER" ? t.shell.portalCabin : t.shell.portalSupplier;
 
   const handleLogout = async () => {

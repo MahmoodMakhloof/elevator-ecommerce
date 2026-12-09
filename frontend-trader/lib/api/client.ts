@@ -318,6 +318,12 @@ class ApiClient {
     return response.data;
   }
 
+  /** Sections the admin has closed for the pilot (public, cached by the API). */
+  async getPilotScope(): Promise<unknown> {
+    const response = await this.client.get("/public/pilot");
+    return response.data;
+  }
+
   async getMyBalance() {
     const response = await this.client.get("/traders/me/balance");
     return response.data;

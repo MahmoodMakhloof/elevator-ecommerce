@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 
 import type { Messages } from "@/lib/i18n";
+import { isNavKeyOpen, type PilotScope } from "@/lib/pilot";
 import { canSeeNav, isOwnerOnlyPath } from "@/lib/team-access";
 import type { MemberRole } from "@/lib/types/business";
 import type { UserRole } from "@/lib/types";
@@ -47,8 +48,9 @@ export function getNavigation(
   t: Messages,
   teamRole: MemberRole | null = "OWNER",
   isMember = false,
+  pilot: PilotScope | null = null,
 ): NavItem[] {
-  return audienceNavigation(role, t).filter((item) => canSeeNav(teamRole, item.key, isMember));
+  return audienceNavigation(role, t).filter((item) => canSeeNav(teamRole, item.key, isMember) && isNavKeyOpen(pilot, item.key));
 }
 
 /**
@@ -62,11 +64,12 @@ export function isBlockedForRole(
   t: Messages,
   teamRole: MemberRole | null,
   isMember: boolean,
+  pilot: PilotScope | null = null,
 ): boolean {
   if (!pathname) return false;
   if (teamRole !== "OWNER" && isOwnerOnlyPath(pathname)) return true;
   const all = audienceNavigation(role, t);
-  const visible = getNavigation(role, t, teamRole, isMember);
+  const visible = getNavigation(role, t, teamRole, isMember, pilot);
   // The most specific section the path falls in (home is exact, so it never swallows the rest).
   const section = all
     .filter((item) => isNavItemActive(item, pathname))
