@@ -483,6 +483,7 @@ export const store = {
       TOPUP: 'Wallet top-up',
       PENALTY_FAILED_DELIVERY: 'Failed delivery penalty',
       DEPOSIT_FORFEIT: 'Forfeited deposit',
+      REFERRAL_REWARD: 'Invite reward',
       ADJUSTMENT: 'Adjustment',
     },
   },

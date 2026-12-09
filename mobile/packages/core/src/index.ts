@@ -49,6 +49,8 @@ export * as usedApi from './api/used';
 export * as businessApi from './api/business';
 // TRUST: unified trust profile (both apps; TrustCard in the UI kit)
 export * as trustApi from './api/trust';
+export * as referralApi from './api/referral';
+export type { ReferralMe, ReferralInviteState } from './api/referral';
 // V2 role homes: GET /home/technician, /home/company (null on an older API)
 export * as homeApi from './api/home';
 // V10: «بانتظار إجابتك» (GET /me/pending-answers), both apps

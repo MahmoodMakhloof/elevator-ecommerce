@@ -12,6 +12,7 @@ import {
   LOYALTY_TIER_STYLE,
 } from "@/components/loyalty/LoyaltyCard";
 import { useI18n } from "@/lib/i18n";
+import { InviteCard } from "@/components/referral/InviteCard";
 import { cn, formatCurrency, tFmt } from "@/lib/utils";
 import type { LoyaltyTier, LoyaltyTierConfig } from "@/lib/types";
 import { Check, Info, ShieldCheck, ArrowRight, Sparkles } from "lucide-react";
@@ -78,6 +79,11 @@ export function RewardsContent() {
           <LoyaltyCard profile={profile} hideLink />
         </motion.div>
       )}
+
+      {/* «هات زميلك» (growth item 4) */}
+      <div className="mx-auto mt-8 max-w-3xl">
+        <InviteCard />
+      </div>
 
       {/* Tiers */}
       <section className="mt-14 md:mt-16">

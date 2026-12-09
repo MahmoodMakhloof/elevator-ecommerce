@@ -174,6 +174,8 @@ export default function AccountScreen() {
         <Divider inset={48} />
         <ListItem leading="shield-checkmark-outline" title={t('common.trust.title')} chevron onPress={() => router.push('/account/trust')} />
         <Divider inset={48} />
+        <ListItem leading="gift-outline" title={t('common.referral.menu')} subtitle={t('common.referral.menuHint')} chevron onPress={() => router.push('/account/invite')} />
+        <Divider inset={48} />
         <ListItem
           leading="open-outline"
           title={t('shared.account.portal')}

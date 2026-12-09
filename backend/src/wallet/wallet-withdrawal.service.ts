@@ -7,6 +7,8 @@ import type { MessageKey } from '../i18n/messages/ar';
 import { round2, toNumber } from '../common/money.util';
 import { WalletService } from './wallet.service';
 import { WithdrawalProblem, withdrawalAmount, withdrawalKeys } from './wallet-withdrawal';
+import { readRegistryNumber } from '../settings/settings-reader';
+import { SETTING_KEYS, withdrawableBalance } from '../referral/referral-rules';
 
 const ERR: Record<WithdrawalProblem, MessageKey> = {
   AMOUNT: 'wallet.withdrawal.err.amount',
@@ -43,11 +45,17 @@ export class WalletWithdrawalService {
     const wallet = await this.prisma.customerWallet.findUnique({ where: { userId }, select: { id: true, currency: true } });
     if (!wallet) throw this.fail(locale, 'BALANCE', 0);
 
+    // Invite rewards are internal credit: with referral.withdrawable off they stay out of a cash payout.
+    const referralCashable = (await readRegistryNumber(this.prisma as any, SETTING_KEYS.withdrawable)) === 1;
     const created = await this.prisma.$transaction(async (tx) => {
       // Lock the wallet row first: a second request (or a spend) waits here and
       // then sees the reserved balance and the pending request.
       const rows = (await tx.$queryRaw`SELECT balance FROM customer_wallets WHERE id = ${wallet.id} FOR UPDATE`) as Array<{ balance: unknown }>;
-      const balance = toNumber(round2((rows[0]?.balance as any) ?? 0));
+      const fullBalance = toNumber(round2((rows[0]?.balance as any) ?? 0));
+      const credited = referralCashable
+        ? 0
+        : Number((await tx.walletTransaction.aggregate({ where: { walletId: wallet.id, reason: 'REFERRAL_REWARD', type: 'CREDIT' }, _sum: { amount: true } }))._sum.amount ?? 0);
+      const balance = withdrawableBalance(fullBalance, credited, referralCashable);
       const pending = await tx.walletWithdrawal.count({ where: { walletId: wallet.id, status: 'PENDING' } });
       const clean = withdrawalAmount(dto, balance, pending);
       if (clean.ok === false) throw this.fail(locale, clean.code, balance, wallet.currency);

@@ -17,6 +17,8 @@ export const StorageKeys = {
   rtlReloadFor: 'montra.rtlReloadFor',
   pushToken: 'montra.push.token',
   firstTouch: 'montra.attribution.first_touch',
+  /** Random install id, sent only with a friend's invite code (referral review of look-alike sign-ups). */
+  installId: 'montra.attribution.install_id',
 } as const;
 
 export async function getItem(key: string): Promise<string | null> {
