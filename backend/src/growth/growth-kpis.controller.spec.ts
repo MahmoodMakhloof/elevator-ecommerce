@@ -33,7 +33,8 @@ describe('growth workbook', () => {
     const wb = XLSX.read(buildGrowthWorkbook(report), { type: 'buffer' });
     expect(wb.SheetNames).toHaveLength(8);
     const funnel = XLSX.utils.sheet_to_json<any[]>(wb.Sheets['القمع'], { header: 1 });
-    expect(funnel.some((r) => String(r[0]).includes("'=cmd"))).toBe(true);
+    // the label is prefixed («محافظة: »), so user text can never start a formula
+    expect(funnel.some((r) => r[0] === 'محافظة: =cmd')).toBe(true);
     const cost = XLSX.utils.sheet_to_json<any[]>(wb.Sheets['التكلفة'], { header: 1 });
     expect(String(cost[1][2]).startsWith("'=")).toBe(true);
     const traders = XLSX.utils.sheet_to_json<any[]>(wb.Sheets['التجار'], { header: 1 });
