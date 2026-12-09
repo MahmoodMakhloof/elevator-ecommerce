@@ -981,6 +981,17 @@ class ApiClient {
     return (await this.client.get("/trader/market/stats")).data;
   }
 
+  /** The monthly performance report (growth item 6): this month or last month. */
+  async getMarketReport(period: "current" | "previous"): Promise<import("@/lib/market").TraderMonthReport | null> {
+    const data = (await this.client.get("/trader/market/stats", { params: { period } })).data;
+    return data?.month ?? null;
+  }
+
+  /** Receive the monthly summary message (WhatsApp / email / in-app) or not. */
+  async setMonthlyReport(enabled: boolean): Promise<{ monthlyReportOptOut: boolean }> {
+    return (await this.client.put("/trader/market/monthly-report", { enabled })).data;
+  }
+
   /** Profit switch: phase, usage meter (shown when phase ≠ OPEN), subscription price and history. */
   async getMarketPlan(): Promise<import("@/lib/market").TraderMarketPlan> {
     return (await this.client.get("/trader/market/plan")).data;

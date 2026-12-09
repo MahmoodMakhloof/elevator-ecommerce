@@ -1369,6 +1369,11 @@ class ApiClient {
     return (await this.client.get("/admin/market/traders/muted", { params: compactParams({ countryCode }) })).data;
   }
 
+  /** A trader's monthly performance report (growth item 6), as the trader sees it. */
+  async getTraderReport(id: string, period: "current" | "previous") {
+    return (await this.client.get(`/admin/market/traders/${encodeURIComponent(id)}/report`, { params: { period } })).data;
+  }
+
   async muteTrader(id: string, data: { reason: string; until?: string }) {
     return (await this.client.post(`/admin/market/traders/${encodeURIComponent(id)}/mute`, data)).data;
   }
