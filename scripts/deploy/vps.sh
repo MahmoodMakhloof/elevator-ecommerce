@@ -64,7 +64,7 @@ cmd_read_manifest() {
 # STORAGE_DRIVER is deliberately NOT here: switching to S3/R2 is its own step
 # (storage-migrate.yml, mode=switch), after the files have been copied.
 ENV_SCRIPT_VARS=(LLM_API_KEY S3_ENDPOINT S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY S3_PUBLIC_BUCKET S3_PRIVATE_BUCKET
-  STORAGE_PUBLIC_URL)
+  STORAGE_PUBLIC_URL META_PIXEL_ID META_CAPI_TOKEN GSC_SERVICE_ACCOUNT_JSON GSC_SITE_URL)
 
 # Remote helper shared by env-script and storage-script: replace the NAME=
 # line of a .env (mode 600). printf is a builtin, so the value never reaches a

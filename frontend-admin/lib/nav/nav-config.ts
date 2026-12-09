@@ -81,6 +81,7 @@ export const NAV_ITEMS: NavItem[] = [
   page("deals", "الصفقات المؤكدة", "/deals", HandCoins, "operations", { keywords: ["اشتريت", "GMV", "صفقة مؤكدة", "مستعمل", "خدمات", "مناقصات", "ترسية"] }),
   hidden("market-deals", "تفاصيل صفقات السوق المفتوح والمستعمل", "/market-deals", HandCoins, "operations", { keywords: ["اشتريت", "تحويل", "نسبة الإجابة", "صفقة مؤكدة"] }),
   page("growth", "مؤشرات النمو", "/growth", TrendingUp, "operations", { keywords: ["نمو", "سرعة العروض", "تكلفة الطلب", "مصادر", "إعلانات", "growth"] }),
+  page("seo", "بحث جوجل (SEO)", "/seo", Globe2, "operations", { keywords: ["seo", "جوجل", "كلمات", "صفحات", "search console", "ظهور", "ترتيب"] }),
   page("growth-qr", "ملصقات QR", "/growth-qr", QrCode, "operations", { keywords: ["qr", "ملصق", "كود", "حملة", "مصدر", "اعلان"] }),
   page("referrals", "هات زميلك", "/referrals", Gift, "operations", { keywords: ["دعوة", "إحالة", "مكافأة", "referral", "زميل", "مشبوه"] }),
   page("approvals", "طابور الموافقات", "/approvals", ClipboardCheck, "operations", { keywords: ["موافقة", "مراجعة", "إيصالات", "مسؤول", "مهلة", "مكافأة صفقة", "approvals"] }),

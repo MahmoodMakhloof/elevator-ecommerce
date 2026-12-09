@@ -190,4 +190,6 @@ Currencies are never mixed. It is switched off under a governorate or category f
 - *Trader replies by link vs app*: a reply (non-hidden TRADER offer) counts as «link» when its dispatch has an `OFFER` row in `trader_link_uses`, otherwise «app»; share of link replies and average minutes from dispatch to reply for each.
 - Returning customers = the existing «came back within 30 / 60 days» cards. The Excel export gets two more sheets: «القمع» and «الصفقات والردود».
 
+Search Console (which pages bring customers, which queries lack a good page): `docs/SEO_SEARCH_CONSOLE.md`.
+
 Settings (domain *markets*): `growth.targetOffers`, `growth.targetMinutes`, `growth.firstOfferMinutes`, `growth.slowestTopN`, `growth.slowestMinAnswered`.
