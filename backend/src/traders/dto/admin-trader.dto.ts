@@ -79,6 +79,12 @@ export class AdminUpdateTraderDto extends UpdateTraderDto {
   @Transform(upperList)
   @Matches(/^[A-Z]{2}$/, { each: true })
   servedCountries?: string[];
+
+  /** Founding trader on/off (cap per country, free period and welcome notice when turned on). */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  isFoundingTrader?: boolean;
 }
 
 /**

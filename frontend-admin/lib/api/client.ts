@@ -1409,6 +1409,7 @@ class ApiClient {
     governorate?: string;
     interestCategoryIds?: string[];
     servedCountries?: string[];
+    isFoundingTrader?: boolean;
     partnerApplicationId?: string;
   }) {
     return (await this.client.post("/traders/admin", data)).data as { warnings: string[]; traderProfile: { id: string } | null };
