@@ -36,6 +36,9 @@ describe('WalletWithdrawalService', () => {
         findMany: jest.fn().mockResolvedValue([]),
       },
       notification: { create: jest.fn().mockResolvedValue({ id: 'n1' }) },
+      // Invite rewards are held back from cash-outs; none in these cases.
+      walletTransaction: { aggregate: jest.fn().mockResolvedValue({ _sum: { amount: null } }) },
+      systemSetting: { findMany: jest.fn().mockResolvedValue([]) },
     };
     prisma.$transaction = (fn: any) => fn(prisma);
     wallet = { applyEntryTx: jest.fn().mockResolvedValue({ transactionId: 't1', balanceAfter: 0, replayed: false }) };
@@ -48,6 +51,12 @@ describe('WalletWithdrawalService', () => {
     expect(prisma.$queryRaw).toHaveBeenCalled();
     expect(wallet.applyEntryTx).toHaveBeenCalledWith(prisma, 'wal1', expect.objectContaining({ type: 'DEBIT', amount: 1000, idempotencyKey: 'withdrawal:wd1:reserve' }));
     expect(prisma.notification.create.mock.calls[0][0].data.userId).toBe('fin1');
+  });
+
+  it('holds invite credit back from a cash-out while referral.withdrawable is off', async () => {
+    prisma.walletTransaction.aggregate.mockResolvedValue({ _sum: { amount: 300 } });
+    const w = await svc.request('u1', { method: 'INSTAPAY', accountDetails: '01012345678 أحمد' });
+    expect(w.amount).toBe(700);
   });
 
   it('refuses a second request while one is pending (409)', async () => {
