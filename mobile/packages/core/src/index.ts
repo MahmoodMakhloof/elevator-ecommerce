@@ -49,6 +49,9 @@ export * as usedApi from './api/used';
 export * as businessApi from './api/business';
 // TRUST: unified trust profile (both apps; TrustCard in the UI kit)
 export * as trustApi from './api/trust';
+// Fault-code library (growth item 3).
+export * as faultCodesApi from './api/faultCodes';
+export type { FaultCodeDetail, FaultSearchHit, FaultSourceType } from './api/faultCodes';
 export * as referralApi from './api/referral';
 export * as pilotApi from './api/pilot';
 export type { PilotScope, PilotSection } from './api/pilot';

@@ -26,6 +26,7 @@ import { MarketFilePicker } from "./MarketFiles";
 import { MAX_REQUEST_FILES, type MarketFileRef } from "@/lib/market/types";
 import { buildRequestLines, validTitle } from "@/lib/market/request-lines";
 import { readItemPrefill } from "@/lib/market/item-request";
+import { readFaultPrefill } from "@/lib/fault-codes/request";
 import { trimmedSrc } from "@/lib/media/trimmed";
 import { useV11 } from "@/lib/i18n/v11";
 import { CatalogCard } from "./CatalogCard";
@@ -125,7 +126,12 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
     try {
       const q = new URLSearchParams(window.location.search);
       const pre = readItemPrefill(q);
-      if (pre && q.get("from") === "item" && pre.storeItemId) {
+      // From a fault-code page («اطلب القطعة»): part, board brand, category and a
+      // note naming the model and code; all editable (lib/fault-codes/request).
+      const fault = readFaultPrefill(q);
+      if (fault) {
+        setD({ ...EMPTY, title: fault.title, brand: fault.brand, categoryId: fault.categoryId, description: fault.description });
+      } else if (pre && q.get("from") === "item" && pre.storeItemId) {
         // v11 decision 4: the catalog identity is locked. The name and photo are
         // shown as a catalog card (not an editable title, not the customer's
         // gallery); the server takes them from the catalog by storeItemId.

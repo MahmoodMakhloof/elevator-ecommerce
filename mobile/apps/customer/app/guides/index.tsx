@@ -73,6 +73,19 @@ export default function GuidesHubScreen() {
             )
           ) : (
             <>
+              <Pressable
+                onPress={() => router.push('/fault-codes')}
+                accessibilityRole="button"
+                accessibilityLabel={`${t('guides.faultCodes.tile')}. ${t('guides.faultCodes.tileHint')}`}
+                style={({ pressed }) => [styles.trapped, { backgroundColor: c.actionSoft, borderRadius: theme.radius.lg, opacity: pressed ? 0.85 : 1 }]}
+              >
+                <Icon name="hardware-chip-outline" size={20} color={c.actionText} />
+                <View style={[styles.flex, styles.gap4]}>
+                  <Text variant="bodyStrong">{t('guides.faultCodes.tile')}</Text>
+                  <Text variant="caption">{t('guides.faultCodes.tileHint')}</Text>
+                </View>
+              </Pressable>
+
               <View style={styles.section}>
                 <Text variant="subheading" accessibilityRole="header">
                   {t('guides.hub.symptomsTitle')}

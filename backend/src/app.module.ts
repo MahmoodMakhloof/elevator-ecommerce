@@ -64,6 +64,7 @@ import { ServiceRequestsModule } from "./service-requests/service-requests.modul
 import { FinancialDispositionsModule } from "./financial-dispositions/financial-dispositions.module";
 import { CalculatorModule } from "./calculator/calculator.module";
 import { GrowthModule } from "./growth/growth.module";
+import { FaultCodesModule } from "./fault-codes/fault-codes.module";
 import { ReferralModule } from "./referral/referral.module";
 import { OpsModule } from "./ops/ops.module";
 import { ProvidersModule } from "./providers/providers.module";
@@ -148,6 +149,7 @@ import { AnalyticsModule } from "./analytics/analytics.module";
     FinancialDispositionsModule,
     CalculatorModule,
     GrowthModule,
+    FaultCodesModule,
     ReferralModule,
     OpsModule,
     ProvidersModule,
