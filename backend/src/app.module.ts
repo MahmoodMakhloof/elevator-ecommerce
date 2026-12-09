@@ -65,6 +65,7 @@ import { FinancialDispositionsModule } from "./financial-dispositions/financial-
 import { CalculatorModule } from "./calculator/calculator.module";
 import { GrowthModule } from "./growth/growth.module";
 import { ReferralModule } from "./referral/referral.module";
+import { OpsModule } from "./ops/ops.module";
 import { ProvidersModule } from "./providers/providers.module";
 import { TendersModule } from "./tenders/tenders.module";
 import { UsedMarketModule } from "./used-market/used-market.module";
@@ -148,6 +149,7 @@ import { AnalyticsModule } from "./analytics/analytics.module";
     CalculatorModule,
     GrowthModule,
     ReferralModule,
+    OpsModule,
     ProvidersModule,
     TendersModule,
     UsedMarketModule,

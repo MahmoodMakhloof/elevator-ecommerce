@@ -98,6 +98,15 @@ const NEEDS_ACTION_ICONS: Record<NeedsActionKey, React.ReactNode> = {
   itemRequests: <PackagePlus />,
   returns: <RotateCcw />,
   supportTickets: <LifeBuoy />,
+  walletTopups: <Wallet />,
+  marketSubscriptions: <Receipt />,
+  walletWithdrawals: <HandCoins />,
+  walletAdjustments: <Wallet />,
+  financialDispositions: <Scale />,
+  referralReview: <Users />,
+  dealRewards: <HandCoins />,
+  dealRewardDisputes: <Scale />,
+  pilotWaitlist: <Store />,
 };
 
 const SHORTCUTS = [

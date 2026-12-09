@@ -281,3 +281,13 @@ Every write path (`PATCH /admin/settings/all`, `PATCH /admin/settings`, `PATCH /
 
 - Registry keys are validated with `validateSettingValue` (400 names the key). A registry key sent to the wrong store is refused. Keys the registry does not declare (legacy tunables such as `assignment_*`, `company.phone`) are accepted on the raw endpoints after a key-format check; the unified endpoint rejects them.
 - Version = the row `updatedAt`. `GET /admin/settings/all` returns `versions`, `GET /admin/settings/pricing` returns `version`, grouped `GET /admin/settings` returns `updatedAt` per row. Writers send `expectedVersions` / `expectedUpdatedAt` / `expectedVersion`; a changed row gives 409 `SETTINGS_STALE` with an Arabic + English message. A write without a version is still accepted and logged (old clients keep working).
+
+## Business gaps (backend/src/ops)
+
+| Key | Default | Doc |
+| --- | --- | --- |
+| `pilot.hiddenSections`, `pilot.regions` | `[]`, `{}` (all open) | docs/PILOT.md — edited on `/dashboard/pilot` |
+| `dealReward.amounts` | `{}` (off) | docs/DEAL_REWARD.md |
+| `dealReward.monthlyCap`, `dealReward.holdHours`, `dealReward.windowDays`, `dealReward.withdrawable` | 5, 72, 14, 0 | docs/DEAL_REWARD.md |
+| `approvals.slaHours`, `approvals.digestHour`, `approvals.digestEnabled` | 24, 9, 1 | docs/APPROVALS.md |
+| `approvals.autoHideReportedUsed` | 0 (off) | docs/APPROVALS.md |

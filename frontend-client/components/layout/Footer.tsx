@@ -8,6 +8,7 @@ import { MontraLogo } from "@/components/brand/MontraLogo";
 import { TikTokIcon, XIcon } from "@/components/brand/SocialIcons";
 import { externalHref } from "@/lib/site-config";
 import { useSiteConfig } from "@/components/providers/site-config-provider";
+import { isHrefOpen } from "@/lib/pilot";
 import {
   Mail,
   Phone,
@@ -23,10 +24,12 @@ import {
 export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: boolean }) {
   const { t, locale } = useI18n();
   const config = useSiteConfig();
+  const pilot = config.pilot;
+  const open = <T extends { href: string }>(links: T[]) => links.filter((l) => isHrefOpen(pilot, l.href));
   // Phones: one link group open at a time, all closed to start.
   const [openGroup, setOpenGroup] = useState<string | null>(null);
 
-  const marketplaceLinks = [
+  const marketplaceLinks = open([
     { label: t.nav.items, href: "/items" },
     { label: t.nav.categories, href: "/categories" },
     { label: locale === "ar" ? "الماركات" : "Brands", href: "/brands" },
@@ -34,12 +37,12 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
     { label: t.nav.projects, href: "/projects" },
     // SEO price pages (docs/UX_IA.md §3 «الفوتر»).
     { label: locale === "ar" ? "أسعار قطع المصاعد" : "Elevator part prices", href: "/prices" },
-  ];
+  ]);
 
   // The market's services. Installation, maintenance and repair are an open
   // market (owner decision, 2026-12-06): verified providers send offers;
   // Montra does not do the work.
-  const servicesLinks = [
+  const servicesLinks = open([
     { label: locale === "ar" ? "توريد قطع الغيار" : "Spare parts supply", href: "/items" },
     { label: locale === "ar" ? "تركيب أسانسير" : "New installation", href: "/services/installation" },
     { label: locale === "ar" ? "تكلفة تركيب الأسانسير" : "Elevator installation cost", href: "/elevator-price-calculator" },
@@ -49,7 +52,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
     { label: locale === "ar" ? "المناقصات" : "Tenders", href: "/tenders" },
     { label: locale === "ar" ? "أداة قائمة المواد (مجانًا)" : "Free bill-of-materials tool", href: "/projects/tool" },
     { label: locale === "ar" ? "سوق المستعمل" : "Used market", href: "/used" },
-  ];
+  ]);
 
   const companyLinks = [
     { label: t.nav.blog, href: "/blog" },

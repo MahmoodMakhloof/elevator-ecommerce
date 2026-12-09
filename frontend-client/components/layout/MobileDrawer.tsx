@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, type RefObject } from "react";
+import { usePilot } from "@/components/providers/site-config-provider";
+import { isHrefOpen } from "@/lib/pilot";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
@@ -88,6 +90,7 @@ export function MobileDrawer({
   salesPhone,
 }: MobileDrawerProps) {
   const { t, locale, setLocale } = useI18n();
+  const pilot = usePilot();
   const { toggle: toggleTheme, isDark } = useTheme();
   const closeRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -276,17 +279,17 @@ export function MobileDrawer({
               )}
 
               <SectionLabel>{L("الخدمات", "Services")}</SectionLabel>
-              <LinkGroup links={services} isActive={isActive} />
+              <LinkGroup links={services.filter((l) => isHrefOpen(pilot, l.href))} isActive={isActive} />
 
               {myWork.length > 0 && (
                 <>
                   <SectionLabel>{L("حسابي", "My account")}</SectionLabel>
-                  <LinkGroup links={myWork} isActive={isActive} />
+                  <LinkGroup links={myWork.filter((l) => isHrefOpen(pilot, l.href))} isActive={isActive} />
                 </>
               )}
 
               <SectionLabel>{L("تصفّح", "Browse")}</SectionLabel>
-              <LinkGroup links={browse} isActive={isActive} />
+              <LinkGroup links={browse.filter((l) => isHrefOpen(pilot, l.href))} isActive={isActive} />
 
               <SectionLabel>{t.nav.company}</SectionLabel>
               <LinkGroup links={companyLinks} isActive={isActive} />

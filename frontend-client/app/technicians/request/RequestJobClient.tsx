@@ -23,6 +23,9 @@ import { OTHER_CATEGORY_SLUG, servicesApi } from "../_lib/api";
 import { ELEVATOR_LABEL } from "../_lib/labels";
 import { CategoryButtons, useCategories } from "../_ui/bits";
 import { parseOfferPrefill, prefillDetails, prefillTitle, type OfferPrefill } from "@/lib/services/offer-request";
+import { WaitlistCard } from "@/components/pilot/WaitlistCard";
+import { ProviderDisclaimer } from "@/components/legal/SafetyDisclaimer";
+import { pilotRefusal } from "@/lib/pilot";
 
 const MAX_IMAGES = 6;
 
@@ -31,6 +34,7 @@ export function RequestJobClient() {
   const router = useRouter();
   const { user } = useAuthStore();
   const [categoryId, setCategoryId] = useState<string | null>(null);
+  const [outOfArea, setOutOfArea] = useState<{ message?: string } | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [images, setImages] = useState<string[]>([]);
@@ -141,6 +145,11 @@ export function RequestJobClient() {
       );
       router.push(`/technicians/jobs/${job.id}${job.providersNotified ? `?sent=${job.providersNotified}` : ""}`);
     } catch (err) {
+      const pilot = pilotRefusal(err);
+      if (pilot?.code === "PILOT_OUT_OF_AREA") {
+        setOutOfArea({ message: pilot.message });
+        return;
+      }
       toast.error(apiError(err, L("تعذّر إرسال الطلب", "Could not send the request")));
     } finally {
       setBusy(false);
@@ -157,7 +166,11 @@ export function RequestJobClient() {
             "Describe what you need and verified technicians and companies send offers with their visit fee and price. Compare them and contact the one you choose directly, with no fee to Montra.",
           )}
         </p>
+        <ProviderDisclaimer />
       </div>
+      {outOfArea ? (
+        <WaitlistCard countryCode={place.countryCode} regionId={place.regionId || null} city={place.city.trim() || null} section="technicians" message={outOfArea.message} />
+      ) : null}
       <section className="rounded-lg bg-card shadow-1 flex flex-col gap-4 p-4">
         <div className="space-y-2">
           <p className="text-sm font-semibold">{L("ما الخدمة التي تحتاجها؟", "What service do you need?")}</p>

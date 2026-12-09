@@ -11,6 +11,7 @@ import {
   BadRequestException,
   Headers,
 } from "@nestjs/common";
+import { PilotGate } from "../ops/pilot.guard";
 import { ApiTags, ApiOperation, ApiBearerAuth } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
 import { OrdersService } from "./orders.service";
@@ -37,6 +38,7 @@ export class OrdersController {
   // Stricter than the global limit: order creation is the fake-order attack
   // surface, so cap bursts per client (overrides the app-wide limit). Tunable
   // via env (ORDER_CREATE_RATE_LIMIT) so ops can adjust and tests can disable.
+  @PilotGate('store')
   @Throttle({
     default: {
       limit: Number(process.env.ORDER_CREATE_RATE_LIMIT) || 5,

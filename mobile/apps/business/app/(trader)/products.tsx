@@ -14,7 +14,8 @@ import { useCallback, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { Tabs, router, useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { Chip, EmptyState, ErrorState, Icon, Screen, config, traderApi, useI18n, useServerPagedList, useTheme } from '@montra/core';
+import { Chip, EmptyState, ErrorState, Icon, Screen, config, pilotApi, traderApi, useI18n, useServerPagedList, useTheme } from '@montra/core';
+import { usePilot } from '../../src/features/business/usePilot';
 import { ListingRow } from '../../src/features/trader/products/ListingRow';
 import { LISTING_FILTERS, filterCounts, filterQuery, type ListingFilter } from '../../src/features/trader/products/listingLogic';
 import { ListFooter, ListSkeleton } from '../../src/features/trader/shared/PagedListParts';
@@ -22,6 +23,7 @@ import { SearchBar } from '../../src/features/trader/shared/SearchBar';
 
 export default function TraderProductsScreen() {
   const { t } = useI18n();
+  const pilot = usePilot();
   const theme = useTheme();
   const list = useServerPagedList<traderApi.Listing, ListingFilter>(
     (q, signal) => traderApi.listListingsPage({ page: q.page, limit: q.limit, search: q.search, ...filterQuery(q.filter) }, signal),
@@ -87,7 +89,7 @@ export default function TraderProductsScreen() {
         <Chip label={t('trader.screens.itemRequests')} icon="add-circle-outline" onPress={() => router.push('/trader/item-requests')} />
         <Chip label={t('trader.coverage.link')} icon="map-outline" onPress={() => router.push('/trader/coverage')} />
         <Chip label={t('trader.screens.marketSettings')} icon="options-outline" onPress={() => router.push('/trader/market-settings')} />
-        <Chip label={t('used.hub.title')} icon="swap-horizontal-outline" onPress={() => router.push('/used')} />
+        {pilotApi.isSectionOpen(pilot, 'used') ? <Chip label={t('used.hub.title')} icon="swap-horizontal-outline" onPress={() => router.push('/used')} /> : null}
         {/* Excel import / export lives on the portal (desktop file work): open it there. */}
         <Chip
           label={t('trader.products.excelPortal')}

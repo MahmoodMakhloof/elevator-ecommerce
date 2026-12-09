@@ -6,7 +6,7 @@ import { emitNotificationCreated } from "../notifications/notification-events";
 import { money, notificationI18n } from "../notifications/notification-i18n";
 import { eq, round2, sum, toDecimal, toNumber } from "../common/money.util";
 
-const CREDIT_REASONS: WalletEntryReason[] = ["CASHBACK", "COMPENSATION", "REFUND", "TOPUP", "ADJUSTMENT", "REFERRAL_REWARD"];
+const CREDIT_REASONS: WalletEntryReason[] = ["CASHBACK", "COMPENSATION", "REFUND", "TOPUP", "ADJUSTMENT", "REFERRAL_REWARD", "DEAL_CONFIRM_REWARD"];
 type ManualEntryBody = { amount: number; reason: WalletEntryReason; note: string; reference?: string; idempotencyKey?: string };
 
 const MANUAL_CREDIT_REASONS: WalletEntryReason[] = ["CASHBACK", "COMPENSATION", "REFUND", "ADJUSTMENT"];
@@ -62,6 +62,15 @@ export class WalletService {
     description?: string;
   }) {
     const isCredit = params.type === "CREDIT";
+    // The wallet's own currency (multi-country): never assume EGP in the text.
+    let currency = "EGP";
+    try {
+      const w = await this.prisma.customerWallet.findUnique({ where: { userId: params.userId }, select: { currency: true } });
+      if (w?.currency) currency = w.currency;
+    } catch {
+      // keep the default label; the audit row and the notice still go out
+    }
+    const unit = currency === "EGP" ? "ج.م" : currency;
     try {
       await this.prisma.activityLog.create({
         data: {
@@ -70,7 +79,7 @@ export class WalletService {
           entityType: "WalletTransaction",
           entityId: params.transactionId,
           action: isCredit ? "WALLET_CREDIT" : "WALLET_DEBIT",
-          description: `${isCredit ? "Credited" : "Debited"} ${params.amount} EGP (${params.reason}) ${isCredit ? "to" : "from"} wallet of user ${params.userId}`,
+          description: `${isCredit ? "Credited" : "Debited"} ${params.amount} ${currency} (${params.reason}) ${isCredit ? "to" : "from"} wallet of user ${params.userId}`,
           metadata: {
             walletOwnerId: params.userId,
             reason: params.reason,
@@ -86,14 +95,14 @@ export class WalletService {
           userId: params.userId,
           type: "PAYMENT_RECEIVED",
           title: isCredit ? "تم إضافة رصيد إلى محفظتك" : "تم خصم رصيد من محفظتك",
-          message: `${isCredit ? "تم إضافة" : "تم خصم"} ${params.amount} ج.م ${isCredit ? "إلى" : "من"} محفظتك. الرصيد الحالي: ${params.balanceAfter} ج.م`,
+          message: `${isCredit ? "تم إضافة" : "تم خصم"} ${params.amount} ${unit} ${isCredit ? "إلى" : "من"} محفظتك. الرصيد الحالي: ${params.balanceAfter} ${unit}`,
           metadata: {
             transactionId: params.transactionId,
             reason: params.reason,
             ...notificationI18n(
               isCredit ? "wallet.credit.title" : "wallet.debit.title",
               isCredit ? "wallet.credit.body" : "wallet.debit.body",
-              { amount: money(params.amount, "EGP"), balance: money(params.balanceAfter, "EGP") },
+              { amount: money(params.amount, currency), balance: money(params.balanceAfter, currency) },
             ),
           } as any,
         },

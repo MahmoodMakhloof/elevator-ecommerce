@@ -14,6 +14,17 @@ export type NeedsActionKey =
   | "tenderPayments"
   | "providerSubscriptions"
   | "serviceRequests"
+  | "walletTopups"
+  | "marketSubscriptions"
+  // money released by hand
+  | "walletWithdrawals"
+  | "walletAdjustments"
+  | "financialDispositions"
+  // growth programmes
+  | "referralReview"
+  | "dealRewards"
+  | "dealRewardDisputes"
+  | "pilotWaitlist"
   // stuck fulfilment and disputes
   | "cabinDisputes"
   | "contractVisitDisputes"
@@ -64,6 +75,11 @@ export const NEEDS_ACTION_SOURCES: readonly NeedsActionSource[] = [
   { key: "tenderPayments", label: "إيصالات رسوم المناقصات", href: "/dashboard/tenders/payments" },
   { key: "providerSubscriptions", label: "إيصالات اشتراك الفنيين", href: "/dashboard/providers/subscriptions" },
   { key: "serviceRequests", label: "طلبات خدمة تحتاج إجراء", href: "/dashboard/service-requests" },
+  { key: "walletTopups", label: "إيصالات شحن المحفظة", href: "/dashboard/wallet" },
+  { key: "marketSubscriptions", label: "إيصالات اشتراك التجار في السوق", href: "/dashboard/market-settings" },
+  { key: "walletWithdrawals", label: "طلبات سحب رصيد", href: "/dashboard/wallet/withdrawals" },
+  { key: "walletAdjustments", label: "قيود محفظة بانتظار موافقة ثانية", href: "/dashboard/wallet" },
+  { key: "financialDispositions", label: "مبالغ تحتاج قرار مالي", href: "/dashboard/financial-reviews" },
   { key: "cabinDisputes", label: "نزاعات كبائن والعربون محجوز", href: "/dashboard/cabin-orders?attention=DISPUTED" },
   { key: "contractVisitDisputes", label: "زيارات صيانة اعترض عليها العملاء", href: "/dashboard/providers/contracts?disputed=1" },
   { key: "cabinEscalated", label: "كبائن رفضتها كل المصانع (إسناد يدوي)", href: "/dashboard/cabin-orders?attention=ESCALATED" },
@@ -77,6 +93,10 @@ export const NEEDS_ACTION_SOURCES: readonly NeedsActionSource[] = [
   { key: "usedListings", label: "إعلانات مستعمل بانتظار مراجعة الأمان", href: "/dashboard/used-market?tab=pending" },
   { key: "pendingReview", label: "مراجعة أسعار معلّقة", href: "/dashboard/listings/pending-review" },
   { key: "itemRequests", label: "طلبات إضافة أصناف", href: "/dashboard/item-requests" },
+  { key: "referralReview", label: "دعوات «هات زميلك» بانتظار المراجعة", href: "/dashboard/referrals" },
+  { key: "dealRewards", label: "مكافآت تأكيد صفقة محجوزة", href: "/dashboard/approvals?tab=dealRewards" },
+  { key: "dealRewardDisputes", label: "مكافآت صفقة اعترض عليها التاجر", href: "/dashboard/approvals?tab=dealRewards" },
+  { key: "pilotWaitlist", label: "قائمة انتظار خارج منطقة التجربة", href: "/dashboard/pilot" },
   { key: "returns", label: "مرتجعات جديدة", href: "/dashboard/returns" },
   { key: "supportTickets", label: "تذاكر دعم مفتوحة", href: "/dashboard/support" },
 ];
