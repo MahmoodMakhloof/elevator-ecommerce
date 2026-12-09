@@ -84,6 +84,8 @@ export default function RequestNewScreen() {
     categoryId?: string;
     quantity?: string;
     photoUrl?: string;
+    /** From a fault-code screen: the model + code note (description). */
+    note?: string;
   }>();
   const mode = (['camera', 'gallery', 'voice'] as const).find((m) => m === params.mode) as Mode | undefined;
   const signedIn = useSession((s) => s.status === 'signedIn');
@@ -165,6 +167,15 @@ export default function RequestNewScreen() {
         quantity: pre.quantity,
         catalog: { storeItemId: pre.storeItemId, name: pre.title, image: pre.photo, categoryId: pre.categoryId, brand: pre.brand },
       }));
+    } else if (params.from === 'fault' && typeof params.title === 'string' && params.title.trim()) {
+      // A fault-code screen («اطلب القطعة»): part, board brand, category and a note naming
+      // the model and code, all editable (app/fault-codes/[brand]/[model]/[code].tsx).
+      update({
+        title: params.title.trim().slice(0, 200),
+        ...(typeof params.brand === 'string' && params.brand.trim() ? { brand: params.brand.trim().slice(0, 100) } : {}),
+        ...(typeof params.categoryId === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(params.categoryId) ? { categoryId: params.categoryId } : {}),
+        ...(typeof params.note === 'string' && params.note.trim() ? { description: params.note.trim().slice(0, 500) } : {}),
+      });
     } else if (typeof params.title === 'string' && params.title.trim()) {
       update({ title: params.title.trim().slice(0, 200), ...(typeof params.brand === 'string' && params.brand.trim() ? { brand: params.brand.trim().slice(0, 100) } : {}) });
     }

@@ -8,6 +8,8 @@ import { fetchCompletedProjects } from '@/lib/trust/server'
 import { fetchPublicTraderSlugs } from '@/lib/traders/server'
 import { fetchUsedSitemap } from '@/lib/used/server'
 import { fetchProvidersSitemap } from './technicians/_lib/server'
+import { fetchFaultPaths } from '@/lib/fault-codes/api'
+import { faultSitemapEntries } from '@/lib/fault-codes/seo'
 
 const SITE = 'https://montralift.com'
 
@@ -120,5 +122,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...providerRows.map((r) => ({ url: `${SITE}/technicians/${r.id}`, lastModified: r.updatedAt, changeFrequency: 'weekly' as const, priority: 0.6 })),
   ]
 
-  return [...staticEntries, ...marketEntries, ...usedEntries, ...providerEntries, ...serviceEntries, ...calculatorEntries, ...categoryEntries, ...brandEntries, ...guideEntries, ...blogEntries, ...projectEntries, ...traderEntries, ...itemEntries]
+  // Fault-code library: reviewed codes only, and nothing while it is empty (growth item 3).
+  const faultEntries = faultSitemapEntries(await fetchFaultPaths())
+
+  return [...staticEntries, ...faultEntries, ...marketEntries, ...usedEntries, ...providerEntries, ...serviceEntries, ...calculatorEntries, ...categoryEntries, ...brandEntries, ...guideEntries, ...blogEntries, ...projectEntries, ...traderEntries, ...itemEntries]
 }

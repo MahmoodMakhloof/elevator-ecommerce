@@ -1,0 +1,705 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import * as XLSX from 'xlsx';
+import { PrismaService } from '../prisma/prisma.service';
+import { readWorkbookSafely } from '../excel/excel.service';
+import { guardFormula } from '../common/export/spreadsheet-safe';
+import {
+  CreateFaultBrandDto,
+  CreateFaultModelDto,
+  ListFaultCodesQueryDto,
+  UpdateFaultBrandDto,
+  UpdateFaultCodeDto,
+  UpdateFaultModelDto,
+  UpsertFaultCodeDto,
+} from './dto/fault-codes.dto';
+import {
+  IMPORT_COLUMNS,
+  FaultCodeSourceType,
+  ImportProblem,
+  ImportRaw,
+  ImportRowParsed,
+  LIMITS,
+  RESERVED_BRAND_SLUGS,
+  codeToSlug,
+  jsonIds,
+  jsonLines,
+  markDuplicates,
+  normalizeCode,
+  normalizeQuery,
+  parseImportRow,
+  toLines,
+  toSlug,
+  touchesReviewedContent,
+  validateFaultCode,
+} from './fault-codes.rules';
+
+const REVIEWED = 'REVIEWED' as const;
+const DRAFT = 'DRAFT' as const;
+
+/** Public pages only ever see reviewed codes. */
+const PUBLIC_CODE = { status: REVIEWED } as const;
+
+function isUniqueViolation(e: unknown): boolean {
+  return typeof e === 'object' && e !== null && (e as { code?: string }).code === 'P2002';
+}
+
+export interface ImportReportRow {
+  row: number;
+  brand: string;
+  model: string;
+  code: string;
+  /** CREATE = new draft, UPDATE = existing draft overwritten, SKIP_REVIEWED = already reviewed (edit it by hand), ERROR. */
+  action: 'CREATE' | 'UPDATE' | 'SKIP_REVIEWED' | 'ERROR';
+  problems: Array<ImportProblem | 'ITEM_NOT_FOUND' | 'CATEGORY_NOT_FOUND'>;
+  newBrand?: boolean;
+  newModel?: boolean;
+}
+
+export interface ImportReport {
+  dryRun: boolean;
+  total: number;
+  created: number;
+  updated: number;
+  skipped: number;
+  errors: number;
+  rows: ImportReportRow[];
+}
+
+@Injectable()
+export class FaultCodesService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  // ───────────────────────────────────────────────────────── public (REVIEWED only)
+
+  /** Brands that have at least one reviewed code, with how many. */
+  async publicBrands() {
+    const brands = await this.prisma.faultCodeBrand.findMany({
+      where: { models: { some: { codes: { some: PUBLIC_CODE } } } },
+      orderBy: { name: 'asc' },
+      select: {
+        slug: true,
+        name: true,
+        nameAr: true,
+        kind: true,
+        models: {
+          where: { codes: { some: PUBLIC_CODE } },
+          orderBy: { name: 'asc' },
+          select: { slug: true, name: true, version: true, _count: { select: { codes: { where: PUBLIC_CODE } } } },
+        },
+      },
+    });
+    return brands.map((b) => ({
+      slug: b.slug,
+      name: b.name,
+      nameAr: b.nameAr,
+      kind: b.kind,
+      models: b.models.map((m) => ({ slug: m.slug, name: m.name, version: m.version, codes: m._count.codes })),
+      codes: b.models.reduce((n, m) => n + m._count.codes, 0),
+    }));
+  }
+
+  async publicBrand(brandSlug: string) {
+    const all = await this.publicBrands();
+    const brand = all.find((b) => b.slug === brandSlug);
+    if (!brand) throw new NotFoundException('Brand not found');
+    return brand;
+  }
+
+  async publicModel(brandSlug: string, modelSlug: string) {
+    const model = await this.prisma.faultCodeModel.findFirst({
+      where: { slug: modelSlug, brand: { slug: brandSlug }, codes: { some: PUBLIC_CODE } },
+      select: {
+        slug: true,
+        name: true,
+        version: true,
+        brand: { select: { slug: true, name: true, nameAr: true, kind: true } },
+        codes: {
+          where: PUBLIC_CODE,
+          orderBy: { code: 'asc' },
+          select: { code: true, codeSlug: true, meaningAr: true, meaningEn: true },
+        },
+      },
+    });
+    if (!model) throw new NotFoundException('Model not found');
+    return model;
+  }
+
+  async publicCode(brandSlug: string, modelSlug: string, codeSlug: string) {
+    const row = await this.prisma.faultCode.findFirst({
+      where: { ...PUBLIC_CODE, codeSlug, model: { slug: modelSlug, brand: { slug: brandSlug } } },
+      select: {
+        code: true,
+        codeSlug: true,
+        meaningAr: true,
+        meaningEn: true,
+        causesAr: true,
+        causesEn: true,
+        checkStepsAr: true,
+        checkStepsEn: true,
+        relatedItemIds: true,
+        relatedCategoryIds: true,
+        sourceType: true,
+        sourceNote: true,
+        sourceUrl: true,
+        reviewedAt: true,
+        updatedAt: true,
+        model: {
+          select: { slug: true, name: true, version: true, brand: { select: { slug: true, name: true, nameAr: true, kind: true } } },
+        },
+      },
+    });
+    if (!row) throw new NotFoundException('Fault code not found');
+    const [items, categories, siblings] = await Promise.all([
+      this.relatedItems(jsonIds(row.relatedItemIds)),
+      this.relatedCategories(jsonIds(row.relatedCategoryIds)),
+      this.prisma.faultCode.findMany({
+        where: { ...PUBLIC_CODE, model: { slug: modelSlug, brand: { slug: brandSlug } }, NOT: { codeSlug } },
+        orderBy: { code: 'asc' },
+        take: 12,
+        select: { code: true, codeSlug: true },
+      }),
+    ]);
+    return {
+      code: row.code,
+      codeSlug: row.codeSlug,
+      meaningAr: row.meaningAr,
+      meaningEn: row.meaningEn,
+      causesAr: jsonLines(row.causesAr),
+      causesEn: jsonLines(row.causesEn),
+      checkStepsAr: jsonLines(row.checkStepsAr),
+      checkStepsEn: jsonLines(row.checkStepsEn),
+      // The reviewer's identity stays private; only the kind of source and its note are shown.
+      source: { type: row.sourceType, note: row.sourceNote, url: row.sourceUrl },
+      reviewedAt: row.reviewedAt,
+      updatedAt: row.updatedAt,
+      model: { slug: row.model.slug, name: row.model.name, version: row.model.version },
+      brand: row.model.brand,
+      relatedItems: items,
+      relatedCategories: categories,
+      siblings,
+    };
+  }
+
+  /** Code or model search over reviewed codes (max 20 hits). */
+  async publicSearch(rawQ: unknown) {
+    const q = normalizeQuery(rawQ);
+    if (q.length < 1) return { q, results: [] };
+    const asCode = normalizeCode(q);
+    const rows = await this.prisma.faultCode.findMany({
+      where: {
+        ...PUBLIC_CODE,
+        OR: [
+          { code: { contains: asCode } },
+          { codeSlug: { contains: codeToSlug(q) || q } },
+          { model: { name: { contains: q } } },
+          { model: { brand: { name: { contains: q } } } },
+          { model: { brand: { nameAr: { contains: q } } } },
+          { meaningAr: { contains: q } },
+          { meaningEn: { contains: q } },
+        ],
+      },
+      orderBy: [{ code: 'asc' }],
+      take: 20,
+      select: {
+        code: true,
+        codeSlug: true,
+        meaningAr: true,
+        meaningEn: true,
+        model: { select: { slug: true, name: true, version: true, brand: { select: { slug: true, name: true, nameAr: true } } } },
+      },
+    });
+    // Exact code matches first.
+    rows.sort((a, b) => Number(b.code === asCode) - Number(a.code === asCode));
+    return {
+      q,
+      results: rows.map((r) => ({
+        code: r.code,
+        codeSlug: r.codeSlug,
+        meaningAr: r.meaningAr,
+        meaningEn: r.meaningEn,
+        model: { slug: r.model.slug, name: r.model.name, version: r.model.version },
+        brand: r.model.brand,
+        path: `/fault-codes/${r.model.brand.slug}/${r.model.slug}/${r.codeSlug}`,
+      })),
+    };
+  }
+
+  /** Every public path, for the sitemap. */
+  async publicPaths() {
+    const rows = await this.prisma.faultCode.findMany({
+      where: PUBLIC_CODE,
+      select: { codeSlug: true, updatedAt: true, model: { select: { slug: true, brand: { select: { slug: true } } } } },
+      take: 20_000,
+    });
+    return rows.map((r) => ({ brand: r.model.brand.slug, model: r.model.slug, code: r.codeSlug, updatedAt: r.updatedAt }));
+  }
+
+  private async relatedItems(ids: string[]) {
+    if (!ids.length) return [];
+    const rows = await this.prisma.item.findMany({
+      where: { id: { in: ids }, isActive: true },
+      select: { id: true, slug: true, name: true, nameAr: true, categoryId: true },
+    });
+    const order = new Map(ids.map((id, i) => [id, i]));
+    return rows.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+  }
+
+  private async relatedCategories(ids: string[]) {
+    if (!ids.length) return [];
+    const rows = await this.prisma.category.findMany({
+      where: { id: { in: ids }, isActive: true },
+      select: { id: true, slug: true, name: true, nameAr: true },
+    });
+    const order = new Map(ids.map((id, i) => [id, i]));
+    return rows.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+  }
+
+  // ───────────────────────────────────────────────────────── admin: brands & models
+
+  listBrands() {
+    return this.prisma.faultCodeBrand.findMany({
+      orderBy: { name: 'asc' },
+      include: { models: { orderBy: { name: 'asc' }, include: { _count: { select: { codes: true } } } } },
+    });
+  }
+
+  async createBrand(dto: CreateFaultBrandDto) {
+    const slug = toSlug(dto.slug || dto.name);
+    if (!slug || RESERVED_BRAND_SLUGS.has(slug)) throw new BadRequestException('A brand needs a name with letters or digits (not "search" or "paths")');
+    try {
+      return await this.prisma.faultCodeBrand.create({
+        data: { slug, name: dto.name.trim(), nameAr: dto.nameAr?.trim() || null, kind: dto.kind ?? 'CONTROL' },
+      });
+    } catch (e) {
+      if (isUniqueViolation(e)) throw new ConflictException('A brand with this slug already exists');
+      throw e;
+    }
+  }
+
+  async updateBrand(id: string, dto: UpdateFaultBrandDto) {
+    await this.brandOr404(id);
+    const data: Record<string, unknown> = {};
+    if (dto.name !== undefined) data.name = dto.name.trim();
+    if (dto.nameAr !== undefined) data.nameAr = dto.nameAr.trim() || null;
+    if (dto.kind !== undefined) data.kind = dto.kind;
+    if (dto.slug !== undefined) {
+      const slug = toSlug(dto.slug);
+      if (!slug || RESERVED_BRAND_SLUGS.has(slug)) throw new BadRequestException('Invalid slug');
+      data.slug = slug;
+    }
+    try {
+      return await this.prisma.faultCodeBrand.update({ where: { id }, data });
+    } catch (e) {
+      if (isUniqueViolation(e)) throw new ConflictException('A brand with this slug already exists');
+      throw e;
+    }
+  }
+
+  async deleteBrand(id: string) {
+    await this.brandOr404(id);
+    if ((await this.prisma.faultCodeModel.count({ where: { brandId: id } })) > 0) {
+      throw new ConflictException('Delete or move this brand’s models first');
+    }
+    await this.prisma.faultCodeBrand.delete({ where: { id } });
+    return { deleted: true };
+  }
+
+  async createModel(dto: CreateFaultModelDto) {
+    await this.brandOr404(dto.brandId);
+    const version = dto.version?.trim() || null;
+    const slug = toSlug(dto.slug || (version ? `${dto.name} ${version}` : dto.name));
+    if (!slug) throw new BadRequestException('A model needs a name with letters or digits');
+    try {
+      return await this.prisma.faultCodeModel.create({ data: { brandId: dto.brandId, slug, name: dto.name.trim(), version } });
+    } catch (e) {
+      if (isUniqueViolation(e)) throw new ConflictException('This brand already has a model with this slug');
+      throw e;
+    }
+  }
+
+  async updateModel(id: string, dto: UpdateFaultModelDto) {
+    await this.modelOr404(id);
+    const data: Record<string, unknown> = {};
+    if (dto.name !== undefined) data.name = dto.name.trim();
+    if (dto.version !== undefined) data.version = dto.version.trim() || null;
+    if (dto.slug !== undefined) {
+      const slug = toSlug(dto.slug);
+      if (!slug) throw new BadRequestException('Invalid slug');
+      data.slug = slug;
+    }
+    try {
+      return await this.prisma.faultCodeModel.update({ where: { id }, data });
+    } catch (e) {
+      if (isUniqueViolation(e)) throw new ConflictException('This brand already has a model with this slug');
+      throw e;
+    }
+  }
+
+  async deleteModel(id: string) {
+    await this.modelOr404(id);
+    if ((await this.prisma.faultCode.count({ where: { modelId: id } })) > 0) {
+      throw new ConflictException('Delete this model’s codes first');
+    }
+    await this.prisma.faultCodeModel.delete({ where: { id } });
+    return { deleted: true };
+  }
+
+  // ───────────────────────────────────────────────────────── admin: codes
+
+  async listCodes(q: ListFaultCodesQueryDto) {
+    const page = q.page ?? 1;
+    const limit = q.limit ?? 50;
+    const query = normalizeQuery(q.q);
+    const where = {
+      ...(q.status ? { status: q.status } : {}),
+      ...(q.modelId ? { modelId: q.modelId } : {}),
+      ...(q.brandId ? { model: { brandId: q.brandId } } : {}),
+      ...(query ? { OR: [{ code: { contains: normalizeCode(query) } }, { meaningAr: { contains: query } }, { meaningEn: { contains: query } }] } : {}),
+    };
+    const [total, rows, drafts] = await Promise.all([
+      this.prisma.faultCode.count({ where }),
+      this.prisma.faultCode.findMany({
+        where,
+        orderBy: [{ status: 'asc' }, { updatedAt: 'desc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+        include: { model: { select: { id: true, slug: true, name: true, version: true, brand: { select: { id: true, slug: true, name: true } } } } },
+      }),
+      this.prisma.faultCode.count({ where: { status: DRAFT } }),
+    ]);
+    return { total, page, limit, drafts, data: rows };
+  }
+
+  async getCode(id: string) {
+    const row = await this.prisma.faultCode.findUnique({
+      where: { id },
+      include: { model: { select: { id: true, slug: true, name: true, version: true, brand: { select: { id: true, slug: true, name: true } } } } },
+    });
+    if (!row) throw new NotFoundException('Fault code not found');
+    const [items, categories] = await Promise.all([
+      this.relatedItems(jsonIds(row.relatedItemIds)),
+      this.relatedCategories(jsonIds(row.relatedCategoryIds)),
+    ]);
+    return { ...row, relatedItems: items, relatedCategories: categories };
+  }
+
+  async createCode(adminId: string, dto: UpsertFaultCodeDto) {
+    this.assertValid(dto);
+    await this.modelOr404(dto.modelId);
+    await this.assertRelated(dto.relatedItemIds, dto.relatedCategoryIds);
+    const code = normalizeCode(dto.code);
+    try {
+      return await this.prisma.faultCode.create({
+        data: {
+          modelId: dto.modelId,
+          code,
+          codeSlug: codeToSlug(code),
+          meaningAr: dto.meaningAr.trim(),
+          meaningEn: dto.meaningEn?.trim() || null,
+          causesAr: toLines(dto.causesAr ?? []),
+          causesEn: toLines(dto.causesEn ?? []),
+          checkStepsAr: toLines(dto.checkStepsAr ?? []),
+          checkStepsEn: toLines(dto.checkStepsEn ?? []),
+          relatedItemIds: jsonIds(dto.relatedItemIds ?? []),
+          relatedCategoryIds: jsonIds(dto.relatedCategoryIds ?? []),
+          sourceType: dto.sourceType as FaultCodeSourceType,
+          sourceNote: dto.sourceNote.trim(),
+          sourceUrl: dto.sourceUrl?.trim() || null,
+          status: DRAFT,
+          createdById: adminId,
+        },
+      });
+    } catch (e) {
+      if (isUniqueViolation(e)) throw new ConflictException('This model already has this code');
+      throw e;
+    }
+  }
+
+  async updateCode(adminId: string, id: string, dto: UpdateFaultCodeDto) {
+    const before = await this.prisma.faultCode.findUnique({ where: { id } });
+    if (!before) throw new NotFoundException('Fault code not found');
+    const merged = {
+      code: dto.code ?? before.code,
+      meaningAr: dto.meaningAr ?? before.meaningAr,
+      meaningEn: dto.meaningEn ?? before.meaningEn,
+      sourceType: dto.sourceType ?? before.sourceType,
+      sourceNote: dto.sourceNote ?? before.sourceNote,
+      sourceUrl: dto.sourceUrl ?? before.sourceUrl,
+    };
+    this.assertValid(merged);
+    if (dto.modelId && dto.modelId !== before.modelId) await this.modelOr404(dto.modelId);
+    await this.assertRelated(dto.relatedItemIds, dto.relatedCategoryIds);
+
+    const data: Record<string, unknown> = { updatedById: adminId };
+    if (dto.modelId !== undefined) data.modelId = dto.modelId;
+    if (dto.code !== undefined) {
+      data.code = normalizeCode(dto.code);
+      data.codeSlug = codeToSlug(data.code as string);
+    }
+    Object.assign(data, this.contentData(dto));
+
+    // Anything a reviewer vouched for changed: it must be reviewed again before it is public.
+    const resetReview = before.status === REVIEWED && touchesReviewedContent(before as unknown as Record<string, unknown>, data);
+    if (resetReview) Object.assign(data, { status: DRAFT, reviewedAt: null, reviewedById: null });
+
+    try {
+      const row = await this.prisma.faultCode.update({ where: { id }, data });
+      return { ...row, reviewReset: resetReview };
+    } catch (e) {
+      if (isUniqueViolation(e)) throw new ConflictException('This model already has this code');
+      throw e;
+    }
+  }
+
+  /** Only drafts can be deleted; a reviewed code is unpublished first. */
+  async deleteCode(id: string) {
+    const row = await this.prisma.faultCode.findUnique({ where: { id }, select: { status: true } });
+    if (!row) throw new NotFoundException('Fault code not found');
+    if (row.status === REVIEWED) throw new ConflictException('Unpublish (return to draft) a reviewed code before deleting it');
+    await this.prisma.faultCode.delete({ where: { id } });
+    return { deleted: true };
+  }
+
+  /** DRAFT → REVIEWED. Re-validates (a source is mandatory) and records who and when. */
+  async review(adminId: string, id: string) {
+    const row = await this.prisma.faultCode.findUnique({ where: { id } });
+    if (!row) throw new NotFoundException('Fault code not found');
+    this.assertValid(row);
+    if (row.status === REVIEWED) return row;
+    return this.prisma.faultCode.update({
+      where: { id },
+      data: { status: REVIEWED, reviewedById: adminId, reviewedAt: new Date(), updatedById: adminId },
+    });
+  }
+
+  /** REVIEWED → DRAFT: hides it from the public pages at once. */
+  async unpublish(adminId: string, id: string) {
+    const row = await this.prisma.faultCode.findUnique({ where: { id }, select: { id: true } });
+    if (!row) throw new NotFoundException('Fault code not found');
+    return this.prisma.faultCode.update({
+      where: { id },
+      data: { status: DRAFT, reviewedById: null, reviewedAt: null, updatedById: adminId },
+    });
+  }
+
+  // ───────────────────────────────────────────────────────── admin: Excel
+
+  /** The import sheet: header row, one clearly fake example row, and a help sheet. */
+  importTemplate(): Buffer {
+    const sheet = XLSX.utils.aoa_to_sheet([
+      [...IMPORT_COLUMNS],
+      [
+        'EXAMPLE-BRAND',
+        'CONTROL',
+        'EXAMPLE-MODEL',
+        'v1',
+        'X-00',
+        'مثال فقط: احذف هذا الصف واكتب المعنى كما في دليل الشركة',
+        'Example only: delete this row and write the meaning exactly as the manual says',
+        'سبب 1; سبب 2',
+        'cause 1; cause 2',
+        'خطوة فحص آمنة 1; خطوة 2',
+        'safe check 1; check 2',
+        '',
+        '',
+        'MANUFACTURER_MANUAL',
+        'اسم الدليل، الإصدار، رقم الصفحة',
+        '',
+      ].map((c) => guardFormula(c)),
+    ]);
+    sheet['!cols'] = IMPORT_COLUMNS.map(() => ({ wch: 24 }));
+    const help = XLSX.utils.aoa_to_sheet([
+      ['طريقة الاستخدام / How to use'],
+      ['- كل صف = كود واحد لطراز محدد. الماركة والطراز والكود والمعنى بالعربي والمصدر إلزامية.'],
+      ['- source_type: MANUFACTURER_MANUAL (دليل الشركة المصنعة) أو VERIFIED_TECHNICIAN (فني موثّق راجعه).'],
+      ['- source_note: اسم الدليل وإصداره ورقم الصفحة، أو اسم الفني الموثّق الذي راجع الكود.'],
+      ['- القوائم (الأسباب وخطوات الفحص والقطع) تُفصل بسطر جديد أو بـ ";".'],
+      ['- related_item_slugs / related_category_slugs: الـ slug من رابط المنتج أو القسم في الموقع.'],
+      ['- كل الأكواد المستوردة تدخل «مسودة» ولا تظهر للعامة قبل المراجعة. الأكواد التي تمت مراجعتها لا يغيّرها الاستيراد.'],
+      ['- لا تنسخ جداول أكواد عامة من الإنترنت: نفس الكود يختلف معناه من طراز لآخر.'],
+    ]);
+    help['!cols'] = [{ wch: 110 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, sheet, 'codes');
+    XLSX.utils.book_append_sheet(wb, help, 'help');
+    return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+  }
+
+  /** Parse, validate and (unless dryRun) write drafts. Same report either way. */
+  async importExcel(adminId: string, buffer: Buffer, dryRun: boolean): Promise<ImportReport> {
+    const sheet = readWorkbookSafely(buffer);
+    if (!sheet) throw new BadRequestException('The spreadsheet has no sheets');
+    const raw = XLSX.utils.sheet_to_json<ImportRaw>(sheet, { header: [...IMPORT_COLUMNS], range: 1, defval: '' });
+    const nonEmpty = raw
+      .map((r, i) => ({ r, row: i + 2 }))
+      .filter(({ r }) => IMPORT_COLUMNS.some((c) => String(r[c] ?? '').trim() !== ''));
+    if (nonEmpty.length === 0) throw new BadRequestException('The spreadsheet has no rows');
+    if (nonEmpty.length > LIMITS.importRows) throw new BadRequestException(`At most ${LIMITS.importRows} codes per import`);
+
+    const parsed = nonEmpty.map(({ r, row }) => ({ row, raw: r, ...parseImportRow(r) }));
+    markDuplicates(parsed);
+
+    // Resolve what already exists in a handful of queries.
+    const valid = parsed.filter((p) => p.parsed) as Array<(typeof parsed)[number] & { parsed: ImportRowParsed }>;
+    const brandSlugs = [...new Set(valid.map((p) => p.parsed.brandSlug))];
+    const brands = brandSlugs.length
+      ? await this.prisma.faultCodeBrand.findMany({ where: { slug: { in: brandSlugs } }, select: { id: true, slug: true } })
+      : [];
+    const brandId = new Map(brands.map((b) => [b.slug, b.id]));
+    const models = brands.length
+      ? await this.prisma.faultCodeModel.findMany({ where: { brandId: { in: brands.map((b) => b.id) } }, select: { id: true, slug: true, brandId: true } })
+      : [];
+    const modelId = new Map(models.map((m) => [`${m.brandId}|${m.slug}`, m.id]));
+    const existing = models.length
+      ? await this.prisma.faultCode.findMany({ where: { modelId: { in: models.map((m) => m.id) } }, select: { id: true, modelId: true, codeSlug: true, status: true } })
+      : [];
+    const existingCode = new Map(existing.map((c) => [`${c.modelId}|${c.codeSlug}`, c]));
+
+    const itemSlugs = [...new Set(valid.flatMap((p) => p.parsed.itemSlugs))];
+    const catSlugs = [...new Set(valid.flatMap((p) => p.parsed.categorySlugs))];
+    const [items, cats] = await Promise.all([
+      itemSlugs.length ? this.prisma.item.findMany({ where: { slug: { in: itemSlugs } }, select: { id: true, slug: true } }) : [],
+      catSlugs.length ? this.prisma.category.findMany({ where: { slug: { in: catSlugs } }, select: { id: true, slug: true } }) : [],
+    ]);
+    const itemBySlug = new Map(items.map((i) => [i.slug as string, i.id]));
+    const catBySlug = new Map(cats.map((c) => [c.slug, c.id]));
+
+    const report: ImportReport = { dryRun, total: parsed.length, created: 0, updated: 0, skipped: 0, errors: 0, rows: [] };
+    for (const p of parsed) {
+      const base = {
+        row: p.row,
+        brand: String(p.raw.brand ?? '').trim(),
+        model: String(p.raw.model ?? '').trim(),
+        code: normalizeCode(p.raw.code),
+      };
+      if (!p.parsed) {
+        report.errors++;
+        report.rows.push({ ...base, action: 'ERROR', problems: p.problems });
+        continue;
+      }
+      const v = p.parsed;
+      const problems: ImportReportRow['problems'] = [];
+      const relatedItemIds = v.itemSlugs.map((s) => itemBySlug.get(s)).filter((x): x is string => !!x);
+      const relatedCategoryIds = v.categorySlugs.map((s) => catBySlug.get(s)).filter((x): x is string => !!x);
+      if (relatedItemIds.length < v.itemSlugs.length) problems.push('ITEM_NOT_FOUND');
+      if (relatedCategoryIds.length < v.categorySlugs.length) problems.push('CATEGORY_NOT_FOUND');
+      if (problems.length) {
+        report.errors++;
+        report.rows.push({ ...base, action: 'ERROR', problems });
+        continue;
+      }
+      const bId = brandId.get(v.brandSlug);
+      const mId = bId ? modelId.get(`${bId}|${v.modelSlug}`) : undefined;
+      const prior = mId ? existingCode.get(`${mId}|${v.codeSlug}`) : undefined;
+      if (prior?.status === REVIEWED) {
+        report.skipped++;
+        report.rows.push({ ...base, action: 'SKIP_REVIEWED', problems: [] });
+        continue;
+      }
+      const action = prior ? 'UPDATE' : 'CREATE';
+      const row: ImportReportRow = { ...base, action, problems: [], newBrand: !bId, newModel: !mId };
+      if (!dryRun) {
+        const realBrandId =
+          bId ??
+          (await this.prisma.faultCodeBrand.upsert({
+            where: { slug: v.brandSlug },
+            create: { slug: v.brandSlug, name: v.brandName, kind: v.brandKind },
+            update: {},
+            select: { id: true },
+          })).id;
+        brandId.set(v.brandSlug, realBrandId);
+        const realModelId =
+          mId ??
+          (await this.prisma.faultCodeModel.upsert({
+            where: { brandId_slug: { brandId: realBrandId, slug: v.modelSlug } },
+            create: { brandId: realBrandId, slug: v.modelSlug, name: v.modelName, version: v.version },
+            update: {},
+            select: { id: true },
+          })).id;
+        modelId.set(`${realBrandId}|${v.modelSlug}`, realModelId);
+        const content = {
+          code: v.code,
+          codeSlug: v.codeSlug,
+          meaningAr: v.meaningAr,
+          meaningEn: v.meaningEn,
+          causesAr: v.causesAr,
+          causesEn: v.causesEn,
+          checkStepsAr: v.checkStepsAr,
+          checkStepsEn: v.checkStepsEn,
+          relatedItemIds,
+          relatedCategoryIds,
+          sourceType: v.sourceType,
+          sourceNote: v.sourceNote,
+          sourceUrl: v.sourceUrl,
+        };
+        if (prior) {
+          await this.prisma.faultCode.update({ where: { id: prior.id }, data: { ...content, updatedById: adminId } });
+        } else {
+          const created = await this.prisma.faultCode.create({
+            data: { ...content, modelId: realModelId, status: DRAFT, createdById: adminId },
+            select: { id: true, modelId: true, codeSlug: true, status: true },
+          });
+          existingCode.set(`${realModelId}|${v.codeSlug}`, created);
+        }
+      }
+      if (action === 'CREATE') report.created++;
+      else report.updated++;
+      report.rows.push(row);
+    }
+    return report;
+  }
+
+  // ───────────────────────────────────────────────────────── helpers
+
+  /** The content fields a PATCH sets (undefined = untouched). */
+  private contentData(dto: UpdateFaultCodeDto) {
+    const out: Record<string, unknown> = {};
+    if (dto.meaningAr !== undefined) out.meaningAr = dto.meaningAr.trim();
+    if (dto.meaningEn !== undefined) out.meaningEn = dto.meaningEn.trim() || null;
+    if (dto.causesAr !== undefined) out.causesAr = toLines(dto.causesAr);
+    if (dto.causesEn !== undefined) out.causesEn = toLines(dto.causesEn);
+    if (dto.checkStepsAr !== undefined) out.checkStepsAr = toLines(dto.checkStepsAr);
+    if (dto.checkStepsEn !== undefined) out.checkStepsEn = toLines(dto.checkStepsEn);
+    if (dto.relatedItemIds !== undefined) out.relatedItemIds = jsonIds(dto.relatedItemIds);
+    if (dto.relatedCategoryIds !== undefined) out.relatedCategoryIds = jsonIds(dto.relatedCategoryIds);
+    if (dto.sourceType !== undefined) out.sourceType = dto.sourceType;
+    if (dto.sourceNote !== undefined) out.sourceNote = dto.sourceNote.trim();
+    if (dto.sourceUrl !== undefined) out.sourceUrl = dto.sourceUrl.trim() || null;
+    return out;
+  }
+
+  private assertValid(input: {
+    code: string;
+    meaningAr: string;
+    meaningEn?: string | null;
+    sourceType: string;
+    sourceNote: string;
+    sourceUrl?: string | null;
+  }) {
+    const problems = validateFaultCode(input);
+    if (problems.length) throw new BadRequestException({ message: 'Invalid fault code', problems });
+  }
+
+  private async assertRelated(itemIds?: string[], categoryIds?: string[]) {
+    const items = jsonIds(itemIds ?? []);
+    const cats = jsonIds(categoryIds ?? []);
+    if (items.length && (await this.prisma.item.count({ where: { id: { in: items } } })) !== items.length) {
+      throw new BadRequestException('A related item was not found');
+    }
+    if (cats.length && (await this.prisma.category.count({ where: { id: { in: cats } } })) !== cats.length) {
+      throw new BadRequestException('A related category was not found');
+    }
+  }
+
+  private async brandOr404(id: string) {
+    const b = await this.prisma.faultCodeBrand.findUnique({ where: { id }, select: { id: true } });
+    if (!b) throw new NotFoundException('Brand not found');
+    return b;
+  }
+
+  private async modelOr404(id: string) {
+    const m = await this.prisma.faultCodeModel.findUnique({ where: { id }, select: { id: true } });
+    if (!m) throw new NotFoundException('Model not found');
+    return m;
+  }
+}

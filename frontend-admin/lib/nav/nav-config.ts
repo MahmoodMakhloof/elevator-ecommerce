@@ -136,6 +136,7 @@ export const NAV_ITEMS: NavItem[] = [
   // المحتوى
   page("banners", "البانرات", "/banners", Image, "content"),
   page("blogs", "المدونة", "/blogs", Newspaper, "content", { keywords: ["مقالات"] }),
+  page("fault-codes", "أكواد الأعطال", "/fault-codes", Cog, "content", { keywords: ["كود عطل", "اعطال", "كارت", "انفرتر", "error code", "fault", "سيو"] }),
   page("blog-categories", "تصنيفات المقالات", "/blog-categories", FolderTree, "content"),
   page("reviews", "تقييمات العملاء", "/reviews", Star, "content"),
   page("completed-projects", "مشاريع نفذناها", "/completed-projects", Building, "content", { keywords: ["أعمالنا"] }),

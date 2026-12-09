@@ -54,6 +54,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
   const companyLinks = [
     { label: t.nav.blog, href: "/blog" },
     { label: locale === "ar" ? "دليل الصيانة" : "Maintenance Guides", href: "/guides" },
+    { label: locale === "ar" ? "أكواد الأعطال" : "Fault codes", href: "/fault-codes" },
     { label: t.nav.about, href: "/about" },
     // Rendered only when at least one project is published (server-checked).
     ...(showProjectsGallery

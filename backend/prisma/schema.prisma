@@ -5779,3 +5779,88 @@ model GrowthCampaignSpend {
   @@index([periodStart, periodEnd])
   @@map("growth_campaign_spend")
 }
+
+// ─── Fault-code library (growth item 3, docs/FAULT_CODES.md) ─────────────────
+// Every code belongs to one specific control/inverter model and carries its
+// source. Nothing is public until an admin marks it REVIEWED, and any content
+// edit sends it back to DRAFT. Codes are never generated: they come from a
+// manufacturer's manual or a verified technician.
+
+enum FaultCodeStatus {
+  DRAFT
+  REVIEWED
+}
+
+enum FaultCodeSource {
+  MANUFACTURER_MANUAL
+  VERIFIED_TECHNICIAN
+}
+
+/// A control-board or inverter brand.
+model FaultCodeBrand {
+  id        String   @id @default(uuid())
+  slug      String   @unique @db.VarChar(80)
+  name      String   @db.VarChar(120)
+  nameAr    String?  @db.VarChar(120)
+  /// CONTROL | INVERTER
+  kind      String   @default("CONTROL") @db.VarChar(16)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  models FaultCodeModel[]
+
+  @@map("fault_code_brands")
+}
+
+/// One model (and optional firmware/version) of a brand; codes hang off it.
+model FaultCodeModel {
+  id        String   @id @default(uuid())
+  brandId   String
+  slug      String   @db.VarChar(80)
+  name      String   @db.VarChar(120)
+  version   String?  @db.VarChar(60)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  brand FaultCodeBrand @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  codes FaultCode[]
+
+  @@unique([brandId, slug])
+  @@map("fault_code_models")
+}
+
+/// One fault code of one model. Lists (causes, check steps) are JSON string arrays;
+/// related parts are catalog item / category ids.
+model FaultCode {
+  id                 String          @id @default(uuid())
+  modelId            String
+  code               String          @db.VarChar(40)
+  /// URL segment: the code lower-cased, unsafe characters replaced by "-".
+  codeSlug           String          @db.VarChar(60)
+  meaningAr          String          @db.Text
+  meaningEn          String?         @db.Text
+  causesAr           Json?
+  causesEn           Json?
+  checkStepsAr       Json?
+  checkStepsEn       Json?
+  relatedItemIds     Json?
+  relatedCategoryIds Json?
+  sourceType         FaultCodeSource
+  /// Which manual (title, page) or which verified technician reviewed it. Required.
+  sourceNote         String          @db.VarChar(500)
+  sourceUrl          String?         @db.VarChar(500)
+  status             FaultCodeStatus @default(DRAFT)
+  reviewedById       String?
+  reviewedAt         DateTime?
+  createdById        String
+  updatedById        String?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  model FaultCodeModel @relation(fields: [modelId], references: [id], onDelete: Restrict)
+
+  @@unique([modelId, code])
+  @@unique([modelId, codeSlug])
+  @@index([status, updatedAt])
+  @@map("fault_codes")
+}
