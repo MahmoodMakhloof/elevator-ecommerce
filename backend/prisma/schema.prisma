@@ -6137,3 +6137,36 @@ model ApprovalAssignment {
   @@index([adminId])
   @@map("approval_assignments")
 }
+
+/// Google Search Console (concierge item 6): one row per day × page × query, pulled daily. `page` is the decoded URL path.
+model SearchConsoleRow {
+  id          String   @id @default(uuid())
+  date        DateTime @db.Date
+  page        String   @db.VarChar(300)
+  query       String   @db.VarChar(200)
+  clicks      Int      @default(0)
+  impressions Int      @default(0)
+  /// Average position of the page for the query that day (1 = top).
+  position    Float    @default(0) @map("avgPosition")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([date, page, query])
+  @@index([date])
+  @@index([query, date])
+  @@index([page, date])
+  @@map("search_console_rows")
+}
+
+/// One line per pulled day: when, how many rows, and why it failed (never a secret).
+model SearchConsoleSync {
+  id        String   @id @default(uuid())
+  day       DateTime @unique @db.Date
+  /// OK | FAILED
+  status    String   @db.VarChar(8)
+  rows      Int      @default(0)
+  message   String?  @db.VarChar(300)
+  syncedAt  DateTime @default(now())
+
+  @@map("search_console_syncs")
+}

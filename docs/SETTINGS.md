@@ -191,6 +191,10 @@ _No keys yet._
 | `usedMarket.featuredPrice` | number | `0` | 0–10000000 | Featured listing price — Egypt (EGP) |
 | `usedMarket.featuredDays` | number | `7` | 1–90 | Featured duration (days) |
 | `growth.firstOfferMinutes` | number | `60` | 5–1440 | Growth dashboard: «first valid offer within N minutes» KPI (concierge item 5) |
+| `seo.gscEnabled` | boolean | `1` |  | Pull Google Search Console data daily (needs the keys, docs/SEO_SEARCH_CONSOLE.md) |
+| `seo.minImpressions` | number | `50` | 1–100000 | Minimum impressions for a query to enter the «keywords without a good page» report |
+| `seo.poorPosition` | number | `10` | 1–100 | Best page ranking worse than this = not on the first page |
+| `seo.lowCtrPct` | number | `2` | 0.1–50 | First-page query under this CTR (%) is flagged |
 | `growth.traderReportEnabled` | boolean | `1` |  | Send traders the monthly performance summary (growth item 6) |
 | `growth.traderReportDay` | number | `1` | 1–28 | Day of the month (trader's country time) the summary starts going out |
 | `growth.traderReportHour` | number | `10` | 0–23 | Hour (trader's country time) sending starts; quiet hours delay it |

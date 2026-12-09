@@ -177,6 +177,12 @@ services:
       S3_PUBLIC_BUCKET: ${S3_PUBLIC_BUCKET:-}
       S3_PRIVATE_BUCKET: ${S3_PRIVATE_BUCKET:-}
       STORAGE_PUBLIC_URL: ${STORAGE_PUBLIC_URL:-}
+      # Meta Conversions API (server-side Lead; off while either is empty) and Google Search
+      # Console (service account JSON as base64 or one line; off while either is empty).
+      META_PIXEL_ID: ${META_PIXEL_ID:-}
+      META_CAPI_TOKEN: ${META_CAPI_TOKEN:-}
+      GSC_SERVICE_ACCOUNT_JSON: ${GSC_SERVICE_ACCOUNT_JSON:-}
+      GSC_SITE_URL: ${GSC_SITE_URL:-}
       # Expo push notifications for the mobile app (optional access token).
       EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
       # Readiness: storage (uploads volumes / R2 buckets) is a required check;
