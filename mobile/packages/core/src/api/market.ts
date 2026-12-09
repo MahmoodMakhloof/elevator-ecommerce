@@ -5,6 +5,7 @@
  * routes under /trader/market.
  */
 
+import { appAttributionPayload } from '../attribution';
 import { http, upload, type UploadFile } from './http';
 import { uploadDocument, type PickedDocument } from '../media/documents';
 import type { ProType } from './auth';
@@ -534,8 +535,9 @@ export interface TraderContact {
   attachment?: MarketFileRef | null;
 }
 
-export function createRequest(input: CreatePartRequestInput): Promise<PartRequestDetail & { tradersNotified: number }> {
-  return http.post('/market/requests', { source: 'APP', ...input });
+export async function createRequest(input: CreatePartRequestInput): Promise<PartRequestDetail & { tradersNotified: number }> {
+  const attribution = await appAttributionPayload();
+  return http.post('/market/requests', { source: 'APP', ...(attribution ? { attribution } : {}), ...input });
 }
 
 export function listMyRequests(q: PageQuery = {}): Promise<Paged<PartRequestSummary>> {

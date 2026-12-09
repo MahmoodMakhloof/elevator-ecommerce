@@ -6,7 +6,7 @@ import {
   HandCoins, Landmark, PiggyBank, Store, Users, UserCog, Image, Newspaper, Star, Building,
   MapPinned, MessageCircle, Bell, Map as MapIcon, Settings, Skull, Plus, Building2, MessageSquare, TrendingUp,
   MapPin, Cog, LineChart, Scale, Handshake,
-  Zap, Globe2, Flag, Gavel, Recycle, Layers, Truck, Archive, PackageX, Banknote, ThumbsDown,
+  Zap, Globe2, Flag, QrCode, Gavel, Recycle, Layers, Truck, Archive, PackageX, Banknote, ThumbsDown,
 } from "lucide-react";
 
 export type NavGroupKey =
@@ -79,6 +79,7 @@ export const NAV_ITEMS: NavItem[] = [
   // COMPLETE-MARKET: deal confirmation (GMV), price intelligence, profit switch
   page("deals", "الصفقات المؤكدة", "/deals", HandCoins, "operations", { keywords: ["اشتريت", "GMV", "صفقة مؤكدة", "مستعمل", "خدمات", "مناقصات", "ترسية"] }),
   hidden("market-deals", "تفاصيل صفقات السوق المفتوح والمستعمل", "/market-deals", HandCoins, "operations", { keywords: ["اشتريت", "تحويل", "نسبة الإجابة", "صفقة مؤكدة"] }),
+  page("growth-qr", "ملصقات QR", "/growth-qr", QrCode, "operations", { keywords: ["qr", "ملصق", "كود", "حملة", "مصدر", "اعلان"] }),
   page("market-prices", "ذكاء الأسعار", "/market-prices", TrendingUp, "operations", { keywords: ["أسعار", "متوسط السوق", "وسيط", "CSV"] }),
   page("market-settings", "تحقيق الدخل في السوق المفتوح", "/market-settings", Settings, "operations", { keywords: ["مرحلة", "اشتراك التجار", "حد شهري", "إنقاذ", "market.phase"] }),
   // PROVIDERS: services directory and «اطلب فني»

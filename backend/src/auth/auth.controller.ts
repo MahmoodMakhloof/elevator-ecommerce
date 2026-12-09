@@ -14,6 +14,7 @@ import {
 import { Request, Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
+import { AttributionService } from '../growth/attribution.service';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { RegisterTraderDto } from './dto/register-trader.dto';
@@ -83,6 +84,7 @@ export class AuthController {
     private readonly phoneAuth: PhoneAuthService,
     private readonly accountDeletion: AccountDeletionService,
     private readonly emailVerification: EmailVerificationService,
+    private readonly attribution: AttributionService,
   ) {}
 
   @Public()
@@ -183,6 +185,10 @@ export class AuthController {
   ) {
     const locale = dto.locale ?? localeFromHeader(req.headers['accept-language']) ?? undefined;
     const result = await this.phoneAuth.verify(dto.phone, dto.code, dto.name, new Date(), locale, dto.audience, dto.declaredRole, dto.client === 'app' ? 'app' : 'web');
+    const r = result as { isNewUser?: boolean; user?: { id?: string } };
+    if (r.isNewUser && r.user?.id && dto.attribution) {
+      await this.attribution.recordUser(r.user.id, dto.attribution, dto.client === 'app' ? 'APP' : 'WEB');
+    }
     if (dto.client === 'app') return result; // Bearer token kept by the app
     setSessionCookie(req, res, result.token);
     return withoutToken(result);

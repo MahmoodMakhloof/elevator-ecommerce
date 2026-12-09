@@ -1,7 +1,8 @@
 import { DECLARED_ROLES, DeclaredRole } from '../declared-role';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
-import { IsIn, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { IsIn, IsOptional, IsString, Length, Matches, MaxLength, ValidateNested } from 'class-validator';
+import { AttributionDto } from '../../growth/dto/attribution.dto';
 import { parsePhone, toAsciiDigits } from '../../common/phone/international-phone';
 import { SUPPORTED_LOCALES } from '../../i18n/i18n';
 
@@ -60,6 +61,13 @@ export class VerifyPhoneOtpDto extends RequestPhoneOtpDto {
   @IsOptional()
   @IsIn(DECLARED_ROLES as unknown as string[])
   declaredRole?: DeclaredRole;
+
+  /** First touch (UTM / QR / ref code). Stored only when this verification creates the account. */
+  @ApiPropertyOptional({ type: () => AttributionDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AttributionDto)
+  attribution?: AttributionDto;
 
   /** Language for a new account (later changed with PATCH /auth/me/locale). */
   @ApiPropertyOptional({ enum: SUPPORTED_LOCALES })

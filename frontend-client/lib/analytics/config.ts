@@ -12,6 +12,8 @@
 export const GA4_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID || "";
 export const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID || "";
 export const CLARITY_PROJECT_ID = process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID || "";
+/** Meta (Facebook) Pixel id; the server-side Conversions API uses META_PIXEL_ID + META_CAPI_TOKEN. */
+export const META_PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID || "";
 
 /** Search Console / Bing domain-verification tokens, rendered as <meta>. */
 export const GOOGLE_SITE_VERIFICATION = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || "";
@@ -25,7 +27,7 @@ export const BING_SITE_VERIFICATION = process.env.NEXT_PUBLIC_BING_SITE_VERIFICA
 export const ANALYTICS_ENABLED =
   (process.env.NODE_ENV === "production" ||
     process.env.NEXT_PUBLIC_ANALYTICS_DEBUG === "1") &&
-  Boolean(GA4_MEASUREMENT_ID || GTM_ID || CLARITY_PROJECT_ID);
+  Boolean(GA4_MEASUREMENT_ID || GTM_ID || CLARITY_PROJECT_ID || META_PIXEL_ID);
 
 /**
  * Conversion events the SEO program measures. Centralised so the funnel is

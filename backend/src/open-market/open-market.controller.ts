@@ -14,13 +14,15 @@ import {
   Post,
   Put,
   Query,
+  Req,
   Res,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { Response } from 'express';
+import { Request, Response } from 'express';
+import { AttributionService } from '../growth/attribution.service';
 import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
 import { UserThrottle, UserThrottleGuard } from '../common/throttle/user-throttle.guard';
@@ -169,13 +171,28 @@ export class MarketFileLinksController {
 @Roles('CUSTOMER', 'TRADER', 'CABIN_MANUFACTURER')
 @ApiBearerAuth()
 export class OpenMarketCustomerController {
-  constructor(private readonly market: OpenMarketService) {}
+  constructor(
+    private readonly market: OpenMarketService,
+    private readonly attribution: AttributionService,
+  ) {}
 
   @Post('requests')
   @UserThrottle(CREATE_THROTTLE)
   @ApiOperation({ summary: 'Post a part request; interested traders are notified' })
-  create(@CurrentUser('id') userId: string, @Body() dto: CreatePartRequestDto) {
-    return this.market.createRequest(userId, dto);
+  async create(@CurrentUser('id') userId: string, @Body() dto: CreatePartRequestDto, @Req() req: Request) {
+    const { attribution, ...rest } = dto;
+    const res = await this.market.createRequest(userId, rest as CreatePartRequestDto);
+    const id = (res as { id?: string })?.id;
+    if (id) {
+      // Best effort and off the response path: tracking never fails a request.
+      void this.attribution
+        .onRequestCreated({ userId, requestId: id, countryCode: dto.countryCode, source: dto.source }, attribution, {
+          ip: (req.ip as string | undefined) ?? undefined,
+          userAgent: String(req.headers?.['user-agent'] ?? '').slice(0, 300) || undefined,
+        })
+        .catch(() => undefined);
+    }
+    return res;
   }
 
   /** Quote cart: several products in one go (1..20); counts once against the daily cap. */

@@ -151,6 +151,7 @@ export * from './appearance';
 export * from './media';
 export { pickDocuments, uploadDocument, guessMime, type PickedDocument, type PickDocumentsOptions, type PickDocumentsResult } from './media/documents';
 export { StorageKeys, getItem, setItem, getJson, setJson } from './storage';
+export { captureAppAttribution, appAttributionPayload, parseAppFirstTouch, type AppFirstTouch } from './attribution';
 
 // Hooks
 export { useApi, type UseApiResult, type UseApiOptions } from './hooks/useApi';

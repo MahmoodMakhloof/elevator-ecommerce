@@ -16,6 +16,7 @@ export const StorageKeys = {
   locale: 'montra.locale',
   rtlReloadFor: 'montra.rtlReloadFor',
   pushToken: 'montra.push.token',
+  firstTouch: 'montra.attribution.first_touch',
 } as const;
 
 export async function getItem(key: string): Promise<string | null> {

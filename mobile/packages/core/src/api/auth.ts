@@ -1,5 +1,6 @@
 /** Phone (WhatsApp OTP) sign-in and the current user. Backend: backend/src/auth/auth.controller.ts */
 
+import { appAttributionPayload } from '../attribution';
 import { http } from './http';
 import type { IsoDate } from './types';
 
@@ -138,8 +139,10 @@ export function deleteAccount(input: { code?: string; password?: string }): Prom
 }
 
 /** `client: 'app'` makes the API return the token in the body instead of a cookie. */
-export function verifyOtp(input: VerifyOtpInput): Promise<AuthSession> {
-  return http.post('/auth/otp/verify', { ...input, client: 'app' }, { auth: false });
+export async function verifyOtp(input: VerifyOtpInput): Promise<AuthSession> {
+  // First touch (campaign deep link): the server stores it only when this creates the account.
+  const attribution = await appAttributionPayload();
+  return http.post('/auth/otp/verify', { ...(attribution ? { attribution } : {}), ...input, client: 'app' }, { auth: false });
 }
 
 /**

@@ -7,10 +7,12 @@
 import { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import * as Linking from 'expo-linking';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
   AppErrorBoundary,
+  captureAppAttribution,
   configureApi,
   loadMontraFonts,
   useFontsReady,
@@ -66,6 +68,13 @@ function AppShell() {
   useEffect(() => {
     if (status !== 'loading' && fontsReady) SplashScreen.hideAsync().catch(() => undefined);
   }, [status, fontsReady]);
+
+  // Campaign deep links (utm_*, qr, ref, fbclid): remember the first one for the request / sign-up.
+  useEffect(() => {
+    void Linking.getInitialURL().then((url) => captureAppAttribution(url)).catch(() => undefined);
+    const sub = Linking.addEventListener('url', (e) => void captureAppAttribution(e.url));
+    return () => sub.remove();
+  }, []);
 
   useNotificationRouting(resolveNotification);
   usePushRegistration();
