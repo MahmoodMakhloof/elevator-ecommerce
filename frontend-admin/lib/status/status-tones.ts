@@ -12,7 +12,7 @@ export const STATUS_TONES: Record<string, Tone> = {
   // success
   ACCEPTED: "success", ACTIVE: "success", APPROVED: "success", CASH_RECEIVED: "success",
   COMPLETED: "success", CONFIRMED: "success", DELIVERED: "success", DONE: "success",
-  MERGED: "success", PAID: "success", PUBLISHED: "success", RESOLVED: "success",
+  MERGED: "success", PAID: "success", PUBLISHED: "success", REVIEWED: "success", RESOLVED: "success",
   SENT: "success", SETTLED: "success", ORDERED: "success", NORMAL: "success",
   // warning — admin must act
   PENDING: "warning", PENDING_CONFIRMATION: "warning", PENDING_PAYMENT: "warning",

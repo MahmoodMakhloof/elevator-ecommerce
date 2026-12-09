@@ -55,7 +55,7 @@ const labels: Record<string, string> = {
   CABLE: "كابل", ACCESSORY: "ملحق", SAFETY: "أمان", ELECTRICAL: "كهرباء", CABIN_FIXTURES: "تجهيزات الكابينة",
   PCS: "قطعة", SET: "طقم", M: "متر", KG: "كجم",
   OPEN: "مفتوح", RESOLVED: "تم الحل", CLOSED: "مغلق", ACTIVE: "نشط", INACTIVE: "غير نشط",
-  PENDING_REVIEW: "بانتظار المراجعة", MERGED: "تم الدمج", PUBLISHED: "منشور",
+  PENDING_REVIEW: "بانتظار المراجعة", MERGED: "تم الدمج", PUBLISHED: "منشور", REVIEWED: "تمت المراجعة", MANUFACTURER_MANUAL: "دليل الشركة المصنعة", VERIFIED_TECHNICIAN: "فني موثّق",
   RE_SCHEDULED: "تمت إعادة الجدولة", CASH_RECEIVED: "تم استلام المبلغ",
   OUT_OF_STOCK: "نفد المخزون", LOW_STOCK: "مخزون منخفض", OK: "جيد",
   CLIENT_NOT_AVAILABLE: "العميل غير متاح", CLIENT_REFUSED: "رفض العميل الاستلام",
