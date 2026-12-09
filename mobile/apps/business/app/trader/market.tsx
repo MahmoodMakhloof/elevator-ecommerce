@@ -162,6 +162,14 @@ function TraderMarketScreen() {
           </View>
         </View>
       ) : null}
+      <Button
+        label={t('trader.monthReport.link')}
+        variant="outline"
+        size="sm"
+        icon="stats-chart-outline"
+        onPress={() => router.push('/trader/market-report')}
+        style={{ alignSelf: 'flex-start' }}
+      />
       <SegmentedTabs<InboxTab>
         value={tab}
         onChange={setTab}

@@ -342,6 +342,8 @@ export const ar = {
   'market.subscription.active.body': 'اشتراكك ساري حتى {date}: عروض بلا حد شهريًا.',
   'market.plan.expiring.title': "باقة السوق المفتوح تنتهي قريبًا",
   'market.plan.expiring.body': "تنتهي باقتك بعد {days} يوم (في {date}). جدّد من صفحة الباقة لتواصل استقبال العروض بلا حد.",
+  'market.monthly.report.title': "ملخص أدائك في السوق لشهر {month}",
+  'market.monthly.report.body': "وصلك {received} طلب، وشاهدت {seen}، ورددت على {replied}، واختارك العملاء في {chosen}. متوسط سرعة ردك {minutes} دقيقة، وترتيبك بين تجار قسمك {rank}. فاتك {missed} طلب.",
   'market.founding.welcome.title': "أهلًا بك تاجرًا مؤسسًا في مونترا",
   'market.founding.welcome.body': "فعّلنا لك {months} شهرًا مجانًا بلا حد للعروض، وتصلك الطلبات الجديدة قبل غيرك. شارة «تاجر مؤسس» تظهر لعملائك.",
   'market.subscription.rejected.title': 'لم يُقبل إيصال الاشتراك',

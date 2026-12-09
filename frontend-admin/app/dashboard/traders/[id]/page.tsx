@@ -45,6 +45,7 @@ import {
 import { toast } from "react-hot-toast";
 import Image from "next/image";
 import { TraderMarketSection } from "@/components/market/trader-market-section";
+import { TraderReportSection } from "@/components/market/trader-report-section";
 import { BusinessTeamSection } from "@/components/business/business-team-section";
 import { LoadingState } from "@/components/admin/loading-state";
 
@@ -875,6 +876,8 @@ export default function TraderDetailsPage() {
       <BusinessTeamSection businessId={trader.id} />
 
       <TraderMarketSection traderId={trader.id} />
+
+      <TraderReportSection traderId={trader.id} />
     </div>
   );
 }

@@ -337,6 +337,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'market.subscription.active.body': 'Valid until {date}: unlimited offers every month.',
   'market.plan.expiring.title': "Your open-market plan ends soon",
   'market.plan.expiring.body': "Your plan ends in {days} days (on {date}). Renew from the plan page to keep sending unlimited offers.",
+  'market.monthly.report.title': "Your market performance for {month}",
+  'market.monthly.report.body': "You received {received} requests, saw {seen}, replied to {replied}, and customers chose you in {chosen}. Median reply time {minutes} minutes; rank among traders of your category {rank}. You missed {missed} requests.",
   'market.founding.welcome.title': "Welcome, founding trader",
   'market.founding.welcome.body': "You have {months} free months with unlimited offers, and new requests reach you before others. A «Founding trader» badge shows to customers.",
   'market.subscription.rejected.title': 'Subscription receipt not accepted',

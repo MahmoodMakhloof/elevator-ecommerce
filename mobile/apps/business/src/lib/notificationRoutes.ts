@@ -53,6 +53,9 @@ function traderRoute(data: PushData): Href | null {
     case 'market-featured':
       // «ظهور مميز» activated / receipt rejected.
       return '/trader/market-featured' as Href;
+    case 'market-report':
+      // Monthly performance summary: last month's report.
+      return '/trader/market-report?period=previous' as Href;
     default:
       return null;
   }

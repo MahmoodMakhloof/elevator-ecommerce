@@ -8,6 +8,8 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  NotFoundException,
+  Optional,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -33,6 +35,8 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Public } from '../common/decorators/public.decorator';
 import { OpenMarketService } from './open-market.service';
+import { TraderReportService } from './trader-report.service';
+import { MonthlyReportPrefDto, TraderStatsQueryDto } from './dto/trader-report.dto';
 import { PushService, isExpoPushToken } from './push.service';
 import { MarketFilesService } from './market-files.service';
 import { MARKET_FILE_MAX_BYTES, MARKET_MEDIA_MAX_BYTES, contentDisposition } from './market-files';
@@ -287,7 +291,11 @@ export class OpenMarketCustomerController {
 @Roles('TRADER', 'CABIN_MANUFACTURER')
 @ApiBearerAuth()
 export class OpenMarketTraderController {
-  constructor(private readonly market: OpenMarketService) {}
+  constructor(
+    private readonly market: OpenMarketService,
+    // Optional so specs that build the controller by hand keep working.
+    @Optional() private readonly reports?: TraderReportService,
+  ) {}
 
   @MemberAccess('inbox.read')
   @Get('categories')
@@ -317,9 +325,22 @@ export class OpenMarketTraderController {
 
   @MemberAccess('inbox.read')
   @Get('stats')
-  @ApiOperation({ summary: 'My market numbers: requests received, offers sent, contacted, response rate, rating' })
-  async stats(@CurrentUser('id') userId: string) {
-    return this.market.traderStats(await this.market.traderIdFor(userId));
+  @ApiOperation({
+    summary:
+      'My market numbers: requests received, offers sent, contacted, response rate, rating. With ?period=current|previous also `month`: the monthly performance report (received, seen, replied, chosen, median reply minutes, rank, missed requests).',
+  })
+  async stats(@CurrentUser('id') userId: string, @Query() q: TraderStatsQueryDto) {
+    const traderId = await this.market.traderIdFor(userId);
+    const stats = await this.market.traderStats(traderId);
+    if (!q.period || !this.reports) return stats;
+    return { ...stats, month: await this.reports.report(traderId, q.period === 'previous' ? -1 : 0) };
+  }
+
+  @Put('monthly-report')
+  @ApiOperation({ summary: 'Turn the monthly performance summary message on or off (the report stays visible)' })
+  async setMonthlyReport(@CurrentUser('id') userId: string, @Body() dto: MonthlyReportPrefDto) {
+    if (!this.reports) throw new NotFoundException();
+    return this.reports.setOptOut(await this.market.traderIdFor(userId), !dto.enabled);
   }
 
   @MemberAccess('requests.respond')

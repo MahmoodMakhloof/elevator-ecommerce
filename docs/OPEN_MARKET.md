@@ -500,3 +500,35 @@ A trader can be featured in one category of their country for a fixed period (`M
   while on; push `market-featured`).
 - **Endpoints:** `GET|POST /trader/market/featured`, `POST /trader/market/featured/:id/receipt|cancel`; `GET|POST /admin/market/featured`,
   `POST /admin/market/featured/:id/approve|reject|end`.
+## Trader performance report (growth item 6)
+
+Pure rules in `backend/src/open-market/trader-report.ts` (unit-tested), queries in `trader-report.service.ts`, monthly job in
+`trader-report.scheduler.ts`. Surfaces: trader portal `/dashboard/market/report` (linked from the market page), business app
+`trader/market-report` (linked from the market list; push `market-report`), admin trader page «تقرير أداء التاجر».
+
+API: `GET /trader/market/stats?period=current|previous` adds `month` to the old numbers; `PUT /trader/market/monthly-report {enabled}` (owner);
+`GET /admin/market/traders/:id/report?period=…` (admin).
+
+The period is a calendar month in the trader's **country time zone** (`Country.timezone`), `[start, end)`. Every metric counts the dispatch
+rows created for the trader in the period:
+
+| Metric | Definition |
+|---|---|
+| received («وصلك») | dispatch rows created in the period (category match, widening, backfill, admin invite — every way a request reached him) |
+| seen («شفت») | of those, `seenAt` set **or** an offer sent (an offer implies he saw it, e.g. from a WhatsApp link) |
+| replied («رديت») | of those, the trader sent an offer (whenever he sent it). A decline («غير متوفر») is **not** a reply |
+| chosen («اختاروك») | of the replied ones, the customer revealed the trader's contact on his offer (`PartOfferContactReveal`) |
+| response time | **median** of `offer.createdAt − dispatch.createdAt`, whole minutes (two middle values averaged, rounded) |
+| missed | received, no offer, not declined, not hidden by moderation, and the request is over (status not OPEN or past `expiresAt`); newest first, capped by `growth.traderReportMissedLimit`, `missedCount` is the full count |
+| rank | among **peers**: active traders of the same country who have the trader's primary category (his first chosen category) and received ≥ 1 request in the period. Order: requests replied to (more is better), then reply rate. `rank = 1 + peers strictly better` (ties share a rank), `of` includes the trader; null with no peer |
+| shopRequests | requests created in the period whose attribution is the trader's shop QR sticker (growth item 5) |
+
+**Monthly summary**: `TraderMonthlyReportScheduler` (every 10 min, cron lock `trader-monthly-report`). Per country, from day
+`growth.traderReportDay` (1) at hour `growth.traderReportHour` (10, local) until the end of the month, outside quiet hours, each active
+trader without a `TraderMonthlyReport` row for last month is handled once: the row is claimed first (unique trader + month), then
+- opted out (`TraderProfile.monthlyReportOptOut`) → `SKIPPED_OPT_OUT`;
+- fewer than `growth.traderReportMinReceived` (1) requests → `SKIPPED_LOW`;
+- otherwise `SENT`: in-app notice + push (`market.monthly.report`) and the WhatsApp template `montra_trader_monthly` (`WA_TPL_TRADER_MONTHLY`)
+  when WhatsApp is on; with WhatsApp off (or the template not set) an email to the account's address when SMTP is configured.
+
+`growth.traderReportEnabled=0` stops the message; the report pages stay.

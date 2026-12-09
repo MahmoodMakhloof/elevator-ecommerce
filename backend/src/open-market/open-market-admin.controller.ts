@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Query, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, NotFoundException, Param, ParseUUIDPipe, Post, Query, UseGuards, UseInterceptors } from '@nestjs/common';
 import { SignMarketMediaInterceptor } from './sign-media.interceptor';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
@@ -8,6 +8,8 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { OpenMarketAdminService } from './open-market-admin.service';
 import { OpenMarketKpisService } from './open-market-admin.kpis';
 import { MarketDeclineReasonsService } from './market-decline-reasons';
+import { TraderReportService } from './trader-report.service';
+import { TraderStatsQueryDto } from './dto/trader-report.dto';
 import {
   InviteCandidatesQueryDto,
   InviteTradersDto,
@@ -33,7 +35,16 @@ export class OpenMarketOpsController {
     private readonly ops: OpenMarketAdminService,
     private readonly kpisService: OpenMarketKpisService,
     private readonly declineReasons: MarketDeclineReasonsService,
+    private readonly traderReports: TraderReportService,
   ) {}
+
+  @Get('traders/:id/report')
+  @ApiOperation({ summary: "A trader's monthly performance report (?period=current|previous), as the trader sees it" })
+  async traderReport(@Param('id', ParseUUIDPipe) id: string, @Query() q: TraderStatsQueryDto) {
+    const report = await this.traderReports.report(id, q.period === 'previous' ? -1 : 0);
+    if (!report) throw new NotFoundException('Trader not found');
+    return report;
+  }
 
   @Get('kpis')
   @ApiOperation({ summary: 'Market KPIs for a date range (from/to, YYYY-MM-DD) and an optional country' })
