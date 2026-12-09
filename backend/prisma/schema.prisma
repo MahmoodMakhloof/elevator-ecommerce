@@ -3964,6 +3964,7 @@ model PartRequest {
   @@index([priorityReleaseAt])
   @@index([batchId])
   @@index([storeItemId])
+  @@index([createdAt])
   @@map("part_requests")
 }
 
@@ -4031,6 +4032,7 @@ model PartRequestDispatch {
   @@index([traderId, createdAt])
   @@index([seenAt, whatsappAt, createdAt])
   @@index([notifyPending, createdAt])
+  @@index([createdAt])
   @@map("part_request_dispatches")
 }
 
@@ -4084,6 +4086,7 @@ model PartOffer {
 
   @@unique([requestId, traderId])
   @@index([requestId, status])
+  @@index([requestId, createdAt])
   @@index([traderId, createdAt])
   @@map("part_offers")
 }
@@ -5752,4 +5755,27 @@ model UserAttribution {
   @@index([channel, createdAt])
   @@index([refCode])
   @@map("user_attributions")
+}
+
+/// Campaign spend typed in by an admin (growth item 7) so the dashboard can show cost per request.
+/// `channel` is one of the attribution channels (ADS | QR | REFERRAL | SEO | WHATSAPP | DIRECT | OTHER);
+/// `campaign` (optional) narrows it to one utm_campaign / QR campaign. The currency is the country's
+/// currency at entry time; amounts of different currencies are never added together.
+model GrowthCampaignSpend {
+  id          String   @id @default(uuid())
+  channel     String   @db.VarChar(16)
+  campaign    String?  @db.VarChar(120)
+  countryCode String   @db.Char(2)
+  currency    String   @db.Char(3)
+  amount      Decimal  @db.Decimal(19, 4)
+  /// Inclusive UTC days the money was spent over (spread evenly when a report window cuts it).
+  periodStart DateTime @db.Date
+  periodEnd   DateTime @db.Date
+  note        String?  @db.VarChar(300)
+  createdById String
+  createdAt   DateTime @default(now())
+
+  @@index([countryCode, channel, periodStart])
+  @@index([periodStart, periodEnd])
+  @@map("growth_campaign_spend")
 }
