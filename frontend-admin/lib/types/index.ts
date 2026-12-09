@@ -15,7 +15,7 @@ export interface User {
 }
 
 export interface TraderProfile {
-  isVerified?: boolean;
+  id: string;
   isFoundingTrader?: boolean;
   userId: string;
   companyName: string;

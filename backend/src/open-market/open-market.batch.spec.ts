@@ -432,6 +432,9 @@ describe('dispatcher: batch items reach a trader as ONE notice', () => {
       businessMember: { findMany: async () => [] },
       traderProfile: { findMany: async () => [{ id: 't1' }, { id: 't2' }] },
       category: { findMany: async () => [] },
+      // market settings (founding priority reads them on enqueue)
+      systemSetting: { findMany: async () => [] },
+      partRequest: { updateMany: jest.fn(async () => ({ count: 0 })) },
     };
     const notifications: any = { create: jest.fn(async (n: any) => notices.push(n)) };
     const push: any = { sendToUsers: jest.fn(async (ids: string[]) => new Set(ids)) };
