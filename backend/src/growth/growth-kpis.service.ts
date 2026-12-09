@@ -108,6 +108,7 @@ export class GrowthKpisService {
                d.id AS dealId, COALESCE(d.sellAmount, d.amount) AS amount, d.currency AS currency, d.marginAmount AS margin, d.source AS dealSource
         FROM part_requests r
         LEFT JOIN market_deals d ON d.requestId = r.id AND d.market = 'OPEN' AND d.outcome = 'BOUGHT'
+                                  AND (d.fulfilmentStatus IS NULL OR d.fulfilmentStatus <> 'CANCELLED')
         WHERE ${live} AND ${inRange} ${f}
         ORDER BY r.createdAt
         LIMIT ${GROWTH_ROW_CAP + 1}`,

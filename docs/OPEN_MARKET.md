@@ -635,6 +635,12 @@ Switch: `market.concierge.enabled` **per country** (JSON map, default off, switc
 - **A deal is recorded when the customer picks a Montra offer** (`revealContact`): `MarketDeal` BOUGHT, source CONCIERGE, `fulfilmentStatus PENDING_PICKUP`. The reveal
   row is created with the trader-ask and review-request steps already done, so the real trader is not asked «هل تمت الصفقة؟» and the customer is not asked to rate.
   The customer cannot overwrite it from «هل اشتريت؟» (`409 DEAL_MONTRA`).
+  Choosing a second Montra offer later replaces a deal that is still `PENDING_PICKUP` (or `CANCELLED`), never one already `PICKED_UP` / `DELIVERED`
+  (`montraDealLocked`): that would reset the fulfilment and swap the recorded price and margin.
+- **The trader's deals list** (`GET /trader/market/deals`) shows a Montra deal at the price the trader quoted (`costAmount`, `traderDealAmount`), never the
+  sell price. A Montra deal Montra **cancelled** is not a sale: it leaves the trader's deals list, the «صفقات مؤكدة» counts (offer card, trust profile)
+  and the growth funnel's confirmed deals / margin (`NOT_CANCELLED_DEAL`).
+- **Signed link and Montra's offer**: when Montra entered the trader's offer, the trader's reply link shows it as done (no edit form): only Montra changes it.
 - **Fulfilment** (admin, `PATCH /admin/concierge/deals/:id`): `PENDING_PICKUP → PICKED_UP → DELIVERED`, or `CANCELLED` from either open state; who and when are stamped. No skipping.
 - **Report**: `GET /admin/concierge/report` — per week, offers entered by admin as a share of all offers, how many were Montra-branded, plus sales and margin per currency.
 - **Limits**: single-line requests only (a multi-line quote keeps the trader link); the offer lasts 24 h by default (1–168).

@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { aggregateRatings, RatingRow } from '../open-market/market-policy';
+import { NOT_CANCELLED_DEAL } from '../open-market/concierge-offers';
 import { sellerDisplayName, sellerMuted } from '../used-market/used-policy';
 import {
   combineRatings,
@@ -142,7 +143,7 @@ export class TrustProfileService {
 
     // Confirmed deals (self-reported by the buyer: «اشتريت؟», «اتفقت مع مين؟», tender awards).
     const [dealsOpen, dealsUsed, dealsServices, tenderBids, asBuyer] = await Promise.all([
-      traderId ? this.prisma.marketDeal.count({ where: { market: 'OPEN', traderId, outcome: 'BOUGHT' } }) : Promise.resolve(0),
+      traderId ? this.prisma.marketDeal.count({ where: { market: 'OPEN', traderId, outcome: 'BOUGHT', ...NOT_CANCELLED_DEAL } }) : Promise.resolve(0),
       this.prisma.marketDeal.count({ where: { market: 'USED', sellerUserId: userId, outcome: 'BOUGHT' } }),
       providerId ? this.prisma.serviceDeal.count({ where: { providerId, answer: 'HIRED' } }) : Promise.resolve(0),
       this.prisma.tenderBid.findMany({

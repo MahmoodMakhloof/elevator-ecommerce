@@ -1,6 +1,9 @@
 import { DEFAULT_MARKET_SETTINGS, parseCountryFlags, parseCountryPercents, parseCountryPhones, parseMarketSettings } from './market-phase';
 import {
   MONTRA_TRADER_ID,
+  NOT_CANCELLED_DEAL,
+  montraDealLocked,
+  traderDealAmount,
   canMoveFulfilment,
   conciergeEnabled,
   defaultMarginPercent,
@@ -156,5 +159,24 @@ describe('weekly share of concierge offers', () => {
     expect(weeklyWindowStart(now, 3).toISOString()).toBe('2026-11-23T00:00:00.000Z');
     expect(weeklyShare([], now, 0)).toHaveLength(12);
     expect(weeklyShare([], now, 999)).toHaveLength(52);
+  });
+});
+
+describe('trader-facing deal helpers', () => {
+  it('traderDealAmount: cost for a Montra deal, the amount otherwise', () => {
+    expect(traderDealAmount({ source: 'CONCIERGE', amount: 1100, costAmount: 1000 })).toBe(1000);
+    expect(traderDealAmount({ source: 'CONCIERGE', amount: 1100, costAmount: null })).toBeNull();
+    expect(traderDealAmount({ source: 'PROMPT', amount: 900, costAmount: 1 })).toBe(900);
+    expect(traderDealAmount({ source: 'PROMPT', amount: null })).toBeNull();
+  });
+  it('montraDealLocked: only a Montra deal picked up or delivered', () => {
+    expect(montraDealLocked({ source: 'CONCIERGE', fulfilmentStatus: 'PICKED_UP' })).toBe(true);
+    expect(montraDealLocked({ source: 'CONCIERGE', fulfilmentStatus: 'DELIVERED' })).toBe(true);
+    expect(montraDealLocked({ source: 'CONCIERGE', fulfilmentStatus: 'PENDING_PICKUP' })).toBe(false);
+    expect(montraDealLocked({ source: 'PROMPT', fulfilmentStatus: null })).toBe(false);
+    expect(montraDealLocked(null)).toBe(false);
+  });
+  it('NOT_CANCELLED_DEAL keeps ordinary deals (NULL status) in', () => {
+    expect(NOT_CANCELLED_DEAL.AND[0].OR).toEqual([{ fulfilmentStatus: null }, { fulfilmentStatus: { not: 'CANCELLED' } }]);
   });
 });

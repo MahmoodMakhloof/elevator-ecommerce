@@ -12,7 +12,7 @@ const SETTINGS_ROWS: Array<{ key: string; value: string }> = [];
 
 function build(over: {
   request?: Partial<{ status: string; expiresAt: Date; hiddenAt: Date | null }>;
-  offer?: { createdAt: Date } | null;
+  offer?: { createdAt: Date; source?: string } | null;
   declinedAt?: Date | null;
   used?: number;
   trader?: Record<string, unknown>;
@@ -84,6 +84,24 @@ describe('trader link service', () => {
     expect(stored.includes('203.0.113.9')).toBe(false);
     expect(stored.includes(token())).toBe(false);
     expect(JSON.stringify(out).includes('203.0.113.9')).toBe(false);
+  });
+
+  it('an offer Montra entered for the trader (concierge) shows as done, and the link cannot change it', async () => {
+    const { svc, market, prisma } = build({ offer: { createdAt: new Date(NOW.getTime() - 5 * 60_000), source: 'CONCIERGE' } });
+    const out: any = await svc.view(token(), who, NOW);
+    expect(out.link.status).toBe('DONE');
+    expect(out.link.editUntil).toBeNull();
+    const e = await rej(svc.offer(token(), { options: [{ label: '', price: 100 }] } as never, who, NOW));
+    expect(e.getStatus()).toBe(409);
+    expect(body(e).code).toBe('LINK_USED');
+    expect(market.submitOffer).not.toHaveBeenCalled();
+    expect(actions(prisma)).toEqual(['VIEW', 'DENIED_USED']);
+  });
+
+  it('the trader’s own recent offer stays editable inside the window', async () => {
+    const { svc } = build({ offer: { createdAt: new Date(NOW.getTime() - 5 * 60_000), source: 'TRADER' }, used: 1 });
+    const out: any = await svc.view(token(), who, NOW);
+    expect(out.link.status).toBe('EDITABLE');
   });
 
   it('forged, tampered and unknown tokens are a 404 that says nothing', async () => {

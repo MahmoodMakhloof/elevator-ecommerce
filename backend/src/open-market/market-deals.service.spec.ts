@@ -96,3 +96,25 @@ describe('MarketDealsService — ended requests without a reveal', () => {
     expect(data.metadata.whatsappFallback).toEqual(expect.objectContaining({ template: 'montra_deal_check', button: 'r1' }));
   });
 });
+
+describe('MarketDealsService — the trader’s deals list never shows Montra’s sell price', () => {
+  it('shows the price the trader quoted on a Montra deal, the customer amount otherwise, and skips cancelled Montra deals', async () => {
+    const prisma: any = {
+      marketDeal: {
+        findMany: jest.fn().mockResolvedValue([
+          { requestId: 'r1', source: 'CONCIERGE', amount: 1100, sellAmount: 1100, costAmount: 1000, marginAmount: 100, currency: 'EGP', answeredAt: new Date() },
+          { requestId: 'r2', source: 'PROMPT', amount: 900, costAmount: null, currency: 'EGP', answeredAt: new Date() },
+        ]),
+        count: jest.fn().mockResolvedValue(2),
+      },
+      partRequest: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const svc = new MarketDealsService(prisma);
+    const out: any = await svc.traderDeals('t1', {});
+    expect(out.items.map((i: any) => i.amount)).toEqual([1000, 900]);
+    expect(JSON.stringify(out)).not.toMatch(/1100|margin|sellAmount|costAmount/);
+    const where = prisma.marketDeal.findMany.mock.calls[0][0].where;
+    expect(where).toMatchObject({ traderId: 't1', outcome: 'BOUGHT' });
+    expect(JSON.stringify(where)).toContain('CANCELLED');
+  });
+});

@@ -169,7 +169,7 @@ export class TraderLinkService {
       throw new GoneException({ statusCode: 410, code: 'LINK_CLOSED', message: 'This request is closed' });
     }
     const [offer, usedRows] = await Promise.all([
-      this.prisma.partOffer.findUnique({ where: { requestId_traderId: { requestId: d.requestId, traderId: d.traderId } }, select: { createdAt: true } }),
+      this.prisma.partOffer.findUnique({ where: { requestId_traderId: { requestId: d.requestId, traderId: d.traderId } }, select: { createdAt: true, source: true } }),
       this.prisma.traderLinkUse.count({ where: { dispatchId: d.id, action: { in: WRITE_ACTIONS } } }),
     ]);
     return {
@@ -178,19 +178,22 @@ export class TraderLinkService {
       light: !!d.trader.lightAt,
       declinedAt: d.declinedAt,
       offerAt: offer?.createdAt ?? null,
+      // Montra entered this offer for the trader (concierge): the link cannot edit it (submitOffer refuses), so it is done.
+      locked: offer?.source === 'CONCIERGE',
       used: usedRows,
       linkExpiresAt: new Date(Math.min(v.expiresAt.getTime(), req.expiresAt.getTime())),
     };
   }
 
   private state(
-    ctx: { declinedAt: Date | null; offerAt: Date | null; used: number; linkExpiresAt: Date },
+    ctx: { declinedAt: Date | null; offerAt: Date | null; used: number; linkExpiresAt: Date; locked?: boolean },
     s: { traderLinkMaxReplies: number; traderLinkEditWindowMinutes: number },
     now: Date,
   ): LinkState {
     const left = Math.max(0, s.traderLinkMaxReplies - ctx.used);
     const answeredAt = ctx.offerAt ?? ctx.declinedAt;
     const base = { repliesUsed: ctx.used, repliesLeft: left, expiresAt: ctx.linkExpiresAt.toISOString(), answered: ctx.offerAt ? ('OFFER' as const) : ctx.declinedAt ? ('DECLINE' as const) : null };
+    if (ctx.locked) return { ...base, status: 'DONE', editUntil: null };
     if (!answeredAt) return { ...base, status: left > 0 ? 'READY' : 'DONE', editUntil: null };
     const until = new Date(answeredAt.getTime() + s.traderLinkEditWindowMinutes * 60_000);
     if (s.traderLinkEditWindowMinutes > 0 && left > 0 && until > now) return { ...base, status: 'EDITABLE', editUntil: until.toISOString() };

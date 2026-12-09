@@ -15,18 +15,21 @@ export interface PilotScope {
 
 export const OPEN_PILOT: PilotScope = { hiddenSections: [] };
 
-/** Sidebar item key → pilot section. Items not listed (home, inbox, team, balance…) are never closed. */
+/**
+ * Sidebar item key → pilot section. Items not listed (home, inbox, team, balance…) are never closed.
+ * Only the entry points for NEW business close with a section. Orders already placed (store orders,
+ * returns, cabin orders with a deposit held) always stay reachable: the supplier / factory still has to
+ * ship, refund or deliver them, so hiding them would block money that is already moving. Same rule as
+ * the business app, which hides only the entry points too.
+ */
 const NAV_SECTION: Record<string, PilotSection> = {
   market: "market",
   used: "used",
   tenders: "tenders",
-  // The parts store: supplier orders, their listings, item requests and returns.
-  orders: "store",
+  // The parts store: new listings and item requests (orders and returns stay open).
   listings: "store",
   "item-requests": "store",
-  returns: "store",
-  // The cabin studio's factory side.
-  "cabin-orders": "studio",
+  // The cabin studio's factory side: the catalogue (cabin orders stay open).
   "cabin-catalog": "studio",
 };
 

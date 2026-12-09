@@ -7,6 +7,7 @@ import { MarketSettings, MarketTier, effectiveTier, marketOfferGate, marketUsage
 import { PriceStats, marketHint, partKey, pricePointsOf, priceStats } from './market-match';
 import { RequestLine } from './market-lines';
 import { placementCategoryKeys } from './market-featured';
+import { NOT_CANCELLED_DEAL } from './concierge-offers';
 
 /** Price data behind the customer hint: last 180 days, per country, refreshed every 10 minutes. */
 const HINT_WINDOW_MS = 180 * DAY_MS;
@@ -108,7 +109,7 @@ export class MarketInsightsService {
   /** Confirmed (BOUGHT) open-market deals per trader: «صفقات مؤكدة». */
   async confirmedDeals(traderIds: string[]): Promise<Map<string, number>> {
     if (!traderIds.length) return new Map();
-    const rows = await this.prisma.marketDeal.groupBy({ by: ['traderId'], where: { traderId: { in: traderIds }, outcome: 'BOUGHT' }, _count: { _all: true } });
+    const rows = await this.prisma.marketDeal.groupBy({ by: ['traderId'], where: { traderId: { in: traderIds }, outcome: 'BOUGHT', ...NOT_CANCELLED_DEAL }, _count: { _all: true } });
     return new Map(rows.map((r) => [r.traderId as string, r._count._all]));
   }
 
