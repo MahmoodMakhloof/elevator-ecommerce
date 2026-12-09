@@ -79,6 +79,7 @@ export const NAV_ITEMS: NavItem[] = [
   // COMPLETE-MARKET: deal confirmation (GMV), price intelligence, profit switch
   page("deals", "الصفقات المؤكدة", "/deals", HandCoins, "operations", { keywords: ["اشتريت", "GMV", "صفقة مؤكدة", "مستعمل", "خدمات", "مناقصات", "ترسية"] }),
   hidden("market-deals", "تفاصيل صفقات السوق المفتوح والمستعمل", "/market-deals", HandCoins, "operations", { keywords: ["اشتريت", "تحويل", "نسبة الإجابة", "صفقة مؤكدة"] }),
+  page("growth", "مؤشرات النمو", "/growth", TrendingUp, "operations", { keywords: ["نمو", "سرعة العروض", "تكلفة الطلب", "مصادر", "إعلانات", "growth"] }),
   page("growth-qr", "ملصقات QR", "/growth-qr", QrCode, "operations", { keywords: ["qr", "ملصق", "كود", "حملة", "مصدر", "اعلان"] }),
   page("market-prices", "ذكاء الأسعار", "/market-prices", TrendingUp, "operations", { keywords: ["أسعار", "متوسط السوق", "وسيط", "CSV"] }),
   page("market-settings", "تحقيق الدخل في السوق المفتوح", "/market-settings", Settings, "operations", { keywords: ["مرحلة", "اشتراك التجار", "حد شهري", "إنقاذ", "market.phase"] }),

@@ -155,3 +155,30 @@ client IP/UA and the `_fbp`/`_fbc` cookies, never logs the token and fails silen
 | admin settings | `growth.attributionWindowDays`, `growth.metaCapiEnabled` | window (days) and the CAPI switch |
 
 There is no cookie-consent banner on the website; `ANALYTICS_ENABLED` is the only gate (as for GA4/Clarity).
+
+## Growth dashboard (admin → «مؤشرات النمو»)
+
+Page `frontend-admin/app/dashboard/growth`, API `GET /admin/growth/kpis` (`/export` for the same numbers as .xlsx), ADMIN only.
+Code: `backend/src/growth/growth-kpis.ts` (pure math, unit-tested), `growth-kpis.service.ts` (queries), `growth-export.ts` (workbook).
+
+**Filters:** period (UTC days, default 30), country, governorate (`PartRequest.regionId`), category (its sub-categories are included).
+Sign-ups have no region/category, so they follow the country filter only. Hidden and cancelled requests and hidden offers are never counted.
+
+**Headline:** share of requests that received `growth.targetOffers` offers within `growth.targetMinutes` of being posted (defaults 2 and 120).
+A request is *settled* once it reached the target or is older than the window; fresh requests that are still inside the window are shown as
+«pending» and left out of the percentage, so a busy day cannot make the number look worse than it is.
+
+**Other numbers:** median and P90 minutes to the first offer; requests with no offer (among requests older than the window); weekly trend
+(weeks start Monday 00:00 UTC, empty weeks shown as 0); customers whose next request came within 30 / 60 days of their first (only customers old enough to be judged);
+traders who answered, overall response rate on dispatches, and the slowest `growth.slowestTopN` traders among those who answered at least `growth.slowestMinAnswered`.
+
+**Sources:** the attribution channel recorded with each request (QR, REFERRAL, ADS, SEO, WHATSAPP, DIRECT, OTHER; unattributed WhatsApp-created
+requests count as WHATSAPP, anything else as DIRECT).
+
+**Cost per request:** admins type campaign spend (`growth_campaign_spend`: channel, optional campaign, country, amount, period; the currency comes from the country).
+An entry is prorated by the days it overlaps the selected period, then divided by the requests of the same country/channel (and campaign when given).
+Currencies are never mixed. It is switched off under a governorate or category filter, because spend is not split that way.
+
+**Limits:** at most 20 000 requests are read per query; the page warns when that cap is hit. No online payment or ad-platform integration: spend is entered by hand.
+
+Settings (domain *markets*): `growth.targetOffers`, `growth.targetMinutes`, `growth.slowestTopN`, `growth.slowestMinAnswered`.
