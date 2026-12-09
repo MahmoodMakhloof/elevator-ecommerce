@@ -13,6 +13,7 @@ import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DateText, ErrorState, LoadingState, PageHeader, Section, StatCard } from "@/components/admin";
 import { CountrySelect, useCountries, useFlatCategories } from "@/components/market/pickers";
@@ -22,8 +23,20 @@ import { durationText, flag, isoDay, percentText } from "@/lib/market";
 import { useAsync } from "@/lib/use-async";
 
 const n = (v: number) => v.toLocaleString("ar-EG-u-nu-latn");
-const SELECT_CLASS =
-  "flex h-10 w-full rounded border border-input bg-card px-3 text-sm text-foreground shadow-xs outline-none focus-visible:border-electric/50 focus-visible:ring-2 focus-visible:ring-ring/40";
+const ALL = "__all__";
+
+/** A dropdown whose first option means "no filter" (Radix items cannot have an empty value). */
+function Pick({ id, value, onChange, options, allLabel, disabled }: { id: string; value: string; onChange: (v: string) => void; options: Array<{ value: string; label: string }>; allLabel?: string; disabled?: boolean }) {
+  return (
+    <Select value={value || ALL} onValueChange={(v) => onChange(v === ALL ? "" : v)} disabled={disabled}>
+      <SelectTrigger id={id} className="w-full"><SelectValue /></SelectTrigger>
+      <SelectContent>
+        {allLabel !== undefined && <SelectItem value={ALL}>{allLabel}</SelectItem>}
+        {options.map((o) => (<SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>))}
+      </SelectContent>
+    </Select>
+  );
+}
 
 export default function GrowthDashboardPage() {
   const countries = useCountries();
@@ -92,21 +105,11 @@ export default function GrowthDashboardPage() {
         </div>
         <div className="w-48 space-y-1">
           <Label htmlFor="g-region">المحافظة</Label>
-          <select id="g-region" value={regionId} onChange={(e) => setRegionId(e.target.value)} disabled={!regions.length} className={SELECT_CLASS}>
-            <option value="">{countryCode ? "كل المحافظات" : "اختار دولة الأول"}</option>
-            {regions.map((r) => (
-              <option key={r.id} value={r.id}>{r.nameAr}</option>
-            ))}
-          </select>
+          <Pick id="g-region" value={regionId} onChange={setRegionId} disabled={!regions.length} allLabel={countryCode ? "كل المحافظات" : "اختار دولة الأول"} options={regions.map((r) => ({ value: r.id, label: r.nameAr }))} />
         </div>
         <div className="w-52 space-y-1">
           <Label htmlFor="g-cat">القسم</Label>
-          <select id="g-cat" value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={SELECT_CLASS}>
-            <option value="">كل الأقسام</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>{c.nameAr || c.name}</option>
-            ))}
-          </select>
+          <Pick id="g-cat" value={categoryId} onChange={setCategoryId} allLabel="كل الأقسام" options={categories.map((c) => ({ value: c.id, label: c.nameAr || c.name }))} />
         </div>
       </div>
 
@@ -300,11 +303,7 @@ function SpendSection({ countries, onChanged }: { countries: ReturnType<typeof u
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-40 space-y-1">
           <Label htmlFor="s-channel">القناة</Label>
-          <select id="s-channel" value={channel} onChange={(e) => setChannel(e.target.value)} className={SELECT_CLASS}>
-            {SOURCE_CHANNELS.map((c) => (
-              <option key={c} value={c}>{SOURCE_CHANNEL_AR[c]}</option>
-            ))}
-          </select>
+          <Pick id="s-channel" value={channel} onChange={setChannel} options={SOURCE_CHANNELS.map((c) => ({ value: c, label: SOURCE_CHANNEL_AR[c] }))} />
         </div>
         <div className="w-44 space-y-1">
           <Label htmlFor="s-campaign">الحملة (اختياري)</Label>
