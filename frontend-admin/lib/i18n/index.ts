@@ -110,6 +110,7 @@ const labels: Record<string, string> = {
   PRO_VERIFICATION_SUBMITTED: "طلب توثيق مهني جديد", PRO_VERIFICATION_REVIEWED: "مراجعة طلب التوثيق المهني",
   APP: "التطبيق", WEB: "الموقع الإلكتروني", WHATSAPP: "واتساب", PHONE: "مكالمة هاتفية",
   SHOP: "محل تاجر", CAMPAIGN: "حملة",
+  TRADER_ADDED: "اتضاف مورّد", NONE: "مفيش مورّد",
   WITHDRAWN: "مسحوب", DISMISSED: "مرفوض", OFFER: "عرض سعر", REQUEST: "طلب قطعة",
   SPAM: "إزعاج أو محتوى غير متعلق", MISLEADING: "معلومات مضللة", ABUSIVE: "إساءة", FRAUD: "احتيال",
   NO_RESPONSE: "لا يرد أو لم يلتزم", PROHIBITED: "محتوى ممنوع", ALREADY_SOLD: "بِيع بالفعل",
