@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DateText, EmptyState, ErrorState, LoadingState, PageHeader, Section } from "@/components/admin";
 import { PILOT_SECTIONS, PILOT_SECTION_AR, opsAdmin, type PilotSection } from "@/lib/ops";
@@ -143,11 +144,14 @@ export default function PilotPage() {
         description="أشخاص طلبوا من خارج المناطق وتركوا أرقامهم."
         actions={
           <div className="flex items-center gap-2">
-            <select value={contacted} onChange={(e) => setContacted(e.target.value)} className="h-10 rounded-md border border-input bg-background px-2 text-sm" aria-label="الحالة">
-              <option value="0">لم نتواصل</option>
-              <option value="1">تم التواصل</option>
-              <option value="">الكل</option>
-            </select>
+            <Select value={contacted || "all"} onValueChange={(v) => setContacted(v === "all" ? "" : v)}>
+              <SelectTrigger aria-label="الحالة" className="w-40"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="0">لم نتواصل</SelectItem>
+                <SelectItem value="1">تم التواصل</SelectItem>
+                <SelectItem value="all">الكل</SelectItem>
+              </SelectContent>
+            </Select>
             <Button asChild variant="outline">
               <a href={opsAdmin.waitlistCsvUrl()} download>
                 <Download className="size-4" /> تصدير

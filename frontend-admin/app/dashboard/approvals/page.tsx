@@ -14,6 +14,7 @@ import { useSearchParams } from "next/navigation";
 import { AlertTriangle, Check, ChevronLeft, X } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DateText, EmptyState, ErrorState, FilterTabs, LoadingState, PageHeader, Section, StatCard } from "@/components/admin";
 import { NEEDS_ACTION_SOURCES, waitingLabel } from "@/lib/dashboard/needs-action";
@@ -99,20 +100,15 @@ function Queues() {
                   </span>
                 </TableCell>
                 <TableCell>
-                  <select
-                    aria-label={`مسؤول ${label}`}
-                    value={item!.ownerId ?? ""}
-                    disabled={busy === key}
-                    onChange={(e) => void setOwner(key, e.target.value)}
-                    className="h-10 min-w-36 rounded-md border border-input bg-background px-2 text-sm"
-                  >
-                    <option value="">بلا مسؤول</option>
-                    {o.admins.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                      </option>
-                    ))}
-                  </select>
+                  <Select value={item!.ownerId ?? "none"} disabled={busy === key} onValueChange={(v) => void setOwner(key, v === "none" ? "" : v)}>
+                    <SelectTrigger aria-label={`مسؤول ${label}`} className="min-w-36"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">بلا مسؤول</SelectItem>
+                      {o.admins.map((a) => (
+                        <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </TableCell>
                 <TableCell>
                   <Link href={href} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary hover:underline">
