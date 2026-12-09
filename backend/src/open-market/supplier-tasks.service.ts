@@ -89,8 +89,8 @@ export class SupplierTasksService {
         select: { id: true, status: true, countryCode: true, categoryId: true, regionId: true, partKey: true },
       }),
     ]);
-    const cat = new Map(categories.map((c) => [c.id, c]));
-    const reg = new Map(regions.map((r) => [r.id, r]));
+    const cat = new Map(categories.map((c) => [c.id, c] as const));
+    const reg = new Map(regions.map((r) => [r.id, r] as const));
     const taskByKey = new Map<string, { id: string; status: string }>();
     for (const t of tasks) {
       const k = unmetGroupKey(t);

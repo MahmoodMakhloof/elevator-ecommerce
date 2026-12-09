@@ -8,7 +8,7 @@
  */
 import Link from "next/link";
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { PageHeader, Section, LoadingState, ErrorState, DateText, ResponsiveTable, StatusBadge, FilterTabs, usePrompt } from "@/components/admin";
 import { CountrySelect, useCountries } from "@/components/market/pickers";
