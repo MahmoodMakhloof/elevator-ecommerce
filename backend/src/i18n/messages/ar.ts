@@ -402,6 +402,8 @@ export const ar = {
   'wallet.withdrawal.err.balance': 'رصيد المحفظة ({balance}) أقل من المبلغ المطلوب.',
   'wallet.withdrawal.err.pending': 'لديك طلب سحب قيد المراجعة. انتظر حتى تتم معالجته.',
   'wallet.withdrawal.err.details': 'أدخل بيانات الحساب الذي سنحوّل إليه.',
+  'referral.reward.title': 'وصلتك مكافأة دعوة',
+  'referral.reward.body': 'صديقك أكمل أول طلب له، وأُضيف {amount} لمحفظتك. شكرًا لأنك جبت زميلك.',
   'wallet.withdrawal.requested.title': 'طلب سحب رصيد جديد',
   'wallet.withdrawal.requested.body': '{name} — {amount} ({method})',
   'wallet.withdrawal.paid.title': 'تم تحويل رصيدك',

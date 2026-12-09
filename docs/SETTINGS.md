@@ -253,6 +253,18 @@ _No keys yet._
 | `wallet_manual_entry_max` | number | `50000` | 1–100000000 | Manual wallet entry cap (EGP) |
 | `wallet_checkout_enabled` | boolean | `1` |  | Pay from wallet at checkout |
 
+#### «هات زميلك» (growth item 4, domain `markets`; details in docs/REFERRAL.md)
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `referral.enabled` | boolean | `1` | Programme on: codes bind new sign-ups and rewards are paid |
+| `referral.rewardAmounts` | json | `{}` | Reward per country, in its currency, e.g. `{"EG": 50}` |
+| `referral.monthlyCap` | number | `10` | Max automatic rewards per inviter per calendar month (UTC) |
+| `referral.withdrawable` | boolean | `0` | Off: invite credit stays out of cash withdrawals |
+| `referral.flagSameDevice` | boolean | `1` | Hold look-alike sign-ups (same install) for review |
+| `referral.qualifyOn` | select | `EITHER` | What counts as the first completed order: DEAL / DELIVERED / EITHER |
+| `referral.qualifyWithinDays` | number | `90` | Days after sign-up the friend has to complete it |
+
 ### Communication & notifications — التواصل والإشعارات (`communication`, 0)
 
 _No keys yet._

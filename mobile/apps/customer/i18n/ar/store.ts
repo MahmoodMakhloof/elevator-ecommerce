@@ -483,6 +483,7 @@ export const store = {
       TOPUP: 'شحن المحفظة',
       PENALTY_FAILED_DELIVERY: 'غرامة تعذّر التسليم',
       DEPOSIT_FORFEIT: 'عربون مُصادَر',
+      REFERRAL_REWARD: 'مكافأة دعوة زميل',
       ADJUSTMENT: 'تسوية',
     },
   },

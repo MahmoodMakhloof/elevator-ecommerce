@@ -39,3 +39,4 @@ export { StepProgress, type StepProgressProps } from './StepProgress';
 export { OtpInput, type OtpInputProps } from './OtpInput';
 export { loadMontraFonts, fontFamilyFor, useFontFamily, useFontStyle, useFontsReady, useHeaderTitleStyle, useTabLabelStyle, FONT_FAMILIES, type FontWeightKey } from './fonts';
 export { ICON_MAP, resolveIcon, type IconSet, type IconTarget } from './iconMap';
+export { InviteCard, InviteCardView } from './InviteCard';
