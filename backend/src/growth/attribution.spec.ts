@@ -34,6 +34,14 @@ describe('sanitizeAttribution', () => {
     expect(channelOf(blank())).toBe('DIRECT');
   });
 
+  it('a call logged by an admin is the PHONE channel (after QR/ref/ads/seo, before other)', () => {
+    expect(channelOf(blank(), 'PHONE')).toBe('PHONE');
+    expect(channelOf({ ...blank(), utmCampaign: 'spring' }, 'PHONE')).toBe('PHONE');
+    expect(channelOf({ ...blank(), qrCode: 'ABCD2345' }, 'PHONE')).toBe('QR');
+    expect(channelOf({ ...blank(), fbclid: 'abcdef123' }, 'PHONE')).toBe('ADS');
+    expect(channelOf({ ...blank(), utmSource: 'whatsapp' }, 'PHONE')).toBe('WHATSAPP');
+  });
+
   it('ignores a first touch older than the window, accepts one inside it', () => {
     expect(sanitizeAttribution({ utmSource: 'fb', capturedAt: days(40) }, { now, windowDays: 30 })).toBeNull();
     expect(sanitizeAttribution({ utmSource: 'fb', capturedAt: days(10) }, { now, windowDays: 30 })).not.toBeNull();

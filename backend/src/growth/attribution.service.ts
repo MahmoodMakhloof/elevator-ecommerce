@@ -2,9 +2,12 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { readRegistryNumber } from '../settings/settings-reader';
 import {
+  ATTRIBUTION_CHANNELS,
+  AttributionChannel,
   AttributionSurface,
   channelOf,
   CleanAttribution,
+  RawAttribution,
   sanitizeAttribution,
 } from './attribution';
 import { AttributionDto } from './dto/attribution.dto';
@@ -67,6 +70,50 @@ export class AttributionService {
       return true;
     } catch (err) {
       if ((err as { code?: string })?.code !== 'P2002') this.logger.warn(`Request attribution not saved: ${(err as Error)?.message}`);
+      return false;
+    }
+  }
+
+  /**
+   * A request an admin opened for the customer (concierge): always leaves a row so the channel
+   * (WhatsApp / phone call, or the one the admin chose) is counted. `tags` = what the chat itself
+   * carried (#QR-/#REF-/#C- of a wa.me prefill); the admin's own campaign and landing page, when
+   * given, are added after the same sanitising as any client value. Best effort, like recordRequest.
+   */
+  async recordAdminRequest(
+    requestId: string,
+    input: { surface: 'WHATSAPP' | 'PHONE'; channel?: string | null; campaign?: string | null; landingPath?: string | null; tags?: RawAttribution | null },
+    now = new Date(),
+  ): Promise<boolean> {
+    try {
+      const raw: RawAttribution = {
+        ...(input.tags ?? {}),
+        ...(input.campaign ? { utmCampaign: input.campaign } : {}),
+        ...(input.landingPath ? { landingPath: input.landingPath } : {}),
+        capturedAt: now.toISOString(),
+      };
+      const found = await this.resolve(raw, input.surface, now);
+      const base: CleanAttribution & { shopTraderId: string | null } = found ?? {
+        channel: channelOf({ qrCode: null, refCode: null, fbclid: null, gclid: null, utmSource: null, utmMedium: null, utmCampaign: null, utmContent: null, utmTerm: null }, input.surface),
+        utmSource: null,
+        utmMedium: null,
+        utmCampaign: null,
+        utmContent: null,
+        utmTerm: null,
+        qrCode: null,
+        refCode: null,
+        landingPath: null,
+        fbclid: null,
+        gclid: null,
+        capturedAt: now,
+        shopTraderId: null,
+      };
+      // The admin knows better than any guess, but only from the known channels.
+      const chosen = (ATTRIBUTION_CHANNELS as readonly string[]).includes(String(input.channel)) ? (input.channel as AttributionChannel) : null;
+      await this.prisma.partRequestAttribution.create({ data: { requestId, ...base, channel: chosen ?? base.channel } });
+      return true;
+    } catch (err) {
+      if ((err as { code?: string })?.code !== 'P2002') this.logger.warn(`Concierge attribution not saved: ${(err as Error)?.message}`);
       return false;
     }
   }

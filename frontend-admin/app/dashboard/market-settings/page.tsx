@@ -22,7 +22,7 @@ import { CountrySelect, useCountries } from "@/components/market/pickers";
 import { apiErrorText } from "@/lib/i18n";
 import { isStaleSettingsError, settingsSaveErrorMessage } from "@/lib/settings/stale-write";
 import { money } from "@/lib/market";
-import { MARKET_PHASE_AR, MARKET_TIMING_FIELDS, WIDEN_FIELDS, FOUNDING_FIELDS, TRADER_LINK_FIELDS, marketCompleteAdmin, type MarketPhase, type MarketSettings } from "@/lib/market-complete";
+import { MARKET_PHASE_AR, MARKET_TIMING_FIELDS, WIDEN_FIELDS, FOUNDING_FIELDS, TRADER_LINK_FIELDS, CONCIERGE_FIELDS, marketCompleteAdmin, type MarketPhase, type MarketSettings } from "@/lib/market-complete";
 import { FeaturedSettings, FeaturedTab } from "@/components/market/featured-admin";
 import { useAsync } from "@/lib/use-async";
 
@@ -192,6 +192,13 @@ function SettingsTab() {
           <Input id="traderLinkAppUrl" dir="ltr" inputMode="url" placeholder="https://… (فارغ = صفحة /download)" value={form.traderLinkAppUrl ?? ""} onChange={(e) => setForm({ ...form, traderLinkAppUrl: e.target.value })} />
           <p className="text-xs text-muted-foreground">https فقط؛ أي قيمة أخرى تُتجاهل.</p>
         </div>
+        <div className="space-y-2 sm:col-span-2">
+          <p className="text-sm font-semibold">طلبات الواتساب والمكالمات (كونسيرج)</p>
+          <p className="text-xs text-muted-foreground">رابط المتابعة الموقّع الذي يصل العميل بعد أن يفتح الأدمن طلبه، وحد أمان لعدد ما يفتحه الأدمن في الساعة.</p>
+        </div>
+        {CONCIERGE_FIELDS.map((f) => (
+          <NumberKnob key={f.key} form={form} setForm={setForm} field={f} />
+        ))}
         <div className="space-y-2 sm:col-span-2">
           <p className="text-sm font-semibold">التجار المؤسسون</p>
           <label className="flex items-center gap-2 text-sm">

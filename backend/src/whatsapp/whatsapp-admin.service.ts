@@ -3,6 +3,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -13,6 +14,8 @@ import { WhatsAppOutboxService } from './whatsapp-outbox.service';
 import { WhatsAppInboxService } from './whatsapp-inbox.service';
 import { WHATSAPP_ENV, WhatsAppEnv } from './whatsapp.env';
 import { startOfCairoDay } from './scheduling';
+import { StorageService } from '../storage/storage.service';
+import { WA_MEDIA_FILE, verifyWaMediaLink, waMediaKey, waMediaUrl } from './wa-media';
 
 const SUMMARY_INCLUDE = {
   trader: { select: { id: true, companyName: true } },
@@ -32,7 +35,23 @@ const MESSAGE_SELECT = {
   createdAt: true,
   sentAt: true,
   error: true,
+  mediaFile: true,
+  mediaKind: true,
+  mediaMime: true,
 };
+
+/** A message as the inbox shows it: the stored file name never leaves; a short-lived signed link does. */
+export function toThreadMessage<T extends { id: string; mediaFile?: string | null; mediaKind?: string | null; mediaMime?: string | null }>(
+  m: T,
+  now = Date.now(),
+): Omit<T, 'mediaFile' | 'mediaKind' | 'mediaMime'> & { media: { kind: 'IMAGE' | 'VOICE'; mime: string; url: string } | null } {
+  const { mediaFile, mediaKind, mediaMime, ...rest } = m;
+  const media =
+    mediaFile && (mediaKind === 'IMAGE' || mediaKind === 'VOICE')
+      ? { kind: mediaKind as 'IMAGE' | 'VOICE', mime: mediaMime ?? '', url: waMediaUrl(m.id, now) }
+      : null;
+  return { ...rest, media };
+}
 
 type ConversationWithSummary = Prisma.WhatsAppConversationGetPayload<{ include: typeof SUMMARY_INCLUDE }>;
 
@@ -64,6 +83,7 @@ export class WhatsAppAdminService {
     private readonly outbox: WhatsAppOutboxService,
     private readonly inbox: WhatsAppInboxService,
     @Inject(WHATSAPP_ENV) private readonly env: WhatsAppEnv,
+    @Optional() private readonly storage?: StorageService,
   ) {}
 
   async stats(now: Date = new Date()) {
@@ -155,7 +175,7 @@ export class WhatsAppAdminService {
     if (conv.unread > 0) {
       await this.prisma.whatsAppConversation.update({ where: { id }, data: { unread: 0 } });
     }
-    return { conversation: { ...toConversationSummary(conv), unread: 0 }, messages: messages.reverse() };
+    return { conversation: { ...toConversationSummary(conv), unread: 0 }, messages: messages.reverse().map((m) => toThreadMessage(m)) };
   }
 
   async reply(id: string, text: string, adminUserId: string | undefined, now: Date = new Date()) {
@@ -190,5 +210,19 @@ export class WhatsAppAdminService {
       data: mode === 'HUMAN' ? { mode, humanUntil: await this.inbox.humanUntil(now) } : { mode, humanUntil: null },
     });
     return toConversationSummary(await this.requireConversation(id));
+  }
+
+  /** A kept photo / voice note from a signed link (issued with the thread; admins only ever get one). */
+  async openMedia(messageId: string, exp: string, sig: string) {
+    if (!verifyWaMediaLink(messageId, exp, sig)) throw new NotFoundException('Link expired');
+    const m = await this.prisma.whatsAppMessage.findUnique({
+      where: { id: messageId },
+      select: { mediaFile: true, mediaMime: true, mediaKind: true },
+    });
+    if (!m?.mediaFile || !WA_MEDIA_FILE.test(m.mediaFile) || !this.storage) throw new NotFoundException('File not found');
+    const mime = m.mediaMime || 'application/octet-stream';
+    const file = await this.storage.privateFile(waMediaKey(m.mediaFile), mime);
+    if (file.kind === 'local' && !(await this.storage.exists(waMediaKey(m.mediaFile), 'private'))) throw new NotFoundException('File not found');
+    return { file, mime, name: m.mediaKind === 'VOICE' ? 'voice' : 'photo' };
   }
 }

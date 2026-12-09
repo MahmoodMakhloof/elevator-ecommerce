@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnApplicationBootstrap, Optional } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 import { createHash } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -15,6 +15,8 @@ import { extractLinkCode, isHandoffRequest, isOptOut, isSupportedChat } from './
 import { ADMIN_TEXT, WA_TEXT } from './texts';
 import { detectImageMime } from '../chat/upload/image-magic';
 import type { ChatImage } from './whatsapp-bot.service';
+import { StorageService } from '../storage/storage.service';
+import { detectWaMedia, newWaMediaFile, waMediaKey } from './wa-media';
 
 export type InboundOutcome =
   | 'ignored'
@@ -139,6 +141,8 @@ export class WhatsAppInboundService implements OnApplicationBootstrap {
     private readonly inbox: WhatsAppInboxService,
     private readonly cronLock: CronLockService,
     @Inject(WHATSAPP_ENV) private readonly env: WhatsAppEnv,
+    /** Private storage for inbound photos / voice notes (concierge item 1). Absent = nothing is kept. */
+    @Optional() private readonly storage?: StorageService,
   ) {}
 
   /**
@@ -323,8 +327,9 @@ export class WhatsAppInboundService implements OnApplicationBootstrap {
     });
     const prevUnread = conv.unread ?? 0;
 
+    let stored: { id: string } | null = null;
     try {
-      await this.prisma.whatsAppMessage.create({
+      stored = await this.prisma.whatsAppMessage.create({
         data: {
           conversationId: conv.id,
           direction: 'IN',
@@ -339,6 +344,10 @@ export class WhatsAppInboundService implements OnApplicationBootstrap {
       if (isUniqueViolation(err)) return 'duplicate';
       throw err;
     }
+    // Keep the photo / voice note privately so the admin can see it and open a request from it.
+    // Best effort: never fails the message. The bytes are reused for the bot's photo reading.
+    const downloaded = media && this.keepsMedia(media.mimetype) ? await this.downloadMedia(media.url) : null;
+    if (downloaded && stored?.id) await this.keepMedia(stored.id, downloaded, now);
     await this.prisma.whatsAppConversation.update({
       where: { id: conv.id },
       data: { unread: { increment: 1 }, lastInboundAt: now, lastMessageAt: now },
@@ -398,7 +407,7 @@ export class WhatsAppInboundService implements OnApplicationBootstrap {
     }
 
     if (photo) {
-      const image = await this.fetchPhoto(photo.url);
+      const image = await this.fetchPhoto(photo.url, downloaded);
       if (image) {
         await this.bot.reply(ref, now, image);
         return 'image';
@@ -434,15 +443,46 @@ export class WhatsAppInboundService implements OnApplicationBootstrap {
    * type proves nothing), and a failure never fails the message: WAHA keeps
    * files only for a few minutes, so a retry would not find it either.
    */
-  private async fetchPhoto(url: string): Promise<ChatImage | null> {
+  private async fetchPhoto(url: string, already: Buffer | null = null): Promise<ChatImage | null> {
     try {
-      const file = await this.provider.downloadMedia(url);
-      const mimeType = file ? detectImageMime(file.data) : null;
-      if (!file || !mimeType || mimeType === 'image/gif') return null;
-      return { mimeType, data: file.data.toString('base64') };
+      const data = already ?? (await this.provider.downloadMedia(url))?.data ?? null;
+      const mimeType = data ? detectImageMime(data) : null;
+      if (!data || !mimeType || mimeType === 'image/gif') return null;
+      return { mimeType, data: data.toString('base64') };
     } catch (err) {
       this.logger.warn(`WhatsApp photo download failed: ${(err as Error).message}`);
       return null;
+    }
+  }
+
+  private keepsMedia(mimetype: string): boolean {
+    const m = mimetype.toLowerCase();
+    return !!this.storage && (m.startsWith('image/') || m.startsWith('audio/'));
+  }
+
+  private async downloadMedia(url: string): Promise<Buffer | null> {
+    try {
+      return (await this.provider.downloadMedia(url))?.data ?? null;
+    } catch (err) {
+      this.logger.warn(`WhatsApp media download failed: ${(err as Error).message}`);
+      return null;
+    }
+  }
+
+  /** Stores the bytes in private storage and marks the message row; the bytes decide the kind. */
+  private async keepMedia(messageId: string, data: Buffer, now: Date): Promise<void> {
+    const kind = detectWaMedia(data);
+    if (!kind || !this.storage) return;
+    const file = newWaMediaFile(kind.ext, now.getTime());
+    try {
+      await this.storage.put(waMediaKey(file), data, kind.mime, 'private');
+      await this.prisma.whatsAppMessage.update({
+        where: { id: messageId },
+        data: { mediaFile: file, mediaKind: kind.kind, mediaMime: kind.mime },
+      });
+    } catch (err) {
+      this.logger.warn(`WhatsApp media not kept: ${(err as Error).message}`);
+      await this.storage.delete(waMediaKey(file), 'private').catch(() => undefined);
     }
   }
 }

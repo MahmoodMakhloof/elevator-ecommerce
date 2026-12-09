@@ -129,9 +129,9 @@ describe('sources and cost per request', () => {
   ];
   it('folds unknown channels into OTHER and keeps the list order', () => {
     const t = totalsByChannel(groups, [{ channel: 'ADS', n: 7 }, { channel: 'nope', n: 2 }]);
-    expect(t.map((x) => x.channel)).toEqual(['ADS', 'QR', 'REFERRAL', 'SEO', 'WHATSAPP', 'DIRECT', 'OTHER']);
+    expect(t.map((x) => x.channel)).toEqual(['ADS', 'QR', 'REFERRAL', 'SEO', 'WHATSAPP', 'PHONE', 'DIRECT', 'OTHER']);
     expect(t[0]).toEqual({ channel: 'ADS', requests: 45, signups: 7 });
-    expect(t[6]).toEqual({ channel: 'OTHER', requests: 1, signups: 2 });
+    expect(t[7]).toEqual({ channel: 'OTHER', requests: 1, signups: 2 });
   });
 
   it('overlapDays is inclusive of the last day and clipped to the window', () => {

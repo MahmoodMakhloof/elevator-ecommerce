@@ -432,15 +432,22 @@ export class OpenMarketService {
 
   // ── customer ──────────────────────────────────────────────────────────────
 
-  async createRequest(userId: string, dto: CreatePartRequestDto, now = new Date(), opts: { repostOfId?: string } = {}) {
+  async createRequest(
+    userId: string,
+    dto: CreatePartRequestDto,
+    now = new Date(),
+    /** `createdByAdminId`: an admin opened it for the customer (concierge); the customer's own daily cap does not apply to that. */
+    opts: { repostOfId?: string; createdByAdminId?: string } = {},
+  ) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { locale: true, proType: true, proVerifiedAt: true },
     });
     const locale = user?.locale ?? 'ar';
 
-    // Daily cap (rolling 24 h), higher for verified technicians/companies.
-    await this.assertRequestCap(userId, user, locale, now);
+    // Daily cap (rolling 24 h), higher for verified technicians/companies. An admin opening
+    // requests for a customer is limited per admin instead (ConciergeService).
+    if (!opts.createdByAdminId) await this.assertRequestCap(userId, user, locale, now);
     // Catalog-linked (quote cart): title, description, category and catalog photos come
     // from the store item; the customer's photos are extras and their note is customerNote.
     const catalog = dto.storeItemId ? (await this.catalogLocks([dto.storeItemId], locale)).get(dto.storeItemId)! : null;
@@ -499,6 +506,7 @@ export class OpenMarketService {
             acceptUsed: !!dto.acceptUsed,
             expiresAt: new Date(now.getTime() + (await this.timings()).requestTtlMs),
             repostOfId: opts.repostOfId ?? null,
+            createdByAdminId: opts.createdByAdminId ?? null,
           },
           select: { id: true, reference: true, title: true, categoryId: true, lineCount: true, storeItemId: true, customerNote: true, ...REQUEST_PLACE },
         });
@@ -978,8 +986,8 @@ export class OpenMarketService {
     if (!request) throw new NotFoundException('Request not found');
     const limits = marketLimits();
     const placeholder = t(locale, 'market.contactHidden');
-    // hiddenById is an admin's user id: never sent to the customer.
-    const { _count, offers: sortedOffers, hiddenById: _hiddenBy, lines: storedLines, attachments, ...rest } = request;
+    // hiddenById / createdByAdminId are admins' user ids: never sent to the customer.
+    const { _count, offers: sortedOffers, hiddenById: _hiddenBy, createdByAdminId: _createdBy, lines: storedLines, attachments, ...rest } = request;
     const ended = (request.closedAt ?? request.expiresAt).getTime();
     const reqLines = requestLines({ ...request, lines: storedLines });
     // Profit switch (SUBSCRIPTION): subscribed traders first; deal confirmation; price hints.

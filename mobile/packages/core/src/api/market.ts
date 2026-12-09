@@ -14,6 +14,9 @@ import type { IsoDate, Money, PageQuery, Paged } from './types';
 export type PartRequestStatus = 'OPEN' | 'CLOSED' | 'EXPIRED' | 'CANCELLED';
 export type PartOfferStatus = 'ACTIVE' | 'WITHDRAWN' | 'EXPIRED';
 
+/** Where a request came from (read side): the customer's own channels plus the concierge's WHATSAPP / PHONE. */
+export type PartRequestSource = 'APP' | 'WEB' | 'WHATSAPP' | 'PHONE';
+
 export interface PartRequestSpecs {
   horsepower?: number;
   speed?: string;
@@ -180,6 +183,7 @@ export interface CreatePartRequestInput {
   countryCode: string;
   regionId?: string;
   city?: string;
+  /** Customer apps send APP / WEB only; WHATSAPP and PHONE are set by admins (concierge) on the server. */
   source?: 'APP' | 'WEB';
   /** «أقبل قطع مستعملة»: sellers of matching used listings are told too. */
   acceptUsed?: boolean;

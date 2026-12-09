@@ -577,3 +577,28 @@ categories; company name defaults to the name. It creates the normal `User` + `T
 random password and `TraderProfile.lightAt`. It gets requests on WhatsApp (no device, so the fallback goes out at once) and answers by link. When the same phone later
 signs in by OTP (business or customer app, `auth/phone-auth.service.ts`) it signs in to the SAME account (`lightClaimedAt` is stamped, history and ratings kept); the
 OTP proves the phone and the account has no email or password to hijack, so the email-account anti-takeover rule does not apply.
+
+## Concierge: a request from any channel («الكونسيرج», concierge item 1)
+
+Customers who write on WhatsApp or call should not be turned away. An admin (role ADMIN only, rate-capped by `market.conciergeRequestsPerHour`,
+default 40/hour) opens the request for them:
+
+- **WhatsApp inbox** (`frontend-admin/app/dashboard/whatsapp`): inbound photos and voice notes are kept (≤5 MB, private storage dir
+  `whatsapp-media`, never public) and shown through short-lived signed links (`/whatsapp/media/:id`, 1 hour). «افتح طلب» opens a prefilled form
+  (phone from the chat, several items, tick the photos / voice to attach). **Calls:** `/dashboard/concierge` (phone, country, governorate, items).
+  Both post to `POST /admin/concierge/requests`, which runs the SAME `OpenMarketService.createRequest` as the apps (source `WHATSAPP` or the new
+  `PHONE`, additive `createdByAdminId`, no daily cap for admins). Chosen photos / voice are COPIED into the customer's market files
+  (`MarketFilesService.uploadMedia`), so `assertOwnMedia` still holds. Files that are too large or invalid are skipped and reported.
+- **Shadow account**: a phone with no user gets one (`isShadow`, `loginPhone` E.164, unusable password, no email). The first phone-OTP sign-in
+  with that number takes over the SAME account (`claimedAt` set). Only the OTP proves ownership of the number: an email account that adds this
+  phone still gets a Conflict, there is never an email merge.
+- **Tracking link** (`open-market/request-track-link.ts`): stateless HMAC token `<request id>.<expiry>.<mac>` (purpose `request-track-link:v1`), TTL
+  `market.trackLinkTtlHours` (default 168). `GET /public/market/t/:token` returns the request as the customer sees it signed in, with trader contacts
+  masked; `POST /public/market/t/:token/offers/:id/contact` is the explicit reveal tap (same logic and trader notice as the app). Per-IP+link
+  rate limit, `404 LINK_INVALID` (forged / tampered), `410 LINK_EXPIRED`, never cached, never indexed (`/t/` is disallowed in robots).
+  The page (`frontend-client/app/t/[token]`) offers «افتح في حسابي» → phone sign-in when the account is still a shadow.
+- **Notification**: template `montra_request_tracking` (docs/WHATSAPP_TEMPLATES.md, env `WA_TPL_REQUEST_TRACKING`); inside the 24h window without
+  the template a plain text carries the link; with neither, the response says `notified: {sent:false, reason}` and the admin copies the link.
+- **Attribution**: `PartRequestAttribution` (surface WHATSAPP / PHONE) with a channel the admin may override plus an optional campaign; the PHONE
+  channel is counted in the growth KPIs.
+- **Retention**: whatsapp media files stay while the message exists (no auto-delete yet); the chat history purge should delete them (follow-up).

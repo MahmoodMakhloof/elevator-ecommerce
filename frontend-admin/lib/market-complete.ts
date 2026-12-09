@@ -56,6 +56,9 @@ export interface MarketSettings {
   traderLinkMaxReplies: number;
   traderLinkEditWindowMinutes: number;
   traderLinkAppUrl: string;
+  /** Concierge: customer tracking link lifetime (hours) and the per-admin hourly cap on requests opened for customers. */
+  trackLinkTtlHours: number;
+  conciergeRequestsPerHour: number;
   /** Newest stored row, ISO; send back as `expectedVersion` on save (lost-update guard). */
   version?: string | null;
 }
@@ -92,6 +95,12 @@ export const TRADER_LINK_FIELDS: ReadonlyArray<{ key: keyof MarketSettings; labe
   { key: "traderLinkTtlHours", label: "مدة صلاحية رابط رد التاجر (ساعات)", hint: "لا يتجاوز مدة الطلب نفسه.", min: 1, max: 720 },
   { key: "traderLinkMaxReplies", label: "أقصى عدد ردود للرابط الواحد", hint: "الرد الأول ثم التعديلات. 1 = يُرسل مرة واحدة.", min: 1, max: 20 },
   { key: "traderLinkEditWindowMinutes", label: "مهلة تعديل العرض من الرابط (دقائق)", hint: "0 = لا تعديل بعد الإرسال.", min: 0, max: 1440 },
+];
+
+/** Concierge (WhatsApp / phone → request): same bounds as the backend MARKET_NUMERIC_KNOBS. */
+export const CONCIERGE_FIELDS: ReadonlyArray<{ key: keyof MarketSettings; label: string; hint: string; min: number; max: number }> = [
+  { key: "trackLinkTtlHours", label: "مدة صلاحية رابط متابعة العميل (ساعات)", hint: "الرابط الذي يصل العميل على واتساب ليتابع عروضه بلا تسجيل.", min: 1, max: 2160 },
+  { key: "conciergeRequestsPerHour", label: "أقصى طلبات يفتحها أدمن واحد في الساعة", hint: "حد أمان لطلبات الواتساب والمكالمات.", min: 1, max: 500 },
 ];
 
 export interface FeaturedPlacement {

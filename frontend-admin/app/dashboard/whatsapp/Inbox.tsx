@@ -13,6 +13,7 @@ import {
   Clock,
   Hand,
   Info,
+  FilePlus2,
   Loader2,
   MessageCircle,
   Search,
@@ -31,6 +32,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ConciergeForm } from "@/components/market/ConciergeForm";
 import { cn } from "@/lib/utils";
 import { formatNumber } from "@/lib/format/format";
 import { SegmentedControl } from "@/components/admin";
@@ -144,6 +147,29 @@ function OutStatus({ message }: { message: WhatsAppMessage }) {
   }
 }
 
+/** The signed media link is a path on the API host when the server has no BACKEND_URL: make it absolute. */
+function mediaSrc(url: string): string {
+  if (!url.startsWith("/")) return url;
+  const api = process.env.NEXT_PUBLIC_API_URL || "";
+  try {
+    return `${new URL(api).origin}${url}`;
+  } catch {
+    return url;
+  }
+}
+
+function MessageMedia({ media }: { media: NonNullable<WhatsAppMessage["media"]> }) {
+  const src = mediaSrc(media.url);
+  return media.kind === "IMAGE" ? (
+    <a href={src} target="_blank" rel="noopener noreferrer" className="mb-1 block">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt="صورة من العميل" loading="lazy" className="max-h-64 max-w-full rounded-lg object-contain" />
+    </a>
+  ) : (
+    <audio controls preload="none" src={src} className="mb-1 h-10 w-full max-w-xs" />
+  );
+}
+
 function MessageBubble({ message }: { message: WhatsAppMessage }) {
   if (message.kind === "SYSTEM") {
     return (
@@ -178,9 +204,12 @@ function MessageBubble({ message }: { message: WhatsAppMessage }) {
             {style.label}
           </div>
         )}
-        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed" dir="auto">
-          <Linkified text={message.body} />
-        </p>
+        {message.media && <MessageMedia media={message.media} />}
+        {message.body && (
+          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed" dir="auto">
+            <Linkified text={message.body} />
+          </p>
+        )}
         <div className="mt-1 flex items-center justify-end gap-2 text-[11px] text-muted-foreground">
           <time dateTime={message.sentAt ?? message.createdAt}>{clockTime(message.sentAt ?? message.createdAt)}</time>
           <OutStatus message={message} />
@@ -301,6 +330,7 @@ export function Inbox({ handoffHours }: Props) {
   const [hasOlder, setHasOlder] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [reply, setReply] = useState("");
+  const [openRequest, setOpenRequest] = useState(false);
   const [sending, setSending] = useState(false);
   const [switchingMode, setSwitchingMode] = useState(false);
 
@@ -569,6 +599,10 @@ export function Inbox({ handoffHours }: Props) {
                     </p>
                   )}
                 </div>
+                <Button variant="outline" size="sm" onClick={() => setOpenRequest(true)}>
+                  <FilePlus2 className="h-4 w-4" />
+                  افتح طلب
+                </Button>
                 <Button
                   variant={conversation.mode === "HUMAN" ? "outline" : "default"}
                   size="sm"
@@ -656,6 +690,22 @@ export function Inbox({ handoffHours }: Props) {
           )}
         </div>
       </div>
+      {conversation && (
+        <Dialog open={openRequest} onOpenChange={setOpenRequest}>
+          <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>فتح طلب لهذا العميل</DialogTitle>
+            </DialogHeader>
+            <ConciergeForm
+              key={conversation.id}
+              source="WHATSAPP"
+              initialPhone={conversation.phone ?? ""}
+              conversationId={conversation.id}
+              mediaMessages={messages.filter((m) => m.direction === "IN" && !!m.media)}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
     </Card>
   );
 }

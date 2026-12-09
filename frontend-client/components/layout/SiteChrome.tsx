@@ -11,7 +11,9 @@ export function isAppShellRoute(pathname: string | null): boolean {
     pathname === "/studio/print" ||
     pathname.startsWith("/studio/shared/") ||
     // The trader's signed reply link (/r/<token>): a one-screen page, no site chrome.
-    pathname.startsWith("/r/")
+    pathname.startsWith("/r/") ||
+    // The customer's signed tracking link (/t/<token>): same one-screen page, no chrome.
+    pathname.startsWith("/t/")
   );
 }
 

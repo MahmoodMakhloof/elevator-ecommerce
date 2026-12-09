@@ -215,8 +215,8 @@ export class CreatePartRequestDto {
   @ApiPropertyOptional({ enum: ['APP', 'WEB'] })
   @IsOptional()
   @IsIn(['APP', 'WEB'])
-  /** WHATSAPP only from the bot (server side, never over HTTP). */
-  source?: 'APP' | 'WEB' | 'WHATSAPP';
+  /** WHATSAPP only from the bot, PHONE only from the admin concierge (server side, never over HTTP). */
+  source?: 'APP' | 'WEB' | 'WHATSAPP' | 'PHONE';
 
   /** Where the visitor came from (UTM / QR / ref code); re-checked server-side, never trusted. */
   @ApiPropertyOptional({ type: () => AttributionDto })

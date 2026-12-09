@@ -19,6 +19,7 @@ import { WhatsAppNotifierService } from './whatsapp-notifier.service';
 import { WhatsAppAdminService } from './whatsapp-admin.service';
 import { WhatsAppWebhookController } from './whatsapp-webhook.controller';
 import { WhatsAppAdminController } from './whatsapp-admin.controller';
+import { WhatsAppMediaController } from './whatsapp-media.controller';
 import { WhatsAppTraderController } from './whatsapp-trader.controller';
 import { WhatsAppCustomerController } from './whatsapp-customer.controller';
 import { WhatsAppBotToolsService } from './whatsapp-bot-tools';
@@ -32,7 +33,7 @@ import { WhatsAppOrderNotifierService } from './whatsapp-order-notifier.service'
  */
 @Module({
   imports: [PrismaModule, NotificationsModule, ChatModule, CartSharesModule],
-  controllers: [WhatsAppWebhookController, WhatsAppAdminController, WhatsAppTraderController, WhatsAppCustomerController],
+  controllers: [WhatsAppWebhookController, WhatsAppAdminController, WhatsAppMediaController, WhatsAppTraderController, WhatsAppCustomerController],
   providers: [
     { provide: WHATSAPP_ENV, useFactory: () => readWhatsAppEnv() },
     { provide: WhatsAppProvider, useClass: MetaCloudProvider },

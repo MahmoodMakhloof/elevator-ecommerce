@@ -282,7 +282,7 @@ describe('WhatsApp (e2e) — enabled with a fake provider', () => {
     expect(thread.body.conversation.unread).toBe(0);
     expect(thread.body.messages[0]).toMatchObject({ direction: 'IN', kind: 'CUSTOMER' });
     expect(Object.keys(thread.body.messages[0]).sort()).toEqual(
-      ['body', 'createdAt', 'direction', 'error', 'id', 'kind', 'sentAt', 'status'].sort(),
+      ['body', 'createdAt', 'direction', 'error', 'id', 'kind', 'media', 'sentAt', 'status'].sort(),
     );
 
     await http().post(`${P}/admin/whatsapp/conversations/${cust.id}/reply`).set(bearer(admin)).send({ text: '' }).expect(400);
