@@ -45,6 +45,9 @@ function clean(v: string | null, max: number): string | undefined {
 /** Pure: what a landing URL (+ referrer host) tells us. Null when it tells nothing. */
 export function parseFirstTouch(search: string, pathname: string, referrerHost = "", now = new Date()): FirstTouch | null {
   const p = new URLSearchParams(search);
+  // «هات زميلك» (growth item 4): /invite/<CODE> carries the friend's code in the path.
+  const invite = /^\/invite\/([A-Za-z0-9]{4,12})\/?$/.exec(pathname);
+  if (invite && !p.get("ref")) p.set("ref", invite[1]);
   const t: FirstTouch = {
     utmSource: clean(p.get("utm_source"), 80),
     utmMedium: clean(p.get("utm_medium"), 80),
@@ -111,13 +114,36 @@ export function captureFirstTouch(): void {
   const t = parseFirstTouch(window.location.search, window.location.pathname, host);
   if (!t) return;
   // First touch wins, except that scanning a printed sticker is a deliberate act worth keeping.
-  if (existing && !(t.qrCode && !existing.qrCode)) return;
+  if (existing && !(t.qrCode && !existing.qrCode)) {
+    // A friend's invite code is kept until sign-up even when another first touch came earlier.
+    if (t.refCode && !existing.refCode) storeFirstTouch({ ...existing, refCode: t.refCode });
+    return;
+  }
   storeFirstTouch(t);
+}
+
+export const INSTALL_ID_KEY = "montra_install_id";
+
+/** A random id for this browser (no device data), created once; sent only with a friend's code. */
+export function installId(): string | undefined {
+  try {
+    const known = window.localStorage.getItem(INSTALL_ID_KEY);
+    if (known && /^[a-z0-9]{8,64}$/.test(known)) return known;
+    const bytes = new Uint8Array(12);
+    window.crypto.getRandomValues(bytes);
+    const id = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    window.localStorage.setItem(INSTALL_ID_KEY, id);
+    return id;
+  } catch {
+    return undefined;
+  }
 }
 
 /** What to send to the API with a request / a sign-up (undefined when nothing is known). */
 export function attributionPayload(extra: Record<string, string | undefined> = {}): (FirstTouch & Record<string, string | undefined>) | undefined {
   const t = readFirstTouch();
-  const merged = { ...(t ?? {}), ...extra };
+  const merged: FirstTouch & Record<string, string | undefined> = { ...(t ?? {}), ...extra };
+  // The install id lets the server hold look-alike invites for review; it travels only with a friend's code.
+  if (merged.refCode && typeof window !== "undefined") merged.deviceId = installId();
   return Object.values(merged).some(Boolean) ? merged : undefined;
 }

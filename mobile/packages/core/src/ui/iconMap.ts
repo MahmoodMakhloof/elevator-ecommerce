@@ -71,6 +71,7 @@ export const ICON_MAP = {
   'send': 'send',
   'send-outline': 'send',
   'share-outline': 'share',
+  'gift-outline': 'gift',
   'share-social-outline': 'share-2',
   'print-outline': 'printer',
   'link-outline': 'link',

@@ -620,6 +620,7 @@ export type WalletEntryReason =
   | 'TOPUP'
   | 'PENALTY_FAILED_DELIVERY'
   | 'DEPOSIT_FORFEIT'
+  | 'REFERRAL_REWARD'
   | 'ADJUSTMENT';
 
 export interface WalletTransaction {

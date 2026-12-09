@@ -17,6 +17,7 @@
  *   https://montralift.com/used/<id|new|mine…>   → /used/<…>  (same routes in the app, incl. seller/<id>, wanted/<id>)
  *   https://montralift.com/support/<id|new>      → /support/<id|new>
  *   https://montralift.com/guides[/<slug>]        → /guides[/<slug>]  (native maintenance guide; Arabic slug, encoded or not)
+ *   https://montralift.com/invite/<code>         → /invite  (a friend's invite; _layout keeps the code via captureAppAttribution)
  *
  * Anything else passes through unchanged (montra:// links already use app routes).
  * Parsed with a regex: React Native's URL polyfill does not implement pathname/hostname everywhere.
@@ -44,6 +45,7 @@ export function appPathForWebPath(webPath: string): string | null {
   if (parts[0] === 'used' && (parts.length === 2 || parts.length === 3) && parts.slice(1).every((x) => SEGMENT.test(x))) {
     return `/${parts.join('/')}`;
   }
+  if (parts[0] === 'invite' && parts.length === 2 && /^[A-Za-z0-9]{4,12}$/.test(parts[1])) return '/invite';
   if (parts[0] === 'guides') {
     if (parts.length === 1) return '/guides';
     if (parts.length === 2 && GUIDE_SLUG.test(parts[1])) return `/guides/${parts[1]}`;

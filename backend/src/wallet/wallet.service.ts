@@ -6,7 +6,7 @@ import { emitNotificationCreated } from "../notifications/notification-events";
 import { money, notificationI18n } from "../notifications/notification-i18n";
 import { eq, round2, sum, toDecimal, toNumber } from "../common/money.util";
 
-const CREDIT_REASONS: WalletEntryReason[] = ["CASHBACK", "COMPENSATION", "REFUND", "TOPUP", "ADJUSTMENT"];
+const CREDIT_REASONS: WalletEntryReason[] = ["CASHBACK", "COMPENSATION", "REFUND", "TOPUP", "ADJUSTMENT", "REFERRAL_REWARD"];
 type ManualEntryBody = { amount: number; reason: WalletEntryReason; note: string; reference?: string; idempotencyKey?: string };
 
 const MANUAL_CREDIT_REASONS: WalletEntryReason[] = ["CASHBACK", "COMPENSATION", "REFUND", "ADJUSTMENT"];
