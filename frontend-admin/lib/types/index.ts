@@ -17,6 +17,11 @@ export interface User {
 export interface TraderProfile {
   id: string;
   isFoundingTrader?: boolean;
+  /** «تاجر خفيف» not yet claimed: WhatsApp-only, replies by signed link. */
+  isLight?: boolean;
+  /** How this trader answers requests: signed link, the app, or both (null = nothing yet). */
+  replyChannel?: "LINK" | "APP" | "MIXED" | null;
+  repliesViaLink?: number;
   userId: string;
   companyName: string;
   companySlug?: string;

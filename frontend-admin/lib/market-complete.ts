@@ -51,6 +51,11 @@ export interface MarketSettings {
   featuredMaxPerCategory: number;
   /** Monthly price: country → category id (or "*" for every category) → price in the country currency. */
   featuredPrices: Record<string, Record<string, number>>;
+  /** Trader reply link (/r/<token>): lifetime, replies per link, edit window, app download link. */
+  traderLinkTtlHours: number;
+  traderLinkMaxReplies: number;
+  traderLinkEditWindowMinutes: number;
+  traderLinkAppUrl: string;
   /** Newest stored row, ISO; send back as `expectedVersion` on save (lost-update guard). */
   version?: string | null;
 }
@@ -80,6 +85,13 @@ export const FOUNDING_FIELDS: ReadonlyArray<{ key: keyof MarketSettings; label: 
   { key: "planExpiryNoticeDays", label: "تنبيه انتهاء الباقة قبل (أيام)", hint: "إشعار وواتساب مرة واحدة لكل فترة.", min: 1, max: 90 },
   { key: "priorityWindowMinutes", label: "مهلة أولوية المؤسسين (دقائق)", hint: "الطلب الجديد يصل المؤسسين أولًا، ثم باقي التجار بعد هذه المدة.", min: 1, max: 120 },
   { key: "priorityMinFounding", label: "أقل عدد مؤسسين مطابقين لتطبيق الأولوية", hint: "أقل من ذلك: الطلب يصل الجميع فورًا، فلا يتأخر أحد بلا فائدة.", min: 1, max: 50 },
+];
+
+/** The trader's signed reply link (رد بلا تسجيل): same bounds as the backend MARKET_NUMERIC_KNOBS. */
+export const TRADER_LINK_FIELDS: ReadonlyArray<{ key: keyof MarketSettings; label: string; hint: string; min: number; max: number }> = [
+  { key: "traderLinkTtlHours", label: "مدة صلاحية رابط رد التاجر (ساعات)", hint: "لا يتجاوز مدة الطلب نفسه.", min: 1, max: 720 },
+  { key: "traderLinkMaxReplies", label: "أقصى عدد ردود للرابط الواحد", hint: "الرد الأول ثم التعديلات. 1 = يُرسل مرة واحدة.", min: 1, max: 20 },
+  { key: "traderLinkEditWindowMinutes", label: "مهلة تعديل العرض من الرابط (دقائق)", hint: "0 = لا تعديل بعد الإرسال.", min: 0, max: 1440 },
 ];
 
 export interface FeaturedPlacement {

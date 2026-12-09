@@ -216,6 +216,12 @@ export default function TradersPage() {
         </Badge>
       ) : null}
       {trader.creditBlocked ? <Badge variant="danger">محظور ائتمانيًا</Badge> : null}
+      {trader.isLight ? <Badge variant="info">خفيف · واتساب</Badge> : null}
+      {trader.replyChannel ? (
+        <Badge variant="neutral">
+          الرد: {trader.replyChannel === "LINK" ? "بالرابط" : trader.replyChannel === "APP" ? "بالتطبيق" : "رابط + تطبيق"}
+        </Badge>
+      ) : null}
     </div>
   );
 

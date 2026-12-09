@@ -532,3 +532,43 @@ trader without a `TraderMonthlyReport` row for last month is handled once: the r
   when WhatsApp is on; with WhatsApp off (or the template not set) an email to the account's address when SMTP is configured.
 
 `growth.traderReportEnabled=0` stops the message; the report pages stay.
+
+
+## Trader reply by signed link («رد بلا تسجيل», concierge item 2)
+
+Most traders will not register or open an app, but they do answer when asked for a price on WhatsApp. Every dispatch (one
+`PartRequestDispatch` = one request × one trader) therefore carries a **signed link** `https://<site>/r/<token>`: a one-screen
+mobile page (`frontend-client/app/r/[token]`) with the request (photos, signed voice note, description, lines; customer contacts
+masked exactly as in the app), a price per line, availability («متوفرة الآن» / «محتاجة X أيام»), a note and one send button, or
+«غير متوفر» with the existing decline reasons. At the end: «نزّل التطبيق وشوف كل طلباتك» (`market.traderLinkAppUrl`, default `/download`)
+and «عندي حساب — افتح الطلب في حسابي» (the trader portal request page) for people who do use the app.
+
+**Token** (`open-market/trader-link.ts`): `<dispatch id, 32 hex>.<expiry, base36 epoch seconds>.<22-char HMAC>`; HMAC-SHA256 under the
+JWT secret with a purpose prefix (`trader-reply-link:v1`), truncated to 128 bits, compared in constant time (same family as
+`auth/otp/phone-proof.ts`). It is **stateless** on purpose: nothing to store or sweep, and every call reloads the dispatch row, so the
+request and the trader always come from the database, never from the caller. A dispatch is unique per (request, trader), so the link is
+bound to exactly one trader and one request. Revocation without a table: the link dies when the request leaves OPEN / expires / is hidden,
+when the trader is disabled, muted or anonymised, when its reply budget is spent, or when the edit window closes. A hashed-token table
+was rejected: it would add writes to every dispatch (thousands per request) for no capability the stateless design lacks.
+
+**Endpoints** (public, no JWT, `Cache-Control: private, no-store`, `Referrer-Policy: no-referrer`): `GET|PUT|POST /public/market/r/:token[/offer|/decline]`.
+`TraderLinkService` only validates the link and then calls the SAME `OpenMarketService.traderGetRequest` / `submitOffer` / `declineRequest`
+the apps call, so the quota (402 `OFFER_QUOTA_*`, shown nicely with an «افتح التطبيق» button), daily cap, PRO-price rule, muted-trader rule,
+`seenAt` stamping, price history and customer notifications are identical. Files cannot be attached from the link. Responses: `404 LINK_INVALID`
+(forged, tampered, unknown: indistinguishable), `410 LINK_EXPIRED`, `410 LINK_CLOSED`, `409 LINK_USED`, `429`.
+
+**Limits** (settings, no deploy): `market.traderLinkTtlHours` (72), `market.traderLinkMaxReplies` (3: the first reply + edits; 1 = send once),
+`market.traderLinkEditWindowMinutes` (60; 0 = no edits), `market.traderLinkAppUrl`. After the first reply the link only edits inside the window and
+never beyond the reply budget. Rate limit: 40 calls/minute per IP + link (in memory) and the Nest throttler per IP (60 views, 20 writes per minute).
+
+**Audit**: `trader_link_uses` (dispatch, trader, action `VIEW|OFFER|EDIT|DECLINE|DENIED_*`, salted IP hash, user agent, time) — one row per call once the
+signature is valid. The token itself is never stored or logged. Admin trader list: «الرد: بالرابط / بالتطبيق / رابط + تطبيق».
+
+**Delivery**: the dispatcher adds `metadata.replyUrl` to the in-app notice; the scheduler's WhatsApp fallback sends `montra_part_request_link` with the token as
+the button suffix when `WA_TPL_PART_REQUEST_LINK` is set, else the old `montra_part_request` with the request id.
+
+**«تاجر خفيف» (light trader)**: `POST /traders/admin` with `light: true` (admin «تاجر جديد» → «تاجر خفيف (واتساب فقط)») needs only name, phone, governorate and
+categories; company name defaults to the name. It creates the normal `User` + `TraderProfile` (so dispatch, offers, ratings and history all work) with an unusable
+random password and `TraderProfile.lightAt`. It gets requests on WhatsApp (no device, so the fallback goes out at once) and answers by link. When the same phone later
+signs in by OTP (business or customer app, `auth/phone-auth.service.ts`) it signs in to the SAME account (`lightClaimedAt` is stamped, history and ratings kept); the
+OTP proves the phone and the account has no email or password to hijack, so the email-account anti-takeover rule does not apply.

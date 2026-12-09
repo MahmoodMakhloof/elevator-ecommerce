@@ -684,6 +684,11 @@ export default function TraderDetailsPage() {
                 تاجر مؤسس
               </Badge>
             )}
+            {(trader as { lightAt?: string | null }).lightAt && (
+              <Badge variant="outline" className="bg-info-soft ms-2">
+                {(trader as { lightClaimedAt?: string | null }).lightClaimedAt ? "خفيف سابقًا (سجّل بالتطبيق)" : "تاجر خفيف · واتساب فقط"}
+              </Badge>
+            )}
           </CardContent>
         </Card>
       </div>

@@ -3,10 +3,16 @@
 import { usePathname } from "next/navigation";
 import { useInMontraApp } from "@/lib/studio/app-bridge";
 
-/** Routes that are full-screen apps and draw their own chrome. */
+/** Routes that are full-screen apps (or one-screen link pages) and draw their own chrome. */
 export function isAppShellRoute(pathname: string | null): boolean {
   if (!pathname) return false;
-  return pathname === "/studio" || pathname === "/studio/print" || pathname.startsWith("/studio/shared/");
+  return (
+    pathname === "/studio" ||
+    pathname === "/studio/print" ||
+    pathname.startsWith("/studio/shared/") ||
+    // The trader's signed reply link (/r/<token>): a one-screen page, no site chrome.
+    pathname.startsWith("/r/")
+  );
 }
 
 /**

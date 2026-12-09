@@ -22,6 +22,8 @@ import { notificationI18n } from '../notifications/notification-i18n';
 import { chatIdFor } from './open-market.util';
 import { marketTimings } from './market-phase';
 import { getQuietWindow, isQuietHours } from '../common/quiet-hours';
+import { templateName } from '../whatsapp/business-templates';
+import { issueTraderLink } from './trader-link';
 
 const PLACE = {
   city: true,
@@ -242,16 +244,20 @@ export class OpenMarketScheduler {
       },
     });
     const quietWindow = await getQuietWindow(this.prisma);
+    const linkTtlMs = (await readMarketSettings(this.prisma)).traderLinkTtlHours * 3_600_000;
     for (const d of due) {
       const tr = d.trader;
       // Night where the trader is: leave it for the morning (not stamped, retried next tick).
       if (isQuietHours(tr.countryRef?.timezone, now, quietWindow)) continue;
       const locale = tr.user?.locale ?? 'ar';
+      // Signed reply link (no login) once the owner has approved the link template; otherwise the
+      // original template with the request id (the logged-in page) keeps working.
+      const linkTemplate = templateName('partRequestLink');
       await this.template(
         chatIdFor(tr.whatsappPhone, tr.user?.loginPhone, tr.phone, tr.user?.phone),
-        TEMPLATES.partRequest,
+        linkTemplate ?? TEMPLATES.partRequest,
         [traderHeadline(d.request.title, d.request.lineCount, locale), placeLabel(d.request, locale)],
-        d.request.id,
+        linkTemplate ? issueTraderLink(d.id, linkTtlMs, now.getTime()) : d.request.id,
         locale,
       );
       // Stamped even when there is no number: one attempt per dispatch.

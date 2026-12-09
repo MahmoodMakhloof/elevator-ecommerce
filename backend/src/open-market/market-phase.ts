@@ -44,6 +44,10 @@ export const MARKET_SETTING_KEYS = {
   featuredEnabled: 'market.featuredEnabled',
   featuredMaxPerCategory: 'market.featuredMaxPerCategory',
   featuredPrices: 'market.featuredPrices',
+  traderLinkTtlHours: 'market.traderLinkTtlHours',
+  traderLinkMaxReplies: 'market.traderLinkMaxReplies',
+  traderLinkEditWindowMinutes: 'market.traderLinkEditWindowMinutes',
+  traderLinkAppUrl: 'market.traderLinkAppUrl',
 } as const;
 
 export interface MarketSettings {
@@ -91,6 +95,14 @@ export interface MarketSettings {
   featuredMaxPerCategory: number;
   /** Monthly featured price per country, optionally per category: { EG: { "*": 300, "<categoryId>": 500 } }. */
   featuredPrices: FeaturedPrices;
+  /** Signed reply link (/r/<token>) lifetime, hours (also capped by the request's own expiry). */
+  traderLinkTtlHours: number;
+  /** Replies one link accepts: the first offer (or «not available») plus edits; 1 = send once. */
+  traderLinkMaxReplies: number;
+  /** After the first offer the link still edits it for this many minutes (0 = no edits). */
+  traderLinkEditWindowMinutes: number;
+  /** «نزّل التطبيق» button at the end of the link page (https only; empty = the site's /download). */
+  traderLinkAppUrl: string;
 }
 
 /** country → category id (or "*" for every category) → monthly price in the country currency. */
@@ -122,6 +134,10 @@ export const DEFAULT_MARKET_SETTINGS: MarketSettings = {
   featuredEnabled: false,
   featuredMaxPerCategory: 3,
   featuredPrices: {},
+  traderLinkTtlHours: 72,
+  traderLinkMaxReplies: 3,
+  traderLinkEditWindowMinutes: 60,
+  traderLinkAppUrl: '',
 };
 
 /** [key, min, max] of the numeric market knobs added after the profit switch (parse + validate + write share it). */
@@ -143,6 +159,9 @@ export const MARKET_NUMERIC_KNOBS = [
   ['priorityWindowMinutes', 1, 120],
   ['priorityMinFounding', 1, 50],
   ['featuredMaxPerCategory', 1, 50],
+  ['traderLinkTtlHours', 1, 720],
+  ['traderLinkMaxReplies', 1, 20],
+  ['traderLinkEditWindowMinutes', 0, 1440],
 ] as const satisfies ReadonlyArray<readonly [keyof MarketSettings, number, number]>;
 
 const HOUR_MS = 3_600_000;
@@ -161,6 +180,18 @@ export function marketTimings(s: MarketSettings) {
     widenAfterMs: s.widenAfterMinutes * MIN_MS,
     priorityWindowMs: s.priorityWindowMinutes * MIN_MS,
   };
+}
+
+/** An https URL (or the App Store / Play deep forms) or ''. Anything else is dropped so the button can never point at javascript: or http. */
+export function cleanHttpsUrl(v: string | undefined): string {
+  const s = String(v ?? '').trim().slice(0, 300);
+  if (!s) return '';
+  try {
+    const u = new URL(s);
+    return u.protocol === 'https:' ? u.toString() : '';
+  } catch {
+    return '';
+  }
 }
 
 function num(v: string | undefined, def: number, min: number, max: number): number {
@@ -191,6 +222,7 @@ export function parseMarketSettings(raw: Record<string, string | undefined>): Ma
     ...knobs,
     featuredEnabled: featured === '' ? DEFAULT_MARKET_SETTINGS.featuredEnabled : featured === '1',
     featuredPrices: parseFeaturedPrices(raw[MARKET_SETTING_KEYS.featuredPrices]),
+    traderLinkAppUrl: cleanHttpsUrl(raw[MARKET_SETTING_KEYS.traderLinkAppUrl]),
     widenEnabled: widen === '' ? DEFAULT_MARKET_SETTINGS.widenEnabled : widen === '1',
     priorityEnabled: priority === '' ? DEFAULT_MARKET_SETTINGS.priorityEnabled : priority === '1',
     phase,

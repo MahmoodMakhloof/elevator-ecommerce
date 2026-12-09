@@ -189,6 +189,8 @@ export class TraderAccountsService {
   async createTrader(dto: AdminCreateTraderDto) {
     const parsed = parsePhone(dto.phone, dto.countryCode ?? "EG");
     if (!parsed) throw new BadRequestException("Invalid mobile number for the selected country");
+    const companyName = dto.companyName?.trim() || (dto.light ? dto.name : "");
+    if (!companyName) throw new BadRequestException("companyName is required");
     const countryCode = dto.countryCode ?? parsed.countryCode;
     if (!countryCode) throw new BadRequestException("countryCode is required");
     const warnings = await this.checkCountry(countryCode);
@@ -209,7 +211,7 @@ export class TraderAccountsService {
       if (emailOwner) throw new ConflictException("User with this email already exists");
     }
 
-    const base = companySlugBase(dto.companyName);
+    const base = companySlugBase(companyName);
     const taken = await this.prisma.traderProfile.findUnique({ where: { companySlug: base }, select: { id: true } });
     const companySlug = taken ? `${base}-${Date.now()}` : base;
     const country = await this.geo.country(countryCode);
@@ -229,8 +231,9 @@ export class TraderAccountsService {
           role: "TRADER",
           traderProfile: {
             create: {
-              companyName: dto.companyName,
+              companyName,
               companySlug,
+              ...(dto.light ? { lightAt: new Date() } : {}),
               description: dto.description,
               commercialRecord: dto.commercialRecord,
               taxId: dto.taxId,

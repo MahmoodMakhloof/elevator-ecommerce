@@ -759,6 +759,27 @@ export class TradersService {
 
   // Admin-only methods
   async findAllAdmin() {
+    const rows = await this.findAllAdminRows();
+    // Reply channel (concierge item 2): how this trader answers requests, link vs app.
+    const [linkRows, offerRows, declineRows] = await Promise.all([
+      this.prisma.traderLinkUse.groupBy({ by: ['traderId'], where: { action: { in: ['OFFER', 'DECLINE'] } }, _count: { _all: true } }),
+      this.prisma.partOffer.groupBy({ by: ['traderId'], _count: { _all: true } }),
+      this.prisma.partRequestDispatch.groupBy({ by: ['traderId'], where: { declinedAt: { not: null } }, _count: { _all: true } }),
+    ]);
+    const count = (list: Array<{ traderId: string; _count: { _all: number } }>) => new Map(list.map((r) => [r.traderId, r._count._all]));
+    const link = count(linkRows);
+    const offers = count(offerRows);
+    const declines = count(declineRows);
+    return rows.map((r) => {
+      const viaLink = link.get(r.id) ?? 0;
+      const total = (offers.get(r.id) ?? 0) + (declines.get(r.id) ?? 0);
+      const replyChannel: "LINK" | "APP" | "MIXED" | null =
+        total === 0 && viaLink === 0 ? (r.lightAt && !r.lightClaimedAt ? "LINK" : null) : viaLink === 0 ? "APP" : viaLink >= total ? "LINK" : "MIXED";
+      return { ...r, isLight: !!r.lightAt && !r.lightClaimedAt, repliesViaLink: viaLink, replyChannel };
+    });
+  }
+
+  private async findAllAdminRows() {
     return this.prisma.traderProfile.findMany({
       include: {
         user: {

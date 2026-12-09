@@ -325,6 +325,14 @@ export class PhoneAuthService {
     if (!user || !user.isActive || user.traderProfile?.isActive === false || user.anonymizedAt) {
       throw new ForbiddenException('This account is disabled');
     }
+    // A «light» trader (added by an admin, answers by WhatsApp link) signing in with the number's
+    // code takes over the SAME account: history, offers and ratings stay. The code proved the
+    // phone and the account has no email/password to hijack, so no extra check applies.
+    if (user.traderProfile && (user.traderProfile as any).lightAt && !(user.traderProfile as any).lightClaimedAt) {
+      await this.prisma.traderProfile
+        .update({ where: { id: user.traderProfile.id }, data: { lightClaimedAt: now } })
+        .catch((e) => this.logger.warn(`Marking a light trader claimed failed: ${e?.message ?? e}`));
+    }
     // The code proved this number: bind (and activate) team invites addressed to it.
     if (this.team) {
       await this.team.bindInvites(user.id, phone).catch((e) => this.logger.warn(`Binding team invites failed: ${e?.message ?? e}`));
