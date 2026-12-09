@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ImageOff, Loader2, Settings2, Star, Zap } from "lucide-react";
+import { BarChart3, ImageOff, Loader2, Settings2, Star, Zap } from "lucide-react";
 
 import { RoleGate } from "@/components/RoleGate";
 import { DataTable, DateText, EmptyState, ErrorState, FilterTabs, LoadingState, PageHeader } from "@/components/portal";
@@ -16,6 +16,7 @@ import { interpolate, useI18n } from "@/lib/i18n";
 import { appendPage, mergeFirstPage } from "@/lib/inbox";
 import { formatMoney, placeLabel, type InboxItem, type InboxTab, type MarketStats } from "@/lib/market";
 import { useV11 } from "@/lib/i18n/v11";
+import { useTraderReportCopy } from "@/lib/i18n/trader-report";
 
 const POLL_MS = 30_000;
 /** Same page size as the business app's full list (trader/market.tsx). */
@@ -38,6 +39,7 @@ function MarketInbox() {
   const { t, locale } = useI18n();
   const m = t.market;
   const v11 = useV11();
+  const reportCopy = useTraderReportCopy();
   const statusLabel = (s: NonNullable<InboxItem["status"]>) =>
     ({ OPEN: m.statusOpen, CLOSED: m.statusClosed, EXPIRED: m.statusExpired, CANCELLED: m.statusCancelled })[s];
   const [tab, setTab] = React.useState<InboxTab>("new");
@@ -133,14 +135,22 @@ function MarketInbox() {
           // The plan page is reached from the usage meter below, which only
           // shows when the profit switch is on (phase ≠ OPEN). Categories and
           // countries are the owner's (team members only answer requests).
-          isOwner ? (
+          <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline">
-              <Link href="/dashboard/market/settings">
-                <Settings2 className="size-4" />
-                {m.settings}
+              <Link href="/dashboard/market/report">
+                <BarChart3 className="size-4" />
+                {reportCopy.link}
               </Link>
             </Button>
-          ) : undefined
+            {isOwner ? (
+              <Button asChild variant="outline">
+                <Link href="/dashboard/market/settings">
+                  <Settings2 className="size-4" />
+                  {m.settings}
+                </Link>
+              </Button>
+            ) : null}
+          </div>
         }
       />
 

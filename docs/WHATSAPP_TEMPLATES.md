@@ -76,6 +76,7 @@ login phone, else the business phone. Numbers in the text use Latin digits; mone
 | Partner approved | `montra_partner_approved` | `WA_TPL_PARTNER_APPROVED` | a supplier application is approved (admin or automatic) | `{{1}}` application reference (`PA-XXXXXX`) | static URL `https://trader.montralift.com/dashboard/market/settings` |
 | Plan ends soon | `montra_plan_expiring` | `WA_TPL_PLAN_EXPIRING` | the plan period ends within `market.planExpiryNoticeDays` (`metadata.kind = "market.plan.expiring"`) | `{{1}}` days left, `{{2}}` end date (`YYYY-MM-DD`) | static URL `https://trader.montralift.com/dashboard/market/plan` |
 | Founding trader welcome | `montra_trader_welcome` | `WA_TPL_TRADER_WELCOME` | an admin marks a trader as founding (`metadata.kind = "market.founding.welcome"`) | `{{1}}` free months | static URL `https://trader.montralift.com/dashboard/market/plan` |
+| Monthly summary | `montra_trader_monthly` | `WA_TPL_TRADER_MONTHLY` | the monthly performance summary goes out (`metadata.kind = "market.monthly.report"`, settings `growth.traderReport*`) | `{{1}}` month (`YYYY-MM`), `{{2}}` requests received, `{{3}}` replied, `{{4}}` median reply minutes (`—` with no reply) | static URL `https://trader.montralift.com/dashboard/market/report?period=previous` |
 
 ### Suggested Arabic copy (MSA) to submit to Meta
 
@@ -86,13 +87,15 @@ login phone, else the business phone. Numbers in the text use Latin digits; mone
 
 - **montra_plan_expiring** — «تنتهي باقتك في مونترا بعد {{1}} يوم (في {{2}}). جدّد من صفحة الباقة لتواصل استقبال العروض بلا حد.» Button: «صفحة الباقة».
 - **montra_trader_welcome** — «أهلًا بك تاجرًا مؤسسًا في مونترا. فعّلنا لك {{1}} شهرًا مجانًا، وتصلك الطلبات الجديدة قبل غيرك.» Button: «صفحة الباقة».
+- **montra_trader_monthly** — «ملخص أدائك في مونترا لشهر {{1}}: وصلك {{2}} طلب، ورددت على {{3}}، ومتوسط سرعة ردك {{4}} دقيقة. التفاصيل وترتيبك والطلبات الفائتة في صفحة التقرير.» Button: «تقرير الشهر».
 
-Category: **Utility** for all six (they follow an action of the business or the platform).
+Category: **Utility** for all seven (they follow an action of the business or the platform).
 
 ### Notes
 
 - The dues template has a hook but no producer yet: the dues reminder job should create the
   trader notice with `metadata: { kind: "DUES_DUE", amount, currency }` (follow-up).
 - Templates are sent immediately (no quiet-hours deferral): orders and cabin offers are time-bound.
+  The monthly summary is the exception: its job only runs outside quiet hours in the trader's country.
 - Existing templates (`montra_otp`, `montra_part_request`, `montra_offers_received`,
   `montra_rate_trader`, `montra_service_job`) are listed under «Existing» above and in `backend/.env.example`.

@@ -1,3 +1,5 @@
+import { TraderReportService } from './trader-report.service';
+import { TraderMonthlyReportScheduler } from './trader-report.scheduler';
 import { GrowthModule } from '../growth/growth.module';
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../prisma/prisma.module';
@@ -36,6 +38,8 @@ import {
     OpenMarketDispatcher,
     MarketFilesService,
     MarketInsightsService,
+    TraderReportService,
+    TraderMonthlyReportScheduler,
     PushService,
     NotificationPushService,
     // No-app customers: metadata.whatsappFallback → an approved WhatsApp template.
@@ -44,6 +48,6 @@ import {
     userThrottleStorageProvider,
   ],
   // MarketFilesService: also the used market's private documents (inspection certificates).
-  exports: [OpenMarketService, OpenMarketDispatcher, PushService, MarketFilesService, MarketInsightsService],
+  exports: [OpenMarketService, OpenMarketDispatcher, PushService, MarketFilesService, MarketInsightsService, TraderReportService],
 })
 export class OpenMarketModule {}

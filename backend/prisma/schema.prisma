@@ -609,6 +609,7 @@ model TraderProfile {
   whatsappConversations WhatsAppConversation[]
   // Open market: categories this trader receives part requests for, and its offers
   interestCategories    TraderCategory[]
+  monthlyReports        TraderMonthlyReport[]
   partOffers            PartOffer[]
   partRequestDispatches PartRequestDispatch[]
   servedCountries       TraderServedCountry[]
@@ -622,6 +623,8 @@ model TraderProfile {
   whatsappLinkedAt        DateTime?
   whatsappLinkCode        String?   @unique
   whatsappLinkCodeExpires DateTime?
+  /// Growth item 6: the trader turned off the monthly performance summary (the report stays visible).
+  monthlyReportOptOut     Boolean   @default(false)
 
   @@index([companySlug])
   @@index([isActive])
@@ -5780,6 +5783,29 @@ model GrowthCampaignSpend {
   @@index([countryCode, channel, periodStart])
   @@index([periodStart, periodEnd])
   @@map("growth_campaign_spend")
+}
+
+/// Growth item 6: one row per trader and month once the monthly summary was
+/// handled (sent, or skipped for too little activity / opt-out). Claimed before
+/// sending (unique traderId+month), so two workers never send it twice.
+model TraderMonthlyReport {
+  id        String   @id @default(uuid())
+  traderId  String
+  /// YYYY-MM of the summarized month, in the trader's country time zone.
+  month     String   @db.Char(7)
+  /// SENT | SKIPPED_LOW | SKIPPED_OPT_OUT
+  status    String   @db.VarChar(20)
+  /// Channels used besides in-app: "whatsapp", "email", "" (in-app only).
+  channels  String   @default("") @db.VarChar(40)
+  received  Int      @default(0)
+  replied   Int      @default(0)
+  createdAt DateTime @default(now())
+
+  trader TraderProfile @relation(fields: [traderId], references: [id], onDelete: Cascade)
+
+  @@unique([traderId, month])
+  @@index([month])
+  @@map("trader_monthly_reports")
 }
 
 /// Growth item 4 («هات زميلك»): one personal invite code per user.
