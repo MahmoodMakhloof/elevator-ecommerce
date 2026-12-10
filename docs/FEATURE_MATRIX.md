@@ -127,3 +127,9 @@ No surface keeps these; old app builds get 410 for one release.
 40 features × 5 surfaces = 200 cells: **118 present** (✓; 6 of them got a new entry point ✚ in this sweep),
 **15 added** (✚), **67 not applicable**, **0 left missing**. Open items that are not surface gaps: the phase 3
 booking payment (services) and Meta template approvals (SERVICES.md, OPEN_MARKET.md).
+
+
+## Motion honesty + calculator (ux/anim)
+- Sample/demo scenes (mobile `Stage`) now carry a «مثال توضيحي» chip; the fake «طلب جديد» inbox scene and the sealed-bid sample-price scene were removed from the real business inbox and tender screens.
+- Real arrivals: business inbox rows that polling brings after first load slide in with a «طلب جديد» pill + highlight tied to that row (`Arrive pill`). No haptics lib in the repo, so none.
+- Web price calculator: animated price count-up, building gauge driven by the floors input, result reveal and stop-count tick (reduced-motion safe).

@@ -26,7 +26,6 @@ import {
   Arrive,
   ErrorState,
   Icon,
-  InboxLiveScene,
   useArrivals,
   Loading,
   Price,
@@ -365,7 +364,7 @@ export default function InboxScreen() {
       ) : undefined;
     return (
       <Enter index={item.index}>
-        <Arrive animate={isNew(item.key)}>
+        <Arrive animate={isNew(item.key)} pill={t('common.motion.inbox.newRequest')}>
         <DenseRow
           title={v.title}
           when={when}
@@ -459,9 +458,9 @@ export default function InboxScreen() {
           ListFooterComponent={footer}
           ListEmptyComponent={
             kind === 'all' ? (
-              // v7 motion: nothing waiting — the live-requests scene shows how new requests land here.
+              // Nothing waiting: a plain, truthful empty state. (The old sample-cards «طلب جديد» demo
+              // played here and read as a real request; real arrivals are animated in the rows below.)
               <View style={styles.waiting}>
-                <InboxLiveScene />
                 <EmptyState icon="checkmark-done-outline" title={t('business.inbox.emptyWaiting')} message={t('business.inbox.emptyWaitingHint')} />
               </View>
             ) : (

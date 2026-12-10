@@ -286,13 +286,40 @@ export function useArrivals(ids: string[], ready: boolean): (id: string) => bool
   return (id: string) => fresh.current.has(id);
 }
 
-/** Slides a row in from above (when `animate`, decided at mount); static otherwise. */
-export function Arrive({ animate, children, style }: { animate: boolean; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+/**
+ * Slides a row in from above (when `animate`, decided at mount); static otherwise.
+ * `pill` (real arrivals only): a «طلب جديد»-style chip tied to THIS item that
+ * fades after a few seconds, plus a brief highlight. Never shown on first load.
+ */
+export function Arrive({ animate, children, style, pill }: { animate: boolean; children: ReactNode; style?: StyleProp<ViewStyle>; pill?: string }) {
   const [play] = useState(animate);
+  const theme = useTheme();
+  const reduced = useReducedMotion();
   const v = useEnter(0, 460, SPRING, play);
+  const [pillOn, setPillOn] = useState(play && !!pill);
+  const glow = useRef(new Animated.Value(play ? 1 : 0)).current;
+  useEffect(() => {
+    if (!play) return;
+    const a = Animated.timing(glow, { toValue: 0, duration: reduced ? 1 : 2600, delay: 700, useNativeDriver: true });
+    a.start();
+    const id = setTimeout(() => setPillOn(false), 4500);
+    return () => {
+      a.stop();
+      clearTimeout(id);
+    };
+    // entry only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [play]);
   return (
     <Animated.View style={[style, { opacity: v.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }), transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-24, 0] }) }] }]}>
       {children}
+      {play ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.actionSoft, opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0, 0.55] }) }]} /> : null}
+      {pillOn && pill ? (
+        <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.arrivePill, { backgroundColor: theme.colors.ink }]}>
+          <Icon name="notifications-outline" size={12} color={theme.colors.onInk} />
+          <Text variant="tiny" style={{ color: theme.colors.onInk }}>{pill}</Text>
+        </View>
+      ) : null}
     </Animated.View>
   );
 }
@@ -322,6 +349,7 @@ export function animateNextLayout(reduced: boolean) {
 }
 
 const styles = StyleSheet.create({
+  arrivePill: { position: 'absolute', top: 6, start: 10, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
   box: { padding: 16, gap: 12 },
   centerBox: { alignItems: 'center', gap: 8 },
   centerText: { textAlign: 'center' },

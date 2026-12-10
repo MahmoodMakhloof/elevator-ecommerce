@@ -263,6 +263,7 @@ export const common = {
   // MOTION (v7 showcase): feature scenes in both apps (packages/core/src/motion).
   // Names and numbers drawn inside the scenes are illustrative examples.
   motion: {
+    example: 'مثال توضيحي',
     replay: 'أعد تشغيل المشهد',
     live: {
       opensIn: 'يُفتح الصندوق بعد',

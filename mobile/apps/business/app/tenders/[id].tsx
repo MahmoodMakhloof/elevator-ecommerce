@@ -17,7 +17,6 @@ import {
   OutcomeBanner,
   SealedBid,
   Screen,
-  SealedBidScene,
   SectionHeader,
   Text,
   apiErrorMessage,
@@ -134,9 +133,6 @@ export default function BidderTenderScreen() {
       />
       <ServiceBadges services={tz.services} />
       <TeaserTrust teaser={tz} />
-      {/* v7 motion hero: how a sealed bid works (price → seal → submitted, opened at the deadline),
-          while the bidder can still join or bid and has not submitted yet. */}
-      {(!d.joined ? d.canJoin : d.canBid && d.myBid?.status !== 'SUBMITTED') ? <SealedBidScene /> : null}
 
       {!d.joined ? (
         <>
