@@ -87,6 +87,15 @@ connections observed during triage were pre-auth brute-force noise.
 - [ ] Confirm containers remain clean after 48h (`~/logs/infection-check.log`)
 - [ ] `apt` reports a pending reboot; uptime is 211 days
 
+## Follow-up (December 2026)
+
+- `next` 16.0.10 closed the July vector but is no longer current. Later releases
+  fixed further critical advisories (unauthenticated RCE in image optimization
+  and in `use cache`, SSRF, cache poisoning). All three web apps move to
+  `next` 16.5.1; Dependabot and a CI `npm audit` gate now flag the next one.
+- The Outstanding list above was written in July and has not been re-checked
+  since. Paymob key rotation and an off-site backup still need an owner.
+
 ## Lessons
 
 1. **Sweep every container, not the obviously-loud ones.** The first pass cleaned

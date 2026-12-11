@@ -57,6 +57,12 @@ jobs:
         working-directory: backend
         run: npm ci
 
+      # Fails on critical advisories in what ships (devDependencies excluded).
+      # Highs are left to Dependabot: the remaining ones need NestJS 12.
+      - name: Audit production dependencies
+        working-directory: backend
+        run: npm audit --omit=dev --audit-level=critical
+
       # Schema errors fail here with Prisma's own message, before generate/build.
       # validate resolves env("DATABASE_URL"), so give it the e2e URL (nothing connects).
       - name: Validate Prisma schema
@@ -330,6 +336,11 @@ jobs:
       - name: Install dependencies
         working-directory: ${{ matrix.app }}
         run: ${{ matrix.install }}
+
+      # Fails on critical advisories in what ships (devDependencies excluded).
+      - name: Audit production dependencies
+        working-directory: ${{ matrix.app }}
+        run: npm audit --omit=dev --audit-level=critical
 
       - name: Build (Next.js build runs the TypeScript typecheck)
         working-directory: ${{ matrix.app }}
