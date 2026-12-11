@@ -128,6 +128,21 @@ describe("OrdersService authorization", () => {
       );
     });
 
+    it("returns the full list unless a limit is asked for", async () => {
+      await service.findAll("admin-1", "ADMIN");
+      expect(mockPrisma.order.findMany.mock.calls[0][0]).not.toHaveProperty("take");
+      await service.findAll("admin-1", "ADMIN", 8);
+      expect(mockPrisma.order.findMany.mock.calls[1][0]).toMatchObject({ take: 8, orderBy: { createdAt: "desc" } });
+    });
+
+    it("never loads supplier listings into the list, for any role", async () => {
+      await service.findAll("admin-1", "ADMIN");
+      await service.findAll("customer-1", "CUSTOMER");
+      for (const [args] of mockPrisma.order.findMany.mock.calls) {
+        expect(JSON.stringify(args.include)).not.toContain("supplierListings");
+      }
+    });
+
     it("returns nothing for a TRADER with no profile row (never every order)", async () => {
       mockPrisma.traderProfile.findUnique.mockResolvedValue(null);
       await expect(service.findAll("trader-user-1", "TRADER")).resolves.toEqual([]);

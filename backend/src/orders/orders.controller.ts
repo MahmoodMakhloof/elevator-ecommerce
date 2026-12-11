@@ -12,7 +12,7 @@ import {
   Headers,
 } from "@nestjs/common";
 import { PilotGate } from "../ops/pilot.guard";
-import { ApiTags, ApiOperation, ApiBearerAuth } from "@nestjs/swagger";
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
 import { OrdersService } from "./orders.service";
 import { CreateOrderDto, PayFromWalletDto } from "./dto/create-order.dto";
@@ -66,8 +66,9 @@ export class OrdersController {
 
   @Get()
   @ApiOperation({ summary: "Get all orders (filtered by role)" })
-  findAll(@CurrentUser() user: any) {
-    return this.ordersService.findAll(user.id, user.role);
+  @ApiQuery({ name: "limit", required: false, type: Number, description: "Only the newest N orders (1-200). Omit for the full list." })
+  findAll(@CurrentUser() user: any, @Query("limit") limit?: string) {
+    return this.ordersService.findAll(user.id, user.role, parseListLimit(limit));
   }
 
   /** Admin: displayed (priced supplier) vs actual (assigned) margin per order. */
@@ -222,4 +223,12 @@ export class OrdersController {
       quantity ? parseInt(quantity, 10) : 1
     );
   }
+}
+
+/** `?limit=` for GET /orders: a whole number from 1 to 200, otherwise no limit. */
+export function parseListLimit(raw?: string): number | undefined {
+  if (raw === undefined || raw === "") return undefined;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 1) return undefined;
+  return Math.min(n, 200);
 }

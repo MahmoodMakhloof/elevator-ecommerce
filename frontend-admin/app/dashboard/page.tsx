@@ -123,7 +123,8 @@ export default function AdminDashboardPage() {
 
   const needsAction = useAsync(async () => buildNeedsAction(await apiClient.getOpsInbox()), []);
 
-  const orders = useAsync(() => apiClient.getOrders() as Promise<Order[]>, []);
+  // Only the recent rows are shown, so ask for just those instead of every order.
+  const orders = useAsync(() => apiClient.getOrders({ limit: RECENT_ORDERS }) as Promise<Order[]>, []);
   const recentOrders = React.useMemo(
     () =>
       [...(orders.data ?? [])]
