@@ -283,20 +283,23 @@ export class AdminService {
       .sort((a, b) => b[1].revenue - a[1].revenue)
       .slice(0, 10);
 
-    const topItems = await Promise.all(
-      sortedItems.map(async ([itemId, stats]) => {
-        const item = await this.prisma.item.findUnique({
-          where: { id: itemId },
+    // One query for every item that sold in the period (this used to be one
+    // findUnique per item, twice over: top items and category revenue).
+    const soldItemIds = [...new Set(itemStats.map((s) => s.itemId).filter((id): id is string => !!id))];
+    const soldItems = soldItemIds.length
+      ? await this.prisma.item.findMany({
+          where: { id: { in: soldItemIds } },
           include: { category: true },
-        });
-        return {
-          itemId,
-          revenue: stats.revenue,
-          quantity: stats.quantity,
-          item,
-        };
-      })
-    );
+        })
+      : [];
+    const itemsById = new Map(soldItems.map((it) => [it.id, it]));
+
+    const topItems = sortedItems.map(([itemId, stats]) => ({
+      itemId,
+      revenue: stats.revenue,
+      quantity: stats.quantity,
+      item: itemsById.get(itemId) ?? null,
+    }));
 
     // Category performance (including project orders)
     const categoryRevenue: Record<string, { revenue: number; quantity: number; name: string }> = {};
@@ -304,10 +307,7 @@ export class AdminService {
     // Add from regular orders
     for (const stat of itemStats) {
       if (!stat.itemId) continue;
-      const item = await this.prisma.item.findUnique({
-        where: { id: stat.itemId },
-        include: { category: true },
-      });
+      const item = itemsById.get(stat.itemId);
       if (item?.category) {
         const catId = item.category.id;
         if (!categoryRevenue[catId]) {
@@ -357,20 +357,20 @@ export class AdminService {
       .sort((a, b) => b[1].totalSpent - a[1].totalSpent)
       .slice(0, 10);
 
-    const topCustomersWithDetails = await Promise.all(
-      sortedCustomers.map(async ([userId, data]) => {
-        const user = await this.prisma.user.findUnique({
-          where: { id: userId },
+    const topCustomerIds = sortedCustomers.map(([userId]) => userId);
+    const topCustomerUsers = topCustomerIds.length
+      ? await this.prisma.user.findMany({
+          where: { id: { in: topCustomerIds } },
           select: { id: true, name: true, email: true, role: true },
-        });
-        return {
-          userId,
-          user,
-          ordersCount: data.ordersCount,
-          totalSpent: data.totalSpent,
-        };
-      })
-    );
+        })
+      : [];
+    const usersById = new Map(topCustomerUsers.map((u) => [u.id, u]));
+    const topCustomersWithDetails = sortedCustomers.map(([userId, data]) => ({
+      userId,
+      user: usersById.get(userId) ?? null,
+      ordersCount: data.ordersCount,
+      totalSpent: data.totalSpent,
+    }));
 
     // ============================================
     // 7. STOCK ANALYTICS
@@ -438,21 +438,24 @@ export class AdminService {
       where: { isActive: true },
     });
 
-    // Count traders per section
-    const sectionStats = await Promise.all(
-      sections.map(async (s) => {
-        const tradersCount = await this.prisma.traderProfile.count({
-          where: { pickupSectionId: s.id },
-        });
-        return {
-          sectionId: s.id,
-          name: s.name,
-          nameAr: s.nameAr,
-          tradersCount,
-          isActive: s.isActive,
-        };
-      })
+    // Count traders per section, in one grouped query.
+    const tradersPerSection = sections.length
+      ? await this.prisma.traderProfile.groupBy({
+          by: ["pickupSectionId"],
+          where: { pickupSectionId: { in: sections.map((s) => s.id) } },
+          _count: { _all: true },
+        })
+      : [];
+    const tradersBySection = new Map(
+      tradersPerSection.map((g) => [g.pickupSectionId, g._count._all]),
     );
+    const sectionStats = sections.map((s) => ({
+      sectionId: s.id,
+      name: s.name,
+      nameAr: s.nameAr,
+      tradersCount: tradersBySection.get(s.id) ?? 0,
+      isActive: s.isActive,
+    }));
 
     // ============================================
     // 10. FINANCIAL SUMMARY
