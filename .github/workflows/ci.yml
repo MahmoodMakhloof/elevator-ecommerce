@@ -241,13 +241,12 @@ jobs:
   #    zustand shimmed and other missing packages filtered
   #    (scripts/typecheck-lite.js). Run after an install it would resolve
   #    real expo-* types against the shims, a mix nobody runs locally.
-  # The full `tsc -p` per workspace (`npm run typecheck`) needs every
-  # dependency and is ADVISORY (continue-on-error) for now: there is no
-  # mobile/package-lock.json, so each run installs whatever the version ranges
-  # resolve to that day, and a new minor of an Expo / React Native type
-  # package (or a registry hiccup) would block deploys with no change of
-  # ours. Commit mobile/package-lock.json, switch to `npm ci`, get one green
-  # `npm run typecheck`, then drop continue-on-error from the last two steps.
+  # Dependencies install from the committed mobile/package-lock.json with
+  # `npm ci` (blocking), so every run and every EAS build resolves the same
+  # versions. The full `tsc -p` per workspace (`npm run typecheck`) is still
+  # ADVISORY: it reported 57 errors on 2026-12-11, mostly React Native /
+  # React Navigation typing drift (FlatList empty components, TextInput refs,
+  # navigation events). Drop continue-on-error once it is green.
   mobile:
     name: Mobile · checks + typecheck
     runs-on: ubuntu-latest
@@ -258,11 +257,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          # No lockfile yet (see above): key the cache on the manifests.
-          cache-dependency-path: |
-            mobile/package.json
-            mobile/apps/*/package.json
-            mobile/packages/*/package.json
+          cache-dependency-path: mobile/package-lock.json
 
       - name: TypeScript for the repo checks
         run: |
@@ -283,17 +278,19 @@ jobs:
         working-directory: mobile
         run: node --test scripts/*.test.mjs
 
-      # `npm install`, not `npm ci`: there is no lockfile to install from.
-      - name: Install dependencies (no lockfile; advisory)
-        id: install
+      - name: Install dependencies
         working-directory: mobile
-        continue-on-error: true
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
+
+      # Pure-logic unit tests next to the features they cover. Nothing ran
+      # them before.
+      - name: App unit tests (node --test)
+        working-directory: mobile
+        run: node --test $(find apps packages -name '*.test.mjs' -not -path '*/node_modules/*' | sort)
 
       # expo-env.d.ts (the expo/types reference each app's tsconfig includes)
       # is normally written by `expo start`, which CI never runs.
-      - name: Typecheck (full tsc per workspace; advisory until a lockfile is committed)
-        if: steps.install.outcome == 'success'
+      - name: Typecheck (full tsc per workspace; advisory until its errors are fixed)
         working-directory: mobile
         continue-on-error: true
         run: |

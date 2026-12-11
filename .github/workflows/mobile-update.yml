@@ -146,11 +146,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          # No lockfile in mobile/ (see ci.yml): key the cache on the manifests.
-          cache-dependency-path: |
-            mobile/package.json
-            mobile/apps/*/package.json
-            mobile/packages/*/package.json
+          cache-dependency-path: mobile/package-lock.json
 
       - name: EAS CLI (with EXPO_TOKEN)
         if: env.HAS_TOKEN == 'true'
@@ -174,12 +170,13 @@ jobs:
       - name: Shared packages in sync
         run: node scripts/sync-shared.mjs --check
 
-      # Same install as the CI Mobile job (npm workspaces, no lockfile yet).
-      # --no-package-lock keeps the tree clean for eas-cli, like the cloud build.
+      # Same install as the CI Mobile job and the EAS cloud build: the
+      # committed mobile/package-lock.json, so the update bundles exactly the
+      # versions CI checked.
       - name: Install dependencies
         working-directory: mobile
         run: |
-          npm install --no-audit --no-fund --no-package-lock
+          npm ci --no-audit --no-fund
           echo "$GITHUB_WORKSPACE/mobile/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Runtime version
