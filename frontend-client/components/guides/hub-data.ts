@@ -1,11 +1,14 @@
 // Slim, serialisable view of a guide for the hub. The full guide objects are
 // large (steps, FAQ, sources); the hub only needs enough to list and search.
 import type {
+  GuideAudience,
   GuideCategory,
+  GuideTopic,
   GuideZone,
   MaintenanceGuide,
 } from '@/content/guides/types'
-import { guideSearchText, splitGuideTitle } from '@/content/guides/hub'
+import { guideAudience, guideSearchText, guideTopic, splitGuideTitle } from '@/content/guides/hub'
+import { quickOf } from '@/content/guides/quick'
 
 export { splitGuideTitle }
 
@@ -17,6 +20,9 @@ export type HubGuide = {
   angle: string // what the guide answers, after the colon
   nameEn?: string
   search: string
+  topic: GuideTopic
+  audience: GuideAudience
+  line: string // the quick layer's one-line answer
 }
 
 export function toHubGuide(g: MaintenanceGuide): HubGuide {
@@ -29,6 +35,9 @@ export function toHubGuide(g: MaintenanceGuide): HubGuide {
     angle,
     nameEn: g.componentNameEn,
     search: guideSearchText(g),
+    topic: guideTopic(g),
+    audience: guideAudience(g),
+    line: quickOf(g.slug)?.oneLineAr ?? angle,
   }
 }
 

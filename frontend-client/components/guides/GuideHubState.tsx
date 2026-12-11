@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, useContext, useState, type ReactNode } from 'react'
-import type { GuideCategory, GuideZone } from '@/content/guides/types'
+import type { GuideCategory, GuideTopic, GuideZone } from '@/content/guides/types'
 
 type HubState = {
   query: string
@@ -10,6 +10,10 @@ type HubState = {
   setCategory: (c: GuideCategory | 'all') => void
   zone: GuideZone | 'all'
   setZone: (z: GuideZone | 'all') => void
+  topic: GuideTopic | 'all'
+  setTopic: (t: GuideTopic | 'all') => void
+  audience: 'all' | 'owner' | 'technician'
+  setAudience: (a: 'all' | 'owner' | 'technician') => void
   reset: () => void
 }
 
@@ -20,14 +24,30 @@ export function GuideHubProvider({ children }: { children: ReactNode }) {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<GuideCategory | 'all'>('all')
   const [zone, setZone] = useState<GuideZone | 'all'>('all')
+  const [topic, setTopic] = useState<GuideTopic | 'all'>('all')
+  const [audience, setAudience] = useState<'all' | 'owner' | 'technician'>('all')
   const reset = () => {
+    setTopic('all')
+    setAudience('all')
     setQuery('')
     setCategory('all')
     setZone('all')
   }
   return (
     <Ctx.Provider
-      value={{ query, setQuery, category, setCategory, zone, setZone, reset }}
+      value={{
+        query,
+        setQuery,
+        category,
+        setCategory,
+        zone,
+        setZone,
+        topic,
+        setTopic,
+        audience,
+        setAudience,
+        reset,
+      }}
     >
       {children}
     </Ctx.Provider>

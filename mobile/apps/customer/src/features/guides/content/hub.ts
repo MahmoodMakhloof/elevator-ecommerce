@@ -129,6 +129,14 @@ export function searchGuides(guides: MaintenanceGuide[], query: string): Mainten
   return scored.sort((a, b) => b.score - a.score).map((x) => x.g)
 }
 
+/** Same matching as searchGuides on an already-built search text (the website hub lists slim guide objects). */
+export function textMatchesQuery(searchText: string, query: string): boolean {
+  const terms = queryTerms(query)
+  if (!terms.length) return true
+  const hay = normalizeGuideSearch(searchText)
+  return terms.every((alts) => alts.some((a) => hay.includes(a)))
+}
+
 /** Why a guide matched: the first symptom/synonym/keyword containing a query word (for a one-line hint under the title). */
 export function matchReason(g: MaintenanceGuide, query: string): string | null {
   const terms = queryTerms(query)

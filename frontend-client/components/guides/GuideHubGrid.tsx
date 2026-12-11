@@ -13,7 +13,13 @@ import {
   X,
 } from 'lucide-react'
 import type { GuideCategory, GuideZone } from '@/content/guides/types'
-import { GUIDE_ZONES, ZONE_LABELS_AR } from '@/content/guides/types'
+import {
+  GUIDE_TOPICS,
+  GUIDE_TOPIC_LABELS_AR,
+  GUIDE_ZONES,
+  ZONE_LABELS_AR,
+} from '@/content/guides/types'
+import { highlightParts, textMatchesQuery } from '@/content/guides/hub'
 import { guideHref, type HubGuide } from './hub-data'
 import { useGuideHub } from './GuideHubState'
 
@@ -84,16 +90,25 @@ function Chip({
 }
 
 export function GuideHubGrid({ guides }: { guides: HubGuide[] }) {
-  const { query, setQuery, category, setCategory, zone, setZone, reset } =
-    useGuideHub()
+  const {
+    query,
+    setQuery,
+    category,
+    setCategory,
+    zone,
+    setZone,
+    topic,
+    setTopic,
+    audience,
+    setAudience,
+    reset,
+  } = useGuideHub()
 
-  const matchesQuery = useMemo(() => {
-    const words = normalizeGuideSearch(query).split(/\s+/).filter(Boolean)
-    return (g: HubGuide) => {
-      const hay = normalizeGuideSearch(g.search)
-      return words.every((w) => hay.includes(w))
-    }
-  }, [query])
+  // Shared with the app: Arabic spelling folds + everyday words (مش بيتحرك، دوشة، محبوس…).
+  const matchesQuery = useMemo(
+    () => (g: HubGuide) => textMatchesQuery(g.search, query),
+    [query],
+  )
 
   const byQuery = useMemo(
     () => guides.filter(matchesQuery),
@@ -102,7 +117,11 @@ export function GuideHubGrid({ guides }: { guides: HubGuide[] }) {
   const filtered = byQuery.filter(
     (g) =>
       (category === 'all' || g.category === category) &&
-      (zone === 'all' || g.zone === zone),
+      (zone === 'all' || g.zone === zone) &&
+      (topic === 'all' || g.topic === topic) &&
+      (audience === 'all' ||
+        audience === 'technician' ||
+        g.audience !== 'technician'),
   )
   const catCount = (c: GuideCategory | 'all') =>
     byQuery.filter(
@@ -114,7 +133,8 @@ export function GuideHubGrid({ guides }: { guides: HubGuide[] }) {
     byQuery.filter(
       (g) => g.zone === z && (category === 'all' || g.category === category),
     ).length
-  const narrowed = query || category !== 'all' || zone !== 'all'
+  const narrowed =
+    query || category !== 'all' || zone !== 'all' || topic !== 'all' || audience !== 'all'
 
   return (
     <section
@@ -181,6 +201,38 @@ export function GuideHubGrid({ guides }: { guides: HubGuide[] }) {
               </span>
             </Chip>
           ))}
+        </div>
+        <div
+          className="mt-2 flex items-center gap-2 overflow-x-auto pb-1"
+          aria-label="تصفية حسب المجال"
+        >
+          <span className="shrink-0 text-xs text-muted-foreground">المجال</span>
+          <Chip on={topic === 'all'} onClick={() => setTopic('all')}>
+            كل المجالات
+          </Chip>
+          {GUIDE_TOPICS.map((t) => (
+            <Chip key={t} on={topic === t} onClick={() => setTopic(topic === t ? 'all' : t)}>
+              {GUIDE_TOPIC_LABELS_AR[t]}
+            </Chip>
+          ))}
+        </div>
+        <div
+          className="mt-2 flex items-center gap-2 overflow-x-auto pb-1"
+          aria-label="تصفية حسب القارئ"
+        >
+          <span className="shrink-0 text-xs text-muted-foreground">لمن؟</span>
+          <Chip on={audience === 'all'} onClick={() => setAudience('all')}>
+            الكل
+          </Chip>
+          <Chip on={audience === 'owner'} onClick={() => setAudience('owner')}>
+            للمالك
+          </Chip>
+          <Chip
+            on={audience === 'technician'}
+            onClick={() => setAudience('technician')}
+          >
+            للفني
+          </Chip>
         </div>
         <div
           className="mt-2 flex items-center gap-2 overflow-x-auto pb-1"
@@ -280,11 +332,19 @@ export function GuideHubGrid({ guides }: { guides: HubGuide[] }) {
                     >
                       <div className="min-w-0 flex-1">
                         <h4 className="font-bold leading-7 group-hover:text-primary">
-                          {g.name}
+                          {highlightParts(g.name, query).map((p, i) =>
+                            p.hit ? (
+                              <mark key={i} className="rounded bg-accent px-0.5 text-primary">
+                                {p.text}
+                              </mark>
+                            ) : (
+                              <span key={i}>{p.text}</span>
+                            ),
+                          )}
                         </h4>
-                        {g.angle && (
+                        {g.line && (
                           <p className="text-sm leading-6 text-muted-foreground">
-                            {g.angle}
+                            {g.line}
                           </p>
                         )}
                         <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
