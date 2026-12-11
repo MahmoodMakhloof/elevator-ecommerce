@@ -102,7 +102,6 @@ async function bootstrap() {
       "Authorization",
       "Accept",
       "X-Requested-With",
-      "x-fawry-signature",
       // Names which dashboard the request came from, so the API reads that
       // app's session cookie instead of whichever one was written last.
       "X-Montra-App",

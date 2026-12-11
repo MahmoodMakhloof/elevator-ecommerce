@@ -230,7 +230,7 @@ services:
       - "127.0.0.1:4422:4422"
     networks:
       # Reached by nginx and the frontends; also its route to the internet
-      # (LLM API, SMTP, Paymob).
+      # (LLM API, SMTP).
       - elevator-network
       # mysql + redis (internal, no internet).
       - elevator-data
