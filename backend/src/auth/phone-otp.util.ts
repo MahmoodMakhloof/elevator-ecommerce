@@ -14,9 +14,21 @@ export function generateOtp(): string {
   return String(randomInt(0, 10 ** OTP_LENGTH)).padStart(OTP_LENGTH, '0');
 }
 
+/**
+ * Key for the OTP hash. OTP_HMAC_SECRET when it is set (32+ characters), so the
+ * token-signing secret is not reused for a second purpose; JWT_SECRET otherwise,
+ * which keeps deployments that have not set it working exactly as before.
+ * Switching keys only invalidates codes issued in the last few minutes.
+ */
+export function otpHmacKey(): string {
+  const dedicated = process.env.OTP_HMAC_SECRET?.trim();
+  if (dedicated && dedicated.length >= 32) return dedicated;
+  return getJwtSecret();
+}
+
 /** Keyed hash so a leaked table cannot be brute-forced offline in a million tries. */
 export function hashOtp(phone: string, code: string): string {
-  return createHmac('sha256', getJwtSecret()).update(`otp:${phone}:${code}`).digest('hex');
+  return createHmac('sha256', otpHmacKey()).update(`otp:${phone}:${code}`).digest('hex');
 }
 
 export function otpMatches(phone: string, code: string, storedHash: string): boolean {

@@ -111,7 +111,8 @@ npm run dev
 
 ### البدء السريع
 - **[DEV_QUICK_START.md](./DEV_QUICK_START.md)** - دليل التطوير المحلي مع Hot Reload
-- **[START_HERE.md](./START_HERE.md)** - نظرة عامة على المشروع
+- **[SYSTEM_OVERVIEW.md](./SYSTEM_OVERVIEW.md)** - نظرة عامة على المشروع
+- **[docs/archive/](./docs/archive/)** - ملخصات قديمة من مراحل سابقة (للرجوع فقط)
 
 ### الوثائق الأساسية
 - **[docs/API.md](./docs/API.md)** - وثائق API الكاملة
