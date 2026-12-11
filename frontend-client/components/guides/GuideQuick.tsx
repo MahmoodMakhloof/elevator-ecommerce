@@ -70,7 +70,7 @@ export function GuideQuick({ guide }: { guide: MaintenanceGuide }) {
             AUDIENCE_AR[audience],
             LEVEL_AR[quick.level],
           ].map((l) => (
-            <span key={l} className="rounded-md border border-border bg-card px-2.5 py-1 font-medium">
+            <span key={l} className="rounded-md border border-border bg-card px-3 py-1 font-medium">
               {l}
             </span>
           ))}
@@ -156,7 +156,7 @@ export function GuideQuick({ guide }: { guide: MaintenanceGuide }) {
         </ul>
         <Link
           href={offerRequestHref('repair', { title: name })}
-          className="mt-4 inline-flex items-center gap-2 rounded-lg border border-primary px-4 py-2.5 text-sm font-semibold text-primary hover:bg-accent"
+          className="mt-4 inline-flex items-center gap-2 rounded-lg border border-primary px-4 py-3 text-sm font-semibold text-primary hover:bg-accent"
         >
           <Wrench className="size-4" />
           اطلب فنياً يعاين
@@ -174,7 +174,7 @@ export function GuideQuick({ guide }: { guide: MaintenanceGuide }) {
               <Link
                 key={t}
                 href={partRequestHref(t, name)}
-                className="inline-flex items-center gap-2 rounded-lg border border-border px-3.5 py-2 text-sm font-medium text-primary hover:bg-accent"
+                className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium text-primary hover:bg-accent"
               >
                 <Send className="size-4" />
                 اطلب سعر {t}
