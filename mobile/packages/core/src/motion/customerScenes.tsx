@@ -12,10 +12,9 @@ import { useI18n } from '../i18n/I18nProvider';
 import { FloorIndicator } from '../ui/FloorIndicator';
 import { Icon } from '../ui/Icon';
 import { Price } from '../ui/Price';
-import { Text } from '../ui/Text';
 import { useTheme } from '../ui/theme';
 import { keys, pop, ramp, rise, show, useSceneClock, useStep } from './clock';
-import { Badge, Envelope, Initial, MiniCard, Rings, Stage, fadeOut, type SceneProps } from './parts';
+import { SceneText, Badge, Envelope, Initial, MiniCard, Rings, Stage, fadeOut, type SceneProps } from './parts';
 
 const EGP = 'EGP';
 
@@ -49,24 +48,24 @@ export function TenderScene({ active = true, height = 304, style, replayable }: 
         <View style={styles.between}>
           <View>
             <Animated.View style={{ opacity: fadeOut(c, OPEN) }}>
-              <Text variant="caption" tone="muted">{t('common.motion.tender.opensIn')}</Text>
+              <SceneText variant="caption" tone="muted">{t('common.motion.tender.opensIn')}</SceneText>
             </Animated.View>
             <Animated.View style={[StyleSheet.absoluteFill, { opacity: show(c, OPEN) }]}>
-              <Text variant="caption" tone="muted">{t('common.motion.tender.opened')}</Text>
+              <SceneText variant="caption" tone="muted">{t('common.motion.tender.opened')}</SceneText>
             </Animated.View>
             <View>
               <Animated.View style={{ opacity: fadeOut(c, OPEN - 300) }}>
-                <Text variant="heading" tabular style={styles.ltr}>72:00:00</Text>
+                <SceneText variant="heading" tabular style={styles.ltr}>72:00:00</SceneText>
               </Animated.View>
               <Animated.View style={[StyleSheet.absoluteFill, { opacity: show(c, OPEN - 300) }]}>
-                <Text variant="heading" tabular style={styles.ltr}>00:00:00</Text>
+                <SceneText variant="heading" tabular style={styles.ltr}>00:00:00</SceneText>
               </Animated.View>
             </View>
           </View>
           <View style={styles.rowGap4}>
             <Icon name="lock-closed-outline" size={16} color={col.textMuted} />
-            <Text variant="small" tabular>{`${Math.max(0, sealed)} / 4`}</Text>
-            <Text variant="small" tone="muted">{t('common.motion.tender.sealedCount')}</Text>
+            <SceneText variant="small" tabular>{`${Math.max(0, sealed)} / 4`}</SceneText>
+            <SceneText variant="small" tone="muted">{t('common.motion.tender.sealedCount')}</SceneText>
           </View>
         </View>
         <View style={styles.grid}>
@@ -85,7 +84,7 @@ export function TenderScene({ active = true, height = 304, style, replayable }: 
                 <MiniCard style={styles.bid}>
                   <View style={styles.rowGap6}>
                     <Initial name={t(`common.motion.tender.cos.${b.co}`)} size={24} />
-                    <Text variant="caption" numberOfLines={1} style={styles.flex}>{t(`common.motion.tender.cos.${b.co}`)}</Text>
+                    <SceneText variant="caption" numberOfLines={1} style={styles.flex}>{t(`common.motion.tender.cos.${b.co}`)}</SceneText>
                   </View>
                   <View style={styles.bidBody}>
                     <Animated.View style={{ opacity: fadeOut(c, openAt + 150, 250) }}>
@@ -93,7 +92,7 @@ export function TenderScene({ active = true, height = 304, style, replayable }: 
                     </Animated.View>
                     <Animated.View style={[styles.bidPrice, rise(c, openAt + 200, 8, 300)]}>
                       <Price amount={b.price} currency={EGP} decimals={0} variant="label" />
-                      <Text variant="tiny" tone="muted">{t('common.motion.tender.days', { n: String(b.days) })}</Text>
+                      <SceneText variant="tiny" tone="muted">{t('common.motion.tender.days', { n: String(b.days) })}</SceneText>
                     </Animated.View>
                   </View>
                 </MiniCard>
@@ -101,7 +100,7 @@ export function TenderScene({ active = true, height = 304, style, replayable }: 
                   <>
                     <Animated.View pointerEvents="none" style={[styles.glow, { borderColor: col.signal, opacity: ramp(c, WIN, 300) }]} />
                     <Animated.View style={[styles.stamp, { borderColor: col.action, backgroundColor: col.card }, pop(c, WIN + 250, 360, 1.8)]}>
-                      <Text variant="label" style={{ color: col.actionText }}>{t('common.motion.tender.winner')}</Text>
+                      <SceneText variant="label" style={{ color: col.actionText }}>{t('common.motion.tender.winner')}</SceneText>
                     </Animated.View>
                   </>
                 ) : null}
@@ -178,16 +177,16 @@ export function MarketScene({ active = true, height, style, offers = true, repla
                 <MiniCard style={styles.offer}>
                   <Initial name={t(`common.motion.market.traders.${o.k}`)} size={28} />
                   <View style={styles.flex}>
-                    <Text variant="label" numberOfLines={1}>{t(`common.motion.market.traders.${o.k}`)}</Text>
+                    <SceneText variant="label" numberOfLines={1}>{t(`common.motion.market.traders.${o.k}`)}</SceneText>
                     <View style={styles.rowGap4}>
                       <Icon name="star" size={12} color={col.star} />
-                      <Text variant="tiny" tone="muted" tabular>{o.rating}</Text>
+                      <SceneText variant="tiny" tone="muted" tabular>{o.rating}</SceneText>
                     </View>
                   </View>
                   {o.k === 'a' ? (
                     <Animated.View style={[styles.lowest, { backgroundColor: col.successSoft }, pop(c, SORT + 600, 300)]}>
                       <Icon name="checkmark" size={12} color={col.success} />
-                      <Text variant="tiny" style={{ color: col.success }}>{t('common.motion.market.lowest')}</Text>
+                      <SceneText variant="tiny" style={{ color: col.success }}>{t('common.motion.market.lowest')}</SceneText>
                     </Animated.View>
                   ) : null}
                   <Price amount={o.price} currency={EGP} decimals={0} variant="label" />
@@ -248,7 +247,7 @@ export function TechsScene({ active = true, height, style, offers = true, replay
           </View>
           <View style={[styles.urgent, { backgroundColor: col.signal }]}>
             <Icon name="flash" size={12} color={col.onSignal} />
-            <Text variant="tiny" style={{ color: col.onSignal, fontWeight: '600' }}>{t('common.motion.techs.urgent')}</Text>
+            <SceneText variant="tiny" style={{ color: col.onSignal, fontWeight: '600' }}>{t('common.motion.techs.urgent')}</SceneText>
           </View>
         </View>
         {offers ? (
@@ -259,15 +258,15 @@ export function TechsScene({ active = true, height, style, offers = true, replay
                   {i === 0 ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: col.actionSoft, borderRadius: theme.radius.md, opacity: ramp(c, 3500, 250) }]} /> : null}
                   <Initial name={t(`common.motion.techs.names.${o.k}`)} size={28} />
                   <View style={styles.flex}>
-                    <Text variant="label" numberOfLines={1}>{t(`common.motion.techs.names.${o.k}`)}</Text>
+                    <SceneText variant="label" numberOfLines={1}>{t(`common.motion.techs.names.${o.k}`)}</SceneText>
                     <View style={styles.rowGap4}>
                       <Icon name="star" size={12} color={col.star} />
-                      <Text variant="tiny" tone="muted" tabular>{o.rating}</Text>
-                      <Text variant="tiny" tone="muted">{`· ${t('common.motion.techs.eta', { n: String(o.eta) })}`}</Text>
+                      <SceneText variant="tiny" tone="muted" tabular>{o.rating}</SceneText>
+                      <SceneText variant="tiny" tone="muted">{`· ${t('common.motion.techs.eta', { n: String(o.eta) })}`}</SceneText>
                     </View>
                   </View>
                   <View style={styles.end}>
-                    <Text variant="tiny" tone="muted">{t('common.motion.techs.fee')}</Text>
+                    <SceneText variant="tiny" tone="muted">{t('common.motion.techs.fee')}</SceneText>
                     <Price amount={o.fee} currency={EGP} decimals={0} variant="label" />
                   </View>
                 </MiniCard>
@@ -275,7 +274,7 @@ export function TechsScene({ active = true, height, style, offers = true, replay
             ))}
             <Animated.View style={[styles.status, { backgroundColor: col.actionSoft }, rise(c, 4000, 6)]}>
               <Icon name="navigate-outline" size={14} color={col.actionText} />
-              <Text variant="small" style={{ color: col.actionText }}>{`${t('common.motion.techs.onWay')} · ${t('common.motion.techs.eta', { n: '20' })}`}</Text>
+              <SceneText variant="small" style={{ color: col.actionText }}>{`${t('common.motion.techs.onWay')} · ${t('common.motion.techs.eta', { n: '20' })}`}</SceneText>
             </Animated.View>
           </View>
         ) : null}
@@ -316,13 +315,13 @@ export function CabinScene({ active = true, height = 268, style, replayable }: S
           </View>
           <View style={styles.cabinOpts}>
             <View style={styles.between}>
-              <Text variant="caption" tone="muted">{t('common.motion.cabin.walls')}</Text>
+              <SceneText variant="caption" tone="muted">{t('common.motion.cabin.walls')}</SceneText>
               <View>
                 <Animated.View style={{ opacity: fadeOut(c, SW) }}>
-                  <Text variant="label">{t('common.motion.cabin.finish.steel')}</Text>
+                  <SceneText variant="label">{t('common.motion.cabin.finish.steel')}</SceneText>
                 </Animated.View>
                 <Animated.View style={[StyleSheet.absoluteFill, { opacity: show(c, SW) }]}>
-                  <Text variant="label">{t('common.motion.cabin.finish.walnut')}</Text>
+                  <SceneText variant="label">{t('common.motion.cabin.finish.walnut')}</SceneText>
                 </Animated.View>
               </View>
             </View>
@@ -332,7 +331,7 @@ export function CabinScene({ active = true, height = 268, style, replayable }: S
               ))}
               <Animated.View style={[styles.swRing, { borderColor: col.action }, { transform: [{ translateX: ramp(c, SW - 300, 300, [0, sx * 40]) }] }]} />
             </View>
-            <Text variant="caption" tone="muted">{t('common.motion.cabin.estimate')}</Text>
+            <SceneText variant="caption" tone="muted">{t('common.motion.cabin.estimate')}</SceneText>
             <View>
               {[186400, 204900, 212100].map((p, i) => (
                 <Animated.View
@@ -369,20 +368,20 @@ export function StoreScene({ active = true, height = 232, style, replayable }: S
         <MiniCard style={styles.product}>
           <Badge icon="cog-outline" size={48} bg={col.background} fg={col.ink} />
           <View style={styles.flex}>
-            <Text variant="label" numberOfLines={1}>{t('common.motion.store.part')}</Text>
-            <Text variant="tiny" tone="muted" numberOfLines={1}>{t('common.motion.store.inStock')}</Text>
+            <SceneText variant="label" numberOfLines={1}>{t('common.motion.store.part')}</SceneText>
+            <SceneText variant="tiny" tone="muted" numberOfLines={1}>{t('common.motion.store.inStock')}</SceneText>
             <Price amount={38500} currency={EGP} decimals={0} variant="label" />
           </View>
           <View>
             <Icon name="cart-outline" size={24} color={col.ink} />
             <Animated.View style={[styles.cartBadge, { backgroundColor: col.action }, pop(c, 1100, 300, 0.3)]}>
-              <Text variant="tiny" style={{ color: col.onAction, fontWeight: '700' }}>1</Text>
+              <SceneText variant="tiny" style={{ color: col.onAction, fontWeight: '700' }}>1</SceneText>
             </Animated.View>
           </View>
         </MiniCard>
         <Animated.View style={[styles.cta, { backgroundColor: col.action, borderRadius: theme.radius.md }, { opacity: fadeOut(c, 1500) }, { transform: [{ scale: keys(c, [700, 820, 960], [1, 0.96, 1]) }] }]}>
           <Icon name="add" size={18} color={col.onAction} />
-          <Text variant="label" style={{ color: col.onAction }}>{t('common.motion.store.add')}</Text>
+          <SceneText variant="label" style={{ color: col.onAction }}>{t('common.motion.store.add')}</SceneText>
         </Animated.View>
         <Animated.View style={[styles.gap8, { marginTop: -52 }, rise(c, 1500, 10)]}>
           <FloorIndicator steps={['order', 'preparing', 'shipping', 'delivered'].map((k) => t(`common.motion.store.floors.${k}`))} current={floor} />
@@ -411,14 +410,14 @@ export function UsedScene({ active = true, height = 200, style, replayable }: Sc
       <View style={[styles.pad, styles.usedRow]}>
         <Animated.View style={[styles.person, rise(c, 0)]}>
           <Badge icon="person-outline" size={40} bg={col.actionSoft} fg={col.actionText} />
-          <Text variant="caption">{t('common.motion.used.seller')}</Text>
+          <SceneText variant="caption">{t('common.motion.used.seller')}</SceneText>
         </Animated.View>
         <Animated.View style={[styles.flex, { opacity: ramp(c, 500, 300) }, { transform: [{ translateX: ramp(c, 500, 600, [-50 * sx, 0]) }] }]}>
           <MiniCard style={styles.usedCard}>
             <Badge icon="hardware-chip-outline" size={48} bg={col.background} fg={col.ink} />
-            <Text variant="label" numberOfLines={1}>{t('common.motion.used.part')}</Text>
+            <SceneText variant="label" numberOfLines={2} style={styles.center}>{t('common.motion.used.part')}</SceneText>
             <Animated.View style={[styles.chip, { backgroundColor: col.ink }, pop(c, 1200, 260)]}>
-              <Text variant="tiny" style={{ color: col.onInk }}>{t('common.motion.used.condition')}</Text>
+              <SceneText variant="tiny" style={{ color: col.onInk }}>{t('common.motion.used.condition')}</SceneText>
             </Animated.View>
             <Animated.View style={rise(c, 1400, 6)}>
               <Price amount={3200} currency={EGP} decimals={0} variant="label" />
@@ -430,10 +429,10 @@ export function UsedScene({ active = true, height = 200, style, replayable }: Sc
         </Animated.View>
         <Animated.View style={[styles.person, rise(c, 100)]}>
           <Badge icon="person-outline" size={40} bg={col.actionSoft} fg={col.actionText} />
-          <Text variant="caption">{t('common.motion.used.buyer')}</Text>
+          <SceneText variant="caption">{t('common.motion.used.buyer')}</SceneText>
           <Animated.View style={[styles.contact, { backgroundColor: col.successSoft }, pop(c, 2800, 300)]}>
             <Icon name="chatbubble-outline" size={12} color={col.success} />
-            <Text variant="tiny" style={{ color: col.success }}>{t('common.motion.used.contact')}</Text>
+            <SceneText variant="tiny" style={{ color: col.success }}>{t('common.motion.used.contact')}</SceneText>
           </Animated.View>
         </Animated.View>
       </View>
@@ -455,7 +454,7 @@ export function AssistantScene({ active = true, height = 268, style, replayable 
     <Stage clock={c} label={t('common.motion.assistant.a11y')} height={height} style={style} replayable={replayable}>
       <View style={[styles.pad, styles.gap6]}>
         <Animated.View style={[styles.bubble, styles.me, { backgroundColor: col.action }, rise(c, 200, 6)]}>
-          <Text variant="small" style={{ color: col.onAction }}>{t('common.motion.assistant.ask')}</Text>
+          <SceneText variant="small" style={{ color: col.onAction }}>{t('common.motion.assistant.ask')}</SceneText>
         </Animated.View>
         <View>
           <Animated.View style={[styles.bubble, styles.typing, { backgroundColor: col.card, opacity: keys(c, [800, 950, 1450, 1550], [0, 1, 1, 0]) }]}>
@@ -464,30 +463,30 @@ export function AssistantScene({ active = true, height = 268, style, replayable 
             ))}
           </Animated.View>
           <Animated.View style={[styles.bubble, styles.ai, { backgroundColor: col.card }, rise(c, 1550, 6)]}>
-            <Text variant="small">{t('common.motion.assistant.answer')}</Text>
+            <SceneText variant="small">{t('common.motion.assistant.answer')}</SceneText>
           </Animated.View>
         </View>
         <Animated.View style={rise(c, 2000, 10)}>
           <MiniCard style={styles.order}>
             {lines.map(([k, p], i) => (
               <Animated.View key={k} style={[styles.between, { opacity: ramp(c, 2200 + i * 150, 250) }]}>
-                <Text variant="caption" numberOfLines={1} style={styles.flex}>{t(`common.motion.assistant.lines.${k}`)}</Text>
+                <SceneText variant="caption" numberOfLines={1} style={styles.flex}>{t(`common.motion.assistant.lines.${k}`)}</SceneText>
                 <Price amount={p} currency={EGP} decimals={0} variant="caption" />
               </Animated.View>
             ))}
             <View style={[styles.between, styles.totalRow, { borderColor: col.divider }]}>
-              <Text variant="label">{t('common.motion.assistant.total')}</Text>
+              <SceneText variant="label">{t('common.motion.assistant.total')}</SceneText>
               <Animated.View style={{ opacity: ramp(c, 2700, 250) }}>
                 <Price amount={7370} currency={EGP} decimals={0} variant="label" />
               </Animated.View>
             </View>
             <View>
               <Animated.View style={[styles.cta, { backgroundColor: col.action, borderRadius: theme.radius.md }, { opacity: fadeOut(c, SEND) }, { transform: [{ scale: keys(c, [SEND - 250, SEND - 120, SEND], [1, 0.96, 1]) }] }]}>
-                <Text variant="label" style={{ color: col.onAction }}>{t('common.motion.assistant.confirm')}</Text>
+                <SceneText variant="label" style={{ color: col.onAction }}>{t('common.motion.assistant.confirm')}</SceneText>
               </Animated.View>
               <Animated.View style={[StyleSheet.absoluteFill, styles.cta, { backgroundColor: col.success, borderRadius: theme.radius.md, opacity: show(c, SEND) }]}>
                 <Icon name="checkmark" size={18} color={col.onAction} />
-                <Text variant="label" style={{ color: col.onAction }}>{t('common.motion.assistant.sent')}</Text>
+                <SceneText variant="label" style={{ color: col.onAction }}>{t('common.motion.assistant.sent')}</SceneText>
               </Animated.View>
             </View>
           </MiniCard>
@@ -499,7 +498,8 @@ export function AssistantScene({ active = true, height = 268, style, replayable 
 
 const styles = StyleSheet.create({
   pad: { flex: 1, padding: 12, gap: 8, justifyContent: 'center' },
-  flex: { flex: 1 },
+  flex: { flex: 1, minWidth: 0 },
+  center: { textAlign: 'center' },
   ltr: { writingDirection: 'ltr' },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   rowGap4: { flexDirection: 'row', alignItems: 'center', gap: 4 },
@@ -543,7 +543,7 @@ const styles = StyleSheet.create({
   cta: { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   track: { height: 28, borderRadius: 14, justifyContent: 'center', paddingHorizontal: 4 },
   usedRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  person: { width: 72, alignItems: 'center', gap: 4 },
+  person: { width: 64, alignItems: 'center', gap: 4 },
   usedCard: { flexDirection: 'column', gap: 4, paddingVertical: 10 },
   chip: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2 },
   flyer: { position: 'absolute', top: '40%', end: -14 },

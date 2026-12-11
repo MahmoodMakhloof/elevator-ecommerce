@@ -8,7 +8,7 @@ import { useState, type ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useI18n } from '../i18n/I18nProvider';
 import { Icon, type IconName } from '../ui/Icon';
-import { Text } from '../ui/Text';
+import { Text, type TextProps } from '../ui/Text';
 import { elevation, useTheme } from '../ui/theme';
 import { keys, ramp, type SceneClock } from './clock';
 
@@ -20,6 +20,25 @@ export interface SceneProps {
   style?: StyleProp<ViewStyle>;
   /** False when the scene sits inside a pressable card (the card navigates; no tap-to-replay). */
   replayable?: boolean;
+}
+
+
+/**
+ * Text for scenes: never clips Arabic. Android cuts the last glyph of a tightly measured
+ * line (and descenders under a fixed box), so every scene label gets a little inline
+ * padding, may shrink in the row (flexShrink) and, when it is limited to N lines, scales
+ * down a little before it would ever truncate with «..».
+ */
+export function SceneText({ numberOfLines, style, ...rest }: TextProps) {
+  return (
+    <Text
+      {...rest}
+      numberOfLines={numberOfLines}
+      adjustsFontSizeToFit={numberOfLines != null}
+      minimumFontScale={0.8}
+      style={[{ paddingHorizontal: 2, flexShrink: 1 }, style]}
+    />
+  );
 }
 
 /** The scene's frame: one accessible image; a tap replays from the start. */
