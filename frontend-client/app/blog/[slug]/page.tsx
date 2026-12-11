@@ -7,8 +7,9 @@ import { fetchBlogPostBySlug } from "@/lib/blog/api";
 import { postTitle, postExcerpt, pick, fullImageUrl } from "@/lib/blog/localize";
 import { BlogArticle } from "@/components/blog/BlogArticle";
 import { BlogJsonLd } from "@/components/blog/BlogJsonLd";
+import { SITE_URL } from "@/lib/seo/site";
 
-const SITE = "https://montralift.com";
+const SITE = SITE_URL;
 
 export async function generateMetadata({
   params,

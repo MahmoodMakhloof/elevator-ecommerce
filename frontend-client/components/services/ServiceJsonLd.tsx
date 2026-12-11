@@ -1,8 +1,9 @@
 import { SERVICE_TYPE_META } from "@/lib/services/labels";
 import type { ServiceType } from "@/lib/services/types";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
+import { SITE_URL } from "@/lib/seo/site";
 
-const SITE = "https://montralift.com";
+const SITE = SITE_URL;
 
 /**
  * `Service` JSON-LD for one or more `ServiceType`s on a services page.

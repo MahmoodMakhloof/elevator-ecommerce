@@ -1,7 +1,8 @@
 import type { MaintenanceGuide } from '@/content/guides/types'
 import { serializeJsonLd } from '@/lib/seo/json-ld'
+import { SITE_URL } from '@/lib/seo/site'
 
-const SITE = 'https://montralift.com'
+const SITE = SITE_URL
 const HUB_PATH = '/guides'
 
 export function GuideJsonLd({ guide }: { guide: MaintenanceGuide }) {

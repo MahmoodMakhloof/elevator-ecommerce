@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ServiceJsonLd } from "@/components/services/ServiceJsonLd";
 import { InstallationContent } from "./InstallationContent";
 import { PRICE_SCENARIOS, scenarioPath } from "@/content/calculator";
+import { SITE_URL } from "@/lib/seo/site";
 
 export function generateMetadata(): Metadata {
   const year = new Date().getFullYear();
@@ -13,8 +14,8 @@ export function generateMetadata(): Metadata {
   return {
     title: { absolute: title },
     description,
-    alternates: { canonical: "https://montralift.com/services/installation" },
-    openGraph: { type: "website", title, description, url: "https://montralift.com/services/installation", locale: "ar_EG" },
+    alternates: { canonical: `${SITE_URL}/services/installation` },
+    openGraph: { type: "website", title, description, url: `${SITE_URL}/services/installation`, locale: "ar_EG" },
   };
 }
 
