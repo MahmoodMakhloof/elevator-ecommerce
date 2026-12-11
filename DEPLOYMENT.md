@@ -251,12 +251,6 @@ MYSQL_PASSWORD=your_secure_password
 JWT_SECRET=your_jwt_secret_min_32_chars
 NODE_ENV=production
 
-# Payment Gateway
-PAYMOB_API_KEY=your_paymob_key
-PAYMOB_HMAC_SECRET=your_hmac_secret
-PAYMOB_IFRAME_ID=your_iframe_id
-PAYMOB_INTEGRATION_ID=your_integration_id
-
 # Cloudinary
 CLOUDINARY_CLOUD_NAME=your_cloud_name
 CLOUDINARY_API_KEY=your_api_key
