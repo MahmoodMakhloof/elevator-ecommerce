@@ -42,6 +42,35 @@ export type GuideStep = {
   list?: GuideList          // optional labeled/ordered list (أ/ب/ج)
 }
 
+// ---- «الدليل السريع»: additive layer (packages/guides/quick.ts), never required by a guide.
+export const GUIDE_TOPICS = ['doors', 'power', 'control', 'machine', 'safety', 'general'] as const
+export type GuideTopic = (typeof GUIDE_TOPICS)[number]
+
+export const GUIDE_TOPIC_LABELS_AR: Record<GuideTopic, string> = {
+  doors: 'الأبواب والأقفال',
+  power: 'الكهرباء والحماية',
+  control: 'التحكم والحساسات',
+  machine: 'الماكينة والحركة',
+  safety: 'السلامة والإنقاذ',
+  general: 'الاستخدام والصيانة',
+}
+
+export type GuideAudience = 'owner' | 'technician' | 'both'
+export type GuideLevel = 'easy' | 'medium' | 'expert'
+
+export type GuideQuick = {
+  topic: GuideTopic
+  audience: GuideAudience
+  level: GuideLevel
+  oneLineAr: string          // what this guide answers, in one line
+  causes: string[]           // «الأسباب المحتملة»: simplest-to-check first (NOT a frequency claim)
+  ownerChecks: string[]      // «افحص بنفسك»: observation only, safe for a non-technician
+  techOnly: string[]         // «فني معتمد فقط»: the stop line
+  stopNow?: string[]         // «توقف فورًا واتصل»: extra danger signs for this guide
+  synonyms: string[]         // how people actually say it (Egyptian Arabic), feeds search
+  faultCodes?: boolean       // the guide is about a display/drive code: link to /fault-codes
+}
+
 export type FaqItem = { q: string; a: string }
 
 export type MaintenanceGuide = {

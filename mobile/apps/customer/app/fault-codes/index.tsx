@@ -5,15 +5,14 @@
  */
 
 import { useEffect, useState } from 'react';
-import { I18nManager, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, Stack } from 'expo-router';
-import { EmptyState, ErrorState, Icon, ListSkeleton, Text, elevation, faultCodesApi, useApi, useFontStyle, useI18n, useTheme } from '@montra/core';
+import { EmptyState, ErrorState, Icon, ListSkeleton, SearchField, Text, elevation, faultCodesApi, useApi, useI18n, useTheme } from '@montra/core';
 import { technicianRequestHref } from '../../src/features/services/technicianRequest';
 
 export default function FaultCodesSearchScreen() {
   const theme = useTheme();
   const c = theme.colors;
-  const font = useFontStyle();
   const { t, locale } = useI18n();
   const [input, setInput] = useState('');
   const [q, setQ] = useState('');
@@ -38,22 +37,14 @@ export default function FaultCodesSearchScreen() {
           <Text variant="caption" style={{ color: c.onInkMuted }}>
             {t('guides.faultCodes.heroText')}
           </Text>
-          <View style={[styles.box, { backgroundColor: c.card, borderRadius: theme.radius.md }]}>
-            <Icon name="search" size={20} color={c.textMuted} />
-            <TextInput
-              value={input}
-              onChangeText={setInput}
-              placeholder={t('guides.faultCodes.searchPlaceholder')}
-              placeholderTextColor={c.textMuted}
-              returnKeyType="search"
-              autoCorrect={false}
-              autoCapitalize="characters"
-              maxLength={60}
-              accessibilityRole="search"
-              accessibilityLabel={t('guides.faultCodes.searchPlaceholder')}
-              style={[styles.input, { color: c.text, textAlign: I18nManager.isRTL ? 'right' : 'left', includeFontPadding: false }, font('400')]}
-            />
-          </View>
+          <SearchField
+            value={input}
+            onChangeText={setInput}
+            placeholder={t('guides.faultCodes.searchPlaceholder')}
+            clearLabel={t('guides.hub.clear')}
+            autoCapitalize="characters"
+            maxLength={60}
+          />
         </View>
 
         <View style={styles.body}>
@@ -103,8 +94,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { paddingBottom: 32 },
   hero: { padding: 20, gap: 10 },
-  box: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 12 },
-  input: { flex: 1, fontSize: 16, paddingVertical: 8 },
   body: { padding: 16, gap: 10 },
   row: { padding: 14, gap: 4, minHeight: 64 },
   ltr: { writingDirection: 'ltr' },

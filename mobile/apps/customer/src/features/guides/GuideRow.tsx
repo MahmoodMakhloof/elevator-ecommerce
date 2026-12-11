@@ -1,27 +1,35 @@
 /**
  * One guide in a list: category icon on actionSoft, the part or symptom
- * (before the colon of the title) and what the guide answers in one line.
+ * (before the colon of the title), what the guide answers in one line (the quick
+ * layer's sentence) and who it is for. While searching, matching words in the title
+ * are highlighted and a line says what matched («ظهر لأنه يحتوي: …»).
  * Rows sit inside one shadow-1 card, separated by dividers (no card in card).
  */
 
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Divider, Icon, Text, listSeparator, useTheme } from '@montra/core';
+import { Divider, Icon, Text, listSeparator, useI18n, useTheme } from '@montra/core';
 import type { MaintenanceGuide } from './content/types';
-import { splitGuideTitle } from './content/hub';
+import { guideAudience, highlightParts, matchReason, splitGuideTitle } from './content/hub';
+import { quickOf } from './content/quick';
 import { CATEGORY_ICON, guideHref } from './guideLinks';
 
-export function GuideRow({ guide, index, first }: { guide: MaintenanceGuide; index?: number; first?: boolean }) {
+export function GuideRow({ guide, index, first, query }: { guide: MaintenanceGuide; index?: number; first?: boolean; query?: string }) {
   const theme = useTheme();
+  const { t } = useI18n();
   const c = theme.colors;
   const [name, angle] = splitGuideTitle(guide.titleAr);
+  const quick = quickOf(guide.slug);
+  const line = quick?.oneLineAr ?? angle;
+  const reason = query ? matchReason(guide, query) : null;
+  const audience = t(`guides.audience.${guideAudience(guide)}`);
   return (
     <>
       {first ? null : <Divider inset={68} />}
       <Pressable
         onPress={() => router.push(guideHref(guide.slug))}
         accessibilityRole="button"
-        accessibilityLabel={angle ? `${name}${listSeparator()}${angle}` : name}
+        accessibilityLabel={[name, line, audience].filter(Boolean).join(listSeparator())}
         style={({ pressed }) => [styles.row, { backgroundColor: pressed ? c.background : 'transparent' }]}
       >
         {index !== undefined ? (
@@ -36,14 +44,28 @@ export function GuideRow({ guide, index, first }: { guide: MaintenanceGuide; ind
           </View>
         )}
         <View style={styles.body}>
-          <Text variant="bodyStrong" numberOfLines={1}>
-            {name}
+          <Text variant="bodyStrong" numberOfLines={2}>
+            {query
+              ? highlightParts(name, query).map((p, i) => (
+                  <Text key={i} variant="bodyStrong" style={p.hit ? { backgroundColor: c.actionSoft, color: c.actionText } : undefined}>
+                    {p.text}
+                  </Text>
+                ))
+              : name}
           </Text>
-          {angle ? (
-            <Text variant="caption" tone="muted" numberOfLines={1}>
-              {angle}
+          {line ? (
+            <Text variant="caption" tone="muted" numberOfLines={2}>
+              {line}
             </Text>
           ) : null}
+          {reason ? (
+            <Text variant="small" tone="link" numberOfLines={1}>
+              {t('guides.hub.matchedBy', { term: reason })}
+            </Text>
+          ) : null}
+          <Text variant="small" tone="muted">
+            {audience}
+          </Text>
         </View>
         <Icon name="chevron-forward" size={20} color={c.iconFaint} flipRTL />
       </Pressable>

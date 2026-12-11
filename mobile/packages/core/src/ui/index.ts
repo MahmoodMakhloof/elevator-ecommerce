@@ -3,6 +3,7 @@ export { Icon, type IconName, type IconProps } from './Icon';
 export { Text, toneColor, type TextProps, type TextVariant, type TextTone } from './Text';
 export { Button, type ButtonProps, type ButtonVariant, type ButtonSize } from './Button';
 export { Input, type InputProps } from './Input';
+export { SearchField, type SearchFieldProps } from './SearchField';
 export { Card, type CardProps } from './Card';
 export { Badge, StatusBadge, badgeColors, type BadgeProps, type BadgeTone, type StatusBadgeVariant } from './Badge';
 export { Chip, type ChipProps } from './Chip';
