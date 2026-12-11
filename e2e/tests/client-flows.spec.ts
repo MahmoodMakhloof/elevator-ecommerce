@@ -47,9 +47,9 @@ test.describe("client critical flows", () => {
 
   test("2. browse catalog and search filters results", async ({ page }) => {
     await page.goto("/items");
-    // Heading renders once the client component mounts.
+    // The page's visible title is its h1 («قطع غيار المصاعد والأسانسير»).
     await expect(
-      page.getByRole("heading", { level: 1, name: /المنتجات|products|items/i }),
+      page.getByRole("heading", { level: 1, name: /قطع غيار|المنتجات|products|items/i }),
     ).toBeVisible();
 
     // Product cards link to /items/<id>; the product NAME is an <h3> inside the
