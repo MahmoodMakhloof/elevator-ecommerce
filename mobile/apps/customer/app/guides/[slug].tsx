@@ -4,10 +4,11 @@
  * packages/guides (synced copy in src/features/guides/content). Static data:
  * no loading or error state; an unknown slug shows a not-found state.
  *
- * Order: title + summary (the hero, by size) → safety warnings (the only amber)
- * → stop conditions → owner actions → symptoms → correction → technician
- * steps → checklist (fault/symptom guides) → FAQ → related parts (store
- * search) → related guides → sources. Pinned CTA: «تحتاج فنيًا؟ اطلب عروضًا»
+ * Order: title → «الدليل السريع» (QuickGuide: stop now, symptoms, likely causes, check
+ * yourself, technician-only, common parts, fault codes) → «التفاصيل الكاملة»: summary →
+ * safety warnings (the only amber) → stop conditions → technician steps → checklist
+ * (fault/symptom guides) → FAQ → related parts (store search) → related guides →
+ * correction → sources. Pinned CTA: «تحتاج فنيًا؟ اطلب عروضًا»
  * opens the technician request (service = repair). The web 3D model and
  * hoistway drawing are not ported (the hub links to the web model).
  */
@@ -22,6 +23,8 @@ import type { MaintenanceGuide } from '../../src/features/guides/content/types';
 import { splitGuideTitle } from '../../src/features/guides/content/hub';
 import { partSearchTerms, readMinutes, slugFromParam } from '../../src/features/guides/guideLinks';
 import { GuideRow } from '../../src/features/guides/GuideRow';
+import { QuickGuide } from '../../src/features/guides/QuickGuide';
+import { hasGenericOwnerAction, quickOf } from '../../src/features/guides/content/quick';
 import {
   Block,
   BlockTitle,
@@ -68,6 +71,8 @@ function Article({ guide }: { guide: MaintenanceGuide }) {
   const related = (guide.relatedGuides ?? []).map((s) => guideBySlug(s)).filter((g): g is MaintenanceGuide => !!g);
   const minutes = readMinutes(guide);
   const insets = useSafeAreaInsets();
+  const quick = quickOf(guide.slug);
+  const genericOwner = !!quick && hasGenericOwnerAction(guide.ownerActions);
 
   return (
     <View style={[styles.flex, { backgroundColor: c.background }]}>
@@ -80,7 +85,6 @@ function Article({ guide }: { guide: MaintenanceGuide }) {
           <Text variant="title" accessibilityRole="header" style={styles.h1}>
             {guide.titleAr}
           </Text>
-          <Paragraphs items={guide.summaryAr} muted />
           <Text variant="caption" tone="muted" tabular>
             {[
               t('guides.article.readTime', { count: minutes }),
@@ -94,15 +98,31 @@ function Article({ guide }: { guide: MaintenanceGuide }) {
           ) : null}
         </View>
 
+        {quick ? <QuickGuide guide={guide} /> : null}
+
+        {quick ? (
+          <View style={styles.gap4}>
+            <Text variant="subheading" accessibilityRole="header">
+              {t('guides.article.quick.detailsTitle')}
+            </Text>
+            <Text variant="caption" tone="muted">
+              {t('guides.article.quick.detailsNote')}
+            </Text>
+          </View>
+        ) : null}
+        <Paragraphs items={guide.summaryAr} muted />
+
         <SafetyCallout warnings={guide.safetyWarnings} />
         <StopBlock items={guide.stopConditions} />
 
-        <Block>
-          <BlockTitle icon="people-outline">{t('guides.article.owner')}</BlockTitle>
-          <Paragraphs items={guide.ownerActions} />
-        </Block>
-
-        {guide.symptoms.length ? (
+        {/* The same «سجّل وأبلغ» sentence sits on most guides; the quick layer replaces it, a specific one stays. */}
+        {genericOwner ? null : (
+          <Block>
+            <BlockTitle icon="people-outline">{t('guides.article.owner')}</BlockTitle>
+            <Paragraphs items={guide.ownerActions} />
+          </Block>
+        )}
+        {quick || !guide.symptoms.length ? null : (
           <Block>
             <BlockTitle icon="search-outline">{t('guides.article.symptoms')}</BlockTitle>
             <BulletList items={guide.symptoms} />
@@ -110,12 +130,7 @@ function Article({ guide }: { guide: MaintenanceGuide }) {
               {t('guides.article.symptomsNote')}
             </Text>
           </Block>
-        ) : null}
-
-        <Block>
-          <BlockTitle icon="information-circle-outline">{t('guides.article.correction')}</BlockTitle>
-          <Paragraphs items={[guide.correctionAr]} muted />
-        </Block>
+        )}
 
         <View style={styles.section}>
           <BlockTitle icon="construct-outline">{foundational ? t('guides.article.detailTitle') : t('guides.article.techTitle')}</BlockTitle>
@@ -142,6 +157,11 @@ function Article({ guide }: { guide: MaintenanceGuide }) {
           </View>
         ) : null}
 
+        <Block>
+          <BlockTitle icon="information-circle-outline">{t('guides.article.correction')}</BlockTitle>
+          <Paragraphs items={[guide.correctionAr]} muted />
+        </Block>
+
         <SourcesList sources={guide.sources} />
       </ScrollView>
 
@@ -160,6 +180,7 @@ const styles = StyleSheet.create({
   content: { padding: 16, gap: 24, paddingBottom: 32 },
   hero: { gap: 12, paddingTop: 8 },
   h1: { fontSize: 24, lineHeight: 34 },
+  gap4: { gap: 4 },
   section: { gap: 12 },
   footer: { paddingHorizontal: 16, paddingTop: 12, gap: 8 },
 });

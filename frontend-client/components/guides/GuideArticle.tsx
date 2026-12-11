@@ -19,6 +19,8 @@ import { GuideJsonLd } from './GuideJsonLd'
 import { GuideConceptDiagram } from './GuideConceptDiagram'
 import { GuideChecklist } from './GuideChecklist'
 import { GuideLocationMap } from './GuideLocationMap'
+import { GuideQuick } from './GuideQuick'
+import { hasGenericOwnerAction, quickOf } from '@/content/guides/quick'
 const CATEGORIES = CATEGORY_LABELS_AR
 
 export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
@@ -26,6 +28,9 @@ export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
     .map(guideBySlug)
     .filter(Boolean) as MaintenanceGuide[]
   const foundational = guide.category === 'foundational'
+  const quick = quickOf(guide.slug)
+  // The same «سجّل وأبلغ» sentence sits on most guides; the quick layer replaces it, a specific one stays.
+  const genericOwner = !!quick && hasGenericOwnerAction(guide.ownerActions)
   const minutes = Math.max(
     3,
     Math.ceil(
@@ -105,8 +110,10 @@ export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
       <div className="container mx-auto max-w-6xl px-5 pt-8 lg:px-8">
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_290px]">
           <article className="min-w-0 space-y-5">
+            {quick && <GuideQuick guide={guide} />}
+            {!genericOwner && (
             <section
-              id="for-owner"
+              id={quick ? 'owner-notes' : 'for-owner'}
               className="scroll-mt-28 rounded-2xl border border-primary/20 bg-accent/40 p-4"
             >
               <h2 className="mb-3 flex items-center gap-2 text-xl font-bold">
@@ -119,6 +126,7 @@ export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
                 </p>
               ))}
             </section>
+            )}
             <section className="rounded-2xl border border-destructive/20 bg-destructive-soft p-5">
               <h2 className="mb-2 flex items-center gap-2 font-bold text-destructive">
                 <AlertTriangle className="size-5" />
@@ -130,7 +138,7 @@ export function GuideArticle({ guide }: { guide: MaintenanceGuide }) {
                 </p>
               ))}
             </section>
-            {guide.symptoms.length > 0 && (
+            {!quick && guide.symptoms.length > 0 && (
               <section>
                 <h2 className="mb-4 text-xl font-bold">ما الذي قد تلاحظه؟</h2>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

@@ -1,5 +1,9 @@
 import { test, expect } from '@playwright/test'
 import { ALL_GUIDES } from '../../frontend-client/content/guides'
+import {
+  hasGenericOwnerAction,
+  quickOf,
+} from '../../frontend-client/content/guides/quick'
 
 test('all 26 guide URLs render reviewed content and article metadata', async ({
   request,
@@ -12,7 +16,14 @@ test('all 26 guide URLs render reviewed content and article metadata', async ({
     const html = await response.text()
     expect(html).toContain(guide.titleAr)
     expect(html).toContain(guide.correctionAr)
-    expect(html).toContain('للعميل والمالك: ماذا تفعل؟')
+    const quick = quickOf(guide.slug)
+    expect(quick, `${guide.slug} has a quick layer`).toBeTruthy()
+    expect(html).toContain('الدليل السريع')
+    expect(html).toContain('متى تتوقف عن الاستخدام؟')
+    if (quick) expect(html).toContain(quick.oneLineAr.slice(0, 20))
+    if (!hasGenericOwnerAction(guide.ownerActions)) {
+      expect(html).toContain('للعميل والمالك: ماذا تفعل؟')
+    }
     expect(html).toContain('TechArticle')
     expect(html).not.toContain('"@type":"HowTo"')
   }

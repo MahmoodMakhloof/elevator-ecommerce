@@ -69,5 +69,6 @@ export const SearchInput = forwardRef<TextInput, SearchInputProps>(function Sear
 const styles = StyleSheet.create({
   box: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 12, borderWidth: 1 },
   flex: { flex: 1 },
-  input: { fontSize: 16, paddingVertical: 8 },
+  // Explicit height/line height, no vertical padding: Tajawal's tops are cut on Android otherwise (see core SearchField).
+  input: { fontSize: 16, lineHeight: 24, height: 48, paddingVertical: 0, textAlignVertical: 'center' },
 });
