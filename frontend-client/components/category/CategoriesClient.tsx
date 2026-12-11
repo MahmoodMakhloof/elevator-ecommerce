@@ -31,6 +31,9 @@ export function CategoriesClient({
   const [categories, setCategories] = useState<Category[]>(initialCategories);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
+  // Category images whose file failed to load fall back to the blueprint
+  // panel rather than the browser's broken-image icon on navy.
+  const [brokenImages, setBrokenImages] = useState<Set<string>>(() => new Set());
 
   const loadCategories = async () => {
     setLoading(true);
@@ -132,7 +135,7 @@ export function CategoriesClient({
                   className="relative block aspect-[16/10] w-full overflow-hidden bg-scrim text-scrim-foreground"
                   aria-label={name(category)}
                 >
-                  {category.image ? (
+                  {category.image && !brokenImages.has(category.id) ? (
                     <>
                       <Image
                         src={category.image}
@@ -141,6 +144,7 @@ export function CategoriesClient({
                         priority={index < 3}
                         sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                         className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                        onError={() => setBrokenImages((prev) => new Set(prev).add(category.id))}
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-scrim/85 via-scrim/25 to-transparent" />
                     </>
@@ -180,7 +184,7 @@ export function CategoriesClient({
                         <Link
                           key={child.id}
                           href={categoryPath(child)}
-                          className="rounded-md border border-border bg-surface px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                          className="inline-flex min-h-9 items-center rounded-md border border-border bg-surface px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
                         >
                           {name(child)}
                         </Link>
@@ -190,7 +194,7 @@ export function CategoriesClient({
 
                   <Link
                     href={categoryPath(category)}
-                    className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-primary"
+                    className="mt-3 inline-flex min-h-11 items-center gap-1.5 self-start text-sm font-semibold text-primary"
                   >
                     {locale === "ar" ? "عرض المنتجات" : "View items"}
                     <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />

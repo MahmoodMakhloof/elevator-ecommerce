@@ -46,8 +46,8 @@ export default async function ItemsPage() {
         name={TITLE}
         description={DESCRIPTION}
       />
-      <h1 className="sr-only">{TITLE}</h1>
-      <CatalogBrowser initialItems={items} />
+      <h1 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">{TITLE}</h1>
+      <CatalogBrowser initialItems={items} pageOwnsTitle />
     </PageContainer>
   );
 }

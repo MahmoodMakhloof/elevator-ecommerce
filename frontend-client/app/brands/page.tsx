@@ -3,6 +3,8 @@ import Link from "next/link";
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { PageContainer } from "@/components/layout/PageContainer";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Tags } from "lucide-react";
 import { bundledBrandLogo } from "@/lib/brands/logos";
 import { fetchBrands } from "@/lib/catalog/server";
 import { absoluteUploadUrl, publicApiBase } from "@/lib/home/home-data";
@@ -72,7 +74,19 @@ export default async function BrandsPage() {
       </header>
 
       {brands.length === 0 ? (
-        <p className="text-muted-foreground">لا توجد ماركات متاحة حاليًا.</p>
+        <EmptyState
+          icon={<Tags />}
+          title="لا توجد ماركات متاحة حاليًا"
+          description="تقدر تتصفح كل المنتجات أو تطلب القطعة اللي محتاجها وتوصلك عروض الأسعار."
+          action={
+            <Link
+              href="/items"
+              className="inline-flex min-h-11 items-center rounded-lg bg-primary px-5 font-semibold text-primary-foreground hover:opacity-90"
+            >
+              تصفح كل المنتجات
+            </Link>
+          }
+        />
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {brands.map((b) => (

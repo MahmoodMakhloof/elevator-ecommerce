@@ -115,8 +115,8 @@ export default async function PricesPage() {
             <table className="mt-4 w-full text-sm">
               <thead>
                 <tr className="border-b text-muted-foreground">
-                  <th scope="col" className="py-2 text-start font-medium">القسم</th>
-                  <th scope="col" className="py-2 text-start font-medium">المنتجات</th>
+                  <th scope="col" className="py-2 pe-3 text-start font-medium">القسم</th>
+                  <th scope="col" className="w-px whitespace-nowrap py-2 pe-4 text-start font-medium">المنتجات</th>
                   <th scope="col" className="py-2 text-start font-medium">الأسعار</th>
                 </tr>
               </thead>
@@ -125,21 +125,25 @@ export default async function PricesPage() {
                   const s = summarizeCategoryMarket(rowItems);
                   return (
                     <tr key={category.id} className="border-b last:border-0">
-                      <th scope="row" className="py-2.5 pe-3 text-start font-medium">
-                        <Link href={`/categories/${encodeURIComponent(category.slug)}`} className="inline-block py-1 hover:underline">
+                      <th scope="row" className="py-0.5 pe-3 text-start font-medium">
+                        <Link href={`/categories/${encodeURIComponent(category.slug)}`} className="inline-flex min-h-11 items-center hover:text-primary hover:underline">
                           {nameOf(category)}
                         </Link>
                       </th>
-                      <td className="py-2.5 pe-3 tabular-nums">{s.total}</td>
-                      <td className="py-2.5 tabular-nums">
+                      <td className="py-0.5 pe-4 tabular-nums">{s.total}</td>
+                      <td className="py-0.5 tabular-nums">
                         {s.minPrice == null ? (
-                          <Link href={`/categories/${encodeURIComponent(category.slug)}`} className="inline-block py-1 text-primary hover:underline">
+                          <Link href={`/categories/${encodeURIComponent(category.slug)}`} className="inline-flex min-h-11 items-center whitespace-nowrap text-primary hover:underline">
                             اطلب السعر
                           </Link>
                         ) : s.minPrice === s.maxPrice ? (
-                          egp(s.minPrice)
+                          <span className="whitespace-nowrap">{egp(s.minPrice)}</span>
                         ) : (
-                          `${egp(s.minPrice)} – ${egp(s.maxPrice!)}`
+                          // One currency label for the range keeps it on one
+                          // line on a phone: «18,375 – 43,935 ج.م».
+                          <span className="whitespace-nowrap">
+                            {Math.round(s.minPrice).toLocaleString("en-US")} – {egp(s.maxPrice!)}
+                          </span>
                         )}
                       </td>
                     </tr>
@@ -156,9 +160,9 @@ export default async function PricesPage() {
           <h2 id="priced-heading" className="text-xl font-bold">منتجات بأسعار معروضة</h2>
           <ul className="mt-4 divide-y text-sm">
             {priced.map((i) => (
-              <li key={i.id} className="flex justify-between gap-3 py-2">
-                <Link href={productPath(i)} className="hover:underline">{i.nameAr || i.name}</Link>
-                <span className="shrink-0 font-medium tabular-nums">{egp(i.finalPrice)}</span>
+              <li key={i.id} className="flex items-center justify-between gap-3">
+                <Link href={productPath(i)} className="flex min-h-11 flex-1 items-center hover:text-primary hover:underline">{i.nameAr || i.name}</Link>
+                <span className="shrink-0 whitespace-nowrap font-medium tabular-nums">{egp(i.finalPrice)}</span>
               </li>
             ))}
           </ul>
