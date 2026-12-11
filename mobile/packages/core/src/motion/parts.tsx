@@ -32,6 +32,10 @@ export function Stage({ clock, label, height, children, style, tone = 'sunken', 
   const drawing = (
     <View style={StyleSheet.absoluteFill} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
       {children}
+      {/* Every scene is a demo on sample data: say so, so it is never mistaken for a real request/offer/order. */}
+      <View pointerEvents="none" style={[styles.example, { backgroundColor: tone === 'ink' ? 'rgba(255,255,255,0.16)' : c.card, borderColor: c.divider }]}>
+        <Text variant="tiny" style={{ color: tone === 'ink' ? c.onInk : c.textMuted }}>{t('common.motion.example')}</Text>
+      </View>
     </View>
   );
   if (!replayable)
@@ -161,6 +165,7 @@ export function fadeOut(clock: SceneClock, at: number, dur = 250) {
 
 const styles = StyleSheet.create({
   stage: { overflow: 'hidden' },
+  example: { position: 'absolute', top: 8, start: 8, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth },
   env: { position: 'absolute', top: 0, start: 0, borderWidth: 1.5, borderRadius: 6, overflow: 'hidden' },
   flap: { position: 'absolute', start: 0, borderWidth: 1.5, borderRadius: 3, transform: [{ rotate: '45deg' }] },
   seal: { position: 'absolute', start: 0, alignItems: 'center', justifyContent: 'center' },

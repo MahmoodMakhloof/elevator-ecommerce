@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Calculator, ChevronDown, Info, Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AnimatedNumber } from "./AnimatedNumber";
+import { BuildingGauge } from "./BuildingGauge";
 import { cn, formatCurrency } from "@/lib/utils";
 import { trackEvent } from "@/lib/analytics/track";
 import { CONVERSION_EVENTS } from "@/lib/analytics/config";
@@ -258,7 +260,7 @@ export function ElevatorCalculator({
               <Plus className="size-4" />
             </Button>
             <span className="text-sm text-muted-foreground">
-              = {stops} وقفات (بالأرضي)
+              = <b key={stops} className="calc-tick inline-block font-semibold tabular-nums text-foreground">{stops}</b> وقفات (بالأرضي)
             </span>
           </div>
         </Question>
@@ -361,6 +363,7 @@ export function ElevatorCalculator({
           aria-live="polite"
           aria-busy={pending}
         >
+          <BuildingGauge floors={safeFloors} />
           <p className="flex items-center gap-2 text-sm text-ink-foreground/70">
             <Calculator className="size-4" />
             {isMaintenance ? "تكلفة الصيانة الشهرية التقريبية" : "السعر التقريبي بالتركيب"}
@@ -368,22 +371,26 @@ export function ElevatorCalculator({
 
           {estimate ? (
             <p
+              key="est"
               className={cn(
+                "calc-reveal",
                 "text-2xl font-bold tabular-nums text-electric transition-opacity sm:text-3xl",
                 pending && "opacity-50",
               )}
             >
-              {egp(estimate.low)} – {egp(estimate.high)}
+              <AnimatedNumber value={estimate.low} format={egp} /> – <AnimatedNumber value={estimate.high} format={egp} />
             </p>
           ) : maintenance ? (
             <>
               <p
+                key="mnt"
                 className={cn(
+                  "calc-reveal",
                   "text-2xl font-bold tabular-nums text-electric transition-opacity sm:text-3xl",
                   pending && "opacity-50",
                 )}
               >
-                {egp(maintenance.low)} – {egp(maintenance.high)}
+                <AnimatedNumber value={maintenance.low} format={egp} /> – <AnimatedNumber value={maintenance.high} format={egp} />
                 <span className="text-base font-medium text-ink-foreground/70"> / شهريًا</span>
               </p>
               <p className="text-sm text-ink-foreground/80">

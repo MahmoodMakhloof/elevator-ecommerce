@@ -760,3 +760,11 @@ html[data-session="in"] [data-guest-only] { display: none; }
 :where(html[lang="ar"], [dir="rtl"]) [class*="tracking-"] {
   letter-spacing: normal;
 }
+
+
+/* Price calculator (real): the result reveals, the stop count ticks. Transform/opacity only;
+   the global reduced-motion rule above makes both instant. */
+@keyframes calc-reveal { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.calc-reveal { animation: calc-reveal 380ms ease-out both; }
+@keyframes calc-tick { 0% { opacity: .3; transform: translateY(-5px) scale(1.15); } 100% { opacity: 1; transform: none; } }
+.calc-tick { animation: calc-tick 260ms ease-out both; }
