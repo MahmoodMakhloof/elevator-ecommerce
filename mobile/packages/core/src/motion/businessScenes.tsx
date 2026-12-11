@@ -9,10 +9,9 @@ import { useI18n } from '../i18n/I18nProvider';
 import { FloorIndicator } from '../ui/FloorIndicator';
 import { Icon, type IconName } from '../ui/Icon';
 import { Price } from '../ui/Price';
-import { Text } from '../ui/Text';
 import { useTheme } from '../ui/theme';
 import { keys, pop, ramp, rise, show, useSceneClock, useStep } from './clock';
-import { Badge, Envelope, GrowBar, Initial, MiniCard, Stage, fadeOut, type SceneProps } from './parts';
+import { SceneText, Badge, Envelope, GrowBar, Initial, MiniCard, Stage, fadeOut, type SceneProps } from './parts';
 
 const EGP = 'EGP';
 /** An order reference as the app shows it (not copy: an example code). */
@@ -47,10 +46,10 @@ export function InboxLiveScene({ active = true, height = 250, style, replayable 
                 <MiniCard style={styles.flex}>
                   <Badge icon={r.icon} size={36} bg={col.background} fg={col.ink} />
                   <View style={styles.flex}>
-                    <Text variant="label" numberOfLines={1}>{t(`common.motion.inbox.parts.${r.k}`)}</Text>
-                    <Text variant="tiny" tone="muted" numberOfLines={1}>
+                    <SceneText variant="label" numberOfLines={1}>{t(`common.motion.inbox.parts.${r.k}`)}</SceneText>
+                    <SceneText variant="tiny" tone="muted" numberOfLines={1}>
                       {`${t(`common.motion.inbox.places.${r.k}`)} · ${t('common.motion.inbox.km', { n: r.km })}`}
-                    </Text>
+                    </SceneText>
                   </View>
                   {r.fresh ? <View style={[styles.newDot, { backgroundColor: col.signal }]} /> : null}
                 </MiniCard>
@@ -60,7 +59,7 @@ export function InboxLiveScene({ active = true, height = 250, style, replayable 
         </View>
         <Animated.View style={[styles.toast, { backgroundColor: col.ink, opacity: keys(c, [A - 200, A, A + 900, A + 1100, B - 200, B, B + 900, B + 1100], [0, 1, 1, 0, 0, 1, 1, 0]) }]}>
           <Icon name="notifications-outline" size={14} color={col.onInk} />
-          <Text variant="tiny" style={{ color: col.onInk }}>{t('common.motion.inbox.newRequest')}</Text>
+          <SceneText variant="tiny" style={{ color: col.onInk }}>{t('common.motion.inbox.newRequest')}</SceneText>
         </Animated.View>
       </View>
     </Stage>
@@ -84,14 +83,14 @@ export function SealedBidScene({ active = true, height = 262, style, replayable 
           <MiniCard style={styles.form}>
             {lines.map(([k, v], i) => (
               <View key={k} style={[styles.between, styles.line, { borderColor: col.divider }]}>
-                <Text variant="caption" numberOfLines={1} style={styles.flex}>{t(`common.motion.bid.lines.${k}`)}</Text>
+                <SceneText variant="caption" numberOfLines={1} style={styles.flex}>{t(`common.motion.bid.lines.${k}`)}</SceneText>
                 <Animated.View style={{ opacity: ramp(c, 300 + i * 450, 250) }}>
                   <Price amount={v} currency={EGP} decimals={0} variant="caption" />
                 </Animated.View>
               </View>
             ))}
             <View style={styles.between}>
-              <Text variant="label">{t('common.motion.bid.total')}</Text>
+              <SceneText variant="label">{t('common.motion.bid.total')}</SceneText>
               <Animated.View style={{ opacity: ramp(c, 1700, 250) }}>
                 <Price amount={1658000} currency={EGP} decimals={0} variant="bodyStrong" />
               </Animated.View>
@@ -99,7 +98,7 @@ export function SealedBidScene({ active = true, height = 262, style, replayable 
           </MiniCard>
           <Animated.View style={[styles.cta, { backgroundColor: col.action, borderRadius: theme.radius.md }, { transform: [{ scale: keys(c, [SEAL - 250, SEAL - 120, SEAL], [1, 0.96, 1]) }] }]}>
             <Icon name="lock-closed" size={16} color={col.onAction} />
-            <Text variant="label" style={{ color: col.onAction }}>{t('common.motion.bid.seal')}</Text>
+            <SceneText variant="label" style={{ color: col.onAction }}>{t('common.motion.bid.seal')}</SceneText>
           </Animated.View>
         </Animated.View>
         <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
@@ -107,14 +106,14 @@ export function SealedBidScene({ active = true, height = 262, style, replayable 
             <Envelope width={120} />
           </Animated.View>
           <Animated.View style={rise(c, SEAL + 800, 6)}>
-            <Text variant="bodyStrong">{t('common.motion.bid.sealed')}</Text>
+            <SceneText variant="bodyStrong">{t('common.motion.bid.sealed')}</SceneText>
           </Animated.View>
           <Animated.View style={[styles.chip, { backgroundColor: col.successSoft }, pop(c, SEAL + 1000, 300)]}>
             <Icon name="checkmark" size={12} color={col.success} />
-            <Text variant="tiny" style={{ color: col.success }}>{t('common.motion.bid.submitted')}</Text>
+            <SceneText variant="tiny" style={{ color: col.success }}>{t('common.motion.bid.submitted')}</SceneText>
           </Animated.View>
           <Animated.View style={rise(c, SEAL + 1200, 4)}>
-            <Text variant="caption" tone="muted" center>{t('common.motion.bid.opensAtDeadline')}</Text>
+            <SceneText variant="caption" tone="muted" center>{t('common.motion.bid.opensAtDeadline')}</SceneText>
           </Animated.View>
         </View>
       </View>
@@ -137,18 +136,18 @@ export function QuickQuoteScene({ active = true, height = 240, style, replayable
         <MiniCard style={styles.form}>
           <View style={styles.rowGap8}>
             <Badge icon="cog-outline" size={36} bg={col.background} fg={col.ink} />
-            <Text variant="label" numberOfLines={1} style={styles.flex}>{t('common.motion.quote.part')}</Text>
+            <SceneText variant="label" numberOfLines={1} style={styles.flex}>{t('common.motion.quote.part')}</SceneText>
           </View>
           {([['price', 2400, 500], ['delivery', 150, 1100]] as const).map(([k, v, at]) => (
             <View key={k} style={[styles.between, styles.line, { borderColor: col.divider }]}>
-              <Text variant="caption" tone="muted">{t(`common.motion.quote.${k}`)}</Text>
+              <SceneText variant="caption" tone="muted">{t(`common.motion.quote.${k}`)}</SceneText>
               <Animated.View style={{ opacity: ramp(c, at, 250) }}>
                 <Price amount={v} currency={EGP} decimals={0} variant="label" />
               </Animated.View>
             </View>
           ))}
           <View style={styles.between}>
-            <Text variant="label">{t('common.motion.quote.total')}</Text>
+            <SceneText variant="label">{t('common.motion.quote.total')}</SceneText>
             <Animated.View style={{ opacity: ramp(c, 1500, 250) }}>
               <Price amount={4950} currency={EGP} decimals={0} variant="bodyStrong" />
             </Animated.View>
@@ -157,11 +156,11 @@ export function QuickQuoteScene({ active = true, height = 240, style, replayable
         <View>
           <Animated.View style={[styles.cta, { backgroundColor: col.action, borderRadius: theme.radius.md }, { opacity: fadeOut(c, SEND) }, { transform: [{ scale: keys(c, [SEND - 250, SEND - 120, SEND], [1, 0.96, 1]) }] }]}>
             <Icon name="send" size={16} color={col.onAction} />
-            <Text variant="label" style={{ color: col.onAction }}>{t('common.motion.quote.send')}</Text>
+            <SceneText variant="label" style={{ color: col.onAction }}>{t('common.motion.quote.send')}</SceneText>
           </Animated.View>
           <Animated.View style={[StyleSheet.absoluteFill, styles.cta, { backgroundColor: col.success, borderRadius: theme.radius.md, opacity: show(c, SEND) }]}>
             <Icon name="checkmark" size={18} color={col.onAction} />
-            <Text variant="label" style={{ color: col.onAction }}>{t('common.motion.quote.sent')}</Text>
+            <SceneText variant="label" style={{ color: col.onAction }}>{t('common.motion.quote.sent')}</SceneText>
           </Animated.View>
         </View>
       </View>
@@ -186,17 +185,17 @@ export function OrdersFlowScene({ active = true, height = 190, style, replayable
       <View style={styles.pad}>
         <MiniCard style={styles.form}>
           <View style={styles.between}>
-            <Text variant="label">
+            <SceneText variant="label">
               {`${t('common.motion.orders.order')} `}
-              <Text variant="label" tabular>{ORDER_REF}</Text>
-            </Text>
+              <SceneText variant="label" tabular>{ORDER_REF}</SceneText>
+            </SceneText>
             <View style={[styles.chip, { backgroundColor: cur === 3 ? col.successSoft : col.actionSoft }]}>
-              <Text variant="tiny" style={{ color: cur === 3 ? col.success : col.actionText }}>{floors[cur]}</Text>
+              <SceneText variant="tiny" style={{ color: cur === 3 ? col.success : col.actionText }}>{floors[cur]}</SceneText>
             </View>
           </View>
           <View style={styles.rowGap8}>
             <Badge icon="cog-outline" size={36} bg={col.background} fg={col.ink} />
-            <Text variant="caption" style={styles.flex} numberOfLines={1}>{t('common.motion.store.part')}</Text>
+            <SceneText variant="caption" style={styles.flex} numberOfLines={1}>{t('common.motion.store.part')}</SceneText>
             <Price amount={38500} currency={EGP} decimals={0} variant="caption" />
           </View>
           <FloorIndicator steps={floors} current={step >= 3 ? 4 : cur} />
@@ -223,13 +222,13 @@ export function FactoryScene({ active = true, height = 210, style, replayable }:
           <View style={styles.rowGap8}>
             <Badge icon="cube-outline" size={40} bg={col.background} fg={col.ink} />
             <View style={styles.flex}>
-              <Text variant="label" numberOfLines={1}>{t('common.motion.factory.cabin')}</Text>
+              <SceneText variant="label" numberOfLines={1}>{t('common.motion.factory.cabin')}</SceneText>
               <View style={[styles.chip, { backgroundColor: col.successSoft, alignSelf: 'flex-start' }]}>
-                <Text variant="tiny" style={{ color: col.success }}>{t('common.motion.factory.deposit')}</Text>
+                <SceneText variant="tiny" style={{ color: col.success }}>{t('common.motion.factory.deposit')}</SceneText>
               </View>
             </View>
           </View>
-          <Text variant="caption" tone="muted">{t('common.motion.factory.making')}</Text>
+          <SceneText variant="caption" tone="muted">{t('common.motion.factory.making')}</SceneText>
           <GrowBar progress={ramp(c, 300, 2200)} color={col.action} track={col.muted} />
           <FloorIndicator steps={floors} current={2 + Math.max(0, step)} />
         </MiniCard>
@@ -255,9 +254,9 @@ export function TeamScene({ active = true, height = 236, style, replayable }: Sc
           {members.map(([n, r], i) => (
             <Animated.View key={n} style={[styles.rowGap8, rise(c, i * 120, 6)]}>
               <Initial name={t(`common.motion.team.names.${n}`)} size={28} />
-              <Text variant="label" style={styles.flex}>{t(`common.motion.team.names.${n}`)}</Text>
+              <SceneText variant="label" style={styles.flex}>{t(`common.motion.team.names.${n}`)}</SceneText>
               <View style={[styles.chip, { backgroundColor: col.actionSoft }]}>
-                <Text variant="tiny" style={{ color: col.actionText }}>{t(`common.motion.team.roles.${r}`)}</Text>
+                <SceneText variant="tiny" style={{ color: col.actionText }}>{t(`common.motion.team.roles.${r}`)}</SceneText>
               </View>
             </Animated.View>
           ))}
@@ -266,7 +265,7 @@ export function TeamScene({ active = true, height = 236, style, replayable }: Sc
           <Animated.View key={k} style={[{ opacity: ramp(c, 1200 + i * 800, 300) }, { transform: [{ translateX: ramp(c, 1200 + i * 800, 350, [-16 * sx, 0]) }] }]}>
             <MiniCard>
               <Initial name={t(`common.motion.team.names.${k === 'a' ? 'b' : 'c'}`)} size={24} />
-              <Text variant="caption" style={styles.flex} numberOfLines={1}>{t(`common.motion.team.activity.${k}`)}</Text>
+              <SceneText variant="caption" style={styles.flex} numberOfLines={1}>{t(`common.motion.team.activity.${k}`)}</SceneText>
               {k === 'a' ? <Price amount={2350} currency={EGP} decimals={0} variant="caption" /> : null}
             </MiniCard>
           </Animated.View>
@@ -278,7 +277,7 @@ export function TeamScene({ active = true, height = 236, style, replayable }: Sc
 
 const styles = StyleSheet.create({
   pad: { flex: 1, padding: 12, gap: 8, justifyContent: 'center' },
-  flex: { flex: 1 },
+  flex: { flex: 1, minWidth: 0 },
   center: { alignItems: 'center', justifyContent: 'center', gap: 8, padding: 12 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   rowGap8: { flexDirection: 'row', alignItems: 'center', gap: 8 },
