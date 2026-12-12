@@ -21,7 +21,7 @@
 - ✅ Browse 1000+ elevator parts
 - ✅ Search and filter products
 - ✅ Add to cart and checkout
-- ✅ Pay online (Paymob) or cash on delivery
+- ✅ Reveal the chosen trader's number and agree price and delivery directly (Montra takes no online payments)
 - ✅ Track orders in real-time
 - ✅ Request returns/exchanges
 - ✅ Review products and traders
@@ -156,7 +156,6 @@ Trader Earnings = Order Total - Platform Fee
 - ✅ SQL injection prevention (Prisma ORM)
 - ✅ XSS protection
 - ✅ HTTPS/SSL (Let's Encrypt)
-- ✅ Payment gateway integration (Paymob)
 
 ---
 
@@ -186,7 +185,6 @@ Trader:       https://trader.montralift.com
 - Prisma 5+ (ORM)
 - MySQL 8.0
 - JWT + Passport
-- Paymob (Payments)
 - Cloudinary (Images)
 
 ### Frontend

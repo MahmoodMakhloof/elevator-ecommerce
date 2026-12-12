@@ -51,9 +51,9 @@ deploy will otherwise break WhatsApp or leave Redis open.
       block in `nginx/conf.d/00-security.conf`.
 
 ### Leaked credentials (treat as public until rotated)
-- [ ] **Revoke the Paymob API key and HMAC secret** leaked in git history
-      (commit `63d381a5`, `.env.backup`) — issue new ones in the Paymob dashboard
-      and update the VPS `.env`. Same item as §1 below; still open.
+- [ ] **Close the Paymob account or revoke its keys.** The API key and HMAC secret
+      leaked in git history (commit `63d381a5`, `.env.backup`). Montra no longer has a payment gateway: Paymob was removed from the code. If the Paymob merchant account still exists, close it or revoke its API key and HMAC secret there, because the leaked ones stay valid for that account. The repo was made public on 2026-12-11, so treat them as seen.
+      Nothing to update in the VPS `.env`.
 - [ ] **Rotate the WordPress/Hostinger credentials** committed in `a02fe573`
       (hosting panel + WordPress admin + any DB user they share a password with).
 - [ ] **Confirm production `JWT_SECRET` and the MySQL passwords differ from any
@@ -121,7 +121,7 @@ Still needs you:
 - [ ] Set a real `OPENAI_API_KEY` in the VPS `.env` — currently a placeholder, so
       the chatbot is non-functional. (The backend hard-fails without it, which is
       why the placeholder exists.)
-- [ ] Rotate Paymob keys — see §1 below; the attacker had shell access for weeks.
+- [ ] Close the Paymob account or revoke its keys — see §1 below (no gateway in use any more).
 - [ ] Off-site backup copy — backups are local-only (`~/backups`), so losing the
       VPS still loses the commission ledger. Needs `rclone config` (interactive).
 - [ ] Confirm containers stay clean: `cat ~/logs/infection-check.log`.
@@ -141,12 +141,12 @@ secrets are still recoverable from git history and must be treated as public.
 
 **Do:** follow `SECURITY_ROTATION.md` in this repo — it has the exact commands:
 - [ ] §1 Rotate `JWT_SECRET` on the VPS (logs every user out once).
-- [ ] §2 Rotate Paymob API key + HMAC secret in the [Paymob dashboard](https://accept.paymob.com), update VPS `.env`.
+- [ ] §2 Close the Paymob account or revoke its API key + HMAC secret in the Paymob dashboard. No `.env` change: Montra no longer uses Paymob.
 - [ ] §3 Rotate MySQL passwords on the VPS.
 - [ ] §4 Purge `.env.backup` from git history (`git filter-repo` / BFG) and force-push. Backup bundle exists at `~/elevator-ecommerce-backup-20260612.bundle`.
 
 **Verify:** `git log --all --oneline -- .env.backup` returns nothing; old JWT
-tokens are rejected; a test Paymob payment succeeds with the new keys.
+tokens are rejected; the old Paymob key no longer works in the Paymob dashboard.
 
 ---
 

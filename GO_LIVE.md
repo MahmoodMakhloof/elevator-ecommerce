@@ -23,8 +23,6 @@ Details and rollback: `DEPLOYMENT.md` (CI/CD Pipeline, Rollback Strategy).
 ## 1. Get accounts (free tiers are fine to start)
 
 - [ ] **Cloudinary** — https://cloudinary.com → Dashboard gives `Cloud name`, `API Key`, `API Secret`
-- [ ] **Paymob** — https://paymob.com (Egypt/MENA card payments) → get `API Key`, `HMAC Secret`,
-      `Iframe ID`, `Integration ID`. *(Can be filled later — payments just won't work until then.)*
 
 ## 2. Provision a VPS
 
@@ -57,7 +55,7 @@ Wait until `dig +short montralift.com` returns your IP (can take 5–60 min) **b
 ## 4. Put the production secrets on the VPS
 
 The file `.env.production` in this repo already has strong DB + JWT secrets generated.
-Fill in the `__FILL_ME__` Cloudinary/Paymob values, then copy it to the VPS **as `.env`**:
+Fill in the `__FILL_ME__` Cloudinary values, then copy it to the VPS **as `.env`**:
 
 ```bash
 # from your local machine, in the repo root:

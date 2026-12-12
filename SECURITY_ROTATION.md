@@ -35,15 +35,16 @@ docker compose up -d backend   # restart picks up the new secret
 Effect: every existing session token is invalidated — all users (including
 admins) must log in again. This is the point.
 
-## 2. Rotate Paymob credentials
+## 2. Revoke Paymob credentials
+
+Montra no longer has a payment gateway; the Paymob code was removed. The
+leaked key and HMAC secret still work against the Paymob merchant account
+itself, and the repo was made public on 2026-12-11.
 
 1. Log in to the Paymob merchant dashboard.
-2. Regenerate the **API key**; copy the new value.
-3. Regenerate / change the **HMAC secret** for the integration (the
-   integration ID was also exposed; the ID itself is not secret but confirm
-   callbacks verify the *new* HMAC).
-4. Update `.env.production` (`PAYMOB_API_KEY`, `PAYMOB_HMAC_SECRET`) and
-   restart the backend.
+2. Close the account if it is no longer needed; otherwise regenerate the
+   **API key** and the **HMAC secret** so the leaked ones stop working.
+3. Nothing to change in `.env.production` or the backend.
 
 ## 3. Rotate MySQL passwords (VPS)
 
