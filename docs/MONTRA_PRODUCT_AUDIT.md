@@ -23,10 +23,10 @@ The brief describes an ecosystem. Most of it exists as real routes and backend m
 | Used equipment | Yes | `app/used`, `packages/used-market` |
 | Technician / service network | Yes | `app/technicians`, `app/provider`, `app/services` |
 | BOM / projects | Yes | `app/projects/tool`, `docs/BOM_TOOL.md` |
-| Montra ERP | **Not found** as a product | no route or module named ERP |
+| Montra ERP | **Yes — separate repo** (correction 2026-12-13) | `github.com/MahmoodMakhloof/montra-erp`: field-service/maintenance SaaS, phases 0–7 done (NestJS + Drizzle + PostgreSQL/RLS, Flutter technician app). Not integrated with the marketplace; see `MONTRA_ECOSYSTEM_ARCHITECTURE.md` |
 | AI industry intelligence | **No** (a chatbot KB script exists: `scripts/generate-chatbot-kb.ts`) | — |
 
-**Rule for later phases:** "Montra ERP" and "Montra AI" must not appear in navigation, copy or brand architecture until they ship.
+**Rule for later phases:** "Montra AI / Intelligence" must not appear in navigation, copy or brand architecture until it ships. "Montra ERP" exists but is not linked from the marketplace; any cross-promotion waits for the owner's launch decision.
 
 ---
 
