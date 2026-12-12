@@ -1997,7 +1997,13 @@ export class OrdersService {
     return plan;
   }
 
-  async findAll(userId: string, userRole: string) {
+  /**
+   * `limit` (optional, 1-200) returns only the newest N orders, for screens
+   * that show a short recent list. Without it the full list comes back as
+   * before, so existing clients (web and mobile builds in the field) are
+   * unaffected. Ignored for suppliers, whose list is built separately.
+   */
+  async findAll(userId: string, userRole: string, limit?: number) {
     const where: any = {};
 
     // Default-deny. This used to be "CUSTOMER does X, TRADER does Y", with
@@ -2032,38 +2038,18 @@ export class OrdersService {
             email: true,
           },
         },
+        // The list never needed each item's supplier listings (with the
+        // supplier and its user row): no screen reads them, and for an admin
+        // they multiplied the payload by every listing of every item ordered.
+        // The order detail (findOne) still loads what it needs.
         orderItems: {
           include: {
-            item: {
-              include: {
-                // Customers only ever see Montra: the order list never needs
-                // to know which suppliers stock an item, let alone reveal
-                // them, and no customer-facing screen reads this field — so
-                // it is skipped entirely rather than loaded and stripped.
-                // Admin still needs it for the marketplace order list.
-                ...(userRole === "CUSTOMER"
-                  ? {}
-                  : {
-                      supplierListings: {
-                        include: {
-                          supplier: {
-                            include: {
-                              user: {
-                                select: {
-                                  name: true,
-                                },
-                              },
-                            },
-                          },
-                        },
-                      },
-                    }),
-              },
-            },
+            item: true,
           },
         },
       },
       orderBy: { createdAt: "desc" },
+      ...(limit ? { take: limit } : {}),
     });
 
     const holdHours = orders.some((o) => awaitingTransfer(o)) ? await this.paymentHoldHours() : 0;

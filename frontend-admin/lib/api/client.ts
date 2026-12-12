@@ -716,8 +716,9 @@ class ApiClient {
   }
 
   // Orders methods
-  async getOrders() {
-    const response = await this.client.get("/orders");
+  /** `limit`: only the newest N orders (the dashboard's recent list). */
+  async getOrders(params?: { limit?: number }) {
+    const response = await this.client.get("/orders", { params });
     return response.data;
   }
 
