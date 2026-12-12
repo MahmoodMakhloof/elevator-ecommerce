@@ -1,0 +1,35 @@
+# Dependency updates. Kept quiet on purpose: one grouped PR per app per week,
+# patch and minor only. Majors (NestJS 12, zod 4, Expo SDKs) are planned work,
+# not something to merge from a bot PR. Security advisories still get their own
+# PRs whatever the group settings say.
+#
+# mobile/ is left out until it has a committed package-lock.json: Expo pins its
+# native packages to the SDK, and a bot bump without a lockfile can break a build.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories:
+      - /backend
+      - /frontend-client
+      - /frontend-trader
+      - /frontend-admin
+      - /e2e
+    schedule:
+      interval: weekly
+      day: sunday
+      timezone: Africa/Cairo
+    open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

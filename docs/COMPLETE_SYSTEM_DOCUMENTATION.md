@@ -835,7 +835,7 @@ NEXT_PUBLIC_API_URL=https://api.montralift.com/api/v1
 ### Documentation Files
 ```
 /README.md                              Main overview
-/START_HERE.md                          Quick start guide
+/docs/archive/START_HERE.md                        Quick start guide
 /docs/ARCHITECTURE.md                   System architecture
 /docs/API.md                            API documentation
 /docs/FINANCIAL_SYSTEM.md               Financial system details

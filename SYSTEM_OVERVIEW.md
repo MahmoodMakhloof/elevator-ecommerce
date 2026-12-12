@@ -223,7 +223,7 @@ Trader:       https://trader.montralift.com
 - **[API.md](./docs/API.md)** - Complete API reference
 - **[ARCHITECTURE.md](./docs/ARCHITECTURE.md)** - System design
 - **[FINANCIAL_SYSTEM.md](./docs/FINANCIAL_SYSTEM.md)** - Financial details
-- **[ASSIGNMENT_STRATEGIES_COMPARISON.md](./ASSIGNMENT_STRATEGIES_COMPARISON.md)** - Strategy comparison
+- **[ASSIGNMENT_STRATEGIES_COMPARISON.md](./docs/archive/ASSIGNMENT_STRATEGIES_COMPARISON.md)** - Strategy comparison
 - **[PROJECT_STATUS.md](./docs/PROJECT_STATUS.md)** - Current status
 
 ### Visual Workflows

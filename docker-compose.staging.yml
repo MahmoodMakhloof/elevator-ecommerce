@@ -103,6 +103,8 @@ services:
       # Readiness: Redis is optional (degraded) unless this is true.
       READINESS_REDIS_REQUIRED: ${READINESS_REDIS_REQUIRED:-false}
       JWT_SECRET: ${JWT_SECRET}
+      # Optional separate key for login-code hashes; empty falls back to JWT_SECRET.
+      OTP_HMAC_SECRET: ${OTP_HMAC_SECRET:-}
       # Required: LLM_API_KEY or OPENAI_API_KEY. OpenAiLlmService throws at
       # construction when both are empty, which takes the whole backend down.
       # OpenRouter key (sk-or-…) → OpenRouter + Qwen defaults (llm-config.ts).

@@ -8,7 +8,7 @@
 - **[DEV_QUICK_START.md](../DEV_QUICK_START.md)** - دليل التطوير المحلي مع Hot Reload
 
 ### للبدء في المشروع
-- **[START_HERE.md](../START_HERE.md)** - ابدأ من هنا (نظرة عامة)
+- **[START_HERE.md](archive/START_HERE.md)** - ابدأ من هنا (نظرة عامة)
 
 ## 📖 الوثائق الأساسية
 
