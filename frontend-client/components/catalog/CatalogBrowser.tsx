@@ -877,11 +877,22 @@ export function CatalogBrowser({
             <Skeleton className="h-16 w-full rounded-lg" />
             <div className="flex flex-col gap-5 lg:flex-row">
               <Skeleton className="hidden h-96 w-64 shrink-0 rounded-lg lg:block" />
-              <div className="grid grid-cols-1 flex-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <Skeleton key={i} className="h-80 rounded-lg" />
-                ))}
-              </div>
+              {/* ItemsContent reads useSearchParams, so on a static/ISR page the
+                  server renders only this fallback. Showing the server-fetched
+                  first page here (instead of skeletons) puts real product links
+                  in the HTML crawlers index; the interactive grid replaces it on
+                  hydration. */}
+              {initialItems && initialItems.length > 0 ? (
+                <div className="min-w-0 flex-1">
+                  <ProductGrid items={initialItems} priorityCount={4} />
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 flex-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                  {Array.from({ length: 6 }).map((_, i) => (
+                    <Skeleton key={i} className="h-80 rounded-lg" />
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         }
