@@ -12,12 +12,13 @@ import {
   GuideHoistwayIndex,
 } from '@/components/guides/GuideHubHero'
 import { guideHref, splitGuideTitle, toHubGuide } from '@/components/guides/hub-data'
+import { SITE_URL } from '@/lib/seo/site'
 
 export const metadata: Metadata = {
   title: 'دليل صيانة المصاعد — معرفة للعميل ومرجع للفني | Montra',
   description:
     'افهم أعطال المصعد والتصرف الآمن عند حدوثها. أدلة للكهرباء والميكانيكا والأبواب، إرشادات للمالك، ومراجع فنية مع نموذج ثلاثي الأبعاد.',
-  alternates: { canonical: 'https://montralift.com/guides' },
+  alternates: { canonical: `${SITE_URL}/guides` },
   openGraph: {
     images: [
       {

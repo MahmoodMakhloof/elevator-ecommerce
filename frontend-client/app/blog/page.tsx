@@ -6,8 +6,9 @@ import { fetchBlogPosts, fetchBlogCategories } from "@/lib/blog/api";
 import { categoryName } from "@/lib/blog/localize";
 import { BlogCard } from "@/components/blog/BlogCard";
 import { EmptyState } from "@/components/ui/empty-state";
+import { SITE_URL } from "@/lib/seo/site";
 
-const SITE = "https://montralift.com";
+const SITE = SITE_URL;
 const PAGE_SIZE = 9;
 
 export async function generateMetadata(): Promise<Metadata> {

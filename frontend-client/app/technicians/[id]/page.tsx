@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { fetchPublicProvider } from "../_lib/server";
 import { ProviderProfileClient } from "./ProviderProfileClient";
+import { SITE_URL } from "@/lib/seo/site";
 
-const SITE = "https://montralift.com";
+const SITE = SITE_URL;
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;

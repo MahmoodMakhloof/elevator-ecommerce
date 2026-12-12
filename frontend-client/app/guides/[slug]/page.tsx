@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { allGuideSlugs, guideBySlug } from '@/content/guides'
 import { GuideArticle } from '@/components/guides/GuideArticle'
+import { SITE_URL } from '@/lib/seo/site'
 
 export const dynamicParams = false
 
@@ -17,7 +18,7 @@ export async function generateMetadata({
   const { slug } = await params
   const guide = guideBySlug(decodeURIComponent(slug))
   if (!guide) return {}
-  const url = `https://montralift.com/guides/${encodeURIComponent(guide.slug)}`
+  const url = `${SITE_URL}/guides/${encodeURIComponent(guide.slug)}`
   return {
     title: guide.metaTitleAr,
     description: guide.metaDescriptionAr,

@@ -12,19 +12,22 @@ import { fetchFaultPaths } from '@/lib/fault-codes/api'
 import { faultSitemapEntries } from '@/lib/fault-codes/seo'
 import { fetchFromApi } from '@/lib/api/server'
 import { OPEN_PILOT, isHrefOpen, parsePilot } from '@/lib/pilot'
+import { SITE_URL } from '@/lib/seo/site'
 
-const SITE = 'https://montralift.com'
+const SITE = SITE_URL
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const staticPaths = ['', '/prices', '/items', '/categories', '/about', '/how-it-works', '/warranty', '/join', '/need', '/guides', '/blog', '/studio', '/terms', '/privacy']
+  const staticPaths = ['', '/prices', '/items', '/categories', '/about', '/how-it-works', '/warranty', '/join', '/need', '/guides', '/blog', '/studio', '/projects/tool', '/terms', '/privacy']
   // The open market landing: the main way to buy outside the Egypt-only store.
   const marketEntries = [{ url: `${SITE}/market`, changeFrequency: 'daily' as const, priority: 0.9 }]
   const staticEntries = staticPaths.map((p) => ({ url: `${SITE}${p}`, changeFrequency: 'weekly' as const, priority: p === '' ? 1 : 0.7 }))
 
   // Service landing pages — parts, installation and maintenance as an open
   // market (verified providers send offers), plus the offers request itself.
-  // /services/book is a redirect now and stays out.
-  const servicePaths = ['/services', '/services/installation', '/services/maintenance', '/technicians/request']
+  // /services/book is a redirect now and stays out. /technicians/request is
+  // disallowed in robots.ts, so listing it here only produced a
+  // "submitted URL blocked by robots.txt" warning in Search Console.
+  const servicePaths = ['/services', '/services/installation', '/services/maintenance']
   const serviceEntries = servicePaths.map((p) => ({
     url: `${SITE}${p}`,
     changeFrequency: 'monthly' as const,
@@ -68,7 +71,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ]
     : []
 
-  const { items: posts } = await fetchBlogPosts({ limit: 100 })
+  // The API caps a page at 50 posts, so read every page instead of asking for
+  // 100 and silently getting the newest 50.
+  const posts = await fetchAllBlogPosts()
   const blogEntries = posts.map((p) => ({
     url: `${SITE}/blog/${encodeURIComponent(p.slug)}`,
     lastModified: p.updatedAt,
@@ -131,4 +136,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const pilot = await fetchFromApi<unknown>('/public/pilot', undefined, { revalidate: 300 }).then(parsePilot).catch(() => OPEN_PILOT)
   const all = [...staticEntries, ...faultEntries, ...marketEntries, ...usedEntries, ...providerEntries, ...serviceEntries, ...calculatorEntries, ...categoryEntries, ...brandEntries, ...guideEntries, ...blogEntries, ...projectEntries, ...traderEntries, ...itemEntries]
   return all.filter((e) => isHrefOpen(pilot, e.url.startsWith(SITE) ? e.url.slice(SITE.length) || '/' : e.url))
+}
+
+async function fetchAllBlogPosts() {
+  const first = await fetchBlogPosts({ limit: 50, page: 1 })
+  const all = [...first.items]
+  // Bounded so a bad `pages` value can never loop the sitemap build.
+  for (let page = 2; page <= Math.min(first.pages, 40); page++) {
+    const next = await fetchBlogPosts({ limit: 50, page })
+    if (!next.items.length) break
+    all.push(...next.items)
+  }
+  return all
 }

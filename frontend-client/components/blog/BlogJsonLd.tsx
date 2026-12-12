@@ -2,8 +2,9 @@ import type { Locale } from "@/lib/i18n";
 import type { BlogPost } from "@/lib/blog/types";
 import { postTitle, postExcerpt, fullImageUrl } from "@/lib/blog/localize";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
+import { SITE_URL } from "@/lib/seo/site";
 
-const SITE = "https://montralift.com";
+const SITE = SITE_URL;
 
 export function BlogJsonLd({ post, locale }: { post: BlogPost; locale: Locale }) {
   const url = `${SITE}/blog/${encodeURIComponent(post.slug)}`;
