@@ -15,6 +15,7 @@
 import { Star } from "lucide-react";
 import { useHomeCopy } from "@/lib/i18n/home";
 import { clientName, hasPublicRating, type ReviewSummary, type ShowcaseClient } from "@/lib/trust/types";
+import { cn } from "@/lib/utils";
 import { Band, SectionHead } from "./parts";
 
 export interface TrustStats {
@@ -75,9 +76,21 @@ export function TrustSection({ stats, clients, reviews }: { stats: TrustStats; c
       <SectionHead id="trust-title" title={c.trust.title} />
 
       {numbers.length ? (
-        <dl aria-label={c.trust.statsLabel} className="m-0 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <dl
+          aria-label={c.trust.statsLabel}
+          // The cards share the row whatever the count, so one or two real
+          // numbers read as a deliberate row, not a lone tile in a 4-column grid.
+          className={cn(
+            "m-0 grid gap-3 lg:gap-4",
+            numbers.length === 1 ? "grid-cols-1 sm:max-w-sm" : numbers.length === 3 ? "grid-cols-2 lg:grid-cols-3" : "grid-cols-2 lg:grid-cols-4",
+            numbers.length === 2 && "lg:grid-cols-2",
+          )}
+        >
           {numbers.map(([k, v], i) => (
-            <div key={k} data-reveal style={{ ["--i" as string]: i }} className="flex flex-col-reverse gap-1 rounded-lg bg-card p-5 shadow-1">
+            <div key={k} data-reveal style={{ ["--i" as string]: i }} className={cn(
+                "flex flex-col-reverse gap-1 rounded-lg bg-card p-5 shadow-1",
+                numbers.length === 3 && i === 2 && "col-span-2 lg:col-span-1",
+              )}>
               <dt className="text-[13px] leading-snug text-muted-foreground">{c.trust.stats[k]}</dt>
               <dd className="m-0 text-[28px] font-bold leading-tight lg:text-[32px]">
                 <bdi dir="ltr" className="tabular-nums">

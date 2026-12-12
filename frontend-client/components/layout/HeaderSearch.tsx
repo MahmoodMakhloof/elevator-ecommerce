@@ -71,7 +71,9 @@ export const HeaderSearch = forwardRef<HTMLInputElement, HeaderSearchProps>(
           className,
         )}
       >
-        <label className="relative hidden shrink-0 items-center border-e border-border bg-muted/60 text-[13px] font-semibold text-foreground/80 transition-colors hover:bg-muted lg:flex">
+        {/* The scope picker only fits once the header row is at its full 1400px:
+            below that it squeezed the input to nothing beside the tabs. */}
+        <label className="relative hidden shrink-0 items-center border-e border-border bg-muted/60 text-[13px] font-semibold text-foreground/80 transition-colors hover:bg-muted min-[1400px]:flex">
           <span className="sr-only">{scopeLabel}</span>
           <select
             value={categoryId}
@@ -116,7 +118,7 @@ export const HeaderSearch = forwardRef<HTMLInputElement, HeaderSearchProps>(
           )}
         >
           <Search className="h-[18px] w-[18px]" />
-          <span className="hidden lg:inline">{t.common.search}</span>
+          
         </button>
       </form>
     );

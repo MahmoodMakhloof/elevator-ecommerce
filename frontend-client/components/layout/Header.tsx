@@ -8,17 +8,12 @@ import {
   Boxes,
   Building2,
   ChevronDown,
-  ClipboardList,
-  Compass,
   FileText,
   Gavel,
-  Home,
-  LayoutGrid,
   LifeBuoy,
   ListChecks,
   LogOut,
   Menu,
-  MessageSquare,
   Newspaper,
   BookOpen,
   Package,
@@ -161,7 +156,9 @@ export function Header() {
   const iconBtn =
     "focus-ring relative grid size-11 shrink-0 place-items-center rounded-md text-foreground transition-colors duration-200 hover:bg-muted";
 
-  const tabLink = (key: string, href: string, label: string, Icon: LucideIcon) => {
+  // Text-only tabs: the header row is capped at the 1400px container, and with
+  // an icon on every tab the search box beside them was squeezed to nothing.
+  const tabLink = (key: string, href: string, label: string) => {
     const active = tab === key;
     return (
       <Link
@@ -174,7 +171,6 @@ export function Header() {
           active ? "font-semibold text-foreground after:opacity-100" : "font-medium text-text-subtle after:opacity-0 hover:text-foreground",
         )}
       >
-        <Icon aria-hidden className="hidden size-5 xl:block" strokeWidth={1.75} />
         {label}
       </Link>
     );
@@ -282,7 +278,6 @@ export function Header() {
           type="button"
           className="focus-ring flex h-11 shrink-0 items-center gap-2 rounded-md px-3 text-[15px] font-medium text-text-subtle transition-colors duration-200 hover:text-foreground data-[state=open]:text-foreground"
         >
-          <LayoutGrid aria-hidden className="hidden size-5 xl:block" strokeWidth={1.75} />
           {c.nav.sections}
           <ChevronDown aria-hidden className="size-4" strokeWidth={1.75} />
         </button>
@@ -331,15 +326,15 @@ export function Header() {
 
             {/* Desktop: the five tabs of the app (حسابي is the menu at the end) + the sections. */}
             <nav aria-label={c.nav.mainNav} className="ms-2 hidden items-center gap-1 lg:flex xl:ms-4">
-              {tabLink("home", "/", c.nav.home, Home)}
-              {tabLink("need", "/need", c.nav.need, Compass)}
-              {tabLink("orders", "/market/requests", c.nav.orders, ClipboardList)}
-              {tabLink("inbox", "/notifications", c.nav.inbox, MessageSquare)}
+              {tabLink("home", "/", c.nav.home)}
+              {tabLink("need", "/need", c.nav.need)}
+              {tabLink("orders", "/market/requests", c.nav.orders)}
+              {tabLink("inbox", "/notifications", c.nav.inbox)}
               {sectionsMenu}
             </nav>
 
             <HeaderSearch ref={mobileSearchRef} id="header-search-mobile" compact className="min-w-0 flex-1 lg:hidden" />
-            <HeaderSearch ref={desktopSearchRef} className="ms-auto hidden min-w-0 max-w-md flex-1 xl:flex" />
+            <HeaderSearch ref={desktopSearchRef} className="ms-auto hidden min-w-[15rem] max-w-lg flex-1 xl:flex" />
             {/* lg–xl: no room for the box beside the tabs; the catalogue search page instead. */}
             <Link href="/items" aria-label={c.nav.search} className={cn(iconBtn, "ms-auto hidden lg:grid xl:hidden")}>
               <Search aria-hidden className="size-[22px]" strokeWidth={1.75} />

@@ -9,12 +9,12 @@
  * ISR render keeps that for up to five minutes) the categories are fetched
  * once in the browser, as the old home did.
  */
-import { Package } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiClient } from "@/lib/api/client";
 import { ProductGrid } from "@/components/product/ProductGrid";
 import { Img } from "@/components/v2/Img";
+import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
 import { useHomeCopy } from "@/lib/i18n/home";
 import { brandPath, categoryPath } from "@/lib/seo/site";
 import type { Brand, Category, Item } from "@/lib/types";
@@ -65,8 +65,8 @@ export function BrowseSection({ categories: initial, featuredItems, brands }: { 
                     {cat.image ? (
                       <Img src={cat.image} alt={c.ar ? `قطع غيار مصاعد: ${label}` : `Elevator ${label}`} frameClassName="aspect-[4/3] w-full" />
                     ) : (
-                      <span className="grid aspect-[4/3] w-full place-items-center bg-surface-sunken text-action-text">
-                        <Package aria-hidden className="size-8" strokeWidth={1.75} />
+                      <span className="block aspect-[4/3] w-full">
+                        <ProductImagePlaceholder className="bg-well" iconClassName="size-8" />
                       </span>
                     )}
                     <span className="flex flex-col gap-1 p-4">

@@ -62,9 +62,11 @@ const PAGE_SIZE = 60;
 function ItemsContent({
   lockedCategoryId,
   initialItems,
+  pageOwnsTitle,
 }: {
   lockedCategoryId?: string;
   initialItems?: Item[];
+  pageOwnsTitle?: boolean;
 }) {
   const { t, locale } = useI18n();
   const searchParams = useSearchParams();
@@ -469,7 +471,7 @@ function ItemsContent({
         {/* On a category page the page itself owns the <h1> and already names
             what is listed, so a second "Products" heading only takes room:
             keep it for screen readers, show just the count. */}
-        {lockedCategoryId ? (
+        {lockedCategoryId || pageOwnsTitle ? (
           <h2 className="sr-only">{t.items.title}</h2>
         ) : (
           <h1 className="text-3xl font-bold tracking-tight md:text-4xl">{t.items.title}</h1>
@@ -856,18 +858,22 @@ function ProductList({ items, locale }: { items: Item[]; locale: string }) {
 export function CatalogBrowser({
   lockedCategoryId,
   initialItems,
+  pageOwnsTitle,
 }: {
   /** Category landing pages pin the filter and hide the category picker. */
   lockedCategoryId?: string;
   /** First page rendered on the server, so the grid is never empty on arrival. */
   initialItems?: Item[];
+  /** The page renders its own visible <h1> on the server (the browser below
+   *  only renders in the client), so this one must not add a second. */
+  pageOwnsTitle?: boolean;
 } = {}) {
   return (
     <>
       <Suspense
         fallback={
           <div className="space-y-4">
-            <Skeleton className="h-10 w-48" />
+            {pageOwnsTitle ? <Skeleton className="h-5 w-32" /> : <Skeleton className="h-10 w-48" />}
             <Skeleton className="h-16 w-full rounded-lg" />
             <div className="flex flex-col gap-5 lg:flex-row">
               <Skeleton className="hidden h-96 w-64 shrink-0 rounded-lg lg:block" />
@@ -880,7 +886,7 @@ export function CatalogBrowser({
           </div>
         }
       >
-        <ItemsContent lockedCategoryId={lockedCategoryId} initialItems={initialItems} />
+        <ItemsContent lockedCategoryId={lockedCategoryId} initialItems={initialItems} pageOwnsTitle={pageOwnsTitle} />
       </Suspense>
     </>
   );
