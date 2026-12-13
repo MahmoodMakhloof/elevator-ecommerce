@@ -27,7 +27,7 @@ async function getServerLocale(): Promise<Locale> {
 export async function generateMetadata(): Promise<Metadata> {
   const isEn = (await getServerLocale()) === "en";
   return {
-    title: isEn ? "Montra — Supplier portal" : "مونترا — بوابة الموردين",
+    title: isEn ? "Montra — Partner portal" : "مونترا — بوابة الشركاء",
     description: isEn
       ? "Follow your orders, prices and your account with the platform."
       : "تابع طلباتك وأسعارك وحسابك مع المنصة.",
