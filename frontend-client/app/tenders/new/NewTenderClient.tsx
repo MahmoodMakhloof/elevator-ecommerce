@@ -202,7 +202,7 @@ export function NewTenderClient() {
           <legend className="mb-2 text-sm font-medium">{L("الخدمات المطلوبة", "Services wanted")}</legend>
           <TenderServicePicker countryCode={countryCode} value={services} onChange={setServices} />
           {services.includes("SUPPLY") && (
-            <p className="m-0 text-xs text-muted-foreground">{L("مناقصات التوريد تصل أيضًا إلى تجار قطع الغيار المعتمدين.", "Supply tenders also reach approved parts traders.")}</p>
+            <p className="m-0 text-xs text-muted-foreground">{L("مناقصات التوريد تصل أيضًا إلى تجار قطع الغيار الموثّقين.", "Supply tenders also reach verified parts traders.")}</p>
           )}
         </fieldset>
         <div className="grid gap-4 sm:grid-cols-2">

@@ -32,7 +32,7 @@ export function ValuePillars({ className }: ValuePillarsProps) {
     },
     {
       icon: ShieldCheck,
-      label: locale === "ar" ? "قطع أصلية موثّقة" : "Genuine, verified parts",
+      label: locale === "ar" ? "موردون موثّقون" : "Verified suppliers",
     },
     {
       icon: RotateCcw,

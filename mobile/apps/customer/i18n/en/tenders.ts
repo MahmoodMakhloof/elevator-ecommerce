@@ -85,7 +85,7 @@ export const tenders = {
     description: "Description",
     noPhones: "Do not type phone numbers: they are hidden; the winner gets your contact after the award.",
     services: "Services wanted",
-    supplyHint: "Supply tenders also reach approved parts traders.",
+    supplyHint: "Supply tenders also reach verified parts traders.",
     country: "Country",
     region: "Region",
     days: "Bidding period (days)",

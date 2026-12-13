@@ -73,7 +73,7 @@ export const bids = {
     allServices: "All services",
     empty: "No open tenders right now.",
     emptyMine: "You have not joined a tender yet.",
-    notEligible: "Tenders are open to verified installation/maintenance companies with a services profile, and to approved parts traders for supply tenders.",
+    notEligible: "Tenders are open to verified installation/maintenance companies with a services profile, and to verified parts traders for supply tenders.",
     meta: "{ref} · {place} · {lines} lines · {files} files",
     entryFee: "Entry fee: {fee}",
     entryFree: "Free entry",

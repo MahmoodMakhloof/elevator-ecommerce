@@ -11,9 +11,10 @@ import { ORG_NAME_AR, clampDescription } from "./site";
  * searcher asked; descriptions are unique per product.
  *
  * Only true claims: the price is shown only when the item is priced, stock
- * only when it is in stock, and the guarantees are the ones the site already
- * commits to (14-day returns, authenticity). Cash on delivery is deliberately
- * NOT claimed — it is capped on large orders.
+ * only when it is in stock. No return, authenticity or sourcing promise is
+ * made here: those apply per order, not to a catalogue listing. Cash on
+ * delivery is deliberately NOT claimed — the store takes bank transfer in
+ * full or a deposit.
  */
 
 export interface ProductMetaInput {
@@ -78,7 +79,7 @@ export function productDescription(item: ProductMetaInput): string {
   // would name a supplier in Google's snippet. The product name already
   // carries the real manufacturer (مونتناري، سيكور، شنايدر…).
   const context = category ? `من قسم ${category}` : "";
-  const promise = "أصلي من موردين معتمدين، مع إرجاع واستبدال خلال 14 يوم.";
+  const promise = "الدفع بتحويل بنكي كامل أو بعربون.";
 
   return clampDescription([lead, context && `${context}.`, promise].filter(Boolean).join(" "));
 }

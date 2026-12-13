@@ -73,7 +73,7 @@ const ar = {
     title: "يثق بنا التجار والعملاء",
     stats: { traders: "تاجر موثّق", providers: "فني وشركة موثّقون", products: "قطعة في المتجر", brands: "ماركة في الكتالوج" },
     statsLabel: "مونترا بالأرقام",
-    clients: "من عملائنا",
+    clients: "جهات تعاملت معنا",
     rating: (n: number) => `من ${n} تقييم`,
   },
   traders: {
@@ -171,7 +171,7 @@ const en: Copy = {
     title: "Trusted by traders and customers",
     stats: { traders: "Verified traders", providers: "Verified technicians and companies", products: "Parts in the store", brands: "Brands in the catalogue" },
     statsLabel: "Montra in numbers",
-    clients: "Some of our clients",
+    clients: "Organisations we've worked with",
     rating: (n: number) => `from ${n} reviews`,
   },
   traders: {

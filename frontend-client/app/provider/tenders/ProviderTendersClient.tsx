@@ -88,8 +88,8 @@ export function ProviderTendersClient() {
       {elig && !elig.eligible && (
         <p className="m-0 rounded-md bg-signal-soft px-4 py-3 text-sm leading-relaxed text-signal-soft-foreground">
           {L(
-            "المناقصات متاحة لشركات التركيب والصيانة الموثّقة التي لديها ملف خدمات على مونترا، ولتجار قطع الغيار المعتمدين في مناقصات التوريد.",
-            "Tenders are open to verified installation/maintenance companies with a Montra services profile, and to approved parts traders for supply tenders.",
+            "المناقصات متاحة لشركات التركيب والصيانة الموثّقة التي لديها ملف خدمات على مونترا، ولتجار قطع الغيار الموثّقين في مناقصات التوريد.",
+            "Tenders are open to verified installation/maintenance companies with a Montra services profile, and to verified parts traders for supply tenders.",
           )}{" "}
           <Link href="/profile/verification" className="font-semibold underline underline-offset-4">{L("وثّق حسابك", "Get verified")}</Link>
         </p>

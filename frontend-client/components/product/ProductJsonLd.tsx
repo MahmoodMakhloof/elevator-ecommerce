@@ -31,7 +31,7 @@ export const MONTRA_RETURN_POLICY = {
 export function ProductJsonLd({ item }: { item: Item }) {
   const name = item.nameAr || item.name;
   const description = clampDescription(
-    item.descriptionAr || item.description || `${name} — قطع غيار مصاعد أصلية من مونترا.`,
+    item.descriptionAr || item.description || `${name} — قطع غيار مصاعد من مونترا.`,
     300,
   );
   const url = productCanonical(item);

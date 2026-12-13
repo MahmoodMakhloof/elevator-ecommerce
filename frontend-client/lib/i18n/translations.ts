@@ -109,7 +109,7 @@ export const translations = {
         browseItemsBtn: 'تصفح المنتجات',
       },
       stats: {
-        suppliers: 'مورد معتمد',
+        suppliers: 'مورد موثّق',
         parts: 'قطعة متاحة',
         turnaround: 'وقت الرد',
       },
@@ -144,8 +144,8 @@ export const translations = {
           description: 'لا مزيد من الاتصال بموردين متعددين. احصل على جميع العروض في مكان واحد.',
         },
         verified: {
-          title: 'موردون معتمدون',
-          description: 'جميع التجار تم فحصهم مسبقًا واعتمادهم لضمان الجودة.',
+          title: 'موردون موثّقون',
+          description: 'نراجع بيانات كل مورّد قبل توثيق حسابه على المنصة.',
         },
         bestPrices: {
           title: 'أفضل الأسعار',
@@ -181,12 +181,12 @@ export const translations = {
       },
       hero2: {
         shopParts: 'تسوّق قطع الغيار',
-        shopPartsDesc: 'آلاف القطع الأصلية من موردين معتمدين',
+        shopPartsDesc: 'قطع غيار مصاعد من موردين موثّقين',
         startProject: 'ابدأ مشروعاً',
         startProjectDesc: 'ارفع قائمة احتياجاتك واستقبل عروض الموردين',
         designCabin: 'صمّم كابينتك',
         designCabinDesc: 'صمّم كابينة مصعدك واطلبها من المصنّع مباشرة',
-        trustVerified: 'موردون معتمدون',
+        trustVerified: 'موردون موثّقون',
         trustSecure: 'دفع آمن',
         trustRegion: 'تغطية مصر والخليج',
       },
@@ -850,7 +850,7 @@ export const translations = {
       title: 'طلبات الكبائن',
       description: 'تابع حالة طلبات الكبائن المصممة خصيصًا لك.',
       empty: 'لا توجد طلبات كبائن بعد',
-      emptyDescription: 'صمّم كابينتك الخاصة واطلبها من مُصنّع معتمد.',
+      emptyDescription: 'صمّم كابينتك الخاصة واطلبها من مُصنّع موثّق.',
       designCabin: 'صمّم كابينتك',
       loadFailed: 'تعذّر تحميل طلبات الكبائن',
       errorDescription: 'حدث خطأ غير متوقع. حاول مرة أخرى.',
@@ -1110,7 +1110,7 @@ export const translations = {
         browseItemsBtn: 'Browse Products',
       },
       stats: {
-        suppliers: 'Certified suppliers',
+        suppliers: 'Verified suppliers',
         parts: 'Parts available',
         turnaround: 'Quote turnaround',
       },
@@ -1146,7 +1146,7 @@ export const translations = {
         },
         verified: {
           title: 'Verified Sources',
-          description: 'All traders are pre-vetted and certified for quality assurance.',
+          description: 'We review each supplier\'s details before verifying their account on the platform.',
         },
         bestPrices: {
           title: 'Best Prices',
@@ -1182,7 +1182,7 @@ export const translations = {
       },
       hero2: {
         shopParts: 'Shop parts',
-        shopPartsDesc: 'Thousands of genuine parts from verified suppliers',
+        shopPartsDesc: 'Elevator spare parts from verified suppliers',
         startProject: 'Start a project',
         startProjectDesc: 'Upload your requirements and receive supplier offers',
         designCabin: 'Design your cabin',
@@ -1785,7 +1785,7 @@ export const translations = {
       title: 'Cabin orders',
       description: 'Track the status of your custom-designed cabin orders.',
       empty: 'No cabin orders yet',
-      emptyDescription: 'Design your own cabin and order it from a certified manufacturer.',
+      emptyDescription: 'Design your own cabin and order it from a verified manufacturer.',
       designCabin: 'Design your cabin',
       loadFailed: "We couldn't load your cabin orders",
       errorDescription: 'Something went wrong. Please try again.',
