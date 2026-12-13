@@ -24,6 +24,17 @@ export const APP_MAX_SESSION_AGE_MS = 180 * DAY_MS;
 export const APP_TOKEN_TTL = '30d';
 export const APP_TOKEN_TTL_MS = 30 * DAY_MS;
 
+/**
+ * ADMIN sessions (SEC-4): a stolen admin cookie or token must not stay useful
+ * for a month. ADMIN tokens live 12 hours, are never renewed, and the absolute
+ * cap from the original login is the same 12 hours for web AND app sessions.
+ * Every other role keeps the policy above.
+ */
+export const ADMIN_MAX_SESSION_AGE_MS = 12 * 60 * 60 * 1000;
+export const ADMIN_TOKEN_TTL = '12h';
+
+export const isAdminRole = (role: unknown): boolean => role === 'ADMIN';
+
 export type SessionClass = 'app' | 'web';
 
 export function sessionClass(payload: { cls?: unknown } | null | undefined): SessionClass {
@@ -31,6 +42,7 @@ export function sessionClass(payload: { cls?: unknown } | null | undefined): Ses
 }
 
 /** The absolute cap for a token payload. */
-export function maxSessionAgeMs(payload: { cls?: unknown } | null | undefined): number {
+export function maxSessionAgeMs(payload: { cls?: unknown; role?: unknown } | null | undefined): number {
+  if (isAdminRole(payload?.role)) return ADMIN_MAX_SESSION_AGE_MS;
   return sessionClass(payload) === 'app' ? APP_MAX_SESSION_AGE_MS : WEB_MAX_SESSION_AGE_MS;
 }

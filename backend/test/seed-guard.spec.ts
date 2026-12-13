@@ -37,3 +37,28 @@ describe('productionSeedRefusal (destructive / known-password seeds)', () => {
     ).toBeNull();
   });
 });
+
+describe('well-known seed passwords (SEC-7)', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { isWellKnownSeedPassword, assertNoDefaultPasswordsInProduction } = require('../prisma/seed-guard');
+
+  it('flags the passwords that appear in the repo, case-insensitively', () => {
+    for (const p of ['admin123', 'Admin@123', 'TRADER123', 'customer123', 'cabin123', 'Password123!']) {
+      expect(isWellKnownSeedPassword(p)).toBe(true);
+    }
+    expect(isWellKnownSeedPassword('k9#Tz-unique-long-secret')).toBe(false);
+    expect(isWellKnownSeedPassword(undefined)).toBe(false);
+  });
+
+  it('exits in production even though the override flag exists', () => {
+    const exit = jest.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
+    const err = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    assertNoDefaultPasswordsInProduction('seed.ts', { NODE_ENV: 'production' });
+    expect(exit).toHaveBeenCalledWith(1);
+    exit.mockClear();
+    assertNoDefaultPasswordsInProduction('seed.ts', { NODE_ENV: 'development' });
+    expect(exit).not.toHaveBeenCalled();
+    exit.mockRestore();
+    err.mockRestore();
+  });
+});

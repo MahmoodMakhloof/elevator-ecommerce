@@ -13,7 +13,7 @@
  */
 import { PrismaClient } from "@prisma/client";
 import * as bcrypt from "bcrypt";
-import { assertNotProductionSeed } from './seed-guard';
+import { assertNotProductionSeed, assertNoDefaultPasswordsInProduction } from './seed-guard';
 import { ELEVATOR_TYPES } from '../src/cabin/elevator-types';
 
 const prisma = new PrismaClient();
@@ -50,6 +50,7 @@ export const STUDIO_PRICING_BOUNDS = ELEVATOR_TYPES.reduce(
 );
 
 async function main() {
+  assertNoDefaultPasswordsInProduction('prisma/seed-cabin.ts');
   assertNotProductionSeed(
     'prisma/seed-cabin.ts',
     `creates/resets ${MANUFACTURER_EMAIL} with the well-known password "cabin123"`,

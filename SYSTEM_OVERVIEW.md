@@ -258,13 +258,13 @@ npm run dev
 
 1. Login: https://admin.montralift.com
 2. Email: `admin@elevatorparts.com`
-3. Password: `admin123`
+3. Password: the one set for you by the superadmin (there is no shared default)
 
 ### For Traders
 
 1. Login: https://trader.montralift.com
 2. Email: `trader@elevatorparts.com`
-3. Password: `trader123`
+3. Password: the dev-only seed password (see `backend/prisma/seed.ts`; never created in production)
 
 ---
 

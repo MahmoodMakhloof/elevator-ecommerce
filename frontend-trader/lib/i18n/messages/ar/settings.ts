@@ -99,7 +99,7 @@ export const settings = {
   currentPassword: "كلمة المرور الحالية",
   newPassword: "كلمة المرور الجديدة",
   confirmPassword: "أعد كتابة كلمة المرور الجديدة",
-  passwordHint: "8 حروف على الأقل.",
+  passwordHint: "10 حروف على الأقل.",
   changePassword: "غيّر كلمة المرور",
   passwordChanged: "تم تغيير كلمة المرور",
 

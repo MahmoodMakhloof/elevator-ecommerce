@@ -70,28 +70,61 @@ describe('JwtStrategy — absolute session age', () => {
   it('rejects a session whose original login is more than 30 days old, even if the token has not expired', async () => {
     // The refresh interceptor stops renewing at 30 days, but its last renewal
     // is a fresh 30-day token — without this check a session lived ~60 days.
-    const strategy = new JwtStrategy(prismaReturning(baseUser));
+    const strategy = new JwtStrategy(prismaReturning({ ...baseUser, role: 'CUSTOMER' }));
     await expect(strategy.validate({ sub: 'u1', tokenVersion: 0, oiat: nowSec() - 31 * DAY })).rejects.toThrow();
   });
 
   it('accepts a session inside the 30-day window', async () => {
-    const strategy = new JwtStrategy(prismaReturning(baseUser));
+    const strategy = new JwtStrategy(prismaReturning({ ...baseUser, role: 'CUSTOMER' }));
     await expect(strategy.validate({ sub: 'u1', tokenVersion: 0, oiat: nowSec() - 29 * DAY })).resolves.toBeDefined();
   });
 
   it('app sessions (cls=app) live up to 180 days from the original login, then stop (security audit 2026-12-07)', async () => {
-    const strategy = new JwtStrategy(prismaReturning(baseUser));
+    const strategy = new JwtStrategy(prismaReturning({ ...baseUser, role: 'CUSTOMER' }));
     await expect(strategy.validate({ sub: 'u1', tokenVersion: 0, cls: 'app', oiat: nowSec() - 100 * DAY })).resolves.toBeDefined();
     await expect(strategy.validate({ sub: 'u1', tokenVersion: 0, cls: 'app', oiat: nowSec() - 181 * DAY })).rejects.toThrow();
   });
 
   it('web sessions keep the 30-day cap even if they claim nothing', async () => {
-    const strategy = new JwtStrategy(prismaReturning(baseUser));
+    const strategy = new JwtStrategy(prismaReturning({ ...baseUser, role: 'CUSTOMER' }));
     await expect(strategy.validate({ sub: 'u1', tokenVersion: 0, cls: 'web', oiat: nowSec() - 31 * DAY })).rejects.toThrow();
   });
 
   it('accepts a legacy token minted before oiat existed (its own exp still bounds it)', async () => {
-    const strategy = new JwtStrategy(prismaReturning(baseUser));
+    const strategy = new JwtStrategy(prismaReturning({ ...baseUser, role: 'CUSTOMER' }));
     await expect(strategy.validate({ sub: 'u1', tokenVersion: 0 })).resolves.toBeDefined();
+  });
+});
+
+describe('JwtStrategy — ADMIN absolute session cap (SEC-4)', () => {
+  const nowSec = () => Math.floor(Date.now() / 1000);
+  const HOUR = 60 * 60;
+
+  it('rejects an ADMIN session older than 12 hours', async () => {
+    const strategy = new JwtStrategy(prismaReturning({ ...baseUser, role: 'ADMIN' }));
+    await expect(
+      strategy.validate({ sub: 'u1', tokenVersion: 0, role: 'ADMIN', oiat: nowSec() - 13 * HOUR }),
+    ).rejects.toThrow('Session expired');
+  });
+
+  it('accepts an ADMIN session inside 12 hours', async () => {
+    const strategy = new JwtStrategy(prismaReturning({ ...baseUser, role: 'ADMIN' }));
+    await expect(
+      strategy.validate({ sub: 'u1', tokenVersion: 0, role: 'ADMIN', oiat: nowSec() - 11 * HOUR }),
+    ).resolves.toBeTruthy();
+  });
+
+  it('applies the cap from the database role even if the token carries another role', async () => {
+    const strategy = new JwtStrategy(prismaReturning({ ...baseUser, role: 'ADMIN' }));
+    await expect(
+      strategy.validate({ sub: 'u1', tokenVersion: 0, role: 'CUSTOMER', oiat: nowSec() - 2 * 24 * HOUR }),
+    ).rejects.toThrow('Session expired');
+  });
+
+  it('does not shorten a CUSTOMER session', async () => {
+    const strategy = new JwtStrategy(prismaReturning({ ...baseUser, role: 'CUSTOMER' }));
+    await expect(
+      strategy.validate({ sub: 'u1', tokenVersion: 0, role: 'CUSTOMER', oiat: nowSec() - 20 * 24 * HOUR }),
+    ).resolves.toBeTruthy();
   });
 });

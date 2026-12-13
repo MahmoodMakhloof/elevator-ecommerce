@@ -7,6 +7,8 @@ import {
   resolveAudience,
   sessionCookieName,
   sessionTtlMs,
+  sessionTtlMsForToken,
+  setSessionCookie,
 } from './session-cookie';
 
 const req = (init: {
@@ -218,5 +220,40 @@ describe('clearSessionCookie', () => {
     expect(r.clearCookie.mock.calls.map(([name]) => name)).toEqual([
       'montra_access_token',
     ]);
+  });
+});
+
+describe('ADMIN session lifetime (SEC-4)', () => {
+  const HOUR = 60 * 60 * 1000;
+  const tokenFor = (role: string) => {
+    const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
+    return `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: 'u1', role })}.sig`;
+  };
+
+  it('caps the cookie of an ADMIN token at 12 hours', () => {
+    expect(sessionTtlMsForToken(tokenFor('ADMIN'))).toBe(12 * HOUR);
+  });
+
+  it('leaves every other role on the configured 30-day lifetime', () => {
+    for (const role of ['CUSTOMER', 'TRADER', 'CABIN_MANUFACTURER', 'FINANCE']) {
+      expect(sessionTtlMsForToken(tokenFor(role))).toBe(30 * 24 * HOUR);
+    }
+  });
+
+  it('never lengthens a shorter configured lifetime', () => {
+    expect(sessionTtlMsForToken(tokenFor('ADMIN'))).toBeLessThanOrEqual(sessionTtlMs());
+  });
+
+  it('falls back to the default for something that is not a JWT', () => {
+    expect(sessionTtlMsForToken('garbage')).toBe(sessionTtlMs());
+  });
+
+  it('setSessionCookie sets maxAge to 12h for an admin token', () => {
+    const res = { cookie: jest.fn() } as unknown as Response & { cookie: jest.Mock };
+    setSessionCookie(req({ headers: { 'x-montra-app': 'admin' } }), res, tokenFor('ADMIN'));
+    expect(res.cookie.mock.calls[0][2].maxAge).toBe(12 * HOUR);
+    const res2 = { cookie: jest.fn() } as unknown as Response & { cookie: jest.Mock };
+    setSessionCookie(req({ headers: { 'x-montra-app': 'client' } }), res2, tokenFor('CUSTOMER'));
+    expect(res2.cookie.mock.calls[0][2].maxAge).toBe(30 * 24 * HOUR);
   });
 });

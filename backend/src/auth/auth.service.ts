@@ -25,7 +25,8 @@ import { emailChangedEmail, passwordResetEmail } from './password-reset.email';
 import { LoginLockoutService } from './login-lockout.service';
 import { SAFE_USER_SELECT } from '../common/safe-user.select';
 import { track } from '../analytics/track';
-import { APP_TOKEN_TTL } from '../common/auth/session-policy';
+import { BCRYPT_COST } from '../common/auth/password-policy';
+import { ADMIN_TOKEN_TTL, APP_TOKEN_TTL, isAdminRole } from '../common/auth/session-policy';
 import { EmailVerificationService, phoneLinkedAfterSignup } from './email-verification.service';
 import { TotpChallengeResult, TotpService } from './totp/totp.service';
 
@@ -45,7 +46,7 @@ export class AuthService {
   ) {}
 
   async register(dto: RegisterDto) {
-    const hashedPassword = await bcrypt.hash(dto.password, 10);
+    const hashedPassword = await bcrypt.hash(dto.password, BCRYPT_COST);
 
     try {
       const user = await this.prisma.user.create({
@@ -94,7 +95,7 @@ export class AuthService {
   }
 
   async registerTrader(dto: RegisterTraderDto) {
-    const hashedPassword = await bcrypt.hash(dto.password, 10);
+    const hashedPassword = await bcrypt.hash(dto.password, BCRYPT_COST);
 
     // Generate company slug
     // Handle Arabic text by using timestamp for Arabic company names
@@ -183,7 +184,7 @@ export class AuthService {
   }
 
   async registerCabinManufacturer(dto: RegisterTraderDto) {
-    const hashedPassword = await bcrypt.hash(dto.password, 10);
+    const hashedPassword = await bcrypt.hash(dto.password, BCRYPT_COST);
 
     // Generate company slug (Arabic-safe, mirrors registerTrader)
     const isArabic = /[\u0600-\u06FF]/.test(dto.companyName);
@@ -495,7 +496,7 @@ export class AuthService {
       throw new UnauthorizedException('Current password is incorrect');
     }
 
-    const hashedPassword = await bcrypt.hash(dto.newPassword, 10);
+    const hashedPassword = await bcrypt.hash(dto.newPassword, BCRYPT_COST);
 
     const updated = await this.prisma.user.update({
       where: { id: userId },
@@ -577,7 +578,7 @@ export class AuthService {
 
   async resetPassword(dto: ResetPasswordDto) {
     const tokenHash = this.hashResetToken(dto.token);
-    const hashedPassword = await bcrypt.hash(dto.newPassword, 10);
+    const hashedPassword = await bcrypt.hash(dto.newPassword, BCRYPT_COST);
     const now = new Date();
 
     const user = await this.prisma.user.findFirst({
@@ -704,6 +705,8 @@ export class AuthService {
     // 'app' = mobile app (rolling 30-day inactivity, 180-day absolute),
     // 'web' = browser cookie (30-day absolute).
     const payload = { sub: userId, email, role, tokenVersion, oiat: Math.floor(Date.now() / 1000), cls: opts.app ? 'app' : 'web' };
+    // SEC-4: ADMIN tokens live 12 hours (web and app alike) and are never renewed.
+    if (isAdminRole(role)) return this.jwtService.sign(payload, { expiresIn: ADMIN_TOKEN_TTL });
     return opts.app ? this.jwtService.sign(payload, { expiresIn: APP_TOKEN_TTL }) : this.jwtService.sign(payload);
   }
 }

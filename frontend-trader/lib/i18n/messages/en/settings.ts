@@ -98,7 +98,7 @@ export const settings: typeof Ar = {
   currentPassword: "Current password",
   newPassword: "New password",
   confirmPassword: "Repeat new password",
-  passwordHint: "At least 8 characters.",
+  passwordHint: "At least 10 characters.",
   changePassword: "Change password",
   passwordChanged: "Password changed",
 

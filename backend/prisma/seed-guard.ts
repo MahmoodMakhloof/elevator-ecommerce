@@ -66,3 +66,36 @@ export function assertNotProductionSeed(scriptName: string, what: string): void 
   );
   process.exit(1);
 }
+
+/** Passwords that appear in the repo or its docs; never acceptable in production. */
+export const WELL_KNOWN_SEED_PASSWORDS: ReadonlySet<string> = new Set([
+  'admin123',
+  'admin@123',
+  'trader123',
+  'customer123',
+  'cabin123',
+  'password123',
+  'password123!',
+  'changeme',
+]);
+
+export function isWellKnownSeedPassword(password: string | undefined): boolean {
+  return !!password && WELL_KNOWN_SEED_PASSWORDS.has(password.trim().toLowerCase());
+}
+
+/**
+ * Seeds that plant fixed, publicly-known passwords must never run with
+ * NODE_ENV=production. Unlike assertNotProductionSeed this has NO override
+ * flag: the passwords are in the public repo, so "I know it is production" is
+ * not a good enough reason to create the accounts (SEC-7).
+ */
+export function assertNoDefaultPasswordsInProduction(
+  scriptName: string,
+  env: NodeJS.ProcessEnv = process.env,
+): void {
+  if (env.NODE_ENV !== 'production') return;
+  console.error(
+    `\n⛔ Refusing to run ${scriptName}: it creates accounts with well-known default passwords and NODE_ENV is "production".`,
+  );
+  process.exit(1);
+}

@@ -1,3 +1,4 @@
+import { PASSWORD_MIN_LENGTH } from '../../common/auth/password-policy';
 import { IsEmail, IsString, MinLength, IsOptional, IsObject, IsNotEmpty, IsIn } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { ARAB_COUNTRIES } from '../../geo/countries.data';
@@ -13,9 +14,9 @@ export class RegisterTraderDto {
   @IsEmail()
   email: string;
 
-  @ApiProperty({ example: 'password123', minLength: 8 })
+  @ApiProperty({ example: 'a-long-passphrase-1', minLength: PASSWORD_MIN_LENGTH })
   @IsString()
-  @MinLength(8)
+  @MinLength(PASSWORD_MIN_LENGTH)
   password: string;
 
   @ApiProperty({ example: '+201234567890' })

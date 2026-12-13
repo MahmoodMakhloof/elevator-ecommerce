@@ -149,21 +149,21 @@ After seeding, you can use these credentials to login:
 
 ### Admin
 - **Email:** `admin@montralift.com`
-- **Password:** `Admin@123`
+- **Password:** the value of `ADMIN_SEED_PASSWORD` (required when `NODE_ENV=production`; a dev-only fallback exists in the seed code for local databases and is refused in production)
 
 ### Trader 1
 - **Email:** `trader1@elevatorparts.com`
-- **Password:** `trader123`
+- **Password:** the dev-only seed password (see `backend/prisma/seed.ts`; never created in production)
 - **Company:** Ahmed Elevator Supplies Co.
 
 ### Trader 2
 - **Email:** `trader2@elevatorparts.com`
-- **Password:** `trader123`
+- **Password:** the dev-only seed password (see `backend/prisma/seed.ts`; never created in production)
 - **Company:** Mohamed Elevator Solutions
 
 ### Customer
 - **Email:** `customer@elevatorparts.com`
-- **Password:** `customer123`
+- **Password:** the dev-only seed password (see `backend/prisma/seed.ts`; never created in production)
 
 ## 📝 Prerequisites
 

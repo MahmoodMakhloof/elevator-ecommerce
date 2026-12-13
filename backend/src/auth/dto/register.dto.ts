@@ -1,3 +1,4 @@
+import { PASSWORD_MIN_LENGTH } from '../../common/auth/password-policy';
 import { IsEmail, IsString, MinLength, IsOptional, IsNotEmpty } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
@@ -11,9 +12,9 @@ export class RegisterDto {
   @IsEmail()
   email: string;
 
-  @ApiProperty({ example: 'password123', minLength: 8 })
+  @ApiProperty({ example: 'a-long-passphrase-1', minLength: PASSWORD_MIN_LENGTH })
   @IsString()
-  @MinLength(8)
+  @MinLength(PASSWORD_MIN_LENGTH)
   password: string;
 
   @ApiProperty({ example: '+201234567890', required: false })

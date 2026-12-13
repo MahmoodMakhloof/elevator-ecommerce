@@ -10,7 +10,7 @@
 
 ```
 Email: admin@elevatorparts.com
-Password: admin123
+Password: <the dev password you set via ADMIN_SEED_PASSWORD>
 ```
 
 ### 2. Trader Signup - **الآن يعمل**
@@ -66,7 +66,7 @@ if (!isTrader()) {
 ```
 URL: http://localhost:3001/login
 Email: admin@elevatorparts.com
-Password: admin123
+Password: <the dev password you set via ADMIN_SEED_PASSWORD>
 Expected: يفتح /admin dashboard
 ```
 
@@ -75,7 +75,7 @@ Expected: يفتح /admin dashboard
 ```
 URL: http://localhost:3001/login
 Email: trader@elevatorparts.com
-Password: trader123
+Password: <dev-only seed password, see backend/prisma/seed.ts>
 Expected: يفتح /dashboard trader panel
 ```
 
@@ -93,7 +93,7 @@ Expected: يفتح /dashboard trader panel
 
 ```
 Email: customer@elevatorparts.com
-Password: customer123
+Password: <dev-only seed password, see backend/prisma/seed.ts>
 Expected: يفتح /products (المتجر الرئيسي)
 ```
 

@@ -39,6 +39,12 @@ async function bootstrap() {
   // Security
   app.use(
     helmet({
+      // HSTS and X-Frame-Options are owned by nginx on the API host
+      // (nginx/conf.d/elevator.conf, 2-year HSTS). Sending them here as well
+      // produced duplicate headers with different values (SEC-15). helmet keeps
+      // the CSP, which is stricter than anything nginx could add for this host.
+      hsts: false,
+      frameguard: false,
       // Always cross-origin. The storefront (montralift.com) embeds product
       // images and brand logos served by this API host (api.montralift.com),
       // a different origin; browsers enforce CORP on <img>, so "same-origin"

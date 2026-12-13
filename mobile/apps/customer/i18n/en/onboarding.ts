@@ -46,7 +46,7 @@ export const onboarding = {
     haveAccount: 'Have an account? Sign in with email',
     invalidCredentials: 'The email or password is incorrect.',
     emailTaken: 'This email is already registered. Sign in with it, or reset the password.',
-    invalidSignUp: 'Check the email, and use a password of at least 8 characters.',
+    invalidSignUp: 'Check the email, and use a password of at least 10 characters.',
     tooManyAttempts: 'Too many attempts. Wait a little and try again.',
     failed: 'Could not sign in. Try again.',
     signUpFailed: 'Could not create the account. Try again.',

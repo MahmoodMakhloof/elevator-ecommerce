@@ -3,13 +3,14 @@ import * as bcrypt from "bcrypt";
 import { applyImages } from "./seed-images";
 import { seedFinancials } from "./seed-financials";
 import { seedSuperAdmin } from "./seed-superadmin";
-import { assertNotProductionSeed } from './seed-guard';
+import { assertNotProductionSeed, assertNoDefaultPasswordsInProduction } from './seed-guard';
 
 const prisma = new PrismaClient();
 
 const IS_PRODUCTION = process.env.NODE_ENV === "production";
 
 async function main() {
+  assertNoDefaultPasswordsInProduction('prisma/seed.ts');
   assertNotProductionSeed(
     'prisma/seed.ts',
     'creates demo traders/customers with well-known passwords (trader123, customer123) and wipes and re-seeds the financial ledger',
