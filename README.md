@@ -1,6 +1,6 @@
 # Elevator Spare Parts Marketplace
 
-A professional multi-vendor marketplace platform for elevator spare parts in Egypt, built with NestJS, Next.js 14, and MySQL/MariaDB.
+Montra (montralift.com): an Arabic-first marketplace for elevator spare parts, services and cabins, built with NestJS, Next.js 16, Expo and MySQL. It has eight parts (open request-for-quote market, store, services, tenders, used market, BOM tool, cabin studio, pro pricing). **Start with [docs/MASTER_PLAN.md](./docs/MASTER_PLAN.md).**
 
 ## 🚀 Features
 
@@ -36,7 +36,7 @@ A professional multi-vendor marketplace platform for elevator spare parts in Egy
 
 ### Frontend
 
-- **Next.js 14** - React framework with App Router
+- **Next.js 16** - React framework with App Router
 - **TypeScript** - Type safety
 - **TailwindCSS** - Utility-first CSS
 - **Zustand** - State management
@@ -111,12 +111,20 @@ npm run dev
 
 ### البدء السريع
 - **[DEV_QUICK_START.md](./DEV_QUICK_START.md)** - دليل التطوير المحلي مع Hot Reload
-- **[SYSTEM_OVERVIEW.md](./SYSTEM_OVERVIEW.md)** - نظرة عامة على المشروع
+- **[docs/MASTER_PLAN.md](./docs/MASTER_PLAN.md)** - الخطة الكاملة وقرارات صاحب الشركة والحالة (المرجع الأول)
+- **[docs/MONEY.md](./docs/MONEY.md)** - الفلوس: هامش واحد ودفتر مستحقات واحد
+- ~~SYSTEM_OVERVIEW.md~~ - مُلغى، فاضل للتاريخ بس (راجع MASTER_PLAN)
 - **[docs/archive/](./docs/archive/)** - ملخصات قديمة من مراحل سابقة (للرجوع فقط)
 
 ### الوثائق الأساسية
 - **[docs/API.md](./docs/API.md)** - وثائق API الكاملة
-- **[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)** - هيكل النظام والتصميم
+- **[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)** - الـ stack الحالي وأين يعمل كل جزء
+- **[docs/STORE.md](./docs/STORE.md)**, **[docs/OPEN_MARKET.md](./docs/OPEN_MARKET.md)**, **[docs/SUPPLIER_SELECTION.md](./docs/SUPPLIER_SELECTION.md)** - المتجر والسوق المفتوح واختيار المورّد
+- **[legal/SUPPLIER_AGREEMENT.md](./legal/SUPPLIER_AGREEMENT.md)** - مسودة اتفاقية المورّد (تحتاج مراجعة محامٍ)
+
+### مراجعات المنتج (Audit)
+- **[docs/MONTRA_PRODUCT_AUDIT.md](./docs/MONTRA_PRODUCT_AUDIT.md)**, **[MONTRA_TECHNICAL_AUDIT.md](./docs/MONTRA_TECHNICAL_AUDIT.md)**, **[MONTRA_UX_AUDIT.md](./docs/MONTRA_UX_AUDIT.md)**, **[MONTRA_SEO_AUDIT.md](./docs/MONTRA_SEO_AUDIT.md)**
+- **[docs/MONTRA_IMPLEMENTATION_ROADMAP.md](./docs/MONTRA_IMPLEMENTATION_ROADMAP.md)** و**[docs/MONTRA_EXECUTION_PROGRESS.md](./docs/MONTRA_EXECUTION_PROGRESS.md)**
 - **[docs/DATABASE_SETUP.md](./docs/DATABASE_SETUP.md)** - إعداد قاعدة البيانات
 - **[DEPLOYMENT.md](./DEPLOYMENT.md)** - دليل النشر للإنتاج
 
