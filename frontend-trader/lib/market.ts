@@ -150,7 +150,7 @@ export interface TraderMonthReport {
 /** GET /trader/market/plan — the profit switch (market.phase) as the trader sees it. */
 export interface TraderMarketPlan {
   phase: "OPEN" | "QUOTA" | "SUBSCRIPTION";
-  /** «تاجر مؤسس»: priority dispatch, free period, badge for customers. */
+  /** «شريك مؤسس»: priority dispatch, free period, badge for customers. */
   isFoundingTrader?: boolean;
   usage: {
     show: boolean;

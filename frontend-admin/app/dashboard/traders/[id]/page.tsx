@@ -463,11 +463,11 @@ export default function TraderDetailsPage() {
                         }
                       />
                       <Label htmlFor="isFoundingTrader" className="cursor-pointer">
-                        تاجر مؤسس
+                        شريك مؤسس
                       </Label>
                     </div>
                     <p className="text-xs text-muted-foreground ps-6">
-                      يصله الطلب الجديد قبل غيره، ويأخذ اشتراكًا مجانيًا (المدة والحد الأقصى لكل دولة من إعدادات السوق)، وتظهر شارة «تاجر مؤسس» لعملائه.
+                      يصله الطلب الجديد قبل غيره، ويأخذ اشتراكًا مجانيًا (المدة والحد الأقصى لكل دولة من صفحة «الشركاء المؤسسون»)، وتظهر شارة «شريك مؤسس» لعملائه.
                     </p>
                   </div>
 
@@ -681,7 +681,7 @@ export default function TraderDetailsPage() {
             )}
             {trader.isFoundingTrader && (
               <Badge variant="outline" className="bg-warning-soft ms-2">
-                تاجر مؤسس
+                شريك مؤسس
               </Badge>
             )}
             {(trader as { lightAt?: string | null }).lightAt && (

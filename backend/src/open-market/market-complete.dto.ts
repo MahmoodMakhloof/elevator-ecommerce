@@ -207,7 +207,7 @@ export class MarketSettingsDto {
   @IsBoolean()
   widenEnabled?: boolean;
 
-  @ApiPropertyOptional({ description: 'Founding traders allowed per country (1–1000)' })
+  @ApiPropertyOptional({ description: 'Founding partners allowed per country (1–1000)' })
   @IsOptional()
   @IsInt()
   @Min(1)
@@ -242,7 +242,7 @@ export class MarketSettingsDto {
   @Max(50)
   priorityMinFounding?: number;
 
-  @ApiPropertyOptional({ description: 'Founding traders hear about new requests first' })
+  @ApiPropertyOptional({ description: 'Founding partners hear about new requests first' })
   @IsOptional()
   @IsBoolean()
   priorityEnabled?: boolean;

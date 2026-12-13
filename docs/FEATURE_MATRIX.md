@@ -17,6 +17,7 @@ F cabin factory, P provider (verified technician / company), A admin.
 | Feature | Roles | CA | BA | WS | TP | AD |
 |---|---|---|---|---|---|---|
 | Part request: photos, voice, details, country/region | C, A | ✓ `request/new` | — | ✓ `/market` | — | ✓ `/part-requests` |
+| Founding partners («شريك مؤسس»): supplier = free plan + priority dispatch + badge; factory = badge + priority among equally priced factories; auto-grant on approval up to a per-country cap (`founding.*`, off by default) | T, F, C (supplier badge), A | ✓ badge on offers | ✓ plan badge (supplier) | ✓ offer/trader badge | ✓ home badge (T, F) + plan page | ✓ `/founding-partners`, trader + factory toggles |
 | Multi-line quote request («بنود أخرى») | C, T, A | ✓ | ✓ view + per-line prices | ✓ | ✓ | ✚ lines table on `/part-requests/[id]`, «البنود (N)» in the list |
 | Request attachments (Excel/PDF/Word/CSV/images, `POST /market/files`, ≤ 5, 10 MB) | C, T, A | ✚ `AttachFiles` (core `pickDocuments` → `marketApi.uploadMarketFile`) | ✓ open | ✓ | ✓ | ✚ open (5-min link) |
 | Offers: per-line prices + total (a single-part request is one line; legacy «options» shown as one price, deprecated) | T, C, A | ✓ compare | ✓ | ✓ | ✓ | ✓ per-line prices, coverage, discount |

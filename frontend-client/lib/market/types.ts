@@ -240,7 +240,7 @@ export interface PartOffer {
     rating: number;
     ratingCount?: number;
     isVerified: boolean;
-    /** «تاجر مؤسس» (optional: tolerate older APIs). */
+    /** «شريك مؤسس» (optional: tolerate older APIs). */
     isFoundingTrader?: boolean;
     countryCode: string;
     city: string | null;

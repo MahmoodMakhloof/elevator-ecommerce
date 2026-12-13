@@ -28,7 +28,7 @@ export interface PublicTraderView {
   rating: number;
   ratingCount: number;
   verified: boolean;
-  /** «تاجر مؤسس» */
+  /** «شريك مؤسس» */
   isFoundingTrader: boolean;
   memberSince: Date;
   reviews: PublicTraderReview[];

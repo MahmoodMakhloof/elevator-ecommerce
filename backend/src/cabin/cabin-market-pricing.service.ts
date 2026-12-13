@@ -1,3 +1,4 @@
+import { prioritiseFoundingFactories } from '../traders/founding-partners';
 import {
   Injectable,
   BadRequestException,
@@ -97,6 +98,8 @@ interface Candidate {
   openOrders: number;
   maxOpenOrders: number;
   currency: string;
+  /** Founding factory partner: first among equally priced factories (never changes a price). */
+  isFounding?: boolean;
 }
 
 @Injectable()
@@ -280,6 +283,7 @@ export class CabinMarketPricingService {
         id: true,
         rating: true,
         reliabilityScore: true,
+        isFoundingFactory: true,
         cabinPricingProfile: true,
         cabinOptionPrices: { where: { optionId: { in: optionIds } } },
       },
@@ -362,6 +366,7 @@ export class CabinMarketPricingService {
 
       candidates.push({
         manufacturerId: m.id,
+        isFounding: (m as any).isFoundingFactory === true,
         cost: round2(cost),
         baseAmount,
         lines,
@@ -430,11 +435,14 @@ export class CabinMarketPricingService {
   private buildChain(scored: (Candidate & { score: number })[], settings: Record<string, number>) {
     // Deterministic order: best score, then cheaper, then id — so the same design
     // always produces the same chain and the tests can pin it down.
-    const ranked = [...scored].sort(
-      (a, b) =>
-        b.score - a.score ||
-        a.cost.comparedTo(b.cost) ||
-        a.manufacturerId.localeCompare(b.manufacturerId),
+    // Founding factory partners («شريك مؤسس») go first among factories quoting the same cost.
+    const ranked = prioritiseFoundingFactories(
+      [...scored].sort(
+        (a, b) =>
+          b.score - a.score ||
+          a.cost.comparedTo(b.cost) ||
+          a.manufacturerId.localeCompare(b.manufacturerId),
+      ),
     );
 
     const spread = settings[POLICY_KEYS.CABIN_CHAIN_MAX_SPREAD_PERCENT];

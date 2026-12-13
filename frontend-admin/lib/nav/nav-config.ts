@@ -4,7 +4,7 @@ import {
   LifeBuoy, Box, Wallet, BookOpen, Factory, FolderKanban, ListTree, ShieldCheck,
   Package, FilePlus2, BadgeCheck, Warehouse, FolderTree, Tags, Percent, BookText, FileText,
   HandCoins, Landmark, PiggyBank, Store, Users, UserCog, Image, Newspaper, Star, Building,
-  MapPinned, MessageCircle, Bell, Map as MapIcon, Settings, Skull, Plus, Building2, MessageSquare, TrendingUp,
+  Award, MapPinned, MessageCircle, Bell, Map as MapIcon, Settings, Skull, Plus, Building2, MessageSquare, TrendingUp,
   MapPin, Cog, LineChart, Scale, Handshake, Search,
   Zap, Globe2, Flag, QrCode, Gift, Gavel, Recycle, Layers, Truck, Archive, PackageX, Banknote, ThumbsDown,
   ClipboardCheck, FlaskConical, PhoneCall, Plug,
@@ -90,6 +90,7 @@ export const NAV_ITEMS: NavItem[] = [
   page("supplier-tasks", "الطلب اللي ما اتلبّاش", "/supplier-tasks", Search, "operations", { keywords: ["ما اتلبّاش", "دوّر على مورّد", "طلب بلا عروض", "مهمة مورّد", "unmet"] }),
   page("concierge-offers", "مونترا كوسيط", "/concierge-offers", Handshake, "operations", { keywords: ["عرض بالنيابة", "هامش", "مونترا", "استلام", "تسليم", "concierge"] }),
   page("market-prices", "ذكاء الأسعار", "/market-prices", TrendingUp, "operations", { keywords: ["أسعار", "متوسط السوق", "وسيط", "CSV"] }),
+  page("founding-partners", "الشركاء المؤسسون", "/founding-partners", Award, "operations", { keywords: ["شريك مؤسس", "مورد مؤسس", "مصنع مؤسس", "مقاعد", "founding", "أوائل"] }),
   page("market-settings", "تحقيق الدخل في السوق المفتوح", "/market-settings", Settings, "operations", { keywords: ["مرحلة", "اشتراك التجار", "حد شهري", "إنقاذ", "market.phase"] }),
   // PROVIDERS: services directory and «اطلب فني»
   page("providers", "الفنيون والشركات", "/providers", Users, "operations", { keywords: ["فني", "شركة صيانة", "اطلب فني", "مقدّم خدمة", "دليل"] }),

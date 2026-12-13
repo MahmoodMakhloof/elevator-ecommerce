@@ -298,7 +298,7 @@ export interface OfferTrader {
   /** Ratings counted in `rating` (show "(N)" next to the stars). */
   ratingCount?: number;
   isVerified: boolean;
-  /** «تاجر مؤسس» (optional: tolerate older APIs). */
+  /** «شريك مؤسس» (optional: tolerate older APIs). */
   isFoundingTrader?: boolean;
   countryCode: string;
   city: string | null;
@@ -816,7 +816,7 @@ export type MarketPhase = 'OPEN' | 'QUOTA' | 'SUBSCRIPTION';
 /** GET /trader/market/plan — the profit switch as the trader sees it. */
 export interface TraderMarketPlan {
   phase: MarketPhase;
-  /** «تاجر مؤسس» (optional: tolerate older APIs). */
+  /** «شريك مؤسس» (optional: tolerate older APIs). */
   isFoundingTrader?: boolean;
   usage: {
     phase: MarketPhase;

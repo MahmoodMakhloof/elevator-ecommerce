@@ -291,7 +291,7 @@ function NewTraderForm() {
             <div className="space-y-1">
               <label className="flex items-center gap-2 text-sm font-medium">
                 <input type="checkbox" checked={founding} onChange={(e) => setFounding(e.target.checked)} />
-                تاجر مؤسس
+                شريك مؤسس
               </label>
               <p className="text-xs text-muted-foreground">يصله الطلب الجديد قبل غيره ويأخذ اشتراكًا مجانيًا (المدة والحد الأقصى من إعدادات السوق).</p>
             </div>
