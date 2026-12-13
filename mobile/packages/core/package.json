@@ -27,6 +27,7 @@
     "react": "*",
     "react-native": "*",
     "react-native-safe-area-context": "*",
+    "socket.io-client": "*",
     "zustand": "*"
   }
 }

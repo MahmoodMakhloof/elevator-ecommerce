@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { BarChart3, ImageOff, Loader2, Settings2, Star, Zap } from "lucide-react";
+import { BarChart3, ImageOff, Loader2, MessageCircle, Settings2, Star, Zap } from "lucide-react";
 
 import { RoleGate } from "@/components/RoleGate";
 import { DataTable, DateText, EmptyState, ErrorState, FilterTabs, LoadingState, PageHeader } from "@/components/portal";
@@ -136,6 +136,12 @@ function MarketInbox() {
           // shows when the profit switch is on (phase ≠ OPEN). Categories and
           // countries are the owner's (team members only answer requests).
           <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline">
+              <Link href="/dashboard/market/chat">
+                <MessageCircle className="size-4" />
+                المحادثات
+              </Link>
+            </Button>
             <Button asChild variant="outline">
               <Link href="/dashboard/market/report">
                 <BarChart3 className="size-4" />

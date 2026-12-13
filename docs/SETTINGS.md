@@ -162,7 +162,7 @@ _No keys yet._
 | `listings.priceWarnDeviationPct` | number | `25` | 0–1000 | Price deviation warning (%) |
 | `listings.ownPriceReviewChangePct` | number | `60` | 0–1000 | Own price change requiring review (%) |
 
-### Markets — الأسواق (`markets`, 17)
+### Markets — الأسواق (`markets`, 20)
 
 | Key | Type | Default | Bounds | Notes |
 |---|---|---|---|---|
@@ -171,7 +171,10 @@ _No keys yet._
 | `market.concierge.enabled` | json | `{}` (off) | `{"EG":true}` per country | «مونترا كوسيط»: admins may add offers for traders and sell under Montra's name. Off at any time |
 | `market.concierge.marginPercent` | json | `{}` | per country, 0–1000 | Default Montra margin on cost; editable per offer; none → the admin must give a margin or sell price |
 | `market.concierge.contactPhone` | json | `{}` | per country, E.164 | The number a customer reaches Montra on after choosing a Montra offer |
-| `market.mode` | json | `{}` (OPEN everywhere) | `{"EG":"MANAGED"}` per country | Market mode: OPEN = traders visible, direct contact. MANAGED = every offer is a «مونترا» offer at trader price + `market.concierge.marginPercent`, the customer orders and pays Montra. Needs the country margin (400 `MANAGED_NEEDS_MARGIN`). Instant, reversible, new requests only |
+| `market.mode` | json | `{}` (OPEN everywhere) | `{"EG":"MANAGED"}` per country | Market mode: OPEN = traders visible, direct contact. MANAGED = the customer sees offers as anonymous «تاجر #N», the reveal is refused (409 `MANAGED_NO_CONTACT`) and customer and trader talk in the in-app chat that masks numbers/links. Instant, reversible; a request keeps the mode it was created (or published) in |
+| `market.chat.enabled` | boolean | `1` | | Managed-market chat on/off (off: offers show without a chat button, sending is refused 409 `CHAT_OFF`) |
+| `market.chat.maskFlagThreshold` | number | `3` | 1–100 | Masked contact attempts (30 days) after which a user shows in the admin «محاولات تبادل بيانات التواصل» list |
+| `market.chat.messagesPerMinute` | number | `20` | 1–120 | Chat messages one user may send per minute (429 `CHAT_RATE_LIMIT`) |
 | `market.unmetWindowDays` | number | `30` | 1–365 | How far back the unmet-demand list looks |
 | `market.supplierTaskBackfillMax` | number | `10` | 1–50 | Newest open requests a trader added from a supplier task receives |
 | `market.subscriptionPrices` | json | `{}` |  | Monthly trader subscription price per country. edited on `/dashboard/market-settings` |

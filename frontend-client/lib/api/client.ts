@@ -35,6 +35,7 @@ import type {
   CreateServiceRequestInput,
 } from "@/lib/services/types";
 import type { PartnerApplicationInput, PartnerApplicationResult } from "@/lib/join/application";
+import type { ChatApi } from "@/lib/market-chat/types";
 import type {
   Country,
   CreatePartRequestInput,
@@ -1285,6 +1286,18 @@ class ApiClient {
     return (await this.client.get("/market/requests", { params: { page } })).data;
   }
 
+  /** Managed market: the real-time chat between the customer and the (anonymous) trader. */
+  marketChat: ChatApi = {
+    threads: async (params) => (await this.client.get("/market/chat/threads", { params })).data,
+    unread: async () => (await this.client.get("/market/chat/unread")).data,
+    openThread: async (offerId) => (await this.client.post(`/market/chat/offers/${encodeURIComponent(offerId)}/thread`)).data,
+    thread: async (id) => (await this.client.get(`/market/chat/threads/${encodeURIComponent(id)}`)).data,
+    history: async (id, before) => (await this.client.get(`/market/chat/threads/${encodeURIComponent(id)}/messages`, { params: before ? { before } : {} })).data,
+    send: async (id, input) => (await this.client.post(`/market/chat/threads/${encodeURIComponent(id)}/messages`, input)).data,
+    read: async (id) => (await this.client.post(`/market/chat/threads/${encodeURIComponent(id)}/read`)).data,
+    uploadPhoto: async (file) => this.uploadRequestPhoto(file),
+  };
+
   async getMyPartRequest(id: string): Promise<PartRequestDetail> {
     return (await this.client.get(`/market/requests/${encodeURIComponent(id)}`)).data;
   }
@@ -1408,6 +1421,7 @@ export interface CustomerWhatsAppStatus {
   linkedAt: string | null;
 }
 
+export const API_BASE_URL = API_URL;
 export const apiClient = new ApiClient();
 
 /** POST /market/reports body (customer side: OFFER or TRADER, anchored on an offer). */

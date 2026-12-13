@@ -62,6 +62,11 @@ export function configureApi(partial: Partial<ApiContext>): void {
   Object.assign(context, partial);
 }
 
+/** The app name sent as `x-montra-client` (the chat socket sends the same one in its handshake). */
+export function getClientName(): string {
+  return context.clientName;
+}
+
 export class ApiError extends Error {
   /** HTTP status; 0 for network failures and timeouts. */
   readonly status: number;

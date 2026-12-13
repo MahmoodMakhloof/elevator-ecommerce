@@ -19,9 +19,7 @@ import { ConciergeController } from './concierge.controller';
 import { ConciergeService } from './concierge.service';
 import { ConciergeOffersController } from './concierge-offers.controller';
 import { ConciergeOffersService } from './concierge-offers.service';
-import { ManagedMarketService } from './managed-market.service';
-import { ManagedMarketAdminController } from './managed-market.controller';
-import { PlatformChargesModule } from '../platform-charges/platform-charges.module';
+import { MarketChatModule } from '../market-chat/market-chat.module';
 import { SupplierTasksController } from './supplier-tasks.controller';
 import { SupplierTasksService } from './supplier-tasks.service';
 import { RequestTrackController } from './request-track.controller';
@@ -42,8 +40,8 @@ import {
  * notifies (push first, WhatsApp templates as fallback) and stays out of the deal.
  */
 @Module({
-  imports: [PrismaModule, NotificationsModule, WhatsAppModule, GrowthModule, IntegrationCoreModule, PlatformChargesModule],
-  controllers: [TraderLinkController, RequestTrackController, ConciergeController, ConciergeOffersController, ManagedMarketAdminController, SupplierTasksController, MarketFileLinksController, MarketFilesController, OpenMarketCustomerController, OpenMarketTraderController, OpenMarketAdminController, DevicesController],
+  imports: [PrismaModule, NotificationsModule, WhatsAppModule, GrowthModule, IntegrationCoreModule, MarketChatModule],
+  controllers: [TraderLinkController, RequestTrackController, ConciergeController, ConciergeOffersController, SupplierTasksController, MarketFileLinksController, MarketFilesController, OpenMarketCustomerController, OpenMarketTraderController, OpenMarketAdminController, DevicesController],
   // NotificationPushService mirrors every user/trader notification to the apps as a push.
   // OpenMarketDispatcher sends the new-request notices off the request path (and the backfill).
   providers: [
@@ -57,7 +55,6 @@ import {
     ConciergeService,
     SupplierTasksService,
     ConciergeOffersService,
-    ManagedMarketService,
     TraderReportService,
     TraderMonthlyReportScheduler,
     PushService,
@@ -68,6 +65,6 @@ import {
     userThrottleStorageProvider,
   ],
   // MarketFilesService: also the used market's private documents (inspection certificates).
-  exports: [OpenMarketService, ManagedMarketService, OpenMarketDispatcher, PushService, MarketFilesService, MarketInsightsService, TraderReportService],
+  exports: [OpenMarketService, OpenMarketDispatcher, PushService, MarketFilesService, MarketInsightsService, TraderReportService],
 })
 export class OpenMarketModule {}

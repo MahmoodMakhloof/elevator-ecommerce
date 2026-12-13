@@ -13,7 +13,7 @@ import type { ProviderTierValue } from '../providers/provider-policy';
 
 export { effectiveTier, monthStart, nextMonthStart };
 
-/** OPEN: traders are visible and the customer contacts them directly. MANAGED: every offer is a Montra offer. */
+/** OPEN: traders are visible and the customer contacts them directly. MANAGED: traders stay anonymous and talk to the customer in the in-app chat. */
 export const MARKET_MODES = ['OPEN', 'MANAGED'] as const;
 export type MarketMode = (typeof MARKET_MODES)[number];
 
@@ -58,6 +58,9 @@ export const MARKET_SETTING_KEYS = {
   conciergeMarginPercent: 'market.concierge.marginPercent',
   conciergeContactPhone: 'market.concierge.contactPhone',
   mode: 'market.mode',
+  chatEnabled: 'market.chat.enabled',
+  chatMaskFlagThreshold: 'market.chat.maskFlagThreshold',
+  chatMessagesPerMinute: 'market.chat.messagesPerMinute',
   unmetWindowDays: 'market.unmetWindowDays',
   supplierTaskBackfillMax: 'market.supplierTaskBackfillMax',
 } as const;
@@ -127,6 +130,12 @@ export interface MarketSettings {
   conciergeContactPhone: Record<string, string>;
   /** Market mode per country (docs/OPEN_MARKET.md «وضع السوق»): { EG: "MANAGED" }. A country not listed = OPEN. */
   mode: Record<string, MarketMode>;
+  /** The in-app chat of the managed market (docs/OPEN_MARKET.md). Off = managed requests show offers without a chat. */
+  chatEnabled: boolean;
+  /** Masked contact attempts (phone, link, e-mail…) after which a user is flagged in the admin view. */
+  chatMaskFlagThreshold: number;
+  /** Chat messages one user may send per minute. */
+  chatMessagesPerMinute: number;
   /** «الطلب اللي ما اتلبّاش»: how far back (days) the unmet-demand list looks. */
   unmetWindowDays: number;
   /** Open requests a trader added from a supplier task is sent at once (newest first). */
@@ -172,6 +181,9 @@ export const DEFAULT_MARKET_SETTINGS: MarketSettings = {
   conciergeMarginPercent: {},
   conciergeContactPhone: {},
   mode: {},
+  chatEnabled: true,
+  chatMaskFlagThreshold: 3,
+  chatMessagesPerMinute: 20,
   unmetWindowDays: 30,
   supplierTaskBackfillMax: 10,
 };
@@ -200,6 +212,8 @@ export const MARKET_NUMERIC_KNOBS = [
   ['traderLinkEditWindowMinutes', 0, 1440],
   ['trackLinkTtlHours', 1, 2160],
   ['conciergeRequestsPerHour', 1, 500],
+  ['chatMaskFlagThreshold', 1, 100],
+  ['chatMessagesPerMinute', 1, 120],
   ['unmetWindowDays', 1, 365],
   ['supplierTaskBackfillMax', 1, 50],
 ] as const satisfies ReadonlyArray<readonly [keyof MarketSettings, number, number]>;
@@ -325,6 +339,7 @@ export function parseMarketSettings(raw: Record<string, string | undefined>): Ma
     conciergeMarginPercent: parseCountryPercents(raw[MARKET_SETTING_KEYS.conciergeMarginPercent]),
     conciergeContactPhone: parseCountryPhones(raw[MARKET_SETTING_KEYS.conciergeContactPhone]),
     mode: parseCountryModes(raw[MARKET_SETTING_KEYS.mode]),
+    chatEnabled: String(raw[MARKET_SETTING_KEYS.chatEnabled] ?? '').trim() === '' ? DEFAULT_MARKET_SETTINGS.chatEnabled : String(raw[MARKET_SETTING_KEYS.chatEnabled]).trim() === '1',
     featuredEnabled: featured === '' ? DEFAULT_MARKET_SETTINGS.featuredEnabled : featured === '1',
     featuredPrices: parseFeaturedPrices(raw[MARKET_SETTING_KEYS.featuredPrices]),
     traderLinkAppUrl: cleanHttpsUrl(raw[MARKET_SETTING_KEYS.traderLinkAppUrl]),

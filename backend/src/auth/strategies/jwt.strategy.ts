@@ -30,68 +30,76 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   static readonly MAX_SESSION_AGE_MS = WEB_MAX_SESSION_AGE_MS;
 
   async validate(payload: any) {
-    // The refresh interceptor stops renewing at the cap, but its last renewal
-    // is a fresh full-length token, so the token's own exp alone let a session
-    // outlive it. Same caps as the interceptor (session-policy.ts): web 30 days,
-    // app 180 days. Tokens minted before oiat existed are bounded by exp.
-    if (
-      typeof payload?.oiat === 'number' &&
-      Date.now() - payload.oiat * 1000 > maxSessionAgeMs(payload)
-    ) {
-      throw new UnauthorizedException('Session expired');
-    }
-
-    const user = await this.prisma.user.findUnique({
-      where: { id: payload.sub },
-      include: {
-        traderProfile: true,
-      },
-    });
-
-    // trustStatus BLOCKED is NOT checked here: trust-blocked customers keep
-    // account access (orders history, support, appeals) and are rejected with
-    // a 403 + guidance message at order placement instead.
-    if (!user || !user.isActive) {
-      throw new UnauthorizedException();
-    }
-
-    // SEC-4: the cap above keys off the role inside the token. Re-apply the
-    // 12-hour ADMIN cap using the role stored in the database, so a token minted
-    // under another role (or an older 30-day admin token) cannot outlive it.
-    if (isAdminRole(user.role)) {
-      const issuedSec = typeof payload?.oiat === 'number' ? payload.oiat : payload?.iat;
-      if (typeof issuedSec === 'number' && Date.now() - issuedSec * 1000 > ADMIN_MAX_SESSION_AGE_MS) {
-        throw new UnauthorizedException('Session expired');
-      }
-    }
-
-    // Suppliers and cabin manufacturers share TraderProfile. An admin
-    // deactivating the profile (not the user row) must lock them out at once;
-    // otherwise a deactivated supplier keeps a working session until expiry.
-    if (user.traderProfile && user.traderProfile.isActive === false) {
-      throw new UnauthorizedException('Account deactivated');
-    }
-
-    if ((payload.tokenVersion ?? 0) !== (user.tokenVersion ?? 0)) {
-      throw new UnauthorizedException('Token revoked');
-    }
-
-    return {
-      id: user.id,
-      email: user.email,
-      role: user.role,
-      // Belt-and-suspenders: RolesGuard re-checks isActive on the request
-      // user object; without this field that check would be a silent no-op.
-      isActive: user.isActive,
-      // Read from the database on every request, never from the token, so
-      // revoking the flag locks the account out of SuperAdminGuard at once
-      // instead of at token expiry.
-      isSuperAdmin: user.isSuperAdmin,
-      // Admin two-factor (SEC-11): AdminTotpEnforcementGuard restricts an
-      // unenrolled admin when the "required" setting is on.
-      totpEnabledAt: user.totpEnabledAt ?? null,
-      traderProfile: user.traderProfile,
-    };
+    return validateJwtPayload(this.prisma, payload);
   }
 }
 
+/**
+ * The session checks of every authenticated request, shared by the HTTP strategy and the chat
+ * socket handshake (market-chat/): expiry caps, active user, deactivated business, revoked token.
+ * Returns the request user, or throws UnauthorizedException.
+ */
+export async function validateJwtPayload(prisma: PrismaService, payload: any) {
+  // The refresh interceptor stops renewing at the cap, but its last renewal
+  // is a fresh full-length token, so the token's own exp alone let a session
+  // outlive it. Same caps as the interceptor (session-policy.ts): web 30 days,
+  // app 180 days. Tokens minted before oiat existed are bounded by exp.
+  if (
+    typeof payload?.oiat === 'number' &&
+    Date.now() - payload.oiat * 1000 > maxSessionAgeMs(payload)
+  ) {
+    throw new UnauthorizedException('Session expired');
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: payload.sub },
+    include: {
+      traderProfile: true,
+    },
+  });
+
+  // trustStatus BLOCKED is NOT checked here: trust-blocked customers keep
+  // account access (orders history, support, appeals) and are rejected with
+  // a 403 + guidance message at order placement instead.
+  if (!user || !user.isActive) {
+    throw new UnauthorizedException();
+  }
+
+  // SEC-4: the cap above keys off the role inside the token. Re-apply the
+  // 12-hour ADMIN cap using the role stored in the database, so a token minted
+  // under another role (or an older 30-day admin token) cannot outlive it.
+  if (isAdminRole(user.role)) {
+    const issuedSec = typeof payload?.oiat === 'number' ? payload.oiat : payload?.iat;
+    if (typeof issuedSec === 'number' && Date.now() - issuedSec * 1000 > ADMIN_MAX_SESSION_AGE_MS) {
+      throw new UnauthorizedException('Session expired');
+    }
+  }
+
+  // Suppliers and cabin manufacturers share TraderProfile. An admin
+  // deactivating the profile (not the user row) must lock them out at once;
+  // otherwise a deactivated supplier keeps a working session until expiry.
+  if (user.traderProfile && user.traderProfile.isActive === false) {
+    throw new UnauthorizedException('Account deactivated');
+  }
+
+  if ((payload.tokenVersion ?? 0) !== (user.tokenVersion ?? 0)) {
+    throw new UnauthorizedException('Token revoked');
+  }
+
+  return {
+    id: user.id,
+    email: user.email,
+    role: user.role,
+    // Belt-and-suspenders: RolesGuard re-checks isActive on the request
+    // user object; without this field that check would be a silent no-op.
+    isActive: user.isActive,
+    // Read from the database on every request, never from the token, so
+    // revoking the flag locks the account out of SuperAdminGuard at once
+    // instead of at token expiry.
+    isSuperAdmin: user.isSuperAdmin,
+    // Admin two-factor (SEC-11): AdminTotpEnforcementGuard restricts an
+    // unenrolled admin when the "required" setting is on.
+    totpEnabledAt: user.totpEnabledAt ?? null,
+    traderProfile: user.traderProfile,
+  };
+}

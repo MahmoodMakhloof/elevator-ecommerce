@@ -87,9 +87,6 @@ export const OPS_INBOX_SOURCES: readonly OpsInboxSource[] = [
     where: { assignmentState: "ESCALATED", status: { notIn: ["CANCELLED", "DELIVERED"] } } },
   { key: "subOrdersNeedSourcing", group: "fulfilment", model: "subOrder", ageField: "createdAt",
     where: { status: "CONFIRMED", traderId: null, order: { status: { in: ["CONFIRMED", "PROCESSING"] } } } },
-  // Managed market mode: a Montra order the customer paid, waiting for Montra to pick the goods up from the trader.
-  { key: "managedDealsPickup", group: "fulfilment", model: "marketDeal", ageField: "fulfilmentUpdatedAt",
-    where: { managed: true, paymentStatus: "PAID", fulfilmentStatus: "PENDING_PICKUP" } },
   { key: "subOrdersDeliveryFailed", group: "fulfilment", model: "subOrder", ageField: "deliveryFailedAt",
     where: { status: "DELIVERY_FAILED" } },
   // Disputes: money held or a visit contested until an admin settles it.

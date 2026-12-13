@@ -218,6 +218,12 @@ It reports a lower bound (self-reported) and an upper bound (plus inferred), nev
 month; the credit is not withdrawable unless `dealReward.withdrawable` (existing `cashableBalance` rule). Off by
 default (empty amounts).
 
+## Managed market payments (not in this stage)
+
+The managed market (`market.mode = MANAGED`, docs/OPEN_MARKET.md) ships mode, anonymous offers, real-time chat and number blocking first.
+**No money moves through it yet**: no invoice in the chat, no payment, no Montra confirmation, no settlement or commission switch (stage 2).
+Until then a managed request creates no deal, no dues and no platform charge, and every accrual still goes through `computePlatformDues()`.
+
 ## Flagged (behaviour differences found, not silently changed unless noted)
 
 1. **Fixed: `getLedgerSummary.outstandingBalance`** (admin monthly ledger summary) was this month's Σ accrued − Σ paid. That ignored opening balances, reversals, waivers, held money and payouts. It is now Σ `closingBalance` of the month's rows, which the ledger chain produces.

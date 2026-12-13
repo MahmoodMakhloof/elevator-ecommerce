@@ -86,7 +86,6 @@ export const EVENT_CATALOGUE = {
   'auth.signed_up': { label: 'حساب جديد', sources: SERVER, props: { role: oneOf('CUSTOMER', 'TRADER', 'CABIN_MANUFACTURER', 'PROVIDER', 'OTHER'), method: oneOf('PHONE', 'EMAIL', 'OTHER') } },
   'market.request_posted': { label: 'نشر طلب قطعة', sources: SERVER, props: { requestId: id, lineCount: int(100), hasPhotos: bool, hasVoice: bool, source: oneOf('APP', 'WEB', 'WHATSAPP', 'PHONE', 'OTHER'), repost: bool, storeItemId: id, batchId: id, batchSize: int(20) } },
   'market.offer_sent': { label: 'إرسال عرض سعر', sources: SERVER, props: { requestId: id, offerId: id, optionCount: int(20) } },
-  'market.managed_ordered': { label: 'طلب عبر مونترا (سوق مُدار)', sources: SERVER, props: { requestId: id, offerId: id } },
   'market.contact_revealed': { label: 'كشف رقم التاجر', sources: SERVER, props: { requestId: id, offerId: id } },
   'deal.answered': { label: 'إجابة «اشتريت؟ من مين؟»', sources: SERVER, props: { market, outcome: oneOf('BOUGHT', 'NOT_YET', 'BOUGHT_ELSEWHERE', 'GAVE_UP', 'HIRED', 'HIRED_ELSEWHERE', 'NO_DEAL'), hasAmount: bool, refId: id } },
   'store.order_placed': { label: 'طلب من المتجر', sources: SERVER, props: { orderId: id, itemCount: int(1_000), paymentMethod: oneOf('BANK_TRANSFER', 'WALLET', 'CASH_ON_DELIVERY', 'CARD', 'OTHER') } },

@@ -39,7 +39,6 @@ const DIGEST_LABELS: Record<string, string> = {
   pendingReview: 'مراجعة أسعار',
   itemRequests: 'طلبات إضافة أصناف',
   cabinEscalated: 'كبائن بإسناد يدوي',
-  managedDealsPickup: 'طلبات مونترا المدفوعة بانتظار الاستلام',
   subOrdersNeedSourcing: 'طلبات فرعية بلا مورّد',
   subOrdersDeliveryFailed: 'توصيل متعثّر',
   cabinDisputes: 'نزاعات كبائن',

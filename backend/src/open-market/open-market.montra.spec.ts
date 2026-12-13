@@ -4,7 +4,7 @@ import { OpenMarketService } from './open-market.service';
 
 const OFFER = {
   id: 'o1', requestId: 'r1', traderId: 'REAL-TRADER', currency: 'EGP', note: 'ملاحظة', options: [{ label: '', price: 1100 }], origin: null, hiddenAt: null,
-  source: 'CONCIERGE', montraBranded: true, costAmount: 1000, sellAmount: 1100, marginAmount: 100,
+  montraBranded: true, costAmount: 1000, sellAmount: 1100, marginAmount: 100,
   request: { userId: 'cust', countryCode: 'EG', title: 't', lineCount: 1 },
   trader: { id: 'REAL-TRADER', companyName: 'المورد الحقيقي', phone: '+201000009999', whatsappPhone: '+201000009999' },
 };

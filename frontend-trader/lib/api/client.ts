@@ -1086,6 +1086,22 @@ class ApiClient {
     return (await this.client.put(`/trader/market/requests/${encodeURIComponent(id)}/offer`, data)).data;
   }
 
+  /** Managed market: the real-time chat with the customer (the same routes the storefront uses). */
+  marketChat: import("@/lib/market-chat/types").ChatApi = {
+    threads: async (params) => (await this.client.get("/market/chat/threads", { params })).data,
+    unread: async () => (await this.client.get("/market/chat/unread")).data,
+    openThread: async (offerId) => (await this.client.post(`/market/chat/offers/${encodeURIComponent(offerId)}/thread`)).data,
+    thread: async (id) => (await this.client.get(`/market/chat/threads/${encodeURIComponent(id)}`)).data,
+    history: async (id, before) => (await this.client.get(`/market/chat/threads/${encodeURIComponent(id)}/messages`, { params: before ? { before } : {} })).data,
+    send: async (id, input) => (await this.client.post(`/market/chat/threads/${encodeURIComponent(id)}/messages`, input)).data,
+    read: async (id) => (await this.client.post(`/market/chat/threads/${encodeURIComponent(id)}/read`)).data,
+    uploadPhoto: async (file) => {
+      const formData = new FormData();
+      formData.append("file", file);
+      return (await this.client.post("/market/files/photo", formData, { headers: { "Content-Type": undefined } })).data;
+    },
+  };
+
   /** A private file for an offer (Excel/CSV/PDF/Word/images, 10 MB). */
   async uploadMarketFile(file: File): Promise<import("@/lib/market").MarketFileRef> {
     const formData = new FormData();
@@ -1219,6 +1235,7 @@ class ApiClient {
   }
 }
 
+export const API_BASE_URL = API_URL;
 export const apiClient = new ApiClient();
 
 /** POST /market/reports body (trader side: REQUEST or CUSTOMER, anchored on a request). */

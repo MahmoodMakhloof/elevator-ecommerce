@@ -163,8 +163,6 @@ export class ConciergeOffersService {
   async deals(status?: FulfilmentStatus | 'ACTIVE') {
     const where: Prisma.MarketDealWhereInput = {
       source: 'CONCIERGE',
-      // Managed-market orders (payment + settlement) have their own queue: /admin/managed-market/deals.
-      managed: false,
       fulfilmentStatus: status === 'ACTIVE' ? { in: ['PENDING_PICKUP', 'PICKED_UP'] } : status ?? { not: null },
     };
     const deals = await this.prisma.marketDeal.findMany({ where, orderBy: { answeredAt: 'desc' }, take: 300 });
@@ -214,10 +212,8 @@ export class ConciergeOffersService {
   }
 
   async updateFulfilment(id: string, adminId: string, dto: ConciergeFulfilmentDto, now = new Date()) {
-    const deal = await this.prisma.marketDeal.findUnique({ where: { id }, select: { id: true, source: true, fulfilmentStatus: true, managed: true } });
+    const deal = await this.prisma.marketDeal.findUnique({ where: { id }, select: { id: true, source: true, fulfilmentStatus: true } });
     if (!deal || deal.source !== 'CONCIERGE' || !deal.fulfilmentStatus) throw new NotFoundException('Deal not found');
-    // A managed order moves only through its own queue (it needs the payment check and books the trader payable).
-    if (deal.managed) throw new ConflictException({ statusCode: 409, code: 'USE_MANAGED_QUEUE', message: 'This is a managed-market order: use the managed orders page' });
     if (!(FULFILMENT_STATUSES as readonly string[]).includes(dto.status) || !canMoveFulfilment(deal.fulfilmentStatus, dto.status)) {
       throw new BadRequestException({ statusCode: 400, code: 'FULFILMENT_STEP', message: `Cannot move from ${deal.fulfilmentStatus} to ${dto.status}` });
     }

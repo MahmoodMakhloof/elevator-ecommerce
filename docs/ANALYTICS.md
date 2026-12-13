@@ -76,7 +76,6 @@ Server (emitted by domain code after the write succeeds):
 | `market.request_posted {requestId, lineCount, hasPhotos, hasVoice, source, repost}` | `open-market/open-market.service.ts` createRequest |
 | `market.offer_sent {requestId, offerId, optionCount}` | same, submitOffer (new or re-activated offer) |
 | `market.contact_revealed {requestId, offerId}` | same, revealContact (first reveal) |
-| `market.managed_ordered {requestId, offerId}` | `open-market/managed-market.service.ts` order (managed market mode, «اطلب عبر مونترا») |
 | `deal.answered {market, outcome, hasAmount, refId}` | `open-market/market-deals.service.ts` (OPEN, USED), `service-jobs/service-deals.service.ts` (SERVICES) |
 | `store.order_placed {orderId, itemCount, paymentMethod}` / `store.order_paid {orderId}` | `orders/orders.service.ts` (checkout, wallet-paid, releasePaidOrder), `sub-orders/sub-orders.service.ts` (COD balance) |
 | `services.job_posted`, `services.offer_sent`, `services.contact_revealed`, `services.provider_hired` | `service-jobs/service-jobs.service.ts`, `providers/providers.service.ts`, `service-deals.service.ts` |

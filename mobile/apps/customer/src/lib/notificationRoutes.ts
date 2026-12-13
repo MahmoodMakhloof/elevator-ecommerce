@@ -39,6 +39,9 @@ export const resolveNotification: NotificationResolver = (data) => {
         return { pathname: '/request/[id]', params: { id: pick(data, 'id', 'requestId')!, deal: '1' } } as Href;
       }
       return detail('/request/[id]', pick(data, 'id', 'requestId'), '/requests');
+    case 'market-chat':
+      // A managed-market chat message: open the conversation.
+      return detail('/chat/[id]', pick(data, 'id', 'threadId'), '/chat');
     case 'rate-offer':
       // `id` is the offer; its request page opens the rating sheet for it.
       return (data.requestId

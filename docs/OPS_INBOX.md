@@ -26,7 +26,6 @@ how long the oldest row has waited (amber after 24 hours).
 | Disputes | `cabinDisputes` | cabin order with `disputeOpenedAt` set while the deposit is held (`CONFIRMED`) | `disputeOpenedAt` | `/dashboard/cabin-orders?attention=DISPUTED` |
 | Disputes | `contractVisitDisputes` | maintenance-contract visit `DISPUTED` by the customer | `updatedAt` | `/dashboard/providers/contracts?disputed=1` |
 | Fulfilment | `cabinEscalated` | cabin order `assignmentState = ESCALATED` (every factory refused / timed out), not cancelled/delivered | `escalatedAt` | `/dashboard/cabin-orders?attention=ESCALATED` |
-| Fulfilment | `managedDealsPickup` | managed-market order (docs/OPEN_MARKET.md «وضع السوق») the customer paid, still `PENDING_PICKUP` | `fulfilmentUpdatedAt` | `/dashboard/managed-deals?queue=AWAITING_PICKUP` |
 | Fulfilment | `subOrdersNeedSourcing` | sub-order `CONFIRMED` with no supplier on a confirmed/processing order (supplier selection found nobody, or a supplier could not source it) | `createdAt` | `/dashboard/fulfilment?kind=needsSourcing` (GET `/admin/fulfilment-queue?kind=needsSourcing`) |
 | Fulfilment | `subOrdersDeliveryFailed` | sub-order `DELIVERY_FAILED` | `deliveryFailedAt` | `/dashboard/fulfilment?kind=deliveryFailed` |
 | Verification | `customerVerifications` | technician/company verification `PENDING` | `createdAt` | `/dashboard/verifications` |

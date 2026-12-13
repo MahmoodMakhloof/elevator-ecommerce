@@ -70,6 +70,7 @@ export type { OtpChannel, AccountDeletionIssue, AccountDeletionPreview } from '.
 export type { Country, Region, GeoDetection, CountryCommerce, DeliveryZone } from './api/geo';
 export type {
   PartRequestStatus,
+  ManagedOffer,
   PartOfferStatus,
   PartRequestSpecs,
   PlaceInfo,
@@ -156,6 +157,7 @@ export * from './format';
 export * from './push';
 export * from './appearance';
 export * from './media';
+export * from './marketChat';
 export { pickDocuments, uploadDocument, guessMime, type PickedDocument, type PickDocumentsOptions, type PickDocumentsResult } from './media/documents';
 export { StorageKeys, getItem, setItem, getJson, setJson } from './storage';
 export { captureAppAttribution, appAttributionPayload, parseAppFirstTouch, type AppFirstTouch } from './attribution';

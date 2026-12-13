@@ -31,6 +31,7 @@ import { ContactSheet } from "@/components/market/v2/ContactSheet";
 import { DealSheet } from "@/components/market/v2/DealSheet";
 import { OfferDetail } from "@/components/market/v2/OfferDetail";
 import { OffersList } from "@/components/market/v2/OffersList";
+import { ManagedOffers } from "@/components/market/chat/ManagedOffers";
 import { RequestSummary } from "@/components/market/v2/RequestSummary";
 import { AppBar, BackButton } from "@/components/v2/AppBar";
 import { FloorIndicator } from "@/components/v2/FloorIndicator";
@@ -41,7 +42,7 @@ import { useIsDesktop } from "@/lib/hooks/useMediaQuery";
 import { useV2 } from "@/lib/i18n/v2";
 import { marketFloor } from "@/lib/market/floors";
 import { bestOfferId, savedContact, type OfferSort } from "@/lib/market/offers";
-import type { PartOffer, PartRequestDetail, TraderContact } from "@/lib/market/types";
+import type { ManagedOffer, PartOffer, PartRequestDetail, TraderContact } from "@/lib/market/types";
 import { useAuthStore } from "@/lib/store/auth.store";
 
 const POLL_MS = 30_000;
@@ -438,9 +439,20 @@ export function RequestDetailClient() {
     <>
       {reachView}
       {dealBlock}
-      {waiting ?? (
-        <OffersList offers={req.offers} decimals={dec} currency={cur} onOpen={openOffer} sort={sort} onSort={setSort} />
+      {req.managed && (
+        <Link href="/market/chat" className="focus-ring flex min-h-11 items-center justify-between rounded-md bg-card px-4 text-sm font-semibold shadow-1">
+          <span>محادثاتي</span>
+          {(req.unreadTotal ?? 0) > 0 ? (
+            <span className="grid min-w-6 place-items-center rounded-full bg-action px-2 text-xs font-bold text-action-foreground">{req.unreadTotal}</span>
+          ) : null}
+        </Link>
       )}
+      {waiting ??
+        (req.managed ? (
+          <ManagedOffers offers={req.offers as unknown as ManagedOffer[]} currency={cur} decimals={dec} requestOpen={req.status === "OPEN"} />
+        ) : (
+          <OffersList offers={req.offers} decimals={dec} currency={cur} onOpen={openOffer} sort={sort} onSort={setSort} />
+        ))}
       {multi && active.length > 1 && (
         <div className="flex flex-col gap-2">
           <button

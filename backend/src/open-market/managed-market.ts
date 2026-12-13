@@ -1,19 +1,17 @@
 /**
  * Managed market mode (docs/OPEN_MARKET.md «وضع السوق»): pure rules, spec `managed-market.spec.ts`.
  *
- * OPEN (the default): traders are visible, the customer contacts them. MANAGED: the customer sees every
- * trader offer as a «مونترا» offer at the trader's price + the country margin, orders through Montra and
- * pays Montra; Montra owes the trader the trader's own price once the goods are delivered.
+ * OPEN (the default): traders are visible, the customer taps «تواصل» and gets their numbers.
+ * MANAGED: the customer sees every offer's content (price, delivery, warranty…) under an anonymous
+ * per-request label «تاجر #N», never who the trader is, and talks to them in the in-app chat
+ * (`market-chat/`), which masks phone numbers and links. Montra does not re-price anything here:
+ * the trader's own price is the offer's price (payment and settlement arrive in PR 2).
  *
- * The mode is stamped on the request when it is created (`PartRequest.mode`), so flipping the setting never
- * changes a request already in flight. The money rule is the concierge one (`priceConciergeOffer`): the
- * sell price is `cost × (1 + margin%)` rounded to the country's minor units; cost and margin are admin-only.
+ * The mode is stamped on the request when it is created or published (`PartRequest.mode`), so
+ * flipping the setting never changes a request already in flight.
  */
 import type { MarketMode, MarketSettings } from './market-phase';
-import { priceConciergeOffer, type ConciergePricing, type ConciergePricingError, defaultMarginPercent } from './concierge-offers';
-
-export const MANAGED_PAYMENT_STATUSES = ['UNPAID', 'PAID', 'VOID'] as const;
-export type ManagedPaymentStatus = (typeof MANAGED_PAYMENT_STATUSES)[number];
+import { scanContacts, type ContactKind } from './contact-mask';
 
 /** Which mode applies to a NEW request in this country. Anything but an explicit MANAGED is OPEN. */
 export function resolveMarketMode(s: Pick<MarketSettings, 'mode'>, countryCode: string): MarketMode {
@@ -25,88 +23,132 @@ export function requestMode(r: { mode?: string | null }): MarketMode {
   return r.mode === 'MANAGED' ? 'MANAGED' : 'OPEN';
 }
 
-/**
- * A managed offer: a trader's own offer on a MANAGED request, shown to the customer as Montra's.
- * (A manual concierge offer is `source: CONCIERGE` and keeps its own flow in both modes.)
- */
-export function isManagedOffer(o: { source?: string | null; montraBranded?: boolean | null }): boolean {
-  return o.montraBranded === true && o.source !== 'CONCIERGE';
+/** Whether a managed request has a chat now (the chat switch is on). */
+export function chatOpenFor(s: Pick<MarketSettings, 'chatEnabled'>, request: { mode?: string | null }): boolean {
+  return requestMode(request) === 'MANAGED' && s.chatEnabled !== false;
 }
-
-/** Customer-facing price of a managed offer: the concierge rule, margin from the country setting. */
-export function priceManagedOffer(
-  s: Pick<MarketSettings, 'conciergeMarginPercent'>,
-  countryCode: string,
-  traderPrice: number,
-  decimals: number,
-): ConciergePricing | { ok: false; code: ConciergePricingError } {
-  return priceConciergeOffer({
-    display: 'MONTRA',
-    price: traderPrice,
-    defaultPercent: defaultMarginPercent(s, countryCode),
-    decimals,
-  });
-}
-
-/** The offer columns of a managed offer: customer price on `minPrice`/`options`, trader price in the admin-only cost columns. */
-export function managedOfferColumns(priced: ConciergePricing, singleOptionLabel = '') {
-  return {
-    options: [{ label: singleOptionLabel, price: priced.price }],
-    minPrice: priced.price,
-    montraBranded: true,
-    costAmount: priced.cost,
-    sellAmount: priced.sell,
-    marginAmount: priced.margin,
-  };
-}
-
-/** Exactly-once issue key of the customer's invoice for one (deal, offer); `seq` counts the deal's earlier invoices (a switched offer is a new invoice). */
-export const managedChargeKey = (dealId: string, offerId: string, seq: number) => `MANAGED_DEAL:${dealId}:${offerId}:${seq}`;
-
-/** Maps the platform charge status to what the customer and the admin read on the deal. */
-export function paymentView(charge: { status: string; method?: string | null; rejectionReason?: string | null } | null): {
-  status: 'UNPAID' | 'RECEIPT_SUBMITTED' | 'PAID' | 'VOID';
-  method: string | null;
-  rejectionReason: string | null;
-} {
-  if (!charge) return { status: 'UNPAID', method: null, rejectionReason: null };
-  const status = charge.status === 'CONFIRMED' ? 'PAID' : charge.status === 'RECEIPT_SUBMITTED' ? 'RECEIPT_SUBMITTED' : charge.status === 'PENDING' ? 'UNPAID' : 'VOID';
-  return { status, method: charge.method ?? null, rejectionReason: charge.rejectionReason ?? null };
-}
-
-export type ManagedMoveError = 'PAYMENT_REQUIRED' | 'NOT_MANAGED';
 
 /**
- * Montra picks the goods up / delivers them only against money it has: PICKED_UP and DELIVERED need the
- * customer's payment confirmed. Cancelling is always allowed (a paid deal is then flagged for a refund).
+ * The anonymous number of each offer on a request: 1 for the first offer ever made on it, 2 for the
+ * next… ordered by creation time (id breaks ties). Counted over EVERY offer the request ever got
+ * (withdrawn, expired, hidden too), so a label never moves when another offer comes or goes.
  */
-export function managedMoveBlocked(deal: { managed?: boolean | null; paymentStatus?: string | null }, to: string): ManagedMoveError | null {
-  if (!deal.managed) return null;
-  if ((to === 'PICKED_UP' || to === 'DELIVERED') && deal.paymentStatus !== 'PAID') return 'PAYMENT_REQUIRED';
-  return null;
+export function anonymousNumbers(offers: Array<{ id: string; createdAt: Date | string }>): Map<string, number> {
+  const sorted = [...offers].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return new Map(sorted.map((o, i) => [o.id, i + 1]));
 }
 
-/** A cancelled deal that was paid: the money must go back to the customer (admin-handled, shown in the queue). */
-export function refundDue(deal: { managed?: boolean | null; paymentStatus?: string | null; fulfilmentStatus?: string | null }): boolean {
-  return deal.managed === true && deal.paymentStatus === 'PAID' && deal.fulfilmentStatus === 'CANCELLED';
+/** «تاجر #3» / "Trader #3". */
+export function anonymousLabel(n: number, locale: string): string {
+  return locale === 'en' ? `Trader #${n}` : `تاجر #${n}`;
 }
 
-/** What the TRADER may read about a managed deal: their own price, where it stands, never the customer's price or margin. */
-export function traderManagedDealView(d: {
-  fulfilmentStatus: string | null;
-  paymentStatus: string | null;
-  costAmount: unknown;
-  currency: string | null;
-  payableBookedAt: Date | null;
-}) {
+export interface ManagedTextScan {
+  text: string | null;
+  masked: boolean;
+  kinds: ContactKind[];
+}
+
+/** Strict masking of one free-text field of a managed offer / message. */
+export function scanManagedText(v: string | null | undefined): ManagedTextScan {
+  if (!v) return { text: v ?? null, masked: false, kinds: [] };
+  const r = scanContacts(v, { strict: true });
+  return { text: r.text, masked: r.masked, kinds: r.kinds };
+}
+
+const maskStr = (v: string | null | undefined) => scanManagedText(v).text;
+
+type Options = Array<{ label: string; price: number }>;
+
+/** Every contact kind found in the free text of an offer (note, origin, option labels, line notes). Used to record attempts on write. */
+export function offerContactKinds(o: { note?: string | null; origin?: string | null; options?: unknown; lineItems?: unknown }): ContactKind[] {
+  const kinds = new Set<ContactKind>();
+  const add = (v: string | null | undefined) => scanManagedText(v).kinds.forEach((k) => kinds.add(k));
+  add(o.note);
+  add(o.origin);
+  if (Array.isArray(o.options)) for (const op of o.options as Options) add(op?.label);
+  if (Array.isArray(o.lineItems)) for (const li of o.lineItems as Array<{ note?: string | null }>) add(li?.note);
+  return [...kinds];
+}
+
+/** What a trader row says about itself that may be shown without identifying it: only «موثّق». */
+export interface AnonTraderFacts {
+  isVerified?: boolean | null;
+}
+
+/**
+ * ONE offer as the CUSTOMER of a MANAGED request may read it: an allow-list, so a field added to
+ * PartOffer later can never leak. Price, delivery, warranty, masked text — no trader id, name, logo,
+ * rating, region, distance, file, contact, ranking hint or Montra-internal column.
+ */
+export function managedOfferView(
+  o: {
+    id: string;
+    requestId: string;
+    status: string;
+    options: unknown;
+    minPrice: unknown;
+    currency: string | null;
+    origin: string | null;
+    warrantyMonths: number | null;
+    deliveryDays: number | null;
+    note: string | null;
+    validUntil: Date | string;
+    lineItems: unknown;
+    proPrice?: boolean | null;
+    priceUpdatedAt: Date | string | null;
+    createdAt: Date | string;
+    updatedAt: Date | string;
+  },
+  facts: {
+    no: number;
+    locale: string;
+    trader: AnonTraderFacts | null;
+    previousMinPrice: number | null;
+    figures: { total: number; linesSum: number | null; discount: number; coverage: { priced: number; of: number; full: boolean } };
+    thread: { id: string; unread: number; lastMessageAt: Date | null } | null;
+    chatOpen: boolean;
+    lineItems: Array<Record<string, unknown>> | null;
+  },
+) {
+  const options = Array.isArray(o.options) ? (o.options as Options).map((op) => ({ label: maskStr(op.label) ?? '', price: op.price })) : [];
+  const lineItems = facts.lineItems
+    ? facts.lineItems.map((li) => ({ ...li, note: typeof li.note === 'string' ? maskStr(li.note) : li.note ?? null }))
+    : null;
   return {
+    id: o.id,
+    requestId: o.requestId,
     managed: true as const,
-    fulfilmentStatus: d.fulfilmentStatus,
-    // Montra has the customer's money (the trader may prepare the goods) — never how much was charged.
-    customerPaid: d.paymentStatus === 'PAID',
-    amount: d.costAmount == null ? null : Number(d.costAmount),
-    currency: d.currency,
-    // «مستحقاتك»: booked on delivery, then paid out by Montra from the supplier payables page.
-    payable: d.payableBookedAt ? ('BOOKED' as const) : d.fulfilmentStatus === 'CANCELLED' ? ('NONE' as const) : ('PENDING_DELIVERY' as const),
+    status: o.status,
+    anonymousNo: facts.no,
+    anonymousLabel: anonymousLabel(facts.no, facts.locale),
+    // Only a boolean: the trader's identity can't be recovered from "verified or not".
+    verified: !!facts.trader?.isVerified,
+    options,
+    minPrice: o.minPrice,
+    currency: o.currency,
+    origin: maskStr(o.origin),
+    warrantyMonths: o.warrantyMonths,
+    deliveryDays: o.deliveryDays,
+    note: maskStr(o.note),
+    validUntil: o.validUntil,
+    lineItems,
+    proPrice: !!o.proPrice,
+    priceUpdatedAt: o.priceUpdatedAt,
+    previousMinPrice: facts.previousMinPrice,
+    createdAt: o.createdAt,
+    updatedAt: o.updatedAt,
+    ...facts.figures,
+    chatOpen: facts.chatOpen,
+    thread: facts.thread,
+    // Nothing to reveal in this mode (409 MANAGED_NO_CONTACT): the UI reads these instead.
+    contacted: false,
+    contact: null,
   };
+}
+
+/** Recursively checks that a customer payload carries none of these values (e2e + unit leak scan). */
+export function findLeaks(payload: unknown, secrets: Array<string | null | undefined>): string[] {
+  const hay = JSON.stringify(payload ?? null).toLowerCase();
+  return secrets.filter((s): s is string => !!s && s.length >= 3).filter((s) => hay.includes(s.toLowerCase()));
 }

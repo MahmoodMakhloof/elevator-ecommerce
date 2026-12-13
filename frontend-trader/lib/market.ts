@@ -236,6 +236,10 @@ export interface InboxItem extends Place, BatchInfo {
 }
 
 export interface MarketRequest extends Place, BatchInfo {
+  /** MANAGED market: the customer is anonymous and you talk to them in the chat (no phone, no «تواصل»). */
+  managed?: boolean;
+  chatOpen?: boolean;
+  thread?: { id: string; unread: number; lastMessageAt: string | null } | null;
   id: string;
   reference: string;
   title: string;

@@ -1,4 +1,4 @@
-import { CONTACT_HIDDEN_AR, containsContact, countDigits, looksLikePhone, maskContacts, maskText } from './contact-mask';
+import { CHAT_MASKED_AR, CONTACT_HIDDEN_AR, containsContact, scanContacts, countDigits, looksLikePhone, maskContacts, maskText } from './contact-mask';
 
 const H = CONTACT_HIDDEN_AR;
 const mask = (s: string) => maskContacts(s).text;
@@ -74,5 +74,86 @@ describe('contact masking', () => {
     expect(maskText('')).toBe('');
     expect(containsContact('ابعتلي على 01012345678')).toBe(true);
     expect(containsContact('سعر 85000')).toBe(false);
+  });
+});
+
+describe('strict masking (managed market chat)', () => {
+  const M = CHAT_MASKED_AR;
+  const strict = (s: string) => scanContacts(s, { strict: true });
+
+  it('catches phones in every disguise', () => {
+    for (const s of [
+      '01012345678',
+      '+20 10 1234 5678',
+      '٠١٠١٢٣٤٥٦٧٨',
+      '۰۱۰۱۲۳۴۵۶۷۸',
+      '010 1234 5678',
+      '010.1234.5678',
+      '010-1234-5678',
+      '010/1234/5678',
+      '0 1 0 1 2 3 4 5 6 7 8',
+      '20 10 1234 5678',
+    ]) {
+      const r = strict(`كلمني على ${s} دلوقتي`);
+      expect(r.text).toBe(`كلمني على ${M} دلوقتي`);
+      expect(r.kinds).toContain('phone');
+    }
+  });
+
+  it('catches a bracketed area code', () => {
+    expect(strict('(010) 1234 5678').text).toBe(`(${M}`);
+  });
+
+  it('catches digits written as words (Arabic, English, mixed with digits)', () => {
+    expect(strict('رقمي صفر واحد صفر واحد اتنين تلاتة اربعة خمسة ستة سبعة تمانية').text).toBe(`رقمي ${M}`);
+    expect(strict('zero one zero one two three four five six').text).toBe(M);
+    expect(strict('0 1 صفر ١ 2 ثلاثة 4 خمسة 6').text).toBe(M);
+    expect(strict('صفر واحد صفر واحد اتنين وتلاتة واربعة وخمسة').masked).toBe(true);
+  });
+
+  it('catches e-mails, links and handles', () => {
+    expect(strict('ahmed@gmail.com').kinds).toContain('email');
+    expect(strict('ahmed at gmail dot com').kinds).toContain('email');
+    expect(strict('https://wa.me/201012345678').text).toBe(M);
+    expect(strict('t.me/ahmed_parts').text).toBe(M);
+    expect(strict('زورنا على www.parts-shop.com/ahmed').text).toBe(`زورنا على ${M}`);
+    expect(strict('parts-shop.com').kinds).toContain('link');
+    expect(strict('instagram: @ahmed_parts').kinds).toEqual(expect.arrayContaining(['handle', 'platform']));
+  });
+
+  it('catches the names of off-platform channels', () => {
+    expect(strict('كلمني واتساب').text).toBe(`كلمني ${M}`);
+    expect(strict('كلمني على الواتساب').kinds).toContain('platform');
+    expect(strict('add me on telegram').text).toBe(`add me on ${M}`);
+  });
+
+  it('leaves prices, quantities, sizes and part numbers alone', () => {
+    for (const s of [
+      'السعر 85000 جنيه',
+      '12,500,000 جنيه',
+      '12.500.000',
+      'الكمية 3 قطع',
+      'ثلاثة قطع وواحد احتياطي',
+      'XAA26800',
+      'قطعة رقم XAA26800 اصلية',
+      'KM51006123',
+      'المقاس 800 900 1000',
+      'كود DAA26800-1 و OTIS-7788',
+      'التسليم خلال ٣ ايام',
+      'السعر ٨٥٠٠ للقطعة',
+      '2026/12/13',
+      'ضمان 12 شهر وتسليم 5 ايام',
+      'اتنين تلاتة اربعة',
+      'بكرة ان شاء الله',
+    ]) {
+      expect(strict(s)).toEqual({ text: s, masked: false, kinds: [] });
+    }
+  });
+
+  it('records each kind once and keeps the legacy mask behaviour without strict', () => {
+    expect(strict('01012345678 و 01112345678').kinds).toEqual(['phone']);
+    expect(maskContacts('كلمني واتساب').masked).toBe(false);
+    expect(maskContacts('010.1234.5678').masked).toBe(false);
+    expect(maskContacts('01012345678').text).toBe(CONTACT_HIDDEN_AR);
   });
 });

@@ -33,6 +33,7 @@ import {
   Text,
   toast,
   type PartOffer,
+  type ManagedOffer,
   useApi,
   useI18n,
   usePolling,
@@ -48,6 +49,7 @@ import {
 import { SignInPrompt } from '../../src/components/SignInPrompt';
 import { ContactSheet } from '../../src/features/market/ContactSheet';
 import { OfferRow, sortOffersBy, type OfferSort } from '../../src/features/market/OfferRow';
+import { ManagedOffers } from '../../src/features/market/ManagedOffers';
 import { DealSheet } from '../../src/features/market/DealSheet';
 import { SupportAboutRow } from '../../src/features/support/ref';
 import { detailFloor } from '../../src/features/market/stage';
@@ -341,7 +343,20 @@ export default function RequestIdScreen() {
           </Card>
         ) : null}
 
-        {offers.map((o, i) => (
+        {data.managed ? (
+          <>
+            <Button
+              label={(data.unreadTotal ?? 0) > 0 ? t('common.chat.mineUnread', { n: String(data.unreadTotal) }) : t('common.chat.mine')}
+              icon="chatbubbles-outline"
+              variant="outline"
+              fullWidth
+              onPress={() => router.push('/chat')}
+            />
+            <ManagedOffers offers={data.offers as unknown as ManagedOffer[]} currency={data.country.currency} decimals={data.country.currencyDecimals} requestOpen={data.status === 'OPEN'} />
+          </>
+        ) : null}
+
+        {(data.managed ? [] : offers).map((o, i) => (
           <Rise key={o.id} index={Math.min(i, 6)}>
             <Arrive animate={isNew(o.id)}>
               <OfferRow
