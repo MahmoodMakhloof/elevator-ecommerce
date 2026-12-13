@@ -454,18 +454,40 @@ active offers `widenAfterMinutes` (60) after its last dispatch is sent to up to 
 category family; at most `widenMaxSteps` (2) times (`PartRequest.widenSteps/widenedAt`). Each step alerts the admins (`MARKET_WIDEN`).
 Switch off with `market.widenEnabled=0`.
 
-**Founding traders** («التاجر المؤسس», growth item 1; rules in `market-founding.ts`, no money logic beyond the free period):
-- Admin marks a trader founding (trader page toggle, `PATCH /traders/admin/:id {isFoundingTrader}` or the toggle on the new-trader page): capped per
-  country by `market.foundingMaxPerCountry` (50); stamps `TraderProfile.foundingSince`; grants `market.foundingFreeMonths` (12) as a SUBSCRIBED period
-  (never shortens a longer paid period, never touches EXEMPT) and sends the welcome notice (`market.founding.welcome`, template `montra_trader_welcome`).
-  Un-marking clears the flag only; the plan the trader already has stays.
+**Founding traders** («التاجر المؤسس»; was «التاجر المؤسس», growth item 1; supplier rules in `market-founding.ts`, programme rules in
+`backend/src/traders/founding-partners.ts`, service `founding-partners.service.ts`; admin page `/dashboard/founding-partners`). One programme, two kinds,
+**off by default and switchable from the admin dashboard, no deploy**:
+- Settings (registry, domain «الأسواق»): `founding.enabled` (master switch, **0**), `founding.autoAssign` (1; works only while enabled),
+  `founding.maxSuppliers` (10) and `founding.maxFactories` (5) **per country**, `founding.supplierMonths` (12), `founding.factoryMonths` (12).
+  Back-compat: a supplier cap / period saved under the original `market.foundingMaxPerCountry` / `market.foundingFreeMonths` keeps applying until the new key is
+  saved; with the programme OFF and nothing saved, suppliers keep the original behaviour (50 seats, 12 months). Existing flags/rows are untouched.
+- **Supplier founding** (`TraderProfile.isFoundingTrader`/`foundingSince`, columns keep the old name): SUBSCRIBED open-market plan for `supplierMonths`
+  (never shortens a longer paid period, never touches EXEMPT), priority dispatch (below), badge, welcome notice (`market.founding.welcome`, template
+  `montra_trader_welcome`). Revoking clears the flag only; the plan the supplier already has stays.
+- **Factory founding** (`isFoundingFactory`, `foundingFactorySince`, `foundingFactoryUntil` = since + `factoryMonths`, recorded so a future factory subscription
+  can read it): a «تاجر مؤسس» badge where the factory's own identity is shown (trader portal home, admin factory page/lists) and **priority in the cabin
+  fallback chain among factories quoting the SAME cost** (`prioritiseFoundingFactories`, `CabinMarketPricingService.buildChain`): equal-cost groups keep their
+  chain positions, a founding factory only moves ahead of equally priced rivals, never ahead of a cheaper or dearer one. Prices, margins and the
+  worst-cost rule are untouched; customers never see factories (cabin-manufacturer-view / customers-never-see-suppliers), so no customer-facing badge.
+  Priority and badge do not expire with `foundingFactoryUntil` (only the date is recorded).
+- **Seats** (`founding_slots`, migration `20261214120000_founding_partners`): one numbered seat per (kind, country), unique `(kind, countryCode, slot)` and
+  `(traderId, kind)`. A grant takes the lowest free seat and flips the flag in one transaction; two simultaneous grants cannot take the same seat, so the cap
+  can't be over-granted (retries on the unique collision). Manual and automatic grants both take seats; revoke deletes the seat and frees it. The migration
+  backfills a seat for every existing founding supplier.
+- **Automatic assignment**: the approval point is `TradersService.updateByAdmin` when an account turns verified **and** active (suppliers and cabin
+  factories alike, from the trader/factory admin pages). With `founding.enabled` + `founding.autoAssign`, each kind the account holds (`isSupplier` /
+  `isCabinManufacturer`) gets a seat if its country's cap isn't reached, in approval order. Never fails the approval. The partner gets a notice
+  (`market.founding.welcome` / `market.founding.factory.welcome`).
+- **Admin**: «التجار المؤسسون» (`GET /admin/founding`, `POST|DELETE /admin/founding/:traderId/:supplier|factory`): switches, caps, months, seats used/total per
+  kind per country, partners with kind/since/until/how, manual grant (refused when the country is full) and revoke. The supplier toggle on the trader pages
+  (`PATCH /traders/admin/:id {isFoundingTrader}`) and the factory button on `/dashboard/cabin-manufacturers/[id]` use the same service and seats.
 - Priority dispatch: a new request goes to matching founding traders first and to everyone else after `market.priorityWindowMinutes` (10), or sooner when
   every founding trader that was told declined. Skipped (everyone at once) when `market.priorityEnabled=0` or fewer than `market.priorityMinFounding` (3)
   founding traders match, so nobody waits for nothing. `PartRequest.priorityReleaseAt` holds the pending release; `OpenMarketDispatcher.releasePriority`
   releases (atomic claim, one release per request); backfill and widening skip a request while it is held.
 - «تصلك باقتك تنتهي»: `market.planExpiryNoticeDays` (30) before `subscribedUntil` one notice per period (`MarketTraderPlan.expiryNoticeFor`, reset on
   renewal; template `montra_plan_expiring`). EXEMPT plans never end.
-- Badge «تاجر مؤسس»: offer list and detail (web, customer app), public trader page, the trader's own plan page (portal, business app), admin trader pages.
+- Badge «تاجر مؤسس» (suppliers): offer list and detail (web, customer app), public trader page, the trader's own plan page (portal, business app), admin trader pages. (Factories: portal home + admin only.)
 
 **Reach line** («اتبعت لـ N تاجر، شافه M، وجالك K عرض»): `GET /market/requests/:id` returns `reach { sentTo, seenBy, offers }` (counts only, no trader
 identity). Shown on the web request page, the customer app request screen and (with widening state) the admin request detail.

@@ -12,6 +12,7 @@ import { apiClient } from "@/lib/api/client";
 import { resolveAssetUrl } from "@/lib/asset-url";
 import { PERIOD_OPTIONS, type PeriodDays } from "@/lib/dashboard-metrics";
 import { useI18n } from "@/lib/i18n";
+import { Badge } from "@/components/ui/badge";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { canSeeWork, useBusinessRole } from "@/lib/business-role";
 import Link from "next/link";
@@ -23,6 +24,8 @@ type HomeProfile = CreditProfile & {
   isVerified?: boolean;
   companyName?: string | null;
   logo?: string | null;
+  isFoundingTrader?: boolean;
+  isFoundingFactory?: boolean;
 };
 
 const loadProfile = () => apiClient.getMyTraderProfile() as Promise<HomeProfile>;
@@ -72,6 +75,9 @@ export default function DashboardHomePage() {
               ) : (
                 t.dashboard.greetingFallback
               )}
+              {(isFactory ? profile.data?.isFoundingFactory : profile.data?.isFoundingTrader) ? (
+                <Badge variant="success" className="ms-2 align-middle">{isFactory ? t.dashboard.foundingFactory : t.dashboard.foundingPartner}</Badge>
+              ) : null}
             </span>
           </span>
         }

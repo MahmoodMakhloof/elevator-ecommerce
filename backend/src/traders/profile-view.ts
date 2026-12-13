@@ -52,6 +52,9 @@ export const MEMBER_PROFILE_FIELDS = [
   'isSupplier',
   'isCabinManufacturer',
   'creditBlocked',
+  'isFoundingTrader',
+  'isFoundingFactory',
+  'foundingFactoryUntil',
   'createdAt',
 ] as const;
 

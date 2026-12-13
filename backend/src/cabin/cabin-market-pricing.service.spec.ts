@@ -490,6 +490,22 @@ describe('CabinMarketPricingService', () => {
       expect(quote.chain[0].manufacturerId).toBe('CHEAPER');
     });
 
+    it('puts a founding factory first among equally priced factories without changing the price', async () => {
+      mockPrisma.traderProfile.findMany.mockResolvedValue([
+        manufacturer('alpha', A_PRICES, { reliabilityScore: 100 }),
+        manufacturer('zeta', A_PRICES, { reliabilityScore: 90, isFoundingFactory: true }),
+      ]);
+      const quote = await service.quote(design());
+      expect(quote.chain.map((c) => c.manufacturerId)).toEqual(['zeta', 'alpha']);
+      expect(quote.total).toBeCloseTo(A_COST * 1.04, 2);
+    });
+
+    it('a founding factory does not jump a cheaper one', async () => {
+      mockPrisma.traderProfile.findMany.mockResolvedValue([cheap('CHEAP', 500), cheap('FOUNDER', 510, { isFoundingFactory: true })]);
+      const quote = await service.quote(design());
+      expect(quote.chain.map((c) => c.manufacturerId)).toEqual(['CHEAP', 'FOUNDER']);
+    });
+
     it('breaks a dead-even tie deterministically by cost then id', async () => {
       mockPrisma.traderProfile.findMany.mockResolvedValue([
         manufacturer('zeta', A_PRICES),

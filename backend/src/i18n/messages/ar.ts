@@ -346,6 +346,8 @@ export const ar = {
   'market.monthly.report.body': "وصلك {received} طلب، وشاهدت {seen}، ورددت على {replied}، واختارك العملاء في {chosen}. متوسط سرعة ردك {minutes} دقيقة، وترتيبك بين تجار قسمك {rank}. فاتك {missed} طلب.",
   'market.founding.welcome.title': "أهلًا بك تاجرًا مؤسسًا في مونترا",
   'market.founding.welcome.body': "فعّلنا لك {months} شهرًا مجانًا بلا حد للعروض، وتصلك الطلبات الجديدة قبل غيرك. شارة «تاجر مؤسس» تظهر لعملائك.",
+  'market.founding.factory.welcome.title': "أهلًا بك مصنعًا مؤسسًا في مونترا",
+  'market.founding.factory.welcome.body': "صار مصنعك «مصنع مؤسس» لمدة {months} شهرًا: تظهر لك الشارة في حسابك، وتكون لك الأولوية عند تساوي الأسعار في ترتيب عرض الطلبات على المصانع.",
   'market.subscription.rejected.title': 'لم يُقبل إيصال الاشتراك',
   'market.subscription.rejected.body': 'السبب: {reason}. يمكنك رفع إيصال جديد.',
   'market.featured.off': 'الظهور المميز غير متاح حاليًا.',

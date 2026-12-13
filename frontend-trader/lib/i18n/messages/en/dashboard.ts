@@ -4,6 +4,8 @@ export const dashboard: typeof Ar = {
   title: "Home",
   greeting: "Hi, {name}",
   greetingFallback: "Welcome back",
+  foundingPartner: "Founding trader",
+  foundingFactory: "Founding factory",
   welcomeBack: "Welcome back, {name}",
   subtitleSupplier: "Here's where your orders and listings stand.",
   subtitleFactory: "Here's where your cabin offers and orders stand.",

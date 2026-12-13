@@ -545,10 +545,18 @@ model TraderProfile {
   /// Open market: set when the trader's categories/countries change (or it is activated);
   /// the dispatcher then sends it the matching open requests and clears it.
   marketBackfillDueAt DateTime?
-  /// Founding trader (admin-set, capped per country by market.foundingMaxPerCountry): badge,
-  /// first look at new requests, and a free period (see docs/OPEN_MARKET.md).
+  /// Founding SUPPLIER partner («تاجر مؤسس»; column name kept from the original «founding trader»):
+  /// badge, first look at new requests, and a free open-market period. Capped per country and kind
+  /// (founding.maxSuppliers) through FoundingSlot; see docs/OPEN_MARKET.md.
   isFoundingTrader    Boolean   @default(false)
   foundingSince       DateTime?
+  /// Founding FACTORY partner (cabin manufacturer): badge on factory surfaces and priority in the
+  /// cabin fallback chain among equally priced factories. Pricing is never touched.
+  isFoundingFactory    Boolean   @default(false)
+  foundingFactorySince DateTime?
+  /// End of the founding period (founding.factoryMonths); a future factory subscription reads it.
+  foundingFactoryUntil DateTime?
+  foundingSlots        FoundingSlot[]
   totalSales          Int       @default(0)
   totalOrders         Int       @default(0)
   // Set when a superadmin ANONYMIZEs this trader. The row is kept rather than
@@ -658,7 +666,33 @@ model TraderProfile {
   @@index([marketBackfillDueAt])
   @@index([regionId])
   @@index([isFoundingTrader, countryCode])
+  @@index([isFoundingFactory, countryCode])
   @@map("trader_profiles")
+}
+
+enum FoundingKind {
+  SUPPLIER
+  FACTORY
+}
+
+/// One numbered seat of the founding-partners programme per (kind, country). The unique
+/// (kind, countryCode, slot) key is the concurrency guard: two simultaneous grants cannot
+/// take the same seat, so the cap can never be over-granted. Manual and automatic grants
+/// both take a seat; revoking deletes it, which frees the seat.
+model FoundingSlot {
+  id          String        @id @default(uuid())
+  kind        FoundingKind
+  countryCode String        @db.Char(2)
+  slot        Int
+  traderId    String
+  /// true when the programme granted it on approval; false when an admin did.
+  auto        Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+  trader      TraderProfile @relation(fields: [traderId], references: [id], onDelete: Cascade)
+
+  @@unique([kind, countryCode, slot])
+  @@unique([traderId, kind])
+  @@map("founding_slots")
 }
 
 enum BusinessMemberRole {

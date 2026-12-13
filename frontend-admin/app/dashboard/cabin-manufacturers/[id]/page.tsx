@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   AlertTriangle,
+  Award,
   BadgeCheck,
   Boxes,
   Building2,
@@ -208,7 +209,36 @@ export default function CabinManufacturerDetailPage() {
                 <BadgeCheck aria-hidden="true" />
                 {factory.isVerified ? "إلغاء التوثيق" : "توثيق"}
               </Button>
+              <Button
+                variant={factory.isFoundingFactory ? "default" : "outline"}
+                disabled={saving}
+                onClick={async () => {
+                  setSaving(true);
+                  try {
+                    if (factory.isFoundingFactory) await apiClient.revokeFounding(id, "FACTORY");
+                    else await apiClient.grantFounding(id, "FACTORY");
+                    toast.success(factory.isFoundingFactory ? "تم سحب صفة المصنع المؤسس" : "أصبح مصنعًا مؤسسًا");
+                    await load();
+                  } catch (e) {
+                    toast.error(`تعذّر التنفيذ: ${reason(e)}`);
+                  } finally {
+                    setSaving(false);
+                  }
+                }}
+              >
+                <Award aria-hidden="true" />
+                {factory.isFoundingFactory ? "مصنع مؤسس · سحب الصفة" : "منح صفة مصنع مؤسس"}
+              </Button>
             </div>
+            <p className="text-xs text-muted-foreground">
+              المصنع المؤسس تظهر له شارة «مصنع مؤسس» وتكون له الأولوية بين المصانع المتساوية في السعر عند عرض الطلبات. لا يتغير أي سعر.
+              العدد المتاح لكل دولة من صفحة «التجار المؤسسون».
+              {factory.isFoundingFactory && factory.foundingFactoryUntil ? (
+                <>
+                  {" "}تنتهي فترة التأسيس في <DateText value={factory.foundingFactoryUntil} />.
+                </>
+              ) : null}
+            </p>
           </div>
         </Section>
 

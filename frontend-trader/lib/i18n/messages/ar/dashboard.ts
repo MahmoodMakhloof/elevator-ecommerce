@@ -3,6 +3,9 @@ export const dashboard = {
   title: "الرئيسية",
   greeting: "أهلًا يا {name}",
   greetingFallback: "أهلًا بك",
+  /** Badge next to the name for a founding trader (supplier or factory). */
+  foundingPartner: "تاجر مؤسس",
+  foundingFactory: "مصنع مؤسس",
   /** Kept for the interpolate() doc example. */
   welcomeBack: "أهلًا بك يا {name}",
   subtitleSupplier: "هذا ملخص طلباتك ومنتجاتك.",

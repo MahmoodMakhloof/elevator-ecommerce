@@ -1,5 +1,5 @@
 import { BCRYPT_COST } from "../common/auth/password-policy";
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import * as bcrypt from "bcrypt";
 import { randomBytes } from "crypto";
 import { PrismaService } from "../prisma/prisma.service";
@@ -7,9 +7,8 @@ import { GeoService } from "../geo/geo.service";
 import { OpenMarketService } from "../open-market/open-market.service";
 import { parsePhone } from "../common/phone/international-phone";
 import { AdminCreateTraderDto, TraderMarketFieldsDto } from "./dto/admin-trader.dto";
-import { readMarketSettings } from "../open-market/market-settings";
-import { foundingGrant } from "../open-market/market-founding";
-import { notifyMarket } from "../open-market/market-notify";
+import { FoundingPartnersService } from "./founding-partners.service";
+import type { FoundingKind } from "./founding-partners";
 
 /** Warnings the admin UI shows after a save (the save itself succeeded). */
 export type TraderWarning = "COUNTRY_DISABLED" | "NO_CATEGORIES" | "FOUNDING_LIMIT";
@@ -30,11 +29,16 @@ export function companySlugBase(companyName: string): string {
  */
 @Injectable()
 export class TraderAccountsService {
+  private readonly founding: FoundingPartnersService;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly geo: GeoService,
     private readonly market: OpenMarketService,
-  ) {}
+    @Optional() founding?: FoundingPartnersService,
+  ) {
+    this.founding = founding ?? new FoundingPartnersService(prisma);
+  }
 
   /** Sends the trader the open requests it now matches (best effort). */
   private backfill(traderId: string) {
@@ -42,46 +46,19 @@ export class TraderAccountsService {
   }
 
   /**
-   * Founding trader on/off. On: capped per country (market.foundingMaxPerCountry),
-   * stamps foundingSince, grants the free period (market.foundingFreeMonths; never
-   * shortens a longer paid period, never touches EXEMPT) and sends the welcome notice.
-   * Off: clears the flag; the plan the trader already has is left alone.
+   * Founding trader on/off («تاجر مؤسس»), one kind at a time (default SUPPLIER = the original
+   * founding trader). On: takes a seat (capped per country and kind, shared with the automatic
+   * grants), stamps the since date, grants the free period / records the end and sends the welcome
+   * notice. Off: clears the flag and frees the seat; the plan the supplier already has is left alone.
    */
-  async setFounding(traderId: string, on: boolean, now = new Date()) {
-    const trader = await this.prisma.traderProfile.findUnique({
-      where: { id: traderId },
-      select: { id: true, countryCode: true, isFoundingTrader: true },
-    });
-    if (!trader) throw new NotFoundException("Trader not found");
+  async setFounding(traderId: string, on: boolean, now = new Date(), kind: FoundingKind = "SUPPLIER") {
     if (!on) {
-      if (trader.isFoundingTrader) await this.prisma.traderProfile.update({ where: { id: traderId }, data: { isFoundingTrader: false, foundingSince: null } });
-      return { isFoundingTrader: false, subscribedUntil: null as Date | null };
+      await this.founding.revoke(traderId, kind);
+      return kind === "SUPPLIER" ? { isFoundingTrader: false, subscribedUntil: null as Date | null } : { isFoundingFactory: false, subscribedUntil: null as Date | null };
     }
-    if (trader.isFoundingTrader) return { isFoundingTrader: true, subscribedUntil: null as Date | null };
-    const settings = await readMarketSettings(this.prisma);
-    const taken = await this.prisma.traderProfile.count({ where: { isFoundingTrader: true, countryCode: trader.countryCode } });
-    if (taken >= settings.foundingMaxPerCountry) {
-      throw new BadRequestException(`Founding trader limit reached for ${trader.countryCode} (${settings.foundingMaxPerCountry})`);
-    }
-    await this.prisma.traderProfile.update({ where: { id: traderId }, data: { isFoundingTrader: true, foundingSince: now } });
-    const plan = await this.prisma.marketTraderPlan.findUnique({ where: { traderId }, select: { tier: true, subscribedUntil: true } });
-    const grant = foundingGrant(plan, now, settings.foundingFreeMonths);
-    if (grant) {
-      await this.prisma.marketTraderPlan.upsert({
-        where: { traderId },
-        create: { traderId, tier: "SUBSCRIBED", subscribedUntil: grant.subscribedUntil },
-        update: { tier: "SUBSCRIBED", subscribedUntil: grant.subscribedUntil, expiryNoticeFor: null },
-      });
-    }
-    await notifyMarket(
-      this.prisma,
-      { traderId },
-      "market.founding.welcome",
-      { months: String(settings.foundingFreeMonths) },
-      "/dashboard/market/plan",
-      { founding: true },
-    ).catch(() => undefined);
-    return { isFoundingTrader: true, subscribedUntil: grant?.subscribedUntil ?? plan?.subscribedUntil ?? null };
+    const out = await this.founding.grant(traderId, kind, { now });
+    const until = out.granted ? out.until : null;
+    return kind === "SUPPLIER" ? { isFoundingTrader: true, subscribedUntil: until } : { isFoundingFactory: true, subscribedUntil: until };
   }
 
   /** The trader's matching settings, for the admin edit page. */
@@ -93,6 +70,11 @@ export class TraderAccountsService {
         countryCode: true,
         isFoundingTrader: true,
         foundingSince: true,
+        isFoundingFactory: true,
+        foundingFactorySince: true,
+        foundingFactoryUntil: true,
+        isSupplier: true,
+        isCabinManufacturer: true,
         marketMutedAt: true,
         marketMutedUntil: true,
         marketMuteReason: true,
@@ -108,6 +90,11 @@ export class TraderAccountsService {
       countryCode: trader.countryCode,
       isFoundingTrader: trader.isFoundingTrader,
       foundingSince: trader.foundingSince,
+      isFoundingFactory: trader.isFoundingFactory,
+      foundingFactorySince: trader.foundingFactorySince,
+      foundingFactoryUntil: trader.foundingFactoryUntil,
+      isSupplier: trader.isSupplier,
+      isCabinManufacturer: trader.isCabinManufacturer,
       countryEnabled: !!country?.isEnabled,
       loginPhone: trader.user?.loginPhone ?? null,
       email: trader.user?.email ?? null,

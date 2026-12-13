@@ -9,6 +9,10 @@ export interface CabinManufacturerRow {
   address: string | null;
   city: string | null;
   governorate: string | null;
+  countryCode?: string | null;
+  isFoundingFactory?: boolean;
+  foundingFactorySince?: string | null;
+  foundingFactoryUntil?: string | null;
   isActive: boolean;
   isVerified: boolean;
   hasPricing: boolean;

@@ -101,7 +101,7 @@ const labels: Record<string, string> = {
   BOT: "المساعد الآلي", HUMAN: "موظف", IN: "وارد", OUT: "صادر", AI: "ذكاء اصطناعي", AGENT: "موظف الدعم",
   NOTIFICATION: "إشعار", SYSTEM: "النظام", QUEUED: "في الانتظار", SENT: "تم الإرسال",
   // Partner (supplier / cabin-factory) join applications
-  NEW: "جديد", CONTACTED: "تم التواصل", SUPPLIER: "مورد", CABIN_FACTORY: "مصنع كبائن",
+  NEW: "جديد", CONTACTED: "تم التواصل", SUPPLIER: "مورد", CABIN_FACTORY: "مصنع كبائن", FACTORY: "مصنع",
   // Business team (BusinessMember role / status)
   OWNER: "المالك", SALES: "المبيعات", ACCOUNTS: "الحسابات", INVITED: "مدعو", REMOVED: "تمت إزالته",
   // Open market (part requests, offers, reports, deal answers)

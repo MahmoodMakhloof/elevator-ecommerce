@@ -20,6 +20,7 @@ import {
 } from "../commissions/credit-limit.util";
 import { Decimal, round2, sum, toDecimal, toNumber } from "../common/money.util";
 import { track } from "../analytics/track";
+import { FoundingPartnersService } from "./founding-partners.service";
 
 @Injectable()
 export class TradersService {
@@ -28,7 +29,8 @@ export class TradersService {
   constructor(
     private prisma: PrismaService,
     @Optional() private notificationsService?: NotificationsService,
-    @Optional() private geo?: GeoService
+    @Optional() private geo?: GeoService,
+    @Optional() private founding?: FoundingPartnersService
   ) {}
 
   /**
@@ -903,6 +905,11 @@ export class TradersService {
       (updatedTrader as any).creditBlocked = creditBlocked;
     }
 
+    // Approval (verification) is the moment the founding-partners programme may grant a seat
+    // automatically; never fails the approval (no-op while the programme is off).
+    if (!(trader.isVerified && trader.isActive) && updatedTrader.isVerified && updatedTrader.isActive) {
+      await this.founding?.autoAssignOnApproval(id);
+    }
     // Tell the supplier when the admin changes their standing.
     if (data.isVerified === true && !trader.isVerified) track("provider.verified", { userId: trader.userId, props: { kind: "TRADER" } });
     if (data.isVerified !== undefined && data.isVerified !== trader.isVerified) {

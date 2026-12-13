@@ -2419,6 +2419,17 @@ class ApiClient {
     return response.data;
   }
 
+  // Founding traders («التجار المؤسسون»): overview + manual grant/revoke (switches live in the settings registry).
+  async getFoundingOverview() {
+    return (await this.client.get("/admin/founding")).data as import("@/lib/founding").FoundingOverview;
+  }
+  async grantFounding(traderId: string, kind: "SUPPLIER" | "FACTORY") {
+    return (await this.client.post(`/admin/founding/${traderId}/${kind.toLowerCase()}`)).data;
+  }
+  async revokeFounding(traderId: string, kind: "SUPPLIER" | "FACTORY") {
+    return (await this.client.delete(`/admin/founding/${traderId}/${kind.toLowerCase()}`)).data;
+  }
+
   async deleteCabinManufacturer(id: string) {
     const response = await this.client.delete(
       `/admin/cabin/manufacturers/${id}`

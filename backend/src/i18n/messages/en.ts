@@ -341,6 +341,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'market.monthly.report.body': "You received {received} requests, saw {seen}, replied to {replied}, and customers chose you in {chosen}. Median reply time {minutes} minutes; rank among traders of your category {rank}. You missed {missed} requests.",
   'market.founding.welcome.title': "Welcome, founding trader",
   'market.founding.welcome.body': "You have {months} free months with unlimited offers, and new requests reach you before others. A «Founding trader» badge shows to customers.",
+  'market.founding.factory.welcome.title': "Welcome, founding factory partner",
+  'market.founding.factory.welcome.body': "Your factory is now a «Founding trader» for {months} months: the badge shows in your account and you get priority among equally priced factories when requests are offered.",
   'market.subscription.rejected.title': 'Subscription receipt not accepted',
   'market.subscription.rejected.body': 'Reason: {reason}. You can upload a new receipt.',
   'market.featured.off': 'Featured placement is not available right now.',

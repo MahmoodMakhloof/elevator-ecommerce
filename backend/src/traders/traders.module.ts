@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { TradersService } from './traders.service';
 import { TraderAccountsService } from './trader-accounts.service';
+import { FoundingPartnersService } from './founding-partners.service';
+import { FoundingPartnersController } from './founding-partners.controller';
 import { TradersController } from './traders.controller';
 import { TradersProjectsController } from './traders-projects.controller';
 import { PublicTraderController } from './public-trader.controller';
@@ -12,9 +14,9 @@ import { OpenMarketModule } from '../open-market/open-market.module';
 
 @Module({
   imports: [PrismaModule, PaymentsModule, SectionsModule, NotificationsModule, OpenMarketModule],
-  controllers: [TradersController, TradersProjectsController, PublicTraderController],
-  providers: [TradersService, TraderAccountsService],
-  exports: [TradersService, TraderAccountsService],
+  controllers: [TradersController, TradersProjectsController, PublicTraderController, FoundingPartnersController],
+  providers: [TradersService, TraderAccountsService, FoundingPartnersService],
+  exports: [TradersService, TraderAccountsService, FoundingPartnersService],
 })
 export class TradersModule {}
 
