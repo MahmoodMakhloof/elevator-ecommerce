@@ -108,6 +108,7 @@ html[data-theme="dark"] .a-cabin{background:#26193f;color:#b78cf2}
 .mcard{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:18px}
 .mcard h4{color:#fff;margin:0 0 8px;font-size:16px}
 .mcard .big{font-size:22px;font-weight:800;color:#fff}
+.upd{margin:14px 0;background:var(--warn-bg);border:1px solid var(--warn);border-radius:10px;padding:12px 16px;font-size:14.5px}
 .money .note{margin-top:18px;background:rgba(0,0,0,.16);border-radius:10px;padding:14px 16px;font-size:14.5px}
 /* flows / pills */
 .flows{display:flex;flex-direction:column;gap:14px;margin:6px 0 8px}
@@ -267,9 +268,10 @@ html[data-theme="dark"] .dg .t-cb{fill:#b78cf2}
  <p class="lead">
   <b>منصّة مونترا</b> هي سوق إلكتروني متخصّص في قطع غيار المصاعد في مصر، بيجمع
   <b>العملاء</b> (شركات وفنّيي التركيب) مع <b>الموردين</b> و<b>مصنّعي الكابينات</b> في مكان واحد.
-  العميل بيقدر يشتري قطع جاهزة، أو يجهّز مشروع مصعد كامل بطلب أسعار، أو يصمّم كابينة بنفسه —
-  والمنصّة بتدير كل حاجة من التسعير والتقسيم على الموردين، للشحن والتسليم، لتحصيل الفلوس وعمولة المنصّة.
+  العميل بيقدر يشتري قطع جاهزة من المتجر، أو ينشر طلب عرض سعر في السوق المفتوح ويتفق مع التاجر مباشرةً، أو يصمّم كابينة بنفسه —
+  والمنصّة بتدير في المتجر والكبائن التسعير واختيار المورّد والشحن والتسليم وتحصيل الفلوس وصرف مستحقّات المورّد، وبتكسب بـ<b>هامش واحد</b> بتضيفه مرة واحدة على سعر العميل.
  </p>
+ <div class="upd"><b>تحديث ٢٠٢٦-١٢-١٣:</b> الدليل ده اتراجع على النموذج الحالي: <b>مفيش دفع عند الاستلام</b> (تحويل بنكي كامل أو عربون)، السوق المفتوح بيكشف رقم التاجر والصفقة بتتم برّه مونترا، الهامش واحد بس، والكابينة عربونها ٤٠٪ في الضمان. المرجع: <code>docs/MASTER_PLAN.md</code> و<code>docs/MONEY.md</code>. بعض حالات العمل التفصيلية القديمة (خصوصاً مشاريع طلب الأسعار القديمة وعمولة المورّد المنفصلة) متعلّم عليها بملاحظة «مسار قديم».</div>
  <div class="stats">
   <div class="stat"><div class="num">5</div><div class="lbl">الأطراف الرئيسية</div></div>
   <div class="stat"><div class="num">13</div><div class="lbl">الأنظمة الفرعية</div></div>
@@ -281,21 +283,21 @@ html[data-theme="dark"] .dg .t-cb{fill:#b78cf2}
 <div class="layout">
  <nav class="nav" aria-label="فهرس">
   <div class="nav-h">المحتويات</div>
-  <a href="#overview" data-target="overview">نظرة عامة وسلسلة القيمة</a><a href="#roles" data-target="roles">الأطراف وأدوارهم</a><a href="#money" data-target="money">رحلة المال — إزاي المنصّة بتكسب</a><a href="#journeys" data-target="journeys">الرحلات الرئيسية</a><a href="#stories" data-target="stories">قصص المستخدمين</a><a href="#sub-0" data-target="sub-0">الأدوار والمصادقة والتسجيل</a><a href="#sub-1" data-target="sub-1">الكتالوج والقوائم والتسعير والمناطق</a><a href="#sub-2" data-target="sub-2">المشاريع / طلبات الأسعار والقائمة المواد والعروض</a><a href="#sub-3" data-target="sub-3">نظام الدفع والفواتير والعمولات</a><a href="#sub-4" data-target="sub-4">الإخطارات والدعم والسجلات والتحليلات</a><a href="#sub-6" data-target="sub-6">محرك العمولات ودفتر التاجر</a><a href="#sub-7" data-target="sub-7">مُعَرِّف تصميم الكابينة والطلبات المخصصة</a><a href="#sub-8" data-target="sub-8">المرتجعات والتبديلات والتقييمات والمفضلة</a><a href="#sub-9" data-target="sub-9">الطلبات المعيارية والطلبات الفرعية متعددة الموردين والتعيين</a><a href="#sub-10" data-target="sub-10">ملاحظات التسليم والتأكيد والشحن</a><a href="#sub-11" data-target="sub-11">نظام إدارة المحتوى والإعدادات والبيانات المنصة</a><a href="#sub-12" data-target="sub-12">محفظة العملاء (Customer Wallet)</a><a href="#sub-13" data-target="sub-13">الخدمات: تركيب وصيانة</a><a href="#lifecycle" data-target="lifecycle">ملخّص دورة حياة الطلب</a>
+  <a href="#overview" data-target="overview">نظرة عامة وسلسلة القيمة</a><a href="#parts" data-target="parts">الأجزاء الثمانية للمنصّة</a><a href="#roles" data-target="roles">الأطراف وأدوارهم</a><a href="#money" data-target="money">رحلة المال — إزاي المنصّة بتكسب</a><a href="#journeys" data-target="journeys">الرحلات الرئيسية</a><a href="#stories" data-target="stories">قصص المستخدمين</a><a href="#sub-0" data-target="sub-0">الأدوار والمصادقة والتسجيل</a><a href="#sub-1" data-target="sub-1">الكتالوج والقوائم والتسعير والمناطق</a><a href="#sub-2" data-target="sub-2">المشاريع وقائمة المواد (مسار قديم)</a><a href="#sub-3" data-target="sub-3">نظام الدفع والفواتير والعمولات</a><a href="#sub-4" data-target="sub-4">الإخطارات والدعم والسجلات والتحليلات</a><a href="#sub-6" data-target="sub-6">محرك العمولات ودفتر التاجر</a><a href="#sub-7" data-target="sub-7">مُعَرِّف تصميم الكابينة والطلبات المخصصة</a><a href="#sub-8" data-target="sub-8">المرتجعات والتبديلات والتقييمات والمفضلة</a><a href="#sub-9" data-target="sub-9">الطلبات المعيارية والطلبات الفرعية متعددة الموردين والتعيين</a><a href="#sub-10" data-target="sub-10">ملاحظات التسليم والتأكيد والشحن</a><a href="#sub-11" data-target="sub-11">نظام إدارة المحتوى والإعدادات والبيانات المنصة</a><a href="#sub-12" data-target="sub-12">محفظة العملاء (Customer Wallet)</a><a href="#sub-13" data-target="sub-13">الخدمات: تركيب وصيانة</a><a href="#lifecycle" data-target="lifecycle">ملخّص دورة حياة الطلب</a>
  </nav>
  <main class="main">
 
   <section id="overview">
    <h2>نظرة عامة وسلسلة القيمة</h2>
    <p class="sub-summary">
-    منصّة مونترا بتقف في النص بين العميل والموردين: بتجمع المعروض من كذا مورّد، بتعرض للعميل سعراً واحداً واضحاً،
-    وبتدير العملية كلها لحد التسليم وتحصيل الفلوس. ده بيوفّر على العميل عناء التعامل مع كل مورّد لوحده،
-    وبيفتح للموردين سوق أوسع.
+    منصّة مونترا أكبر سوق مفتوح للمصاعد في العالم العربي (عربي + إنجليزي، والبداية مصر). في <b>المتجر</b> بتقف في النص بين العميل والموردين:
+    بتعرض للعميل سعراً واحداً واضحاً، بتختار هي المورّد (والعميل مابيشوفش هويته أبداً)، وبتحصّل الفلوس وتصرف للمورّد بعد التسليم.
+    وفي <b>السوق المفتوح</b> العميل بينشر طلب والتجار بيردّوا، والعميل بيكشف رقم التاجر ويتفقوا برّه مونترا.
    </p>
    <div class="vchain">
     <div class="vblock"><div class="vi">👥</div><h4>العميل</h4><p>شركات وفنّيو التركيب اللي بيشتروا القطع والمصاعد والكابينات.</p></div>
     <div class="varrow">⇄</div>
-    <div class="vblock"><div class="vi">🏢</div><h4>منصّة مونترا</h4><p>الوسيط اللي بيجمع العروض، يسعّر، يقسّم الطلبات، ويدير الفلوس والعمولة.</p></div>
+    <div class="vblock"><div class="vi">🏢</div><h4>منصّة مونترا</h4><p>الوسيط في المتجر والكبائن: بيسعّر بهامش واحد، يختار المورّد، ويمسك الفلوس لحد التسليم. وفي السوق المفتوح بيوصّل العميل بالتاجر بس.</p></div>
     <div class="varrow">⇄</div>
     <div class="vblock"><div class="vi">🏭</div><h4>الموردون والمصنّعون</h4><p>اللي بيوفّروا قطع الغيار والكابينات بأسعارهم ومخزونهم.</p></div>
    </div>
@@ -352,10 +354,10 @@ html[data-theme="dark"] .dg .t-cb{fill:#b78cf2}
    </div>
    <h3>إزاي الأجزاء بتترابط (نظرة عمل)</h3>
    <p class="sub-summary" style="margin-bottom:0">
-    الإدارة بتبني كتالوج المنتجات، والموردون بيضيفوا عروضهم عليه. لما العميل يطلب، المنصّة بتختار أنسب الموردين
-    وتقسّم الطلب عليهم، وكل مورّد يشحن جزءه. عند التسليم بتتحصّل الفلوس وتتسجّل عمولة المنصّة، وآخر الشهر بتتجمّع
-    العمولات في فاتورة لكل مورّد. على الجنب، فيه مسارات خاصّة للمشاريع الكبيرة وتصميم الكابينات والمرتجعات،
-    وكلها بتصبّ في نفس منطق التسليم والعمولة.
+    الإدارة بتبني كتالوج المنتجات، والموردون بيضيفوا أسعارهم ومخزونهم عليه. لما العميل يطلب، بيدفع للمنصّة بتحويل بنكي (كامل المبلغ أو عربون والباقي كاش عند التسليم)،
+    والمنصّة بتختار المورّد (اللي اتسعّر عليه أولاً، وبعده أرخص مورّد مؤهّل)، وكل مورّد يشحن جزءه. بعد تأكيد التسليم بيتقيّد للمورّد سعره في دفتر المستحقّات
+    ويتصرف له (بعد تأكيد العميل أو ٧ أيام)، والمنصّة بتحتفظ بهامشها اللي اتضاف مرة واحدة على سعر العميل. الكبائن ليها مسار خاص (عربون ٤٠٪ في الضمان)،
+    والمرتجعات بيراجعها المورّد وتكمّلها الإدارة.
    </p>
    <h3>رحلات عمل شاملة سريعة</h3>
    <div class="cases">
@@ -507,28 +509,41 @@ html[data-theme="dark"] .dg .t-cb{fill:#b78cf2}
    </div>
   </section>
 
+  <section id="parts">
+   <h2>الأجزاء الثمانية للمنصّة</h2>
+   <p class="sub-summary">مونترا بتجمع ٨ أجزاء. في السنة الأولى مجاني في الغالب، والداتا من أول يوم أهم من الفلوس، ومفاتيح الربح موجودة في إعدادات الأدمن ومقفولة (اشتراكات التجار، الظهور المميز، رسوم دخول المناقصات) وبتتفتح بعد حوالي سنة بإخطار ٣٠ يوم.</p>
+   <div class="roles">
+    <div class="role"><span class="badge a-system">١ · السوق المفتوح (طلب عرض سعر)</span><p>العميل ينشر طلب قطع أو خدمات (بنود متعددة)، والتجار يسعّروا، والعميل يكشف رقم التاجر ويتفق معاه <b>برّه مونترا</b>. مونترا مش طرف في الصفقة، وبتسأل «اشتريت؟ من مين؟ بكام؟» بس.</p></div>
+    <div class="role"><span class="badge a-system">٢ · المتجر</span><p>كتالوج بأسعار. الدفع تحويل بنكي كامل أو عربون (مفيش COD). مونترا وسيط في الفلوس، وبتختار المورّد. العميل مابيشوفش المورّد.</p></div>
+    <div class="role"><span class="badge a-system">٣ · الخدمات «اطلب فني» + الشركات</span><p>فنيين وشركات تركيب وصيانة، تقييمات، عقود صيانة، و«خدمة مونترا المضمونة» (معاينة مدفوعة).</p></div>
+    <div class="role"><span class="badge a-system">٤ · المناقصات</span><p>مشروع حر بعروض مختومة لحد القفل، ورسوم ثابتة من الإعدادات بتترد لو محدش دخل. للشركات (والتجار للتوريد)، والعميل هو اللي يرسّي.</p></div>
+    <div class="role"><span class="badge a-system">٥ · المستعمل</span><p>زي OLX: أي حد يبيع ويعلّم «مباع». مراجعة أدمن لتصنيفات الأمان بس.</p></div>
+    <div class="role"><span class="badge a-system">٦ · المشروعات (أداة BOM)</span><p>مواصفات ← قائمة مواد مجانية، تصدير Excel أو تحويل لمناقصة. <b>الترسية عن طريق مونترا اتلغت</b> (مونترا مابتدير مشاريع).</p></div>
+    <div class="role"><span class="badge a-system">٧ · استوديو الكابينة</span><p>العميل يصمّم كابينة ويطلبها من مصنع. السعر = أسوأ تكلفة في سلسلة المصانع + ٤٪، وعربون ٤٠٪ في الضمان عند مونترا، و٦٠٪ الباقية كاش للمصنع. مفيش إعفاء من العربون.</p></div>
+    <div class="role"><span class="badge a-system">٨ · الأسعار للمحترفين (Pro)</span><p>مونترا بتتنازل عن جزء من هامشها للفني/الشركة الموثّقة؛ المورّد دايماً بياخد سعره العادي.</p></div>
+   </div>
+   <div class="upd"><b>منتج منفصل — Montra ERP:</b> نظام إدارة صيانة المصاعد (SaaS) <b>منتج مستقل</b> عن المنصّة دي، مش جزء من الأجزاء الثمانية، وليه اشتراكه وتسعيره الخاص. (المصدر: توجيه صاحب الشركة؛ مفيش ذكر ليه في كود المنصّة.)</div>
+  </section>
+
   <section id="roles">
    <h2>الأطراف وأدوارهم</h2>
    <p class="sub-summary">كل طرف ليه لون ثابت بيتكرّر في كل حالات العمل عشان تعرف مين بيعمل إيه بسرعة.</p>
-   <div class="roles"><div class="role"><span class="badge a-customer">العميل</span><p>الشركات وفنّيو التركيب اللي بيشتروا. بيتصفّحوا السوق، يطلبوا قطع جاهزة، يعملوا مشاريع طلب أسعار لمصاعد كاملة، يصمّموا كابينات، يأكّدوا الاستلام، يطلبوا إرجاع، ويقيّموا — وكل مشترياتهم من المنصّة محمية بـ«ضمان مونترا» (إرجاع ووساطة نزاعات)، حماية بتسقط لو اشتروا من المورّد مباشرةً.</p></div><div class="role"><span class="badge a-trader">المورّد / التاجر</span><p>بائعو قطع الغيار. بيضيفوا عروضهم بأسعارهم ومخزونهم، يستقبلوا الطلبات ويقبلوها، يشحنوا، يؤكّدوا التسليم، يراجعوا المرتجعات، ويسدّدوا فواتير العمولة الشهرية.</p></div><div class="role"><span class="badge a-cabin">مصنّع الكابينة</span><p>نوع خاص من الموردين متخصّص في الكابينات. بيجهّز كتالوج خاماته وأرضياته وأبوابه وأسعاره، ويستقبل طلبات التصميم، يجهّزها، ويشحنها.</p></div><div class="role"><span class="badge a-admin">إدارة المنصّة</span><p>المتحكّم الكامل. بتدير كتالوج المنتجات، تعتمد الموردين وتتحكّم في ظهورهم، تحدّد نسب العمولة، تصدر الفواتير، تدير المحتوى التعريفي، وتتدخّل في أي حالة استثنائية.</p></div><div class="role"><span class="badge a-system">النظام (تلقائي)</span><p>العمليات التلقائية. بيقسّم الطلبات على الموردين، يحسب الأسعار والشحن، يحجز المخزون، يولّد قوائم المكوّنات، يأكّد التسليم التلقائي، ويسجّل العمولات والإشعارات.</p></div></div>
+   <div class="roles"><div class="role"><span class="badge a-customer">العميل</span><p>الشركات وفنّيو التركيب اللي بيشتروا. بيتصفّحوا السوق، يطلبوا قطع جاهزة من المتجر (بتحويل بنكي كامل أو بعربون)، ينشروا طلبات عرض سعر في السوق المفتوح ويكشفوا رقم التاجر، يصمّموا كابينات، يأكّدوا الاستلام، يطلبوا إرجاع، ويقيّموا. مشتريات المتجر والكبائن بتمرّ على المنصّة وبتتحمي بسياسة الإرجاع وحجز الفلوس لحد التسليم؛ وصفقات السوق المفتوح بتتم مباشرةً مع التاجر ومونترا مش طرف فيها.</p></div><div class="role"><span class="badge a-trader">المورّد / التاجر</span><p>بائعو قطع الغيار. بيضيفوا أسعارهم ومخزونهم (سعرهم هو مستحقّاتهم)، المنصّة بتسندلهم الطلبات، يشحنوا، يؤكّدوا التسليم، يراجعوا المرتجعات، ويستلموا مستحقّاتهم بعد التسليم. وفي السوق المفتوح بيردّوا على الطلبات بعروضهم ويتفقوا مع العميل مباشرةً. التاجر والمصنع بيدخلوا بنفس بوابة التاجر.</p></div><div class="role"><span class="badge a-cabin">مصنّع الكابينة</span><p>نوع خاص من الموردين متخصّص في الكابينات. بيجهّز كتالوج خاماته وأرضياته وأبوابه وأسعاره، ويستقبل طلبات التصميم، يجهّزها، ويشحنها.</p></div><div class="role"><span class="badge a-admin">إدارة المنصّة</span><p>المتحكّم الكامل. بتدير كتالوج المنتجات، تعتمد الموردين وتتحكّم في ظهورهم، تضبط إعدادات التسعير والهامش، تتابع دفتر المستحقّات، تأكّد التحويلات وتصرف للموردين، تدير المحتوى التعريفي، وتتدخّل في أي حالة استثنائية.</p></div><div class="role"><span class="badge a-system">النظام (تلقائي)</span><p>العمليات التلقائية. بيختار المورّد لكل بند، يحسب الأسعار وتقدير الشحن، يحجز المخزون، يولّد قوائم المكوّنات، يسجّل المستحقّات في الدفتر، ويبعت الإشعارات.</p></div></div>
   </section>
 
   <section id="money" class="money">
    <h2>رحلة المال — إزاي المنصّة بتكسب</h2>
-   <p>المنصّة بتكسب من مصدرين أساسيين، والاتنين بيتحسبوا بعد التسليم الفعلي للطلب — مش قبله.</p>
+   <p>المنصّة بتكسب من <b>هامش واحد</b> بتضيفه مرة واحدة على سعر العميل. سعر المورّد هو مستحقّاته بالظبط، ومفيش عمولة تانية بتتخصم منه ولا «فرق تسعير» إضافي.</p>
    <div class="mcards">
     <div class="mcard">
-     <h4>١) فرق التسعير (من العميل)</h4>
-     <p>المنصّة وحدها بتحدّد السعر المعروض للعميل: بتاخد سعر المورّد وبتضيف عليه هامشاً، فالعميل بيشوف سعراً نهائياً واحداً.
-     الفرق بين سعر المورّد والسعر المعروض حقّ خالص للمنصّة، وبيتحسب لكل قطعة.</p>
+     <h4>١) سعر المورّد = مستحقّاته</h4>
+     <p>المورّد بيحدّد سعره، وده اللي بياخده: الأقل بين سعر وقت الطلب وسعره الحالي (قفل السعر). المنصّة مابتخصمش منه عمولة، ومابتظهرلوش نسبة هامشها ولا سعر البيع للعميل.</p>
     </div>
     <div class="mcard">
-     <h4>٢) عمولة المنصّة (من المورّد)</h4>
-     <p>بتتحسب على <b>سعر المورّد نفسه</b> بـ<span class="big">شرائح تنازلية</span> زي شرائح الضرايب — كل شريحة بنسبتها على جزئها بس
-     (افتراضياً: أول ٢٥ ألف ٥٪ ← لحد ١٠٠ ألف ٣٪ ← فوق كده ١.٥٪) — وبتتخصم من مستحقّات المورّد.
-     يعني <b>صافي المورّد ثابت</b> = سعره − العمولة، مهما كان سعر البيع للعميل، وبيشوفه لحظة إدخال السعر في لوحته.
-     البندان معاً (فرق التسعير + العمولة) هما إجمالي مستحقّات المنصّة عن كل طلب، وبيظهروا منفصلين في فاتورة العمولة الشهرية.
-     وكل الأرقام دي بتتظبط من لوحة الإدارة.</p>
+     <h4>٢) هامش المنصّة (من سعر العميل)</h4>
+     <p>المنصّة وحدها بتحدّد سعر العميل: سعر المورّد + هامش متدرّج زي شرائح الضرايب
+     (افتراضياً: أول ٢٥ ألف ٥٪ ← لحد ١٠٠ ألف ٣٪ ← فوق كده ١.٥٪)، بحد أدنى للهامش، وبشرط إن السعر مايقلّش عن أغلى مورّد موثوق للبند. الفرق ده إيراد المنصّة، وبيتحسب مرة واحدة بس.
+     الكابينة ليها هامش منفصل ٤٪ على أسوأ تكلفة. كل الأرقام بتتظبط من لوحة الإدارة، ومصدرها كود واحد.</p>
     </div>
    </div>
    <div class="dg">
@@ -543,7 +558,7 @@ html[data-theme="dark"] .dg .t-cb{fill:#b78cf2}
      <text class="tt" x="816" y="70" text-anchor="middle">١٠٬٠٠٠ جنيه</text>
      <text class="tw" x="668" y="62" text-anchor="middle" font-size="22">+</text>
      <rect class="sn" x="420" y="24" width="220" height="60" rx="12"/>
-     <text class="ts" x="530" y="47" text-anchor="middle">فرق تسعير مونترا</text>
+     <text class="ts" x="530" y="47" text-anchor="middle">هامش مونترا (مرة واحدة)</text>
      <text class="tt" x="530" y="70" text-anchor="middle">٥٠٠ جنيه</text>
      <text class="tw" x="392" y="62" text-anchor="middle" font-size="22">=</text>
      <rect class="sn-hl" x="60" y="24" width="300" height="60" rx="12"/>
@@ -558,27 +573,28 @@ html[data-theme="dark"] .dg .t-cb{fill:#b78cf2}
      <text class="tt" x="843" y="202" text-anchor="middle">١٠٬٥٠٠ ج تحويل للمنصة 💳</text>
      <path class="ed" d="M746,188 L702,188" marker-end="url(#mny)"/>
      <rect class="sn" x="506" y="156" width="194" height="64" rx="12"/>
-     <text class="ts" x="603" y="179" text-anchor="middle">فرق التسعير ٥٠٠ + عمولة ٥٠٠ تتقيّد على المورّد</text>
-     <text class="tt" x="603" y="202" text-anchor="middle">١٬٠٠٠ ج في الدفتر 📒</text>
+     <text class="ts" x="603" y="179" text-anchor="middle">المنصّة بتحتجز المبلغ لحد التسليم</text>
+     <text class="tt" x="603" y="202" text-anchor="middle">١٠٬٥٠٠ ج عند المنصّة 🔒</text>
      <path class="ed" d="M506,188 L462,188" marker-end="url(#mny)"/>
      <rect class="sn" x="266" y="156" width="194" height="64" rx="12"/>
-     <text class="ts" x="363" y="179" text-anchor="middle">آخر الشهر</text>
-     <text class="tt" x="363" y="202" text-anchor="middle">فاتورة عمولة مجمّعة 🧾</text>
+     <text class="ts" x="363" y="179" text-anchor="middle">بعد تأكيد التسليم</text>
+     <text class="tt" x="363" y="202" text-anchor="middle">قيد مستحقّات المورّد 📒</text>
      <path class="ed" d="M266,188 L222,188" marker-end="url(#mny)"/>
      <rect class="sn" x="20" y="156" width="200" height="64" rx="12"/>
-     <text class="ts" x="120" y="179" text-anchor="middle">المورّد يسدّد للمنصّة</text>
-     <text class="tt" x="120" y="202" text-anchor="middle">تسوية الرصيد ✓</text>
+     <text class="ts" x="120" y="179" text-anchor="middle">المنصّة تحوّل للمورّد</text>
+     <text class="tt" x="120" y="202" text-anchor="middle">١٠٬٠٠٠ ج ✓</text>
      <!-- footnotes -->
-     <text class="el" x="480" y="262" text-anchor="middle">صافي المورّد ثابت: ١٠٬٠٠٠ − عمولة ٥٠٠ = ٩٬٥٠٠ ج مهما كان سعر البيع · الشرائح التنازلية: قطعة بـ ٣٠٠ ألف عمولتها ٦٬٥٠٠ ج — نسبة فعلية ٢.٢٪.</text>
-     <text class="el" x="480" y="288" text-anchor="middle">لو الطلب اتلغى أو فشل تسليمه: مفيش مستحقّات خالص · ولو حصل إرجاع بعدها: البندان بيتعكسوا بنسبة المرتجع ورصيد المورّد بيتعدّل.</text>
+     <text class="el" x="480" y="262" text-anchor="middle">المورّد بياخد ١٠٬٠٠٠ ج بالظبط ومفيش خصم عليه، والمنصّة بتحتفظ بالـ ٥٠٠ · الشرائح التنازلية: قطعة بـ ٣٠٠ ألف هامشها ٦٬٥٠٠ ج — نسبة فعلية ٢.٢٪.</text>
+     <text class="el" x="480" y="288" text-anchor="middle">لو الطلب اتلغى أو فشل تسليمه: مفيش مستحقّات خالص · ولو حصل إرجاع بعدها: الاسترداد بيتم عن طريق المنصّة وقيد المورّد بيتعكس بنسبة المرتجع.</text>
     </svg>
    </div>
    <div class="note">
-    <b>القاعدة الذهبية:</b> العمولة مابتُحتسبش إلا بعد ما الطلب يتسلّم فعلاً ويتأكّد إذن تسليمه.
-    لو الطلب اتلغى أو فشل تسليمه، مفيش عمولة خالص. وبعد التسليم، العمولة بتتجمّع لكل مورّد في
-    فاتورة شهرية يسدّدها، وبتتسجّل كل حركة في دفتر حسابات ثابت لا يتغيّر. ولو حصل إرجاع مالي، العمولة بتتعكس تلقائياً.
+    <b>القاعدة الذهبية:</b> مستحقّات المورّد مابتتقيّدش إلا بعد ما الطلب يتسلّم فعلاً ويتأكّد إذن تسليمه، ومابتتصرفش غير بعد إقرار العميل (أو تأكيد الإدارة) أو مرور ٧ أيام على التسليم —
+    إقرار المورّد لوحده مايكفيش. لو الطلب اتلغى أو فشل تسليمه، مفيش مستحقّات. كل حركة بتتسجّل في دفتر مستحقّات واحد ثابت لا يتغيّر ومعاه مطابقة يومية. ولو حصل إرجاع مالي، القيد بيتعكس تلقائياً.
+    <br><b>الدفع:</b> مفيش دفع عند الاستلام. العميل بيحوّل كامل المبلغ للمنصّة (تحويل بنكي أو إنستاباي أو من المحفظة)، أو بيدفع عربون والباقي كاش عند التسليم؛ وأي مبلغ بيتحصّل كاش بيتسوّى مع مستحقّات المورّد.
+    <br><b>الشحن:</b> بيتقدّر قبل الدفع، والفعلي بيتحدّد عند الشحن وبيتفوتر لوحده للمندوب.
     <br><b>الحد الائتماني:</b> لكل مورّد حد أقصى للرصيد المستحق عليه (افتراضياً ٣٠٬٠٠٠ ج أو حد خاص)؛
-    لو وصله بيتوقف إسناد طلبات جديدة له تلقائياً لحد ما يسدّد فاتورته — وبيرجع يشتغل فوراً بعد السداد.
+    لو وصله بيتوقف إسناد طلبات جديدة له تلقائياً لحد ما يسدّد — وبيرجع يشتغل فوراً بعد السداد.
     <br><b>مكافآت الولاء:</b> العميل اللي مشترياته المُسلّمة في آخر ٩٠ يوم عدّت ٥٠ ألف بياخد درجة «فضي» (خصم ١٪ تلقائي)،
     وفوق ١٥٠ ألف «ذهبي» (خصم ٢٪ + أولوية تجهيز وشحن). الخصم بيتموّل من هامش المنصّة حصرياً وبصمام أمان مزدوج:
     مايعدّيش نص هامش الطلب أبداً + سقف شهري لكل عميل — يعني مستحيل طلب مخصوم يخسّر المنصّة، والمورّد بياخد سعره كامل دايماً.
@@ -633,13 +649,13 @@ html[data-theme="dark"] .dg .t-cb{fill:#b78cf2}
     <text class="tst" x="89" y="273" text-anchor="middle">+ تسجيل العمولة</text>
    </svg>
   </div>
-  <ol class="journey-steps"><li><span class="jn">1</span><div class="jt">العميل بيتصفّح السوق، يشوف أسعار نهائية واضحة، ويحطّ القطع في السلّة. <span class="badge a-customer">العميل</span></div></li><li><span class="jn">2</span><div class="jt">العميل بيأكّد الطلب بعنوان التوصيل، فالطلب بيتأكّد فوراً ويبدأ التجهيز. <span class="badge a-customer">العميل</span></div></li><li><span class="jn">3</span><div class="jt">المنصّة بتقسّم الطلب على أنسب الموردين تلقائياً، وكل مورّد بياخد جزءه ويتحجز مخزونه فوراً. <span class="badge a-system">النظام</span></div></li><li><span class="jn">4</span><div class="jt">كل مورّد بيشحن جزءه، فبيُنشأ إذن تسليم في انتظار التأكيد. <span class="badge a-trader">المورّد</span></div></li><li><span class="jn">5</span><div class="jt">عند تأكيد التسليم (من المورّد أو العميل أو تلقائياً)، الطلب بيبقى «تم التسليم». <span class="badge a-customer">العميل</span></div></li><li><span class="jn">6</span><div class="jt">المورّد بيحصّل قيمة الطلب، وعمولة المنصّة بتتسجّل وتتجهّز للفاتورة الشهرية. <span class="badge a-trader">المورّد</span></div></li></ol>
+  <ol class="journey-steps"><li><span class="jn">1</span><div class="jt">العميل بيتصفّح السوق، يشوف أسعار نهائية واضحة، ويحطّ القطع في السلّة. <span class="badge a-customer">العميل</span></div></li><li><span class="jn">2</span><div class="jt">العميل بيأكّد الطلب بعنوان التوصيل ويدفع للمنصّة: تحويل بنكي كامل أو عربون (مفيش دفع عند الاستلام)، ويرفع الإيصال. الإدارة بتأكّد وصول الفلوس قبل ما التنفيذ يبدأ. <span class="badge a-customer">العميل</span></div></li><li><span class="jn">3</span><div class="jt">المنصّة بتختار المورّد لكل بند (المورّد اللي اتسعّر عليه أولاً، وبعده أرخص مورّد مؤهّل)، والعميل مابيشوفش هويته، ويتحجز المخزون فوراً. <span class="badge a-system">النظام</span></div></li><li><span class="jn">4</span><div class="jt">كل مورّد بيشحن جزءه، فبيُنشأ إذن تسليم في انتظار التأكيد. <span class="badge a-trader">المورّد</span></div></li><li><span class="jn">5</span><div class="jt">عند تأكيد التسليم (من المورّد أو العميل أو تلقائياً)، الطلب بيبقى «تم التسليم». <span class="badge a-customer">العميل</span></div></li><li><span class="jn">6</span><div class="jt">مستحقّات المورّد (سعره) بتتقيّد في الدفتر، وبتتصرف له بعد إقرار العميل بالاستلام أو ٧ أيام، والمنصّة بتحتفظ بهامشها. <span class="badge a-system">النظام</span></div></li></ol>
 </div><div class="journey" id="j-rfq">
-  <div class="journey-head"><span class="jicon">🏗️</span><div><h3>(٢) مشروع / طلب أسعار لمصعد كامل</h3><p>شركة تركيب عايزة تجهّز مصعد كامل أو أكتر.</p></div></div>
-  <div class="flow"><div class="chain-title">رحلة طلب الأسعار (المشروع)</div><div class="chain"><span class="pill k-pending">مسودّة</span><span class="arrow"><span class="arr-note">تأكيد قائمة المكوّنات</span><span class="arr-glyph">←</span></span><span class="pill k-inprog">بانتظار العروض</span><span class="arrow"><span class="arr-note">تجهيز عروض الموردين</span><span class="arr-glyph">←</span></span><span class="pill k-inprog">وصلت العروض</span><span class="arrow"><span class="arr-note">قبول عرض</span><span class="arr-glyph">←</span></span><span class="pill k-success">تم الطلب</span><span class="arrow"><span class="arr-note">إلغاء</span><span class="arr-glyph">←</span></span><span class="pill k-danger">مُلغى</span></div></div>
+  <div class="journey-head"><span class="jicon">🏗️</span><div><h3>(٢) طلب عرض سعر (السوق المفتوح)</h3><p>العميل عايز سعر قطعة أو أكتر ويتفق مع التاجر مباشرةً.</p></div></div>
+  <div class="flow"><div class="chain-title">رحلة طلب عرض السعر</div><div class="chain"><span class="pill k-pending">طلب منشور</span><span class="arrow"><span class="arr-note">عروض التجار</span><span class="arr-glyph">←</span></span><span class="pill k-inprog">وصلت العروض</span><span class="arrow"><span class="arr-note">العميل يكشف الرقم</span><span class="arr-glyph">←</span></span><span class="pill k-inprog">تم التواصل</span><span class="arrow"><span class="arr-note">«اشتريت؟ من مين؟»</span><span class="arr-glyph">←</span></span><span class="pill k-success">صفقة مؤكّدة</span><span class="arrow"><span class="arr-note">مفيش عروض / انتهت</span><span class="arr-glyph">←</span></span><span class="pill k-danger">منتهي</span></div></div>
   <div class="dg">
    <div class="dg-title">مسار الرحلة عبر الأطراف — مين بيعمل إيه وبأي ترتيب</div>
-   <svg viewBox="0 0 980 318" role="img" aria-label="مخطّط مسار مشروع طلب الأسعار">
+   <svg viewBox="0 0 980 318" role="img" aria-label="مخطّط مسار طلب عرض السعر">
     <defs><marker id="swR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--primary-l)"/></marker></defs>
     <rect class="lane-bg" x="16" y="30" width="944" height="92" rx="10"/>
     <rect class="lane-bg2" x="16" y="122" width="944" height="92" rx="10"/>
@@ -655,31 +671,31 @@ html[data-theme="dark"] .dg .t-cb{fill:#b78cf2}
     <path class="ed-p" d="M162,76 C134,76 180,260 150,260" marker-end="url(#swR)"/>
     <rect class="sn" x="698" y="47" width="122" height="58" rx="10"/>
     <circle class="stn" cx="810" cy="57" r="11"/><text class="stt" x="810" y="61.5" text-anchor="middle">1</text>
-    <text class="tst" x="759" y="71" text-anchor="middle">إدخال مواصفات</text>
-    <text class="tst" x="759" y="89" text-anchor="middle">المصعد والمشروع</text>
+    <text class="tst" x="759" y="71" text-anchor="middle">نشر طلب</text>
+    <text class="tst" x="759" y="89" text-anchor="middle">عرض سعر</text>
     <rect class="sn" x="564" y="139" width="122" height="58" rx="10"/>
     <circle class="stn" cx="676" cy="149" r="11"/><text class="stt" x="676" y="153.5" text-anchor="middle">2</text>
-    <text class="tst" x="625" y="163" text-anchor="middle">توليد قائمة</text>
-    <text class="tst" x="625" y="181" text-anchor="middle">المكوّنات تلقائياً</text>
+    <text class="tst" x="625" y="163" text-anchor="middle">إشعار التجار</text>
+    <text class="tst" x="625" y="181" text-anchor="middle">واستلام عروضهم</text>
     <rect class="sn" x="430" y="47" width="122" height="58" rx="10"/>
     <circle class="stn" cx="542" cy="57" r="11"/><text class="stt" x="542" y="61.5" text-anchor="middle">3</text>
-    <text class="tst" x="491" y="71" text-anchor="middle">مراجعة القائمة</text>
-    <text class="tst" x="491" y="89" text-anchor="middle">وتأكيدها</text>
+    <text class="tst" x="491" y="71" text-anchor="middle">مقارنة العروض</text>
+    <text class="tst" x="491" y="89" text-anchor="middle">واختيار تاجر</text>
     <rect class="sn" x="296" y="139" width="122" height="58" rx="10"/>
     <circle class="stn" cx="408" cy="149" r="11"/><text class="stt" x="408" y="153.5" text-anchor="middle">4</text>
-    <text class="tst" x="357" y="163" text-anchor="middle">تجميع عروض</text>
-    <text class="tst" x="357" y="181" text-anchor="middle">الموردين المؤهّلين</text>
+    <text class="tst" x="357" y="163" text-anchor="middle">كشف رقم التاجر</text>
+    <text class="tst" x="357" y="181" text-anchor="middle">وتسجيل الكشف</text>
     <rect class="sn" x="162" y="47" width="122" height="58" rx="10"/>
     <circle class="stn" cx="274" cy="57" r="11"/><text class="stt" x="274" y="61.5" text-anchor="middle">5</text>
-    <text class="tst" x="223" y="71" text-anchor="middle">مقارنة العروض</text>
-    <text class="tst" x="223" y="89" text-anchor="middle">وقبول الأنسب</text>
+    <text class="tst" x="223" y="71" text-anchor="middle">اتفاق مباشر</text>
+    <text class="tst" x="223" y="89" text-anchor="middle">مع التاجر</text>
     <rect class="sn" x="28" y="231" width="122" height="58" rx="10"/>
     <circle class="stn" cx="140" cy="241" r="11"/><text class="stt" x="140" y="245.5" text-anchor="middle">6</text>
-    <text class="tst" x="89" y="255" text-anchor="middle">تنفيذ: شحن</text>
-    <text class="tst" x="89" y="273" text-anchor="middle">وتسليم + عمولة</text>
+    <text class="tst" x="89" y="255" text-anchor="middle">تنفيذ الصفقة</text>
+    <text class="tst" x="89" y="273" text-anchor="middle">برّه مونترا</text>
    </svg>
   </div>
-  <ol class="journey-steps"><li><span class="jn">1</span><div class="jt">العميل بيدخّل بيانات المشروع ومواصفات المصاعد (الحمولة، السرعة، عدد الأدوار...). <span class="badge a-customer">العميل</span></div></li><li><span class="jn">2</span><div class="jt">المنصّة بتولّد قائمة المكوّنات المطلوبة تلقائياً بالكميات. <span class="badge a-system">النظام</span></div></li><li><span class="jn">3</span><div class="jt">العميل بيراجع القائمة، يضيف أو يشيل بنود، وبعدين يأكّدها. <span class="badge a-customer">العميل</span></div></li><li><span class="jn">4</span><div class="jt">المنصّة بتجمع عروض من الموردين اللي عندهم كل المكوّنات، مرتّبة من الأرخص والأسرع — ولو مفيش مورد واحد عنده كل حاجة، بتبني <b>عرض مركّب</b> بيقسّم القائمة على أقل توليفة موردين تغطّي المشروع كله بسعر إجمالي واحد. <span class="badge a-system">النظام</span></div></li><li><span class="jn">5</span><div class="jt">العميل بيقارن العروض ويقبل الأنسب، فبيتعمل طلب ويتسند للمورّد — وفي العرض المركّب بيتعمل طلب منفصل لكل مورّد بنفس القبول الواحد. <span class="badge a-customer">العميل</span></div></li><li><span class="jn">6</span><div class="jt">المورّد بيؤكّد ويشحن ويسلّم، وبعد التأكيد بتتسجّل عمولة المنصّة (لكل طلب مورّد على حدة في العروض المركّبة). <span class="badge a-trader">المورّد</span></div></li></ol>
+  <ol class="journey-steps"><li><span class="jn">1</span><div class="jt">العميل بينشر طلب (قطعة أو أكتر، صور، ملاحظة صوتية) ويحدّد الدولة والمحافظة. <span class="badge a-customer">العميل</span></div></li><li><span class="jn">2</span><div class="jt">المنصّة بتبلّغ التجار المهتمّين بالفئة، والتجار بيردّوا بعروضهم (أسعار الأسطر، الماركة، الضمان، مدة التوريد). أرقام التواصل مخفية في النصوص لحد الكشف. <span class="badge a-system">النظام</span></div></li><li><span class="jn">3</span><div class="jt">العميل بيقارن العروض ويختار تاجر. <span class="badge a-customer">العميل</span></div></li><li><span class="jn">4</span><div class="jt">العميل بيضغط «تواصل» فبيتكشف رقم التاجر وواتساب، والكشف بيتسجّل (هو السجل الوحيد للصفقة). <span class="badge a-system">النظام</span></div></li><li><span class="jn">5</span><div class="jt">العميل والتاجر بيتفقوا على السعر والدفع والتسليم والضمان <b>مباشرةً</b>؛ مونترا مش طرف ومابتحصّلش ولا بتضمن. <span class="badge a-customer">العميل</span></div></li><li><span class="jn">6</span><div class="jt">بعد الكشف المنصّة بتسأل «اشتريت؟ من مين؟ بكام تقريباً؟» وتطلب تقييم التاجر؛ التاجر بينفّذ برّه المنصّة. <span class="badge a-trader">المورّد</span></div></li></ol>
 </div><div class="journey" id="j-cabin">
   <div class="journey-head"><span class="jicon">🛗</span><div><h3>(٣) تصميم وطلب كابينة</h3><p>العميل بيصمّم كابينة المصعد بنفسه ويطلبها.</p></div></div>
   <div class="flow"><div class="chain-title">رحلة تصميم الكابينة</div><div class="chain"><span class="pill k-pending">مسودّة</span><span class="arrow"><span class="arr-note">اعتماد التصميم وطلبه</span><span class="arr-glyph">←</span></span><span class="pill k-inprog">تم الإرسال</span></div></div>
@@ -725,7 +741,7 @@ html[data-theme="dark"] .dg .t-cb{fill:#b78cf2}
     <text class="tst" x="89" y="273" text-anchor="middle">ثم العمولة</text>
    </svg>
   </div>
-  <ol class="journey-steps"><li><span class="jn">1</span><div class="jt">العميل بيختار مصنّع كابينات ويبدأ يصمّم: المقاسات، الخامات، الأرضية، الأبواب. <span class="badge a-customer">العميل</span></div></li><li><span class="jn">2</span><div class="jt">السعر بيتحدّث مباشرة وهو بيختار، فيشوف التكلفة لحظة بلحظة. <span class="badge a-system">النظام</span></div></li><li><span class="jn">3</span><div class="jt">العميل بيحفظ التصميم كمسودّة ويقدر يرجع له ويعدّله. <span class="badge a-customer">العميل</span></div></li><li><span class="jn">4</span><div class="jt">لما يعتمد التصميم، المنصّة بتثبّت السعر وبتحسب العربون الإلزامي (٤٠٪) وبتحوّله لطلب رسمي يروح للمصنّع. <span class="badge a-system">النظام</span></div></li><li><span class="jn">5</span><div class="jt">العميل بيحوّل العربون <b>لحساب المنصّة</b> (مش للمصنّع) ويرفع إيصال التحويل برقم مرجعي؛ العربون بيتحجز لدى المنصّة لحد التسليم. <span class="badge a-customer">العميل</span></div></li><li><span class="jn">6</span><div class="jt">الإدارة بتتحقّق من وصول العربون وتأكّده؛ ساعتها بس المصنّع بيقدر يبدأ التصنيع والشحن. <span class="badge a-admin">الإدارة</span></div></li><li><span class="jn">7</span><div class="jt">بعد تسليم الكابينة، عمولة المنصّة بتتسجّل، والمنصّة بتسوّي مع المصنّع: بتحوّله العربون مخصوماً منه مستحقّاتها. <span class="badge a-system">النظام</span></div></li></ol>
+  <ol class="journey-steps"><li><span class="jn">1</span><div class="jt">العميل بيختار مصنّع كابينات ويبدأ يصمّم: المقاسات، الخامات، الأرضية، الأبواب. <span class="badge a-customer">العميل</span></div></li><li><span class="jn">2</span><div class="jt">السعر بيتحدّث مباشرة وهو بيختار، فيشوف التكلفة لحظة بلحظة. <span class="badge a-system">النظام</span></div></li><li><span class="jn">3</span><div class="jt">العميل بيحفظ التصميم كمسودّة ويقدر يرجع له ويعدّله. <span class="badge a-customer">العميل</span></div></li><li><span class="jn">4</span><div class="jt">لما يعتمد التصميم، المنصّة بتثبّت السعر وبتحسب العربون الإلزامي (٤٠٪؛ السعر مبني على أسوأ تكلفة في سلسلة المصانع + ٤٪، والـ٦٠٪ الباقية كاش للمصنّع) وبتحوّله لطلب رسمي يروح للمصنّع. <span class="badge a-system">النظام</span></div></li><li><span class="jn">5</span><div class="jt">العميل بيحوّل العربون <b>لحساب المنصّة</b> (مش للمصنّع) ويرفع إيصال التحويل برقم مرجعي؛ العربون بيتحجز لدى المنصّة لحد التسليم. <span class="badge a-customer">العميل</span></div></li><li><span class="jn">6</span><div class="jt">الإدارة بتتحقّق من وصول العربون وتأكّده؛ ساعتها بس المصنّع بيقدر يبدأ التصنيع والشحن. <span class="badge a-admin">الإدارة</span></div></li><li><span class="jn">7</span><div class="jt">بعد تسليم الكابينة، عمولة المنصّة بتتسجّل، والمنصّة بتسوّي مع المصنّع: بتحوّله العربون مخصوماً منه مستحقّاتها. <span class="badge a-system">النظام</span></div></li></ol>
 </div><div class="journey" id="j-return">
   <div class="journey-head"><span class="jicon">↩️</span><div><h3>(٤) إرجاع / استبدال</h3><p>العميل عايز يرجّع أو يستبدل قطعة بعد الاستلام.</p></div></div>
   <div class="flow"><div class="chain-title">رحلة الإرجاع / الاستبدال</div><div class="chain"><span class="pill k-pending">طلب إرجاع</span><span class="arrow"><span class="arr-note">مراجعة المورّد</span><span class="arr-glyph">←</span></span><span class="pill k-inprog">قيد المراجعة</span><span class="arrow"><span class="arr-note">الموافقة</span><span class="arr-glyph">←</span></span><span class="pill k-inprog">مقبول</span><span class="arrow"><span class="arr-note">استلام المُرتجع</span><span class="arr-glyph">←</span></span><span class="pill k-inprog">جاري الاستلام</span><span class="arrow"><span class="arr-glyph">←</span></span><span class="pill k-success">تم الاستبدال/الإرجاع</span><span class="arrow"><span class="arr-note">رفض الطلب</span><span class="arr-glyph">←</span></span><span class="pill k-danger">مرفوض</span><span class="arrow"><span class="arr-note">إلغاء</span><span class="arr-glyph">←</span></span><span class="pill k-danger">مُلغى</span></div></div>
@@ -771,7 +787,7 @@ html[data-theme="dark"] .dg .t-cb{fill:#b78cf2}
     <text class="tst" x="89" y="181" text-anchor="middle">وتعديل الرصيد</text>
    </svg>
   </div>
-  <ol class="journey-steps"><li><span class="jn">1</span><div class="jt">العميل بيقدّم طلب إرجاع خلال ١٤ يوم من الاستلام، ويحدّد القطع والسبب. <span class="badge a-customer">العميل</span></div></li><li><span class="jn">2</span><div class="jt">لو الطلب فيه قطع من أكتر من مورّد، بيتقسّم طلب الإرجاع تلقائياً لكل مورّد، والعميل بيشوف ملخّص موحّد. <span class="badge a-system">النظام</span></div></li><li><span class="jn">3</span><div class="jt">كل مورّد بيراجع طلب الإرجاع: يقبل أو يرفض. <span class="badge a-trader">المورّد</span></div></li><li><span class="jn">4</span><div class="jt">بعد القبول، المورّد بيستلم البضاعة المُرتجعة. <span class="badge a-trader">المورّد</span></div></li><li><span class="jn">5</span><div class="jt">المورّد بيتمّ الإرجاع: استبدال بنفس المنتج أو استرداد القيمة. <span class="badge a-trader">المورّد</span></div></li><li><span class="jn">6</span><div class="jt">لو كان فيه عمولة اتحسبت، بتترجع وتتعكس، ورصيد المورّد بيتعدّل. <span class="badge a-system">النظام</span></div></li></ol>
+  <ol class="journey-steps"><li><span class="jn">1</span><div class="jt">العميل بيقدّم طلب إرجاع خلال مدة الإرجاع المعلنة، ويحدّد القطع والسبب. <span class="badge a-customer">العميل</span></div></li><li><span class="jn">2</span><div class="jt">لو الطلب فيه قطع من أكتر من مورّد، بيتقسّم طلب الإرجاع تلقائياً لكل مورّد، والعميل بيشوف ملخّص موحّد. <span class="badge a-system">النظام</span></div></li><li><span class="jn">3</span><div class="jt">كل مورّد بيراجع طلب الإرجاع: يقبل أو يرفض (خلال مدة الإرجاع المضبوطة في إعدادات المنصّة، افتراضياً ١٤ يوم من التسليم). <span class="badge a-trader">المورّد</span></div></li><li><span class="jn">4</span><div class="jt">بعد القبول، المورّد بيستلم البضاعة المُرتجعة. <span class="badge a-trader">المورّد</span></div></li><li><span class="jn">5</span><div class="jt">إتمام الإرجاع وتسجيل الاسترداد من اختصاص <b>إدارة المنصّة</b> بس، والاسترداد بيرجع للعميل عن طريق المنصّة. <span class="badge a-admin">الإدارة</span></div></li><li><span class="jn">6</span><div class="jt">قيد مستحقّات المورّد بيتعكس بنسبة المرتجع، ورصيده في الدفتر بيتعدّل. <span class="badge a-system">النظام</span></div></li></ol>
 </div>
   </section>
 
@@ -1444,6 +1460,7 @@ html[data-theme="dark"] .dg .t-cb{fill:#b78cf2}
 </details>
   </div>
 </section><section class="sub" id="sub-2">
+  <div class="upd"><b>مسار قديم:</b> الجزء ده بيوصف مشاريع طلب الأسعار اللي كانت مونترا بترسّيها وتدير تنفيذها. <b>الترسية عن طريق مونترا اتلغت</b>؛ اللي فاضل هو أداة قائمة المواد (BOM) المجانية، وتصديرها Excel أو تحويلها لمناقصة، والتسعير الفعلي دلوقتي في السوق المفتوح (العميل يكشف رقم التاجر ويتفق معاه مباشرةً). اقرأ الحالات التفصيلية تحت كتاريخ للتصميم القديم.</div>
   <div class="sub-head">
     <h2>المشاريع / طلبات الأسعار والقائمة المواد والعروض</h2>
     <span class="count-chip">16 حالة عمل</span>
@@ -1697,7 +1714,7 @@ html[data-theme="dark"] .dg .t-cb{fill:#b78cf2}
     <h2>نظام الدفع والفواتير والعمولات</h2>
     <span class="count-chip">10 حالة عمل</span>
   </div>
-  <p class="sub-summary">إدارة الفلوس: تحصيل قيمة الطلب من العميل بتحويل بنكي أو إنستاباي (كامل المبلغ أو عربون والباقي كاش عند الاستلام)، إصدار فواتير للعملاء وللموردين، وحساب عمولة المنصّة على كل عملية بيع. العمولة مابتتحسبش غير بعد التسليم الفعلي، وبتتجمّع في فاتورة شهرية لكل مورّد.</p>
+  <p class="sub-summary">إدارة الفلوس: تحصيل قيمة الطلب من العميل بتحويل بنكي أو إنستاباي أو من المحفظة (كامل المبلغ أو عربون والباقي كاش عند التسليم؛ مفيش دفع عند الاستلام)، إصدار الفواتير، وحساب هامش المنصّة مرة واحدة على سعر العميل. مستحقّات المورّد مابتتقيّدش غير بعد التسليم الفعلي.</p>
   <div class="flows"><div class="flow"><div class="chain-title">حالة دفع الطلب</div><div class="chain"><span class="pill k-pending">بانتظار الدفع</span><span class="arrow"><span class="arr-note">بدء الدفع</span><span class="arr-glyph">←</span></span><span class="pill k-warn">بانتظار تأكيد التحصيل</span><span class="arrow"><span class="arr-note">تأكيد استلام النقدية</span><span class="arr-glyph">←</span></span><span class="pill k-success">مدفوع</span><span class="arrow"><span class="arr-note">استرداد عند الإرجاع</span><span class="arr-glyph">←</span></span><span class="pill k-danger">مُسترَدّ</span></div></div><div class="flow"><div class="chain-title">حالة فاتورة العمولة الشهرية</div><div class="chain"><span class="pill k-pending">مسودّة</span><span class="arrow"><span class="arr-note">إصدار الفاتورة</span><span class="arr-glyph">←</span></span><span class="pill k-inprog">صادرة</span><span class="arrow"><span class="arr-note">سداد المورّد</span><span class="arr-glyph">←</span></span><span class="pill k-success">مدفوعة</span><span class="arrow"><span class="arr-note">تجاوز موعد السداد</span><span class="arr-glyph">←</span></span><span class="pill k-danger">متأخّرة</span></div></div></div>
   <div class="rules"><h3>قواعد العمل</h3><ul><li>مفيش دفع عند الاستلام: كل طلب بيتدفع بتحويل بنكي أو إنستاباي على حساب المنصة. أي طريقة تانية مرفوضة وقت إنشاء الطلب.</li><li>العميل يختار: <b>تحويل كامل المبلغ</b> (الطلب بيبقى «مدفوع» أول ما الإدارة تأكد الإيصال) أو <b>عربون</b> بالنسبة اللي الإدارة محدداها (افتراضياً ٢٥٪، على أي حجم طلب) والباقي كاش للمندوب، والطلب بيبقى «مدفوع» لما يتسلّم. الإدارة تقدر تقفل العربون فيبقى كامل المبلغ بس.</li><li><b>كل طلب محجوز لحد تأكيد التحويل:</b> مايتسندش لأي مورّد قبل ما الإدارة تأكد وصول الفلوس أو تعفيه، ولو التحويل موصلش خلال المهلة الطلب بيتلغى تلقائياً ويرجع المخزون.</li><li>عمولة المنصّة مابتتسجّل إلا لما الطلب يوصل لمرحلة «تم التسليم» بعد تأكيد إذن التسليم.</li><li>العمولة بتتسجّل مرّة واحدة بس لكل طلب؛ النظام بيمنع تسجيلها مرتين.</li><li>الفاتورة مابتتعملش إلا بعد تأكيد الدفع (عربون أو نقدية).</li><li>لما المورّد يؤكّد تحصيل النقدية بيتسجّل قيدين في الحسابات: واحد دخول الفلوس للمنصّة، وواحد مستحقّ المورّد، عشان الحسابات تكون مظبوطة.</li><li>المورّد بياخد مستحقّاته عن طريق سداد فاتورة العمولة بس، مش تحويل مباشر.</li><li>ضريبة القيمة المضافة ثابتة ١٤٪ (المعيار المصري) وبتتسجّل في الفاتورة.</li><li>قيود الحسابات بمجرّد ما تتسجّل مابتتغيّرش رجوع؛ مفيش تعديل بأثر رجعي على عمليات مكتملة.</li></ul></div>
   <div class="cases">
@@ -1981,6 +1998,7 @@ html[data-theme="dark"] .dg .t-cb{fill:#b78cf2}
 </details>
   </div>
 </section><section class="sub" id="sub-6">
+  <div class="upd"><b>تحديث النموذج:</b> الهامش دلوقتي <b>واحد</b>: سعر المورّد هو مستحقّاته، والمنصّة بتضيف هامشها مرة واحدة على سعر العميل (<code>commission-policy.ts</code>، <code>docs/MONEY.md</code>). أي إشارة تحت لـ«عمولة تتخصم من المورّد» أو «فرق تسعير» منفصل أو «فاتورة عمولة شهرية» هي صياغة النموذج القديم؛ الدفتر اليوم بيسجّل مستحقّات المورّد وبيتصرف له بعد التسليم، والفواتير بتتصدر بس لما المورّد يكون عليه رصيد للمنصّة (مثلاً باقي عربون اتحصّل كاش).</div>
   <div class="sub-head">
     <h2>محرك العمولات ودفتر التاجر</h2>
     <span class="count-chip">10 حالة عمل</span>

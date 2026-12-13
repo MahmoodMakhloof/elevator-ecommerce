@@ -1,3 +1,9 @@
+> ## Superseded / مُلغى
+>
+> **EN:** This file describes an old version of the business model (January 2026) and is kept for history only. Do not use it to decide how Montra works today. The current sources are [`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md) (the 8 parts, owner decisions, status) and [`docs/MONEY.md`](docs/MONEY.md) (one margin, one dues ledger). Payments, supplier selection and the open market are in `docs/STORE.md`, `docs/SUPPLIER_SELECTION.md` and `docs/OPEN_MARKET.md`.
+>
+> **AR:** الملف ده بيوصف نسخة قديمة من نموذج العمل (يناير 2026) وفاضل للتاريخ بس. المرجع الحالي: [`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md) و[`docs/MONEY.md`](docs/MONEY.md).
+
 # 🏢 MONTRA LIFTS - System Overview
 ## Quick Reference Guide
 
