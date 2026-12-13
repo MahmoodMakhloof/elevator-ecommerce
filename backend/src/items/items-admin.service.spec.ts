@@ -31,6 +31,17 @@ describe('ItemsAdminService.buildWhere', () => {
     const where = await service.buildWhere({ search: 'EGEC' } as any);
     expect(where.OR).toContainEqual({ brand: { contains: 'EGEC' } });
   });
+
+  it('finds a part by manufacturer / OEM number in any spelling', async () => {
+    const where = await service.buildWhere({ search: 'km 51-0042' } as any);
+    expect(where.OR).toContainEqual({ mpn: { contains: 'km 51-0042' } });
+    expect(where.OR).toContainEqual({ partSearchKey: { contains: '|KM510042|' } });
+  });
+
+  it('does not add a part-number clause for a too-short query', async () => {
+    const where = await service.buildWhere({ search: 'ab' } as any);
+    expect((where.OR as any[]).some((c) => 'partSearchKey' in c)).toBe(false);
+  });
 });
 
 describe('ItemsAdminService.search', () => {

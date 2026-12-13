@@ -28,6 +28,7 @@ describe('MarketDealsService — ended requests without a reveal', () => {
       country: { findMany: jest.fn().mockResolvedValue([]) },
       geoCountry: { findMany: jest.fn().mockResolvedValue([]) },
     };
+    prisma.$transaction = jest.fn().mockImplementation((fn: any) => fn(prisma));
     svc = new MarketDealsService(prisma);
   });
 

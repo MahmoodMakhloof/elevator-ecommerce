@@ -356,6 +356,9 @@ export interface Item {
   /** Search-result overrides; empty means the storefront derives them. */
   seoTitle?: string | null;
   seoDescription?: string | null;
+  /** Manufacturer part number and OEM alternatives (Stage 3a part identity). */
+  mpn?: string | null;
+  oemPartNumbers?: string[] | null;
   categoryId: string;
   category: Category;
   /** Denormalised brand name kept from the catalog import. Superseded by brandRef. */

@@ -1,4 +1,5 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { IntegrationOutboxService } from '../integration/integration-outbox.service';
 import { notifyMarket } from './market-notify';
 import { groupByBatch } from './market-batch';
 import { VISIBLE_REQUEST, notMutedTrader } from './open-market-admin.filters';
@@ -67,6 +68,8 @@ export class OpenMarketScheduler {
     @Inject(WHATSAPP_ENV) private readonly env: WhatsAppEnv,
     private readonly geo: GeoService,
     private readonly dispatcher: OpenMarketDispatcher,
+    // Optional: unit tests build the scheduler by hand.
+    @Optional() private readonly outbox?: IntegrationOutboxService,
   ) {}
 
   /**
@@ -124,10 +127,7 @@ export class OpenMarketScheduler {
   }
 
   async expire(now: Date) {
-    await this.prisma.partRequest.updateMany({
-      where: { status: 'OPEN', expiresAt: { lte: now } },
-      data: { status: 'EXPIRED', closedAt: now },
-    });
+    await this.expireRequests(now);
     const stale = await this.prisma.partOffer.findMany({
       where: { status: 'ACTIVE', validUntil: { lte: now } },
       select: { id: true, requestId: true },
@@ -146,6 +146,36 @@ export class OpenMarketScheduler {
         where: { id: requestId },
         // Keep "announced" ≤ active, so the next new offer is announced again.
         data: { offersCount: active, offersNotified: Math.min(r?.offersNotified ?? 0, active) },
+      });
+    }
+  }
+
+  /**
+   * Open requests past `expiresAt` become EXPIRED and unpublished drafts CANCELLED. For requests an
+   * integration client opened, `rfq.closed` is queued in the same transaction as the status change.
+   */
+  private async expireRequests(now: Date) {
+    const ending = await this.prisma.partRequest.findMany({
+      where: { status: { in: ['OPEN', 'DRAFT'] }, expiresAt: { lte: now } },
+      select: { id: true, status: true, integrationOrigin: { select: { id: true } } },
+      take: 500,
+    });
+    for (const group of [
+      { from: 'OPEN' as const, to: 'EXPIRED' as const, reason: 'EXPIRED' },
+      { from: 'DRAFT' as const, to: 'CANCELLED' as const, reason: 'DRAFT_EXPIRED' },
+    ]) {
+      const rows = ending.filter((r) => r.status === group.from);
+      if (!rows.length) continue;
+      await this.prisma.$transaction(async (tx) => {
+        const res = await tx.partRequest.updateMany({
+          where: { id: { in: rows.map((r) => r.id) }, status: group.from, expiresAt: { lte: now } },
+          data: { status: group.to, closedAt: now },
+        });
+        if (res.count === 0) return;
+        for (const r of rows.filter((x) => x.integrationOrigin)) {
+          const offersCount = await tx.partOffer.count({ where: { requestId: r.id, status: 'ACTIVE' } });
+          await this.outbox?.enqueueForRequest(tx, r.id, 'rfq.closed', { requestId: r.id, status: group.to, reason: group.reason, offersCount }, now);
+        }
       });
     }
   }

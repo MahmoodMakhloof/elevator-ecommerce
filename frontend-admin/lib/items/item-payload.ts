@@ -18,6 +18,10 @@ export interface ItemFormValues {
   categoryId: string;
   brand: string;
   brandId: string;
+  /** Manufacturer part number as printed on the part. */
+  mpn: string;
+  /** Other OEM numbers, one per line (or comma separated). */
+  oemPartNumbers: string;
   images: string[];
   isActive: boolean;
   length: string;
@@ -36,6 +40,8 @@ export interface ItemUpdatePayload {
   categoryId: string;
   brand?: string;
   brandId: string | null;
+  mpn: string;
+  oemPartNumbers: string[];
   specifications?: Record<string, any>;
   images: string[];
   isActive: boolean;
@@ -43,6 +49,11 @@ export interface ItemUpdatePayload {
   width?: number;
   height?: number;
   weight?: number;
+}
+
+/** "OEM-1\nOEM-2, OEM-3" → ["OEM-1","OEM-2","OEM-3"] (empty entries dropped, duplicates removed). */
+export function parseOemList(text: string): string[] {
+  return [...new Set(text.split(/[\n,،;]+/).map((x) => x.trim()).filter(Boolean))];
 }
 
 export function buildItemUpdatePayload(
@@ -63,6 +74,9 @@ export function buildItemUpdatePayload(
     // Same trap again: clearing the brand must reach the server as an explicit
     // null, or the old link survives an edit that said "No brand".
     brandId: form.brandId || null,
+    // Explicit values even when empty: "" / [] clear the part identity (same trap as the brand).
+    mpn: form.mpn.trim(),
+    oemPartNumbers: parseOemList(form.oemPartNumbers),
     specifications,
     // Always sent, including as `[]`: removing the last image is a real edit,
     // not "no change".

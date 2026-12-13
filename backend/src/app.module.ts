@@ -77,6 +77,7 @@ import { MarketCompleteModule } from "./open-market/market-complete.module";
 import { PlatformChargesModule } from "./platform-charges/platform-charges.module";
 import { MonetizationModule } from "./monetization/monetization.module";
 import { AnalyticsModule } from "./analytics/analytics.module";
+import { IntegrationModule } from "./integration/integration.module";
 
 @Module({
   imports: [
@@ -164,6 +165,7 @@ import { AnalyticsModule } from "./analytics/analytics.module";
     PlatformChargesModule,
     MonetizationModule,
     AnalyticsModule,
+    IntegrationModule,
   ],
   providers: [
     {

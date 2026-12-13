@@ -7,6 +7,7 @@ import { CategoryTreeNode } from "@/lib/types";
 import { apiClient } from "@/lib/api/client";
 import { apiErrorText } from "@/lib/i18n";
 import { rowsToSpecs, type SpecRowValue } from "@/lib/items/spec-rows";
+import { parseOemList } from "@/lib/items/item-payload";
 import { SpecsEditor } from "@/components/items/SpecsEditor";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -34,6 +35,8 @@ export default function NewItemPage() {
     categoryId: "",
     brand: "",
     brandId: "",
+    mpn: "",
+    oemPartNumbers: "",
     images: [] as string[],
     isActive: true,
     length: "",
@@ -103,6 +106,8 @@ export default function NewItemPage() {
         categoryId: formData.categoryId,
         brand: formData.brand || undefined,
         brandId: formData.brandId || undefined,
+        mpn: formData.mpn.trim() || undefined,
+        oemPartNumbers: parseOemList(formData.oemPartNumbers),
         specifications,
         images: formData.images.length > 0 ? formData.images : undefined,
         isActive: formData.isActive,
@@ -202,6 +207,32 @@ export default function NewItemPage() {
                   </Link>
                   .
                 </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="mpn">رقم القطعة (Part Number)</Label>
+                <Input
+                  id="mpn"
+                  dir="ltr"
+                  value={formData.mpn}
+                  placeholder="KM-51 0042"
+                  onChange={(e) => setFormData({ ...formData, mpn: e.target.value })}
+                />
+                <p className="text-xs text-muted-foreground">
+                  الرقم المطبوع على القطعة من المصنّع. يُطابَق بأي كتابة (مسافات أو شرطات أو أرقام عربية).
+                </p>
+              </div>
+              <div className="space-y-2 md:col-span-2">
+                <Label htmlFor="oemPartNumbers">أرقام OEM البديلة</Label>
+                <Textarea
+                  id="oemPartNumbers"
+                  dir="ltr"
+                  rows={3}
+                  value={formData.oemPartNumbers}
+                  placeholder={"OEM-77X\nAB-1000"}
+                  onChange={(e) => setFormData({ ...formData, oemPartNumbers: e.target.value })}
+                />
+                <p className="text-xs text-muted-foreground">رقم في كل سطر (أو افصل بفاصلة). يستخدمها نظام ERP لمطابقة القطع.</p>
               </div>
             </div>
 

@@ -52,6 +52,7 @@ import {
 import { maskContacts, maskText } from './contact-mask';
 import { foreignMedia, isOwnMediaUrl, mediaBases } from './media-url';
 import { OpenMarketDispatcher } from './open-market.dispatcher';
+import { IntegrationOutboxService } from '../integration/integration-outbox.service';
 import { VISIBLE_OFFER, assertCanOffer, assertRequestVisibleToTrader } from './open-market-admin.filters';
 import {
   RequestLine,
@@ -97,6 +98,16 @@ const isUniqueViolation = (e: unknown) => (e as { code?: string })?.code === 'P2
 
 /** An expired request may be extended (once) up to this long after it expired. */
 const EXTEND_EXPIRED_WINDOW_MS = 7 * DAY_MS;
+/** How long a draft opened by an integration client waits for its buyer before it is cancelled. */
+export const DRAFT_TTL_MS = 14 * DAY_MS;
+
+/** The integration link a draft is created with (IntegrationRfqOrigin columns). */
+export interface DraftOrigin {
+  clientId: string;
+  linkId: string;
+  externalTenantId: string;
+  externalRef: string;
+}
 
 /** What a customer sees of a trader before and after tapping "contact". */
 const TRADER_PUBLIC = {
@@ -303,6 +314,8 @@ export class OpenMarketService {
     private readonly files: MarketFilesService,
     // Optional so unit tests that build the service by hand keep working.
     @Optional() private readonly insights?: MarketInsightsService,
+    // Optional for the same reason: events for requests an integration client (ERP) opened.
+    @Optional() private readonly outbox?: IntegrationOutboxService,
   ) {}
 
   /** The admin-configured timings (`market.*` settings), defaults when the insights service is absent (hand-built unit tests). */
@@ -352,7 +365,8 @@ export class OpenMarketService {
     const limits = marketLimits();
     const cap = requestCap(limits, !!(user?.proType && user?.proVerifiedAt));
     const rows = await this.prisma.partRequest.findMany({
-      where: { userId, createdAt: { gte: new Date(now.getTime() - DAY_MS) } },
+      // Drafts opened by an integration client count when the buyer publishes them, not before.
+      where: { userId, status: { not: 'DRAFT' }, createdAt: { gte: new Date(now.getTime() - DAY_MS) } },
       select: { batchId: true },
     });
     if (capUsage(rows) >= cap) {
@@ -439,7 +453,7 @@ export class OpenMarketService {
     dto: CreatePartRequestDto,
     now = new Date(),
     /** `createdByAdminId`: an admin opened it for the customer (concierge); the customer's own daily cap does not apply to that. */
-    opts: { repostOfId?: string; createdByAdminId?: string } = {},
+    opts: { repostOfId?: string; createdByAdminId?: string; draft?: DraftOrigin } = {},
   ) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -449,7 +463,7 @@ export class OpenMarketService {
 
     // Daily cap (rolling 24 h), higher for verified technicians/companies. An admin opening
     // requests for a customer is limited per admin instead (ConciergeService).
-    if (!opts.createdByAdminId) await this.assertRequestCap(userId, user, locale, now);
+    if (!opts.createdByAdminId && !opts.draft) await this.assertRequestCap(userId, user, locale, now);
     // Catalog-linked (quote cart): title, description, category and catalog photos come
     // from the store item; the customer's photos are extras and their note is customerNote.
     const catalog = dto.storeItemId ? (await this.catalogLocks([dto.storeItemId], locale)).get(dto.storeItemId)! : null;
@@ -506,9 +520,12 @@ export class OpenMarketService {
             city: dto.city ?? null,
             source: dto.source ?? 'APP',
             acceptUsed: !!dto.acceptUsed,
-            expiresAt: new Date(now.getTime() + (await this.timings()).requestTtlMs),
+            // A draft waits for its buyer for DRAFT_TTL_MS; the request clock starts when it is published.
+            status: opts.draft ? 'DRAFT' : undefined,
+            expiresAt: new Date(now.getTime() + (opts.draft ? DRAFT_TTL_MS : (await this.timings()).requestTtlMs)),
             repostOfId: opts.repostOfId ?? null,
             createdByAdminId: opts.createdByAdminId ?? null,
+            integrationOrigin: opts.draft ? { create: opts.draft } : undefined,
           },
           select: { id: true, reference: true, title: true, categoryId: true, lineCount: true, storeItemId: true, customerNote: true, ...REQUEST_PLACE },
         });
@@ -531,6 +548,9 @@ export class OpenMarketService {
       },
     });
 
+    // A draft is not sent anywhere: its buyer publishes it (publishRequest).
+    if (opts.draft) return { ...request, tradersNotified: 0 };
+
     // Next time the country is pre-selected.
     await this.prisma.user
       .update({ where: { id: userId }, data: { countryCode: country.code } })
@@ -542,6 +562,35 @@ export class OpenMarketService {
       now,
     );
     return { ...request, tradersNotified: traders };
+  }
+
+  /**
+   * POST /market/requests/:id/publish: the buyer sends a draft (opened for them by
+   * an integration client) to the traders. Same daily cap and fan-out as posting it
+   * themselves; the request clock starts now. A client that opened it hears
+   * `rfq.published` (in the same transaction as the status change).
+   */
+  async publishRequest(userId: string, id: string, now = new Date()) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { locale: true, proType: true, proVerifiedAt: true } });
+    const locale = user?.locale ?? 'ar';
+    const r = await this.prisma.partRequest.findFirst({
+      where: { id, userId },
+      select: { id: true, status: true, categoryId: true, countryCode: true, reference: true, lineCount: true, categories: { select: { categoryId: true } } },
+    });
+    if (!r) throw new NotFoundException('Request not found');
+    if (r.status !== 'DRAFT') throw new ConflictException({ statusCode: 409, code: 'NOT_A_DRAFT', message: 'Only a draft can be published' });
+    await this.assertRequestCap(userId, user, locale, now);
+    const expiresAt = new Date(now.getTime() + (await this.timings()).requestTtlMs);
+    await this.prisma.$transaction(async (tx) => {
+      // Conditional: two taps (or two devices) publish once.
+      const res = await tx.partRequest.updateMany({ where: { id, userId, status: 'DRAFT' }, data: { status: 'OPEN', expiresAt, closedAt: null } });
+      if (res.count !== 1) throw new ConflictException({ statusCode: 409, code: 'NOT_A_DRAFT', message: 'Only a draft can be published' });
+      await this.outbox?.enqueueForRequest(tx, id, 'rfq.published', { requestId: id, reference: r.reference, status: 'OPEN', lineCount: r.lineCount, expiresAt: expiresAt.toISOString() }, now);
+    });
+    const categoryIds = [...new Set([r.categoryId, ...r.categories.map((c) => c.categoryId)].filter((c): c is string => !!c))];
+    const tradersNotified = await this.dispatcher.enqueue({ id, userId, categoryId: r.categoryId, categoryIds, countryCode: r.countryCode }, now);
+    track('market.request_posted', { userId, countryCode: r.countryCode, props: { requestId: id, lineCount: r.lineCount, source: 'DRAFT_PUBLISH' } });
+    return { id, reference: r.reference, status: 'OPEN' as const, expiresAt, tradersNotified };
   }
 
   /**
@@ -725,7 +774,7 @@ export class OpenMarketService {
     if (dto.quantity !== undefined) data.quantity = dto.quantity;
     if (dto.city !== undefined) data.city = dto.city || null;
     const r = await this.prisma.partRequest.updateMany({
-      where: { id, userId, status: 'OPEN', expiresAt: { gt: now }, offers: { none: {} } },
+      where: { id, userId, status: { in: ['OPEN', 'DRAFT'] }, expiresAt: { gt: now }, offers: { none: {} } },
       data,
     });
     if (r.count !== 1) {
@@ -790,7 +839,7 @@ export class OpenMarketService {
       },
     });
     if (!r) throw new NotFoundException('Request not found');
-    if (r.status === 'OPEN') throw new ConflictException('This request is still open');
+    if (r.status === 'OPEN' || r.status === 'DRAFT') throw new ConflictException('This request is still open');
     // Catalog-linked: reposted against the catalog again when the item is still listed
     // (its photos are re-added by createRequest); otherwise as a free request.
     const stillListed = r.storeItemId
@@ -1023,11 +1072,13 @@ export class OpenMarketService {
       revealedTraders: extras.revealedTraders,
       lines: reqLines,
       attachments: fileRefs(attachments),
-      canEdit: request.status === 'OPEN' && request.expiresAt > now && _count.offers === 0,
+      canEdit: (request.status === 'OPEN' || request.status === 'DRAFT') && request.expiresAt > now && _count.offers === 0,
+      // A draft opened by a linked system (ERP) waits for the buyer to publish it.
+      canPublish: request.status === 'DRAFT' && request.expiresAt > now,
       canExtend:
         !request.extendedAt &&
         (request.status === 'OPEN' || (request.status === 'EXPIRED' && ended >= now.getTime() - EXTEND_EXPIRED_WINDOW_MS)),
-      canRepost: request.status !== 'OPEN',
+      canRepost: request.status !== 'OPEN' && request.status !== 'DRAFT',
       offers: offers.map(({ reveals, reviews, priceHistory, ...raw }) => {
         const contactedAt = reveals[0]?.createdAt ?? null;
         // Admin-only columns (source, cost, sell, margin, who entered it) never leave in a customer payload.
@@ -1311,11 +1362,17 @@ export class OpenMarketService {
   }
 
   async closeRequest(userId: string, id: string, status: 'CLOSED' | 'CANCELLED', now = new Date()) {
-    const r = await this.prisma.partRequest.updateMany({
-      where: { id, userId, status: 'OPEN' },
-      data: { status, closedAt: now },
+    // A draft can be cancelled (dismissed) but not "closed": nothing was ever asked of traders.
+    const statuses = status === 'CANCELLED' ? (['OPEN', 'DRAFT'] as const) : (['OPEN'] as const);
+    await this.prisma.$transaction(async (tx) => {
+      const r = await tx.partRequest.updateMany({
+        where: { id, userId, status: { in: [...statuses] } },
+        data: { status, closedAt: now },
+      });
+      if (r.count !== 1) throw new NotFoundException('Open request not found');
+      const offersCount = await tx.partOffer.count({ where: { requestId: id, status: 'ACTIVE' } });
+      await this.outbox?.enqueueForRequest(tx, id, 'rfq.closed', { requestId: id, status, reason: status === 'CANCELLED' ? 'CANCELLED_BY_BUYER' : 'CLOSED_BY_BUYER', offersCount }, now);
     });
-    if (r.count !== 1) throw new NotFoundException('Open request not found');
     return { id, status };
   }
 
@@ -1889,11 +1946,15 @@ export class OpenMarketService {
 
     let offer;
     if (existing) {
-      offer = await this.prisma.partOffer.update({ where: { id: existing.id }, data });
-      // Re-activating a withdrawn/expired offer counts it again.
-      if (existing.status !== 'ACTIVE') {
-        await this.prisma.partRequest.update({ where: { id: requestId }, data: { offersCount: { increment: 1 } } });
-      }
+      // Re-activating a withdrawn/expired offer counts it again (and the buyer's system hears about it).
+      offer = await this.prisma.$transaction(async (tx) => {
+        const updated = await tx.partOffer.update({ where: { id: existing.id }, data });
+        if (existing.status !== 'ACTIVE') {
+          await tx.partRequest.update({ where: { id: requestId }, data: { offersCount: { increment: 1 } } });
+          await this.emitOfferReceived(tx, requestId, updated, currency, coverage(lineItems, req.lineCount), now);
+        }
+        return updated;
+      });
     } else {
       try {
         offer = await this.prisma.$transaction(async (tx) => {
@@ -1902,6 +1963,7 @@ export class OpenMarketService {
           await this.insights?.assertCanSendNew(traderId, locale, now, tx);
           const created = await tx.partOffer.create({ data: { ...data, requestId, traderId } });
           await tx.partRequest.update({ where: { id: requestId }, data: { offersCount: { increment: 1 } } });
+          await this.emitOfferReceived(tx, requestId, created, currency, coverage(lineItems, req.lineCount), now);
           return created;
         });
       } catch (err) {
@@ -1928,6 +1990,35 @@ export class OpenMarketService {
       }
     }
     return offer;
+  }
+
+  /**
+   * `rfq.offer_received` for an integration client's request, inside the offer's transaction.
+   * Allow-listed on purpose: an opaque offer id, the total and the coverage. Never the trader,
+   * the cost or the margin (customers do not see suppliers, docs/MONTRA_ECOSYSTEM_ARCHITECTURE ARCH-16).
+   */
+  private async emitOfferReceived(
+    tx: Prisma.TransactionClient,
+    requestId: string,
+    offer: { id: string; minPrice: unknown; currency: string | null; deliveryDays?: number | null },
+    currency: string,
+    cover: { priced: number; of: number },
+    now: Date,
+  ) {
+    await this.outbox?.enqueueForRequest(
+      tx,
+      requestId,
+      'rfq.offer_received',
+      {
+        requestId,
+        offerId: offer.id,
+        total: Number(offer.minPrice),
+        currency: offer.currency ?? currency,
+        coverage: { priced: cover.priced, of: cover.of, full: cover.priced >= cover.of },
+        deliveryDays: offer.deliveryDays ?? null,
+      },
+      now,
+    );
   }
 
   /** In-app + push to the customer for a new offer (also used when an admin enters one: concierge). */

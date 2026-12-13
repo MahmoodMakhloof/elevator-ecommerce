@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildItemUpdatePayload, ItemFormValues } from '../item-payload'
+import { buildItemUpdatePayload, parseOemList, ItemFormValues } from '../item-payload'
 
 const form = (overrides: Partial<ItemFormValues> = {}): ItemFormValues => ({
   name: 'Door Operator',
@@ -10,6 +10,8 @@ const form = (overrides: Partial<ItemFormValues> = {}): ItemFormValues => ({
   categoryId: 'cat-1',
   brand: '',
   brandId: '',
+  mpn: '',
+  oemPartNumbers: '',
   images: ['https://cdn/a.webp', 'https://cdn/b.webp'],
   isActive: true,
   length: '',
@@ -83,4 +85,18 @@ test('sends empty SEO fields so clearing an override reaches the server', () => 
 test('trims written SEO fields', () => {
   const payload = buildItemUpdatePayload(form({ seoTitle: ' سعر ماكينة مونتناري ' }))
   assert.equal(payload.seoTitle, 'سعر ماكينة مونتناري')
+})
+
+test('clearing the part numbers sends explicit empty values', () => {
+  const payload = buildItemUpdatePayload(form({ mpn: '  ', oemPartNumbers: '' }))
+  const sent = JSON.parse(JSON.stringify(payload))
+  assert.equal(sent.mpn, '')
+  assert.deepEqual(sent.oemPartNumbers, [])
+})
+
+test('part numbers are trimmed and OEM numbers split on lines and commas', () => {
+  const payload = buildItemUpdatePayload(form({ mpn: ' KM-51 0042 ', oemPartNumbers: 'OEM-1\nOEM-2, OEM-1،OEM-3' }))
+  assert.equal(payload.mpn, 'KM-51 0042')
+  assert.deepEqual(payload.oemPartNumbers, ['OEM-1', 'OEM-2', 'OEM-3'])
+  assert.deepEqual(parseOemList(''), [])
 })

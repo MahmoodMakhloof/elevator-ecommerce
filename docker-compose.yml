@@ -135,6 +135,9 @@ services:
       OTP_HMAC_SECRET: ${OTP_HMAC_SECRET:-}
       # Admin two-factor (TOTP, SEC-11): 32-byte AES-256-GCM key for secrets at rest. Unset = 2FA enrolment refused.
       TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:-}
+      # Integration API (Stage 3): master key for deriving per-client webhook signing secrets (32+ chars).
+      # Unset = falls back to JWT_SECRET, so rotating that would also rotate every webhook secret.
+      INTEGRATION_SECRET_KEY: ${INTEGRATION_SECRET_KEY:-}
       # Required: LLM_API_KEY or OPENAI_API_KEY. OpenAiLlmService throws at
       # construction when both are empty, which takes the whole backend down.
       # OpenRouter key (sk-or-…) → OpenRouter + Qwen defaults (llm-config.ts).

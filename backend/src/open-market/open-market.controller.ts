@@ -237,6 +237,14 @@ export class OpenMarketCustomerController {
     return this.market.updateRequest(userId, id, dto);
   }
 
+  @Post('requests/:id/publish')
+  @HttpCode(HttpStatus.OK)
+  @UserThrottle(CREATE_THROTTLE)
+  @ApiOperation({ summary: 'Publish a draft opened for me by a linked system (ERP): sends it to the traders' })
+  publish(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string) {
+    return this.market.publishRequest(userId, id);
+  }
+
   @Post('requests/:id/extend')
   @HttpCode(HttpStatus.OK)
   @UserThrottle(MARKET_WRITE_THROTTLE)

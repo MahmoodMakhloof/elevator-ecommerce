@@ -135,6 +135,46 @@ export interface PurgeAudit {
   createdAt: string;
 }
 
+export interface IntegrationClientRow {
+  id: string;
+  name: string;
+  keyPrefix: string;
+  scopes: string[];
+  isActive: boolean;
+  webhookUrl: string | null;
+  webhookSecretVersion: number;
+  rateLimitPerMin: number;
+  lastUsedAt: string | null;
+  createdAt: string;
+  pendingEvents?: number;
+  deadEvents?: number;
+  activeLinks?: number;
+}
+
+export interface IntegrationDelivery {
+  id: string;
+  clientId: string;
+  clientName: string;
+  eventId: string;
+  eventType: string;
+  subjectId: string;
+  status: "PENDING" | "DELIVERED" | "DEAD";
+  attempts: number;
+  nextAttemptAt: string;
+  lastError: string | null;
+  lastStatusCode: number | null;
+  deliveredAt: string | null;
+  createdAt: string;
+}
+
+export interface IntegrationDeliveriesPage {
+  items: IntegrationDelivery[];
+  total: number;
+  page: number;
+  limit: number;
+  counts: Record<string, number>;
+}
+
 export interface AdminAccount {
   id: string;
   name: string;
@@ -1688,6 +1728,8 @@ class ApiClient {
     categoryId: string;
     brand?: string;
     brandId?: string | null;
+    mpn?: string;
+    oemPartNumbers?: string[];
     specifications?: Record<string, any>;
     images?: string[];
     isActive?: boolean;
@@ -1709,6 +1751,8 @@ class ApiClient {
       descriptionAr?: string;
       categoryId?: string;
       brand?: string;
+      mpn?: string;
+      oemPartNumbers?: string[];
       specifications?: Record<string, any>;
       images?: string[];
       isActive?: boolean;
@@ -2664,6 +2708,47 @@ class ApiClient {
 
   async purgeArchive(auditId: string) {
     return (await this.client.get(`/superadmin/purge/audits/${auditId}/archive`)).data;
+  }
+
+  // --- Superadmin: integration clients (Stage 3a, docs/INTEGRATION_API.md) ---
+
+  async getIntegrationMeta() {
+    return (await this.client.get("/superadmin/integration/meta")).data as { scopes: string[]; events: string[] };
+  }
+
+  async listIntegrationClients() {
+    return (await this.client.get("/superadmin/integration/clients")).data as IntegrationClientRow[];
+  }
+
+  async createIntegrationClient(body: { name: string; scopes: string[]; webhookUrl?: string; rateLimitPerMin?: number }) {
+    return (await this.client.post("/superadmin/integration/clients", body)).data as {
+      client: IntegrationClientRow;
+      apiKey: string;
+      webhookSecret: string;
+    };
+  }
+
+  async updateIntegrationClient(
+    id: string,
+    body: { name?: string; scopes?: string[]; isActive?: boolean; webhookUrl?: string; rateLimitPerMin?: number },
+  ) {
+    return (await this.client.patch(`/superadmin/integration/clients/${id}`, body)).data as IntegrationClientRow;
+  }
+
+  async rotateIntegrationKey(id: string) {
+    return (await this.client.post(`/superadmin/integration/clients/${id}/rotate-key`)).data as { apiKey: string };
+  }
+
+  async rotateIntegrationWebhookSecret(id: string) {
+    return (await this.client.post(`/superadmin/integration/clients/${id}/rotate-webhook-secret`)).data as { webhookSecret: string };
+  }
+
+  async getIntegrationDeliveries(params: { status?: string; clientId?: string; page?: number; limit?: number }) {
+    return (await this.client.get("/superadmin/integration/deliveries", { params })).data as IntegrationDeliveriesPage;
+  }
+
+  async retryIntegrationDelivery(id: string) {
+    return (await this.client.post(`/superadmin/integration/deliveries/${id}/retry`)).data as { id: string; status: string };
   }
 
   // --- Superadmin admin accounts -------------------------------------------

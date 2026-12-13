@@ -62,7 +62,7 @@ import { SessionRefreshInterceptor } from '../common/interceptors/session-refres
       useClass: SessionRefreshInterceptor,
     },
   ],
-  exports: [AuthService, TotpService],
+  exports: [AuthService, TotpService, PhoneAuthService],
 })
 export class AuthModule {}
 

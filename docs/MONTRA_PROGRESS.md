@@ -22,6 +22,12 @@ Owner: «go with your recommendations… finish all stages… don't ask me». Im
 ## Current
 - Stage 1 code PRs in progress: marketplace hardening (SEC-3/4/7/10/13/15/17), admin TOTP 2FA (SEC-11), ERP hardening (SEC-2/5/6/8/9/12/14), trust copy + business defaults (PR-2/4/5, «موثّق», `tenders.creationFee`=0), supplier agreement draft + stale docs (B-7, PR-3).
 
+## Stage 3a: marketplace federation foundation (branch `stage3/integration-foundation`, 2026-12-14)
+- Migration `20261214100000_integration_foundation` (additive): `Item.mpn / oemPartNumbers / partSearchKey`, `PartRequestStatus.DRAFT`, tables `integration_clients`, `external_account_links`, `integration_link_challenges`, `integration_rfq_origins`, `integration_outbox`, `integration_audit_logs`.
+- `/api/v1/integration/*` (catalog match, link start/confirm/revoke, rfq-drafts), signed webhooks via outbox + worker, super-admin page `/dashboard/integrations`, customer page `/profile/linked-apps`, draft publish on the request page. Spec: `docs/INTEGRATION_API.md`.
+- Not deployed. Needs `INTEGRATION_SECRET_KEY` in prod and a client created by the super-admin.
+- **Stage 3b (ERP side, separate repo) must build**: store key + webhook secret; link UI (phone -> code); call `catalog/match` per part-request line and let the user pick; create the draft with `externalRef` = part-request id and show `publishUrl`; webhook receiver (raw-body signature check, dedupe on event id, 2xx fast); reconcile by polling `GET /rfq-drafts/:id` for missed events; money in minor units (ARCH-9); handle `ACCOUNT_NOT_LINKED` and `RATE_LIMITED` with backoff.
+
 ## Pending (after approval)
 Stage 1 risk removal → Stage 2 money paths → Stage 3 federation foundation → Stage 4 brand consolidation → Stage 5 Egypt pilot.
 

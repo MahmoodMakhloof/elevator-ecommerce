@@ -7,6 +7,7 @@ import { ClientItemsModule } from '../client-items/client-items.module';
 import { UsedMarketModule } from '../used-market/used-market.module';
 import { UserThrottleGuard, userThrottleStorageProvider } from '../common/throttle/user-throttle.guard';
 import { OpenMarketModule } from './open-market.module';
+import { IntegrationCoreModule } from '../integration/integration-core.module';
 import { MarketDealsService } from './market-deals.service';
 import { MarketSubscriptionsService } from './market-subscriptions.service';
 import { MarketFeaturedService } from './market-featured.service';
@@ -24,7 +25,7 @@ import { ChatMarketModule } from '../chat/chat-market.module';
  * import the used market or the store (no cycles).
  */
 @Module({
-  imports: [PrismaModule, NotificationsModule, WalletModule, UploadModule, ClientItemsModule, OpenMarketModule, UsedMarketModule, ChatMarketModule],
+  imports: [PrismaModule, NotificationsModule, WalletModule, UploadModule, ClientItemsModule, OpenMarketModule, UsedMarketModule, ChatMarketModule, IntegrationCoreModule],
   controllers: [MarketCompleteCustomerController, MarketCompleteTraderController, MarketCompleteAdminController],
   providers: [
     MarketDealsService,
