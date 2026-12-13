@@ -4,6 +4,9 @@
  * The apps, in one quiet band. Store links come from the build environment
  * (NEXT_PUBLIC_APP_IOS_URL, NEXT_PUBLIC_APP_ANDROID_URL); until they are set,
  * the band says the apps are coming instead of showing dead badges.
+ *
+ * The whole band is hidden unless NEXT_PUBLIC_SHOW_APP_SECTION=true (off by
+ * default): turn it on together with the store links once the apps are live.
  */
 import { Smartphone } from "lucide-react";
 import { useHomeCopy } from "@/lib/i18n/home";
@@ -12,11 +15,14 @@ import { Band } from "./parts";
 const IOS = process.env.NEXT_PUBLIC_APP_IOS_URL?.trim() || "";
 const ANDROID = process.env.NEXT_PUBLIC_APP_ANDROID_URL?.trim() || "";
 
+const SHOW = process.env.NEXT_PUBLIC_SHOW_APP_SECTION === "true";
+
 const STORE =
   "focus-ring press inline-flex h-12 items-center justify-center rounded-md border border-border-strong bg-card px-5 text-[15px] font-semibold text-foreground hover:border-action hover:text-action-text";
 
 export function AppSection() {
   const c = useHomeCopy();
+  if (!SHOW) return null;
   return (
     <Band labelledBy="app-title">
       <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">

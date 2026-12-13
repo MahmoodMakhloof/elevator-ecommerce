@@ -18,7 +18,7 @@ export const CORE_SERVICES: CoreService[] = [
     // The customer picks a category first (owner's call, 2026-10-16).
     href: "/categories",
     title: { ar: "توريد قطع غيار", en: "Spare parts supply" },
-    hint: { ar: "قطع أصلية بأسعار واضحة", en: "Genuine parts, clear prices" },
+    hint: { ar: "قطع غيار بأسعار واضحة", en: "Spare parts, clear prices" },
   },
   {
     id: "installation",

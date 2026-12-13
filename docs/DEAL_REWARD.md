@@ -28,3 +28,13 @@ Off until `dealReward.amounts` has a country.
 ## Settings
 
 `dealReward.amounts` (JSON per country, e.g. `{"EG": 10}`), `dealReward.monthlyCap`, `dealReward.holdHours`, `dealReward.windowDays`, `dealReward.withdrawable`.
+
+## Pilot recommendation
+
+The code default for `dealReward.amounts` stays `{}` (programme off). The pilot value is set by the owner in the admin settings, not in code. Recommended shape for the pilot: **small and capped**.
+
+- **Small:** a token amount per confirmed deal, well below the margin Montra would earn from the same request. The reward pays for an answer and a rating, not for the purchase.
+- **Capped:** keep `dealReward.monthlyCap` low (the default is 5 per customer per month) and leave `dealReward.withdrawable` at 0 so the credit stays inside the wallet.
+- Start with one country (Egypt) and review the held, capped and disputed totals in the admin approvals queue before raising either number.
+
+The example in the setting's help text (`{"EG": 10}`) only shows the JSON format; it is not a recommended amount.

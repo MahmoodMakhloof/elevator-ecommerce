@@ -21,8 +21,8 @@ const PILLARS: Pillar[] = [
     icon: Package,
     titleAr: "توريد قطع الغيار",
     titleEn: "Spare parts supply",
-    descAr: "قطع غيار أصلية وبديلة لكل الماركات، من مصادر تعتمدها مونترا وبأسعار واضحة.",
-    descEn: "Genuine and compatible parts for every brand, from sources Montra approves, at clear prices.",
+    descAr: "قطع غيار مصاعد لمختلف الماركات من موردين موثّقين، وبأسعار واضحة.",
+    descEn: "Elevator spare parts for many brands from verified suppliers, at clear prices.",
     href: "/items",
   },
   {
