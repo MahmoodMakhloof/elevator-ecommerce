@@ -176,6 +176,11 @@ export class MarketChatGateway implements OnGatewayInit, OnGatewayConnection, On
       this.server.to(threadRoom(e.threadId)).emit('message:new', { threadId: e.threadId, message: e.message });
       this.server.to(userRoom(e.customerId)).emit('inbox:update', { threadId: e.threadId, unread: e.unread.customer, side: 'CUSTOMER' });
       this.server.to(userRoom(e.traderUserId)).emit('inbox:update', { threadId: e.threadId, unread: e.unread.trader, side: 'TRADER' });
+    } else if (e.type === 'invoice') {
+      const payload = { threadId: e.threadId, invoiceId: e.invoiceId, status: e.status };
+      this.server.to(threadRoom(e.threadId)).emit('invoice:update', payload);
+      this.server.to(userRoom(e.customerId)).emit('invoice:update', payload);
+      this.server.to(userRoom(e.traderUserId)).emit('invoice:update', payload);
     } else {
       this.server.to(threadRoom(e.threadId)).emit('thread:read', { threadId: e.threadId, side: e.side });
       const target = e.side === 'CUSTOMER' ? e.customerId : e.traderUserId;

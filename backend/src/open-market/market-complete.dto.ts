@@ -143,6 +143,39 @@ export class MarketSettingsDto {
   @Max(120)
   chatMessagesPerMinute?: number;
 
+  @ApiPropertyOptional({ description: 'Managed market: invoice + pay through Montra in the chat on/off' })
+  @IsOptional()
+  @IsBoolean()
+  paymentEnabled?: boolean;
+
+  @ApiPropertyOptional({ description: 'Managed market: days after «shipped» before the receipt is assumed (1–30)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(30)
+  autoReceiptDays?: number;
+
+  @ApiPropertyOptional({ description: 'Managed market: hours Montra holds the money after the receipt (0–720)' })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(720)
+  holdHours?: number;
+
+  @ApiPropertyOptional({ description: 'Managed market profit switch: Montra commission percent on the customer price (0–30, 2 decimals; 0 = free)' })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(30)
+  commissionPercent?: number;
+
+  @ApiPropertyOptional({ description: 'Managed market: the commission percent the channel «close» button applies (0–30)' })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(30)
+  closeCommissionPercent?: number;
+
   @ApiPropertyOptional({ description: 'Unmet-demand list window, days (1–365)' })
   @IsOptional()
   @IsInt()

@@ -64,6 +64,14 @@ export interface MarketSettings {
   chatEnabled: boolean;
   chatMaskFlagThreshold: number;
   chatMessagesPerMinute: number;
+  /** Managed-market payments (chat invoices): paid through Montra, released after receipt. */
+  paymentEnabled: boolean;
+  autoReceiptDays: number;
+  holdHours: number;
+  /** Profit switch (flipped from «تحقيق الدخل»): Montra's cut on chat invoices, 0 = off. */
+  commissionPercent: number;
+  /** What «قفل السوق» turns the commission to. */
+  closeCommissionPercent: number;
   /** «مونترا كوسيط» (concierge item 3): per country; off by default. */
   conciergeEnabled: Record<string, boolean>;
   conciergeMarginPercent: Record<string, number>;
@@ -122,6 +130,8 @@ export const CONCIERGE_FIELDS: ReadonlyArray<{ key: keyof MarketSettings; label:
 export const CHAT_FIELDS: ReadonlyArray<{ key: keyof MarketSettings; label: string; hint: string; min: number; max: number }> = [
   { key: "chatMaskFlagThreshold", label: "عدد محاولات تبادل الأرقام قبل الإشارة للمستخدم", hint: "بعد هذا العدد (آخر 30 يومًا) يظهر المستخدم في قائمة «المحادثات المُدارة ← محاولات».", min: 1, max: 100 },
   { key: "chatMessagesPerMinute", label: "أقصى رسائل في الدقيقة للمستخدم", hint: "حماية من الإغراق في محادثات السوق المُدار.", min: 1, max: 120 },
+  { key: "autoReceiptDays", label: "تأكيد الاستلام تلقائي بعد (أيام من الشحن)", hint: "لو العميل ما أكدش ولا اشتكى، الاستلام بيتأكد لوحده.", min: 1, max: 30 },
+  { key: "holdHours", label: "فترة انتظار قبل تحويل فلوس التاجر (ساعات)", hint: "0 = تتحوّل فورًا بعد تأكيد الاستلام. زوّدها لو عايز نافذة للشكاوى.", min: 0, max: 720 },
 ];
 
 export interface FeaturedPlacement {
@@ -202,6 +212,11 @@ export const marketCompleteAdmin = {
   conciergeDeals: (status?: string) => d<{ items: ConciergeDealRow[]; totals: Record<string, { sell: number; cost: number; margin: number; deals: number }> }>(http.get("/admin/concierge/deals", { params: { status } })),
   updateConciergeDeal: (id: string, body: { status: "PICKED_UP" | "DELIVERED" | "CANCELLED"; note?: string }) => d<any>(http.patch(`/admin/concierge/deals/${id}`, body)),
   conciergeReport: (q: Q) => d<{ weeks: ConciergeWeek[]; margin: Record<string, { sell: number; margin: number; deals: number }> }>(http.get("/admin/concierge/report", { params: q })),
+  paymentsSummary: () => d<PaymentsSummary>(http.get("/admin/market-payments/summary")),
+  paymentInvoices: (q: Q) => d<{ items: PaymentInvoiceRow[]; total: number; page: number; limit: number }>(http.get("/admin/market-payments/invoices", { params: q })),
+  confirmPayment: (id: string) => d(http.post(`/admin/market-payments/invoices/${id}/confirm`)),
+  rejectPayment: (id: string, reason: string) => d(http.post(`/admin/market-payments/invoices/${id}/reject`, { reason })),
+  resolvePayment: (id: string, body: { resolution: "RELEASE" | "REFUND" | "PARTIAL"; traderAmount?: number; note: string }) => d(http.post(`/admin/market-payments/invoices/${id}/resolve`, body)),
   managedSummary: (countryCode: string) => d<ManagedSummary>(http.get("/admin/market-chat/summary", { params: { countryCode } })),
   chatThreads: (q: Q) => d<{ items: ChatThreadRow[]; total: number; page: number; limit: number }>(http.get("/admin/market-chat/threads", { params: q })),
   chatMessages: (id: string, q: Q = {}) => d<{ items: ChatMessageRow[]; hasMore: boolean; nextBefore: string | null }>(http.get(`/admin/market-chat/threads/${id}/messages`, { params: q })),
@@ -361,4 +376,47 @@ export interface ChatFlagRow {
   phone: string | null;
   attempts: number;
   lastAttemptAt: string | null;
+}
+
+export interface PaymentsSummary {
+  paymentEnabled: boolean;
+  commissionPercent: number;
+  byStatus: Record<string, number>;
+  awaitingConfirmation: number;
+  disputes: number;
+  heldByCurrency: Record<string, number>;
+  settled: Array<{ currency: string; toTraders: number; platformDues: number; refunded: number }>;
+}
+
+/** One chat invoice as the admin reads it: every figure, both parties and the customer's receipt. */
+export interface PaymentInvoiceRow {
+  id: string;
+  threadId: string;
+  reference: string;
+  status: string;
+  currency: string;
+  requestTitle: string;
+  requestReference: string | null;
+  lines: Array<{ name: string; qty: number; unitPrice: number; total: number }>;
+  goodsSubtotal: number;
+  deliveryFee: number;
+  traderTotal: number;
+  serviceFee: number;
+  payableTotal: number;
+  commissionPercent: number;
+  settledToTrader: number;
+  platformDues: number;
+  refundAmount: number;
+  paymentMethod: string | null;
+  deliveryAddress: string | null;
+  disputeReason: string | null;
+  resolution: string | null;
+  resolutionNote: string | null;
+  paidAt: string | null;
+  autoReceiptAt: string | null;
+  releaseAt: string | null;
+  createdAt: string;
+  customer: { id: string; name: string | null; phone: string | null };
+  trader: { id: string; companyName: string | null; userId: string };
+  payment: { referenceCode: string | null; method: string | null; chargeStatus: string | null; receiptUrl: string | null } | null;
 }

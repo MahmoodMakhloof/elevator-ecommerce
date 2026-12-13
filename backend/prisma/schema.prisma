@@ -4280,6 +4280,7 @@ model MarketThread {
   request  PartRequest     @relation(fields: [requestId], references: [id], onDelete: Cascade)
   trader   TraderProfile   @relation(fields: [traderId], references: [id], onDelete: Cascade)
   messages MarketMessage[]
+  invoices MarketInvoice[]
 
   @@unique([requestId, traderId])
   @@index([customerId, lastMessageAt])
@@ -4296,8 +4297,10 @@ model MarketMessage {
   /// CUSTOMER | TRADER | SYSTEM
   senderRole   String   @db.VarChar(10)
   senderUserId String?
-  /// TEXT | IMAGE | SYSTEM
+  /// TEXT | IMAGE | SYSTEM | INVOICE
   kind         String   @default("TEXT") @db.VarChar(8)
+  /// INVOICE: the market_invoices row this message carries (the card is rendered from the live row).
+  refId        String?  @db.VarChar(191)
   body         String   @db.Text
   rawBody      String?  @db.Text
   /// [{ url, name, size, mime }] from the market upload pipeline.
@@ -4309,6 +4312,89 @@ model MarketMessage {
 
   @@index([threadId, createdAt])
   @@map("market_messages")
+}
+
+/// Managed market PR 2 (docs/OPEN_MARKET.md «الفاتورة والدفع داخل المحادثة»): the trader's invoice sent in the chat.
+/// Money rules (docs/MONEY.md §6): the customer pays Montra (wallet or bank receipt, via `platform_charges`
+/// kind MARKET_INVOICE), Montra holds it, releases it to the trader after the customer confirms receipt.
+/// The customer never sees the trader (allow-list view in market-chat/market-invoice.ts).
+model MarketInvoice {
+  id             String   @id @default(uuid())
+  threadId       String
+  requestId      String
+  traderId       String
+  customerId     String
+  traderUserId   String
+  /// The INVOICE chat message that carries it.
+  messageId      String?  @unique
+  /// MI-XXXXXX, shown to both parties and on receipts.
+  reference      String   @unique @db.VarChar(20)
+  /// A revision: the invoice this one replaced.
+  supersedesId   String?
+  /// OPEN | SUPERSEDED | EXPIRED | WITHDRAWN | AWAITING_CONFIRMATION | PAID | SHIPPED | RECEIVED | DISPUTED | RELEASED | REFUNDED | SPLIT
+  status         String   @default("OPEN") @db.VarChar(24)
+  currency       String   @db.VarChar(3)
+  /// [{ name, qty, unitPrice, total }]
+  lineItems      Json
+  goodsSubtotal  Decimal  @db.Decimal(15, 3)
+  deliveryFee    Decimal  @default(0) @db.Decimal(15, 3)
+  /// goods + delivery: what the trader gets (his own price, in full).
+  traderTotal    Decimal  @db.Decimal(15, 3)
+  /// Frozen at issue: the platform's cut, added once on the customer side (computePlatformDues).
+  commissionPercent Decimal @default(0) @db.Decimal(5, 2)
+  serviceFee     Decimal  @default(0) @db.Decimal(15, 3)
+  /// traderTotal + serviceFee: what the customer pays Montra.
+  payableTotal   Decimal  @db.Decimal(15, 3)
+  /// DELIVERY | PICKUP
+  fulfilment     String   @default("DELIVERY") @db.VarChar(10)
+  deliveryDays   Int?
+  termsNote      String?  @db.Text
+  validUntil     DateTime
+  /// The platform_charges row that collects the money (kind MARKET_INVOICE); one per invoice.
+  chargeId       String?  @unique
+  paymentMethod  String?  @db.VarChar(20)
+  /// Typed by the customer when paying; the trader reads it only after Montra confirmed the payment.
+  deliveryAddress String? @db.Text
+  paidAt         DateTime?
+  paymentConfirmedAt DateTime?
+  shippedAt      DateTime?
+  shipNote       String?  @db.Text
+  shipPhotos     Json?
+  /// When the customer's receipt is assumed (shippedAt + market.managed.autoReceiptDays).
+  autoReceiptAt  DateTime?
+  receivedAt     DateTime?
+  /// CUSTOMER | AUTO
+  receivedBy     String?  @db.VarChar(10)
+  /// receivedAt + market.managed.holdHours: the trader is credited from this moment.
+  releaseAt      DateTime?
+  disputeReason  String?  @db.Text
+  disputedAt     DateTime?
+  /// RELEASE | REFUND | PARTIAL
+  resolution     String?  @db.VarChar(10)
+  resolutionNote String?  @db.Text
+  resolvedById   String?
+  resolvedAt     DateTime?
+  /// Settlement figures (frozen when settled): toTrader + platformDues + refundAmount = payableTotal.
+  settledToTrader Decimal? @db.Decimal(15, 3)
+  platformDues   Decimal?  @db.Decimal(15, 3)
+  refundAmount   Decimal?  @db.Decimal(15, 3)
+  /// WALLET | MANUAL: how a refund was returned (a non-EGP invoice cannot go to the EGP wallet).
+  refundMethod   String?   @db.VarChar(10)
+  /// Exactly-once claim of the settlement (set by a conditional update, never twice).
+  settlementKey  String?   @unique @db.VarChar(191)
+  settledAt      DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  thread MarketThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, createdAt])
+  @@index([status, createdAt])
+  @@index([traderUserId, status])
+  @@index([customerId, status])
+  @@index([status, autoReceiptAt])
+  @@index([status, releaseAt])
+  @@map("market_invoices")
 }
 
 /// A message or offer text in which a phone number, link, e-mail or handle was masked (managed market).

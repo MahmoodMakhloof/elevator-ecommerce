@@ -222,11 +222,17 @@ It reports a lower bound (self-reported) and an upper bound (plus inferred), nev
 month; the credit is not withdrawable unless `dealReward.withdrawable` (existing `cashableBalance` rule). Off by
 default (empty amounts).
 
-## Managed market payments (not in this stage)
+## Managed market payments (chat invoices)
 
-The managed market (`market.mode = MANAGED`, docs/OPEN_MARKET.md) ships mode, anonymous offers, real-time chat and number blocking first.
-**No money moves through it yet**: no invoice in the chat, no payment, no Montra confirmation, no settlement or commission switch (stage 2).
-Until then a managed request creates no deal, no dues and no platform charge, and every accrual still goes through `computePlatformDues()`.
+In `market.mode = MANAGED` the trader sends an invoice in the chat and the customer pays **Montra**, never the trader. Code: `backend/src/market-chat/market-invoice*.ts`.
+
+**Money in**: a `platform_charges` row of kind `MARKET_INVOICE` (reference prefix `MV`). Wallet payment debits in the same transaction (key `platform-charge:<id>`); a bank / InstaPay receipt waits for ADMIN or FINANCE (`/dashboard/market-payments`). The generic charge endpoints refuse this kind (409 `USE_MARKET_PAYMENTS`) and `/me/platform-charges` hides it. Montra's confirmation moves the invoice to `PAID`, posts a system message and notifies both sides; the trader reads «بانتظار تأكيد مونترا» until then.
+
+**Figures** (Decimal, frozen at issue): `goodsSubtotal`, `deliveryFee`, `traderTotal = goods + delivery` (what the trader gets in full), `serviceFee = computePlatformDues(goods, market.managed.commissionPercent).margin` (never on delivery), `payableTotal = traderTotal + serviceFee`. Single-margin model: the cut is added once on the customer side. The percent is a profit switch (default 0).
+
+**Hold and settlement** reuse the trader dues ledger (the cabin-deposit escrow pattern), no parallel ledger: confirmation appends `DEPOSIT_PAYABLE` (−`traderTotal`, key `DEPOSIT_PAYABLE:market-invoice:<id>`); settlement appends `ACCRUED` (+dues, key `ACCRUED:market-invoice:<id>`) so the held money nets against what the trader owes and the existing supplier payout pays the rest. Receipt is confirmed by the customer, automatically after `market.managed.autoReceiptDays`, or Montra decides a dispute: `RELEASE`, `REFUND` (customer wallet, reason REFUND, key `market-invoice-refund:<id>`) or `PARTIAL`.
+
+**Invariant on every path**: `toTrader + platformDues + refund = payableTotal`. Exactly-once: each transition is a conditional `updateMany`; settlement is claimed by the unique `settlementKey` in the same transaction as the ledger entries and the refund. Proven by `test/e2e/managed-market-payments.e2e-spec.ts` (real MySQL), including the race on double payment and Σ ledger = balance.
 
 ## Flagged (behaviour differences found, not silently changed unless noted)
 

@@ -111,6 +111,8 @@ function SettingsTab() {
     setSaving(true);
     try {
       const { version, ...values } = form;
+      // The commission percent is a profit switch: it only changes from «تحقيق الدخل» (with its readiness gates).
+      delete (values as Partial<MarketSettings>).commissionPercent;
       // The response carries the new version, so a second save does not 409.
       setForm(await marketCompleteAdmin.saveSettings({ ...values, expectedVersion: version ?? undefined }));
       toast.success("تم حفظ الإعدادات");
@@ -205,6 +207,17 @@ function SettingsTab() {
         {CHAT_FIELDS.map((f) => (
           <NumberKnob key={f.key} form={form} setForm={setForm} field={f} />
         ))}
+        <div className="space-y-2 sm:col-span-2">
+          <p className="text-sm font-semibold">الدفع والتسليم من المحادثة (السوق المُدار)</p>
+          <p className="text-xs text-muted-foreground">
+            التاجر بيبعت فاتورة في المحادثة، والعميل بيدفع لمونترا (محفظة أو تحويل بإيصال)، ومونترا بتأكد وتحتجز الفلوس لحد الاستلام. عمولة مونترا (حاليًا {form.commissionPercent ?? 0}%) بتتفتح من صفحة «تحقيق الدخل» مع باقي مفاتيح الربح، وبتتضاف مرة واحدة على سعر التاجر. تأكيد التحويلات والشكاوى من <Link className="underline" href="/dashboard/market-payments">مدفوعات السوق المُدار</Link>.
+          </p>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={form.paymentEnabled !== false} onChange={(e) => setForm({ ...form, paymentEnabled: e.target.checked })} />
+            الدفع داخل المحادثة مفعّل
+          </label>
+          <NumberKnob form={form} setForm={setForm} field={{ key: "closeCommissionPercent", label: "عمولة مونترا لما نقفل السوق (٪)", hint: "بتتطبّق مع زرار «قفل السوق» من قناة السوق المُدار في تحقيق الدخل. 0 = من غير عمولة.", min: 0, max: 30 }} />
+        </div>
         <div className="space-y-2 sm:col-span-2">
           <p className="text-sm font-semibold">مونترا كوسيط (لكل دولة)</p>
           <p className="text-xs text-muted-foreground">

@@ -17,13 +17,14 @@ import {
   newChargeReference,
   payerMayCancel,
 } from './platform-charge-policy';
+import { markInvoicePaidTx } from '../market-chat/market-invoice-tx';
 
 type Tx = Prisma.TransactionClient;
 
 export interface IssueChargeInput {
   kind: ChargeKind;
   payerUserId: string;
-  subjectType: 'UsedListing' | 'ServiceContract';
+  subjectType: 'UsedListing' | 'ServiceContract' | 'MarketInvoice';
   subjectId: string;
   periodIndex?: number | null;
   description: string;
@@ -100,18 +101,29 @@ export class PlatformChargesService {
     throw new ConflictException('Please try again');
   }
 
+  /**
+   * A MARKET_INVOICE charge is the money of a managed-market chat invoice: it moves only through
+   * MarketInvoiceService (`via: 'MARKET'`), which also posts the chat messages and notifies both sides.
+   * The generic payer/admin endpoints refuse it, so no path can confirm it without the chat hearing about it.
+   */
+  private static refuseMarket(kind: string, via?: 'MARKET') {
+    if (kind === 'MARKET_INVOICE' && via !== 'MARKET') {
+      throw new ConflictException({ statusCode: 409, code: 'USE_MARKET_PAYMENTS', message: 'This payment belongs to a market chat invoice: use the market payments screen' });
+    }
+  }
+
   // ── payer ─────────────────────────────────────────────────────────────────
 
   async mine(userId: string, q: { status?: string; page?: number; pageSize?: number } = {}, now = new Date()) {
     const page = Math.max(1, q.page ?? 1);
     const pageSize = Math.min(100, Math.max(1, q.pageSize ?? 30));
-    const where: Prisma.PlatformChargeWhereInput = { payerUserId: userId, status: q.status ? (q.status as string) : { not: 'VOID' } };
+    const where: Prisma.PlatformChargeWhereInput = { payerUserId: userId, kind: { not: 'MARKET_INVOICE' }, status: q.status ? (q.status as string) : { not: 'VOID' } };
     const [rows, total, open, bank, balance] = await Promise.all([
       this.prisma.platformCharge.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),
       this.prisma.platformCharge.count({ where }),
       this.prisma.platformCharge.groupBy({
         by: ['currency'],
-        where: { payerUserId: userId, status: { in: [...OPEN_STATUSES] } },
+        where: { payerUserId: userId, kind: { not: 'MARKET_INVOICE' }, status: { in: [...OPEN_STATUSES] } },
         _sum: { amount: true },
         _count: { _all: true },
       }),
@@ -132,6 +144,7 @@ export class PlatformChargesService {
 
   async getMine(userId: string, id: string, now = new Date()) {
     const c = await this.owned(userId, id);
+    PlatformChargesService.refuseMarket(c.kind);
     return PlatformChargesService.view(c, now);
   }
 
@@ -142,8 +155,9 @@ export class PlatformChargesService {
   }
 
   /** The payer attaches a bank-transfer receipt (POST /upload/receipt first). One receipt backs one charge. */
-  async submitReceipt(userId: string, id: string, proofImageUrl: string, now = new Date()) {
+  async submitReceipt(userId: string, id: string, proofImageUrl: string, now = new Date(), via?: 'MARKET') {
     const c = await this.owned(userId, id);
+    PlatformChargesService.refuseMarket(c.kind, via);
     if (c.status !== 'PENDING' && c.status !== 'RECEIPT_SUBMITTED') {
       throw new ConflictException(`Cannot attach a receipt to a ${c.status} charge`);
     }
@@ -161,6 +175,7 @@ export class PlatformChargesService {
       if (isUniqueViolation(err)) throw new ConflictException('This receipt is already attached to another payment');
       throw err;
     }
+    if (via === 'MARKET') return PlatformChargesService.view(await this.prisma.platformCharge.findUniqueOrThrow({ where: { id } }), now);
     await this.notifications
       .create({
         type: 'PAYMENT_RECEIVED',
@@ -178,8 +193,9 @@ export class PlatformChargesService {
    * `platform-charge:<id>`), the CONFIRMED status and the entitlement are one
    * transaction, so a retry or a double click can never charge twice.
    */
-  async payWithWallet(userId: string, id: string, now = new Date()) {
+  async payWithWallet(userId: string, id: string, now = new Date(), via?: 'MARKET') {
     const pre = await this.owned(userId, id);
+    PlatformChargesService.refuseMarket(pre.kind, via);
     if (pre.currency !== CHARGE_WALLET_CURRENCY) {
       throw new BadRequestException({ statusCode: 400, code: 'WALLET_CURRENCY', message: `Pay this ${pre.currency} invoice by bank transfer` });
     }
@@ -187,7 +203,11 @@ export class PlatformChargesService {
     const out = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw(Prisma.sql`SELECT id FROM platform_charges WHERE id = ${id} FOR UPDATE`);
       const c = await tx.platformCharge.findUniqueOrThrow({ where: { id } });
-      if (c.status === 'CONFIRMED' && c.method === 'WALLET') return { charge: c, entry: null, replayed: true as const };
+      if (c.status === 'CONFIRMED' && c.method === 'WALLET') {
+        // A chat invoice paid twice (double click, race) must not announce / notify twice: the second caller is told it is already paid.
+        if (via === 'MARKET') throw new ConflictException({ statusCode: 409, code: 'INVOICE_STATE', message: 'This invoice is already paid' });
+        return { charge: c, entry: null, replayed: true as const };
+      }
       if (c.status !== 'PENDING') throw new ConflictException(`Only an unpaid invoice can be paid by wallet (status: ${c.status})`);
       const rows = (await tx.$queryRaw(Prisma.sql`SELECT balance FROM customer_wallets WHERE id = ${walletRow.id} FOR UPDATE`)) as Array<{ balance: unknown }>;
       const amount = toNumber(c.amount);
@@ -226,6 +246,7 @@ export class PlatformChargesService {
 
   async cancel(userId: string, id: string, now = new Date()) {
     const c = await this.owned(userId, id);
+    PlatformChargesService.refuseMarket(c.kind);
     if (!payerMayCancel(c.kind, c.status)) throw new ConflictException('This invoice cannot be cancelled');
     const { count } = await this.prisma.platformCharge.updateMany({ where: { id, status: 'PENDING' }, data: { status: 'CANCELLED' } });
     if (count !== 1) throw new ConflictException('This invoice can no longer be cancelled');
@@ -239,7 +260,7 @@ export class PlatformChargesService {
     const pageSize = Math.min(100, Math.max(1, q.pageSize ?? 30));
     const where: Prisma.PlatformChargeWhereInput = {
       status: q.status ?? 'RECEIPT_SUBMITTED',
-      ...(q.kind ? { kind: q.kind } : {}),
+      kind: q.kind ? q.kind : { not: 'MARKET_INVOICE' },
     };
     const [rows, total] = await Promise.all([
       this.prisma.platformCharge.findMany({ where, orderBy: { createdAt: 'asc' }, skip: (page - 1) * pageSize, take: pageSize }),
@@ -272,25 +293,27 @@ export class PlatformChargesService {
     };
   }
 
-  async confirm(id: string, adminId: string, now = new Date()) {
+  async confirm(id: string, adminId: string, now = new Date(), via?: 'MARKET') {
     const out = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw(Prisma.sql`SELECT id FROM platform_charges WHERE id = ${id} FOR UPDATE`);
       const c = await tx.platformCharge.findUnique({ where: { id } });
       if (!c) throw new NotFoundException('Charge not found');
+      PlatformChargesService.refuseMarket(c.kind, via);
       if (c.status !== 'RECEIPT_SUBMITTED' || !c.proofImageUrl) {
         throw new ConflictException(`The charge must have a submitted receipt (status: ${c.status})`);
       }
       return this.confirmTx(tx, id, { method: 'BANK_TRANSFER', walletTxId: null, reviewedById: adminId }, now);
     });
     await this.audit(adminId, 'platform_charge', 'confirmed', out, {});
-    await this.tell(out, 'تم تأكيد دفع فاتورة مونترا', `تم تأكيد دفعك للفاتورة ${out.referenceCode}.`);
+    if (via !== 'MARKET') await this.tell(out, 'تم تأكيد دفع فاتورة مونترا', `تم تأكيد دفعك للفاتورة ${out.referenceCode}.`);
     return PlatformChargesService.view(out, now);
   }
 
-  async reject(id: string, adminId: string, reason: string, now = new Date()) {
+  async reject(id: string, adminId: string, reason: string, now = new Date(), via?: 'MARKET') {
     if (!reason || reason.trim().length < 3) throw new BadRequestException('A reason is required');
     const c = await this.prisma.platformCharge.findUnique({ where: { id } });
     if (!c) throw new NotFoundException('Charge not found');
+    PlatformChargesService.refuseMarket(c.kind, via);
     // The obligation stays: the invoice goes back to PENDING so the payer can attach a new receipt.
     const { count } = await this.prisma.platformCharge.updateMany({
       where: { id, status: 'RECEIPT_SUBMITTED' },
@@ -299,13 +322,15 @@ export class PlatformChargesService {
     if (count !== 1) throw new ConflictException('This receipt can no longer be rejected');
     const row = await this.prisma.platformCharge.findUniqueOrThrow({ where: { id } });
     await this.audit(adminId, 'platform_charge', 'receipt_rejected', row, { reason: reason.trim() });
-    await this.tell(row, 'تم رفض إيصال فاتورة مونترا', `${row.referenceCode}: ${reason.trim()}`);
+    if (via !== 'MARKET') await this.tell(row, 'تم رفض إيصال فاتورة مونترا', `${row.referenceCode}: ${reason.trim()}`);
     return PlatformChargesService.view(row, now);
   }
 
   /** Waives an open invoice (admin decision: a mistake, a cancelled contract, a goodwill waiver). */
-  async voidCharge(id: string, adminId: string, reason: string, now = new Date()) {
+  async voidCharge(id: string, adminId: string, reason: string, now = new Date(), via?: 'MARKET') {
     if (!reason || reason.trim().length < 3) throw new BadRequestException('A reason is required');
+    const pre = await this.prisma.platformCharge.findUnique({ where: { id }, select: { kind: true } });
+    if (pre) PlatformChargesService.refuseMarket(pre.kind, via);
     const { count } = await this.prisma.platformCharge.updateMany({
       where: { id, status: { in: [...OPEN_STATUSES] } },
       data: { status: 'VOID', reviewedById: adminId, reviewedAt: now, rejectionReason: reason.trim() },
@@ -341,6 +366,11 @@ export class PlatformChargesService {
 
   /** What the payer gets for the money. A contract commission buys nothing: paying it settles the bill. */
   async applyEntitlementTx(tx: Tx, c: ChargeRow, now: Date): Promise<void> {
+    if (c.kind === 'MARKET_INVOICE') {
+      // The chat invoice is marked PAID (and the thread told) in this same transaction; a refusal rolls the whole payment back.
+      await markInvoicePaidTx(tx, c.subjectId, c.id, now);
+      return;
+    }
     if (c.kind !== 'USED_FEATURED') return;
     const days = Number((c.meta as { days?: unknown } | null)?.days ?? 0);
     await tx.$queryRaw(Prisma.sql`SELECT id FROM used_listings WHERE id = ${c.subjectId} FOR UPDATE`);

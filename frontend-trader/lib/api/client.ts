@@ -1086,6 +1086,17 @@ class ApiClient {
     return (await this.client.put(`/trader/market/requests/${encodeURIComponent(id)}/offer`, data)).data;
   }
 
+  /** Managed market: invoices sent in the chat. The customer pays Montra, never the trader. */
+  marketInvoices = {
+    get: async (id: string): Promise<import("@/lib/market-chat/invoice").TraderInvoice> =>
+      (await this.client.get(`/market/chat/invoices/${encodeURIComponent(id)}`)).data,
+    issue: async (threadId: string, input: import("@/lib/market-chat/invoice").InvoiceInput) =>
+      (await this.client.post(`/market/chat/threads/${encodeURIComponent(threadId)}/invoices`, input)).data,
+    withdraw: async (id: string) => (await this.client.post(`/market/chat/invoices/${encodeURIComponent(id)}/withdraw`)).data,
+    ship: async (id: string, input: { note?: string; photos?: string[] }) =>
+      (await this.client.post(`/market/chat/invoices/${encodeURIComponent(id)}/ship`, input)).data,
+  };
+
   /** Managed market: the real-time chat with the customer (the same routes the storefront uses). */
   marketChat: import("@/lib/market-chat/types").ChatApi = {
     threads: async (params) => (await this.client.get("/market/chat/threads", { params })).data,

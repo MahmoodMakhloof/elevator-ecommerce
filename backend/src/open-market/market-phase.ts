@@ -61,6 +61,11 @@ export const MARKET_SETTING_KEYS = {
   chatEnabled: 'market.chat.enabled',
   chatMaskFlagThreshold: 'market.chat.maskFlagThreshold',
   chatMessagesPerMinute: 'market.chat.messagesPerMinute',
+  paymentEnabled: 'market.managed.payment.enabled',
+  autoReceiptDays: 'market.managed.autoReceiptDays',
+  holdHours: 'market.managed.holdHours',
+  commissionPercent: 'market.managed.commissionPercent',
+  closeCommissionPercent: 'market.managed.closeCommissionPercent',
   unmetWindowDays: 'market.unmetWindowDays',
   supplierTaskBackfillMax: 'market.supplierTaskBackfillMax',
 } as const;
@@ -136,6 +141,16 @@ export interface MarketSettings {
   chatMaskFlagThreshold: number;
   /** Chat messages one user may send per minute. */
   chatMessagesPerMinute: number;
+  /** Managed market PR 2: the invoice + pay-through-Montra flow in the chat (docs/OPEN_MARKET.md). Off = chat only, no invoices. */
+  paymentEnabled: boolean;
+  /** Days after «shipped» before the customer's receipt is assumed (the money is then released). */
+  autoReceiptDays: number;
+  /** Hours Montra keeps the money after the receipt before crediting the trader (0 = at once). */
+  holdHours: number;
+  /** Profit switch (default 0): Montra's cut, percent added ONCE on the customer's goods price (computePlatformDues). */
+  commissionPercent: number;
+  /** The percent the «السوق المُدار» channel button applies when closed (read only by the preset). */
+  closeCommissionPercent: number;
   /** «الطلب اللي ما اتلبّاش»: how far back (days) the unmet-demand list looks. */
   unmetWindowDays: number;
   /** Open requests a trader added from a supplier task is sent at once (newest first). */
@@ -184,6 +199,11 @@ export const DEFAULT_MARKET_SETTINGS: MarketSettings = {
   chatEnabled: true,
   chatMaskFlagThreshold: 3,
   chatMessagesPerMinute: 20,
+  paymentEnabled: true,
+  autoReceiptDays: 3,
+  holdHours: 0,
+  commissionPercent: 0,
+  closeCommissionPercent: 0,
   unmetWindowDays: 30,
   supplierTaskBackfillMax: 10,
 };
@@ -214,6 +234,8 @@ export const MARKET_NUMERIC_KNOBS = [
   ['conciergeRequestsPerHour', 1, 500],
   ['chatMaskFlagThreshold', 1, 100],
   ['chatMessagesPerMinute', 1, 120],
+  ['autoReceiptDays', 1, 30],
+  ['holdHours', 0, 720],
   ['unmetWindowDays', 1, 365],
   ['supplierTaskBackfillMax', 1, 50],
 ] as const satisfies ReadonlyArray<readonly [keyof MarketSettings, number, number]>;
@@ -247,6 +269,9 @@ export function cleanHttpsUrl(v: string | undefined): string {
     return '';
   }
 }
+
+/** Montra's cut on a managed invoice never exceeds this (a typo like 100 must not eat the trader's price). */
+export const MAX_MANAGED_COMMISSION_PERCENT = 30;
 
 function num(v: string | undefined, def: number, min: number, max: number): number {
   const s = String(v ?? '').trim();
@@ -340,6 +365,9 @@ export function parseMarketSettings(raw: Record<string, string | undefined>): Ma
     conciergeContactPhone: parseCountryPhones(raw[MARKET_SETTING_KEYS.conciergeContactPhone]),
     mode: parseCountryModes(raw[MARKET_SETTING_KEYS.mode]),
     chatEnabled: String(raw[MARKET_SETTING_KEYS.chatEnabled] ?? '').trim() === '' ? DEFAULT_MARKET_SETTINGS.chatEnabled : String(raw[MARKET_SETTING_KEYS.chatEnabled]).trim() === '1',
+    paymentEnabled: String(raw[MARKET_SETTING_KEYS.paymentEnabled] ?? '').trim() === '' ? DEFAULT_MARKET_SETTINGS.paymentEnabled : String(raw[MARKET_SETTING_KEYS.paymentEnabled]).trim() === '1',
+    commissionPercent: num(raw[MARKET_SETTING_KEYS.commissionPercent], 0, 0, MAX_MANAGED_COMMISSION_PERCENT),
+    closeCommissionPercent: num(raw[MARKET_SETTING_KEYS.closeCommissionPercent], 0, 0, MAX_MANAGED_COMMISSION_PERCENT),
     featuredEnabled: featured === '' ? DEFAULT_MARKET_SETTINGS.featuredEnabled : featured === '1',
     featuredPrices: parseFeaturedPrices(raw[MARKET_SETTING_KEYS.featuredPrices]),
     traderLinkAppUrl: cleanHttpsUrl(raw[MARKET_SETTING_KEYS.traderLinkAppUrl]),

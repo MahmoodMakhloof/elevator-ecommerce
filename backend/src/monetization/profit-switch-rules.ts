@@ -29,10 +29,12 @@ export const K = {
   usedFeaturedDays: 'usedMarket.featuredDays',
   tendersCreationFee: 'tenders.creationFee',
   tendersEntryFee: 'tenders.entryFee',
+  managedCommissionPercent: 'market.managed.commissionPercent',
+  managedPaymentEnabled: 'market.managed.payment.enabled',
   earliestOpenDate: 'monetization.earliestOpenDate',
 } as const;
 
-/** The seven registry entries with `profitSwitch: true`. */
+/** The registry entries with `profitSwitch: true`. */
 export const PROFIT_SWITCH_KEYS = [
   K.marketPhase,
   K.marketFeaturedEnabled,
@@ -41,6 +43,7 @@ export const PROFIT_SWITCH_KEYS = [
   K.usedFeaturedEnabled,
   K.tendersCreationFee,
   K.tendersEntryFee,
+  K.managedCommissionPercent,
 ] as const;
 
 /** Settings a switch's payability depends on (a write to one of these is checked too). */
@@ -51,6 +54,7 @@ export const SWITCH_DEPENDENCY_KEYS = [
   K.providersContractCommissionPercent,
   K.usedFeaturedPrice,
   K.usedFeaturedDays,
+  K.managedPaymentEnabled,
 ] as const;
 
 export const GUARDED_KEYS: readonly string[] = [...PROFIT_SWITCH_KEYS, ...SWITCH_DEPENDENCY_KEYS];
@@ -96,6 +100,7 @@ export function isSwitchOn(key: string, effective: Record<string, string | undef
     }
     case K.tendersCreationFee:
     case K.tendersEntryFee:
+    case K.managedCommissionPercent:
       return num(v) > 0;
     default:
       return truthy(v);
@@ -135,6 +140,10 @@ export function prerequisiteProblems(effective: Record<string, string | undefine
   }
   if (concerns(K.providersContractBilling, K.providersContractCommissionPercent) && isSwitchOn(K.providersContractBilling, effective) && !(num(effective[K.providersContractCommissionPercent]) > 0)) {
     add(K.providersContractBilling, 'لا يمكن تفعيل تحصيل عمولة عقود الصيانة والنسبة صفر (providers.contractCommissionPercent).');
+  }
+  // Managed-market commission: Montra can only take a cut of money that goes through Montra.
+  if (concerns(K.managedCommissionPercent, K.managedPaymentEnabled) && isSwitchOn(K.managedCommissionPercent, effective) && !truthy(effective[K.managedPaymentEnabled])) {
+    add(K.managedCommissionPercent, 'لا يمكن تفعيل عمولة السوق المُدار والدفع عبر مونترا في المحادثة مقفول (market.managed.payment.enabled).');
   }
   return out;
 }
@@ -208,6 +217,13 @@ export const SWITCH_PLAN: readonly SwitchPlanEntry[] = [
     labelAr: 'اشتراك السوق المفتوح (ترتيب المشتركين أولًا)', labelEn: 'Open market subscription (subscribers ranked first)',
     whoPaysAr: 'التجار (العرض)', whoPaysEn: 'Traders (supply side)',
     noteAr: 'آخر ما يُفتح: ترتيب مدفوع يضعف ثقة العميل.', noteEn: 'Last: paid ranking dilutes customer trust.',
+  },
+  {
+    id: 'market.managed.commissionPercent', key: K.managedCommissionPercent, step: 3, gates: ['opsSla'],
+    labelAr: 'عمولة السوق المُدار', labelEn: 'Managed-market commission',
+    whoPaysAr: 'العميل (تُضاف مرة واحدة على سعر البضاعة)', whoPaysEn: 'Customer (added once on the goods price)',
+    noteAr: 'تُحسب من فاتورة المحادثة عند التحويل لمونترا. تسري على الفواتير الجديدة فقط ولا تُغيّر فاتورة صادرة. تحتاج أن يكون الدفع عبر مونترا مفعّلًا.',
+    noteEn: 'Taken from the chat invoice when paid through Montra. New invoices only; an issued invoice never changes. Needs payment through Montra to be on.',
   },
   {
     id: 'tenders.creationFee', key: K.tendersCreationFee, step: 0, gates: ['opsSla'],
