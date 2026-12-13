@@ -255,7 +255,7 @@ _No keys yet._
 | `tenders.followUpDays` | number | `30` | 0–365 | Post-award follow-up (days) |
 | `tenders.createPerDay` | number | `10` | 1–1000 | New tenders per customer per day |
 
-### Money & payments — المال والمدفوعات (`money`, 8)
+### Money & payments — المال والمدفوعات (`money`, 14)
 
 | Key | Type | Default | Bounds | Notes |
 |---|---|---|---|---|
@@ -267,6 +267,12 @@ _No keys yet._
 | `wallet_penalty_failed_delivery_egp` | number | `0` | 0–1000000 | Failed delivery penalty (EGP) |
 | `wallet_manual_entry_max` | number | `50000` | 1–100000000 | Manual wallet entry cap (EGP) |
 | `wallet_checkout_enabled` | boolean | `1` |  | Pay from wallet at checkout |
+| `monetization.earliestOpenDate` | text | — | YYYY-MM-DD | Earliest date to open profit switches; empty = all locked (docs/MONEY.md §4) |
+| `monetization.gate.maxFirstOfferMedianMinutes` | number | `60` | 5–1440 | Gate: median time to first offer |
+| `monetization.gate.minResponseRatePct` | number | `40` | 0–100 | Gate: supplier response rate |
+| `monetization.gate.minTradersWithDealPct` | number | `20` | 0–100 | Gate: active traders with a confirmed deal |
+| `monetization.gate.maxOpsOverdueQueues` | number | `0` | 0–50 | Gate: ops queues past the review deadline |
+| `monetization.gate.minSample` | number | `20` | 1–1000 | Gate: smallest sample that counts as data |
 
 #### «هات زميلك» (growth item 4, domain `markets`; details in docs/REFERRAL.md)
 

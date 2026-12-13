@@ -1038,6 +1038,27 @@ class ApiClient {
     return (await this.client.post(`/trader/market/featured/${encodeURIComponent(id)}/cancel`)).data;
   }
 
+  // «فواتير مونترا» (backend/src/platform-charges): invoices for paid services, owner only.
+  async getPlatformCharges(): Promise<import("@/lib/charges").ChargesResponse> {
+    return (await this.client.get("/me/platform-charges")).data;
+  }
+
+  async payChargeFromWallet(id: string) {
+    return (await this.client.post(`/me/platform-charges/${encodeURIComponent(id)}/pay-wallet`)).data;
+  }
+
+  async submitChargeReceipt(id: string, proofImageUrl: string) {
+    return (await this.client.post(`/me/platform-charges/${encodeURIComponent(id)}/receipt`, { proofImageUrl })).data;
+  }
+
+  async cancelCharge(id: string) {
+    return (await this.client.post(`/me/platform-charges/${encodeURIComponent(id)}/cancel`)).data;
+  }
+
+  async requestUsedFeatured(listingId: string) {
+    return (await this.client.post("/me/platform-charges/used-featured", { listingId })).data;
+  }
+
   async getMarketRequest(id: string) {
     return (await this.client.get(`/trader/market/requests/${encodeURIComponent(id)}`)).data;
   }

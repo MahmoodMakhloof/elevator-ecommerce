@@ -74,6 +74,8 @@ import { UsedMarketModule } from "./used-market/used-market.module";
 import { PendingAnswersModule } from "./pending-answers/pending-answers.module";
 import { TrustModule } from "./trust/trust.module";
 import { MarketCompleteModule } from "./open-market/market-complete.module";
+import { PlatformChargesModule } from "./platform-charges/platform-charges.module";
+import { MonetizationModule } from "./monetization/monetization.module";
 import { AnalyticsModule } from "./analytics/analytics.module";
 
 @Module({
@@ -159,6 +161,8 @@ import { AnalyticsModule } from "./analytics/analytics.module";
     PendingAnswersModule,
     TrustModule,
     MarketCompleteModule,
+    PlatformChargesModule,
+    MonetizationModule,
     AnalyticsModule,
   ],
   providers: [

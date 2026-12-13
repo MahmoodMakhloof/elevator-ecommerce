@@ -6,6 +6,7 @@ import { maskContacts, maskText } from '../open-market/contact-mask';
 import { trustView } from './trust-badges';
 import { registerSettingsCacheReset, resetSettingsCaches } from '../settings/settings-cache-registry';
 import { guardOwnedSettingsWrite, readOwnedSettingsVersion } from '../settings/settings-write-guard';
+import { guardProfitSwitchWrites, logProfitSwitchChanges } from '../monetization/monetization-readiness';
 import {
   DEFAULT_PROVIDER_SETTINGS,
   PROVIDER_SETTING_KEYS,
@@ -55,7 +56,7 @@ export async function readProviderSettings(prisma: PrismaService, fresh = false)
 
 export async function writeProviderSettings(
   prisma: PrismaService,
-  patch: Partial<ProviderSettings> & { expectedVersion?: string },
+  patch: Partial<ProviderSettings> & { expectedVersion?: string; confirmOpen?: string[] },
   adminId: string,
 ): Promise<ProviderSettings & { version: string | null }> {
   const entries: Array<[string, string, string]> = [];
@@ -75,6 +76,7 @@ export async function writeProviderSettings(
     patch.expectedVersion,
     'PUT /admin/services/settings',
   );
+  const switchChanges = await guardProfitSwitchWrites(prisma, entries.map(([key, value]) => ({ key, value })), { confirmations: patch.confirmOpen });
   for (const [key, value, label] of entries) {
     await prisma.systemSetting.upsert({
       where: { key },
@@ -84,6 +86,7 @@ export async function writeProviderSettings(
   }
   settingsCache = null;
   resetSettingsCaches();
+  await logProfitSwitchChanges(prisma, switchChanges, adminId);
   return readProviderSettingsForAdmin(prisma);
 }
 

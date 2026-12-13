@@ -18,6 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { DateText, ErrorState, LoadingState, PageHeader, Section, StatCard } from "@/components/admin";
 import { CountrySelect, useCountries, useFlatCategories } from "@/components/market/pickers";
 import { apiClient } from "@/lib/api/client";
+import { monetizationApi } from "@/lib/monetization";
 import { growthAdmin, SOURCE_CHANNELS, SOURCE_CHANNEL_AR, type ConciergeKpis } from "@/lib/growth-admin";
 import { durationText, flag, isoDay, percentText } from "@/lib/market";
 import { useAsync } from "@/lib/use-async";
@@ -151,6 +152,8 @@ export default function GrowthDashboardPage() {
           </div>
 
           <ConciergeSection c={data.concierge} />
+
+          <DealSignalsSection />
 
           <Section title="الأسبوع بأسبوع" description="الأسبوع بيبدأ يوم الاثنين (توقيت UTC). طلبات الأسبوع الأخير ممكن تكون لسه في المهلة.">
             <Table className="w-full text-sm">
@@ -421,5 +424,39 @@ function ConciergeSection({ c }: { c: ConciergeKpis }) {
         <FunnelTable rows={f.byRegion} withContacts={false} label={(r) => r.nameAr ?? (r.key ? r.key : "غير محددة")} />
       </Section>
     </>
+  );
+}
+
+
+/**
+ * جودة تأكيد الصفقات (audit B-4). «اشتريت؟» اختياري وقليل الردود، فالرقم الحقيقي بين
+ * حد أدنى (اللي العملاء قالوه) وحد أعلى (لو كل اللي قاله التاجر وحده حقيقي). الاتنين
+ * بيتعرضوا منفصلين ومش بيتجمعوا في رقم واحد، وصفقات «مونترا كوسيط» لها بند لوحدها.
+ */
+function DealSignalsSection() {
+  const { data, error, loading } = useAsync(() => monetizationApi.dealSignals(30), []);
+  if (error && !data) return null;
+  return (
+    <Section
+      title="جودة تأكيد الصفقات"
+      description="آخر 30 يوم. «العميل قال» هو الحد الأدنى للصفقات الحقيقية. «التاجر قال بس» إشارة تانية مش تأكيد، وما بتتحسبش ضمن الصفقات المؤكدة."
+    >
+      {loading && !data ? (
+        <LoadingState variant="cards" />
+      ) : data ? (
+        <div className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard label="العميل قال إنه اشترى" value={n(data.selfReported)} hint={`منها ${n(data.selfReportedWithAmount)} بمبلغ تقريبي`} tone="success" />
+            <StatCard label="والتاجر أكّد كمان" value={n(data.corroborated)} hint={data.corroboratedPct === null ? "لا توجد بيانات" : `${percentText(data.corroboratedPct)} من اللي العملاء قالوه`} />
+            <StatCard label="التاجر قال «تمت» والعميل ما ردّش" value={n(data.inferredTraderOnly)} hint="مستنتجة: مش مؤكدة" tone={data.inferredTraderOnly ? "warning" : undefined} />
+            <StatCard label="العميل قال اشترى والتاجر قال «ما تمتش»" value={n(data.disputed)} hint="محتاجة مراجعة" tone={data.disputed ? "danger" : undefined} />
+          </div>
+          <p className="text-sm text-muted-foreground">
+            الحد الأدنى {n(data.lowerBound)} · الحد الأعلى {n(data.upperBound)} صفقة. من {n(data.reveals)} تواصل، نسبة رد العملاء {percentText(data.answerRatePct)}، و{n(data.revealsNoSignal)} تواصل بلا أي إشارة.
+            {data.montraFulfilled > 0 && ` وفيه ${n(data.montraFulfilled)} صفقة «مونترا كوسيط» محسوبة لوحدها.`}
+          </p>
+        </div>
+      ) : null}
+    </Section>
   );
 }

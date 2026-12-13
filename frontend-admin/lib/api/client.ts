@@ -609,8 +609,10 @@ class ApiClient {
   async updateUnifiedSettings(
     values: Record<string, string>,
     expectedVersions?: Record<string, string | null>,
+    /** Typed confirmations to open a profit switch early (audit-logged; see lib/monetization.ts). */
+    confirmOpen?: string[],
   ) {
-    const response = await this.client.patch("/admin/settings/all", { values, expectedVersions });
+    const response = await this.client.patch("/admin/settings/all", { values, expectedVersions, ...(confirmOpen?.length ? { confirmOpen } : {}) });
     return response.data;
   }
 

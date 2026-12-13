@@ -1,4 +1,5 @@
 import { Injectable, Logger } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 
 /**
@@ -48,10 +49,15 @@ export const OPS_INBOX_SOURCES: readonly OpsInboxSource[] = [
     where: { status: "RECEIPT_SUBMITTED" } },
   { key: "marketSubscriptions", group: "receipts", model: "marketSubscription", ageField: "updatedAt",
     where: { status: "RECEIPT_SUBMITTED" } },
+  // Stage 2 money paths: «المورّد يدفع لمونترا». Featured-placement receipts had no queue until now.
+  { key: "marketFeatured", group: "receipts", model: "marketFeaturedPlacement", ageField: "updatedAt",
+    where: { status: "RECEIPT_SUBMITTED" } },
+  { key: "platformCharges", group: "receipts", model: "platformCharge", ageField: "updatedAt",
+    where: { status: "RECEIPT_SUBMITTED" } },
   // Money an admin must release by hand (never automated).
   { key: "walletWithdrawals", group: "money", model: "walletWithdrawal", ageField: "createdAt", where: { status: "PENDING" } },
   { key: "walletAdjustments", group: "money", model: "walletAdjustmentRequest", ageField: "createdAt", where: { status: "PENDING" } },
-  { key: "financialDispositions", group: "money", model: "financialDisposition", ageField: "createdAt",
+  { key: "financialDispositions", group: "money", model: "financialDisposition", ageField: "openedAt",
     where: { status: "AWAITING_REVIEW" } },
   // Growth programmes: rewards held for a human (docs/REFERRAL.md, docs/DEAL_REWARD.md) and the pilot waitlist.
   { key: "referralReview", group: "growth", model: "referral", ageField: "createdAt", where: { status: { in: ["FLAGGED", "HELD"] } } },
@@ -94,6 +100,18 @@ export const OPS_INBOX_SOURCES: readonly OpsInboxSource[] = [
 ];
 
 export type FulfilmentQueueKind = "needsSourcing" | "deliveryFailed";
+
+/**
+ * Whether `model.field` may be NULL. Prisma 5 refuses `{ field: { not: null } }`
+ * on a required column ("Argument `not` must not be null"), which silently
+ * dropped every queue aged by createdAt/updatedAt from the inbox (the source is
+ * logged and left out). Only a nullable age field needs the filter.
+ */
+export function ageFieldIsNullable(model: string, field: string): boolean {
+  const m = Prisma.dmmf.datamodel.models.find((x) => x.name.charAt(0).toLowerCase() + x.name.slice(1) === model);
+  const f = m?.fields.find((x) => x.name === field);
+  return f ? !f.isRequired : true;
+}
 
 export function ageHours(oldest: Date | null, now: Date): number | null {
   if (!oldest) return null;
@@ -172,7 +190,7 @@ export class OpsInboxService {
     const [count, first] = await Promise.all([
       delegate.count({ where: s.where }),
       delegate.findFirst({
-        where: { ...s.where, [s.ageField]: { not: null } },
+        where: ageFieldIsNullable(s.model, s.ageField) ? { ...s.where, [s.ageField]: { not: null } } : s.where,
         orderBy: { [s.ageField]: "asc" },
         select: { [s.ageField]: true },
       }),

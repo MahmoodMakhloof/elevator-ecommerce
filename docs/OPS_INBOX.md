@@ -20,6 +20,8 @@ how long the oldest row has waited (amber after 24 hours).
 | Receipts | `commissionPayments` | bank-transfer payment `PENDING_REVIEW` | `createdAt` | `/dashboard/commissions/payments` |
 | Receipts | `tenderPayments` | `RECEIPT_SUBMITTED` | `createdAt` | `/dashboard/tenders/payments` |
 | Receipts | `providerSubscriptions` | `RECEIPT_SUBMITTED` | `createdAt` | `/dashboard/providers/subscriptions` |
+| Receipts | `marketFeatured` | featured-placement receipt `RECEIPT_SUBMITTED` | `updatedAt` | `/dashboard/market-settings` |
+| Receipts | `platformCharges` | «فواتير مونترا» receipt `RECEIPT_SUBMITTED` | `updatedAt` | `/dashboard/platform-charges` |
 | Receipts | `serviceRequests` | visit-fee receipt, or accepted request with a deposit receipt | `updatedAt` | `/dashboard/service-requests` |
 | Disputes | `cabinDisputes` | cabin order with `disputeOpenedAt` set while the deposit is held (`CONFIRMED`) | `disputeOpenedAt` | `/dashboard/cabin-orders?attention=DISPUTED` |
 | Disputes | `contractVisitDisputes` | maintenance-contract visit `DISPUTED` by the customer | `updatedAt` | `/dashboard/providers/contracts?disputed=1` |
@@ -60,3 +62,11 @@ needs an approved template.
 ## Added with unmet demand (concierge item 4)
 
 `supplierTasks` — open «دوّر على مورّد» tasks (status OPEN or IN_PROGRESS); label in `approvals.service.ts` and `needs-action.ts`; links to `/dashboard/supplier-tasks`.
+
+## Stage 2 fixes
+
+- Prisma 5 refuses `{ field: { not: null } }` on a required column. The oldest-age lookup used it on every source, so
+  every queue aged by `createdAt` / `updatedAt` (tender and provider receipts, reports, returns, support, ...) failed
+  and was silently left out of the box. It now adds the filter only for nullable age fields (`ageFieldIsNullable`).
+- `financialDispositions` was aged by a field that does not exist (`createdAt`); it is `openedAt`.
+- A unit test fails if a source names an unknown model or age field.

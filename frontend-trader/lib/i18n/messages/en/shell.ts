@@ -26,6 +26,7 @@ export const shell: typeof Ar = {
   cabinOrders: "Cabin offers & orders",
   cabinPrices: "Cabin prices",
   balance: "Account with the platform",
+  charges: "Montra invoices",
   support: "Support",
   settings: "Settings",
   notifications: "Notifications",

@@ -25,6 +25,7 @@ export const shell = {
   cabinOrders: "عروض وطلبات الكبائن",
   cabinPrices: "أسعار الكبائن",
   balance: "الحساب مع المنصة",
+  charges: "فواتير مونترا",
   support: "الدعم",
   settings: "الإعدادات",
   notifications: "الإشعارات",

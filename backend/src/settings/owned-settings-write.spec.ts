@@ -51,11 +51,19 @@ describe("owned settings editors (market / services)", () => {
   });
 
   it("market write is refused when stale and does not write; fresh write returns the new version", async () => {
-    const rows = [{ key: "market.phase", value: "OPEN", updatedAt: T2 }];
+    const rows = [
+      { key: "market.phase", value: "OPEN", updatedAt: T2 },
+      { key: "market.subscriptionPrices", value: '{"EG":500}', updatedAt: T2 },
+    ];
     const p = fakePrisma(rows);
     await expect(writeMarketSettings(p, { phase: "QUOTA", expectedVersion: T1.toISOString() }, "a")).rejects.toBeInstanceOf(ConflictException);
     expect(p.systemSetting.upsert).not.toHaveBeenCalled();
-    const out = await writeMarketSettings(p, { phase: "QUOTA", expectedVersion: T2.toISOString() }, "a");
+    // The date is not set and there is no data: opening needs the typed confirmation.
+    await expect(writeMarketSettings(p, { phase: "QUOTA", expectedVersion: T2.toISOString() }, "a")).rejects.toMatchObject({
+      response: { code: "MONETIZATION_CONFIRMATION_REQUIRED" },
+    });
+    expect(p.systemSetting.upsert).not.toHaveBeenCalled();
+    const out = await writeMarketSettings(p, { phase: "QUOTA", expectedVersion: T2.toISOString(), confirmOpen: ["market.phase:QUOTA"] }, "a");
     expect(out.phase).toBe("QUOTA");
     expect(out.version).toBe(T2.toISOString());
     expect((await readMarketSettingsForAdmin(p)).phase).toBe("QUOTA");

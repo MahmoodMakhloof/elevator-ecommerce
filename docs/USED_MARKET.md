@@ -25,7 +25,7 @@ Selling = photos → category → title → description → price → publish; t
 | Rating | `POST /used/reveals/:revealId/review` — open-market rules (`market-policy.ratingDecision`): from 24 h after the reveal, never yourself or a seller using your phone, accounts < 14 days stored but not counted, one per reveal. Seller rating = each buyer once. Reminder push 3 days after the reveal. |
 | Wanted «مطلوب» (secondary) | `POST /used/wanted` (optional category; ≤ `usedMarket.wantedMaxOpen` open; expires after `usedMarket.wantedDays`). Sellers with live listings in that category and country (any live listing when no category; verified first, then rating; ≤ `usedMarket.wantedNotifyMax`) get an in-app notice + push. **No WhatsApp** (no approved template fits). Sellers reply with a live listing and/or a note; the buyer reveals a replier and may rate them. |
 | Reports | `POST /used/reports {targetType: LISTING|SELLER|WANTED, reason, note?, listingId?|sellerUserId?|wantedId?}` — market-report reasons, daily cap, repeat returns the open report; own table `used_reports`. |
-| Featured | `featuredUntil` + settings `usedMarket.featuredEnabled/featuredPrice/featuredDays` — flag only, set by an admin. TODO: paid featuring. |
+| Featured | `featuredUntil` + settings `usedMarket.featuredEnabled/featuredPrice/featuredDays`. Paid: the seller asks (`POST /me/platform-charges/used-featured`), pays the invoice by wallet or receipt, and confirming sets `featuredUntil` (docs/MONEY.md §3). Admins can still feature by hand (`days`, 0 removes). The switch cannot be turned on without a price and a duration. |
 
 ## API
 

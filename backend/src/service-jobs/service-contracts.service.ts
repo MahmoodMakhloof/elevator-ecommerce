@@ -311,6 +311,8 @@ export class ServiceContractsService {
             endDate: contractEndDate(startDate, dto.months),
             terms: dto.terms ?? null,
             billing: billingFor(settings.contractBilling),
+            // Frozen now so a later settings change never reprices a signed contract (docs/MONEY.md §3).
+            commissionPercent: settings.contractBilling && settings.contractCommissionPercent > 0 ? settings.contractCommissionPercent : null,
           },
           select: { id: true },
         });

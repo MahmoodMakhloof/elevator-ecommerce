@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { guardProfitSwitchWrites, logProfitSwitchChanges } from "../monetization/monetization-readiness";
 import { resetSettingsCaches } from "./settings-cache-registry";
 import {
   SETTINGS_REGISTRY,
@@ -78,6 +79,7 @@ export class SettingsFacadeService {
     values: Record<string, string>,
     adminUserId?: string,
     expectedVersions?: Record<string, string | null>,
+    confirmOpen?: string[],
   ) {
     const entries = Object.entries(values ?? {});
     if (entries.length === 0) {
@@ -115,6 +117,9 @@ export class SettingsFacadeService {
       );
     }
 
+    // A profit switch can never be on with no way to pay, and opens early only with a typed, logged confirmation.
+    const switchChanges = await guardProfitSwitchWrites(this.prisma, checked, { confirmations: confirmOpen });
+
     const normalized = checked.map((c) => ({
       definition: c.definition as SettingDefinition,
       value: c.value,
@@ -149,6 +154,7 @@ export class SettingsFacadeService {
 
     await this.prisma.$transaction([...companyWrites, ...systemWrites]);
     resetSettingsCaches();
+    await logProfitSwitchChanges(this.prisma, switchChanges, adminUserId);
 
     return this.getAdminSettings();
   }

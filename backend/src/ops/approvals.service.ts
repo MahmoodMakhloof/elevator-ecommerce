@@ -20,6 +20,8 @@ const DIGEST_LABELS: Record<string, string> = {
   serviceRequests: 'طلبات خدمة',
   walletTopups: 'إيصالات شحن المحفظة',
   marketSubscriptions: 'إيصالات اشتراك التجار',
+  marketFeatured: 'إيصالات الظهور المميز للتجار',
+  platformCharges: 'إيصالات فواتير مونترا',
   walletWithdrawals: 'طلبات سحب رصيد',
   walletAdjustments: 'قيود محفظة بانتظار موافقة',
   financialDispositions: 'قرارات مالية',

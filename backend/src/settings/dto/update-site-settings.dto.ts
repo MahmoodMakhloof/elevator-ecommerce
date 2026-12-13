@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsObject, IsOptional } from "class-validator";
+import { ArrayMaxSize, IsArray, IsObject, IsOptional, IsString } from "class-validator";
 
 export class UpdateSiteSettingsDto {
   @ApiProperty({
@@ -19,4 +19,16 @@ export class UpdateSiteSettingsDto {
   @IsOptional()
   @IsObject()
   expectedVersions?: Record<string, string | null>;
+
+  @ApiPropertyOptional({
+    description:
+      "Typed confirmations (a switch's plan id, e.g. `market.featuredEnabled`) for opening a profit switch before the " +
+      "earliest open date or with unmet KPI gates. Each is audit-logged. See GET /admin/monetization/readiness.",
+    example: ["market.featuredEnabled"],
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  confirmOpen?: string[];
 }

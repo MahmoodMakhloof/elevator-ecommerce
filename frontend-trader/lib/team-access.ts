@@ -44,7 +44,7 @@ export const NAV_ROLES: Record<string, readonly MemberRole[]> = {
 export const MEMBER_HIDDEN_NAV: readonly string[] = ["used", "tenders", "settings"];
 
 /** Pages inside a visible section that only the owner may use (the API refuses the rest). */
-export const OWNER_ONLY_PATHS: readonly string[] = ["/dashboard/market/settings", "/dashboard/market/plan", "/dashboard/settings"];
+export const OWNER_ONLY_PATHS: readonly string[] = ["/dashboard/market/settings", "/dashboard/market/plan", "/dashboard/charges", "/dashboard/settings"];
 
 /** Default-deny like the app: no role yet → only what every role sees. */
 export function canSeeNav(role: MemberRole | null, key: string, isMember = false): boolean {

@@ -95,6 +95,8 @@ Not switches but money-relevant and live: store margin bands, cabin 4%, `market.
 
 ### B-4 · The data asset the owner wants (deal confirmation) is self-reported, optional and thinly incentivised — **P1**
 
+> **Stage 2 status:** signal split built (docs/MONEY.md §5); `dealReward.amounts` validated small (<= 100) and `monthlyCap` <= 20; ERP signal still needs B-1.
+
 - **Description.** `MarketDeal` rows come from the buyer's answer; `amount` is "approximate" and optional; the trader may dispute only after the fact `[VERIFIED: schema.prisma MarketDeal; docs/DEAL_REWARD.md]`. The reward that would lift response is **off** (`dealReward.amounts` empty). The doc itself says "people rarely answer it" `[VERIFIED: docs/DEAL_REWARD.md]`. The north-star metric (confirmed deals/week) is built on this answer `[VERIFIED: docs/ANALYTICS.md]`. Referral qualification also relies on it.
 - **Impact.** North-star can be under-counted by an unknown factor, and per-trader scores built on it will be noisy. Because D4 makes this the key year-one deliverable, it is the first thing to harden.
 - **Recommendation `[RECOMMENDATION]`.** (1) Turn on a small `dealReward.amounts` in the pilot (cost-capped: `monthlyCap` 5, 72h hold exist). (2) Triangulate with a second signal: trader-side confirmation (`traderDealAskHours` exists), ERP purchase records (B-1), review submitted, order placed after a reveal. (3) Report "confirmed" and "inferred" separately; never present one as the other.
@@ -102,11 +104,15 @@ Not switches but money-relevant and live: store margin bands, cabin 4%, `market.
 
 ### B-5 · Locked switches cannot all earn; two are not built and one is unlisted — **P2**
 
+> **Stage 2 status:** `usedMarket.featuredEnabled` and `providers.contractBilling` now have a complete payment path (docs/MONEY.md §3); every switch is refused while its price/fee is empty (docs/MONEY.md §4). `market.featuredEnabled` has a complete path already (verified). Prices are still unset on purpose.
+
 See §2. `providers.contractBilling` and `usedMarket.featuredEnabled` can be flipped but produce no revenue; `market.subscriptionPrices` and `providers.subscriptionPrices` are empty, so flipping the phase alone sells nothing; `market.featuredEnabled` is a seventh switch the owner did not list.
 - **Recommendation.** Treat "open the switch" as a launch checklist item: price, ROI evidence, ops owner, rollback (each phase has a profit-off value `OPEN`). Keep `contractBilling` and used-featured out of the year-two plan until built. `[RECOMMENDATION]`.
 - **Implication.** Registry already marks `profitOffValue`; add a pre-flight checklist to the admin switch UI `[ROADMAP]`.
 
 ### B-6 · "Open after about a year" is a calendar rule, not a readiness rule — **P2**
+
+> **Stage 2 status:** `monetization.earliestOpenDate` + the readiness panel + typed, audit-logged confirmation built (docs/MONEY.md §4). Thresholds are hypotheses.
 
 - **Description.** MASTER_PLAN §4 phase 5 says to open the switches one by one "after about a year, by decision" and watch the effect in «المؤشرات» `[VERIFIED: docs/MASTER_PLAN.md]`. Paywalling the supply side (a quota on offers) before supply density and trader ROI exist would throttle the scarce side of a cold-start marketplace.
 - **Recommendation `[RECOMMENDATION]`.** Keep the date as the earliest date and add KPI gates (see model §6): supplier response rate, first-offer latency, reveal→deal conversion, share of traders who got ≥1 confirmed deal. Open reversible, opt-in switches first (featured, tender entry fee), the throttling switch (quota) last.

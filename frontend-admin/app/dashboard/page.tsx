@@ -101,6 +101,8 @@ const NEEDS_ACTION_ICONS: Record<NeedsActionKey, React.ReactNode> = {
   supportTickets: <LifeBuoy />,
   walletTopups: <Wallet />,
   marketSubscriptions: <Receipt />,
+  marketFeatured: <Receipt />,
+  platformCharges: <Receipt />,
   walletWithdrawals: <HandCoins />,
   walletAdjustments: <Wallet />,
   financialDispositions: <Scale />,

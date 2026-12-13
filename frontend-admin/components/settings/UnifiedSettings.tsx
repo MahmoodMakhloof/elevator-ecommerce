@@ -13,7 +13,8 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { EmptyState, ErrorState, LoadingState, SearchInput } from "@/components/admin";
+import { EmptyState, ErrorState, LoadingState, SearchInput, usePrompt } from "@/components/admin";
+import { confirmationRequired } from "@/lib/monetization";
 import { apiClient } from "@/lib/api/client";
 import {
   dirtyKeys,
@@ -45,6 +46,7 @@ export function UnifiedSettings({ onSaved }: { onSaved?: (values: Record<string,
   const [domainFilter, setDomainFilter] = useState<string>("all");
   const [profitOnly, setProfitOnly] = useState(false);
   const [saving, setSaving] = useState(false);
+  const { prompt, dialog: promptDialog } = usePrompt();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -104,7 +106,7 @@ export function UnifiedSettings({ onSaved }: { onSaved?: (values: Record<string,
 
   const setValue = (key: string, value: string) => setValues((prev) => ({ ...prev, [key]: value }));
 
-  const save = async () => {
+  const save = async (confirmOpen?: string[]): Promise<void> => {
     if (Object.keys(errors).length > 0) {
       toast.error("صحّح القيم المعلَّمة قبل الحفظ");
       return;
@@ -115,7 +117,7 @@ export function UnifiedSettings({ onSaved }: { onSaved?: (values: Record<string,
       for (const key of dirty) patch[key] = values[key] ?? "";
       const expected: Record<string, string | null> = {};
       for (const key of dirty) if (key in versions) expected[key] = versions[key];
-      const result = await apiClient.updateUnifiedSettings(patch, expected);
+      const result = await apiClient.updateUnifiedSettings(patch, expected, confirmOpen);
       if (result?.versions) setVersions((prev) => ({ ...prev, ...result.versions }));
       const next = (result?.values as Record<string, string> | undefined) ?? { ...saved, ...patch };
       setValues(next);
@@ -123,7 +125,28 @@ export function UnifiedSettings({ onSaved }: { onSaved?: (values: Record<string,
       onSaved?.(next, result?.versions);
       toast.success("تم حفظ الإعدادات");
     } catch (error) {
-      toast.error(settingsSaveErrorMessage(error, "تعذّر حفظ الإعدادات"));
+      const need = confirmationRequired(error);
+      if (!need) {
+        toast.error(settingsSaveErrorMessage(error, "تعذّر حفظ الإعدادات"));
+        return;
+      }
+      // A profit switch opens before its date or with unmet gates: advisory, so ask for a typed, logged confirmation.
+      const phrases: string[] = [];
+      for (const m of need) {
+        const typed = await prompt({
+          title: "فتح مفتاح ربح قبل جاهزيته؟",
+          description: `${m.unmetAr.join("؛ ")}. هذا قرار استرشادي وليس منعًا، لكنه يُسجَّل باسمك في سجل النشاط. الأفضل الفتح من صفحة «جاهزية الربح».`,
+          label: `للتأكيد اكتب: ${m.phrase}`,
+          dir: "ltr",
+          confirmLabel: "احفظ وافتح المفتاح",
+          validate: (v) => (v.trim() === m.phrase ? null : `اكتب النص بالضبط: ${m.phrase}`),
+        });
+        if (typed === null) return;
+        phrases.push(m.phrase);
+      }
+      setSaving(false);
+      await save(phrases);
+      return;
     } finally {
       setSaving(false);
     }
@@ -134,6 +157,7 @@ export function UnifiedSettings({ onSaved }: { onSaved?: (values: Record<string,
 
   return (
     <div className="space-y-6">
+      {promptDialog}
       <Card>
         <CardContent className="flex flex-col gap-4 pt-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
@@ -167,7 +191,7 @@ export function UnifiedSettings({ onSaved }: { onSaved?: (values: Record<string,
               <TrendingUp />
               مفاتيح الربح المفعّلة: {profitOnCount} من {profitSwitches.length}
             </Badge>
-            <Button onClick={save} disabled={saving || dirty.length === 0}>
+            <Button onClick={() => void save()} disabled={saving || dirty.length === 0}>
               {saving ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <Save className="me-2 h-4 w-4" />}
               {dirty.length > 0 ? `حفظ ${dirty.length} تعديل` : "لا توجد تعديلات"}
             </Button>
