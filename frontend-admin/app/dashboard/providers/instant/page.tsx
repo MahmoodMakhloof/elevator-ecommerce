@@ -34,7 +34,7 @@ export default function InstantBoardPage() {
       <PageHeader title="الطلبات الفورية" description="لوحة مباشرة لطلبات «فني فوري»: من يبحث عن فني، ومن في الطريق، ومن ينتظر تأكيد الدفع. تتحدث كل 10 ثوانٍ." />
       <ServicesNav />
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="حالة الطلب">
-        <button type="button" role="tab" aria-selected={!state} onClick={() => { setState(""); setPage(1); }} className={`rounded px-3 py-1.5 text-sm ${!state ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
+        <button type="button" role="tab" aria-selected={!state} onClick={() => { setState(""); setPage(1); }} className={`rounded px-3 py-1 text-sm ${!state ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
           الكل
         </button>
         {ORDER.map((s) => (
@@ -44,7 +44,7 @@ export default function InstantBoardPage() {
             role="tab"
             aria-selected={state === s}
             onClick={() => { setState(s); setPage(1); }}
-            className={`rounded px-3 py-1.5 text-sm ${state === s ? "bg-primary text-primary-foreground" : "bg-muted"} ${NEEDS_ACTION.includes(s) ? "ring-1 ring-destructive" : ""}`}
+            className={`rounded px-3 py-1 text-sm ${state === s ? "bg-primary text-primary-foreground" : "bg-muted"} ${NEEDS_ACTION.includes(s) ? "ring-1 ring-destructive" : ""}`}
           >
             {INSTANT_STATE_AR[s]} <span className="tabular-nums">({counts[s] ?? 0})</span>
           </button>
