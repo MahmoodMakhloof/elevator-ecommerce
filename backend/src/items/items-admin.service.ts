@@ -8,6 +8,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ActivityLogsService } from '../activity-logs/activity-logs.service';
 import { assertIsSubCategory } from '../common/category.util';
 import { SearchItemsDto } from './dto/search-items.dto';
+import { partNumberWhere } from './part-number.util';
 import { BulkItemsDto } from './dto/bulk-items.dto';
 
 /** A product the operation refused to touch, and the reason a human can act on. */
@@ -79,6 +80,9 @@ export class ItemsAdminService {
         { name: { contains: query } },
         { nameAr: { contains: query } },
         { brand: { contains: query } },
+        { mpn: { contains: query } },
+        // Any spelling of a manufacturer / OEM number ("km 51-0042", Arabic digits).
+        ...(partNumberWhere(query) ? [partNumberWhere(query)!] : []),
       ];
     }
 

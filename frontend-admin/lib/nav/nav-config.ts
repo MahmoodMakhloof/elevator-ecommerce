@@ -7,7 +7,7 @@ import {
   MapPinned, MessageCircle, Bell, Map as MapIcon, Settings, Skull, Plus, Building2, MessageSquare, TrendingUp,
   MapPin, Cog, LineChart, Scale, Handshake, Search,
   Zap, Globe2, Flag, QrCode, Gift, Gavel, Recycle, Layers, Truck, Archive, PackageX, Banknote, ThumbsDown,
-  ClipboardCheck, FlaskConical, PhoneCall,
+  ClipboardCheck, FlaskConical, PhoneCall, Plug,
 } from "lucide-react";
 
 export type NavGroupKey =
@@ -159,6 +159,7 @@ export const NAV_ITEMS: NavItem[] = [
   page("service-coverage", "تغطية المحافظات", "/service-coverage", MapIcon, "system"),
   page("settings", "الإعدادات", "/settings", Settings, "system"),
   page("security", "الأمان والتحقق بخطوتين", "/security", ShieldCheck, "system", { keywords: ["2FA", "TOTP", "المصادقة", "رمز التحقق", "كلمة المرور", "أمان"] }),
+  page("integrations", "الربط مع ERP", "/integrations", Plug, "system", { superAdminOnly: true, keywords: ["API", "مفتاح", "ويب هوك", "webhook", "نظام خارجي", "ربط", "تكامل"] }),
   page("danger-zone", "منطقة الخطر", "/danger-zone", Skull, "system", { superAdminOnly: true }),
   // الأرشيف: legacy flows kept readable (data is never deleted); the live ones are the providers pages.
   page("service-requests", "حجوزات المعاينة السابقة", "/service-requests", Wrench, "archive", { keywords: ["تركيب", "معاينة", "طلبات الخدمة", "قديم"], badge: "serviceActions" }),

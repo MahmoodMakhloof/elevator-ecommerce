@@ -386,6 +386,8 @@ model User {
   /// First-touch source of the signup (growth item 5). Written once when the account is created.
   attribution          UserAttribution?
   businessMemberships  BusinessMember[] @relation("BusinessMemberUser")
+  /// External systems (Montra ERP) this account was proven to be linked with.
+  externalAccountLinks ExternalAccountLink[]
   businessInvitesSent  BusinessMember[] @relation("BusinessMemberInviter")
   /// Null for phone-only accounts (WhatsApp OTP sign-in).
   email                String?          @unique
@@ -1572,6 +1574,14 @@ model Item {
   // description from the name, so these are only set where they were written.
   seoTitle       String?  @db.VarChar(255)
   seoDescription String?  @db.VarChar(500)
+  /// Manufacturer part number as printed on the part (free text, admin-entered).
+  mpn            String?  @db.VarChar(100)
+  /// Other manufacturers' / OEM numbers that fit the same part: string[].
+  oemPartNumbers Json?
+  /// Normalised, delimiter-wrapped keys of `mpn` + `oemPartNumbers` ("|KM51|OEM77|"),
+  /// maintained by items/part-number.util.ts on every write; what search and
+  /// POST /integration/catalog/match compare against.
+  partSearchKey  String?  @db.VarChar(1000)
   categoryId     String
   // Denormalised brand name, kept as the source of truth for existing consumers
   // (chatbot tools, invoice templates, storefront) while `brandId` rolls out.
@@ -3886,6 +3896,10 @@ model TraderCategory {
 }
 
 enum PartRequestStatus {
+  /// Created on the buyer's behalf by a linked integration client (ERP): not
+  /// dispatched to any trader until the buyer publishes it. Unpublished drafts
+  /// are cancelled when `expiresAt` passes.
+  DRAFT
   OPEN
   /// The customer got what they needed (or stopped looking).
   CLOSED
@@ -3991,6 +4005,8 @@ model PartRequest {
   offers     PartOffer[]
   dispatches PartRequestDispatch[]
   categories PartRequestCategory[]
+  /// Set when an integration client (ERP) opened this request as a draft for the buyer.
+  integrationOrigin IntegrationRfqOrigin?
 
   @@index([countryCode, status, createdAt])
   @@index([status, createdAt])
@@ -6246,4 +6262,144 @@ model PlatformCharge {
   @@index([payerUserId, status])
   @@index([kind, subjectId])
   @@map("platform_charges")
+}
+
+
+// ─── Integration API (Stage 3a: federation with Montra ERP) ───────────────
+// docs/INTEGRATION_API.md. Machine-to-machine clients are separate from users:
+// they authenticate with an API key (`mtr_…`) through IntegrationAuthGuard.
+
+/// A machine client (e.g. one Montra ERP deployment). The API key is shown ONCE
+/// on creation/rotation; only its SHA-256 is stored.
+model IntegrationClient {
+  id                   String    @id @default(uuid())
+  name                 String    @db.VarChar(120)
+  /// First characters of the key, to recognise it in lists and audit rows (not secret).
+  keyPrefix            String    @db.VarChar(16)
+  /// SHA-256 hex of the full key. Looked up by this hash; compared in constant time.
+  keyHash              String    @unique @db.Char(64)
+  /// string[] of scopes (integration/integration-scopes.ts).
+  scopes               Json
+  isActive             Boolean   @default(true)
+  /// Where signed webhooks go (https only in production). Null = no deliveries.
+  webhookUrl           String?   @db.VarChar(500)
+  /// The signing secret is derived from this version; bump it to rotate.
+  webhookSecretVersion Int       @default(1)
+  rateLimitPerMin      Int       @default(120)
+  lastUsedAt           DateTime?
+  createdById          String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  links      ExternalAccountLink[]
+  challenges IntegrationLinkChallenge[]
+  origins    IntegrationRfqOrigin[]
+  outbox     IntegrationOutbox[]
+
+  @@map("integration_clients")
+}
+
+/// A buyer account in an external system proven to be the same person as a
+/// marketplace account (OTP to the account's verified phone). Never auto-merged.
+model ExternalAccountLink {
+  id               String    @id @default(uuid())
+  clientId         String
+  externalTenantId String    @db.VarChar(100)
+  externalUserId   String    @db.VarChar(100)
+  userId           String
+  linkedAt         DateTime  @default(now())
+  /// Set when the user, an admin or the client revoked it. Re-linking clears it.
+  revokedAt        DateTime?
+  revokedBy        String?   @db.VarChar(16)
+
+  client IntegrationClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user   User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, externalTenantId, externalUserId])
+  @@index([userId, revokedAt])
+  @@map("external_account_links")
+}
+
+/// One started link attempt (link/start), bound to the client + external identity
+/// that started it. Created only when the phone matches a verified account.
+model IntegrationLinkChallenge {
+  id               String    @id @default(uuid())
+  clientId         String
+  externalTenantId String    @db.VarChar(100)
+  externalUserId   String    @db.VarChar(100)
+  userId           String
+  phone            String    @db.VarChar(20)
+  createdAt        DateTime  @default(now())
+  expiresAt        DateTime
+  consumedAt       DateTime?
+
+  client IntegrationClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId, externalTenantId, externalUserId, phone])
+  @@index([expiresAt])
+  @@map("integration_link_challenges")
+}
+
+/// Ties a draft/published PartRequest to the external object that asked for it.
+/// (clientId, externalRef) is the idempotency key of POST /integration/rfq-drafts.
+model IntegrationRfqOrigin {
+  id               String   @id @default(uuid())
+  partRequestId    String   @unique
+  clientId         String
+  linkId           String
+  externalTenantId String   @db.VarChar(100)
+  externalRef      String   @db.VarChar(160)
+  createdAt        DateTime @default(now())
+
+  partRequest PartRequest       @relation(fields: [partRequestId], references: [id], onDelete: Cascade)
+  client      IntegrationClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, externalRef])
+  @@map("integration_rfq_origins")
+}
+
+/// Transactional outbox: written in the same transaction as the domain change,
+/// delivered by IntegrationOutboxWorker with an HMAC-signed POST.
+model IntegrationOutbox {
+  id             String    @id @default(uuid())
+  clientId       String
+  /// Envelope id (also sent as X-Montra-Event-Id) - the receiver's dedupe key.
+  eventId        String    @unique @db.VarChar(36)
+  eventType      String    @db.VarChar(60)
+  subjectType    String    @db.VarChar(32)
+  subjectId      String    @db.VarChar(64)
+  payload        Json
+  /// PENDING | DELIVERED | DEAD
+  status         String    @default("PENDING") @db.VarChar(12)
+  attempts       Int       @default(0)
+  nextAttemptAt  DateTime  @default(now())
+  lastError      String?   @db.VarChar(500)
+  lastStatusCode Int?
+  deliveredAt    DateTime?
+  createdAt      DateTime  @default(now())
+
+  client IntegrationClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+  @@index([clientId, createdAt])
+  @@map("integration_outbox")
+}
+
+/// Append-only audit of every call that reached the integration guard (never updated or deleted by the app).
+model IntegrationAuditLog {
+  id        String   @id @default(uuid())
+  /// Null when the key was unknown.
+  clientId  String?
+  keyPrefix String?  @db.VarChar(16)
+  method    String   @db.VarChar(8)
+  path      String   @db.VarChar(200)
+  /// HTTP status the guard decided on (401/403/429) or 0 when it let the call through.
+  outcome   Int
+  reason    String?  @db.VarChar(60)
+  ip        String?  @db.VarChar(45)
+  createdAt DateTime @default(now())
+
+  @@index([clientId, createdAt])
+  @@index([createdAt])
+  @@map("integration_audit_logs")
 }

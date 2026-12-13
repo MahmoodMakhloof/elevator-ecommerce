@@ -121,7 +121,9 @@ when the item is active but has no online price (`price: 0`); `GET /client/cart-
 | Extend | `POST /market/requests/:id/extend` | **Once** (`extendedAt`). Open: +3 days on top of the current expiry. Expired in the last 7 days: opens again for 3 days. |
 | Repost | `POST /market/requests/:id/repost` | Expired, closed or cancelled. Creates a new request (`repostOfId`), same caps as a new post. Only our own media is copied; lines (own photos, active categories) and the customer's own files are copied too. |
 
-`GET /market/requests/:id` returns `canEdit`, `canExtend`, `canRepost` and, per offer, `contactedAt`, `rateableAt`,
+| Publish a draft | `POST /market/requests/:id/publish` | Only the owner, only status `DRAFT` (409 `NOT_A_DRAFT`). Drafts come from a linked external system (`docs/INTEGRATION_API.md`): not dispatched, not counted in the daily cap, expire after 14 days, can be edited or cancelled by the owner, cannot be reposted. Publishing checks the cap, sets `OPEN` with a fresh expiry, writes `rfq.published` to the outbox and dispatches to traders. |
+
+`GET /market/requests/:id` returns `canEdit`, `canExtend`, `canRepost`, `canPublish` (drafts) and, per offer, `contactedAt`, `rateableAt`,
 `priceUpdatedAt`, `previousMinPrice`, `contactMasked`, `trader.ratingCount`.
 
 ## Trader history and stats

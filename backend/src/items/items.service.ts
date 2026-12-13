@@ -9,6 +9,7 @@ import { UpdateItemDto } from "./dto/update-item.dto";
 import { ActivityLogsService } from "../activity-logs/activity-logs.service";
 import { slugifyArabic } from "../common/slug.util";
 import { assertIsSubCategory } from "../common/category.util";
+import { partIdentityData } from "./part-number.util";
 
 @Injectable()
 export class ItemsService {
@@ -92,6 +93,7 @@ export class ItemsService {
         descriptionAr: dto.descriptionAr,
         seoTitle: dto.seoTitle || null,
         seoDescription: dto.seoDescription || null,
+        ...partIdentityData(dto.mpn, dto.oemPartNumbers),
         categoryId: dto.categoryId,
         brand: dto.brand,
         brandId: dto.brandId ?? null,
@@ -212,6 +214,9 @@ export class ItemsService {
           seoDescription: dto.seoDescription || null,
         }),
         ...(dto.categoryId && { categoryId: dto.categoryId }),
+        ...(dto.mpn !== undefined || dto.oemPartNumbers !== undefined
+          ? partIdentityData(dto.mpn ?? item.mpn, dto.oemPartNumbers ?? item.oemPartNumbers)
+          : {}),
         ...(dto.brand !== undefined && { brand: dto.brand }),
         ...(dto.brandId !== undefined && { brandId: dto.brandId }),
         ...(dto.specifications !== undefined && {

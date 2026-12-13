@@ -10,7 +10,7 @@ import { PricingEngineModule } from '../pricing-engine/pricing-engine.module';
   imports: [PrismaModule, PricingEngineModule],
   controllers: [ClientItemsController],
   providers: [ClientItemsService, CatalogSearchService, CatalogRankingService],
-  exports: [ClientItemsService],
+  exports: [ClientItemsService, CatalogSearchService],
 })
 export class ClientItemsModule {}
 

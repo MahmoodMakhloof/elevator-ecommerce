@@ -13,6 +13,7 @@ import {
   MinLength,
   MaxLength,
   ArrayMinSize,
+  ArrayMaxSize,
   ValidateNested,
   ValidateIf,
 } from 'class-validator';
@@ -52,6 +53,26 @@ export class CreateItemDto {
   @IsString()
   @MaxLength(500)
   seoDescription?: string;
+
+  @ApiPropertyOptional({
+    example: 'KM-51 0042',
+    description: 'Manufacturer part number as printed on the part. Empty clears it.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  mpn?: string;
+
+  @ApiPropertyOptional({
+    example: ['OEM-77', 'AB-1000'],
+    description: 'Other manufacturers / OEM numbers for the same part (max 30).',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(30)
+  @IsString({ each: true })
+  @MaxLength(100, { each: true })
+  oemPartNumbers?: string[];
 
   @ApiProperty({ example: 'category-uuid-here' })
   @IsString()

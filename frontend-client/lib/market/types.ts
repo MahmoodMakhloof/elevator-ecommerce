@@ -18,7 +18,7 @@ export interface Region {
 }
 
 export type ProType = "TECHNICIAN" | "COMPANY";
-export type PartRequestStatus = "OPEN" | "CLOSED" | "EXPIRED" | "CANCELLED";
+export type PartRequestStatus = "DRAFT" | "OPEN" | "CLOSED" | "EXPIRED" | "CANCELLED";
 export type PartOfferStatus = "ACTIVE" | "WITHDRAWN" | "EXPIRED";
 
 export interface PartRequestSpecs {
@@ -349,6 +349,8 @@ export interface PartRequestDetail extends PlaceInfo, BatchFields {
   canEdit?: boolean;
   canExtend?: boolean;
   canRepost?: boolean;
+  /** A draft sent in from a linked system (ERP): only its owner publishes it. */
+  canPublish?: boolean;
   /** «هل اشتريت؟»: my answer, whether to show the card, and the «ممّن؟» choices. */
   deal?: MarketDeal | null;
   dealCard?: boolean;

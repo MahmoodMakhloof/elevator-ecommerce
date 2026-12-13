@@ -1,6 +1,7 @@
 import { TraderReportService } from './trader-report.service';
 import { TraderMonthlyReportScheduler } from './trader-report.scheduler';
 import { GrowthModule } from '../growth/growth.module';
+import { IntegrationCoreModule } from '../integration/integration-core.module';
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../prisma/prisma.module';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -38,7 +39,7 @@ import {
  * notifies (push first, WhatsApp templates as fallback) and stays out of the deal.
  */
 @Module({
-  imports: [PrismaModule, NotificationsModule, WhatsAppModule, GrowthModule],
+  imports: [PrismaModule, NotificationsModule, WhatsAppModule, GrowthModule, IntegrationCoreModule],
   controllers: [TraderLinkController, RequestTrackController, ConciergeController, ConciergeOffersController, SupplierTasksController, MarketFileLinksController, MarketFilesController, OpenMarketCustomerController, OpenMarketTraderController, OpenMarketAdminController, DevicesController],
   // NotificationPushService mirrors every user/trader notification to the apps as a push.
   // OpenMarketDispatcher sends the new-request notices off the request path (and the backfill).

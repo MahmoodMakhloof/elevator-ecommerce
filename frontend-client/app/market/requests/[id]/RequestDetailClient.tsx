@@ -216,6 +216,19 @@ export function RequestDetailClient() {
     }
   };
 
+  const publish = async () => {
+    setBusy(true);
+    try {
+      await apiClient.publishPartRequest(id);
+      toast.success(c.market.published);
+      await load();
+    } catch (err) {
+      toast.error(apiError(err, c.market.publishFailed));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const repost = async () => {
     setBusy(true);
     try {
@@ -350,7 +363,22 @@ export function RequestDetailClient() {
     ) : null;
 
   const waiting =
-    req.offers.length === 0 && req.status === "OPEN" ? (
+    req.status === "DRAFT" ? (
+      <StateView
+        tone="signal"
+        icon={<Inbox strokeWidth={1.75} />}
+        title={c.market.draftTitle}
+        body={c.market.draftBody}
+        className="rounded-lg bg-card py-10 shadow-1"
+        action={
+          req.canPublish ? (
+            <button type="button" data-testid="publish-draft" disabled={busy} onClick={() => void publish()} className="focus-ring press h-12 rounded-md bg-action px-5 text-[15px] font-semibold text-action-foreground">
+              {c.market.publish}
+            </button>
+          ) : null
+        }
+      />
+    ) : req.offers.length === 0 && req.status === "OPEN" ? (
       <StateView
         icon={<Clock strokeWidth={1.75} />}
         visual={<Radiating />}

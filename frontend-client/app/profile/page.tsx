@@ -11,7 +11,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { BadgeCheck, Gift, Loader2, MessageCircleQuestion, Wallet } from "lucide-react";
+import { BadgeCheck, Gift, Loader2, MessageCircleQuestion, Plug, Wallet } from "lucide-react";
 import { PendingCount } from "@/components/v10/PendingAnswers";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -127,6 +127,7 @@ export default function ProfilePage() {
           <RewardsRow />
           <WhatsAppLinkRow />
           <LinkPhoneRow />
+          <AccountRow icon={Plug} title={c.linkedApps} subtitle={c.linkedAppsSub} href="/profile/linked-apps" />
         </AccountGroup>
 
         <section aria-labelledby="profile-details" className="space-y-2">

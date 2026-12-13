@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { IntegrationOutboxService } from '../integration/integration-outbox.service';
 import { traderDealReportsFor, traderReportOf } from './trader-deal-reports';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -43,7 +44,11 @@ const ERROR_KEYS: Record<string, MessageKey> = {
 export class MarketDealsService {
   private readonly logger = new Logger(MarketDealsService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    // Optional: unit tests build the service with the database alone.
+    @Optional() private readonly outbox?: IntegrationOutboxService,
+  ) {}
 
   private async locale(userId: string) {
     const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { locale: true } });
@@ -93,10 +98,23 @@ export class MarketDealsService {
     if (existing?.source === 'CONCIERGE') {
       throw new ConflictException({ statusCode: 409, code: 'DEAL_MONTRA', message: 'This deal is handled by Montra' });
     }
-    const deal = await this.prisma.marketDeal.upsert({
-      where: { requestId },
-      create: { market: 'OPEN', userId, requestId, countryCode: r.countryCode, ...data },
-      update: data,
+    const deal = await this.prisma.$transaction(async (tx) => {
+      const saved = await tx.marketDeal.upsert({
+        where: { requestId },
+        create: { market: 'OPEN', userId, requestId, countryCode: r.countryCode, ...data },
+        update: data,
+      });
+      // The buyer's own system hears «اشتريت» (amount only: never which trader).
+      if (clean.outcome === 'BOUGHT') {
+        await this.outbox?.enqueueForRequest(
+          tx,
+          requestId,
+          'deal.confirmed',
+          { requestId, outcome: 'BOUGHT', amount: clean.amount ?? null, currency: clean.amount != null ? r.country.currency : null, confirmedAt: now.toISOString() },
+          now,
+        );
+      }
+      return saved;
     });
     track('deal.answered', { userId, countryCode: r.countryCode, props: { market: 'OPEN', outcome: clean.outcome, hasAmount: clean.amount != null, refId: requestId } });
     if (clean.outcome === 'BOUGHT' && clean.traderId) {

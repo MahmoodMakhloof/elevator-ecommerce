@@ -1299,6 +1299,20 @@ class ApiClient {
     return (await this.client.post(`/market/requests/${encodeURIComponent(id)}/extend`)).data;
   }
 
+  /** A draft (from a linked system) published by its owner: starts the normal open-market flow. */
+  async publishPartRequest(id: string): Promise<{ id: string; status: "OPEN"; expiresAt: string }> {
+    return (await this.client.post(`/market/requests/${encodeURIComponent(id)}/publish`)).data;
+  }
+
+  /** Systems linked to my account (ERP): list and disconnect. */
+  async getLinkedApps(): Promise<Array<{ id: string; appName: string; externalTenantId: string; linkedAt: string }>> {
+    return (await this.client.get("/account/linked-apps")).data;
+  }
+
+  async revokeLinkedApp(id: string): Promise<{ revoked: boolean }> {
+    return (await this.client.delete(`/account/linked-apps/${encodeURIComponent(id)}`)).data;
+  }
+
   /** An ended request posted again as a new one. */
   async repostPartRequest(id: string): Promise<{ id: string; reference: string; tradersNotified: number }> {
     return (await this.client.post(`/market/requests/${encodeURIComponent(id)}/repost`)).data;

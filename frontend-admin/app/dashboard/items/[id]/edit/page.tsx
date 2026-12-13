@@ -44,6 +44,8 @@ export default function EditItemPage() {
     categoryId: "",
     brand: "",
     brandId: "",
+    mpn: "",
+    oemPartNumbers: "",
     images: [] as string[],
     isActive: true,
     length: "",
@@ -81,6 +83,8 @@ export default function EditItemPage() {
         categoryId: itemData.categoryId || "",
         brand: itemData.brand || "",
         brandId: itemData.brandId || "",
+        mpn: itemData.mpn || "",
+        oemPartNumbers: Array.isArray(itemData.oemPartNumbers) ? itemData.oemPartNumbers.join("\n") : "",
         images: Array.isArray(itemData.images) ? itemData.images : [],
         isActive: itemData.isActive ?? true,
         length: itemData.length ? String(itemData.length) : "",
@@ -243,6 +247,32 @@ export default function EditItemPage() {
                   </Link>
                   .
                 </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="mpn">رقم القطعة (Part Number)</Label>
+                <Input
+                  id="mpn"
+                  dir="ltr"
+                  value={formData.mpn}
+                  placeholder="KM-51 0042"
+                  onChange={(e) => setFormData({ ...formData, mpn: e.target.value })}
+                />
+                <p className="text-xs text-muted-foreground">
+                  الرقم المطبوع على القطعة من المصنّع. يُطابَق بأي كتابة (مسافات أو شرطات أو أرقام عربية).
+                </p>
+              </div>
+              <div className="space-y-2 md:col-span-2">
+                <Label htmlFor="oemPartNumbers">أرقام OEM البديلة</Label>
+                <Textarea
+                  id="oemPartNumbers"
+                  dir="ltr"
+                  rows={3}
+                  value={formData.oemPartNumbers}
+                  placeholder={"OEM-77X\nAB-1000"}
+                  onChange={(e) => setFormData({ ...formData, oemPartNumbers: e.target.value })}
+                />
+                <p className="text-xs text-muted-foreground">رقم في كل سطر (أو افصل بفاصلة). يستخدمها نظام ERP لمطابقة القطع.</p>
               </div>
             </div>
 
