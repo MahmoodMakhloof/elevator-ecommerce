@@ -405,7 +405,31 @@ export interface RequestReach {
   offers: number;
 }
 
+/** An offer on a MANAGED request: «تاجر #N», no name, logo or phone; the customer talks to them in the chat. */
+export interface ManagedOffer {
+  id: string;
+  managed: true;
+  status: PartOfferStatus;
+  anonymousNo: number;
+  anonymousLabel: string;
+  /** A boolean only: whether Montra verified the trader. */
+  verified: boolean;
+  minPrice: Money;
+  currency: string | null;
+  origin: string | null;
+  warrantyMonths: number | null;
+  deliveryDays: number | null;
+  note: string | null;
+  validUntil: string;
+  chatOpen: boolean;
+  thread: { id: string; unread: number; lastMessageAt: string | null } | null;
+}
+
 export interface PartRequestDetail extends PlaceInfo {
+  /** MANAGED requests: offers are anonymous and the chat replaces «تواصل». */
+  managed?: boolean;
+  chatOpen?: boolean;
+  unreadTotal?: number;
   id: string;
   reference: string;
   title: string;
@@ -695,6 +719,10 @@ export interface CatalogItemRef {
 }
 
 export interface TraderMarketRequest extends PlaceInfo {
+  /** MANAGED market: the customer is anonymous and you talk in the chat. */
+  managed?: boolean;
+  chatOpen?: boolean;
+  thread?: { id: string; unread: number; lastMessageAt: string | null } | null;
   id: string;
   reference: string;
   title: string;

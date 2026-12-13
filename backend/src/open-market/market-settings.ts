@@ -3,7 +3,7 @@ import { registerSettingsCacheReset, resetSettingsCaches } from '../settings/set
 import { guardOwnedSettingsWrite, readOwnedSettingsVersion } from '../settings/settings-write-guard';
 import { guardProfitSwitchWrites, logProfitSwitchChanges } from '../monetization/monetization-readiness';
 import { cleanPrices } from '../providers/provider-policy';
-import { MARKET_NUMERIC_KNOBS, MARKET_SETTING_KEYS, MarketSettings, cleanHttpsUrl, parseCountryFlags, parseCountryPercents, parseCountryPhones, parseFeaturedPrices, parseMarketSettings } from './market-phase';
+import { MARKET_NUMERIC_KNOBS, MARKET_SETTING_KEYS, MarketSettings, cleanHttpsUrl, parseCountryFlags, parseCountryModes, parseCountryPercents, parseCountryPhones, parseFeaturedPrices, parseMarketSettings } from './market-phase';
 
 const CACHE_MS = 30_000;
 let cache: { at: number; value: MarketSettings } | null = null;
@@ -34,11 +34,12 @@ export async function readMarketSettings(prisma: PrismaService, fresh = false): 
 
 export async function writeMarketSettings(
   prisma: PrismaService,
-  patch: Partial<Omit<MarketSettings, 'featuredPrices' | 'conciergeEnabled' | 'conciergeMarginPercent'>> & {
+  patch: Partial<Omit<MarketSettings, 'featuredPrices' | 'conciergeEnabled' | 'conciergeMarginPercent' | 'mode'>> & {
     featuredPrices?: unknown;
     conciergeEnabled?: unknown;
     conciergeMarginPercent?: unknown;
     conciergeContactPhone?: unknown;
+    mode?: unknown;
     expectedVersion?: string;
     confirmOpen?: string[];
   },
@@ -67,6 +68,9 @@ export async function writeMarketSettings(
     entries.push([MARKET_SETTING_KEYS.conciergeMarginPercent, JSON.stringify(parseCountryPercents(patch.conciergeMarginPercent)), 'Default Montra margin (percent) per country']);
   if (patch.conciergeContactPhone !== undefined)
     entries.push([MARKET_SETTING_KEYS.conciergeContactPhone, JSON.stringify(parseCountryPhones(patch.conciergeContactPhone)), 'Montra contact number per country (Montra-branded offers)']);
+  if (patch.mode !== undefined)
+    entries.push([MARKET_SETTING_KEYS.mode, JSON.stringify(parseCountryModes(patch.mode)), 'Market mode per country: OPEN | MANAGED (default OPEN)']);
+  if (patch.chatEnabled !== undefined) entries.push([MARKET_SETTING_KEYS.chatEnabled, patch.chatEnabled ? '1' : '0', 'In-app chat of the managed market on/off']);
   await guardOwnedSettingsWrite(
     prisma,
     entries.map(([key, value]) => ({ key, value })),

@@ -149,3 +149,16 @@ booking payment (services) and Meta template approvals (SERVICES.md, OPEN_MARKET
 - Sample/demo scenes (mobile `Stage`) now carry a «مثال توضيحي» chip; the fake «طلب جديد» inbox scene and the sealed-bid sample-price scene were removed from the real business inbox and tender screens.
 - Real arrivals: business inbox rows that polling brings after first load slide in with a «طلب جديد» pill + highlight tied to that row (`Arrive pill`). No haptics lib in the repo, so none.
 - Web price calculator: animated price count-up, building gauge driven by the floors input, result reveal and stop-count tick (reduced-motion safe).
+
+## Managed market (السوق المُدار — mode, anonymous offers, real-time chat, number blocking)
+
+Setting `market.mode` per country (`OPEN` default / `MANAGED`), no deploy. Details: docs/OPEN_MARKET.md «Market modes and the managed chat».
+
+| Feature | Roles | CA | BA | WS | TP | AD |
+|---|---|---|---|---|---|---|
+| Mode switch per country, state badge, counts of open/managed requests, chat on/off, mask threshold, messages per minute | A | — | — | — | — | ✓ `/market-settings` «وضع السوق» |
+| Anonymous offers «تاجر #N» + «موثّق», no contact reveal (409 `MANAGED_NO_CONTACT`) | C, T | ✓ `request/[id]` `ManagedOffers` | ✓ request screen shows «طلب مُدار» (customer = «العميل») | ✓ `/market/requests/[id]` | ✓ `/dashboard/market/[id]` banner | ✓ read-only conversations show the label |
+| Real-time chat (socket.io + REST fallback, read receipts, unread badges, photos) | C, T | ✓ `chat/index`, `chat/[id]` | ✓ `trader/chat/index`, `trader/chat/[id]` | ✓ `/market/chat`, `/market/chat/[threadId]` | ✓ `/dashboard/market/chat[/threadId]` | ✓ read-only `/market-chat` (threads, messages incl. raw text) |
+| Push + in-app notification for an offline recipient (`screen: market-chat`) | C, T | ✓ | ✓ | ✓ notification link | ✓ notification link | — |
+| Number / link blocking (`[محجوب]`), attempts recorded, flagged users | C, T, A | ✓ masked text + note | ✓ | ✓ | ✓ | ✓ «محاولات تبادل الأرقام» |
+

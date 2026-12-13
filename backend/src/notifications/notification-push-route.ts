@@ -144,6 +144,10 @@ function customerRoute(n: RoutableNotification): PushRoute | null {
   const projectId = str(m.projectId);
   if (projectId) return { screen: 'project', id: projectId };
 
+  // Managed-market chat (market-chat/): opens the conversation, not the request.
+  const chatThreadId = m.kind === 'CHAT_MESSAGE' ? str(m.threadId) : undefined;
+  if (chatThreadId) return { screen: 'market-chat', id: chatThreadId };
+
   const partRequestId = str(m.partRequestId);
   if (partRequestId) return { screen: 'request', id: partRequestId };
 
@@ -193,6 +197,10 @@ function traderRoute(n: RoutableNotification): PushRoute | null {
 
   const subOrderId = str(m.subOrderId) ?? idFromLink(n.link, ['/dashboard/sub-orders/']);
   if (subOrderId) return { screen: 'trader-order', id: subOrderId };
+
+  // Managed-market chat (market-chat/): opens the conversation, not the request.
+  const chatThreadId = m.kind === 'CHAT_MESSAGE' ? str(m.threadId) : undefined;
+  if (chatThreadId) return { screen: 'market-chat', id: chatThreadId };
 
   const partRequestId = str(m.partRequestId);
   if (partRequestId) return { screen: 'trader-request', id: partRequestId };

@@ -89,6 +89,7 @@ export const NAV_ITEMS: NavItem[] = [
   page("concierge", "تسجيل طلب مكالمة", "/concierge", PhoneCall, "operations", { keywords: ["مكالمة", "تليفون", "واتساب", "طلب بالنيابة", "كونسيرج", "concierge"] }),
   page("supplier-tasks", "الطلب اللي ما اتلبّاش", "/supplier-tasks", Search, "operations", { keywords: ["ما اتلبّاش", "دوّر على مورّد", "طلب بلا عروض", "مهمة مورّد", "unmet"] }),
   page("concierge-offers", "مونترا كوسيط", "/concierge-offers", Handshake, "operations", { keywords: ["عرض بالنيابة", "هامش", "مونترا", "استلام", "تسليم", "concierge"] }),
+  page("market-chat", "المحادثات المُدارة", "/market-chat", MessageSquare, "operations", { keywords: ["محادثة", "سوق مُدار", "رقم", "حجب", "نزاع", "chat", "managed"] }),
   page("market-prices", "ذكاء الأسعار", "/market-prices", TrendingUp, "operations", { keywords: ["أسعار", "متوسط السوق", "وسيط", "CSV"] }),
   page("founding-partners", "التجار المؤسسون", "/founding-partners", Award, "operations", { keywords: ["تاجر مؤسس", "مورد مؤسس", "مصنع مؤسس", "مقاعد", "founding", "أوائل"] }),
   page("market-settings", "تحقيق الدخل في السوق المفتوح", "/market-settings", Settings, "operations", { keywords: ["مرحلة", "اشتراك التجار", "حد شهري", "إنقاذ", "market.phase"] }),

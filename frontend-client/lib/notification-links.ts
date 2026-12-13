@@ -51,6 +51,8 @@ export function notificationHref(n: WebNotification): string | null {
   if (str(m.maintenanceSubscriptionId)) return "/maintenance";
   const projectId = str(m.projectId);
   if (projectId) return `/projects/${enc(projectId)}`;
+  // Managed-market chat message: open the conversation.
+  if (m.kind === "CHAT_MESSAGE" && str(m.threadId)) return `/market/chat/${enc(str(m.threadId)!)}`;
   const partRequestId = str(m.partRequestId) ?? str(m.requestId);
   // «اشتريت؟» (market.deal / market.dealNoReveal, action 'deal'): straight to the deal card.
   if (partRequestId) return `/market/requests/${enc(partRequestId)}${m.action === "deal" ? "#deal" : ""}`;

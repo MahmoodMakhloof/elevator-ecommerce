@@ -39,6 +39,9 @@ function traderRoute(data: PushData): Href | null {
         return { pathname: '/trader/request/[id]', params: { id: pick(data, 'id')!, deal: '1' } } as Href;
       }
       return detail('/trader/request/[id]', pick(data, 'id'), '/trader/market');
+    case 'market-chat':
+      // A managed-market chat message from a customer: open the conversation.
+      return detail('/trader/chat/[id]', pick(data, 'id', 'threadId'), '/trader/chat');
     case 'trader-order':
       // id = sub-order id: a trader's order IS their sub-order.
       return detail('/trader/orders/[id]', pick(data, 'id', 'subOrderId'), '/trader/orders');
@@ -74,7 +77,7 @@ function factoryRoute(data: PushData): Href | null {
 // «خدمات» moved to the customer app (docs/SERVICES.md): provider pushes that reach this app
 // (same account signed in here) show the "your provider account lives in the customer app" screen.
 const PROVIDER_SCREENS = new Set(['provider-job', 'provider-subscription', 'provider-contract']);
-const TRADER_SCREENS = new Set(['trader-request', 'trader-order', 'trader-return', 'trader-project-order', 'market-plan', 'market-featured']);
+const TRADER_SCREENS = new Set(['market-chat', 'trader-request', 'trader-order', 'trader-return', 'trader-project-order', 'market-plan', 'market-featured']);
 const FACTORY_SCREENS = new Set(['cabin-offer', 'cabin-order']);
 
 export const resolveNotification: NotificationResolver = (data) => {

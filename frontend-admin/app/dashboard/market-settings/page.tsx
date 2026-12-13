@@ -17,12 +17,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { DateText, EmptyState, ErrorState, FilterTabs, LoadingState, PageHeader, Pagination, Section, usePrompt } from "@/components/admin";
+import { DateText, EmptyState, ErrorState, FilterTabs, LoadingState, PageHeader, Pagination, Section, StatusBadge, usePrompt } from "@/components/admin";
 import { CountrySelect, useCountries } from "@/components/market/pickers";
 import { apiErrorText } from "@/lib/i18n";
 import { isStaleSettingsError, settingsSaveErrorMessage } from "@/lib/settings/stale-write";
 import { money } from "@/lib/market";
-import { MARKET_PHASE_AR, MARKET_TIMING_FIELDS, WIDEN_FIELDS, FOUNDING_FIELDS, TRADER_LINK_FIELDS, CONCIERGE_FIELDS, marketCompleteAdmin, type MarketPhase, type MarketSettings } from "@/lib/market-complete";
+import { MARKET_PHASE_AR, MARKET_TIMING_FIELDS, WIDEN_FIELDS, FOUNDING_FIELDS, TRADER_LINK_FIELDS, CONCIERGE_FIELDS, CHAT_FIELDS, marketCompleteAdmin, type MarketPhase, type MarketSettings } from "@/lib/market-complete";
 import { FeaturedSettings, FeaturedTab } from "@/components/market/featured-admin";
 import { useAsync } from "@/lib/use-async";
 
@@ -197,6 +197,12 @@ function SettingsTab() {
           <p className="text-xs text-muted-foreground">رابط المتابعة الموقّع الذي يصل العميل بعد أن يفتح الأدمن طلبه، وحد أمان لعدد ما يفتحه الأدمن في الساعة.</p>
         </div>
         {CONCIERGE_FIELDS.map((f) => (
+          <NumberKnob key={f.key} form={form} setForm={setForm} field={f} />
+        ))}
+        <div className="sm:col-span-2">
+          <MarketModeBlock form={form} setForm={setForm} country={priceCountry} onCountry={setPriceCountry} countries={countries} />
+        </div>
+        {CHAT_FIELDS.map((f) => (
           <NumberKnob key={f.key} form={form} setForm={setForm} field={f} />
         ))}
         <div className="space-y-2 sm:col-span-2">
@@ -409,5 +415,60 @@ function SubscribersTab() {
         </ul>
       )}
     </Section>
+  );
+}
+
+/**
+ * «وضع السوق» (market.mode): OPEN = traders are visible to customers (default); MANAGED = traders stay anonymous
+ * («تاجر #N») and talk to the customer in the in-app chat, which masks phone numbers and links. Saves on its own,
+ * instantly, and can be flipped back at any time. Requests already created keep the mode they were created in.
+ */
+function MarketModeBlock({ form, setForm, country, onCountry, countries }: { form: MarketSettings; setForm: (f: MarketSettings) => void; country: string; onCountry: (c: string) => void; countries: ReturnType<typeof useCountries> }) {
+  const summary = useAsync(() => marketCompleteAdmin.managedSummary(country), [country, form.version]);
+  const [busy, setBusy] = useState(false);
+  const current = form.mode?.[country] === "MANAGED" ? "MANAGED" : "OPEN";
+  const save = async (patch: Partial<MarketSettings>, ok: string) => {
+    setBusy(true);
+    try {
+      const saved = await marketCompleteAdmin.saveSettings({ ...patch, expectedVersion: form.version ?? undefined });
+      setForm({ ...form, mode: saved.mode, chatEnabled: saved.chatEnabled, version: saved.version });
+      toast.success(ok);
+    } catch (e) {
+      toast.error(settingsSaveErrorMessage(e, apiErrorText(e)));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const apply = (next: "OPEN" | "MANAGED") => {
+    if (next === current) return;
+    const mode = { ...(form.mode ?? {}) };
+    if (next === "MANAGED") mode[country] = "MANAGED"; else delete mode[country];
+    return save({ mode }, next === "MANAGED" ? "السوق بقى مُدار: الطلبات الجديدة بتظهر للعميل بتجار مجهولين ومحادثة جوه التطبيق" : "السوق رجع مفتوح");
+  };
+  return (
+    <div className="space-y-3 rounded-lg border p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-semibold">وضع السوق (لكل دولة)</p>
+        <StatusBadge status={current} tone={current === "MANAGED" ? "warning" : "success"} label={current === "MANAGED" ? "الحالة الآن: مُدار" : "الحالة الآن: مفتوح"} />
+      </div>
+      <p className="text-xs text-muted-foreground">
+        <b>مفتوح</b> (الافتراضي): العميل بيشوف التاجر واسمه وبيضغط «تواصل» ويأخد رقمه. <b>مُدار</b>: نفس الطلبات والعروض، لكن العميل بيشوف العرض (السعر والتوصيل والضمان) باسم «تاجر #1» و«تاجر #2» من غير اسم ولا رقم ولا صفحة تاجر، والكلام بين الطرفين بيتم في محادثة جوه التطبيق بتحجب الأرقام والروابط والإيميلات. التبديل فوري وبترجع فيه في أي وقت. الطلبات اللي اتعملت قبل التبديل بتكمّل بالوضع اللي اتعملت بيه. الدفع والتسليم من المحادثة جاي في المرحلة التانية.
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="w-48"><CountrySelect value={country} onChange={onCountry} countries={countries} /></div>
+        <Button size="sm" variant={current === "OPEN" ? "default" : "outline"} disabled={busy || current === "OPEN"} onClick={() => apply("OPEN")}>افتح السوق</Button>
+        <Button size="sm" variant={current === "MANAGED" ? "default" : "outline"} disabled={busy || current === "MANAGED"} onClick={() => apply("MANAGED")}>قفل السوق (مُدار)</Button>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={form.chatEnabled !== false} disabled={busy} onChange={(e) => save({ chatEnabled: e.target.checked }, e.target.checked ? "المحادثة اتفتحت" : "المحادثة اتقفلت")} />
+          المحادثة مفعّلة
+        </label>
+      </div>
+      {summary.data ? (
+        <p className="text-xs text-muted-foreground">
+          طلبات مفتوحة دلوقتي: {summary.data.openRequests.OPEN} مفتوحة · {summary.data.openRequests.MANAGED} مُدارة · محادثات: {summary.data.threads} · رسائل: {summary.data.messages} · محاولات تبادل أرقام: {summary.data.maskAttempts}
+          {" · "}<Link className="underline" href="/dashboard/market-chat">المحادثات المُدارة</Link>
+        </p>
+      ) : null}
+    </div>
   );
 }

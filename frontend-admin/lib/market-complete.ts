@@ -58,6 +58,12 @@ export interface MarketSettings {
   traderLinkAppUrl: string;
   /** Concierge: customer tracking link lifetime (hours) and the per-admin hourly cap on requests opened for customers. */
   trackLinkTtlHours: number;
+  /** Market mode per country: OPEN (default, missing = OPEN) or MANAGED (anonymous offers + in-app chat). */
+  mode: Record<string, "OPEN" | "MANAGED">;
+  /** Managed-market chat: on/off, masked attempts before a user is flagged, messages per minute per user. */
+  chatEnabled: boolean;
+  chatMaskFlagThreshold: number;
+  chatMessagesPerMinute: number;
   /** «مونترا كوسيط» (concierge item 3): per country; off by default. */
   conciergeEnabled: Record<string, boolean>;
   conciergeMarginPercent: Record<string, number>;
@@ -110,6 +116,12 @@ export const CONCIERGE_FIELDS: ReadonlyArray<{ key: keyof MarketSettings; label:
   { key: "unmetWindowDays", label: "الطلب اللي ما اتلبّاش: نافذة البحث (أيام)", hint: "كم يومًا للخلف تبحث القائمة عن طلبات انتهت بلا عروض أو بعرض لم يشتره العميل.", min: 1, max: 365 },
   { key: "supplierTaskBackfillMax", label: "أقصى طلبات تصل للتاجر الجديد من مهمة «دوّر على مورّد»", hint: "أحدث الطلبات المفتوحة في نفس القسم والمحافظة.", min: 1, max: 50 },
   { key: "conciergeRequestsPerHour", label: "أقصى طلبات يفتحها أدمن واحد في الساعة", hint: "حد أمان لطلبات الواتساب والمكالمات.", min: 1, max: 500 },
+];
+
+/** The managed market's chat knobs: same bounds as the backend MARKET_NUMERIC_KNOBS. */
+export const CHAT_FIELDS: ReadonlyArray<{ key: keyof MarketSettings; label: string; hint: string; min: number; max: number }> = [
+  { key: "chatMaskFlagThreshold", label: "عدد محاولات تبادل الأرقام قبل الإشارة للمستخدم", hint: "بعد هذا العدد (آخر 30 يومًا) يظهر المستخدم في قائمة «المحادثات المُدارة ← محاولات».", min: 1, max: 100 },
+  { key: "chatMessagesPerMinute", label: "أقصى رسائل في الدقيقة للمستخدم", hint: "حماية من الإغراق في محادثات السوق المُدار.", min: 1, max: 120 },
 ];
 
 export interface FeaturedPlacement {
@@ -190,6 +202,10 @@ export const marketCompleteAdmin = {
   conciergeDeals: (status?: string) => d<{ items: ConciergeDealRow[]; totals: Record<string, { sell: number; cost: number; margin: number; deals: number }> }>(http.get("/admin/concierge/deals", { params: { status } })),
   updateConciergeDeal: (id: string, body: { status: "PICKED_UP" | "DELIVERED" | "CANCELLED"; note?: string }) => d<any>(http.patch(`/admin/concierge/deals/${id}`, body)),
   conciergeReport: (q: Q) => d<{ weeks: ConciergeWeek[]; margin: Record<string, { sell: number; margin: number; deals: number }> }>(http.get("/admin/concierge/report", { params: q })),
+  managedSummary: (countryCode: string) => d<ManagedSummary>(http.get("/admin/market-chat/summary", { params: { countryCode } })),
+  chatThreads: (q: Q) => d<{ items: ChatThreadRow[]; total: number; page: number; limit: number }>(http.get("/admin/market-chat/threads", { params: q })),
+  chatMessages: (id: string, q: Q = {}) => d<{ items: ChatMessageRow[]; hasMore: boolean; nextBefore: string | null }>(http.get(`/admin/market-chat/threads/${id}/messages`, { params: q })),
+  chatFlags: () => d<{ threshold: number; windowDays: number; items: ChatFlagRow[] }>(http.get("/admin/market-chat/flags")),
   settings: () => d<MarketSettings>(http.get("/admin/market/settings")),
   saveSettings: (body: Partial<Omit<MarketSettings, "version">> & { expectedVersion?: string }) => d<MarketSettings>(http.patch("/admin/market/settings", body)),
   subscriptions: (q: Q) => d<{ items: any[]; total: number }>(http.get("/admin/market/subscriptions", { params: q })),
@@ -302,3 +318,47 @@ export interface ConciergeDealRow {
   answeredAt: string | null;
 }
 export interface ConciergeWeek { week: string; offers: number; concierge: number; montra: number; sharePercent: number }
+
+/* ---------- Managed market («السوق المُدار»): mode switch + read-only conversations ---------- */
+export interface ManagedSummary {
+  countryCode: string | null;
+  mode: "OPEN" | "MANAGED" | null;
+  chatEnabled: boolean;
+  openRequests: { OPEN: number; MANAGED: number };
+  threads: number;
+  messages: number;
+  maskAttempts: number;
+}
+export interface ChatThreadRow {
+  id: string;
+  requestId: string;
+  requestTitle: string;
+  requestReference: string;
+  requestStatus: string;
+  customer: { id: string; name: string | null; phone: string | null };
+  trader: { id: string; companyName: string; userId: string };
+  messages: number;
+  maskAttempts: number;
+  lastMessageAt: string | null;
+  lastMessagePreview: string | null;
+}
+export interface ChatMessageRow {
+  id: string;
+  senderRole: "CUSTOMER" | "TRADER" | "SYSTEM";
+  senderUserId: string | null;
+  kind: string;
+  body: string;
+  /** Text as typed, only when something was masked. */
+  rawBody: string | null;
+  masked: boolean;
+  attachments: Array<{ url: string; mime: string }>;
+  createdAt: string;
+}
+export interface ChatFlagRow {
+  userId: string;
+  role: string;
+  name: string | null;
+  phone: string | null;
+  attempts: number;
+  lastAttemptAt: string | null;
+}

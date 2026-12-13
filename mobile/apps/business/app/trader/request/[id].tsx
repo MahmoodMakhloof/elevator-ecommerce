@@ -16,6 +16,7 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Pressable } from 'react-native';
 import {
   Button,
+  Card,
   DECLINE_REASONS,
   DetailSkeleton,
   ErrorState,
@@ -242,6 +243,21 @@ export default function TraderRequestScreen() {
         <TraderDealCard answer={dealAnswer} onPress={() => setDealOpen(true)} />
       ) : null}
       {/* v11: batch chip + sibling parts this trader also got; catalog card + customer note. */}
+      {request.managed ? (
+        <Card>
+          <View style={{ gap: theme.spacing.sm }}>
+            <Text variant="bodyStrong">{t('common.chat.managedRequest')}</Text>
+            <Text tone="muted">{t('common.chat.managedHint')}</Text>
+            <Button
+              label={request.thread && request.thread.unread > 0 ? t('common.chat.openUnread', { n: String(request.thread.unread) }) : request.thread ? t('common.chat.open') : t('common.chat.title')}
+              icon="chatbubble-ellipses-outline"
+              variant="outline"
+              fullWidth
+              onPress={() => (request.thread ? router.push({ pathname: '/trader/chat/[id]', params: { id: request.thread.id } }) : router.push('/trader/chat'))}
+            />
+          </View>
+        </Card>
+      ) : null}
       <RequestBatchSection request={request} />
       <RequestCatalogCard request={request} />
       <RequestDetails request={request} />

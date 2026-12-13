@@ -9,6 +9,8 @@
 set $staging_backend http://elevator-test-backend:4422;
 proxy_pass $staging_backend;
 proxy_http_version 1.1;
+proxy_set_header Upgrade $http_upgrade;
+proxy_set_header Connection $connection_upgrade;
 proxy_set_header Host $host;
 proxy_set_header X-Real-IP $remote_addr;
 # Overwrite, never append: the backend trusts exactly one proxy hop, so a

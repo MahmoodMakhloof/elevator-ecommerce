@@ -83,6 +83,8 @@ import { regionDistances } from '../geo/region-distances';
 import { openingStatus, readOpeningHours } from '../traders/opening-hours';
 import { DEFAULT_MARKET_SETTINGS, marketTimings, rankOffers } from './market-phase';
 import { readMarketSettings } from './market-settings';
+import { anonymousLabel, anonymousNumbers, chatOpenFor, managedOfferView, offerContactKinds, requestMode, resolveMarketMode } from './managed-market';
+import { MarketChatService } from '../market-chat/market-chat.service';
 import { MONTRA_TRADER_ID, montraContact, montraContactCard, montraDealLocked, montraTraderCard, traderOwnOffer, withoutInternals } from './concierge-offers';
 import { rankFeatured } from './market-featured';
 import { CatalogItemRow, acceptUsedOf, batchSizes, capUsage, catalogImages, catalogSnapshot, conditionOf, mergeImages, ownExtraImages } from './market-batch';
@@ -316,6 +318,8 @@ export class OpenMarketService {
     @Optional() private readonly insights?: MarketInsightsService,
     // Optional for the same reason: events for requests an integration client (ERP) opened.
     @Optional() private readonly outbox?: IntegrationOutboxService,
+    // Managed market: the in-app chat (thread per offer, unread counts). Optional like the two above.
+    @Optional() private readonly chat?: MarketChatService,
   ) {}
 
   /** The admin-configured timings (`market.*` settings), defaults when the insights service is absent (hand-built unit tests). */
@@ -493,6 +497,8 @@ export class OpenMarketService {
     }
     const single = lines?.length === 1 ? lines[0] : null;
     const images = catalog ? mergeImages(catalog.images, ownImages ?? []) : dto.images;
+    // Market mode (docs/OPEN_MARKET.md «وضع السوق»): stamped now and never changed by a later switch.
+    const mode = resolveMarketMode(await readMarketSettings(this.prisma), country.code);
 
     let request: { id: string; reference: string; title: string; categoryId: string | null } & Record<string, unknown> | null = null;
     for (let attempt = 0; attempt < 5 && !request; attempt++) {
@@ -507,6 +513,7 @@ export class OpenMarketService {
             images: images?.length ? images : undefined,
             storeItemId: catalog?.id ?? null,
             customerNote: dto.customerNote?.trim() || null,
+            mode,
             voiceNoteUrl: dto.voiceNoteUrl ?? null,
             brand: dto.brand ?? single?.brand ?? null,
             specs: dto.specs ? (dto.specs as unknown as Prisma.InputJsonValue) : undefined,
@@ -581,9 +588,11 @@ export class OpenMarketService {
     if (r.status !== 'DRAFT') throw new ConflictException({ statusCode: 409, code: 'NOT_A_DRAFT', message: 'Only a draft can be published' });
     await this.assertRequestCap(userId, user, locale, now);
     const expiresAt = new Date(now.getTime() + (await this.timings()).requestTtlMs);
+    // A draft goes to traders now, so it takes the mode in force now (it was only a draft until this moment).
+    const publishMode = resolveMarketMode(await readMarketSettings(this.prisma), r.countryCode);
     await this.prisma.$transaction(async (tx) => {
       // Conditional: two taps (or two devices) publish once.
-      const res = await tx.partRequest.updateMany({ where: { id, userId, status: 'DRAFT' }, data: { status: 'OPEN', expiresAt, closedAt: null } });
+      const res = await tx.partRequest.updateMany({ where: { id, userId, status: 'DRAFT' }, data: { status: 'OPEN', mode: publishMode, expiresAt, closedAt: null } });
       if (res.count !== 1) throw new ConflictException({ statusCode: 409, code: 'NOT_A_DRAFT', message: 'Only a draft can be published' });
       await this.outbox?.enqueueForRequest(tx, id, 'rfq.published', { requestId: id, reference: r.reference, status: 'OPEN', lineCount: r.lineCount, expiresAt: expiresAt.toISOString() }, now);
     });
@@ -643,6 +652,7 @@ export class OpenMarketService {
     const batchId = randomUUID();
     const expiresAt = new Date(now.getTime() + (await this.timings()).requestTtlMs);
     const source = dto.source ?? 'APP';
+    const batchMode = resolveMarketMode(await readMarketSettings(this.prisma), country.code);
     let rows: Array<{ id: string; reference: string; title: string; categoryId: string | null }> = [];
     // One INSERT for the whole batch (all or nothing); a reference clash is retried with new ones.
     for (let attempt = 0; attempt < 5 && !rows.length; attempt++) {
@@ -660,6 +670,7 @@ export class OpenMarketService {
         voiceNoteUrl: dto.voiceNoteUrl ?? null,
         quantity: i.quantity,
         lineCount: 1,
+        mode: batchMode,
         acceptUsed: i.acceptUsed,
         countryCode: country.code,
         regionId: dto.regionId ?? null,
@@ -1041,6 +1052,10 @@ export class OpenMarketService {
     const { _count, offers: sortedOffers, hiddenById: _hiddenBy, createdByAdminId: _createdBy, lines: storedLines, attachments, ...rest } = request;
     const ended = (request.closedAt ?? request.expiresAt).getTime();
     const reqLines = requestLines({ ...request, lines: storedLines });
+    // Managed market: offers without the trader (anonymous labels), no contact, no ranking by who paid.
+    if (requestMode(request) === 'MANAGED') {
+      return this.managedRequestView({ userId, locale, now, request, rest, offers: sortedOffers, reqLines, attachments, offerTotal: _count.offers });
+    }
     // Profit switch (SUBSCRIPTION): subscribed traders first; deal confirmation; price hints.
     const extras = await this.customerExtras(request, reqLines, sortedOffers, now);
     const offers = extras.offers;
@@ -1121,6 +1136,68 @@ export class OpenMarketService {
               contact: montra ? montraContactCard(montraNumber) : traderContactCard(o.trader, now),
             }
           : { ...maskOffer(base, placeholder), contact: null };
+      }),
+    };
+  }
+
+  /**
+   * The customer's page of a MANAGED request. Built field by field (managedOfferView is an allow-list):
+   * the offers carry content and an anonymous «تاجر #N» label, never who the trader is; nothing here
+   * can reach the trader's number, so there is no «تواصل» — the chat is the way (market-chat/).
+   */
+  private async managedRequestView(i: {
+    userId: string;
+    locale: string;
+    now: Date;
+    request: { id: string; status: string; mode: string; lineCount: number; offersCount: number; batchId: string | null; expiresAt: Date; closedAt: Date | null; extendedAt: Date | null; countryCode: string };
+    rest: Record<string, unknown>;
+    offers: Array<{ id: string; traderId: string; requestId: string; status: string; minPrice: unknown; priceHistory: unknown; priceUpdatedAt: Date | null; lineItems: unknown; trader: { isVerified: boolean } } & Record<string, any>>;
+    reqLines: RequestLine[];
+    attachments: unknown;
+    offerTotal: number;
+  }) {
+    const { request, now } = i;
+    const [allOffers, threads, settings, batchSize, reach] = await Promise.all([
+      // Every offer the request ever got (any status): the anonymous number never moves.
+      this.prisma.partOffer.findMany({ where: { requestId: request.id }, select: { id: true, createdAt: true } }),
+      this.prisma.marketThread.findMany({ where: { requestId: request.id, customerId: i.userId }, select: { id: true, traderId: true, customerUnread: true, lastMessageAt: true } }),
+      readMarketSettings(this.prisma),
+      request.batchId ? this.batchSizesOf([request.batchId]).then((m) => m.get(request.batchId as string) ?? 1) : Promise.resolve(1),
+      this.requestReach(request.id, request.offersCount),
+    ]);
+    const nums = anonymousNumbers(allOffers);
+    const byTrader = new Map(threads.map((t) => [t.traderId, t]));
+    const chatOpen = chatOpenFor(settings, request);
+    const ended = (request.closedAt ?? request.expiresAt).getTime();
+    return {
+      ...i.rest,
+      mode: 'MANAGED' as const,
+      managed: true as const,
+      chatOpen,
+      unreadTotal: threads.reduce((n, t) => n + t.customerUnread, 0),
+      batchSize,
+      reach,
+      deal: null,
+      dealCard: false,
+      revealedTraders: [],
+      lines: i.reqLines,
+      attachments: fileRefs(i.attachments),
+      canEdit: (request.status === 'OPEN' || request.status === 'DRAFT') && request.expiresAt > now && i.offerTotal === 0,
+      canPublish: request.status === 'DRAFT' && request.expiresAt > now,
+      canExtend: !request.extendedAt && (request.status === 'OPEN' || (request.status === 'EXPIRED' && ended >= now.getTime() - EXTEND_EXPIRED_WINDOW_MS)),
+      canRepost: request.status !== 'OPEN' && request.status !== 'DRAFT',
+      offers: i.offers.map((o) => {
+        const th = byTrader.get(o.traderId);
+        return managedOfferView(o as never, {
+          no: nums.get(o.id) ?? 0,
+          locale: i.locale,
+          trader: { isVerified: o.trader.isVerified },
+          previousMinPrice: o.priceUpdatedAt ? previousMinPrice(o.priceHistory) : null,
+          figures: offerFigures(o, request.lineCount),
+          thread: th ? { id: th.id, unread: th.customerUnread, lastMessageAt: th.lastMessageAt } : null,
+          chatOpen,
+          lineItems: storedOfferLines(o.lineItems) as never,
+        });
       }),
     };
   }
@@ -1236,11 +1313,15 @@ export class OpenMarketService {
     const offer = await this.prisma.partOffer.findUnique({
       where: { id: offerId },
       include: {
-        request: { select: { userId: true, countryCode: true, title: true, lineCount: true } },
+        request: { select: { userId: true, countryCode: true, title: true, lineCount: true, mode: true } },
         trader: { select: { ...TRADER_PUBLIC, ...TRADER_CONTACT } },
       },
     });
     if (!offer || offer.request.userId !== userId || offer.hiddenAt) throw new NotFoundException('Offer not found');
+    // Managed market: the trader's number is never given out; the customer talks to them in the in-app chat.
+    if (requestMode(offer.request) === 'MANAGED') {
+      throw new ConflictException({ statusCode: 409, code: 'MANAGED_NO_CONTACT', message: t(await this.localeOf(userId), 'market.managed.noContact') });
+    }
     if (offer.montraBranded) return this.revealMontraOffer(userId, offer);
 
     const firstReveal = await this.prisma.partOfferContactReveal
@@ -1588,6 +1669,8 @@ export class OpenMarketService {
               expiresAt: true,
               createdAt: true,
               batchId: true,
+              // OPEN | MANAGED: the trader sees which requests are chat-only.
+              mode: true,
               user: REQUESTER_BADGE,
               offers: {
                 where: { traderId },
@@ -1756,6 +1839,7 @@ export class OpenMarketService {
           batchId: true,
           storeItemId: true,
           customerNote: true,
+          mode: true,
           ...REQUEST_PLACE,
           user: REQUESTER_BADGE,
           status: true,
@@ -1787,8 +1871,17 @@ export class OpenMarketService {
       this.traderBatchSiblings(traderId, [request.batchId], placeholder),
       this.catalogCards([request.storeItemId], locale),
     ]);
+    // Managed market: my chat with the customer on this request (opened by my offer), with its unread count.
+    const managedRequest = requestMode(request) === 'MANAGED';
+    const myThread = managedRequest
+      ? await this.prisma.marketThread.findUnique({ where: { requestId_traderId: { requestId: id, traderId } }, select: { id: true, traderUnread: true, lastMessageAt: true } })
+      : null;
+    const chatOpen = managedRequest ? chatOpenFor(await readMarketSettings(this.prisma), request) : false;
     return {
       ...rest,
+      managed: managedRequest,
+      chatOpen,
+      thread: myThread ? { id: myThread.id, unread: myThread.traderUnread, lastMessageAt: myThread.lastMessageAt } : null,
       batchSize: request.batchId ? sizes.get(request.batchId) ?? 1 : 1,
       batchSiblings: request.batchId ? (siblings.get(request.batchId) ?? []).filter((x) => x.id !== request.id) : [],
       catalogItem: request.storeItemId ? cards.get(request.storeItemId) ?? null : null,
@@ -1837,6 +1930,7 @@ export class OpenMarketService {
             brand: true,
             categoryId: true,
             countryCode: true,
+            mode: true,
             country: { select: { currency: true, currencyDecimals: true } },
             user: { select: { proType: true, proVerifiedAt: true } },
           },
@@ -1976,6 +2070,20 @@ export class OpenMarketService {
       data: { seenAt: dispatch.seenAt ?? now, declinedAt: null },
     });
 
+    // Managed market: the offer opens the chat thread (the customer reaches the trader there, anonymously), and
+    // contact details typed into the offer's free text are recorded as an attempt (they are masked on read).
+    const managed = requestMode(req) === 'MANAGED';
+    if (managed) {
+      await this.chat
+        ?.onManagedOffer({
+          requestId,
+          traderId,
+          offerId: offer.id,
+          customerId: req.userId,
+          kinds: offerContactKinds({ note: dto.note, origin: dto.origin, options, lineItems }),
+        })
+        .catch((err) => this.logger.warn(`Managed offer chat setup failed: ${(err as Error).message}`));
+    }
     // The customer hears right away on the app (free); WhatsApp is batched by the scheduler.
     if (!existing || existing.status !== 'ACTIVE') {
       track('market.offer_sent', { countryCode: req.countryCode, props: { requestId, offerId: offer.id, optionCount: options.length } });
@@ -1984,7 +2092,7 @@ export class OpenMarketService {
       // Prices of an offer the customer already saw (and maybe contacted) changed.
       const recent = existing.priceUpdatedAt && now.getTime() - existing.priceUpdatedAt.getTime() < limits.priceNoticeMinGapMs;
       if (!recent) {
-        await this.announcePriceChange(req, traderId, offer.id, Number(existing.minPrice), minPrice(options), currency, currencyDecimals).catch(
+        await this.announcePriceChange(req, traderId, offer.id, Number(existing.minPrice), minPrice(options), currency, currencyDecimals, managed).catch(
           (err) => this.logger.warn(`Price-change notice failed: ${(err as Error).message}`),
         );
       }
@@ -2077,17 +2185,33 @@ export class OpenMarketService {
     current: number,
     currency: string,
     currencyDecimals: number,
+    /** Managed request: the trader is «تاجر #N», never named. */
+    managed = false,
   ) {
-    const trader = await this.prisma.traderProfile.findUnique({ where: { id: traderId }, select: { companyName: true } });
-    const texts = (locale: string) => ({
-      title: t(locale, 'market.offerUpdated.title'),
-      body: t(locale, 'market.offerUpdated.body', {
-        title: requestHeadline(req.title, req.lineCount, locale),
-        name: trader?.companyName ?? '',
-        price: formatMoney(current, currency, currencyDecimals, locale),
-        previous: formatMoney(previous, currency, currencyDecimals, locale),
-      }),
-    });
+    const trader = managed ? null : await this.prisma.traderProfile.findUnique({ where: { id: traderId }, select: { companyName: true } });
+    const anonNo = managed
+      ? (anonymousNumbers(await this.prisma.partOffer.findMany({ where: { requestId: req.id }, select: { id: true, createdAt: true } })).get(offerId) ?? 0)
+      : 0;
+    const texts = (locale: string) =>
+      managed
+        ? {
+            title: t(locale, 'market.managed.offerUpdatedTitle', { label: anonymousLabel(anonNo, locale) }),
+            body: t(locale, 'market.managed.offerUpdatedBody', {
+              title: requestHeadline(req.title, req.lineCount, locale),
+              label: anonymousLabel(anonNo, locale),
+              price: formatMoney(current, currency, currencyDecimals, locale),
+              previous: formatMoney(previous, currency, currencyDecimals, locale),
+            }),
+          }
+        : {
+            title: t(locale, 'market.offerUpdated.title'),
+            body: t(locale, 'market.offerUpdated.body', {
+              title: requestHeadline(req.title, req.lineCount, locale),
+              name: trader?.companyName ?? '',
+              price: formatMoney(current, currency, currencyDecimals, locale),
+              previous: formatMoney(previous, currency, currencyDecimals, locale),
+            }),
+          };
     await this.push.sendToUsers([req.userId], (locale) => ({ ...texts(locale), data: { screen: 'request', id: req.id, offerId } }));
     const inApp = texts(await this.localeOf(req.userId));
     await this.notifications

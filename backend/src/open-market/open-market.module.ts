@@ -19,6 +19,7 @@ import { ConciergeController } from './concierge.controller';
 import { ConciergeService } from './concierge.service';
 import { ConciergeOffersController } from './concierge-offers.controller';
 import { ConciergeOffersService } from './concierge-offers.service';
+import { MarketChatModule } from '../market-chat/market-chat.module';
 import { SupplierTasksController } from './supplier-tasks.controller';
 import { SupplierTasksService } from './supplier-tasks.service';
 import { RequestTrackController } from './request-track.controller';
@@ -39,7 +40,7 @@ import {
  * notifies (push first, WhatsApp templates as fallback) and stays out of the deal.
  */
 @Module({
-  imports: [PrismaModule, NotificationsModule, WhatsAppModule, GrowthModule, IntegrationCoreModule],
+  imports: [PrismaModule, NotificationsModule, WhatsAppModule, GrowthModule, IntegrationCoreModule, MarketChatModule],
   controllers: [TraderLinkController, RequestTrackController, ConciergeController, ConciergeOffersController, SupplierTasksController, MarketFileLinksController, MarketFilesController, OpenMarketCustomerController, OpenMarketTraderController, OpenMarketAdminController, DevicesController],
   // NotificationPushService mirrors every user/trader notification to the apps as a push.
   // OpenMarketDispatcher sends the new-request notices off the request path (and the backfill).

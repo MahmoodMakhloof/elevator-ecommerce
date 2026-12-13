@@ -13,6 +13,10 @@ import type { ProviderTierValue } from '../providers/provider-policy';
 
 export { effectiveTier, monthStart, nextMonthStart };
 
+/** OPEN: traders are visible and the customer contacts them directly. MANAGED: traders stay anonymous and talk to the customer in the in-app chat. */
+export const MARKET_MODES = ['OPEN', 'MANAGED'] as const;
+export type MarketMode = (typeof MARKET_MODES)[number];
+
 export const MARKET_PHASES = ['OPEN', 'QUOTA', 'SUBSCRIPTION'] as const;
 export type MarketPhase = (typeof MARKET_PHASES)[number];
 export type MarketTier = ProviderTierValue;
@@ -53,6 +57,10 @@ export const MARKET_SETTING_KEYS = {
   conciergeEnabled: 'market.concierge.enabled',
   conciergeMarginPercent: 'market.concierge.marginPercent',
   conciergeContactPhone: 'market.concierge.contactPhone',
+  mode: 'market.mode',
+  chatEnabled: 'market.chat.enabled',
+  chatMaskFlagThreshold: 'market.chat.maskFlagThreshold',
+  chatMessagesPerMinute: 'market.chat.messagesPerMinute',
   unmetWindowDays: 'market.unmetWindowDays',
   supplierTaskBackfillMax: 'market.supplierTaskBackfillMax',
 } as const;
@@ -120,6 +128,14 @@ export interface MarketSettings {
   conciergeMarginPercent: Record<string, number>;
   /** The number a customer reaches Montra on for a Montra-branded offer, per country (E.164): { EG: "+201000000000" }. */
   conciergeContactPhone: Record<string, string>;
+  /** Market mode per country (docs/OPEN_MARKET.md «وضع السوق»): { EG: "MANAGED" }. A country not listed = OPEN. */
+  mode: Record<string, MarketMode>;
+  /** The in-app chat of the managed market (docs/OPEN_MARKET.md). Off = managed requests show offers without a chat. */
+  chatEnabled: boolean;
+  /** Masked contact attempts (phone, link, e-mail…) after which a user is flagged in the admin view. */
+  chatMaskFlagThreshold: number;
+  /** Chat messages one user may send per minute. */
+  chatMessagesPerMinute: number;
   /** «الطلب اللي ما اتلبّاش»: how far back (days) the unmet-demand list looks. */
   unmetWindowDays: number;
   /** Open requests a trader added from a supplier task is sent at once (newest first). */
@@ -164,6 +180,10 @@ export const DEFAULT_MARKET_SETTINGS: MarketSettings = {
   conciergeEnabled: {},
   conciergeMarginPercent: {},
   conciergeContactPhone: {},
+  mode: {},
+  chatEnabled: true,
+  chatMaskFlagThreshold: 3,
+  chatMessagesPerMinute: 20,
   unmetWindowDays: 30,
   supplierTaskBackfillMax: 10,
 };
@@ -192,6 +212,8 @@ export const MARKET_NUMERIC_KNOBS = [
   ['traderLinkEditWindowMinutes', 0, 1440],
   ['trackLinkTtlHours', 1, 2160],
   ['conciergeRequestsPerHour', 1, 500],
+  ['chatMaskFlagThreshold', 1, 100],
+  ['chatMessagesPerMinute', 1, 120],
   ['unmetWindowDays', 1, 365],
   ['supplierTaskBackfillMax', 1, 50],
 ] as const satisfies ReadonlyArray<readonly [keyof MarketSettings, number, number]>;
@@ -255,6 +277,19 @@ export function parseCountryFlags(v: unknown): Record<string, boolean> {
   return out;
 }
 
+/** `{ "eg": "managed", "SA": "OPEN", "KW": "x" }` → { EG: "MANAGED", SA: "OPEN" }: upper-cased codes, only valid modes. Garbage → {}. */
+export function parseCountryModes(v: unknown): Record<string, MarketMode> {
+  const obj = typeof v === 'string' || v === undefined || v === null ? parseJsonObject(v as string | undefined) : (v as Record<string, unknown>);
+  const out: Record<string, MarketMode> = {};
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return out;
+  for (const [k, val] of Object.entries(obj)) {
+    const code = k.trim().toUpperCase();
+    const mode = String(val ?? '').trim().toUpperCase();
+    if (/^[A-Z]{2}$/.test(code) && (MARKET_MODES as readonly string[]).includes(mode)) out[code] = mode as MarketMode;
+  }
+  return out;
+}
+
 /** `{ "eg": 10 }` → { EG: 10 }: percent 0..100 (two decimals); anything else is dropped. Garbage → {}. */
 export function parseCountryPercents(v: unknown): Record<string, number> {
   const obj = typeof v === 'string' || v === undefined || v === null ? parseJsonObject(v as string | undefined) : (v as Record<string, unknown>);
@@ -303,6 +338,8 @@ export function parseMarketSettings(raw: Record<string, string | undefined>): Ma
     conciergeEnabled: parseCountryFlags(raw[MARKET_SETTING_KEYS.conciergeEnabled]),
     conciergeMarginPercent: parseCountryPercents(raw[MARKET_SETTING_KEYS.conciergeMarginPercent]),
     conciergeContactPhone: parseCountryPhones(raw[MARKET_SETTING_KEYS.conciergeContactPhone]),
+    mode: parseCountryModes(raw[MARKET_SETTING_KEYS.mode]),
+    chatEnabled: String(raw[MARKET_SETTING_KEYS.chatEnabled] ?? '').trim() === '' ? DEFAULT_MARKET_SETTINGS.chatEnabled : String(raw[MARKET_SETTING_KEYS.chatEnabled]).trim() === '1',
     featuredEnabled: featured === '' ? DEFAULT_MARKET_SETTINGS.featuredEnabled : featured === '1',
     featuredPrices: parseFeaturedPrices(raw[MARKET_SETTING_KEYS.featuredPrices]),
     traderLinkAppUrl: cleanHttpsUrl(raw[MARKET_SETTING_KEYS.traderLinkAppUrl]),

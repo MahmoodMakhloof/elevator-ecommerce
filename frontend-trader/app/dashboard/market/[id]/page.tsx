@@ -242,7 +242,7 @@ function MarketRequestView() {
             </span>
           )}
           <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-            <span className="inline-flex items-center gap-1 rounded-full bg-action-soft px-2 py-0.5 text-xs font-semibold text-action-text">
+            <span className="inline-flex items-center gap-1 rounded-full bg-action-soft px-2 py-1 text-xs font-semibold text-action-text">
               <Lock aria-hidden className="size-3" strokeWidth={2} />
               {v11.catalog}
             </span>
@@ -363,6 +363,16 @@ function MarketRequestView() {
           </span>
         }
       />
+
+      {req.managed ? (
+        <Link href={req.thread ? `/dashboard/market/chat/${req.thread.id}` : "/dashboard/market/chat"} className="flex min-h-12 items-center justify-between gap-3 rounded-lg bg-action-soft px-4 py-3 text-sm font-semibold text-action-text">
+          <span>طلب مُدار: العميل مجهول وبتتكلموا من المحادثة بس (الدفع والتسليم من هناك)</span>
+          <span className="flex items-center gap-2">
+            {req.thread && req.thread.unread > 0 ? <span className="grid min-w-6 place-items-center rounded-full bg-action px-2 text-xs font-bold text-action-foreground">{req.thread.unread}</span> : null}
+            {req.thread ? "افتح المحادثة" : "المحادثات"}
+          </span>
+        </Link>
+      ) : null}
 
       {req.myOffer?.contacted && req.myOffer.id ? (
         <TraderDealCard offerId={req.myOffer.id} currency={cur} autoOpen={askDeal} />

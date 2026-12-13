@@ -119,6 +119,30 @@ export class MarketSettingsDto {
   @IsObject()
   conciergeContactPhone?: Record<string, string>;
 
+  @ApiPropertyOptional({ description: 'Market mode per country: { "EG": "MANAGED" } (OPEN | MANAGED; not listed = OPEN).' })
+  @IsOptional()
+  @IsObject()
+  mode?: Record<string, string>;
+
+  @ApiPropertyOptional({ description: 'In-app chat of the managed market on/off' })
+  @IsOptional()
+  @IsBoolean()
+  chatEnabled?: boolean;
+
+  @ApiPropertyOptional({ description: 'Masked contact attempts after which a user is flagged (1–100)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  chatMaskFlagThreshold?: number;
+
+  @ApiPropertyOptional({ description: 'Chat messages one user may send per minute (1–120)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(120)
+  chatMessagesPerMinute?: number;
+
   @ApiPropertyOptional({ description: 'Unmet-demand list window, days (1–365)' })
   @IsOptional()
   @IsInt()

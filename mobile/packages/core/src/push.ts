@@ -27,6 +27,7 @@ import { getItem, setItem, StorageKeys } from './storage';
 export type PushScreen =
   // customer app
   | 'request'
+  | 'market-chat'
   | 'rate-offer'
   | 'verification'
   | 'store-order'

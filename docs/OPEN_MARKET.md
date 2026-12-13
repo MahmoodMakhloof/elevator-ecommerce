@@ -257,6 +257,56 @@ bytes; max 5 MB).
   the open market.
 - UI: the customer, trader and admin screens for the web and the Expo apps.
 
+## Market modes and the managed chat («السوق المُدار»)
+
+One switch per country, `market.mode` (`/dashboard/market-settings` → «وضع السوق», no deploy): `OPEN` (default, the
+market as described above: the customer sees the trader and reveals the contact) or `MANAGED` (the trader is not
+shown, everything happens in an in-app chat, phone numbers are blocked). The mode is **stamped on the request when it
+is created or published** (`PartRequest.mode`), so flipping the switch never changes a request in flight: open
+requests keep their mode, only new ones follow the switch (admin sees both counts next to the switch).
+
+**What changes for a MANAGED request**
+- Offers reach the customer as an **allow-list view** (`open-market/managed-market.ts` `managedOfferView`, never a deny-list):
+  «تاجر #N» (N = the order of the trader's first offer on this request, stable even if a lower-numbered offer is withdrawn),
+  «موثّق» as a bare boolean, price, terms, masked note. No company name, logo, rating, phone, WhatsApp, agent flag,
+  attachment or trader id, in any customer-facing payload (offers, notifications, chat). Ranking is by price only.
+- `POST /market/requests/:id/offers/:offerId/contact` answers **409 `MANAGED_NO_CONTACT`**. The web and apps show «محادثة» instead of «تواصل».
+- The trader sees the request as «طلب مُدار» with the customer as «العميل» (no phone) and a chat button.
+- OPEN requests are untouched: no chat, same reveal flow (the chat refuses with 409 `CHAT_NOT_MANAGED`).
+
+**Chat** (`backend/src/market-chat/`): one thread per (request, trader), created by the first offer (and by the customer's
+«محادثة» button). Tables `market_threads`, `market_messages` (TEXT / IMAGE / SYSTEM, `body` is the masked text, `rawBody`
+the original, admin-only), `market_mask_attempts`. Unread counters and read receipts per side.
+- **REST** (`/market/chat/*`, JWT, customer or trader): `GET threads`, `GET unread`, `POST offers/:offerId/thread`, `GET threads/:id`,
+  `GET|POST threads/:id/messages` (`before` cursor), `POST threads/:id/read`. A stranger gets 404. Admin (read-only):
+  `/admin/market-chat/{summary,threads,threads/:id/messages,flags,attempts/:userId}`.
+- **Socket** (socket.io, path `/api/v1/market-chat/ws`): auth by JWT in the handshake: `auth.token` (+ `auth.client`) for the apps, or
+  the per-app session cookie from an explicitly allowed Origin (never in allow-all CORS mode) for the web. Events in
+  `thread:join|leave`, `message:send`, `thread:read` (with `{ok}` / `{ok:false, code}` acks); out `message:new`, `thread:read`,
+  `inbox:update`. Rooms per thread (only the two parties join; admins read over REST), a user room for the inbox, at most 8 sockets per user.
+  Events are in-process (one API instance); scaling out needs the socket.io Redis adapter. The clients reconnect with backoff and fall back
+  to polling the REST history every 6 s, so a blocked WebSocket (nginx `Upgrade` is forwarded since this change) never breaks a chat.
+- Offline recipient: push (`data.screen = 'market-chat'`) + an in-app notification (`PART_OFFER_RECEIVED`, `metadata.kind = 'CHAT_MESSAGE'`), at most one per recipient per gap while they have unread messages.
+- Photos: the private market photo pipeline (`POST /market/files/photo`, signed links); the uploader's file name is never sent.
+- Limits: `market.chat.messagesPerMinute` per user (default 20), 2000 characters, 4 photos.
+
+**Number blocking** (`open-market/contact-mask.ts` strict mode, shared by chat and offers): Arabic-Indic / Persian digits, digits separated by
+spaces, dots, dashes or brackets, digits spelled as words (Arabic and English, ≥ 7 tokens), emails (also «at / dot» spelled), any URL,
+`wa.me`, `t.me`, whatsapp/telegram/واتساب/تيليجرام mentions and `@handles` become «[محجوب]». Prices, quantities, dimensions and
+part numbers are not touched (unit-tested). A masked message is stored masked (the raw text is admin-only), both sides get a system note,
+and an attempt row is recorded (`market_mask_attempts`: user, role, kinds, source CHAT or OFFER). Users with
+`market.chat.maskFlagThreshold` (default 3) attempts in the last 30 days appear in «المحادثات المُدارة ← محاولات تبادل الأرقام».
+Masking cannot know a company name typed in free text; admin reads conversations for that.
+
+**Settings** (per `docs/SETTINGS.md`, all in `/dashboard/market-settings`): `market.mode`, `market.chat.enabled` (kill-switch for the chat:
+history stays readable, sending is refused), `market.chat.maskFlagThreshold`, `market.chat.messagesPerMinute`.
+
+**Surfaces**: storefront `/market/requests/[id]` (labelled offers + «محادثة» + unread), `/market/chat`, `/market/chat/[threadId]`; customer app
+`request/[id]` + `chat/`; trader portal `/dashboard/market/chat[/id]` and the request page; business app `trader/chat/` + request screen; admin
+`/dashboard/market-chat` (read-only conversations, flagged users) and the mode switch.
+
+**Not in this stage** (stage 2): invoice in chat, payment through the chat, Montra confirming payment, delivery/receipt, settlement and the commission switch.
+
 ## Admin operations
 
 Backend: `backend/src/open-market/open-market-admin*.ts`, `market-reports/`, `traders/trader-accounts.service.ts`,

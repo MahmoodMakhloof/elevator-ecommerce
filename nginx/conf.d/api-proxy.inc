@@ -5,7 +5,8 @@
 
 proxy_pass http://backend;
 proxy_http_version 1.1;
-proxy_set_header Connection "";
+# Empty unless the client asks to upgrade (WebSocket: the managed-market chat); map in 00-security.conf.
+proxy_set_header Connection $connection_upgrade;
 proxy_set_header Host $host;
 proxy_cache_bypass $http_upgrade;
 proxy_set_header X-Real-IP $remote_addr;

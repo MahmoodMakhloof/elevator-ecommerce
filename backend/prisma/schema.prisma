@@ -644,6 +644,7 @@ model TraderProfile {
   interestCategories    TraderCategory[]
   monthlyReports        TraderMonthlyReport[]
   partOffers            PartOffer[]
+  marketThreads         MarketThread[]
   partRequestDispatches PartRequestDispatch[]
   servedCountries       TraderServedCountry[]
   countryRef            Country                        @relation(fields: [countryCode], references: [code])
@@ -4029,6 +4030,9 @@ model PartRequest {
   storeItemId          String?
   /// The customer's own note on a catalog-linked request (size, model, spec); `description` keeps the catalog text.
   customerNote         String?           @db.Text
+  /// Market mode the request was created in (docs/OPEN_MARKET.md «وضع السوق»): OPEN | MANAGED.
+  /// Stamped once (create / publish); switching `market.mode` later never changes a request already posted.
+  mode                 String            @default("OPEN") @db.VarChar(10)
   createdAt            DateTime          @default(now())
   updatedAt            DateTime          @updatedAt
 
@@ -4037,6 +4041,7 @@ model PartRequest {
   country    Country               @relation(fields: [countryCode], references: [code])
   region     Region?               @relation(fields: [regionId], references: [id], onDelete: SetNull)
   offers     PartOffer[]
+  marketThreads MarketThread[]
   dispatches PartRequestDispatch[]
   categories PartRequestCategory[]
   /// Set when an integration client (ERP) opened this request as a draft for the buyer.
@@ -4248,6 +4253,83 @@ model PartOffer {
   @@index([source, createdAt])
   @@index([traderId, createdAt])
   @@map("part_offers")
+}
+
+/// Managed market (docs/OPEN_MARKET.md «وضع السوق»): one chat between the customer and ONE trader on a
+/// MANAGED request. The customer reaches it as «تاجر #N» (never a name); numbers and links are masked.
+model MarketThread {
+  id                 String    @id @default(uuid())
+  requestId          String
+  /// The offer the chat started from (the trader's offer on the request); null once that offer is gone.
+  offerId            String?
+  traderId           String
+  /// The customer's user id (denormalised from the request: the access check never joins).
+  customerId         String
+  /// The trader's user id (denormalised from the trader profile).
+  traderUserId       String
+  lastMessageAt      DateTime?
+  lastMessagePreview String?   @db.VarChar(160)
+  /// Messages the other side has not read yet, per side (the inbox badge).
+  customerUnread     Int       @default(0)
+  traderUnread       Int       @default(0)
+  customerReadAt     DateTime?
+  traderReadAt       DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  request  PartRequest     @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  trader   TraderProfile   @relation(fields: [traderId], references: [id], onDelete: Cascade)
+  messages MarketMessage[]
+
+  @@unique([requestId, traderId])
+  @@index([customerId, lastMessageAt])
+  @@index([traderUserId, lastMessageAt])
+  @@index([requestId])
+  @@map("market_threads")
+}
+
+/// One chat message. `body` is what both sides see (contact details already masked); `rawBody` is the text
+/// as typed, kept only when something was masked, for admins reading a dispute. Never sent to the other party.
+model MarketMessage {
+  id           String   @id @default(uuid())
+  threadId     String
+  /// CUSTOMER | TRADER | SYSTEM
+  senderRole   String   @db.VarChar(10)
+  senderUserId String?
+  /// TEXT | IMAGE | SYSTEM
+  kind         String   @default("TEXT") @db.VarChar(8)
+  body         String   @db.Text
+  rawBody      String?  @db.Text
+  /// [{ url, name, size, mime }] from the market upload pipeline.
+  attachments  Json?
+  masked       Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  thread MarketThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, createdAt])
+  @@map("market_messages")
+}
+
+/// A message or offer text in which a phone number, link, e-mail or handle was masked (managed market).
+/// The admin list flags a user once their count reaches `market.chat.maskFlagThreshold`.
+model MarketMaskAttempt {
+  id        String   @id @default(uuid())
+  userId    String
+  /// CUSTOMER | TRADER
+  role      String   @db.VarChar(10)
+  /// CHAT | OFFER
+  source    String   @db.VarChar(8)
+  threadId  String?
+  requestId String?
+  messageId String?
+  /// What was caught: ["phone","email","link","handle","words"].
+  kinds     Json
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@map("market_mask_attempts")
 }
 
 /// The customer tapped "contact" on an offer: the only record of who won the deal.
