@@ -100,6 +100,8 @@ export interface StoredMessage {
   rawBody: string | null;
   attachments: unknown;
   masked: boolean;
+  /** INVOICE messages: the invoice the card is drawn from. */
+  refId?: string | null;
   createdAt: Date;
 }
 
@@ -123,6 +125,7 @@ export function messageView(m: StoredMessage) {
     body: m.body,
     attachments: imagesOf(m.attachments),
     masked: m.masked,
+    invoiceId: m.kind === 'INVOICE' ? m.refId ?? null : null,
     createdAt: m.createdAt,
   };
 }
@@ -163,4 +166,6 @@ export const userRoom = (userId: string) => `user:${userId}`;
 /** What the gateway pushes (server → clients). */
 export type ChatEvent =
   | { type: 'message'; threadId: string; message: ReturnType<typeof messageView>; customerId: string; traderUserId: string; unread: { customer: number; trader: number } }
-  | { type: 'read'; threadId: string; side: ThreadSide; customerId: string; traderUserId: string };
+  | { type: 'read'; threadId: string; side: ThreadSide; customerId: string; traderUserId: string }
+  /** An invoice of the thread changed state: clients re-read the card (never carries money figures). */
+  | { type: 'invoice'; threadId: string; invoiceId: string; status: string; customerId: string; traderUserId: string };

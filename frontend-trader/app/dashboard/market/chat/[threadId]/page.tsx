@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { RoleGate } from "@/components/RoleGate";
 import { PageHeader } from "@/components/portal";
 import { ChatThread } from "@/components/market/chat/ChatThread";
+import { InvoiceCard, InvoiceComposer } from "@/components/market/chat/InvoiceCard";
 import { apiClient, API_BASE_URL } from "@/lib/api/client";
 import type { ChatThreadMeta } from "@/lib/market-chat/types";
 
@@ -26,7 +27,11 @@ function Room() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={meta?.requestTitle ?? "محادثة"} backHref="/dashboard/market/chat" backLabel="المحادثات" />
-      <ChatThread api={apiClient.marketChat} threadId={threadId} apiUrl={API_BASE_URL} app="trader" mine="TRADER" className="mx-auto w-full max-w-2xl" />
+      <ChatThread api={apiClient.marketChat} threadId={threadId} apiUrl={API_BASE_URL} app="trader" mine="TRADER"
+        className="mx-auto w-full max-w-2xl"
+        renderInvoice={(id, k) => <InvoiceCard invoiceId={id} refreshKey={k} />}
+        toolbar={meta?.chatOpen === false ? null : <InvoiceComposer threadId={threadId} />}
+      />
     </div>
   );
 }

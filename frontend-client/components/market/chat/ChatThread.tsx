@@ -6,7 +6,7 @@
  * Live over the socket, with REST polling as the fallback (useThreadChat). Arabic first (the copy is local
  * so the same file serves the storefront and the trader portal).
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ImagePlus, Loader2, Send, ShieldAlert, WifiOff } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -67,6 +67,8 @@ export function ChatThread({
   app,
   mine,
   className,
+  renderInvoice,
+  toolbar,
 }: {
   api: ChatApi;
   threadId: string;
@@ -75,6 +77,10 @@ export function ChatThread({
   /** Which sender role is "me" (right/left alignment + colour). */
   mine: "CUSTOMER" | "TRADER";
   className?: string;
+  /** Draws an INVOICE message (each app brings its own card); `refreshKey` changes whenever the chat gets a message. */
+  renderInvoice?: (invoiceId: string, refreshKey: number) => ReactNode;
+  /** Extra actions above the composer (the trader's «send invoice»). */
+  toolbar?: ReactNode;
 }) {
   const chat = useThreadChat(api, threadId, { apiUrl, app });
   const [text, setText] = useState("");
@@ -135,9 +141,13 @@ export function ChatThread({
           </li>
         ) : null}
         {chat.messages.length === 0 ? <li className="p-6 text-center text-sm text-muted-foreground">{COPY.empty}</li> : null}
-        {chat.messages.map((m) => (
-          <Bubble key={m.id} m={m} mine={m.senderRole === mine} />
-        ))}
+        {chat.messages.map((m) =>
+          m.kind === "INVOICE" && m.invoiceId && renderInvoice ? (
+            <div key={m.id} className="contents">{renderInvoice(m.invoiceId, chat.messages.length)}</div>
+          ) : (
+            <Bubble key={m.id} m={m} mine={m.senderRole === mine} />
+          ),
+        )}
         <div ref={endRef} />
       </ol>
       {open ? (
@@ -152,6 +162,7 @@ export function ChatThread({
               ))}
             </ul>
           ) : null}
+          {toolbar}
           <p className="text-xs text-muted-foreground">{COPY.noPhone}</p>
           <div className="flex items-end gap-2">
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => void pick(e.target.files?.[0])} />

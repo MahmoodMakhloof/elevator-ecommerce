@@ -7,6 +7,7 @@ import { apiClient, API_BASE_URL } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
 import type { ChatThreadMeta } from "@/lib/market-chat/types";
 import { ChatThread } from "@/components/market/chat/ChatThread";
+import { InvoiceCard } from "@/components/market/chat/InvoiceCard";
 import { AppBar } from "@/components/v2/AppBar";
 import { SignInState } from "@/components/v2/StateView";
 
@@ -29,7 +30,7 @@ export function ChatRoomClient() {
   return (
     <div data-v2 className="mx-auto flex min-h-[calc(100dvh-120px)] max-w-xl flex-col gap-3 px-4 pb-6">
       <AppBar title={meta ? `${meta.counterpart} · ${meta.requestTitle}` : "محادثة"} back={{ href: meta ? `/market/requests/${meta.requestId}` : "/market/chat", label: "رجوع" }} as="h1" />
-      <ChatThread api={apiClient.marketChat} threadId={threadId} apiUrl={API_BASE_URL} app="client" mine="CUSTOMER" />
+      <ChatThread api={apiClient.marketChat} threadId={threadId} apiUrl={API_BASE_URL} app="client" mine="CUSTOMER" renderInvoice={(id, k) => <InvoiceCard invoiceId={id} refreshKey={k} />} />
     </div>
   );
 }

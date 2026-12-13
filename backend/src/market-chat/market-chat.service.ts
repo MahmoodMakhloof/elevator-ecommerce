@@ -58,12 +58,12 @@ export class MarketChatService {
     private readonly bus: MarketChatBus,
   ) {}
 
-  private async localeOf(userId: string): Promise<string> {
+  async localeOf(userId: string): Promise<string> {
     return (await this.prisma.user.findUnique({ where: { id: userId }, select: { locale: true } }))?.locale ?? 'ar';
   }
 
   /** The anonymous number of the thread's offer on its request (the customer's «تاجر #N»). */
-  private async numberOf(requestId: string, offerId: string | null, traderId: string): Promise<number> {
+  async numberOf(requestId: string, offerId: string | null, traderId: string): Promise<number> {
     const offers = await this.prisma.partOffer.findMany({ where: { requestId }, select: { id: true, traderId: true, createdAt: true } });
     const nums = anonymousNumbers(offers);
     const id = offerId ?? offers.find((o) => o.traderId === traderId)?.id;
@@ -119,10 +119,10 @@ export class MarketChatService {
   }
 
   /** The thread if `user` is one of its parties (or an admin); a stranger gets 404, never a hint it exists. */
-  private async access(threadId: string, user: Viewer) {
+  async access(threadId: string, user: Viewer) {
     const thread = await this.prisma.marketThread.findUnique({
       where: { id: threadId },
-      include: { request: { select: { id: true, mode: true, status: true, title: true, reference: true, lineCount: true } } },
+      include: { request: { select: { id: true, mode: true, status: true, title: true, reference: true, lineCount: true, countryCode: true } } },
     });
     if (!thread) throw new NotFoundException('Thread not found');
     const side = threadSide(thread, user);

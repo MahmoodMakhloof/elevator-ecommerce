@@ -14,6 +14,7 @@ import { toast } from '../ui/Toast';
 import { useTheme } from '../ui/theme';
 import { useThreadChat } from './useThreadChat';
 import type { ChatMessage } from './api';
+import { InvoiceCard, InvoiceComposer } from './InvoiceCard';
 
 
 function timeOf(iso: string): string {
@@ -109,6 +110,9 @@ export function ChatRoom({ threadId, mine }: { threadId: string; mine: 'CUSTOMER
           </Text>
         }
         renderItem={({ item: m }) => {
+          if (m.kind === 'INVOICE' && m.invoiceId) {
+            return <InvoiceCard invoiceId={m.invoiceId} refreshKey={chat.messages.length} side={mine} />;
+          }
           if (m.senderRole === 'SYSTEM') {
             return (
               <View style={[styles.system, { backgroundColor: c.card }]}>
@@ -137,6 +141,7 @@ export function ChatRoom({ threadId, mine }: { threadId: string; mine: 'CUSTOMER
       {open ? (
         <View style={[styles.composer, { borderTopColor: c.border, backgroundColor: c.background, padding: theme.spacing.md, gap: theme.spacing.sm }]}>
           {photo ? <Image source={{ uri: photo.local.uri }} style={styles.preview} /> : null}
+          {mine === 'TRADER' ? <InvoiceComposer threadId={threadId} /> : null}
           <Text variant="small" tone="muted">
             {t('common.chat.noPhone')}
           </Text>

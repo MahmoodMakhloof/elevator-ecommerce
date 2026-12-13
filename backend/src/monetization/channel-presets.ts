@@ -30,6 +30,8 @@ export interface ChannelSwitch {
 export interface ChannelFacts {
   /** Technicians able to take an instant job (verified, accepting, not muted). */
   instantSupply?: number;
+  /** Montra's bank details (or any payment instructions) are set: customers have somewhere to pay. */
+  paymentDetailsConfigured?: boolean;
 }
 
 export interface ChannelProblem {
@@ -52,10 +54,29 @@ export interface ChannelPreset {
 const TRUE = new Set(['1', 'true', 'on', 'yes']);
 const FALSE = new Set(['', '0', 'false', 'off', 'no']);
 
+/** A JSON object compared as data: key order and spacing do not matter, and a country set to OPEN equals a country not listed. */
+function canonicalMap(v: string): string | null {
+  if (!v.startsWith('{')) return null;
+  try {
+    const o = JSON.parse(v) as Record<string, unknown>;
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+    const entries = Object.entries(o)
+      .filter(([, val]) => String(val).toUpperCase() !== 'OPEN')
+      .map(([k, val]) => [k.toUpperCase(), String(val).toUpperCase()])
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return JSON.stringify(entries);
+  } catch {
+    return null;
+  }
+}
+
 /** "1"/"true"/"on" compare equal; everything else compares case-insensitively. */
 export function sameValue(a: string | undefined, b: string | undefined): boolean {
   const x = String(a ?? '').trim().toLowerCase();
   const y = String(b ?? '').trim().toLowerCase();
+  const cx = canonicalMap(String(a ?? '').trim());
+  const cy = canonicalMap(String(b ?? '').trim());
+  if (cx !== null && cy !== null) return cx === cy;
   if ((TRUE.has(x) || FALSE.has(x)) && (TRUE.has(y) || FALSE.has(y))) return TRUE.has(x) === TRUE.has(y);
   return x === y;
 }
@@ -106,8 +127,48 @@ export const TECHNICIANS_PRESET: ChannelPreset = {
   },
 };
 
-/** One entry per channel; later channels (open market, used, tenders) append here. */
-export const CHANNEL_PRESETS: readonly ChannelPreset[] = [TECHNICIANS_PRESET];
+/** The country the market-mode preset flips (the only live market; a second country gets its own preset). */
+export const OPEN_MARKET_PRESET_COUNTRY = 'EG';
+
+/**
+ * «السوق المفتوح ↔ المُدار»: CLOSE = managed mode (anonymous offers, chat, invoice and payment through Montra)
+ * + the commission switch at the configured percent; REOPEN = the open market and no commission.
+ * A request keeps the mode it was created in, so flipping never changes one in flight.
+ */
+export const OPEN_MARKET_PRESET: ChannelPreset = {
+  channel: 'openMarket',
+  labelAr: 'السوق (مفتوح / مُدار)',
+  labelEn: 'Market (open / managed)',
+  switches: [
+    { key: 'market.mode', open: JSON.stringify({ [OPEN_MARKET_PRESET_COUNTRY]: 'OPEN' }), closed: JSON.stringify({ [OPEN_MARKET_PRESET_COUNTRY]: 'MANAGED' }) },
+    { key: 'market.managed.payment.enabled', open: '1', closed: '1' },
+    { key: 'market.managed.commissionPercent', open: '0', closed: { fromConfig: 'market.managed.closeCommissionPercent' } },
+  ],
+  configKeys: ['market.managed.closeCommissionPercent', 'market.managed.autoReceiptDays', 'market.managed.holdHours', 'market.chat.enabled'],
+  closePreconditions: (eff, facts) => {
+    const out: ChannelProblem[] = [];
+    if (facts.paymentDetailsConfigured === false) {
+      out.push({
+        code: 'NO_PAYMENT_DETAILS',
+        severity: 'BLOCK',
+        messageAr: 'بيانات الدفع (الحساب البنكي / إنستاباي) غير مضبوطة: العميل لن يجد أين يحوّل.',
+        messageEn: 'Payment details (bank account / InstaPay) are not set: customers would have nowhere to pay.',
+      });
+    }
+    if (!(Number(String(eff['market.managed.closeCommissionPercent'] ?? '').trim()) > 0)) {
+      out.push({
+        code: 'NO_COMMISSION_PERCENT',
+        severity: 'BLOCK',
+        messageAr: 'حدّد نسبة العمولة (أكبر من صفر) في إعدادات السوق قبل الإغلاق.',
+        messageEn: 'Set the commission percent (above zero) in the market settings before closing.',
+      });
+    }
+    return out;
+  },
+};
+
+/** One entry per channel; later channels (used, tenders) append here. */
+export const CHANNEL_PRESETS: readonly ChannelPreset[] = [TECHNICIANS_PRESET, OPEN_MARKET_PRESET];
 
 export function findPreset(channel: string): ChannelPreset | undefined {
   return CHANNEL_PRESETS.find((p) => p.channel === channel);

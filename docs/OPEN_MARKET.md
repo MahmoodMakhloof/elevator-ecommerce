@@ -305,7 +305,23 @@ history stays readable, sending is refused), `market.chat.maskFlagThreshold`, `m
 `request/[id]` + `chat/`; trader portal `/dashboard/market/chat[/id]` and the request page; business app `trader/chat/` + request screen; admin
 `/dashboard/market-chat` (read-only conversations, flagged users) and the mode switch.
 
-**Not in this stage** (stage 2): invoice in chat, payment through the chat, Montra confirming payment, delivery/receipt, settlement and the commission switch.
+### Invoice, payment and delivery inside the chat («الفاتورة والدفع داخل المحادثة»)
+
+1. **Invoice**: the trader sends lines (name, qty, unit price), a delivery fee, fulfilment (delivery / pickup), preparation days, terms and validity (`POST /market/chat/threads/:id/invoices`). It appears in the thread as an `INVOICE` message. A new one supersedes the open one until it is paid; only the latest open invoice is payable. It expires after its validity (scheduler) or can be withdrawn.
+2. **Pay**: the customer pays Montra from the chat: wallet, or bank / InstaPay transfer with the receipt (`/upload/receipt`) and the delivery address. Never cash to the trader.
+3. **Montra confirms** from `/dashboard/market-payments` (ADMIN or FINANCE): confirm (the invoice becomes `PAID`, both sides are notified, the trader now sees the delivery address) or reject with a reason (the invoice is payable again).
+4. **Delivery**: the trader marks it shipped (note); the customer confirms receipt, or it is confirmed automatically after `market.managed.autoReceiptDays`, or the customer disputes.
+5. **Settlement**: after receipt (and `market.managed.holdHours`) the held money is released to the trader (less Montra's commission when `market.managed.commissionPercent` > 0). A dispute is decided by Montra: release / refund to the customer's wallet / partial.
+
+Statuses: `OPEN → AWAITING_CONFIRMATION → PAID → SHIPPED → RECEIVED → RELEASED`, plus `SUPERSEDED`, `EXPIRED`, `WITHDRAWN`, `DISPUTED`, `REFUNDED`, `SPLIT`. Money rules: docs/MONEY.md «Managed market payments».
+
+**Anonymity**: each party reads its own allow-list view. The customer sees «تاجر #N» and his total; the trader sees his own price only (never Montra's fee or the customer total) and the delivery address only after Montra confirmed. Invoice text goes through the same number/link masking. The e2e leak scan covers invoices, system messages and notifications.
+
+**Commission switch**: `market.managed.commissionPercent` (default 0) is a profit switch (readiness gates, `confirmOpen`). The `openMarket` channel preset («قفل السوق») sets `market.mode` to MANAGED with the configured commission; reopening sets OPEN and 0. Preconditions: payment details configured, percent > 0.
+
+**Settings**: `market.managed.payment.enabled`, `market.managed.autoReceiptDays`, `market.managed.holdHours`, `market.managed.commissionPercent`, `market.managed.closeCommissionPercent`.
+
+**Surfaces**: storefront and customer app (`InvoiceCard` in the chat room: pay, confirm receipt, dispute); trader portal and business app (invoice composer, withdraw, ship); admin `/dashboard/market-payments` (queue, disputes, held, settled).
 
 ## Admin operations
 

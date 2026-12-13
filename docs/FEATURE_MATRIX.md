@@ -162,4 +162,9 @@ Setting `market.mode` per country (`OPEN` default / `MANAGED`), no deploy. Detai
 | Real-time chat (socket.io + REST fallback, read receipts, unread badges, photos) | C, T | ✓ `chat/index`, `chat/[id]` | ✓ `trader/chat/index`, `trader/chat/[id]` | ✓ `/market/chat`, `/market/chat/[threadId]` | ✓ `/dashboard/market/chat[/threadId]` | ✓ read-only `/market-chat` (threads, messages incl. raw text) |
 | Push + in-app notification for an offline recipient (`screen: market-chat`) | C, T | ✓ | ✓ | ✓ notification link | ✓ notification link | — |
 | Number / link blocking (`[محجوب]`), attempts recorded, flagged users | C, T, A | ✓ masked text + note | ✓ | ✓ | ✓ | ✓ «محاولات تبادل الأرقام» |
+| Invoice in the chat (lines, delivery fee, terms, validity; revisions supersede until paid) | T | — | ✓ composer in `trader/chat/[id]` | — | ✓ composer in `/dashboard/market/chat/[id]` | — |
+| Pay the invoice through Montra (wallet or transfer receipt), confirm receipt, dispute | C | ✓ `chat/[id]` `InvoiceCard` | — | ✓ `/market/chat/[id]` `InvoiceCard` | — | — |
+| Ship (note) and read «بانتظار تأكيد مونترا» until Montra confirms | T | — | ✓ | — | ✓ | — |
+| Montra confirms / rejects the payment, decides disputes (release / refund / partial), held and settled lists | A, F | — | — | — | — | ✓ `/market-payments` |
+| Commission switch `market.managed.commissionPercent` + `openMarket` channel preset | A | — | — | — | — | ✓ `/monetization`, `/market-settings` |
 

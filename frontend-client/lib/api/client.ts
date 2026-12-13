@@ -1298,6 +1298,20 @@ class ApiClient {
     uploadPhoto: async (file) => this.uploadRequestPhoto(file),
   };
 
+  /** Managed market: the invoice sent in the chat, paid through Montra (never to the trader). */
+  marketInvoices = {
+    get: async (id: string): Promise<import("@/lib/market-chat/invoice").CustomerInvoice> =>
+      (await this.client.get(`/market/chat/invoices/${encodeURIComponent(id)}`)).data,
+    payWallet: async (id: string, deliveryAddress?: string) =>
+      (await this.client.post(`/market/chat/invoices/${encodeURIComponent(id)}/pay-wallet`, { deliveryAddress })).data,
+    submitReceipt: async (id: string, proofImageUrl: string, deliveryAddress?: string) =>
+      (await this.client.post(`/market/chat/invoices/${encodeURIComponent(id)}/receipt`, { proofImageUrl, deliveryAddress })).data,
+    confirmReceipt: async (id: string) =>
+      (await this.client.post(`/market/chat/invoices/${encodeURIComponent(id)}/confirm-receipt`)).data,
+    dispute: async (id: string, reason: string) =>
+      (await this.client.post(`/market/chat/invoices/${encodeURIComponent(id)}/dispute`, { reason })).data,
+  };
+
   async getMyPartRequest(id: string): Promise<PartRequestDetail> {
     return (await this.client.get(`/market/requests/${encodeURIComponent(id)}`)).data;
   }

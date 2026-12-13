@@ -11,7 +11,9 @@ export interface ChatMessage {
   id: string;
   threadId: string;
   senderRole: "CUSTOMER" | "TRADER" | "SYSTEM";
-  kind: "TEXT" | "IMAGE" | "SYSTEM";
+  kind: "TEXT" | "IMAGE" | "SYSTEM" | "INVOICE";
+  /** For kind INVOICE: the invoice this message announces (read it through the invoice routes). */
+  invoiceId?: string | null;
   body: string;
   attachments: ChatAttachment[];
   masked: boolean;

@@ -6,6 +6,7 @@ import { CHANNEL_PRESETS, ChannelPreset, channelState, closeWrites, findPreset, 
 import { guardOwnedSettingsWrite } from '../settings/settings-write-guard';
 import { getSettingDefinition } from '../settings/settings-registry';
 import { resetSettingsCaches } from '../settings/settings-cache-registry';
+import { getPlatformBankDetails } from '../common/platform-settings.util';
 import { DealSignalCounts, summarizeDealSignals } from './deal-signals';
 
 const DAY_MS = 86_400_000;
@@ -32,6 +33,10 @@ export class MonetizationService {
         where: { hiddenAt: null, acceptingJobs: true, OR: [{ mutedAt: null }, { mutedUntil: { lte: now } }], user: { isActive: true, proVerifiedAt: { not: null } } },
       });
       return { instantSupply };
+    }
+    if (channel === 'openMarket') {
+      const bank = await getPlatformBankDetails(this.prisma).catch(() => null);
+      return { paymentDetailsConfigured: !!bank && Object.values(bank).some((v) => !!v) };
     }
     return {};
   }
@@ -88,7 +93,7 @@ export class MonetizationService {
       const def = getSettingDefinition(w.key);
       await this.prisma.systemSetting.upsert({
         where: { key: w.key },
-        create: { key: w.key, value: w.value, category: 'providers', label: def?.labelEn ?? w.key, updatedBy: adminId },
+        create: { key: w.key, value: w.value, category: w.key.startsWith('market.') ? 'market' : 'providers', label: def?.labelEn ?? w.key, updatedBy: adminId },
         update: { value: w.value, updatedBy: adminId },
       });
     }

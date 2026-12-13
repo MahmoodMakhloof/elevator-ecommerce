@@ -18,11 +18,11 @@ const defaults = () => {
   return out;
 };
 
-describe('the seven profit switches', () => {
+describe('the eight profit switches', () => {
   it('are exactly the registry entries marked profitSwitch', () => {
     const marked = SETTINGS_REGISTRY.filter((d) => d.profitSwitch).map((d) => d.key).sort();
     expect([...PROFIT_SWITCH_KEYS].sort()).toEqual(marked);
-    expect(marked).toHaveLength(7);
+    expect(marked).toHaveLength(8);
   });
 
   it('are all off by default and the defaults pass the prerequisite check (no invented prices)', () => {
@@ -121,5 +121,18 @@ describe('opened / closed detection', () => {
     expect(newlyClosed(quota, off).map((p) => p.id)).toEqual(['market.phase:QUOTA']);
     expect(newlyOpened(off, { ...off, [K.tendersEntryFee]: '100' }).map((p) => p.id)).toEqual(['tenders.entryFee']);
     expect(newlyOpened(off, off)).toEqual([]);
+  });
+});
+
+describe('managed-market commission switch', () => {
+  it('is off at 0 (the launch default) and on for any percent above 0', () => {
+    expect(isSwitchOn('market.managed.commissionPercent', { 'market.managed.commissionPercent': '0' })).toBe(false);
+    expect(isSwitchOn('market.managed.commissionPercent', { 'market.managed.commissionPercent': '2.5' })).toBe(true);
+  });
+  it('cannot be on while payment through Montra is off', () => {
+    const bad = prerequisiteProblems({ 'market.managed.commissionPercent': '3', 'market.managed.payment.enabled': '0' });
+    expect(bad.map((p) => p.switchKey)).toEqual(['market.managed.commissionPercent']);
+    expect(prerequisiteProblems({ 'market.managed.commissionPercent': '3', 'market.managed.payment.enabled': '1' })).toEqual([]);
+    expect(prerequisiteProblems({ 'market.managed.commissionPercent': '0', 'market.managed.payment.enabled': '0' })).toEqual([]);
   });
 });

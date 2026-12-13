@@ -175,6 +175,11 @@ _No keys yet._
 | `market.chat.enabled` | boolean | `1` | | Managed-market chat on/off (off: offers show without a chat button, sending is refused 409 `CHAT_OFF`) |
 | `market.chat.maskFlagThreshold` | number | `3` | 1–100 | Masked contact attempts (30 days) after which a user shows in the admin «محاولات تبادل بيانات التواصل» list |
 | `market.chat.messagesPerMinute` | number | `20` | 1–120 | Chat messages one user may send per minute (429 `CHAT_RATE_LIMIT`) |
+| `market.managed.payment.enabled` | boolean | `1` | | Managed market: invoice + pay through Montra in the chat. Off: new invoices and payments are refused (409), existing ones continue |
+| `market.managed.autoReceiptDays` | number | `3` | 1–30 | Days after shipping when receipt is confirmed automatically (the customer may still dispute before) |
+| `market.managed.holdHours` | number | `0` | 0–720 | Hold window between confirmed receipt and release to the trader (0 = release at once) |
+| `market.managed.commissionPercent` | number | `0` | 0–30 | **Profit switch.** Montra's cut on goods (never delivery), added once on the customer price; frozen on the invoice at issue. Opening needs `confirmOpen` and `market.managed.payment.enabled` |
+| `market.managed.closeCommissionPercent` | number | `0` | 0–30 | The percent the «قفل السوق» channel preset applies when it closes the market (`openMarket` preset) |
 | `market.unmetWindowDays` | number | `30` | 1–365 | How far back the unmet-demand list looks |
 | `market.supplierTaskBackfillMax` | number | `10` | 1–50 | Newest open requests a trader added from a supplier task receives |
 | `market.subscriptionPrices` | json | `{}` |  | Monthly trader subscription price per country. edited on `/dashboard/market-settings` |
