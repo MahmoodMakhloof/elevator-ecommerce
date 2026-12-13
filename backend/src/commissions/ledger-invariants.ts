@@ -70,6 +70,8 @@ export const ledgerKeys = {
     return plain.length <= LEDGER_KEY_MAX ? plain : `PAYOUT:refsha:${traderId}:${sha256(reference)}`;
   },
   cabinDepositPayout: (commissionRecordId: string) => `PAYOUT:cabin:${commissionRecordId}`,
+  /** Managed market deal delivered: Montra owes the trader their own price (DEPOSIT_PAYABLE −cost). */
+  managedDealPayable: (dealId: string) => `DEPOSIT_PAYABLE:managed:${dealId}`,
 };
 
 export const toPiastres = (v: unknown): number => {

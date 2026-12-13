@@ -2077,6 +2077,18 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
     adminHref: "/dashboard/market-settings",
   },
   {
+    key: "market.mode",
+    store: "system",
+    type: "json",
+    domain: "markets",
+    label: "وضع السوق حسب الدولة (مفتوح / مُدار)",
+    description: "مثل {\"EG\":\"MANAGED\"}. الدولة غير المذكورة = مفتوح. في الوضع المُدار يرى العميل كل عرض كعرض من «مونترا» بسعر التاجر + الهامش، ولا يظهر أي تاجر، والطلب كله يمر عبر مونترا. التبديل فوري ويسري على الطلبات الجديدة فقط. يحتاج هامش مونترا للدولة.",
+    labelEn: "Market mode per country (open / managed)",
+    descriptionEn: "e.g. {\"EG\":\"MANAGED\"}. A country not listed = OPEN. In MANAGED mode the customer sees every offer as a Montra offer at trader price + margin, no trader is shown, and the whole request goes through Montra. Switching is instant and only affects new requests. Needs the country's Montra margin.",
+    defaultValue: "{}",
+    adminHref: "/dashboard/market-settings",
+  },
+  {
     key: "market.unmetWindowDays",
     store: "system",
     type: "number",

@@ -32,6 +32,7 @@ export type NeedsActionKey =
   | "cabinDisputes"
   | "contractVisitDisputes"
   | "cabinEscalated"
+  | "managedDealsPickup"
   | "subOrdersNeedSourcing"
   | "subOrdersDeliveryFailed"
   // verification and joining
@@ -88,6 +89,7 @@ export const NEEDS_ACTION_SOURCES: readonly NeedsActionSource[] = [
   { key: "cabinDisputes", label: "نزاعات كبائن والعربون محجوز", href: "/dashboard/cabin-orders?attention=DISPUTED" },
   { key: "contractVisitDisputes", label: "زيارات صيانة اعترض عليها العملاء", href: "/dashboard/providers/contracts?disputed=1" },
   { key: "cabinEscalated", label: "كبائن رفضتها كل المصانع (إسناد يدوي)", href: "/dashboard/cabin-orders?attention=ESCALATED" },
+  { key: "managedDealsPickup", label: "طلبات مونترا مدفوعة بانتظار الاستلام من التاجر", href: "/dashboard/managed-deals?queue=AWAITING_PICKUP" },
   { key: "subOrdersNeedSourcing", label: "طلبات فرعية تحتاج توفير مورّد", href: "/dashboard/fulfilment?kind=needsSourcing" },
   { key: "subOrdersDeliveryFailed", label: "طلبات فرعية تعذّر توصيلها", href: "/dashboard/fulfilment?kind=deliveryFailed" },
   { key: "customerVerifications", label: "طلبات توثيق الفنيين والشركات", href: "/dashboard/verifications" },

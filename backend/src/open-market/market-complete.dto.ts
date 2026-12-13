@@ -119,6 +119,11 @@ export class MarketSettingsDto {
   @IsObject()
   conciergeContactPhone?: Record<string, string>;
 
+  @ApiPropertyOptional({ description: 'Market mode per country: { "EG": "MANAGED" } (OPEN | MANAGED; not listed = OPEN). MANAGED needs the country margin.' })
+  @IsOptional()
+  @IsObject()
+  mode?: Record<string, string>;
+
   @ApiPropertyOptional({ description: 'Unmet-demand list window, days (1–365)' })
   @IsOptional()
   @IsInt()

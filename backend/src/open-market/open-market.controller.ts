@@ -37,6 +37,7 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Public } from '../common/decorators/public.decorator';
 import { OpenMarketService } from './open-market.service';
+import { ManagedMarketService } from './managed-market.service';
 import { TraderReportService } from './trader-report.service';
 import { MonthlyReportPrefDto, TraderStatsQueryDto } from './dto/trader-report.dto';
 import { PushService, isExpoPushToken } from './push.service';
@@ -181,6 +182,7 @@ export class OpenMarketCustomerController {
   constructor(
     private readonly market: OpenMarketService,
     private readonly attribution: AttributionService,
+    private readonly managed: ManagedMarketService,
   ) {}
 
   @PilotGate('market')
@@ -280,6 +282,28 @@ export class OpenMarketCustomerController {
   @ApiOperation({ summary: "The trader's phone and WhatsApp for an offer on my request" })
   contact(@CurrentUser('id') userId: string, @Param('offerId', ParseUUIDPipe) offerId: string) {
     return this.market.revealContact(userId, offerId);
+  }
+
+  @Post('offers/:offerId/order')
+  @HttpCode(HttpStatus.OK)
+  @UserThrottle(MARKET_WRITE_THROTTLE)
+  @ApiOperation({ summary: '«اطلب عبر مونترا»: order a managed offer (market mode MANAGED); returns the order and its payment' })
+  order(@CurrentUser('id') userId: string, @Param('offerId', ParseUUIDPipe) offerId: string) {
+    return this.managed.order(userId, offerId);
+  }
+
+  @Get('requests/:id/managed-order')
+  @ApiOperation({ summary: 'My Montra order on a managed request: amount, payment (wallet / receipt) and fulfilment' })
+  managedOrder(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string) {
+    return this.managed.view(userId, id);
+  }
+
+  @Post('requests/:id/managed-order/cancel')
+  @HttpCode(HttpStatus.OK)
+  @UserThrottle(MARKET_WRITE_THROTTLE)
+  @ApiOperation({ summary: 'Withdraw my Montra order while it is unpaid and not picked up' })
+  cancelManagedOrder(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string) {
+    return this.managed.cancelMine(userId, id);
   }
 
   @Post('offers/:offerId/review')

@@ -145,6 +145,8 @@ export interface PriceSnapshot {
   at: string;
   minPrice: number;
   options: Array<{ label: string; price: number }>;
+  /** Managed offers: the trader's own price at that time (the snapshot above is the customer's). Never sent to the customer. */
+  cost?: { minPrice: number; options: Array<{ label: string; price: number }> };
 }
 
 export const PRICE_HISTORY_MAX = 10;

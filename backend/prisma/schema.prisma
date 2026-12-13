@@ -3995,6 +3995,9 @@ model PartRequest {
   storeItemId          String?
   /// The customer's own note on a catalog-linked request (size, model, spec); `description` keeps the catalog text.
   customerNote         String?           @db.Text
+  /// Market mode the request was created in (docs/OPEN_MARKET.md «وضع السوق»): OPEN | MANAGED.
+  /// Stamped once; switching `market.mode` later never changes a request already posted.
+  mode                 String            @default("OPEN") @db.VarChar(10)
   createdAt            DateTime          @default(now())
   updatedAt            DateTime          @updatedAt
 
@@ -5673,6 +5676,16 @@ model MarketDeal {
   fulfilmentNote      String?    @db.VarChar(500)
   fulfilmentUpdatedAt DateTime?
   fulfilmentById      String?
+  /// Managed market mode (docs/OPEN_MARKET.md): Montra sells, the customer pays Montra through a
+  /// platform_charges invoice (kind MANAGED_DEAL), Montra owes the trader the cost price after delivery.
+  managed             Boolean   @default(false)
+  /// The MANAGED_DEAL invoice (platform_charges.id) the customer pays.
+  paymentChargeId     String?   @db.VarChar(36)
+  /// UNPAID | PAID | VOID (null on deals that are not managed). Receipt states live on the charge.
+  paymentStatus       String?   @db.VarChar(12)
+  paidAt              DateTime?
+  /// When the trader payable (cost) was booked on the trader dues ledger (once, on DELIVERED).
+  payableBookedAt     DateTime?
   answeredAt   DateTime
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
@@ -5682,6 +5695,7 @@ model MarketDeal {
   @@index([sellerUserId, outcome])
   @@index([market, countryCode, answeredAt])
   @@index([fulfilmentStatus, answeredAt])
+  @@index([managed, paymentStatus, fulfilmentStatus])
   @@map("market_deals")
 }
 

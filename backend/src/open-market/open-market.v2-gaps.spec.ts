@@ -12,6 +12,7 @@ const CAIRO = { id: 'reg-cairo', latitude: 30.0444, longitude: 31.2357 };
 const ALEX = { id: 'reg-alex', latitude: 31.2001, longitude: 29.9187 };
 
 function service(prisma: any, extra: { dispatcher?: any; geo?: any; files?: any } = {}) {
+  prisma.systemSetting ??= { findMany: async () => [] }; // market mode is read at create time
   return new OpenMarketService(
     prisma,
     {} as any,

@@ -162,7 +162,7 @@ _No keys yet._
 | `listings.priceWarnDeviationPct` | number | `25` | 0–1000 | Price deviation warning (%) |
 | `listings.ownPriceReviewChangePct` | number | `60` | 0–1000 | Own price change requiring review (%) |
 
-### Markets — الأسواق (`markets`, 16)
+### Markets — الأسواق (`markets`, 17)
 
 | Key | Type | Default | Bounds | Notes |
 |---|---|---|---|---|
@@ -171,6 +171,7 @@ _No keys yet._
 | `market.concierge.enabled` | json | `{}` (off) | `{"EG":true}` per country | «مونترا كوسيط»: admins may add offers for traders and sell under Montra's name. Off at any time |
 | `market.concierge.marginPercent` | json | `{}` | per country, 0–1000 | Default Montra margin on cost; editable per offer; none → the admin must give a margin or sell price |
 | `market.concierge.contactPhone` | json | `{}` | per country, E.164 | The number a customer reaches Montra on after choosing a Montra offer |
+| `market.mode` | json | `{}` (OPEN everywhere) | `{"EG":"MANAGED"}` per country | Market mode: OPEN = traders visible, direct contact. MANAGED = every offer is a «مونترا» offer at trader price + `market.concierge.marginPercent`, the customer orders and pays Montra. Needs the country margin (400 `MANAGED_NEEDS_MARGIN`). Instant, reversible, new requests only |
 | `market.unmetWindowDays` | number | `30` | 1–365 | How far back the unmet-demand list looks |
 | `market.supplierTaskBackfillMax` | number | `10` | 1–50 | Newest open requests a trader added from a supplier task receives |
 | `market.subscriptionPrices` | json | `{}` |  | Monthly trader subscription price per country. edited on `/dashboard/market-settings` |

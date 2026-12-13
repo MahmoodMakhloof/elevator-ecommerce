@@ -59,6 +59,8 @@ export interface MarketSettings {
   /** Concierge: customer tracking link lifetime (hours) and the per-admin hourly cap on requests opened for customers. */
   trackLinkTtlHours: number;
   /** «مونترا كوسيط» (concierge item 3): per country; off by default. */
+  /** Market mode per country: OPEN (default, missing = OPEN) or MANAGED (every request goes through Montra). */
+  mode: Record<string, "OPEN" | "MANAGED">;
   conciergeEnabled: Record<string, boolean>;
   conciergeMarginPercent: Record<string, number>;
   conciergeContactPhone: Record<string, string>;
@@ -190,6 +192,9 @@ export const marketCompleteAdmin = {
   conciergeDeals: (status?: string) => d<{ items: ConciergeDealRow[]; totals: Record<string, { sell: number; cost: number; margin: number; deals: number }> }>(http.get("/admin/concierge/deals", { params: { status } })),
   updateConciergeDeal: (id: string, body: { status: "PICKED_UP" | "DELIVERED" | "CANCELLED"; note?: string }) => d<any>(http.patch(`/admin/concierge/deals/${id}`, body)),
   conciergeReport: (q: Q) => d<{ weeks: ConciergeWeek[]; margin: Record<string, { sell: number; margin: number; deals: number }> }>(http.get("/admin/concierge/report", { params: q })),
+  managedSummary: (countryCode: string) => d<ManagedSummary>(http.get("/admin/managed-market/summary", { params: { countryCode } })),
+  managedDeals: (queue?: string) => d<{ items: ManagedDealRow[]; totals: Record<string, { sell: number; cost: number; margin: number; deals: number; awaitingPayment: number }>; counts: { awaitingPayment: number; awaitingPickup: number; refundDue: number } }>(http.get("/admin/managed-market/deals", { params: { queue } })),
+  updateManagedDeal: (id: string, body: { status: "PICKED_UP" | "DELIVERED" | "CANCELLED"; note?: string }) => d<any>(http.patch(`/admin/managed-market/deals/${id}`, body)),
   settings: () => d<MarketSettings>(http.get("/admin/market/settings")),
   saveSettings: (body: Partial<Omit<MarketSettings, "version">> & { expectedVersion?: string }) => d<MarketSettings>(http.patch("/admin/market/settings", body)),
   subscriptions: (q: Q) => d<{ items: any[]; total: number }>(http.get("/admin/market/subscriptions", { params: q })),
@@ -302,3 +307,32 @@ export interface ConciergeDealRow {
   answeredAt: string | null;
 }
 export interface ConciergeWeek { week: string; offers: number; concierge: number; montra: number; sharePercent: number }
+
+/* ---------- Managed market mode («السوق المُدار») ---------- */
+export interface ManagedSummary {
+  countryCode: string;
+  mode: "OPEN" | "MANAGED";
+  marginPercent: number | null;
+  contactSet: boolean;
+  openRequests: { OPEN: number; MANAGED: number };
+  activeManagedDeals: number;
+}
+export interface ManagedDealRow {
+  id: string;
+  requestId: string | null;
+  reference: string | null;
+  title: string | null;
+  customer: { name: string | null; phone: string | null } | null;
+  trader: { id: string; companyName: string; phone: string | null } | null;
+  currency: string | null;
+  costAmount: number | null;
+  sellAmount: number | null;
+  marginAmount: number | null;
+  fulfilmentStatus: FulfilmentStatus | null;
+  fulfilmentNote: string | null;
+  fulfilmentUpdatedAt: string | null;
+  answeredAt: string;
+  payment: { status: string; chargeId: string | null; referenceCode: string | null; method: string | null; proofImageUrl: string | null; rejectionReason: string | null; paidAt: string | null };
+  refundDue: boolean;
+  settlement: { status: "ON_DELIVERY" | "BOOKED" | "NONE"; amount: number | null; bookedAt: string | null; traderOwedNow: number | null };
+}

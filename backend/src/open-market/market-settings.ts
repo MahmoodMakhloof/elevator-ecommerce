@@ -1,9 +1,10 @@
+import { BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { registerSettingsCacheReset, resetSettingsCaches } from '../settings/settings-cache-registry';
 import { guardOwnedSettingsWrite, readOwnedSettingsVersion } from '../settings/settings-write-guard';
 import { guardProfitSwitchWrites, logProfitSwitchChanges } from '../monetization/monetization-readiness';
 import { cleanPrices } from '../providers/provider-policy';
-import { MARKET_NUMERIC_KNOBS, MARKET_SETTING_KEYS, MarketSettings, cleanHttpsUrl, parseCountryFlags, parseCountryPercents, parseCountryPhones, parseFeaturedPrices, parseMarketSettings } from './market-phase';
+import { MARKET_NUMERIC_KNOBS, MARKET_SETTING_KEYS, MarketSettings, cleanHttpsUrl, parseCountryFlags, parseCountryModes, parseCountryPercents, parseCountryPhones, parseFeaturedPrices, parseMarketSettings } from './market-phase';
 
 const CACHE_MS = 30_000;
 let cache: { at: number; value: MarketSettings } | null = null;
@@ -32,13 +33,43 @@ export async function readMarketSettings(prisma: PrismaService, fresh = false): 
   return value;
 }
 
+/** 400 MANAGED_NEEDS_MARGIN when a country in MANAGED mode has no Montra margin. */
+export function assertManagedHasMargin(mode: Record<string, string>, margins: Record<string, number>): void {
+  const missing = Object.entries(mode)
+    .filter(([code, m]) => m === 'MANAGED' && typeof margins[code] !== 'number')
+    .map(([code]) => code);
+  if (missing.length) {
+    throw new BadRequestException({
+      statusCode: 400,
+      code: 'MANAGED_NEEDS_MARGIN',
+      message: `Set the Montra margin (market.concierge.marginPercent) for ${missing.join(', ')} before managing its market`,
+      countries: missing,
+    });
+  }
+}
+
+/**
+ * 400 MANAGED_CURRENCY_UNSUPPORTED: the trader dues ledger that settles managed orders is EGP only
+ * (docs/MONEY.md), so only a country whose currency is EGP can be managed for now.
+ */
+export async function assertManagedCurrency(prisma: PrismaService, mode: Record<string, string>): Promise<void> {
+  const codes = Object.entries(mode).filter(([, m]) => m === 'MANAGED').map(([c]) => c);
+  if (!codes.length) return;
+  const rows = await prisma.country.findMany({ where: { code: { in: codes } }, select: { code: true, currency: true } });
+  const bad = codes.filter((c) => rows.find((r) => r.code === c)?.currency !== 'EGP');
+  if (bad.length) {
+    throw new BadRequestException({ statusCode: 400, code: 'MANAGED_CURRENCY_UNSUPPORTED', message: `Managed market needs an EGP country for now (${bad.join(', ')})`, countries: bad });
+  }
+}
+
 export async function writeMarketSettings(
   prisma: PrismaService,
-  patch: Partial<Omit<MarketSettings, 'featuredPrices' | 'conciergeEnabled' | 'conciergeMarginPercent'>> & {
+  patch: Partial<Omit<MarketSettings, 'featuredPrices' | 'conciergeEnabled' | 'conciergeMarginPercent' | 'mode'>> & {
     featuredPrices?: unknown;
     conciergeEnabled?: unknown;
     conciergeMarginPercent?: unknown;
     conciergeContactPhone?: unknown;
+    mode?: unknown;
     expectedVersion?: string;
     confirmOpen?: string[];
   },
@@ -67,6 +98,19 @@ export async function writeMarketSettings(
     entries.push([MARKET_SETTING_KEYS.conciergeMarginPercent, JSON.stringify(parseCountryPercents(patch.conciergeMarginPercent)), 'Default Montra margin (percent) per country']);
   if (patch.conciergeContactPhone !== undefined)
     entries.push([MARKET_SETTING_KEYS.conciergeContactPhone, JSON.stringify(parseCountryPhones(patch.conciergeContactPhone)), 'Montra contact number per country (Montra-branded offers)']);
+  if (patch.mode !== undefined) {
+    const mode = parseCountryModes(patch.mode);
+    // MANAGED sells at cost + margin: refuse a state where a country is managed with no margin to add
+    // (the customer would be quoted nothing). Checked against the state AFTER this write.
+    const current = await readMarketSettings(prisma, true);
+    const margins = patch.conciergeMarginPercent !== undefined ? parseCountryPercents(patch.conciergeMarginPercent) : current.conciergeMarginPercent;
+    assertManagedHasMargin(mode, margins);
+    await assertManagedCurrency(prisma, mode);
+    entries.push([MARKET_SETTING_KEYS.mode, JSON.stringify(mode), 'Market mode per country: OPEN | MANAGED (default OPEN)']);
+  } else if (patch.conciergeMarginPercent !== undefined) {
+    const current = await readMarketSettings(prisma, true);
+    assertManagedHasMargin(current.mode, parseCountryPercents(patch.conciergeMarginPercent));
+  }
   await guardOwnedSettingsWrite(
     prisma,
     entries.map(([key, value]) => ({ key, value })),

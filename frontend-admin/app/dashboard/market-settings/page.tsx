@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { DateText, EmptyState, ErrorState, FilterTabs, LoadingState, PageHeader, Pagination, Section, usePrompt } from "@/components/admin";
+import { DateText, EmptyState, ErrorState, FilterTabs, LoadingState, PageHeader, Pagination, Section, StatusBadge, usePrompt } from "@/components/admin";
 import { CountrySelect, useCountries } from "@/components/market/pickers";
 import { apiErrorText } from "@/lib/i18n";
 import { isStaleSettingsError, settingsSaveErrorMessage } from "@/lib/settings/stale-write";
@@ -199,6 +199,9 @@ function SettingsTab() {
         {CONCIERGE_FIELDS.map((f) => (
           <NumberKnob key={f.key} form={form} setForm={setForm} field={f} />
         ))}
+        <div className="sm:col-span-2">
+          <MarketModeBlock form={form} setForm={setForm} country={priceCountry} onCountry={setPriceCountry} countries={countries} />
+        </div>
         <div className="space-y-2 sm:col-span-2">
           <p className="text-sm font-semibold">مونترا كوسيط (لكل دولة)</p>
           <p className="text-xs text-muted-foreground">
@@ -409,5 +412,59 @@ function SubscribersTab() {
         </ul>
       )}
     </Section>
+  );
+}
+
+/**
+ * «وضع السوق» (market.mode): OPEN = traders are visible to customers (default); MANAGED = every request goes
+ * through Montra. Saves on its own, instantly, and can be flipped back at any time. Requests already created
+ * keep the mode they were created in.
+ */
+function MarketModeBlock({ form, setForm, country, onCountry, countries }: { form: MarketSettings; setForm: (f: MarketSettings) => void; country: string; onCountry: (c: string) => void; countries: ReturnType<typeof useCountries> }) {
+  const summary = useAsync(() => marketCompleteAdmin.managedSummary(country), [country, form.version]);
+  const [busy, setBusy] = useState(false);
+  const current = form.mode?.[country] === "MANAGED" ? "MANAGED" : "OPEN";
+  const margin = form.conciergeMarginPercent?.[country];
+  const apply = async (next: "OPEN" | "MANAGED") => {
+    if (next === current) return;
+    if (next === "MANAGED" && !(margin != null && margin >= 0)) {
+      toast.error("حدّد هامش مونترا لهذه الدولة الأول (خانة «هامش %» تحت)");
+      return;
+    }
+    setBusy(true);
+    try {
+      const mode = { ...(form.mode ?? {}) };
+      if (next === "MANAGED") mode[country] = "MANAGED"; else delete mode[country];
+      const saved = await marketCompleteAdmin.saveSettings({ mode, expectedVersion: form.version ?? undefined });
+      setForm({ ...form, mode: saved.mode, version: saved.version });
+      toast.success(next === "MANAGED" ? "السوق بقى مُدار: كل الطلبات الجديدة عن طريق مونترا" : "السوق رجع مفتوح");
+    } catch (e) {
+      toast.error(settingsSaveErrorMessage(e, apiErrorText(e)));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="space-y-3 rounded-lg border p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-semibold">وضع السوق (لكل دولة)</p>
+        <StatusBadge status={current} tone={current === "MANAGED" ? "warning" : "success"} label={current === "MANAGED" ? "الحالة الآن: مُدار عن طريق مونترا" : "الحالة الآن: مفتوح"} />
+      </div>
+      <p className="text-xs text-muted-foreground">
+        <b>مفتوح</b> (الافتراضي): العميل بيشوف التاجر واسمه ويتواصل معاه مباشرة. <b>مُدار</b>: كل الطلبات عن طريق مونترا. التجار بيستلموا الطلبات ويقدّموا أسعارهم زي ما هم، لكن العميل بيشوف «مونترا» بائع بسعر التاجر + هامش مونترا، من غير اسم ولا رقم ولا صفحة تاجر. العميل بيدفع لمونترا، ومونترا بتسلّم التاجر سعره بعد التسليم. التبديل فوري وبترجع فيه في أي وقت. الطلبات اللي اتعملت قبل التبديل بتكمّل بالوضع اللي اتعملت بيه. الوضع المُدار حاليًا للجنيه المصري بس، وطلب الأصناف المتعددة مش متاح فيه.
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="w-48"><CountrySelect value={country} onChange={onCountry} countries={countries} /></div>
+        <Button size="sm" variant={current === "OPEN" ? "default" : "outline"} disabled={busy || current === "OPEN"} onClick={() => apply("OPEN")}>افتح السوق</Button>
+        <Button size="sm" variant={current === "MANAGED" ? "default" : "outline"} disabled={busy || current === "MANAGED"} onClick={() => apply("MANAGED")}>قفل السوق (مُدار)</Button>
+      </div>
+      {summary.data ? (
+        <p className="text-xs text-muted-foreground">
+          طلبات مفتوحة دلوقتي: {summary.data.openRequests.OPEN} مفتوحة · {summary.data.openRequests.MANAGED} مُدارة · صفقات مُدارة شغّالة: {summary.data.activeManagedDeals}
+          {summary.data.marginPercent != null ? ` · هامش مونترا ${summary.data.marginPercent}%` : " · مفيش هامش متحدد (مطلوب للوضع المُدار)"}
+          {" · "}<Link className="underline" href="/dashboard/managed-deals">صفقات السوق المُدار</Link>
+        </p>
+      ) : null}
+    </div>
   );
 }

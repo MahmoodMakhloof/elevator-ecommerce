@@ -9,7 +9,7 @@
 import { randomBytes } from 'crypto';
 import { contractEndDate } from '../service-jobs/contract-policy';
 
-export const CHARGE_KINDS = ['USED_FEATURED', 'CONTRACT_COMMISSION'] as const;
+export const CHARGE_KINDS = ['USED_FEATURED', 'CONTRACT_COMMISSION', 'MANAGED_DEAL'] as const;
 export type ChargeKind = (typeof CHARGE_KINDS)[number];
 
 export const CHARGE_STATUSES = ['PENDING', 'RECEIPT_SUBMITTED', 'CONFIRMED', 'CANCELLED', 'VOID'] as const;
@@ -48,7 +48,7 @@ const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export function newChargeReference(kind: ChargeKind): string {
   const bytes = randomBytes(6);
   const code = Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join('');
-  return `${kind === 'USED_FEATURED' ? 'UF' : 'CC'}-${code}`;
+  return `${kind === 'USED_FEATURED' ? 'UF' : kind === 'MANAGED_DEAL' ? 'MD' : 'CC'}-${code}`;
 }
 
 /** Exactly-once issue keys. */

@@ -123,7 +123,23 @@ export function traderOwnOffer<T extends WithInternals & { minPrice?: unknown; o
   if (!branded) return rest;
   rest.minPrice = o.costAmount;
   if ('options' in rest) rest.options = [{ label: '', price: Number(o.costAmount) }];
+  // A managed offer the trader edited keeps the customer's earlier prices in its history: the trader reads their own.
+  if ('priceHistory' in rest) rest.priceHistory = costPriceHistory(rest.priceHistory);
   return rest;
+}
+
+/**
+ * Price history of a managed offer as the TRADER may read it: each snapshot keeps the customer's price
+ * (`minPrice`, `options`) and the trader's own under `cost`; the trader sees only `cost`. A snapshot without
+ * `cost` is dropped (it would show the customer's price).
+ */
+export function costPriceHistory(history: unknown): Array<{ at: string; minPrice: number; options: Array<{ label: string; price: number }> }> {
+  if (!Array.isArray(history)) return [];
+  const out: Array<{ at: string; minPrice: number; options: Array<{ label: string; price: number }> }> = [];
+  for (const h of history as Array<{ at?: string; cost?: { minPrice?: number; options?: Array<{ label: string; price: number }> } }>) {
+    if (h?.cost && typeof h.cost.minPrice === 'number' && h.at) out.push({ at: h.at, minPrice: h.cost.minPrice, options: h.cost.options ?? [] });
+  }
+  return out;
 }
 
 /** A trader reference for the customer: the real trader's, or «مونترا» (no real id, logo, rating or contact). */

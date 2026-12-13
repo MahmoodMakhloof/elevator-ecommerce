@@ -21,6 +21,7 @@ const ITEM = {
 const OWN_PHOTO = '/api/v1/market/files/1764590000000-0123456789ab.jpg';
 
 function service(prisma: any, extra: { dispatcher?: any; geo?: any; files?: any } = {}) {
+  prisma.systemSetting ??= { findMany: async () => [] }; // market mode is read at create time
   return new OpenMarketService(
     prisma,
     {} as any,

@@ -23,7 +23,7 @@ type Tx = Prisma.TransactionClient;
 export interface IssueChargeInput {
   kind: ChargeKind;
   payerUserId: string;
-  subjectType: 'UsedListing' | 'ServiceContract';
+  subjectType: 'UsedListing' | 'ServiceContract' | 'MarketDeal';
   subjectId: string;
   periodIndex?: number | null;
   description: string;
@@ -312,6 +312,13 @@ export class PlatformChargesService {
     });
     if (count !== 1) throw new ConflictException('Only an unpaid invoice can be voided');
     const row = await this.prisma.platformCharge.findUniqueOrThrow({ where: { id } });
+    if (row.kind === 'MANAGED_DEAL') {
+      // Waiving the invoice of a Montra order cancels the order (nothing was paid).
+      await this.prisma.marketDeal.updateMany({
+        where: { id: row.subjectId, paymentChargeId: row.id, NOT: { fulfilmentStatus: 'DELIVERED' } },
+        data: { paymentStatus: 'VOID', fulfilmentStatus: 'CANCELLED', fulfilmentUpdatedAt: now, fulfilmentById: adminId, fulfilmentNote: reason.trim().slice(0, 500) },
+      });
+    }
     await this.audit(adminId, 'platform_charge', 'voided', row, { reason: reason.trim() });
     return PlatformChargesService.view(row, now);
   }
@@ -341,6 +348,11 @@ export class PlatformChargesService {
 
   /** What the payer gets for the money. A contract commission buys nothing: paying it settles the bill. */
   async applyEntitlementTx(tx: Tx, c: ChargeRow, now: Date): Promise<void> {
+    if (c.kind === 'MANAGED_DEAL') {
+      // Managed market mode: the customer's payment confirms the Montra order (the deal carries the state the queues read).
+      await tx.marketDeal.updateMany({ where: { id: c.subjectId, paymentChargeId: c.id }, data: { paymentStatus: 'PAID', paidAt: now } });
+      return;
+    }
     if (c.kind !== 'USED_FEATURED') return;
     const days = Number((c.meta as { days?: unknown } | null)?.days ?? 0);
     await tx.$queryRaw(Prisma.sql`SELECT id FROM used_listings WHERE id = ${c.subjectId} FOR UPDATE`);
@@ -355,8 +367,10 @@ export class PlatformChargesService {
 
   private async tell(c: ChargeRow, title: string, message: string) {
     const user = await this.prisma.user.findUnique({ where: { id: c.payerUserId }, select: { role: true } }).catch(() => null);
+    // A Montra order opens on its request page (where the payment and the delivery are tracked).
+    const requestId = c.kind === 'MANAGED_DEAL' ? (c.meta as { requestId?: string } | null)?.requestId : null;
     await this.notifications
-      .create({ userId: c.payerUserId, type: 'SYSTEM_ALERT', title, message, link: chargesLink(user?.role), metadata: { platformChargeId: c.id } })
+      .create({ userId: c.payerUserId, type: 'SYSTEM_ALERT', title, message, link: requestId ? `/market/requests/${requestId}` : chargesLink(user?.role), metadata: { platformChargeId: c.id } })
       .catch((err) => this.logger.warn(`charge notice failed: ${(err as Error).message}`));
   }
 
