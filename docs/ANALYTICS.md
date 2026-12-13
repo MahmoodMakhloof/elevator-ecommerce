@@ -190,6 +190,10 @@ Currencies are never mixed. It is switched off under a governorate or category f
 - *Trader replies by link vs app*: a reply (non-hidden TRADER offer) counts as «link» when its dispatch has an `OFFER` row in `trader_link_uses`, otherwise «app»; share of link replies and average minutes from dispatch to reply for each.
 - Returning customers = the existing «came back within 30 / 60 days» cards. The Excel export gets two more sheets: «القمع» and «الصفقات والردود».
 
+**Deal signals (Stage 2, audit B-4)** — card «جودة تأكيد الصفقات»: `GET /admin/monetization/deal-signals?days=&countryCode=` splits confirmed deals into customer-reported, corroborated by the trader, inferred (trader only), disputed and Montra-fulfilled, with a lower and an upper bound. See docs/MONEY.md §5.
+
+**Readiness gates** reuse this page's numbers (median first-offer time, response rate) plus a traders-with-a-deal share and the ops inbox: docs/MONEY.md §4.
+
 Search Console (which pages bring customers, which queries lack a good page): `docs/SEO_SEARCH_CONSOLE.md`.
 
 Settings (domain *markets*): `growth.targetOffers`, `growth.targetMinutes`, `growth.firstOfferMinutes`, `growth.slowestTopN`, `growth.slowestMinAnswered`.

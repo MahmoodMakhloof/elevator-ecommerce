@@ -41,10 +41,13 @@ export interface ProviderSettings {
   /** Days a job stays open for offers. */
   jobTtlDays: number;
   /**
-   * Profit switch (default OFF): maintenance contracts billed in-app (Montra
-   * collects the monthly price and keeps `contractCommissionPercent`). OFF =
-   * money stays off-platform; only the agreed price is recorded. The payment
-   * flow is a TODO (docs/SERVICES.md): ON only tags new contracts IN_APP.
+   * Profit switch (default OFF): maintenance contracts billed in-app. The
+   * model (docs/SERVICES.md, docs/MONEY.md §3): Montra never holds the contract
+   * money. Customer and provider settle the monthly price directly; Montra
+   * bills the PROVIDER `contractCommissionPercent` of the monthly price, one
+   * PlatformCharge per started contract month (paid by wallet or receipt). ON
+   * tags new contracts IN_APP and freezes the percent on each; OFF = nothing is
+   * billed and only the agreed price is recorded.
    */
   contractBilling: boolean;
   contractCommissionPercent: number;

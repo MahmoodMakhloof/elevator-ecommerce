@@ -1,6 +1,7 @@
 import { PrismaService } from '../prisma/prisma.service';
 import { registerSettingsCacheReset, resetSettingsCaches } from '../settings/settings-cache-registry';
 import { guardOwnedSettingsWrite, readOwnedSettingsVersion } from '../settings/settings-write-guard';
+import { guardProfitSwitchWrites, logProfitSwitchChanges } from '../monetization/monetization-readiness';
 import { cleanPrices } from '../providers/provider-policy';
 import { MARKET_NUMERIC_KNOBS, MARKET_SETTING_KEYS, MarketSettings, cleanHttpsUrl, parseCountryFlags, parseCountryPercents, parseCountryPhones, parseFeaturedPrices, parseMarketSettings } from './market-phase';
 
@@ -39,6 +40,7 @@ export async function writeMarketSettings(
     conciergeMarginPercent?: unknown;
     conciergeContactPhone?: unknown;
     expectedVersion?: string;
+    confirmOpen?: string[];
   },
   adminId: string,
 ): Promise<MarketSettings & { version: string | null }> {
@@ -71,6 +73,7 @@ export async function writeMarketSettings(
     patch.expectedVersion,
     'PATCH /admin/market/settings',
   );
+  const switchChanges = await guardProfitSwitchWrites(prisma, entries.map(([key, value]) => ({ key, value })), { confirmations: patch.confirmOpen });
   for (const [key, value, description] of entries) {
     await prisma.systemSetting.upsert({
       where: { key },
@@ -80,5 +83,6 @@ export async function writeMarketSettings(
   }
   cache = null;
   resetSettingsCaches();
+  await logProfitSwitchChanges(prisma, switchChanges, adminId);
   return readMarketSettingsForAdmin(prisma);
 }

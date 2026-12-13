@@ -76,6 +76,8 @@ export class UsedPublicController {
       maxActive: s.maxActive,
       postsPerDay: s.postsPerDay,
       featuredEnabled: s.featuredEnabled,
+      featuredPrice: s.featuredPrice,
+      featuredDays: s.featuredDays,
     };
   }
 

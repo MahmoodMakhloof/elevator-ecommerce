@@ -1,4 +1,4 @@
-import { OPS_INBOX_SOURCES, OpsInboxService, ageHours } from "./ops-inbox.service";
+import { OPS_INBOX_SOURCES, OpsInboxService, ageFieldIsNullable, ageHours } from "./ops-inbox.service";
 
 const NOW = new Date("2026-12-03T12:00:00Z");
 
@@ -83,5 +83,34 @@ describe("OpsInboxService", () => {
     expect(ageHours(null, NOW)).toBeNull();
     expect(ageHours(new Date("2026-12-03T09:59:00Z"), NOW)).toBe(2);
     expect(ageHours(new Date("2026-12-03T13:00:00Z"), NOW)).toBe(0);
+  });
+});
+
+describe("ops inbox age fields (Prisma 5 refuses `not: null` on a required column)", () => {
+  it("knows which age fields are nullable", () => {
+    expect(ageFieldIsNullable("tenderPayment", "createdAt")).toBe(false);
+    expect(ageFieldIsNullable("marketSubscription", "updatedAt")).toBe(false);
+    expect(ageFieldIsNullable("order", "paymentReceiptAt")).toBe(true);
+    expect(ageFieldIsNullable("cabinOrder", "escalatedAt")).toBe(true);
+  });
+
+  it("every source names a real model and a real age field", () => {
+    const { Prisma } = require("@prisma/client");
+    for (const s of OPS_INBOX_SOURCES) {
+      const m = Prisma.dmmf.datamodel.models.find((x: any) => x.name.charAt(0).toLowerCase() + x.name.slice(1) === s.model);
+      expect(m).toBeDefined();
+      expect(m.fields.some((f: any) => f.name === s.ageField)).toBe(true);
+    }
+  });
+
+  it("only a nullable age field gets the not-null filter", async () => {
+    const calls: Record<string, any> = {};
+    const prisma: any = {};
+    for (const s of OPS_INBOX_SOURCES) {
+      prisma[s.model] = { count: async () => 1, findFirst: async (a: any) => ((calls[s.key] = a), { [s.ageField]: NOW }) };
+    }
+    await new OpsInboxService(prisma).getInbox(NOW);
+    expect(calls.tenderPayments.where).toEqual({ status: "RECEIPT_SUBMITTED" });
+    expect(calls.orderDeposits.where.paymentReceiptAt).toEqual({ not: null });
   });
 });

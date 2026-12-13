@@ -192,8 +192,12 @@ Notifications: `SERVICE_REQUEST_UPDATED` with `metadata { kind: SERVICE_CONTRACT
 (business app `/provider/contract/[id]`). i18n `contracts.*`.
 
 **Profit switch** `providers.contractBilling` (default OFF) + `providers.contractCommissionPercent` (5): ON tags new
-contracts `billing = IN_APP`. **TODO** before turning it on: collect the monthly price (wallet/receipt patterns),
-settle to the provider minus the commission, refunds on cancel.
+contracts `billing = IN_APP` and freezes the percent on each (`service_contracts.commissionPercent`). **Model: Montra
+never holds the contract money.** Customer and provider settle the monthly price directly; Montra bills the
+**provider** the commission, one `platform_charges` invoice (`CONTRACT_COMMISSION`) per started contract month
+(daily job, due 14 days after the month starts, paid by wallet or receipt: docs/MONEY.md §3). No hold, payout or refund
+is needed, and a cancelled contract is billed only for months that began before the cancellation. The switch cannot be
+turned on with a 0 percent (docs/MONEY.md §4). Provider screens: storefront `/account/charges`.
 
 ## Deal confirmation («اتفقت مع مين؟ بكام؟»)
 

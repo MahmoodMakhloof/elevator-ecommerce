@@ -5236,6 +5236,10 @@ model ServiceContract {
   terms            String?               @db.Text
   /// OFF_PLATFORM | IN_APP (contract-policy.ts; admin switch providers.contractBilling).
   billing          String                @default("OFF_PLATFORM") @db.VarChar(20)
+  /// Montra's commission (%) on the monthly price, frozen when an IN_APP contract is proposed
+  /// (providers.contractCommissionPercent then). Null on OFF_PLATFORM contracts. Billed to the
+  /// provider one PlatformCharge per contract month (platform-charges/platform-charge-policy.ts).
+  commissionPercent Decimal?            @db.Decimal(5, 2)
   acceptedAt       DateTime?
   declinedAt       DateTime?
   declineReason    String?               @db.Text
@@ -6196,4 +6200,50 @@ model TotpRecoveryCode {
   @@unique([userId, codeHash])
   @@index([userId])
   @@map("totp_recovery_codes")
+}
+
+/// «المورّد يدفع لمونترا»: one invoice a supplier / provider / seller owes Montra, paid by wallet
+/// (instant) or bank transfer + receipt that an admin confirms. Confirming grants the entitlement
+/// in the same transaction (platform-charges/platform-charges.service.ts). Confirmed rows are the
+/// platform's receivable ledger: never edited again, `idempotencyKey` makes issuing exactly-once.
+/// Kinds today: USED_FEATURED, CONTRACT_COMMISSION. Market subscriptions, provider subscriptions,
+/// market featured placements and tender fees keep their own tables (same flow, built earlier).
+model PlatformCharge {
+  id              String    @id @default(uuid())
+  /// USED_FEATURED | CONTRACT_COMMISSION
+  kind            String    @db.VarChar(32)
+  payerUserId     String
+  /// UsedListing | ServiceContract
+  subjectType     String    @db.VarChar(32)
+  subjectId       String    @db.VarChar(64)
+  /// Contract month (0-based) for CONTRACT_COMMISSION.
+  periodIndex     Int?
+  description     String    @db.VarChar(300)
+  amount          Decimal   @db.Decimal(15, 3)
+  currency        String    @db.VarChar(3)
+  /// PENDING | RECEIPT_SUBMITTED | CONFIRMED | CANCELLED | VOID
+  status          String    @default("PENDING") @db.VarChar(20)
+  /// WALLET | BANK_TRANSFER (chosen when the payer pays or attaches the receipt)
+  method          String?   @db.VarChar(20)
+  referenceCode   String    @unique @db.VarChar(30)
+  /// Exactly-once issue key, e.g. CONTRACT_COMMISSION:<contractId>:<month>.
+  idempotencyKey  String    @unique @db.VarChar(191)
+  proofImageUrl   String?   @db.VarChar(500)
+  /// One uploaded receipt backs at most one charge.
+  proofAssetId    String?   @unique
+  walletTxId      String?   @unique
+  dueAt           DateTime?
+  /// Entitlement parameters frozen at issue (e.g. { days: 7 }).
+  meta            Json?
+  reviewedById    String?
+  reviewedAt      DateTime?
+  rejectionReason String?   @db.Text
+  confirmedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([status, createdAt])
+  @@index([payerUserId, status])
+  @@index([kind, subjectId])
+  @@map("platform_charges")
 }

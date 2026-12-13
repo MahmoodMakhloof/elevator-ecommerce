@@ -38,3 +38,11 @@ The code default for `dealReward.amounts` stays `{}` (programme off). The pilot 
 - Start with one country (Egypt) and review the held, capped and disputed totals in the admin approvals queue before raising either number.
 
 The example in the setting's help text (`{"EG": 10}`) only shows the JSON format; it is not a recommended amount.
+
+## Small and capped (Stage 2, audit B-4)
+
+Recommended for the pilot (owner decision 5): **small and capped**, e.g. `{"EG": 5}` with the default `monthlyCap` 5.
+Saving validates it: each country amount is a number from 0 to 100 (`DEAL_REWARD_MAX_PER_DEAL`), and `monthlyCap` is at
+most 20, so the worst case per customer per month is bounded. The credit is internal and not withdrawable unless
+`dealReward.withdrawable` is switched on. The quality of the signal (self-reported vs corroborated vs inferred) is on
+«مؤشرات النمو» (docs/MONEY.md §5).

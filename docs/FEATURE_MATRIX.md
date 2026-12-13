@@ -105,6 +105,17 @@ F cabin factory, P provider (verified technician / company), A admin.
 | Store ↔ used link: «بدائل مستعملة» on an unavailable product, «متوفر جديد في المتجر» on a listing | C, A | ✓ `shop/item/[id]`, `used/[id]` | — | ✓ `/items/[slug]`, `/used/[id]` | — | — (no screen needed) |
 | Used duplicate photos (block own, flag others) and report reason «بِيع بالفعل» | C, T, F, P, A | ✓ error + reason | ✓ | ✓ | ✓ | ✓ «صور مكررة» filter, listing badge |
 
+## Money paths (Stage 2: supplier pays Montra, opening the switches)
+
+| Feature | Roles | CA | BA | WS | TP | AD |
+|---|---|---|---|---|---|---|
+| «فواتير مونترا»: see, pay by wallet or receipt, cancel an unpaid featuring request (docs/MONEY.md §3) | T, F, P, C (seller), A | ⏳ follow-up (API ready: `/me/platform-charges`) | ⏳ follow-up (the business app shows the portal link only) | ✚ `/account/charges` (provider nav + notices) | ✚ `/dashboard/charges` (sidebar «فواتير مونترا», owner only) | ✚ `/platform-charges` (receipts queue, confirm / reject / waive, receivable summary) |
+| Paid featuring of a used listing (switch `usedMarket.featuredEnabled`) | C (seller), T, F, P, A | ⏳ follow-up | ⏳ follow-up | ✚ «ميّز إعلاناتك» on `/account/charges` | ✚ «ميّز إعلاناتك» on `/dashboard/charges` | ✓ manual feature stays on the listing page |
+| Maintenance-contract commission, monthly invoice to the provider (switch `providers.contractBilling`) | P, A | ⏳ follow-up (notice + invoice via `/me/platform-charges`) | — | ✚ `/account/charges` | — | ✚ `/platform-charges` («إصدار فواتير العقود الآن») |
+| Featured-placement receipts in the ops inbox | A | — | — | — | ✓ trader pays on `/dashboard/market/featured` | ✚ inbox «إيصالات الظهور المميز للتجار» |
+| «جاهزية الربح»: date, gates, recommended order, typed confirmation to open early (docs/MONEY.md §4) | A | — | — | — | — | ✚ `/monetization`; the unified «الإعدادات» screen asks for the same confirmation |
+| Deal-signal split: self-reported / corroborated / inferred (audit B-4) | A | — | — | — | — | ✚ card on `/growth` |
+
 ## Entry points (reorg phase 3)
 
 | Feature | Roles | CA | BA | WS | TP | AD |

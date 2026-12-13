@@ -117,6 +117,9 @@ export interface Meta {
   maxActive: number;
   postsPerDay: number;
   featuredEnabled: boolean;
+  /** Paid featuring: price in EGP and days per purchase (0 / absent = not priced). */
+  featuredPrice?: number;
+  featuredDays?: number;
 }
 
 export interface BrowseQuery {

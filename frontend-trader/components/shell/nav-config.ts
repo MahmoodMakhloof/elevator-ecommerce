@@ -9,6 +9,7 @@ import {
   LifeBuoy,
   Package,
   Recycle,
+  ReceiptText,
   RotateCcw,
   Settings,
   ShieldCheck,
@@ -85,6 +86,7 @@ function audienceNavigation(role: UserRole | undefined, t: Messages): NavItem[] 
     { key: "team", href: "/dashboard/team", label: t.shell.team, icon: Users },
     { key: "trust", href: "/dashboard/trust", label: t.shell.trustProfile, icon: ShieldCheck },
     { key: "balance", href: "/dashboard/balance", label: t.shell.balance, icon: Wallet },
+    { key: "charges", href: "/dashboard/charges", label: t.shell.charges, icon: ReceiptText },
     { key: "support", href: "/dashboard/support", label: t.shell.support, icon: LifeBuoy },
     { key: "settings", href: "/dashboard/settings", label: t.shell.settings, icon: Settings },
   ];

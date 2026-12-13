@@ -22,6 +22,7 @@ import {
   versionOf,
 } from "../settings/settings-write-guard";
 import { round2, sum, toDecimal, toNumber } from "../common/money.util";
+import { guardProfitSwitchWrites, logProfitSwitchChanges } from "../monetization/monetization-readiness";
 import {
   POLICY_DEFAULTS,
   POLICY_KEYS,
@@ -1161,6 +1162,7 @@ export class AdminService {
     // registry does not declare are legacy tunables (see settings-write-guard).
     const settings = validateSettingWrites(rawSettings, { store: "system", allowUnknown: true });
     await assertWritesFresh(this.prisma, "system", settings, "PATCH /admin/settings");
+    const switchChanges = await guardProfitSwitchWrites(this.prisma, settings);
 
     // The platform's own bank account is the one setting a typo makes
     // unusable rather than merely wrong: every "transfer to us" screen renders
@@ -1191,6 +1193,7 @@ export class AdminService {
     );
 
     await Promise.all(updates);
+    await logProfitSwitchChanges(this.prisma, switchChanges, adminUserId);
 
     return this.getSystemSettings();
   }

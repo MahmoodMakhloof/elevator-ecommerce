@@ -1,23 +1,6 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import {
-  ArrayMaxSize,
-  IsArray,
-  IsBoolean,
-  IsDateString,
-  IsIn,
-  IsInt,
-  IsNumber,
-  IsObject,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Matches,
-  Max,
-  MaxLength,
-  Min,
-  MinLength,
-} from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { PROVIDER_PHASES } from '../provider-policy';
 import { SERVICE_CATEGORY_GROUPS } from '../service-categories';
 
@@ -394,6 +377,13 @@ export class AdminProviderSettingsDto {
   @IsString()
   @MaxLength(40)
   expectedVersion?: string;
+
+  @ApiPropertyOptional({ description: 'Typed confirmations (a switch plan id, e.g. `market.phase:QUOTA`) to open a profit switch before its date or with unmet gates; audit-logged. See GET /admin/monetization/readiness.' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  confirmOpen?: string[];
 }
 
 export class AdminJobsQueryDto extends PageQueryDto {

@@ -1,6 +1,6 @@
 import { ApiPropertyOptional, ApiProperty } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ArrayMaxSize, IsArray } from 'class-validator';
 import { DEAL_OUTCOMES } from './market-deals';
 import { MARKET_PHASES } from './market-phase';
 
@@ -269,6 +269,13 @@ export class MarketSettingsDto {
   @IsString()
   @MaxLength(40)
   expectedVersion?: string;
+
+  @ApiPropertyOptional({ description: 'Typed confirmations (a switch plan id, e.g. `market.phase:QUOTA`) to open a profit switch before its date or with unmet gates; audit-logged. See GET /admin/monetization/readiness.' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  confirmOpen?: string[];
 }
 
 export class MarketSubscriptionsQueryDto extends PageQueryDto {

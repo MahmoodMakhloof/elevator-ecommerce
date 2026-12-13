@@ -15,6 +15,34 @@ export const DEAL_REWARD_KEYS = {
   withdrawable: 'dealReward.withdrawable',
 } as const;
 
+/**
+ * Hard ceiling on one deal reward, in the country's own currency units. The
+ * programme is a thank-you that lifts the answer rate (docs/DEAL_REWARD.md,
+ * audit B-4), not an incentive worth gaming: a typo like {"EG":1000} is
+ * refused instead of paid. Worst case per customer per month = this ×
+ * `dealReward.monthlyCap` (max 20), and the credit is not withdrawable unless
+ * `dealReward.withdrawable` is switched on.
+ */
+export const DEAL_REWARD_MAX_PER_DEAL = 100;
+
+/** Save-time check for `dealReward.amounts`: {"EG": 10}, each amount 0 … DEAL_REWARD_MAX_PER_DEAL. */
+export function validateDealRewardAmounts(value: string): string | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    return 'صيغة JSON غير صحيحة';
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return 'يجب أن تكون القيمة كائنًا مثل {"EG": 10}';
+  for (const [country, amount] of Object.entries(parsed as Record<string, unknown>)) {
+    if (!/^[A-Za-z]{2}$/.test(country)) return `رمز الدولة «${country}» غير صحيح (حرفان مثل EG)`;
+    const n = typeof amount === 'string' && amount.trim() !== '' ? Number(amount) : amount;
+    if (typeof n !== 'number' || !Number.isFinite(n) || n < 0) return `مبلغ ${country} يجب أن يكون رقمًا صفرًا أو أكثر`;
+    if (n > DEAL_REWARD_MAX_PER_DEAL) return `مبلغ ${country} أعلى من الحد الأقصى للمكافأة الواحدة (${DEAL_REWARD_MAX_PER_DEAL})`;
+  }
+  return null;
+}
+
 export type DealRewardStatus = 'PENDING' | 'PAID' | 'HELD' | 'CAPPED' | 'REJECTED';
 
 export interface DealRewardInput {

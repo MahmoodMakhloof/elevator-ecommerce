@@ -130,6 +130,94 @@ rows. Code cannot write a row without a key: the writer refuses it.
 - `commissions/trader-ledger.reconcile.spec.ts`: verify and reconcile-all.
 - `commissions/ledger-single-writer.spec.ts`: the single-writer and single-rate-source guards.
 
+## 3. Supplier pays Montra: one reusable path («فواتير مونترا»)
+
+Stage 2 (branch `stage2/money-paths`). The tender fee path was the one complete "someone pays Montra" flow
+(wallet or receipt → admin confirms → entitlement). The same shape is now one reusable service for what is
+not already a dedicated flow: `backend/src/platform-charges/`, table `platform_charges`.
+
+**Flow.** `issue` (idempotent) → payer pays from the **wallet** (EGP, instant) or attaches a **bank-transfer
+receipt** (`POST /upload/receipt`, one receipt backs one invoice) → an admin confirms in the ops inbox
+(`platformCharges`, page «فواتير مونترا») → the entitlement is granted. A rejected receipt returns the invoice to
+`PENDING` with the reason (the obligation stays); an admin may waive an open invoice (`VOID`, reason required).
+
+| Rule (docs/MONEY.md convention) | How it holds |
+|---|---|
+| Idempotency key | Issue: `idempotencyKey` unique (`USED_FEATURED:<listing>:<n>`, `CONTRACT_COMMISSION:<contract>:<month>`). Wallet debit: `platform-charge:<id>` (one charge, one debit). |
+| Same transaction as the state change | Wallet pay = debit + `CONFIRMED` + entitlement in one `$transaction`; admin confirm = lock row + `CONFIRMED` + entitlement in one `$transaction`. |
+| A test | `backend/test/e2e/stage2-money-paths.e2e-spec.ts` (real MySQL) plus `platform-charge-policy.spec.ts`. |
+| Ledger | A `CONFIRMED` row is never edited again: it is the receivable ledger (`GET /admin/platform-charges/summary`: owed / collected per kind and currency, overdue). Wallet payments also have their own `wallet_transactions` entry. Confirm, reject, waive and wallet pay write an activity-log row (`PAYMENT_PROCESSED`). |
+
+| Kind | Who pays | Issued | Entitlement on confirm | Switch |
+|---|---|---|---|---|
+| `USED_FEATURED` | used-market seller (any user) | when the seller asks (`POST /me/platform-charges/used-featured`); needs the switch on and a price; one open invoice per listing | `used_listings.featuredUntil` = max(now, current) + `usedMarket.featuredDays` | `usedMarket.featuredEnabled` |
+| `CONTRACT_COMMISSION` | the provider | daily 04:10 Cairo job (`platform-charges.scheduler.ts`), one invoice per started contract month; due 14 days after the month starts (advisory) | none: paying settles the bill | `providers.contractBilling` |
+
+**Maintenance contracts: the model chosen.** Montra **never holds the contract money**. The customer and the provider
+settle the monthly price directly; Montra bills the **provider** `providers.contractCommissionPercent` of the monthly
+price, one invoice per started contract month. The percent is **frozen on the contract** when an `IN_APP` contract is
+proposed (`service_contracts.commissionPercent`), so a later setting change never reprices a signed contract. Only
+accepted `IN_APP` contracts are billed; months that began before a cancellation stay billable, later ones are never
+issued; contracts created from an accepted tender offer stay `OFF_PLATFORM`. This needs no hold, payout or refund
+flow (those would be needed only if Montra collected the customer's money) and applies to **new** contracts only.
+Why not collect and pay out: it makes Montra a payment intermediary with custody, refunds and disputes on every visit,
+which the pilot cannot staff (audit B-8), and it contradicts the "supplier pays, demand stays near-free" rule (D3).
+
+**Already complete, left on their own tables** (same flow, built earlier; verified, not migrated to avoid
+touching live money code): market trader subscription (`market_subscriptions`), provider subscription
+(`provider_subscriptions`), market featured placement (`market_featured_placements`), tender creation and entry fees
+(`tender_payments`). Their only gaps were empty price maps (now guarded, below) and that featured-placement receipts
+had no ops-inbox queue (added: `marketFeatured`). Moving them onto `platform_charges` is a follow-up (the trader
+«فواتير مونترا» page already links to their pages).
+
+**Payer screens.** Trader portal `/dashboard/charges` (gate `canUsePortal()`; owner only: a team member is another
+user and sees nothing); storefront `/account/charges` (providers and consumers selling used parts; linked from the
+provider nav). Suppliers see only each invoice's amount: no rate, no margin. Mobile parity: follow-up.
+
+## 4. Opening the profit switches
+
+**Prerequisites (hard, in the settings registry write path).** `guardProfitSwitchWrites`
+(`backend/src/monetization/monetization-readiness.ts`) runs in every settings write path (unified screen, market
+settings, services settings, the raw key/value editor). It refuses (400 `PROFIT_SWITCH_NOT_PAYABLE`) a resulting state
+where a switch is on with no way to pay: `market.phase` QUOTA/SUBSCRIPTION without `market.subscriptionPrices`,
+`providers.phase` SUBSCRIPTION without `providers.subscriptionPrices`, `market.featuredEnabled` without
+`market.featuredPrices`, `usedMarket.featuredEnabled` without `usedMarket.featuredPrice` > 0 and a duration,
+`providers.contractBilling` with a 0 commission. Clearing the price of a switch that is on is refused too. Defaults stay
+off/empty; no price is invented. The tender fees need no map: the fee is the price.
+
+**Readiness and gates (advisory).** `monetization.earliestOpenDate` (default empty = every switch locked) and the panel
+«جاهزية الربح» (`/dashboard/monetization`, `GET /admin/monetization/readiness`). Gates (thresholds are settings,
+`monetization.gate.*`, **hypotheses** until the pilot gives baselines):
+
+| Gate | Measured from | Default threshold |
+|---|---|---|
+| First-offer time | median minutes, last 30 days: `GrowthKpisService.report` | <= 60 |
+| Supplier response rate | dispatched requests answered, last 30 days: same report | >= 40% |
+| Active traders with a confirmed deal | traders with an offer in 90 days having a customer-confirmed `BOUGHT` | >= 20% |
+| Ops review deadline | ops-inbox queues whose oldest item is older than `approvals.slaHours` | 0 overdue |
+
+A gate with too small a sample (`monetization.gate.minSample`) or an unreadable source is **«no data»** and never a pass.
+Which gates a switch needs and the recommended order (decision 1–2): step 1 `tenders.entryFee` + `market.featuredEnabled`
+(opt-in, throttle nothing); step 2 `providers.phase` SUBSCRIPTION, `providers.contractBilling`, `usedMarket.featuredEnabled`;
+step 3 `market.phase` QUOTA; step 4 `market.phase` SUBSCRIPTION (paid ranking, last); `tenders.creationFee` is marked
+not recommended (decision 3: keep 0).
+
+**Opening early.** Turning a switch on when the date is not reached or a gate does not pass answers 409
+`MONETIZATION_CONFIRMATION_REQUIRED` with the unmet reasons. The save is repeated with `confirmOpen: ["<plan id>"]`
+(the admin types the switch id, e.g. `market.featuredEnabled`); each opening, with or without override, and each
+closing is written to the activity log (`entityType profit_switch`, action `profit_switch_opened[_override]` /
+`profit_switch_closed`). The market and services editors accept the same `confirmOpen` field.
+
+## 5. Deal-confirmation signal (audit B-4)
+
+`GET /admin/monetization/deal-signals` (card «جودة تأكيد الصفقات» on «مؤشرات النمو»): **self-reported** (customer
+`BOUGHT`, Montra concierge deals excluded), **corroborated** (the trader also reported `SOLD`), **inferred** (trader
+`SOLD`, no customer `BOUGHT`), **disputed** (customer `BOUGHT`, trader `NOT_SOLD`) and Montra-fulfilled (own line).
+It reports a lower bound (self-reported) and an upper bound (plus inferred), never one merged number.
+`dealReward.amounts` accepts at most 100 per deal per country; `dealReward.monthlyCap` at most 20 per customer per
+month; the credit is not withdrawable unless `dealReward.withdrawable` (existing `cashableBalance` rule). Off by
+default (empty amounts).
+
 ## Flagged (behaviour differences found, not silently changed unless noted)
 
 1. **Fixed: `getLedgerSummary.outstandingBalance`** (admin monthly ledger summary) was this month's Σ accrued − Σ paid. That ignored opening balances, reversals, waivers, held money and payouts. It is now Σ `closingBalance` of the month's rows, which the ledger chain produces.

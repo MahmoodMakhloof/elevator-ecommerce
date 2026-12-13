@@ -1,4 +1,5 @@
-import { cashableBalance, decideDealReward, sweepWindow } from './deal-reward-rules';
+import { DEAL_REWARD_MAX_PER_DEAL, cashableBalance, decideDealReward, sweepWindow, validateDealRewardAmounts } from './deal-reward-rules';
+import { SETTINGS_REGISTRY, validateSettingValue } from '../settings/settings-registry';
 
 const base = {
   amount: 10,
@@ -37,5 +38,46 @@ describe('deal confirmation reward rules', () => {
     expect(cashableBalance(100, 30)).toBe(70);
     expect(cashableBalance(20, 30)).toBe(0);
     expect(cashableBalance(50, 0)).toBe(50);
+  });
+});
+
+describe('the reward is small, capped and not cashable by default (audit B-4)', () => {
+  const amounts = SETTINGS_REGISTRY.find((d) => d.key === 'dealReward.amounts')!;
+  const cap = SETTINGS_REGISTRY.find((d) => d.key === 'dealReward.monthlyCap')!;
+  const withdrawable = SETTINGS_REGISTRY.find((d) => d.key === 'dealReward.withdrawable')!;
+
+  it('ships off: empty amounts, no cost', () => {
+    expect(amounts.defaultValue).toBe('{}');
+    expect(validateDealRewardAmounts('{}')).toBeNull();
+  });
+
+  it('accepts a small amount per country and refuses a typo or a big one', () => {
+    expect(validateDealRewardAmounts('{"EG": 10}')).toBeNull();
+    expect(validateDealRewardAmounts(`{"EG": ${DEAL_REWARD_MAX_PER_DEAL}}`)).toBeNull();
+    expect(validateDealRewardAmounts(`{"EG": ${DEAL_REWARD_MAX_PER_DEAL + 1}}`)).not.toBeNull();
+    expect(validateDealRewardAmounts('{"EG": 1000}')).not.toBeNull();
+    expect(validateDealRewardAmounts('{"EG": -5}')).not.toBeNull();
+    expect(validateDealRewardAmounts('{"EG": "ten"}')).not.toBeNull();
+    expect(validateDealRewardAmounts('{"EGYPT": 10}')).not.toBeNull();
+    expect(validateDealRewardAmounts('[10]')).not.toBeNull();
+    expect(validateDealRewardAmounts('nope')).not.toBeNull();
+  });
+
+  it('is enforced on save through the registry', () => {
+    expect(validateSettingValue(amounts, '{"EG": 5}')).toBeNull();
+    expect(validateSettingValue(amounts, '{"EG": 5000}')).not.toBeNull();
+  });
+
+  it('caps the rewards per customer per month at 20, so the worst case is bounded', () => {
+    expect(cap.max).toBe(20);
+    expect(validateSettingValue(cap, '21')).not.toBeNull();
+    expect(validateSettingValue(cap, '5')).toBeNull();
+    expect(DEAL_REWARD_MAX_PER_DEAL * (cap.max ?? 0)).toBeLessThanOrEqual(2000);
+  });
+
+  it('is not withdrawable unless switched on, and a withdrawal then leaves rewards behind', () => {
+    expect(withdrawable.defaultValue).toBe('0');
+    expect(cashableBalance(100, 40)).toBe(60);
+    expect(cashableBalance(30, 40)).toBe(0);
   });
 });

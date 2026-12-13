@@ -135,6 +135,8 @@ export const NAV_ITEMS: NavItem[] = [
   page("wallet-withdrawals", "طلبات سحب الرصيد", "/wallet/withdrawals", Banknote, "finance", { keywords: ["سحب", "تحويل", "محفظة", "مرجع التحويل"], badge: "withdrawals", finance: true }),
   page("financial-reviews", "مراجعة مبالغ الإلغاء", "/financial-reviews", Scale, "finance", { keywords: ["استرداد", "إلغاء"], finance: true }),
   page("tender-payments", "إيصالات رسوم المناقصات", "/tenders/payments", Receipt, "finance", { keywords: ["مناقصة", "رسوم", "إيصال", "تحويل"] }),
+  page("platform-charges", "فواتير مونترا", "/platform-charges", Receipt, "finance", { keywords: ["عمولة عقود", "تمييز إعلان", "فاتورة", "إيصال", "مورد يدفع", "تحصيل"] }),
+  page("monetization", "جاهزية الربح", "/monetization", TrendingUp, "finance", { keywords: ["مفاتيح الربح", "فتح", "مؤشرات", "تاريخ", "ترتيب", "اشتراك", "حصة"] }),
   // الحسابات
   page("traders", "التجار", "/traders", Store, "accounts", { keywords: ["موردين"] }),
   page("partner-applications", "طلبات الانضمام", "/partner-applications", Handshake, "accounts", { keywords: ["موردين", "مصانع", "انضمام"] }),
