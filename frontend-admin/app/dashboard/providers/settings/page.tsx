@@ -20,7 +20,7 @@ import { CountrySelect, useCountries } from "@/components/market/pickers";
 import { apiErrorText } from "@/lib/i18n";
 import { isStaleSettingsError, settingsSaveErrorMessage } from "@/lib/settings/stale-write";
 import { money } from "@/lib/market";
-import { PHASE_AR, providersAdmin, type Phase, type ProviderSettings } from "@/lib/providers";
+import { PHASE_AR, providersAdmin, type InstantSettings, type Phase, type ProviderSettings } from "@/lib/providers";
 import { useAsync } from "@/lib/use-async";
 import { ServicesNav } from "../_nav";
 
@@ -143,6 +143,19 @@ export default function ProvidersSettingsPage() {
         )}
       </Section>
 
+      <Section title="الطلبات الفورية (فني فوري)">
+        {!form ? (
+          <LoadingState variant="detail" />
+        ) : (
+          <InstantDispatchForm
+            value={form.instant}
+            onChange={(instant) => setForm({ ...form, instant })}
+            onSave={save}
+            saving={saving}
+          />
+        )}
+      </Section>
+
       <Section title="المؤشرات">
         <div className="mb-4 flex flex-wrap items-end gap-3">
           <div className="space-y-1"><Label htmlFor="from">من</Label><Input id="from" type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} /></div>
@@ -198,6 +211,68 @@ export default function ProvidersSettingsPage() {
           </div>
         )}
       </Section>
+    </div>
+  );
+}
+
+function NumField({ id, label, hint, value, onChange }: { id: string; label: string; hint?: string; value: number; onChange: (n: number) => void }) {
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={id}>{label}</Label>
+      <Input id={id} dir="ltr" inputMode="numeric" value={String(value)} onChange={(e) => onChange(Number(e.target.value.replace(/[^\d]/g, "")) || 0)} />
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
+/** Switch 1 of the technicians channel: OFFERS (default) or INSTANT dispatch, and its dials. */
+function InstantDispatchForm({ value, onChange, onSave, saving }: { value: InstantSettings; onChange: (v: InstantSettings) => void; onSave: () => void; saving: boolean }) {
+  const set = <K extends keyof InstantSettings>(k: K, v: InstantSettings[K]) => onChange({ ...value, [k]: v });
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <div className="space-y-2 sm:col-span-2">
+        <Label htmlFor="dispatch-mode">طريقة توزيع الطلبات الجديدة</Label>
+        <Select value={value.dispatchMode} onValueChange={(v) => set("dispatchMode", v as InstantSettings["dispatchMode"])}>
+          <SelectTrigger id="dispatch-mode" className="w-full"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="OFFERS">عروض: كل الفنيين يرسلون عروضهم (الوضع الحالي)</SelectItem>
+            <SelectItem value="INSTANT">فوري: أقرب فني يقبل الطلب أولًا بأول</SelectItem>
+          </SelectContent>
+        </Select>
+        <p className="text-xs text-muted-foreground">
+          التغيير يسري على الطلبات الجديدة فقط؛ الطلبات الجارية تكمل بالطريقة التي بدأت بها. عقود الصيانة تبقى بالعروض دائمًا. الدفع مباشر بين العميل والفني ولا عمولة في هذه المرحلة.
+        </p>
+      </div>
+      <NumField id="i-window" label="مهلة قبول الفني (ثانية)" hint="من 30 إلى 900" value={value.acceptWindowSeconds} onChange={(n) => set("acceptWindowSeconds", n)} />
+      <NumField id="i-wave" label="عدد الفنيين في كل موجة" hint="يصلهم الطلب معًا، وأول من يقبل يأخذه" value={value.waveSize} onChange={(n) => set("waveSize", n)} />
+      <NumField id="i-waves" label="أقصى عدد موجات" value={value.maxWaves} onChange={(n) => set("maxWaves", n)} />
+      <NumField id="i-radius" label="نصف قطر البحث (كم)" hint="0 = حسب المنطقة فقط" value={value.radiusKm} onChange={(n) => set("radiusKm", n)} />
+      <NumField id="i-active" label="أقصى طلبات فورية نشطة لكل فني" value={value.maxActivePerProvider} onChange={(n) => set("maxActivePerProvider", n)} />
+      <NumField id="i-auto" label="تأكيد الدفع تلقائيًا بعد (ساعة)" hint="لو لم يؤكد العميل بعد تقرير الفني" value={value.autoConfirmPaymentHours} onChange={(n) => set("autoConfirmPaymentHours", n)} />
+      <NumField id="i-noshow" label="مهلة «الفني لم يحضر» (دقيقة)" hint="بعدها يستطيع العميل طلب فني آخر" value={value.noShowMinutes} onChange={(n) => set("noShowMinutes", n)} />
+      <div className="space-y-2 rounded-md border p-3 sm:col-span-2">
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <input type="checkbox" checked={value.fallbackToOffers} onChange={(e) => set("fallbackToOffers", e.target.checked)} />
+          عند عدم توفر فني: حوّل الطلب إلى عروض
+        </label>
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <input type="checkbox" checked={value.shareContactsAfterAccept} onChange={(e) => set("shareContactsAfterAccept", e.target.checked)} />
+          شارك أرقام التواصل بين العميل والفني بعد القبول
+        </label>
+        <div className="flex items-center gap-2">
+          <Label htmlFor="i-visit" className="shrink-0">رسوم الزيارة</Label>
+          <Select value={value.visitFeePolicy} onValueChange={(v) => set("visitFeePolicy", v as InstantSettings["visitFeePolicy"])}>
+            <SelectTrigger id="i-visit" className="w-48"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="CUSTOMER">يحددها الفني في التقرير</SelectItem>
+              <SelectItem value="NONE">بدون رسوم زيارة</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      <div className="sm:col-span-2">
+        <Button onClick={onSave} disabled={saving}>حفظ</Button>
+      </div>
     </div>
   );
 }

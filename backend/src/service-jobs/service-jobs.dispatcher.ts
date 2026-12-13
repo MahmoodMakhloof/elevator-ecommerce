@@ -124,6 +124,8 @@ export class ServiceJobsDispatcher {
         categoryId: { in: provider.categoryIds },
         userId: { not: p.userId },
         dispatches: { none: { providerId } },
+        // INSTANT jobs reach the inbox only after they fell back (acceptsOffers).
+        OR: [{ mode: { not: 'INSTANT' } }, { assignment: { is: { state: 'FELL_BACK' } } }],
       },
       orderBy: { createdAt: 'desc' },
       take: BACKFILL_MAX * 3,

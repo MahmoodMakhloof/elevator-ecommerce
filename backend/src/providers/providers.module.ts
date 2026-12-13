@@ -13,6 +13,10 @@ import { ServiceJobsService } from '../service-jobs/service-jobs.service';
 import { ServiceContractsService } from '../service-jobs/service-contracts.service';
 import { ServiceContractsScheduler } from '../service-jobs/service-contracts.scheduler';
 import { ServiceDealsService } from '../service-jobs/service-deals.service';
+import { InstantJobsService } from '../service-jobs/instant/instant-jobs.service';
+import { InstantJobsScheduler } from '../service-jobs/instant/instant-jobs.scheduler';
+import { InstantJobsAdminController, ProviderInstantController, ServiceJobsInstantController } from '../service-jobs/instant/instant-jobs.controller';
+import { JOB_EVENTS_PUBLISHER, NoopJobEventsPublisher } from '../service-jobs/instant/job-events.publisher';
 import {
   ProviderContractsController,
   ServiceContractsAdminController,
@@ -49,6 +53,9 @@ import { ServiceReportsService } from './service-reports.service';
     ProvidersCustomerController,
     ProviderSelfController,
     ServiceJobsController,
+    ServiceJobsInstantController,
+    ProviderInstantController,
+    InstantJobsAdminController,
     ServiceReportsController,
     ProvidersAdminController,
     ProviderSubscriptionsAdminController,
@@ -69,10 +76,14 @@ import { ServiceReportsService } from './service-reports.service';
     ServiceContractsService,
     ServiceContractsScheduler,
     ServiceDealsService,
+    InstantJobsService,
+    InstantJobsScheduler,
+    // Realtime hook: nothing yet (clients poll); the socket gateway binds here later.
+    { provide: JOB_EVENTS_PUBLISHER, useClass: NoopJobEventsPublisher },
     UserThrottleGuard,
     userThrottleStorageProvider,
   ],
   // ServiceJobsService.createJob(userId, dto) is the stable entry for other modules (e.g. the WhatsApp bot).
-  exports: [ProvidersService, ServiceCategoriesService, ServiceJobsService, ProviderWorksService],
+  exports: [ProvidersService, ServiceCategoriesService, ServiceJobsService, ProviderWorksService, InstantJobsService, JOB_EVENTS_PUBLISHER],
 })
 export class ProvidersModule {}

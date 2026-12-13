@@ -2,6 +2,8 @@ import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { PROVIDER_PHASES } from '../provider-policy';
+import { DISPATCH_MODES, VISIT_FEE_POLICIES } from '../../service-jobs/instant/instant-policy';
+import { ValidateNested } from 'class-validator';
 import { SERVICE_CATEGORY_GROUPS } from '../service-categories';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
@@ -35,6 +37,20 @@ export class UpsertProviderProfileDto {
   @Transform(upper)
   @Matches(/^[A-Z]{2}$/)
   countryCode!: string;
+
+  @ApiPropertyOptional({ description: 'Where I work from (instant jobs rank by distance)' })
+  @IsOptional()
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  baseLatitude?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  baseLongitude?: number;
 
   @ApiPropertyOptional({ description: 'Covers every region of the country' })
   @IsOptional()
@@ -335,6 +351,46 @@ export class AdminTierDto {
   subscribedUntil?: string;
 }
 
+/** Switch 1 (technicians): INSTANT dispatch. Every field optional; bounds mirror the settings registry. */
+export class AdminInstantSettingsDto {
+  @ApiPropertyOptional({ enum: DISPATCH_MODES })
+  @IsOptional()
+  @IsIn(DISPATCH_MODES as unknown as string[])
+  dispatchMode?: (typeof DISPATCH_MODES)[number];
+
+  @ApiPropertyOptional() @IsOptional() @IsInt() @Min(30) @Max(900)
+  acceptWindowSeconds?: number;
+
+  @ApiPropertyOptional() @IsOptional() @IsInt() @Min(1) @Max(50)
+  waveSize?: number;
+
+  @ApiPropertyOptional() @IsOptional() @IsInt() @Min(1) @Max(20)
+  maxWaves?: number;
+
+  @ApiPropertyOptional() @IsOptional() @IsBoolean()
+  fallbackToOffers?: boolean;
+
+  @ApiPropertyOptional({ description: '0 = region only' }) @IsOptional() @IsInt() @Min(0) @Max(500)
+  radiusKm?: number;
+
+  @ApiPropertyOptional() @IsOptional() @IsInt() @Min(1) @Max(10)
+  maxActivePerProvider?: number;
+
+  @ApiPropertyOptional() @IsOptional() @IsBoolean()
+  shareContactsAfterAccept?: boolean;
+
+  @ApiPropertyOptional({ enum: VISIT_FEE_POLICIES })
+  @IsOptional()
+  @IsIn(VISIT_FEE_POLICIES as unknown as string[])
+  visitFeePolicy?: (typeof VISIT_FEE_POLICIES)[number];
+
+  @ApiPropertyOptional() @IsOptional() @IsInt() @Min(1) @Max(720)
+  autoConfirmPaymentHours?: number;
+
+  @ApiPropertyOptional() @IsOptional() @IsInt() @Min(15) @Max(1440)
+  noShowMinutes?: number;
+}
+
 export class AdminProviderSettingsDto {
   @ApiPropertyOptional({ enum: PROVIDER_PHASES })
   @IsOptional()
@@ -371,6 +427,12 @@ export class AdminProviderSettingsDto {
   @Min(0)
   @Max(100)
   contractCommissionPercent?: number;
+
+  @ApiPropertyOptional({ type: AdminInstantSettingsDto, description: 'INSTANT («فني فوري») dispatch switch and knobs' })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AdminInstantSettingsDto)
+  instant?: AdminInstantSettingsDto;
 
   @ApiPropertyOptional({ description: '`version` the settings read returned; a newer stored value answers 409 SETTINGS_STALE' })
   @IsOptional()

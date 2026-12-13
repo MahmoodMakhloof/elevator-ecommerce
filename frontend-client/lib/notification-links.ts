@@ -17,6 +17,9 @@ export function notificationHref(n: WebNotification): string | null {
   const m = (n.metadata && typeof n.metadata === "object" ? n.metadata : {}) as Record<string, unknown>;
   const type = n.type ?? "";
   if (type === "PRO_VERIFICATION_REVIEWED" || type === "PRO_VERIFICATION_SUBMITTED") return "/profile/verification";
+  // «فني فوري»: an instant job offered to / assigned to a technician.
+  const providerInstantJobId = str(m.providerInstantJobId);
+  if (providerInstantJobId) return `/provider/instant/${enc(providerInstantJobId)}`;
   const providerJobId = str(m.providerJobId);
   if (providerJobId) return `/provider/jobs/${enc(providerJobId)}`;
   if (str(m.providerSubscriptionId)) return "/provider/subscription";

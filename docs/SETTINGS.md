@@ -205,7 +205,7 @@ _No keys yet._
 | `growth.traderReportMinReceived` | number | `1` | 1–1000 | Minimum requests last month to send a summary |
 | `growth.traderReportMissedLimit` | number | `20` | 0–100 | Missed requests listed in the report |
 
-### Services — الخدمات (`services`, 18)
+### Services — الخدمات (`services`, 29)
 
 | Key | Type | Default | Bounds | Notes |
 |---|---|---|---|---|
@@ -220,6 +220,17 @@ _No keys yet._
 | `services.offersPerDay` | number | `60` | 1–10000 | Offers per provider per day. env fallback `SERVICE_OFFERS_PER_DAY` |
 | `services.contractProposalsPerDay` | number | `20` | 1–1000 | Maintenance contract proposals per day |
 | `services.profileContactsPerDay` | number | `20` | 1–1000 | Provider contact reveals per day |
+| `services.dispatchMode` | select | `OFFERS` | OFFERS / INSTANT | How new «اطلب فني» jobs reach technicians: offers (default) or nearest-first instant dispatch. **profit switch** (off = `OFFERS`; flip via the technicians channel preset) |
+| `services.instant.acceptWindowSeconds` | number | `120` | 30–900 | Seconds a technician has to accept an instant job |
+| `services.instant.waveSize` | number | `3` | 1–50 | Technicians offered the job together in one wave |
+| `services.instant.maxWaves` | number | `5` | 1–20 | Waves before falling back / expiring |
+| `services.instant.fallbackToOffers` | boolean | `1` |  | After the last wave, continue as an offers job (otherwise expire) |
+| `services.instant.radiusKm` | number | `0` | 0–500 | Search radius (km); 0 = region only |
+| `services.instant.maxActivePerProvider` | number | `1` | 1–10 | Active instant jobs per technician |
+| `services.instant.shareContactsAfterAccept` | boolean | `1` |  | Customer and technician see each other's phone after acceptance |
+| `services.instant.visitFeePolicy` | select | `CUSTOMER` | CUSTOMER / NONE | Whether the technician may charge a visit fee in the report |
+| `services.instant.autoConfirmPaymentHours` | number | `72` | 1–720 | Hours after the report before the payment is auto-confirmed |
+| `services.instant.noShowMinutes` | number | `120` | 15–1440 | Minutes after acceptance before the customer may ask for another technician |
 | `providers.phase` | select | `OPEN` | OPEN / SUBSCRIPTION / BOOKING | Provider monetization phase. **profit switch** (off = `OPEN`) |
 | `providers.freeJobsPerMonth` | number | `5` | 0–10000 | Free jobs per provider per month |
 | `providers.subscriptionPrices` | json | `{}` |  | Monthly provider subscription price per country. edited on `/dashboard/providers/settings` |

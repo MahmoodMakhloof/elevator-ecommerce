@@ -83,6 +83,7 @@ F cabin factory, P provider (verified technician / company), A admin.
 |---|---|---|---|---|---|---|
 | Directory + profile + contact + rating + report | C, A | ✓ | — | ✓ `/technicians` | — | ✓ `/providers` |
 | Post a job, compare offers, reveal, rate | C | ✓ | — | ✓ | — | ✓ `/providers/jobs` |
+| «فني فوري» (INSTANT dispatch, off by default via `services.dispatchMode`): nearest-first waves, first-accept-wins, stepper → report → direct payment confirm → rate; technician pending card + job + report; admin board + cancel/re-dispatch | C, P, A | ✓ job stepper (`/technicians/jobs/[id]`), address on request, `/provider/instant/[id]` + report | — | ✓ same screens | — | ✓ `/dashboard/providers/instant`, dispatch section on `/providers/settings` |
 | Provider inbox, offer, decline, report | P | ✓ «حسابي كمقدّم خدمة» (`/provider`; unverified → verification flow) | — (moved; `unsupported` points to CA) | ✓ `/provider` | — | ✓ |
 | Provider profile, reviews, maintenance contracts | P | ✓ `/provider/profile`, `/reviews`, `/contracts` | — | ✓ | — | ✓ |
 | Subscription (wallet / receipt) | P, A | ✓ `/provider/subscription` | — | ✓ | — | ✓ `/providers/subscriptions` |

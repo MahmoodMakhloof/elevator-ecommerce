@@ -9,7 +9,7 @@
  *                   service-request, cabin-order, cabin-designs, maintenance, verification,
  *                   request, support-ticket, tender (owner), tender-bid (bidder: business app),
  *                   service-job, rate-provider, provider-profile, service-contract (services, customer side),
- *                   provider-job, provider-subscription, provider-contract (services, provider side: a provider
+ *                   provider-job, provider-instant, provider-subscription, provider-contract (services, provider side: a provider
  *                   is a customer account, so the business app receives these too)
  *   both apps     — used-listing, used-wanted, used-contacts (used market, used-market/: any
  *                   account buys and sells, so both apps resolve these)
@@ -99,6 +99,9 @@ function customerRoute(n: RoutableNotification): PushRoute | null {
   // Services (PROVIDERS, providers/ + service-jobs/).
   const providerJobId = str(m.providerJobId);
   if (providerJobId) return { screen: 'provider-job', id: providerJobId };
+  // INSTANT («فني فوري») job offered to / running with a technician.
+  const providerInstantJobId = str(m.providerInstantJobId);
+  if (providerInstantJobId) return { screen: 'provider-instant', id: providerInstantJobId };
   const providerSubscriptionId = str(m.providerSubscriptionId);
   if (providerSubscriptionId) return { screen: 'provider-subscription', id: providerSubscriptionId };
   // Maintenance contracts (service-jobs/service-contracts.service.ts): customer «عقودي» / provider «عقود الصيانة».

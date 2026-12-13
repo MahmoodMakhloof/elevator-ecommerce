@@ -8,7 +8,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ImagePlus, Loader2, X } from "lucide-react";
+import { ImagePlus, Loader2, MapPin, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -47,6 +47,25 @@ export function RequestJobClient() {
   const [preferredTime, setPreferredTime] = useState("");
   const [urgent, setUrgent] = useState(false);
   const [busy, setBusy] = useState(false);
+  // «فني فوري»: the address line and (optionally) my location, so the nearest technician is matched.
+  const [addressLine, setAddressLine] = useState("");
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [locating, setLocating] = useState(false);
+  const locate = () => {
+    if (!navigator.geolocation) return toast.error(L("متصفحك لا يدعم تحديد الموقع.", "Your browser cannot share your location."));
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setLocating(false);
+      },
+      () => {
+        setLocating(false);
+        toast.error(L("تعذّر تحديد موقعك. يمكنك كتابة العنوان فقط.", "Could not get your location. You can type the address only."));
+      },
+      { enableHighAccuracy: true, timeout: 10_000 },
+    );
+  };
   const categories = useCategories(place.countryCode);
   // «خدمات أخرى» (v11): the customer says which service; it reaches providers offering «other».
   const [otherService, setOtherService] = useState("");
@@ -136,8 +155,16 @@ export function RequestJobClient() {
         city: place.city.trim() || undefined,
         preferredTime: preferredTime.trim() || undefined,
         urgent,
+        addressLine: addressLine.trim() || undefined,
+        latitude: coords?.lat,
+        longitude: coords?.lng,
         source: "WEB",
       });
+      if (job.instant) {
+        toast.success(L("نبحث لك عن أقرب فني متاح.", "Looking for the nearest technician."));
+        router.push(`/technicians/jobs/${job.id}`);
+        return;
+      }
       toast.success(
         job.providersNotified
           ? L(`أُرسل طلبك إلى ${job.providersNotified} مقدّم خدمة.`, `Your request was sent to ${job.providersNotified} providers.`)
@@ -225,6 +252,13 @@ export function RequestJobClient() {
         <div className="space-y-2">
           <p className="text-sm font-semibold">{L("مكان العمل", "Where is the job?")}</p>
           <CountryRegionPicker value={place} onChange={setPlace} defaultCountry={user?.countryCode ?? null} />
+        </div>
+        <div className="space-y-2">
+          <Input value={addressLine} onChange={(e) => setAddressLine(e.target.value)} maxLength={300} placeholder={L("العنوان بالتفصيل (الشارع والعمارة) - اختياري", "Street address (optional)")} aria-label={L("العنوان", "Address")} />
+          <button type="button" onClick={locate} disabled={locating} className="focus-ring press flex h-11 items-center gap-2 rounded-md bg-muted px-4 text-sm font-semibold">
+            {locating ? <Loader2 className="size-4 animate-spin" /> : <MapPin className="size-4" />}
+            {coords ? L("تم تحديد موقعك", "Location added") : L("استخدم موقعي لأقرب فني", "Use my location for the nearest technician")}
+          </button>
         </div>
         <Input value={preferredTime} onChange={(e) => setPreferredTime(e.target.value)} maxLength={200} placeholder={L("الموعد المناسب (مثال: هذا الأسبوع صباحًا)", "Preferred time (e.g. this week, mornings)")} />
         <label className="flex items-center gap-2 text-sm">

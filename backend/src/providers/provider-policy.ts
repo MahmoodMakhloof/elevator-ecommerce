@@ -16,6 +16,8 @@
  * in the table but nothing reads or writes it.
  */
 
+import { DEFAULT_INSTANT_SETTINGS, INSTANT_SETTING_KEYS, InstantSettings, parseInstantSettings } from '../service-jobs/instant/instant-policy';
+
 export const PROVIDER_PHASES = ['OPEN', 'SUBSCRIPTION'] as const;
 export type ProviderPhase = (typeof PROVIDER_PHASES)[number];
 
@@ -31,6 +33,8 @@ export const PROVIDER_SETTING_KEYS = {
   jobTtlDays: 'providers.jobTtlDays',
   contractBilling: 'providers.contractBilling',
   contractCommissionPercent: 'providers.contractCommissionPercent',
+  // Switch 1 of the technicians channel (INSTANT dispatch), service-jobs/instant/instant-policy.ts.
+  ...INSTANT_SETTING_KEYS,
 } as const;
 
 export interface ProviderSettings {
@@ -51,6 +55,8 @@ export interface ProviderSettings {
    */
   contractBilling: boolean;
   contractCommissionPercent: number;
+  /** INSTANT («فني فوري») dispatch: mode (default OFFERS = unchanged behaviour) and its knobs. */
+  instant: InstantSettings;
 }
 
 export const DEFAULT_PROVIDER_SETTINGS: ProviderSettings = {
@@ -60,6 +66,7 @@ export const DEFAULT_PROVIDER_SETTINGS: ProviderSettings = {
   jobTtlDays: 7,
   contractBilling: false,
   contractCommissionPercent: 5,
+  instant: DEFAULT_INSTANT_SETTINGS,
 };
 
 function num(v: string | undefined, def: number, min: number, max: number): number {
@@ -87,6 +94,7 @@ export function parseProviderSettings(raw: Record<string, string | undefined>): 
     jobTtlDays: Math.floor(num(raw[PROVIDER_SETTING_KEYS.jobTtlDays], DEFAULT_PROVIDER_SETTINGS.jobTtlDays, 1, 60)),
     contractBilling: ['1', 'true', 'on'].includes(String(raw[PROVIDER_SETTING_KEYS.contractBilling] ?? '').trim().toLowerCase()),
     contractCommissionPercent: num(raw[PROVIDER_SETTING_KEYS.contractCommissionPercent], DEFAULT_PROVIDER_SETTINGS.contractCommissionPercent, 0, 100),
+    instant: parseInstantSettings(raw),
   };
 }
 

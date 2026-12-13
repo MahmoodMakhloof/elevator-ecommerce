@@ -79,14 +79,13 @@ glass-cladding, painting-finishing (SITE_WORKS); cranes-transport (LOGISTICS); s
 
 ## Monetization phases (admin settings, no code change)
 
-`GET/PUT /admin/services/settings` → `{phase, freeJobsPerMonth, subscriptionPrices, bookingCommissionPercent, jobTtlDays}`
+`GET/PUT /admin/services/settings` → `{phase, freeJobsPerMonth, subscriptionPrices, jobTtlDays, contractBilling, contractCommissionPercent, instant{…}}`
 
 | Key | Default | Meaning |
 |---|---|---|
-| `providers.phase` | `OPEN` | `OPEN` free for all · `SUBSCRIPTION` · `BOOKING` |
-| `providers.freeJobsPerMonth` | 5 | New offers per UTC calendar month without a subscription (SUBSCRIPTION/BOOKING). 0 = subscribers only. |
+| `providers.phase` | `OPEN` | `OPEN` free for all · `SUBSCRIPTION`. A stored `BOOKING` (removed in the year-1 model: no bookings or fees through Montra) reads as `OPEN`. |
+| `providers.freeJobsPerMonth` | 5 | New offers per UTC calendar month without a subscription (SUBSCRIPTION). 0 = subscribers only. |
 | `providers.subscriptionPrices` | `{}` | Monthly price per country in its currency, e.g. `{"EG":300,"SA":99}`; no price = not sold there. |
-| `providers.bookingCommissionPercent` | 10 | Montra's share of a booked visit fee (phase 3). |
 | `providers.jobTtlDays` | 7 | Days a job accepts offers. |
 
 - Tier (`ServiceProviderProfile.tier`): `FREE`, `SUBSCRIBED` (while `subscribedUntil` is ahead; a lapsed one is FREE
@@ -97,15 +96,46 @@ glass-cladding, painting-finishing (SITE_WORKS); cranes-transport (LOGISTICS); s
   reason ADJUSTMENT) under a wallet row lock; only when the country currency is the wallet's (EGP). BANK_TRANSFER:
   `POST /upload/receipt` then `POST /provider/subscription/:id/receipt` (receipt claimed exclusively, like wallet
   top-ups); finance/admin approve or reject at `/admin/services/subscriptions`. Renewing early extends from the end.
-- Phase 3 BOOKING: settings, the `ServiceBooking` model and the `bookingAvailable` flag on offers (visit fee > 0) exist;
-  `POST /service-jobs/offers/:id/book` answers 409 `BOOKING_OFF` outside the phase and 501 `BOOKING_NOT_READY` in it.
-  **TODO**: create the booking (`bookingCommission`), take the payment (wallet/receipt patterns above), hold it, reveal
-  the contact, settle to the provider minus the commission after the visit, refunds.
+- Booking through Montra was removed (year-1 model): `POST /service-jobs/offers/:id/book` always answers 409 and
+  `bookingAvailable` is always false. Payment for a visit happens between the customer and the technician.
+
+## «فني فوري» (INSTANT dispatch, technicians PR1)
+
+An Uber-like way to get a technician, **off by default**: `services.dispatchMode` = `OFFERS` (the flow above, unchanged)
+or `INSTANT`. Switch it at `/dashboard/providers/settings` («الطلبات الفورية»). The mode is stamped on each job when
+it is created, so flipping the switch never changes a job in flight. Maintenance-contract categories always use OFFERS.
+Plan: `docs/plans/TECHNICIANS_INSTANT_PLAN.md`. Migration `20261215100000_instant_technicians` (additive).
+
+- **Job**: `ServiceJob.mode` (`OFFERS`|`INSTANT`), `latitude`/`longitude`/`addressLine` (optional, from the request
+  form); technicians may set a base point (`baseLatitude`/`baseLongitude`) on their profile. One `ServiceJobAssignment`
+  per INSTANT job carries the state machine (`service-jobs/instant/instant-job.state.ts`, an allow-list: illegal moves
+  answer 409 `INSTANT_ILLEGAL_STATE`): `DISPATCHING → ACCEPTED → EN_ROUTE → ARRIVED → REPORTED → PAID`, side exits
+  `CANCELLED`, `EXPIRED`, `FELL_BACK` (continues as a normal OFFERS job), `DISPUTED`/`SETTLED` reserved for PR2/PR3.
+- **Dispatch** (`instant-policy.ts` + `instant-jobs.service.ts`): candidates are ranked nearest first (known distance
+  first, then weighted rating, response rate, fewest active jobs); a *wave* of `services.instant.waveSize` technicians
+  gets the job for `acceptWindowSeconds`; the first to accept wins in one transaction (`POST /provider/instant/:id/accept`;
+  the others get 409 `JOB_TAKEN`/`OFFER_EXPIRED`; a technician at `maxActivePerProvider` gets 409 `PROVIDER_BUSY`). When a
+  wave lapses or everyone declines the next wave goes out (`maxWaves`); when waves run out the job falls back to OFFERS
+  (`fallbackToOffers`) or expires. A scheduler tick (every 15 s, cron-locked) runs the waves, auto-confirms payment and
+  nudges after a no-show.
+- **Customer**: `GET /service-jobs/:id/instant` (poll 5 s) + `POST …/instant/{cancel,confirm-arrival,confirm-payment,reassign,review}`.
+  He sees the technician card (trust badges, phone after acceptance when `shareContactsAfterAccept`), ETA, the report and
+  confirms the payment (`CASH` or `TRANSFER_TO_TECH`, amount prefilled with the report total; a different amount flags the
+  payment `mismatch` for admin). Never a commission or internal field.
+- **Technician**: `GET /provider/instant/{pending,active,:jobId}`, `POST …/:jobId/{accept,decline,en-route,arrived,cancel}`,
+  `PUT …/:jobId/report` (findings, parts, labour, visit fee, photos; totals computed server-side in Decimal). The customer
+  stays masked until acceptance. Push `data.screen = provider-instant` (→ web `/provider/instant/:id`, app `/provider/instant/[id]`).
+- **Admin**: board `/dashboard/providers/instant` (10 s refresh, per-state counts) and `/dashboard/providers/instant/:id`
+  (timeline, waves, report, payment; cancel / re-dispatch / confirm arrival), endpoints `/admin/services/instant/jobs*`.
+- **Channel switch** (`monetization/channel-presets.ts`): `GET /admin/monetization/channels`, `POST …/channels/technicians/{close,open}`
+  (dry-run + preconditions, e.g. `NO_INSTANT_SUPPLY`) flip `services.dispatchMode` with the same guards as profit switches.
+- **Not in PR1** (PR2/PR3): commission and settlement ledger, disputes with money, through-Montra payment (wallet/bank),
+  earnings screens. Realtime is polling for now (`JobEventsPublisher` is a no-op hook for the chat work).
 
 ## Notifications and push
 
 In-app notifications mirrored to the apps by `NotificationPushService` (both apps get them: a provider is a customer
-account). `data.screen`: `provider-job` (customer app → `/provider/job/[id]`), `provider-subscription`
+account). `data.screen`: `provider-instant` (→ `/provider/instant/[id]`), `provider-job` (customer app → `/provider/job/[id]`), `provider-subscription`
 (→ `/provider/subscription`), `provider-contract` (→ `/provider/contract/[id]`), `tender-bid` (→ `/provider/tenders/[id]`);
 in the business app all of these open the «moved to the customer app» screen, `service-job` (customer → `/technicians/jobs/[id]`), `rate-provider`
 (→ `/technicians/jobs/[id]?rate=<offerId>`), `provider-profile` (→ `/technicians/[id]`). Types reused to avoid altering

@@ -16,6 +16,7 @@ import { ListState, ROW } from "../technicians/_ui/list";
 import { apiError, useMarket } from "@/components/market/shared";
 import { servicesApi, type InboxItem, type InboxTab, type ProviderStats } from "../technicians/_lib/api";
 import { ProviderGate, useMyProvider } from "./_guard";
+import { InstantInbox } from "../technicians/_ui/instant-provider";
 
 const TABS: Array<[InboxTab, string, string]> = [
   ["new", "جديدة", "New"],
@@ -92,6 +93,7 @@ export function ProviderDashboardClient() {
         </header>
         <OfflineBanner />
         {banner && <p role="status" className="m-0 rounded-md bg-signal-soft px-4 py-3 text-sm text-signal-soft-foreground">{banner}</p>}
+        <InstantInbox enabled={hasProfile} />
         {plan?.limited && (
           <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-card p-4 shadow-1">
             <p className="m-0 text-sm font-medium">

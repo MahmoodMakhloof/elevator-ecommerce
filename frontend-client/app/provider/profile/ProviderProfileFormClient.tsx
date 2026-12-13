@@ -9,7 +9,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ImagePlus, Loader2, X } from "lucide-react";
+import { ImagePlus, Loader2, MapPin, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,6 +42,8 @@ export function ProviderProfileFormClient() {
   const [years, setYears] = useState("");
   const [portfolio, setPortfolio] = useState<string[]>([]);
   const [accepting, setAccepting] = useState(true);
+  // «فني فوري»: my base point (optional), so instant requests reach the nearest technician first.
+  const [base, setBase] = useState<{ lat: number; lng: number } | null>(null);
   const [otherServices, setOtherServices] = useState("");
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -70,6 +72,7 @@ export function ProviderProfileFormClient() {
       setYears(p.yearsExperience != null ? String(p.yearsExperience) : "");
       setPortfolio(p.portfolio);
       setAccepting(p.acceptingJobs);
+      if (p.baseLatitude != null && p.baseLongitude != null) setBase({ lat: p.baseLatitude, lng: p.baseLongitude });
       setOtherServices(p.otherServices ?? "");
     } else if (me.suggested) {
       setDisplayName(me.suggested.displayName);
@@ -111,6 +114,7 @@ export function ProviderProfileFormClient() {
         yearsExperience: Number.isFinite(y) && y >= 0 ? y : undefined,
         portfolio,
         acceptingJobs: accepting,
+        ...(base ? { baseLatitude: base.lat, baseLongitude: base.lng } : {}),
         otherServices: offersOther ? otherServices.trim() : "",
       });
       toast.success(L("تم حفظ ملفك.", "Your profile was saved."));
@@ -213,6 +217,23 @@ export function ProviderProfileFormClient() {
                 </label>
               )}
             </div>
+          </div>
+          <div className="space-y-1">
+            <button
+              type="button"
+              className="focus-ring press flex h-11 items-center gap-2 rounded-md bg-muted px-4 text-sm font-semibold"
+              onClick={() =>
+                navigator.geolocation?.getCurrentPosition(
+                  (pos) => setBase({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+                  () => toast.error(L("تعذّر تحديد موقعك.", "Could not get your location.")),
+                  { enableHighAccuracy: true, timeout: 10_000 },
+                )
+              }
+            >
+              <MapPin className="size-4" />
+              {base ? L("تم حفظ موقع عملي (اضغط للتحديث)", "Base location set (tap to update)") : L("حدّد موقع عملي للطلبات الفورية", "Set my base location for instant jobs")}
+            </button>
+            <p className="m-0 text-xs text-muted-foreground">{L("يُستخدم لإرسال الطلبات الفورية لأقرب فني. لا يظهر للعملاء.", "Used to send instant jobs to the nearest technician. Customers never see it.")}</p>
           </div>
           {me?.profile && (
             <label className="flex items-center gap-2 text-sm">

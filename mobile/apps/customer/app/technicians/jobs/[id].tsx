@@ -55,6 +55,7 @@ import { DealBox } from '../../../src/features/services/ContractKit';
 import { GuestGate } from '../../../src/components/GuestGate';
 import { AcceptContractSheet, CancelJobSheet, CloseJobSheet, ContractTerms } from '../../../src/features/services/JobSheets';
 import { SupportAboutRow } from '../../../src/features/support/ref';
+import { InstantStepper } from '../../../src/features/services/InstantJob';
 
 export default function MyJobScreen() {
   const { id, rate, sent } = useLocalSearchParams<{ id: string; rate?: string; sent?: string }>();
@@ -77,6 +78,20 @@ export default function MyJobScreen() {
   if (!signedIn) return <Screen><GuestGate /></Screen>;
   if (loading && !job) return <Screen padded={false}><DetailSkeleton blocks={3} /></Screen>;
   if (error || !job) return <Screen padded={false}><ErrorState error={error} onRetry={reload} /></Screen>;
+
+  // «فني فوري»: an INSTANT job has its own live stepper until it falls back to offers.
+  if (job.instant && job.instant.state !== 'FELL_BACK') {
+    return (
+      <Screen scroll refreshing={refreshing} onRefresh={refresh}>
+        <Stack.Screen options={{ title: t('services.screens.job') }} />
+        <Card tone="ink" style={styles.gap}>
+          <Text variant="title" tone="onInk" accessibilityRole="header">{job.title}</Text>
+          <Text variant="caption" tone="onInkMuted">{[localizedName(job.category, locale), job.reference, placeLabel(job, locale)].filter(Boolean).join(' · ')}</Text>
+        </Card>
+        <InstantStepper jobId={job.id} decimals={job.country.currencyDecimals} initial={job.instant} onFellBack={() => void reload()} />
+      </Screen>
+    );
+  }
 
   const money = (v: string | number | null, cur: string) => formatMoney(v, cur, job.country.currencyDecimals, locale);
 

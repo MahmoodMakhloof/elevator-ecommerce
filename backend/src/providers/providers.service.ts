@@ -394,6 +394,8 @@ export class ProvidersService {
         hiddenReason: true,
         jobsReceived: true,
         offersSent: true,
+        baseLatitude: true,
+        baseLongitude: true,
       },
     });
     const { mutedAt, mutedUntil, muteReason, hiddenAt, hiddenReason, offersSent, ...pub } = p;
@@ -444,6 +446,8 @@ export class ProvidersService {
       portfolio: dto.portfolio ?? [],
       ...(dto.otherServices !== undefined ? { otherServices: dto.otherServices || null } : {}),
       ...(dto.acceptingJobs !== undefined ? { acceptingJobs: dto.acceptingJobs } : {}),
+      // Base point for INSTANT dispatch ranking: both or neither.
+      ...(dto.baseLatitude !== undefined && dto.baseLongitude !== undefined ? { baseLatitude: dto.baseLatitude, baseLongitude: dto.baseLongitude } : {}),
     };
     const providerId = await this.prisma.$transaction(async (tx) => {
       const p = await tx.serviceProviderProfile.upsert({
