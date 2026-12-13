@@ -223,7 +223,7 @@ export const market = {
     withdrawn: 'سحبه التاجر',
     price: 'السعر',
     verified: 'تاجر موثّق',
-    founding: 'شريك مؤسس',
+    founding: 'تاجر مؤسس',
     featured: 'مميز',
     foreign: 'تاجر من {country}',
     newTrader: 'تاجر جديد',

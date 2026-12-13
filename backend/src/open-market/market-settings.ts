@@ -55,7 +55,7 @@ export async function writeMarketSettings(
     if (patch[k] !== undefined) entries.push([MARKET_SETTING_KEYS[k], String(patch[k]), `Open market timing: ${k}`]);
   }
   if (patch.widenEnabled !== undefined) entries.push([MARKET_SETTING_KEYS.widenEnabled, patch.widenEnabled ? '1' : '0', 'Auto-widen requests without enough offers']);
-  if (patch.priorityEnabled !== undefined) entries.push([MARKET_SETTING_KEYS.priorityEnabled, patch.priorityEnabled ? '1' : '0', 'Founding partners hear about new requests first']);
+  if (patch.priorityEnabled !== undefined) entries.push([MARKET_SETTING_KEYS.priorityEnabled, patch.priorityEnabled ? '1' : '0', 'Founding traders hear about new requests first']);
   if (patch.featuredEnabled !== undefined) entries.push([MARKET_SETTING_KEYS.featuredEnabled, patch.featuredEnabled ? '1' : '0', 'Featured trader placement (purchase, badge, ranking)']);
   if (patch.featuredPrices !== undefined)
     entries.push([MARKET_SETTING_KEYS.featuredPrices, JSON.stringify(parseFeaturedPrices(patch.featuredPrices)), 'Monthly featured placement price per country / category']);

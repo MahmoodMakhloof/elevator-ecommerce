@@ -7,7 +7,7 @@ import { createTrader } from '../helpers/fixtures';
 
 const P = '/api/v1';
 
-describe('Founding partners (e2e)', () => {
+describe('Founding traders (e2e)', () => {
   let app: INestApplication;
   let admin: TestActor;
   const http = () => request(app.getHttpServer());

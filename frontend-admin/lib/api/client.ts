@@ -2419,7 +2419,7 @@ class ApiClient {
     return response.data;
   }
 
-  // Founding partners («الشركاء المؤسسون»): overview + manual grant/revoke (switches live in the settings registry).
+  // Founding traders («التجار المؤسسون»): overview + manual grant/revoke (switches live in the settings registry).
   async getFoundingOverview() {
     return (await this.client.get("/admin/founding")).data as import("@/lib/founding").FoundingOverview;
   }

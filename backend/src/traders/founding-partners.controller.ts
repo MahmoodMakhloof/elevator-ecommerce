@@ -12,7 +12,7 @@ function kindOf(v: string): FoundingKind {
   throw new BadRequestException('kind must be supplier or factory');
 }
 
-/** «الشركاء المؤسسون»: the switches live in the settings registry (founding.*); this is the grant/revoke + overview side. */
+/** «التجار المؤسسون»: the switches live in the settings registry (founding.*); this is the grant/revoke + overview side. */
 @ApiTags('admin')
 @Controller('admin/founding')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -22,7 +22,7 @@ export class FoundingPartnersController {
   constructor(private readonly founding: FoundingPartnersService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Founding partners: settings, seats used/total per kind and country, and the partners' })
+  @ApiOperation({ summary: 'Founding traders: settings, seats used/total per kind and country, and the partners' })
   overview() {
     return this.founding.overview();
   }

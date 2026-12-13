@@ -435,7 +435,7 @@ export class CabinMarketPricingService {
   private buildChain(scored: (Candidate & { score: number })[], settings: Record<string, number>) {
     // Deterministic order: best score, then cheaper, then id — so the same design
     // always produces the same chain and the tests can pin it down.
-    // Founding factory partners («شريك مؤسس») go first among factories quoting the same cost.
+    // Founding factory partners («تاجر مؤسس») go first among factories quoting the same cost.
     const ranked = prioritiseFoundingFactories(
       [...scored].sort(
         (a, b) =>

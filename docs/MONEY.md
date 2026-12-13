@@ -163,7 +163,7 @@ flow (those would be needed only if Montra collected the customer's money) and a
 Why not collect and pay out: it makes Montra a payment intermediary with custody, refunds and disputes on every visit,
 which the pilot cannot staff (audit B-8), and it contradicts the "supplier pays, demand stays near-free" rule (D3).
 
-**Founding partners** («شريك مؤسس», docs/OPEN_MARKET.md) move no money: a founding supplier gets the free SUBSCRIBED open-market period (a plan row, no charge or
+**Founding traders** («تاجر مؤسس», docs/OPEN_MARKET.md) move no money: a founding supplier gets the free SUBSCRIBED open-market period (a plan row, no charge or
 invoice, never shortening a paid period), a founding factory only a badge and chain priority among equally priced factories (prices and margins untouched;
 `foundingFactoryUntil` is recorded for a future factory subscription, which does not exist yet).
 

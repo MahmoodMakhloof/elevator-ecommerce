@@ -84,13 +84,13 @@ export interface MarketSettings {
   widenMinOffers: number;
   widenMaxExtraTraders: number;
   widenMaxSteps: number;
-  /** Founding partners allowed per country (admin-set flag, enforced server-side). */
+  /** Founding traders allowed per country (admin-set flag, enforced server-side). */
   foundingMaxPerCountry: number;
-  /** Free subscription granted to a founding partner, in months. */
+  /** Free subscription granted to a founding trader, in months. */
   foundingFreeMonths: number;
   /** The "your plan ends soon" notice goes out this many days before the end. */
   planExpiryNoticeDays: number;
-  /** Founding partners hear about a new request first (the switch). */
+  /** Founding traders hear about a new request first (the switch). */
   priorityEnabled: boolean;
   /** …and everyone else this many minutes later (or sooner, see priorityMinFounding). */
   priorityWindowMinutes: number;

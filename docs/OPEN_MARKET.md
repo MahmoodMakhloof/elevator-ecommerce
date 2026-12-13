@@ -454,7 +454,7 @@ active offers `widenAfterMinutes` (60) after its last dispatch is sent to up to 
 category family; at most `widenMaxSteps` (2) times (`PartRequest.widenSteps/widenedAt`). Each step alerts the admins (`MARKET_WIDEN`).
 Switch off with `market.widenEnabled=0`.
 
-**Founding partners** («الشريك المؤسس»; was «التاجر المؤسس», growth item 1; supplier rules in `market-founding.ts`, programme rules in
+**Founding traders** («التاجر المؤسس»; was «التاجر المؤسس», growth item 1; supplier rules in `market-founding.ts`, programme rules in
 `backend/src/traders/founding-partners.ts`, service `founding-partners.service.ts`; admin page `/dashboard/founding-partners`). One programme, two kinds,
 **off by default and switchable from the admin dashboard, no deploy**:
 - Settings (registry, domain «الأسواق»): `founding.enabled` (master switch, **0**), `founding.autoAssign` (1; works only while enabled),
@@ -465,7 +465,7 @@ Switch off with `market.widenEnabled=0`.
   (never shortens a longer paid period, never touches EXEMPT), priority dispatch (below), badge, welcome notice (`market.founding.welcome`, template
   `montra_trader_welcome`). Revoking clears the flag only; the plan the supplier already has stays.
 - **Factory founding** (`isFoundingFactory`, `foundingFactorySince`, `foundingFactoryUntil` = since + `factoryMonths`, recorded so a future factory subscription
-  can read it): a «شريك مؤسس» badge where the factory's own identity is shown (trader portal home, admin factory page/lists) and **priority in the cabin
+  can read it): a «تاجر مؤسس» badge where the factory's own identity is shown (trader portal home, admin factory page/lists) and **priority in the cabin
   fallback chain among factories quoting the SAME cost** (`prioritiseFoundingFactories`, `CabinMarketPricingService.buildChain`): equal-cost groups keep their
   chain positions, a founding factory only moves ahead of equally priced rivals, never ahead of a cheaper or dearer one. Prices, margins and the
   worst-cost rule are untouched; customers never see factories (cabin-manufacturer-view / customers-never-see-suppliers), so no customer-facing badge.
@@ -478,7 +478,7 @@ Switch off with `market.widenEnabled=0`.
   factories alike, from the trader/factory admin pages). With `founding.enabled` + `founding.autoAssign`, each kind the account holds (`isSupplier` /
   `isCabinManufacturer`) gets a seat if its country's cap isn't reached, in approval order. Never fails the approval. The partner gets a notice
   (`market.founding.welcome` / `market.founding.factory.welcome`).
-- **Admin**: «الشركاء المؤسسون» (`GET /admin/founding`, `POST|DELETE /admin/founding/:traderId/:supplier|factory`): switches, caps, months, seats used/total per
+- **Admin**: «التجار المؤسسون» (`GET /admin/founding`, `POST|DELETE /admin/founding/:traderId/:supplier|factory`): switches, caps, months, seats used/total per
   kind per country, partners with kind/since/until/how, manual grant (refused when the country is full) and revoke. The supplier toggle on the trader pages
   (`PATCH /traders/admin/:id {isFoundingTrader}`) and the factory button on `/dashboard/cabin-manufacturers/[id]` use the same service and seats.
 - Priority dispatch: a new request goes to matching founding traders first and to everyone else after `market.priorityWindowMinutes` (10), or sooner when
@@ -487,7 +487,7 @@ Switch off with `market.widenEnabled=0`.
   releases (atomic claim, one release per request); backfill and widening skip a request while it is held.
 - «تصلك باقتك تنتهي»: `market.planExpiryNoticeDays` (30) before `subscribedUntil` one notice per period (`MarketTraderPlan.expiryNoticeFor`, reset on
   renewal; template `montra_plan_expiring`). EXEMPT plans never end.
-- Badge «شريك مؤسس» (suppliers): offer list and detail (web, customer app), public trader page, the trader's own plan page (portal, business app), admin trader pages. (Factories: portal home + admin only.)
+- Badge «تاجر مؤسس» (suppliers): offer list and detail (web, customer app), public trader page, the trader's own plan page (portal, business app), admin trader pages. (Factories: portal home + admin only.)
 
 **Reach line** («اتبعت لـ N تاجر، شافه M، وجالك K عرض»): `GET /market/requests/:id` returns `reach { sentTo, seenBy, offers }` (counts only, no trader
 identity). Shown on the web request page, the customer app request screen and (with widening state) the admin request detail.

@@ -1,4 +1,4 @@
-/** Founding partners («الشركاء المؤسسون»): shapes of GET /admin/founding and the setting keys it edits. */
+/** Founding traders («التجار المؤسسون»): shapes of GET /admin/founding and the setting keys it edits. */
 export type FoundingKind = "SUPPLIER" | "FACTORY";
 
 export interface FoundingOverview {

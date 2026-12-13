@@ -217,7 +217,7 @@ export default function CabinManufacturerDetailPage() {
                   try {
                     if (factory.isFoundingFactory) await apiClient.revokeFounding(id, "FACTORY");
                     else await apiClient.grantFounding(id, "FACTORY");
-                    toast.success(factory.isFoundingFactory ? "تم سحب صفة الشريك المؤسس" : "أصبح المصنع شريكًا مؤسسًا");
+                    toast.success(factory.isFoundingFactory ? "تم سحب صفة المصنع المؤسس" : "أصبح مصنعًا مؤسسًا");
                     await load();
                   } catch (e) {
                     toast.error(`تعذّر التنفيذ: ${reason(e)}`);
@@ -227,12 +227,12 @@ export default function CabinManufacturerDetailPage() {
                 }}
               >
                 <Award aria-hidden="true" />
-                {factory.isFoundingFactory ? "شريك مؤسس · سحب الصفة" : "منح صفة شريك مؤسس"}
+                {factory.isFoundingFactory ? "مصنع مؤسس · سحب الصفة" : "منح صفة مصنع مؤسس"}
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              المصنع المؤسس تظهر له شارة «شريك مؤسس» وتكون له الأولوية بين المصانع المتساوية في السعر عند عرض الطلبات. لا يتغير أي سعر.
-              العدد المتاح لكل دولة من صفحة «الشركاء المؤسسون».
+              المصنع المؤسس تظهر له شارة «مصنع مؤسس» وتكون له الأولوية بين المصانع المتساوية في السعر عند عرض الطلبات. لا يتغير أي سعر.
+              العدد المتاح لكل دولة من صفحة «التجار المؤسسون».
               {factory.isFoundingFactory && factory.foundingFactoryUntil ? (
                 <>
                   {" "}تنتهي فترة التأسيس في <DateText value={factory.foundingFactoryUntil} />.

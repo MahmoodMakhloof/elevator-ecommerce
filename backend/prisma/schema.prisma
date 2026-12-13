@@ -545,7 +545,7 @@ model TraderProfile {
   /// Open market: set when the trader's categories/countries change (or it is activated);
   /// the dispatcher then sends it the matching open requests and clears it.
   marketBackfillDueAt DateTime?
-  /// Founding SUPPLIER partner («شريك مؤسس»; column name kept from the original «founding trader»):
+  /// Founding SUPPLIER partner («تاجر مؤسس»; column name kept from the original «founding trader»):
   /// badge, first look at new requests, and a free open-market period. Capped per country and kind
   /// (founding.maxSuppliers) through FoundingSlot; see docs/OPEN_MARKET.md.
   isFoundingTrader    Boolean   @default(false)

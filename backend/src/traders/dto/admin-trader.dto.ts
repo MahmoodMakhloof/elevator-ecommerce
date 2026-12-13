@@ -51,7 +51,7 @@ export class TraderMarketFieldsDto {
   @Matches(/^[A-Z]{2}$/, { each: true })
   servedCountries?: string[];
 
-  /** Founding partner («شريك مؤسس»): priority dispatch, free period, badge. Capped per country by market.foundingMaxPerCountry. */
+  /** Founding trader («تاجر مؤسس»): priority dispatch, free period, badge. Capped per country by market.foundingMaxPerCountry. */
   @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()
@@ -81,7 +81,7 @@ export class AdminUpdateTraderDto extends UpdateTraderDto {
   @Matches(/^[A-Z]{2}$/, { each: true })
   servedCountries?: string[];
 
-  /** Founding partner on/off (cap per country, free period and welcome notice when turned on). */
+  /** Founding trader on/off (cap per country, free period and welcome notice when turned on). */
   @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()

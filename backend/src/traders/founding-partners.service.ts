@@ -11,7 +11,7 @@ export type GrantOutcome =
   | { granted: false; kind: FoundingKind; reason: 'DISABLED' | 'ALREADY' | 'CAP_REACHED' };
 
 /**
- * The founding-partners programme («الشركاء المؤسسون»): grants, revokes and the admin overview.
+ * The founding-partners programme («التجار المؤسسون»): grants, revokes and the admin overview.
  *
  * A grant takes a numbered seat in `founding_slots` (unique per kind + country + number) in the same
  * transaction that flips the profile flag, so two simultaneous grants can never take the same seat

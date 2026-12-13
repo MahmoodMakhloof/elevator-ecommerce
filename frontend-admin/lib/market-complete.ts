@@ -88,10 +88,10 @@ export const WIDEN_FIELDS: ReadonlyArray<{ key: keyof MarketSettings; label: str
   { key: "widenMaxSteps", label: "أقصى عدد خطوات التوسيع", hint: "", min: 1, max: 5 },
 ];
 
-/** Founding partners («الشركاء المؤسسون»): same bounds as the backend MARKET_NUMERIC_KNOBS. */
+/** Founding traders («التجار المؤسسون»): same bounds as the backend MARKET_NUMERIC_KNOBS. */
 export const FOUNDING_FIELDS: ReadonlyArray<{ key: keyof MarketSettings; label: string; hint: string; min: number; max: number }> = [
-  { key: "foundingMaxPerCountry", label: "أقصى عدد شركاء مؤسسين في كل دولة (قديم)", hint: "يسري على الموردين ما دام برنامج «الشركاء المؤسسون» متوقفًا ولم يُحفظ عدد الموردين الجديد. الإعداد الحالي من صفحة الشركاء المؤسسين.", min: 1, max: 1000 },
-  { key: "foundingFreeMonths", label: "أشهر الاشتراك المجاني للشريك المؤسس (قديم)", hint: "تُمنح عند التعيين، ولا تُقصّر اشتراكًا أطول ولا تمس الباقة المعفاة.", min: 1, max: 60 },
+  { key: "foundingMaxPerCountry", label: "أقصى عدد تجار مؤسسين في كل دولة (قديم)", hint: "يسري على الموردين ما دام برنامج «التجار المؤسسون» متوقفًا ولم يُحفظ عدد الموردين الجديد. الإعداد الحالي من صفحة التجار المؤسسين.", min: 1, max: 1000 },
+  { key: "foundingFreeMonths", label: "أشهر الاشتراك المجاني للتاجر المؤسس (قديم)", hint: "تُمنح عند التعيين، ولا تُقصّر اشتراكًا أطول ولا تمس الباقة المعفاة.", min: 1, max: 60 },
   { key: "planExpiryNoticeDays", label: "تنبيه انتهاء الباقة قبل (أيام)", hint: "إشعار وواتساب مرة واحدة لكل فترة.", min: 1, max: 90 },
   { key: "priorityWindowMinutes", label: "مهلة أولوية المؤسسين (دقائق)", hint: "الطلب الجديد يصل المؤسسين أولًا، ثم باقي التجار بعد هذه المدة.", min: 1, max: 120 },
   { key: "priorityMinFounding", label: "أقل عدد مؤسسين مطابقين لتطبيق الأولوية", hint: "أقل من ذلك: الطلب يصل الجميع فورًا، فلا يتأخر أحد بلا فائدة.", min: 1, max: 50 },

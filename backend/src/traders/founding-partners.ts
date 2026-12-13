@@ -1,5 +1,5 @@
 /**
- * Founding partners («شريك مؤسس») — pure rules, no Nest/Prisma.
+ * Founding traders («تاجر مؤسس») — pure rules, no Nest/Prisma.
  *
  * Two kinds share one programme: SUPPLIER (open-market plan SUBSCRIBED for N months, priority
  * dispatch, badge) and FACTORY (cabin manufacturer: badge + priority in the cabin fallback chain

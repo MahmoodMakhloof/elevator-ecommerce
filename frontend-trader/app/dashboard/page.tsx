@@ -76,7 +76,7 @@ export default function DashboardHomePage() {
                 t.dashboard.greetingFallback
               )}
               {(isFactory ? profile.data?.isFoundingFactory : profile.data?.isFoundingTrader) ? (
-                <Badge variant="success" className="ms-2 align-middle">{t.dashboard.foundingPartner}</Badge>
+                <Badge variant="success" className="ms-2 align-middle">{isFactory ? t.dashboard.foundingFactory : t.dashboard.foundingPartner}</Badge>
               ) : null}
             </span>
           </span>

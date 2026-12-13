@@ -46,7 +46,7 @@ export class TraderAccountsService {
   }
 
   /**
-   * Founding partner on/off («شريك مؤسس»), one kind at a time (default SUPPLIER = the original
+   * Founding trader on/off («تاجر مؤسس»), one kind at a time (default SUPPLIER = the original
    * founding trader). On: takes a seat (capped per country and kind, shared with the automatic
    * grants), stamps the since date, grants the free period / records the end and sends the welcome
    * notice. Off: clears the flag and frees the seat; the plan the supplier already has is left alone.

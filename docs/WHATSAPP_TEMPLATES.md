@@ -88,7 +88,7 @@ login phone, else the business phone. Numbers in the text use Latin digits; mone
 
 - **montra_plan_expiring** — «تنتهي باقتك في مونترا بعد {{1}} يوم (في {{2}}). جدّد من صفحة الباقة لتواصل استقبال العروض بلا حد.» Button: «صفحة الباقة».
 - **montra_trader_welcome** — «أهلًا بك تاجرًا مؤسسًا في مونترا. فعّلنا لك {{1}} شهرًا مجانًا، وتصلك الطلبات الجديدة قبل غيرك.» Button: «صفحة الباقة».
-  _Note: the Meta-approved body still says «تاجرًا مؤسسًا»; the in-app notice now says «شريكًا مؤسسًا». Re-submit the template with the new wording to align. Factory partners get the in-app notice only (no WhatsApp template)._
+  _Factory partners get the in-app notice only (no WhatsApp template)._
 - **montra_trader_monthly** — «ملخص أدائك في مونترا لشهر {{1}}: وصلك {{2}} طلب، ورددت على {{3}}، ومتوسط سرعة ردك {{4}} دقيقة. التفاصيل وترتيبك والطلبات الفائتة في صفحة التقرير.» Button: «تقرير الشهر».
 
 - **montra_part_request_link** (concierge item 2) — same body as `montra_part_request`, different button:

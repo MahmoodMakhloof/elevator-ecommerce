@@ -19,10 +19,10 @@ import Link from "next/link";
 const KEYS = Object.values(FOUNDING_KEYS);
 
 /**
- * «الشركاء المؤسسون» — the founding-partners programme: switch it on (off by default), set how many
+ * «التجار المؤسسون» — the founding-partners programme: switch it on (off by default), set how many
  * suppliers and factories per country and for how many months, see the seats used, and grant or revoke
  * by hand. With the switch and «المنح التلقائي» on, the first approved accounts of each kind in every
- * country become founding partners automatically (docs/OPEN_MARKET.md). No deploy needed.
+ * country become founding traders automatically (docs/OPEN_MARKET.md). No deploy needed.
  */
 export default function FoundingPartnersPage() {
   const overview = useAsync(() => apiClient.getFoundingOverview(), []);
@@ -82,14 +82,14 @@ export default function FoundingPartnersPage() {
     <div className="space-y-5">
       {confirmDialog}
       <PageHeader
-        title="الشركاء المؤسسون"
-        description="أوائل الموردين والمصانع المعتمدين في كل دولة يصيرون «شركاء مؤسسين»: المورد يأخذ اشتراكًا مجانيًا وأولوية في الطلبات الجديدة وشارة، والمصنع يأخذ شارة وأولوية بين المصانع المتساوية في السعر. مغلق افتراضيًا."
+        title="التجار المؤسسون"
+        description="أوائل الموردين والمصانع المعتمدين في كل دولة يصيرون «تجار مؤسسين»: المورد يأخذ اشتراكًا مجانيًا وأولوية في الطلبات الجديدة وشارة، والمصنع يأخذ شارة وأولوية بين المصانع المتساوية في السعر. مغلق افتراضيًا."
       />
 
       <Section title="الإعدادات" icon={<Award />}>
         <div className="space-y-4">
           <div className="flex items-start gap-3">
-            <Switch id="founding-enabled" checked={isOn(FOUNDING_KEYS.enabled)} onCheckedChange={(v) => setFlag(FOUNDING_KEYS.enabled, v)} aria-label="تفعيل برنامج الشركاء المؤسسين" />
+            <Switch id="founding-enabled" checked={isOn(FOUNDING_KEYS.enabled)} onCheckedChange={(v) => setFlag(FOUNDING_KEYS.enabled, v)} aria-label="تفعيل برنامج التجار المؤسسين" />
             <div>
               <Label htmlFor="founding-enabled">تفعيل البرنامج</Label>
               <p className="text-xs text-muted-foreground">عند الإيقاف لا يُمنح أحد تلقائيًا، وتظل الشارات والمنح اليدوية السابقة تعمل.</p>
@@ -99,7 +99,7 @@ export default function FoundingPartnersPage() {
             <Switch id="founding-auto" checked={isOn(FOUNDING_KEYS.autoAssign)} onCheckedChange={(v) => setFlag(FOUNDING_KEYS.autoAssign, v)} aria-label="المنح التلقائي عند الاعتماد" />
             <div>
               <Label htmlFor="founding-auto">المنح التلقائي عند الاعتماد</Label>
-              <p className="text-xs text-muted-foreground">أول الحسابات المعتمدة (الموثّقة) من كل نوع تصير شريكًا مؤسسًا بترتيب الاعتماد حتى اكتمال العدد.</p>
+              <p className="text-xs text-muted-foreground">أول الحسابات المعتمدة (الموثّقة) من كل نوع تصير تاجرًا مؤسسًا بترتيب الاعتماد حتى اكتمال العدد.</p>
             </div>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
@@ -147,7 +147,7 @@ export default function FoundingPartnersPage() {
         )}
       </Section>
 
-      <Section title="منح صفة شريك مؤسس يدويًا">
+      <Section title="منح صفة تاجر مؤسس يدويًا">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="min-w-0 flex-1 space-y-2">
             <Label>الحساب</Label>
@@ -164,7 +164,7 @@ export default function FoundingPartnersPage() {
           </div>
           <Button
             disabled={!picked || !!busy}
-            onClick={() => picked && run("grant", () => apiClient.grantFounding(picked.traderId, picked.kind), "تم منح صفة شريك مؤسس").then(() => setPick(""))}
+            onClick={() => picked && run("grant", () => apiClient.grantFounding(picked.traderId, picked.kind), "تم منح صفة تاجر مؤسس").then(() => setPick(""))}
           >
             منح
           </Button>
@@ -172,11 +172,11 @@ export default function FoundingPartnersPage() {
         <p className="mt-2 text-xs text-muted-foreground">يستهلك مقعدًا من عدد دولة الحساب، وتُرفض العملية إذا اكتمل العدد.</p>
       </Section>
 
-      <Section title="الشركاء الحاليون">
+      <Section title="التجار المؤسسون الحاليون">
         <ResponsiveTable
           data={ov.partners}
           getRowKey={(p) => `${p.traderId}:${p.kind}`}
-          empty={<EmptyState icon={<Award />} title="لا يوجد شركاء مؤسسون بعد" description="فعّل البرنامج ليُمنح أوائل المعتمدين تلقائيًا، أو امنح يدويًا من الأعلى." />}
+          empty={<EmptyState icon={<Award />} title="لا يوجد تجار مؤسسون بعد" description="فعّل البرنامج ليُمنح أوائل المعتمدين تلقائيًا، أو امنح يدويًا من الأعلى." />}
           columns={[
             {
               key: "company",
@@ -201,7 +201,7 @@ export default function FoundingPartnersPage() {
                   variant="outline"
                   disabled={!!busy}
                   onClick={async () => {
-                    const { confirmed } = await confirm({ title: "سحب صفة شريك مؤسس؟", description: "تُفرَّغ المقعد ويزول الشارة والأولوية. الاشتراك الذي حصل عليه المورد يبقى كما هو.", confirmLabel: "سحب", tone: "destructive" });
+                    const { confirmed } = await confirm({ title: "سحب صفة تاجر مؤسس؟", description: "تُفرَّغ المقعد ويزول الشارة والأولوية. الاشتراك الذي حصل عليه المورد يبقى كما هو.", confirmLabel: "سحب", tone: "destructive" });
                     if (confirmed) void run(`revoke-${p.traderId}-${p.kind}`, () => apiClient.revokeFounding(p.traderId, p.kind as FoundingKind), "تم سحب الصفة");
                   }}
                 >
