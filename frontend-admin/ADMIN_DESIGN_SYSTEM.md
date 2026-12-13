@@ -1,10 +1,10 @@
 # Montra Admin — Design System Rules
 
-Read this before building or migrating any page in `frontend-admin`. The admin is **Arabic-only, RTL**. Wording rules: `GLOSSARY.md`.
+Read this before building or migrating any page in `frontend-admin`. The admin is **Arabic-only, RTL**. Wording rules: `GLOSSARY.md`. This file is the **admin density profile** of the single design system `docs/MONTRA_DESIGN_SYSTEM.md` (tokens, type, radii, digits, naming); it only adds admin page rules and must not restate token values.
 
 ## 1. Source of truth
 
-- Tokens live in `app/globals.css`. They are copied by hand from `frontend-trader/app/globals.css`, which comes from `frontend-client`. When a token changes in one app, change it in the others.
+- Base tokens come from `packages/tokens/tokens.json` (built to `app/tokens.generated.css`, imported first by `app/globals.css`; see `docs/MONTRA_DESIGN_SYSTEM.md` section 2). `app/globals.css` keeps only the admin-specific tokens (`--qr-surface`, `--warning-text`, admin shadows) and the Tailwind theme mapping. Never edit the generated file.
 - Building blocks live in `components/admin` (import from `@/components/admin`). Low-level controls stay in `components/ui`.
 - Pure helpers: `lib/status/status-tones.ts`, `lib/format/format.ts`, `lib/chart-colors.ts`, `lib/use-async.ts`, `lib/theme/*`, `lib/nav/nav-config.ts`.
 
