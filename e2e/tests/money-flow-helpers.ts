@@ -38,6 +38,8 @@ export const SEEDED_TRADER_EMAILS = [
   "trader@elevatorparts.com",
 ];
 export const TRADER_PASSWORD = CREDS.trader.password;
+/** For accounts a test registers itself: new passwords must be ≥10 chars (password-policy.ts). */
+export const NEW_ACCOUNT_PASSWORD = "QuickEdit-Pass-2026";
 
 /** A real 1×1 PNG: what a phone camera roll would hand the file input. */
 export const RECEIPT_PNG = Buffer.from(
@@ -203,10 +205,10 @@ export async function adminContext(browser: Browser): Promise<BrowserContext> {
 }
 
 /** Trader portal login through the real UI, for any seeded supplier. */
-export async function loginTraderAs(page: Page, email: string) {
+export async function loginTraderAs(page: Page, email: string, password: string = TRADER_PASSWORD) {
   await page.goto(`${TRADER_URL}/login?method=email`);
   await page.locator("#email").fill(email);
-  await page.locator("#password").fill(TRADER_PASSWORD);
+  await page.locator("#password").fill(password);
   // The supplier portal's submit reads "دخول".
   await page.getByRole("button", { name: /^(دخول|تسجيل الدخول)$|^log ?in$|^sign ?in$/i }).click();
   await page.waitForURL(/\/dashboard(\/|\?|$)/, { timeout: 30_000 });

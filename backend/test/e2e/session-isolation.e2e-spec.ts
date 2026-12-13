@@ -226,11 +226,29 @@ describe('Sliding session (e2e)', () => {
       raw.slice(0, raw.indexOf('=')),
     );
 
-  it('renews a session that is more than halfway to expiry', async () => {
-    const admin = await createActor(app, 'ADMIN');
+  it('renews a customer session that is more than halfway to expiry', async () => {
+    const customer = await createActor(app, 'CUSTOMER');
     const jwt = app.get(JwtService);
     // Only a sliver of life left — a browser session that has been open for
     // weeks. Short enough to count as stale under any configured JWT_EXPIRE.
+    const stale = jwt.sign(
+      { sub: customer.id, email: customer.email, role: 'CUSTOMER', tokenVersion: 0 },
+      { expiresIn: '60s' },
+    );
+
+    const res = await http()
+      .get(`${P}/auth/me`)
+      .set('Origin', 'https://montralift.com')
+      .set('X-Montra-App', 'client')
+      .set('Cookie', `montra_access_token=${stale}`)
+      .expect(200);
+
+    expect(setCookieNames(res)).toContain('montra_access_token');
+  });
+
+  it('never renews an ADMIN session, however close to expiry (SEC-4: 12h hard cap)', async () => {
+    const admin = await createActor(app, 'ADMIN');
+    const jwt = app.get(JwtService);
     const stale = jwt.sign(
       { sub: admin.id, email: admin.email, role: 'ADMIN', tokenVersion: 0 },
       { expiresIn: '60s' },
@@ -242,7 +260,7 @@ describe('Sliding session (e2e)', () => {
       .set('Cookie', `montra_admin_token=${stale}`)
       .expect(200);
 
-    expect(setCookieNames(res)).toContain('montra_admin_token');
+    expect(setCookieNames(res)).toEqual([]);
   });
 
   it('leaves a freshly issued session alone', async () => {
