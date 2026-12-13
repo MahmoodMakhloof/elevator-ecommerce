@@ -1,7 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, HttpException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { computeReadiness } from './monetization-readiness';
+import { computeReadiness, guardProfitSwitchWrites, logProfitSwitchChanges, readEffectiveSettings } from './monetization-readiness';
+import { CHANNEL_PRESETS, ChannelPreset, channelState, closeWrites, findPreset, openWrites } from './channel-presets';
+import { guardOwnedSettingsWrite } from '../settings/settings-write-guard';
+import { getSettingDefinition } from '../settings/settings-registry';
+import { resetSettingsCaches } from '../settings/settings-cache-registry';
 import { DealSignalCounts, summarizeDealSignals } from './deal-signals';
 
 const DAY_MS = 86_400_000;
@@ -14,6 +18,96 @@ export class MonetizationService {
   /** GET /admin/monetization/readiness: the panel (per switch: payable, date, gates, recommended order). */
   readiness(now = new Date()) {
     return computeReadiness(this.prisma, now);
+  }
+
+  // ── «لوحة القنوات»: one button per channel (channel-presets.ts) ─────────────
+
+  private presetKeys(p: ChannelPreset): string[] {
+    return [...new Set([...p.switches.map((s) => s.key), ...p.configKeys, ...p.switches.flatMap((s) => (typeof s.closed === 'string' ? [] : [s.closed.fromConfig]))])];
+  }
+
+  private async channelFacts(channel: string, now: Date) {
+    if (channel === 'technicians') {
+      const instantSupply = await this.prisma.serviceProviderProfile.count({
+        where: { hiddenAt: null, acceptingJobs: true, OR: [{ mutedAt: null }, { mutedUntil: { lte: now } }], user: { isActive: true, proVerifiedAt: { not: null } } },
+      });
+      return { instantSupply };
+    }
+    return {};
+  }
+
+  /** GET /admin/monetization/channels: every channel with its state (OPEN | CLOSED | PARTIAL) and config. */
+  async channels(now = new Date()) {
+    const out = [];
+    for (const p of CHANNEL_PRESETS) {
+      const eff = await readEffectiveSettings(this.prisma, this.presetKeys(p));
+      out.push({
+        channel: p.channel,
+        labelAr: p.labelAr,
+        labelEn: p.labelEn,
+        state: channelState(p, eff),
+        switches: p.switches.map((s) => ({ key: s.key, value: eff[s.key] })),
+        config: Object.fromEntries(p.configKeys.map((k) => [k, eff[k]])),
+        closeProblems: p.closePreconditions(eff, await this.channelFacts(p.channel, now)),
+      });
+    }
+    return { channels: out };
+  }
+
+  /**
+   * POST /admin/monetization/channels/:channel/close|open. ONE batch through
+   * the settings guards (validation, profit-switch prerequisites and date
+   * confirmation), then the same audit rows as a manual flip plus an
+   * activity-log `channel_closed` / `channel_reopened`. `dryRun` returns the
+   * writes and the problems without changing anything. Reopen is never blocked.
+   */
+  async setChannel(channel: string, action: 'close' | 'open', opts: { dryRun?: boolean; confirmOpen?: string[] }, adminId: string, now = new Date()) {
+    const preset = findPreset(channel);
+    if (!preset) throw new NotFoundException(`Unknown channel ${channel}`);
+    const eff = await readEffectiveSettings(this.prisma, this.presetKeys(preset));
+    const writes = action === 'close' ? closeWrites(preset, eff) : openWrites(preset);
+    const problems = action === 'close' ? preset.closePreconditions(eff, await this.channelFacts(channel, now)) : [];
+    const blocking = problems.filter((p) => p.severity === 'BLOCK');
+    const state = channelState(preset, eff);
+    if (opts.dryRun) {
+      let confirmation: unknown = null;
+      try {
+        await guardProfitSwitchWrites(this.prisma, writes, { confirmations: opts.confirmOpen, now });
+      } catch (err) {
+        if (!(err instanceof HttpException)) throw err;
+        confirmation = err.getResponse();
+      }
+      return { channel, action, dryRun: true, state, writes, problems, ready: blocking.length === 0 && !confirmation, confirmation };
+    }
+    if (blocking.length) {
+      throw new ConflictException({ statusCode: 409, code: 'CHANNEL_NOT_READY', message: blocking.map((p) => p.messageAr).join(' — '), problems });
+    }
+    await guardOwnedSettingsWrite(this.prisma, writes, undefined, `POST /admin/monetization/channels/${channel}/${action}`);
+    const switchChanges = await guardProfitSwitchWrites(this.prisma, writes, { confirmations: opts.confirmOpen, now });
+    for (const w of writes) {
+      const def = getSettingDefinition(w.key);
+      await this.prisma.systemSetting.upsert({
+        where: { key: w.key },
+        create: { key: w.key, value: w.value, category: 'providers', label: def?.labelEn ?? w.key, updatedBy: adminId },
+        update: { value: w.value, updatedBy: adminId },
+      });
+    }
+    resetSettingsCaches();
+    await logProfitSwitchChanges(this.prisma, switchChanges, adminId);
+    await this.prisma.activityLog
+      .create({
+        data: {
+          userId: adminId,
+          type: 'SYSTEM_EVENT',
+          entityType: 'channel',
+          entityId: channel,
+          action: action === 'close' ? 'channel_closed' : 'channel_reopened',
+          description: `${action === 'close' ? 'channel_closed' : 'channel_reopened'}: ${channel}`,
+          metadata: { channel, writes, warnings: problems.filter((p) => p.severity === 'WARN').map((p) => p.code) } as any,
+        },
+      })
+      .catch(() => undefined);
+    return { channel, action, dryRun: false, state: channelState(preset, await readEffectiveSettings(this.prisma, this.presetKeys(preset))), writes, problems };
   }
 
   /** GET /admin/monetization/deal-signals?days=&countryCode= — self-reported vs corroborated vs inferred (audit B-4). */

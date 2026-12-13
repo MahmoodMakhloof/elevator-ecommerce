@@ -35,6 +35,7 @@ import { useFlip } from "@/components/motion/useFlip";
 import { ContactDialog, RateBox, ReportDialog } from "../../_ui/bits";
 import { JobStatusBadge } from "../MyJobsClient";
 import { DealBox } from "../../_ui/trust";
+import { InstantStepper } from "../../_ui/instant";
 import { WorkGallery } from "../../_ui/works";
 import { contractsApi } from "../../_lib/contracts";
 import { assetUrl } from "@/lib/used/asset";
@@ -93,6 +94,28 @@ export function JobDetailClient() {
   const d = job.country.currencyDecimals;
   const Chevron = ar ? ChevronLeft : ChevronRight;
   const selected = openId ? job.offers.find((o) => o.id === openId) ?? null : null;
+  // «فني فوري»: an INSTANT job has its own live stepper until it falls back to offers.
+  if (job.instant && job.instant.state !== "FELL_BACK") {
+    return (
+      <div data-v2 className="min-h-[100dvh] bg-background pb-8 lg:min-h-0">
+        <header className="bg-ink text-white">
+          <div className="mx-auto w-full max-w-3xl px-2 pb-6 pt-2 lg:px-8 lg:pt-6">
+            <div className="flex min-h-[52px] items-start gap-1">
+              <BackButton href="/technicians/jobs" label={L("طلباتي", "My requests")} tone="ink" />
+              <div className="flex min-w-0 flex-1 flex-col gap-1 pe-2 pt-2">
+                <h1 className="m-0 text-[22px] font-bold leading-[1.35]">{job.title}</h1>
+                <p className="m-0 text-[13px] text-on-ink-muted">{[name(job.category), job.reference, place(job), ago(job.createdAt)].filter(Boolean).join(" · ")}</p>
+              </div>
+            </div>
+          </div>
+        </header>
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pt-4 lg:px-8 lg:pt-8">
+          <OfflineBanner />
+          <InstantStepper jobId={job.id} decimals={d} initial={job.instant} onChange={(v) => v.state === "FELL_BACK" && load()} />
+        </div>
+      </div>
+    );
+  }
 
   const onContact = async (o: JobOffer) => {
     setBusy(o.id);

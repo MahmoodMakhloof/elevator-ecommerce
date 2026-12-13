@@ -1,0 +1,114 @@
+/**
+ * «لوحة التحكم في القنوات»: one button per channel that flips that channel's
+ * switches together (docs/plans/TECHNICIANS_INSTANT_PLAN.md §9 and §11).
+ *
+ *   OPEN   = the simple, direct, no-profit state (what ships by default)
+ *   CLOSED = the managed state the channel moves to when the owner closes it
+ *
+ * Pure (no Nest/Prisma): the preset says which keys flip to which values, how
+ * to read the current state and which preconditions block CLOSE. The endpoint
+ * that applies it is in monetization.service.ts (one batch through the
+ * settings guards, audit-logged). Reopen is never blocked.
+ *
+ * Only keys that exist in the registry belong here. PR1 of the technicians
+ * channel has switch 1 only (`services.dispatchMode`); commission and
+ * through-Montra payment add theirs in the later PRs.
+ */
+import { INSTANT_SETTING_KEYS } from '../service-jobs/instant/instant-policy';
+
+export type ChannelState = 'OPEN' | 'CLOSED' | 'PARTIAL';
+
+export interface ChannelSwitch {
+  key: string;
+  /** Value while the channel is OPEN (simple and direct). */
+  open: string;
+  /** Value while CLOSED: a literal, or read from a config key the admin set beforehand. */
+  closed: string | { fromConfig: string };
+}
+
+/** What the server knows about the world, for the CLOSE preconditions. */
+export interface ChannelFacts {
+  /** Technicians able to take an instant job (verified, accepting, not muted). */
+  instantSupply?: number;
+}
+
+export interface ChannelProblem {
+  code: string;
+  severity: 'BLOCK' | 'WARN';
+  messageAr: string;
+  messageEn: string;
+}
+
+export interface ChannelPreset {
+  channel: string;
+  labelAr: string;
+  labelEn: string;
+  switches: ChannelSwitch[];
+  /** Keys the admin sets before closing (shown next to the button). */
+  configKeys: string[];
+  closePreconditions: (effective: Record<string, string | undefined>, facts: ChannelFacts) => ChannelProblem[];
+}
+
+const TRUE = new Set(['1', 'true', 'on', 'yes']);
+const FALSE = new Set(['', '0', 'false', 'off', 'no']);
+
+/** "1"/"true"/"on" compare equal; everything else compares case-insensitively. */
+export function sameValue(a: string | undefined, b: string | undefined): boolean {
+  const x = String(a ?? '').trim().toLowerCase();
+  const y = String(b ?? '').trim().toLowerCase();
+  if ((TRUE.has(x) || FALSE.has(x)) && (TRUE.has(y) || FALSE.has(y))) return TRUE.has(x) === TRUE.has(y);
+  return x === y;
+}
+
+export function closedValue(sw: ChannelSwitch, effective: Record<string, string | undefined>): string {
+  return typeof sw.closed === 'string' ? sw.closed : String(effective[sw.closed.fromConfig] ?? '').trim();
+}
+
+/** OPEN when every switch holds its open value, CLOSED when every one holds its closed value, otherwise PARTIAL. */
+export function channelState(preset: ChannelPreset, effective: Record<string, string | undefined>): ChannelState {
+  const open = preset.switches.every((s) => sameValue(effective[s.key], s.open));
+  if (open) return 'OPEN';
+  const closed = preset.switches.every((s) => sameValue(effective[s.key], closedValue(s, effective)));
+  return closed ? 'CLOSED' : 'PARTIAL';
+}
+
+export function closeWrites(preset: ChannelPreset, effective: Record<string, string | undefined>): Array<{ key: string; value: string }> {
+  return preset.switches.map((s) => ({ key: s.key, value: closedValue(s, effective) }));
+}
+
+export function openWrites(preset: ChannelPreset): Array<{ key: string; value: string }> {
+  return preset.switches.map((s) => ({ key: s.key, value: s.open }));
+}
+
+export const TECHNICIANS_PRESET: ChannelPreset = {
+  channel: 'technicians',
+  labelAr: 'الفنيون (طلب فني)',
+  labelEn: 'Technicians',
+  switches: [{ key: INSTANT_SETTING_KEYS.dispatchMode, open: 'OFFERS', closed: 'INSTANT' }],
+  configKeys: [
+    INSTANT_SETTING_KEYS.acceptWindowSeconds,
+    INSTANT_SETTING_KEYS.waveSize,
+    INSTANT_SETTING_KEYS.maxWaves,
+    INSTANT_SETTING_KEYS.fallbackToOffers,
+    INSTANT_SETTING_KEYS.radiusKm,
+  ],
+  closePreconditions: (_eff, facts) => {
+    const out: ChannelProblem[] = [];
+    if (facts.instantSupply !== undefined && facts.instantSupply <= 0) {
+      out.push({
+        code: 'NO_INSTANT_SUPPLY',
+        severity: 'BLOCK',
+        messageAr: 'لا يوجد فنيون موثّقون ومتاحون لاستقبال الطلبات الفورية.',
+        messageEn: 'There are no verified, available technicians to take instant jobs.',
+      });
+    }
+    return out;
+  },
+};
+
+/** One entry per channel; later channels (open market, used, tenders) append here. */
+export const CHANNEL_PRESETS: readonly ChannelPreset[] = [TECHNICIANS_PRESET];
+
+export function findPreset(channel: string): ChannelPreset | undefined {
+  return CHANNEL_PRESETS.find((p) => p.channel === channel);
+}

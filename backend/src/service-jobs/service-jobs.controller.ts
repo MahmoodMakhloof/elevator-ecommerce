@@ -14,6 +14,7 @@ import { ServiceContractsService } from './service-contracts.service';
 import { AnswerDealDto } from './dto/contracts.dto';
 import { ServiceJobsService } from './service-jobs.service';
 import { ServiceDealsService } from './service-deals.service';
+import { InstantJobsService } from './instant/instant-jobs.service';
 
 const READ = { limit: 120, ttl: 60_000, name: 'jobs-read' };
 const WRITE = { limit: 30, ttl: 60_000, name: 'jobs-write' };
@@ -34,6 +35,7 @@ export class ServiceJobsController {
     private readonly jobs: ServiceJobsService,
     private readonly deals: ServiceDealsService,
     private readonly contracts: ServiceContractsService,
+    private readonly instant: InstantJobsService,
   ) {}
 
   @PilotGate('technicians')
@@ -60,7 +62,9 @@ export class ServiceJobsController {
   @ApiOperation({ summary: 'One of my jobs with its offers (contact details masked until I reveal) and the deal question' })
   async get(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string) {
     const job = await this.jobs.getMyJob(userId, id);
-    return { ...job, deal: await this.deals.forJob(userId, id) };
+    // INSTANT jobs carry the lifecycle block (technician card, report, payment); OFFERS jobs are unchanged.
+    const instant = job.mode === 'INSTANT' ? await this.instant.customerView(userId, id) : undefined;
+    return { ...job, deal: await this.deals.forJob(userId, id), ...(instant ? { instant } : {}) };
   }
 
   @Post(':id/deal')

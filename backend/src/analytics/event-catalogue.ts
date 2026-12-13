@@ -93,6 +93,8 @@ export const EVENT_CATALOGUE = {
   'services.job_posted': { label: 'نشر طلب فني', sources: SERVER, props: { jobId: id } },
   'services.offer_sent': { label: 'مقدم خدمة يرسل عرضًا', sources: SERVER, props: { jobId: id, offerId: id } },
   'services.contact_revealed': { label: 'كشف رقم مقدم الخدمة', sources: SERVER, props: { jobId: id, offerId: id } },
+  'services.instant_accepted': { label: 'فني يقبل طلبًا فوريًا', sources: SERVER, props: { jobId: id } },
+  'services.instant_paid': { label: 'تأكيد دفع طلب فوري', sources: SERVER, props: { jobId: id, by: oneOf('CUSTOMER', 'AUTO', 'ADMIN') } },
   'services.provider_hired': { label: 'تم التعاقد مع مقدم خدمة', sources: SERVER, props: { jobId: id, refId: id } },
   'tenders.published': { label: 'نشر مناقصة', sources: SERVER, props: { tenderId: id } },
   'tenders.bid_submitted': { label: 'تقديم عرض في مناقصة', sources: SERVER, props: { tenderId: id } },

@@ -1,3 +1,4 @@
+import { DEFAULT_INSTANT_SETTINGS } from '../service-jobs/instant/instant-policy';
 import {
   addMonths,
   bookingCommission,
@@ -24,7 +25,9 @@ const DAY = 86_400_000;
 describe('settings', () => {
   it('defaults to the OPEN phase and sane numbers', () => {
     const s = parseProviderSettings({});
-    expect(s).toEqual({ phase: 'OPEN', freeJobsPerMonth: 5, subscriptionPrices: {}, jobTtlDays: 7, contractBilling: false, contractCommissionPercent: 5 });
+    expect(s).toEqual({ phase: 'OPEN', freeJobsPerMonth: 5, subscriptionPrices: {}, jobTtlDays: 7, contractBilling: false, contractCommissionPercent: 5, instant: DEFAULT_INSTANT_SETTINGS });
+    // The dispatch switch ships OFF: OFFERS is today's behaviour.
+    expect(s.instant.dispatchMode).toBe('OFFERS');
     expect(parseProviderSettings({ 'providers.contractBilling': '1', 'providers.contractCommissionPercent': '7.5' })).toMatchObject({ contractBilling: true, contractCommissionPercent: 7.5 });
   });
 

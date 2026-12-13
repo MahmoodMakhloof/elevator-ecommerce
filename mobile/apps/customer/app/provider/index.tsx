@@ -30,6 +30,7 @@ import { SignInPrompt } from '../../src/components/SignInPrompt';
 import { JobRow } from '../../src/features/provider/JobRow';
 import { ModerationBanner, ProviderSetup } from '../../src/features/provider/ProviderGate';
 import { QuotaBanner } from '../../src/features/provider/QuotaBanner';
+import { InstantInbox } from '../../src/features/provider/InstantInbox';
 
 const TABS: servicesApi.ProviderInboxTab[] = ['new', 'offered', 'closed', 'history'];
 
@@ -83,6 +84,7 @@ export default function ProviderJobsScreen() {
         ListHeaderComponent={
           <View style={{ gap: theme.spacing.md, marginBottom: theme.spacing.sm }}>
             {me.data ? <ModerationBanner me={me.data} /> : null}
+            <InstantInbox enabled={hasProfile} focused={focused} />
             <Card padded={false}>
               <ListItem leading="person-circle-outline" title={t('provider.hub.profile')} chevron onPress={() => router.push('/provider/profile')} />
               <Divider />

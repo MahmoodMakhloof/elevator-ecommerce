@@ -7,6 +7,7 @@ import { trustView } from './trust-badges';
 import { registerSettingsCacheReset, resetSettingsCaches } from '../settings/settings-cache-registry';
 import { guardOwnedSettingsWrite, readOwnedSettingsVersion } from '../settings/settings-write-guard';
 import { guardProfitSwitchWrites, logProfitSwitchChanges } from '../monetization/monetization-readiness';
+import { INSTANT_SETTING_KEYS, InstantSettings } from '../service-jobs/instant/instant-policy';
 import {
   DEFAULT_PROVIDER_SETTINGS,
   PROVIDER_SETTING_KEYS,
@@ -56,7 +57,7 @@ export async function readProviderSettings(prisma: PrismaService, fresh = false)
 
 export async function writeProviderSettings(
   prisma: PrismaService,
-  patch: Partial<ProviderSettings> & { expectedVersion?: string; confirmOpen?: string[] },
+  patch: Omit<Partial<ProviderSettings>, 'instant'> & { instant?: Partial<InstantSettings>; expectedVersion?: string; confirmOpen?: string[] },
   adminId: string,
 ): Promise<ProviderSettings & { version: string | null }> {
   const entries: Array<[string, string, string]> = [];
@@ -70,6 +71,22 @@ export async function writeProviderSettings(
     entries.push([PROVIDER_SETTING_KEYS.contractBilling, patch.contractBilling ? '1' : '0', 'Maintenance contracts billed in-app (profit switch, default off)']);
   if (patch.contractCommissionPercent !== undefined)
     entries.push([PROVIDER_SETTING_KEYS.contractCommissionPercent, String(patch.contractCommissionPercent), 'Montra commission on in-app contract billing (%)']);
+  if (patch.instant) {
+    const I = INSTANT_SETTING_KEYS;
+    const i = patch.instant;
+    const flag = (b: boolean) => (b ? '1' : '0');
+    if (i.dispatchMode !== undefined) entries.push([I.dispatchMode, i.dispatchMode, 'Technician dispatch: OFFERS | INSTANT']);
+    if (i.acceptWindowSeconds !== undefined) entries.push([I.acceptWindowSeconds, String(i.acceptWindowSeconds), 'Seconds a technician has to accept an instant job']);
+    if (i.waveSize !== undefined) entries.push([I.waveSize, String(i.waveSize), 'Technicians offered an instant job per wave']);
+    if (i.maxWaves !== undefined) entries.push([I.maxWaves, String(i.maxWaves), 'Waves before an instant job falls back to offers']);
+    if (i.fallbackToOffers !== undefined) entries.push([I.fallbackToOffers, flag(i.fallbackToOffers), 'Fall back to the offers system when nobody accepts']);
+    if (i.radiusKm !== undefined) entries.push([I.radiusKm, String(i.radiusKm), 'Instant search radius in km (0 = region only)']);
+    if (i.maxActivePerProvider !== undefined) entries.push([I.maxActivePerProvider, String(i.maxActivePerProvider), 'Active instant jobs per technician']);
+    if (i.shareContactsAfterAccept !== undefined) entries.push([I.shareContactsAfterAccept, flag(i.shareContactsAfterAccept), 'Show customer and technician phones after accept']);
+    if (i.visitFeePolicy !== undefined) entries.push([I.visitFeePolicy, i.visitFeePolicy, 'Who pays the visit fee: CUSTOMER | WAIVED_IF_REPAIRED']);
+    if (i.autoConfirmPaymentHours !== undefined) entries.push([I.autoConfirmPaymentHours, String(i.autoConfirmPaymentHours), 'Hours before a direct payment is auto-confirmed']);
+    if (i.noShowMinutes !== undefined) entries.push([I.noShowMinutes, String(i.noShowMinutes), 'Minutes before a no-show technician can be replaced']);
+  }
   await guardOwnedSettingsWrite(
     prisma,
     entries.map(([key, value]) => ({ key, value })),

@@ -7,6 +7,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -36,7 +37,9 @@ import { ServiceCategoriesService } from '../providers/service-categories';
 import { ProviderWorksService } from '../providers/provider-works';
 import { otherServiceProblem } from './other-service';
 import { track } from '../analytics/track';
-import { contractOfferProblem, hasContractTerms } from './job-close-policy';
+import { contractOfferProblem, hasContractTerms, isContractCategory } from './job-close-policy';
+import { InstantJobsService } from './instant/instant-jobs.service';
+import { acceptsOffers } from './instant/instant-policy';
 import { FALLBACK_TEMPLATES, whatsappFallback } from '../notifications/whatsapp-fallback';
 import { readRegistryNumber, readRegistryNumbers } from '../settings/settings-reader';
 
@@ -81,6 +84,7 @@ export class ServiceJobsService {
     private readonly dispatcher: ServiceJobsDispatcher,
     private readonly categories: ServiceCategoriesService,
     private readonly works?: ProviderWorksService,
+    @Optional() private readonly instant?: InstantJobsService,
   ) {}
 
   private async localeOf(userId: string): Promise<string> {
@@ -111,6 +115,9 @@ export class ServiceJobsService {
     const otherProblem = otherServiceProblem(cat?.slug, dto.otherService);
     if (otherProblem) throw new BadRequestException({ statusCode: 400, code: otherProblem, message: t(locale, 'services.otherServiceRequired') });
     const settings = await readProviderSettings(this.prisma);
+    if ((dto.latitude == null) !== (dto.longitude == null)) throw new BadRequestException('Send both latitude and longitude, or neither');
+    // INSTANT («فني فوري») only when the admin switch is on at this moment, and never for maintenance contracts (they need offers).
+    const instantMode = !!this.instant && settings.instant.dispatchMode === 'INSTANT' && !isContractCategory(cat?.slug);
 
     let job: { id: string; reference: string } | null = null;
     for (let attempt = 0; attempt < 4 && !job; attempt++) {
@@ -134,6 +141,17 @@ export class ServiceJobsService {
             preferredDate: dto.preferredDate ? new Date(dto.preferredDate) : null,
             urgent: !!dto.urgent,
             source: dto.source ?? 'APP',
+            latitude: dto.latitude ?? null,
+            longitude: dto.longitude ?? null,
+            addressLine: dto.addressLine ?? null,
+            mode: instantMode ? 'INSTANT' : 'OFFERS',
+            ...(instantMode
+              ? {
+                  assignment: {
+                    create: { state: 'DISPATCHING', paymentMode: 'DIRECT_CASH', commissionPercent: 0, currency: country.currency, currencyDecimals: country.currencyDecimals },
+                  },
+                }
+              : {}),
             expiresAt: new Date(now.getTime() + settings.jobTtlDays * DAY_MS),
           },
           select: { id: true, reference: true },
@@ -146,13 +164,22 @@ export class ServiceJobsService {
     track('services.job_posted', { userId, countryCode: country.code, props: { jobId: job.id } });
     // Remember the country as the default next time (like part requests).
     await this.prisma.user.update({ where: { id: userId }, data: { countryCode: country.code } }).catch(() => undefined);
-    const providersNotified = await this.dispatcher
-      .enqueue({ id: job.id, userId, categoryId, countryCode: country.code, regionId: dto.regionId ?? null }, now)
-      .catch((err) => {
-        this.logger.error(`Job ${job!.reference} dispatch failed: ${(err as Error).message}`);
-        return 0;
-      });
-    return { ...(await this.getMyJob(userId, job.id, now)), providersNotified };
+    const providersNotified = instantMode
+      ? await this.instant!.dispatchWave(job.id, now)
+          .then((r) => r.sent ?? 0)
+          .catch((err) => {
+            this.logger.error(`Job ${job!.reference} instant dispatch failed: ${(err as Error).message}`);
+            return 0;
+          })
+      : await this.dispatcher
+          .enqueue({ id: job.id, userId, categoryId, countryCode: country.code, regionId: dto.regionId ?? null }, now)
+          .catch((err) => {
+            this.logger.error(`Job ${job!.reference} dispatch failed: ${(err as Error).message}`);
+            return 0;
+          });
+    // INSTANT: the lifecycle block comes with the job so the client can draw the stepper at once.
+    const instant = instantMode ? await this.instant!.customerView(userId, job.id, now).catch(() => undefined) : undefined;
+    return { ...(await this.getMyJob(userId, job.id, now)), providersNotified, ...(instant ? { instant } : {}) };
   }
 
   async listMyJobs(userId: string, q: JobListQueryDto) {
@@ -245,6 +272,9 @@ export class ServiceJobsService {
    */
   async closeJob(userId: string, id: string, status: 'CLOSED' | 'CANCELLED', now = new Date(), opts: { reason?: string | null } = {}) {
     const reason = status === 'CANCELLED' ? opts.reason?.trim().slice(0, 500) || null : null;
+    // An INSTANT job still being dispatched is stopped through its own lifecycle (POST /service-jobs/:id/instant/cancel).
+    const instantJob = await this.prisma.serviceJob.findFirst({ where: { id, userId, mode: 'INSTANT', assignment: { is: { state: { not: 'FELL_BACK' } } } }, select: { id: true } });
+    if (instantJob) throw new ConflictException({ statusCode: 409, code: 'JOB_INSTANT', message: 'Use the instant cancel for this job' });
     const r = await this.prisma.serviceJob.updateMany({
       where: { id, userId, status: 'OPEN' },
       data: { status, closedAt: now, ...(reason ? { cancelReason: reason } : {}) },
@@ -355,7 +385,8 @@ export class ServiceJobsService {
     const where: Prisma.ServiceJobDispatchWhereInput = {
       providerId: p.id,
       ...(onlyUndeclined ? { declinedAt: null } : {}),
-      job: { ...job, hiddenAt: null },
+      // acceptsOffers(): an INSTANT job is in the offers inbox only after it fell back (the instant offer has its own screen).
+      job: { ...job, hiddenAt: null, OR: [{ mode: { not: 'INSTANT' } }, { assignment: { is: { state: 'FELL_BACK' } } }] },
     };
     const [rows, total] = await Promise.all([
       this.prisma.serviceJobDispatch.findMany({
@@ -433,6 +464,8 @@ export class ServiceJobsService {
         expiresAt: true,
         createdAt: true,
         offersCount: true,
+        mode: true,
+        assignment: { select: { state: true } },
         ...PLACE_SELECT,
         user: REQUESTER_SELECT,
         offers: { where: { providerId: p.id }, select: { id: true, visitFee: true, estimateMin: true, estimateMax: true, currency: true, availability: true, availableFrom: true, note: true, status: true, hiddenAt: true, hiddenReason: true, createdAt: true, updatedAt: true, _count: { select: { reveals: true } } } },
@@ -445,7 +478,7 @@ export class ServiceJobsService {
     const used = await this.prisma.serviceJobOffer.count({ where: { providerId: p.id, quotaCounted: true, createdAt: { gte: monthStart(now) } } });
     const gate = offerGate({ phase: settings.phase, tier, usedThisMonth: used, freeJobsPerMonth: settings.freeJobsPerMonth, now });
     const placeholder = t(p.locale, 'market.contactHidden');
-    const { user, offers, ...j } = job;
+    const { user, offers, mode, assignment, ...j } = job;
     const mine = offers[0];
     return {
       ...j,
@@ -459,7 +492,7 @@ export class ServiceJobsService {
       requester: requesterView(user),
       myOffer: mine ? { ...mine, contacted: mine._count.reveals > 0 } : null,
       // Edits are always free; only a new offer needs the quota.
-      canOffer: j.status === 'OPEN' && j.expiresAt > now && (!!mine || gate.allowed) && !isMuted(p, now) && !p.hiddenAt,
+      canOffer: acceptsOffers({ mode }, assignment) && j.status === 'OPEN' && j.expiresAt > now && (!!mine || gate.allowed) && !isMuted(p, now) && !p.hiddenAt,
       quota: gate.allowed === true ? { remaining: gate.remaining } : { remaining: 0, limit: gate.limit, resetsAt: gate.resetsAt },
     };
   }
@@ -477,11 +510,16 @@ export class ServiceJobsService {
         expiresAt: true,
         userId: true,
         countryCode: true,
+        mode: true,
+        assignment: { select: { state: true } },
         category: { select: { slug: true } },
         country: { select: { currency: true, currencyDecimals: true } },
       },
     });
     if (!job || !dispatch) throw new NotFoundException('Job not found');
+    if (!acceptsOffers(job, job.assignment)) {
+      throw new ConflictException({ statusCode: 409, code: 'JOB_INSTANT', message: t(p.locale, 'services.instant.err.instant') });
+    }
     // Maintenance jobs: the offer may carry contract terms (all three or none).
     const contractProblem = contractOfferProblem(dto, job.category?.slug);
     if (contractProblem) {

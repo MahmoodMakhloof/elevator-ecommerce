@@ -61,6 +61,9 @@ export const resolveNotification: NotificationResolver = (data) => {
     }
     case 'provider-job':
       return detail('/provider/job/[id]', pick(data, 'id', 'jobId'), '/provider');
+    case 'provider-instant':
+      // «فني فوري»: an instant job offered to / assigned to me.
+      return detail('/provider/instant/[id]', pick(data, 'id', 'jobId'), '/provider');
     case 'provider-subscription':
       return '/provider/subscription' as Href;
     case 'provider-contract':

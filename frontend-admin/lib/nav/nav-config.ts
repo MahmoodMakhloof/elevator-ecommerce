@@ -95,6 +95,7 @@ export const NAV_ITEMS: NavItem[] = [
   page("market-settings", "تحقيق الدخل في السوق المفتوح", "/market-settings", Settings, "operations", { keywords: ["مرحلة", "اشتراك التجار", "حد شهري", "إنقاذ", "market.phase"] }),
   // PROVIDERS: services directory and «اطلب فني»
   page("providers", "الفنيون والشركات", "/providers", Users, "operations", { keywords: ["فني", "شركة صيانة", "اطلب فني", "مقدّم خدمة", "دليل"] }),
+  page("providers-instant", "طلبات الفنيين الفورية", "/providers/instant", Zap, "operations", { keywords: ["فوري", "أوبر", "فني", "توزيع", "موجات"] }),
   page("providers-jobs", "طلبات الفنيين", "/providers/jobs", Wrench, "operations", { keywords: ["اطلب فني", "طلب فني"] }),
   hidden("providers-categories", "أقسام الخدمات", "/providers/categories", Layers, "operations", { keywords: ["قسم", "خدمة", "سقالات", "لف مواتير", "أوناش"] }),
   page("providers-contracts", "عقود الصيانة", "/providers/contracts", FileText, "operations", { keywords: ["عقد", "صيانة شهرية", "زيارة", "فني"] }),

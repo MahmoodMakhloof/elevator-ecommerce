@@ -4644,6 +4644,9 @@ model ServiceProviderProfile {
   badgesUpdatedAt    DateTime?
   /// The provider paused new jobs (vacation…). Still listed.
   acceptingJobs      Boolean         @default(true)
+  /// Where the technician works from (INSTANT dispatch ranks by distance); optional.
+  baseLatitude       Float?
+  baseLongitude      Float?
   tier               ProviderTier    @default(FREE)
   subscribedUntil    DateTime?
   /// Admin moderation: muted = no new jobs and no offers; hidden = out of the directory too.
@@ -4668,6 +4671,7 @@ model ServiceProviderProfile {
   subscriptions ProviderSubscription[]
   contracts     ServiceContract[]
   deals         ServiceDeal[]
+  assignments   ServiceJobAssignment[]
 
   @@index([countryCode, hiddenAt])
   @@index([rating])
@@ -4783,6 +4787,12 @@ model ServiceJob {
   preferredDate        DateTime?
   urgent               Boolean           @default(false)
   source               PartRequestSource @default(APP)
+  /// OFFERS (customer compares offers) | INSTANT (first technician to accept wins). Stamped at creation; later setting flips never change it.
+  mode                 String            @default("OFFERS") @db.VarChar(10)
+  /// Where the job is (INSTANT jobs): optional point + address line, shown only to the accepted technician.
+  latitude             Float?
+  longitude            Float?
+  addressLine          String?           @db.VarChar(300)
   status               ServiceJobStatus  @default(OPEN)
   expiresAt            DateTime
   closedAt             DateTime?
@@ -4803,12 +4813,117 @@ model ServiceJob {
   region     Region?              @relation(fields: [regionId], references: [id], onDelete: SetNull)
   dispatches ServiceJobDispatch[]
   offers     ServiceJobOffer[]
+  assignment ServiceJobAssignment?
+  report     ServiceJobReport?
+  payment    ServiceJobPayment?
 
   @@index([countryCode, status, createdAt])
   @@index([userId, createdAt])
   @@index([status, expiresAt])
   @@index([categoryId, status])
   @@map("service_jobs")
+}
+
+/// The INSTANT (Uber-like) lifecycle of one job: who got it, where it is, and the audit trail of every step.
+/// State machine: service-jobs/instant/instant-job.state.ts. `version` bumps on every transition (clients poll on it).
+model ServiceJobAssignment {
+  id                String    @id @default(uuid())
+  jobId             String    @unique
+  providerId        String?
+  /// DISPATCHING | ACCEPTED | EN_ROUTE | ARRIVED | REPORTED | PAID | FELL_BACK | EXPIRED | CANCELLED | DISPUTED | SETTLED
+  state             String    @default("DISPATCHING") @db.VarChar(16)
+  /// Snapshots taken at creation, so a later settings flip never changes a job in flight.
+  paymentMode       String    @default("DIRECT_CASH") @db.VarChar(16)
+  commissionPercent Decimal   @default(0) @db.Decimal(5, 2)
+  currency          String    @db.VarChar(3)
+  currencyDecimals  Int       @default(2)
+  wave              Int       @default(0)
+  nextWaveAt        DateTime?
+  etaMinutes        Int?
+  acceptedAt        DateTime?
+  enRouteAt         DateTime?
+  arrivalClaimedAt  DateTime?
+  arrivedAt         DateTime?
+  reportedAt        DateTime?
+  paidAt            DateTime?
+  settleAfter       DateTime?
+  settledAt         DateTime?
+  fellBackAt        DateTime?
+  /// CUSTOMER | AUTO | ADMIN
+  arrivedBy         String?   @db.VarChar(10)
+  paidConfirmedBy   String?   @db.VarChar(10)
+  /// CUSTOMER | PROVIDER | ADMIN | SYSTEM
+  cancelledBy       String?   @db.VarChar(10)
+  cancelReason      String?   @db.VarChar(500)
+  cancelledAt       DateTime?
+  disputedAt        DateTime?
+  disputedBy        String?   @db.VarChar(10)
+  disputeReason     String?   @db.VarChar(1000)
+  disputeResolution Json?
+  /// The no-show nudge went out (once).
+  noShowNudgedAt    DateTime?
+  version           Int       @default(0)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  job      ServiceJob              @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  provider ServiceProviderProfile? @relation(fields: [providerId], references: [id], onDelete: SetNull)
+
+  @@index([state, nextWaveAt])
+  @@index([providerId, state])
+  @@index([state, settleAfter])
+  @@map("service_job_assignments")
+}
+
+/// The technician's visit report on an INSTANT job (findings, work, parts, price). Revised until the customer pays.
+model ServiceJobReport {
+  id              String   @id @default(uuid())
+  jobId           String   @unique
+  providerId      String
+  revision        Int      @default(1)
+  findings        String   @db.Text
+  workDone        String?  @db.Text
+  recommendations String?  @db.Text
+  /// Our own uploads only.
+  photos          Json?
+  /// [{ name, qty, unitPrice }]
+  parts           Json?
+  partsTotal      Decimal  @default(0) @db.Decimal(15, 3)
+  labour          Decimal  @default(0) @db.Decimal(15, 3)
+  visitFee        Decimal  @default(0) @db.Decimal(15, 3)
+  total           Decimal  @default(0) @db.Decimal(15, 3)
+  currency        String   @db.VarChar(3)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  job ServiceJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@map("service_job_reports")
+}
+
+/// What the customer paid the technician for an INSTANT job (cash / transfer to the technician in PR1).
+model ServiceJobPayment {
+  id               String    @id @default(uuid())
+  jobId            String    @unique
+  /// DIRECT_CASH | THROUGH_MONTRA
+  mode             String    @default("DIRECT_CASH") @db.VarChar(16)
+  /// CASH | TRANSFER_TO_TECH | WALLET | BANK_TRANSFER
+  method           String?   @db.VarChar(20)
+  amountReported   Decimal   @db.Decimal(15, 3)
+  amountConfirmed  Decimal?  @db.Decimal(15, 3)
+  currency         String    @db.VarChar(3)
+  /// CUSTOMER | AUTO | ADMIN
+  confirmedBy      String?   @db.VarChar(10)
+  confirmedAt      DateTime?
+  /// The customer confirmed a different amount than the report.
+  mismatch         Boolean   @default(false)
+  platformChargeId String?   @db.VarChar(36)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  job ServiceJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@map("service_job_payments")
 }
 
 model ServiceJobDispatch {
@@ -4823,12 +4938,18 @@ model ServiceJobDispatch {
   whatsappAt    DateTime?
   seenAt        DateTime?
   declinedAt    DateTime?
+  /// INSTANT jobs: the wave this technician was offered the job in, until when he may accept, when he did, and how far he is.
+  wave          Int?
+  offerExpiresAt DateTime?
+  acceptedAt    DateTime?
+  distanceKm    Float?
 
   job      ServiceJob             @relation(fields: [jobId], references: [id], onDelete: Cascade)
   provider ServiceProviderProfile @relation(fields: [providerId], references: [id], onDelete: Cascade)
 
   @@unique([jobId, providerId])
   @@index([providerId, createdAt])
+  @@index([providerId, offerExpiresAt])
   @@index([notifyPending, createdAt])
   @@map("service_job_dispatches")
 }

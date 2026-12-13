@@ -211,6 +211,10 @@ export interface CreateJobInput {
   preferredTime?: string;
   preferredDate?: string;
   urgent?: boolean;
+  /** INSTANT dispatch: where the technician should come. */
+  addressLine?: string;
+  latitude?: number;
+  longitude?: number;
   source?: 'APP' | 'WEB';
 }
 
@@ -282,6 +286,166 @@ export interface JobDetail extends PlaceInfo {
   offers: JobOffer[];
   /** «اتفقت مع مين؟ بكام؟» (null until I contacted a provider). */
   deal?: DealView | null;
+  /** Present for an INSTANT-dispatch job («فني فوري»); a FELL_BACK one continues as offers. */
+  instant?: InstantView;
+}
+
+// ── «فني فوري» (INSTANT dispatch) ─────────────────────────────────────────────
+export type InstantStage = 'DISPATCHING' | 'ACCEPTED' | 'EN_ROUTE' | 'ARRIVED' | 'REPORTED' | 'PAID' | 'CANCELLED' | 'EXPIRED' | 'FELL_BACK' | 'DISPUTED';
+export type DirectPayMethod = 'CASH' | 'TRANSFER_TO_TECH';
+export interface InstantReportPart {
+  name: string;
+  qty: number;
+  unitPrice: number;
+}
+export interface InstantReport {
+  revision: number;
+  findings: string;
+  workDone: string | null;
+  recommendations: string | null;
+  photos: string[];
+  parts: InstantReportPart[];
+  partsTotal: number;
+  labour: number;
+  visitFee: number;
+  total: number;
+  currency: string;
+  updatedAt: IsoDate;
+}
+export interface InstantPayment {
+  method: string | null;
+  amountReported: number;
+  amountConfirmed: number | null;
+  currency: string;
+  confirmedBy: string | null;
+  confirmedAt: IsoDate | null;
+  mismatch?: boolean;
+}
+export interface InstantView {
+  state: InstantStage;
+  version: number;
+  serverTime: IsoDate;
+  wave: number;
+  nextWaveAt: IsoDate | null;
+  etaMinutes: number | null;
+  acceptedAt: IsoDate | null;
+  enRouteAt: IsoDate | null;
+  arrivalClaimedAt: IsoDate | null;
+  arrivedAt: IsoDate | null;
+  reportedAt: IsoDate | null;
+  paidAt: IsoDate | null;
+  autoConfirmAt: IsoDate | null;
+  provider: {
+    id: string;
+    kind: ProType;
+    displayName: string;
+    logo: string | null;
+    rating: number;
+    ratingCount: number;
+    trust?: TrustView;
+    phone?: string | null;
+    whatsapp?: string | null;
+    whatsappUrl?: string | null;
+  } | null;
+  report: InstantReport | null;
+  payment: InstantPayment | null;
+  can: { cancel: boolean; confirmArrival: boolean; reassign: boolean; confirmPayment: boolean; review: boolean };
+  review: { revealId: string; rateableAt: IsoDate | null; mine: { rating: number; comment: string | null } | null } | null;
+}
+export interface InstantPending extends PlaceInfo {
+  id: string;
+  reference: string;
+  title: string;
+  urgent: boolean;
+  category: ServiceCategory;
+  createdAt: IsoDate;
+  distanceKm: number | null;
+  offerExpiresAt: IsoDate;
+  secondsLeft: number;
+}
+export interface InstantActive extends PlaceInfo {
+  id: string;
+  reference: string;
+  title: string;
+  state: InstantStage;
+  etaMinutes: number | null;
+  category: ServiceCategory;
+}
+export interface InstantProviderJob extends PlaceInfo {
+  id: string;
+  reference: string;
+  title: string;
+  description: string | null;
+  brand: string | null;
+  images: string[] | null;
+  urgent: boolean;
+  category: ServiceCategory;
+  state: InstantStage;
+  mine: boolean;
+  distanceKm: number | null;
+  offerExpiresAt: IsoDate | null;
+  secondsLeft: number;
+  etaMinutes?: number | null;
+  customer?: { name: string | null; phone?: string | null; whatsapp?: string | null; whatsappUrl?: string | null };
+  address?: { line: string | null; latitude: number | null; longitude: number | null };
+  report?: InstantReport | null;
+  payment?: InstantPayment | null;
+  can?: { enRoute: boolean; claimArrival: boolean; cancel: boolean; report: boolean };
+}
+export interface InstantReportInput {
+  findings: string;
+  workDone?: string;
+  recommendations?: string;
+  photos?: string[];
+  parts?: InstantReportPart[];
+  labour?: number;
+  visitFee?: number;
+}
+
+export function instantView(jobId: string, signal?: AbortSignal): Promise<InstantView> {
+  return http.get(`/service-jobs/${jobId}/instant`, undefined, { signal });
+}
+export function instantCancel(jobId: string, reason?: string): Promise<unknown> {
+  return http.post(`/service-jobs/${jobId}/instant/cancel`, { reason });
+}
+export function instantConfirmArrival(jobId: string): Promise<unknown> {
+  return http.post(`/service-jobs/${jobId}/instant/confirm-arrival`);
+}
+export function instantConfirmPayment(jobId: string, input: { amountPaid: number; method: DirectPayMethod }): Promise<unknown> {
+  return http.post(`/service-jobs/${jobId}/instant/confirm-payment`, input);
+}
+export function instantReassign(jobId: string): Promise<unknown> {
+  return http.post(`/service-jobs/${jobId}/instant/reassign`);
+}
+export function instantReview(jobId: string, input: { rating: number; comment?: string }): Promise<{ counted: boolean }> {
+  return http.post(`/service-jobs/${jobId}/instant/review`, input);
+}
+export function instantPending(signal?: AbortSignal): Promise<{ items: InstantPending[]; serverTime: IsoDate }> {
+  return http.get('/provider/instant/pending', undefined, { signal });
+}
+export function instantActive(signal?: AbortSignal): Promise<{ items: InstantActive[]; serverTime: IsoDate }> {
+  return http.get('/provider/instant/active', undefined, { signal });
+}
+export function instantJob(jobId: string, signal?: AbortSignal): Promise<InstantProviderJob> {
+  return http.get(`/provider/instant/${jobId}`, undefined, { signal });
+}
+export function instantAccept(jobId: string, etaMinutes?: number): Promise<unknown> {
+  return http.post(`/provider/instant/${jobId}/accept`, { etaMinutes });
+}
+export function instantDecline(jobId: string): Promise<unknown> {
+  return http.post(`/provider/instant/${jobId}/decline`);
+}
+export function instantEnRoute(jobId: string): Promise<unknown> {
+  return http.post(`/provider/instant/${jobId}/en-route`);
+}
+export function instantArrived(jobId: string): Promise<unknown> {
+  return http.post(`/provider/instant/${jobId}/arrived`);
+}
+export function instantProviderCancel(jobId: string, reason?: string): Promise<unknown> {
+  return http.post(`/provider/instant/${jobId}/cancel`, { reason });
+}
+export function instantReport(jobId: string, input: InstantReportInput): Promise<unknown> {
+  return http.put(`/provider/instant/${jobId}/report`, input);
 }
 
 export function createJob(input: CreateJobInput): Promise<JobDetail & { providersNotified: number }> {

@@ -196,6 +196,8 @@ export interface JobDetail extends Place {
   offers: JobOffer[];
   /** «اتفقت مع مين؟ بكام؟» (null until I contacted a provider). */
   deal?: DealView | null;
+  /** Present for an INSTANT-dispatch job (see InstantView); a FELL_BACK one continues as offers. */
+  instant?: InstantView;
 }
 export interface CreateJobInput {
   categoryId: string;
@@ -212,7 +214,124 @@ export interface CreateJobInput {
   city?: string;
   preferredTime?: string;
   urgent?: boolean;
+  /** INSTANT dispatch: where the technician should come (all optional). */
+  addressLine?: string;
+  latitude?: number;
+  longitude?: number;
   source: "WEB";
+}
+
+/** «فني فوري» (INSTANT dispatch): the customer's view of one job (GET /service-jobs/:id/instant). */
+export type InstantStage = "DISPATCHING" | "ACCEPTED" | "EN_ROUTE" | "ARRIVED" | "REPORTED" | "PAID" | "CANCELLED" | "EXPIRED" | "FELL_BACK" | "DISPUTED";
+export type DirectPayMethod = "CASH" | "TRANSFER_TO_TECH";
+export interface InstantReportPart {
+  name: string;
+  qty: number;
+  unitPrice: number;
+}
+export interface InstantReport {
+  revision: number;
+  findings: string;
+  workDone: string | null;
+  recommendations: string | null;
+  photos: string[];
+  parts: InstantReportPart[];
+  partsTotal: number;
+  labour: number;
+  visitFee: number;
+  total: number;
+  currency: string;
+  updatedAt: string;
+}
+export interface InstantPayment {
+  method: string | null;
+  amountReported: number;
+  amountConfirmed: number | null;
+  currency: string;
+  confirmedBy: string | null;
+  confirmedAt: string | null;
+  mismatch?: boolean;
+}
+export interface InstantView {
+  state: InstantStage;
+  version: number;
+  serverTime: string;
+  wave: number;
+  nextWaveAt: string | null;
+  etaMinutes: number | null;
+  acceptedAt: string | null;
+  enRouteAt: string | null;
+  arrivalClaimedAt: string | null;
+  arrivedAt: string | null;
+  reportedAt: string | null;
+  paidAt: string | null;
+  autoConfirmAt: string | null;
+  provider: {
+    id: string;
+    kind: ProKind;
+    displayName: string;
+    logo: string | null;
+    rating: number;
+    ratingCount: number;
+    trust?: TrustView;
+    phone?: string | null;
+    whatsapp?: string | null;
+    whatsappUrl?: string | null;
+  } | null;
+  report: InstantReport | null;
+  payment: InstantPayment | null;
+  can: { cancel: boolean; confirmArrival: boolean; reassign: boolean; confirmPayment: boolean; review: boolean };
+  review: { revealId: string; rateableAt: string | null; mine: MyReview | null } | null;
+}
+/** A technician's pending instant offer (masked: no customer, no address). */
+export interface InstantPending extends Place {
+  id: string;
+  reference: string;
+  title: string;
+  urgent: boolean;
+  category: ServiceCategory;
+  createdAt: string;
+  distanceKm: number | null;
+  offerExpiresAt: string;
+  secondsLeft: number;
+}
+export interface InstantActive extends Place {
+  id: string;
+  reference: string;
+  title: string;
+  state: InstantStage;
+  etaMinutes: number | null;
+  category: ServiceCategory;
+}
+export interface InstantProviderJob extends Place {
+  id: string;
+  reference: string;
+  title: string;
+  description: string | null;
+  brand: string | null;
+  images: string[] | null;
+  urgent: boolean;
+  category: ServiceCategory;
+  state: InstantStage;
+  mine: boolean;
+  distanceKm: number | null;
+  offerExpiresAt: string | null;
+  secondsLeft: number;
+  etaMinutes?: number | null;
+  customer?: { name: string | null; phone?: string | null; whatsapp?: string | null; whatsappUrl?: string | null };
+  address?: { line: string | null; latitude: number | null; longitude: number | null };
+  report?: InstantReport | null;
+  payment?: InstantPayment | null;
+  can?: { enRoute: boolean; claimArrival: boolean; cancel: boolean; report: boolean };
+}
+export interface InstantReportInput {
+  findings: string;
+  workDone?: string;
+  recommendations?: string;
+  photos?: string[];
+  parts?: InstantReportPart[];
+  labour?: number;
+  visitFee?: number;
 }
 
 export interface QuotaView {
@@ -232,6 +351,8 @@ export interface MyProvider {
     | (ProviderCard & {
         jobsReceived: number;
         offersSent: number;
+        baseLatitude?: number | null;
+        baseLongitude?: number | null;
         subscribedUntil: string | null;
         moderation: { muted: boolean; mutedUntil: string | null; muteReason: string | null; hidden: boolean; hiddenReason: string | null };
       })
@@ -252,6 +373,9 @@ export interface ProfileInput {
   portfolio?: string[];
   acceptingJobs?: boolean;
   otherServices?: string;
+  /** «فني فوري»: where I usually work from (nearest-first matching). */
+  baseLatitude?: number;
+  baseLongitude?: number;
 }
 export type InboxTab = "new" | "offered" | "closed" | "history";
 export interface Requester {
@@ -392,6 +516,23 @@ export const servicesApi = {
   createJob: (body: CreateJobInput) => data<JobDetail & { providersNotified: number }>(http.post("/service-jobs", body)),
   myJobs: (page = 1) => data<Paged<JobSummary>>(http.get("/service-jobs", { params: { page, limit: 20 } })),
   myJob: (id: string) => data<JobDetail>(http.get(`/service-jobs/${id}`)),
+  // INSTANT dispatch (customer)
+  instant: (id: string) => data<InstantView>(http.get(`/service-jobs/${id}/instant`)),
+  instantCancel: (id: string, reason?: string) => data(http.post(`/service-jobs/${id}/instant/cancel`, { reason })),
+  instantConfirmArrival: (id: string) => data(http.post(`/service-jobs/${id}/instant/confirm-arrival`)),
+  instantConfirmPayment: (id: string, body: { amountPaid: number; method: DirectPayMethod }) => data(http.post(`/service-jobs/${id}/instant/confirm-payment`, body)),
+  instantReassign: (id: string) => data(http.post(`/service-jobs/${id}/instant/reassign`)),
+  instantReview: (id: string, body: { rating: number; comment?: string }) => data<{ counted: boolean }>(http.post(`/service-jobs/${id}/instant/review`, body)),
+  // INSTANT dispatch (technician)
+  instantPending: () => data<{ items: InstantPending[]; serverTime: string }>(http.get("/provider/instant/pending")),
+  instantActive: () => data<{ items: InstantActive[]; serverTime: string }>(http.get("/provider/instant/active")),
+  instantJob: (id: string) => data<InstantProviderJob>(http.get(`/provider/instant/${id}`)),
+  instantAccept: (id: string, etaMinutes?: number) => data(http.post(`/provider/instant/${id}/accept`, { etaMinutes })),
+  instantDecline: (id: string) => data(http.post(`/provider/instant/${id}/decline`)),
+  instantEnRoute: (id: string) => data(http.post(`/provider/instant/${id}/en-route`)),
+  instantArrived: (id: string) => data(http.post(`/provider/instant/${id}/arrived`)),
+  instantProviderCancel: (id: string, reason?: string) => data(http.post(`/provider/instant/${id}/cancel`, { reason })),
+  instantReport: (id: string, body: InstantReportInput) => data(http.put(`/provider/instant/${id}/report`, body)),
   closeJob: (id: string, kind: "close" | "cancel", body?: CloseJobBody | CancelJobBody) =>
     data<{ status: JobStatus }>(http.post(`/service-jobs/${id}/${kind}`, body ?? {})),
   /** «اقبل العقد»: the contract starts ACTIVE from the offer's terms (off-platform billing). */

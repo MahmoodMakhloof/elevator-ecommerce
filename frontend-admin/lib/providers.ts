@@ -19,6 +19,54 @@ type Q = Record<string, string | number | boolean | undefined>;
 
 /** BOOKING was removed (year-1 model: no bookings or fees through Montra); a stored BOOKING reads as OPEN. */
 export type Phase = "OPEN" | "SUBSCRIPTION";
+export type DispatchMode = "OFFERS" | "INSTANT";
+export interface InstantSettings {
+  dispatchMode: DispatchMode;
+  acceptWindowSeconds: number;
+  waveSize: number;
+  maxWaves: number;
+  fallbackToOffers: boolean;
+  radiusKm: number;
+  maxActivePerProvider: number;
+  shareContactsAfterAccept: boolean;
+  visitFeePolicy: "CUSTOMER" | "NONE";
+  autoConfirmPaymentHours: number;
+  noShowMinutes: number;
+}
+export type InstantState = "DISPATCHING" | "ACCEPTED" | "EN_ROUTE" | "ARRIVED" | "REPORTED" | "PAID" | "SETTLED" | "DISPUTED" | "CANCELLED" | "EXPIRED" | "FELL_BACK";
+export const INSTANT_STATE_AR: Record<InstantState, string> = {
+  DISPATCHING: "بحث عن فني",
+  ACCEPTED: "تم القبول",
+  EN_ROUTE: "في الطريق",
+  ARRIVED: "وصل",
+  REPORTED: "بانتظار الدفع",
+  PAID: "مدفوع",
+  SETTLED: "مُسوّى",
+  DISPUTED: "نزاع",
+  CANCELLED: "ملغي",
+  EXPIRED: "منتهي",
+  FELL_BACK: "تحوّل لعروض",
+};
+export interface InstantRow {
+  id: string;
+  state: InstantState;
+  wave: number;
+  nextWaveAt: string | null;
+  version: number;
+  createdAt: string;
+  acceptedAt: string | null;
+  updatedAt: string;
+  job: {
+    id: string;
+    reference: string;
+    title: string;
+    category: { nameAr: string };
+    city: string | null;
+    user: { id: string; name: string | null };
+    payment: { mismatch: boolean; amountConfirmed: number | null; currency: string } | null;
+  };
+  provider: { id: string; displayName: string } | null;
+}
 export interface ProviderSettings {
   phase: Phase;
   freeJobsPerMonth: number;
@@ -27,6 +75,8 @@ export interface ProviderSettings {
   /** Profit switch (default off): maintenance contracts billed in-app. */
   contractBilling: boolean;
   contractCommissionPercent: number;
+  /** «فني فوري» (INSTANT dispatch). OFFERS by default: nothing changes until the dispatch mode is flipped. */
+  instant: InstantSettings;
   /** Newest stored row, ISO; send back as `expectedVersion` on save (lost-update guard). */
   version?: string | null;
 }
@@ -85,6 +135,12 @@ export const providersAdmin = {
   reports: (q: Q) => d(http.get("/admin/services/reports", { params: q })),
   resolveReport: (id: string, body: { action: string; note?: string; muteUntil?: string; reviewId?: string }) => d(http.post(`/admin/services/reports/${id}/resolve`, body)),
   settings: () => d<ProviderSettings>(http.get("/admin/services/settings")),
+  // «فني فوري» board
+  instantJobs: (q: Q) => d<{ items: InstantRow[]; total: number; page: number; limit: number; counts: Record<string, number> }>(http.get("/admin/services/instant/jobs", { params: q })),
+  instantJob: (id: string) => d<any>(http.get(`/admin/services/instant/jobs/${id}`)),
+  instantCancel: (id: string, reason?: string) => d(http.post(`/admin/services/instant/jobs/${id}/cancel`, { reason })),
+  instantReassign: (id: string) => d(http.post(`/admin/services/instant/jobs/${id}/reassign`)),
+  instantForceArrival: (id: string) => d(http.post(`/admin/services/instant/jobs/${id}/force-arrival`)),
   saveSettings: (body: Partial<Omit<ProviderSettings, "version">> & { expectedVersion?: string }) => d<ProviderSettings>(http.put("/admin/services/settings", body)),
   kpis: (q: Q) => d(http.get("/admin/services/kpis", { params: q })),
   subscriptions: (q: Q) => d(http.get("/admin/services/subscriptions", { params: q })),

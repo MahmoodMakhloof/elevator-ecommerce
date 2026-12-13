@@ -66,6 +66,8 @@ export default function RequestTechnicianScreen() {
       .join(' · '),
   );
   const [images, setImages] = useState<string[]>([]);
+  // «فني فوري»: the address line, so the nearest technician can find the place.
+  const [addressLine, setAddressLine] = useState('');
   const [uploading, setUploading] = useState(false);
   const [voiceUrl, setVoiceUrl] = useState<string | null>(null);
   const [kind, setKind] = useState<servicesApi.ElevatorKind | null>(prefill.kind ?? null);
@@ -183,8 +185,14 @@ export default function RequestTechnicianScreen() {
         city: city.trim() || undefined,
         preferredTime: preferredTime.trim() || undefined,
         urgent,
+        addressLine: addressLine.trim() || undefined,
         source: 'APP',
       });
+      if (job.instant) {
+        toast.success(t('services.instant.request.started'));
+        router.replace({ pathname: '/technicians/jobs/[id]', params: { id: job.id } });
+        return;
+      }
       toast.success(t('services.request.sent', { count: job.providersNotified }));
       // `sent`: the real reach (providersNotified) for the waiting state.
       router.replace({ pathname: '/technicians/jobs/[id]', params: { id: job.id, sent: String(Math.max(0, job.providersNotified || 0)) } });
@@ -284,6 +292,7 @@ export default function RequestTechnicianScreen() {
         <RegionChips countryCode={countryCode} value={regionId} onChange={(id) => { setRegionId(id); clearError('region'); }} />
         {fieldErrors.region ? <Text variant="caption" tone="danger" accessibilityRole="alert">{fieldErrors.region}</Text> : null}
         <Input label={t('services.request.city')} value={city} onChangeText={setCity} maxLength={100} />
+        <Input label={t('services.instant.request.address')} value={addressLine} onChangeText={setAddressLine} maxLength={300} />
         <Input
           label={t('services.request.preferredTime')}
           placeholder={t('services.request.preferredTimePlaceholder')}

@@ -149,6 +149,27 @@ export class CreateServiceJobDto {
   @IsOptional()
   @IsIn(['APP', 'WEB'])
   source?: 'APP' | 'WEB';
+
+  @ApiPropertyOptional({ description: 'Where the job is (instant dispatch ranks technicians by distance); both or neither' })
+  @IsOptional()
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  latitude?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  longitude?: number;
+
+  @ApiPropertyOptional({ description: 'Street/building/floor: shown only to the technician who accepts' })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(300)
+  addressLine?: string;
 }
 
 export class JobListQueryDto {

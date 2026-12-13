@@ -9,6 +9,15 @@ describe('services push routes (data.screen)', () => {
     });
   });
 
+  it('an instant job offered to / running with a technician opens the provider-instant screen', () => {
+    expect(pushRouteFor({ type: 'SERVICE_REQUEST_CREATED', metadata: { kind: 'SERVICE_INSTANT_OFFER', providerInstantJobId: 'j9' }, link: '/provider/instant/j9' }, 'customer')).toEqual({
+      screen: 'provider-instant',
+      id: 'j9',
+    });
+    // The customer side of the same lifecycle opens the normal job screen.
+    expect(pushRouteFor({ type: 'SERVICE_REQUEST_UPDATED', metadata: { kind: 'SERVICE_INSTANT', serviceJobId: 'j9' } }, 'customer')).toEqual({ screen: 'service-job', id: 'j9' });
+  });
+
   it('offers and expiry open the customer job; the rating reminder opens the rating', () => {
     expect(pushRouteFor({ type: 'SERVICE_REQUEST_UPDATED', metadata: { kind: 'SERVICE_OFFER', serviceJobId: 'j2' } }, 'customer')).toEqual({ screen: 'service-job', id: 'j2' });
     expect(pushDataFor({ id: 'n1', type: 'SERVICE_REQUEST_UPDATED', metadata: { kind: 'SERVICE_RATE', serviceJobId: 'j2', offerId: 'o9' } }, 'customer')).toEqual({
