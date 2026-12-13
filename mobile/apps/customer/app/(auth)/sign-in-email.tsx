@@ -38,7 +38,7 @@ import { VerifyEmailForm } from '../../src/features/account/VerifyEmailForm';
 type Mode = 'signin' | 'signup';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MIN_PASSWORD = 8;
+const MIN_PASSWORD = 10;
 
 export default function EmailSignInScreen() {
   const theme = useTheme();

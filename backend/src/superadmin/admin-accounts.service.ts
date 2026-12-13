@@ -1,3 +1,4 @@
+import { BCRYPT_COST } from '../common/auth/password-policy';
 import {
   BadRequestException,
   ConflictException,
@@ -69,7 +70,7 @@ export class AdminAccountsService {
         email,
         name: dto.name,
         phone: dto.phone,
-        password: await bcrypt.hash(dto.password, 10),
+        password: await bcrypt.hash(dto.password, BCRYPT_COST),
         role: UserRole.ADMIN,
         // Created by a superadmin, who vouches for the address.
         emailVerifiedAt: new Date(),

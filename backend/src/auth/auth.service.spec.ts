@@ -94,6 +94,12 @@ describe("AuthService", () => {
       );
     });
 
+    it("hashes new passwords with bcrypt cost 12 (SEC-10)", async () => {
+      prisma.user.create.mockResolvedValue({ id: "u1", email: "a@b.com", name: "A", phone: "010", role: "CUSTOMER", isActive: true, tokenVersion: 0 });
+      await service.register({ email: "a@b.com", password: "a-long-passphrase", name: "A", phone: "010" } as any);
+      expect(bcrypt.hash).toHaveBeenCalledWith("a-long-passphrase", 12);
+    });
+
     it("throws ConflictException on duplicate email", async () => {
       prisma.user.create.mockRejectedValue({ code: "P2002" });
 
@@ -128,6 +134,19 @@ describe("AuthService", () => {
       expect(jwt.sign).toHaveBeenCalledWith(
         expect.objectContaining({ tokenVersion: 3 })
       );
+    });
+
+    it("signs ADMIN tokens for 12 hours and everyone else with the default lifetime (SEC-4)", async () => {
+      const base = { id: "u1", email: "a@b.com", password: "hashed", name: "A", phone: "010", isActive: true, tokenVersion: 0, traderProfile: null };
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+
+      prisma.user.findUnique.mockResolvedValueOnce({ ...base, role: "ADMIN" });
+      await service.login({ email: "a@b.com", password: "secret" });
+      expect(jwt.sign).toHaveBeenLastCalledWith(expect.objectContaining({ role: "ADMIN" }), { expiresIn: "12h" });
+
+      prisma.user.findUnique.mockResolvedValueOnce({ ...base, role: "CUSTOMER" });
+      await service.login({ email: "a@b.com", password: "secret" });
+      expect(jwt.sign).toHaveBeenLastCalledWith(expect.objectContaining({ role: "CUSTOMER" }));
     });
 
     it("refuses a locked account with 429 before touching the database", async () => {

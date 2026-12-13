@@ -6,7 +6,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { getJwtSecret } from '../../common/config/jwt.config';
 import { extractSession } from '../../common/auth/session-cookie';
 import { tokenAllowedFor } from '../../cabin/studio-session';
-import { WEB_MAX_SESSION_AGE_MS, maxSessionAgeMs } from '../../common/auth/session-policy';
+import { ADMIN_MAX_SESSION_AGE_MS, WEB_MAX_SESSION_AGE_MS, isAdminRole, maxSessionAgeMs } from '../../common/auth/session-policy';
 
 function extractJwtFromCookieOrHeader(req: Request): string | null {
   const token = extractSession(req)?.token ?? null;
@@ -53,6 +53,16 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     // a 403 + guidance message at order placement instead.
     if (!user || !user.isActive) {
       throw new UnauthorizedException();
+    }
+
+    // SEC-4: the cap above keys off the role inside the token. Re-apply the
+    // 12-hour ADMIN cap using the role stored in the database, so a token minted
+    // under another role (or an older 30-day admin token) cannot outlive it.
+    if (isAdminRole(user.role)) {
+      const issuedSec = typeof payload?.oiat === 'number' ? payload.oiat : payload?.iat;
+      if (typeof issuedSec === 'number' && Date.now() - issuedSec * 1000 > ADMIN_MAX_SESSION_AGE_MS) {
+        throw new UnauthorizedException('Session expired');
+      }
     }
 
     // Suppliers and cabin manufacturers share TraderProfile. An admin

@@ -109,7 +109,7 @@ deploy will otherwise break WhatsApp or leave Redis open.
 
 The production VPS was compromised (cryptominer + reverse shell, ~5 weeks) via
 **CVE-2025-55182 "React2Shell"**. Patched and contained — full write-up, IOCs,
-and remediation in **`SECURITY_INCIDENT_20260720.md`**.
+and remediation in **`docs/security/SECURITY_INCIDENT_20260720.md`**.
 
 Already done for you: malware removed, Next.js/React patched, C2 IPs firewalled,
 SSH set to key-only, MySQL + JWT secrets rotated, reinfection tripwire and daily
@@ -139,7 +139,7 @@ dropped are preserved at `~/backups/landing-cms-tables-20260720.sql.gz`.
 HMAC secret, and MySQL passwords. The file was removed from tracking, but the
 secrets are still recoverable from git history and must be treated as public.
 
-**Do:** follow `SECURITY_ROTATION.md` in this repo — it has the exact commands:
+**Do:** follow `docs/security/SECURITY_ROTATION.md` in this repo — it has the exact commands:
 - [ ] §1 Rotate `JWT_SECRET` on the VPS (logs every user out once).
 - [ ] §2 Close the Paymob account or revoke its API key + HMAC secret in the Paymob dashboard. No `.env` change: Montra no longer uses Paymob.
 - [ ] §3 Rotate MySQL passwords on the VPS.

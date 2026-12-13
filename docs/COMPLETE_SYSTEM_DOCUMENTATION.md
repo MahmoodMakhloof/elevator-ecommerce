@@ -854,15 +854,15 @@ NEXT_PUBLIC_API_URL=https://api.montralift.com/api/v1
 ```
 Admin:
   Email: admin@elevatorparts.com
-  Password: admin123
+  Password: <set via ADMIN_SEED_PASSWORD>
 
 Trader:
   Email: trader@elevatorparts.com
-  Password: trader123
+  Password: <dev-only seed password, see backend/prisma/seed.ts>
 
 Customer:
   Email: customer@elevatorparts.com
-  Password: customer123
+  Password: <dev-only seed password, see backend/prisma/seed.ts>
 ```
 
 ### Health Check

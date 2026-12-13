@@ -31,7 +31,7 @@ const registerTraderSchema = z.object({
   name: z.string().min(2, "يجب ألا يقل الاسم عن حرفين"),
   // Optional: the owner signs in to the business app with the phone (WhatsApp code).
   email: z.union([z.literal(""), z.string().email("البريد الإلكتروني غير صالح")]).optional(),
-  password: z.union([z.literal(""), z.string().min(8, "يجب ألا تقل كلمة المرور عن 8 أحرف")]).optional(),
+  password: z.union([z.literal(""), z.string().min(10, "يجب ألا تقل كلمة المرور عن 10 أحرف")]).optional(),
   phone: z.string().min(8, "رقم الجوال غير صحيح"),
   // Required unless the trader is «خفيف» (checked in onSubmit); then it defaults to the name.
   companyName: z.string().optional(),

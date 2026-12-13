@@ -146,7 +146,7 @@ POST /api/v1/auth/register
 {
   "name": "Ahmed Mohamed",
   "email": "ahmed@example.com",
-  "password": "password123",
+  "password": "<your-password, at least 10 characters>",
   "phone": "+201234567890"
 }
 ```
@@ -158,7 +158,7 @@ POST /api/v1/auth/register-trader
 {
   "name": "Trader Name",
   "email": "trader@example.com",
-  "password": "password123",
+  "password": "<your-password, at least 10 characters>",
   "phone": "+201234567890",
   "companyName": "Elevator Parts Co.",
   "commercialRecord": "CR123456",

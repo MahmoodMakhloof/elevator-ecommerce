@@ -56,6 +56,17 @@ describe('SessionRefreshInterceptor — absolute session age', () => {
   });
 });
 
+describe('SessionRefreshInterceptor — ADMIN sessions are never renewed (SEC-4)', () => {
+  const now = Math.floor(Date.now() / 1000);
+
+  it('does not renew a stale ADMIN web token', async () => {
+    const { jwt, res, done } = run({ sub: 'u1', email: 'a@b.com', role: 'ADMIN', tokenVersion: 0, exp: now + 60, oiat: now - 3600 });
+    await done;
+    expect(jwt.sign).not.toHaveBeenCalled();
+    expect(res.cookie).not.toHaveBeenCalled();
+  });
+});
+
 describe('SessionRefreshInterceptor — mobile app tokens', () => {
   const now = Math.floor(Date.now() / 1000);
   const stale = { sub: 'u1', email: null, role: 'CUSTOMER', tokenVersion: 0, exp: now + 60 };

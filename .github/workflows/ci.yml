@@ -57,11 +57,11 @@ jobs:
         working-directory: backend
         run: npm ci
 
-      # Fails on critical advisories in what ships (devDependencies excluded).
-      # Highs are left to Dependabot: the remaining ones need NestJS 12.
+      # Fails on high and critical advisories in what ships (devDependencies
+      # excluded). The remaining moderates need NestJS 12 (SEC-3).
       - name: Audit production dependencies
         working-directory: backend
-        run: npm audit --omit=dev --audit-level=critical
+        run: npm audit --omit=dev --audit-level=high
 
       # Schema errors fail here with Prisma's own message, before generate/build.
       # validate resolves env("DATABASE_URL"), so give it the e2e URL (nothing connects).
@@ -316,12 +316,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # frontend-client keeps the critical gate until zod 3 -> 4 is migrated
+          # (one high advisory, zod <4.6.6, fix is a semver-major). Raise it to
+          # high in the same PR as that migration.
           - app: frontend-client
             install: npm ci --legacy-peer-deps
+            audit-level: critical
           - app: frontend-admin
             install: npm ci --legacy-peer-deps
+            audit-level: high
           - app: frontend-trader
             install: npm ci --legacy-peer-deps
+            audit-level: high
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -337,10 +343,11 @@ jobs:
         working-directory: ${{ matrix.app }}
         run: ${{ matrix.install }}
 
-      # Fails on critical advisories in what ships (devDependencies excluded).
+      # Fails on advisories at the matrix level or above in what ships
+      # (devDependencies excluded).
       - name: Audit production dependencies
         working-directory: ${{ matrix.app }}
-        run: npm audit --omit=dev --audit-level=critical
+        run: npm audit --omit=dev --audit-level=${{ matrix.audit-level }}
 
       - name: Build (Next.js build runs the TypeScript typecheck)
         working-directory: ${{ matrix.app }}

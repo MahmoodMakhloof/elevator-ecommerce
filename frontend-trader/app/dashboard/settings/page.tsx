@@ -792,7 +792,7 @@ function PasswordForm() {
       z
         .object({
           currentPassword: z.string().min(1, t.validation.required),
-          newPassword: z.string().min(8, interpolate(t.validation.passwordMin, { min: 8 })),
+          newPassword: z.string().min(10, interpolate(t.validation.passwordMin, { min: 10 })),
           confirmPassword: z.string().min(1, t.validation.required),
         })
         .refine((d) => d.newPassword === d.confirmPassword, {

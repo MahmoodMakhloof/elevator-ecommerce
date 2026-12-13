@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { isWellKnownSeedPassword } from './seed-guard';
 
 type Env = Record<string, string | undefined>;
 
@@ -41,6 +42,13 @@ export async function seedSuperAdmin(prisma: PrismaClient, env: Env = process.en
     );
   }
 
+  if (isProduction && isWellKnownSeedPassword(plainPassword)) {
+    throw new Error(
+      'Refusing to seed a well-known password for the superadmin in production. ' +
+        'ADMIN_SEED_PASSWORD must be a strong, unique value.',
+    );
+  }
+
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing && existing.role !== 'ADMIN') {
     // Same rule as scripts/grant-superadmin.ts: SuperAdminGuard needs the role
@@ -52,7 +60,7 @@ export async function seedSuperAdmin(prisma: PrismaClient, env: Env = process.en
     );
   }
 
-  const password = await bcrypt.hash(plainPassword || 'Admin@123', 10);
+  const password = await bcrypt.hash(plainPassword || 'Admin@123', 12);
 
   return prisma.user.upsert({
     where: { email },

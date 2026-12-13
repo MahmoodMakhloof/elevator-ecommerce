@@ -54,7 +54,7 @@ The stack must be running and reachable:
 Against a stack you already run, the suites below (except the critical-*
 projects, which exist only on the isolated stack) need these servers:
 
-Seeded credentials used by the suites (verified against the running backend):
+Seeded credentials used by the suites (verified against the running backend). These exist only on the isolated local/CI stack (`NODE_ENV=test`); the seeds refuse to create them when `NODE_ENV=production`, and they must never be used on a real deployment:
 
 | Role     | Email                          | Password      |
 | -------- | ------------------------------ | ------------- |

@@ -27,7 +27,7 @@ Content-Type: application/json
 {
   "name": "Ahmed Mohamed",
   "email": "ahmed@example.com",
-  "password": "password123",
+  "password": "<your-password, at least 10 characters>",
   "phone": "+201234567890"
 }
 ```
@@ -41,7 +41,7 @@ Content-Type: application/json
 {
   "name": "Trader Name",
   "email": "trader@example.com",
-  "password": "password123",
+  "password": "<your-password, at least 10 characters>",
   "phone": "+201234567890",
   "companyName": "Elevator Parts Co.",
   "description": "Best parts in Egypt",
@@ -61,7 +61,7 @@ Content-Type: application/json
 
 {
   "email": "ahmed@example.com",
-  "password": "password123"
+  "password": "<your-password, at least 10 characters>"
 }
 ```
 

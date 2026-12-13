@@ -22,12 +22,12 @@ import {
   usePartnerPrefill,
 } from "@/components/partner-applications/partner-prefill";
 
-// Password floor matches the backend DTO (@MinLength(8)); anything shorter is
+// Password floor matches the backend DTO (@MinLength(10)); anything shorter is
 // rejected server-side with a field list.
 const createFactorySchema = z.object({
   name: z.string().min(2, "يجب ألا يقل الاسم عن حرفين"),
   email: z.string().email("البريد الإلكتروني غير صالح"),
-  password: z.string().min(8, "يجب ألا تقل كلمة المرور عن 8 أحرف"),
+  password: z.string().min(10, "يجب ألا تقل كلمة المرور عن 10 أحرف"),
   phone: z.string().min(10, "يجب ألا يقل رقم الهاتف عن 10 أرقام"),
   companyName: z.string().min(2, "يجب ألا يقل اسم الشركة عن حرفين"),
   description: z.string().optional(),

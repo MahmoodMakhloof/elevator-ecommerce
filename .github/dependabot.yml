@@ -3,8 +3,9 @@
 # not something to merge from a bot PR. Security advisories still get their own
 # PRs whatever the group settings say.
 #
-# mobile/ is left out until it has a committed package-lock.json: Expo pins its
-# native packages to the SDK, and a bot bump without a lockfile can break a build.
+# mobile/ is included now that it has a committed package-lock.json. Expo pins
+# its native packages to the SDK, so semver-major bumps stay ignored (below) and
+# the SDK itself is only ever upgraded by hand.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -14,6 +15,7 @@ updates:
       - /frontend-trader
       - /frontend-admin
       - /e2e
+      - /mobile
     schedule:
       interval: weekly
       day: sunday

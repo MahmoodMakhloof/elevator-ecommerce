@@ -1,3 +1,4 @@
+import { BCRYPT_COST } from "../common/auth/password-policy";
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import * as bcrypt from "bcrypt";
 import { randomBytes } from "crypto";
@@ -224,7 +225,7 @@ export class TraderAccountsService {
           // Created by an admin, who vouches for the address (not self sign-up).
           emailVerifiedAt: dto.email ? new Date() : null,
           // Phone-only accounts get an unusable password: they sign in with a code.
-          password: await bcrypt.hash(dto.password ?? randomBytes(32).toString("hex"), 10),
+          password: await bcrypt.hash(dto.password ?? randomBytes(32).toString("hex"), BCRYPT_COST),
           phone: parsed.e164,
           loginPhone: parsed.e164,
           countryCode,

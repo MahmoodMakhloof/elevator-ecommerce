@@ -19,6 +19,7 @@ import {
   APP_TOKEN_TTL,
   APP_TOKEN_TTL_MS,
   WEB_MAX_SESSION_AGE_MS,
+  isAdminRole,
   sessionClass,
 } from '../auth/session-policy';
 
@@ -77,6 +78,8 @@ export class SessionRefreshInterceptor implements NestInterceptor {
     if (payload.scope) return;
     // A web session (cookie token replayed as Bearer) is never turned into an app session.
     if (payload.cls === 'web') return;
+    // SEC-4: ADMIN sessions are absolute-12h and never renewed.
+    if (isAdminRole(payload.role)) return;
     if (payload.exp * 1000 - Date.now() >= APP_TOKEN_TTL_MS * SessionRefreshInterceptor.RENEW_BELOW) return;
     const nowSec = Math.floor(Date.now() / 1000);
     const oiat = typeof payload.oiat === 'number' ? payload.oiat : nowSec;
@@ -139,6 +142,8 @@ export class SessionRefreshInterceptor implements NestInterceptor {
     if (!payload?.exp || !payload?.sub) return;
     // Scoped tokens (Cabin Studio, cabin/studio-session.ts) expire as issued.
     if (payload.scope) return;
+    // SEC-4: ADMIN sessions are absolute-12h and never renewed.
+    if (isAdminRole(payload.role)) return;
 
     const expiresInMs = payload.exp * 1000 - Date.now();
     const isStale =

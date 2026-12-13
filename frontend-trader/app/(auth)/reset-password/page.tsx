@@ -18,7 +18,7 @@ import { apiClient } from "@/lib/api/client";
 import { getErrorMessage } from "@/lib/api/errors";
 import { interpolate, useI18n } from "@/lib/i18n";
 
-const PASSWORD_MIN = 6;
+const PASSWORD_MIN = 10;
 
 function ResetPasswordForm() {
   const router = useRouter();

@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { ExtractJwt } from 'passport-jwt';
+import { ADMIN_MAX_SESSION_AGE_MS, isAdminRole } from './session-policy';
 
 /**
  * Which front-end a request came from.
@@ -175,6 +176,23 @@ export function sessionTtlMs(expiresIn = process.env.JWT_EXPIRE): number {
   return amount * TTL_UNITS[unit];
 }
 
+/**
+ * Cookie lifetime for a freshly signed token: the configured session length,
+ * capped at 12 hours for ADMIN tokens so the cookie dies with the token
+ * (SEC-4). The role is read from the token this server just signed, never from
+ * anything the client sent.
+ */
+export function sessionTtlMsForToken(token: string): number {
+  const base = sessionTtlMs();
+  try {
+    const payload = JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8'));
+    if (isAdminRole(payload?.role)) return Math.min(base, ADMIN_MAX_SESSION_AGE_MS);
+  } catch {
+    // Not a decodable JWT: fall through to the default lifetime.
+  }
+  return base;
+}
+
 function cookieOptions() {
   const isProduction = process.env.NODE_ENV === 'production';
   return {
@@ -194,7 +212,7 @@ export function setSessionCookie(
 ): void {
   res.cookie(sessionCookieName(req), token, {
     ...cookieOptions(),
-    maxAge: sessionTtlMs(),
+    maxAge: sessionTtlMsForToken(token),
   });
 }
 

@@ -1,12 +1,12 @@
 /**
  * Pure rules for the email and password forms in Settings, mirroring the
  * trader portal (frontend-trader/app/dashboard/settings/page.tsx, Account and
- * Security tabs) and the backend (ChangePasswordDto: MinLength 8; UpdateUserDto:
+ * Security tabs) and the backend (ChangePasswordDto: MinLength 10; UpdateUserDto:
  * IsEmail; AuthService.updateUser / changePassword error messages).
  */
 
 /** Same minimum as ChangePasswordDto.newPassword and the portal's zod schema. */
-export const PASSWORD_MIN = 8;
+export const PASSWORD_MIN = 10;
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

@@ -92,6 +92,7 @@ export class OrdersController {
   }
 
   @Get("pending-deposit")
+  @Roles("ADMIN")
   @ApiOperation({ summary: "Orders held awaiting a large-order deposit (admin only)" })
   async findPendingDeposit(@CurrentUser() user: any) {
     if (user.role !== "ADMIN") {
@@ -209,6 +210,7 @@ export class OrdersController {
 
 
   @Get("items/:itemId/available-traders")
+  @Roles("ADMIN")
   @ApiOperation({ summary: "Get available traders for an item (admin only)" })
   async getAvailableTraders(
     @Param("itemId") itemId: string,

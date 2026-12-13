@@ -1,3 +1,4 @@
+import { PASSWORD_MIN_LENGTH } from '../../common/auth/password-policy';
 import { IsString, MinLength, IsUUID } from 'class-validator';
 
 export class ResetPasswordDto {
@@ -5,6 +6,6 @@ export class ResetPasswordDto {
   token: string;
 
   @IsString()
-  @MinLength(8)
+  @MinLength(PASSWORD_MIN_LENGTH)
   newPassword: string;
 }

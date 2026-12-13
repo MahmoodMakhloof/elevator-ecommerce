@@ -1,3 +1,4 @@
+import { PASSWORD_MIN_LENGTH } from '../../common/auth/password-policy';
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Transform } from "class-transformer";
 import {
@@ -128,7 +129,7 @@ export class AdminCreateTraderDto extends TraderMarketFieldsDto {
   @ApiPropertyOptional() @Transform(optionalText) @IsOptional() @IsEmail() @MaxLength(191)
   email?: string;
 
-  @ApiPropertyOptional({ minLength: 8 }) @Transform(optionalText) @IsOptional() @IsString() @MinLength(8) @MaxLength(100)
+  @ApiPropertyOptional({ minLength: PASSWORD_MIN_LENGTH }) @Transform(optionalText) @IsOptional() @IsString() @MinLength(PASSWORD_MIN_LENGTH) @MaxLength(100)
   password?: string;
 
   @ApiPropertyOptional() @Transform(optionalText) @IsOptional() @IsString() @MaxLength(2000)
