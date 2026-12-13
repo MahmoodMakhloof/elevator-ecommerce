@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   Patch,
   Post,
@@ -16,6 +17,7 @@ import { SuperAdminGuard } from '../common/guards/super-admin.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { PurgeService } from './purge.service';
 import { AdminAccountsService } from './admin-accounts.service';
+import { TotpService } from '../auth/totp/totp.service';
 import { PurgeExecuteDto, PurgePreviewDto } from './dto/purge.dto';
 import { CreateAdminDto, UpdateAdminStatusDto } from './dto/admin-account.dto';
 
@@ -27,6 +29,7 @@ export class SuperadminController {
   constructor(
     private readonly purgeService: PurgeService,
     private readonly adminAccounts: AdminAccountsService,
+    private readonly totp: TotpService,
   ) {}
 
   @Get('admins')
@@ -49,6 +52,13 @@ export class SuperadminController {
     @CurrentUser() user: any,
   ) {
     return this.adminAccounts.setActive(id, dto.isActive, { id: user.id, email: user.email });
+  }
+
+  @Post('admins/:id/totp/reset')
+  @HttpCode(200)
+  @ApiOperation({ summary: "Reset another admin's two-factor (lost device). Ends their sessions; audited in the activity log." })
+  resetAdminTotp(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.totp.resetFor(id, { id: user.id, email: user.email });
   }
 
   @Post('purge/preview')

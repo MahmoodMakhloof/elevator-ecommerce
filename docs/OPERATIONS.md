@@ -37,6 +37,7 @@ Messages name variables, never their values.
 | `WHATSAPP_ENABLED=true` | without `META_WA_ACCESS_TOKEN` / `META_WA_PHONE_NUMBER_ID` / `META_WA_APP_SECRET` |
 | `SMTP_HOST` | missing in production |
 | `REVIEW_LOGIN_PHONES` | set in production (store-review sign-in is on) |
+| `TOTP_ENCRYPTION_KEY` | set but not 32 bytes (64 hex / base64). Admin two-factor enrolment is refused without a valid key (`openssl rand -base64 32`). Lost authenticator + recovery codes: `npm run admin:reset-totp -- <email>` from the server shell |
 | `CORS_ORIGINS` entries | not `scheme://host[:port]` (e.g. a trailing slash never matches) |
 
 The compose files already give production/staging a correct `CORS_ORIGINS` default.

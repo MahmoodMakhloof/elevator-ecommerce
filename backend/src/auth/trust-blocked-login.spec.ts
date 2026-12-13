@@ -73,7 +73,7 @@ describe("AuthService.login — trust-blocked customers", () => {
     prisma.user.findUnique.mockResolvedValue(blockedUser);
     (bcrypt.compare as jest.Mock).mockResolvedValue(true);
 
-    const result = await service.login({
+    const result: any = await service.login({
       email: blockedUser.email,
       password: "correct",
     } as any);

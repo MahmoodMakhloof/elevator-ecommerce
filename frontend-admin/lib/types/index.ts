@@ -10,6 +10,8 @@ export interface User {
   isActive?: boolean;
   /** Gates the destructive screens. Granted only from the server shell. */
   isSuperAdmin?: boolean;
+  /** Set when this admin has two-factor on (from /auth/me). */
+  totpEnabledAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }

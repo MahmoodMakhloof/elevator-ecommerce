@@ -288,6 +288,12 @@ export class PhoneAuthService {
 
     let user = await this.prisma.user.findUnique({ where: { loginPhone: phone }, include: { traderProfile: true, serviceProviderProfile: { select: { id: true } } } });
     let created = false;
+    // Admin two-factor (SEC-11): a phone code must not be a way AROUND the
+    // authenticator. An admin who has enabled it signs in with email + password
+    // + code on the admin panel only.
+    if (user && user.role === 'ADMIN' && user.totpEnabledAt) {
+      throw new ForbiddenException('Admin accounts with two-factor sign in with email, password and authenticator code.');
+    }
     // A team invite addressed to this number lets a brand-new person in: the
     // account is a plain CUSTOMER and acts for the business through its membership.
     const hasInvite =

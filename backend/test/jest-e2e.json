@@ -31,6 +31,6 @@
   ],
   "workerIdleMemoryLimit": "1GB",
   "transformIgnorePatterns": [
-    "/node_modules/(?!(htmlparser2|domhandler|domutils|dom-serializer|domelementtype|entities)/)(?!.*/node_modules/)"
+    "/node_modules/(?!(htmlparser2|domhandler|domutils|dom-serializer|domelementtype|entities|@scure/base|@noble/hashes)/)(?!.*/node_modules/)"
   ]
 }

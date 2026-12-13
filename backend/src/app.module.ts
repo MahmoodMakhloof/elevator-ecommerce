@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
+import { AdminTotpEnforcementGuard } from "./auth/totp/admin-totp-enforcement.guard";
 import { ThrottlerGuard, ThrottlerModule, ThrottlerStorage } from "@nestjs/throttler";
 import { ScheduleModule } from "@nestjs/schedule";
 import { ConfigModule } from "@nestjs/config";
@@ -172,6 +173,12 @@ import { AnalyticsModule } from "./analytics/analytics.module";
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
+    },
+    // After JwtAuthGuard (it reads request.user): restricts an unenrolled admin
+    // to the two-factor setup routes while security.adminTotpRequired is on.
+    {
+      provide: APP_GUARD,
+      useClass: AdminTotpEnforcementGuard,
     },
   ],
 })

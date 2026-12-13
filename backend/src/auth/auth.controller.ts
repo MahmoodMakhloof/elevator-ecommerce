@@ -39,6 +39,9 @@ import { localeFromHeader } from '../i18n/i18n';
 import { PhoneAuthService } from './phone-auth.service';
 import { EmailVerificationService } from './email-verification.service';
 import { VerifyEmailCodeDto } from './dto/verify-email.dto';
+import { TotpService } from './totp/totp.service';
+import { AllowTotpEnrollment } from './totp/allow-totp-enrollment.decorator';
+import { TotpCodeDto, TotpDisableDto, TotpLoginDto } from './totp/totp.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -87,6 +90,7 @@ export class AuthController {
     private readonly emailVerification: EmailVerificationService,
     private readonly attribution: AttributionService,
     private readonly referral: ReferralService,
+    private readonly totp: TotpService,
   ) {}
 
   @Public()
@@ -308,10 +312,95 @@ export class AuthController {
   ) {
     // req.ip is the client address nginx saw (trust proxy 1, see configure-app).
     const result = await this.authService.login(dto, req.ip);
+    // Admin with two-factor: no session yet, just the challenge to exchange at /auth/login/totp.
+    if ('requiresTotp' in result) return result;
     // Mobile apps send the token as a Bearer header and keep it themselves.
     if (dto.client === 'app') return result;
     setSessionCookie(req, res, result.token);
     return withoutToken(result);
+  }
+
+  // ── Admin two-factor (TOTP, security audit SEC-11) ───────────────────────
+
+  @Public()
+  @Post('login/totp')
+  @Throttle(AUTH_THROTTLE)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Admin login step 2: exchange the challenge + authenticator code (or recovery code) for a session' })
+  @ApiResponse({ status: 200, description: 'Login successful' })
+  @ApiResponse({ status: 401, description: 'Wrong code or expired challenge' })
+  @ApiResponse({ status: 429, description: 'Challenge locked after 5 wrong codes' })
+  async loginTotp(
+    @Body() dto: TotpLoginDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.authService.loginWithTotp(dto, req.ip);
+    if (dto.client === 'app') return result;
+    setSessionCookie(req, res, result.token);
+    return withoutToken(result);
+  }
+
+  @Get('totp/status')
+  @AllowTotpEnrollment()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'My two-factor state (enabled, recovery codes left, enforcement on, key configured)' })
+  totpStatus(@CurrentUser('id') userId: string) {
+    return this.totp.status(userId);
+  }
+
+  @Post('totp/enroll')
+  @AllowTotpEnrollment()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @Throttle(AUTH_THROTTLE)
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Start two-factor enrolment: returns the otpauth URI, the manual key and a QR data URL' })
+  @ApiResponse({ status: 503, description: 'TOTP_KEY_MISSING: the server has no encryption key configured' })
+  totpEnroll(@CurrentUser('id') userId: string) {
+    return this.totp.beginEnrollment(userId);
+  }
+
+  @Post('totp/confirm')
+  @AllowTotpEnrollment()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @Throttle(AUTH_THROTTLE)
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Confirm enrolment with a first code; returns the 10 recovery codes ONCE' })
+  async totpConfirm(
+    @CurrentUser('id') userId: string,
+    @Body() dto: TotpCodeDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.totp.confirmEnrollment(userId, dto.code);
+    // Enabling bumped tokenVersion (other sessions end); keep this device signed in.
+    setSessionCookie(req, res, await this.authService.reissueSession(userId));
+    return result;
+  }
+
+  @Post('totp/disable')
+  @AllowTotpEnrollment()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @Throttle(AUTH_THROTTLE)
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Turn two-factor off: current password + a code (or recovery code)' })
+  async totpDisable(
+    @CurrentUser('id') userId: string,
+    @Body() dto: TotpDisableDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.totp.disable(userId, dto);
+    setSessionCookie(req, res, await this.authService.reissueSession(userId));
+    return result;
   }
 
   @Public()
@@ -332,6 +421,7 @@ export class AuthController {
   }
 
   @Get('me')
+  @AllowTotpEnrollment()
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get current user' })

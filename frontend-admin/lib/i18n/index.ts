@@ -206,6 +206,15 @@ const errorMessages: Record<string, string> = {
  */
 const errorCodes: Record<string, string> = {
   CATEGORY_NOT_LEAF: "القسم الذي اختاره المورّد قسم رئيسي — اختر قسمًا فرعيًا",
+  // Admin two-factor (TOTP)
+  TOTP_ENROLLMENT_REQUIRED: "التحقق بخطوتين مطلوب لحسابات المسؤولين. فعّل تطبيق المصادقة للمتابعة.",
+  TOTP_CODE_INVALID: "الرمز غير صحيح أو انتهت صلاحيته",
+  TOTP_CHALLENGE_EXPIRED: "انتهت مهلة التحقق. سجّل الدخول من جديد.",
+  TOTP_CHALLENGE_LOCKED: "محاولات خاطئة كثيرة. سجّل الدخول من جديد.",
+  TOTP_ALREADY_ENABLED: "التحقق بخطوتين مفعّل بالفعل",
+  TOTP_NOT_ENABLED: "التحقق بخطوتين غير مفعّل",
+  TOTP_NOT_STARTED: "ابدأ الإعداد أولًا",
+  TOTP_KEY_MISSING: "لم يُضبط مفتاح تشفير التحقق بخطوتين على الخادم. اطلب من فريق التشغيل ضبط TOTP_ENCRYPTION_KEY.",
 };
 
 export function arabicErrorCode(code?: string | null): string | undefined {

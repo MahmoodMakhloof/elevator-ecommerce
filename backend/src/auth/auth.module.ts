@@ -11,6 +11,9 @@ import { JwtStrategy } from './strategies/jwt.strategy';
 import { LoginLockoutService } from './login-lockout.service';
 import { EmailVerificationService } from './email-verification.service';
 import { PrismaModule } from '../prisma/prisma.module';
+import { ActivityLogsModule } from '../activity-logs/activity-logs.module';
+import { TotpService } from './totp/totp.service';
+import { TotpAttemptsService } from './totp/totp-attempts.service';
 import { BusinessModule } from '../business/business.module';
 import { WhatsAppModule } from '../whatsapp/whatsapp.module';
 import { PhoneAuthService } from './phone-auth.service';
@@ -23,6 +26,7 @@ import { SessionRefreshInterceptor } from '../common/interceptors/session-refres
 @Module({
   imports: [
     PrismaModule,
+    ActivityLogsModule,
     BusinessModule,
     WhatsAppModule,
     GrowthModule,
@@ -51,12 +55,14 @@ import { SessionRefreshInterceptor } from '../common/interceptors/session-refres
     JwtStrategy,
     LoginLockoutService,
     EmailVerificationService,
+    TotpService,
+    TotpAttemptsService,
     {
       provide: APP_INTERCEPTOR,
       useClass: SessionRefreshInterceptor,
     },
   ],
-  exports: [AuthService],
+  exports: [AuthService, TotpService],
 })
 export class AuthModule {}
 

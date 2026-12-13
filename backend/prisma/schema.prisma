@@ -433,6 +433,17 @@ model User {
 
   // JWT token revocation: incrementing this invalidates previously issued tokens
   tokenVersion         Int       @default(0)
+
+  // Admin two-factor (TOTP, security audit SEC-11). `totpSecret` is the
+  // AES-256-GCM envelope of the base32 secret (auth/totp/totp-crypto.ts), never
+  // plaintext. A secret with a null `totpEnabledAt` is a PENDING enrollment that
+  // has not proven the authenticator yet and is not enforced at login.
+  // `totpLastStep` is the last 30 s time-step accepted, so a code cannot be
+  // replayed inside its own validity window.
+  totpSecret           String?   @db.VarChar(512)
+  totpEnabledAt        DateTime?
+  totpLastStep         Int?
+  totpRecoveryCodes    TotpRecoveryCode[]
   passwordResetToken   String?   @unique
   passwordResetExpires DateTime?
 
@@ -6169,4 +6180,20 @@ model SearchConsoleSync {
   syncedAt  DateTime @default(now())
 
   @@map("search_console_syncs")
+}
+
+/// Single-use TOTP recovery codes (10 per enrolment). Only an HMAC of the code
+/// is stored; `usedAt` marks it spent.
+model TotpRecoveryCode {
+  id        String    @id @default(uuid())
+  userId    String
+  codeHash  String    @db.VarChar(64)
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, codeHash])
+  @@index([userId])
+  @@map("totp_recovery_codes")
 }

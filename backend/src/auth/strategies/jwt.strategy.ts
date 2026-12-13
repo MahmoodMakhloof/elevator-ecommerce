@@ -77,6 +77,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       // revoking the flag locks the account out of SuperAdminGuard at once
       // instead of at token expiry.
       isSuperAdmin: user.isSuperAdmin,
+      // Admin two-factor (SEC-11): AdminTotpEnforcementGuard restricts an
+      // unenrolled admin when the "required" setting is on.
+      totpEnabledAt: user.totpEnabledAt ?? null,
       traderProfile: user.traderProfile,
     };
   }
