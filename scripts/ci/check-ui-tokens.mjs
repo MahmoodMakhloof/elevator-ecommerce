@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * UI token guard (docs/DESIGN_PREMIUM.md, ui audit 2026-12-07 items 5 and 8).
+ * UI token guard (docs/MONTRA_DESIGN_SYSTEM.md, ui audit 2026-12-07 items 5 and 8).
  *
  *   node scripts/ci/check-ui-tokens.mjs           fail on any violation outside the allowlist
  *   node scripts/ci/check-ui-tokens.mjs --list    print every violation (allowlisted too)
  *
  * Bans in web app code (frontend-client|trader|admin app/ components/ lib/,
- * packages/used-market):
+ * and every packages/* source, since packages hold shared UI):
  *   offgrid   p*-1.5 / p*-2.5 / p*-3.5   spacing scale is 4·8·12·16·20·24·32·48
  *   tinytext  text-[10px] / text-[11px]  nothing under 12
  *   radius    rounded-3xl                 radii are 6·8·12·16·20·24 (sheet = rounded-sheet)
@@ -15,6 +15,9 @@
  *             bg-white: they ignore dark mode; use tokens (card, muted,
  *             text-muted-foreground, success/warning/danger/info + -soft,
  *             surface-sunken, action, signal…).
+ *   hexarb    hard-coded hex in a Tailwind arbitrary value (fill-[#0A7BE8],
+ *             bg-[#E6E9F0], dark:text-[#fff]): use a token (docs/MONTRA_DESIGN_SYSTEM.md
+ *             section 3; the logo fills are fill-logo-wing / fill-logo-shaft).
  *
  * ALLOWLIST below is a ratchet, not a licence: it lists the legacy and
  * marketing files that still violate a rule on 2026-12-07 and the rules they
@@ -31,10 +34,11 @@ const SCAN = [
   "frontend-client/app", "frontend-client/components", "frontend-client/lib",
   "frontend-trader/app", "frontend-trader/components", "frontend-trader/lib",
   "frontend-admin/app", "frontend-admin/components", "frontend-admin/lib",
-  "packages/used-market",
+  "packages",
 ];
-// Generated copies of packages/used-market are checked at the source.
-const SKIP = [/\/node_modules\//, /\.test\.tsx?$/, /\.spec\.tsx?$/, /\/__tests__\//, /^frontend-(client|trader)\/(components|lib)\/used\//];
+// Generated copies of packages/used-market are checked at the source (packages/ is scanned in full:
+// data-only packages simply never match; packages/tokens holds the hex source values).
+const SKIP = [/\/node_modules\//, /\.test\.tsx?$/, /\.spec\.tsx?$/, /\/__tests__\//, /^frontend-(client|trader)\/(components|lib)\/used\//, /^packages\/tokens\//];
 
 const PALETTE = "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose";
 export const RULES = {
@@ -42,6 +46,7 @@ export const RULES = {
   tinytext: /(?<![\w-])text-\[(?:10|11)px\]/,
   radius: /(?<![\w-])rounded(?:-[setblr]{1,2})?-3xl(?![\w-])/,
   gradient: /(?<![\w-])bg-gradient-/,
+  hexarb: new RegExp(`(?<![\\w-])(?:bg|text|border(?:-[xytrblse])?|from|via|to|ring|ring-offset|fill|stroke|divide|outline|decoration|placeholder|accent|caret|shadow)-\\[#[0-9a-fA-F]{3,8}\\]`),
   palette: new RegExp(`(?<![\\w-])(?:bg|text|border(?:-[xytrblse])?|from|via|to|ring|ring-offset|fill|stroke|divide|outline|decoration|placeholder|accent|caret|shadow)-(?:${PALETTE})-\\d{2,3}(?![\\w])|(?<![\\w-])bg-white(?![\\w-])`),
 };
 
@@ -88,6 +93,7 @@ export const ALLOWLIST = {
   "frontend-client/app/blog/page.tsx": ["offgrid"],
   "frontend-client/app/brands/page.tsx": ["palette"],
   "frontend-client/app/how-it-works/page.tsx": ["gradient"],
+  "frontend-client/app/invoice/[id]/page.tsx": ["hexarb"], // printed-invoice iframe well
   "frontend-client/app/join/JoinContent.tsx": ["tinytext"],
   "frontend-client/app/market/r/[id]/page.tsx": ["offgrid"],
   "frontend-client/app/orders/page.tsx": ["offgrid"],
@@ -166,11 +172,13 @@ export const ALLOWLIST = {
   "frontend-client/components/studio/immersive/WalkInOverlay.tsx": ["offgrid"],
   "frontend-client/components/studio/panels/DoorsPanel.tsx": ["offgrid"],
   "frontend-client/components/studio/panels/EngineeringPanel.tsx": ["offgrid"],
-  "frontend-client/components/studio/panels/LayoutProSections.tsx": ["offgrid"],
+  "frontend-client/components/studio/panels/LayoutProSections.tsx": ["hexarb","offgrid"],
   "frontend-client/components/studio/panels/OptionSwatchGrid.tsx": ["offgrid"],
   "frontend-client/components/studio/panels/ProGroup.tsx": ["offgrid"],
   "frontend-client/components/studio/panels/SizePanel.tsx": ["offgrid"],
   "frontend-client/components/studio/panels/WallsPanel.tsx": ["offgrid"],
+  "frontend-client/components/layout/UtilityBar.tsx": ["hexarb"], // WhatsApp brand green
+  "frontend-client/components/studio/SpecSheet.tsx": ["hexarb"], // print sheet ink colours
   "frontend-client/components/trust/Stars.tsx": ["palette"],
   "frontend-client/components/wallet/WalletTopUpCard.tsx": ["offgrid"],
   "frontend-client/lib/tenders/trust.tsx": ["palette"],

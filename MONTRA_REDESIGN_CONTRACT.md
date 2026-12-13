@@ -1,3 +1,4 @@
-# Superseded
+# Moved to docs/MONTRA_DESIGN_SYSTEM.md
 
-The design contract now lives in frontend-client/MONTRA_DESIGN_SYSTEM.md (2026-10-05 redesign).
+The redesign contract no longer exists as a separate file. The one design-system source is docs/MONTRA_DESIGN_SYSTEM.md
+(tokens: packages/tokens, live values: frontend-client/app/globals.css).

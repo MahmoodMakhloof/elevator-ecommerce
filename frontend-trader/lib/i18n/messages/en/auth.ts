@@ -89,7 +89,7 @@ export const auth: typeof Ar = {
     backToLogin: "Back to sign in",
   },
   brand: {
-    portalName: "Supplier portal",
+    portalName: "Partner portal",
     tagline: "One place for your orders, prices and your account with the platform.",
     point1: "Orders reach you the moment a customer buys",
     point2: "Your prices and stock, always at hand",
