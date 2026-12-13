@@ -3,13 +3,19 @@
 import axios from "axios";
 import { create } from "zustand";
 import { User, AuthResponse } from "../types";
-import { apiClient } from "@/lib/api/client";
+import { apiClient, TotpChallenge } from "@/lib/api/client";
 
 interface AuthState {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  /**
+   * Resolves `{ requiresTotp, challengeToken }` when this admin has two-factor
+   * (no session yet: finish with `completeTotpLogin`), otherwise `null` once signed in.
+   */
+  login: (email: string, password: string) => Promise<TotpChallenge | null>;
+  /** Login step 2: the authenticator code OR a recovery code. */
+  completeTotpLogin: (challengeToken: string, input: { code?: string; recoveryCode?: string }) => Promise<void>;
   /**
    * Clears the local session immediately, then waits for the server to end
    * it. Resolves false when the server could not confirm (network error,
@@ -39,6 +45,22 @@ async function endServerSession(): Promise<boolean> {
   }
 }
 
+function toUser(response: AuthResponse): User {
+  return {
+    id: response.user.id,
+    email: response.user.email,
+    name: response.user.name,
+    phone: response.user.phone || "",
+    role: response.user.role,
+    // Dropping this on login would hide the danger zone until the next
+    // checkAuth, which reads like the privilege was never granted.
+    isSuperAdmin: response.user.isSuperAdmin ?? false,
+    totpEnabledAt: response.user.totpEnabledAt ?? null,
+    createdAt: "",
+    updatedAt: "",
+  };
+}
+
 export const useAuthStore = create<AuthState>()((set, get) => ({
   user: null,
   isAuthenticated: false,
@@ -47,29 +69,24 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   login: async (email: string, password: string) => {
     set({ isLoading: true });
     try {
-      const response = (await apiClient.login({
-        email,
-        password,
-      })) as AuthResponse;
+      const response = (await apiClient.login({ email, password })) as AuthResponse | TotpChallenge;
+      if ("requiresTotp" in response) {
+        set({ isLoading: false });
+        return response;
+      }
+      set({ user: toUser(response), isAuthenticated: true, isLoading: false });
+      return null;
+    } catch (error) {
+      set({ isLoading: false });
+      throw error;
+    }
+  },
 
-      const userData: User = {
-        id: response.user.id,
-        email: response.user.email,
-        name: response.user.name,
-        phone: response.user.phone || "",
-        role: response.user.role,
-        // Dropping this on login would hide the danger zone until the next
-        // checkAuth, which reads like the privilege was never granted.
-        isSuperAdmin: response.user.isSuperAdmin ?? false,
-        createdAt: "",
-        updatedAt: "",
-      };
-
-      set({
-        user: userData,
-        isAuthenticated: true,
-        isLoading: false,
-      });
+  completeTotpLogin: async (challengeToken, input) => {
+    set({ isLoading: true });
+    try {
+      const response = (await apiClient.loginTotp({ challengeToken, ...input })) as AuthResponse;
+      set({ user: toUser(response), isAuthenticated: true, isLoading: false });
     } catch (error) {
       set({ isLoading: false });
       throw error;

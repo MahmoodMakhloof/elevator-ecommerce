@@ -265,6 +265,22 @@ const FRACTION = { min: 0, max: 1 } as const;
 
 export const SETTINGS_REGISTRY: SettingDefinition[] = [
   // ================================================================ platform
+  // --------------------------------------------------- admin two-factor (SEC-11)
+  // Read by AdminTotpEnforcementGuard (auth/totp). Private. Ignored (with a
+  // warning) while TOTP_ENCRYPTION_KEY is unset, so it can never lock admins out.
+  {
+    key: "security.adminTotpRequired",
+    store: "system",
+    type: "boolean",
+    domain: "platform",
+    label: "إلزام المسؤولين بالتحقق بخطوتين",
+    description:
+      "عند التفعيل يُقيَّد أي مسؤول لم يفعّل تطبيق المصادقة بصفحة التفعيل فقط حتى يُكمل إعداده. لا يسري إلا بعد ضبط مفتاح التشفير على الخادم.",
+    labelEn: "Require two-factor for admins",
+    descriptionEn:
+      "When on, an admin without an authenticator is limited to the enrollment page until they finish setup. Takes effect only once the server encryption key is configured.",
+    defaultValue: "0",
+  },
   // ---------------------------------------------------------------- contact
   {
     key: "contact.phonePrimary",

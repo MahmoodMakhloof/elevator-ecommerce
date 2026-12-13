@@ -144,8 +144,35 @@ export interface AdminAccount {
   isActive: boolean;
   /** Granted only from the server shell, never through this API. */
   isSuperAdmin: boolean;
+  /** Set when the admin has two-factor on; never the secret itself. */
+  totpEnabledAt?: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** `POST /auth/login` for an admin with two-factor: no session yet, only this challenge. */
+export interface TotpChallenge {
+  requiresTotp: true;
+  challengeToken: string;
+  expiresInSeconds: number;
+}
+
+export interface TotpStatus {
+  enabled: boolean;
+  enabledAt: string | null;
+  pendingEnrollment: boolean;
+  recoveryCodesRemaining: number;
+  /** security.adminTotpRequired */
+  required: boolean;
+  /** false: the server has no TOTP_ENCRYPTION_KEY, so enrolment is impossible. */
+  keyConfigured: boolean;
+}
+
+export interface TotpEnrollment {
+  secret: string;
+  otpauthUrl: string;
+  qrDataUrl: string;
+  issuer: string;
 }
 
 // --- WhatsApp channel -------------------------------------------------------
@@ -328,6 +355,17 @@ class ApiClient {
             window.location.href = "/login";
           }
         }
+        // "Two-factor required" is on and this admin has not enrolled: the API
+        // answers every route but the setup ones with 403 TOTP_ENROLLMENT_REQUIRED.
+        // Send them to the setup page (the one place they can still act).
+        if (
+          error.response?.status === 403 &&
+          error.response?.data?.error === "TOTP_ENROLLMENT_REQUIRED" &&
+          typeof window !== "undefined" &&
+          !window.location.pathname.startsWith("/dashboard/security")
+        ) {
+          window.location.href = "/dashboard/security?required=1";
+        }
         const originalMessage = error.response?.data?.message ?? error.message;
         // A machine-readable `error` code wins over the prose: the API can
         // reword the message without the UI falling back to a generic failure.
@@ -349,6 +387,33 @@ class ApiClient {
   async login(data: { email: string; password: string }) {
     const response = await this.client.post("/auth/login", data);
     return response.data;
+  }
+
+  /** Login step 2 for an admin with two-factor. Exactly one of `code` / `recoveryCode`. */
+  async loginTotp(data: { challengeToken: string; code?: string; recoveryCode?: string }) {
+    const response = await this.client.post("/auth/login/totp", data);
+    return response.data;
+  }
+
+  async getTotpStatus() {
+    return (await this.client.get("/auth/totp/status")).data as TotpStatus;
+  }
+
+  async startTotpEnrollment() {
+    return (await this.client.post("/auth/totp/enroll")).data as TotpEnrollment;
+  }
+
+  /** Returns the 10 recovery codes — shown once, never retrievable again. */
+  async confirmTotpEnrollment(code: string) {
+    return (await this.client.post("/auth/totp/confirm", { code })).data as { recoveryCodes: string[] };
+  }
+
+  async disableTotp(data: { password: string; code?: string; recoveryCode?: string }) {
+    return (await this.client.post("/auth/totp/disable", data)).data as { enabled: false };
+  }
+
+  async resetAdminTotp(id: string) {
+    return (await this.client.post(`/superadmin/admins/${id}/totp/reset`)).data as { reset: true; hadTotp: boolean };
   }
 
   async logout() {

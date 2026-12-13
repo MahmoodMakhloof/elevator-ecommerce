@@ -19,6 +19,8 @@ const ADMIN_FIELDS = {
   role: true,
   isActive: true,
   isSuperAdmin: true,
+  // Two-factor state for the Admins screen (never the secret itself).
+  totpEnabledAt: true,
   createdAt: true,
   updatedAt: true,
 } as const;

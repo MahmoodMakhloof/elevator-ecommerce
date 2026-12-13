@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { LogOut, Moon, Sun, UserCog } from "lucide-react";
+import { LogOut, Moon, ShieldCheck, Sun, UserCog } from "lucide-react";
 import { toast } from "react-hot-toast";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -39,6 +39,11 @@ export function UserMenu() {
           <p className="truncate text-xs font-normal text-muted-foreground"><bdi dir="ltr">{user?.email}</bdi></p>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {user?.role === "ADMIN" && (
+          <DropdownMenuItem asChild>
+            <Link href="/dashboard/security"><ShieldCheck />الأمان والتحقق بخطوتين</Link>
+          </DropdownMenuItem>
+        )}
         {isSuperAdmin() && (
           <DropdownMenuItem asChild>
             <Link href="/dashboard/admins"><UserCog />حسابات المسؤولين</Link>

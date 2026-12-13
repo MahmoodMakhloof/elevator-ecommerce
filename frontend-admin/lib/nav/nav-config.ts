@@ -156,6 +156,7 @@ export const NAV_ITEMS: NavItem[] = [
   page("countries", "الدول", "/countries", Globe2, "system", { keywords: ["دولة", "السعودية", "تفعيل", "عملة"] }),
   page("service-coverage", "تغطية المحافظات", "/service-coverage", MapIcon, "system"),
   page("settings", "الإعدادات", "/settings", Settings, "system"),
+  page("security", "الأمان والتحقق بخطوتين", "/security", ShieldCheck, "system", { keywords: ["2FA", "TOTP", "المصادقة", "رمز التحقق", "كلمة المرور", "أمان"] }),
   page("danger-zone", "منطقة الخطر", "/danger-zone", Skull, "system", { superAdminOnly: true }),
   // الأرشيف: legacy flows kept readable (data is never deleted); the live ones are the providers pages.
   page("service-requests", "حجوزات المعاينة السابقة", "/service-requests", Wrench, "archive", { keywords: ["تركيب", "معاينة", "طلبات الخدمة", "قديم"], badge: "serviceActions" }),

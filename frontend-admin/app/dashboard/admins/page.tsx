@@ -146,8 +146,54 @@ export default function AdminsPage() {
     await handleToggleStatus(admin);
   };
 
+  /** Lost authenticator: another superadmin clears this admin's two-factor (audited, ends their sessions). */
+  const requestResetTotp = async (admin: AdminAccount) => {
+    const { confirmed } = await confirm({
+      title: "إعادة ضبط التحقق بخطوتين؟",
+      description: `سيُلغى التحقق بخطوتين لحساب ${admin.email} وتنتهي جلساته فورًا، وسيُسجَّل الإجراء في سجل النشاط. عليه تفعيله من جديد بعد الدخول.`,
+      confirmLabel: "إعادة الضبط",
+      tone: "destructive",
+    });
+    if (!confirmed) return;
+    setUpdatingId(admin.id);
+    try {
+      await apiClient.resetAdminTotp(admin.id);
+      setAdmins((current) => current.map((a) => (a.id === admin.id ? { ...a, totpEnabledAt: null } : a)));
+      toast.success("تمت إعادة ضبط التحقق بخطوتين");
+    } catch (error) {
+      toast.error(errorMessage(error, "تعذّرت إعادة الضبط"));
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const totpBadge = (admin: AdminAccount) =>
+    admin.totpEnabledAt ? (
+      <StatusBadge status="ACTIVE" label="مفعّل" />
+    ) : (
+      <StatusBadge status="NONE" label="غير مفعّل" tone="neutral" />
+    );
+
   const statusAction = (admin: AdminAccount) => {
     const isSelf = admin.id === user?.id;
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        {admin.totpEnabledAt && !isSelf ? (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={updatingId === admin.id}
+            onClick={() => void requestResetTotp(admin)}
+          >
+            إعادة ضبط التحقق
+          </Button>
+        ) : null}
+        {toggleButton(admin, isSelf)}
+      </div>
+    );
+  };
+
+  const toggleButton = (admin: AdminAccount, isSelf: boolean) => {
     return (
       <Button
         size="sm"
@@ -225,6 +271,10 @@ export default function AdminsPage() {
                     <dt className="text-muted-foreground">الصلاحية</dt>
                     <dd>{roleBadge(admin)}</dd>
                   </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-muted-foreground">التحقق بخطوتين</dt>
+                    <dd>{totpBadge(admin)}</dd>
+                  </div>
                 </dl>
                 <div className="flex justify-end border-t border-border pt-3">{statusAction(admin)}</div>
               </div>
@@ -255,6 +305,7 @@ export default function AdminsPage() {
                 cell: (admin) => (admin.phone ? <bdi dir="ltr">{admin.phone}</bdi> : "—"),
               },
               { key: "role", header: "الصلاحية", cell: roleBadge },
+              { key: "totp", header: "التحقق بخطوتين", cell: totpBadge },
               { key: "status", header: "الحالة", cell: statusBadge, mobile: "badge" },
               { key: "actions", header: "الإجراءات", cell: statusAction, mobile: "hidden" },
             ]}

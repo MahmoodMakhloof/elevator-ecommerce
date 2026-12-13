@@ -27,6 +27,7 @@ import { SAFE_USER_SELECT } from '../common/safe-user.select';
 import { track } from '../analytics/track';
 import { APP_TOKEN_TTL } from '../common/auth/session-policy';
 import { EmailVerificationService, phoneLinkedAfterSignup } from './email-verification.service';
+import { TotpChallengeResult, TotpService } from './totp/totp.service';
 
 @Injectable()
 export class AuthService {
@@ -39,6 +40,8 @@ export class AuthService {
     private lockout: LoginLockoutService,
     // Optional so unit tests that build AuthService alone keep working.
     @Optional() private emailVerification?: EmailVerificationService,
+    // Optional for the same reason: admin two-factor (SEC-11) is a no-op without it.
+    @Optional() private totp?: TotpService,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -306,8 +309,38 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
+    // Admin two-factor (SEC-11): a correct password is only the FIRST step. No
+    // session yet — a short-lived signed challenge to exchange, with a code, at
+    // POST /auth/login/totp. The failure counters are deliberately NOT reset
+    // here (the password alone must not wipe the record of wrong codes); the
+    // second step resets them on success.
+    if (user.role === 'ADMIN' && user.totpEnabledAt && this.totp) {
+      return this.totp.issueChallenge(user);
+    }
+
     await this.lockout.reset(dto.email, clientIp);
 
+    return this.sessionResponse(user, { app: dto.client === 'app' });
+  }
+
+  /** Second login step for an admin with two-factor: challenge + code (or recovery code) → session. */
+  async loginWithTotp(
+    input: { challengeToken: string; code?: string; recoveryCode?: string; client?: 'web' | 'app' },
+    clientIp?: string,
+  ) {
+    if (!this.totp) throw new UnauthorizedException('Invalid credentials');
+    const user = await this.totp.completeLogin(input, clientIp);
+    return this.sessionResponse(user, { app: input.client === 'app' });
+  }
+
+  /** A fresh session for an already-authenticated user (e.g. after tokenVersion was bumped by enrolling two-factor). */
+  async reissueSession(userId: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new UnauthorizedException();
+    return this.generateToken(user.id, user.email, user.role, user.tokenVersion ?? 0);
+  }
+
+  private sessionResponse(user: any, opts: { app?: boolean }) {
     const { password, ...userResult } = user;
     return {
       user: {
@@ -322,7 +355,7 @@ export class AuthService {
         emailVerifiedAt: userResult.emailVerifiedAt ?? null,
       },
       traderProfile: userResult.traderProfile,
-      token: this.generateToken(user.id, user.email, user.role, user.tokenVersion, { app: dto.client === 'app' }),
+      token: this.generateToken(user.id, user.email, user.role, user.tokenVersion, opts),
     };
   }
 
@@ -350,6 +383,8 @@ export class AuthService {
         // The admin panel hides its destructive screens on this; without it
         // the danger zone would be visible to every admin.
         isSuperAdmin: true,
+        // Admin two-factor (SEC-11): the panel routes an unenrolled admin to the setup page.
+        totpEnabledAt: true,
         // PROVIDERS: the business app opens «خدمات» mode for providers.
         serviceProviderProfile: { select: { id: true } },
       },

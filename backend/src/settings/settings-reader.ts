@@ -70,3 +70,23 @@ export async function readRegistryNumber(prisma: SystemSettingReader, key: strin
   const values = await readRegistryNumbers(prisma, [key]);
   return values[key];
 }
+
+/** Read one boolean ("1"/"0"/"true"/"false") registry key; a failed read yields the registry default. */
+export async function readRegistryBoolean(prisma: SystemSettingReader, key: string): Promise<boolean> {
+  const definition = getSettingDefinition(key);
+  if (!definition) throw new Error(`Unknown setting key: ${key}`);
+  const parse = (raw: string | null | undefined): boolean | null => {
+    const v = (raw ?? "").trim().toLowerCase();
+    if (v === "1" || v === "true") return true;
+    if (v === "0" || v === "false") return false;
+    return null;
+  };
+  try {
+    const rows = await prisma.systemSetting.findMany({ where: { key: { in: [key] } }, select: { key: true, value: true } });
+    const stored = parse(rows[0]?.value);
+    if (stored !== null) return stored;
+  } catch (error) {
+    logger.warn(`Falling back to registry default for ${key}: ${(error as Error)?.message}`);
+  }
+  return parse(effectiveDefault(definition)) ?? false;
+}

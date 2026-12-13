@@ -44,7 +44,8 @@
     "prisma:backfill:item-slugs": "npx ts-node src/scripts/backfill-item-slugs.ts",
     "prisma:seed:seo-blog": "npx ts-node src/scripts/seed-seo-blog.ts",
     "prisma:seed:cabin-images": "ts-node prisma/seed-cabin-material-images.ts",
-    "superadmin:grant": "ts-node src/scripts/grant-superadmin.ts"
+    "superadmin:grant": "ts-node src/scripts/grant-superadmin.ts",
+    "admin:reset-totp": "ts-node src/scripts/reset-admin-totp.ts"
   },
   "dependencies": {
     "@google/genai": "^2.8.0",
@@ -69,10 +70,12 @@
     "ioredis": "^5.11.1",
     "multer": "^2.4.0",
     "nodemailer": "^10.0.10",
+    "otplib": "^13.6.0",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
     "passport-local": "^1.0.0",
     "puppeteer": "^25.1.0",
+    "qrcode": "^1.5.4",
     "reflect-metadata": "^0.1.13",
     "rxjs": "^7.8.1",
     "sanitize-html": "^2.17.7",
@@ -92,6 +95,7 @@
     "@types/nodemailer": "^8.0.2",
     "@types/passport-jwt": "^4.0.0",
     "@types/passport-local": "^1.0.38",
+    "@types/qrcode": "^1.5.6",
     "@types/sanitize-html": "^2.16.1",
     "@types/supertest": "^7.2.0",
     "@types/uuid": "^10.0.0",
@@ -142,7 +146,7 @@
       "<rootDir>/test-setup.ts"
     ],
     "transformIgnorePatterns": [
-      "/node_modules/(?!(htmlparser2|domhandler|domutils|dom-serializer|domelementtype|entities)/)(?!.*/node_modules/)"
+      "/node_modules/(?!(htmlparser2|domhandler|domutils|dom-serializer|domelementtype|entities|@scure/base|@noble/hashes)/)(?!.*/node_modules/)"
     ]
   },
   "overrides": {

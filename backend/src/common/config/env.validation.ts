@@ -15,6 +15,8 @@
 import { parseDsn } from '../../monitoring/sentry-lite';
 import { readSmsConfig } from '../../auth/otp/sms-provider';
 
+import { readTotpKey } from '../../auth/totp/totp-crypto';
+
 export interface EnvReport {
   errors: string[];
   warnings: string[];
@@ -105,6 +107,10 @@ export function validateEnv(env: NodeJS.ProcessEnv): EnvReport {
   }
   if (production && !set(env.SMTP_HOST)) warnings.push('SMTP_HOST is not set — e-mails (password reset, invoices) are not sent');
   if (production && set(env.REVIEW_LOGIN_PHONES)) warnings.push('REVIEW_LOGIN_PHONES is set — store-review sign-in is ON');
+  // Warning only: a bad key must not stop the API, it just keeps admin two-factor enrolment refused.
+  if (set(env.TOTP_ENCRYPTION_KEY) && !readTotpKey(env)) {
+    warnings.push('TOTP_ENCRYPTION_KEY is set but is not 32 bytes (64 hex chars or base64) — admin two-factor enrolment is refused');
+  }
 
   return { errors, warnings };
 }
