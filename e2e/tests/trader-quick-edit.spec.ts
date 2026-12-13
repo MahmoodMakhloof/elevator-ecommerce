@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { TRADER_URL } from "../playwright.config";
 import { CREDS } from "./helpers";
-import { apiLogin, loginTraderAs, ok, TRADER_PASSWORD } from "./money-flow-helpers";
+import { apiLogin, loginTraderAs, NEW_ACCOUNT_PASSWORD, ok } from "./money-flow-helpers";
 
 /**
  * Quick edit mode («وضع التعديل السريع») on the supplier's products: add a
@@ -22,11 +22,11 @@ test("quick edit: add a catalog category, price items, warnings for half-filled 
   const email = `e2e-quick-${stamp}@example.com`;
   await ok(
     admin.api.post("auth/register-trader", {
-      data: { name: "مورد التعديل السريع", email, password: TRADER_PASSWORD, phone: "01000000123", companyName: "شركة التعديل السريع" },
+      data: { name: "مورد التعديل السريع", email, password: NEW_ACCOUNT_PASSWORD, phone: "01000000123", companyName: "شركة التعديل السريع" },
     }),
     "register trader",
   );
-  await loginTraderAs(page, email);
+  await loginTraderAs(page, email, NEW_ACCOUNT_PASSWORD);
 
   await page.goto(`${TRADER_URL}/dashboard/listings`);
   await page.getByRole("link", { name: "وضع التعديل السريع" }).click();
@@ -82,7 +82,7 @@ test("quick edit: add a catalog category, price items, warnings for half-filled 
 
   // The stock-only row is still waiting for a price; the saved ones are now products.
   await expect(page.getByText("بدون سعر · لن يُحفظ")).toBeVisible();
-  const me = await apiLogin(email, TRADER_PASSWORD, "trader");
+  const me = await apiLogin(email, NEW_ACCOUNT_PASSWORD, "trader");
   const listings = await ok<any[]>(me.api.get("supplier/listings"), "listings");
   expect(listings.map((l) => [Number(l.supplierPrice), l.stock]).sort()).toEqual([
     [150, 7],
