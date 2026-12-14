@@ -24,7 +24,7 @@ import { Building, Building2, Eye, EyeOff, Loader2, Wrench } from "lucide-react"
 
 const schema = z.object({
   name: z.string().min(2),
-  email: z.string().email(),
+  email: z.email(),
   phone: z.string().min(8),
   password: z.string().min(10),
 });
