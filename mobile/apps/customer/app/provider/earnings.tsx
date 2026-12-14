@@ -46,7 +46,7 @@ export default function ProviderEarningsScreen() {
                 {n > 0 ? <Divider /> : null}
                 <ListItem
                   title={i.title}
-                  subtitle={`${t(`services.instant.provider.earnings.${i.state}`)}${i.commission > 0 ? ` · ${t('services.instant.provider.earnings.fee', { amount: formatMoney(i.commission, i.currency, 2, locale) })}` : ''}`}
+                  subtitle={`${t(`services.instant.provider.earnings.${i.state}`)}${i.commission > 0 ? ` · ${t('services.instant.provider.earnings.fee', { amount: formatMoney(i.commission, i.currency, 2, locale) })}` : ''}${i.mode === 'THROUGH_MONTRA' ? ` · ${t(i.paidToWallet ? 'services.instant.provider.earnings.inWallet' : 'services.instant.provider.earnings.heldMontra')}` : ''}`}
                   trailing={<Text variant="label">{formatMoney(i.net, i.currency, 2, locale)}</Text>}
                   chevron
                   onPress={() => router.push({ pathname: '/provider/instant/[id]', params: { id: i.jobId } })}

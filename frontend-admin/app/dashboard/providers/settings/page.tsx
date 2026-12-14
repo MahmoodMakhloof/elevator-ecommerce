@@ -334,6 +334,19 @@ function CommissionFields({ value, set }: { value: InstantSettings; set: <K exte
         </div>
         <NumField id="jc-window" label="مهلة النزاع (ساعة)" hint="بعد الدفع، ثم تتم التسوية" value={value.disputeWindowHours} onChange={(n) => set("disputeWindowHours", n)} />
       </div>
+      <div className="space-y-2 rounded-md border p-3">
+        <Label htmlFor="jc-pay">طريقة دفع الطلبات الفورية (مفتاح ربح)</Label>
+        <Select value={value.jobPayment ?? "DIRECT_CASH"} onValueChange={(v) => set("jobPayment", v as InstantSettings["jobPayment"])}>
+          <SelectTrigger id="jc-pay" className="w-full sm:w-72"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="DIRECT_CASH">مباشرة للفني (افتراضي)</SelectItem>
+            <SelectItem value="THROUGH_MONTRA">عبر مونترا (محفظة أو تحويل بنكي)</SelectItem>
+          </SelectContent>
+        </Select>
+        <p className="text-xs text-muted-foreground">
+          «عبر مونترا»: العميل يدفع لمونترا من المحفظة أو بتحويل بنكي مع إيصال تؤكده الإدارة، ثم يُضاف صافي الفني (بعد العمولة) إلى محفظته بعد مهلة النزاع. يُطبَّق على الطلبات الجديدة بالجنيه المصري فقط، وما بدأ قبل التغيير يكمل بطريقته. يتطلب بيانات الحساب البنكي لمونترا.
+        </p>
+      </div>
       <div className="space-y-2">
         <Label>حد المستحقات المفتوحة لكل دولة (بعملتها)</Label>
         <div className="flex flex-wrap items-center gap-2">

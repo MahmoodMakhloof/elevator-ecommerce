@@ -240,6 +240,7 @@ _No keys yet._
 | `services.jobCommissionPercent` | number | `0` | 0–100 (2 decimals) | Percent of the commission base billed to the technician after settlement |
 | `services.jobCommissionBase` | select | `LABOUR_AND_VISIT` | LABOUR_AND_VISIT / TOTAL | Base of the commission: labour and visit fee (parts excluded) or the whole confirmed total |
 | `services.disputeWindowHours` | number | `48` | 0–720 | Hours after payment during which customer or technician may dispute; then the job settles. 0 = settle at once |
+| `services.jobPayment` | select | `DIRECT_CASH` | DIRECT_CASH / THROUGH_MONTRA | Who the customer pays for instant jobs: the technician directly, or Montra (wallet / bank receipt; the technician's net is credited to his wallet after the dispute window). EGP jobs only, snapshotted per job. **profit switch** (off = `DIRECT_CASH`; flipped by the technicians channel preset) |
 | `services.providerDuesLimit` | json | `{}` | `{"EG":500}` per country | Open commission dues above which a technician is skipped by new instant jobs (offers unaffected). `{}` = no limit |
 | `providers.phase` | select | `OPEN` | OPEN / SUBSCRIPTION / BOOKING | Provider monetization phase. **profit switch** (off = `OPEN`) |
 | `providers.freeJobsPerMonth` | number | `5` | 0–10000 | Free jobs per provider per month |

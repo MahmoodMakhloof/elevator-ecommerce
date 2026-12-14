@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { CheckCircle2, ExternalLink, Loader2, Receipt, XCircle, Ban, Play } from "lucide-react";
 import { toast } from "react-hot-toast";
@@ -52,7 +53,10 @@ export default function PlatformChargesPage() {
     return parts.length ? parts.join(" + ") : "0";
   };
 
-  const actions = (c: ChargeRow) => (
+  const actions = (c: ChargeRow) => c.kind === "JOB_PAYMENT" ? (
+    // The customer's payment for an instant job moves the job REPORTED → PAID: it is confirmed from the instant board, not here.
+    <Link href="/dashboard/providers/instant?view=payments" className="text-sm text-primary underline">إدارتها من لوحة الطلبات الفورية</Link>
+  ) : (
     <div className="flex flex-wrap gap-2">
       {c.status === "RECEIPT_SUBMITTED" && (
         <>

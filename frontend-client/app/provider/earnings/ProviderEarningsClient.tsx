@@ -79,6 +79,7 @@ export function ProviderEarningsClient() {
                       </span>
                       <span className="flex shrink-0 flex-col items-end">
                         <span className="tabular font-semibold">{money(i.net, i.currency)}</span>
+                        {i.mode === "THROUGH_MONTRA" && <span className="text-xs text-muted-foreground">{i.paidToWallet ? L("في محفظتك", "In your wallet") : L("مدفوع لمونترا، يصلك بعد المهلة", "Paid to Montra, payout after the window")}</span>}
                         {i.commission > 0 && <span className="tabular text-xs text-muted-foreground">{L(`عمولة ${money(i.commission, i.currency)}`, `fee ${money(i.commission, i.currency)}`)}</span>}
                       </span>
                     </Link>

@@ -138,6 +138,16 @@ Plan: `docs/plans/TECHNICIANS_INSTANT_PLAN.md`. Migration `20261215100000_instan
   `dispute`, `resolution`. Technician: `GET /provider/earnings` + `money` on the job + dues banner (web `/provider/earnings`,
   app `/provider/earnings`). Admin: «التسويات» and «النزاعات» tabs on `/dashboard/providers/instant`, resolve buttons on the
   job page, commission / dues limit on `/dashboard/providers/settings`, ops-inbox source `instantJobDisputes`.
+- **PR3 (payment through Montra)**: migration `20261218100000_instant_technicians_payment` (additive: enum value
+  `SERVICE_JOB_PAYOUT`, `service_job_payments.refundAmount/refundWalletTxId/refundedAt`). Switch `services.jobPayment`
+  (`DIRECT_CASH` default | `THROUGH_MONTRA`, EGP jobs, snapshotted per job). Customer `POST /service-jobs/:id/instant/pay`
+  (wallet or bank receipt), admin/FINANCE `GET /admin/services/instant/payments` + `POST …/payments/:chargeId/{confirm,reject}`,
+  `resolve-dispute` gains `REFUND`. Money rules in `docs/MONEY.md`. Customer view adds `paymentMode`, `pay`, `can.pay`; technician
+  views add `paymentMode`, `montraPayment`, `money.heldByMontra/paidToWallet`. Web/app: pay step on the job stepper (reuses the
+  receipt upload), technician job + earnings lines; admin: «المدفوعات» tab (receipt queue), payment mode badge on the board,
+  REFUND on disputes, payment section on the job page, `jobPayment` selector in settings.
+- **Realtime**: `JOB_EVENTS_PUBLISHER` is bound to the market-chat gateway (`SocketJobEventsPublisher`): `job.updated {jobId, version}`
+  to `user:<id>` rooms. Clients keep polling every 5 s (fallback); socket subscription on the clients is not wired yet.
 - **Not yet** (PR3): through-Montra payment (wallet/bank, escrow). Realtime is polling for now (`JobEventsPublisher` is a no-op hook for the chat work).
 
 ## Notifications and push

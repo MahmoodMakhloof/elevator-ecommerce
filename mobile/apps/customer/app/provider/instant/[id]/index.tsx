@@ -99,7 +99,7 @@ export default function ProviderInstantJobScreen() {
               <Card style={styles.gap}>
                 <Text variant="label" accessibilityRole="header">{t('services.instant.provider.money.title')}</Text>
                 <View style={styles.between}>
-                  <Text tone="muted">{t('services.instant.provider.money.gross')}</Text>
+                  <Text tone="muted">{t(job.money.mode === 'THROUGH_MONTRA' ? 'services.instant.provider.money.paidMontra' : 'services.instant.provider.money.gross')}</Text>
                   <Text>{formatMoney(job.money.gross, job.money.currency, decimals, locale)}</Text>
                 </View>
                 {job.money.commission > 0 ? (
@@ -112,7 +112,16 @@ export default function ProviderInstantJobScreen() {
                   <Text variant="label">{t('services.instant.provider.money.net')}</Text>
                   <Text variant="label">{formatMoney(job.money.net, job.money.currency, decimals, locale)}</Text>
                 </View>
-                {job.money.commission > 0 && !job.money.settled && job.money.settleAfter ? (
+                {job.money.mode === 'THROUGH_MONTRA' ? (
+                  <Text variant="caption" tone="muted">
+                    {job.money.paidToWallet
+                      ? t('services.instant.provider.money.inWallet')
+                      : job.money.heldByMontra && job.money.settleAfter
+                        ? t('services.instant.provider.money.heldMontra', { date: new Date(job.money.settleAfter).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB') })
+                        : ''}
+                  </Text>
+                ) : null}
+                {job.money.mode !== 'THROUGH_MONTRA' && job.money.commission > 0 && !job.money.settled && job.money.settleAfter ? (
                   <Text variant="caption" tone="muted">{t('services.instant.provider.money.later', { date: new Date(job.money.settleAfter).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB') })}</Text>
                 ) : null}
                 {job.money.charge ? <Button label={t('services.instant.provider.money.invoice')} variant="outline" size="sm" onPress={() => void Linking.openURL(`${config.webUrl}/account/charges`)} /> : null}

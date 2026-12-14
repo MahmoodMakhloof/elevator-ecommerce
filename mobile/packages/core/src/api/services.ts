@@ -321,8 +321,21 @@ export interface InstantPayment {
   confirmedAt: IsoDate | null;
   mismatch?: boolean;
 }
+export type MontraPayMethod = 'WALLET' | 'BANK_TRANSFER';
+/** What the customer needs to pay Montra (THROUGH_MONTRA jobs, while REPORTED). */
+export interface InstantPayInfo {
+  amount: number;
+  currency: string | null;
+  methods: { wallet: boolean; bankTransfer: boolean };
+  walletBalance: number;
+  bankDetails: Record<string, unknown> | null;
+  charge: { status: string; referenceCode: string; amount: number; hasReceipt: boolean; rejectionReason: string | null } | null;
+}
 export interface InstantView {
   state: InstantStage;
+  /** DIRECT_CASH: pay the technician. THROUGH_MONTRA: pay Montra, which pays him after the dispute window. */
+  paymentMode?: 'DIRECT_CASH' | 'THROUGH_MONTRA';
+  pay?: InstantPayInfo | null;
   version: number;
   serverTime: IsoDate;
   wave: number;
@@ -349,11 +362,11 @@ export interface InstantView {
   } | null;
   report: InstantReport | null;
   payment: InstantPayment | null;
-  can: { cancel: boolean; confirmArrival: boolean; reassign: boolean; confirmPayment: boolean; review: boolean; dispute?: boolean };
+  can: { cancel: boolean; confirmArrival: boolean; reassign: boolean; confirmPayment: boolean; pay?: boolean; review: boolean; dispute?: boolean };
   /** Until when the customer may object after paying. Never a commission. */
   disputeUntil?: IsoDate | null;
   dispute?: { by: 'CUSTOMER' | 'PROVIDER' | null; at: IsoDate | null } | null;
-  resolution?: { resolution: 'CONFIRM' | 'ADJUST' | 'CANCEL'; note: string | null } | null;
+  resolution?: { resolution: 'CONFIRM' | 'ADJUST' | 'CANCEL' | 'REFUND'; note: string | null } | null;
   review: { revealId: string; rateableAt: IsoDate | null; mine: { rating: number; comment: string | null } | null } | null;
 }
 export interface InstantPending extends PlaceInfo {
@@ -406,6 +419,10 @@ export interface InstantMoney {
   commissionBase: number | null;
   commission: number;
   net: number;
+  /** THROUGH_MONTRA: the customer paid Montra. */
+  mode?: string;
+  heldByMontra?: boolean;
+  paidToWallet?: boolean;
   settled: boolean;
   settleAfter: IsoDate | null;
   charge: { id: string; status: string; referenceCode: string; dueAt: IsoDate | null } | null;
@@ -436,6 +453,8 @@ export interface ProviderEarnings {
     commissionPercent: number | null;
     commission: number;
     net: number;
+    mode?: string;
+    paidToWallet?: boolean;
     charge: { id: string; status: string; referenceCode: string } | null;
   }>;
   dues: InstantDues | null;
@@ -461,6 +480,9 @@ export function instantConfirmArrival(jobId: string): Promise<unknown> {
 }
 export function instantConfirmPayment(jobId: string, input: { amountPaid: number; method: DirectPayMethod }): Promise<unknown> {
   return http.post(`/service-jobs/${jobId}/instant/confirm-payment`, input);
+}
+export function instantPay(jobId: string, input: { method: MontraPayMethod; proofImageUrl?: string }): Promise<unknown> {
+  return http.post(`/service-jobs/${jobId}/instant/pay`, input);
 }
 export function instantReassign(jobId: string): Promise<unknown> {
   return http.post(`/service-jobs/${jobId}/instant/reassign`);
