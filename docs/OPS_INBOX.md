@@ -21,7 +21,9 @@ how long the oldest row has waited (amber after 24 hours).
 | Receipts | `tenderPayments` | `RECEIPT_SUBMITTED` | `createdAt` | `/dashboard/tenders/payments` |
 | Receipts | `providerSubscriptions` | `RECEIPT_SUBMITTED` | `createdAt` | `/dashboard/providers/subscriptions` |
 | Receipts | `marketFeatured` | featured-placement receipt `RECEIPT_SUBMITTED` | `updatedAt` | `/dashboard/market-settings` |
-| Receipts | `platformCharges` | «فواتير مونترا» receipt `RECEIPT_SUBMITTED` | `updatedAt` | `/dashboard/platform-charges` |
+| Receipts | `platformCharges` | «فواتير مونترا» receipt `RECEIPT_SUBMITTED` (not `MARKET_INVOICE` / `JOB_PAYMENT`) | `updatedAt` | `/dashboard/platform-charges` |
+| Receipts | `marketPayments` | managed-market chat invoice `AWAITING_CONFIRMATION` (bank/InstaPay receipt) | `updatedAt` | `/dashboard/market-payments` |
+| Receipts | `jobPayments` | instant technician `JOB_PAYMENT` charge `RECEIPT_SUBMITTED` | `updatedAt` | `/dashboard/providers/instant?view=payments` |
 | Receipts | `serviceRequests` | visit-fee receipt, or accepted request with a deposit receipt | `updatedAt` | `/dashboard/service-requests` |
 | Disputes | `cabinDisputes` | cabin order with `disputeOpenedAt` set while the deposit is held (`CONFIRMED`) | `disputeOpenedAt` | `/dashboard/cabin-orders?attention=DISPUTED` |
 | Disputes | `instantJobDisputes` | instant technician job `DISPUTED` (customer or technician objected; an admin decides) | `disputedAt` | `/dashboard/providers/instant?view=disputes` |

@@ -23,6 +23,7 @@ import {
   useSession,
   usePagedList,
   usePolling,
+  useJobEvents,
   useI18n,
   useTheme,
 } from '@montra/core';
@@ -52,7 +53,9 @@ export default function ProviderJobsScreen() {
       return () => setFocused(false);
     }, [refreshMe]),
   );
-  usePolling(list.silentRefresh, 30_000, focused && hasProfile && (tab === 'new' || tab === 'offered'));
+  const inboxTab = focused && hasProfile && (tab === 'new' || tab === 'offered');
+  useJobEvents(inboxTab, list.silentRefresh);
+  usePolling(list.silentRefresh, 30_000, inboxTab);
 
   const header = <Stack.Screen options={{ title: t('provider.screens.home') }} />;
   if (!signedIn) {

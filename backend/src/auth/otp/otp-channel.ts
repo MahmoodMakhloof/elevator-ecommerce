@@ -3,9 +3,11 @@ import { WhatsAppProvider } from '../../whatsapp/providers/whatsapp.provider';
 import { WhatsAppEnv } from '../../whatsapp/whatsapp.env';
 import { chatIdFromE164 } from '../../common/phone/international-phone';
 import { whatsappLang } from '../../i18n/i18n';
-import { SmsConfig, otpSmsText, readSmsConfig, sendSms } from './sms-provider';
+import { SmsConfig, linkNoteText, linkSmsText, otpSmsText, readSmsConfig, sendSms } from './sms-provider';
 
 export type OtpChannelName = 'whatsapp' | 'sms';
+/** What the code is for; `erp_link` adds clear wording (linking an external system, not to be shared). */
+export type OtpPurpose = 'login' | 'erp_link';
 
 /** One way of delivering a sign-in code. */
 export interface OtpChannel {
@@ -13,7 +15,7 @@ export interface OtpChannel {
   /** Configured and allowed to send right now. */
   isEnabled(): boolean;
   /** Throws when the provider refused or could not be reached. */
-  send(phoneE164: string, code: string, locale?: string | null): Promise<void>;
+  send(phoneE164: string, code: string, locale?: string | null, purpose?: OtpPurpose): Promise<void>;
 }
 
 /** Approved authentication template (copy-code button). */
@@ -32,13 +34,19 @@ export class WhatsAppOtpChannel implements OtpChannel {
     return this.env.enabled;
   }
 
-  async send(phoneE164: string, code: string, locale?: string | null): Promise<void> {
-    await this.provider.sendTemplate(chatIdFromE164(phoneE164), {
+  async send(phoneE164: string, code: string, locale?: string | null, purpose: OtpPurpose = 'login'): Promise<void> {
+    const chatId = chatIdFromE164(phoneE164);
+    await this.provider.sendTemplate(chatId, {
       name: OTP_TEMPLATE,
       params: [code],
       buttonParam: code,
       lang: whatsappLang(locale),
     });
+    if (purpose === 'erp_link') {
+      // The approved template body is fixed, so the purpose goes in a follow-up note (best effort:
+      // free text only reaches the user inside WhatsApp's service window).
+      await this.provider.sendText(chatId, linkNoteText(locale)).catch(() => undefined);
+    }
   }
 }
 
@@ -62,8 +70,9 @@ export class SmsOtpChannel implements OtpChannel {
     return this.config !== null;
   }
 
-  async send(phoneE164: string, code: string, locale?: string | null): Promise<void> {
+  async send(phoneE164: string, code: string, locale?: string | null, purpose: OtpPurpose = 'login'): Promise<void> {
     if (!this.config) throw new Error('SMS is not configured');
-    await sendSms(this.config, phoneE164, otpSmsText(code, locale), code, this.fetchImpl);
+    const text = purpose === 'erp_link' ? linkSmsText(code, locale) : otpSmsText(code, locale);
+    await sendSms(this.config, phoneE164, text, code, this.fetchImpl);
   }
 }

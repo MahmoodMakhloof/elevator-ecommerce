@@ -1,6 +1,6 @@
 # MONTRA — Progress Log
 
-Replaces `MONTRA_EXECUTION_PROGRESS.md` (kept for history). Last updated: 2026-12-13.
+Replaces `MONTRA_EXECUTION_PROGRESS.md` (kept for history). Last updated: 2026-12-14.
 
 ## Owner approval (2026-12-13)
 Owner: «go with your recommendations… finish all stages… don't ask me». Image replacement (C1): AI-generated images later. Client logos (PR-1): no permission → delete.
@@ -35,6 +35,21 @@ Owner: «go with your recommendations… finish all stages… don't ask me». Im
 - #115 founding traders («تاجر مؤسس»); #117 and #119 managed market (anonymous offers, chat, invoice and payment through Montra); #118, #120 and #121 instant technicians (nearest-first dispatch, commission and settlement, payment through Montra).
 - Channels control panel («لوحة القنوات», `/dashboard/channels`): one button per channel closes it (simple/free -> managed/paid) or reopens it, with a dry-run checklist, typed phrases before the earliest open date and `channel_closed` / `channel_reopened` activity rows. Channels: technicians, openMarket, used, tenders (entry fee only), contracts, providerSubscription; cabin and store have no paid mode yet. Everything stays open in production until an admin presses a button.
 
+### Stage 4b — ERP re-token (ERP PR #4, deployed)
+- ERP moved to the v2 colours/fonts; Arabic-Indic digit normalisation.
+
+### Security follow-ups (production)
+- Super-admin enrolled in TOTP and `security.adminTotpRequired` is on (2FA is required for admins).
+- Marketplace Redis password set in production (`REDIS_PASSWORD`, 2026-12-14): Redis requires AUTH and the backend reconnected healthy.
+
+### Follow-ups batch 1 (this PR)
+- Mobile «فواتير مونترا» in the customer and business apps (list, detail with bank/InstaPay details, pay from wallet, receipt upload, status); the technician dues banner and instant-job invoice button open it in-app instead of the web page.
+- Live updates for instant technician jobs: `job.updated` over the market-chat socket (web client + customer app); polling stays as the fallback, slowed to 30 s while the socket is connected.
+- Admin alert + ops-inbox queues for managed-market invoice receipts (`marketPayments`) and instant-job payment receipts (`jobPayments`); `platformCharges` no longer counts them.
+- Link-code message now says it is for linking an external system (Montra ERP) and not to be shared.
+- `MANAGED_SERVICES_ENABLED` is now the registry setting `services.managedEnabled` (env is only the fallback; default off = unchanged).
+- Docs: contract billing and used-featured are built (business audit/model/financial docs corrected); ERP is sold separately; 6-month launch free period; founding traders 10 suppliers + 5 factories.
+
 ### CI (PR #112)
 - Master CI broke after #108/#109 (merged while Actions was blocked): admin sliding-session test, Playwright password length, chart-token test. Fixed; CI green; auto-deploy working again.
 
@@ -42,10 +57,11 @@ Owner: «go with your recommendations… finish all stages… don't ask me». Im
 - Both `elevator-ecommerce` and `montra-erp` are **public** again (owner, 2026-12-13) so GitHub Actions runs. Merge to `master`/`main` = CI → automatic production deploy.
 
 ## Next
-- Stage 4b: ERP re-token to the v2 colours/fonts; Arabic-Indic digit normalisation.
-- Stage 5: Egypt pilot configuration (`pilot.hiddenSections`, Greater Cairo).
-- Enrol the super-admin in TOTP, then turn on `security.adminTotpRequired`.
-- Follow-ups: link-code message should say it is for linking an external system; marketplace Redis password (internal network only today); mobile parity for Stage 2 and linked apps; frontend-client zod 3→4 (raise the audit gate); BUSINESS_OVERVIEW.html update.
+- **Stage 5 — Egypt pilot is an owner decision.** Switching it on hides studio/tenders and waitlists signups outside Greater Cairo; configured at `/dashboard/pilot` (`pilot.hiddenSections`). Not switched on.
+- frontend-client zod 3→4 (then raise the audit gate).
+- `BUSINESS_OVERVIEW.html` update (Arabic business guide: prose + diagrams).
+- Mobile: chat and the new «فواتير مونترا» / live job screens need a **native build** (the OTA guard refuses an OTA that adds native modules); ship via a store build, not OTA.
+- Flutter changes in ERP #3 were checked by CI only, not on a device.
 
 ## Owner-only actions
 - Revoke the Paymob key / close the account.

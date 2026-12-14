@@ -16,6 +16,16 @@ function makePrisma(counts: Record<string, number>, oldest: Record<string, Date>
   return prisma;
 }
 
+describe("receipt queues for chat invoices and instant-job payments", () => {
+  const by = (k: string) => OPS_INBOX_SOURCES.find((s) => s.key === k)!;
+  it("counts a market invoice awaiting confirmation and a JOB_PAYMENT receipt on their own queues, not on platformCharges", () => {
+    expect(by("marketPayments").model).toBe("marketInvoice");
+    expect(by("marketPayments").where).toEqual({ status: "AWAITING_CONFIRMATION" });
+    expect(by("jobPayments").where).toEqual({ status: "RECEIPT_SUBMITTED", kind: "JOB_PAYMENT" });
+    expect(by("platformCharges").where).toEqual({ status: "RECEIPT_SUBMITTED", kind: { notIn: ["MARKET_INVOICE", "JOB_PAYMENT"] } });
+  });
+});
+
 describe("OpsInboxService", () => {
   it("covers every receipt type, verification, partner applications, the three report queues and used listings", () => {
     const keys = OPS_INBOX_SOURCES.map((s) => s.key);
@@ -25,6 +35,7 @@ describe("OpsInboxService", () => {
       "customerVerifications", "partnerApplications",
       "marketReports", "serviceReports", "usedReports", "usedListings",
       "pendingReview", "itemRequests", "returns", "supportTickets", "serviceRequests",
+      "marketPayments", "jobPayments",
     ]) {
       expect(keys).toContain(k);
     }

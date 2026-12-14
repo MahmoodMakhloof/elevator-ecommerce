@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { DuesBanner } from './DuesBanner';
-import { Badge, Button, Card, Divider, ListItem, Text, apiErrorMessage, localizedName, placeLabel, servicesApi, toast, useApi, useI18n, usePolling } from '@montra/core';
+import { Badge, Button, Card, Divider, ListItem, Text, apiErrorMessage, localizedName, placeLabel, servicesApi, toast, useApi, useI18n, usePolling, useJobEvents, pollMs } from '@montra/core';
 
 /** Seconds left until `iso`, ticking each second (offset from the server clock so a wrong phone clock does not matter). */
 export function useCountdown(iso: string | null | undefined, serverTime?: string): number {
@@ -96,7 +96,8 @@ export function InstantInbox({ enabled, focused }: { enabled: boolean; focused: 
     void refreshPending();
     void refreshActive();
   }, [refreshPending, refreshActive]);
-  usePolling(refreshAll, 5_000, enabled && focused);
+  const { live } = useJobEvents(enabled && focused, refreshAll);
+  usePolling(refreshAll, pollMs(live, 5_000), enabled && focused);
 
   const offers = pending.data?.items ?? [];
   const mine = (active.data?.items ?? []).filter((a) => a.state !== 'PAID' && a.state !== 'SETTLED');

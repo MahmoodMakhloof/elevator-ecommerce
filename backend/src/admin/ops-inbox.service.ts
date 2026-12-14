@@ -52,8 +52,13 @@ export const OPS_INBOX_SOURCES: readonly OpsInboxSource[] = [
   // Stage 2 money paths: «المورّد يدفع لمونترا». Featured-placement receipts had no queue until now.
   { key: "marketFeatured", group: "receipts", model: "marketFeaturedPlacement", ageField: "updatedAt",
     where: { status: "RECEIPT_SUBMITTED" } },
+  // Chat invoices and instant-job payments have their own review screens (and their own rows below).
   { key: "platformCharges", group: "receipts", model: "platformCharge", ageField: "updatedAt",
-    where: { status: "RECEIPT_SUBMITTED" } },
+    where: { status: "RECEIPT_SUBMITTED", kind: { notIn: ["MARKET_INVOICE", "JOB_PAYMENT"] } } },
+  { key: "marketPayments", group: "receipts", model: "marketInvoice", ageField: "updatedAt",
+    where: { status: "AWAITING_CONFIRMATION" } },
+  { key: "jobPayments", group: "receipts", model: "platformCharge", ageField: "updatedAt",
+    where: { status: "RECEIPT_SUBMITTED", kind: "JOB_PAYMENT" } },
   // Money an admin must release by hand (never automated).
   { key: "walletWithdrawals", group: "money", model: "walletWithdrawal", ageField: "createdAt", where: { status: "PENDING" } },
   { key: "walletAdjustments", group: "money", model: "walletAdjustmentRequest", ageField: "createdAt", where: { status: "PENDING" } },

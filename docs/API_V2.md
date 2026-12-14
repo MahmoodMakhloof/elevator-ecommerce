@@ -295,8 +295,9 @@ visit fee and price) and the customer deals with them directly. Montra takes no 
   receipt upload, quote accept/decline, deposit receipt, cancel, maintenance contracts, and every
   `admin/service-requests/*` action (confirm/reject payment, schedule, report, quote, deposit,
   start, complete) keep working.
-- Flag: `MANAGED_SERVICES_ENABLED` (env, passed through both compose files as
-  `${MANAGED_SERVICES_ENABLED:-}`). `true`/`1`/`yes` (any case) re-enables new bookings; unset,
+- Flag: the admin setting `services.managedEnabled` (docs/SETTINGS.md); the env var
+  `MANAGED_SERVICES_ENABLED` (passed through both compose files as `${MANAGED_SERVICES_ENABLED:-}`)
+  is only the fallback when nothing is stored. `true`/`1`/`yes` (any case) re-enables new bookings; unset,
   empty or anything else = paused. The check applies to customer-created requests only
   (`ServiceRequestsService.create(…, { createdByAdmin: true })` bypasses it; there is no admin
   create route today).

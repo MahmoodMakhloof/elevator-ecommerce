@@ -22,7 +22,7 @@ import { WHATSAPP_ENV, WhatsAppEnv } from '../whatsapp/whatsapp.env';
 import { AuthService } from './auth.service';
 import { normalizeLocale, t } from '../i18n/i18n';
 import { countryAllowed, countryCap, otpCapHit, otpCaps, phoneCountry } from '../common/throttle/otp-caps';
-import { OtpChannel, OtpChannelName, SmsOtpChannel, WhatsAppOtpChannel } from './otp/otp-channel';
+import { OtpChannel, OtpChannelName, OtpPurpose, SmsOtpChannel, WhatsAppOtpChannel } from './otp/otp-channel';
 import { ReviewLogin, isReviewPhone, maskPhone, readReviewLogin } from './otp/review-login';
 import {
   OTP_MAX_ATTEMPTS,
@@ -97,6 +97,7 @@ export class PhoneAuthService {
     channel: OtpChannelName = 'whatsapp',
     /** Client address (req.ip behind nginx); per-IP daily cap. Absent for server-side callers. */
     ip?: string | null,
+    purpose: OtpPurpose = 'login',
   ): Promise<OtpRequestResult> {
     const review = await this.reviewFor(phone);
     const country = phoneCountry(phone);
@@ -149,7 +150,7 @@ export class PhoneAuthService {
     }
     let sentBy: OtpChannelName;
     try {
-      sentBy = await this.deliver(phone, code, locale, channel);
+      sentBy = await this.deliver(phone, code, locale, channel, purpose);
     } catch (err) {
       // Never delivered: the code is dead (nobody can have it) and it does not
       // count toward the global/country caps (only deliveredAt rows do).
@@ -196,11 +197,11 @@ export class PhoneAuthService {
   }
 
   /** Sends through the asked channel, falling back WhatsApp → SMS. Returns the channel that delivered. */
-  private async deliver(phone: string, code: string, locale: string | null | undefined, channel: OtpChannelName): Promise<OtpChannelName> {
+  private async deliver(phone: string, code: string, locale: string | null | undefined, channel: OtpChannelName, purpose: OtpPurpose = 'login'): Promise<OtpChannelName> {
     const sms = this.sms;
     if (channel === 'sms' && sms) {
       try {
-        await sms.send(phone, code, locale);
+        await sms.send(phone, code, locale, purpose);
         return 'sms';
       } catch (err) {
         this.logger.error(`Could not send the OTP by SMS: ${(err as Error).message}`);
@@ -210,7 +211,7 @@ export class PhoneAuthService {
 
     if (!this.whatsappChannel.isEnabled()) {
       if (sms?.isEnabled()) {
-        await sms.send(phone, code, locale).catch((err) => {
+        await sms.send(phone, code, locale, purpose).catch((err) => {
           this.logger.error(`Could not send the OTP by SMS: ${(err as Error).message}`);
           throw new ServiceUnavailableException('Could not send the code. Check the number and try again.');
         });
@@ -225,13 +226,13 @@ export class PhoneAuthService {
     }
 
     try {
-      await this.whatsappChannel.send(phone, code, locale);
+      await this.whatsappChannel.send(phone, code, locale, purpose);
       return 'whatsapp';
     } catch (err) {
       this.logger.error(`Could not send the OTP over WhatsApp: ${(err as Error).message}`);
       if (sms?.isEnabled()) {
         try {
-          await sms.send(phone, code, locale);
+          await sms.send(phone, code, locale, purpose);
           this.logger.log('OTP delivered by SMS after the WhatsApp failure');
           return 'sms';
         } catch (smsErr) {

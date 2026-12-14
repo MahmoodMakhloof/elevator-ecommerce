@@ -7,6 +7,7 @@ import {
   settingDomain,
   validateSettingValue,
 } from "./settings-registry";
+import { managedServicesEnabled } from "../service-requests/managed-services";
 import { POLICY_DEFAULTS } from "../common/platform-settings.util";
 import { DEFAULT_PROVIDER_SETTINGS, PROVIDER_SETTING_KEYS } from "../providers/provider-policy";
 import { DEFAULT_MARKET_SETTINGS, MARKET_NUMERIC_KNOBS, MARKET_SETTING_KEYS } from "../open-market/market-phase";
@@ -146,6 +147,14 @@ describe("registry defaults match the code they replaced (behaviour unchanged)",
     expect(num(PRO_DISCOUNT_KEYS.COMPANY_PCT)).toBe(DEFAULT_PRO_DISCOUNT_SETTINGS.companyPct);
     expect(num(PRO_DISCOUNT_KEYS.MIN_MARGIN_PCT)).toBe(DEFAULT_PRO_DISCOUNT_SETTINGS.minMarginPct);
     expect(num(PRO_DISCOUNT_KEYS.MAX_COMBINED_PCT)).toBe(DEFAULT_PRO_DISCOUNT_SETTINGS.maxCombinedPct);
+  });
+
+  it("services.managedEnabled keeps the old env behaviour: off when unset, the env var is the fallback", () => {
+    const d = byKey("services.managedEnabled");
+    expect(d.type).toBe("boolean");
+    expect(d.defaultValue).toBe("0");
+    expect(d.envFallback).toBe("MANAGED_SERVICES_ENABLED");
+    expect(managedServicesEnabled({})).toBe(false);
   });
 
   it("constants moved into the registry keep their old values", () => {

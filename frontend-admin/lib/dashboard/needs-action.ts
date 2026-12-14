@@ -18,6 +18,8 @@ export type NeedsActionKey =
   | "marketSubscriptions"
   | "marketFeatured"
   | "platformCharges"
+  | "marketPayments"
+  | "jobPayments"
   // money released by hand
   | "walletWithdrawals"
   | "walletAdjustments"
@@ -83,6 +85,8 @@ export const NEEDS_ACTION_SOURCES: readonly NeedsActionSource[] = [
   { key: "marketSubscriptions", label: "إيصالات اشتراك التجار في السوق", href: "/dashboard/market-settings" },
   { key: "marketFeatured", label: "إيصالات الظهور المميز للتجار", href: "/dashboard/market-settings" },
   { key: "platformCharges", label: "إيصالات فواتير مونترا (تمييز إعلان، عمولة عقود)", href: "/dashboard/platform-charges" },
+  { key: "marketPayments", label: "إيصالات مدفوعات السوق المُدار بانتظار التأكيد", href: "/dashboard/market-payments" },
+  { key: "jobPayments", label: "إيصالات دفع فني فوري بانتظار التأكيد", href: "/dashboard/providers/instant?view=payments" },
   { key: "walletWithdrawals", label: "طلبات سحب رصيد", href: "/dashboard/wallet/withdrawals" },
   { key: "walletAdjustments", label: "قيود محفظة بانتظار موافقة ثانية", href: "/dashboard/wallet" },
   { key: "financialDispositions", label: "مبالغ تحتاج قرار مالي", href: "/dashboard/financial-reviews" },

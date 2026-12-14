@@ -220,6 +220,7 @@ _No keys yet._
 | `services.feeModernization` | number | `1000` | 0–1000000 | Modernization inspection fee (EGP). public |
 | `services.depositPercent` | number | `30` | 0–100 | Execution deposit (%). public |
 | `services.emergencyPhone` | phone | — |  | Maintenance emergency phone. public |
+| `services.managedEnabled` | boolean | `0` (off) | | Accept new managed service bookings (legacy inspection fee, then quote). Off = new customer requests answer 410 `MANAGED_SERVICE_PAUSED` and point to the technician request; existing requests are unaffected. A stored `1`/`0` wins; with nothing stored the env var `MANAGED_SERVICES_ENABLED` (`true`/`1`/`yes`) is the fallback; unset = off, which is the production behaviour (compose passes `${MANAGED_SERVICES_ENABLED:-}`). Read by `isManagedServicesEnabled` in `service-requests/managed-services.ts` |
 | `services.jobsPerDay` | number | `5` | 1–1000 | Service jobs per customer per day. env fallback `SERVICE_JOBS_PER_DAY` |
 | `services.jobsPerDayPro` | number | `15` | 1–1000 | Service jobs per verified pro per day. env fallback `SERVICE_JOBS_PER_DAY_PRO` |
 | `services.offersPerDay` | number | `60` | 1–10000 | Offers per provider per day. env fallback `SERVICE_OFFERS_PER_DAY` |

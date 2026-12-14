@@ -22,6 +22,8 @@ const DIGEST_LABELS: Record<string, string> = {
   marketSubscriptions: 'إيصالات اشتراك التجار',
   marketFeatured: 'إيصالات الظهور المميز للتجار',
   platformCharges: 'إيصالات فواتير مونترا',
+  marketPayments: 'إيصالات مدفوعات السوق المُدار',
+  jobPayments: 'إيصالات دفع الفنيين الفوريين',
   walletWithdrawals: 'طلبات سحب رصيد',
   walletAdjustments: 'قيود محفظة بانتظار موافقة',
   financialDispositions: 'قرارات مالية',

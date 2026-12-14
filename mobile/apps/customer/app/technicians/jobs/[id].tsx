@@ -42,6 +42,8 @@ import {
   useApi,
   useI18n,
   usePolling,
+  useJobEvents,
+  pollMs,
   useTheme,
   useSession,
   useArrivals,
@@ -64,7 +66,9 @@ export default function MyJobScreen() {
   const theme = useTheme();
   const signedIn = useSession((s) => s.status === 'signedIn');
   const { data: job, error, loading, refreshing, refresh, reload, setData } = useApi((signal) => servicesApi.getMyJob(String(id), signal), [id], { enabled: signedIn });
-  usePolling(refresh, 30_000, job?.status === 'OPEN');
+  // Instant jobs push `job.updated`; refetch on it, and keep polling as the fallback.
+  const { live } = useJobEvents(signedIn, refresh);
+  usePolling(refresh, pollMs(live, 30_000), job?.status === 'OPEN');
   // v7 motion (visual only): offers that polling brings slide in.
   const isNew = useArrivals((job?.offers ?? []).map((o) => o.id), !!job);
   const [contact, setContact] = useState<{ name: string; c: servicesApi.ProviderContact } | null>(null);

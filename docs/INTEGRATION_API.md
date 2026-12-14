@@ -189,3 +189,7 @@ Shape: `{ "statusCode": 4xx, "code": "…", "message": "…" }`.
 ## 6. What the ERP must build
 
 See the Stage 3b brief in `docs/MONTRA_PROGRESS.md`.
+
+
+## Link-code wording (2026-12-14)
+`POST /integration/link/start` sends the usual 6-digit code to the account's phone, but marks it as an **ERP link** code: the SMS says (Arabic first) that the code is for linking an external system (Montra ERP) to the account and must not be shared with anyone else; on WhatsApp the approved `montra_otp` template is followed by the same explanation as a short note (best effort, free text only reaches the user inside WhatsApp's service window). Plain sign-in codes are unchanged. Code: `linkSmsText` / `linkNoteText` in `backend/src/auth/otp/sms-provider.ts`, `purpose: 'erp_link'` through `PhoneAuthService.requestCode`.

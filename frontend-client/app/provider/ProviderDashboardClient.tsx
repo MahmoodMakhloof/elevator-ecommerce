@@ -5,7 +5,8 @@
  * monthly quota, numbers, and the jobs inbox (new / offered / closed / history).
  */
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useJobEvents, pollMs } from "@/lib/market-chat/use-job-events";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Inbox } from "lucide-react";
 import { Rating } from "@/components/v2/Rating";
@@ -38,22 +39,26 @@ export function ProviderDashboardClient() {
     if (!hasProfile) return;
     servicesApi.stats().then(setStats).catch(() => undefined);
   }, [hasProfile]);
-  useEffect(() => {
-    if (!hasProfile) return;
-    let off = false;
-    const load = () =>
+  const loadInbox = useCallback(
+    () =>
       servicesApi
         .inbox(tab)
-        .then((r) => !off && setItems(r.items))
-        .catch((err) => !off && setListError(apiError(err, L("تعذّر تحميل الطلبات", "Could not load jobs"))));
+        .then((r) => setItems(r.items))
+        .catch((err) => setListError(apiError(err, L("تعذّر تحميل الطلبات", "Could not load jobs")))),
+    [tab, L],
+  );
+  const { live } = useJobEvents(hasProfile && (tab === "new" || tab === "offered"), () => void loadInbox());
+  useEffect(() => {
     setItems(null);
-    void load();
-    const t = tab === "new" || tab === "offered" ? setInterval(load, 30_000) : null;
+  }, [tab]);
+  useEffect(() => {
+    if (!hasProfile) return;
+    void loadInbox();
+    const t = tab === "new" || tab === "offered" ? setInterval(() => void loadInbox(), pollMs(live, 30_000)) : null;
     return () => {
-      off = true;
       if (t) clearInterval(t);
     };
-  }, [hasProfile, tab, L]);
+  }, [hasProfile, tab, loadInbox, live]);
 
   const p = me?.profile;
   const plan = me?.plan;

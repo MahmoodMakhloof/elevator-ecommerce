@@ -104,6 +104,8 @@ const NEEDS_ACTION_ICONS: Record<NeedsActionKey, React.ReactNode> = {
   marketSubscriptions: <Receipt />,
   marketFeatured: <Receipt />,
   platformCharges: <Receipt />,
+  marketPayments: <Receipt />,
+  jobPayments: <Receipt />,
   walletWithdrawals: <HandCoins />,
   walletAdjustments: <Wallet />,
   financialDispositions: <Scale />,

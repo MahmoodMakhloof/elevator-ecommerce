@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { apiError, useMarket } from "@/components/market/shared";
 import { servicesApi, type InstantActive, type InstantDues, type InstantPending } from "../_lib/api";
+import { useJobEvents, pollMs } from "@/lib/market-chat/use-job-events";
 
 /** Seconds left until `iso`, ticking once a second. */
 export function useCountdown(iso: string | null | undefined, serverNow?: string): number {
@@ -145,14 +146,15 @@ export function InstantInbox({ enabled }: { enabled: boolean }) {
     void servicesApi.instantPending().then((r) => { setPending(r); setDues(r.dues ?? null); }).catch(() => undefined);
     void servicesApi.instantActive().then((r) => setActive(r.items.filter((i) => i.state !== "PAID" && i.state !== "SETTLED"))).catch(() => undefined);
   }, []);
+  const { live } = useJobEvents(enabled, load);
   useEffect(() => {
     if (!enabled) return;
     load();
     const t = setInterval(() => {
       if (document.visibilityState === "visible") load();
-    }, 5_000);
+    }, pollMs(live, 5_000));
     return () => clearInterval(t);
-  }, [enabled, load]);
+  }, [enabled, load, live]);
 
   const offers = pending?.items ?? [];
   if (!offers.length && !active.length && !(dues && dues.open > 0)) return null;

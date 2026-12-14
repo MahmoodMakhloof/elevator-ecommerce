@@ -21,6 +21,7 @@ import { servicesApi, type InstantProviderJob } from "../../../technicians/_lib/
 import { DisputeBox, ReportCard } from "../../../technicians/_ui/instant";
 import { fmtSeconds, useCountdown } from "../../../technicians/_ui/instant-provider";
 import { ProviderGate, useMyProvider } from "../../_guard";
+import { useJobEvents, pollMs } from "@/lib/market-chat/use-job-events";
 
 export function InstantJobClient() {
   const { id } = useParams<{ id: string }>();
@@ -42,14 +43,15 @@ export function InstantJobClient() {
       })
       .catch((e) => setErr(apiError(e, L("الطلب لم يعد متاحًا", "This job is no longer available"))));
   }, [id, L]);
+  const { live } = useJobEvents(hasProfile, load);
   useEffect(() => {
     if (!hasProfile) return;
     load();
     const t = setInterval(() => {
       if (document.visibilityState === "visible") load();
-    }, 5_000);
+    }, pollMs(live, 5_000));
     return () => clearInterval(t);
-  }, [hasProfile, load]);
+  }, [hasProfile, load, live]);
 
   const left = useCountdown(job?.offerExpiresAt ?? null);
   const act = async (key: string, fn: () => Promise<unknown>, ok?: string) => {
