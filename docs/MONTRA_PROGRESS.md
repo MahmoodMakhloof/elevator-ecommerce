@@ -31,6 +31,10 @@ Owner: «go with your recommendations… finish all stages… don't ask me». Im
 ### Stage 4a — design consolidation (PR #109, deployed)
 - `docs/MONTRA_DESIGN_SYSTEM.md` single source; `packages/tokens` → `tokens.generated.css` in all three apps; trader portal renamed «مونترا — بوابة الشركاء». Pixel-identical screenshots.
 
+### Founding traders, managed market, instant technicians, channels panel (all deployed default-off)
+- #115 founding traders («تاجر مؤسس»); #117 and #119 managed market (anonymous offers, chat, invoice and payment through Montra); #118, #120 and #121 instant technicians (nearest-first dispatch, commission and settlement, payment through Montra).
+- Channels control panel («لوحة القنوات», `/dashboard/channels`): one button per channel closes it (simple/free -> managed/paid) or reopens it, with a dry-run checklist, typed phrases before the earliest open date and `channel_closed` / `channel_reopened` activity rows. Channels: technicians, openMarket, used, tenders (entry fee only), contracts, providerSubscription; cabin and store have no paid mode yet. Everything stays open in production until an admin presses a button.
+
 ### CI (PR #112)
 - Master CI broke after #108/#109 (merged while Actions was blocked): admin sliding-session test, Playwright password length, chart-token test. Fixed; CI green; auto-deploy working again.
 

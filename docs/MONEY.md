@@ -265,6 +265,16 @@ Proven by `test/e2e/service-jobs-instant.e2e-spec.ts` (PR3 block): wallet double
 
 Proven by `test/e2e/service-jobs-instant.e2e-spec.ts` (real MySQL): both bases, 0%, concurrent sweeps, retry, dispute blocks settlement, resolve paths, dues exclusion, customers never see commission.
 
+## One-button channel close («لوحة القنوات»)
+
+Owner rule: every channel starts simple, direct and free; after 6-12 months each is closed one by one, in one button press plus a little config from the dashboard. **Close** = open/direct/free -> managed/paid; **reopen** = back. Admin page `/dashboard/channels`; `GET /admin/monetization/channels` returns, per channel, the state (OPEN / CLOSED / PARTIAL), each switch's current, open and closed value, the config fields with registry metadata, and the **close dry run** (blocking problems, warnings, whether a typed phrase is required and which). Presets and their preconditions are tabulated in `docs/SETTINGS.md`.
+
+- **One batch, normal guards.** `POST /admin/monetization/channels/:channel/close` runs the settings write guard and the profit-switch guard (prerequisites, `PROFIT_SWITCH_NOT_PAYABLE`, typed phrase `MONETIZATION_CONFIRMATION_REQUIRED` before `monetization.earliestOpenDate` or with unmet KPI gates; `confirmOpen` carries the phrases), writes every switch together, resets the settings caches, writes the usual `profit_switch_*` audit rows and one `channel_closed` / `channel_reopened` activity-log row (`entityType: channel`, `metadata.writes`). `dryRun: true` changes nothing.
+- **Not ready = 409 `CHANNEL_NOT_READY`** with `problems[]` (`messageAr` / `messageEn`, severity BLOCK or WARN). The button is disabled while a BLOCK problem exists. Reopen is never blocked and needs no phrase.
+- **New requests only.** A job, request or invoice keeps the mode it was created in; flipping a channel never rewrites one in flight.
+- **Defaults.** Nothing is closed on deploy; the panel only reads until an admin presses a button.
+- Proven by `backend/test/e2e/channels-panel.e2e-spec.ts` (list shape, `CHANNEL_NOT_READY`, phrases before the earliest date, OPEN -> CLOSED -> OPEN for all six channels with activity rows, 403 for non-admins).
+
 ## Flagged (behaviour differences found, not silently changed unless noted)
 
 1. **Fixed: `getLedgerSummary.outstandingBalance`** (admin monthly ledger summary) was this month's Σ accrued − Σ paid. That ignored opening balances, reversals, waivers, held money and payouts. It is now Σ `closingBalance` of the month's rows, which the ledger chain produces.
