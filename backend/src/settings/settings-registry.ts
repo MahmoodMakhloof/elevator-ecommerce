@@ -1095,6 +1095,28 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
     adminHref: "/dashboard/providers/settings",
   },
 
+  // ------------------------------------------- technicians: payment through Montra (switch 3)
+  // docs/plans/TECHNICIANS_INSTANT_PLAN.md §1. The last switch: the customer pays Montra (wallet, or bank transfer
+  // with a receipt an admin confirms), Montra holds it and credits the technician's wallet after the dispute window.
+  {
+    key: "services.jobPayment",
+    store: "system",
+    type: "select",
+    domain: "services",
+    label: "طريقة دفع الطلب الفوري (مباشر للفني / عبر مونترا)",
+    description: "مباشر: العميل يدفع للفني نقدًا أو بتحويل وتُفوتَر العمولة عليه لاحقًا. عبر مونترا: العميل يدفع لمونترا من المحفظة أو بتحويل وإيصال، وتحتجز مونترا المبلغ، وبعد مهلة الاعتراض تُضاف حصة الفني الصافية لمحفظته (يسحبها من السحب العادي) وتُخصم العمولة منها. يسري على الطلبات الجديدة بالجنيه المصري فقط وغيرها يبقى مباشرًا. مفتاح ربح: آخر مفتاح يُفتح.",
+    labelEn: "Instant job payment (direct to technician / through Montra)",
+    descriptionEn: "DIRECT: the customer pays the technician cash or by transfer and the commission is billed to him later. THROUGH_MONTRA: the customer pays Montra from the wallet or by transfer and receipt; Montra holds the money and, after the dispute window, credits the technician's wallet with his net share (withdrawn through the normal withdrawal) with the commission taken out. New EGP jobs only; every other currency stays direct. Profit switch: the last one to open.",
+    defaultValue: "DIRECT_CASH",
+    profitSwitch: true,
+    profitOffValue: "DIRECT_CASH",
+    options: [
+      { value: "DIRECT_CASH", labelAr: "مباشر للفني (الوضع الحالي)", labelEn: "Direct to the technician (current)" },
+      { value: "THROUGH_MONTRA", labelAr: "عبر مونترا", labelEn: "Through Montra" },
+    ],
+    adminHref: "/dashboard/providers/settings",
+  },
+
   // =================================================================== store
   // ------------------------------------------- verified pro discount (store)
   // Read by PricingEngineService (pricing-engine/pro-discount.ts). Private.

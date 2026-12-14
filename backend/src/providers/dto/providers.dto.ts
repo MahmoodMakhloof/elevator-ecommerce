@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { PROVIDER_PHASES } from '../provider-policy';
-import { COMMISSION_BASES, DISPATCH_MODES, VISIT_FEE_POLICIES } from '../../service-jobs/instant/instant-policy';
+import { COMMISSION_BASES, DISPATCH_MODES, JOB_PAYMENT_MODES, VISIT_FEE_POLICIES } from '../../service-jobs/instant/instant-policy';
 import { ValidateNested } from 'class-validator';
 import { SERVICE_CATEGORY_GROUPS } from '../service-categories';
 
@@ -408,6 +408,11 @@ export class AdminInstantSettingsDto {
   @ApiPropertyOptional({ example: { EG: 500 }, description: 'Open commission dues per country above which a technician is not offered instant jobs ({} = no limit)' })
   @IsOptional() @IsObject()
   providerDuesLimit?: Record<string, number>;
+
+  @ApiPropertyOptional({ enum: JOB_PAYMENT_MODES, description: 'Profit switch: who the customer pays for new EGP instant jobs (default DIRECT_CASH)' })
+  @IsOptional()
+  @IsIn(JOB_PAYMENT_MODES as unknown as string[])
+  jobPayment?: (typeof JOB_PAYMENT_MODES)[number];
 }
 
 export class AdminProviderSettingsDto {

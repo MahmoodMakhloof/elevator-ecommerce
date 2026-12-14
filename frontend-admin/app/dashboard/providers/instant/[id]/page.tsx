@@ -137,6 +137,20 @@ export default function InstantJobAdminPage() {
           {pay.mismatch && <Badge variant="destructive">المبلغ المؤكد يختلف عن التقرير: راجع الطلب</Badge>}
         </Section>
       )}
+      {v.paymentMode === "THROUGH_MONTRA" && (
+        <Section title="الدفع عبر مونترا">
+          {v.montraPayment ? (
+            <p className="text-sm">
+              حالة الدفعة: {v.montraPayment.status} · المبلغ {money(v.montraPayment.amount, v.job.payment?.currency ?? "EGP")} · الطريقة {v.montraPayment.method ?? "—"} · مرجع <bdi dir="ltr">{v.montraPayment.referenceCode}</bdi>
+              {v.montraPayment.refundAmount ? ` · أُعيد للعميل ${money(v.montraPayment.refundAmount, v.job.payment?.currency ?? "EGP")}` : ""}
+              {v.montraPayment.rejectionReason ? ` · آخر رفض: ${v.montraPayment.rejectionReason}` : ""}
+            </p>
+          ) : (
+            <p className="text-sm text-muted-foreground">لم يبدأ العميل الدفع بعد.</p>
+          )}
+          {v.montraPayment?.proofImageUrl && <a href={v.montraPayment.proofImageUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-primary underline">عرض الإيصال</a>}
+        </Section>
+      )}
       {state === "DISPUTED" && (
         <Section title="نزاع مفتوح">
           <p className="text-sm">
@@ -149,6 +163,7 @@ export default function InstantJobAdminPage() {
             <Button onClick={() => resolve("CONFIRM")}>{DISPUTE_RESOLUTION_AR.CONFIRM}</Button>
             <Button variant="outline" onClick={() => resolve("ADJUST")}>{DISPUTE_RESOLUTION_AR.ADJUST}</Button>
             <Button variant="destructive" onClick={() => resolve("CANCEL")}>{DISPUTE_RESOLUTION_AR.CANCEL}</Button>
+            {v.paymentMode === "THROUGH_MONTRA" && <Button variant="destructive" onClick={() => resolve("REFUND")}>{DISPUTE_RESOLUTION_AR.REFUND}</Button>}
           </div>
         </Section>
       )}
@@ -164,7 +179,7 @@ export default function InstantJobAdminPage() {
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
             <DateText value={v.settlement.settledAt} withTime />
-            {v.settlement.platformChargeId ? " · صدرت فاتورة عمولة" : " · بلا عمولة"}
+            {v.settlement.walletTxId ? " · أُضيف صافي الفني إلى محفظته" : v.settlement.platformChargeId ? " · صدرت فاتورة عمولة" : " · بلا عمولة"}
           </p>
         </Section>
       )}

@@ -42,11 +42,13 @@ describe('keys and references', () => {
     expect(chargeKeys.contractCommission('c1', 3)).not.toBe(chargeKeys.contractCommission('c1', 4));
     expect(chargeKeys.usedFeatured('l1', 0)).not.toBe(chargeKeys.usedFeatured('l1', 1));
     expect(chargeKeys.wallet('x')).toBe('platform-charge:x');
+    expect(chargeKeys.jobPayment('j1')).toBe('JOB_PAYMENT:j1');
   });
 
   it('references are readable and per kind', () => {
     expect(newChargeReference('USED_FEATURED')).toMatch(/^UF-[A-Z2-9]{6}$/);
     expect(newChargeReference('CONTRACT_COMMISSION')).toMatch(/^CC-[A-Z2-9]{6}$/);
+    expect(newChargeReference('JOB_PAYMENT')).toMatch(/^JP-[A-Z2-9]{6}$/);
   });
 });
 

@@ -201,7 +201,7 @@ export function InstantJobClient() {
                     <h2 className="m-0 text-base font-bold">{L("حسابك في هذا الطلب", "Your share of this job")}</h2>
                     <dl className="m-0 flex flex-col gap-1 text-sm">
                       <div className="flex justify-between gap-2">
-                        <dt className="text-muted-foreground">{L("المحصّل من العميل", "Collected from the customer")}</dt>
+                        <dt className="text-muted-foreground">{job.money.mode === "THROUGH_MONTRA" ? L("دفعه العميل لمونترا", "Paid by the customer to Montra") : L("المحصّل من العميل", "Collected from the customer")}</dt>
                         <dd className="m-0 tabular">{money(job.money.gross, job.money.currency)}</dd>
                       </div>
                       {job.money.commission > 0 && (
@@ -215,7 +215,16 @@ export function InstantJobClient() {
                         <dd className="m-0 tabular">{money(job.money.net, job.money.currency)}</dd>
                       </div>
                     </dl>
-                    {job.money.commission > 0 && !job.money.settled && job.money.settleAfter && (
+                    {job.money.mode === "THROUGH_MONTRA" && (
+                      <p className="m-0 rounded-md bg-muted px-3 py-2 text-xs">
+                        {job.money.paidToWallet
+                          ? L("وصل صافي مبلغك إلى محفظتك في مونترا، وتقدر تسحبه.", "Your net amount reached your Montra wallet. You can withdraw it.")
+                          : job.money.heldByMontra
+                            ? L(`العميل دفع لمونترا. يصل صافي مبلغك إلى محفظتك بعد انتهاء مهلة الاعتراض${job.money.settleAfter ? ` (${new Date(job.money.settleAfter).toLocaleString("ar-EG")})` : ""}.`, `The customer paid Montra. Your net lands in your wallet after the objection window${job.money.settleAfter ? ` (${new Date(job.money.settleAfter).toLocaleString("en-GB")})` : ""}.`)
+                            : L("الدفع يتم عبر مونترا.", "Payment goes through Montra.")}
+                      </p>
+                    )}
+                    {job.money.mode !== "THROUGH_MONTRA" && job.money.commission > 0 && !job.money.settled && job.money.settleAfter && (
                       <p className="m-0 text-xs text-muted-foreground">{L(`تُحتسب العمولة بعد انتهاء مهلة الاعتراض (${new Date(job.money.settleAfter).toLocaleString("ar-EG")}).`, `The commission is taken once the objection window ends (${new Date(job.money.settleAfter).toLocaleString("en-GB")}).`)}</p>
                     )}
                     {job.money.charge && (

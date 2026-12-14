@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, StyleSheet, View } from 'react-native';
-import { Avatar, Badge, Button, Card, Chip, Input, Stars, Text, apiErrorMessage, formatMoney, normalizeDigits, servicesApi, toast, useApi, useI18n, usePolling } from '@montra/core';
+import { Avatar, Badge, Button, Card, Chip, Input, Stars, Text, apiErrorMessage, compressImage, formatMoney, normalizeDigits, pickImages, servicesApi, toast, useApi, useI18n, usePolling } from '@montra/core';
 import { RateBox } from './RateBox';
 import { TrustBadges } from './ContractKit';
 import { DisputeBox } from './DisputeBox';
@@ -62,6 +62,7 @@ export function InstantStepper({ jobId, decimals, initial, onFellBack }: { jobId
   const [busy, setBusy] = useState<string | null>(null);
   const [method, setMethod] = useState<servicesApi.DirectPayMethod>('CASH');
   const [amount, setAmount] = useState('');
+  const [montraMethod, setMontraMethod] = useState<servicesApi.MontraPayMethod>('WALLET');
   useEffect(() => {
     if (view?.report && !amount) setAmount(String(view.report.total));
   }, [view?.report, amount]);
@@ -169,6 +170,70 @@ export function InstantStepper({ jobId, decimals, initial, onFellBack }: { jobId
               void act('pay', () => servicesApi.instantConfirmPayment(jobId, { amountPaid: n, method }), t('services.instant.pay.done'));
             }}
           />
+        </Card>
+      ) : null}
+
+      {view.can.pay && view.pay ? (
+        <Card style={styles.gap}>
+          <Text variant="label" accessibilityRole="header">{t('services.instant.montra.title', { amount: formatMoney(view.pay.amount, view.pay.currency ?? 'EGP', decimals, locale) })}</Text>
+          <Text tone="muted">{t('services.instant.montra.hint')}</Text>
+          {view.pay.charge?.status === 'RECEIPT_SUBMITTED' ? (
+            <Text tone="muted" accessibilityLiveRegion="polite">{t('services.instant.montra.reviewing')}</Text>
+          ) : (
+            <>
+              {view.pay.charge?.rejectionReason ? <Text tone="danger">{t('services.instant.montra.rejected', { reason: view.pay.charge.rejectionReason })}</Text> : null}
+              <View style={styles.wrap}>
+                {(['WALLET', 'BANK_TRANSFER'] as servicesApi.MontraPayMethod[]).map((m) => (
+                  <Chip key={m} label={t(`services.instant.montra.${m}`)} selected={montraMethod === m} onPress={() => setMontraMethod(m)} />
+                ))}
+              </View>
+              {montraMethod === 'WALLET' ? (
+                <>
+                  <Text tone="muted">{t('services.instant.montra.balance', { amount: formatMoney(view.pay.walletBalance, view.pay.currency ?? 'EGP', decimals, locale) })}</Text>
+                  <Button
+                    label={t('services.instant.montra.payWallet')}
+                    variant="electric"
+                    fullWidth
+                    loading={busy === 'montra'}
+                    disabled={busy !== null || view.pay.walletBalance < view.pay.amount}
+                    onPress={() => void act('montra', () => servicesApi.instantPay(jobId, { method: 'WALLET' }), t('services.instant.montra.paid'))}
+                  />
+                  {view.pay.walletBalance < view.pay.amount ? <Text variant="caption" tone="muted">{t('services.instant.montra.lowBalance')}</Text> : null}
+                </>
+              ) : (
+                <>
+                  <Text tone="muted">{t('services.instant.montra.transferHint')}</Text>
+                  {Object.values(view.pay.bankDetails ?? {}).filter(Boolean).map((x, i) => (
+                    <Text key={i}>{String(x)}</Text>
+                  ))}
+                  {view.pay.charge?.referenceCode ? <Text variant="caption" tone="muted">{t('services.instant.montra.reference', { code: view.pay.charge.referenceCode })}</Text> : null}
+                  <Button
+                    label={t('services.instant.montra.uploadReceipt')}
+                    icon="camera-outline"
+                    variant="outline"
+                    fullWidth
+                    loading={busy === 'receipt'}
+                    disabled={busy !== null}
+                    onPress={() => {
+                      void (async () => {
+                        const res = await pickImages(1);
+                        if (res.status !== 'picked') return;
+                        await act(
+                          'receipt',
+                          async () => {
+                            const file = await compressImage(res.images[0], 'document');
+                            const { url } = await servicesApi.uploadReceipt(file);
+                            await servicesApi.instantPay(jobId, { method: 'BANK_TRANSFER', proofImageUrl: url });
+                          },
+                          t('services.instant.montra.receiptSent'),
+                        );
+                      })();
+                    }}
+                  />
+                </>
+              )}
+            </>
+          )}
         </Card>
       ) : null}
 

@@ -15,11 +15,13 @@ import { INSTANT_STATE_AR, providersAdmin, type InstantState } from "@/lib/provi
 import { useAsync } from "@/lib/use-async";
 import { ServicesNav } from "../_nav";
 import { DisputesView } from "./_disputes";
+import { PaymentsView } from "./_payments";
 import { SettlementsView } from "./_settlements";
 
 const NEEDS_ACTION: InstantState[] = ["DISPUTED"];
 const ORDER: InstantState[] = ["DISPATCHING", "ACCEPTED", "EN_ROUTE", "ARRIVED", "REPORTED", "PAID", "DISPUTED", "SETTLED", "FELL_BACK", "EXPIRED", "CANCELLED"];
-type View = "jobs" | "disputes" | "settlements";
+const PAY_STATUS_AR: Record<string, string> = { PENDING: "بانتظار دفع العميل", RECEIPT_SUBMITTED: "إيصال بانتظار التأكيد", CONFIRMED: "مدفوع لمونترا", VOID: "ملغى" };
+type View = "jobs" | "disputes" | "settlements" | "payments";
 
 export default function InstantBoardPage() {
   const [view, setView] = useState<View>("jobs");
@@ -27,7 +29,7 @@ export default function InstantBoardPage() {
   // The ops inbox deep-links to ?view=disputes.
   useEffect(() => {
     const v = new URLSearchParams(window.location.search).get("view");
-    if (v === "disputes" || v === "settlements") setView(v);
+    if (v === "disputes" || v === "settlements" || v === "payments") setView(v);
   }, []);
   const [page, setPage] = useState(1);
   const list = useAsync(() => providersAdmin.instantJobs({ state: state || undefined, page, limit: 30 }), [state, page]);
@@ -50,10 +52,12 @@ export default function InstantBoardPage() {
         options={[
           { value: "jobs", label: "الطلبات" },
           { value: "disputes", label: "النزاعات", count: disputes },
+          { value: "payments", label: "المدفوعات", count: list.data?.awaitingReceipts ?? 0 },
           { value: "settlements", label: "التسويات" },
         ]}
       />
       {view === "disputes" && <DisputesView />}
+      {view === "payments" && <PaymentsView />}
       {view === "settlements" && <SettlementsView />}
       {view === "jobs" && <>
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="حالة الطلب">
@@ -94,6 +98,7 @@ export default function InstantBoardPage() {
                     </div>
                     <div className="flex items-center gap-2">
                       {r.job.payment?.mismatch && <Badge variant="destructive">مبلغ مختلف</Badge>}
+                      {r.paymentMode === "THROUGH_MONTRA" && <Badge variant="outline">{r.montraPayment ? (PAY_STATUS_AR[r.montraPayment.status] ?? r.montraPayment.status) : "عبر مونترا"}</Badge>}
                       <Badge variant="secondary">{INSTANT_STATE_AR[r.state] ?? r.state}</Badge>
                       <DateText value={r.updatedAt} />
                     </div>

@@ -7,7 +7,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { UserThrottle, UserThrottleGuard } from '../../common/throttle/user-throttle.guard';
 import { RateProviderDto } from '../../providers/dto/providers.dto';
-import { AcceptInstantDto, AdminInstantListQueryDto, AdminSettlementsQueryDto, CancelInstantDto, ConfirmInstantPaymentDto, DisputeInstantDto, EarningsQueryDto, InstantReportDto, ResolveInstantDisputeDto } from '../dto/instant-jobs.dto';
+import { AcceptInstantDto, AdminInstantListQueryDto, AdminSettlementsQueryDto, CancelInstantDto, ConfirmInstantPaymentDto, DisputeInstantDto, EarningsQueryDto, InstantReportDto, PayInstantJobDto, RejectJobPaymentDto, ResolveInstantDisputeDto } from '../dto/instant-jobs.dto';
 import { InstantJobsService } from './instant-jobs.service';
 
 const READ = { limit: 240, ttl: 60_000, name: 'instant-read' };
@@ -50,6 +50,13 @@ export class ServiceJobsInstantController {
   @ApiOperation({ summary: 'Confirm what I paid the technician directly (cash / transfer to him): {amountPaid, method}' })
   confirmPayment(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ConfirmInstantPaymentDto) {
     return this.instant.confirmPayment(userId, id, dto);
+  }
+
+  @Post(':id/instant/pay')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Pay Montra for a job paid through Montra: {method: WALLET | BANK_TRANSFER, proofImageUrl?}. WALLET pays at once; BANK_TRANSFER waits for Montra to confirm the receipt' })
+  pay(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string, @Body() dto: PayInstantJobDto) {
+    return this.instant.payToMontra(userId, id, dto);
   }
 
   @Post(':id/instant/reassign')
@@ -200,10 +207,34 @@ export class InstantJobsAdminController {
     return this.instant.adminSettlements(q);
   }
 
+  @Get('payments')
+  @Roles('ADMIN', 'FINANCE')
+  @ApiOperation({ summary: 'Customer payments to Montra for instant jobs (default: receipts waiting for confirmation)' })
+  payments(@Query() q: AdminInstantListQueryDto) {
+    // `state` carries the charge status here (RECEIPT_SUBMITTED | CONFIRMED | PENDING | VOID).
+    return this.instant.adminPayments({ status: q.state, page: q.page, limit: q.limit });
+  }
+
+  @Post('payments/:chargeId/confirm')
+  @HttpCode(HttpStatus.OK)
+  @Roles('ADMIN', 'FINANCE')
+  @ApiOperation({ summary: 'Confirm the customer receipt: the job goes REPORTED → PAID (exactly once)' })
+  confirmPayment(@CurrentUser('id') adminId: string, @Param('chargeId', ParseUUIDPipe) chargeId: string) {
+    return this.instant.adminConfirmPayment(chargeId, adminId);
+  }
+
+  @Post('payments/:chargeId/reject')
+  @HttpCode(HttpStatus.OK)
+  @Roles('ADMIN', 'FINANCE')
+  @ApiOperation({ summary: 'Reject the receipt with a reason: the customer can upload another or pay from the wallet' })
+  rejectPayment(@CurrentUser('id') adminId: string, @Param('chargeId', ParseUUIDPipe) chargeId: string, @Body() dto: RejectJobPaymentDto) {
+    return this.instant.adminRejectPayment(chargeId, adminId, dto.reason);
+  }
+
   @Post('jobs/:id/resolve-dispute')
   @HttpCode(HttpStatus.OK)
   @Roles('ADMIN', 'FINANCE')
-  @ApiOperation({ summary: 'Decide a dispute: CONFIRM | ADJUST {amount} | CANCEL, with a note (ADMIN or FINANCE)' })
+  @ApiOperation({ summary: 'Decide a dispute: CONFIRM | ADJUST {amount} | CANCEL | REFUND (through Montra), with a note (ADMIN or FINANCE)' })
   resolveDispute(@CurrentUser('id') adminId: string, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ResolveInstantDisputeDto) {
     return this.instant.adminResolveDispute(id, adminId, dto);
   }

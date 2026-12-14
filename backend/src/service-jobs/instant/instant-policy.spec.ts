@@ -17,6 +17,8 @@ import {
   paymentMismatch,
   rankInstantCandidates,
   settleAfterAt,
+  stampPaymentMode,
+  throughMontraSplit,
   waveDecision,
 } from './instant-policy';
 import { PROVIDER_SETTING_KEYS, DEFAULT_PROVIDER_SETTINGS, parseProviderSettings } from '../../providers/provider-policy';
@@ -279,5 +281,65 @@ describe('commission settings and the dues limit', () => {
     expect(ids(rankInstantCandidates(list, { ...opts, duesLimit: 500 }))).toEqual(['b', 'c']);
     // No limit configured for the country: nobody is excluded.
     expect(ids(rankInstantCandidates(list, { ...opts, duesLimit: null }))).toEqual(['a', 'b', 'c', 'd']);
+  });
+});
+
+describe('payment mode stamping (THROUGH_MONTRA is EGP only)', () => {
+  it('stamps THROUGH_MONTRA only for an EGP job; every other currency is direct cash', () => {
+    expect(stampPaymentMode('THROUGH_MONTRA', 'EGP')).toBe('THROUGH_MONTRA');
+    expect(stampPaymentMode('THROUGH_MONTRA', 'egp')).toBe('THROUGH_MONTRA');
+    expect(stampPaymentMode('THROUGH_MONTRA', 'SAR')).toBe('DIRECT_CASH');
+    expect(stampPaymentMode('THROUGH_MONTRA', 'USD')).toBe('DIRECT_CASH');
+    expect(stampPaymentMode('DIRECT_CASH', 'EGP')).toBe('DIRECT_CASH');
+  });
+  it('the setting parses to DIRECT_CASH unless it says THROUGH_MONTRA', () => {
+    expect(DEFAULT_INSTANT_SETTINGS.jobPayment).toBe('DIRECT_CASH');
+    expect(parseInstantSettings({}).jobPayment).toBe('DIRECT_CASH');
+    expect(parseInstantSettings({ [K.jobPayment]: 'through_montra' }).jobPayment).toBe('THROUGH_MONTRA');
+    expect(parseInstantSettings({ [K.jobPayment]: 'garbage' }).jobPayment).toBe('DIRECT_CASH');
+    expect(getSettingDefinition(K.jobPayment)?.defaultValue).toBe('DIRECT_CASH');
+  });
+});
+
+describe('through-Montra split (conservation: paid = net + commission + refund)', () => {
+  const D = (v: Prisma.Decimal.Value) => new Prisma.Decimal(v);
+  const check = (r: ReturnType<typeof throughMontraSplit>) => expect(r.commission.net.plus(r.commission.amount).plus(r.refund).toFixed(3)).toBe(r.paid.toFixed(3));
+
+  it('confirmed in full: no refund, commission on labour + visit (parts out), net = gross − commission', () => {
+    const r = throughMontraSplit({ paid: 401, partsTotal: 151, percent: 10, base: 'LABOUR_AND_VISIT' }, 2);
+    expect(r.gross.toString()).toBe('401');
+    expect(r.commission.base.toString()).toBe('250');
+    expect(r.commission.amount.toString()).toBe('25');
+    expect(r.commission.net.toString()).toBe('376');
+    expect(r.refund.toString()).toBe('0');
+    check(r);
+  });
+  it('adjusted down: the difference is the refund and the commission is on the adjusted amount', () => {
+    const r = throughMontraSplit({ paid: 401, gross: 300, partsTotal: 151, percent: 10, base: 'LABOUR_AND_VISIT' }, 2);
+    expect(r.refund.toString()).toBe('101');
+    expect(r.commission.base.toString()).toBe('149');
+    expect(r.commission.amount.toString()).toBe('14.9');
+    expect(r.commission.net.toString()).toBe('285.1');
+    check(r);
+  });
+  it('a zero commission pays the whole amount out; TOTAL base takes the whole confirmed amount', () => {
+    const zero = throughMontraSplit({ paid: 120.5, partsTotal: 20, percent: 0, base: 'LABOUR_AND_VISIT' }, 2);
+    expect(zero.commission.amount.toString()).toBe('0');
+    expect(zero.commission.net.toString()).toBe('120.5');
+    const total = throughMontraSplit({ paid: 333.33, partsTotal: 100, percent: 3.5, base: 'TOTAL' }, 2);
+    expect(total.commission.amount.toString()).toBe('11.67'); // 11.66655 rounded half up
+    check(total);
+  });
+  it('parts above the amount floor the base at zero; 3-decimal currencies keep three places', () => {
+    const r = throughMontraSplit({ paid: 50, gross: 40, partsTotal: 90, percent: 10, base: 'LABOUR_AND_VISIT' }, 2);
+    expect(r.commission.amount.toString()).toBe('0');
+    expect(r.refund.toString()).toBe('10');
+    const kwd = throughMontraSplit({ paid: D('12.345'), partsTotal: 0, percent: 7, base: 'TOTAL' }, 3);
+    expect(kwd.commission.amount.toString()).toBe('0.864');
+    check(kwd);
+  });
+  it('refuses a job worth more than Montra received, or a negative one', () => {
+    expect(() => throughMontraSplit({ paid: 100, gross: 100.01, partsTotal: 0, percent: 5, base: 'TOTAL' }, 2)).toThrow(RangeError);
+    expect(() => throughMontraSplit({ paid: 100, gross: -1, partsTotal: 0, percent: 5, base: 'TOTAL' }, 2)).toThrow(RangeError);
   });
 });

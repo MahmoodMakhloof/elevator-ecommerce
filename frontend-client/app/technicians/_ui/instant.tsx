@@ -19,7 +19,8 @@ import { Rating } from "@/components/v2/Rating";
 import { assetUrl } from "@/lib/used/asset";
 import { cn } from "@/lib/utils";
 import { apiError, useMarket } from "@/components/market/shared";
-import { servicesApi, type DirectPayMethod, type InstantReport, type InstantStage, type InstantView } from "../_lib/api";
+import { apiClient } from "@/lib/api/client";
+import { servicesApi, type DirectPayMethod, type MontraPayMethod, type InstantReport, type InstantStage, type InstantView } from "../_lib/api";
 import { RateBox } from "./bits";
 import { TrustBadges } from "./trust";
 
@@ -147,6 +148,7 @@ export function InstantStepper({ jobId, decimals, onChange, initial }: { jobId: 
   const [busy, setBusy] = useState<string | null>(null);
   const [method, setMethod] = useState<DirectPayMethod>("CASH");
   const [amount, setAmount] = useState("");
+  const [montraMethod, setMontraMethod] = useState<MontraPayMethod>("WALLET");
 
   const load = useCallback(() => {
     servicesApi
@@ -318,6 +320,81 @@ export function InstantStepper({ jobId, decimals, onChange, initial }: { jobId: 
         </section>
       )}
 
+      {v.can.pay && v.pay && (
+        <section className="flex flex-col gap-3 rounded-lg bg-card p-4 shadow-1" aria-label={L("الدفع عبر مونترا", "Pay through Montra")}>
+          <h3 className="m-0 flex items-center gap-2 text-base font-bold">
+            <Wallet aria-hidden className="size-4" />
+            {L(`ادفع ${money(v.pay.amount, v.pay.currency ?? "EGP", decimals)} لمونترا`, `Pay ${money(v.pay.amount, v.pay.currency ?? "EGP", decimals)} to Montra`)}
+          </h3>
+          <p className="m-0 text-sm text-muted-foreground">
+            {L("ادفع لمونترا وليس للفني. نحتفظ بالمبلغ وندفعه للفني بعد انتهاء فترة الاعتراض، فلو حصلت مشكلة فمبلغك محفوظ.", "Pay Montra, not the technician. We hold the money and release it to him after the objection window, so your payment is protected.")}
+          </p>
+          {v.pay.charge?.status === "RECEIPT_SUBMITTED" ? (
+            <p role="status" className="m-0 rounded-md bg-muted px-4 py-3 text-sm">{L("استلمنا إيصال التحويل وفريق مونترا يراجعه الآن. سيتأكد الدفع تلقائيًا.", "We received your transfer receipt and Montra is reviewing it. The payment confirms automatically.")}</p>
+          ) : (
+            <>
+              {v.pay.charge?.rejectionReason && <p role="alert" className="m-0 text-xs text-destructive">{L(`رُفض الإيصال: ${v.pay.charge.rejectionReason}`, `Receipt rejected: ${v.pay.charge.rejectionReason}`)}</p>}
+              <div className="flex flex-wrap gap-2">
+                {([v.pay.methods.wallet ? "WALLET" : null, v.pay.methods.bankTransfer ? "BANK_TRANSFER" : null].filter(Boolean) as MontraPayMethod[]).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    aria-pressed={montraMethod === m}
+                    onClick={() => setMontraMethod(m)}
+                    className={cn("focus-ring press h-11 rounded-md px-4 text-sm font-semibold", montraMethod === m ? "bg-ink text-white" : "bg-muted")}
+                  >
+                    {m === "WALLET" ? L("من المحفظة", "From wallet") : L("تحويل بنكي", "Bank transfer")}
+                  </button>
+                ))}
+              </div>
+              {montraMethod === "WALLET" && (
+                <>
+                  <p className="m-0 text-sm text-muted-foreground">{L(`رصيد محفظتك: ${money(v.pay.walletBalance, v.pay.currency ?? "EGP", decimals)}`, `Your wallet balance: ${money(v.pay.walletBalance, v.pay.currency ?? "EGP", decimals)}`)}</p>
+                  <Button
+                    variant="electric"
+                    disabled={busy !== null || v.pay.walletBalance < v.pay.amount}
+                    onClick={() => void act("pay", () => servicesApi.instantPay(jobId, { method: "WALLET" }), L("تم الدفع، شكرًا", "Paid, thank you"))}
+                  >
+                    {busy === "pay" && <Loader2 className="animate-spin" />}
+                    {L("ادفع من المحفظة", "Pay from wallet")}
+                  </Button>
+                  {v.pay.walletBalance < v.pay.amount && <p className="m-0 text-xs text-muted-foreground">{L("رصيد المحفظة لا يكفي. اشحنها أو اختر التحويل البنكي.", "Not enough in the wallet. Top it up or choose a bank transfer.")}</p>}
+                </>
+              )}
+              {montraMethod === "BANK_TRANSFER" && (
+                <div className="flex flex-col gap-2 rounded-md bg-muted p-3 text-sm">
+                  <p className="m-0">{L("حوّل المبلغ إلى الحساب التالي ثم ارفع صورة الإيصال:", "Transfer the amount to this account, then upload the receipt:")}</p>
+                  {Object.entries(v.pay.bankDetails ?? {}).filter(([, x]) => !!x).map(([k, x]) => (<p key={k} dir="auto" className="m-0 font-mono">{String(x)}</p>))}
+                  {v.pay.charge?.referenceCode && <p className="m-0 text-xs text-muted-foreground">{L(`اكتب هذا المرجع في التحويل: ${v.pay.charge.referenceCode}`, `Write this reference on the transfer: ${v.pay.charge.referenceCode}`)}</p>}
+                  <label className="cursor-pointer text-sm text-primary underline">
+                    {busy === "receipt" ? L("جارٍ الرفع...", "Uploading...") : L("رفع إيصال التحويل", "Upload transfer receipt")}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      disabled={busy !== null}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = "";
+                        if (!f) return;
+                        void act(
+                          "receipt",
+                          async () => {
+                            const { url } = await apiClient.uploadReceipt(f);
+                            await servicesApi.instantPay(jobId, { method: "BANK_TRANSFER", proofImageUrl: url });
+                          },
+                          L("وصل الإيصال. تؤكده مونترا قريبًا.", "Receipt received. Montra will confirm it shortly."),
+                        );
+                      }}
+                    />
+                  </label>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      )}
+
       {v.state === "DISPUTED" && (
         <p role="status" className="m-0 rounded-md bg-signal-soft px-4 py-3 text-sm text-signal-soft-foreground">
           {L("الاعتراض قيد المراجعة عند فريق مونترا، وسنبلغك بالقرار.", "The objection is being reviewed by Montra. We will tell you the decision.")}
@@ -325,7 +402,7 @@ export function InstantStepper({ jobId, decimals, onChange, initial }: { jobId: 
       )}
       {v.resolution && v.state !== "DISPUTED" && (
         <p role="status" className="m-0 rounded-md bg-muted px-4 py-3 text-sm">
-          {v.resolution.resolution === "CANCEL" ? L("تم إلغاء الطلب بقرار من مونترا.", "Montra cancelled this request.") : v.resolution.resolution === "ADJUST" ? L("عدّلت مونترا المبلغ بعد مراجعة اعتراضك.", "Montra adjusted the amount after reviewing the objection.") : L("راجعت مونترا اعتراضك وتم تثبيت المبلغ.", "Montra reviewed the objection and kept the amount.")}
+          {v.resolution.resolution === "REFUND" ? L("رجّعت مونترا مبلغك كاملًا إلى محفظتك.", "Montra refunded your payment in full to your wallet.") : v.resolution.resolution === "CANCEL" ? L("تم إلغاء الطلب بقرار من مونترا.", "Montra cancelled this request.") : v.resolution.resolution === "ADJUST" ? L("عدّلت مونترا المبلغ بعد مراجعة اعتراضك.", "Montra adjusted the amount after reviewing the objection.") : L("راجعت مونترا اعتراضك وتم تثبيت المبلغ.", "Montra reviewed the objection and kept the amount.")}
           {v.resolution.note ? ` ${v.resolution.note}` : ""}
         </p>
       )}

@@ -36,6 +36,8 @@ export interface InstantSettings {
   jobCommissionEnabled: boolean;
   jobCommissionPercent: number;
   jobCommissionBase: "LABOUR_AND_VISIT" | "TOTAL";
+  /** Profit switch (default DIRECT_CASH): THROUGH_MONTRA = the customer pays Montra, which pays the technician after the dispute window. EGP jobs only. */
+  jobPayment: "DIRECT_CASH" | "THROUGH_MONTRA";
   disputeWindowHours: number;
   /** Open commission dues per country above which a technician is skipped by instant waves ({} = no limit). */
   providerDuesLimit: Record<string, number>;
@@ -64,6 +66,9 @@ export interface InstantRow {
   acceptedAt: string | null;
   updatedAt: string;
   paidAt?: string | null;
+  /** THROUGH_MONTRA jobs: the customer's payment to Montra. */
+  paymentMode?: "DIRECT_CASH" | "THROUGH_MONTRA";
+  montraPayment?: { id: string; status: string; referenceCode: string } | null;
   settleAfter?: string | null;
   disputedAt?: string | null;
   disputedBy?: "CUSTOMER" | "PROVIDER" | null;
@@ -93,6 +98,7 @@ export interface InstantSettlement {
   commissionAmount: number | null;
   netToProvider: number | null;
   platformChargeId: string | null;
+  walletTxId?: string | null;
   settledAt: string;
   job: { reference: string; title: string; countryCode: string };
   provider: { id: string; displayName: string } | null;
@@ -113,11 +119,12 @@ export interface InstantSettlementsResult {
     openDues: Array<{ currency: string; count: number; total: number | null }>;
   };
 }
-export type DisputeResolution = "CONFIRM" | "ADJUST" | "CANCEL";
+export type DisputeResolution = "CONFIRM" | "ADJUST" | "CANCEL" | "REFUND";
 export const DISPUTE_RESOLUTION_AR: Record<DisputeResolution, string> = {
   CONFIRM: "تثبيت المبلغ",
   ADJUST: "تعديل المبلغ",
   CANCEL: "إلغاء الطلب",
+  REFUND: "رد المبلغ للعميل",
 };
 export interface ProviderSettings {
   phase: Phase;
@@ -188,12 +195,15 @@ export const providersAdmin = {
   resolveReport: (id: string, body: { action: string; note?: string; muteUntil?: string; reviewId?: string }) => d(http.post(`/admin/services/reports/${id}/resolve`, body)),
   settings: () => d<ProviderSettings>(http.get("/admin/services/settings")),
   // «فني فوري» board
-  instantJobs: (q: Q) => d<{ items: InstantRow[]; total: number; page: number; limit: number; counts: Record<string, number> }>(http.get("/admin/services/instant/jobs", { params: q })),
+  instantJobs: (q: Q) => d<{ awaitingReceipts?: number; items: InstantRow[]; total: number; page: number; limit: number; counts: Record<string, number> }>(http.get("/admin/services/instant/jobs", { params: q })),
   instantJob: (id: string) => d<any>(http.get(`/admin/services/instant/jobs/${id}`)),
   instantCancel: (id: string, reason?: string) => d(http.post(`/admin/services/instant/jobs/${id}/cancel`, { reason })),
   instantReassign: (id: string) => d(http.post(`/admin/services/instant/jobs/${id}/reassign`)),
   instantSettlements: (q: Q) => d<InstantSettlementsResult>(http.get("/admin/services/instant/settlements", { params: q })),
   instantResolveDispute: (id: string, body: { resolution: DisputeResolution; amount?: number; note: string }) => d(http.post(`/admin/services/instant/jobs/${id}/resolve-dispute`, body)),
+  instantPayments: (q: Q) => d<{ items: Array<{ id: string; amount: number; currency: string; status: string; referenceCode: string; rejectionReason: string | null; proofImageUrl: string | null; updatedAt?: string; job: { id: string; reference: string; title: string; user?: { id: string; name: string | null } | null } | null }>; total: number; page: number; limit: number }>(http.get("/admin/services/instant/payments", { params: q })),
+  instantConfirmPayment: (chargeId: string) => d(http.post(`/admin/services/instant/payments/${chargeId}/confirm`)),
+  instantRejectPayment: (chargeId: string, reason: string) => d(http.post(`/admin/services/instant/payments/${chargeId}/reject`, { reason })),
   instantForceArrival: (id: string) => d(http.post(`/admin/services/instant/jobs/${id}/force-arrival`)),
   saveSettings: (body: Partial<Omit<ProviderSettings, "version">> & { expectedVersion?: string; confirmOpen?: string[] }) => d<ProviderSettings>(http.put("/admin/services/settings", body)),
   kpis: (q: Q) => d(http.get("/admin/services/kpis", { params: q })),

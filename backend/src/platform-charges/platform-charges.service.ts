@@ -18,8 +18,11 @@ import {
   payerMayCancel,
 } from './platform-charge-policy';
 import { markInvoicePaidTx } from '../market-chat/market-invoice-tx';
+import { markJobPaidTx } from '../service-jobs/instant/job-payment-tx';
 
 type Tx = Prisma.TransactionClient;
+/** Which dedicated flow is driving a charge (see refuseMarket). */
+export type ChargeVia = 'MARKET' | 'JOB';
 
 export interface IssueChargeInput {
   kind: ChargeKind;
@@ -106,9 +109,14 @@ export class PlatformChargesService {
    * MarketInvoiceService (`via: 'MARKET'`), which also posts the chat messages and notifies both sides.
    * The generic payer/admin endpoints refuse it, so no path can confirm it without the chat hearing about it.
    */
-  private static refuseMarket(kind: string, via?: 'MARKET') {
+  private static refuseMarket(kind: string, via?: ChargeVia) {
     if (kind === 'MARKET_INVOICE' && via !== 'MARKET') {
       throw new ConflictException({ statusCode: 409, code: 'USE_MARKET_PAYMENTS', message: 'This payment belongs to a market chat invoice: use the market payments screen' });
+    }
+    // A JOB_PAYMENT is the customer's payment for an instant technician job paid through Montra: it moves only
+    // through InstantJobsService (`via: 'JOB'`), which checks the job state and tells the customer and the technician.
+    if (kind === 'JOB_PAYMENT' && via !== 'JOB') {
+      throw new ConflictException({ statusCode: 409, code: 'USE_JOB_PAYMENTS', message: 'This payment belongs to an instant technician job: use the job page (or the instant jobs payments queue)' });
     }
   }
 
@@ -117,13 +125,13 @@ export class PlatformChargesService {
   async mine(userId: string, q: { status?: string; page?: number; pageSize?: number } = {}, now = new Date()) {
     const page = Math.max(1, q.page ?? 1);
     const pageSize = Math.min(100, Math.max(1, q.pageSize ?? 30));
-    const where: Prisma.PlatformChargeWhereInput = { payerUserId: userId, kind: { not: 'MARKET_INVOICE' }, status: q.status ? (q.status as string) : { not: 'VOID' } };
+    const where: Prisma.PlatformChargeWhereInput = { payerUserId: userId, kind: { notIn: ['MARKET_INVOICE', 'JOB_PAYMENT'] }, status: q.status ? (q.status as string) : { not: 'VOID' } };
     const [rows, total, open, bank, balance] = await Promise.all([
       this.prisma.platformCharge.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),
       this.prisma.platformCharge.count({ where }),
       this.prisma.platformCharge.groupBy({
         by: ['currency'],
-        where: { payerUserId: userId, kind: { not: 'MARKET_INVOICE' }, status: { in: [...OPEN_STATUSES] } },
+        where: { payerUserId: userId, kind: { notIn: ['MARKET_INVOICE', 'JOB_PAYMENT'] }, status: { in: [...OPEN_STATUSES] } },
         _sum: { amount: true },
         _count: { _all: true },
       }),
@@ -155,7 +163,7 @@ export class PlatformChargesService {
   }
 
   /** The payer attaches a bank-transfer receipt (POST /upload/receipt first). One receipt backs one charge. */
-  async submitReceipt(userId: string, id: string, proofImageUrl: string, now = new Date(), via?: 'MARKET') {
+  async submitReceipt(userId: string, id: string, proofImageUrl: string, now = new Date(), via?: ChargeVia) {
     const c = await this.owned(userId, id);
     PlatformChargesService.refuseMarket(c.kind, via);
     if (c.status !== 'PENDING' && c.status !== 'RECEIPT_SUBMITTED') {
@@ -193,7 +201,7 @@ export class PlatformChargesService {
    * `platform-charge:<id>`), the CONFIRMED status and the entitlement are one
    * transaction, so a retry or a double click can never charge twice.
    */
-  async payWithWallet(userId: string, id: string, now = new Date(), via?: 'MARKET') {
+  async payWithWallet(userId: string, id: string, now = new Date(), via?: ChargeVia) {
     const pre = await this.owned(userId, id);
     PlatformChargesService.refuseMarket(pre.kind, via);
     if (pre.currency !== CHARGE_WALLET_CURRENCY) {
@@ -205,7 +213,7 @@ export class PlatformChargesService {
       const c = await tx.platformCharge.findUniqueOrThrow({ where: { id } });
       if (c.status === 'CONFIRMED' && c.method === 'WALLET') {
         // A chat invoice paid twice (double click, race) must not announce / notify twice: the second caller is told it is already paid.
-        if (via === 'MARKET') throw new ConflictException({ statusCode: 409, code: 'INVOICE_STATE', message: 'This invoice is already paid' });
+        if (via) throw new ConflictException({ statusCode: 409, code: via === 'JOB' ? 'JOB_PAYMENT_STATE' : 'INVOICE_STATE', message: 'This invoice is already paid' });
         return { charge: c, entry: null, replayed: true as const };
       }
       if (c.status !== 'PENDING') throw new ConflictException(`Only an unpaid invoice can be paid by wallet (status: ${c.status})`);
@@ -293,7 +301,7 @@ export class PlatformChargesService {
     };
   }
 
-  async confirm(id: string, adminId: string, now = new Date(), via?: 'MARKET') {
+  async confirm(id: string, adminId: string, now = new Date(), via?: ChargeVia) {
     const out = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw(Prisma.sql`SELECT id FROM platform_charges WHERE id = ${id} FOR UPDATE`);
       const c = await tx.platformCharge.findUnique({ where: { id } });
@@ -305,11 +313,11 @@ export class PlatformChargesService {
       return this.confirmTx(tx, id, { method: 'BANK_TRANSFER', walletTxId: null, reviewedById: adminId }, now);
     });
     await this.audit(adminId, 'platform_charge', 'confirmed', out, {});
-    if (via !== 'MARKET') await this.tell(out, 'تم تأكيد دفع فاتورة مونترا', `تم تأكيد دفعك للفاتورة ${out.referenceCode}.`);
+    if (!via) await this.tell(out, 'تم تأكيد دفع فاتورة مونترا', `تم تأكيد دفعك للفاتورة ${out.referenceCode}.`);
     return PlatformChargesService.view(out, now);
   }
 
-  async reject(id: string, adminId: string, reason: string, now = new Date(), via?: 'MARKET') {
+  async reject(id: string, adminId: string, reason: string, now = new Date(), via?: ChargeVia) {
     if (!reason || reason.trim().length < 3) throw new BadRequestException('A reason is required');
     const c = await this.prisma.platformCharge.findUnique({ where: { id } });
     if (!c) throw new NotFoundException('Charge not found');
@@ -322,12 +330,12 @@ export class PlatformChargesService {
     if (count !== 1) throw new ConflictException('This receipt can no longer be rejected');
     const row = await this.prisma.platformCharge.findUniqueOrThrow({ where: { id } });
     await this.audit(adminId, 'platform_charge', 'receipt_rejected', row, { reason: reason.trim() });
-    if (via !== 'MARKET') await this.tell(row, 'تم رفض إيصال فاتورة مونترا', `${row.referenceCode}: ${reason.trim()}`);
+    if (!via) await this.tell(row, 'تم رفض إيصال فاتورة مونترا', `${row.referenceCode}: ${reason.trim()}`);
     return PlatformChargesService.view(row, now);
   }
 
   /** Waives an open invoice (admin decision: a mistake, a cancelled contract, a goodwill waiver). */
-  async voidCharge(id: string, adminId: string, reason: string, now = new Date(), via?: 'MARKET') {
+  async voidCharge(id: string, adminId: string, reason: string, now = new Date(), via?: ChargeVia) {
     if (!reason || reason.trim().length < 3) throw new BadRequestException('A reason is required');
     const pre = await this.prisma.platformCharge.findUnique({ where: { id }, select: { kind: true } });
     if (pre) PlatformChargesService.refuseMarket(pre.kind, via);
@@ -360,7 +368,7 @@ export class PlatformChargesService {
       data: { status: 'CONFIRMED', method: by.method, walletTxId: by.walletTxId, reviewedById: by.reviewedById, reviewedAt: now, confirmedAt: now, rejectionReason: null },
     });
     if (count !== 1) throw new ConflictException('The charge changed meanwhile — reload and try again');
-    await this.applyEntitlementTx(tx, c, now);
+    await this.applyEntitlementTx(tx, { ...c, method: by.method }, now);
     return tx.platformCharge.findUniqueOrThrow({ where: { id } });
   }
 
@@ -369,6 +377,11 @@ export class PlatformChargesService {
     if (c.kind === 'MARKET_INVOICE') {
       // The chat invoice is marked PAID (and the thread told) in this same transaction; a refusal rolls the whole payment back.
       await markInvoicePaidTx(tx, c.subjectId, c.id, now);
+      return;
+    }
+    if (c.kind === 'JOB_PAYMENT') {
+      // The instant job goes REPORTED → PAID in this same transaction; a job that was cancelled / changed refuses and rolls the payment back.
+      await markJobPaidTx(tx, c.subjectId, { id: c.id, amount: c.amount, method: c.method }, now);
       return;
     }
     if (c.kind !== 'USED_FEATURED') return;

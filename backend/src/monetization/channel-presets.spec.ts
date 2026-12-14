@@ -10,22 +10,25 @@ describe('channel presets', () => {
     }
   });
 
-  it('technicians preset: OPEN = OFFERS + no commission, CLOSED = INSTANT + commission', () => {
+  it('technicians preset: OPEN = OFFERS + no commission + direct cash, CLOSED = INSTANT + commission + through Montra', () => {
+    const J = 'services.jobPayment';
     expect(findPreset('technicians')).toBe(TECHNICIANS_PRESET);
-    expect(channelState(TECHNICIANS_PRESET, { 'services.dispatchMode': 'OFFERS', 'services.jobCommissionEnabled': '0' })).toBe('OPEN');
-    expect(channelState(TECHNICIANS_PRESET, { 'services.dispatchMode': 'OFFERS' })).toBe('OPEN');
-    expect(channelState(TECHNICIANS_PRESET, { 'services.dispatchMode': 'instant', 'services.jobCommissionEnabled': '1' })).toBe('CLOSED');
-    expect(channelState(TECHNICIANS_PRESET, { 'services.dispatchMode': 'instant', 'services.jobCommissionEnabled': '0' })).toBe('PARTIAL');
+    expect(channelState(TECHNICIANS_PRESET, { 'services.dispatchMode': 'OFFERS', 'services.jobCommissionEnabled': '0', [J]: 'DIRECT_CASH' })).toBe('OPEN');
+    expect(channelState(TECHNICIANS_PRESET, { 'services.dispatchMode': 'instant', 'services.jobCommissionEnabled': '1', [J]: 'THROUGH_MONTRA' })).toBe('CLOSED');
+    expect(channelState(TECHNICIANS_PRESET, { 'services.dispatchMode': 'instant', 'services.jobCommissionEnabled': '1', [J]: 'DIRECT_CASH' })).toBe('PARTIAL');
+    expect(channelState(TECHNICIANS_PRESET, { 'services.dispatchMode': 'instant', 'services.jobCommissionEnabled': '0', [J]: 'THROUGH_MONTRA' })).toBe('PARTIAL');
   });
 
-  it('close / open writes (the percent is config: close turns the switch on, reopen turns it off)', () => {
+  it('close / open writes (the percent is config: close turns the switch on, reopen turns it off; payment follows)', () => {
     expect(closeWrites(TECHNICIANS_PRESET, {})).toEqual([
       { key: 'services.dispatchMode', value: 'INSTANT' },
       { key: 'services.jobCommissionEnabled', value: '1' },
+      { key: 'services.jobPayment', value: 'THROUGH_MONTRA' },
     ]);
     expect(openWrites(TECHNICIANS_PRESET)).toEqual([
       { key: 'services.dispatchMode', value: 'OFFERS' },
       { key: 'services.jobCommissionEnabled', value: '0' },
+      { key: 'services.jobPayment', value: 'DIRECT_CASH' },
     ]);
   });
 
@@ -41,12 +44,18 @@ describe('channel presets', () => {
     expect(sameValue('OFFERS', 'offers')).toBe(true);
   });
 
-  it('closing is blocked with no instant supply or a zero commission percent, allowed otherwise', () => {
+  it('closing is blocked with no instant supply, a zero commission percent or no payment details; non-EGP countries only warn', () => {
     const pct = { 'services.jobCommissionPercent': '5' };
-    expect(TECHNICIANS_PRESET.closePreconditions(pct, { instantSupply: 0 }).map((p) => p.code)).toEqual(['NO_INSTANT_SUPPLY']);
-    expect(TECHNICIANS_PRESET.closePreconditions(pct, { instantSupply: 3 })).toEqual([]);
-    expect(TECHNICIANS_PRESET.closePreconditions({}, { instantSupply: 3 }).map((p) => p.code)).toEqual(['COMMISSION_PERCENT_ZERO']);
-    expect(TECHNICIANS_PRESET.closePreconditions({ 'services.jobCommissionPercent': '0' }, { instantSupply: 0 }).map((p) => p.code).sort()).toEqual(['COMMISSION_PERCENT_ZERO', 'NO_INSTANT_SUPPLY']);
+    const ready = { instantSupply: 3, paymentDetailsConfigured: true };
+    expect(TECHNICIANS_PRESET.closePreconditions(pct, { ...ready, instantSupply: 0 }).map((p) => p.code)).toEqual(['NO_INSTANT_SUPPLY']);
+    expect(TECHNICIANS_PRESET.closePreconditions(pct, ready)).toEqual([]);
+    expect(TECHNICIANS_PRESET.closePreconditions({}, ready).map((p) => p.code)).toEqual(['COMMISSION_PERCENT_ZERO']);
+    expect(TECHNICIANS_PRESET.closePreconditions({ 'services.jobCommissionPercent': '0' }, { ...ready, instantSupply: 0 }).map((p) => p.code).sort()).toEqual(['COMMISSION_PERCENT_ZERO', 'NO_INSTANT_SUPPLY']);
+    const noBank = TECHNICIANS_PRESET.closePreconditions(pct, { ...ready, paymentDetailsConfigured: false });
+    expect(noBank.map((p) => [p.code, p.severity])).toEqual([['PAYMENT_DETAILS_MISSING', 'BLOCK']]);
+    const foreign = TECHNICIANS_PRESET.closePreconditions(pct, { ...ready, nonEgpCountries: ['SA'] });
+    expect(foreign.map((p) => [p.code, p.severity])).toEqual([['NON_EGP_ONLY', 'WARN']]);
+    expect(foreign[0].messageAr).toContain('SA');
   });
 });
 

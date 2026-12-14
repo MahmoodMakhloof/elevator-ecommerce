@@ -39,7 +39,7 @@ import { otherServiceProblem } from './other-service';
 import { track } from '../analytics/track';
 import { contractOfferProblem, hasContractTerms, isContractCategory } from './job-close-policy';
 import { InstantJobsService } from './instant/instant-jobs.service';
-import { acceptsOffers } from './instant/instant-policy';
+import { acceptsOffers, stampPaymentMode } from './instant/instant-policy';
 import { FALLBACK_TEMPLATES, whatsappFallback } from '../notifications/whatsapp-fallback';
 import { readRegistryNumber, readRegistryNumbers } from '../settings/settings-reader';
 
@@ -149,8 +149,8 @@ export class ServiceJobsService {
             ...(instantMode
               ? {
                   assignment: {
-                    // The commission percent is frozen here: a later settings change never reprices this job (0 while the switch is off).
-                    create: { state: 'DISPATCHING', paymentMode: 'DIRECT_CASH', commissionPercent: commissionPercent, currency: country.currency, currencyDecimals: country.currencyDecimals },
+                    // The payment mode is frozen here too (THROUGH_MONTRA only for EGP jobs). The commission percent is frozen here: a later settings change never reprices this job (0 while the switch is off).
+                    create: { state: 'DISPATCHING', paymentMode: stampPaymentMode(settings.instant.jobPayment, country.currency), commissionPercent: commissionPercent, currency: country.currency, currencyDecimals: country.currencyDecimals },
                   },
                 }
               : {}),

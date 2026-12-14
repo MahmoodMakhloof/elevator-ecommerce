@@ -252,8 +252,21 @@ export interface InstantPayment {
   confirmedAt: string | null;
   mismatch?: boolean;
 }
+export type MontraPayMethod = "WALLET" | "BANK_TRANSFER";
+/** What the customer needs to pay Montra (THROUGH_MONTRA jobs, while REPORTED). */
+export interface InstantPayInfo {
+  amount: number;
+  currency: string | null;
+  methods: { wallet: boolean; bankTransfer: boolean };
+  walletBalance: number;
+  bankDetails: Record<string, unknown> | null;
+  charge: { status: string; referenceCode: string; amount: number; hasReceipt: boolean; rejectionReason: string | null } | null;
+}
 export interface InstantView {
   state: InstantStage;
+  /** DIRECT_CASH: pay the technician. THROUGH_MONTRA: pay Montra, which pays the technician after the dispute window. */
+  paymentMode?: "DIRECT_CASH" | "THROUGH_MONTRA";
+  pay?: InstantPayInfo | null;
   version: number;
   serverTime: string;
   wave: number;
@@ -280,12 +293,12 @@ export interface InstantView {
   } | null;
   report: InstantReport | null;
   payment: InstantPayment | null;
-  can: { cancel: boolean; confirmArrival: boolean; reassign: boolean; confirmPayment: boolean; review: boolean; dispute?: boolean };
+  can: { cancel: boolean; confirmArrival: boolean; reassign: boolean; confirmPayment: boolean; pay?: boolean; review: boolean; dispute?: boolean };
   /** Until when the customer may object after paying (the dispute window). Never a commission. */
   disputeUntil?: string | null;
   dispute?: { by: "CUSTOMER" | "PROVIDER" | null; at: string | null } | null;
   /** What the admin decided on a dispute. */
-  resolution?: { resolution: "CONFIRM" | "ADJUST" | "CANCEL"; note: string | null } | null;
+  resolution?: { resolution: "CONFIRM" | "ADJUST" | "CANCEL" | "REFUND"; note: string | null } | null;
   review: { revealId: string; rateableAt: string | null; mine: MyReview | null } | null;
 }
 /** A technician's pending instant offer (masked: no customer, no address). */
@@ -330,6 +343,8 @@ export interface InstantProviderJob extends Place {
   can?: { enRoute: boolean; claimArrival: boolean; cancel: boolean; report: boolean; dispute?: boolean };
   /** What Montra takes and what the technician keeps: shown to him only. */
   money?: InstantMoney | null;
+  paymentMode?: string;
+  montraPayment?: { status: string; hasReceipt: boolean } | null;
   dispute?: { by: "CUSTOMER" | "PROVIDER" | null; at: string | null; reason: string | null; resolution: { resolution?: string; note?: string } | null } | null;
 }
 export interface InstantMoney {
@@ -339,6 +354,10 @@ export interface InstantMoney {
   commissionBase: number | null;
   commission: number;
   net: number;
+  /** THROUGH_MONTRA: the customer paid Montra. */
+  mode?: string;
+  heldByMontra?: boolean;
+  paidToWallet?: boolean;
   settled: boolean;
   settleAfter: string | null;
   charge: { id: string; status: string; referenceCode: string; dueAt: string | null } | null;
@@ -369,6 +388,8 @@ export interface ProviderEarnings {
     commissionPercent: number | null;
     commission: number;
     net: number;
+    mode?: string;
+    paidToWallet?: boolean;
     charge: { id: string; status: string; referenceCode: string } | null;
   }>;
   dues: InstantDues | null;
@@ -570,6 +591,7 @@ export const servicesApi = {
   instantCancel: (id: string, reason?: string) => data(http.post(`/service-jobs/${id}/instant/cancel`, { reason })),
   instantConfirmArrival: (id: string) => data(http.post(`/service-jobs/${id}/instant/confirm-arrival`)),
   instantConfirmPayment: (id: string, body: { amountPaid: number; method: DirectPayMethod }) => data(http.post(`/service-jobs/${id}/instant/confirm-payment`, body)),
+  instantPay: (id: string, body: { method: MontraPayMethod; proofImageUrl?: string }) => data(http.post(`/service-jobs/${id}/instant/pay`, body)),
   instantDispute: (id: string, reason: string) => data(http.post(`/service-jobs/${id}/instant/dispute`, { reason })),
   instantReassign: (id: string) => data(http.post(`/service-jobs/${id}/instant/reassign`)),
   instantReview: (id: string, body: { rating: number; comment?: string }) => data<{ counted: boolean }>(http.post(`/service-jobs/${id}/instant/review`, body)),

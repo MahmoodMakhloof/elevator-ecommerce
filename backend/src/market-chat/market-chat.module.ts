@@ -23,6 +23,6 @@ import { MarketInvoiceScheduler } from './market-invoice.scheduler';
   imports: [PrismaModule, NotificationsModule, StorageModule, WalletModule, PlatformChargesModule],
   controllers: [MarketChatController, MarketChatAdminController, MarketInvoiceController, MarketPaymentsAdminController],
   providers: [MarketChatBus, MarketChatService, MarketInvoiceService, MarketInvoiceScheduler, MarketChatGateway, MarketFilesService, PushService, userThrottleStorageProvider],
-  exports: [MarketChatService, MarketInvoiceService],
+  exports: [MarketChatService, MarketInvoiceService, MarketChatBus],
 })
 export class MarketChatModule {}

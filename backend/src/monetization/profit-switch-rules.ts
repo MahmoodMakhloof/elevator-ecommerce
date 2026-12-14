@@ -33,6 +33,7 @@ export const K = {
   managedPaymentEnabled: 'market.managed.payment.enabled',
   jobCommissionEnabled: 'services.jobCommissionEnabled',
   jobCommissionPercent: 'services.jobCommissionPercent',
+  jobPayment: 'services.jobPayment',
   earliestOpenDate: 'monetization.earliestOpenDate',
 } as const;
 
@@ -47,6 +48,7 @@ export const PROFIT_SWITCH_KEYS = [
   K.tendersEntryFee,
   K.managedCommissionPercent,
   K.jobCommissionEnabled,
+  K.jobPayment,
 ] as const;
 
 /** Settings a switch's payability depends on (a write to one of these is checked too). */
@@ -106,6 +108,9 @@ export function isSwitchOn(key: string, effective: Record<string, string | undef
     case K.tendersEntryFee:
     case K.managedCommissionPercent:
       return num(v) > 0;
+    case K.jobPayment:
+      // Montra holding the money is the profit-bearing state; DIRECT_CASH (and garbage) is off.
+      return String(v ?? '').trim().toUpperCase() === 'THROUGH_MONTRA';
     default:
       return truthy(v);
   }
@@ -239,6 +244,13 @@ export const SWITCH_PLAN: readonly SwitchPlanEntry[] = [
     whoPaysAr: 'الفني (فاتورة عمولة بعد التسوية)', whoPaysEn: 'Technician (commission invoice after settlement)',
     noteAr: 'بعد تشغيل الطلب الفوري مجانًا. مونترا لا تحتجز أموال الطلب: الدفع نقدًا للفني وتُفوتَر عليه نسبة من الأجرة والمعاينة بعد مهلة الاعتراض. تسري على الطلبات الجديدة فقط.',
     noteEn: 'After instant dispatch has run free. Montra never holds the job money: cash goes to the technician and he is billed a percent of labour and visit after the dispute window. New jobs only.',
+  },
+  {
+    id: 'services.jobPayment', key: K.jobPayment, target: 'THROUGH_MONTRA', step: 3, gates: ['opsSla', 'firstOffer', 'responseRate'],
+    labelAr: 'الدفع عبر مونترا للطلبات الفورية', labelEn: 'Instant technician jobs paid through Montra',
+    whoPaysAr: 'العميل يدفع لمونترا وتُخصم العمولة من حصة الفني عند التحويل لمحفظته', whoPaysEn: 'Customer pays Montra; the commission is taken from the technician\'s share when it is credited to his wallet',
+    noteAr: 'آخر مفتاح يُفتح واختياري: مونترا تحتجز أموال العميل (التزام استرداد وترخيص) وتدفع للفني بعد مهلة الاعتراض. للطلبات الجديدة بالجنيه المصري فقط. يحتاج بيانات دفع مضبوطة.',
+    noteEn: 'The last switch and optional: Montra holds the customer\'s money (refund and licensing exposure) and pays the technician after the dispute window. New EGP jobs only. Needs payment details to be set.',
   },
   {
     id: 'tenders.creationFee', key: K.tendersCreationFee, step: 0, gates: ['opsSla'],

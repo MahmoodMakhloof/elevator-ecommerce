@@ -190,6 +190,8 @@ enum WalletEntryReason {
   REFERRAL_REWARD
   /// Business gaps: the customer confirmed an open-market deal and rated the trader (docs/DEAL_REWARD.md). Not withdrawable unless dealReward.withdrawable.
   DEAL_CONFIRM_REWARD
+  /// Technicians INSTANT, paid through Montra: the provider's net share of a settled job (docs/MONEY.md). Withdrawable cash.
+  SERVICE_JOB_PAYOUT
 }
 
 enum WalletTopupMethod {
@@ -5039,7 +5041,12 @@ model ServiceJobPayment {
   confirmedAt      DateTime?
   /// The customer confirmed a different amount than the report.
   mismatch         Boolean   @default(false)
+  /// THROUGH_MONTRA: the JOB_PAYMENT charge the customer paid Montra.
   platformChargeId String?   @db.VarChar(36)
+  /// THROUGH_MONTRA dispute outcome (REFUND / ADJUST): what went back to the customer wallet (`job-refund:<jobId>`).
+  refundAmount     Decimal?  @db.Decimal(15, 3)
+  refundWalletTxId String?   @unique @db.VarChar(36)
+  refundedAt       DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 

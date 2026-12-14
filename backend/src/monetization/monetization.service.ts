@@ -32,7 +32,9 @@ export class MonetizationService {
       const instantSupply = await this.prisma.serviceProviderProfile.count({
         where: { hiddenAt: null, acceptingJobs: true, OR: [{ mutedAt: null }, { mutedUntil: { lte: now } }], user: { isActive: true, proVerifiedAt: { not: null } } },
       });
-      return { instantSupply };
+      const bank = await getPlatformBankDetails(this.prisma).catch(() => null);
+      const foreign = await this.prisma.country.findMany({ where: { isEnabled: true, currency: { not: 'EGP' } }, select: { code: true } });
+      return { instantSupply, paymentDetailsConfigured: !!bank && Object.values(bank).some((v) => !!v), nonEgpCountries: foreign.map((c) => c.code) };
     }
     if (channel === 'openMarket') {
       const bank = await getPlatformBankDetails(this.prisma).catch(() => null);
