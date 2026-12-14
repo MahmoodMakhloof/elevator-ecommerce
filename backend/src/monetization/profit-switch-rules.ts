@@ -31,6 +31,8 @@ export const K = {
   tendersEntryFee: 'tenders.entryFee',
   managedCommissionPercent: 'market.managed.commissionPercent',
   managedPaymentEnabled: 'market.managed.payment.enabled',
+  jobCommissionEnabled: 'services.jobCommissionEnabled',
+  jobCommissionPercent: 'services.jobCommissionPercent',
   earliestOpenDate: 'monetization.earliestOpenDate',
 } as const;
 
@@ -44,6 +46,7 @@ export const PROFIT_SWITCH_KEYS = [
   K.tendersCreationFee,
   K.tendersEntryFee,
   K.managedCommissionPercent,
+  K.jobCommissionEnabled,
 ] as const;
 
 /** Settings a switch's payability depends on (a write to one of these is checked too). */
@@ -55,6 +58,7 @@ export const SWITCH_DEPENDENCY_KEYS = [
   K.usedFeaturedPrice,
   K.usedFeaturedDays,
   K.managedPaymentEnabled,
+  K.jobCommissionPercent,
 ] as const;
 
 export const GUARDED_KEYS: readonly string[] = [...PROFIT_SWITCH_KEYS, ...SWITCH_DEPENDENCY_KEYS];
@@ -145,6 +149,10 @@ export function prerequisiteProblems(effective: Record<string, string | undefine
   if (concerns(K.managedCommissionPercent, K.managedPaymentEnabled) && isSwitchOn(K.managedCommissionPercent, effective) && !truthy(effective[K.managedPaymentEnabled])) {
     add(K.managedCommissionPercent, 'لا يمكن تفعيل عمولة السوق المُدار والدفع عبر مونترا في المحادثة مقفول (market.managed.payment.enabled).');
   }
+  // Technician instant-job commission: a switch that bills 0 is not a switch.
+  if (concerns(K.jobCommissionEnabled, K.jobCommissionPercent) && isSwitchOn(K.jobCommissionEnabled, effective) && !(num(effective[K.jobCommissionPercent]) > 0)) {
+    add(K.jobCommissionEnabled, 'لا يمكن تفعيل عمولة الطلبات الفورية للفنيين والنسبة صفر (services.jobCommissionPercent).');
+  }
   return out;
 }
 
@@ -224,6 +232,13 @@ export const SWITCH_PLAN: readonly SwitchPlanEntry[] = [
     whoPaysAr: 'العميل (تُضاف مرة واحدة على سعر البضاعة)', whoPaysEn: 'Customer (added once on the goods price)',
     noteAr: 'تُحسب من فاتورة المحادثة عند التحويل لمونترا. تسري على الفواتير الجديدة فقط ولا تُغيّر فاتورة صادرة. تحتاج أن يكون الدفع عبر مونترا مفعّلًا.',
     noteEn: 'Taken from the chat invoice when paid through Montra. New invoices only; an issued invoice never changes. Needs payment through Montra to be on.',
+  },
+  {
+    id: 'services.jobCommissionEnabled', key: K.jobCommissionEnabled, step: 2, gates: ['opsSla', 'firstOffer', 'responseRate'],
+    labelAr: 'عمولة الطلبات الفورية للفنيين', labelEn: 'Instant technician jobs commission',
+    whoPaysAr: 'الفني (فاتورة عمولة بعد التسوية)', whoPaysEn: 'Technician (commission invoice after settlement)',
+    noteAr: 'بعد تشغيل الطلب الفوري مجانًا. مونترا لا تحتجز أموال الطلب: الدفع نقدًا للفني وتُفوتَر عليه نسبة من الأجرة والمعاينة بعد مهلة الاعتراض. تسري على الطلبات الجديدة فقط.',
+    noteEn: 'After instant dispatch has run free. Montra never holds the job money: cash goes to the technician and he is billed a percent of labour and visit after the dispute window. New jobs only.',
   },
   {
     id: 'tenders.creationFee', key: K.tendersCreationFee, step: 0, gates: ['opsSla'],

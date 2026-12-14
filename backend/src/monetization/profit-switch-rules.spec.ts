@@ -18,11 +18,11 @@ const defaults = () => {
   return out;
 };
 
-describe('the eight profit switches', () => {
+describe('the nine profit switches', () => {
   it('are exactly the registry entries marked profitSwitch', () => {
     const marked = SETTINGS_REGISTRY.filter((d) => d.profitSwitch).map((d) => d.key).sort();
     expect([...PROFIT_SWITCH_KEYS].sort()).toEqual(marked);
-    expect(marked).toHaveLength(8);
+    expect(marked).toHaveLength(9);
   });
 
   it('are all off by default and the defaults pass the prerequisite check (no invented prices)', () => {
@@ -134,5 +134,28 @@ describe('managed-market commission switch', () => {
     expect(bad.map((p) => p.switchKey)).toEqual(['market.managed.commissionPercent']);
     expect(prerequisiteProblems({ 'market.managed.commissionPercent': '3', 'market.managed.payment.enabled': '1' })).toEqual([]);
     expect(prerequisiteProblems({ 'market.managed.commissionPercent': '0', 'market.managed.payment.enabled': '0' })).toEqual([]);
+  });
+});
+
+describe('instant-job commission switch', () => {
+  const on = (over: Record<string, string> = {}) => ({ 'services.jobCommissionEnabled': '1', 'services.jobCommissionPercent': '5', ...over });
+  it('is off by default and on for a truthy switch', () => {
+    expect(isSwitchOn('services.jobCommissionEnabled', {})).toBe(false);
+    expect(isSwitchOn('services.jobCommissionEnabled', { 'services.jobCommissionEnabled': '0' })).toBe(false);
+    expect(isSwitchOn('services.jobCommissionEnabled', { 'services.jobCommissionEnabled': 'true' })).toBe(true);
+  });
+  it('cannot be on while the percent is zero or missing', () => {
+    expect(prerequisiteProblems(on({ 'services.jobCommissionPercent': '0' })).map((p) => p.switchKey)).toEqual(['services.jobCommissionEnabled']);
+    expect(prerequisiteProblems({ 'services.jobCommissionEnabled': '1' }).map((p) => p.switchKey)).toEqual(['services.jobCommissionEnabled']);
+    expect(prerequisiteProblems(on())).toEqual([]);
+    expect(prerequisiteProblems({ 'services.jobCommissionEnabled': '0', 'services.jobCommissionPercent': '0' })).toEqual([]);
+  });
+  it('a percent edit while the switch is on is checked too', () => {
+    expect(prerequisiteProblems(on({ 'services.jobCommissionPercent': '0' }), new Set(['services.jobCommissionPercent']))).toHaveLength(1);
+  });
+  it('is in the opening plan after the free instant dispatch', () => {
+    const entry = SWITCH_PLAN.find((p) => p.id === 'services.jobCommissionEnabled');
+    expect(entry).toMatchObject({ key: 'services.jobCommissionEnabled', step: 2 });
+    expect(newlyOpened({}, on()).map((p) => p.id)).toEqual(['services.jobCommissionEnabled']);
   });
 });

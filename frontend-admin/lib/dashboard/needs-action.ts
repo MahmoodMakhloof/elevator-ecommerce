@@ -31,6 +31,7 @@ export type NeedsActionKey =
   // stuck fulfilment and disputes
   | "cabinDisputes"
   | "contractVisitDisputes"
+  | "instantJobDisputes"
   | "cabinEscalated"
   | "subOrdersNeedSourcing"
   | "subOrdersDeliveryFailed"
@@ -86,6 +87,7 @@ export const NEEDS_ACTION_SOURCES: readonly NeedsActionSource[] = [
   { key: "walletAdjustments", label: "قيود محفظة بانتظار موافقة ثانية", href: "/dashboard/wallet" },
   { key: "financialDispositions", label: "مبالغ تحتاج قرار مالي", href: "/dashboard/financial-reviews" },
   { key: "cabinDisputes", label: "نزاعات كبائن والعربون محجوز", href: "/dashboard/cabin-orders?attention=DISPUTED" },
+  { key: "instantJobDisputes", label: "نزاعات فني فوري تنتظر قرارًا", href: "/dashboard/providers/instant?view=disputes" },
   { key: "contractVisitDisputes", label: "زيارات صيانة اعترض عليها العملاء", href: "/dashboard/providers/contracts?disputed=1" },
   { key: "cabinEscalated", label: "كبائن رفضتها كل المصانع (إسناد يدوي)", href: "/dashboard/cabin-orders?attention=ESCALATED" },
   { key: "subOrdersNeedSourcing", label: "طلبات فرعية تحتاج توفير مورّد", href: "/dashboard/fulfilment?kind=needsSourcing" },

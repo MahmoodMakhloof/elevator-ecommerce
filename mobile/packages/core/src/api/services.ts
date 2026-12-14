@@ -291,7 +291,7 @@ export interface JobDetail extends PlaceInfo {
 }
 
 // ── «فني فوري» (INSTANT dispatch) ─────────────────────────────────────────────
-export type InstantStage = 'DISPATCHING' | 'ACCEPTED' | 'EN_ROUTE' | 'ARRIVED' | 'REPORTED' | 'PAID' | 'CANCELLED' | 'EXPIRED' | 'FELL_BACK' | 'DISPUTED';
+export type InstantStage = 'DISPATCHING' | 'ACCEPTED' | 'EN_ROUTE' | 'ARRIVED' | 'REPORTED' | 'PAID' | 'SETTLED' | 'CANCELLED' | 'EXPIRED' | 'FELL_BACK' | 'DISPUTED';
 export type DirectPayMethod = 'CASH' | 'TRANSFER_TO_TECH';
 export interface InstantReportPart {
   name: string;
@@ -349,7 +349,11 @@ export interface InstantView {
   } | null;
   report: InstantReport | null;
   payment: InstantPayment | null;
-  can: { cancel: boolean; confirmArrival: boolean; reassign: boolean; confirmPayment: boolean; review: boolean };
+  can: { cancel: boolean; confirmArrival: boolean; reassign: boolean; confirmPayment: boolean; review: boolean; dispute?: boolean };
+  /** Until when the customer may object after paying. Never a commission. */
+  disputeUntil?: IsoDate | null;
+  dispute?: { by: 'CUSTOMER' | 'PROVIDER' | null; at: IsoDate | null } | null;
+  resolution?: { resolution: 'CONFIRM' | 'ADJUST' | 'CANCEL'; note: string | null } | null;
   review: { revealId: string; rateableAt: IsoDate | null; mine: { rating: number; comment: string | null } | null } | null;
 }
 export interface InstantPending extends PlaceInfo {
@@ -390,7 +394,51 @@ export interface InstantProviderJob extends PlaceInfo {
   address?: { line: string | null; latitude: number | null; longitude: number | null };
   report?: InstantReport | null;
   payment?: InstantPayment | null;
-  can?: { enRoute: boolean; claimArrival: boolean; cancel: boolean; report: boolean };
+  can?: { enRoute: boolean; claimArrival: boolean; cancel: boolean; report: boolean; dispute?: boolean };
+  /** What Montra takes and what the technician keeps: his eyes only. */
+  money?: InstantMoney | null;
+  dispute?: { by: 'CUSTOMER' | 'PROVIDER' | null; at: IsoDate | null; reason: string | null; resolution: { resolution?: string; note?: string } | null } | null;
+}
+export interface InstantMoney {
+  currency: string;
+  gross: number;
+  commissionPercent: number | null;
+  commissionBase: number | null;
+  commission: number;
+  net: number;
+  settled: boolean;
+  settleAfter: IsoDate | null;
+  charge: { id: string; status: string; referenceCode: string; dueAt: IsoDate | null } | null;
+}
+/** Open commission invoices; `blocked` = skipped by new instant jobs until he pays. */
+export interface InstantDues {
+  currency: string;
+  open: number;
+  count: number;
+  limit: number | null;
+  blocked: boolean;
+  link: string;
+}
+export interface ProviderEarnings {
+  from: IsoDate;
+  to: IsoDate;
+  summary: Array<{ currency: string; jobs: number; gross: number; commission: number; net: number }>;
+  items: Array<{
+    jobId: string;
+    reference: string;
+    title: string;
+    state: 'PAID' | 'SETTLED' | 'DISPUTED';
+    paidAt: IsoDate | null;
+    settleAfter: IsoDate | null;
+    settledAt: IsoDate | null;
+    currency: string;
+    gross: number;
+    commissionPercent: number | null;
+    commission: number;
+    net: number;
+    charge: { id: string; status: string; referenceCode: string } | null;
+  }>;
+  dues: InstantDues | null;
 }
 export interface InstantReportInput {
   findings: string;
@@ -420,10 +468,10 @@ export function instantReassign(jobId: string): Promise<unknown> {
 export function instantReview(jobId: string, input: { rating: number; comment?: string }): Promise<{ counted: boolean }> {
   return http.post(`/service-jobs/${jobId}/instant/review`, input);
 }
-export function instantPending(signal?: AbortSignal): Promise<{ items: InstantPending[]; serverTime: IsoDate }> {
+export function instantPending(signal?: AbortSignal): Promise<{ items: InstantPending[]; dues?: InstantDues | null; serverTime: IsoDate }> {
   return http.get('/provider/instant/pending', undefined, { signal });
 }
-export function instantActive(signal?: AbortSignal): Promise<{ items: InstantActive[]; serverTime: IsoDate }> {
+export function instantActive(signal?: AbortSignal): Promise<{ items: InstantActive[]; dues?: InstantDues | null; serverTime: IsoDate }> {
   return http.get('/provider/instant/active', undefined, { signal });
 }
 export function instantJob(jobId: string, signal?: AbortSignal): Promise<InstantProviderJob> {
@@ -443,6 +491,15 @@ export function instantArrived(jobId: string): Promise<unknown> {
 }
 export function instantProviderCancel(jobId: string, reason?: string): Promise<unknown> {
   return http.post(`/provider/instant/${jobId}/cancel`, { reason });
+}
+export function instantDispute(jobId: string, reason: string): Promise<unknown> {
+  return http.post(`/service-jobs/${jobId}/instant/dispute`, { reason });
+}
+export function instantProviderDispute(jobId: string, reason: string): Promise<unknown> {
+  return http.post(`/provider/instant/${jobId}/dispute`, { reason });
+}
+export function providerEarnings(q: { from?: string; to?: string } = {}, signal?: AbortSignal): Promise<ProviderEarnings> {
+  return http.get('/provider/earnings', { ...q }, { signal });
 }
 export function instantReport(jobId: string, input: InstantReportInput): Promise<unknown> {
   return http.put(`/provider/instant/${jobId}/report`, input);

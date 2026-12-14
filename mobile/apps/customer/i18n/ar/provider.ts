@@ -8,6 +8,7 @@ export const provider = {
     more: 'المزيد',
   },
   hub: {
+    earnings: 'أرباحي',
     title: 'حسابي كمقدّم خدمة',
     intro: 'استقبل طلبات العملاء وعروض المناقصات وعقود الصيانة من حسابك نفسه.',
     profile: 'ملفي العام',
@@ -19,6 +20,7 @@ export const provider = {
     notifications: 'إشعارات مقدّم الخدمة',
   },
   screens: {
+    earnings: 'أرباحي',
     home: 'حسابي كمقدّم خدمة',
     profile: 'ملفي العام',
     job: 'تفاصيل الطلب',

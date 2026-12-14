@@ -15,11 +15,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ErrorState, LoadingState, PageHeader, Section, StatCard } from "@/components/admin";
+import { ErrorState, LoadingState, PageHeader, Section, StatCard, usePrompt } from "@/components/admin";
 import { CountrySelect, useCountries } from "@/components/market/pickers";
 import { apiErrorText } from "@/lib/i18n";
 import { isStaleSettingsError, settingsSaveErrorMessage } from "@/lib/settings/stale-write";
 import { money } from "@/lib/market";
+import { confirmationRequired } from "@/lib/monetization";
 import { PHASE_AR, providersAdmin, type InstantSettings, type Phase, type ProviderSettings } from "@/lib/providers";
 import { useAsync } from "@/lib/use-async";
 import { ServicesNav } from "../_nav";
@@ -30,6 +31,7 @@ export default function ProvidersSettingsPage() {
   const [form, setForm] = useState<ProviderSettings | null>(null);
   const [priceCountry, setPriceCountry] = useState("EG");
   const [saving, setSaving] = useState(false);
+  const { prompt, dialog } = usePrompt();
   const [range, setRange] = useState({ from: "", to: "", countryCode: "" });
   const kpis = useAsync(() => providersAdmin.kpis({ from: range.from || undefined, to: range.to || undefined, countryCode: range.countryCode || undefined }) as Promise<any>, [range]);
 
@@ -37,15 +39,37 @@ export default function ProvidersSettingsPage() {
     if (settings.data && !form) setForm(settings.data);
   }, [settings.data, form]);
 
-  const save = async () => {
+  const save = async (confirmOpen?: string[]): Promise<void> => {
     if (!form) return;
     setSaving(true);
     try {
       const { version, ...values } = form;
       // The response carries the new version, so a second save does not 409.
-      setForm(await providersAdmin.saveSettings({ ...values, expectedVersion: version ?? undefined }));
+      setForm(await providersAdmin.saveSettings({ ...values, expectedVersion: version ?? undefined, confirmOpen }));
       toast.success("تم حفظ الإعدادات");
     } catch (e) {
+      // A profit switch (job commission) opened early or with unmet gates: type its phrase to confirm.
+      const need = confirmationRequired(e);
+      if (need) {
+        const phrases: string[] = [];
+        for (const m of need) {
+          const typed = await prompt({
+            title: "فتح مفتاح ربح قبل جاهزيته؟",
+            description: `${m.unmetAr.join("؛ ")}. هذا قرار استرشادي وليس منعًا، لكنه يُسجَّل باسمك في سجل النشاط.`,
+            label: `للتأكيد اكتب: ${m.phrase}`,
+            dir: "ltr",
+            confirmLabel: "افتح المفتاح",
+            validate: (v) => (v.trim() === m.phrase ? null : `اكتب النص بالضبط: ${m.phrase}`),
+          });
+          if (typed === null) {
+            setSaving(false);
+            return;
+          }
+          phrases.push(m.phrase);
+        }
+        setSaving(false);
+        return save(phrases);
+      }
       toast.error(settingsSaveErrorMessage(e, apiErrorText(e)));
       // Someone else saved first: reload so the next edit starts from their values.
       if (isStaleSettingsError(e)) {
@@ -137,7 +161,7 @@ export default function ProvidersSettingsPage() {
               </p>
             </div>
             <div className="sm:col-span-2">
-              <Button onClick={save} disabled={saving}>حفظ</Button>
+              <Button onClick={() => save()} disabled={saving}>حفظ</Button>
             </div>
           </div>
         )}
@@ -150,7 +174,7 @@ export default function ProvidersSettingsPage() {
           <InstantDispatchForm
             value={form.instant}
             onChange={(instant) => setForm({ ...form, instant })}
-            onSave={save}
+            onSave={() => save()}
             saving={saving}
           />
         )}
@@ -211,6 +235,7 @@ export default function ProvidersSettingsPage() {
           </div>
         )}
       </Section>
+      {dialog}
     </div>
   );
 }
@@ -265,13 +290,73 @@ function InstantDispatchForm({ value, onChange, onSave, saving }: { value: Insta
             <SelectTrigger id="i-visit" className="w-48"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="CUSTOMER">يحددها الفني في التقرير</SelectItem>
-              <SelectItem value="NONE">بدون رسوم زيارة</SelectItem>
+              <SelectItem value="WAIVED_IF_REPAIRED">تُلغى إن تم الإصلاح</SelectItem>
             </SelectContent>
           </Select>
         </div>
       </div>
+      <CommissionFields value={value} set={set} />
       <div className="sm:col-span-2">
         <Button onClick={onSave} disabled={saving}>حفظ</Button>
+      </div>
+    </div>
+  );
+}
+
+/** Commission on instant jobs (profit switch, off by default) and the dues limit that pauses a technician. */
+function CommissionFields({ value, set }: { value: InstantSettings; set: <K extends keyof InstantSettings>(k: K, v: InstantSettings[K]) => void }) {
+  const countries = useCountries();
+  const [country, setCountry] = useState("EG");
+  const limits = value.providerDuesLimit ?? {};
+  return (
+    <div className="space-y-3 rounded-md border p-3 sm:col-span-2">
+      <label className="flex items-center gap-2 text-sm font-medium">
+        <input type="checkbox" checked={value.jobCommissionEnabled} onChange={(e) => set("jobCommissionEnabled", e.target.checked)} />
+        عمولة مونترا على الطلبات الفورية (مفتاح ربح — مُطفأ افتراضيًا)
+      </label>
+      <p className="text-xs text-muted-foreground">
+        مُطفأ: لا عمولة. مُشغَّل: تُحسب العمولة على الطلبات الجديدة فقط عند التسوية بعد انتهاء مهلة النزاع، وتصدر فاتورة على الفني يسددها من صفحة «مستحقاتي». لا يرى العميل العمولة أبدًا.
+      </p>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="space-y-1">
+          <Label htmlFor="jc-percent">نسبة العمولة (%)</Label>
+          <Input id="jc-percent" dir="ltr" inputMode="decimal" value={String(value.jobCommissionPercent)} onChange={(e) => set("jobCommissionPercent", Math.min(100, Math.max(0, Number(e.target.value) || 0)))} />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="jc-base">أساس الحساب</Label>
+          <Select value={value.jobCommissionBase} onValueChange={(v) => set("jobCommissionBase", v as InstantSettings["jobCommissionBase"])}>
+            <SelectTrigger id="jc-base" className="w-full"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="LABOUR_AND_VISIT">المصنعية والزيارة (بدون قطع الغيار)</SelectItem>
+              <SelectItem value="TOTAL">الإجمالي</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <NumField id="jc-window" label="مهلة النزاع (ساعة)" hint="بعد الدفع، ثم تتم التسوية" value={value.disputeWindowHours} onChange={(n) => set("disputeWindowHours", n)} />
+      </div>
+      <div className="space-y-2">
+        <Label>حد المستحقات المفتوحة لكل دولة (بعملتها)</Label>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="w-48"><CountrySelect value={country} onChange={setCountry} countries={countries} /></div>
+          <Input
+            className="w-40"
+            dir="ltr"
+            inputMode="decimal"
+            value={limits[country] != null ? String(limits[country]) : ""}
+            placeholder="بلا حد"
+            onChange={(e) => {
+              const n = Number(e.target.value);
+              const next = { ...limits };
+              if (e.target.value.trim() && Number.isFinite(n) && n > 0) next[country] = n;
+              else delete next[country];
+              set("providerDuesLimit", next);
+            }}
+          />
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {Object.keys(limits).length ? Object.entries(limits).map(([c, v]) => `${c}: ${v}`).join(" · ") : "بلا حد في أي دولة."}{" "}
+          الفني الذي تتجاوز مستحقاته المفتوحة الحد لا تصله الطلبات الفورية الجديدة حتى يسدد (العروض لا تتأثر).
+        </p>
       </div>
     </div>
   );

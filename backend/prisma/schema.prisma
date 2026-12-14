@@ -4902,6 +4902,7 @@ model ServiceJob {
   assignment ServiceJobAssignment?
   report     ServiceJobReport?
   payment    ServiceJobPayment?
+  settlement ServiceJobSettlement?
 
   @@index([countryCode, status, createdAt])
   @@index([userId, createdAt])
@@ -4946,6 +4947,8 @@ model ServiceJobAssignment {
   disputedBy        String?   @db.VarChar(10)
   disputeReason     String?   @db.VarChar(1000)
   disputeResolution Json?
+  /// The state the dispute interrupted (REPORTED | PAID): where an admin CONFIRM resumes.
+  disputeFrom       String?   @db.VarChar(16)
   /// The no-show nudge went out (once).
   noShowNudgedAt    DateTime?
   version           Int       @default(0)
@@ -4985,6 +4988,39 @@ model ServiceJobReport {
   job ServiceJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
 
   @@map("service_job_reports")
+}
+
+/// One row per INSTANT job that reached SETTLED: the money statement (docs/MONEY.md). Written even at 0 % (stats).
+/// For a cash job the commission becomes a JOB_COMMISSION platform_charge issued in the same transaction.
+model ServiceJobSettlement {
+  id                String   @id @default(uuid())
+  jobId             String   @unique
+  providerId        String
+  /// DIRECT_CASH | THROUGH_MONTRA
+  mode              String   @default("DIRECT_CASH") @db.VarChar(16)
+  currency          String   @db.VarChar(3)
+  /// The amount the customer confirmed paying.
+  gross             Decimal  @db.Decimal(15, 3)
+  /// gross − parts (LABOUR_AND_VISIT, floored at 0) or gross (TOTAL).
+  commissionBase    Decimal  @db.Decimal(15, 3)
+  /// Snapshotted on the assignment when the job was created.
+  commissionPercent Decimal  @db.Decimal(5, 2)
+  commissionAmount  Decimal  @db.Decimal(15, 3)
+  netToProvider     Decimal  @db.Decimal(15, 3)
+  /// The JOB_COMMISSION charge (cash, commission > 0).
+  platformChargeId  String?  @unique @db.VarChar(36)
+  /// Through Montra (PR3): the provider payout ledger entry.
+  walletTxId        String?  @unique @db.VarChar(36)
+  /// JOB_SETTLE:<jobId>
+  idempotencyKey    String   @unique @db.VarChar(120)
+  settledAt         DateTime
+  createdAt         DateTime @default(now())
+
+  job ServiceJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([providerId, settledAt])
+  @@index([settledAt])
+  @@map("service_job_settlements")
 }
 
 /// What the customer paid the technician for an INSTANT job (cash / transfer to the technician in PR1).

@@ -144,3 +144,87 @@ export class AdminInstantListQueryDto {
   @Max(100)
   limit?: number;
 }
+
+/** POST /service-jobs/:id/instant/dispute and POST /provider/instant/:jobId/dispute */
+export class DisputeInstantDto {
+  @ApiProperty({ description: 'What is wrong (read by the admin who decides)' })
+  @Transform(trim)
+  @IsString()
+  @MinLength(5)
+  @MaxLength(1000)
+  reason!: string;
+}
+
+export const DISPUTE_RESOLUTIONS = ['CONFIRM', 'ADJUST', 'CANCEL'] as const;
+
+/** POST /admin/services/instant/jobs/:id/resolve-dispute (ADMIN or FINANCE) */
+export class ResolveInstantDisputeDto {
+  @ApiProperty({ enum: DISPUTE_RESOLUTIONS, description: 'CONFIRM = the paid amount stands · ADJUST = set the amount · CANCEL = cancel the job' })
+  @IsIn(DISPUTE_RESOLUTIONS as unknown as string[])
+  resolution!: (typeof DISPUTE_RESOLUTIONS)[number];
+
+  @ApiPropertyOptional({ description: 'The new confirmed amount (ADJUST only)' })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0.001)
+  @Max(100_000_000)
+  amount?: number;
+
+  @ApiProperty()
+  @Transform(trim)
+  @IsString()
+  @MinLength(3)
+  @MaxLength(1000)
+  note!: string;
+}
+
+export class AdminSettlementsQueryDto {
+  @ApiPropertyOptional({ description: 'ISO date, inclusive' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  from?: string;
+
+  @ApiPropertyOptional({ description: 'ISO date, inclusive' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  to?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @IsString()
+  @MaxLength(2)
+  country?: string;
+
+  @ApiPropertyOptional({ default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(1000)
+  page?: number;
+
+  @ApiPropertyOptional({ default: 30 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
+}
+
+export class EarningsQueryDto {
+  @ApiPropertyOptional({ description: 'ISO date (default: 30 days ago)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  from?: string;
+
+  @ApiPropertyOptional({ description: 'ISO date (default: now)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  to?: string;
+}

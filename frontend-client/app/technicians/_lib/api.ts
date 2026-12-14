@@ -222,7 +222,7 @@ export interface CreateJobInput {
 }
 
 /** «فني فوري» (INSTANT dispatch): the customer's view of one job (GET /service-jobs/:id/instant). */
-export type InstantStage = "DISPATCHING" | "ACCEPTED" | "EN_ROUTE" | "ARRIVED" | "REPORTED" | "PAID" | "CANCELLED" | "EXPIRED" | "FELL_BACK" | "DISPUTED";
+export type InstantStage = "DISPATCHING" | "ACCEPTED" | "EN_ROUTE" | "ARRIVED" | "REPORTED" | "PAID" | "SETTLED" | "CANCELLED" | "EXPIRED" | "FELL_BACK" | "DISPUTED";
 export type DirectPayMethod = "CASH" | "TRANSFER_TO_TECH";
 export interface InstantReportPart {
   name: string;
@@ -280,7 +280,12 @@ export interface InstantView {
   } | null;
   report: InstantReport | null;
   payment: InstantPayment | null;
-  can: { cancel: boolean; confirmArrival: boolean; reassign: boolean; confirmPayment: boolean; review: boolean };
+  can: { cancel: boolean; confirmArrival: boolean; reassign: boolean; confirmPayment: boolean; review: boolean; dispute?: boolean };
+  /** Until when the customer may object after paying (the dispute window). Never a commission. */
+  disputeUntil?: string | null;
+  dispute?: { by: "CUSTOMER" | "PROVIDER" | null; at: string | null } | null;
+  /** What the admin decided on a dispute. */
+  resolution?: { resolution: "CONFIRM" | "ADJUST" | "CANCEL"; note: string | null } | null;
   review: { revealId: string; rateableAt: string | null; mine: MyReview | null } | null;
 }
 /** A technician's pending instant offer (masked: no customer, no address). */
@@ -322,7 +327,51 @@ export interface InstantProviderJob extends Place {
   address?: { line: string | null; latitude: number | null; longitude: number | null };
   report?: InstantReport | null;
   payment?: InstantPayment | null;
-  can?: { enRoute: boolean; claimArrival: boolean; cancel: boolean; report: boolean };
+  can?: { enRoute: boolean; claimArrival: boolean; cancel: boolean; report: boolean; dispute?: boolean };
+  /** What Montra takes and what the technician keeps: shown to him only. */
+  money?: InstantMoney | null;
+  dispute?: { by: "CUSTOMER" | "PROVIDER" | null; at: string | null; reason: string | null; resolution: { resolution?: string; note?: string } | null } | null;
+}
+export interface InstantMoney {
+  currency: string;
+  gross: number;
+  commissionPercent: number | null;
+  commissionBase: number | null;
+  commission: number;
+  net: number;
+  settled: boolean;
+  settleAfter: string | null;
+  charge: { id: string; status: string; referenceCode: string; dueAt: string | null } | null;
+}
+/** Open commission invoices of a technician; `blocked` = he is skipped by new instant jobs until he pays. */
+export interface InstantDues {
+  currency: string;
+  open: number;
+  count: number;
+  limit: number | null;
+  blocked: boolean;
+  link: string;
+}
+export interface ProviderEarnings {
+  from: string;
+  to: string;
+  summary: Array<{ currency: string; jobs: number; gross: number; commission: number; net: number }>;
+  items: Array<{
+    jobId: string;
+    reference: string;
+    title: string;
+    state: "PAID" | "SETTLED" | "DISPUTED";
+    paidAt: string | null;
+    settleAfter: string | null;
+    settledAt: string | null;
+    currency: string;
+    gross: number;
+    commissionPercent: number | null;
+    commission: number;
+    net: number;
+    charge: { id: string; status: string; referenceCode: string } | null;
+  }>;
+  dues: InstantDues | null;
 }
 export interface InstantReportInput {
   findings: string;
@@ -521,11 +570,14 @@ export const servicesApi = {
   instantCancel: (id: string, reason?: string) => data(http.post(`/service-jobs/${id}/instant/cancel`, { reason })),
   instantConfirmArrival: (id: string) => data(http.post(`/service-jobs/${id}/instant/confirm-arrival`)),
   instantConfirmPayment: (id: string, body: { amountPaid: number; method: DirectPayMethod }) => data(http.post(`/service-jobs/${id}/instant/confirm-payment`, body)),
+  instantDispute: (id: string, reason: string) => data(http.post(`/service-jobs/${id}/instant/dispute`, { reason })),
   instantReassign: (id: string) => data(http.post(`/service-jobs/${id}/instant/reassign`)),
   instantReview: (id: string, body: { rating: number; comment?: string }) => data<{ counted: boolean }>(http.post(`/service-jobs/${id}/instant/review`, body)),
   // INSTANT dispatch (technician)
-  instantPending: () => data<{ items: InstantPending[]; serverTime: string }>(http.get("/provider/instant/pending")),
-  instantActive: () => data<{ items: InstantActive[]; serverTime: string }>(http.get("/provider/instant/active")),
+  instantProviderDispute: (id: string, reason: string) => data(http.post(`/provider/instant/${id}/dispute`, { reason })),
+  providerEarnings: (q: { from?: string; to?: string } = {}) => data<ProviderEarnings>(http.get("/provider/earnings", { params: q })),
+  instantPending: () => data<{ items: InstantPending[]; dues?: InstantDues | null; serverTime: string }>(http.get("/provider/instant/pending")),
+  instantActive: () => data<{ items: InstantActive[]; dues?: InstantDues | null; serverTime: string }>(http.get("/provider/instant/active")),
   instantJob: (id: string) => data<InstantProviderJob>(http.get(`/provider/instant/${id}`)),
   instantAccept: (id: string, etaMinutes?: number) => data(http.post(`/provider/instant/${id}/accept`, { etaMinutes })),
   instantDecline: (id: string) => data(http.post(`/provider/instant/${id}/decline`)),

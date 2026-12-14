@@ -10,16 +10,25 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { DateText, EmptyState, ErrorState, LoadingState, PageHeader, Pagination } from "@/components/admin";
+import { DateText, EmptyState, ErrorState, FilterTabs, LoadingState, PageHeader, Pagination } from "@/components/admin";
 import { INSTANT_STATE_AR, providersAdmin, type InstantState } from "@/lib/providers";
 import { useAsync } from "@/lib/use-async";
 import { ServicesNav } from "../_nav";
+import { DisputesView } from "./_disputes";
+import { SettlementsView } from "./_settlements";
 
 const NEEDS_ACTION: InstantState[] = ["DISPUTED"];
-const ORDER: InstantState[] = ["DISPATCHING", "ACCEPTED", "EN_ROUTE", "ARRIVED", "REPORTED", "PAID", "FELL_BACK", "EXPIRED", "CANCELLED"];
+const ORDER: InstantState[] = ["DISPATCHING", "ACCEPTED", "EN_ROUTE", "ARRIVED", "REPORTED", "PAID", "DISPUTED", "SETTLED", "FELL_BACK", "EXPIRED", "CANCELLED"];
+type View = "jobs" | "disputes" | "settlements";
 
 export default function InstantBoardPage() {
+  const [view, setView] = useState<View>("jobs");
   const [state, setState] = useState<string>("");
+  // The ops inbox deep-links to ?view=disputes.
+  useEffect(() => {
+    const v = new URLSearchParams(window.location.search).get("view");
+    if (v === "disputes" || v === "settlements") setView(v);
+  }, []);
   const [page, setPage] = useState(1);
   const list = useAsync(() => providersAdmin.instantJobs({ state: state || undefined, page, limit: 30 }), [state, page]);
   useEffect(() => {
@@ -28,11 +37,25 @@ export default function InstantBoardPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, page]);
   const counts = list.data?.counts ?? {};
+  const disputes = counts.DISPUTED ?? 0;
 
   return (
     <div className="space-y-5">
       <PageHeader title="الطلبات الفورية" description="لوحة مباشرة لطلبات «فني فوري»: من يبحث عن فني، ومن في الطريق، ومن ينتظر تأكيد الدفع. تتحدث كل 10 ثوانٍ." />
       <ServicesNav />
+      <FilterTabs<View>
+        value={view}
+        onChange={setView}
+        ariaLabel="عرض اللوحة"
+        options={[
+          { value: "jobs", label: "الطلبات" },
+          { value: "disputes", label: "النزاعات", count: disputes },
+          { value: "settlements", label: "التسويات" },
+        ]}
+      />
+      {view === "disputes" && <DisputesView />}
+      {view === "settlements" && <SettlementsView />}
+      {view === "jobs" && <>
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="حالة الطلب">
         <button type="button" role="tab" aria-selected={!state} onClick={() => { setState(""); setPage(1); }} className={`rounded px-3 py-1 text-sm ${!state ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
           الكل
@@ -82,6 +105,7 @@ export default function InstantBoardPage() {
           <Pagination page={page} pageSize={30} total={list.data.total} onPageChange={setPage} pageSizeOptions={[30]} />
         </>
       )}
+      </>}
     </div>
   );
 }

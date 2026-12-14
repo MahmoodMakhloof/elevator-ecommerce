@@ -10,9 +10,10 @@
  * that applies it is in monetization.service.ts (one batch through the
  * settings guards, audit-logged). Reopen is never blocked.
  *
- * Only keys that exist in the registry belong here. PR1 of the technicians
- * channel has switch 1 only (`services.dispatchMode`); commission and
- * through-Montra payment add theirs in the later PRs.
+ * Only keys that exist in the registry belong here. The technicians channel has
+ * switch 1 (`services.dispatchMode`) and switch 2 (`services.jobCommissionEnabled`
+ * with the percent the admin set beforehand); through-Montra payment adds its
+ * key in PR3.
  */
 import { INSTANT_SETTING_KEYS } from '../service-jobs/instant/instant-policy';
 
@@ -105,16 +106,32 @@ export const TECHNICIANS_PRESET: ChannelPreset = {
   channel: 'technicians',
   labelAr: 'الفنيون (طلب فني)',
   labelEn: 'Technicians',
-  switches: [{ key: INSTANT_SETTING_KEYS.dispatchMode, open: 'OFFERS', closed: 'INSTANT' }],
+  switches: [
+    { key: INSTANT_SETTING_KEYS.dispatchMode, open: 'OFFERS', closed: 'INSTANT' },
+    // The percent itself is the config (frozen per job at creation), so CLOSE only turns the switch on.
+    { key: INSTANT_SETTING_KEYS.jobCommissionEnabled, open: '0', closed: '1' },
+  ],
   configKeys: [
+    INSTANT_SETTING_KEYS.jobCommissionPercent,
+    INSTANT_SETTING_KEYS.jobCommissionBase,
+    INSTANT_SETTING_KEYS.disputeWindowHours,
+    INSTANT_SETTING_KEYS.providerDuesLimit,
     INSTANT_SETTING_KEYS.acceptWindowSeconds,
     INSTANT_SETTING_KEYS.waveSize,
     INSTANT_SETTING_KEYS.maxWaves,
     INSTANT_SETTING_KEYS.fallbackToOffers,
     INSTANT_SETTING_KEYS.radiusKm,
   ],
-  closePreconditions: (_eff, facts) => {
+  closePreconditions: (eff, facts) => {
     const out: ChannelProblem[] = [];
+    if (!(Number(String(eff[INSTANT_SETTING_KEYS.jobCommissionPercent] ?? '').trim()) > 0)) {
+      out.push({
+        code: 'COMMISSION_PERCENT_ZERO',
+        severity: 'BLOCK',
+        messageAr: 'حدّد نسبة عمولة الطلبات الفورية (أكبر من صفر) في إعدادات الفنيين قبل الإغلاق.',
+        messageEn: 'Set the instant-job commission percent (above zero) in the technician settings before closing.',
+      });
+    }
     if (facts.instantSupply !== undefined && facts.instantSupply <= 0) {
       out.push({
         code: 'NO_INSTANT_SUPPLY',

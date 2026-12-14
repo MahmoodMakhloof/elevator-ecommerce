@@ -2,14 +2,16 @@
  * «فني فوري»: the technician's job screen. Offered: masked preview + accept
  * (first come) with a countdown. Mine: customer, address, contact, then on the
  * way → arrived → visit report → waiting for the customer's payment
- * confirmation. Payment is direct (cash / transfer); no commission in this build.
+ * confirmation. Payment is direct (cash / transfer). Once paid he sees what Montra
+ * takes and what he keeps, and can object inside the dispute window.
  */
 
 import { useState } from 'react';
 import { Alert, Linking, StyleSheet, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { Badge, Button, Card, DetailSkeleton, ErrorState, Screen, Text, apiErrorMessage, localizedName, placeLabel, servicesApi, toast, useApi, useI18n, usePolling } from '@montra/core';
+import { Badge, Button, Card, DetailSkeleton, ErrorState, Screen, Text, apiErrorMessage, config, formatMoney, localizedName, placeLabel, servicesApi, toast, useApi, useI18n, usePolling } from '@montra/core';
 import { InstantReportCard } from '../../../../src/features/services/InstantJob';
+import { DisputeBox } from '../../../../src/features/services/DisputeBox';
 import { ETA_CHOICES, fmtSeconds, useCountdown } from '../../../../src/features/provider/InstantInbox';
 
 export default function ProviderInstantJobScreen() {
@@ -88,7 +90,42 @@ export default function ProviderInstantJobScreen() {
             {job.state === 'ARRIVED' && !job.report ? <Text tone="muted">{t('services.instant.provider.writeReportHint')}</Text> : null}
             {job.report ? <InstantReportCard report={job.report} decimals={decimals} /> : null}
             {job.state === 'REPORTED' ? <Text tone="muted">{t('services.instant.provider.awaitingPayment')}</Text> : null}
-            {job.state === 'PAID' ? <Text tone="muted">{t('services.instant.provider.paid')}</Text> : null}
+            {job.state === 'PAID' || job.state === 'SETTLED' ? <Text tone="muted">{t('services.instant.provider.paid')}</Text> : null}
+            {job.state === 'DISPUTED' ? <Text tone="muted">{`${t('services.instant.provider.disputed')}${job.dispute?.reason ? ` «${job.dispute.reason}»` : ''}`}</Text> : null}
+            {job.dispute?.resolution?.resolution && job.state !== 'DISPUTED' ? (
+              <Text tone="muted">{`${t('services.instant.provider.decision', { outcome: t(`services.instant.provider.outcome.${job.dispute.resolution.resolution}`) })}${job.dispute.resolution.note ? ` — ${job.dispute.resolution.note}` : ''}`}</Text>
+            ) : null}
+            {job.money ? (
+              <Card style={styles.gap}>
+                <Text variant="label" accessibilityRole="header">{t('services.instant.provider.money.title')}</Text>
+                <View style={styles.between}>
+                  <Text tone="muted">{t('services.instant.provider.money.gross')}</Text>
+                  <Text>{formatMoney(job.money.gross, job.money.currency, decimals, locale)}</Text>
+                </View>
+                {job.money.commission > 0 ? (
+                  <View style={styles.between}>
+                    <Text tone="muted">{t('services.instant.provider.money.commission', { percent: job.money.commissionPercent ?? 0 })}</Text>
+                    <Text>{formatMoney(job.money.commission, job.money.currency, decimals, locale)}</Text>
+                  </View>
+                ) : null}
+                <View style={styles.between}>
+                  <Text variant="label">{t('services.instant.provider.money.net')}</Text>
+                  <Text variant="label">{formatMoney(job.money.net, job.money.currency, decimals, locale)}</Text>
+                </View>
+                {job.money.commission > 0 && !job.money.settled && job.money.settleAfter ? (
+                  <Text variant="caption" tone="muted">{t('services.instant.provider.money.later', { date: new Date(job.money.settleAfter).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB') })}</Text>
+                ) : null}
+                {job.money.charge ? <Button label={t('services.instant.provider.money.invoice')} variant="outline" size="sm" onPress={() => void Linking.openURL(`${config.webUrl}/account/charges`)} /> : null}
+              </Card>
+            ) : null}
+            {job.can?.dispute ? (
+              <DisputeBox
+                onSubmit={async (r) => {
+                  await servicesApi.instantProviderDispute(String(id), r);
+                  await reload();
+                }}
+              />
+            ) : null}
             {job.can?.cancel ? (
               <Button
                 label={t('services.instant.cancel')}

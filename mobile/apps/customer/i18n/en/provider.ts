@@ -8,6 +8,7 @@ export const provider = {
     more: 'More',
   },
   hub: {
+    earnings: 'Earnings',
     title: 'My provider account',
     intro: 'Receive customer job requests, tender invitations and maintenance contracts from your own account.',
     profile: 'My public profile',
@@ -19,6 +20,7 @@ export const provider = {
     notifications: 'Provider notifications',
   },
   screens: {
+    earnings: 'Earnings',
     home: 'My provider account',
     profile: 'My public profile',
     job: 'Job details',

@@ -9,7 +9,7 @@
 import { randomBytes } from 'crypto';
 import { contractEndDate } from '../service-jobs/contract-policy';
 
-export const CHARGE_KINDS = ['USED_FEATURED', 'CONTRACT_COMMISSION', 'MARKET_INVOICE'] as const;
+export const CHARGE_KINDS = ['USED_FEATURED', 'CONTRACT_COMMISSION', 'MARKET_INVOICE', 'JOB_COMMISSION'] as const;
 export type ChargeKind = (typeof CHARGE_KINDS)[number];
 
 export const CHARGE_STATUSES = ['PENDING', 'RECEIPT_SUBMITTED', 'CONFIRMED', 'CANCELLED', 'VOID'] as const;
@@ -17,6 +17,9 @@ export type ChargeStatus = (typeof CHARGE_STATUSES)[number];
 
 /** The customer wallet holds this currency only (same rule as every other fee). */
 export const CHARGE_WALLET_CURRENCY = 'EGP';
+
+/** Days after settlement that an instant-job commission invoice falls due (advisory: only the dues limit reacts). */
+export const JOB_COMMISSION_DUE_DAYS = 14;
 
 /** Days after the contract month starts that the commission invoice falls due (advisory: nothing is blocked). */
 export const COMMISSION_DUE_DAYS = 14;
@@ -48,13 +51,16 @@ const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export function newChargeReference(kind: ChargeKind): string {
   const bytes = randomBytes(6);
   const code = Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join('');
-  return `${kind === 'USED_FEATURED' ? 'UF' : kind === 'MARKET_INVOICE' ? 'MV' : 'CC'}-${code}`;
+  const prefix = kind === 'USED_FEATURED' ? 'UF' : kind === 'MARKET_INVOICE' ? 'MV' : kind === 'JOB_COMMISSION' ? 'JC' : 'CC';
+  return `${prefix}-${code}`;
 }
 
 /** Exactly-once issue keys. */
 export const chargeKeys = {
   usedFeatured: (listingId: string, seq: number) => `USED_FEATURED:${listingId}:${seq}`,
   contractCommission: (contractId: string, monthIndex: number) => `CONTRACT_COMMISSION:${contractId}:${monthIndex}`,
+  /** One instant job, one commission invoice, ever. */
+  jobCommission: (jobId: string) => `JOB_COMMISSION:${jobId}`,
   /** Wallet ledger key: one charge, one debit, ever. */
   wallet: (chargeId: string) => `platform-charge:${chargeId}`,
 };

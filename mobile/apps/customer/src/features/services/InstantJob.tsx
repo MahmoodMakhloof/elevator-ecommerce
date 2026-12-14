@@ -3,7 +3,8 @@
  * searching → technician assigned → on the way → arrival confirmed → report →
  * paid → rate. Polls GET /service-jobs/:id/instant every 5 s while not final.
  * Payment is direct to the technician (cash / transfer): the customer only
- * confirms what he paid. Never shows a commission or any internal field.
+ * confirms what he paid and may object inside the dispute window. Never shows a
+ * commission or any internal field.
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -11,8 +12,9 @@ import { Alert, Linking, StyleSheet, View } from 'react-native';
 import { Avatar, Badge, Button, Card, Chip, Input, Stars, Text, apiErrorMessage, formatMoney, normalizeDigits, servicesApi, toast, useApi, useI18n, usePolling } from '@montra/core';
 import { RateBox } from './RateBox';
 import { TrustBadges } from './ContractKit';
+import { DisputeBox } from './DisputeBox';
 
-export const INSTANT_FINAL: servicesApi.InstantStage[] = ['PAID', 'CANCELLED', 'EXPIRED', 'FELL_BACK'];
+export const INSTANT_FINAL: servicesApi.InstantStage[] = ['PAID', 'SETTLED', 'CANCELLED', 'EXPIRED', 'FELL_BACK'];
 const STEPS: servicesApi.InstantStage[] = ['DISPATCHING', 'ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'REPORTED', 'PAID'];
 
 /** The technician's visit report (read-only); shared by the customer and technician screens. */
@@ -85,12 +87,13 @@ export function InstantStepper({ jobId, decimals, initial, onFellBack }: { jobId
 
   if (!view) return error ? <Text tone="danger" accessibilityRole="alert">{apiErrorMessage(error, t('services.instant.failed'))}</Text> : null;
   const idx = Math.max(0, STEPS.indexOf(view.state));
+  const disputed = view.state === 'DISPUTED';
   const p = view.provider;
   const cancelled = view.state === 'CANCELLED' || view.state === 'EXPIRED';
 
   return (
     <View style={styles.gap}>
-      {!cancelled && view.state !== 'FELL_BACK' ? (
+      {!cancelled && view.state !== 'FELL_BACK' && !disputed ? (
         <View style={styles.wrap} accessibilityRole="progressbar">
           {STEPS.map((s, i) => (
             <Badge key={s} label={t(`services.instant.steps.${s}`)} tone={i === idx ? 'primary' : i < idx ? 'success' : 'neutral'} />
@@ -169,6 +172,9 @@ export function InstantStepper({ jobId, decimals, initial, onFellBack }: { jobId
         </Card>
       ) : null}
 
+      {disputed ? <Text tone="muted" accessibilityLiveRegion="polite">{t('services.instant.dispute.pending')}</Text> : null}
+      {view.resolution && !disputed ? <Text tone="muted">{`${t(`services.instant.dispute.${view.resolution.resolution}`)}${view.resolution.note ? ` ${view.resolution.note}` : ''}`}</Text> : null}
+
       {view.state === 'PAID' ? (
         <Card style={styles.gap}>
           <Text variant="label">
@@ -179,6 +185,15 @@ export function InstantStepper({ jobId, decimals, initial, onFellBack }: { jobId
         </Card>
       ) : null}
 
+      {view.can.dispute ? (
+        <DisputeBox
+          onSubmit={async (r) => {
+            await servicesApi.instantDispute(jobId, r);
+            await reload();
+          }}
+          hint={view.disputeUntil ? t('services.instant.dispute.until', { date: new Date(view.disputeUntil).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB') }) : undefined}
+        />
+      ) : null}
       {view.can.reassign ? (
         <Button label={t('services.instant.reassign')} variant="outline" fullWidth disabled={busy !== null} onPress={() => void act('reassign', () => servicesApi.instantReassign(jobId), t('services.instant.reassigned'))} />
       ) : null}

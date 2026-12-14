@@ -10,6 +10,8 @@ export const DISPATCH_MODES = ['OFFERS', 'INSTANT'] as const;
 export type DispatchMode = (typeof DISPATCH_MODES)[number];
 export const VISIT_FEE_POLICIES = ['CUSTOMER', 'WAIVED_IF_REPAIRED'] as const;
 export type VisitFeePolicy = (typeof VISIT_FEE_POLICIES)[number];
+export const COMMISSION_BASES = ['LABOUR_AND_VISIT', 'TOTAL'] as const;
+export type CommissionBase = (typeof COMMISSION_BASES)[number];
 
 /** SystemSetting keys of switch 1 (dispatch). Not a profit switch: no money moves to Montra. */
 export const INSTANT_SETTING_KEYS = {
@@ -24,6 +26,12 @@ export const INSTANT_SETTING_KEYS = {
   visitFeePolicy: 'services.instant.visitFeePolicy',
   autoConfirmPaymentHours: 'services.instant.autoConfirmPaymentHours',
   noShowMinutes: 'services.instant.noShowMinutes',
+  // Switch 2 (commission, PR2): profit switch `jobCommissionEnabled`, see monetization/profit-switch-rules.ts.
+  jobCommissionEnabled: 'services.jobCommissionEnabled',
+  jobCommissionPercent: 'services.jobCommissionPercent',
+  jobCommissionBase: 'services.jobCommissionBase',
+  disputeWindowHours: 'services.disputeWindowHours',
+  providerDuesLimit: 'services.providerDuesLimit',
 } as const;
 
 export interface InstantSettings {
@@ -39,6 +47,15 @@ export interface InstantSettings {
   visitFeePolicy: VisitFeePolicy;
   autoConfirmPaymentHours: number;
   noShowMinutes: number;
+  /** Profit switch (default OFF): jobs created while it is on freeze `jobCommissionPercent` and bill it at settlement. */
+  jobCommissionEnabled: boolean;
+  /** 0–100, at most 2 decimals. */
+  jobCommissionPercent: number;
+  jobCommissionBase: CommissionBase;
+  /** Hours between «paid» and settlement, during which either side may dispute. */
+  disputeWindowHours: number;
+  /** Per country (ISO2) the open JOB_COMMISSION total above which a technician stops receiving instant waves. */
+  providerDuesLimit: Record<string, number>;
 }
 
 /** Defaults equal the registry defaults (settings-registry.ts): a fresh install behaves exactly as before (OFFERS). */
@@ -54,6 +71,11 @@ export const DEFAULT_INSTANT_SETTINGS: InstantSettings = {
   visitFeePolicy: 'CUSTOMER',
   autoConfirmPaymentHours: 72,
   noShowMinutes: 120,
+  jobCommissionEnabled: false,
+  jobCommissionPercent: 0,
+  jobCommissionBase: 'LABOUR_AND_VISIT',
+  disputeWindowHours: 48,
+  providerDuesLimit: {},
 };
 
 const truthy = (v: string | undefined, def: boolean) => {
@@ -74,6 +96,35 @@ function pick<T extends string>(v: string | undefined, allowed: readonly T[], de
   return (allowed as readonly string[]).includes(s) ? (s as T) : def;
 }
 
+/** `{ "EG": 500 }` → positive finite limits per upper-cased ISO2 code; anything else is dropped. */
+export function cleanDuesLimits(input: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return out;
+  for (const [k, v] of Object.entries(input as Record<string, unknown>)) {
+    const code = k.trim().toUpperCase();
+    const n = typeof v === 'string' ? Number(v) : v;
+    if (/^[A-Z]{2}$/.test(code) && typeof n === 'number' && Number.isFinite(n) && n > 0) out[code] = n;
+  }
+  return out;
+}
+
+function parseDuesLimits(raw: string | undefined): Record<string, number> {
+  try {
+    return cleanDuesLimits(JSON.parse(String(raw ?? '').trim() || '{}'));
+  } catch {
+    return {};
+  }
+}
+
+/** A percent with at most 2 decimals inside 0..100; garbage falls back to 0 (commission off). */
+function percent(v: string | undefined): number {
+  const s = String(v ?? '').trim();
+  if (!s) return 0;
+  const n = Number(s);
+  if (!Number.isFinite(n) || n < 0 || n > 100) return 0;
+  return Math.round(n * 100) / 100;
+}
+
 /** Garbage in a stored value falls back to the default (never throws). */
 export function parseInstantSettings(raw: Record<string, string | undefined>): InstantSettings {
   const K = INSTANT_SETTING_KEYS;
@@ -90,6 +141,11 @@ export function parseInstantSettings(raw: Record<string, string | undefined>): I
     visitFeePolicy: pick(raw[K.visitFeePolicy], VISIT_FEE_POLICIES, d.visitFeePolicy),
     autoConfirmPaymentHours: int(raw[K.autoConfirmPaymentHours], d.autoConfirmPaymentHours, 1, 720),
     noShowMinutes: int(raw[K.noShowMinutes], d.noShowMinutes, 15, 1440),
+    jobCommissionEnabled: truthy(raw[K.jobCommissionEnabled], d.jobCommissionEnabled),
+    jobCommissionPercent: percent(raw[K.jobCommissionPercent]),
+    jobCommissionBase: pick(raw[K.jobCommissionBase], COMMISSION_BASES, d.jobCommissionBase),
+    disputeWindowHours: int(raw[K.disputeWindowHours], d.disputeWindowHours, 0, 720),
+    providerDuesLimit: parseDuesLimits(raw[K.providerDuesLimit]),
   };
 }
 
@@ -99,6 +155,47 @@ export function parseInstantSettings(raw: Record<string, string | undefined>): I
 export function acceptsOffers(job: { mode?: string | null }, assignment?: { state?: string | null } | null): boolean {
   if (!job.mode || job.mode !== 'INSTANT') return true;
   return assignment?.state === 'FELL_BACK';
+}
+
+// ── commission + settlement (Decimal, never floats) ─────────────────────────
+
+/** The open commission total is over the country's limit (no limit = never). The limit itself is still allowed. */
+export function duesExceeded(openTotal: Prisma.Decimal.Value, limit: number | null | undefined): boolean {
+  if (limit == null || !(limit > 0)) return false;
+  return new Prisma.Decimal(openTotal).gt(limit);
+}
+
+export const settleAfterAt = (paidAt: Date, windowHours: number): Date => new Date(paidAt.getTime() + Math.max(0, windowHours) * 3_600_000);
+
+/** Inside the dispute window: «paid» may still be disputed until `settleAfter`. */
+export const disputeOpen = (settleAfter: Date | null | undefined, now: Date): boolean => !!settleAfter && now < settleAfter;
+
+export interface CommissionResult {
+  /** What the percent applies to. */
+  base: Prisma.Decimal;
+  amount: Prisma.Decimal;
+  /** gross − amount: what the technician keeps. */
+  net: Prisma.Decimal;
+}
+
+/**
+ * Montra's commission on one confirmed job: `percent` of the base, rounded to
+ * the job currency's decimals. LABOUR_AND_VISIT = confirmed − parts (floored at
+ * 0, parts are the technician's cost, not his fee); TOTAL = the confirmed
+ * amount. A percent ≤ 0 yields 0 (the row is still written for stats).
+ */
+export function computeCommission(
+  input: { confirmed: Prisma.Decimal.Value; partsTotal: Prisma.Decimal.Value | null | undefined; percent: Prisma.Decimal.Value; base: CommissionBase },
+  decimals: number,
+): CommissionResult {
+  const d = Math.max(0, Math.min(3, decimals));
+  const confirmed = dec(input.confirmed, d);
+  const parts = dec(input.partsTotal ?? 0, d);
+  const raw = input.base === 'TOTAL' ? confirmed : confirmed.minus(parts);
+  const base = raw.lt(0) ? new Prisma.Decimal(0) : raw;
+  const pct = new Prisma.Decimal(input.percent ?? 0);
+  const amount = pct.gt(0) ? base.mul(pct.gt(100) ? 100 : pct).div(100).toDecimalPlaces(d, Prisma.Decimal.ROUND_HALF_UP) : new Prisma.Decimal(0);
+  return { base, amount, net: confirmed.minus(amount) };
 }
 
 // ── ranking ─────────────────────────────────────────────────────────────────
@@ -112,6 +209,8 @@ export interface InstantCandidate {
   responseRate: number | null;
   /** His ACCEPTED..REPORTED instant jobs right now. */
   activeJobs: number;
+  /** Open (unpaid) JOB_COMMISSION invoices in the job's currency. */
+  openDues?: number;
 }
 
 /**
@@ -123,11 +222,12 @@ export interface InstantCandidate {
  */
 export function rankInstantCandidates(
   candidates: InstantCandidate[],
-  opts: { radiusKm: number; maxActivePerProvider: number; exclude?: ReadonlySet<string> },
+  opts: { radiusKm: number; maxActivePerProvider: number; exclude?: ReadonlySet<string>; duesLimit?: number | null },
 ): InstantCandidate[] {
   const kept = candidates.filter((c) => {
     if (opts.exclude?.has(c.providerId)) return false;
     if (c.activeJobs >= opts.maxActivePerProvider) return false;
+    if (duesExceeded(c.openDues ?? 0, opts.duesLimit)) return false;
     if (opts.radiusKm > 0 && c.distanceKm !== null && c.distanceKm > opts.radiusKm) return false;
     return true;
   });

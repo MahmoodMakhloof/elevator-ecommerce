@@ -33,6 +33,7 @@ export const charges = {
   ownerOnly: "فواتير مونترا يتابعها مالك الحساب.",
   kindUSED_FEATURED: "تمييز إعلان مستعمل",
   kindCONTRACT_COMMISSION: "عمولة عقد صيانة",
+  kindJOB_COMMISSION: "عمولة طلب فني فوري",
   statusPENDING: "بانتظار الدفع",
   statusRECEIPT_SUBMITTED: "بانتظار تأكيد الإدارة",
   statusCONFIRMED: "مؤكَّدة",

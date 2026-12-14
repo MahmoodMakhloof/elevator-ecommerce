@@ -67,6 +67,8 @@ describe("OpsInboxService", () => {
     expect(by("subOrdersNeedSourcing").where).toMatchObject({ status: "CONFIRMED", traderId: null });
     expect(by("subOrdersDeliveryFailed")).toMatchObject({ model: "subOrder", ageField: "deliveryFailedAt" });
     expect(by("subOrdersDeliveryFailed").where).toEqual({ status: "DELIVERY_FAILED" });
+    expect(by("instantJobDisputes")).toMatchObject({ model: "serviceJobAssignment", group: "disputes", ageField: "disputedAt" });
+    expect(by("instantJobDisputes").where).toEqual({ state: "DISPUTED" });
     expect(by("contractVisitDisputes")).toMatchObject({ model: "serviceContractVisit", group: "disputes" });
     expect(by("contractVisitDisputes").where).toEqual({ status: "DISPUTED" });
   });

@@ -233,9 +233,14 @@ _No keys yet._
 | `services.instant.radiusKm` | number | `0` | 0–500 | Search radius (km); 0 = region only |
 | `services.instant.maxActivePerProvider` | number | `1` | 1–10 | Active instant jobs per technician |
 | `services.instant.shareContactsAfterAccept` | boolean | `1` |  | Customer and technician see each other's phone after acceptance |
-| `services.instant.visitFeePolicy` | select | `CUSTOMER` | CUSTOMER / NONE | Whether the technician may charge a visit fee in the report |
+| `services.instant.visitFeePolicy` | select | `CUSTOMER` | CUSTOMER / WAIVED_IF_REPAIRED | Whether the visit fee stands, or drops when parts are fitted in the visit |
 | `services.instant.autoConfirmPaymentHours` | number | `72` | 1–720 | Hours after the report before the payment is auto-confirmed |
 | `services.instant.noShowMinutes` | number | `120` | 15–1440 | Minutes after acceptance before the customer may ask for another technician |
+| `services.jobCommissionEnabled` | boolean | `0` |  | Montra commission on instant jobs created from now on (percent frozen on each job). **profit switch** (needs the percent above 0; flipped by the technicians channel preset) |
+| `services.jobCommissionPercent` | number | `0` | 0–100 (2 decimals) | Percent of the commission base billed to the technician after settlement |
+| `services.jobCommissionBase` | select | `LABOUR_AND_VISIT` | LABOUR_AND_VISIT / TOTAL | Base of the commission: labour and visit fee (parts excluded) or the whole confirmed total |
+| `services.disputeWindowHours` | number | `48` | 0–720 | Hours after payment during which customer or technician may dispute; then the job settles. 0 = settle at once |
+| `services.providerDuesLimit` | json | `{}` | `{"EG":500}` per country | Open commission dues above which a technician is skipped by new instant jobs (offers unaffected). `{}` = no limit |
 | `providers.phase` | select | `OPEN` | OPEN / SUBSCRIPTION / BOOKING | Provider monetization phase. **profit switch** (off = `OPEN`) |
 | `providers.freeJobsPerMonth` | number | `5` | 0–10000 | Free jobs per provider per month |
 | `providers.subscriptionPrices` | json | `{}` |  | Monthly provider subscription price per country. edited on `/dashboard/providers/settings` |

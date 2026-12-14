@@ -5,13 +5,18 @@ import {
   InstantCandidate,
   acceptsOffers,
   autoConfirmDue,
+  cleanDuesLimits,
+  computeCommission,
   computeReportTotals,
+  disputeOpen,
+  duesExceeded,
   nextWave,
   noShowDue,
   offerExpiresAt,
   parseInstantSettings,
   paymentMismatch,
   rankInstantCandidates,
+  settleAfterAt,
   waveDecision,
 } from './instant-policy';
 import { PROVIDER_SETTING_KEYS, DEFAULT_PROVIDER_SETTINGS, parseProviderSettings } from '../../providers/provider-policy';
@@ -37,7 +42,7 @@ describe('instant settings', () => {
       const def = getSettingDefinition(key);
       expect(def).toBeDefined();
       const v = (DEFAULT_INSTANT_SETTINGS as unknown as Record<string, unknown>)[name];
-      const expected = typeof v === 'boolean' ? (v ? '1' : '0') : String(v);
+      const expected = typeof v === 'boolean' ? (v ? '1' : '0') : typeof v === 'object' ? JSON.stringify(v) : String(v);
       expect(def!.defaultValue).toBe(expected);
     }
     expect(Object.values(PROVIDER_SETTING_KEYS)).toContain('services.dispatchMode');
@@ -177,5 +182,102 @@ describe('report totals (Decimal)', () => {
     expect(paymentMismatch(new Prisma.Decimal('350.00'), 350, 2)).toBe(false);
     expect(paymentMismatch('350.00', '349.99', 2)).toBe(true);
     expect(paymentMismatch('350.004', '350', 2)).toBe(false);
+  });
+});
+
+describe('commission maths (Decimal, base per setting)', () => {
+  const D = (v: string | number) => new Prisma.Decimal(v);
+  const calc = (confirmed: string, parts: string, percent: string, base: 'LABOUR_AND_VISIT' | 'TOTAL', decimals = 2) =>
+    computeCommission({ confirmed, partsTotal: parts, percent, base }, decimals);
+
+  it('LABOUR_AND_VISIT excludes parts: 10 % of (401 − 151) = 25', () => {
+    const r = calc('401', '151', '10', 'LABOUR_AND_VISIT');
+    expect(r.base.toString()).toBe('250');
+    expect(r.amount.toString()).toBe('25');
+    expect(r.net.toString()).toBe('376');
+  });
+  it('TOTAL takes the whole confirmed amount', () => {
+    const r = calc('401', '151', '10', 'TOTAL');
+    expect(r.base.toString()).toBe('401');
+    expect(r.amount.toString()).toBe('40.1');
+    expect(r.net.toString()).toBe('360.9');
+  });
+  it('parts above the confirmed amount floor the base at 0 (never a negative commission)', () => {
+    const r = calc('100', '150', '10', 'LABOUR_AND_VISIT');
+    expect(r.base.toString()).toBe('0');
+    expect(r.amount.toString()).toBe('0');
+    expect(r.net.toString()).toBe('100');
+  });
+  it('0 % writes a zero commission (the settlement row still exists for statistics)', () => {
+    const r = calc('350', '0', '0', 'LABOUR_AND_VISIT');
+    expect(r.amount.toString()).toBe('0');
+    expect(r.net.toString()).toBe('350');
+  });
+  it('rounds half up to the currency decimals: 0 (JPY-like), 2 (EGP), 3 (KWD-like)', () => {
+    expect(calc('105', '0', '2.5', 'TOTAL', 0).amount.toString()).toBe('3'); // 2.625 → 3
+    expect(calc('100.50', '0', '2.5', 'TOTAL', 2).amount.toString()).toBe('2.51'); // 2.5125 → 2.51
+    expect(calc('100.505', '0', '2.5', 'TOTAL', 3).amount.toString()).toBe('2.513'); // 2.5126… → 2.513
+    expect(calc('0.005', '0', '50', 'TOTAL', 2).base.toString()).toBe('0.01'); // the base itself is rounded to the decimals
+  });
+  it('is exact where floats are not: 0.1 + 0.2 style sums never drift', () => {
+    const r = calc('0.30', '0', '33.33', 'TOTAL', 2);
+    expect(r.amount.toString()).toBe('0.1');
+    expect(r.net.plus(r.amount).equals(D('0.30'))).toBe(true);
+  });
+  it('commission + net always equal the confirmed amount', () => {
+    for (const [c, p, pct, b, d] of [['999.99', '120.5', '7.5', 'LABOUR_AND_VISIT', 2], ['12345.678', '0', '3.33', 'TOTAL', 3], ['77', '80', '12', 'LABOUR_AND_VISIT', 0]] as const) {
+      const r = calc(c, p, pct, b, d);
+      expect(r.amount.plus(r.net).equals(D(c).toDecimalPlaces(d, Prisma.Decimal.ROUND_HALF_UP))).toBe(true);
+    }
+  });
+  it('a percent above 100 is capped at 100', () => {
+    expect(calc('200', '0', '150', 'TOTAL').amount.toString()).toBe('200');
+  });
+});
+
+describe('settlement timing and the dispute window', () => {
+  const paid = new Date('2026-12-01T10:00:00Z');
+  it('settleAfter = paidAt + window hours (0 = at once)', () => {
+    expect(settleAfterAt(paid, 48).toISOString()).toBe('2026-12-03T10:00:00.000Z');
+    expect(settleAfterAt(paid, 0).getTime()).toBe(paid.getTime());
+    expect(settleAfterAt(paid, -5).getTime()).toBe(paid.getTime());
+  });
+  it('a dispute is possible strictly before settleAfter', () => {
+    const after = settleAfterAt(paid, 48);
+    expect(disputeOpen(after, new Date('2026-12-03T09:59:59Z'))).toBe(true);
+    expect(disputeOpen(after, after)).toBe(false);
+    expect(disputeOpen(settleAfterAt(paid, 0), paid)).toBe(false);
+    expect(disputeOpen(null, paid)).toBe(false);
+  });
+});
+
+describe('commission settings and the dues limit', () => {
+  it('parse: switch off by default, percent / base / window / limits validated, garbage → defaults', () => {
+    expect(DEFAULT_INSTANT_SETTINGS).toMatchObject({ jobCommissionEnabled: false, jobCommissionPercent: 0, jobCommissionBase: 'LABOUR_AND_VISIT', disputeWindowHours: 48, providerDuesLimit: {} });
+    const s = parseInstantSettings({
+      [K.jobCommissionEnabled]: '1',
+      [K.jobCommissionPercent]: '7.456',
+      [K.jobCommissionBase]: 'total',
+      [K.disputeWindowHours]: '72',
+      [K.providerDuesLimit]: '{"eg": 500, "SA": "300", "XYZ": 5, "AE": -1, "KW": 0}',
+    });
+    expect(s).toMatchObject({ jobCommissionEnabled: true, jobCommissionPercent: 7.46, jobCommissionBase: 'TOTAL', disputeWindowHours: 72, providerDuesLimit: { EG: 500, SA: 300 } });
+    expect(parseInstantSettings({ [K.jobCommissionPercent]: '150' }).jobCommissionPercent).toBe(0);
+    expect(parseInstantSettings({ [K.jobCommissionPercent]: 'abc' }).jobCommissionPercent).toBe(0);
+    expect(parseInstantSettings({ [K.disputeWindowHours]: '9999' }).disputeWindowHours).toBe(48);
+    expect(parseInstantSettings({ [K.jobCommissionBase]: 'nope' }).jobCommissionBase).toBe('LABOUR_AND_VISIT');
+    expect(parseInstantSettings({ [K.providerDuesLimit]: 'not json' }).providerDuesLimit).toEqual({});
+    expect(parseInstantSettings({ [K.providerDuesLimit]: '[1,2]' }).providerDuesLimit).toEqual({});
+    expect(cleanDuesLimits({ eg: '250.5' })).toEqual({ EG: 250.5 });
+  });
+  it('dues above the limit exclude a technician from waves; at the limit or without a limit he stays', () => {
+    expect(duesExceeded('500.01', 500)).toBe(true);
+    expect(duesExceeded('500', 500)).toBe(false);
+    expect(duesExceeded('9999', null)).toBe(false);
+    expect(duesExceeded('9999', 0)).toBe(false);
+    const list = [c('a', { openDues: 600 }), c('b', { openDues: 500 }), c('c'), c('d', { openDues: 10_000 })];
+    expect(ids(rankInstantCandidates(list, { ...opts, duesLimit: 500 }))).toEqual(['b', 'c']);
+    // No limit configured for the country: nobody is excluded.
+    expect(ids(rankInstantCandidates(list, { ...opts, duesLimit: null }))).toEqual(['a', 'b', 'c', 'd']);
   });
 });

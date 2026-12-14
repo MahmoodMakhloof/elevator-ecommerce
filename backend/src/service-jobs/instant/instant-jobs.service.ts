@@ -5,6 +5,8 @@ import { NotificationsService } from '../../notifications/notifications.service'
 import { ProvidersService } from '../../providers/providers.service';
 import { RateProviderDto } from '../../providers/dto/providers.dto';
 import { ServiceJobsDispatcher } from '../service-jobs.dispatcher';
+import { PlatformChargesService, chargesLink } from '../../platform-charges/platform-charges.service';
+import { JOB_COMMISSION_DUE_DAYS, OPEN_STATUSES, chargeKeys } from '../../platform-charges/platform-charge-policy';
 import { haversineKm } from '../../geo/distance';
 import { formatMoney, t } from '../../i18n/i18n';
 import { maskText } from '../../open-market/contact-mask';
@@ -25,16 +27,20 @@ import {
 import {
   InstantCandidate,
   InstantSettings,
+  computeCommission,
   computeReportTotals,
+  disputeOpen,
+  duesExceeded,
   nextWave,
   noShowDue,
   offerExpiresAt,
   paymentMismatch,
   rankInstantCandidates,
+  settleAfterAt,
   waveDecision,
 } from './instant-policy';
 import { JOB_EVENTS_PUBLISHER, JobEventsPublisher } from './job-events.publisher';
-import { AcceptInstantDto, CancelInstantDto, ConfirmInstantPaymentDto, InstantReportDto } from '../dto/instant-jobs.dto';
+import { AcceptInstantDto, CancelInstantDto, ConfirmInstantPaymentDto, DisputeInstantDto, InstantReportDto, ResolveInstantDisputeDto } from '../dto/instant-jobs.dto';
 
 type MsgKey = Parameters<typeof t>[1];
 type Actor = 'CUSTOMER' | 'PROVIDER' | 'ADMIN' | 'SYSTEM';
@@ -82,6 +88,7 @@ export class InstantJobsService {
     private readonly notifications: NotificationsService,
     private readonly providers: ProvidersService,
     private readonly dispatcher: ServiceJobsDispatcher,
+    private readonly charges: PlatformChargesService,
     @Inject(JOB_EVENTS_PUBLISHER) private readonly events: JobEventsPublisher,
   ) {}
 
@@ -164,6 +171,7 @@ export class InstantJobsService {
           rating: true,
           ratingCount: true,
           responseRate: true,
+          userId: true,
           regions: { take: 1, select: { region: { select: { latitude: true, longitude: true } } } },
         },
       }),
@@ -172,6 +180,9 @@ export class InstantJobsService {
       job.regionId ? this.prisma.region.findUnique({ where: { id: job.regionId }, select: { latitude: true, longitude: true } }) : null,
     ]);
     const busy = new Map(active.map((g) => [g.providerId as string, g._count._all]));
+    // Technicians who owe Montra more than the country's limit are skipped (instant waves only; offers never ask).
+    const duesLimit = settings.providerDuesLimit[job.countryCode] ?? null;
+    const dues = duesLimit ? await this.openDuesByUser(profiles.map((p) => p.userId), job.country.currency) : new Map<string, number>();
     const point = this.jobPoint(job, region);
     const candidates: InstantCandidate[] = profiles.map((p) => {
       const from =
@@ -185,13 +196,26 @@ export class InstantJobsService {
         weightedRating: weightedRating(p.rating, p.ratingCount),
         responseRate: p.responseRate,
         activeJobs: busy.get(p.id) ?? 0,
+        openDues: dues.get(p.userId) ?? 0,
       };
     });
     return rankInstantCandidates(candidates, {
       radiusKm: settings.radiusKm,
       maxActivePerProvider: settings.maxActivePerProvider,
       exclude: new Set(offered.map((o) => o.providerId)),
+      duesLimit,
     });
+  }
+
+  /** Open (unpaid) JOB_COMMISSION invoices per payer, in one currency. */
+  private async openDuesByUser(userIds: string[], currency: string): Promise<Map<string, number>> {
+    if (!userIds.length) return new Map();
+    const rows = await this.prisma.platformCharge.groupBy({
+      by: ['payerUserId'],
+      where: { kind: 'JOB_COMMISSION', currency, status: { in: [...OPEN_STATUSES] }, payerUserId: { in: userIds } },
+      _sum: { amount: true },
+    });
+    return new Map(rows.map((r) => [r.payerUserId, num(r._sum.amount) ?? 0]));
   }
 
   /**
@@ -311,6 +335,7 @@ export class InstantJobsService {
         offerExpiresAt: r.offerExpiresAt,
         secondsLeft: Math.max(0, Math.round((r.offerExpiresAt!.getTime() - now.getTime()) / 1000)),
       })),
+      dues: await this.duesBanner(p),
       serverTime: now,
     };
   }
@@ -319,7 +344,7 @@ export class InstantJobsService {
   async active(userId: string, now = new Date()) {
     const p = await this.providers.requireProvider(userId);
     const rows = await this.prisma.serviceJobAssignment.findMany({
-      where: { providerId: p.id, state: { in: [...ACTIVE_STATES, 'PAID'] } },
+      where: { providerId: p.id, state: { in: [...ACTIVE_STATES, 'PAID', 'DISPUTED'] } },
       orderBy: { updatedAt: 'desc' },
       take: 30,
       select: {
@@ -330,7 +355,7 @@ export class InstantJobsService {
         job: { select: { id: true, reference: true, title: true, category: JOB_CATEGORY_SELECT, ...PLACE_SELECT } },
       },
     });
-    return { items: rows.map((r) => ({ ...r.job, state: r.state, etaMinutes: r.etaMinutes, acceptedAt: r.acceptedAt, version: r.version })), serverTime: now };
+    return { items: rows.map((r) => ({ ...r.job, state: r.state, etaMinutes: r.etaMinutes, acceptedAt: r.acceptedAt, version: r.version })), dues: await this.duesBanner(p), serverTime: now };
   }
 
   async decline(userId: string, jobId: string, now = new Date()) {
@@ -532,8 +557,8 @@ export class InstantJobsService {
   }
 
   /** Customer / admin / system stops the job for good. */
-  private async stop(job: JobBrief, providerId: string | null, to: string, by: Actor, reason: string | null, now: Date, from: string[]) {
-    await this.move(job.id, from, by === 'ADMIN' ? 'ADMIN_CANCEL' : 'CANCEL', { state: to, cancelledBy: by, cancelReason: reason?.slice(0, 500) ?? null, cancelledAt: now, nextWaveAt: null });
+  private async stop(job: JobBrief, providerId: string | null, to: string, by: Actor, reason: string | null, now: Date, from: string[], extra: Prisma.ServiceJobAssignmentUncheckedUpdateManyInput = {}) {
+    await this.move(job.id, from, by === 'ADMIN' ? 'ADMIN_CANCEL' : 'CANCEL', { state: to, cancelledBy: by, cancelReason: reason?.slice(0, 500) ?? null, cancelledAt: now, nextWaveAt: null, ...extra });
     await this.prisma.serviceJob.updateMany({ where: { id: job.id, status: { in: ['OPEN', 'CLOSED'] } }, data: { status: 'CANCELLED', closedAt: now, ...(reason ? { cancelReason: reason.slice(0, 500) } : {}) } });
     await this.closeOffers(job.id, now);
     let providerUserId: string | null = null;
@@ -585,10 +610,48 @@ export class InstantJobsService {
     return this.customerView(userId, jobId, now);
   }
 
+  /** The payment row and the «hired» deal of a paid job: one place, used by the customer's confirmation, the auto-confirm and an admin's dispute decision. */
+  private async recordPaymentTx(
+    tx: Prisma.TransactionClient,
+    job: { id: string; userId: string; countryCode: string },
+    providerId: string,
+    input: { confirmed: Prisma.Decimal; reported: Prisma.Decimal; currency: string; decimals: number; method: string | null; by: 'CUSTOMER' | 'AUTO' | 'ADMIN'; mode?: string },
+    now: Date,
+  ) {
+    const mismatch = paymentMismatch(input.reported, input.confirmed, input.decimals);
+    const existing = await tx.serviceJobPayment.findUnique({ where: { jobId: job.id }, select: { id: true } });
+    if (existing) {
+      await tx.serviceJobPayment.update({ where: { jobId: job.id }, data: { amountConfirmed: input.confirmed, confirmedBy: input.by, confirmedAt: now, mismatch } });
+    } else {
+      await tx.serviceJobPayment.create({
+        data: {
+          jobId: job.id,
+          mode: input.mode ?? 'DIRECT_CASH',
+          method: input.method,
+          amountReported: input.reported,
+          amountConfirmed: input.confirmed,
+          currency: input.currency,
+          confirmedBy: input.by,
+          confirmedAt: now,
+          mismatch,
+        },
+      });
+    }
+    // «اتفقت مع مين؟ بكام؟» answered by the payment itself: HIRED at the confirmed amount (feeds trust badges and KPIs).
+    await tx.serviceDeal.upsert({
+      where: { jobId: job.id },
+      create: { userId: job.userId, jobId: job.id, providerId, answer: 'HIRED', price: input.confirmed, currency: input.currency, countryCode: job.countryCode, answeredAt: now },
+      update: { providerId, answer: 'HIRED', price: input.confirmed, currency: input.currency, answeredAt: now },
+    });
+  }
+
   /** REPORTED → PAID. Customer confirmation or the scheduler's auto-confirm (amount = the report). */
   async pay(job: JobBrief, providerId: string, input: { amountConfirmed?: Prisma.Decimal; method: string | null; by: 'CUSTOMER' | 'AUTO' | 'ADMIN' }, now: Date): Promise<boolean> {
     const to = assertTransition('REPORTED', 'CONFIRM_PAYMENT');
     const d = job.country.currencyDecimals;
+    const s = await this.settings();
+    // Dispute window: settlement waits until this instant (0 hours = the next sweep).
+    const settleAfter = settleAfterAt(now, s.disputeWindowHours);
     let won = false;
     await this.prisma.$transaction(async (tx) => {
       const report = await tx.serviceJobReport.findUnique({ where: { jobId: job.id }, select: { total: true, currency: true } });
@@ -596,32 +659,14 @@ export class InstantJobsService {
       const confirmed = (input.amountConfirmed ?? report.total).toDecimalPlaces(d, Prisma.Decimal.ROUND_HALF_UP);
       const r = await tx.serviceJobAssignment.updateMany({
         where: { jobId: job.id, state: 'REPORTED' },
-        data: { state: to, paidAt: now, paidConfirmedBy: input.by, version: { increment: 1 } },
+        data: { state: to, paidAt: now, settleAfter, paidConfirmedBy: input.by, version: { increment: 1 } },
       });
       if (r.count !== 1) {
         if (input.by === 'AUTO') return; // the customer got there first
         throw new ConflictException({ statusCode: 409, code: 'INSTANT_ILLEGAL_STATE', action: 'CONFIRM_PAYMENT' });
       }
       won = true;
-      await tx.serviceJobPayment.create({
-        data: {
-          jobId: job.id,
-          mode: 'DIRECT_CASH',
-          method: input.method,
-          amountReported: report.total,
-          amountConfirmed: confirmed,
-          currency: report.currency,
-          confirmedBy: input.by,
-          confirmedAt: now,
-          mismatch: paymentMismatch(report.total, confirmed, d),
-        },
-      });
-      // «اتفقت مع مين؟ بكام؟» answered by the payment itself: HIRED at the confirmed amount (feeds trust badges and KPIs).
-      await tx.serviceDeal.upsert({
-        where: { jobId: job.id },
-        create: { userId: job.userId, jobId: job.id, providerId, answer: 'HIRED', price: confirmed, currency: report.currency, countryCode: job.countryCode, answeredAt: now },
-        update: { providerId, answer: 'HIRED', price: confirmed, currency: report.currency, answeredAt: now },
-      });
+      await this.recordPaymentTx(tx, job, providerId, { confirmed, reported: report.total, currency: report.currency, decimals: d, method: input.method, by: input.by }, now);
     });
     if (!won) return false;
     const prov = await this.prisma.serviceProviderProfile.findUnique({ where: { id: providerId }, select: { userId: true } });
@@ -639,6 +684,187 @@ export class InstantJobsService {
     return true;
   }
 
+  // ── disputes ──────────────────────────────────────────────────────────────
+
+  /**
+   * REPORTED (the sides cannot agree on the amount) or PAID inside the dispute window → DISPUTED.
+   * A DISPUTED job is never settled; only an admin decision moves it on. Conditional update on the
+   * state AND the window, so a dispute racing the settlement sweep has exactly one winner.
+   */
+  private async openDispute(jobId: string, by: 'CUSTOMER' | 'PROVIDER', reason: string, now: Date): Promise<void> {
+    const cur = await this.prisma.serviceJobAssignment.findUnique({ where: { jobId }, select: { state: true } });
+    const to = assertTransition(cur?.state ?? 'NONE', 'DISPUTE');
+    const r = await this.prisma.serviceJobAssignment.updateMany({
+      where: { jobId, OR: [{ state: 'REPORTED' }, { state: 'PAID', settleAfter: { gt: now } }] },
+      data: { state: to, disputeFrom: cur!.state, disputedAt: now, disputedBy: by, disputeReason: reason.slice(0, 1000), version: { increment: 1 } },
+    });
+    if (r.count !== 1) {
+      const again = await this.prisma.serviceJobAssignment.findUnique({ where: { jobId }, select: { state: true } });
+      if (again?.state === 'PAID' || again?.state === 'SETTLED') {
+        throw new ConflictException({ statusCode: 409, code: 'DISPUTE_WINDOW_CLOSED', message: 'The dispute window of this job has closed' });
+      }
+      throw new ConflictException({ statusCode: 409, code: 'INSTANT_ILLEGAL_STATE', state: again?.state, action: 'DISPUTE' });
+    }
+  }
+
+  async customerDispute(userId: string, jobId: string, dto: DisputeInstantDto, now = new Date()) {
+    const { a, job } = await this.myInstantJob(userId, jobId);
+    assertTransition(a.state, 'DISPUTE');
+    await this.openDispute(jobId, 'CUSTOMER', dto.reason, now);
+    const prov = a.providerId ? await this.prisma.serviceProviderProfile.findUnique({ where: { id: a.providerId }, select: { userId: true } }) : null;
+    if (prov) await this.noticeProvider(prov.userId, job, 'services.instant.disputed', { title: job.title });
+    await this.emit(jobId, [job.userId, prov?.userId]);
+    return this.customerView(userId, jobId, now);
+  }
+
+  async providerDispute(userId: string, jobId: string, dto: DisputeInstantDto, now = new Date()) {
+    const { a, job } = await this.myAssignment(userId, jobId);
+    assertTransition(a.state, 'DISPUTE');
+    await this.openDispute(jobId, 'PROVIDER', dto.reason, now);
+    await this.noticeCustomer(job, 'services.instant.disputed', { title: job.title });
+    await this.emit(jobId, [job.userId, userId]);
+    return this.providerJob(userId, jobId, now);
+  }
+
+  /**
+   * An admin (or finance) decides a dispute: CONFIRM (the report / paid amount stands) · ADJUST (a new
+   * confirmed amount, the commission is computed from it at settlement) · CANCEL (the job ends).
+   * CONFIRM and ADJUST return the job to PAID with `settleAfter = now`, so the next sweep settles it.
+   */
+  async adminResolveDispute(jobId: string, adminId: string, dto: ResolveInstantDisputeDto, now = new Date()) {
+    const { a, job } = await this.anyInstantJob(jobId);
+    assertTransition(a.state, 'ADMIN_RESOLVE');
+    if (dto.resolution === 'ADJUST' && !(dto.amount && dto.amount > 0)) {
+      throw new BadRequestException({ statusCode: 400, code: 'AMOUNT_REQUIRED', message: 'ADJUST needs the new confirmed amount' });
+    }
+    const resolution = { resolution: dto.resolution, ...(dto.amount !== undefined && dto.resolution === 'ADJUST' ? { amount: dto.amount } : {}), note: dto.note, by: adminId, at: now.toISOString() };
+    const prov = a.providerId ? await this.prisma.serviceProviderProfile.findUnique({ where: { id: a.providerId }, select: { userId: true } }) : null;
+    if (dto.resolution === 'CANCEL') {
+      await this.stop(job, a.providerId, assertTransition(a.state, 'ADMIN_CANCEL'), 'ADMIN', dto.note, now, ['DISPUTED'], { disputeResolution: resolution as unknown as Prisma.InputJsonValue });
+      // The job did not happen: the «hired» answer the payment wrote no longer stands.
+      await this.prisma.serviceDeal.updateMany({ where: { jobId, answer: 'HIRED' }, data: { answer: 'NO_DEAL' } });
+    } else {
+      if (!a.providerId) throw new ConflictException({ statusCode: 409, code: 'INSTANT_ILLEGAL_STATE', state: a.state, action: 'ADMIN_RESOLVE' });
+      const d = job.country.currencyDecimals;
+      await this.prisma.$transaction(async (tx) => {
+        const r = await tx.serviceJobAssignment.updateMany({
+          where: { jobId, state: 'DISPUTED' },
+          data: { state: assertTransition('DISPUTED', 'ADMIN_RESOLVE'), paidAt: a.paidAt ?? now, paidConfirmedBy: 'ADMIN', settleAfter: now, disputeResolution: resolution as unknown as Prisma.InputJsonValue, version: { increment: 1 } },
+        });
+        if (r.count !== 1) throw new ConflictException({ statusCode: 409, code: 'INSTANT_ILLEGAL_STATE', action: 'ADMIN_RESOLVE' });
+        const report = await tx.serviceJobReport.findUnique({ where: { jobId }, select: { total: true, currency: true } });
+        const payment = await tx.serviceJobPayment.findUnique({ where: { jobId }, select: { amountConfirmed: true, amountReported: true, currency: true } });
+        const reported = payment?.amountReported ?? report?.total;
+        const currency = payment?.currency ?? report?.currency;
+        if (!reported || !currency) throw new ConflictException({ statusCode: 409, code: 'REPORT_REQUIRED', message: 'No visit report yet' });
+        const confirmed = (dto.resolution === 'ADJUST' ? new Prisma.Decimal(String(dto.amount)) : (payment?.amountConfirmed ?? reported)).toDecimalPlaces(d, Prisma.Decimal.ROUND_HALF_UP);
+        if (!confirmed.gt(0)) throw new BadRequestException({ statusCode: 400, code: 'AMOUNT_REQUIRED', message: 'The confirmed amount must be above zero' });
+        await this.recordPaymentTx(tx, job, a.providerId!, { confirmed, reported, currency, decimals: d, method: null, by: 'ADMIN' }, now);
+      });
+      await this.providers.refreshBadges(a.providerId, now).catch(() => undefined);
+      await this.providers.refreshStats(a.providerId, now).catch(() => undefined);
+    }
+    const outcome = dto.resolution === 'CONFIRM' ? 'تم تثبيت المبلغ' : dto.resolution === 'ADJUST' ? 'تم تعديل المبلغ' : 'تم إلغاء الطلب';
+    await this.noticeCustomer(job, 'services.instant.disputeResolved', { title: job.title, outcome });
+    if (prov) await this.noticeProvider(prov.userId, job, 'services.instant.disputeResolved', { title: job.title, outcome });
+    await this.emit(jobId, [job.userId, prov?.userId]);
+    return { id: jobId, state: dto.resolution === 'CANCEL' ? 'CANCELLED' : 'PAID', resolution: dto.resolution };
+  }
+
+  // ── settlement (PAID → SETTLED, exactly once) ─────────────────────────────
+
+  /**
+   * PAID past its dispute window → SETTLED. The claim (conditional update on state AND settleAfter),
+   * the settlement row (unique per job) and the commission invoice (idempotency key
+   * `JOB_COMMISSION:<jobId>`) are ONE transaction: two sweeps racing, a retry after a crash, or a
+   * dispute landing at the same instant all end with one row and at most one charge. At 0 % the row is
+   * still written (statistics) and no invoice exists. THROUGH_MONTRA payouts are the next PR.
+   */
+  async settle(jobId: string, now = new Date()): Promise<boolean> {
+    const pre = await this.prisma.serviceJobAssignment.findUnique({
+      where: { jobId },
+      select: {
+        state: true,
+        providerId: true,
+        paymentMode: true,
+        commissionPercent: true,
+        currency: true,
+        currencyDecimals: true,
+        job: { select: { id: true, reference: true, title: true, userId: true, countryCode: true, report: { select: { partsTotal: true } }, payment: { select: { amountConfirmed: true } } } },
+        provider: { select: { userId: true, user: { select: { role: true } } } },
+      },
+    });
+    if (!pre || pre.state !== 'PAID' || !pre.providerId || !pre.provider || !pre.job) return false;
+    const s = await this.settings();
+    const confirmed = pre.job.payment?.amountConfirmed;
+    if (!confirmed) {
+      this.logger.error(`instant job ${jobId} is PAID without a confirmed payment: not settling`);
+      return false;
+    }
+    const calc = computeCommission({ confirmed, partsTotal: pre.job.report?.partsTotal, percent: pre.commissionPercent, base: s.jobCommissionBase }, pre.currencyDecimals);
+    const billed = pre.paymentMode === 'DIRECT_CASH' && calc.amount.gt(0);
+    let chargeId: string | null = null;
+    let referenceCode: string | null = null;
+    const won = await this.prisma.$transaction(async (tx) => {
+      const claim = await tx.serviceJobAssignment.updateMany({
+        where: { jobId, state: 'PAID', settleAfter: { lte: now } },
+        data: { state: assertTransition('PAID', 'SETTLE'), settledAt: now, version: { increment: 1 } },
+      });
+      if (claim.count !== 1) return false;
+      let platformChargeId: string | null = null;
+      if (billed) {
+        const { charge } = await this.charges.issue(
+          {
+            kind: 'JOB_COMMISSION',
+            payerUserId: pre.provider!.userId,
+            subjectType: 'ServiceJob',
+            subjectId: jobId,
+            description: `عمولة مونترا على الطلب الفوري ${pre.job!.reference}`,
+            amount: calc.amount.toNumber(),
+            currency: pre.currency,
+            idempotencyKey: chargeKeys.jobCommission(jobId),
+            dueAt: new Date(now.getTime() + JOB_COMMISSION_DUE_DAYS * 86_400_000),
+            meta: { jobId, reference: pre.job!.reference, percent: pre.commissionPercent.toString(), base: s.jobCommissionBase, commissionBase: calc.base.toString(), gross: confirmed.toString() },
+          },
+          tx,
+        );
+        platformChargeId = charge.id;
+        chargeId = charge.id;
+        referenceCode = charge.referenceCode;
+      }
+      await tx.serviceJobSettlement.create({
+        data: {
+          jobId,
+          providerId: pre.providerId!,
+          mode: pre.paymentMode,
+          currency: pre.currency,
+          gross: confirmed,
+          commissionBase: calc.base,
+          commissionPercent: pre.commissionPercent,
+          commissionAmount: calc.amount,
+          netToProvider: calc.net,
+          platformChargeId,
+          idempotencyKey: `JOB_SETTLE:${jobId}`,
+          settledAt: now,
+        },
+      });
+      return true;
+    });
+    if (!won) return false;
+    const job = pre.job;
+    const money = (v: Prisma.Decimal) => formatMoney(v.toNumber(), pre.currency, pre.currencyDecimals);
+    await this.noticeProvider(pre.provider.userId, job, 'services.instant.settled', { title: job.title, gross: money(confirmed), commission: money(calc.amount), net: money(calc.net) });
+    if (chargeId) {
+      await this.notice(pre.provider.userId, 'SYSTEM_ALERT', 'services.instant.commissionInvoice', { title: job.title, amount: money(calc.amount) }, chargesLink(pre.provider.user?.role), {
+        kind: 'JOB_COMMISSION',
+        platformChargeId: chargeId,
+        referenceCode,
+      });
+    }
+    await this.emit(jobId, [pre.provider.userId]);
+    return true;
+  }
+
   /** Rating of the accepted technician (same rules as any contact: 24 h after the reveal, once per job). */
   async review(userId: string, jobId: string, dto: RateProviderDto) {
     const { a } = await this.myInstantJob(userId, jobId);
@@ -653,7 +879,7 @@ export class InstantJobsService {
   private async anyInstantJob(jobId: string) {
     const a = await this.prisma.serviceJobAssignment.findUnique({
       where: { jobId },
-      select: { id: true, state: true, providerId: true, acceptedAt: true, job: { select: { ...JOB_BRIEF, mode: true } } },
+      select: { id: true, state: true, providerId: true, acceptedAt: true, paidAt: true, job: { select: { ...JOB_BRIEF, mode: true } } },
     });
     if (!a || !a.job) throw new NotFoundException('Job not found');
     return { a, job: a.job };
@@ -726,6 +952,10 @@ export class InstantJobsService {
         arrivedAt: true,
         reportedAt: true,
         paidAt: true,
+        settleAfter: true,
+        disputedAt: true,
+        disputedBy: true,
+        disputeResolution: true,
         providerId: true,
         job: { select: { userId: true, report: true, payment: true } },
         provider: {
@@ -788,12 +1018,17 @@ export class InstantJobsService {
       provider,
       report: this.reportView(a.job.report),
       payment: this.paymentView(a.job.payment, true),
+      // Customers see only that they may object until this time and what the admin decided: never a commission.
+      disputeUntil: a.state === 'PAID' ? a.settleAfter : null,
+      dispute: a.state === 'DISPUTED' ? { by: a.disputedBy, at: a.disputedAt } : null,
+      resolution: (a.disputeResolution as { resolution?: string; note?: string } | null)?.resolution ? { resolution: (a.disputeResolution as { resolution: string }).resolution, note: (a.disputeResolution as { note?: string }).note ?? null } : null,
       autoConfirmAt: a.state === 'REPORTED' && a.reportedAt ? new Date(a.reportedAt.getTime() + s.autoConfirmPaymentHours * 3_600_000) : null,
       can: {
         cancel: ['DISPATCHING', 'ACCEPTED', 'EN_ROUTE'].includes(a.state),
         confirmArrival: ['ACCEPTED', 'EN_ROUTE'].includes(a.state),
         reassign: noShowAvailable,
         confirmPayment: a.state === 'REPORTED',
+        dispute: a.state === 'REPORTED' || (a.state === 'PAID' && disputeOpen(a.settleAfter, now)),
         review: ['PAID', 'SETTLED'].includes(a.state) && !!reveal && !reveal.review,
       },
       review: reveal
@@ -826,7 +1061,7 @@ export class InstantJobsService {
         user: { select: { ...REQUESTER_SELECT.select, name: true, loginPhone: true, phone: true, whatsappPhone: true } },
         report: true,
         payment: true,
-        assignment: { select: { state: true, providerId: true, version: true, etaMinutes: true, acceptedAt: true, enRouteAt: true, arrivalClaimedAt: true, arrivedAt: true, reportedAt: true, paidAt: true } },
+        assignment: { select: { state: true, providerId: true, version: true, etaMinutes: true, acceptedAt: true, enRouteAt: true, arrivalClaimedAt: true, arrivedAt: true, reportedAt: true, paidAt: true, settleAfter: true, settledAt: true, commissionPercent: true, paymentMode: true, currencyDecimals: true, disputedAt: true, disputedBy: true, disputeReason: true, disputeResolution: true } },
       },
     });
     const dispatch = await this.prisma.serviceJobDispatch.findUnique({ where: { jobId_providerId: { jobId, providerId: p.id } }, select: { offerExpiresAt: true, distanceKm: true, declinedAt: true, acceptedAt: true } });
@@ -875,12 +1110,124 @@ export class InstantJobsService {
       address: { line: addressLine, latitude, longitude },
       report: this.reportView(report),
       payment: this.paymentView(payment, false),
+      // The technician sees what Montra takes and what he keeps: customers never do.
+      money: await this.providerMoney(jobId, a, payment, report, s),
+      dispute: a.disputedAt || a.disputeResolution ? { by: a.disputedBy, at: a.disputedAt, reason: a.disputeReason, resolution: a.disputeResolution } : null,
       can: {
         enRoute: a.state === 'ACCEPTED',
         claimArrival: ['ACCEPTED', 'EN_ROUTE'].includes(a.state),
         cancel: ['ACCEPTED', 'EN_ROUTE'].includes(a.state),
         report: ['ARRIVED', 'REPORTED'].includes(a.state),
+        dispute: a.state === 'REPORTED' || (a.state === 'PAID' && disputeOpen(a.settleAfter, now)),
       },
+    };
+  }
+
+  /** What a technician earns and owes on one job: projected until SETTLED, then the settlement row. */
+  private async providerMoney(
+    jobId: string,
+    a: { state: string; commissionPercent: Prisma.Decimal; currencyDecimals: number; settleAfter: Date | null; settledAt: Date | null; paymentMode: string },
+    payment: { amountConfirmed: Prisma.Decimal | null; currency: string } | null,
+    report: { partsTotal: Prisma.Decimal } | null,
+    s: InstantSettings,
+  ) {
+    if (!payment?.amountConfirmed || !['PAID', 'SETTLED', 'DISPUTED'].includes(a.state)) return null;
+    const st = await this.prisma.serviceJobSettlement.findUnique({ where: { jobId } });
+    const calc = st
+      ? { base: st.commissionBase, amount: st.commissionAmount, net: st.netToProvider }
+      : computeCommission({ confirmed: payment.amountConfirmed, partsTotal: report?.partsTotal, percent: a.commissionPercent, base: s.jobCommissionBase }, a.currencyDecimals);
+    const charge = st?.platformChargeId ? await this.prisma.platformCharge.findUnique({ where: { id: st.platformChargeId }, select: { id: true, status: true, referenceCode: true, dueAt: true } }) : null;
+    return {
+      currency: payment.currency,
+      gross: num(payment.amountConfirmed),
+      commissionPercent: num(st?.commissionPercent ?? a.commissionPercent),
+      commissionBase: num(calc.base),
+      commission: num(calc.amount),
+      net: num(calc.net),
+      settled: !!st,
+      settleAfter: a.settleAfter,
+      charge,
+    };
+  }
+
+  /** «عليك مستحقات لمونترا»: the open commission invoices of a technician and whether they already block him from instant waves. */
+  private async duesBanner(p: { userId: string; countryCode: string }): Promise<{ currency: string; open: number; count: number; limit: number | null; blocked: boolean; link: string } | null> {
+    const [s, country, rows] = await Promise.all([
+      this.settings(),
+      this.prisma.country.findUnique({ where: { code: p.countryCode }, select: { currency: true } }),
+      this.prisma.platformCharge.groupBy({ by: ['currency'], where: { kind: 'JOB_COMMISSION', payerUserId: p.userId, status: { in: [...OPEN_STATUSES] } }, _sum: { amount: true }, _count: { _all: true } }),
+    ]);
+    if (!rows.length) return null;
+    const row = rows.find((r) => r.currency === country?.currency) ?? rows[0];
+    const open = num(row._sum.amount) ?? 0;
+    const limit = s.providerDuesLimit[p.countryCode] ?? null;
+    return { currency: row.currency, open, count: row._count._all, limit, blocked: duesExceeded(open, limit), link: '/account/charges' };
+  }
+
+  /**
+   * GET /provider/earnings: the technician's paid jobs in a period (default last 30 days) with the gross he
+   * collected, Montra's commission (projected until the job settles) and what he keeps, plus the open dues.
+   */
+  async earnings(userId: string, q: { from?: string; to?: string }, now = new Date()) {
+    const p = await this.providers.requireProvider(userId);
+    const to = q.to && !Number.isNaN(Date.parse(q.to)) ? new Date(q.to) : now;
+    if (q.to && /^\d{4}-\d{2}-\d{2}$/.test(q.to)) to.setUTCHours(23, 59, 59, 999);
+    const from = q.from && !Number.isNaN(Date.parse(q.from)) ? new Date(q.from) : new Date(to.getTime() - 30 * 86_400_000);
+    const s = await this.settings();
+    const rows = await this.prisma.serviceJobAssignment.findMany({
+      where: { providerId: p.id, state: { in: ['PAID', 'SETTLED', 'DISPUTED'] }, paidAt: { gte: from, lte: to } },
+      orderBy: { paidAt: 'desc' },
+      take: 200,
+      select: {
+        state: true,
+        paidAt: true,
+        settleAfter: true,
+        currency: true,
+        currencyDecimals: true,
+        commissionPercent: true,
+        job: { select: { id: true, reference: true, title: true, report: { select: { partsTotal: true } }, payment: { select: { amountConfirmed: true } }, settlement: true } },
+      },
+    });
+    const totals = new Map<string, { jobs: number; gross: Prisma.Decimal; commission: Prisma.Decimal; net: Prisma.Decimal }>();
+    const chargeIds = rows.map((r) => r.job.settlement?.platformChargeId).filter((x): x is string => !!x);
+    const charges = chargeIds.length ? await this.prisma.platformCharge.findMany({ where: { id: { in: chargeIds } }, select: { id: true, status: true, referenceCode: true } }) : [];
+    const items = rows
+      .filter((r) => r.job.payment?.amountConfirmed)
+      .map((r) => {
+        const st = r.job.settlement;
+        const gross = r.job.payment!.amountConfirmed!;
+        const calc = st
+          ? { amount: st.commissionAmount, net: st.netToProvider }
+          : computeCommission({ confirmed: gross, partsTotal: r.job.report?.partsTotal, percent: r.commissionPercent, base: s.jobCommissionBase }, r.currencyDecimals);
+        // A disputed job is not money yet: listed, not totalled.
+        if (r.state !== 'DISPUTED') {
+          const t0 = totals.get(r.currency) ?? { jobs: 0, gross: new Prisma.Decimal(0), commission: new Prisma.Decimal(0), net: new Prisma.Decimal(0) };
+          totals.set(r.currency, { jobs: t0.jobs + 1, gross: t0.gross.plus(gross), commission: t0.commission.plus(calc.amount), net: t0.net.plus(calc.net) });
+        }
+        const charge = charges.find((c) => c.id === st?.platformChargeId) ?? null;
+        return {
+          jobId: r.job.id,
+          reference: r.job.reference,
+          title: r.job.title,
+          state: r.state,
+          paidAt: r.paidAt,
+          settleAfter: r.state === 'PAID' ? r.settleAfter : null,
+          settledAt: st?.settledAt ?? null,
+          currency: r.currency,
+          gross: num(gross),
+          commissionPercent: num(st?.commissionPercent ?? r.commissionPercent),
+          commission: num(calc.amount),
+          net: num(calc.net),
+          charge,
+        };
+      });
+    return {
+      from,
+      to,
+      summary: [...totals.entries()].map(([currency, t]) => ({ currency, jobs: t.jobs, gross: num(t.gross), commission: num(t.commission), net: num(t.net) })),
+      items,
+      dues: await this.duesBanner(p),
+      serverTime: now,
     };
   }
 
@@ -907,7 +1254,14 @@ export class InstantJobsService {
           createdAt: true,
           acceptedAt: true,
           updatedAt: true,
-          job: { select: { id: true, reference: true, title: true, category: JOB_CATEGORY_SELECT, ...PLACE_SELECT, user: { select: { id: true, name: true } }, payment: { select: { mismatch: true, amountConfirmed: true, currency: true } } } },
+          paidAt: true,
+          settleAfter: true,
+          disputedAt: true,
+          disputedBy: true,
+          disputeReason: true,
+          disputeFrom: true,
+          disputeResolution: true,
+          job: { select: { id: true, reference: true, title: true, category: JOB_CATEGORY_SELECT, ...PLACE_SELECT, user: { select: { id: true, name: true } }, report: { select: { total: true } }, payment: { select: { mismatch: true, amountConfirmed: true, currency: true } } } },
           provider: { select: { id: true, displayName: true } },
         },
       }),
@@ -946,6 +1300,14 @@ export class InstantJobsService {
         cancelledBy: true,
         cancelReason: true,
         paymentMode: true,
+        commissionPercent: true,
+        settleAfter: true,
+        settledAt: true,
+        disputedAt: true,
+        disputedBy: true,
+        disputeReason: true,
+        disputeFrom: true,
+        disputeResolution: true,
         job: { select: { id: true, reference: true, title: true, addressLine: true, latitude: true, longitude: true, category: JOB_CATEGORY_SELECT, ...PLACE_SELECT, user: { select: { id: true, name: true } }, report: true, payment: true } },
         provider: { select: { id: true, displayName: true, userId: true } },
       },
@@ -965,11 +1327,83 @@ export class InstantJobsService {
       ['ARRIVED', rest.arrivedAt],
       ['REPORTED', rest.reportedAt],
       ['PAID', rest.paidAt],
+      ['DISPUTED', rest.disputedAt],
+      ['SETTLED', rest.settledAt],
       ['FELL_BACK', rest.fellBackAt],
       ['CANCELLED', rest.cancelledAt],
     ]
       .filter(([, at]) => !!at)
       .map(([event, at]) => ({ event, at }));
-    return { ...rest, job: { ...job, report: this.reportView(job.report), payment: this.paymentView(job.payment, false) }, dispatches, timeline };
+    const settlement = await this.prisma.serviceJobSettlement.findUnique({ where: { jobId } });
+    return {
+      ...rest,
+      commissionPercent: num(rest.commissionPercent),
+      job: { ...job, report: this.reportView(job.report), payment: this.paymentView(job.payment, false) },
+      settlement: settlement ? this.settlementView(settlement) : null,
+      dispatches,
+      timeline,
+    };
+  }
+
+  private settlementView(r: { id: string; jobId: string; providerId: string; mode: string; currency: string; gross: Prisma.Decimal; commissionBase: Prisma.Decimal; commissionPercent: Prisma.Decimal; commissionAmount: Prisma.Decimal; netToProvider: Prisma.Decimal; platformChargeId: string | null; settledAt: Date }) {
+    return {
+      id: r.id,
+      jobId: r.jobId,
+      providerId: r.providerId,
+      mode: r.mode,
+      currency: r.currency,
+      gross: num(r.gross),
+      commissionBase: num(r.commissionBase),
+      commissionPercent: num(r.commissionPercent),
+      commissionAmount: num(r.commissionAmount),
+      netToProvider: num(r.netToProvider),
+      platformChargeId: r.platformChargeId,
+      settledAt: r.settledAt,
+    };
+  }
+
+  /** GET /admin/services/instant/settlements: the money statement of settled jobs with KPIs for the period. */
+  async adminSettlements(q: { from?: string; to?: string; country?: string; page?: number; limit?: number }, now = new Date()) {
+    const page = q.page ?? 1;
+    const limit = q.limit ?? 30;
+    const to = q.to && !Number.isNaN(Date.parse(q.to)) ? new Date(q.to) : now;
+    if (q.to && /^\d{4}-\d{2}-\d{2}$/.test(q.to)) to.setUTCHours(23, 59, 59, 999);
+    const from = q.from && !Number.isNaN(Date.parse(q.from)) ? new Date(q.from) : new Date(to.getTime() - 30 * 86_400_000);
+    const where: Prisma.ServiceJobSettlementWhereInput = { settledAt: { gte: from, lte: to }, ...(q.country ? { job: { countryCode: q.country } } : {}) };
+    const [rows, total, agg, billed, dues, disputes, awaiting] = await Promise.all([
+      this.prisma.serviceJobSettlement.findMany({
+        where,
+        orderBy: { settledAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+        select: {
+          id: true, jobId: true, providerId: true, mode: true, currency: true, gross: true, commissionBase: true, commissionPercent: true, commissionAmount: true, netToProvider: true, platformChargeId: true, settledAt: true,
+          job: { select: { reference: true, title: true, countryCode: true } },
+        },
+      }),
+      this.prisma.serviceJobSettlement.count({ where }),
+      this.prisma.serviceJobSettlement.groupBy({ by: ['currency'], where, _count: { _all: true }, _sum: { gross: true, commissionAmount: true, netToProvider: true } }),
+      this.prisma.serviceJobSettlement.count({ where: { ...where, platformChargeId: { not: null } } }),
+      this.prisma.platformCharge.groupBy({ by: ['currency'], where: { kind: 'JOB_COMMISSION', status: { in: [...OPEN_STATUSES] } }, _sum: { amount: true }, _count: { _all: true } }),
+      this.prisma.serviceJobAssignment.count({ where: { state: 'DISPUTED' } }),
+      this.prisma.serviceJobAssignment.count({ where: { state: 'PAID' } }),
+    ]);
+    const names = await this.prisma.serviceProviderProfile.findMany({ where: { id: { in: rows.map((r) => r.providerId) } }, select: { id: true, displayName: true } });
+    return {
+      from,
+      to,
+      items: rows.map((r) => ({ ...this.settlementView(r), job: r.job, provider: names.find((n) => n.id === r.providerId) ?? null })),
+      total,
+      page,
+      limit,
+      kpis: {
+        settled: total,
+        billed,
+        awaitingSettlement: awaiting,
+        openDisputes: disputes,
+        byCurrency: agg.map((g) => ({ currency: g.currency, jobs: g._count._all, gross: num(g._sum.gross), commission: num(g._sum.commissionAmount), net: num(g._sum.netToProvider) })),
+        openDues: dues.map((d) => ({ currency: d.currency, count: d._count._all, total: num(d._sum.amount) })),
+      },
+    };
   }
 }

@@ -9,10 +9,11 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Loader2, MapPin, Phone, Search, Truck, UserCheck, Wallet } from "lucide-react";
+import { CheckCircle2, Flag, Loader2, MapPin, Phone, Search, Truck, UserCheck, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Avatar } from "@/components/v2/Avatar";
 import { Rating } from "@/components/v2/Rating";
 import { assetUrl } from "@/lib/used/asset";
@@ -36,6 +37,51 @@ const STEPS: Array<{ key: InstantStage[]; ar: string; en: string }> = [
 function stepIndex(s: InstantStage): number {
   const i = STEPS.findIndex((x) => x.key.includes(s));
   return i < 0 ? 0 : i;
+}
+
+/** «عندي اعتراض»: a reason (5+ characters) that an admin reads before deciding. Shared by customer and technician. */
+export function DisputeBox({ onSubmit, hint }: { onSubmit: (reason: string) => Promise<unknown>; hint?: string }) {
+  const { L } = useMarket();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const send = async () => {
+    setBusy(true);
+    try {
+      await onSubmit(reason.trim());
+      toast.success(L("وصل اعتراضك وسنراجعه", "Your objection was received and will be reviewed"));
+      setOpen(false);
+      setReason("");
+    } catch (e) {
+      toast.error(apiError(e, L("تعذّر إرسال الاعتراض", "Could not send the objection")));
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!open) {
+    return (
+      <Button variant="outline" className="w-full" onClick={() => setOpen(true)}>
+        <Flag className="size-4" />
+        {L("عندي اعتراض على هذه الزيارة", "I object to this visit")}
+      </Button>
+    );
+  }
+  return (
+    <section className="flex flex-col gap-3 rounded-lg bg-card p-4 shadow-1" aria-label={L("اعتراض", "Objection")}>
+      <h3 className="m-0 text-base font-bold">{L("اكتب سبب اعتراضك", "Tell us what is wrong")}</h3>
+      {hint && <p className="m-0 text-sm text-muted-foreground">{hint}</p>}
+      <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={4} maxLength={1000} aria-label={L("سبب الاعتراض", "Reason")} />
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="electric" disabled={busy || reason.trim().length < 5} onClick={() => void send()}>
+          {busy && <Loader2 className="animate-spin" />}
+          {L("أرسل الاعتراض", "Send objection")}
+        </Button>
+        <Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>
+          {L("رجوع", "Back")}
+        </Button>
+      </div>
+    </section>
+  );
 }
 
 /** The technician's visit report (read-only), shared by customer and technician pages. */
@@ -147,7 +193,7 @@ export function InstantStepper({ jobId, decimals, onChange, initial }: { jobId: 
 
   return (
     <div className="flex flex-col gap-4" aria-live="polite">
-      {!cancelled && v.state !== "FELL_BACK" && (
+      {!cancelled && v.state !== "FELL_BACK" && v.state !== "DISPUTED" && (
         <ol className="m-0 flex list-none flex-wrap gap-2 p-0" aria-label={L("مراحل الطلب", "Request steps")}>
           {STEPS.map((s, i) => (
             <li
@@ -272,6 +318,18 @@ export function InstantStepper({ jobId, decimals, onChange, initial }: { jobId: 
         </section>
       )}
 
+      {v.state === "DISPUTED" && (
+        <p role="status" className="m-0 rounded-md bg-signal-soft px-4 py-3 text-sm text-signal-soft-foreground">
+          {L("الاعتراض قيد المراجعة عند فريق مونترا، وسنبلغك بالقرار.", "The objection is being reviewed by Montra. We will tell you the decision.")}
+        </p>
+      )}
+      {v.resolution && v.state !== "DISPUTED" && (
+        <p role="status" className="m-0 rounded-md bg-muted px-4 py-3 text-sm">
+          {v.resolution.resolution === "CANCEL" ? L("تم إلغاء الطلب بقرار من مونترا.", "Montra cancelled this request.") : v.resolution.resolution === "ADJUST" ? L("عدّلت مونترا المبلغ بعد مراجعة اعتراضك.", "Montra adjusted the amount after reviewing the objection.") : L("راجعت مونترا اعتراضك وتم تثبيت المبلغ.", "Montra reviewed the objection and kept the amount.")}
+          {v.resolution.note ? ` ${v.resolution.note}` : ""}
+        </p>
+      )}
+
       {v.state === "PAID" && (
         <section className="flex flex-col gap-3 rounded-lg bg-card p-4 shadow-1">
           <p className="m-0 flex items-center gap-2 font-bold">
@@ -283,6 +341,16 @@ export function InstantStepper({ jobId, decimals, onChange, initial }: { jobId: 
             <RateBox rateableAt={v.review.rateableAt} myReview={v.review.mine} submit={(b) => servicesApi.instantReview(jobId, b)} onDone={() => load()} />
           )}
         </section>
+      )}
+
+      {v.can.dispute && (
+        <DisputeBox
+          onSubmit={async (r) => {
+            await servicesApi.instantDispute(jobId, r);
+            load();
+          }}
+          hint={v.disputeUntil ? L(`يمكنك الاعتراض حتى ${new Date(v.disputeUntil).toLocaleString("ar-EG")}.`, `You can object until ${new Date(v.disputeUntil).toLocaleString("en-GB")}.`) : undefined}
+        />
       )}
 
       <div className="flex flex-wrap gap-2">
