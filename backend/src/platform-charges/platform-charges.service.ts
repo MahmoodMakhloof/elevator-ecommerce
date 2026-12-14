@@ -24,7 +24,7 @@ type Tx = Prisma.TransactionClient;
 export interface IssueChargeInput {
   kind: ChargeKind;
   payerUserId: string;
-  subjectType: 'UsedListing' | 'ServiceContract' | 'MarketInvoice';
+  subjectType: 'UsedListing' | 'ServiceContract' | 'MarketInvoice' | 'ServiceJob';
   subjectId: string;
   periodIndex?: number | null;
   description: string;

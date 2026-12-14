@@ -10,15 +10,23 @@ describe('channel presets', () => {
     }
   });
 
-  it('technicians preset: OPEN = OFFERS, CLOSED = INSTANT', () => {
+  it('technicians preset: OPEN = OFFERS + no commission, CLOSED = INSTANT + commission', () => {
     expect(findPreset('technicians')).toBe(TECHNICIANS_PRESET);
+    expect(channelState(TECHNICIANS_PRESET, { 'services.dispatchMode': 'OFFERS', 'services.jobCommissionEnabled': '0' })).toBe('OPEN');
     expect(channelState(TECHNICIANS_PRESET, { 'services.dispatchMode': 'OFFERS' })).toBe('OPEN');
-    expect(channelState(TECHNICIANS_PRESET, { 'services.dispatchMode': 'instant' })).toBe('CLOSED');
+    expect(channelState(TECHNICIANS_PRESET, { 'services.dispatchMode': 'instant', 'services.jobCommissionEnabled': '1' })).toBe('CLOSED');
+    expect(channelState(TECHNICIANS_PRESET, { 'services.dispatchMode': 'instant', 'services.jobCommissionEnabled': '0' })).toBe('PARTIAL');
   });
 
-  it('close / open writes', () => {
-    expect(closeWrites(TECHNICIANS_PRESET, {})).toEqual([{ key: 'services.dispatchMode', value: 'INSTANT' }]);
-    expect(openWrites(TECHNICIANS_PRESET)).toEqual([{ key: 'services.dispatchMode', value: 'OFFERS' }]);
+  it('close / open writes (the percent is config: close turns the switch on, reopen turns it off)', () => {
+    expect(closeWrites(TECHNICIANS_PRESET, {})).toEqual([
+      { key: 'services.dispatchMode', value: 'INSTANT' },
+      { key: 'services.jobCommissionEnabled', value: '1' },
+    ]);
+    expect(openWrites(TECHNICIANS_PRESET)).toEqual([
+      { key: 'services.dispatchMode', value: 'OFFERS' },
+      { key: 'services.jobCommissionEnabled', value: '0' },
+    ]);
   });
 
   it('a closed value can come from a config key', () => {
@@ -33,9 +41,12 @@ describe('channel presets', () => {
     expect(sameValue('OFFERS', 'offers')).toBe(true);
   });
 
-  it('closing is blocked with no instant supply, allowed otherwise', () => {
-    expect(TECHNICIANS_PRESET.closePreconditions({}, { instantSupply: 0 }).map((p) => p.code)).toEqual(['NO_INSTANT_SUPPLY']);
-    expect(TECHNICIANS_PRESET.closePreconditions({}, { instantSupply: 3 })).toEqual([]);
+  it('closing is blocked with no instant supply or a zero commission percent, allowed otherwise', () => {
+    const pct = { 'services.jobCommissionPercent': '5' };
+    expect(TECHNICIANS_PRESET.closePreconditions(pct, { instantSupply: 0 }).map((p) => p.code)).toEqual(['NO_INSTANT_SUPPLY']);
+    expect(TECHNICIANS_PRESET.closePreconditions(pct, { instantSupply: 3 })).toEqual([]);
+    expect(TECHNICIANS_PRESET.closePreconditions({}, { instantSupply: 3 }).map((p) => p.code)).toEqual(['COMMISSION_PERCENT_ZERO']);
+    expect(TECHNICIANS_PRESET.closePreconditions({ 'services.jobCommissionPercent': '0' }, { instantSupply: 0 }).map((p) => p.code).sort()).toEqual(['COMMISSION_PERCENT_ZERO', 'NO_INSTANT_SUPPLY']);
   });
 });
 

@@ -369,11 +369,12 @@ describe('Stage 2 money paths (e2e)', () => {
     it('with no data: everything locked, gates say "no data", opt-in switches come first', async () => {
       const res = await http().get(`${P}/admin/monetization/readiness`).set(auth(admin)).expect(200);
       expect(res.body.dateSet).toBe(false);
-      expect(res.body.switches).toHaveLength(9);
+      expect(res.body.switches).toHaveLength(10);
       expect(res.body.switches.every((s: any) => s.ready === false && s.isOn === false)).toBe(true);
       const byId = (id: string) => res.body.switches.find((s: any) => s.id === id);
       expect(byId('market.phase:QUOTA').payable).toBe(false); // empty price map
       expect(byId('tenders.entryFee').payable).toBe(true);
+      expect(byId('services.jobCommissionEnabled').payable).toBe(false); // percent is 0 until the owner sets it
       const gate = (id: string) => res.body.gates.find((g: any) => g.id === id);
       expect(gate('firstOffer').status).toBe('NO_DATA');
       expect(gate('responseRate').status).toBe('NO_DATA');

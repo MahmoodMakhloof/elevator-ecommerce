@@ -49,6 +49,7 @@ interface Charges {
 const KIND: Record<string, [string, string]> = {
   USED_FEATURED: ["تمييز إعلان مستعمل", "Featured used listing"],
   CONTRACT_COMMISSION: ["عمولة عقد صيانة", "Maintenance contract commission"],
+  JOB_COMMISSION: ["عمولة طلب فني فوري", "Instant technician job commission"],
 };
 const STATUS: Record<string, [string, string]> = {
   PENDING: ["بانتظار الدفع", "Waiting for payment"],

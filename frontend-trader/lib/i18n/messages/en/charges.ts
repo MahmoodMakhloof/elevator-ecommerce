@@ -29,6 +29,7 @@ export const charges: typeof Ar = {
   ownerOnly: "Montra invoices are handled by the account owner.",
   kindUSED_FEATURED: "Featured used listing",
   kindCONTRACT_COMMISSION: "Maintenance contract commission",
+  kindJOB_COMMISSION: "Instant technician job commission",
   statusPENDING: "Waiting for payment",
   statusRECEIPT_SUBMITTED: "Waiting for confirmation",
   statusCONFIRMED: "Confirmed",

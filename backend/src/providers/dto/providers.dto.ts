@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { PROVIDER_PHASES } from '../provider-policy';
-import { DISPATCH_MODES, VISIT_FEE_POLICIES } from '../../service-jobs/instant/instant-policy';
+import { COMMISSION_BASES, DISPATCH_MODES, VISIT_FEE_POLICIES } from '../../service-jobs/instant/instant-policy';
 import { ValidateNested } from 'class-validator';
 import { SERVICE_CATEGORY_GROUPS } from '../service-categories';
 
@@ -389,6 +389,25 @@ export class AdminInstantSettingsDto {
 
   @ApiPropertyOptional() @IsOptional() @IsInt() @Min(15) @Max(1440)
   noShowMinutes?: number;
+
+  @ApiPropertyOptional({ description: 'Profit switch: Montra commission on instant jobs created from now on (default false)' }) @IsOptional() @IsBoolean()
+  jobCommissionEnabled?: boolean;
+
+  @ApiPropertyOptional({ example: 5, description: 'Percent, 0–100, at most 2 decimals; frozen on each job when it is created' })
+  @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100)
+  jobCommissionPercent?: number;
+
+  @ApiPropertyOptional({ enum: COMMISSION_BASES })
+  @IsOptional()
+  @IsIn(COMMISSION_BASES as unknown as string[])
+  jobCommissionBase?: (typeof COMMISSION_BASES)[number];
+
+  @ApiPropertyOptional({ description: '0 = settle as soon as paid' }) @IsOptional() @IsInt() @Min(0) @Max(720)
+  disputeWindowHours?: number;
+
+  @ApiPropertyOptional({ example: { EG: 500 }, description: 'Open commission dues per country above which a technician is not offered instant jobs ({} = no limit)' })
+  @IsOptional() @IsObject()
+  providerDuesLimit?: Record<string, number>;
 }
 
 export class AdminProviderSettingsDto {

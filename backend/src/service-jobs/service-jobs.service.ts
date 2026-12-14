@@ -117,6 +117,7 @@ export class ServiceJobsService {
     const settings = await readProviderSettings(this.prisma);
     if ((dto.latitude == null) !== (dto.longitude == null)) throw new BadRequestException('Send both latitude and longitude, or neither');
     // INSTANT («فني فوري») only when the admin switch is on at this moment, and never for maintenance contracts (they need offers).
+    const commissionPercent = settings.instant.jobCommissionEnabled && settings.instant.jobCommissionPercent > 0 ? settings.instant.jobCommissionPercent : 0;
     const instantMode = !!this.instant && settings.instant.dispatchMode === 'INSTANT' && !isContractCategory(cat?.slug);
 
     let job: { id: string; reference: string } | null = null;
@@ -148,7 +149,8 @@ export class ServiceJobsService {
             ...(instantMode
               ? {
                   assignment: {
-                    create: { state: 'DISPATCHING', paymentMode: 'DIRECT_CASH', commissionPercent: 0, currency: country.currency, currencyDecimals: country.currencyDecimals },
+                    // The commission percent is frozen here: a later settings change never reprices this job (0 while the switch is off).
+                    create: { state: 'DISPATCHING', paymentMode: 'DIRECT_CASH', commissionPercent: commissionPercent, currency: country.currency, currencyDecimals: country.currencyDecimals },
                   },
                 }
               : {}),

@@ -7,7 +7,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { UserThrottle, UserThrottleGuard } from '../../common/throttle/user-throttle.guard';
 import { RateProviderDto } from '../../providers/dto/providers.dto';
-import { AcceptInstantDto, AdminInstantListQueryDto, CancelInstantDto, ConfirmInstantPaymentDto, InstantReportDto } from '../dto/instant-jobs.dto';
+import { AcceptInstantDto, AdminInstantListQueryDto, AdminSettlementsQueryDto, CancelInstantDto, ConfirmInstantPaymentDto, DisputeInstantDto, EarningsQueryDto, InstantReportDto, ResolveInstantDisputeDto } from '../dto/instant-jobs.dto';
 import { InstantJobsService } from './instant-jobs.service';
 
 const READ = { limit: 240, ttl: 60_000, name: 'instant-read' };
@@ -57,6 +57,13 @@ export class ServiceJobsInstantController {
   @ApiOperation({ summary: 'The technician did not come: ask for another one (after the no-show window)' })
   reassign(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string) {
     return this.instant.customerReassign(userId, id);
+  }
+
+  @Post(':id/instant/dispute')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Object to the report or the paid amount (while it is reported, or inside the dispute window after paying): an admin decides' })
+  dispute(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string, @Body() dto: DisputeInstantDto) {
+    return this.instant.customerDispute(userId, id, dto);
   }
 
   @Post(':id/instant/review')
@@ -131,10 +138,35 @@ export class ProviderInstantController {
     return this.instant.providerCancel(userId, jobId, dto);
   }
 
+  @Post(':jobId/dispute')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Object to the amount the customer paid (while reported, or inside the dispute window): an admin decides' })
+  dispute(@CurrentUser('id') userId: string, @Param('jobId', ParseUUIDPipe) jobId: string, @Body() dto: DisputeInstantDto) {
+    return this.instant.providerDispute(userId, jobId, dto);
+  }
+
   @Put(':jobId/report')
   @ApiOperation({ summary: 'Visit report (findings, work, parts, labour, visit fee); sending again revises it until the customer pays' })
   report(@CurrentUser('id') userId: string, @Param('jobId', ParseUUIDPipe) jobId: string, @Body() dto: InstantReportDto) {
     return this.instant.report(userId, jobId, dto);
+  }
+}
+
+/** Technicians: what I earned, what Montra took, and what I still owe. */
+@ApiTags('provider')
+@Controller('provider/earnings')
+@SkipThrottle()
+@UseGuards(JwtAuthGuard, RolesGuard, UserThrottleGuard)
+@UserThrottle(READ)
+@Roles('CUSTOMER', 'TRADER', 'CABIN_MANUFACTURER')
+@ApiBearerAuth()
+export class ProviderEarningsController {
+  constructor(private readonly instant: InstantJobsService) {}
+
+  @Get()
+  @ApiOperation({ summary: 'Paid instant jobs in a period: gross, Montra commission, net, and my open commission dues' })
+  earnings(@CurrentUser('id') userId: string, @Query() q: EarningsQueryDto) {
+    return this.instant.earnings(userId, q);
   }
 }
 
@@ -148,15 +180,32 @@ export class InstantJobsAdminController {
   constructor(private readonly instant: InstantJobsService) {}
 
   @Get('jobs')
+  @Roles('ADMIN', 'FINANCE')
   @ApiOperation({ summary: 'Instant jobs (filter by state / country) with per-state counts' })
   list(@Query() q: AdminInstantListQueryDto) {
     return this.instant.adminList(q);
   }
 
   @Get('jobs/:id')
+  @Roles('ADMIN', 'FINANCE')
   @ApiOperation({ summary: 'One instant job: timeline, waves offered, report and payment' })
   get(@Param('id', ParseUUIDPipe) id: string) {
     return this.instant.adminGet(id);
+  }
+
+  @Get('settlements')
+  @Roles('ADMIN', 'FINANCE')
+  @ApiOperation({ summary: 'Settled instant jobs (gross, commission, net) with KPIs for the period' })
+  settlements(@Query() q: AdminSettlementsQueryDto) {
+    return this.instant.adminSettlements(q);
+  }
+
+  @Post('jobs/:id/resolve-dispute')
+  @HttpCode(HttpStatus.OK)
+  @Roles('ADMIN', 'FINANCE')
+  @ApiOperation({ summary: 'Decide a dispute: CONFIRM | ADJUST {amount} | CANCEL, with a note (ADMIN or FINANCE)' })
+  resolveDispute(@CurrentUser('id') adminId: string, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ResolveInstantDisputeDto) {
+    return this.instant.adminResolveDispute(id, adminId, dto);
   }
 
   @Post('jobs/:id/cancel')

@@ -5,6 +5,7 @@ import { GeoModule } from '../geo/geo.module';
 import { WalletModule } from '../wallet/wallet.module';
 import { UploadModule } from '../upload/upload.module';
 import { WhatsAppModule } from '../whatsapp/whatsapp.module';
+import { PlatformChargesModule } from '../platform-charges/platform-charges.module';
 import { UserThrottleGuard, userThrottleStorageProvider } from '../common/throttle/user-throttle.guard';
 import { ServiceJobsController } from '../service-jobs/service-jobs.controller';
 import { ServiceJobsDispatcher } from '../service-jobs/service-jobs.dispatcher';
@@ -15,7 +16,7 @@ import { ServiceContractsScheduler } from '../service-jobs/service-contracts.sch
 import { ServiceDealsService } from '../service-jobs/service-deals.service';
 import { InstantJobsService } from '../service-jobs/instant/instant-jobs.service';
 import { InstantJobsScheduler } from '../service-jobs/instant/instant-jobs.scheduler';
-import { InstantJobsAdminController, ProviderInstantController, ServiceJobsInstantController } from '../service-jobs/instant/instant-jobs.controller';
+import { InstantJobsAdminController, ProviderEarningsController, ProviderInstantController, ServiceJobsInstantController } from '../service-jobs/instant/instant-jobs.controller';
 import { JOB_EVENTS_PUBLISHER, NoopJobEventsPublisher } from '../service-jobs/instant/job-events.publisher';
 import {
   ProviderContractsController,
@@ -46,7 +47,7 @@ import { ServiceReportsService } from './service-reports.service';
  * provider-subscription). See docs/SERVICES.md.
  */
 @Module({
-  imports: [PrismaModule, NotificationsModule, GeoModule, WalletModule, UploadModule, WhatsAppModule],
+  imports: [PrismaModule, NotificationsModule, GeoModule, WalletModule, UploadModule, WhatsAppModule, PlatformChargesModule],
   controllers: [
     ServiceCategoriesPublicController,
     ProvidersPublicController,
@@ -55,6 +56,7 @@ import { ServiceReportsService } from './service-reports.service';
     ServiceJobsController,
     ServiceJobsInstantController,
     ProviderInstantController,
+    ProviderEarningsController,
     InstantJobsAdminController,
     ServiceReportsController,
     ProvidersAdminController,

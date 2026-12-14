@@ -15,7 +15,8 @@ const STUCK_FIRST_WAVE_MS = 30_000;
 /**
  * Background work of INSTANT jobs (one 15 s tick under the cron lock): next
  * waves / fallback, auto-confirming a direct payment the customer left
- * unanswered, and the «الفني لم يصل» nudge. Each step is idempotent: the state
+ * unanswered, the «الفني لم يصل» nudge, and settling paid jobs whose dispute
+ * window passed. Each step is idempotent: the state
  * machine's conditional updates make a repeated or concurrent run a no-op.
  */
 @Injectable()
@@ -40,6 +41,7 @@ export class InstantJobsScheduler {
       ['waves', () => this.advanceWaves(now)],
       ['autoConfirm', () => this.autoConfirmPayments(now)],
       ['noShow', () => this.noShowNudges(now)],
+      ['settle', () => this.settleDue(now)],
     ] as Array<[string, () => Promise<number>]>) {
       try {
         out[name] = await step();
@@ -81,6 +83,29 @@ export class InstantJobsScheduler {
     for (const a of due) {
       if (!a.job || !a.providerId) continue;
       if (await this.instant.pay(a.job, a.providerId, { method: null, by: 'AUTO' }, now)) n++;
+    }
+    return n;
+  }
+
+  /**
+   * PAID jobs whose dispute window passed → SETTLED, one settlement row each and, for a cash job with a
+   * commission, one JOB_COMMISSION invoice. Each job is claimed by a conditional update inside its own
+   * transaction (InstantJobsService.settle), so overlapping sweeps or instances never double-settle.
+   */
+  async settleDue(now = new Date()): Promise<number> {
+    const due = await this.prisma.serviceJobAssignment.findMany({
+      where: { state: 'PAID', settleAfter: { lte: now }, providerId: { not: null } },
+      orderBy: { settleAfter: 'asc' },
+      take: BATCH,
+      select: { jobId: true },
+    });
+    let n = 0;
+    for (const a of due) {
+      try {
+        if (await this.instant.settle(a.jobId, now)) n++;
+      } catch (err) {
+        this.logger.error(`settle ${a.jobId} failed: ${(err as Error).message}`);
+      }
     }
     return n;
   }

@@ -92,6 +92,8 @@ export const OPS_INBOX_SOURCES: readonly OpsInboxSource[] = [
   // Disputes: money held or a visit contested until an admin settles it.
   { key: "cabinDisputes", group: "disputes", model: "cabinOrder", ageField: "disputeOpenedAt",
     where: { disputeOpenedAt: { not: null }, depositStatus: "CONFIRMED" } },
+  { key: "instantJobDisputes", group: "disputes", model: "serviceJobAssignment", ageField: "disputedAt",
+    where: { state: "DISPUTED" } },
   { key: "contractVisitDisputes", group: "disputes", model: "serviceContractVisit", ageField: "updatedAt",
     where: { status: "DISPUTED" } },
   // Everything else.

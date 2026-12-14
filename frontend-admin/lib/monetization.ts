@@ -127,6 +127,7 @@ export interface ChargeRow {
 export const CHARGE_KIND_LABELS: Record<string, string> = {
   USED_FEATURED: "تمييز إعلان مستعمل",
   CONTRACT_COMMISSION: "عمولة عقد صيانة",
+  JOB_COMMISSION: "عمولة طلب فني فوري",
 };
 
 export const CHARGE_STATUS_LABELS: Record<string, string> = {

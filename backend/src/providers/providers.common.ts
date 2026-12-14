@@ -7,7 +7,7 @@ import { trustView } from './trust-badges';
 import { registerSettingsCacheReset, resetSettingsCaches } from '../settings/settings-cache-registry';
 import { guardOwnedSettingsWrite, readOwnedSettingsVersion } from '../settings/settings-write-guard';
 import { guardProfitSwitchWrites, logProfitSwitchChanges } from '../monetization/monetization-readiness';
-import { INSTANT_SETTING_KEYS, InstantSettings } from '../service-jobs/instant/instant-policy';
+import { INSTANT_SETTING_KEYS, InstantSettings, cleanDuesLimits } from '../service-jobs/instant/instant-policy';
 import {
   DEFAULT_PROVIDER_SETTINGS,
   PROVIDER_SETTING_KEYS,
@@ -86,6 +86,11 @@ export async function writeProviderSettings(
     if (i.visitFeePolicy !== undefined) entries.push([I.visitFeePolicy, i.visitFeePolicy, 'Who pays the visit fee: CUSTOMER | WAIVED_IF_REPAIRED']);
     if (i.autoConfirmPaymentHours !== undefined) entries.push([I.autoConfirmPaymentHours, String(i.autoConfirmPaymentHours), 'Hours before a direct payment is auto-confirmed']);
     if (i.noShowMinutes !== undefined) entries.push([I.noShowMinutes, String(i.noShowMinutes), 'Minutes before a no-show technician can be replaced']);
+    if (i.jobCommissionEnabled !== undefined) entries.push([I.jobCommissionEnabled, flag(i.jobCommissionEnabled), 'Montra commission on instant jobs (profit switch, default off)']);
+    if (i.jobCommissionPercent !== undefined) entries.push([I.jobCommissionPercent, String(Math.round(i.jobCommissionPercent * 100) / 100), 'Montra commission on instant jobs (%)']);
+    if (i.jobCommissionBase !== undefined) entries.push([I.jobCommissionBase, i.jobCommissionBase, 'Commission base: LABOUR_AND_VISIT | TOTAL']);
+    if (i.disputeWindowHours !== undefined) entries.push([I.disputeWindowHours, String(i.disputeWindowHours), 'Hours either side may dispute a paid instant job before settlement']);
+    if (i.providerDuesLimit !== undefined) entries.push([I.providerDuesLimit, JSON.stringify(cleanDuesLimits(i.providerDuesLimit)), 'Open commission dues per country above which a technician is not offered instant jobs']);
   }
   await guardOwnedSettingsWrite(
     prisma,
