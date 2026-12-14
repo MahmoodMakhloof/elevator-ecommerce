@@ -29,9 +29,16 @@ export interface InstantSettings {
   radiusKm: number;
   maxActivePerProvider: number;
   shareContactsAfterAccept: boolean;
-  visitFeePolicy: "CUSTOMER" | "NONE";
+  visitFeePolicy: "CUSTOMER" | "WAIVED_IF_REPAIRED";
   autoConfirmPaymentHours: number;
   noShowMinutes: number;
+  /** Profit switch (default off): Montra commission on instant jobs created from now on. */
+  jobCommissionEnabled: boolean;
+  jobCommissionPercent: number;
+  jobCommissionBase: "LABOUR_AND_VISIT" | "TOTAL";
+  disputeWindowHours: number;
+  /** Open commission dues per country above which a technician is skipped by instant waves ({} = no limit). */
+  providerDuesLimit: Record<string, number>;
 }
 export type InstantState = "DISPATCHING" | "ACCEPTED" | "EN_ROUTE" | "ARRIVED" | "REPORTED" | "PAID" | "SETTLED" | "DISPUTED" | "CANCELLED" | "EXPIRED" | "FELL_BACK";
 export const INSTANT_STATE_AR: Record<InstantState, string> = {
@@ -56,6 +63,12 @@ export interface InstantRow {
   createdAt: string;
   acceptedAt: string | null;
   updatedAt: string;
+  paidAt?: string | null;
+  settleAfter?: string | null;
+  disputedAt?: string | null;
+  disputedBy?: "CUSTOMER" | "PROVIDER" | null;
+  disputeReason?: string | null;
+  disputeFrom?: string | null;
   job: {
     id: string;
     reference: string;
@@ -63,10 +76,49 @@ export interface InstantRow {
     category: { nameAr: string };
     city: string | null;
     user: { id: string; name: string | null };
+    report?: { total: number | string } | null;
     payment: { mismatch: boolean; amountConfirmed: number | null; currency: string } | null;
   };
   provider: { id: string; displayName: string } | null;
 }
+export interface InstantSettlement {
+  id: string;
+  jobId: string;
+  providerId: string;
+  mode: string;
+  currency: string;
+  gross: number | null;
+  commissionBase: number | null;
+  commissionPercent: number | null;
+  commissionAmount: number | null;
+  netToProvider: number | null;
+  platformChargeId: string | null;
+  settledAt: string;
+  job: { reference: string; title: string; countryCode: string };
+  provider: { id: string; displayName: string } | null;
+}
+export interface InstantSettlementsResult {
+  from: string;
+  to: string;
+  items: InstantSettlement[];
+  total: number;
+  page: number;
+  limit: number;
+  kpis: {
+    settled: number;
+    billed: number;
+    awaitingSettlement: number;
+    openDisputes: number;
+    byCurrency: Array<{ currency: string; jobs: number; gross: number | null; commission: number | null; net: number | null }>;
+    openDues: Array<{ currency: string; count: number; total: number | null }>;
+  };
+}
+export type DisputeResolution = "CONFIRM" | "ADJUST" | "CANCEL";
+export const DISPUTE_RESOLUTION_AR: Record<DisputeResolution, string> = {
+  CONFIRM: "تثبيت المبلغ",
+  ADJUST: "تعديل المبلغ",
+  CANCEL: "إلغاء الطلب",
+};
 export interface ProviderSettings {
   phase: Phase;
   freeJobsPerMonth: number;
@@ -140,8 +192,10 @@ export const providersAdmin = {
   instantJob: (id: string) => d<any>(http.get(`/admin/services/instant/jobs/${id}`)),
   instantCancel: (id: string, reason?: string) => d(http.post(`/admin/services/instant/jobs/${id}/cancel`, { reason })),
   instantReassign: (id: string) => d(http.post(`/admin/services/instant/jobs/${id}/reassign`)),
+  instantSettlements: (q: Q) => d<InstantSettlementsResult>(http.get("/admin/services/instant/settlements", { params: q })),
+  instantResolveDispute: (id: string, body: { resolution: DisputeResolution; amount?: number; note: string }) => d(http.post(`/admin/services/instant/jobs/${id}/resolve-dispute`, body)),
   instantForceArrival: (id: string) => d(http.post(`/admin/services/instant/jobs/${id}/force-arrival`)),
-  saveSettings: (body: Partial<Omit<ProviderSettings, "version">> & { expectedVersion?: string }) => d<ProviderSettings>(http.put("/admin/services/settings", body)),
+  saveSettings: (body: Partial<Omit<ProviderSettings, "version">> & { expectedVersion?: string; confirmOpen?: string[] }) => d<ProviderSettings>(http.put("/admin/services/settings", body)),
   kpis: (q: Q) => d(http.get("/admin/services/kpis", { params: q })),
   subscriptions: (q: Q) => d(http.get("/admin/services/subscriptions", { params: q })),
   approveSubscription: (id: string) => d(http.post(`/admin/services/subscriptions/${id}/approve`)),

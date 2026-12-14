@@ -86,6 +86,7 @@ const NEEDS_ACTION_ICONS: Record<NeedsActionKey, React.ReactNode> = {
   serviceRequests: <Wrench />,
   cabinDisputes: <Scale />,
   contractVisitDisputes: <CalendarX />,
+  instantJobDisputes: <Scale />,
   cabinEscalated: <Factory />,
   subOrdersNeedSourcing: <PackageX />,
   subOrdersDeliveryFailed: <Truck />,
