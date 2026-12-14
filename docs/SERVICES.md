@@ -129,8 +129,16 @@ Plan: `docs/plans/TECHNICIANS_INSTANT_PLAN.md`. Migration `20261215100000_instan
   (timeline, waves, report, payment; cancel / re-dispatch / confirm arrival), endpoints `/admin/services/instant/jobs*`.
 - **Channel switch** (`monetization/channel-presets.ts`): `GET /admin/monetization/channels`, `POST …/channels/technicians/{close,open}`
   (dry-run + preconditions, e.g. `NO_INSTANT_SUPPLY`) flip `services.dispatchMode` with the same guards as profit switches.
-- **Not in PR1** (PR2/PR3): commission and settlement ledger, disputes with money, through-Montra payment (wallet/bank),
-  earnings screens. Realtime is polling for now (`JobEventsPublisher` is a no-op hook for the chat work).
+- **PR2 (commission, settlement, disputes)**: migration `20261217100000_instant_technicians_settlement` (additive:
+  `service_job_settlements`, `ServiceJobAssignment.disputeFrom`). `PAID → SETTLED` after `services.disputeWindowHours`
+  (sweep, exactly-once), commission invoice `JOB_COMMISSION` to the technician (money rules: `docs/MONEY.md`). Disputes:
+  customer `POST /service-jobs/:id/instant/dispute`, technician `POST /provider/instant/:jobId/dispute` (`{reason}`; from `REPORTED`
+  or `PAID` inside the window), admin/FINANCE `POST /admin/services/instant/jobs/:id/resolve-dispute`
+  (`{resolution: CONFIRM|ADJUST|CANCEL, amount?, note}`); the customer view only gets `can.dispute`, `disputeUntil`,
+  `dispute`, `resolution`. Technician: `GET /provider/earnings` + `money` on the job + dues banner (web `/provider/earnings`,
+  app `/provider/earnings`). Admin: «التسويات» and «النزاعات» tabs on `/dashboard/providers/instant`, resolve buttons on the
+  job page, commission / dues limit on `/dashboard/providers/settings`, ops-inbox source `instantJobDisputes`.
+- **Not yet** (PR3): through-Montra payment (wallet/bank, escrow). Realtime is polling for now (`JobEventsPublisher` is a no-op hook for the chat work).
 
 ## Notifications and push
 

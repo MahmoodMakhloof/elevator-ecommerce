@@ -234,6 +234,26 @@ In `market.mode = MANAGED` the trader sends an invoice in the chat and the custo
 
 **Invariant on every path**: `toTrader + platformDues + refund = payableTotal`. Exactly-once: each transition is a conditional `updateMany`; settlement is claimed by the unique `settlementKey` in the same transaction as the ledger entries and the refund. Proven by `test/e2e/managed-market-payments.e2e-spec.ts` (real MySQL), including the race on double payment and Σ ledger = balance.
 
+## Instant technician jobs: commission and settlement (technicians PR2)
+
+Switch: `services.jobCommissionEnabled` (profit switch, default OFF) + `services.jobCommissionPercent` (default 0). Code: `backend/src/service-jobs/instant/instant-jobs.service.ts` (`settle`, `adminResolveDispute`), `instant-policy.ts` (`computeCommission`), `platform-charges/platform-charge-policy.ts` (`JOB_COMMISSION`, prefix `JC`).
+
+**Payment itself stays direct** (cash or transfer to the technician): Montra never holds this money in PR2. The commission is what the technician then owes Montra, billed as a `platform_charges` invoice of kind `JOB_COMMISSION` (reference prefix `JC`, due in 14 days) that he pays under «فواتير مونترا» (`/account/charges`) from the wallet or by transfer and receipt, like every other charge kind. Customers never see commission, percent or invoice.
+
+**Figures** (Prisma Decimal, ROUND_HALF_UP to the job currency decimals): `commissionBase = services.jobCommissionBase`: `LABOUR_AND_VISIT` = confirmed amount − report `partsTotal` (floored at 0), or `TOTAL` = confirmed amount; `commission = base × percent / 100`; `net = confirmed − commission`. The percent is **snapshotted on the assignment at creation** (`commissionPercent`, 0 when the switch is off or the percent is 0), so flipping the switch or changing the percent never reprices a job in flight.
+
+**Lifecycle.** `PAID` stamps `settleAfter = paidAt + services.disputeWindowHours` (default 48). The scheduler sweep (`settle`, inside the cron lock) moves `PAID → SETTLED` once `settleAfter` has passed. `DISPUTED` jobs are never swept. A customer or technician may dispute from `REPORTED` or from `PAID` inside the window (409 after it); an admin or FINANCE user resolves `CONFIRM` (back to `PAID`, settles when the window is over), `ADJUST {amount}` (rewrites the confirmed amount, then as CONFIRM) or `CANCEL` (job cancelled, no commission), always with a note.
+
+**Exactly-once.** The claim (`updateMany` where `state = PAID AND settleAfter <= now`), the `service_job_settlements` row (`jobId` unique) and `PlatformChargesService.issue` (idempotency key `JOB_COMMISSION:<jobId>`; settlement key `JOB_SETTLE:<jobId>`) are ONE transaction. Two sweeps racing, a retry after a crash or a second pod give exactly one settlement row and at most one charge per job. At 0% the settlement row is still written and no charge is issued.
+
+**Dues limit.** `services.providerDuesLimit` (`{"EG": 500}`, default `{}`): the open `JOB_COMMISSION` invoices (PENDING / RECEIPT_SUBMITTED) per technician and currency are compared with the limit of the job's country; above it the technician is skipped in new **instant** waves only (offers are never blocked) and sees a banner on his screens («عليك مستحقات لمونترا») linking to `/account/charges`.
+
+**Earnings.** `GET /provider/earnings?from&to` (technician): per currency jobs, gross, commission, net (disputed jobs listed, not totalled; unsettled commission is the projection from the frozen percent) + the dues banner. Admin: `GET /admin/services/instant/settlements` (list + KPIs: settled, billed, awaiting settlement, open disputes, open dues).
+
+**Channel preset.** CLOSE of the technicians channel also sets `services.jobCommissionEnabled = 1` (precondition `COMMISSION_PERCENT_ZERO` blocks it while the percent is 0); REOPEN sets it back to 0. `jobPayment` THROUGH_MONTRA (wallet / bank, escrow) is PR3.
+
+Proven by `test/e2e/service-jobs-instant.e2e-spec.ts` (real MySQL): both bases, 0%, concurrent sweeps, retry, dispute blocks settlement, resolve paths, dues exclusion, customers never see commission.
+
 ## Flagged (behaviour differences found, not silently changed unless noted)
 
 1. **Fixed: `getLedgerSummary.outstandingBalance`** (admin monthly ledger summary) was this month's Σ accrued − Σ paid. That ignored opening balances, reversals, waivers, held money and payouts. It is now Σ `closingBalance` of the month's rows, which the ledger chain produces.

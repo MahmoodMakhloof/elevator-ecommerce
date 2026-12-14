@@ -24,6 +24,7 @@ how long the oldest row has waited (amber after 24 hours).
 | Receipts | `platformCharges` | «فواتير مونترا» receipt `RECEIPT_SUBMITTED` | `updatedAt` | `/dashboard/platform-charges` |
 | Receipts | `serviceRequests` | visit-fee receipt, or accepted request with a deposit receipt | `updatedAt` | `/dashboard/service-requests` |
 | Disputes | `cabinDisputes` | cabin order with `disputeOpenedAt` set while the deposit is held (`CONFIRMED`) | `disputeOpenedAt` | `/dashboard/cabin-orders?attention=DISPUTED` |
+| Disputes | `instantJobDisputes` | instant technician job `DISPUTED` (customer or technician objected; an admin decides) | `disputedAt` | `/dashboard/providers/instant?view=disputes` |
 | Disputes | `contractVisitDisputes` | maintenance-contract visit `DISPUTED` by the customer | `updatedAt` | `/dashboard/providers/contracts?disputed=1` |
 | Fulfilment | `cabinEscalated` | cabin order `assignmentState = ESCALATED` (every factory refused / timed out), not cancelled/delivered | `escalatedAt` | `/dashboard/cabin-orders?attention=ESCALATED` |
 | Fulfilment | `subOrdersNeedSourcing` | sub-order `CONFIRMED` with no supplier on a confirmed/processing order (supplier selection found nobody, or a supplier could not source it) | `createdAt` | `/dashboard/fulfilment?kind=needsSourcing` (GET `/admin/fulfilment-queue?kind=needsSourcing`) |
