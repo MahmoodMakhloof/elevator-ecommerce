@@ -91,6 +91,7 @@ export async function writeProviderSettings(
     if (i.jobCommissionBase !== undefined) entries.push([I.jobCommissionBase, i.jobCommissionBase, 'Commission base: LABOUR_AND_VISIT | TOTAL']);
     if (i.disputeWindowHours !== undefined) entries.push([I.disputeWindowHours, String(i.disputeWindowHours), 'Hours either side may dispute a paid instant job before settlement']);
     if (i.providerDuesLimit !== undefined) entries.push([I.providerDuesLimit, JSON.stringify(cleanDuesLimits(i.providerDuesLimit)), 'Open commission dues per country above which a technician is not offered instant jobs']);
+    if (i.jobPayment !== undefined) entries.push([I.jobPayment, i.jobPayment, 'Instant job payment: DIRECT_CASH | THROUGH_MONTRA (profit switch, default DIRECT_CASH)']);
   }
   await guardOwnedSettingsWrite(
     prisma,

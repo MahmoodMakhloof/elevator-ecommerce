@@ -39,6 +39,30 @@ export class ConfirmInstantPaymentDto {
   method!: (typeof DIRECT_PAYMENT_METHODS)[number];
 }
 
+/** Through-Montra payment: from the wallet, or by bank transfer / InstaPay with a receipt an admin confirms. */
+export const MONTRA_PAYMENT_METHODS = ['WALLET', 'BANK_TRANSFER'] as const;
+
+export class PayInstantJobDto {
+  @ApiProperty({ enum: MONTRA_PAYMENT_METHODS })
+  @IsIn(MONTRA_PAYMENT_METHODS as unknown as string[])
+  method!: (typeof MONTRA_PAYMENT_METHODS)[number];
+
+  @ApiPropertyOptional({ description: 'BANK_TRANSFER: the URL returned by POST /upload/receipt' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  proofImageUrl?: string;
+}
+
+export class RejectJobPaymentDto {
+  @ApiProperty({ minLength: 3, maxLength: 500 })
+  @Transform(trim)
+  @IsString()
+  @MinLength(3)
+  @MaxLength(500)
+  reason!: string;
+}
+
 export class ReportPartDto {
   @ApiProperty()
   @Transform(trim)
@@ -155,11 +179,11 @@ export class DisputeInstantDto {
   reason!: string;
 }
 
-export const DISPUTE_RESOLUTIONS = ['CONFIRM', 'ADJUST', 'CANCEL'] as const;
+export const DISPUTE_RESOLUTIONS = ['CONFIRM', 'ADJUST', 'CANCEL', 'REFUND'] as const;
 
 /** POST /admin/services/instant/jobs/:id/resolve-dispute (ADMIN or FINANCE) */
 export class ResolveInstantDisputeDto {
-  @ApiProperty({ enum: DISPUTE_RESOLUTIONS, description: 'CONFIRM = the paid amount stands · ADJUST = set the amount · CANCEL = cancel the job' })
+  @ApiProperty({ enum: DISPUTE_RESOLUTIONS, description: 'CONFIRM = the paid amount stands · ADJUST = set the amount (through Montra: the difference goes back to the customer wallet) · CANCEL = cancel the job · REFUND = through Montra only: cancel and return everything to the customer wallet' })
   @IsIn(DISPUTE_RESOLUTIONS as unknown as string[])
   resolution!: (typeof DISPUTE_RESOLUTIONS)[number];
 

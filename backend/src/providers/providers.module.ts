@@ -6,6 +6,7 @@ import { WalletModule } from '../wallet/wallet.module';
 import { UploadModule } from '../upload/upload.module';
 import { WhatsAppModule } from '../whatsapp/whatsapp.module';
 import { PlatformChargesModule } from '../platform-charges/platform-charges.module';
+import { MarketChatModule } from '../market-chat/market-chat.module';
 import { UserThrottleGuard, userThrottleStorageProvider } from '../common/throttle/user-throttle.guard';
 import { ServiceJobsController } from '../service-jobs/service-jobs.controller';
 import { ServiceJobsDispatcher } from '../service-jobs/service-jobs.dispatcher';
@@ -17,7 +18,7 @@ import { ServiceDealsService } from '../service-jobs/service-deals.service';
 import { InstantJobsService } from '../service-jobs/instant/instant-jobs.service';
 import { InstantJobsScheduler } from '../service-jobs/instant/instant-jobs.scheduler';
 import { InstantJobsAdminController, ProviderEarningsController, ProviderInstantController, ServiceJobsInstantController } from '../service-jobs/instant/instant-jobs.controller';
-import { JOB_EVENTS_PUBLISHER, NoopJobEventsPublisher } from '../service-jobs/instant/job-events.publisher';
+import { JOB_EVENTS_PUBLISHER, SocketJobEventsPublisher } from '../service-jobs/instant/job-events.publisher';
 import {
   ProviderContractsController,
   ServiceContractsAdminController,
@@ -47,7 +48,7 @@ import { ServiceReportsService } from './service-reports.service';
  * provider-subscription). See docs/SERVICES.md.
  */
 @Module({
-  imports: [PrismaModule, NotificationsModule, GeoModule, WalletModule, UploadModule, WhatsAppModule, PlatformChargesModule],
+  imports: [PrismaModule, NotificationsModule, GeoModule, WalletModule, UploadModule, WhatsAppModule, PlatformChargesModule, MarketChatModule],
   controllers: [
     ServiceCategoriesPublicController,
     ProvidersPublicController,
@@ -80,8 +81,8 @@ import { ServiceReportsService } from './service-reports.service';
     ServiceDealsService,
     InstantJobsService,
     InstantJobsScheduler,
-    // Realtime hook: nothing yet (clients poll); the socket gateway binds here later.
-    { provide: JOB_EVENTS_PUBLISHER, useClass: NoopJobEventsPublisher },
+    // Realtime: `job.updated {jobId, version}` through the managed-market socket gateway (clients keep polling as the fallback).
+    { provide: JOB_EVENTS_PUBLISHER, useClass: SocketJobEventsPublisher },
     UserThrottleGuard,
     userThrottleStorageProvider,
   ],

@@ -11,9 +11,9 @@
  * settings guards, audit-logged). Reopen is never blocked.
  *
  * Only keys that exist in the registry belong here. The technicians channel has
- * switch 1 (`services.dispatchMode`) and switch 2 (`services.jobCommissionEnabled`
- * with the percent the admin set beforehand); through-Montra payment adds its
- * key in PR3.
+ * switch 1 (`services.dispatchMode`), switch 2 (`services.jobCommissionEnabled`
+ * with the percent the admin set beforehand) and switch 3 (`services.jobPayment`:
+ * through Montra; EGP jobs only, other currencies stay direct).
  */
 import { INSTANT_SETTING_KEYS } from '../service-jobs/instant/instant-policy';
 
@@ -33,6 +33,8 @@ export interface ChannelFacts {
   instantSupply?: number;
   /** Montra's bank details (or any payment instructions) are set: customers have somewhere to pay. */
   paymentDetailsConfigured?: boolean;
+  /** Enabled countries whose currency is not EGP: their instant jobs stay paid directly to the technician. */
+  nonEgpCountries?: string[];
 }
 
 export interface ChannelProblem {
@@ -110,6 +112,8 @@ export const TECHNICIANS_PRESET: ChannelPreset = {
     { key: INSTANT_SETTING_KEYS.dispatchMode, open: 'OFFERS', closed: 'INSTANT' },
     // The percent itself is the config (frozen per job at creation), so CLOSE only turns the switch on.
     { key: INSTANT_SETTING_KEYS.jobCommissionEnabled, open: '0', closed: '1' },
+    // Switch 3: the customer pays Montra, which pays the technician's wallet after the dispute window (EGP jobs only).
+    { key: INSTANT_SETTING_KEYS.jobPayment, open: 'DIRECT_CASH', closed: 'THROUGH_MONTRA' },
   ],
   configKeys: [
     INSTANT_SETTING_KEYS.jobCommissionPercent,
@@ -138,6 +142,23 @@ export const TECHNICIANS_PRESET: ChannelPreset = {
         severity: 'BLOCK',
         messageAr: 'لا يوجد فنيون موثّقون ومتاحون لاستقبال الطلبات الفورية.',
         messageEn: 'There are no verified, available technicians to take instant jobs.',
+      });
+    }
+    // Through Montra the customer needs somewhere to send a bank transfer (the wallet alone does not cover everyone).
+    if (facts.paymentDetailsConfigured === false) {
+      out.push({
+        code: 'PAYMENT_DETAILS_MISSING',
+        severity: 'BLOCK',
+        messageAr: 'بيانات الدفع (الحساب البنكي / إنستاباي) غير مضبوطة: العميل لن يجد أين يحوّل لمونترا.',
+        messageEn: 'Payment details (bank account / InstaPay) are not set: customers would have nowhere to transfer to Montra.',
+      });
+    }
+    if (facts.nonEgpCountries?.length) {
+      out.push({
+        code: 'NON_EGP_ONLY',
+        severity: 'WARN',
+        messageAr: `الدفع عبر مونترا بالجنيه المصري فقط: طلبات ${facts.nonEgpCountries.join('، ')} تبقى مدفوعة للفني مباشرة.`,
+        messageEn: `Payment through Montra is EGP only: jobs in ${facts.nonEgpCountries.join(', ')} stay paid directly to the technician.`,
       });
     }
     return out;

@@ -168,4 +168,6 @@ export type ChatEvent =
   | { type: 'message'; threadId: string; message: ReturnType<typeof messageView>; customerId: string; traderUserId: string; unread: { customer: number; trader: number } }
   | { type: 'read'; threadId: string; side: ThreadSide; customerId: string; traderUserId: string }
   /** An invoice of the thread changed state: clients re-read the card (never carries money figures). */
-  | { type: 'invoice'; threadId: string; invoiceId: string; status: string; customerId: string; traderUserId: string };
+  | { type: 'invoice'; threadId: string; invoiceId: string; status: string; customerId: string; traderUserId: string }
+  /** An instant technician job changed: the two parties refetch it over REST (never carries job data). */
+  | { type: 'job'; jobId: string; version: number; userIds: string[] };

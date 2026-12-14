@@ -18,11 +18,11 @@ const defaults = () => {
   return out;
 };
 
-describe('the nine profit switches', () => {
+describe('the ten profit switches', () => {
   it('are exactly the registry entries marked profitSwitch', () => {
     const marked = SETTINGS_REGISTRY.filter((d) => d.profitSwitch).map((d) => d.key).sort();
     expect([...PROFIT_SWITCH_KEYS].sort()).toEqual(marked);
-    expect(marked).toHaveLength(9);
+    expect(marked).toHaveLength(10);
   });
 
   it('are all off by default and the defaults pass the prerequisite check (no invented prices)', () => {
@@ -157,5 +157,25 @@ describe('instant-job commission switch', () => {
     const entry = SWITCH_PLAN.find((p) => p.id === 'services.jobCommissionEnabled');
     expect(entry).toMatchObject({ key: 'services.jobCommissionEnabled', step: 2 });
     expect(newlyOpened({}, on()).map((p) => p.id)).toEqual(['services.jobCommissionEnabled']);
+  });
+});
+
+describe('instant-job payment-through-Montra switch', () => {
+  it('is off for DIRECT_CASH, empty and garbage, on only for THROUGH_MONTRA (any case)', () => {
+    expect(isSwitchOn('services.jobPayment', {})).toBe(false);
+    expect(isSwitchOn('services.jobPayment', { 'services.jobPayment': 'DIRECT_CASH' })).toBe(false);
+    expect(isSwitchOn('services.jobPayment', { 'services.jobPayment': 'nonsense' })).toBe(false);
+    expect(isSwitchOn('services.jobPayment', { 'services.jobPayment': 'through_montra' })).toBe(true);
+  });
+  it('is the last technician step: after the commission, opened as one plan entry', () => {
+    const entry = SWITCH_PLAN.find((p) => p.id === 'services.jobPayment')!;
+    expect(entry).toMatchObject({ key: 'services.jobPayment', target: 'THROUGH_MONTRA', step: 3 });
+    expect(entry.step).toBeGreaterThan(SWITCH_PLAN.find((p) => p.id === 'services.jobCommissionEnabled')!.step);
+    expect(newlyOpened({}, { 'services.jobPayment': 'THROUGH_MONTRA' }).map((p) => p.id)).toEqual(['services.jobPayment']);
+    expect(newlyClosed({ 'services.jobPayment': 'THROUGH_MONTRA' }, { 'services.jobPayment': 'DIRECT_CASH' }).map((p) => p.id)).toEqual(['services.jobPayment']);
+  });
+  it('the registry marks it a profit switch whose off value is DIRECT_CASH', () => {
+    const def = SETTINGS_REGISTRY.find((d) => d.key === 'services.jobPayment')!;
+    expect(def).toMatchObject({ profitSwitch: true, profitOffValue: 'DIRECT_CASH', defaultValue: 'DIRECT_CASH', type: 'select' });
   });
 });

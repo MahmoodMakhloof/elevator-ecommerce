@@ -12,6 +12,16 @@ export const VISIT_FEE_POLICIES = ['CUSTOMER', 'WAIVED_IF_REPAIRED'] as const;
 export type VisitFeePolicy = (typeof VISIT_FEE_POLICIES)[number];
 export const COMMISSION_BASES = ['LABOUR_AND_VISIT', 'TOTAL'] as const;
 export type CommissionBase = (typeof COMMISSION_BASES)[number];
+/** Switch 3: who the customer pays. DIRECT_CASH = the technician (default); THROUGH_MONTRA = Montra holds it and pays the technician's wallet after the dispute window. */
+export const JOB_PAYMENT_MODES = ['DIRECT_CASH', 'THROUGH_MONTRA'] as const;
+export type JobPaymentMode = (typeof JOB_PAYMENT_MODES)[number];
+/** Montra can only hold money in the wallet currency (EGP): every other country stays direct. */
+export const THROUGH_MONTRA_CURRENCY = 'EGP';
+
+/** The payment mode frozen on a job when it is created: THROUGH_MONTRA only for EGP jobs, everything else is direct cash. */
+export function stampPaymentMode(setting: JobPaymentMode, currency: string): JobPaymentMode {
+  return setting === 'THROUGH_MONTRA' && String(currency).toUpperCase() === THROUGH_MONTRA_CURRENCY ? 'THROUGH_MONTRA' : 'DIRECT_CASH';
+}
 
 /** SystemSetting keys of switch 1 (dispatch). Not a profit switch: no money moves to Montra. */
 export const INSTANT_SETTING_KEYS = {
@@ -32,6 +42,8 @@ export const INSTANT_SETTING_KEYS = {
   jobCommissionBase: 'services.jobCommissionBase',
   disputeWindowHours: 'services.disputeWindowHours',
   providerDuesLimit: 'services.providerDuesLimit',
+  // Switch 3 (payment through Montra, PR3): profit switch `jobPayment` (off value DIRECT_CASH).
+  jobPayment: 'services.jobPayment',
 } as const;
 
 export interface InstantSettings {
@@ -56,6 +68,8 @@ export interface InstantSettings {
   disputeWindowHours: number;
   /** Per country (ISO2) the open JOB_COMMISSION total above which a technician stops receiving instant waves. */
   providerDuesLimit: Record<string, number>;
+  /** Profit switch (default DIRECT_CASH): EGP jobs created while it is THROUGH_MONTRA are paid to Montra and paid out to the technician's wallet. */
+  jobPayment: JobPaymentMode;
 }
 
 /** Defaults equal the registry defaults (settings-registry.ts): a fresh install behaves exactly as before (OFFERS). */
@@ -76,6 +90,7 @@ export const DEFAULT_INSTANT_SETTINGS: InstantSettings = {
   jobCommissionBase: 'LABOUR_AND_VISIT',
   disputeWindowHours: 48,
   providerDuesLimit: {},
+  jobPayment: 'DIRECT_CASH',
 };
 
 const truthy = (v: string | undefined, def: boolean) => {
@@ -146,6 +161,7 @@ export function parseInstantSettings(raw: Record<string, string | undefined>): I
     jobCommissionBase: pick(raw[K.jobCommissionBase], COMMISSION_BASES, d.jobCommissionBase),
     disputeWindowHours: int(raw[K.disputeWindowHours], d.disputeWindowHours, 0, 720),
     providerDuesLimit: parseDuesLimits(raw[K.providerDuesLimit]),
+    jobPayment: pick(raw[K.jobPayment], JOB_PAYMENT_MODES, d.jobPayment),
   };
 }
 
@@ -196,6 +212,41 @@ export function computeCommission(
   const pct = new Prisma.Decimal(input.percent ?? 0);
   const amount = pct.gt(0) ? base.mul(pct.gt(100) ? 100 : pct).div(100).toDecimalPlaces(d, Prisma.Decimal.ROUND_HALF_UP) : new Prisma.Decimal(0);
   return { base, amount, net: confirmed.minus(amount) };
+}
+
+/** Wallet idempotency keys of the through-Montra money moves: one job, one payout and one refund, ever. */
+export const jobMoneyKeys = {
+  payout: (jobId: string) => `job-payout:${jobId}`,
+  refund: (jobId: string) => `job-refund:${jobId}`,
+};
+
+export interface ThroughMontraSplit {
+  /** What the customer paid Montra (the JOB_PAYMENT charge). */
+  paid: Prisma.Decimal;
+  /** What the job is worth after the admin's decision (paid, or the ADJUST amount). */
+  gross: Prisma.Decimal;
+  commission: CommissionResult;
+  /** paid − gross: goes back to the customer's wallet. */
+  refund: Prisma.Decimal;
+}
+
+/**
+ * Money split of a job paid through Montra. Conservation always holds:
+ * paid = provider net + Montra commission + customer refund. `gross` is the
+ * amount the job ends up worth (the paid amount, or an ADJUST below it; an
+ * amount above what was paid is refused: Montra only holds what it received).
+ */
+export function throughMontraSplit(
+  input: { paid: Prisma.Decimal.Value; gross?: Prisma.Decimal.Value | null; partsTotal: Prisma.Decimal.Value | null | undefined; percent: Prisma.Decimal.Value; base: CommissionBase },
+  decimals: number,
+): ThroughMontraSplit {
+  const d = Math.max(0, Math.min(3, decimals));
+  const paid = dec(input.paid, d);
+  const gross = input.gross == null ? paid : dec(input.gross, d);
+  if (gross.gt(paid)) throw new RangeError('The job cannot be worth more than the customer paid Montra');
+  if (gross.lt(0)) throw new RangeError('The job amount cannot be negative');
+  const commission = computeCommission({ confirmed: gross, partsTotal: input.partsTotal, percent: input.percent, base: input.base }, d);
+  return { paid, gross, commission, refund: paid.minus(gross) };
 }
 
 // ── ranking ─────────────────────────────────────────────────────────────────

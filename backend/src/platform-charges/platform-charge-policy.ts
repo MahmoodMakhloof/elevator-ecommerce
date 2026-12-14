@@ -9,7 +9,7 @@
 import { randomBytes } from 'crypto';
 import { contractEndDate } from '../service-jobs/contract-policy';
 
-export const CHARGE_KINDS = ['USED_FEATURED', 'CONTRACT_COMMISSION', 'MARKET_INVOICE', 'JOB_COMMISSION'] as const;
+export const CHARGE_KINDS = ['USED_FEATURED', 'CONTRACT_COMMISSION', 'MARKET_INVOICE', 'JOB_COMMISSION', 'JOB_PAYMENT'] as const;
 export type ChargeKind = (typeof CHARGE_KINDS)[number];
 
 export const CHARGE_STATUSES = ['PENDING', 'RECEIPT_SUBMITTED', 'CONFIRMED', 'CANCELLED', 'VOID'] as const;
@@ -51,7 +51,7 @@ const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export function newChargeReference(kind: ChargeKind): string {
   const bytes = randomBytes(6);
   const code = Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join('');
-  const prefix = kind === 'USED_FEATURED' ? 'UF' : kind === 'MARKET_INVOICE' ? 'MV' : kind === 'JOB_COMMISSION' ? 'JC' : 'CC';
+  const prefix = kind === 'USED_FEATURED' ? 'UF' : kind === 'MARKET_INVOICE' ? 'MV' : kind === 'JOB_COMMISSION' ? 'JC' : kind === 'JOB_PAYMENT' ? 'JP' : 'CC';
   return `${prefix}-${code}`;
 }
 
@@ -61,6 +61,8 @@ export const chargeKeys = {
   contractCommission: (contractId: string, monthIndex: number) => `CONTRACT_COMMISSION:${contractId}:${monthIndex}`,
   /** One instant job, one commission invoice, ever. */
   jobCommission: (jobId: string) => `JOB_COMMISSION:${jobId}`,
+  /** One instant job paid through Montra, one customer payment, ever. */
+  jobPayment: (jobId: string) => `JOB_PAYMENT:${jobId}`,
   /** Wallet ledger key: one charge, one debit, ever. */
   wallet: (chargeId: string) => `platform-charge:${chargeId}`,
 };
