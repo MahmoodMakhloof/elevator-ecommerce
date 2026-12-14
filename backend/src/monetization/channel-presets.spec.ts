@@ -1,5 +1,6 @@
-import { CHANNEL_PRESETS, OPEN_MARKET_PRESET, TECHNICIANS_PRESET, channelState, closeWrites, closedValue, findPreset, openWrites, sameValue } from './channel-presets';
+import { CHANNELS_WITHOUT_PAID_MODE, CHANNEL_PRESETS, CONTRACTS_PRESET, OPEN_MARKET_PRESET, PROVIDER_SUBSCRIPTION_PRESET, TENDERS_PRESET, USED_PRESET, TECHNICIANS_PRESET, channelState, closeWrites, closedValue, findPreset, openWrites, sameValue } from './channel-presets';
 import { SETTINGS_REGISTRY } from '../settings/settings-registry';
+import { PROFIT_SWITCH_KEYS } from './profit-switch-rules';
 
 describe('channel presets', () => {
   it('only reference registry keys', () => {
@@ -86,5 +87,52 @@ describe('openMarket preset (market ↔ managed)', () => {
     expect(codes({}, { paymentDetailsConfigured: false })).toEqual(['NO_COMMISSION_PERCENT', 'NO_PAYMENT_DETAILS']);
     expect(codes({ 'market.managed.closeCommissionPercent': '2' }, { paymentDetailsConfigured: true })).toEqual([]);
     expect(codes({ 'market.managed.closeCommissionPercent': '0' }, { paymentDetailsConfigured: true })).toEqual(['NO_COMMISSION_PERCENT']);
+  });
+});
+
+describe('used / tenders / contracts / providerSubscription presets', () => {
+  const codes = (p: { closePreconditions: (e: any, f: any) => Array<{ code: string }> }, eff: Record<string, string>) => p.closePreconditions(eff, {}).map((x) => x.code).sort();
+
+  it('used: featuring needs a price and at least one day', () => {
+    expect(closeWrites(USED_PRESET, {})).toEqual([{ key: 'usedMarket.featuredEnabled', value: '1' }]);
+    expect(openWrites(USED_PRESET)).toEqual([{ key: 'usedMarket.featuredEnabled', value: '0' }]);
+    expect(codes(USED_PRESET, { 'usedMarket.featuredPrice': '0', 'usedMarket.featuredDays': '0' })).toEqual(['FEATURED_DAYS_MISSING', 'FEATURED_PRICE_ZERO']);
+    expect(codes(USED_PRESET, { 'usedMarket.featuredPrice': '50', 'usedMarket.featuredDays': '7' })).toEqual([]);
+  });
+
+  it('tenders: only the entry fee flips (never the creation fee), the closed value comes from config', () => {
+    expect(TENDERS_PRESET.switches.map((s) => s.key)).toEqual(['tenders.entryFee']);
+    expect(closeWrites(TENDERS_PRESET, { 'tenders.closeEntryFee': '25' })).toEqual([{ key: 'tenders.entryFee', value: '25' }]);
+    expect(openWrites(TENDERS_PRESET)).toEqual([{ key: 'tenders.entryFee', value: '0' }]);
+    expect(channelState(TENDERS_PRESET, { 'tenders.entryFee': '0', 'tenders.closeEntryFee': '25' })).toBe('OPEN');
+    expect(channelState(TENDERS_PRESET, { 'tenders.entryFee': '25', 'tenders.closeEntryFee': '25' })).toBe('CLOSED');
+    expect(channelState(TENDERS_PRESET, { 'tenders.entryFee': '10', 'tenders.closeEntryFee': '25' })).toBe('PARTIAL');
+    expect(codes(TENDERS_PRESET, { 'tenders.closeEntryFee': '0' })).toEqual(['ENTRY_FEE_ZERO']);
+    expect(codes(TENDERS_PRESET, { 'tenders.closeEntryFee': '25' })).toEqual([]);
+  });
+
+  it('contracts: billing needs a commission percent above zero', () => {
+    expect(closeWrites(CONTRACTS_PRESET, {})).toEqual([{ key: 'providers.contractBilling', value: '1' }]);
+    expect(codes(CONTRACTS_PRESET, { 'providers.contractCommissionPercent': '0' })).toEqual(['CONTRACT_COMMISSION_ZERO']);
+    expect(codes(CONTRACTS_PRESET, { 'providers.contractCommissionPercent': '5' })).toEqual([]);
+  });
+
+  it('providerSubscription: needs a monthly price for at least one country', () => {
+    expect(closeWrites(PROVIDER_SUBSCRIPTION_PRESET, {})).toEqual([{ key: 'providers.phase', value: 'SUBSCRIPTION' }]);
+    expect(channelState(PROVIDER_SUBSCRIPTION_PRESET, { 'providers.phase': 'OPEN' })).toBe('OPEN');
+    expect(codes(PROVIDER_SUBSCRIPTION_PRESET, { 'providers.subscriptionPrices': '{}' })).toEqual(['SUBSCRIPTION_PRICE_MISSING']);
+    expect(codes(PROVIDER_SUBSCRIPTION_PRESET, { 'providers.subscriptionPrices': '{"EG":300}' })).toEqual([]);
+  });
+
+  it('every preset switch key is a real profit switch (or the technician/market config switches), channels are unique, tenders.creationFee stays out', () => {
+    const switchKeys = CHANNEL_PRESETS.flatMap((p) => p.switches.map((s) => s.key));
+    expect(switchKeys).not.toContain('tenders.creationFee');
+    expect(new Set(CHANNEL_PRESETS.map((p) => p.channel)).size).toBe(CHANNEL_PRESETS.length);
+    for (const key of ['usedMarket.featuredEnabled', 'tenders.entryFee', 'providers.contractBilling', 'providers.phase']) {
+      expect(PROFIT_SWITCH_KEYS as readonly string[]).toContain(key);
+    }
+    expect(CHANNELS_WITHOUT_PAID_MODE.map((c) => c.channel)).toEqual(expect.arrayContaining(['cabin', 'store']));
+    // A channel with no paid mode is never also a preset.
+    for (const c of CHANNELS_WITHOUT_PAID_MODE) expect(CHANNEL_PRESETS.map((p) => p.channel)).not.toContain(c.channel);
   });
 });

@@ -229,7 +229,7 @@ export function UnifiedSettings({ onSaved }: { onSaved?: (values: Record<string,
   );
 }
 
-function SettingRow({
+export function SettingRow({
   definition: d,
   value,
   savedValue,

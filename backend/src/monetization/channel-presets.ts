@@ -16,6 +16,7 @@
  * through Montra; EGP jobs only, other currencies stay direct).
  */
 import { INSTANT_SETTING_KEYS } from '../service-jobs/instant/instant-policy';
+import { hasSubscriptionPrice } from './profit-switch-rules';
 
 export type ChannelState = 'OPEN' | 'CLOSED' | 'PARTIAL';
 
@@ -205,8 +206,132 @@ export const OPEN_MARKET_PRESET: ChannelPreset = {
   },
 };
 
-/** One entry per channel; later channels (used, tenders) append here. */
-export const CHANNEL_PRESETS: readonly ChannelPreset[] = [TECHNICIANS_PRESET, OPEN_MARKET_PRESET];
+const num = (v: string | undefined) => {
+  const n = Number(String(v ?? '').trim());
+  return Number.isFinite(n) ? n : 0;
+};
+
+/**
+ * «مزاد المستعمل»: CLOSE = paid featuring of used listings (the seller buys the
+ * badge). Needs a price and a duration; the guard refuses a switch on without them.
+ */
+export const USED_PRESET: ChannelPreset = {
+  channel: 'used',
+  labelAr: 'سوق المستعمل (تمييز الإعلانات)',
+  labelEn: 'Used market (featured listings)',
+  switches: [{ key: 'usedMarket.featuredEnabled', open: '0', closed: '1' }],
+  configKeys: ['usedMarket.featuredPrice', 'usedMarket.featuredDays'],
+  closePreconditions: (eff) => {
+    const out: ChannelProblem[] = [];
+    if (!(num(eff['usedMarket.featuredPrice']) > 0)) {
+      out.push({
+        code: 'FEATURED_PRICE_ZERO',
+        severity: 'BLOCK',
+        messageAr: 'حدّد سعر تمييز الإعلان (أكبر من صفر) قبل الإغلاق.',
+        messageEn: 'Set the featured-listing price (above zero) before closing.',
+      });
+    }
+    if (!(num(eff['usedMarket.featuredDays']) >= 1)) {
+      out.push({
+        code: 'FEATURED_DAYS_MISSING',
+        severity: 'BLOCK',
+        messageAr: 'حدّد مدة التمييز بالأيام (يوم على الأقل) قبل الإغلاق.',
+        messageEn: 'Set the featuring duration in days (at least one) before closing.',
+      });
+    }
+    return out;
+  },
+};
+
+/**
+ * «المناقصات»: CLOSE = the entry fee a company pays to see the full file and bid.
+ * The creation fee is deliberately NOT in this preset (owner decision 3 in
+ * SWITCH_PLAN: the demand side stays free). The fee itself is the config key
+ * `tenders.closeEntryFee`, fixed per tender when it is published.
+ */
+export const TENDERS_PRESET: ChannelPreset = {
+  channel: 'tenders',
+  labelAr: 'المناقصات (رسوم دخول الشركات)',
+  labelEn: 'Tenders (company entry fee)',
+  switches: [{ key: 'tenders.entryFee', open: '0', closed: { fromConfig: 'tenders.closeEntryFee' } }],
+  configKeys: ['tenders.closeEntryFee'],
+  closePreconditions: (eff) =>
+    num(eff['tenders.closeEntryFee']) > 0
+      ? []
+      : [
+          {
+            code: 'ENTRY_FEE_ZERO',
+            severity: 'BLOCK',
+            messageAr: 'حدّد رسوم دخول المناقصة (أكبر من صفر) في إعدادات المناقصات قبل الإغلاق.',
+            messageEn: 'Set the tender entry fee (above zero) in the tender settings before closing.',
+          },
+        ],
+};
+
+/**
+ * «عقود الصيانة»: its own channel (not folded into technicians) because it is
+ * a different payer rhythm (a monthly commission invoice per contract, Montra
+ * never holds the money) and it applies to contracts, not instant jobs.
+ */
+export const CONTRACTS_PRESET: ChannelPreset = {
+  channel: 'contracts',
+  labelAr: 'عقود الصيانة (عمولة شهرية)',
+  labelEn: 'Maintenance contracts (monthly commission)',
+  switches: [{ key: 'providers.contractBilling', open: '0', closed: '1' }],
+  configKeys: ['providers.contractCommissionPercent'],
+  closePreconditions: (eff) =>
+    num(eff['providers.contractCommissionPercent']) > 0
+      ? []
+      : [
+          {
+            code: 'CONTRACT_COMMISSION_ZERO',
+            severity: 'BLOCK',
+            messageAr: 'حدّد نسبة عمولة عقود الصيانة (أكبر من صفر) قبل الإغلاق.',
+            messageEn: 'Set the maintenance-contract commission percent (above zero) before closing.',
+          },
+        ],
+};
+
+/** «اشتراك مقدمي الخدمة»: free monthly quota then a subscription; needs a price for at least one country. */
+export const PROVIDER_SUBSCRIPTION_PRESET: ChannelPreset = {
+  channel: 'providerSubscription',
+  labelAr: 'اشتراك مقدمي الخدمة',
+  labelEn: 'Provider subscription',
+  switches: [{ key: 'providers.phase', open: 'OPEN', closed: 'SUBSCRIPTION' }],
+  configKeys: ['providers.subscriptionPrices', 'providers.freeJobsPerMonth'],
+  closePreconditions: (eff) =>
+    hasSubscriptionPrice(eff['providers.subscriptionPrices'])
+      ? []
+      : [
+          {
+            code: 'SUBSCRIPTION_PRICE_MISSING',
+            severity: 'BLOCK',
+            messageAr: 'حدّد سعر الاشتراك الشهري لدولة واحدة على الأقل قبل الإغلاق.',
+            messageEn: 'Set the monthly subscription price for at least one country before closing.',
+          },
+        ],
+};
+
+/** One entry per channel that has real profit-switch keys. */
+export const CHANNEL_PRESETS: readonly ChannelPreset[] = [
+  TECHNICIANS_PRESET,
+  OPEN_MARKET_PRESET,
+  USED_PRESET,
+  TENDERS_PRESET,
+  CONTRACTS_PRESET,
+  PROVIDER_SUBSCRIPTION_PRESET,
+];
+
+/**
+ * Channels with no paid mode defined yet (no profit-switch key exists for them in
+ * the registry). The panel lists them so the owner sees the gap; nothing here is
+ * writable and no business rule is invented for them.
+ */
+export const CHANNELS_WITHOUT_PAID_MODE: ReadonlyArray<{ channel: string; labelAr: string; labelEn: string }> = [
+  { channel: 'cabin', labelAr: 'الكابينة', labelEn: 'Cabin' },
+  { channel: 'store', labelAr: 'المتجر', labelEn: 'Store' },
+  { channel: 'marketSupply', labelAr: 'السوق: اشتراك وظهور مميز للتجار', labelEn: 'Market: trader subscription and featured placement' },
+];
 
 export function findPreset(channel: string): ChannelPreset | undefined {
   return CHANNEL_PRESETS.find((p) => p.channel === channel);

@@ -267,7 +267,7 @@ _No keys yet._
 | `cabin_delivery_dispute_days` | number | `3` | 0–90 | Cabin dispute window (days) |
 | `cabin_design_reminder_hours` | number | `48` | 0–8760 | Unfinished design reminder (hours) |
 
-### Projects & tenders — المشاريع والمناقصات (`projects`, 9)
+### Projects & tenders — المشاريع والمناقصات (`projects`, 10)
 
 | Key | Type | Default | Bounds | Notes |
 |---|---|---|---|---|
@@ -275,6 +275,7 @@ _No keys yet._
 | `tenders.enabled` | boolean | `1` |  | Enable tenders |
 | `tenders.creationFee` | number | `0` | 0–1000000 | Tender creation fee — Egypt (EGP). **profit switch** (off = `0`) |
 | `tenders.entryFee` | number | `0` | 0–1000000 | Tender entry fee — Egypt (EGP). **profit switch** (off = `0`) |
+| `tenders.closeEntryFee` | number | `0` | 0–1000000 | The entry fee the «tenders» channel button applies when it closes the channel (config, not a switch; must be above 0 to close). The creation fee is never touched by the button |
 | `tenders.feesByCountry` | textarea | — |  | Fees by country (local currency) |
 | `tenders.minDurationHours` | number | `24` | 1–720 | Minimum tender duration (hours) |
 | `tenders.maxDurationDays` | number | `90` | 1–365 | Maximum tender duration (days) |
@@ -333,3 +334,18 @@ Every write path (`PATCH /admin/settings/all`, `PATCH /admin/settings`, `PATCH /
 | `dealReward.monthlyCap`, `dealReward.holdHours`, `dealReward.windowDays`, `dealReward.withdrawable` | 5, 72, 14, 0 | docs/DEAL_REWARD.md |
 | `approvals.slaHours`, `approvals.digestHour`, `approvals.digestEnabled` | 24, 9, 1 | docs/APPROVALS.md |
 | `approvals.autoHideReportedUsed` | 0 (off) | docs/APPROVALS.md |
+
+## Channels control panel («لوحة القنوات»)
+
+Admin page `/dashboard/channels` (finance group), backend `GET /admin/monetization/channels` and `POST /admin/monetization/channels/:channel/close|open` (`backend/src/monetization/channel-presets.ts`). A channel preset is a list of registry switches (`open` value, `closed` value, or `closed` read from a config key the admin sets beforehand) plus the config keys shown next to the button. The panel reads each key's label, type, bounds and options from this registry, so every key a preset lists must exist here (the preset spec enforces it) and every config field is edited through the normal settings write path (`PATCH /admin/settings/all`, `adminHref` keys link to their own page instead).
+
+| Channel | Switches (open -> closed) | Config keys | Close is blocked while |
+|---|---|---|---|
+| `technicians` | `services.dispatchMode` OFFERS -> INSTANT; `services.jobCommissionEnabled` 0 -> 1; `services.jobPayment` DIRECT_CASH -> THROUGH_MONTRA | `services.jobCommissionPercent`, base, dispute window, dues limit, dispatch knobs | percent is 0, no available technician, no payment details |
+| `openMarket` | `market.mode` EG OPEN -> MANAGED; `market.managed.payment.enabled` 1; `market.managed.commissionPercent` 0 -> `market.managed.closeCommissionPercent` | `market.managed.closeCommissionPercent`, auto-receipt days, hold hours, chat | no payment details, close percent is 0 |
+| `used` | `usedMarket.featuredEnabled` 0 -> 1 | `usedMarket.featuredPrice`, `usedMarket.featuredDays` | price is 0, duration under 1 day |
+| `tenders` | `tenders.entryFee` 0 -> `tenders.closeEntryFee` (`tenders.creationFee` stays out: SWITCH_PLAN step 0) | `tenders.closeEntryFee` | the close fee is 0 |
+| `contracts` | `providers.contractBilling` 0 -> 1 | `providers.contractCommissionPercent` | percent is 0 |
+| `providerSubscription` | `providers.phase` OPEN -> SUBSCRIPTION | `providers.subscriptionPrices` (own page), `providers.freeJobsPerMonth` | no monthly price for any country |
+
+`cabin`, `store` and the open-market supply side (`market.phase`, `market.featuredEnabled`) have no preset: the panel lists them as "no paid mode defined yet". Add a preset only when a real profit-switch key exists.

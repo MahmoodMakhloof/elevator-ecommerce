@@ -6,7 +6,7 @@ import {
   HandCoins, Landmark, PiggyBank, Store, Users, UserCog, Image, Newspaper, Star, Building,
   Award, MapPinned, MessageCircle, Bell, Map as MapIcon, Settings, Skull, Plus, Building2, MessageSquare, TrendingUp,
   MapPin, Cog, LineChart, Scale, Handshake, Search,
-  Zap, Globe2, Flag, QrCode, Gift, Gavel, Recycle, Layers, Truck, Archive, PackageX, Banknote, ThumbsDown,
+  Zap, ToggleRight, Globe2, Flag, QrCode, Gift, Gavel, Recycle, Layers, Truck, Archive, PackageX, Banknote, ThumbsDown,
   ClipboardCheck, FlaskConical, PhoneCall, Plug,
 } from "lucide-react";
 
@@ -141,6 +141,7 @@ export const NAV_ITEMS: NavItem[] = [
   page("tender-payments", "إيصالات رسوم المناقصات", "/tenders/payments", Receipt, "finance", { keywords: ["مناقصة", "رسوم", "إيصال", "تحويل"] }),
   page("platform-charges", "فواتير مونترا", "/platform-charges", Receipt, "finance", { keywords: ["عمولة عقود", "تمييز إعلان", "فاتورة", "إيصال", "مورد يدفع", "تحصيل"] }),
   page("monetization", "جاهزية الربح", "/monetization", TrendingUp, "finance", { keywords: ["مفاتيح الربح", "فتح", "مؤشرات", "تاريخ", "ترتيب", "اشتراك", "حصة"] }),
+  page("channels", "لوحة القنوات", "/channels", ToggleRight, "finance", { keywords: ["إقفال قناة", "فتح قناة", "مجاني", "مدفوع", "عمولة", "مُدار", "مفتوح", "زر واحد", "قنوات"] }),
   // الحسابات
   page("traders", "التجار", "/traders", Store, "accounts", { keywords: ["موردين"] }),
   page("partner-applications", "طلبات الانضمام", "/partner-applications", Handshake, "accounts", { keywords: ["موردين", "مصانع", "انضمام"] }),

@@ -2,9 +2,9 @@ import { ConflictException, HttpException, Injectable, NotFoundException } from 
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { computeReadiness, guardProfitSwitchWrites, logProfitSwitchChanges, readEffectiveSettings } from './monetization-readiness';
-import { CHANNEL_PRESETS, ChannelPreset, channelState, closeWrites, findPreset, openWrites } from './channel-presets';
+import { CHANNELS_WITHOUT_PAID_MODE, CHANNEL_PRESETS, ChannelPreset, ChannelProblem, channelState, closeWrites, closedValue, findPreset, openWrites, sameValue } from './channel-presets';
 import { guardOwnedSettingsWrite } from '../settings/settings-write-guard';
-import { getSettingDefinition } from '../settings/settings-registry';
+import { getSettingDefinition, settingDomain } from '../settings/settings-registry';
 import { resetSettingsCaches } from '../settings/settings-cache-registry';
 import { getPlatformBankDetails } from '../common/platform-settings.util';
 import { DealSignalCounts, summarizeDealSignals } from './deal-signals';
@@ -43,22 +43,92 @@ export class MonetizationService {
     return {};
   }
 
-  /** GET /admin/monetization/channels: every channel with its state (OPEN | CLOSED | PARTIAL) and config. */
+  /** Registry metadata the panel needs to render a field (label, type, bounds, options). */
+  private fieldMeta(key: string) {
+    const d = getSettingDefinition(key);
+    return {
+      key,
+      labelAr: d?.label ?? key,
+      labelEn: d?.labelEn ?? key,
+      descriptionAr: d?.description ?? null,
+      descriptionEn: d?.descriptionEn ?? null,
+      type: d?.type ?? 'text',
+      min: d?.min ?? null,
+      max: d?.max ?? null,
+      options: d?.options ?? null,
+      defaultValue: d?.defaultValue ?? null,
+      // A key edited on a specialised page cannot be written from the panel: link there instead.
+      adminHref: d?.adminHref ?? null,
+      profitSwitch: !!d?.profitSwitch,
+    };
+  }
+
+  /**
+   * The CLOSE preview of one channel: the writes, the preset's problems, and what the
+   * profit-switch guard would say (typed confirmation needed, or a switch that would
+   * be on but unpayable). Reads only; nothing is written.
+   */
+  private async closePreview(preset: ChannelPreset, eff: Record<string, string>, opts: { confirmOpen?: string[]; now: Date }) {
+    const writes = closeWrites(preset, eff);
+    const problems: ChannelProblem[] = preset.closePreconditions(eff, await this.channelFacts(preset.channel, opts.now));
+    let confirmation: any = null;
+    try {
+      await guardProfitSwitchWrites(this.prisma, writes, { confirmations: opts.confirmOpen, now: opts.now });
+    } catch (err) {
+      if (!(err instanceof HttpException)) throw err;
+      const body = err.getResponse() as any;
+      if (body?.code === 'MONETIZATION_CONFIRMATION_REQUIRED') confirmation = body;
+      else {
+        // PROFIT_SWITCH_NOT_PAYABLE (or similar): a hard stop the preset did not foresee.
+        problems.push({ code: String(body?.code ?? 'SWITCH_REFUSED'), severity: 'BLOCK', messageAr: String(body?.message ?? err.message), messageEn: String(body?.message ?? err.message) });
+      }
+    }
+    const blocking = problems.filter((p) => p.severity === 'BLOCK');
+    return { writes, problems, blocking, confirmation, ready: blocking.length === 0 && !confirmation };
+  }
+
+  /**
+   * GET /admin/monetization/channels: every channel with its state, each switch
+   * (current / open / closed value), its config fields with registry metadata, and
+   * the CLOSE dry run (preconditions, warnings, whether typed phrases are required
+   * and which). Channels with no paid mode yet are listed separately.
+   */
   async channels(now = new Date()) {
     const out = [];
     for (const p of CHANNEL_PRESETS) {
       const eff = await readEffectiveSettings(this.prisma, this.presetKeys(p));
+      const state = channelState(p, eff);
+      const preview = state === 'CLOSED' ? null : await this.closePreview(p, eff, { now });
+      const missing: Array<{ id: string; phrase: string; unmetAr: string[]; unmetEn: string[] }> = preview?.confirmation?.missing ?? [];
       out.push({
         channel: p.channel,
         labelAr: p.labelAr,
         labelEn: p.labelEn,
-        state: channelState(p, eff),
-        switches: p.switches.map((s) => ({ key: s.key, value: eff[s.key] })),
-        config: Object.fromEntries(p.configKeys.map((k) => [k, eff[k]])),
-        closeProblems: p.closePreconditions(eff, await this.channelFacts(p.channel, now)),
+        state,
+        switches: p.switches.map((s) => ({
+          ...this.fieldMeta(s.key),
+          current: eff[s.key],
+          open: s.open,
+          closed: closedValue(s, eff),
+          closedFromConfig: typeof s.closed === 'string' ? null : s.closed.fromConfig,
+          atOpen: sameValue(eff[s.key], s.open),
+          atClosed: sameValue(eff[s.key], closedValue(s, eff)),
+        })),
+        config: p.configKeys.map((k) => ({ ...this.fieldMeta(k), value: eff[k] })),
+        closeCheck: preview
+          ? {
+              ready: preview.ready,
+              writes: preview.writes,
+              problems: preview.problems,
+              warnings: preview.problems.filter((x) => x.severity === 'WARN'),
+              confirmationRequired: missing.length > 0,
+              phrases: missing.map((m) => m.phrase),
+              confirmation: missing.length ? { message: String(preview.confirmation?.message ?? ''), missing } : null,
+            }
+          : null,
       });
     }
-    return { channels: out };
+    return { channels: out, withoutPaidMode: CHANNELS_WITHOUT_PAID_MODE };
   }
 
   /**
@@ -77,14 +147,9 @@ export class MonetizationService {
     const blocking = problems.filter((p) => p.severity === 'BLOCK');
     const state = channelState(preset, eff);
     if (opts.dryRun) {
-      let confirmation: unknown = null;
-      try {
-        await guardProfitSwitchWrites(this.prisma, writes, { confirmations: opts.confirmOpen, now });
-      } catch (err) {
-        if (!(err instanceof HttpException)) throw err;
-        confirmation = err.getResponse();
-      }
-      return { channel, action, dryRun: true, state, writes, problems, ready: blocking.length === 0 && !confirmation, confirmation };
+      if (action === 'open') return { channel, action, dryRun: true, state, writes, problems, ready: true, confirmation: null };
+      const pv = await this.closePreview(preset, eff, { confirmOpen: opts.confirmOpen, now });
+      return { channel, action, dryRun: true, state, writes: pv.writes, problems: pv.problems, ready: pv.ready, confirmation: pv.confirmation };
     }
     if (blocking.length) {
       throw new ConflictException({ statusCode: 409, code: 'CHANNEL_NOT_READY', message: blocking.map((p) => p.messageAr).join(' — '), problems });
@@ -95,7 +160,7 @@ export class MonetizationService {
       const def = getSettingDefinition(w.key);
       await this.prisma.systemSetting.upsert({
         where: { key: w.key },
-        create: { key: w.key, value: w.value, category: w.key.startsWith('market.') ? 'market' : 'providers', label: def?.labelEn ?? w.key, updatedBy: adminId },
+        create: { key: w.key, value: w.value, category: def?.tab ?? (def ? settingDomain(def) : 'system'), label: def?.labelEn ?? w.key, updatedBy: adminId },
         update: { value: w.value, updatedBy: adminId },
       });
     }
