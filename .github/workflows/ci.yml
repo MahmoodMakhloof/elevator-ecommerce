@@ -316,12 +316,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # frontend-client keeps the critical gate until zod 3 -> 4 is migrated
-          # (one high advisory, zod <4.6.6, fix is a semver-major). Raise it to
-          # high in the same PR as that migration.
           - app: frontend-client
             install: npm ci --legacy-peer-deps
-            audit-level: critical
+            audit-level: high
           - app: frontend-admin
             install: npm ci --legacy-peer-deps
             audit-level: high

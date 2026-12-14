@@ -14,7 +14,7 @@ import { toast } from "react-hot-toast";
 import { AlertCircle, ArrowLeft, CheckCircle2, Loader2 } from "lucide-react";
 
 const schema = z.object({
-  email: z.string().email(),
+  email: z.email(),
 });
 
 type ForgotForm = z.infer<typeof schema>;

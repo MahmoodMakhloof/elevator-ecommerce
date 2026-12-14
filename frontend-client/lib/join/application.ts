@@ -49,7 +49,7 @@ export const partnerApplicationSchema = z.object({
     .string()
     .trim()
     .max(191, "tooLong")
-    .refine((v) => v === "" || z.string().email().safeParse(v).success, "email"),
+    .refine((v) => v === "" || z.email().safeParse(v).success, "email"),
   governorate: z.string().trim().min(2, "required").max(60, "tooLong"),
   city: optionalText(80),
   commercialRecord: optionalText(50),

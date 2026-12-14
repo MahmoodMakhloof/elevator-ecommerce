@@ -58,7 +58,7 @@ Owner: «go with your recommendations… finish all stages… don't ask me». Im
 
 ## Next
 - **Stage 5 — Egypt pilot is an owner decision.** Switching it on hides studio/tenders and waitlists signups outside Greater Cairo; configured at `/dashboard/pilot` (`pilot.hiddenSections`). Not switched on.
-- frontend-client zod 3→4 (then raise the audit gate).
+- frontend-client zod 3→4: done (zod 4.6.7, audit gate raised to high).
 - `BUSINESS_OVERVIEW.html` update (Arabic business guide: prose + diagrams).
 - Mobile: chat and the new «فواتير مونترا» / live job screens need a **native build** (the OTA guard refuses an OTA that adds native modules); ship via a store build, not OTA.
 - Flutter changes in ERP #3 were checked by CI only, not on a device.

@@ -21,7 +21,7 @@ import { promptLinkPhone } from "@/components/account/linkPhonePrompt";
 import { AlertCircle, Check, Eye, EyeOff, Loader2 } from "lucide-react";
 
 const schema = z.object({
-  email: z.string().email(),
+  email: z.email(),
   password: z.string().min(6),
 });
 

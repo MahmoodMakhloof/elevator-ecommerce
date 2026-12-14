@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@google/model-viewer": "4.3.1",
-    "@hookform/resolvers": "^3.9.1",
+    "@hookform/resolvers": "^7.0.16",
     "@radix-ui/react-checkbox": "^1.1.2",
     "@radix-ui/react-collapsible": "^1.1.12",
     "@radix-ui/react-dialog": "^1.1.15",
@@ -45,7 +45,7 @@
     "swr": "^2.3.3",
     "tailwind-merge": "^3.4.0",
     "three": "^0.186.0",
-    "zod": "^3.23.8",
+    "zod": "^4.6.7",
     "zustand": "^5.0.8"
   },
   "devDependencies": {
