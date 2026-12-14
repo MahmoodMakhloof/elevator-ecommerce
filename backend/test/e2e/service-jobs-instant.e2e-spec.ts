@@ -3,6 +3,7 @@ import * as request from 'supertest';
 import { createTestApp, getPrisma } from '../helpers/app.factory';
 import { createActor, auth, TestActor } from '../helpers/auth.helper';
 import { truncateAll } from '../helpers/db.helper';
+import { UserThrottleGuard } from '../../src/common/throttle/user-throttle.guard';
 import { InstantJobsScheduler } from '../../src/service-jobs/instant/instant-jobs.scheduler';
 import { InstantJobsService } from '../../src/service-jobs/instant/instant-jobs.service';
 
@@ -441,6 +442,13 @@ describe('Service jobs: INSTANT dispatch (e2e)', () => {
 
 
   describe('PR2: commission, settlement, disputes', () => {
+    // These tests drive many jobs through the same nearest technician within a minute; the per-user write
+    // limit (30/min) is not what they exercise, so it is lifted here (it stays on everywhere else).
+    let throttleSpy: jest.SpyInstance;
+    beforeAll(() => {
+      throttleSpy = jest.spyOn(UserThrottleGuard.prototype, 'canActivate').mockResolvedValue(true);
+    });
+    afterAll(() => throttleSpy.mockRestore());
     const COMMISSION_PHRASE = 'services.jobCommissionEnabled';
     const settleAt = (hours: number) => flush(hours * 3_600_000);
     const commissionOn = (percent: number, extra: Record<string, unknown> = {}) =>
