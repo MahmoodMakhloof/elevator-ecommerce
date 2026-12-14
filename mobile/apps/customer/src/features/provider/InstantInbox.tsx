@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
+import { DuesBanner } from './DuesBanner';
 import { Badge, Button, Card, Divider, ListItem, Text, apiErrorMessage, localizedName, placeLabel, servicesApi, toast, useApi, useI18n, usePolling } from '@montra/core';
 
 /** Seconds left until `iso`, ticking each second (offset from the server clock so a wrong phone clock does not matter). */
@@ -98,10 +99,12 @@ export function InstantInbox({ enabled, focused }: { enabled: boolean; focused: 
   usePolling(refreshAll, 5_000, enabled && focused);
 
   const offers = pending.data?.items ?? [];
-  const mine = (active.data?.items ?? []).filter((a) => a.state !== 'PAID');
-  if (!offers.length && !mine.length) return null;
+  const mine = (active.data?.items ?? []).filter((a) => a.state !== 'PAID' && a.state !== 'SETTLED');
+  const dues = pending.data?.dues ?? active.data?.dues ?? null;
+  if (!offers.length && !mine.length && !(dues && dues.open > 0)) return null;
   return (
     <View style={styles.gap} accessibilityLiveRegion="polite">
+      <DuesBanner dues={dues} />
       {offers.map((o) => (
         <PendingCard key={o.id} item={o} serverTime={pending.data!.serverTime} onDone={refreshAll} />
       ))}

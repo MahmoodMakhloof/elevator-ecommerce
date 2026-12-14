@@ -96,6 +96,8 @@ export default function ProviderJobsScreen() {
               <Divider />
               <ListItem leading="star-outline" title={t('provider.profile.reviews')} chevron onPress={() => router.push('/provider/reviews')} />
               <Divider />
+              <ListItem leading="cash-outline" title={t('provider.hub.earnings')} chevron onPress={() => router.push('/provider/earnings')} />
+              <Divider />
               <ListItem leading="card-outline" title={t('provider.profile.subscription')} chevron onPress={() => router.push('/provider/subscription')} />
               <Divider />
               <ListItem leading="notifications-outline" title={t('provider.hub.notifications')} chevron onPress={() => router.push('/inbox')} />
