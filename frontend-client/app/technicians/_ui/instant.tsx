@@ -23,6 +23,7 @@ import { apiClient } from "@/lib/api/client";
 import { servicesApi, type DirectPayMethod, type MontraPayMethod, type InstantReport, type InstantStage, type InstantView } from "../_lib/api";
 import { RateBox } from "./bits";
 import { TrustBadges } from "./trust";
+import { useJobEvents, pollMs } from "@/lib/market-chat/use-job-events";
 
 export const INSTANT_FINAL: InstantStage[] = ["PAID", "CANCELLED", "EXPIRED", "FELL_BACK"];
 
@@ -163,11 +164,12 @@ export function InstantStepper({ jobId, decimals, onChange, initial }: { jobId: 
     load();
   }, [load]);
   const final = !!v && INSTANT_FINAL.includes(v.state);
+  const { live } = useJobEvents(!final, load);
   useEffect(() => {
     if (final) return;
-    const t = setInterval(load, 5_000);
+    const t = setInterval(load, pollMs(live, 5_000));
     return () => clearInterval(t);
-  }, [final, load]);
+  }, [final, load, live]);
   useEffect(() => {
     if (v?.report && !amount) setAmount(String(v.report.total));
   }, [v?.report, amount]);

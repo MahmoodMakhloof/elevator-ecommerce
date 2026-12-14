@@ -94,6 +94,20 @@ export function otpSmsText(code: string, locale?: string | null): string {
     : `${code} رمز الدخول إلى مونترا. صالح لمدة 5 دقائق. لا تشاركه مع أحد.`;
 }
 
+/** The code sent to link an external system (Montra ERP) to the account: says so, and that it is not for anything else. */
+export function linkSmsText(code: string, locale?: string | null): string {
+  return (locale ?? 'ar').toLowerCase().startsWith('en')
+    ? `${code} is your Montra code to link an external system (Montra ERP) to your account. Expires in 5 minutes. Do not share it with anyone else.`
+    : `${code} رمز ربط نظام خارجي (مونترا ERP) بحسابك في مونترا. صالح 5 دقائق. لا تشاركه مع أي جهة أخرى، واستخدمه فقط إذا طلبت أنت الربط.`;
+}
+
+/** Explanatory WhatsApp note sent next to the standard code template when the code is for linking. */
+export function linkNoteText(locale?: string | null): string {
+  return (locale ?? 'ar').toLowerCase().startsWith('en')
+    ? 'This code is for linking an external system (Montra ERP) to your Montra account. Do not share it with anyone else. If you did not ask for this, ignore it.'
+    : 'هذا الرمز مخصص لربط نظام خارجي (مونترا ERP) بحسابك في مونترا. لا تشاركه مع أي جهة أخرى. لو لم تطلب الربط تجاهل الرسالة.';
+}
+
 type Escape = (s: string) => string;
 
 function fill(template: string, values: Record<string, string>, escape: Escape): string {

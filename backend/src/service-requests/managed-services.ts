@@ -21,6 +21,28 @@ export function managedServicesEnabled(env: NodeJS.ProcessEnv = process.env): bo
   return raw === 'true' || raw === '1' || raw === 'yes';
 }
 
+/** Registry key (docs/SETTINGS.md): the admin switch. */
+export const MANAGED_SERVICES_SETTING_KEY = 'services.managedEnabled';
+
+/**
+ * Whether new managed bookings are accepted: a stored admin value ("1"/"0") wins; with none stored the env var
+ * MANAGED_SERVICES_ENABLED is the fallback (true/1/yes as before); unset = off. Never throws (a failed read = env).
+ */
+export async function isManagedServicesEnabled(
+  prisma: { systemSetting: { findUnique: (args: any) => Promise<{ value: string | null } | null> } },
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<boolean> {
+  try {
+    const row = await prisma.systemSetting.findUnique({ where: { key: MANAGED_SERVICES_SETTING_KEY }, select: { value: true } });
+    const v = (row?.value ?? '').trim().toLowerCase();
+    if (v === '1' || v === 'true') return true;
+    if (v === '0' || v === 'false') return false;
+  } catch {
+    /* fall through to the env fallback */
+  }
+  return managedServicesEnabled(env);
+}
+
 /** 410 Gone with a stable code and a localized message pointing to the technician request. */
 export function managedServicePaused(locale?: string | null): GoneException {
   return new GoneException({

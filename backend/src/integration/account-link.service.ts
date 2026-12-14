@@ -59,7 +59,7 @@ export class AccountLinkService {
       // Delivery is not awaited: an eligible number must not answer slower than an unknown one.
       // Caps (resend gap, per-hour, per-day) throw 429 inside; swallowing them keeps the answer identical.
       void this.phoneAuth
-        .requestCode(dto.phone, now, user.locale, 'whatsapp', ip)
+        .requestCode(dto.phone, now, user.locale, 'whatsapp', ip, 'erp_link')
         .catch((err) => this.logger.warn(`link/start code not sent: ${err instanceof HttpException ? err.getStatus() : (err as Error).message}`));
     }
     return LINK_START_RESPONSE;

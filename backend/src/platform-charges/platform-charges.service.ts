@@ -187,10 +187,11 @@ export class PlatformChargesService {
     await this.notifications
       .create({
         type: 'PAYMENT_RECEIVED',
-        title: 'إيصال فاتورة مونترا بانتظار المراجعة',
+        title: via === 'JOB' ? 'إيصال دفع فني فوري بانتظار التأكيد' : 'إيصال فاتورة مونترا بانتظار المراجعة',
         message: `${c.referenceCode} — ${toNumber(c.amount)} ${c.currency}`,
-        link: '/dashboard/platform-charges',
-        metadata: { platformChargeId: id },
+        // A JOB_PAYMENT is confirmed on the instant-jobs payments queue, not on the generic charges page.
+        link: via === 'JOB' ? '/dashboard/providers/instant?view=payments' : '/dashboard/platform-charges',
+        metadata: { platformChargeId: id, ...(via === 'JOB' ? { kind: 'JOB_PAYMENT' } : {}) },
       })
       .catch(() => undefined);
     return PlatformChargesService.view(await this.prisma.platformCharge.findUniqueOrThrow({ where: { id } }), now);

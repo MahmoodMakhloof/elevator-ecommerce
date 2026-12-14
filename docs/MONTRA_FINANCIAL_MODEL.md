@@ -18,8 +18,8 @@ All money is EGP, **ex-VAT** (Egypt 14% is backed out of VAT-inclusive prices, n
 | Cabin | LIVE. Worst cost in chain + 4%; 40% deposit escrow (float, not revenue) | `commission-policy.ts:154` `CABIN_COMMISSION_DEFAULT_PERCENT = 4`; `MASTER_PLAN.md` s2 | 4%/(1+4%) of ex-VAT price from month 1 |
 | Open market (RFQ) | **Locked.** `market.phase` OPEN (free, unlimited); `market.freeOffersPerMonth` 20; `market.featuredEnabled` 0; subscription/featured prices `{}` | `settings-registry.ts:1289,1307,1320,2138,2164` | Zero revenue until month 13 (base), then subscriptions + featured. **No take rate on RFQ deals** (money is off-platform) |
 | Services providers | **Locked.** `providers.phase` OPEN; `providers.freeJobsPerMonth` 5; `subscriptionPrices` `{}` | `settings-registry.ts:768,785,798` | Subscription from month 13 |
-| Maintenance contracts | **Locked.** `providers.contractBilling` 0; commission default 5%; collection flow is a TODO | `settings-registry.ts:823,835`, `docs/SERVICES.md` | In-app billing from month 19 (base) |
-| Used market | **Locked.** `usedMarket.featuredEnabled` 0, `featuredPrice` 0, 7 days; payment not built | `settings-registry.ts:2308,2321,2336` | Featured listings from month 19 |
+| Maintenance contracts | **Locked, built.** `providers.contractBilling` 0; commission default 5%; commission invoices exist on `platform_charges` (Stage 2) | `settings-registry.ts:823,835`, `docs/SERVICES.md` | In-app billing from month 19 (base) |
+| Used market | **Locked, built.** `usedMarket.featuredEnabled` 0, `featuredPrice` 0, 7 days; a `USED_FEATURED` invoice on `platform_charges` (Stage 2) | `settings-registry.ts:2308,2321,2336` | Featured listings from month 19 |
 | Tenders | **Locked.** `tenders.creationFee` 0, `tenders.entryFee` 0 (free) | `settings-registry.ts:2548,2564`, `docs/TENDERS.md` | Fees from month 13, with a demand-elasticity haircut |
 | Payments | No gateway ("not now"); bank transfer + receipts | `MASTER_PLAN.md` s2 | No card fees on marketplace; collection cost 1% on subscriptions |
 | ERP SaaS | Plans exist: Starter 1,250 / Growth 2,950 / Business 5,950 EGP per month (SAR 299 / 699 / 1,399); yearly = 10 months; trial gets Growth limits; Paymob + Moyasar rails | `montra-erp/packages/shared/src/plans.ts`, `billing.ts` | Prices FROM CODE; volumes HYPOTHESIS; billing start month 4 (base) |
@@ -185,3 +185,6 @@ The base Y5 EBITDA is +2.85M. Marketplace monetization timing (+/-6 months on al
 2. Edit yellow cells on `Assumptions` (columns D-F per scenario; column C is the live pick). Sensitivity levers `x_volume`, `x_conv`, `x_aov`, `x_take` default to 1.00 and scale the whole model.
 3. The snapshot table on `Scenarios` and the static tables on `Sensitivity` are pasted values from recalculation runs (LibreOffice headless); re-run after changing inputs. Everything else is formulas (9,600+ formula cells).
 4. Sheets: `Scenarios`, `Assumptions`, `Marketplace`, `Store`, `Cabin`, `Services_Tenders`, `ERP_SaaS`, `Opex`, `P&L`, `Sensitivity`, `ReadMe`.
+
+
+> **Owner update (2026-12-14):** the launch free period is **6 months** (`monetization.earliestOpenDate` 2027-06-13), not 12; the ERP is sold separately. The month-13 / month-19 timings above are the original base case; re-run the model with the 6-month period before relying on them.

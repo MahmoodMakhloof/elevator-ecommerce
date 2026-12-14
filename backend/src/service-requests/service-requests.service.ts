@@ -18,7 +18,7 @@ import { CreateServiceRequestDto, ServiceReceiptDto } from './dto/service-reques
 import { UploadedAssetService } from '../upload/uploaded-asset.service';
 import { FinancialDispositionsService } from '../financial-dispositions/financial-dispositions.service';
 import { serviceMoneyAtCancel } from './service-request.state';
-import { managedServicePaused, managedServicesEnabled } from './managed-services';
+import { isManagedServicesEnabled, managedServicePaused, managedServicesEnabled } from './managed-services';
 
 export const WITH_QUOTE = { quote: true } as const;
 
@@ -48,13 +48,14 @@ export class ServiceRequestsService {
   }
 
   /**
-   * New managed booking. Paused for customers unless MANAGED_SERVICES_ENABLED
-   * (managed-services.ts): 410 MANAGED_SERVICE_PAUSED points to POST /service-jobs.
+   * New managed booking. Paused for customers unless the `services.managedEnabled` setting
+   * (env MANAGED_SERVICES_ENABLED is the fallback; managed-services.ts): 410 MANAGED_SERVICE_PAUSED points to POST /service-jobs.
    * `createdByAdmin` bypasses the pause for a future admin-created request
    * (no admin create route exists today).
    */
   async create(userId: string, dto: CreateServiceRequestDto, opts: { createdByAdmin?: boolean; env?: NodeJS.ProcessEnv } = {}) {
-    if (!opts.createdByAdmin && !managedServicesEnabled(opts.env)) {
+    const enabled = opts.env ? managedServicesEnabled(opts.env) : await isManagedServicesEnabled(this.prisma as never);
+    if (!opts.createdByAdmin && !enabled) {
       const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { locale: true } }).catch(() => null);
       throw managedServicePaused(user?.locale);
     }

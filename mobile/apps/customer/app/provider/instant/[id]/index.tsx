@@ -9,7 +9,7 @@
 import { useState } from 'react';
 import { Alert, Linking, StyleSheet, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { Badge, Button, Card, DetailSkeleton, ErrorState, Screen, Text, apiErrorMessage, config, formatMoney, localizedName, placeLabel, servicesApi, toast, useApi, useI18n, usePolling } from '@montra/core';
+import { Badge, Button, Card, DetailSkeleton, ErrorState, Screen, Text, apiErrorMessage, formatMoney, localizedName, placeLabel, servicesApi, toast, useApi, useI18n, usePolling, useJobEvents, pollMs } from '@montra/core';
 import { InstantReportCard } from '../../../../src/features/services/InstantJob';
 import { DisputeBox } from '../../../../src/features/services/DisputeBox';
 import { ETA_CHOICES, fmtSeconds, useCountdown } from '../../../../src/features/provider/InstantInbox';
@@ -18,7 +18,8 @@ export default function ProviderInstantJobScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useI18n();
   const { data: job, error, loading, refresh, reload } = useApi((signal) => servicesApi.instantJob(String(id), signal), [id]);
-  usePolling(refresh, 5_000, true);
+  const { live } = useJobEvents(true, refresh);
+  usePolling(refresh, pollMs(live, 5_000), true);
   const [busy, setBusy] = useState<string | null>(null);
   const [eta, setEta] = useState(30);
   const left = useCountdown(job?.offerExpiresAt ?? null);
@@ -124,7 +125,7 @@ export default function ProviderInstantJobScreen() {
                 {job.money.mode !== 'THROUGH_MONTRA' && job.money.commission > 0 && !job.money.settled && job.money.settleAfter ? (
                   <Text variant="caption" tone="muted">{t('services.instant.provider.money.later', { date: new Date(job.money.settleAfter).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB') })}</Text>
                 ) : null}
-                {job.money.charge ? <Button label={t('services.instant.provider.money.invoice')} variant="outline" size="sm" onPress={() => void Linking.openURL(`${config.webUrl}/account/charges`)} /> : null}
+                {job.money.charge ? <Button label={t('services.instant.provider.money.invoice')} variant="outline" size="sm" onPress={() => router.push('/charges')} /> : null}
               </Card>
             ) : null}
             {job.can?.dispute ? (

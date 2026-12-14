@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, GoneException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ServiceRequestsService } from './service-requests.service';
-import { MANAGED_SERVICE_PAUSED_CODE, managedServicesEnabled } from './managed-services';
+import { MANAGED_SERVICE_PAUSED_CODE, isManagedServicesEnabled, managedServicesEnabled } from './managed-services';
 
 const ON = { env: { MANAGED_SERVICES_ENABLED: 'true' } };
 
@@ -119,6 +119,24 @@ describe('managed services pause (owner decision 2026-12-06)', () => {
     } finally {
       if (prev !== undefined) process.env.MANAGED_SERVICES_ENABLED = prev;
     }
+  });
+});
+
+describe('isManagedServicesEnabled (admin setting over env fallback)', () => {
+  const db = (value: string | null | Error) => ({
+    systemSetting: { findUnique: jest.fn(async () => { if (value instanceof Error) throw value; return value === null ? null : { value }; }) },
+  });
+  it('a stored 1/0 wins over the env var', async () => {
+    expect(await isManagedServicesEnabled(db('1'), { MANAGED_SERVICES_ENABLED: '' })).toBe(true);
+    expect(await isManagedServicesEnabled(db('0'), { MANAGED_SERVICES_ENABLED: 'true' })).toBe(false);
+  });
+  it('nothing stored: env as before, unset = off', async () => {
+    expect(await isManagedServicesEnabled(db(null), {})).toBe(false);
+    expect(await isManagedServicesEnabled(db(null), { MANAGED_SERVICES_ENABLED: 'yes' })).toBe(true);
+  });
+  it('a failed read falls back to the env var', async () => {
+    expect(await isManagedServicesEnabled(db(new Error('down')), { MANAGED_SERVICES_ENABLED: '1' })).toBe(true);
+    expect(await isManagedServicesEnabled(db(new Error('down')), {})).toBe(false);
   });
 });
 

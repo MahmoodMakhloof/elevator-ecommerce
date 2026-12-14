@@ -715,6 +715,18 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
     isPublic: true,
   },
   {
+    key: "services.managedEnabled",
+    store: "system",
+    type: "boolean",
+    domain: "services",
+    label: "قبول حجوزات الخدمة المُدارة الجديدة",
+    description: "عند التفعيل يستقبل النظام طلبات الفحص المُدار القديمة (رسوم معاينة ثم عرض سعر). الوضع الافتراضي متوقف: طلبات الفنيين الجديدة تمر عبر سوق الفنيين المفتوح. الطلبات القائمة لا تتأثر.",
+    labelEn: "Accept new managed service bookings",
+    descriptionEn: "When on, the legacy managed inspection booking (inspection fee, then quote) accepts new requests. Off by default: new technician requests go through the open technician market. Existing requests are unaffected.",
+    defaultValue: "0",
+    envFallback: "MANAGED_SERVICES_ENABLED",
+  },
+  {
     key: "services.jobsPerDay",
     store: "system",
     type: "number",

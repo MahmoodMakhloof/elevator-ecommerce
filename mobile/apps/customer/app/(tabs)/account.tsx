@@ -202,6 +202,7 @@ export default function TabsAccountScreen() {
         ]
       : []),
     { key: 'wallet', icon: 'wallet-outline', title: t('store.links.wallet'), onPress: () => router.push('/shop/wallet') },
+    { key: 'charges', icon: 'receipt-outline', title: t('common.charges.title'), onPress: () => router.push('/charges') },
     { key: 'loyalty', icon: 'ribbon-outline', title: t('store.links.loyalty'), onPress: () => router.push('/shop/loyalty') },
     { key: 'invite', icon: 'gift-outline', title: t('common.referral.menu'), subtitle: t('common.referral.menuHint'), onPress: () => router.push('/invite') },
     { key: 'favorites', icon: 'heart-outline', title: t('store.links.favorites'), onPress: () => router.push('/shop/favorites') },

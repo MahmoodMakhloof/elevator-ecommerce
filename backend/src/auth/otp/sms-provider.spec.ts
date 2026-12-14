@@ -1,4 +1,4 @@
-import { buildSmsRequest, otpSmsText, readSmsConfig, sendSms } from './sms-provider';
+import { buildSmsRequest, linkNoteText, linkSmsText, otpSmsText, readSmsConfig, sendSms } from './sms-provider';
 
 describe('readSmsConfig', () => {
   it('is disabled by default and when settings are incomplete', () => {
@@ -76,5 +76,22 @@ describe('otpSmsText', () => {
   it('puts the code first, in the user language', () => {
     expect(otpSmsText('123456', 'en')).toMatch(/^123456 is your Montra code/);
     expect(otpSmsText('123456', null)).toMatch(/^123456 رمز الدخول إلى مونترا/);
+  });
+});
+
+describe('link-code wording (linking an external system)', () => {
+  it('says the code is for linking Montra ERP and must not be shared (Arabic first)', () => {
+    const ar = linkSmsText('123456');
+    expect(ar).toContain('123456');
+    expect(ar).toContain('ربط نظام خارجي');
+    expect(ar).toContain('لا تشاركه');
+    const en = linkSmsText('123456', 'en');
+    expect(en).toMatch(/link an external system \(Montra ERP\)/);
+    expect(en).toMatch(/Do not share/);
+    expect(linkNoteText()).toContain('ربط نظام خارجي');
+    expect(linkNoteText('en')).toMatch(/external system/);
+  });
+  it('is distinct from the login code message', () => {
+    expect(linkSmsText('1')).not.toBe(otpSmsText('1'));
   });
 });

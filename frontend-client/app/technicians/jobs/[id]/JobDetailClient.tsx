@@ -40,6 +40,7 @@ import { WorkGallery } from "../../_ui/works";
 import { contractsApi } from "../../_lib/contracts";
 import { assetUrl } from "@/lib/used/asset";
 import { ProviderDisclaimer } from "@/components/legal/SafetyDisclaimer";
+import { useJobEvents, pollMs } from "@/lib/market-chat/use-job-events";
 
 export function JobDetailClient() {
   const { id } = useParams<{ id: string }>();
@@ -74,12 +75,14 @@ export function JobDetailClient() {
       .then(setJob)
       .catch((err) => setError(apiError(err, L("تعذّر تحميل الطلب", "Could not load the request"))));
   }, [id, L]);
+  // Instant jobs also push `job.updated` over the chat socket; polling stays as the fallback (30 s anyway here).
+  const { live } = useJobEvents(!!user, load);
   useEffect(() => {
     if (!user) return;
     load();
-    const t = setInterval(load, 30_000);
+    const t = setInterval(load, pollMs(live, 30_000));
     return () => clearInterval(t);
-  }, [user, load]);
+  }, [user, load, live]);
 
   if (sessionState === "anonymous") return <SignInState redirect={`/technicians/jobs/${id}`} />;
   if (error && !job) {
