@@ -12,7 +12,7 @@ import { Loader2, MapPin, Timer, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { apiError, useMarket } from "@/components/market/shared";
-import { servicesApi, type InstantActive, type InstantPending } from "../_lib/api";
+import { servicesApi, type InstantActive, type InstantDues, type InstantPending } from "../_lib/api";
 
 /** Seconds left until `iso`, ticking once a second. */
 export function useCountdown(iso: string | null | undefined, serverNow?: string): number {
@@ -114,16 +114,36 @@ const STATE_LABEL: Record<string, [string, string]> = {
   ARRIVED: ["وصلت", "Arrived"],
   REPORTED: ["بانتظار تأكيد الدفع", "Awaiting payment confirmation"],
   PAID: ["مكتمل", "Completed"],
+  DISPUTED: ["اعتراض قيد المراجعة", "Objection under review"],
 };
+
+/** «عليك مستحقات لمونترا»: open commission invoices, and a firm line when they already pause new instant jobs. */
+export function DuesBanner({ dues }: { dues: InstantDues | null | undefined }) {
+  const { L, money } = useMarket();
+  if (!dues || dues.open <= 0) return null;
+  return (
+    <div role={dues.blocked ? "alert" : "status"} className={`flex flex-col gap-2 rounded-lg px-4 py-3 text-sm ${dues.blocked ? "bg-signal-soft text-signal-soft-foreground" : "bg-muted"}`}>
+      <p className="m-0 font-semibold">
+        {dues.blocked
+          ? L(`وصلت مستحقاتك لمونترا (${money(dues.open, dues.currency)}) إلى الحد المسموح، فتوقفت الطلبات الفورية الجديدة عنك حتى تسدد.`, `Your dues to Montra (${money(dues.open, dues.currency)}) reached the limit, so new instant jobs are paused until you pay.`)
+          : L(`عليك مستحقات لمونترا: ${money(dues.open, dues.currency)} (${dues.count} فاتورة).`, `You owe Montra ${money(dues.open, dues.currency)} (${dues.count} invoice${dues.count === 1 ? "" : "s"}).`)}
+      </p>
+      <Link href={dues.link || "/account/charges"} className="focus-ring w-fit font-semibold text-action-text underline">
+        {L("سدد من فواتير مونترا", "Pay under Montra invoices")}
+      </Link>
+    </div>
+  );
+}
 
 /** Pending offers + my active instant jobs. Renders nothing when there is none. */
 export function InstantInbox({ enabled }: { enabled: boolean }) {
   const { L, name } = useMarket();
   const [pending, setPending] = useState<{ items: InstantPending[]; serverTime: string } | null>(null);
   const [active, setActive] = useState<InstantActive[]>([]);
+  const [dues, setDues] = useState<InstantDues | null>(null);
   const load = useCallback(() => {
-    void servicesApi.instantPending().then(setPending).catch(() => undefined);
-    void servicesApi.instantActive().then((r) => setActive(r.items.filter((i) => i.state !== "PAID"))).catch(() => undefined);
+    void servicesApi.instantPending().then((r) => { setPending(r); setDues(r.dues ?? null); }).catch(() => undefined);
+    void servicesApi.instantActive().then((r) => setActive(r.items.filter((i) => i.state !== "PAID" && i.state !== "SETTLED"))).catch(() => undefined);
   }, []);
   useEffect(() => {
     if (!enabled) return;
@@ -135,9 +155,10 @@ export function InstantInbox({ enabled }: { enabled: boolean }) {
   }, [enabled, load]);
 
   const offers = pending?.items ?? [];
-  if (!offers.length && !active.length) return null;
+  if (!offers.length && !active.length && !(dues && dues.open > 0)) return null;
   return (
     <section className="flex flex-col gap-3" aria-label={L("طلبات فورية", "Instant requests")}>
+      <DuesBanner dues={dues} />
       {offers.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-3 p-0" aria-live="assertive">
           {offers.map((i) => (

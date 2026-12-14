@@ -4,7 +4,8 @@
  * «فني فوري»: the technician's job screen. Offered: masked preview + accept
  * (first come) with a countdown. Mine: customer, address, contact, then
  * on the way → arrived → visit report → waiting for the customer's payment
- * confirmation. Payment is direct (cash / transfer); no commission in this build.
+ * confirmation. Payment is direct (cash / transfer). Once paid he sees what Montra takes
+ * and what he keeps, and can object inside the dispute window.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -17,14 +18,14 @@ import { BackButton } from "@/components/v2/AppBar";
 import { ErrorState, OfflineBanner } from "@/components/v2/StateView";
 import { apiError, useMarket } from "@/components/market/shared";
 import { servicesApi, type InstantProviderJob } from "../../../technicians/_lib/api";
-import { ReportCard } from "../../../technicians/_ui/instant";
+import { DisputeBox, ReportCard } from "../../../technicians/_ui/instant";
 import { fmtSeconds, useCountdown } from "../../../technicians/_ui/instant-provider";
 import { ProviderGate, useMyProvider } from "../../_guard";
 
 export function InstantJobClient() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { L, name, place } = useMarket();
+  const { L, name, place, money } = useMarket();
   const { me, error } = useMyProvider(`/provider/instant/${id}`);
   const [job, setJob] = useState<InstantProviderJob | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -181,7 +182,57 @@ export function InstantJobClient() {
                 {job.state === "ARRIVED" && !job.report && <p className="m-0 text-sm text-muted-foreground">{L("اكتب تقرير الزيارة ليؤكد العميل الدفع.", "Write the visit report so the customer can confirm payment.")}</p>}
                 {job.report && <ReportCard report={job.report} decimals={job.country.currencyDecimals} />}
                 {job.state === "REPORTED" && <p className="m-0 rounded-md bg-muted px-4 py-3 text-sm">{L("بانتظار تأكيد العميل للدفع.", "Waiting for the customer to confirm payment.")}</p>}
-                {job.state === "PAID" && <p className="m-0 rounded-md bg-muted px-4 py-3 text-sm">{L("تمّت الخدمة وتأكّد الدفع.", "Completed and payment confirmed.")}</p>}
+                {(job.state === "PAID" || job.state === "SETTLED") && <p className="m-0 rounded-md bg-muted px-4 py-3 text-sm">{L("تمّت الخدمة وتأكّد الدفع.", "Completed and payment confirmed.")}</p>}
+                {job.state === "DISPUTED" && (
+                  <p role="status" className="m-0 rounded-md bg-signal-soft px-4 py-3 text-sm text-signal-soft-foreground">
+                    {L("فُتح اعتراض على هذه الزيارة وتراجعه مونترا. لن تُحسب العمولة قبل القرار.", "An objection was opened on this visit and Montra is reviewing it. No commission is taken before the decision.")}
+                    {job.dispute?.reason ? ` «${job.dispute.reason}»` : ""}
+                  </p>
+                )}
+                {job.dispute?.resolution?.resolution && job.state !== "DISPUTED" && (
+                  <p role="status" className="m-0 rounded-md bg-muted px-4 py-3 text-sm">
+                    {L("قرار مونترا في الاعتراض: ", "Montra's decision on the objection: ")}
+                    {job.dispute.resolution.resolution === "CANCEL" ? L("إلغاء الطلب", "request cancelled") : job.dispute.resolution.resolution === "ADJUST" ? L("تعديل المبلغ", "amount adjusted") : L("تثبيت المبلغ", "amount kept")}
+                    {job.dispute.resolution.note ? ` — ${job.dispute.resolution.note}` : ""}
+                  </p>
+                )}
+                {job.money && (
+                  <section className="flex flex-col gap-2 rounded-lg bg-card p-4 shadow-1" aria-label={L("حسابك في هذا الطلب", "Your share of this job")}>
+                    <h2 className="m-0 text-base font-bold">{L("حسابك في هذا الطلب", "Your share of this job")}</h2>
+                    <dl className="m-0 flex flex-col gap-1 text-sm">
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-muted-foreground">{L("المحصّل من العميل", "Collected from the customer")}</dt>
+                        <dd className="m-0 tabular">{money(job.money.gross, job.money.currency)}</dd>
+                      </div>
+                      {job.money.commission > 0 && (
+                        <div className="flex justify-between gap-2">
+                          <dt className="text-muted-foreground">{L(`عمولة مونترا (${job.money.commissionPercent ?? 0}%)`, `Montra commission (${job.money.commissionPercent ?? 0}%)`)}</dt>
+                          <dd className="m-0 tabular">{money(job.money.commission, job.money.currency)}</dd>
+                        </div>
+                      )}
+                      <div className="flex justify-between gap-2 border-t pt-2 font-bold">
+                        <dt>{L("يبقى لك", "You keep")}</dt>
+                        <dd className="m-0 tabular">{money(job.money.net, job.money.currency)}</dd>
+                      </div>
+                    </dl>
+                    {job.money.commission > 0 && !job.money.settled && job.money.settleAfter && (
+                      <p className="m-0 text-xs text-muted-foreground">{L(`تُحتسب العمولة بعد انتهاء مهلة الاعتراض (${new Date(job.money.settleAfter).toLocaleString("ar-EG")}).`, `The commission is taken once the objection window ends (${new Date(job.money.settleAfter).toLocaleString("en-GB")}).`)}</p>
+                    )}
+                    {job.money.charge && (
+                      <Button asChild variant="outline" size="sm">
+                        <Link href="/account/charges">{L("فاتورة العمولة: ادفعها من فواتير مونترا", "Commission invoice: pay it under Montra invoices")}</Link>
+                      </Button>
+                    )}
+                  </section>
+                )}
+                {job.can?.dispute && (
+                  <DisputeBox
+                    onSubmit={async (r) => {
+                      await servicesApi.instantProviderDispute(id, r);
+                      load();
+                    }}
+                  />
+                )}
               </>
             )}
             {!job.mine && job.state !== "DISPATCHING" && <p className="m-0 text-sm text-muted-foreground">{L("هذا الطلب أخذه فني آخر.", "Another technician took this job.")}</p>}

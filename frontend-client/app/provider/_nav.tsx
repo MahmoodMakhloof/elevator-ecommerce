@@ -17,6 +17,7 @@ const LINKS: Array<{ href: string; ar: string; en: string; exact?: boolean }> = 
   { href: "/provider/works", ar: "أعمال سابقة", en: "Past work" },
   { href: "/provider/reviews", ar: "التقييمات", en: "Reviews" },
   { href: "/provider/contracts", ar: "عقود الصيانة", en: "Contracts" },
+  { href: "/provider/earnings", ar: "أرباحي", en: "Earnings" },
   { href: "/provider/subscription", ar: "الاشتراك", en: "Subscription" },
   { href: "/account/charges", ar: "فواتير مونترا", en: "Montra invoices" },
   { href: "/provider/tenders", ar: "المناقصات", en: "Tenders" },
