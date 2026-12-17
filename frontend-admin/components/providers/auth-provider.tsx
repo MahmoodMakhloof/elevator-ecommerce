@@ -40,8 +40,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [pathname, isAuthenticated, isStaff, router, isInitialized, isLoading]);
 
-  // Show nothing while initializing
-  if (!isInitialized || isLoading) {
+  // Show nothing until the first session check finishes. Do NOT gate on the
+  // store's isLoading: login() sets it, and hiding the children here
+  // unmounted the login page mid-request — the two-factor challenge it
+  // received was dropped and the form came back blank, with no error.
+  if (!isInitialized) {
     return null;
   }
 
