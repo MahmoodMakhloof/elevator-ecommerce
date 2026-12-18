@@ -6,7 +6,7 @@
 
 import { useMemo, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, router } from 'expo-router';
 import { EmptyState, ErrorState, Input, Screen, storeApi, useApi, useI18n, useTheme } from '@montra/core';
 import { BRAND_ROW_HEIGHT, BrandRow } from '../../src/features/store/components/BrandChip';
 import { ListSkeleton } from '../../src/features/store/components/Skeleton';
@@ -43,7 +43,12 @@ export default function ShopBrandsScreen() {
               <Input value={filter} onChangeText={setFilter} placeholder={t('store.brands.filter')} accessibilityLabel={t('store.brands.filter')} />
             </View>
           }
-          ListEmptyComponent={<EmptyState icon="pricetags-outline" title={t('store.brands.empty')} />}
+          ListEmptyComponent={<EmptyState
+              icon="pricetags-outline"
+              title={t('store.brands.empty')}
+              message={t('store.brands.emptyHint')}
+              action={{ label: t('store.brands.browse'), onPress: () => router.push('/shop'), variant: 'outline' }}
+            />}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.content}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.colors.electric} colors={[theme.colors.electric]} />}

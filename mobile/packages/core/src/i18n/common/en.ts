@@ -240,7 +240,8 @@ export const common = {
       opensWithOthers: 'Opens with the other bids in',
       won: 'You won the tender',
       lost: 'The tender was awarded to another bidder. Thank you for taking part.',
-      reachedTraders: 'Your request reached {n} traders',
+      reachedTraders: { one: 'Your request reached 1 trader', other: 'Your request reached {count} traders' },
+      reachedTradersManaged: 'Montra received your request and is working on the best offer for you',
       sent: 'Sent',
     },
     tender: {
@@ -250,6 +251,8 @@ export const common = {
       opened: 'The box is open',
       sealedCount: 'sealed bids',
       winner: 'Winner',
+      winnerManaged: 'Best offer',
+      offerN: 'Offer {n}',
       days: '{n} days',
       cos: { a: 'Horizon Lifts', b: 'Riverline Hoists', c: 'Nilewave Lifts', d: 'Elite Lifting' },
     },

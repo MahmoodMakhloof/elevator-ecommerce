@@ -45,6 +45,7 @@ import {
   useRegions,
   useSession,
   type PickedImage,
+  useMarketCopy,
 } from '@montra/core';
 import { quoteLines, useCart } from '../../src/features/store/cart/cartStore';
 import { productName } from '../../src/features/store/lib/format';
@@ -74,6 +75,7 @@ import {
 
 export default function ShopBatchQuoteScreen() {
   const { t, locale } = useI18n();
+  const { t: mt } = useMarketCopy();
   const requireAuth = useRequireAuth();
   const signedIn = useSession((s) => s.status === 'signedIn');
   const user = useSession((s) => s.user);
@@ -243,7 +245,7 @@ export default function ShopBatchQuoteScreen() {
   const country = countries.data?.find((x) => x.code === draft.countryCode) ?? null;
   const region = regions.data?.find((r) => r.id === draft.regionId) ?? null;
   const placeName = region ? localizedName(region, locale) : draft.city.trim() || (country ? localizedName(country, locale) : '');
-  const sendLabel = placeName ? t('journey.request.sendTo', { place: placeName }) : t('store.batch.send');
+  const sendLabel = placeName ? mt('journey.request.sendTo', { place: placeName }) : t('store.batch.send');
 
   const conditionChips = (value: Condition, onChange: (c: Condition) => void) => (
     <View style={styles.chips} accessibilityRole="radiogroup">
@@ -289,7 +291,7 @@ export default function ShopBatchQuoteScreen() {
               <Input
                 label={t('market.catalog.noteLabel')}
                 placeholder={t('market.catalog.notePlaceholder')}
-                hint={looksLikeContact(x.note) ? t('market.new.contactHint') : undefined}
+                hint={looksLikeContact(x.note) ? mt('market.new.contactHint') : undefined}
                 value={x.note}
                 onChangeText={(note) => setExtras(l.itemId, { note })}
                 multiline
@@ -338,7 +340,7 @@ export default function ShopBatchQuoteScreen() {
             <Input
               label={t('market.catalog.noteLabel')}
               placeholder={t('market.catalog.notePlaceholder')}
-              hint={looksLikeContact(f.note) ? t('market.new.contactHint') : undefined}
+              hint={looksLikeContact(f.note) ? mt('market.new.contactHint') : undefined}
               value={f.note}
               onChangeText={(v) => setFree(f.key, { note: v })}
               multiline

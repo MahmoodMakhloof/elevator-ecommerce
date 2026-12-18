@@ -11,6 +11,7 @@ export const onboarding = {
   },
   welcome: {
     title: 'Welcome to the open elevator market',
+    titleManaged: 'Welcome to Montra for elevators',
     body: 'Parts, technicians, cabins and projects from verified providers.',
     question: 'Who are you? We will set up the app for you',
     business: 'I am a trader or a cabin factory → Montra Business app',
@@ -22,8 +23,10 @@ export const onboarding = {
     body: 'We will send your sign-in code on WhatsApp.',
     label: 'Mobile number',
     countryHint: 'The country decides which traders see your requests.',
+    countryHintManaged: 'Your country decides which services and prices are available to you.',
     useEmail: 'Sign in with email',
     privacy: 'No trader sees your number unless you choose to contact them.',
+    privacyManaged: 'Your number is never shown to anyone outside Montra.',
   },
   email: {
     signInTitle: 'Sign in with email',
@@ -77,6 +80,7 @@ export const onboarding = {
   profile: {
     title: 'Tell us about you',
     body: 'Traders see your name only when you contact them.',
+    bodyManaged: 'Montra uses your name to follow your requests with you.',
     nameLabel: 'Name',
     backTitle: 'Add your name first',
     backBody: 'Your account is ready. Traders need your name when you contact them, so type it and tap “Continue”.',
@@ -86,6 +90,7 @@ export const onboarding = {
     titleTECHNICIAN: 'Verify your account as a technician',
     titleCOMPANY: 'Verify your account as a company',
     body: 'Traders see your badge and send pro prices, and you get a discount in the store.',
+    bodyManaged: 'Montra sees your badge and picks professional prices for you, and you get a store discount.',
     docsTitle: 'Upload the required documents',
     upload: 'Upload',
     later: 'Later',

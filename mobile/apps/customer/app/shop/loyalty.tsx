@@ -29,7 +29,7 @@ export default function ShopLoyaltyScreen() {
     return (
       <Screen padded={false}>
         {head}
-        <SignInPrompt />
+        <SignInPrompt context="loyalty" />
       </Screen>
     );
   }

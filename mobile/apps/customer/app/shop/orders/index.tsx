@@ -42,7 +42,7 @@ export default function ShopOrdersScreen() {
     return (
       <Screen padded={false}>
         <Stack.Screen options={{ title: t('store.screens.orders') }} />
-        <SignInPrompt message={t('store.orders.signInHint')} />
+        <SignInPrompt context="orders" message={t('store.orders.signInHint')} />
       </Screen>
     );
   }

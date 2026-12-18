@@ -561,7 +561,9 @@ export const projects = {
     stops: 'Stops: {count}',
     disclaimer: 'A guide only; the technician or company sets the final price after a site visit.',
     notPriced: 'These choices are not priced yet. Get offers from verified technicians and companies.',
-    unavailable: 'The calculator is not available right now.',
+    unavailable: 'The calculator is not available right now',
+    unavailableHint: 'We are bringing it back soon. You can request a quote right away.',
+    unavailableAction: 'Request a quote',
     getQuote: 'Get offers from technicians',
   },
   gallery: {

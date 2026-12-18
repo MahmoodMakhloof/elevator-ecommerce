@@ -54,6 +54,8 @@ export * as faultCodesApi from './api/faultCodes';
 export type { FaultCodeDetail, FaultSearchHit, FaultSourceType } from './api/faultCodes';
 export * as referralApi from './api/referral';
 export * as pilotApi from './api/pilot';
+export * as siteConfigApi from './api/siteConfig';
+export type { MarketMode } from './api/siteConfig';
 export type { PilotScope, PilotSection } from './api/pilot';
 export type { ReferralMe, ReferralInviteState } from './api/referral';
 // V2 role homes: GET /home/technician, /home/company (null on an older API)
@@ -166,6 +168,7 @@ export { captureAppAttribution, appAttributionPayload, parseAppFirstTouch, type 
 // Hooks
 export { useApi, type UseApiResult, type UseApiOptions } from './hooks/useApi';
 export { usePolling } from './hooks/usePolling';
+export { useMarketMode, useMarketCopy } from './hooks/useMarketMode';
 export { usePagedList, type PagedList, type PagedListOptions } from './hooks/usePagedList';
 export {
   useServerPagedList,

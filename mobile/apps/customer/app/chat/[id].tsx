@@ -10,7 +10,7 @@ export default function ChatRoomScreen() {
   return (
     <>
       <Stack.Screen options={{ title: t('common.chat.room') }} />
-      {signedIn && id ? <ChatRoom threadId={String(id)} mine="CUSTOMER" /> : <SignInPrompt />}
+      {signedIn && id ? <ChatRoom threadId={String(id)} mine="CUSTOMER" /> : <SignInPrompt context="chat" />}
     </>
   );
 }

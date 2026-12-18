@@ -12,7 +12,7 @@
 import { useState } from 'react';
 import { Alert } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { Button, Input, authApi, errorMessage, useI18n, useSession, type DeclaredRole } from '@montra/core';
+import { Button, Input, authApi, errorMessage, useI18n, useSession, type DeclaredRole, useMarketCopy } from '@montra/core';
 import { DeclaredRolePicker } from '../../src/features/account/DeclaredRolePicker';
 import { finish, goStep, type FlowParams } from '../../src/features/onboarding/flow';
 import { OnboardingHeading, OnboardingLayout } from '../../src/features/onboarding/OnboardingLayout';
@@ -21,6 +21,7 @@ import { useHardwareBack } from '../../src/features/onboarding/useHardwareBack';
 
 export default function OnboardingProfileScreen() {
   const { t } = useI18n();
+  const { t: mt } = useMarketCopy();
   const params = useLocalSearchParams<{ returnTo?: string; from?: string; role?: string }>();
   const flow: FlowParams = { returnTo: params.returnTo, from: params.from };
   const role = parseRole(params.role) ?? useAppRole.getState().chosen;
@@ -70,7 +71,7 @@ export default function OnboardingProfileScreen() {
       step={{ n: 3, total: onboardingTotal(role) }}
       footer={<Button label={t('onboarding.profile.continue')} size="lg" fullWidth loading={saving} onPress={() => void save()} />}
     >
-      <OnboardingHeading title={t('onboarding.profile.title')} body={t('onboarding.profile.body')} />
+      <OnboardingHeading title={t('onboarding.profile.title')} body={mt('onboarding.profile.body')} />
       <Input
         label={t('onboarding.profile.nameLabel')}
         value={name}

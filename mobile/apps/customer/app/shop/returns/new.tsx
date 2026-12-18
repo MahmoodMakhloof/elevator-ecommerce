@@ -66,7 +66,7 @@ export default function ShopReturnsNewScreen() {
     return (
       <Screen padded={false}>
         <Stack.Screen options={{ title }} />
-        <SignInPrompt />
+        <SignInPrompt context="returns" />
       </Screen>
     );
   }

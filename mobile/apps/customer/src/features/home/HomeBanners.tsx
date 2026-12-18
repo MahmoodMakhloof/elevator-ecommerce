@@ -5,7 +5,7 @@
 
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Icon, Text, useI18n, useTheme, type IconName } from '@montra/core';
+import { Icon, Text, useI18n, useTheme, type IconName, useMarketCopy } from '@montra/core';
 import { usePendingAnswers } from '../answers/pending';
 
 function Banner({ icon, title, body, onPress, tone }: { icon: IconName; title: string; body: string; onPress: () => void; tone: 'accent' | 'warning' }) {
@@ -65,12 +65,13 @@ export function AnswersBanner() {
 
 export function VerifyBanner() {
   const { t } = useI18n();
+  const { t: mt } = useMarketCopy();
   return (
     <Banner
       icon="shield-checkmark-outline"
       tone="accent"
       title={`${t('home.verifyTitle')} ${t('home.verifyAction')}`}
-      body={t('home.verifyBody')}
+      body={mt('home.verifyBody')}
       // The verification screen itself asks guests to sign in.
       onPress={() => router.push('/settings/verification')}
     />

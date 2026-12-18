@@ -45,6 +45,7 @@ export function CallTabButton({
   const theme = useTheme();
   const reduce = useReducedMotion();
   const c = theme.colors;
+  const selected = !!accessibilityState?.selected;
   return (
     <Pressable
       onPress={onPress}
@@ -74,7 +75,7 @@ export function CallTabButton({
           >
             <Icon name={icon} size={26} color={c.onAction} />
           </View>
-          <Text style={[styles.label, { color: c.tabInactive }]} numberOfLines={1}>
+          <Text style={[styles.label, selected && styles.labelActive, { color: selected ? c.actionText : c.tabInactive }]} numberOfLines={1}>
             {label}
           </Text>
         </>
@@ -96,4 +97,6 @@ const styles = StyleSheet.create({
   },
   // Same type as the other tab labels (useTabLabelStyle: 11/16 Tajawal Medium).
   label: { fontSize: 11, lineHeight: 16, fontWeight: '500', marginTop: 2 },
+  // Selected: the label takes the action colour and 600, like the other tabs (M-12).
+  labelActive: { fontWeight: '600' },
 });

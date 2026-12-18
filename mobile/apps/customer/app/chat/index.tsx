@@ -9,7 +9,7 @@ export default function ChatInboxScreen() {
   return (
     <>
       <Stack.Screen options={{ title: t('common.chat.mine') }} />
-      {signedIn ? <ChatInbox side="customer" onOpen={(id) => router.push({ pathname: '/chat/[id]', params: { id } })} /> : <SignInPrompt />}
+      {signedIn ? <ChatInbox side="customer" onOpen={(id) => router.push({ pathname: '/chat/[id]', params: { id } })} /> : <SignInPrompt context="chat" />}
     </>
   );
 }

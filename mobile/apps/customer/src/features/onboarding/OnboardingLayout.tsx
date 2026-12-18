@@ -6,7 +6,7 @@
  */
 
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, Rise, StepProgress, Text, useI18n, useTheme } from '@montra/core';
 
@@ -28,7 +28,7 @@ export function OnboardingLayout({ onBack, backIcon = 'back', title, headerEnd, 
   const c = theme.colors;
   return (
     <SafeAreaView edges={['top', 'bottom']} style={[styles.flex, { backgroundColor: c.background }]}>
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.flex} behavior="padding">
         <View style={styles.header}>
           {onBack ? (
             <Pressable

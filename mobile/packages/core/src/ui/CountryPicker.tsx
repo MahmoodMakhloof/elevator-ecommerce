@@ -55,7 +55,7 @@ export function CountryPicker({ countries, value, onChange, mode = 'name', label
       : `${label ?? t('common.country')}: ${selected ? localizedName(selected, locale) : t('common.selectCountry')}`;
 
   return (
-    <View style={mode === 'name' ? styles.nameWrap : undefined}>
+    <View style={mode === 'name' ? styles.nameWrap : mode === 'code' ? styles.codeWrap : undefined}>
       {label && mode === 'name' ? <Text variant="label">{label}</Text> : null}
       <Pressable
         onPress={() => setOpen(true)}
@@ -131,5 +131,7 @@ const styles = StyleSheet.create({
   dial: { writingDirection: 'ltr' },
   ltr: { writingDirection: 'ltr' },
   // Flush inside the phone field: full height, sunken, one divider on the number's side.
-  embedded: { alignSelf: 'stretch', borderWidth: 0, borderEndWidth: 1, paddingHorizontal: 12, borderRadius: 0 },
+  // Wrapper in code mode: fills the phone field's height so the prefix is centred, not top-aligned (M-03).
+  codeWrap: { alignSelf: 'stretch' },
+  embedded: { alignSelf: 'stretch', flex: 1, justifyContent: 'center', borderWidth: 0, borderEndWidth: 1, paddingHorizontal: 12, borderRadius: 0 },
 });

@@ -11,7 +11,7 @@
 import { useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { Stack, router } from 'expo-router';
-import { Button, Card, Chip, EmptyState, ErrorState, Input, ListSkeleton, Screen, servicesApi, Text, useI18n, usePagedList, useSession, useTheme } from '@montra/core';
+import { Button, Card, Chip, EmptyState, ErrorState, Input, ListSkeleton, Screen, servicesApi, Text, useI18n, usePagedList, useSession, useTheme, useMarketCopy } from '@montra/core';
 import { CategoryPicker } from '../../src/features/services/CategoryPicker';
 import { ProviderRow } from '../../src/features/services/ProviderRow';
 import { RegionChips } from '../../src/features/services/RegionChips';
@@ -22,6 +22,7 @@ const PAGE = 20;
 
 export default function TechniciansDirectoryScreen() {
   const { t } = useI18n();
+  const { t: mt } = useMarketCopy();
   const theme = useTheme();
   const user = useSession((s) => s.user);
   const requireAuth = useRequireAuth();
@@ -56,14 +57,14 @@ export default function TechniciansDirectoryScreen() {
 
   const header = (
     <View style={[styles.gap, { padding: theme.spacing.lg }]}>
-      <Text tone="muted">{t('services.directory.intro')}</Text>
+      <Text tone="muted">{mt('services.directory.intro')}</Text>
       {/* Installation / maintenance shortcuts: the same open-market request, with the service pre-selected
           (owner decision 2026-12-06: Montra does not do the work; providers send offers, each with its own fee). */}
       <Card>
         <View style={styles.gap}>
           <Text variant="bodyStrong">{t('services.quick.title')}</Text>
           <Text variant="caption" tone="muted">
-            {t('services.quick.hint')}
+            {mt('services.quick.hint')}
           </Text>
           <View style={styles.row}>
             <Button

@@ -174,15 +174,17 @@ export default function ShopItemIdScreen() {
                 </Text>
               </>
             ) : null}
-            <Pressable
-              onPress={() => router.push({ pathname: '/shop/category/[id]', params: { id: item.category.id } })}
-              accessibilityRole="link"
-              style={styles.eyebrowLink}
-            >
-              <Text variant="small" tone="muted">
-                {productName(item.category, locale)}
-              </Text>
-            </Pressable>
+            {item.category?.id ? (
+              <Pressable
+                onPress={() => router.push({ pathname: '/shop/category/[id]', params: { id: item.category.id } })}
+                accessibilityRole="link"
+                style={styles.eyebrowLink}
+              >
+                <Text variant="small" tone="muted">
+                  {productName(item.category, locale)}
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
           <Text variant="title" accessibilityRole="header">
             {name}
@@ -255,7 +257,7 @@ export default function ShopItemIdScreen() {
           </Text>
         </Card>
       </View>
-      <RelatedItems itemId={item.id} categoryId={item.category.id} />
+      <RelatedItems itemId={item.id} categoryId={item.category?.id ?? ''} />
       <View style={styles.bottomSpace} />
     </Screen>
   );

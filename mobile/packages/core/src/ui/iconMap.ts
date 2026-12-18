@@ -44,6 +44,7 @@ export const ICON_MAP = {
   'open-outline': 'external-link',
   'navigate-outline': 'navigation',
   'trending-up-outline': 'trending-up',
+  'log-in-outline': 'log-in',
   'log-out-outline': 'log-out',
   'download-outline': 'download',
   'cloud-upload-outline': 'upload-cloud',

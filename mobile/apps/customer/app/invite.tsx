@@ -12,7 +12,7 @@ export default function InviteScreen() {
   return (
     <Screen scroll padded={signedIn}>
       <Stack.Screen options={{ title: t('common.referral.title') }} />
-      {signedIn ? <InviteCard /> : <SignInPrompt />}
+      {signedIn ? <InviteCard /> : <SignInPrompt context="invite" />}
     </Screen>
   );
 }

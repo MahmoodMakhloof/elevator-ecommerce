@@ -71,7 +71,7 @@ export default function ShopOrdersIdScreen() {
     return (
       <Screen padded={false}>
         <Stack.Screen options={{ title: t('store.screens.order') }} />
-        <SignInPrompt />
+        <SignInPrompt context="orders" />
       </Screen>
     );
   }

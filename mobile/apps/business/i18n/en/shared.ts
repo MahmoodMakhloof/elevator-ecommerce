@@ -20,6 +20,7 @@ export const shared = {
     phoneLabel: 'Mobile number',
     phoneHint: 'The number you registered your business with on Montra.',
     privacy: 'Customers see your number only when you accept to contact them.',
+    privacyManaged: 'Customers never see your number; Montra manages the contact.',
     otpTitle: 'Enter the code',
     sentWhatsapp: 'We sent a 6-digit code on WhatsApp to',
     sentSms: 'We sent a 6-digit code by SMS to',

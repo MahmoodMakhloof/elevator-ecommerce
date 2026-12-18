@@ -22,7 +22,7 @@ import { ItemGridSkeleton, SkeletonBox } from '../../src/features/store/componen
 import { useStoreAvailability } from '../../src/features/store/availability/useStoreAvailability';
 import { StoreUnavailableBanner } from '../../src/features/store/availability/StoreUnavailableBanner';
 import { InviteTraderCard } from '../../src/features/growth/InviteTraderCard';
-import { AssistantFab } from '../../src/components/AssistantFab';
+import { AssistantFab, FAB_CLEARANCE } from '../../src/components/AssistantFab';
 
 const FEATURED_WIDTH = 168;
 
@@ -47,7 +47,7 @@ export default function StoreHomeScreen() {
 
   return (
     <View style={styles.flex}>
-      <Screen scroll refreshing={refreshing} onRefresh={refresh}>
+      <Screen scroll refreshing={refreshing} onRefresh={refresh} contentStyle={{ paddingBottom: FAB_CLEARANCE }}>
         <Stack.Screen options={{ title: t('nav.sections.store.title'), headerRight: () => <CartButton /> }} />
 
         {!store.available ? <StoreUnavailableBanner /> : null}

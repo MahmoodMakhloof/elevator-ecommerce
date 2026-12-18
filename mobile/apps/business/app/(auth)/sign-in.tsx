@@ -16,7 +16,7 @@
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Button, OTP_CODE_LENGTH, Text, useI18n, usePhoneOtp, useSession, useTheme } from '@montra/core';
+import { Button, OTP_CODE_LENGTH, Text, useI18n, useMarketCopy, usePhoneOtp, useSession, useTheme } from '@montra/core';
 import { confirmAction } from '../../src/features/shared/confirm';
 import { EmailSignInForm, type PasswordSession } from '../../src/features/shared/EmailSignInForm';
 import { LegalLinks } from '../../src/features/account/LegalLinks';
@@ -27,6 +27,7 @@ type Method = 'phone' | 'email';
 export default function BusinessSignInScreen() {
   const theme = useTheme();
   const { t, locale, locales, dir, setLocale } = useI18n();
+  const { t: mt } = useMarketCopy();
   const [method, setMethod] = useState<Method>('phone');
   const signIn = useSession((s) => s.signIn);
   const otp = usePhoneOtp({
@@ -155,11 +156,15 @@ export default function BusinessSignInScreen() {
       step={{ n: 1, total: 2 }}
       footer={
         <>
-          <PrivacyLine text={t('shared.auth.privacy')} />
+          <PrivacyLine text={mt('shared.auth.privacy')} />
           <Button label={t('common.auth.sendCode')} size="lg" fullWidth loading={otp.busy} disabled={!otp.canSend} onPress={() => void otp.send()} />
         </>
       }
     >
+      {/* The app's name above the title, as the customer welcome does (the screen had no brand mark). */}
+      <Text style={[styles.brand, { color: theme.colors.action }]} accessibilityRole="header">
+        {t('nav.signIn.title')}
+      </Text>
       <AuthHeading title={t('shared.auth.phoneTitle')} body={t('shared.auth.phoneBody')} />
       <PhoneField
         label={t('shared.auth.phoneLabel')}
@@ -192,5 +197,6 @@ export default function BusinessSignInScreen() {
 const styles = StyleSheet.create({
   lang: { minHeight: 44, paddingHorizontal: 12, borderWidth: 1.5, justifyContent: 'center' },
   langText: { fontSize: 13, fontWeight: '500' },
+  brand: { fontSize: 22, fontWeight: '700', lineHeight: 30 },
   join: { borderTopWidth: 1, paddingTop: 16, gap: 4 },
 });
