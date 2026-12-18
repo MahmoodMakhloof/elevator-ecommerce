@@ -4,7 +4,7 @@
  */
 import { useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
-import { Stack, router, type Href } from 'expo-router';
+import { Redirect, Stack, router, type Href } from 'expo-router';
 import {
   Badge,
   Card,
@@ -20,7 +20,9 @@ import {
   tendersApi,
   useApi,
   useI18n,
+  useSession,
 } from '@montra/core';
+import { SIGN_IN_ROUTE } from '../../src/lib/mode';
 import { ServiceBadges, ServicePicker, TenderStatusBadge } from '../../src/features/tenders/kit';
 import { TeaserTrust } from '../../src/features/tenders/TenderTrust';
 
@@ -28,6 +30,7 @@ type Tab = 'open' | 'mine';
 
 export default function BidderTendersScreen() {
   const { t, locale } = useI18n();
+  const status = useSession((s) => s.status);
   const [tab, setTab] = useState<Tab>('open');
   const [service, setService] = useState<tendersApi.TenderService | null>(null);
   const elig = useApi(() => tendersApi.eligibility(), []);
@@ -63,12 +66,15 @@ export default function BidderTendersScreen() {
     </Card>
   );
 
-  if (elig.loading && !elig.data) return <ListSkeleton rows={4} height={96} />;
-  if (elig.error && !elig.data) return <ErrorState error={elig.error} onRetry={elig.reload} />;
+  // A guest (or a deep link before sign-in) goes to sign-in like every other gated route.
+  if (status === 'signedOut') return <Redirect href={SIGN_IN_ROUTE} />;
+  const title = <Stack.Screen options={{ title: t('tenders.screens.list') }} />;
+  if (elig.loading && !elig.data) return <>{title}<ListSkeleton rows={4} height={96} /></>;
+  if (elig.error && !elig.data) return <>{title}<ErrorState error={elig.error} onRetry={elig.reload} signInHref={SIGN_IN_ROUTE} /></>;
 
   return (
     <>
-      <Stack.Screen options={{ title: t('tenders.screens.list') }} />
+      {title}
       <View style={styles.top}>
         <Text variant="caption" tone="muted">{t('tenders.list.intro')}</Text>
         {!elig.data?.eligible ? <Text tone="warning">{t('tenders.list.notEligible')}</Text> : null}
@@ -93,7 +99,7 @@ export default function BidderTendersScreen() {
       {current.loading && !current.data ? (
         <ListSkeleton rows={4} height={96} />
       ) : current.error && !current.data ? (
-        <ErrorState error={current.error} onRetry={current.reload} />
+        <ErrorState error={current.error} onRetry={current.reload} signInHref={SIGN_IN_ROUTE} />
       ) : tab === 'open' ? (
         <FlatList
           contentContainerStyle={styles.list}
