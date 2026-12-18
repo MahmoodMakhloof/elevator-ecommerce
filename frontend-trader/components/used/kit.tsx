@@ -36,7 +36,7 @@ import {
 import { buttonVariants } from "@/components/ui/button";
 import { badgeVariants } from "@/components/ui/badge";
 import { assetUrl, usedApi, usedError } from "@/lib/used/api";
-import { notify, usedRoutes, useUsedLocale } from "@/lib/used/adapter";
+import { localizeCity, notify, usedRoutes, useUsedLocale } from "@/lib/used/adapter";
 import type { Contact, Listing, ListingBuyer, ListingStatus, PriceMode, ReportReason, Seller, UsedCategory, UsedFile, Wanted } from "@/lib/used/types";
 
 // ── copy ────────────────────────────────────────────────────────────────────
@@ -129,7 +129,7 @@ export function useUsedCopy() {
     amount: (l: { price: number | null; currency: string; currencyDecimals: number }) => (l.price == null ? null : money(l.price, l.currency, l.currencyDecimals)),
     cat: (c: { nameAr: string; nameEn: string } | null | undefined) => (c ? (ar ? c.nameAr : c.nameEn || c.nameAr) : ""),
     place: (x: { city?: string | null; region?: { nameAr: string; nameEn: string } | null; country?: { nameAr: string; nameEn: string } | null }) =>
-      [x.city, x.region ? (ar ? x.region.nameAr : x.region.nameEn) : null, x.country ? (ar ? x.country.nameAr : x.country.nameEn) : null].filter(Boolean).join(" · "),
+      [localizeCity(x.city, ar ? "ar" : "en"), x.region ? (ar ? x.region.nameAr : x.region.nameEn) : null, x.country ? (ar ? x.country.nameAr : x.country.nameEn) : null].filter(Boolean).join(" · "),
     condition: (k: string | null | undefined) => pick(CONDITION, k),
     priceMode: (k: string) => pick(PRICE_MODE, k),
     status: (k: string) => pick(STATUS, k),
