@@ -47,7 +47,14 @@ function ChargesView() {
   React.useEffect(load, [load]);
 
   if (error) return <ErrorState error={error} />;
-  if (!data) return <LoadingState variant="detail" />;
+  if (!data)
+    return (
+      <div className="space-y-5">
+        <PageHeader title={c.title} description={c.description} />
+        <MoneyNav />
+        <LoadingState variant="detail" />
+      </div>
+    );
 
   const money = (v: number, cur: string) => formatMoney(v, cur, 2, locale);
   const bank = data.bankDetails ? Object.entries(data.bankDetails).filter(([, v]) => !!v) : [];

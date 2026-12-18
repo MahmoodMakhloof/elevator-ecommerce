@@ -10,6 +10,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ImagePlus, Loader2, Send, ShieldAlert, WifiOff } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { cn } from "@/lib/utils";
+import { useOptionalI18n } from "@/lib/i18n/context";
+import { supplierSystemText } from "@/lib/market-chat/system-copy";
 import { useThreadChat } from "@/lib/market-chat/use-thread-chat";
 import type { ChatApi, ChatMessage } from "@/lib/market-chat/types";
 
@@ -35,13 +37,15 @@ function timeOf(iso: string) {
   }
 }
 
-function Bubble({ m, mine }: { m: ChatMessage; mine: boolean }) {
+function Bubble({ m, mine, asSupplier }: { m: ChatMessage; mine: boolean; asSupplier: boolean }) {
+  const i18n = useOptionalI18n();
   if (m.senderRole === "SYSTEM") {
+    const body = asSupplier && i18n ? supplierSystemText(m.body, i18n.t.market.supplierSystem) : m.body;
     return (
       <li className="flex justify-center">
         <p className="flex max-w-[90%] items-center gap-2 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
           <ShieldAlert aria-hidden className="size-4 shrink-0" strokeWidth={1.75} />
-          {m.body}
+          {body}
         </p>
       </li>
     );
@@ -145,7 +149,7 @@ export function ChatThread({
           m.kind === "INVOICE" && m.invoiceId && renderInvoice ? (
             <div key={m.id} className="contents">{renderInvoice(m.invoiceId, chat.messages.length)}</div>
           ) : (
-            <Bubble key={m.id} m={m} mine={m.senderRole === mine} />
+            <Bubble key={m.id} m={m} mine={m.senderRole === mine} asSupplier={mine === "TRADER"} />
           ),
         )}
         <div ref={endRef} />

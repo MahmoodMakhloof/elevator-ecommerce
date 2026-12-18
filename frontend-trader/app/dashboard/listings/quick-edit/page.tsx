@@ -23,7 +23,7 @@ import { Input } from "@/components/ui/input";
 import { ButtonLoading } from "@/components/ui/loading";
 import { apiClient, type ImportPreviewRow, type ImportResult } from "@/lib/api/client";
 import { getErrorMessage } from "@/lib/api/errors";
-import { localizedBrand, localizedDescription, localizedName, secondaryDescription, secondaryName } from "@/lib/catalog";
+import { pluralize, localizedBrand, localizedDescription, localizedName, secondaryDescription, secondaryName } from "@/lib/catalog";
 import { interpolate, useI18n } from "@/lib/i18n";
 import { toLatinDigits } from "@/lib/latin-digits";
 import {
@@ -375,7 +375,12 @@ function QuickEdit() {
         for (const e of r.rowErrors ?? []) failedIds.add(e.itemId);
       }
 
-      let message = interpolate(q.saved, { created: n(total.created), updated: n(total.updated) });
+      // No zero counts in the toast: only name what actually changed, with proper Arabic plurals.
+      const parts = [
+        total.created ? pluralize(total.created, q.savedNew, locale, n) : null,
+        total.updated ? pluralize(total.updated, q.savedUpdated, locale, n) : null,
+      ].filter(Boolean) as string[];
+      let message = interpolate(q.saved, { parts: parts.length ? parts.join(q.savedJoin) : "—" });
       if (total.flagged) message += interpolate(q.savedFlagged, { n: n(total.flagged) });
       if (failedIds.size) {
         message += interpolate(q.savedErrors, { n: n(failedIds.size) });
@@ -412,6 +417,19 @@ function QuickEdit() {
   };
 
   // ---- rendering -----------------------------------------------------------
+  // «أعلى من متوسط السوق بـ X%»: says what the price was compared with (market median, or the supplier's own last price).
+  const deviationText = (v: ImportPreviewRow): string | null => {
+    if (typeof v.deviationPct !== "number" || !Number.isFinite(v.deviationPct)) return null;
+    const pct = Math.round(Math.abs(v.deviationPct));
+    if (pct < 1) return null;
+    const above = v.deviationPct > 0;
+    const own = v.basis === "OWN_LAST";
+    const key = own
+      ? above ? "deviationAboveOwn" : "deviationBelowOwn"
+      : above ? "deviationAboveMarket" : "deviationBelowMarket";
+    return interpolate(t.listings[key], { pct: formatNumber(pct, locale) });
+  };
+
   const stateBadge = (row: QuickRow, ev: RowEval) => {
     const v = stale.has(row.itemId) ? undefined : verdicts[row.itemId];
     if (ev.state === "invalid") return <Badge variant="danger">{q.stateInvalid}</Badge>;
@@ -426,8 +444,14 @@ function QuickEdit() {
           </span>
         );
       }
-      if (v.verdict === "REVIEW") return <Badge variant="info">{t.listings.importVerdictReview}</Badge>;
-      if (v.verdict === "WARN") return <Badge variant="warning">{t.listings.importVerdictWarn}</Badge>;
+      if (v.verdict === "REVIEW")
+        return (
+          <span className="flex flex-col items-start gap-0.5">
+            <Badge variant="info">{t.listings.importVerdictReview}</Badge>
+            {deviationText(v) ? <span className="text-xs text-muted-foreground">{deviationText(v)}</span> : null}
+          </span>
+        );
+      if (v.verdict === "WARN") return <Badge variant="warning">{deviationText(v) ?? t.listings.importVerdictWarn}</Badge>;
     }
     const map: Record<RowState, [BadgeVariant, string]> = {
       unchanged: ["neutral", q.stateUnchanged],
@@ -584,7 +608,7 @@ function QuickEdit() {
         <FilterTabs value={filter} onChange={setFilter} options={filterOptions} ariaLabel={q.filterLabel} />
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <SearchInput value={search} onChange={setSearch} placeholder={t.listings.searchPlaceholder} className="sm:max-w-sm" />
-          <p className="text-xs text-muted-foreground">{q.keyboardHint}</p>
+          <p className="text-xs text-muted-foreground [@media(pointer:coarse)]:hidden">{q.keyboardHint}</p>
         </div>
 
         {warnings.length > 0 ? (

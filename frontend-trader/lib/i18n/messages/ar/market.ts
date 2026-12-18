@@ -3,6 +3,11 @@ export const market = {
   title: "طلبات عرض سعر",
   subtitle: "عملاء يطلبون قطعاً الآن. أرسل سعرك، والعميل يتواصل معك مباشرة.",
   settings: "إعدادات الطلبات",
+  // System chat lines the server writes for the customer, re-worded for the supplier's side of the thread.
+  supplierSystem: {
+    shipped: "تم تجهيز الطلب (الفاتورة {ref}). العميل هيأكّد الاستلام، وبعدها نضيف المبلغ لرصيدك.",
+    rejected: "مونترا رفضت إيصال العميل للفاتورة {ref}: {reason}. العميل هيرفع إيصال تاني.",
+  },
   // Managed market (customers never see the supplier): same screens, neutral wording.
   managed: {
     subtitle: "عملاء يطلبون قطعًا الآن. أرسل سعرك، وتعرضه مونترا على العميل وتتابع الطلب معه.",

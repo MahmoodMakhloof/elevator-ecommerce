@@ -77,7 +77,7 @@ export function OpeningHoursCard() {
   };
 
   return (
-    <Section title={h.title} description={h.intro} icon={<Clock />}>
+    <Section collapsible defaultOpen={false} title={h.title} description={h.intro} icon={<Clock />}>
       {error && !model ? (
         <ErrorState error={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} />
       ) : !model ? (
@@ -115,12 +115,10 @@ export function OpeningHoursCard() {
                     {d.ranges.map((r, i) => (
                       <span key={i} className="flex items-center gap-2">
                         <Input
+                          type="time"
                           dir="ltr"
-                          inputMode="numeric"
-                          maxLength={5}
-                          className="w-24 tabular"
+                          className="w-28 tabular"
                           aria-label={interpolate(h.fromA11y, { day: name, n: i + 1 })}
-                          placeholder="09:00"
                           aria-describedby="opening-hours-time-hint"
                           value={r.open}
                           onChange={(e) => setDay(d.day, { ...d, ranges: d.ranges.map((x, j) => (j === i ? { ...x, open: e.target.value } : x)) })}
@@ -128,12 +126,10 @@ export function OpeningHoursCard() {
                         />
                         <span className="text-muted-foreground" aria-hidden="true">–</span>
                         <Input
+                          type="time"
                           dir="ltr"
-                          inputMode="numeric"
-                          maxLength={5}
-                          className="w-24 tabular"
+                          className="w-28 tabular"
                           aria-label={interpolate(h.toA11y, { day: name, n: i + 1 })}
-                          placeholder="21:00"
                           aria-describedby="opening-hours-time-hint"
                           value={r.close}
                           onChange={(e) => setDay(d.day, { ...d, ranges: d.ranges.map((x, j) => (j === i ? { ...x, close: e.target.value } : x)) })}

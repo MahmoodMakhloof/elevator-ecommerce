@@ -10,6 +10,10 @@ export const market: typeof Ar = {
     noteHint: "Do not write phone numbers or links in the note: they are hidden from the customer because Montra follows the order with them.",
     priceUpdatedNote: "Changing the price after sending notifies the customer (“price updated”) with the previous price.",
   },
+  supplierSystem: {
+    shipped: "The order is prepared (invoice {ref}). The customer will confirm receipt, then the amount is added to your balance.",
+    rejected: "Montra rejected the customer's receipt for invoice {ref}: {reason}. The customer will upload another receipt.",
+  },
   settings: "Request settings",
   tabNew: "New",
   tabOffered: "Waiting for the customer",

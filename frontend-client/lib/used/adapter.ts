@@ -24,6 +24,9 @@ export const usedHttp = axios.create({
 
 export const API_BASE = API_URL;
 
+/** Latin city spellings shown in Arabic on Arabic screens (T-30). */
+export { localizeCity } from "@/lib/i18n/labels";
+
 /** Where the used-market pages live in this app. */
 export const usedRoutes = {
   home: "/used",

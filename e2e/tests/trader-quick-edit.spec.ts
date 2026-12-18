@@ -78,7 +78,7 @@ test("quick edit: add a catalog category, price items, warnings for half-filled 
   await expect(confirm.getByText(`${n(2)} منتج جديد`)).toBeVisible();
   await expect(confirm.getByText(`${n(1)} منتج سيُحفظ بمخزون 0`)).toBeVisible();
   await confirm.getByRole("button", { name: "حفظ", exact: true }).click();
-  await expect(page.getByText(new RegExp(`^تم الحفظ: ${n(2)} منتج جديد`))).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/^تم الحفظ: منتجان جديدان/)).toBeVisible({ timeout: 30_000 });
 
   // The stock-only row is still waiting for a price; the saved ones are now products.
   await expect(page.getByText("بدون سعر · لن يُحفظ")).toBeVisible();

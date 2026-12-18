@@ -31,7 +31,7 @@ export default function NewListingPage() {
   return (
     <RoleGate allow={["TRADER"]}>
       {/* useSearchParams needs a Suspense boundary in the App Router. */}
-      <React.Suspense fallback={<LoadingState variant="detail" />}>
+      <React.Suspense fallback={<LoadingState variant="form" />}>
         <NewListingContent />
       </React.Suspense>
     </RoleGate>
