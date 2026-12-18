@@ -61,6 +61,7 @@ export const nav = {
   },
   inbox: {
     assistant: 'مساعد مونترا',
+    assistantShort: 'المساعد',
     assistantHint: 'صف العطل أو أرسل صورة القطعة، واحصل على القطع المناسبة.',
     support: 'الدعم عبر واتساب',
     supportHint: 'فريق مونترا يرد عليك على واتساب.',

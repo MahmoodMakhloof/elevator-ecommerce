@@ -61,6 +61,7 @@ export const nav = {
   },
   inbox: {
     assistant: 'Montra assistant',
+    assistantShort: 'Assistant',
     assistantHint: 'Describe the fault or send a photo of the part and get the right parts.',
     support: 'Support on WhatsApp',
     supportHint: 'The Montra team answers you on WhatsApp.',

@@ -13,7 +13,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router, Tabs, useFocusEffect, type Href } from 'expo-router';
-import { useSession } from '@montra/core';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSession, useTheme } from '@montra/core';
 import { hasContent, loadDraft } from '../../src/features/market/draft';
 import { CompanyHome } from '../../src/features/home/CompanyHome';
 import { CustomerHome } from '../../src/features/home/CustomerHome';
@@ -27,6 +28,8 @@ import { AssistantFab } from '../../src/components/AssistantFab';
 
 export default function HomeScreen() {
   const home = useRoleHome();
+  const insets = useSafeAreaInsets();
+  const c = useTheme().colors;
   const status = useSession((s) => s.status);
   const roleHydrated = useAppRole((s) => s.hydrated);
   const welcomeSeen = useAppRole((s) => s.welcomeSeen);
@@ -79,6 +82,8 @@ export default function HomeScreen() {
       ) : (
         <CustomerHome home={home} hasDraft={hasDraft} inCart={inCart} />
       )}
+      {/* Solid status-bar backdrop: scrolled content no longer slides under the clock and icons. */}
+      <View pointerEvents="none" style={[styles.statusBackdrop, { height: insets.top, backgroundColor: inkHeader ? c.ink : c.background }]} />
       <AssistantFab />
     </View>
   );
@@ -86,4 +91,5 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  statusBackdrop: { position: 'absolute', top: 0, start: 0, end: 0 },
 });
