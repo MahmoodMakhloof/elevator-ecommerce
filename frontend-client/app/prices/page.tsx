@@ -9,6 +9,7 @@ import { pricesHub } from "@/content/pages/prices-hub.data";
 import { fetchAllCategories, fetchAllItems } from "@/lib/catalog/server";
 import { SITE_URL, productPath } from "@/lib/seo/site";
 import type { Category, Item } from "@/lib/types";
+import { arProducts } from "@/lib/i18n/plural";
 
 /**
  * "أسعار قطع غيار المصاعد في مصر" — the price hub.
@@ -99,7 +100,7 @@ export default async function PricesPage() {
           </Link>
         </p>
         <p className="mt-2 text-sm text-muted-foreground">
-          آخر تحديث: <time dateTime={new Date().toISOString()}>{updated}</time> · {items.length} منتج في{" "}
+          آخر تحديث: <time dateTime={new Date().toISOString()}>{updated}</time> · {arProducts(items.length)} في{" "}
           {groups.reduce((n, g) => n + g.rows.length, 0)} قسم
         </p>
       </header>

@@ -13,6 +13,7 @@ import { tendersApi } from "@/lib/tenders/api";
 import type { MyTenderRow } from "@/lib/tenders/types";
 import { FeatureScene } from "@/components/motion/FeatureScene";
 import { TenderStatusBadge, apiError, useTenders } from "@/components/tenders/shared";
+import { arOffers } from "@/lib/i18n/plural";
 
 /** The customer's tenders, newest first. */
 export function TendersListClient() {
@@ -87,7 +88,7 @@ export function TendersListClient() {
                     {floor !== null && <FloorIndicator current={floor} floors={f.tender.floors} size="sm" calm offTone="divider" label={f.tender.floorsLabel} />}
                     <span className="text-[13px] text-muted-foreground">
                       <bdi dir="ltr" className="tabular">{t.reference}</bdi> · {t.status === "OPEN" ? left(t.deadline) : date(t.deadline)} ·{" "}
-                      {L(`${t.bidsCount} عرض`, `${t.bidsCount} bids`)}
+                      {L(arOffers(t.bidsCount), `${t.bidsCount} bids`)}
                     </span>
                   </span>
                   <Chevron aria-hidden className="size-5 shrink-0 text-text-faint" strokeWidth={1.75} />

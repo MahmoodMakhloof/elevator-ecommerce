@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Package, Tag, MapPin } from "lucide-react";
 import { fetchRequestTeaser } from "@/lib/traders/server";
+import { arOffers } from "@/lib/i18n/plural";
 
 /**
  * Share link of an open-market request («شارك الطلب» in the customer app).
@@ -49,7 +50,7 @@ export default async function SharedRequestPage({ params }: { params: Promise<{ 
           )}
           <li className="flex items-center gap-2">
             <Tag className="size-4 text-muted-foreground" aria-hidden />
-            {r.offersCount > 0 ? `${r.offersCount} عرض سعر حتى الآن` : "لا توجد عروض بعد"}
+            {r.offersCount > 0 ? `${arOffers(r.offersCount)} حتى الآن` : "لا توجد عروض بعد"}
           </li>
           <li className="flex items-center gap-2">
             <Package className="size-4 text-muted-foreground" aria-hidden />

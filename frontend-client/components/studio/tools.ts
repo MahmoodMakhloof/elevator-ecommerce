@@ -20,6 +20,7 @@ import {
 import type { StudioKey } from "@/lib/cabin/studio-i18n";
 import type { StudioTool } from "@/lib/store/studioUi.store";
 import type { ElevatorType } from "@/lib/cabin/types";
+import { arPersons } from "@/lib/i18n/plural";
 
 export interface ToolDef {
   id: StudioTool;
@@ -57,5 +58,9 @@ export const ELEVATOR_TYPES: Array<{ id: ElevatorType; icon: LucideIcon; label: 
 
 /** `fill('fit.persons', { n: 8 })` → "Fits 8 persons". */
 export function fill(text: string, vars: Record<string, string | number>): string {
-  return text.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ""));
+  return text.replace(/\{(\w+)\}/g, (_, k) => {
+    // Arabic person counts agree with the number («شخص واحد», «شخصان», «5 أشخاص», «13 شخصًا»).
+    if (k === "persons" && typeof vars.n === "number") return arPersons(vars.n);
+    return String(vars[k] ?? "");
+  });
 }

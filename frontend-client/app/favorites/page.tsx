@@ -16,6 +16,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { Badge } from "@/components/ui/badge";
 import { useI18n } from "@/lib/i18n";
 import { Heart, Lock } from "lucide-react";
+import { arProducts } from "@/lib/i18n/plural";
 
 export default function FavoritesPage() {
   const { t, locale } = useI18n();
@@ -90,7 +91,7 @@ export default function FavoritesPage() {
               ? "جاري تحميل مفضلتك..."
               : "Loading your favorites..."
             : isAr
-              ? `${favoriteIds.length} منتج محفوظ لإعادة الطلب السريع.`
+              ? `${arProducts(favoriteIds.length)} ${favoriteIds.length === 1 ? "محفوظ" : "محفوظة"} لإعادة الطلب السريع.`
               : `${favoriteIds.length} item${favoriteIds.length === 1 ? "" : "s"} saved for quick re-ordering.`
         }
       />
