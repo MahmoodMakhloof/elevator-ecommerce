@@ -2,6 +2,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import {
   KEEP_MODELS,
+  RAW_SQL_TABLES,
   SCOPED_MODELS,
   WIPE_MODELS,
   checkClassification,
@@ -25,6 +26,19 @@ describe('reset-prelaunch classification', () => {
   it('every model is in exactly one of KEEP / WIPE / SCOPED', () => {
     const { missing, duplicated, unknown } = checkClassification(names);
     expect({ missing, duplicated, unknown }).toEqual({ missing: [], duplicated: [], unknown: [] });
+  });
+
+  it('every @@ignore model is wiped with SQL under its @@map table name', () => {
+    // Prisma.dmmf (used at runtime) omits @@ignore models, so they need RAW_SQL_TABLES.
+    const ignored: Record<string, string> = {};
+    for (const m of schema.matchAll(/^model (\w+) \{([\s\S]*?)^\}/gm)) {
+      if (!/^\s*@@ignore\b/m.test(m[2])) continue;
+      const map = /@@map\("([^"]+)"\)/.exec(m[2]);
+      ignored[m[1]] = map ? map[1] : m[1];
+    }
+    expect(Object.keys(ignored).length).toBeGreaterThan(0);
+    expect(RAW_SQL_TABLES).toEqual(ignored);
+    for (const m of Object.keys(ignored)) expect(dispositionOf(m)).toEqual(['WIPE']);
   });
 
   it('flags a model that is in no list', () => {

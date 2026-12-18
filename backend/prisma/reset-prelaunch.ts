@@ -131,6 +131,26 @@ export const WIPE_MODELS: Record<string, string> = {
     'ArchiveQuoteRequest', 'ArchiveQuoteRequestItem'),
 };
 
+/**
+ * `@@ignore` models (the archive_* tables) have no Prisma Client API and no
+ * foreign keys (migration 20261203400000 dropped them), so Prisma.dmmf does not
+ * list them. They are classified in WIPE_MODELS above and emptied with SQL.
+ * test/reset-prelaunch.spec.ts checks every @@ignore model is here with its
+ * @@map table name.
+ */
+export const RAW_SQL_TABLES: Record<string, string> = {
+  ArchiveSupplierOffer: 'archive_supplier_offers',
+  ArchiveSupplierOfferItem: 'archive_supplier_offer_items',
+  ArchiveProjectQuote: 'archive_project_quotes',
+  ArchiveProjectOrder: 'archive_project_orders',
+  ArchiveProjectOrderItem: 'archive_project_order_items',
+  ArchivePricingRule: 'archive_pricing_rules',
+  ArchiveOrderAssignment: 'archive_order_assignments',
+  ArchivePaymentTransaction: 'archive_payment_transactions',
+  ArchiveQuoteRequest: 'archive_quote_requests',
+  ArchiveQuoteRequestItem: 'archive_quote_request_items',
+};
+
 export function dispositionOf(model: string): Disposition[] {
   const out: Disposition[] = [];
   if (model in KEEP_MODELS) out.push('KEEP');
@@ -366,7 +386,8 @@ async function main(): Promise<void> {
   }
 
   const graph = graphFromDmmf(Prisma.dmmf.datamodel.models);
-  const cls = checkClassification(graph.map((m) => m.name));
+  // @@ignore models are absent from dmmf; they are classified, and wiped with SQL.
+  const cls = checkClassification([...graph.map((m) => m.name), ...Object.keys(RAW_SQL_TABLES)]);
   if (cls.missing.length || cls.duplicated.length || cls.unknown.length) {
     fail(`Classification out of date with the schema: ${JSON.stringify(cls)}`);
   }
@@ -437,6 +458,12 @@ async function main(): Promise<void> {
       toDelete[n] = dispositionOf(n)[0] === 'KEEP' ? 0 : await delegate(n).count({ where: whereFor(n) });
     }
 
+    const rawTotal: Record<string, number> = {};
+    for (const [m, t] of Object.entries(RAW_SQL_TABLES)) {
+      const rows: { c: bigint | number }[] = await prisma.$queryRawUnsafe(`SELECT COUNT(*) AS c FROM \`${t}\``);
+      rawTotal[m] = Number(rows[0].c);
+    }
+
     // ---- KEEP rows that would be damaged ---------------------------------
     const problems: string[] = [];
     const nulled: string[] = [];
@@ -465,9 +492,17 @@ async function main(): Promise<void> {
         `${pad(n, 40)}${pad(dispositionOf(n)[0], 14)}${pad(total[n], 8)}${pad(toDelete[n], 9)}${total[n] - toDelete[n]}`,
       );
     }
+    for (const m of Object.keys(RAW_SQL_TABLES).sort()) {
+      if (!rawTotal[m]) {
+        emptyCount++;
+        continue;
+      }
+      console.log(`${pad(m + ' (SQL)', 40)}${pad('WIPE', 14)}${pad(rawTotal[m], 8)}${pad(rawTotal[m], 9)}0`);
+    }
     console.log(`(${emptyCount} models are empty and not shown)`);
     const sum = (f: (n: string) => number) => names.reduce((a, n) => a + f(n), 0);
-    console.log(`\nRows total ${sum((n) => total[n])}, to delete ${sum((n) => toDelete[n])}, to keep ${sum((n) => total[n] - toDelete[n])}`);
+    const rawSum = Object.values(rawTotal).reduce((a, c) => a + c, 0);
+    console.log(`\nRows total ${sum((n) => total[n]) + rawSum}, to delete ${sum((n) => toDelete[n]) + rawSum}, to keep ${sum((n) => total[n] - toDelete[n])}`);
     if (nulled.length) {
       console.log('\nSurvivors that will have a reference set to NULL (onDelete SetNull):');
       nulled.forEach((l) => console.log(`  - ${l}`));
@@ -498,6 +533,11 @@ async function main(): Promise<void> {
           const r = await tx[delegateName(n)].deleteMany({ where: whereFor(n) });
           console.log(`  deleted ${pad(r.count, 8)} ${n}`);
         }
+        for (const [m, t] of Object.entries(RAW_SQL_TABLES)) {
+          if (!rawTotal[m]) continue;
+          const c = await tx.$executeRawUnsafe(`DELETE FROM \`${t}\``);
+          console.log(`  deleted ${pad(c, 8)} ${m} (SQL)`);
+        }
         // Counters that live on kept rows and describe wiped activity.
         const p = await tx.traderProfile.updateMany({
           where: { id: { in: ctx.keepProfileIds } },
@@ -520,6 +560,10 @@ async function main(): Promise<void> {
           if (now !== survivors[n]) {
             throw new Error(`${n}: ${now} rows left, expected ${survivors[n]} - rolling back`);
           }
+        }
+        for (const t of Object.values(RAW_SQL_TABLES)) {
+          const rows: { c: bigint | number }[] = await tx.$queryRawUnsafe(`SELECT COUNT(*) AS c FROM \`${t}\``);
+          if (Number(rows[0].c) !== 0) throw new Error(`${t} not empty - rolling back`);
         }
         for (const n of keepNames) {
           if (survivors[n] !== total[n]) throw new Error(`KEEP model ${n} changed - rolling back`);
