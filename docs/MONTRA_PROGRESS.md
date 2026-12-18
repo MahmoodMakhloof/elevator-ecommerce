@@ -17,7 +17,7 @@ Owner: «go with your recommendations… finish all stages… don't ask me». Im
 - Trust copy (#106): no 14-day return / «أصلي» claims; «موثّق» wording unified; app section hidden.
 - Admin TOTP 2FA (#107): `TOTP_ENCRYPTION_KEY` set in prod. Enforcement (`security.adminTotpRequired`) still **off** until the super-admin enrols.
 - Hardening (#108): ADMIN sessions 12 h, never renewed; password min 10 / bcrypt cost 12; seeds refuse default passwords in production; nginx owns HSTS/XFO on the API host (verified: one header each); 0 high advisories in the backend.
-- Old secrets in git history: verified 2026-12-13 that prod `JWT_SECRET` and MySQL passwords differ from the leaked `.env.backup`. **Paymob key still to be revoked by the owner** (USER_ACTIONS.md).
+- Old secrets in git history: verified 2026-12-13 that prod `JWT_SECRET` and MySQL passwords differ from the leaked `.env.backup`. Paymob is not used: the owner confirmed (2026-12-18) the account is inactive and there will be no payment gateway.
 - ERP (montra-erp #2, deployed): API runs as non-superuser `montra_app` (RLS enforced), migrations as a separate role, Redis password, Next/React patched.
 
 ### Stage 2 — money paths (PR #110, deployed)
@@ -53,6 +53,14 @@ Owner: «go with your recommendations… finish all stages… don't ask me». Im
 ### CI (PR #112)
 - Master CI broke after #108/#109 (merged while Actions was blocked): admin sliding-session test, Playwright password length, chart-token test. Fixed; CI green; auto-deploy working again.
 
+### Go-live readiness (2026-12-18)
+- Owner decisions: real launch January 2027; founding traders switched on after the pre-launch wipe (first batch to join = «تاجر مؤسس»); **no payment gateways** — bank transfer + receipt + dashboard confirmation only; lawyer is reviewing the supplier agreement.
+- Pre-launch wipe tool `backend/prisma/reset-prelaunch.ts` + `docs/MONTRA_GO_LIVE_RUNBOOK.md` (PR #129). Rehearsed on staging: dry run, execute, smoke checks, restore — PASS.
+- Final independent audit `docs/MONTRA_PRODUCTION_READINESS.md` (PR #130): 114 checks — 96 PASS / 9 FAIL / 9 NOT VERIFIED; smoke 70/70.
+- Audit fixes (PR #131, deployed bdaf8678): CORS rejection no longer returns 500; finance staff can confirm order deposits; uptime monitor (`uptime.yml`, every 15 min, emails on failure); staging API sends HSTS + X-Frame-Options.
+- Off-site backup: R2 bucket `montra-backups` (45-day lifecycle) and an encrypted upload step in the VPS backup script; **waiting for the owner's R2 API key** to switch it on.
+- UX/UI review of the customer website and both mobile apps started on staging (`docs/ux-review-2026-12/`).
+
 ## Repo visibility
 - Both `elevator-ecommerce` and `montra-erp` are **public** again (owner, 2026-12-13) so GitHub Actions runs. Merge to `master`/`main` = CI → automatic production deploy.
 
@@ -64,7 +72,9 @@ Owner: «go with your recommendations… finish all stages… don't ask me». Im
 - Flutter changes in ERP #3 were checked by CI only, not on a device.
 
 ## Owner-only actions
-- Revoke the Paymob key / close the account.
+- Create the R2 API token (Object Read & Write, `montra-backups` only) for off-site backups.
+- Provide SMTP credentials (password reset / email) and optionally a Sentry DSN.
+- Founding suppliers upload price sheets before the launch announcement (catalog is unpriced after the wipe).
 - Lawyer review of `legal/SUPPLIER_AGREEMENT.md`.
 - Confirm whether the free year includes the ERP.
 
