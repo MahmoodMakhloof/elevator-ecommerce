@@ -74,7 +74,21 @@ export const nav = {
     goHome: 'Back to home',
   },
   signInPrompt: {
-    title: 'Sign in to follow your requests',
+    title: 'Sign in to continue',
+    titles: {
+      requests: 'Sign in to follow your requests',
+      favorites: 'Sign in to save favourites',
+      checkout: 'Sign in to complete your purchase',
+      chat: 'Sign in to open your conversations',
+      charges: 'Sign in to see your invoices',
+      invite: 'Sign in to invite colleagues',
+      profile: 'Sign in to manage your details',
+      wallet: 'Sign in to see your wallet',
+      loyalty: 'Sign in to see your points',
+      orders: 'Sign in to follow your purchases',
+      returns: 'Sign in to follow your returns',
+    },
+    quote: 'Request a quote',
     message: 'Just your phone number — the code arrives on WhatsApp.',
   },
 } satisfies Messages;

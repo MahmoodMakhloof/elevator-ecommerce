@@ -10,9 +10,11 @@ export interface EmptyStateProps {
   title?: string;
   message?: string;
   action?: { label: string; onPress: () => void; variant?: ButtonVariant; icon?: IconName };
+  /** A quieter second step under the primary action (e.g. «اطلب عرض سعر» under a sign-in gate). */
+  secondaryAction?: { label: string; onPress: () => void; icon?: IconName };
 }
 
-export function EmptyState({ icon = 'file-tray-outline', title, message, action }: EmptyStateProps) {
+export function EmptyState({ icon = 'file-tray-outline', title, message, action, secondaryAction }: EmptyStateProps) {
   const theme = useTheme();
   const { t } = useI18n();
   return (
@@ -29,6 +31,9 @@ export function EmptyState({ icon = 'file-tray-outline', title, message, action 
       {action ? (
         <Button label={action.label} onPress={action.onPress} variant={action.variant ?? 'primary'} icon={action.icon} style={styles.action} />
       ) : null}
+      {secondaryAction ? (
+        <Button label={secondaryAction.label} onPress={secondaryAction.onPress} variant="ghost" icon={secondaryAction.icon} style={styles.secondary} />
+      ) : null}
     </View>
   );
 }
@@ -43,4 +48,5 @@ const styles = StyleSheet.create({
   wrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 10 },
   iconWrap: { width: 72, height: 72, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
   action: { marginTop: 12, minWidth: 180 },
+  secondary: { minWidth: 180 },
 });

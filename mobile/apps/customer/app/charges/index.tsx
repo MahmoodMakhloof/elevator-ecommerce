@@ -9,7 +9,7 @@ export default function ChargesScreen() {
   return (
     <>
       <Stack.Screen options={{ title: t('common.charges.title') }} />
-      {signedIn ? <ChargesListScreen onOpen={(id) => router.push({ pathname: '/charges/[id]', params: { id } })} /> : <SignInPrompt />}
+      {signedIn ? <ChargesListScreen onOpen={(id) => router.push({ pathname: '/charges/[id]', params: { id } })} /> : <SignInPrompt context="charges" />}
     </>
   );
 }

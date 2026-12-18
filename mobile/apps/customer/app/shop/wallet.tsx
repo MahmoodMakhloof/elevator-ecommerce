@@ -95,7 +95,7 @@ export default function ShopWalletScreen() {
     return (
       <Screen padded={false}>
         <Stack.Screen options={{ title: t('store.screens.wallet') }} />
-        <SignInPrompt />
+        <SignInPrompt context="wallet" />
       </Screen>
     );
   }

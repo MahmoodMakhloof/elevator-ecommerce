@@ -57,7 +57,7 @@ export default function MyOrdersScreen() {
   if (!signedIn) {
     return (
       <Screen padded={false}>
-        <SignInPrompt />
+        <SignInPrompt context="requests" secondaryAction={{ label: t('nav.signInPrompt.quote'), onPress: newRequest }} />
       </Screen>
     );
   }
