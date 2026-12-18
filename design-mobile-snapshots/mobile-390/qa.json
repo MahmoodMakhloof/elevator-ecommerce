@@ -28,11 +28,10 @@
     "small": [
       "178x42 ابحث عن قطعة…",
       "42x42 بحث",
-      "196x21 باب كوني أوتوماتيك 1000 مم",
-      "196x21 باب شيندلر أوتوماتيك 900 مم",
-      "196x41 باب سيلكوم أوتوماتيك 1200 مم"
+      "196x41 محرك ميتسوبيشي بتروس 630 كجم",
+      "196x21 محرك عام بتروس 450 كجم"
     ],
-    "smallCount": 5,
+    "smallCount": 4,
     "wide": [
       "div.w-[220px] shrink-0 snap-start",
       "div.group relative flex h-full flex-col overflow-hidden rounded-",
