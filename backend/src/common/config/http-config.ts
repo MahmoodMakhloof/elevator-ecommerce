@@ -38,6 +38,22 @@ export function resolveCorsOrigins(env: NodeJS.ProcessEnv = process.env): CorsSe
   return { allowAll: false, origins: Array.from(expanded) };
 }
 
+/**
+ * Decision for one request's Origin. `true` = echo the origin in
+ * Access-Control-Allow-Origin; `false` = send no CORS headers. A disallowed or
+ * missing origin is never an error: throwing from the cors callback turns the
+ * preflight into a 500. The browser refuses the response on its own when
+ * Access-Control-Allow-Origin is absent.
+ */
+export function isCorsOriginAllowed(
+  origin: string | undefined,
+  settings: CorsSettings,
+): boolean {
+  if (settings.allowAll) return true;
+  if (!origin) return false;
+  return settings.origins.includes(origin);
+}
+
 export function jsonBodyLimit(env: NodeJS.ProcessEnv = process.env): string {
   const v = (env.JSON_BODY_LIMIT ?? '').trim();
   return v || DEFAULT_JSON_BODY_LIMIT;

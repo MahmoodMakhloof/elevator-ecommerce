@@ -92,26 +92,29 @@ export class OrdersController {
   }
 
   @Get("pending-deposit")
-  @Roles("ADMIN")
-  @ApiOperation({ summary: "Orders held awaiting a large-order deposit (admin only)" })
+  @Roles("ADMIN", "FINANCE")
+  @ApiOperation({ summary: "Orders held awaiting a payment/deposit (admin or finance)" })
   async findPendingDeposit(@CurrentUser() user: any) {
-    if (user.role !== "ADMIN") {
-      throw new ForbiddenException("Only admins can view pending-deposit orders");
+    if (user.role !== "ADMIN" && user.role !== "FINANCE") {
+      throw new ForbiddenException("Only admin or finance staff can view pending-deposit orders");
     }
     return this.ordersService.findPendingDeposit();
   }
 
   @Patch(":id/deposit")
+  @Roles("ADMIN", "FINANCE")
   @ApiOperation({
-    summary: "Confirm, reject, or waive a held order payment (admin only)",
+    summary: "Confirm, reject, or waive a held order payment (admin or finance)",
   })
   async settleDeposit(
     @Param("id") id: string,
     @Body() body: SettleOrderDepositDto,
     @CurrentUser() user: any
   ) {
-    if (user.role !== "ADMIN") {
-      throw new ForbiddenException("Only admins can settle order deposits");
+    // Payment is a bank transfer + receipt, confirmed by admin or finance
+    // staff (same rule as market invoices and wallet top-ups).
+    if (user.role !== "ADMIN" && user.role !== "FINANCE") {
+      throw new ForbiddenException("Only admin or finance staff can settle order payments");
     }
     // No default: a typo'd or malformed action must never silently confirm
     // and release an order's fulfillment. Only these three exact values act.

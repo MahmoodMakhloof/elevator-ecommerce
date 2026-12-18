@@ -9,7 +9,7 @@ import { StorageService } from "./storage/storage.service";
 import { configureApp } from "./common/configure-app";
 import { originCheckMiddleware } from "./common/origin-check.middleware";
 import { MonitoringLogger, initMonitoring } from "./monitoring/monitoring";
-import { jsonBodyLimit, resolveCorsOrigins } from "./common/config/http-config";
+import { isCorsOriginAllowed, jsonBodyLimit, resolveCorsOrigins } from "./common/config/http-config";
 
 // Use require for compression to handle CommonJS module
 const compression = require("compression");
@@ -60,7 +60,8 @@ async function bootstrap() {
   // CORS: origins from CORS_ORIGINS (or CORS_ORIGIN), comma-separated; local
   // dev defaults when unset. Production refuses to boot without an explicit
   // list or with "*" (common/config/env.validation.ts).
-  const { allowAll: allowAllOrigins, origins: allowedOrigins } = resolveCorsOrigins();
+  const corsSettings = resolveCorsOrigins();
+  const { allowAll: allowAllOrigins, origins: allowedOrigins } = corsSettings;
 
   // Log allowed origins for debugging
   if (allowAllOrigins) {
@@ -74,28 +75,18 @@ async function bootstrap() {
 
   app.enableCors({
     origin: (origin, callback) => {
-      // Allow all origins if CORS_ORIGINS is "*"
-      if (allowAllOrigins) {
-        return callback(null, true);
+      // Never pass an Error to the callback: it 500s the request (and the
+      // preflight). `callback(null, false)` omits Access-Control-Allow-Origin,
+      // so the browser blocks the cross-origin read on its own. A missing
+      // Origin (Next.js SSR, healthchecks, uptime monitors) is not a browser
+      // cross-origin request; it passes through without CORS headers — a
+      // throw here emptied the homepage in production (2026-07-20). CSRF is
+      // covered by the auth cookie being httpOnly + sameSite=strict.
+      const allowed = isCorsOriginAllowed(origin, corsSettings);
+      if (!allowed && origin) {
+        console.warn(`⚠️ CORS blocked origin: ${origin}`);
       }
-      // No Origin header: not a browser cross-origin request. This covers the
-      // Next.js SSR layer fetching server-to-server, container healthchecks,
-      // and uptime monitors. Let it through *without* CORS headers rather than
-      // throwing — `callback(null, false)` omits Access-Control-Allow-Origin,
-      // so a browser still cannot read the response cross-origin.
-      //
-      // Throwing here 500s every SSR fetch, which silently emptied the
-      // homepage in production (2026-07-20). CSRF is covered by the auth
-      // cookie being httpOnly + sameSite=strict, not by this check.
-      if (!origin) {
-        return callback(null, false);
-      }
-      if (allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-      console.warn(`⚠️ CORS blocked origin: ${origin}`);
-      console.warn(`   Allowed origins: ${allowedOrigins.join(", ")}`);
-      return callback(new Error(`Not allowed by CORS: ${origin}`), false);
+      return callback(null, allowed);
     },
     // SECURITY: reflecting an arbitrary Origin (the `*` mode) together with
     // Access-Control-Allow-Credentials lets any site make credentialed
