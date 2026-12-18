@@ -11,6 +11,13 @@ export const balance = {
   description: "كم عليك للمنصة، وكم لك عندها، وكل حركة جرت على حسابك.",
   loadError: "تعذّر تحميل حسابك. حاول مجددًا.",
 
+  // One money entry point shared with «فواتير مونترا»
+  moneyNavLabel: "فلوسي مع مونترا",
+  moneyNavBalance: "الرصيد والمستحقات",
+  moneyNavCharges: "فواتير الخدمات",
+  moneyNavHint:
+    "الرصيد والمستحقات: ما لك عند المنصة وما عليك من الطلبات. فواتير الخدمات: الإعلانات والصيانة. المحفظة تُستخدم لسداد فواتير الخدمات فقط، وهي منفصلة عن رصيدك.",
+
   // Hero — {amount} is replaced by the formatted amount
   positionLabel: "وضع حسابك الآن",
   youOwe: "عليك للمنصة {amount}",
@@ -100,10 +107,11 @@ export const balance = {
 
   // How to pay
   howToPayTitle: "كيف تسدّد؟",
-  howToPayBody: "حوّل إلى حساب المنصة، ثم أرسل رقم الفاتورة وصورة التحويل أو رقمه إلى الدعم، وسيؤكد فريق المنصة السداد ويظهر هنا.",
+  howToPayBody: "حوّل المبلغ إلى الحساب التالي، ثم افتح الفاتورة وارفع صورة إيصال التحويل. يؤكد فريق المنصة السداد ويظهر هنا.",
   /** Shown while no admin has filled the platform account in yet. */
-  howToPayNoAccount: "تواصل مع فريق المنصة عبر الدعم وسيرسلون لك بيانات التحويل. بعد التحويل، أرسل رقم الفاتورة وصورة التحويل أو رقمه، وسيؤكد فريق المنصة السداد ويظهر هنا.",
-  howToPayAction: "تواصل مع الدعم",
+  howToPayNoAccount: "بيانات حساب المنصة لم تُضف هنا بعد. تواصل مع الدعم لتحصل عليها، وبعد التحويل افتح الفاتورة وارفع صورة الإيصال.",
+  howToPayAction: "افتح الفاتورة وارفع الإيصال",
+  howToPaySupport: "تحتاج مساعدة؟ تواصل مع الدعم",
   accountBank: "البنك",
   accountName: "اسم الحساب",
   accountNumber: "رقم الحساب",
@@ -113,7 +121,7 @@ export const balance = {
 
   // Statement
   statementTitle: "حركة الحساب",
-  statementDescription: "كل مبلغ أُضيف إلى حسابك أو خُصم منه، الأحدث أولًا.",
+  statementDescription: "كل حركة على حسابك، الأحدث أولًا. «+» (أخضر) مبلغ أُضيف لك، و«−» (أصفر) مبلغ عليك.",
   statementEmpty: "لا توجد حركات بعد",
   statementEmptyHint: "ستظهر حركة كل طلب هنا بمجرد تسليمه.",
   statementLoadError: "تعذّر تحميل حركة الحساب. حاول مجددًا.",
@@ -121,7 +129,7 @@ export const balance = {
   colMovement: "الحركة",
   colAmount: "المبلغ",
   colBalanceAfter: "رصيدك بعدها",
-  balanceYouOwe: "علك {amount}",
+  balanceYouOwe: "عليك {amount}",
   balanceOwedToYou: "لك {amount}",
   balanceSettled: "مُسوّى",
   pagination: "صفحات حركة الحساب",

@@ -11,6 +11,7 @@
 import * as React from "react";
 import { toast } from "react-hot-toast";
 import { RoleGate } from "@/components/RoleGate";
+import { MoneyNav } from "@/components/dashboard/MoneyNav";
 import { DateText, EmptyState, ErrorState, LoadingState, PageHeader, Section } from "@/components/portal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -70,6 +71,7 @@ function ChargesView() {
   return (
     <div className="space-y-5">
       <PageHeader title={c.title} description={c.description} />
+      <MoneyNav />
 
       <Section title={c.openTotal}>
         {open.length === 0 ? (
