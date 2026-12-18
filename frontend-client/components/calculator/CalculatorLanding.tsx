@@ -110,7 +110,7 @@ export async function CalculatorLanding({
             ))}
             <li>
               <Link href="/services/installation" className="block rounded-lg border p-3 text-primary hover:bg-muted/50">
-                تركيب أسانسير جديد: عروض من شركات موثّقة
+                تركيب مصعد جديد: عروض من شركات موثّقة
               </Link>
             </li>
             <li>

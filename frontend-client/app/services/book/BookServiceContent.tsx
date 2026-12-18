@@ -78,7 +78,7 @@ function elevatorPrefill(params: URLSearchParams): Partial<CreateServiceRequestI
 
 const STEP_LABELS = [
   { n: 1, ar: "نوع الخدمة", en: "Service type" },
-  { n: 2, ar: "تفاصيل الأسانسير", en: "Elevator details" },
+  { n: 2, ar: "تفاصيل المصعد", en: "Elevator details" },
   { n: 3, ar: "العنوان والتواصل", en: "Address & contact" },
   { n: 4, ar: "المراجعة والدفع", en: "Review & payment" },
 ];
