@@ -77,9 +77,9 @@ test("a quote-only product page asks for a quote with the catalog item locked", 
 
   // Product page: two short actions, no compare link.
   await page.goto(`/items/${item.slug || item.id}`);
-  await expect(page.getByText("متاح عبر السوق المفتوح")).toBeVisible();
+  await expect(page.getByText("السعر حسب الكمية والمورد")).toBeVisible();
   await expect(page.getByRole("link", { name: "قارن بأسعار تجار آخرين" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "أضف للسلة" }).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "أضفها لطلب عرض سعر متعدد" }).filter({ visible: true }).first()).toBeVisible();
   const before = await cartCount(page);
   await page.getByRole("link", { name: "اطلب عرض سعر" }).filter({ visible: true }).first().click();
   await page.waitForURL(/\/market\?.*storeItemId=/, { timeout: 30_000 });
@@ -163,8 +163,8 @@ test("a quote-only product goes to the cart's quote section and out as one batch
   await expect.poll(() => cartCount(page), { timeout: 10_000 }).toBe(start + 1);
 
   await page.goto(`/items/${item.slug || item.id}`);
-  await expect(page.getByText("متاح عبر السوق المفتوح")).toBeVisible();
-  await page.getByRole("button", { name: "أضف للسلة" }).filter({ visible: true }).first().click();
+  await expect(page.getByText("السعر حسب الكمية والمورد")).toBeVisible();
+  await page.getByRole("button", { name: "أضفها لطلب عرض سعر متعدد" }).filter({ visible: true }).first().click();
   await expect.poll(() => cartCount(page), { timeout: 10_000 }).toBe(start + 2);
 
   // The cart: A with checkout, B with the quote-only line.
