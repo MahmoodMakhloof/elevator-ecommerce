@@ -1,6 +1,12 @@
 appId: com.montralift.app
 ---
 - launchApp
+- extendedWaitUntil:
+    visible: 'الرئيسية'
+    timeout: 40000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
 - openLink: montra:///shop/search
 - waitForAnimationToEnd:
     timeout: 6000
