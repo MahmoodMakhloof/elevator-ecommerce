@@ -175,6 +175,8 @@ export default async function RootLayout({
             richColors
             dir="auto"
             containerAriaLabel="الإشعارات"
+            // The action («عرض السلة») uses the brand button, not sonner's default black.
+            toastOptions={{ classNames: { actionButton: "!bg-primary !text-primary-foreground !font-semibold" } }}
             offset={{ bottom: "calc(var(--bottom-nav-h, 0px) + var(--page-bar-h, 0px) + 12px)" }}
             mobileOffset={{ bottom: "calc(var(--bottom-nav-h, 0px) + var(--page-bar-h, 0px) + 12px)" }}
           />
