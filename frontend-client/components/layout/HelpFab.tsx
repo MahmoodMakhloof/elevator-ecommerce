@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * One floating «مساعدة» button (owner feedback 2026-12-07; a 48px circle on
+ * One floating «مساعدة» button (owner feedback 2026-12-07; a 40px circle on
  * phones, the labelled pill from sm up): it replaces the
  * stacked WhatsApp and assistant bubbles, which covered the footer logo and
  * tagline on phones and whose notification dot sat on the text.
@@ -19,6 +19,7 @@
  *    page, the footer included, can scroll clear of it.
  */
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Bot, LifeBuoy, X } from "lucide-react";
 import { WhatsAppIcon } from "@/components/brand/SocialIcons";
 import { useSiteConfig } from "@/components/providers/site-config-provider";
@@ -26,6 +27,7 @@ import { openChat } from "@/lib/chat/open";
 import { useI18n } from "@/lib/i18n";
 import { whatsappHref } from "@/lib/site-config";
 import { cn } from "@/lib/utils";
+import { helpFabMode } from "./chrome";
 
 /** True while a dialog (drawer, sheet, modal, the chat panel) is visible. */
 function useDialogOpen(): boolean {
@@ -63,6 +65,7 @@ export function HelpFab() {
   );
   const [expanded, setExpanded] = useState(false);
   const dialogOpen = useDialogOpen();
+  const mode = helpFabMode(usePathname());
   const root = useRef<HTMLDivElement>(null);
 
   // Close on Escape and on a tap anywhere else.
@@ -80,7 +83,7 @@ export function HelpFab() {
     };
   }, [expanded]);
 
-  if (dialogOpen) return null;
+  if (dialogOpen || mode === "none") return null;
 
   const label = ar ? "مساعدة" : "Help";
   const assistant = ar ? "اسأل مساعد مونترا" : "Ask Montra's assistant";
@@ -92,8 +95,22 @@ export function HelpFab() {
     <div
       ref={root}
       data-testid="help-fab"
-      className="fixed bottom-[calc(var(--bottom-nav-h)+var(--page-bar-h)+1rem)] end-4 z-30 flex flex-col items-end gap-3 lg:bottom-6 lg:end-6"
+      className={cn(
+        "fixed bottom-[calc(var(--bottom-nav-h)+var(--page-bar-h)+0.75rem)] end-3 z-30 flex flex-col items-end gap-3 lg:bottom-6 lg:end-6",
+        // Phones: only on the browse pages that have room for it (helpFabMode).
+        mode === "desktop" && "max-lg:hidden",
+      )}
     >
+      {expanded ? (
+        // A light scrim so the two actions do not compete with the text behind them.
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-hidden
+          onClick={() => setExpanded(false)}
+          className="fixed inset-0 -z-10 cursor-default bg-foreground/20"
+        />
+      ) : null}
       {expanded ? (
         <ul id="help-fab-actions" className="m-0 flex list-none flex-col items-end gap-2 p-0">
           <li className="v2-rise" style={{ ["--i" as string]: 1 }}>
@@ -129,10 +146,10 @@ export function HelpFab() {
         aria-expanded={wa ? expanded : undefined}
         aria-controls={wa && expanded ? "help-fab-actions" : undefined}
         onClick={() => (wa ? setExpanded((v) => !v) : openChat())}
-        className="focus-ring press flex size-12 items-center justify-center gap-2 rounded-full bg-action text-[15px] font-semibold text-action-foreground shadow-3 hover:bg-action-hover sm:w-auto sm:pe-4 sm:ps-3"
+        className="focus-ring press flex size-10 items-center justify-center gap-2 rounded-full bg-action sm:h-12 text-[15px] font-semibold text-action-foreground shadow-3 hover:bg-action-hover sm:w-auto sm:pe-4 sm:ps-3"
       >
         {expanded ? <X aria-hidden className="size-5" strokeWidth={1.75} /> : <LifeBuoy aria-hidden className="size-5" strokeWidth={1.75} />}
-        {/* Phones: a 48px circle (it covers the least); the word from sm up. */}
+        {/* Phones: a 40px circle (it covers the least); the word from sm up. */}
         <span className="hidden sm:inline">{label}</span>
       </button>
     </div>
