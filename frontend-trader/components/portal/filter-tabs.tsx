@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { cn, formatNumber } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
+import { useScrollFade } from "@/lib/use-scroll-fade";
 
 export interface FilterOption<V extends string = string> {
   value: V;
@@ -38,8 +39,11 @@ export function FilterTabs<V extends string = string>({
 }: FilterTabsProps<V>) {
   const { locale } = useI18n();
   const segmented = variant === "segmented";
+  const fade = useScrollFade<HTMLDivElement>('[aria-selected="true"]');
   return (
     <div
+      ref={fade.ref}
+      style={fade.style}
       role="tablist"
       aria-label={ariaLabel}
       className={cn(

@@ -11,6 +11,8 @@ import type {
   TraderSubOrder,
 } from "./types";
 
+import { localizeCity } from "./localize-city";
+
 type AppLocale = "ar" | "en";
 
 // ---------------------------------------------------------------------------
@@ -18,12 +20,12 @@ type AppLocale = "ar" | "en";
 // ---------------------------------------------------------------------------
 
 export const ORDER_TABS = [
+  "all",
   "needsShipping",
   "onTheWay",
   "delivered",
   "deliveryIssues",
   "cancelled",
-  "all",
 ] as const;
 
 export type OrderTab = (typeof ORDER_TABS)[number];
@@ -35,6 +37,16 @@ export const ORDER_TAB_STATUSES: Record<Exclude<OrderTab, "all">, SubOrderStatus
   deliveryIssues: ["DELIVERY_FAILED", "RE_SCHEDULED"],
   cancelled: ["CANCELLED", "REJECTED"],
 };
+
+/**
+ * A short, speakable order reference: the last segment of «ORD-<timestamp>-Q4RG27088»
+ * → «#Q4RG27088». Anything that doesn't look like that is returned unchanged.
+ */
+export function shortOrderRef(orderNumber: string | null | undefined): string {
+  if (!orderNumber) return "";
+  const m = /^ORD-.+-([^-\s]{4,})$/i.exec(orderNumber.trim());
+  return m ? `#${m[1]}` : orderNumber;
+}
 
 export function isOrderTab(value: unknown): value is OrderTab {
   return typeof value === "string" && (ORDER_TABS as readonly string[]).includes(value);
@@ -224,7 +236,7 @@ export interface FormattedAddress {
 }
 
 /** Checkout address JSON (or a plain string) → display pieces. */
-export function formatShippingAddress(address: unknown, separator = "، "): FormattedAddress | null {
+export function formatShippingAddress(address: unknown, separator = "، ", locale?: AppLocale): FormattedAddress | null {
   if (!address) return null;
   if (typeof address === "string") {
     const line = address.trim();
@@ -233,7 +245,8 @@ export function formatShippingAddress(address: unknown, separator = "، "): Form
   if (typeof address !== "object") return null;
   const a = address as Record<string, unknown>;
   const str = (k: string) => (typeof a[k] === "string" ? (a[k] as string).trim() : "");
-  const line = [str("street"), str("city"), str("governorate"), str("postalCode") || str("zipCode")]
+  const place = (v: string) => (locale ? localizeCity(v, locale) : v);
+  const line = [str("street"), place(str("city")), place(str("governorate")), str("postalCode") || str("zipCode")]
     .filter(Boolean)
     .join(separator);
   const recipientName = str("fullName") || str("name") || undefined;
