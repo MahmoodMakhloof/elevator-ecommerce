@@ -224,9 +224,6 @@ export default function TraderOrderScreen() {
         ) : (
           <Text variant="body" tone="success">{t('trader.orders.nothingToCollect')}</Text>
         )}
-        {view && view.depositHeldByPlatform > 0 ? (
-          <Text variant="small">{t('trader.orders.depositHeld', { amount: formatMoney(view.depositHeldByPlatform, CUR, null, locale) })}</Text>
-        ) : null}
       </Section>
 
       <Section title={t('trader.orders.customerSection')} icon="person-outline">

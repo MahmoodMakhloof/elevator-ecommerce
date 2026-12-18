@@ -425,7 +425,6 @@ export const trader = {
     collectOnDelivery: 'تحصّل من العميل عند التسليم',
     nothingToCollect: 'لا تحصّل شيئًا — العميل دفع للمنصة',
     deliveryFee: 'منها رسوم الشحن {amount}',
-    depositHeld: 'دفع العميل مقدّمًا {amount} للمنصة، ويُحسب لك في حسابك.',
     timeline: 'سجل الطلب',
     timelineEvents: {
       created: 'إنشاء الطلب',

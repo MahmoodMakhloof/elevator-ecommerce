@@ -170,10 +170,8 @@ export const cabin: typeof Ar = {
     money: "Money",
     yourPrice: "Your price",
     yourPriceHint: "What you get for this whole order",
-    depositHeld: "Deposit held by the platform",
     collectOnDelivery: "Collect from the customer on delivery",
-    payoutAfterSettlement: "The platform transfers to you after settlement",
-    settledOn: "Settled on {date}",
+    depositSettled: "Deposit settled on",
 
     cancellationTitle: "This order was cancelled",
     cancelledByLabel: "Cancelled by",

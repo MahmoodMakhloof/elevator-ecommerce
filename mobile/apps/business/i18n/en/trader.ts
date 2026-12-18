@@ -418,7 +418,6 @@ export const trader = {
     collectOnDelivery: 'Collect from the customer on delivery',
     nothingToCollect: 'Nothing to collect — the customer paid the platform',
     deliveryFee: 'Includes shipping fee {amount}',
-    depositHeld: 'The customer prepaid {amount} to the platform; it is credited to your account.',
     timeline: 'Order history',
     timelineEvents: {
       created: 'Order placed',
