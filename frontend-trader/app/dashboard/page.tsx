@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { CreditStatusBanner, type CreditProfile } from "@/components/dashboard/CreditStatusBanner";
 import { FactoryHome } from "@/components/dashboard/FactoryHome";
+import { SetupChecklist } from "@/components/dashboard/SetupChecklist";
 import { SupplierHome } from "@/components/dashboard/SupplierHome";
 import { VerificationStatusBanner } from "@/components/dashboard/VerificationStatusBanner";
 import { useLoad } from "@/components/dashboard/use-load";
@@ -111,10 +112,12 @@ export default function DashboardHomePage() {
             </Button>
           }
         />
-      ) : isFactory ? (
-        <FactoryHome period={period} />
       ) : (
-        <SupplierHome period={period} />
+        <>
+          {/* First run: «جهّز حسابك» until company data, address, prices and WhatsApp are set (owner only). */}
+          {teamRole === "OWNER" ? <SetupChecklist isFactory={isFactory} /> : null}
+          {isFactory ? <FactoryHome period={period} /> : <SupplierHome period={period} />}
+        </>
       )}
     </div>
   );
