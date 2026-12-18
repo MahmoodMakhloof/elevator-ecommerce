@@ -223,7 +223,7 @@ export default function SignInScreen() {
             <Text variant="small" tone="link" onPress={() => void openWebPage('/terms')} accessibilityRole="link">
               {t('account.signIn.termsLink')}
             </Text>{' '}
-            {t('account.signIn.and')}{' '}
+            {t('account.signIn.and')}
             <Text variant="small" tone="link" onPress={() => void openWebPage('/privacy')} accessibilityRole="link">
               {t('account.signIn.privacyLink')}
             </Text>

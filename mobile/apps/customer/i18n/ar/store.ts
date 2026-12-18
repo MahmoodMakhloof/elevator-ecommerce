@@ -526,7 +526,7 @@ export const store = {
   estimate: {
     label: 'تقديري، يتأكد بعد الشحن',
     shipment: 'شحنة {n} (تقديري)',
-    total: '{amount} تقريباً (تقديري)',
+    total: '{amount} تقريبًا (تقديري)',
     shipmentLine: 'رسوم الشحن التقديرية {amount} — تتأكد بعد الشحن',
   },
   quote: {
