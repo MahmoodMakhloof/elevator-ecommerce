@@ -7,23 +7,15 @@ appId: com.montralift.app
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
-- openLink: montra:///shop/search
-- waitForAnimationToEnd:
-    timeout: 6000
-- tapOn:
-    text: 'ابحث باسم القطعة أو الماركة أو الموديل'
-    optional: true
-- inputText: motor
-- hideKeyboard:
+# Open a real staging product directly (the old search + tap-by-coordinates
+# landed on the launcher). Item: «جهاز الإنقاذ الأوتوماتيكي» on staging.
+- openLink: montra:///shop/item/b6db991d-fee5-456e-a4ab-922e5adedfc1
+- extendedWaitUntil:
+    visible: 'جهاز الإنقاذ'
+    timeout: 30000
     optional: true
 - waitForAnimationToEnd:
-    timeout: 10000
-# First result card.
-- tapOn:
-    point: '50%,32%'
-    optional: true
-- waitForAnimationToEnd:
-    timeout: 10000
+    timeout: 8000
 - takeScreenshot: 05-product-top
 - scroll
 - waitForAnimationToEnd:
