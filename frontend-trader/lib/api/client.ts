@@ -318,6 +318,12 @@ class ApiClient {
     return response.data;
   }
 
+  /** Public site settings; the portal only reads `market.mode` (managed vs open market). */
+  async getPublicSiteConfig(): Promise<import("@/lib/market-mode").SiteConfigMarket> {
+    const response = await this.client.get("/public/site-config");
+    return response.data;
+  }
+
   /** Sections the admin has closed for the pilot (public, cached by the API). */
   async getPilotScope(): Promise<unknown> {
     const response = await this.client.get("/public/pilot");

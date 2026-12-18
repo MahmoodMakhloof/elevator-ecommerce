@@ -53,6 +53,7 @@ export const settings: typeof Ar = {
 
   companyTitle: "Company details",
   companyInfoDescription: "Customers and the Montra team see these details.",
+  companyInfoDescriptionManaged: "Only the Montra team sees these details; the customer never does.",
   logo: "Company logo",
   logoHint: "PNG, JPG or WebP, up to 5 MB.",
   logoUpload: "Upload logo",

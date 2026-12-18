@@ -52,6 +52,7 @@ export const settings = {
   // Company
   companyTitle: "بيانات الشركة",
   companyInfoDescription: "تظهر هذه البيانات للعملاء ولفريق المنصة.",
+  companyInfoDescriptionManaged: "تظهر هذه البيانات لفريق مونترا فقط، ولا تظهر للعميل.",
   logo: "لوجو الشركة",
   logoHint: "PNG أو JPG أو WebP، أقصى حجم 5 ميجا.",
   logoUpload: "ارفع لوجو",
