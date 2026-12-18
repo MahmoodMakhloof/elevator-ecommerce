@@ -17,7 +17,6 @@ import { shopCopy, useShopCopy } from "@/lib/i18n/shop";
 import { toast } from "sonner";
 import {
   Heart,
-  ArrowLeft,
   ShoppingCart,
   Minus,
   Plus,
@@ -376,16 +375,11 @@ export function ItemDetailClient({
             <div ref={buyBoxRef} className="rounded-xl bg-card p-5 shadow-2">
               <div className="flex items-start gap-3">
                 <FileText className="mt-0.5 h-5 w-5 shrink-0 text-action" strokeWidth={1.75} aria-hidden />
-                <div className="min-w-0">
-                  <p className="text-[15px] font-medium text-foreground">
-                    {isAr ? "متاح عبر السوق المفتوح" : "Available through the open market"}
-                  </p>
-                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                    {isAr
-                      ? "تصلك عروض من التجار في منطقتك. الطلب مجاني."
-                      : "Traders in your area send you offers. The request is free."}
-                  </p>
-                </div>
+                <p className="min-w-0 text-[15px] leading-relaxed text-foreground">
+                  {isAr
+                    ? "السعر حسب الكمية والمورد — اطلب عرض سعر وتصلك العروض"
+                    : "The price depends on quantity and supplier. Ask for a quote and the offers come to you."}
+                </p>
               </div>
               <div className="mt-4 flex items-center gap-3">
                 <QuantityStepper
@@ -405,24 +399,20 @@ export function ItemDetailClient({
                 type="button"
                 variant="outline"
                 size="lg"
-                className="mt-3 w-full gap-2 whitespace-nowrap"
+                className="mt-3 h-auto min-h-11 w-full gap-2 whitespace-normal py-2 text-center"
                 onClick={handleAddToCart}
               >
                 <ShoppingCart className="h-5 w-5 shrink-0" strokeWidth={1.75} />
-                {v11.product.addToCart}
+                {isAr ? "أضفها لطلب عرض سعر متعدد" : "Add to a multi-item quote request"}
               </Button>
               {item.category?.id && (
-                <Button
-                  variant="outline"
-                  size="lg"
-                  className="mt-4 h-auto min-h-11 w-full gap-2 whitespace-normal py-2 text-center"
-                  asChild
+                <Link
+                  href={categoryPath(item.category)}
+                  className="focus-ring mt-2 inline-flex min-h-11 items-center gap-1 rounded-sm text-[15px] font-medium text-action-text hover:underline"
                 >
-                  <Link href={categoryPath(item.category)}>
-                    {isAr ? `تصفّح بدائل في ${categoryName}` : `Browse alternatives in ${categoryName}`}
-                    <ArrowLeft className="h-4 w-4 ltr:rotate-180" />
-                  </Link>
-                </Button>
+                  {isAr ? "تصفّح بدائل" : "Browse alternatives"}
+                  <ChevronLeft className="h-4 w-4 ltr:rotate-180" strokeWidth={1.75} aria-hidden />
+                </Link>
               )}
             </div>
           ) : (
@@ -584,19 +574,8 @@ export function ItemDetailClient({
       {/* Sticky mobile buy bar — the price and the one action */}
       {!showBar ? null : unpriced ? (
         <div data-page-bar className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-40 bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2 lg:hidden">
-          {/* Two short actions side by side; no stepper here so neither label is cut on 360px. */}
-          <div className="container mx-auto flex items-center gap-3 px-1">
-            <Button
-              type="button"
-              variant="outline"
-              size="lg"
-              className="min-w-0 flex-1 gap-2 whitespace-nowrap px-3"
-              onClick={handleAddToCart}
-            >
-              <ShoppingCart className="h-5 w-5 shrink-0" strokeWidth={1.75} />
-              {v11.product.addToCart}
-            </Button>
-            <Button variant="electric" size="lg" className="min-w-0 flex-[1.4] gap-2 whitespace-nowrap px-3" asChild>
+          <div className="container mx-auto flex items-center px-1">
+            <Button variant="electric" size="lg" className="min-w-0 flex-1 gap-2 whitespace-nowrap px-3" asChild>
               <Link href={requestHref}>
                 <FileText className="h-5 w-5 shrink-0" strokeWidth={1.75} />
                 <span>{askLabel}</span>

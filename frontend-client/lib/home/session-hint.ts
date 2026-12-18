@@ -30,3 +30,24 @@ export function settleSessionAttr(): void {
     /* no DOM */
   }
 }
+
+const INITIAL_KEY = "montra_user_initial";
+
+/** The signed-in customer's first letter, kept so the header shows it before /auth/me answers (W-33). Display only. */
+export function setCachedInitial(initial: string | null): void {
+  try {
+    if (initial) localStorage.setItem(INITIAL_KEY, initial);
+    else localStorage.removeItem(INITIAL_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+export function getCachedInitial(): string | null {
+  try {
+    const v = localStorage.getItem(INITIAL_KEY);
+    return v ? v.slice(0, 2) : null;
+  } catch {
+    return null;
+  }
+}

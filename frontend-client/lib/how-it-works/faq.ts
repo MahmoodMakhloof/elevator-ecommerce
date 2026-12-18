@@ -6,7 +6,7 @@
  * page has to answer plainly: what Montra guarantees and what it does not, and
  * whether the journeys can be combined.
  */
-import { HOME_FAQ, type FaqEntry } from "@/lib/home/faq";
+import { homeFaq, managedAnswer, type FaqEntry } from "@/lib/home/faq";
 
 const EXTRA: FaqEntry[] = [
   {
@@ -28,8 +28,18 @@ const EXTRA: FaqEntry[] = [
   },
 ];
 
-export const HOW_FAQ: FaqEntry[] = [
-  // The home FAQ's «free», «verified», «install», «tender», «cabin», «join».
-  ...HOME_FAQ.filter((e) => ["free", "verified", "install", "tender", "cabin", "join"].includes(e.id)),
-  ...EXTRA,
-];
+const HOW_IDS = ["free", "verified", "install", "tender", "cabin", "join"];
+
+/** The «كيف يعمل» FAQ for the active market mode (visible accordion and JSON-LD share it). */
+export function howFaq(managed: boolean): FaqEntry[] {
+  return [
+    // The home FAQ's «free», «verified», «install», «tender», «cabin», «join».
+    ...homeFaq(managed).filter((e) => HOW_IDS.includes(e.id)),
+    ...EXTRA.map((e) => {
+      const m = managed ? managedAnswer(e.id) : undefined;
+      return m ? { ...e, a: m } : e;
+    }),
+  ];
+}
+
+export const HOW_FAQ: FaqEntry[] = howFaq(false);
