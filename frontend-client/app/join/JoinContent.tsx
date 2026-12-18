@@ -26,6 +26,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { SectionHeader } from "@/components/ui/section-header";
 import { useI18n } from "@/lib/i18n";
+import { useManagedMarket } from "@/components/providers/site-config-provider";
 import type { PartnerKind } from "@/lib/join/application";
 import { TrackSwitch, scrollToSection, useJoinFormat } from "@/components/join/shared";
 import { SupplierDemo } from "@/components/join/SupplierDemo";
@@ -63,6 +64,9 @@ function KindFromQuery({ onKind }: { onKind: (k: PartnerKind) => void }) {
 export function JoinContent() {
   const { dir } = useI18n();
   const { L } = useJoinFormat();
+  // Managed market: customers never see or call the supplier; Montra is their counterpart.
+  const managed = useManagedMarket();
+  const LM = (ar: string, en: string, mAr: string, mEn: string) => (managed ? L(mAr, mEn) : L(ar, en));
   const [track, setTrack] = useState<PartnerKind>("SUPPLIER");
   const isFactory = track === "CABIN_FACTORY";
 
@@ -110,9 +114,11 @@ export function JoinContent() {
         {
           icon: ShoppingBag,
           title: L("طلبات عملاء تصلك حسب أقسامك وبلدك", "Customer requests by your categories and country"),
-          body: L(
+          body: LM(
             "كل طلب عرض سعر في أقسامك وبلدك يصلك على التطبيق وواتساب. ترسل عرضك، فيكشف العميل رقمك إن اختارك ويتفق معك مباشرة.",
-            "Every quote request in your categories and country reaches you in the app and on WhatsApp. You send an offer; if the customer picks you they reveal your number and deal with you directly."
+            "Every quote request in your categories and country reaches you in the app and on WhatsApp. You send an offer; if the customer picks you they reveal your number and deal with you directly.",
+            "كل طلب عرض سعر في أقسامك وبلدك يصلك على التطبيق وواتساب. ترسل عرضك، وإن اختارته مونترا تتابع معك التنفيذ والتسليم.",
+            "Every quote request in your categories and country reaches you in the app and on WhatsApp. You send an offer; if Montra picks it, Montra follows the work and delivery with you."
           ),
         },
         {
@@ -126,9 +132,11 @@ export function JoinContent() {
         {
           icon: BadgeCheck,
           title: L("شارة «موثّق» وتقييمات حقيقية", "A «Verified» badge and real ratings"),
-          body: L(
+          body: LM(
             "بعد مراجعة بياناتك تحصل على صفحة موثّقة يراها العملاء. لا يُقيَّم التاجر إلا بعد أن يكشف العميل رقمه، فتعكس التقييمات تعاملات حقيقية.",
-            "After review you get a verified page customers can see. A trader can only be rated after the customer revealed their number, so ratings reflect real dealings."
+            "After review you get a verified page customers can see. A trader can only be rated after the customer revealed their number, so ratings reflect real dealings.",
+            "بعد مراجعة بياناتك تحصل على شارة «موثّق» ويظهر تقييم أدائك لفريق مونترا، فتختار مونترا العروض من الموثّقين فقط.",
+            "After review you get a «Verified» badge and your performance rating is visible to the Montra team, so Montra picks offers from verified suppliers only."
           ),
         },
         {
@@ -182,30 +190,36 @@ export function JoinContent() {
       title: L("التسوية", "Settlement"),
       body: isFactory
         ? L("تحصّل 60% نقدًا عند التسليم، ويُسوّى العربون المحجوز لك.", "You collect 60% in cash on delivery and the escrowed deposit is settled to you.")
-        : L("صفقات السوق المفتوح تتم بينك وبين العميل مباشرة، ومستحقات طلبات المتجر تصلك بتحويل بنكي أو إنستاباي.", "Open-market deals are between you and the customer; store-order payouts reach you by bank transfer or InstaPay."),
+        : LM("صفقات السوق المفتوح تتم بينك وبين العميل مباشرة، ومستحقات طلبات المتجر تصلك بتحويل بنكي أو إنستاباي.", "Open-market deals are between you and the customer; store-order payouts reach you by bank transfer or InstaPay.", "تصلك مستحقاتك من مونترا بتحويل بنكي أو إنستاباي بعد تأكيد التسليم.", "Montra pays you by bank transfer or InstaPay once delivery is confirmed."),
     },
   ];
 
   const faqs = [
     {
       q: L("هل يوجد اشتراك أو رسوم؟", "Is there a subscription or fee?"),
-      a: L(
+      a: LM(
         "الانضمام مجاني ولا يوجد اشتراك في الفترة الحالية، ولا تأخذ مونترا شيئًا من صفقاتك المباشرة مع العملاء. شروط طلبات المتجر والكبائن تظهر لك في البوابة قبل أن تبدأ.",
-        "Joining is free and there is no subscription for now, and Montra takes nothing from your direct deals with customers. The terms for store and cabin orders are shown in your portal before you start."
+        "Joining is free and there is no subscription for now, and Montra takes nothing from your direct deals with customers. The terms for store and cabin orders are shown in your portal before you start.",
+        "الانضمام مجاني ولا يوجد اشتراك في الفترة الحالية. شروط التسوية على الطلبات تظهر لك في البوابة قبل أن تبدأ.",
+        "Joining is free and there is no subscription for now. The settlement terms for orders are shown in your portal before you start."
       ),
     },
     {
       q: L("هل سيرى العملاء اسمي ورقمي؟", "Will customers see my name and number?"),
-      a: L(
+      a: LM(
         "يظهر اسم متجرك وتقييماتك على عروضك. أما رقمك فلا يظهر إلا بعد أن يختارك العميل ويكشفه، ثم تتفقان مباشرة.",
-        "Your store name and ratings show on your offers. Your number is shown only after the customer picks you and reveals it, and then you deal directly."
+        "Your store name and ratings show on your offers. Your number is shown only after the customer picks you and reveals it, and then you deal directly.",
+        "لا يرى العملاء اسمك ولا رقمك: مونترا هي من تتعامل معهم، وتتابع معك الطلب وتسلّمه باسمها.",
+        "Customers do not see your name or number: Montra deals with them and follows the order with you."
       ),
     },
     {
       q: L("كيف أستلم مستحقاتي؟", "How do I get paid?"),
-      a: L(
+      a: LM(
         "في السوق المفتوح تستلم من العميل مباشرة وفق اتفاقكما. وفي طلبات المتجر والكبائن تُسوّى مستحقاتك بتحويل بنكي أو إنستاباي بعد تأكيد التسليم، ويظهر كل شيء في كشف حسابك.",
-        "In the open market you are paid by the customer directly as agreed. For store and cabin orders your payout is settled by bank transfer or InstaPay once delivery is confirmed, and everything shows in your ledger."
+        "In the open market you are paid by the customer directly as agreed. For store and cabin orders your payout is settled by bank transfer or InstaPay once delivery is confirmed, and everything shows in your ledger.",
+        "تُسوّى مستحقاتك عبر مونترا بتحويل بنكي أو إنستاباي بعد تأكيد التسليم، ويظهر كل شيء في كشف حسابك.",
+        "Your payout is settled through Montra by bank transfer or InstaPay once delivery is confirmed, and everything shows in your ledger."
       ),
     },
     {
@@ -290,9 +304,11 @@ export function JoinContent() {
                     {L("فني أو شركة تركيب وصيانة؟", "A technician or an installation and maintenance company?")}
                   </h2>
                   <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-                    {L(
+                    {LM(
                       "التركيب والصيانة والإصلاح والتحديث سوق مفتوح: يصلك طلب العميل، وترسل عرضك برسومك أنت، ويتفق معك العميل مباشرة. توثّق حسابك مجانًا، وتضيف صور أعمالك السابقة إلى ملفك. مونترا لا تنفّذ الأعمال ولا تأخذ منك عمولة.",
-                      "Installation, maintenance, repair and modernization are an open market: the customer's request reaches you, you send an offer with your own fees, and the customer deals with you directly. Verify your account for free and add photos of previous work to your profile. Montra does not do the work and takes no commission from you."
+                      "Installation, maintenance, repair and modernization are an open market: the customer's request reaches you, you send an offer with your own fees, and the customer deals with you directly. Verify your account for free and add photos of previous work to your profile. Montra does not do the work and takes no commission from you.",
+                      "التركيب والصيانة والإصلاح والتحديث: يصلك طلب العميل، وترسل عرضك برسومك أنت، وتختار مونترا الأنسب للعميل وتتابع معك الموعد والتنفيذ. توثّق حسابك مجانًا، وتضيف صور أعمالك السابقة إلى ملفك. مونترا لا تنفّذ الأعمال.",
+                      "Installation, maintenance, repair and modernization: the customer's request reaches you, you send an offer with your own fees, and Montra picks the best fit for the customer and follows the visit and the work with you. Verify your account for free and add photos of previous work to your profile. Montra does not do the work."
                     )}
                   </p>
                 </div>

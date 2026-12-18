@@ -6,7 +6,9 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { ALL_GUIDES } from "@/content/guides";
 import { fetchFromApi } from "@/lib/api/server";
 import { fetchBrands, fetchCategories } from "@/lib/catalog/server";
-import { faqJsonLd } from "@/lib/home/faq";
+import { faqJsonLd, homeFaq } from "@/lib/home/faq";
+import { isManagedMarket } from "@/lib/market-mode";
+import { getSiteConfig } from "@/lib/site-config";
 import { absoluteUploadUrl, publicApiBase, topBrands } from "@/lib/home/home-data";
 import { SITE_URL } from "@/lib/seo/site";
 import { fetchPublicTraderSlugs } from "@/lib/traders/server";
@@ -66,7 +68,7 @@ function homeGuides(): HomeGuideLink[] {
 }
 
 export default async function HomePage() {
-  const [featured, itemsTotal, categories, allBrands, clients, reviews, traders, providers] = await Promise.all([
+  const [featured, itemsTotal, categories, allBrands, clients, reviews, traders, providers, siteConfig] = await Promise.all([
     safeFetch<{ items: Item[] }>("/client/items?limit=8&featured=true", { items: [] }),
     // One row is enough: only `total` is read, for the numbers.
     safeFetch<{ total?: number }>("/client/items?limit=1", {}),
@@ -76,6 +78,7 @@ export default async function HomePage() {
     fetchReviewSummary(),
     fetchPublicTraderSlugs(),
     fetchProvidersSitemap(),
+    getSiteConfig(),
   ]);
 
   const apiBase = publicApiBase({ NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL, API_URL: process.env.API_URL });
@@ -89,7 +92,8 @@ export default async function HomePage() {
 
   return (
     <>
-      <JsonLd data={faqJsonLd()} />
+      {/* Same mode as the visible accordion (FaqSection), so the markup never contradicts the page. */}
+      <JsonLd data={faqJsonLd(homeFaq(isManagedMarket(siteConfig)))} />
       <HomeContent
         featuredItems={featured.items ?? []}
         categories={categories}

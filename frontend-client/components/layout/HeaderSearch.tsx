@@ -1,7 +1,7 @@
 "use client";
 
-import { forwardRef, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { forwardRef, Suspense, useEffect, useState, type FormEvent } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, Search } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { useHeroSearchStore } from "@/lib/store/heroSearch.store";
@@ -18,6 +18,23 @@ interface HeaderSearchProps {
   id?: string;
   /** Phone header: shorter placeholder and a slimmer box. */
   compact?: boolean;
+}
+
+/**
+ * On the catalogue the box shows the query in the URL (W-05), so the one
+ * search a phone has is never empty while the results are filtered by it.
+ * Its own component so useSearchParams sits inside a Suspense boundary.
+ */
+function QuerySync() {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const setQuery = useHeroSearchStore((s) => s.setQuery);
+  const urlQuery = searchParams.get("search");
+  const onCatalog = pathname === "/items";
+  useEffect(() => {
+    if (onCatalog) setQuery(urlQuery ?? "");
+  }, [onCatalog, urlQuery, setQuery]);
+  return null;
 }
 
 /**
@@ -73,6 +90,9 @@ export const HeaderSearch = forwardRef<HTMLInputElement, HeaderSearchProps>(
       >
         {/* The scope picker only fits once the header row is at its full 1400px:
             below that it squeezed the input to nothing beside the tabs. */}
+        <Suspense fallback={null}>
+          <QuerySync />
+        </Suspense>
         <label className="relative hidden shrink-0 items-center border-e border-border bg-muted/60 text-[13px] font-semibold text-foreground/80 transition-colors hover:bg-muted min-[1400px]:flex">
           <span className="sr-only">{scopeLabel}</span>
           <select

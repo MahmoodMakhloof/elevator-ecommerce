@@ -66,8 +66,16 @@ test.describe("client critical flows", () => {
     // The on-page filter Input filters items client-side. It is distinct from
     // the header search box: page filter placeholder is "ابحث عن قطع الغيار...",
     // header is "ابحث عن قطع غيار المصاعد...".
-    const searchBox = page.getByPlaceholder("ابحث عن قطع الغيار...");
-    await searchBox.fill(term);
+    // On phones the page box is hidden (W-05: one search, the header's); type
+    // there and submit, which lands on /items?search=… and filters the same way.
+    const pageBox = page.getByPlaceholder("ابحث عن قطع الغيار...");
+    if (await pageBox.isVisible()) {
+      await pageBox.fill(term);
+    } else {
+      const headerBox = page.locator("#header-search-mobile");
+      await headerBox.fill(term);
+      await headerBox.press("Enter");
+    }
 
     // Results narrow to the matches, best match first. The catalogue search
     // also matches descriptions, brands and words that sound alike (ranked

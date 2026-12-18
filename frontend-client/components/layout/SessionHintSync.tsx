@@ -2,16 +2,22 @@
 
 import { useEffect } from "react";
 import { useAuthStore } from "@/lib/store/auth.store";
-import { setSessionHint, settleSessionAttr } from "@/lib/home/session-hint";
+import { setCachedInitial, setSessionHint, settleSessionAttr } from "@/lib/home/session-hint";
 
 /** Keeps the «signed in last time» hint cookie in step with the real session (lib/home/session-hint). */
 export function SessionHintSync() {
   const sessionState = useAuthStore((s) => s.sessionState);
+  const name = useAuthStore((s) => s.user?.name);
   useEffect(() => {
-    if (sessionState === "authenticated") setSessionHint(true);
-    else if (sessionState === "anonymous") setSessionHint(false);
+    if (sessionState === "authenticated") {
+      setSessionHint(true);
+      setCachedInitial((name || "M").trim().charAt(0).toUpperCase());
+    } else if (sessionState === "anonymous") {
+      setSessionHint(false);
+      setCachedInitial(null);
+    }
     // "unreachable" keeps the cookie (the API is down, the user is not signed out).
     if (sessionState !== "unknown") settleSessionAttr();
-  }, [sessionState]);
+  }, [sessionState, name]);
   return null;
 }
