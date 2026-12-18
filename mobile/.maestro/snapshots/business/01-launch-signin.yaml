@@ -1,0 +1,19 @@
+appId: com.montralift.business
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+    permissions: { all: allow }
+- extendedWaitUntil:
+    visible: '.*'
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 01-launch
+- takeScreenshot: 01-sign-in
+- tapOn:
+    text: 'رقم الموبايل'
+    optional: true
+- takeScreenshot: 01-sign-in-phone-focused
+- scroll
+- takeScreenshot: 01-sign-in-scrolled

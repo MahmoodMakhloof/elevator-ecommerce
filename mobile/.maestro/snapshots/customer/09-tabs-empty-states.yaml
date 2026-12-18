@@ -1,0 +1,42 @@
+appId: com.montralift.app
+---
+- launchApp
+- openLink: montra://
+- waitForAnimationToEnd:
+    timeout: 8000
+- tapOn:
+    text: 'طلباتي'
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 09-tab-orders
+- tapOn:
+    text: 'اطلب'
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 09-tab-need
+- tapOn:
+    text: 'الرسائل'
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 09-tab-messages
+- tapOn:
+    text: 'حسابي'
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 09-tab-account
+- scroll
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 09-tab-account-scrolled
+- openLink: montra://notifications
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 09-notifications
+- openLink: montra://shop/orders
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 09-store-orders

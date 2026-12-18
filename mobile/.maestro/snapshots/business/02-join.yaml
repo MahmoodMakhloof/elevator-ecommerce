@@ -1,0 +1,14 @@
+appId: com.montralift.business
+---
+- launchApp
+- openLink: montra-business://join
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 02-join
+- scroll
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 02-join-scrolled
+- scroll
+- scroll
+- takeScreenshot: 02-join-bottom

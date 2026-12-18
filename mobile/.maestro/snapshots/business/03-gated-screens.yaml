@@ -1,0 +1,32 @@
+appId: com.montralift.business
+---
+# Signed out: these should redirect to sign-in (a screenshot confirms the gate).
+- launchApp
+- openLink: montra-business://inbox
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 03-dashboard-inbox-gated
+- openLink: montra-business://trader/orders
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 03-orders-gated
+- openLink: montra-business://products
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 03-products-gated
+- openLink: montra-business://tenders
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 03-tenders-rfq-gated
+- openLink: montra-business://account
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 03-account-gated
+- openLink: montra-business://unsupported
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 03-unsupported-account
+- openLink: montra-business://no-such-screen
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 03-not-found

@@ -1,0 +1,23 @@
+appId: com.montralift.app
+---
+- launchApp
+- openLink: montra://shop/quote
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 07-quote-request-form
+- openLink: montra://request/new
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 07-new-request
+- scroll
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 07-new-request-scrolled
+- openLink: montra://tender/new
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 07-new-tender
+- openLink: montra://technicians/request
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 07-technician-request

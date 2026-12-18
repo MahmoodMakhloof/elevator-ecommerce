@@ -1,0 +1,35 @@
+appId: com.montralift.app
+---
+- launchApp
+- openLink: montra://guides
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 10-guides
+- openLink: montra://used
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 10-used-market
+- openLink: montra://technicians
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 10-technicians
+- openLink: montra://tender
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 10-tenders
+- openLink: montra://project/calculator
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 10-calculator
+- openLink: montra://project
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 10-projects
+- openLink: montra://fault-codes
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 10-fault-codes
+- openLink: montra://support
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 10-support

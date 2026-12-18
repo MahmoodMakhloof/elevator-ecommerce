@@ -1,0 +1,29 @@
+appId: com.montralift.app
+---
+- launchApp
+- waitForAnimationToEnd:
+    timeout: 8000
+- tapOn:
+    text: 'لاحقًا'
+    optional: true
+- tapOn:
+    text: 'الرئيسية'
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 02-home-top
+- scroll
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 02-home-scroll-1
+- scroll
+- scroll
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 02-home-scroll-2
+- scroll
+- scroll
+- scroll
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 02-home-bottom

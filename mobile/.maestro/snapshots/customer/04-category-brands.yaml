@@ -1,0 +1,22 @@
+appId: com.montralift.app
+---
+- launchApp
+- openLink: montra://shop
+- waitForAnimationToEnd:
+    timeout: 10000
+- takeScreenshot: 04-store-home
+- scroll
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 04-store-home-scrolled
+# First category tile / list entry (position based: ids are not stable).
+- tapOn:
+    point: '25%,38%'
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 04-category-list
+- openLink: montra://shop/brands
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 04-brands

@@ -1,0 +1,39 @@
+appId: com.montralift.app
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+    permissions: { all: allow }
+- extendedWaitUntil:
+    visible: '.*'
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 01-launch-first-screen
+# First-launch role picker («من أنت؟») when the app shows it.
+- tapOn:
+    text: 'فني.*|.*فني'
+    optional: true
+- takeScreenshot: 01-onboarding-role-selected
+- tapOn:
+    text: 'متابعة'
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 01-onboarding-next-step
+- back
+- tapOn:
+    text: 'لاحقًا'
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 01-after-skip
+# Language picker.
+- openLink: montra://settings/language
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 01-language
+- openLink: montra://settings/country
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 01-country

@@ -1,0 +1,15 @@
+appId: com.montralift.app
+---
+- launchApp
+- openLink: montra://shop/cart
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 06-cart-empty
+- openLink: montra://shop/favorites
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 06-favorites
+- openLink: montra://shop/checkout
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 06-checkout-empty

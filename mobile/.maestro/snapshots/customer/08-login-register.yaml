@@ -1,0 +1,23 @@
+appId: com.montralift.app
+---
+- launchApp
+- openLink: montra://sign-in
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 08-login-phone
+- openLink: montra://sign-in-email
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 08-login-email
+- tapOn:
+    text: 'ليس لديك حساب؟ أنشئ حسابًا بالبريد'
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 08-register-email
+- scroll
+- takeScreenshot: 08-register-email-scrolled
+- openLink: montra://welcome
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 08-welcome-role

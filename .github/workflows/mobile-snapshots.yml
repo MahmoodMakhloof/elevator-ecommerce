@@ -1,0 +1,156 @@
+name: Mobile · UX snapshots (staging)
+
+# Builds each Expo app as a release-like, debug-signed APK pointed at STAGING
+# (https://test-api.montralift.com/api/v1), installs it on an Android emulator
+# (API 34, Pixel 6 profile) and drives it with Maestro, saving a screenshot of
+# every main screen reachable without logging in. The customer app gets an extra
+# logged-in pass when the STAGING_TESTER_EMAIL / STAGING_TESTER_PASSWORD
+# secrets exist (skipped otherwise). No EAS account or signing keys involved:
+# `expo prebuild` + `gradlew assembleRelease` (the template signs with the debug keystore).
+#
+# Output: artifact mobile-snapshots-<app> (PNG files, 14 days).
+# Flows: mobile/.maestro/snapshots/<app>/*.yaml, runner: mobile/.maestro/run-snapshots.sh.
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Which app
+        type: choice
+        options: [both, customer, business]
+        default: both
+  push:
+    branches: ['design/**']
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/mobile-snapshots.yml'
+
+concurrency:
+  group: mobile-snapshots-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  STAGING_API_URL: https://test-api.montralift.com/api/v1
+  STAGING_WEB_URL: https://test.montralift.com
+  STAGING_TRADER_WEB_URL: https://test-trader.montralift.com
+
+jobs:
+  snapshots:
+    name: Snapshots · ${{ matrix.app }}
+    if: github.event_name == 'push' || github.event.inputs.app == 'both' || github.event.inputs.app == matrix.app
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: customer
+            app_id: com.montralift.app
+          - app: business
+            app_id: com.montralift.business
+    env:
+      APP: ${{ matrix.app }}
+      APP_ID: ${{ matrix.app_id }}
+      APP_DIR: mobile/apps/${{ matrix.app }}
+      EXPO_NO_TELEMETRY: '1'
+      CI: '1'
+      GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" -Dorg.gradle.daemon=false
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h /
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            mobile/package.json
+            mobile/apps/*/package.json
+            mobile/packages/*/package.json
+
+      - name: Gradle cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-snap-${{ runner.os }}-${{ env.APP }}-${{ hashFiles('mobile/package.json', 'mobile/apps/*/package.json', 'mobile/packages/*/package.json') }}
+          restore-keys: |
+            gradle-snap-${{ runner.os }}-${{ env.APP }}-
+
+      - name: Install dependencies
+        working-directory: mobile
+        run: npm install --no-audit --no-fund --no-package-lock
+
+      # EXPO_PUBLIC_* values are inlined into the JS bundle at build time.
+      - name: Prebuild (native project)
+        working-directory: ${{ env.APP_DIR }}
+        env:
+          EXPO_PUBLIC_API_URL: ${{ env.STAGING_API_URL }}
+          EXPO_PUBLIC_WEB_URL: ${{ env.STAGING_WEB_URL }}
+          EXPO_PUBLIC_TRADER_WEB_URL: ${{ env.STAGING_TRADER_WEB_URL }}
+        run: npx expo prebuild --platform android --no-install --clean
+
+      - name: Build release APK (x86_64, debug-signed)
+        working-directory: ${{ env.APP_DIR }}/android
+        env:
+          EXPO_PUBLIC_API_URL: ${{ env.STAGING_API_URL }}
+          EXPO_PUBLIC_WEB_URL: ${{ env.STAGING_WEB_URL }}
+          EXPO_PUBLIC_TRADER_WEB_URL: ${{ env.STAGING_TRADER_WEB_URL }}
+        run: |
+          set -euo pipefail
+          ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon --stacktrace
+          apk=$(find app/build/outputs/apk/release -name '*.apk' | head -n1)
+          test -n "$apk"
+          cp "$apk" "$RUNNER_TEMP/app.apk"
+          ls -l "$RUNNER_TEMP/app.apk"
+
+      - name: Install Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Snapshots on emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        env:
+          STAGING_TESTER_EMAIL: ${{ secrets.STAGING_TESTER_EMAIL }}
+          STAGING_TESTER_PASSWORD: ${{ secrets.STAGING_TESTER_PASSWORD }}
+          SNAP_OUT: ${{ github.workspace }}/snapshots
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          heap-size: 576M
+          disable-animations: true
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: bash mobile/.maestro/run-snapshots.sh
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-snapshots-${{ matrix.app }}
+          path: snapshots
+          retention-days: 14
+          if-no-files-found: error

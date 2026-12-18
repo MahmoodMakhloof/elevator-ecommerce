@@ -1,0 +1,30 @@
+appId: com.montralift.app
+---
+- launchApp
+- openLink: montra://shop/search
+- waitForAnimationToEnd:
+    timeout: 6000
+- tapOn:
+    text: 'ابحث باسم القطعة أو الماركة أو الموديل'
+    optional: true
+- inputText: motor
+- hideKeyboard:
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 10000
+# First result card.
+- tapOn:
+    point: '50%,32%'
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 10000
+- takeScreenshot: 05-product-top
+- scroll
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 05-product-scroll-1
+- scroll
+- scroll
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 05-product-scroll-2
