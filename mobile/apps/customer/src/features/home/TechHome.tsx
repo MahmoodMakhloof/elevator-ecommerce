@@ -16,6 +16,7 @@ import { BellButton, NeedsReplySection } from './HomeParts';
 import { AnswersBanner, DraftBanner, VerifyBanner } from './HomeBanners';
 import { HomeFeatures } from './HomeFeatures';
 import { NearbyJobs } from './NearbyJobs';
+import { SearchLauncher } from '../store/components/SearchBar';
 import { firstName, greetingKey, type RoleHome } from './useRoleHome';
 
 export function TechHome({ home, hasDraft }: { home: RoleHome; hasDraft: boolean }) {
@@ -50,6 +51,8 @@ export function TechHome({ home, hasDraft }: { home: RoleHome; hasDraft: boolean
           </View>
           <BellButton onInk />
         </View>
+        {/* Search is how most visitors start: a pill that opens the store search (M-29). */}
+        <SearchLauncher onPress={() => router.push('/shop/search')} />
         <View style={styles.quick}>
           <QuickAction
             primary

@@ -37,6 +37,7 @@ import {
   relativeTime,
   useApi,
   useI18n,
+  useMarketCopy,
   useSession,
   useTheme,
   type IconName,
@@ -52,6 +53,7 @@ import { offerFloor } from '../../../src/features/market/stage';
 export default function ContactScreen() {
   const theme = useTheme();
   const { t, locale } = useI18n();
+  const { t: mt } = useMarketCopy();
   const c = theme.colors;
   const { offerId, requestId } = useLocalSearchParams<{ offerId: string; requestId: string }>();
   const signedIn = useSession((s) => s.status === 'signedIn');
@@ -211,7 +213,7 @@ export default function ContactScreen() {
             </Text>
           ) : (
             <Text variant="small" tone="muted">
-              {t('market.contact.noChannels')}
+              {mt('market.contact.noChannels')}
             </Text>
           )}
           {where ? (
@@ -255,7 +257,7 @@ export default function ContactScreen() {
       <View style={[styles.note, { backgroundColor: c.actionSoft, borderRadius: theme.radius.md }]}>
         <Icon name="information-circle-outline" size={20} color={c.actionText} />
         <Text variant="small" style={styles.flex}>
-          {t('journey.contact.mention', { price })} {askLine}
+          {mt('journey.contact.mention', { price })} {askLine}
         </Text>
       </View>
 
@@ -278,7 +280,7 @@ export default function ContactScreen() {
         </Card>
       ) : (
         <Text variant="small" tone="faint" center>
-          {offer.rateableAt ? t('market.rate.laterFrom', { date: formatDate(offer.rateableAt, locale, true) }) : t('market.rate.later')}
+          {offer.rateableAt ? t('market.rate.laterFrom', { date: formatDate(offer.rateableAt, locale, true) }) : mt('market.rate.later')}
         </Text>
       )}
 

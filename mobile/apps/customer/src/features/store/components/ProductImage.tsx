@@ -15,9 +15,11 @@ export interface ProductImageProps {
   style?: StyleProp<ViewStyle>;
   contentFit?: 'cover' | 'contain';
   accessibilityLabel?: string;
+  /** Size of the no-photo icon, for big frames (the product page) where the card default looks blank. */
+  iconSize?: number;
 }
 
-export function ProductImage({ uri, size, style, contentFit = 'contain', accessibilityLabel }: ProductImageProps) {
+export function ProductImage({ uri, size, style, contentFit = 'contain', accessibilityLabel, iconSize }: ProductImageProps) {
   const theme = useTheme();
   const box: ViewStyle = {
     width: size ?? '100%',
@@ -40,7 +42,7 @@ export function ProductImage({ uri, size, style, contentFit = 'contain', accessi
           transition={150}
         />
       ) : (
-        <Icon name="cube-outline" size={size ? Math.max(18, size / 2.5) : 36} color={theme.colors.textMuted} />
+        <Icon name="cube-outline" size={iconSize ?? (size ? Math.max(18, size / 2.5) : 36)} color={theme.colors.textMuted} />
       )}
     </View>
   );

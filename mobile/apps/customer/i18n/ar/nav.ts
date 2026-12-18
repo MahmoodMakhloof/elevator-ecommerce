@@ -29,8 +29,8 @@ export const nav = {
     new: 'طلب جديد',
     filter: {
       all: 'الكل',
-      parts: 'قطع',
-      store: 'متجر',
+      parts: 'طلبات عروض الأسعار',
+      store: 'طلبات الشراء',
       technicians: 'فنيين',
       tenders: 'مناقصات',
       cabins: 'كبائن',
@@ -42,7 +42,7 @@ export const nav = {
     },
     kind: {
       request: 'طلب عرض سعر',
-      order: 'طلب من المتجر',
+      order: 'طلب شراء',
       job: 'اطلب فني',
       tender: 'مناقصة',
       cabin: 'طلب كابينة',

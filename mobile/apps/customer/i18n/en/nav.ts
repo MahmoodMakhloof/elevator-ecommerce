@@ -29,8 +29,8 @@ export const nav = {
     new: 'New request',
     filter: {
       all: 'All',
-      parts: 'Parts',
-      store: 'Store',
+      parts: 'Quote requests',
+      store: 'Store orders',
       technicians: 'Technicians',
       tenders: 'Tenders',
       cabins: 'Cabins',

@@ -40,6 +40,13 @@ export default function ProjectsSectionScreen() {
       <Stack.Screen options={{ title: t('nav.sections.projects.title') }} />
       <Text variant="caption">{t('projects.hub.projectsHint')}</Text>
 
+      {!signedIn ? (
+        <View style={{ paddingVertical: theme.spacing.sm }}>
+          <SignInPrompt message={t('projects.hub.guestHint')} />
+        </View>
+      ) : null}
+
+
       {signedIn && loading ? <Loading inline /> : null}
       {signedIn && error && !data ? <ErrorState error={error} onRetry={reload} /> : null}
 
@@ -76,12 +83,6 @@ export default function ProjectsSectionScreen() {
         subtitle={t('projects.gallery.hubHint')}
         action={{ label: t('projects.gallery.open'), icon: 'images-outline', variant: 'outline', onPress: () => go('/project/gallery') }}
       />
-
-      {!signedIn ? (
-        <View style={{ paddingVertical: theme.spacing.lg }}>
-          <SignInPrompt message={t('projects.hub.guestHint')} />
-        </View>
-      ) : null}
     </Screen>
   );
 }

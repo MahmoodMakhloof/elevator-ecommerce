@@ -251,7 +251,7 @@ export const store = {
     failed: 'تعذر إرسال الإيصال. حاول مرة أخرى.',
   },
   orders: {
-    signInHint: 'سجّل الدخول لعرض طلباتك.',
+    signInHint: 'تجد هنا حالة كل طلب شراء وفاتورته وموعد تسليمه.',
     number: 'طلب رقم {ref}',
     units: {
       zero: 'بلا قطع',

@@ -251,7 +251,7 @@ export const store = {
     failed: 'Could not send the receipt. Please try again.',
   },
   orders: {
-    signInHint: 'Sign in to see your orders.',
+    signInHint: 'Each store order, its invoice and delivery date appear here.',
     number: 'Order {ref}',
     units: {
       zero: 'No units',

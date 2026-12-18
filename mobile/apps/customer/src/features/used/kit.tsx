@@ -32,6 +32,7 @@ import {
   useTheme,
   usedApi,
   type IconName,
+  localizeCity,
 } from '@montra/core';
 import { useUsedGate } from './gate';
 import { SoldSheet } from './SoldSheet';
@@ -175,7 +176,7 @@ export function SellerTrust({ seller }: { seller: usedApi.Seller | null }) {
 export function ListingCard({ item, showStatus, sellerView }: { item: usedApi.Listing; showStatus?: boolean; sellerView?: boolean }) {
   const { t, locale } = useI18n();
   const theme = useTheme();
-  const place = [item.city, item.region ? (locale === 'ar' ? item.region.nameAr : item.region.nameEn) : null, item.country ? (locale === 'ar' ? item.country.nameAr : item.country.nameEn) : null]
+  const place = [localizeCity(item.city, locale), item.region ? (locale === 'ar' ? item.region.nameAr : item.region.nameEn) : null, item.country ? (locale === 'ar' ? item.country.nameAr : item.country.nameEn) : null]
     .filter(Boolean)
     .join(' · ');
   return (

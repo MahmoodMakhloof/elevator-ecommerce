@@ -18,6 +18,7 @@ import {
   toast,
   useCountries,
   useI18n,
+  useSession,
   useTheme,
   type Country,
 } from '@montra/core';
@@ -27,7 +28,10 @@ export default function SettingsCountryScreen() {
   const theme = useTheme();
   const { t, locale } = useI18n();
   const { data, error, loading, reload } = useCountries(false);
-  const [current, setCurrent] = useState<string | null>(null);
+  const [stored, setCurrent] = useState<string | null>(null);
+  const accountCountry = useSession((st) => st.user?.countryCode);
+  // Nothing chosen on this device yet: the account's country (or Egypt) is the one in use, so mark it.
+  const current = stored ?? accountCountry ?? 'EG';
 
   useEffect(() => {
     void getLastCountry().then(setCurrent);
