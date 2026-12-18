@@ -21,29 +21,34 @@ const fadeUp = {
 };
 
 const managedAbout = {
-  ar: (a: { story: object; buyers: object }) => ({
+  ar: {
     description: "مونترا تجمع أصحاب المصاعد بالتجار والفنيين والشركات والمصانع الموثّقين في بلدهم: تطلب ما تحتاجه فتختار مونترا لك أفضل عرض وتتابع طلبك حتى التسليم، بلا رسوم خدمة على العميل.",
-    story: {
-      ...a.story,
-      p2: "أنشئت مونترا لتجمع الطرفين في مكان واحد. يكتب العميل طلبه مرة واحدة، فتصل عروض موثّقة بأسعارها، وتختار مونترا الأنسب وتتابع الطلب حتى التسليم. نحن لا نركّب ولا نصون ولا نتقاضى رسوم خدمة من العميل، بل نوصّل الطلب إلى الجهة المناسبة ونوثّقها ونتابع التنفيذ.",
-    },
-    buyers: { ...a.buyers, point3: "تقييمات حقيقية بعد التعامل، وبياناتك محمية لدى مونترا، وحماية لطلبات المتجر" },
-  }),
-  en: (a: { story: object; buyers: object }) => ({
+    p2: "أنشئت مونترا لتجمع الطرفين في مكان واحد. يكتب العميل طلبه مرة واحدة، فتصل عروض موثّقة بأسعارها، وتختار مونترا الأنسب وتتابع الطلب حتى التسليم. نحن لا نركّب ولا نصون ولا نتقاضى رسوم خدمة من العميل، بل نوصّل الطلب إلى الجهة المناسبة ونوثّقها ونتابع التنفيذ.",
+    point3: "تقييمات حقيقية بعد التعامل، وبياناتك محمية لدى مونترا، وحماية لطلبات المتجر",
+  },
+  en: {
     description: "Montra connects lift owners with verified traders, technicians, companies and factories in their own country: ask for what you need, and Montra picks the best offer for you and follows your order until delivery, with no service fee for customers.",
-    story: {
-      ...a.story,
-      p2: "Montra puts both sides in one place. A customer writes the request once, verified offers arrive with their prices, and Montra picks the best fit and follows the order until delivery. We do not install, maintain or charge customers a service fee; we route the request, verify the other side and follow the work.",
-    },
-    buyers: { ...a.buyers, point3: "Real ratings after dealing, your details kept private by Montra, and protection for store orders" },
-  }),
+    p2: "Montra puts both sides in one place. A customer writes the request once, verified offers arrive with their prices, and Montra picks the best fit and follows the order until delivery. We do not install, maintain or charge customers a service fee; we route the request, verify the other side and follow the work.",
+    point3: "Real ratings after dealing, your details kept private by Montra, and protection for store orders",
+  },
 };
 
 export function AboutContent() {
   const { t: base, dir, locale } = useI18n();
   // Managed market: Montra picks the offer and follows the order; no promise of a direct deal or a revealed number.
   const managed = useManagedMarket();
-  const t = managed ? { ...base, about: { ...base.about, ...managedAbout[locale === "en" ? "en" : "ar"](base.about) } } : base;
+  const m = managedAbout[locale === "en" ? "en" : "ar"];
+  const t = managed
+    ? {
+        ...base,
+        about: {
+          ...base.about,
+          description: m.description,
+          story: { ...base.about.story, p2: m.p2 },
+          buyers: { ...base.about.buyers, point3: m.point3 },
+        },
+      }
+    : base;
 
   const values = [
     { icon: ShieldCheck, ...t.about.values.trust },
