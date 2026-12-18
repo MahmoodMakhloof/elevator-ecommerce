@@ -328,10 +328,10 @@ function SidebarNav({
         const group = items.filter((i) => i.group === g);
         if (group.length === 0) return null;
         return (
-          <section key={g} aria-label={t.shell.groups[g]} className="mt-4">
-            <h2 className="px-3 pb-1 text-xs font-semibold text-muted-foreground">{t.shell.groups[g]}</h2>
+          <div key={g} role="group" aria-label={t.shell.groups[g]} className="mt-4">
+            <p className="m-0 px-3 pb-1 text-xs font-semibold text-muted-foreground">{t.shell.groups[g]}</p>
             <ul className="flex flex-col gap-0.5">{group.map(renderItem)}</ul>
-          </section>
+          </div>
         );
       })}
     </nav>
