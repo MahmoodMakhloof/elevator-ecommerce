@@ -226,15 +226,12 @@ export interface CabinOrder {
   design: CabinOrderDesign;
   /** What this factory is owed for the job. */
   manufacturerPrice: number;
-  /** Held by the platform, never by the factory. */
-  depositAmount: number;
   depositStatus: DepositStatus;
-  depositPercent: number;
+  /** The customer paid the platform a deposit (no amount is ever sent). */
+  customerPaidPlatform?: boolean;
   depositSettledAt: string | null;
   /** Cash the factory collects from the customer on delivery. */
   amountToCollectFromCustomer: number;
-  /** What the platform transfers from the held deposit at settlement. */
-  depositPayoutAmount: number;
   /** null until this factory accepts. */
   notes: string | null;
   customer: { name: string | null; phone: string | null } | null;
@@ -554,8 +551,8 @@ export interface SupplierView {
   amountOwedToSupplier: number;
   /** Cash to collect from the customer at the door (0 = nothing to collect). */
   amountToCollectFromCustomer: number;
-  /** Customer money the platform already holds for this order. */
-  depositHeldByPlatform: number;
+  /** The customer already paid the platform (all or part). Never an amount. */
+  customerPaidPlatform: boolean;
   /** Shipping paid by the customer to the courier; the supplier's own money, included in amountToCollectFromCustomer. */
   deliveryFee: number;
 }

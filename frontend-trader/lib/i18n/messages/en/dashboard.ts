@@ -39,6 +39,8 @@ export const dashboard: typeof Ar = {
   actionEmptyTitle: "Nothing needs you right now",
   actionEmptyDescription: "Orders and returns are on track. We'll let you know when something new arrives.",
   viewAllCount: "View all ({count})",
+  actionCount: "{count} waiting for you — start with the oldest",
+  actionOpenInbox: "Open the inbox",
 
   recentOrders: "Recent orders",
   recentOrdersEmptyTitle: "No orders yet",

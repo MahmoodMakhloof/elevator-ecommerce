@@ -155,7 +155,7 @@ export const orders = {
   agreedPrice: "السعر المتفق عليه وقت الطلب",
   // Why this order came to you (supplier selection; never names other suppliers).
   assignmentReason: {
-    PRICED: "أُسند إليك لأن سعرك هو الذي بُني عليه سعر البيع.",
+    PRICED: "أُسند إليك هذا الطلب.",
     FALLBACK: "أُسند إليك لأنك أنسب مورّد متاح لهذا الطلب.",
     MANUAL: "أسندت إدارة المنصة هذا الطلب إليك.",
   },
@@ -165,8 +165,7 @@ export const orders = {
   owedToYou: "مستحقك",
   owedToYouHint: "بأسعارك، ويُحتسب لك في حسابك مع المنصة.",
   collectOnDelivery: "تحصّل من العميل عند التسليم",
-  nothingToCollect: "لا يوجد ما تحصّله — العميل دفع للمنصة",
-  depositHeld: "دفع العميل مقدمًا {amount} للمنصة، وسيُحتسب لك في حسابك مع المنصة.",
+  nothingToCollect: "العميل دفع قيمة الطلب للمنصة — لا تحصّل منه شيئًا عند التسليم",
 
   timelineSection: "سجل الطلب",
   timeline: {

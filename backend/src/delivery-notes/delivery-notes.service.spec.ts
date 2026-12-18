@@ -470,7 +470,7 @@ describe('DeliveryNotesService', () => {
       expect(view.subOrder.supplierView).toEqual({
         amountOwedToSupplier: 500,
         amountToCollectFromCustomer: 450,
-        depositHeldByPlatform: 150,
+        customerPaidPlatform: true,
         deliveryFee: 0,
       });
     });

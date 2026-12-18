@@ -12,7 +12,7 @@ import { SubOrdersService } from "../sub-orders/sub-orders.service";
 import { CommissionService } from "../commissions/commission.service";
 import { lockTraderLedger } from "../commissions/ledger-lock.util";
 import { appendTraderLedgerEntries, ledgerKeys } from "../commissions/trader-dues-ledger";
-import { computeSupplierView } from "../sub-orders/supplier-view.util";
+import { computeSupplierView, toSupplierFacingView } from "../sub-orders/supplier-view.util";
 import { SettingsService } from "../settings/settings.service";
 import { escapeHtml } from "../common/html.util";
 import { montraMarkSvg } from "../common/invoice-template";
@@ -851,7 +851,7 @@ export class DeliveryNotesService {
             trader: so.trader
               ? { id: so.trader.id, companyName: so.trader.companyName }
               : undefined,
-            supplierView: order ? computeSupplierView({ subOrder: so, order }) : null,
+            supplierView: order ? toSupplierFacingView(computeSupplierView({ subOrder: so, order })) : null,
           }
         : so,
       vendor: note.vendor

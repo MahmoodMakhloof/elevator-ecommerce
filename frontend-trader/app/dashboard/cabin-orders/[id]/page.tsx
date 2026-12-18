@@ -827,9 +827,7 @@ function CustomerSection({ order }: { order: CabinOrderDetail }) {
 function MoneySection({ order }: { order: CabinOrderDetail }) {
   const { t, locale } = useI18n();
   const d = t.cabin.detail;
-  const hasDeposit = order.depositStatus !== "NOT_REQUIRED" && Number(order.depositAmount) > 0;
   const isCancelled = order.status === "CANCELLED";
-  const showPayout = hasDeposit && !isCancelled && order.depositStatus !== "REFUNDED";
 
   return (
     <Section title={d.money} icon={<Banknote />}>
@@ -841,40 +839,17 @@ function MoneySection({ order }: { order: CabinOrderDetail }) {
         </div>
 
         <InfoList>
-          {hasDeposit ? (
-            <InfoRow
-              label={d.depositHeld}
-              stacked
-              value={
-                <span className="flex flex-wrap items-center gap-2">
-                  <Money amount={order.depositAmount} />
-                  <StatusBadge kind="deposit" status={order.depositStatus} className="whitespace-normal" />
-                </span>
-              }
-            />
-          ) : (
-            <InfoRow
-              label={t.cabin.common.deposit}
-              value={<StatusBadge kind="deposit" status={order.depositStatus} />}
-            />
-          )}
+          <InfoRow
+            label={t.cabin.common.deposit}
+            value={<StatusBadge kind="deposit" status={order.depositStatus} />}
+          />
           {!isCancelled ? (
             <InfoRow label={d.collectOnDelivery} value={<Money amount={order.amountToCollectFromCustomer} />} stacked />
           ) : null}
-          {showPayout ? (
+          {order.depositSettledAt ? (
             <InfoRow
-              label={d.payoutAfterSettlement}
-              stacked
-              value={
-                <span className="flex flex-col gap-0.5">
-                  <Money amount={order.depositPayoutAmount} />
-                  {order.depositSettledAt ? (
-                    <span className="text-xs font-normal text-muted-foreground">
-                      {interpolate(d.settledOn, { date: formatDate(order.depositSettledAt, { locale }) })}
-                    </span>
-                  ) : null}
-                </span>
-              }
+              label={d.depositSettled}
+              value={formatDate(order.depositSettledAt, { locale })}
             />
           ) : null}
         </InfoList>

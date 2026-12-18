@@ -1,6 +1,7 @@
 import {
   allocateDepositShare,
   computeSupplierView,
+  toSupplierFacingView,
   toTraderSubOrderView,
 } from './supplier-view.util';
 
@@ -195,9 +196,41 @@ describe('toTraderSubOrderView', () => {
     expect(view.supplierView).toEqual({
       amountOwedToSupplier: 500,
       amountToCollectFromCustomer: 600,
-      depositHeldByPlatform: 0,
+      customerPaidPlatform: false,
       deliveryFee: 0,
     });
+  });
+
+  it('a prepaid order never exposes the customer-paid amount (it equals the customer total)', () => {
+    const prepaidOrder = {
+      id: 'o-1', orderNumber: 'ORD-1', createdAt: new Date(), status: 'CONFIRMED',
+      paymentMethod: 'BANK_TRANSFER', paymentStatus: 'PAID', total: 15655,
+      depositStatus: 'CONFIRMED', depositAmount: 15655, depositPercent: 1,
+      shippingAddress: null, user: null,
+    };
+    const view = toTraderSubOrderView({
+      id: 'so-1', orderId: 'o-1', traderId: 't-1', status: 'ACCEPTED',
+      total: 15655, shippingCost: 0, internalPrice: 9393, order: prepaidOrder, subOrderItems: [],
+    });
+    expect(view.supplierView).toEqual({
+      amountOwedToSupplier: 9393,
+      amountToCollectFromCustomer: 0,
+      customerPaidPlatform: true,
+      deliveryFee: 0,
+    });
+    expect(JSON.stringify(view)).not.toContain('15655');
+    expect(view.supplierView).not.toHaveProperty('depositHeldByPlatform');
+  });
+});
+
+describe('toSupplierFacingView', () => {
+  it('drops depositHeldByPlatform and keeps only a boolean', () => {
+    expect(
+      toSupplierFacingView({ amountOwedToSupplier: 500, amountToCollectFromCustomer: 450, depositHeldByPlatform: 150, deliveryFee: 0 }),
+    ).toEqual({ amountOwedToSupplier: 500, amountToCollectFromCustomer: 450, customerPaidPlatform: true, deliveryFee: 0 });
+    expect(
+      toSupplierFacingView({ amountOwedToSupplier: 500, amountToCollectFromCustomer: 600, depositHeldByPlatform: 0, deliveryFee: 0 }).customerPaidPlatform,
+    ).toBe(false);
   });
 });
 

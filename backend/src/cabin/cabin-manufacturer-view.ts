@@ -477,15 +477,17 @@ export function toManufacturerOrderView(
 
     /** What this factory is owed for the job. */
     manufacturerPrice: toNumber(yourPrice),
-    /** Held by the platform in escrow, never by the factory. */
-    depositAmount: toNumber(order.depositAmount),
+    /**
+     * Deposit STATUS only. The deposit amount and percent are customer-side
+     * figures (deposit + amountToCollect would add up to the customer total),
+     * so they never reach the factory.
+     */
     depositStatus: order.depositStatus,
-    depositPercent: toNumber(order.depositPercent),
+    /** The customer has paid the platform a deposit (no amount). */
+    customerPaidPlatform: depositCounts && ['CONFIRMED', 'SETTLED'].includes(order.depositStatus),
     depositSettledAt: order.depositSettledAt,
     /** Cash the factory collects from the customer on delivery. */
     amountToCollectFromCustomer: toNumber(collect),
-    /** What the platform transfers from the held deposit at settlement (never negative). */
-    depositPayoutAmount: toNumber(Prisma.Decimal.max(round2(yourPrice.minus(collect)), 0)),
     /**
      * When the platform's dues exceed the held deposit, the cash collected at the
      * door already includes them: this is what the factory then owes the platform

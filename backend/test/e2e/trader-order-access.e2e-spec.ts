@@ -230,7 +230,7 @@ describe('Trader order access & delivery guards (e2e)', () => {
       expect(res.body.subOrders[0].supplierView).toEqual({
         amountOwedToSupplier: 500,
         amountToCollectFromCustomer: 600,
-        depositHeldByPlatform: 0,
+        customerPaidPlatform: false,
         deliveryFee: 0,
       });
       expect(JSON.stringify(res.body)).not.toContain(traderB.email);
@@ -292,7 +292,7 @@ describe('Trader order access & delivery guards (e2e)', () => {
       expect(res.body.supplierView).toEqual({
         amountOwedToSupplier: 500,
         amountToCollectFromCustomer: 600,
-        depositHeldByPlatform: 0,
+        customerPaidPlatform: false,
         deliveryFee: 0,
       });
     });
@@ -304,7 +304,7 @@ describe('Trader order access & delivery guards (e2e)', () => {
       expect(a.body.supplierView).toEqual({
         amountOwedToSupplier: 500,
         amountToCollectFromCustomer: 450,
-        depositHeldByPlatform: 150,
+        customerPaidPlatform: true,
         deliveryFee: 0,
       });
       // traderB's part is 400/1000 -> 100 held, 300 to collect; shares sum to the deposit.
@@ -312,7 +312,7 @@ describe('Trader order access & delivery guards (e2e)', () => {
       expect(b.body.supplierView).toEqual({
         amountOwedToSupplier: 300,
         amountToCollectFromCustomer: 300,
-        depositHeldByPlatform: 100,
+        customerPaidPlatform: true,
         deliveryFee: 0,
       });
     });
@@ -321,7 +321,7 @@ describe('Trader order access & delivery guards (e2e)', () => {
       const { subA } = await seedSplitOrder({ depositStatus: 'RECEIPT_SUBMITTED', depositAmount: 250 });
       const a = await http().get(`${P}/sub-orders/${subA.id}`).set(auth(traderA)).expect(200);
       expect(a.body.supplierView.amountToCollectFromCustomer).toBe(600);
-      expect(a.body.supplierView.depositHeldByPlatform).toBe(0);
+      expect(a.body.supplierView.customerPaidPlatform).toBe(false);
     });
 
     it('fully prepaid bank transfer: nothing to collect', async () => {
@@ -336,7 +336,36 @@ describe('Trader order access & delivery guards (e2e)', () => {
       expect(a.body.supplierView).toEqual({
         amountOwedToSupplier: 500,
         amountToCollectFromCustomer: 0,
-        depositHeldByPlatform: 600,
+        customerPaidPlatform: true,
+        deliveryFee: 0,
+      });
+    });
+
+    it('supplier payloads never carry a customer-side amount (deposit / prepaid total), only the cash to collect', async () => {
+      // 1000 order fully prepaid by transfer: the customer total is 1000, traderA's share 600.
+      const { subA, order } = await seedSplitOrder({
+        paymentMethod: 'BANK_TRANSFER',
+        paymentStatus: 'PAID',
+        depositStatus: 'CONFIRMED',
+        depositPercent: 1,
+        depositAmount: 1000,
+      });
+      const bodies = [
+        (await http().get(`${P}/sub-orders/${subA.id}`).set(auth(traderA)).expect(200)).body,
+        (await http().get(`${P}/orders/${order.id}`).set(auth(traderA)).expect(200)).body,
+        (await http().get(`${P}/orders`).set(auth(traderA)).expect(200)).body,
+        (await http().get(`${P}/sub-orders/trader`).set(auth(traderA)).expect(200)).body,
+      ];
+      for (const body of bodies) {
+        const json = JSON.stringify(body);
+        expect(json).not.toContain('depositHeldByPlatform');
+        expect(json).not.toContain('depositAmount');
+        expect(json).not.toMatch(/"(total|grandTotal|customerTotal)":/);
+      }
+      expect(bodies[0].supplierView).toEqual({
+        amountOwedToSupplier: 500,
+        amountToCollectFromCustomer: 0,
+        customerPaidPlatform: true,
         deliveryFee: 0,
       });
     });

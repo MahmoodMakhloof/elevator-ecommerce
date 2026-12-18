@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   FilePlus2,
+  Inbox,
   PackageCheck,
   PackagePlus,
   PackageX,
@@ -45,6 +46,8 @@ import {
   type HomeSubOrder,
   type PeriodDays,
 } from "@/lib/dashboard-metrics";
+import { inboxAction } from "@/lib/inbox";
+import type { InboxItem } from "@/lib/types/business";
 import { interpolate, useI18n } from "@/lib/i18n";
 import { cn, formatNumber, formatRelativeTime } from "@/lib/utils";
 
@@ -70,6 +73,22 @@ async function loadSubOrders(): Promise<HomeSubOrder[]> {
   ]);
   const byId = new Map<string, HomeSubOrder>();
   for (const row of [...(all ?? []), ...(failed ?? [])]) byId.set(row.id, row);
+  return [...byId.values()];
+}
+/**
+ * Same source as «الصندوق»: everything waiting for a reply (NEW) plus the active work that
+ * asks for something (e.g. «أكّد التسليم»), so the dashboard can never say «nothing waiting»
+ * while the inbox shows quotes to price. Only items with a real action are kept.
+ */
+async function loadInboxActions(): Promise<InboxItem[]> {
+  const [fresh, active] = await Promise.all([
+    apiClient.getBusinessInbox({ status: "NEW", limit: 50 }),
+    apiClient.getBusinessInbox({ status: "ACTIVE", limit: 50 }),
+  ]);
+  const byId = new Map<string, InboxItem>();
+  for (const item of [...(fresh.items ?? []), ...(active.items ?? [])]) {
+    if (inboxAction(item)) byId.set(item.id, item);
+  }
   return [...byId.values()];
 }
 const loadReturns = () => apiClient.getTraderReturns() as Promise<HomeReturn[]>;
@@ -100,6 +119,7 @@ export function SupplierHome({ period }: { period: PeriodDays }) {
   const { t, locale } = useI18n();
   const orders = useLoad(loadSubOrders);
   const returns = useLoad(loadReturns);
+  const inbox = useLoad(loadInboxActions);
   const listings = useLoad(loadListings);
   const itemName = useItemName();
 
@@ -136,7 +156,7 @@ export function SupplierHome({ period }: { period: PeriodDays }) {
     icon: React.ReactNode;
   };
   const actions: ActionRow[] = [];
-  if (orders.data && returns.data) {
+  if (orders.data && returns.data && inbox.data) {
     for (const so of summary?.toShip ?? []) {
       actions.push({
         key: `ship-${so.id}`,
@@ -176,6 +196,26 @@ export function SupplierHome({ period }: { period: PeriodDays }) {
           icon: <RotateCcw />,
         }),
       );
+  }
+
+  // Quotes to price, tender bids, cabin jobs and deliveries to confirm come from the
+  // inbox; the order/return rows above already cover the rest (skipped by link).
+  if (orders.data && returns.data && inbox.data) {
+    const shown = new Set(actions.map((a) => a.href));
+    for (const item of [...inbox.data].sort((a, b) => time(a.deadline ?? a.createdAt) - time(b.deadline ?? b.createdAt))) {
+      if (shown.has(item.link)) continue;
+      const action = inboxAction(item);
+      if (!action || (item.kind === "PART_ORDER" && action === "ship")) continue;
+      actions.push({
+        key: `inbox-${item.id}`,
+        href: item.link,
+        title: t.business.inbox.v2.tags[action],
+        subtitle: item.title,
+        at: item.deadline ?? item.createdAt,
+        tone: action === "price" || action === "accept" ? "warning" : "info",
+        icon: action === "confirmDelivery" ? <Truck /> : <Inbox />,
+      });
+    }
   }
 
   const recent = useMemo(
@@ -258,27 +298,33 @@ export function SupplierHome({ period }: { period: PeriodDays }) {
         <Section
           className="lg:col-span-2"
           title={t.dashboard.actionTitle}
-          description={t.dashboard.actionDescription}
+          description={
+            actions.length > 0
+              ? interpolate(t.dashboard.actionCount, { count: count(actions.length) })
+              : t.dashboard.actionDescription
+          }
           icon={<AlertTriangle />}
           flush
           actions={
-            actions.length > ACTION_LIMIT ? (
+            actions.length > 0 ? (
               <Button variant="ghost" size="sm" asChild>
-                <Link href="/dashboard/orders">
-                  {interpolate(t.dashboard.viewAllCount, { count: count(actions.length) })}
+                <Link href="/dashboard/inbox">
+                  {actions.length > ACTION_LIMIT
+                    ? interpolate(t.dashboard.viewAllCount, { count: count(actions.length) })
+                    : t.dashboard.actionOpenInbox}
                 </Link>
               </Button>
             ) : undefined
           }
         >
-          {orders.error || returns.error ? (
+          {orders.error || returns.error || inbox.error ? (
             <ErrorState
               compact
               className="m-4 sm:m-5"
-              error={orders.error ?? returns.error}
-              onRetry={retryAll(orders, returns)}
+              error={orders.error ?? returns.error ?? inbox.error}
+              onRetry={retryAll(orders, returns, inbox)}
             />
-          ) : orders.loading || returns.loading ? (
+          ) : orders.loading || returns.loading || inbox.loading ? (
             <LoadingState variant="list" count={3} className="p-4 sm:p-5" />
           ) : actions.length === 0 ? (
             <EmptyState
