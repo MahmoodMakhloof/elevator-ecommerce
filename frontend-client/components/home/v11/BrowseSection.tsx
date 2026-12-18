@@ -57,7 +57,8 @@ export function BrowseSection({ categories: initial, featuredItems, brands }: { 
               const label = name(cat);
               const count = cat._count?.items ?? 0;
               return (
-                <li key={cat.id} data-reveal style={{ ["--i" as string]: i }}>
+                // Phones show the top 6 (3 rows of 2); «كل الأقسام» above leads to the rest.
+                <li key={cat.id} data-reveal style={{ ["--i" as string]: i }} className={cn(i >= 6 && "max-sm:hidden")}>
                   <Link
                     href={categoryPath(cat)}
                     className={cn("focus-ring flex h-full flex-col overflow-hidden rounded-lg bg-card shadow-1", liftClass)}

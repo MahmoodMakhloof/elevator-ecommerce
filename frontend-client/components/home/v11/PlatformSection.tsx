@@ -57,7 +57,12 @@ export function PlatformSection({ guides }: { guides: HomeGuideLink[] }) {
               style={{ ["--i" as string]: i }}
               className={cn("flex scroll-mt-24 flex-col overflow-hidden rounded-lg bg-background", wide && "lg:col-span-2")}
             >
-              <MotionScene scene={scene} label={m.features[scene].alt} className="border-b border-divider bg-card" />
+              <MotionScene
+                scene={scene}
+                label={m.features[scene].alt}
+                // Phones keep the three strongest scenes (market, tenders, studio); the rest stay as text + link.
+                className={cn("border-b border-divider bg-card", i >= 3 && "max-lg:hidden")}
+              />
               <div className="flex flex-1 flex-col gap-2 p-5">
                 <h3 id={`power-${key}`} className="m-0 text-lg font-bold leading-[1.35]">
                   {copy.title}
