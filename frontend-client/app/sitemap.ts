@@ -17,7 +17,7 @@ import { SITE_URL } from '@/lib/seo/site'
 const SITE = SITE_URL
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const staticPaths = ['', '/prices', '/items', '/categories', '/about', '/how-it-works', '/warranty', '/join', '/need', '/guides', '/blog', '/studio', '/projects/tool', '/terms', '/privacy']
+  const staticPaths = ['', '/prices', '/items', '/categories', '/about', '/contact', '/how-it-works', '/warranty', '/join', '/need', '/guides', '/blog', '/studio', '/projects/tool', '/terms', '/privacy']
   // The open market landing: the main way to buy outside the Egypt-only store.
   const marketEntries = [{ url: `${SITE}/market`, changeFrequency: 'daily' as const, priority: 0.9 }]
   const staticEntries = staticPaths.map((p) => ({ url: `${SITE}${p}`, changeFrequency: 'weekly' as const, priority: p === '' ? 1 : 0.7 }))

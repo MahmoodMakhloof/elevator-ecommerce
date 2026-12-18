@@ -33,7 +33,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
     { label: t.nav.items, href: "/items" },
     { label: t.nav.categories, href: "/categories" },
     { label: locale === "ar" ? "الماركات" : "Brands", href: "/brands" },
-    { label: locale === "ar" ? "استوديو الكبائن" : "Cabin Studio", href: "/studio" },
+    { label: locale === "ar" ? "استوديو مونترا" : "Montra Studio", href: "/studio" },
     { label: t.nav.projects, href: "/projects" },
     // SEO price pages (docs/UX_IA.md §3 «الفوتر»).
     { label: locale === "ar" ? "أسعار قطع المصاعد" : "Elevator part prices", href: "/prices" },
@@ -44,7 +44,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
   // Montra does not do the work.
   const servicesLinks = open([
     { label: locale === "ar" ? "توريد قطع الغيار" : "Spare parts supply", href: "/items" },
-    { label: locale === "ar" ? "تركيب أسانسير" : "New installation", href: "/services/installation" },
+    { label: locale === "ar" ? "تركيب مصعد" : "New installation", href: "/services/installation" },
     { label: locale === "ar" ? "تكلفة تركيب الأسانسير" : "Elevator installation cost", href: "/elevator-price-calculator" },
     { label: locale === "ar" ? "الصيانة والإصلاح" : "Maintenance & repair", href: "/services/maintenance" },
     { label: locale === "ar" ? "اطلب عروض فنيين وشركات" : "Get offers from technicians", href: "/technicians/request" },
@@ -65,7 +65,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
       : []),
     { label: t.nav.howItWorks, href: "/how-it-works" },
     { label: locale === "ar" ? "بيع على مونترا" : "Sell on Montra", href: "/join" },
-    { label: t.nav.support, href: "/support" },
+    { label: t.nav.support, href: "/contact" },
   ];
 
   const trustLinks = [
