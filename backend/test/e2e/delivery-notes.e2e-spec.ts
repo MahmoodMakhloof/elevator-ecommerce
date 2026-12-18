@@ -43,7 +43,8 @@ describe('DeliveryNotes (e2e)', () => {
    * projectOrderId (no foreign key any more) and has no sub-order.
    */
   const seedArchivedProjectNote = async (trader: TestActor) => {
-    const n = Date.now() + Math.floor(Math.random() * 100000);
+    // A UUID, not time + a small random: two notes seeded in the same burst collided (flaky CI).
+    const n = randomUUID();
     return prisma.deliveryNote.create({
       data: {
         deliveryNoteNumber: `DN-TEST-${n}`,
@@ -77,7 +78,8 @@ describe('DeliveryNotes (e2e)', () => {
       internalPrice: 700,
       adminMargin: 300,
     });
-    const n = Date.now() + Math.floor(Math.random() * 100000);
+    // A UUID, not time + a small random: two notes seeded in the same burst collided (flaky CI).
+    const n = randomUUID();
     const note = await prisma.deliveryNote.create({
       data: {
         deliveryNoteNumber: `DN-TEST-${n}`,
