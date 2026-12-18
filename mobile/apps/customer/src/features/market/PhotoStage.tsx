@@ -53,7 +53,7 @@ export function PhotoStage({ photos, statusOf, onRetry, onRemove, onOpen, onCame
           accessibilityRole="button"
           accessibilityLabel={t('journey.request.snap')}
           accessibilityHint={t('journey.request.snapHint')}
-          style={({ pressed }) => [StyleSheet.absoluteFill, styles.center, pressed && !reduce ? { transform: [{ scale: 0.99 }] } : null]}
+          style={({ pressed }) => [StyleSheet.absoluteFill, styles.center, styles.emptyCenter, pressed && !reduce ? { transform: [{ scale: 0.99 }] } : null]}
         >
           <View style={[styles.frame, { borderColor: 'rgba(255,255,255,0.35)', borderRadius: theme.radius.md }]} pointerEvents="none" />
           <View style={[styles.cameraCircle, { backgroundColor: c.action }]}>
@@ -155,7 +155,9 @@ const styles = StyleSheet.create({
   stage: { height: 250, overflow: 'hidden' },
   stageCompact: { height: 180 },
   center: { alignItems: 'center', justifyContent: 'center', gap: 8 },
-  frame: { position: 'absolute', top: 16, bottom: 16, start: 16, end: 16, borderWidth: 2, borderStyle: 'dashed' },
+  emptyCenter: { paddingTop: 40 },
+  /* top 64 = under the «من الصور» chip (12 + 44 high + 8), so the chip never sits on the dashed border (M-17). */
+  frame: { position: 'absolute', top: 64, bottom: 16, start: 16, end: 16, borderWidth: 2, borderStyle: 'dashed' },
   cameraCircle: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
   galleryBar: { position: 'absolute', top: 12, start: 12, end: 12, flexDirection: 'row', justifyContent: 'flex-end' },
   galleryLink: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, flexShrink: 0 },
