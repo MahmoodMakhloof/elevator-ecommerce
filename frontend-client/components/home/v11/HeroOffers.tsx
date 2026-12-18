@@ -90,6 +90,10 @@ export function HeroOffers() {
     <div ref={root} className="rounded-xl bg-ink p-5 text-ink-foreground lg:p-6">
       <TenderMotionStyles />
       <figure className="m-0 flex flex-col gap-4" aria-label={b.label}>
+        {/* The «مثال توضيحي» tag sits first, so names and prices are read as a sample before anything else. */}
+        <span aria-hidden className="self-start rounded-full bg-ink-2 px-3 py-1 text-xs font-semibold text-on-ink-muted">
+          {b.example}
+        </span>
         <div className="flex items-center gap-3" aria-hidden>
           <span className="grid size-11 shrink-0 place-items-center rounded-md bg-ink-2 text-action-on-ink">
             <Package className="size-5" strokeWidth={1.75} />
@@ -156,7 +160,6 @@ export function HeroOffers() {
             {phase === "sealed" || phase === "clear" ? <Lock className="size-3.5" strokeWidth={1.75} /> : null}
             {status}
           </span>
-          <span className="text-xs text-on-ink-faint">{b.example}</span>
         </div>
       </figure>
     </div>

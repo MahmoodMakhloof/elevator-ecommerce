@@ -55,6 +55,8 @@ export interface SiteConfig {
      */
     minFees?: Record<string, number | null>;
   };
+  /** Market mode per country as the admin stored it, e.g. {"EG":"MANAGED"} (a country not listed is open). */
+  market?: { mode?: string };
   /** Pilot scope (GET /public/pilot): hidden sections. Absent = everything open. */
   pilot?: PilotScope;
 }
@@ -112,6 +114,7 @@ export async function getSiteConfig(): Promise<SiteConfig> {
       company: { ...FALLBACK.company, ...(raw?.company ?? {}) },
       site: { ...(raw?.site ?? {}) },
       services: { ...(raw?.services ?? {}), minFees },
+      market: { mode: raw?.market?.mode },
     };
   } catch {
     return FALLBACK;
