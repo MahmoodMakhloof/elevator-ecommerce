@@ -203,7 +203,7 @@ export function SupplierHome({ period }: { period: PeriodDays }) {
   if (orders.data && returns.data && inbox.data) {
     const shown = new Set(actions.map((a) => a.href));
     for (const item of [...inbox.data].sort((a, b) => time(a.deadline ?? a.createdAt) - time(b.deadline ?? b.createdAt))) {
-      if (shown.has(item.link) || item.kind === "RETURN") continue;
+      if (shown.has(item.link)) continue;
       const action = inboxAction(item);
       if (!action || (item.kind === "PART_ORDER" && action === "ship")) continue;
       actions.push({
