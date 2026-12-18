@@ -242,6 +242,7 @@ function ItemsContent({
   const categoryFiltered = Boolean(
     filters.categoryId && filters.categoryId !== lockedCategoryId,
   );
+  const sheetFilterCount = [categoryFiltered, inStockOnly, selectedBrand, priceDirty].filter(Boolean).length;
   const hasActiveFilters = Boolean(
     filters.search ||
       categoryFiltered ||
@@ -483,7 +484,9 @@ function ItemsContent({
               ? "جارٍ تحميل المنتجات..."
               : "Loading products..."
             : locale === "ar"
-            ? `${arProducts(total)} ${total === 1 ? "متاح" : "متاحة"}`
+            ? total === 0
+              ? "لا توجد منتجات مطابقة"
+              : `${arProducts(total)} ${arAvailable(total)}`
             : `${total.toLocaleString("en-US")} ${total === 1 ? "product" : "products"} available`}
         </p>
         {!loading && didYouMean && filters.search && (
@@ -539,9 +542,10 @@ function ItemsContent({
         >
           <Filter className="h-4 w-4" />
           {t.items.filters}
-          {hasActiveFilters && (
+          {/* Only the sheet's own filters count: a search alone used to show a «0» badge. */}
+          {sheetFilterCount > 0 && (
             <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-foreground">
-              {[categoryFiltered, inStockOnly, selectedBrand, priceDirty].filter(Boolean).length}
+              {sheetFilterCount}
             </span>
           )}
         </Button>
@@ -874,6 +878,12 @@ function ProductList({
       })}
     </div>
   );
+}
+
+/** «متاح» agreeing with the Arabic count (1 متاح، 2 متاحان، 3–10 متاحة، 11–99 متاحًا، 100+ متاح). */
+function arAvailable(n: number): string {
+  const r = new Intl.PluralRules("ar").select(n);
+  return r === "two" ? "متاحان" : r === "few" ? "متاحة" : r === "many" ? "متاحًا" : "متاح";
 }
 
 export function CatalogBrowser({
