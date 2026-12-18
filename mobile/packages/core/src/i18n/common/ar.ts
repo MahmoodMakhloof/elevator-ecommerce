@@ -281,7 +281,14 @@ export const common = {
       opensWithOthers: 'يُفتح مع باقي العطاءات بعد',
       won: 'فزت بالمناقصة',
       lost: 'رست المناقصة على مشارك آخر. شكرًا لمشاركتك.',
-      reachedTraders: 'وصل طلبك إلى {n} تاجر',
+      reachedTraders: {
+        one: 'وصل طلبك إلى تاجر واحد',
+        two: 'وصل طلبك إلى تاجرين',
+        few: 'وصل طلبك إلى {count} تجار',
+        many: 'وصل طلبك إلى {count} تاجرًا',
+        other: 'وصل طلبك إلى {count} تاجر',
+      },
+      reachedTradersManaged: 'استلمت مونترا طلبك وتعمل على أفضل عرض لك',
       sent: 'تم الإرسال',
     },
     tender: {

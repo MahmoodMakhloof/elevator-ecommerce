@@ -13,7 +13,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams } from 'expo-router';
-import { Button, Rise, Text, useI18n, useSession, useTheme, type IconName } from '@montra/core';
+import { Button, Rise, Text, useI18n, useSession, useTheme, type IconName, useMarketCopy } from '@montra/core';
 import { finish, goStep, openBusinessApp, type FlowParams } from '../../src/features/onboarding/flow';
 import { RoleCard } from '../../src/features/onboarding/RoleCard';
 import { parseRole, useAppRole, type AppRole } from '../../src/features/onboarding/role';
@@ -27,6 +27,7 @@ const ROLES: Array<{ role: AppRole; icon: IconName }> = [
 export default function WelcomeScreen() {
   const theme = useTheme();
   const { t } = useI18n();
+  const { t: mt } = useMarketCopy();
   const c = theme.colors;
   const params = useLocalSearchParams<{ returnTo?: string; from?: string; role?: string }>();
   const flow: FlowParams = { returnTo: params.returnTo, from: params.from };
@@ -65,7 +66,7 @@ export default function WelcomeScreen() {
             </Pressable>
           </View>
         </SafeAreaView>
-        <Text style={[styles.heroTitle, { color: c.onInk }]}>{t('onboarding.welcome.title')}</Text>
+        <Text style={[styles.heroTitle, { color: c.onInk }]}>{mt('onboarding.welcome.title')}</Text>
         {short ? null : (
           <Text variant="caption" style={[styles.heroBody, { color: c.onInkMuted }]}>
             {t('onboarding.welcome.body')}

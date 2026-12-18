@@ -47,6 +47,7 @@ import {
   useTheme,
   type PickedImage,
   ImageViewer,
+  useMarketCopy,
 } from '@montra/core';
 import { useRequireAuth } from '../../src/lib/auth';
 import { CategoryPicker } from '../../src/features/market/CategoryPicker';
@@ -113,6 +114,7 @@ export default function RequestNewScreen() {
   const [qtyOpen, setQtyOpen] = useState(false);
   const user = useSession((s) => s.user);
   const { locale } = useI18n();
+  const { t: mt } = useMarketCopy();
   const countries = useCountries(false);
   const regions = useRegions(draft.countryCode || null);
 
@@ -196,7 +198,7 @@ export default function RequestNewScreen() {
       void setLastCountry(draft.countryCode);
       clear();
       toast.success(
-        created.tradersNotified > 0 ? t('market.new.sent', { count: created.tradersNotified }) : t('market.new.sentNone'),
+        created.tradersNotified > 0 ? mt('market.new.sent', { count: created.tradersNotified }) : mt('market.new.sentNone'),
       );
       // `sent`: the real reach (tradersNotified) for the waiting state's motion.
       router.replace({ pathname: '/request/[id]', params: { id: created.id, sent: String(Math.max(0, created.tradersNotified || 0)) } });
@@ -259,7 +261,7 @@ export default function RequestNewScreen() {
   const country = countries.data?.find((x) => x.code === draft.countryCode) ?? null;
   const region = regions.data?.find((r) => r.id === draft.regionId) ?? null;
   const placeName = region ? localizedName(region, locale) : draft.city.trim() || (country ? localizedName(country, locale) : '');
-  const sendLabel = placeName ? t('journey.request.sendTo', { place: placeName }) : t('market.new.submit');
+  const sendLabel = placeName ? mt('journey.request.sendTo', { place: placeName }) : mt('market.new.submit');
   const extras = [draft.description.trim(), draft.categoryId, draft.brand.trim(), draft.horsepower, draft.speed, draft.agentOnly, draft.lines.length, draft.files.length].filter(Boolean).length;
 
   return (
@@ -269,7 +271,7 @@ export default function RequestNewScreen() {
         <View style={styles.footer}>
           <Button label={sendLabel} size="lg" fullWidth loading={busy} onPress={onSend} />
           <Text variant="small" tone="muted" center>
-            {user?.proType ? t('journey.request.proHint') : signedIn ? t('market.new.submitHint') : t('market.new.guestHint')}
+            {user?.proType ? mt('journey.request.proHint') : signedIn ? mt('market.new.submitHint') : t('market.new.guestHint')}
           </Text>
         </View>
       }
@@ -320,7 +322,7 @@ export default function RequestNewScreen() {
         <Input
           label={t('market.catalog.noteLabel')}
           placeholder={t('market.catalog.notePlaceholder')}
-          hint={looksLikeContact(draft.note ?? '') ? t('market.new.contactHint') : undefined}
+          hint={looksLikeContact(draft.note ?? '') ? mt('market.new.contactHint') : undefined}
           value={draft.note ?? ''}
           maxLength={2000}
           multiline
@@ -330,7 +332,7 @@ export default function RequestNewScreen() {
       <View style={styles.section}>
         <Input
           label={t('journey.request.nameLabel')}
-          hint={looksLikeContact(draft.title) ? t('market.new.contactHint') : hasMedia ? t('journey.request.nameOptional') : t('market.new.titleHint')}
+          hint={looksLikeContact(draft.title) ? mt('market.new.contactHint') : hasMedia ? t('journey.request.nameOptional') : t('market.new.titleHint')}
           placeholder={t('market.new.titlePlaceholder')}
           value={draft.title}
           maxLength={200}

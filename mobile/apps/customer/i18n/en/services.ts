@@ -43,9 +43,11 @@ export const services = {
   quick: {
     title: 'Installation or maintenance?',
     hint: 'Describe what you need and verified technicians and companies send offers, each with its own visit fee and price. You deal with them directly; Montra charges nothing.',
+    hintManaged: 'Describe what you need; Montra picks a verified technician or company for you and follows your request.',
   },
   directory: {
     intro: 'Installation and maintenance technicians and companies verified by Montra. Contact one directly or get offers from several.',
+    introManaged: 'Installation and maintenance technicians and companies verified by Montra. Request one and Montra picks the best fit.',
     requestCta: 'Request a technician',
     myJobs: 'My requests',
     searchPlaceholder: 'Search by name',

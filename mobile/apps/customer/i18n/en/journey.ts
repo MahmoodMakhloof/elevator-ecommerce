@@ -20,7 +20,9 @@ export const journey = {
     moreHint: 'Brand, category, extra items, files',
     moreCount: { one: '1 detail added', other: '{count} details added' },
     sendTo: 'Send to traders in {place}',
+    sendToManaged: 'Send the request to Montra',
     proHint: 'Traders see your PRO badge and send pro prices.',
+    proHintManaged: 'Montra sees your PRO badge and picks professional prices for you.',
   },
   offers: {
     count: { zero: 'No offers', one: '1 offer · sorted {sort}', other: '{count} offers · sorted {sort}' },

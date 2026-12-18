@@ -5,7 +5,7 @@
  */
 
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Button, Card, Chip, Icon, Input, MAX_REQUEST_LINES, Text, toast, useI18n, useTheme } from '@montra/core';
+import { Button, Card, Chip, Icon, Input, MAX_REQUEST_LINES, Text, toast, useI18n, useTheme, useMarketCopy } from '@montra/core';
 import { looksLikeContact } from './contactHint';
 import { newPhotoKey, type DraftLine } from './draft';
 import { QuantityStepper } from './QuantityStepper';
@@ -18,6 +18,7 @@ interface Props {
 export function LinesEditor({ lines, onChange }: Props) {
   const theme = useTheme();
   const { t } = useI18n();
+  const { t: mt } = useMarketCopy();
   const max = MAX_REQUEST_LINES - 1; // the main item is line 1
   const set = (key: string, patch: Partial<DraftLine>) => onChange(lines.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
@@ -58,7 +59,7 @@ export function LinesEditor({ lines, onChange }: Props) {
                 value={l.name}
                 maxLength={200}
                 onChangeText={(name) => set(l.key, { name })}
-                hint={looksLikeContact(l.name) ? t('market.new.contactHint') : undefined}
+                hint={looksLikeContact(l.name) ? mt('market.new.contactHint') : undefined}
               />
               <QuantityStepper value={l.quantity} max={100000} onChange={(quantity) => set(l.key, { quantity })} />
               <Input
@@ -68,7 +69,7 @@ export function LinesEditor({ lines, onChange }: Props) {
                 maxLength={1000}
                 multiline
                 onChangeText={(notes) => set(l.key, { notes })}
-                hint={looksLikeContact(l.notes) ? t('market.new.contactHint') : undefined}
+                hint={looksLikeContact(l.notes) ? mt('market.new.contactHint') : undefined}
               />
             </View>
           </Card>

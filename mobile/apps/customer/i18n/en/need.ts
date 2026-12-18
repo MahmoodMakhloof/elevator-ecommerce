@@ -8,6 +8,7 @@ export const need = {
   kindQuestion: 'Do you need parts, or a service or job done?',
   kindParts: 'Spare parts',
   kindPartsHint: 'Ask for a price and receive offers from traders.',
+  kindPartsHintManaged: 'Snap the part and Montra brings you the best price.',
   kindWork: 'A service or job',
   kindWorkHint: 'Maintenance, repair, installation or a full project.',
   scopeQuestion: 'Is it a single job or a full project?',

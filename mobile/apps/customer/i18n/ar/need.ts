@@ -8,6 +8,7 @@ export const need = {
   kindQuestion: 'هل تحتاج قطع غيار أم خدمة؟',
   kindParts: 'قطع غيار',
   kindPartsHint: 'صوّر القطعة، وتصلك أسعار التجار.',
+  kindPartsHintManaged: 'صوّر القطعة، وتصلك أفضل الأسعار من مونترا.',
   kindWork: 'خدمة أو عمل',
   kindWorkHint: 'صيانة أو إصلاح أو تركيب أو مشروع كامل.',
   scopeQuestion: 'هل هو عمل واحد أم مشروع كامل؟',
