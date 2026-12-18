@@ -38,19 +38,34 @@ env:
   STAGING_TRADER_WEB_URL: https://test-trader.montralift.com
 
 jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        env:
+          CHOICE: ${{ github.event.inputs.app }}
+        run: |
+          c='{"app":"customer","app_id":"com.montralift.app"}'
+          b='{"app":"business","app_id":"com.montralift.business"}'
+          case "${CHOICE:-both}" in
+            customer) m="[$c]" ;;
+            business) m="[$b]" ;;
+            *) m="[$c,$b]" ;;
+          esac
+          echo "matrix={\"include\":$m}" >> "$GITHUB_OUTPUT"
+
   snapshots:
     name: Snapshots · ${{ matrix.app }}
-    if: github.event_name == 'push' || github.event.inputs.app == 'both' || github.event.inputs.app == matrix.app
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - app: customer
-            app_id: com.montralift.app
-          - app: business
-            app_id: com.montralift.business
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       APP: ${{ matrix.app }}
       APP_ID: ${{ matrix.app_id }}
