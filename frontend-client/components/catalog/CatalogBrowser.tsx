@@ -17,6 +17,8 @@ import {
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { useHeroSearchStore } from "@/lib/store/heroSearch.store";
 import { Slider } from "@/components/ui/slider";
 import { ProductGrid } from "@/components/product/ProductGrid";
 import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
@@ -261,7 +263,25 @@ function ItemsContent({
     return undefined;
   }, [categories, filters.categoryId]);
 
+  const setHeaderQuery = useHeroSearchStore((s) => s.setQuery);
+  const clearSearch = () => {
+    setFilters((prev) => ({ ...prev, search: "" }));
+    setHeaderQuery("");
+  };
+
+  // «اعرض N نتيجة»: the count after every filter, the in-memory ones too.
+  const resultCount = selectedBrand || priceDirty ? filteredItems.length : total;
+  const showResultsLabel =
+    locale === "ar"
+      ? resultCount === 1
+        ? "اعرض نتيجة واحدة"
+        : resultCount === 2
+          ? "اعرض نتيجتين"
+          : `اعرض ${resultCount} ${resultCount >= 3 && resultCount <= 10 ? "نتائج" : "نتيجة"}`
+      : `Show ${resultCount} ${resultCount === 1 ? "result" : "results"}`;
+
   const resetAll = () => {
+    setHeaderQuery("");
     setFilters(
       lockedCategoryId
         ? { ...DEFAULT_FILTERS, categoryId: lockedCategoryId }
@@ -323,7 +343,7 @@ function ItemsContent({
                   <span className="truncate">
                     {locale === "ar" ? category.nameAr || category.name : category.name}
                   </span>
-                  {count > 0 && (
+                  {count > 0 && !filters.search && (
                     <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                       {count}
                     </span>
@@ -350,7 +370,7 @@ function ItemsContent({
                         <span className="truncate">
                           {locale === "ar" ? child.nameAr || child.name : child.name}
                         </span>
-                        {typeof child._count?.items === "number" && (
+                        {!filters.search && typeof child._count?.items === "number" && (
                           <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                             {child._count.items}
                           </span>
@@ -493,8 +513,8 @@ function ItemsContent({
           <p className="text-sm text-muted-foreground" role="status">
             {locale === "ar" ? (
               <>
-                عرض نتائج <span className="font-semibold text-foreground">«{didYouMean}»</span>{" "}
-                بدلاً من «{filters.search}»
+                عرض نتائج <span className="font-semibold text-foreground"><bdi>«{didYouMean}»</bdi></span>{" "}
+                بدلاً من <bdi>«{filters.search}»</bdi>
               </>
             ) : (
               <>
@@ -512,7 +532,7 @@ function ItemsContent({
           card around them. Desktop: one carded row. */}
       <div className="grid grid-cols-2 gap-2 lg:flex lg:items-center lg:gap-3 lg:rounded-lg lg:border lg:border-border lg:bg-card lg:p-4 lg:shadow-sm">
         {/* Search */}
-        <div className="relative col-span-2 flex-1">
+        <div className="relative col-span-2 hidden flex-1 lg:block">
           <Search className="absolute top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground start-3" />
           <Input
             placeholder={t.items.searchPlaceholder}
@@ -525,7 +545,7 @@ function ItemsContent({
           {filters.search && (
             <button
               type="button"
-              onClick={() => setFilters((prev) => ({ ...prev, search: "" }))}
+              onClick={clearSearch}
               className="absolute top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground end-2"
               aria-label={locale === "ar" ? "مسح البحث" : "Clear search"}
             >
@@ -538,7 +558,8 @@ function ItemsContent({
         <Button
           variant="outline"
           className="h-11 gap-2 lg:hidden"
-          onClick={() => setMobileFiltersOpen((v) => !v)}
+          onClick={() => setMobileFiltersOpen(true)}
+          aria-haspopup="dialog"
         >
           <Filter className="h-4 w-4" />
           {t.items.filters}
@@ -612,13 +633,13 @@ function ItemsContent({
           {filters.search && (
             <button
               type="button"
-              onClick={() => setFilters((prev) => ({ ...prev, search: "" }))}
+              onClick={clearSearch}
               className="group inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/70"
             >
               <Search className="h-3 w-3" />
               <span>
                 {locale === "ar" ? "بحث: " : "Search: "}
-                {locale === "ar" ? `«${filters.search}»` : `“${filters.search}”`}
+                <bdi>{locale === "ar" ? `«${filters.search}»` : `“${filters.search}”`}</bdi>
               </span>
               <X className="h-3 w-3 opacity-70 group-hover:opacity-100" />
             </button>
@@ -686,12 +707,25 @@ function ItemsContent({
         </div>
       )}
 
-      {/* Mobile filter sheet */}
-      {mobileFiltersOpen && (
-        <div className="rounded-lg border border-border bg-card p-5 shadow-sm lg:hidden">
-          {FilterRail}
-        </div>
-      )}
+      {/* Mobile filter sheet: a bottom sheet with a sticky result count (W-06). */}
+      <Dialog open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
+        <DialogContent
+          className="bottom-0 left-0 top-auto flex max-h-[88dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-b-none rounded-t-xl p-0 data-[state=closed]:slide-out-to-bottom data-[state=closed]:slide-out-to-left-0 data-[state=open]:slide-in-from-bottom data-[state=open]:slide-in-from-left-0 data-[state=closed]:slide-out-to-top-0 data-[state=open]:slide-in-from-top-0 lg:hidden"
+        >
+          <div className="border-b border-border px-5 py-4 pe-12">
+            <DialogTitle className="text-base font-semibold">{t.items.filters}</DialogTitle>
+            <DialogDescription className="sr-only">
+              {locale === "ar" ? "اختر التصنيف والسعر والتوفر" : "Pick category, price and availability"}
+            </DialogDescription>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto p-5">{FilterRail}</div>
+          <div className="border-t border-border bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <Button className="h-11 w-full" onClick={() => setMobileFiltersOpen(false)}>
+              {showResultsLabel}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Body: rail + results */}
       <div className="flex flex-col gap-5 lg:flex-row">
