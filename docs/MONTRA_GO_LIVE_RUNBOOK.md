@@ -8,7 +8,7 @@ Classification of every table is in that file (`KEEP_MODELS`, `SCOPED_MODELS`, `
 
 - Prod: `ssh elevator@158.220.116.112`, dir `/var/www/elevator-ecommerce`. Containers `elevator-backend`, `elevator-mysql`, `elevator-redis`, `elevator-nginx`, `elevator-client`, `elevator-trader`, `elevator-admin`. Never rename the directory. Never `source .env`.
 - Staging: `/var/www/elevator-ecommerce-test`, containers `elevator-test-backend`, `elevator-test-mysql`, ... (test.montralift.com).
-- DB name: whatever `MYSQL_DATABASE` is in the container (the script prints it; do not read `.env` by hand).
+- DB name: whatever `MYSQL_DATABASE` is in the container (the script prints it; do not read `.env` by hand). Prod today: `elevator-marketplace-db` in container `elevator-mysql`; staging: `elevator-marketplace-test` in `elevator-test-mysql`.
 - Payments: bank transfer + receipt + admin confirmation only. No payment gateway, nothing to cancel at a provider.
 - Kept: catalog, categories, brands, cabin standard catalog and studio options, BOM templates, settings and feature switches, geography and shipping tables, service categories, banners/CMS/blog/home content, fault-code library, integration clients, Search Console data, purge audit, ADMIN users (with 2FA), and the internal Montra supplier (user, profile, prices).
 - Wiped: orders and all money records (invoices, dues, wallets, deposits, escrow), carts, reviews, quotes/tenders/bids, open and used market data, technician jobs, service requests/contracts, notifications, analytics, chatbot memory, audit logs, OTPs, waitlists, founding grants, every non-admin user and their profiles/addresses/wallets (customers, suppliers, factories, technicians, finance staff) and per-factory cabin prices.
@@ -79,6 +79,19 @@ gunzip -c ~/backups/pre-launch-<stamp>.sql.gz | docker exec -i elevator-mysql sh
 ```
 
 Restore the private uploads tarball into the volume the same way it was taken, restart the backend, and re-run the smoke test. The dump is a full backup, so the restore replaces every table.
+
+## Rehearsal on staging (2026-12-18, PASS)
+
+- Backup `~/backups/montra-STAGING-20261218-1033-pre-reset-rehearsal.sql.gz` (310 KB).
+- First dry run refused: the 10 `@@ignore` archive tables are not in `Prisma.dmmf`. Fixed (wiped with SQL, spec guards it).
+- Dry run: 1,053 rows, 468 to delete, 585 to keep; no `REFUSING`; kept users = the 2 admins.
+- Execute: one transaction, all checks passed. Survivors: catalog (43 items, 32 brands, 14 categories), cabin catalog, 30 blog posts, settings, regions, service categories, 2 admins.
+- After: health 200, site and items 200, admin login + channels panel 200, old test customer refused (401), a new customer registered and logged in.
+- Restore of the dump: back to 25 users / 14 orders / 113 listings, test customer logs in again. Rollback path verified.
+
+## Prices after the wipe (read before launch day)
+
+Item rows carry no price: every price comes from a supplier listing, and the wipe removes every non-kept supplier's listings. After the wipe the whole catalog shows price 0 / unavailable until traders upload prices (the supplier «نزّل كل الأصناف» Excel sheet is the fastest path). Prod today already has only 3 listings for 1,198 items, so this is the current state too. Launch with the founding traders' price sheets loaded, or keep a pricing supplier with `RESET_KEEP_EMAILS`.
 
 ## Notes
 
