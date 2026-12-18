@@ -103,7 +103,7 @@ export default function ServiceRequestsPage() {
           title={ar ? "لا توجد طلبات خدمة بعد" : "No service requests yet"}
           description={
             ar
-              ? "لتركيب أسانسير جديد أو صيانة دورية أو إصلاح عطل، اطلب عروضًا من فنيين وشركات موثّقين، وتابعها في «طلبات الفنيين»."
+              ? "لتركيب مصعد جديد أو صيانة دورية أو إصلاح عطل، اطلب عروضًا من فنيين وشركات موثّقين، وتابعها في «طلبات الفنيين»."
               : "For a new installation, a maintenance contract or a repair, get offers from verified technicians and companies and follow them in “Technician requests”."
           }
           action={

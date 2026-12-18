@@ -11,6 +11,7 @@
 
 import { useI18n } from "./context";
 import { arCount } from "./v2-count";
+import { useManagedMarket } from "@/components/providers/site-config-provider";
 
 
 const enCount = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -73,7 +74,7 @@ const ar = {
     tenders: ["المناقصات", "مشروع كامل بعروض الشركات"],
     used: ["المستعمل", "بيع واشترِ قطعًا مستعملة"],
     projects: ["المشروعات", "قائمة مواد وحاسبة السعر"],
-    studio: ["استوديو الكابينة", "صمّم كابينتك"],
+    studio: ["استوديو مونترا", "صمّم كابينتك"],
     pro: ["أسعار المحترفين", "وثّق حسابك كفني أو شركة"],
   } as Record<string, [string, string]>,
   footer: {
@@ -148,6 +149,8 @@ const ar = {
     signIn: "سجّل الدخول",
     emailRegister: "أو أنشئ حسابًا بالبريد الإلكتروني",
     welcomeBack: "تم تسجيل الدخول",
+    loginForCheckout: "سجّل الدخول لإكمال طلبك.",
+    loginToContinue: "سجّل الدخول للمتابعة.",
   },
   verify: {
     title: "وثّق حسابك واحصل على أسعار المحترفين",
@@ -500,7 +503,7 @@ const en: Dict = {
     tenders: ["Tenders", "A full project, priced by companies"],
     used: ["Used market", "Buy and sell used parts"],
     projects: ["Projects", "Bill of materials and price calculator"],
-    studio: ["Cabin studio", "Design your cabin"],
+    studio: ["Montra Studio", "Design your cabin"],
     pro: ["Pro prices", "Verify as a technician or company"],
   },
   footer: {
@@ -575,6 +578,8 @@ const en: Dict = {
     signIn: "Log in",
     emailRegister: "Or create an account with email",
     welcomeBack: "Signed in",
+    loginForCheckout: "Log in to complete your order.",
+    loginToContinue: "Log in to continue.",
   },
   verify: {
     title: "Verify your account and get pro prices",
@@ -863,9 +868,42 @@ const en: Dict = {
 export const v2Copy = { ar, en };
 export type V2Copy = Dict;
 
+/**
+ * Managed market (admin switch `market.mode`): no promise of «تواصل مباشرة»
+ * or of a number the customer reveals. Open mode keeps the dictionaries above.
+ */
+const managedOverlay = {
+  ar: {
+    privacyNote: "مونترا تحمي بياناتك، ولا يصل رقمك إلى أي مورّد.",
+    trustLine: "مونترا تتابع طلبك حتى التسليم",
+    how3: ["مونترا تتابع طلبك", "تختار مونترا لك أفضل عرض من تجار موثّقين وتتابع الطلب حتى التسليم."] as [string, string],
+    seoIntro: "صوّر القطعة أو سجّل رسالة صوتية، فيصل طلبك إلى تجار قطع غيار المصاعد في بلدك. تختار مونترا لك أفضل عرض وتتابع طلبك حتى التسليم، والطلب مجاني.",
+  },
+  en: {
+    privacyNote: "Montra protects your details; your number never reaches a supplier.",
+    trustLine: "Montra follows your order until delivery",
+    how3: ["Montra follows your order", "Montra picks the best offer for you from verified traders and follows the order until delivery."] as [string, string],
+    seoIntro: "Snap the part or record a voice note and your request reaches elevator-parts traders in your country. Montra picks the best offer for you and follows your order until delivery. Free.",
+  },
+};
+
 /** The v2 catalog in the visitor's language. */
 export function useV2(): V2Copy & { ar: boolean; locale: "ar" | "en" } {
   const { locale } = useI18n();
-  const dict = locale === "en" ? en : ar;
-  return { ...dict, ar: locale !== "en", locale: locale === "en" ? "en" : "ar" };
+  const isManaged = useManagedMarket();
+  const l = locale === "en" ? "en" : "ar";
+  const dict: Dict = l === "en" ? en : ar;
+  const base = { ...dict, ar: l === "ar", locale: l } as V2Copy & { ar: boolean; locale: "ar" | "en" };
+  if (!isManaged) return base;
+  const m = managedOverlay[l];
+  return {
+    ...base,
+    auth: { ...base.auth, privacyNote: m.privacyNote },
+    home: { ...base.home, trust: [base.home.trust[0], base.home.trust[1], m.trustLine] },
+    market: {
+      ...base.market,
+      seoIntro: m.seoIntro,
+      how: [base.market.how[0], base.market.how[1], base.market.how[2], m.how3] as typeof base.market.how,
+    },
+  };
 }

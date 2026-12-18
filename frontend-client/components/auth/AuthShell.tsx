@@ -77,7 +77,9 @@ export function AuthShell({
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex h-[60px] items-center gap-1 pe-4 ps-2 lg:hidden">
           <BackButton onClick={onBack} label={c.nav.back} />
-          <span className="flex-1" />
+          <Link href="/" aria-label="Montra" className="focus-ring mx-auto rounded-md text-foreground">
+            <MontraLogo size="sm" />
+          </Link>
           <button
             type="button"
             onClick={() => setLocale(locale === "ar" ? "en" : "ar")}

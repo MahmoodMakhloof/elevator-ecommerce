@@ -310,7 +310,7 @@ function ServiceRequestDetailContent() {
             <div className="space-y-4 border-t border-border px-5 py-5">
               <div>
                 <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  {ar ? "الأسانسير" : "Elevator"}
+                  {ar ? "المصعد" : "Elevator"}
                 </h3>
                 <dl className="grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2">
                   <InfoRow

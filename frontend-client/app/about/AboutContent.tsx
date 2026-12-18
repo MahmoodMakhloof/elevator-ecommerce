@@ -141,7 +141,7 @@ export function AboutContent() {
               <Link href="/market"><MessageSquare className="h-5 w-5" />{t.about.cta.browse}</Link>
             </Button>
             <Button asChild size="lg" variant="outline" className="border-ink-foreground/25 bg-ink-foreground/5 text-ink-foreground hover:bg-ink-foreground/10">
-              <Link href="/support"><FileText className="h-5 w-5" />{t.about.cta.contact}</Link>
+              <Link href="/contact"><FileText className="h-5 w-5" />{t.about.cta.contact}</Link>
             </Button>
           </div>
         </motion.div>

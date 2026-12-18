@@ -27,7 +27,7 @@ const PILLARS: Pillar[] = [
   },
   {
     icon: Building2,
-    titleAr: "تركيب أسانسير جديد",
+    titleAr: "تركيب مصعد جديد",
     titleEn: "New elevator installation",
     descAr: "اطلب مرة واحدة، فتصلك عروض من شركات تركيب موثّقة تقارن بينها.",
     descEn: "Ask once and compare offers from verified installation companies.",
@@ -76,7 +76,7 @@ export function ServicesContent() {
             </h1>
             <p className="mx-auto max-w-2xl text-lg leading-relaxed text-ink-foreground/75">
               {L(
-                "من قطعة غيار إلى أسانسير كامل: اطلب مرة واحدة، فتصلك عروض من تجار وفنيين وشركات موثّقين، وتتعامل مع من تختاره مباشرة. مونترا لا تأخذ منك أي رسوم.",
+                "من قطعة غيار إلى مصعد كامل: اطلب مرة واحدة، فتصلك عروض من تجار وفنيين وشركات موثّقين، وتتعامل مع من تختاره مباشرة. مونترا لا تأخذ منك أي رسوم.",
                 "From a spare part to a complete elevator: ask once, verified traders, technicians and companies send offers, and you deal with the one you choose directly. Montra charges you nothing."
               )}
             </p>

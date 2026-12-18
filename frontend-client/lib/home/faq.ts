@@ -63,10 +63,10 @@ export const HOME_FAQ: FaqEntry[] = [
     id: "cabin",
     q: { ar: "كيف أطلب كابينة مصعد؟", en: "How do I order an elevator cabin?" },
     a: {
-      ar: "صمّم كابينتك في استوديو الكابينة وشاهد سعرها، ثم اطلبها من مصنع موثّق. المصنع يصنعها ويشحنها، ويركّبها الفني الذي تختاره.",
-      en: "Design your cabin in the Cabin Studio and see its price, then order it from a verified factory. The factory makes and ships it, and the technician you choose installs it.",
+      ar: "صمّم كابينتك في استوديو مونترا وشاهد سعرها، ثم اطلبها من مصنع موثّق. المصنع يصنعها ويشحنها، ويركّبها الفني الذي تختاره.",
+      en: "Design your cabin in Montra Studio and see its price, then order it from a verified factory. The factory makes and ships it, and the technician you choose installs it.",
     },
-    link: { href: "/studio", ar: "استوديو الكابينة", en: "Cabin Studio" },
+    link: { href: "/studio", ar: "استوديو مونترا", en: "Montra Studio" },
   },
   {
     id: "join",

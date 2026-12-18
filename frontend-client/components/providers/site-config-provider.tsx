@@ -2,6 +2,7 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 import type { SiteConfig } from "@/lib/site-config";
+import { isManagedMarket } from "@/lib/market-mode";
 import { OPEN_PILOT, type PilotScope } from "@/lib/pilot";
 
 /**
@@ -47,4 +48,9 @@ export function useSiteConfig(): SiteConfig {
 /** Pilot scope from the site config (everything open when absent). */
 export function usePilot(): PilotScope {
   return useSiteConfig().pilot ?? OPEN_PILOT;
+}
+
+/** Managed market on (customers never see suppliers): marketing copy must not promise direct contact. */
+export function useManagedMarket(): boolean {
+  return isManagedMarket(useSiteConfig());
 }

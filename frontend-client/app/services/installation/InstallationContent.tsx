@@ -28,7 +28,7 @@ const INCLUDES_EN = [
 
 const FAQ = [
   {
-    q: "هل تركّب مونترا الأسانسير بنفسها؟",
+    q: "هل تركّب مونترا المصعد بنفسها؟",
     a: "لا. مونترا سوق مفتوح يجمعك بشركات تركيب موثّقة. ترسل طلبًا واحدًا، فتصلك عروض الشركات، وتتفق مع الشركة التي تختارها مباشرة على المعاينة والسعر والتنفيذ والضمان.",
   },
   {
@@ -40,7 +40,7 @@ const FAQ = [
     a: "قارن السعر ومدة التنفيذ والضمان المكتوب في كل عرض، وراجع تقييمات العملاء السابقين والمسافة بينك وبين الشركة. ويمكنك سؤال أكثر من شركة قبل أن تقرر.",
   },
   {
-    q: "كم تكلفة تركيب أسانسير؟",
+    q: "كم تكلفة تركيب مصعد؟",
     a: "تختلف حسب عدد الأدوار والحمولة ونوع الأبواب والتشطيب. جرّب حاسبة سعر الأسانسير لتعرف مدى تقريبيًا، ثم اطلب عروض الشركات لتعرف السعر الفعلي لمبناك.",
   },
 ];
@@ -71,11 +71,11 @@ export function InstallationContent({
             <div className="flex justify-center">
               <Badge variant="electric" className="bg-electric/15">
                 <Building2 className="size-3.5" />
-                {L("تركيب أسانسير جديد", "New elevator installation")}
+                {L("تركيب مصعد جديد", "New elevator installation")}
               </Badge>
             </div>
             <h1 className="text-3xl font-bold tracking-tight md:text-5xl">
-              {L("تركيب أسانسير جديد بعروض من شركات موثّقة", "New elevator installation, with offers from verified companies")}
+              {L("تركيب مصعد جديد بعروض من شركات موثّقة", "New elevator installation, with offers from verified companies")}
             </h1>
             <p className="mx-auto max-w-2xl text-lg leading-relaxed text-ink-foreground/75">
               {L(
@@ -99,7 +99,7 @@ export function InstallationContent({
         {/* ── STEPS ──────────────────────────────────────── */}
         <section className="mx-auto max-w-6xl rounded-xl border border-border bg-card p-4 shadow-sm md:p-6">
           <div className="mb-6 text-center">
-            <h2 className="text-xl font-bold md:text-2xl">{L("كيف تطلب تركيب أسانسير على مونترا", "How elevator installation works on Montra")}</h2>
+            <h2 className="text-xl font-bold md:text-2xl">{L("كيف تطلب تركيب مصعد على مونترا", "How elevator installation works on Montra")}</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {L("من طلب واحد إلى عروض تقارن بينها في 4 خطوات", "From one request to offers you compare, in 4 steps")}
             </p>
@@ -151,7 +151,7 @@ export function InstallationContent({
         {/* ── Cost by building size: links to the price pages ── */}
         <section className="mx-auto max-w-6xl" aria-labelledby="install-cost-title">
           <h2 id="install-cost-title" className="text-xl font-bold text-foreground md:text-2xl">
-            {L("تكلفة تركيب الأسانسير حسب عدد الأدوار", "Installation cost by number of floors")}
+            {L("تكلفة تركيب المصعد حسب عدد الأدوار", "Installation cost by number of floors")}
           </h2>
           <p className="mt-2 text-sm text-muted-foreground">
             {L(

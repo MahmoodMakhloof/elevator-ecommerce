@@ -1250,7 +1250,7 @@ const Cabin3DView = forwardRef<Cabin3DHandle, Cabin3DViewProps>(function Cabin3D
       {!compact && (
         <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-3 sm:px-4">
           <span className="text-xs font-semibold uppercase tracking-widest">
-            {L("استوديو الكابينة", "Cabin studio")} · 3D
+            {L("استوديو مونترا", "Montra Studio")} · 3D
           </span>
           {toolbar}
         </div>

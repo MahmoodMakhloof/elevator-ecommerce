@@ -42,7 +42,7 @@ export const translations = {
     nav: {
       home: 'الرئيسية',
       items: 'المنتجات',
-      categories: 'الفئات',
+      categories: 'الأقسام',
       projects: 'المشاريع',
       traders: 'الموردين',
       cart: 'السلة',
@@ -158,7 +158,7 @@ export const translations = {
       },
       categories: {
         badge: 'كتالوج المنتجات',
-        title: 'تصفح حسب الفئة',
+        title: 'تصفح حسب القسم',
         description: 'وصول سريع للقطع المطلوبة بشكل شائع',
       },
       featured: {
@@ -211,8 +211,8 @@ export const translations = {
       relatedItems: 'منتجات ذات صلة',
       filters: 'التصفية',
       priceRange: 'نطاق السعر',
-      category: 'الفئة',
-      allCategories: 'جميع الفئات',
+      category: 'القسم',
+      allCategories: 'كل الأقسام',
       sortBy: 'ترتيب حسب',
       sortOptions: {
         recommended: 'الأنسب لك',
@@ -339,7 +339,7 @@ export const translations = {
       
       bomTable: {
         item: 'المادة',
-        category: 'الفئة',
+        category: 'القسم',
         quantity: 'الكمية',
         unit: 'الوحدة',
         actions: 'الإجراءات',
@@ -547,6 +547,8 @@ export const translations = {
         passwordTooShort: 'كلمة المرور قصيرة جدًا (10 أحرف على الأقل)',
         mustAgreeToTerms: 'يجب الموافقة على الشروط والأحكام',
         invalidPhone: 'رقم الهاتف غير صالح',
+        emailRequired: 'البريد الإلكتروني مطلوب',
+        passwordHint: 'كلمة المرور 10 أحرف على الأقل',
       },
       forgotPassword: {
         title: 'نسيت كلمة المرور',
@@ -733,7 +735,7 @@ export const translations = {
         step5: 'أو حوّلها إلى مناقصة واختر الشركة المنفذة بنفسك',
       },
       bom: {
-        addTip: 'ابحث برقم القطعة أو اختر من الفئات، ثم حدّد الكمية لكل قطعة',
+        addTip: 'ابحث برقم القطعة أو اختر من الأقسام، ثم حدّد الكمية لكل قطعة',
         quantityTip: 'الكمية الإجمالية المطلوبة لكامل المشروع',
         offersTip: 'ستصلك العروض هنا فور تقديمها من الموردين — قارن السعر ومدة التوريد قبل القبول',
       },
@@ -1483,6 +1485,8 @@ export const translations = {
         passwordTooShort: 'Password is too short (minimum 10 characters)',
         mustAgreeToTerms: 'You must agree to the Terms and Conditions',
         invalidPhone: 'Invalid phone number',
+        emailRequired: 'Email is required',
+        passwordHint: 'At least 10 characters',
       },
       forgotPassword: {
         title: 'Forgot Password',

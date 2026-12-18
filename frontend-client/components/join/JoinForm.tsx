@@ -225,13 +225,13 @@ export function JoinForm({
     {
       value: "SUPPLIER",
       title: L("مورد قطع غيار", "Parts supplier"),
-      desc: L("تبيع قطع غيار أسانسير لشركات التركيب والصيانة.", "You sell elevator parts to installers and maintainers."),
+      desc: L("تبيع قطع غيار مصعد لشركات التركيب والصيانة.", "You sell elevator parts to installers and maintainers."),
       Icon: Package,
     },
     {
       value: "CABIN_FACTORY",
       title: L("مصنع كبائن", "Cabin factory"),
-      desc: L("تصنّع كبائن أسانسير حسب الطلب.", "You build elevator cabins to order."),
+      desc: L("تصنّع كبائن مصعد حسب الطلب.", "You build elevator cabins to order."),
       Icon: Factory,
     },
   ];

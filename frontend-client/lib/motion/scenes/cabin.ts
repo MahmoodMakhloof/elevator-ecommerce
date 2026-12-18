@@ -34,7 +34,7 @@ export function cabinSVG(cx: number, cy: number, S: number, id: string) {
 
 const T = {
   ar: {
-    studio: "استوديو الكابينة",
+    studio: "استوديو مونترا",
     opts: [["الجدران", ["ستانلس", "خشب الجوز", "زجاج كحلي"]], ["الأرضية", ["جرانيت", "رخام فاتح", "جرانيت أسود"]], ["الإضاءة", ["باردة", "دافئة", "مخفية"]]] as Array<[string, string[]]>,
     estimate: "السعر التقديري",
     order: "اطلب من مصنع موثّق",
@@ -44,7 +44,7 @@ const T = {
     floors: ["التصميم", "العربون", "التصنيع", "الشحن", "الاستلام"],
   },
   en: {
-    studio: "Cabin Studio",
+    studio: "Montra Studio",
     opts: [["Walls", ["Stainless", "Walnut", "Navy glass"]], ["Floor", ["Granite", "Light marble", "Black granite"]], ["Lighting", ["Cool", "Warm", "Hidden"]]] as Array<[string, string[]]>,
     estimate: "Estimated price",
     order: "Order from a verified factory",

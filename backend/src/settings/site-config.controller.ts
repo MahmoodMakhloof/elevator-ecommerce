@@ -17,7 +17,12 @@ export class SiteConfigController {
   @Public()
   @Get()
   @ApiOperation({ summary: "Public site contact, social and company settings" })
-  getSiteConfig() {
-    return this.facade.getPublicSiteConfig();
+  async getSiteConfig() {
+    const config = await this.facade.getPublicSiteConfig();
+    // Which copy the storefront shows («تواصل مع المورّد» vs «مونترا تتابع طلبك») follows
+    // the market mode. It is a structured admin setting (never isPublic), so only this one
+    // non-secret value is read here, by key, and exposed as `market.mode`.
+    const { "market.mode": mode } = await this.facade.getValues(["market.mode"]);
+    return { ...config, market: { mode: mode || "{}" } };
   }
 }

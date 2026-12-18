@@ -12,6 +12,7 @@ import { useAuthStore } from "@/lib/store/auth.store";
 import { apiError, useMarket } from "@/components/market/shared";
 import { servicesApi, type JobStatus, type JobSummary } from "../_lib/api";
 import { STATUS_LABEL } from "../_lib/labels";
+import { arOffers } from "@/lib/i18n/plural";
 
 export function JobStatusBadge({ status }: { status: JobStatus }) {
   const { L } = useMarket();
@@ -73,7 +74,7 @@ export function MyJobsClient() {
                   <span className="text-[13px] text-muted-foreground">{[name(j.category), j.reference, place(j), ago(j.createdAt)].filter(Boolean).join(" · ")}</span>
                   <span className="text-sm">
                     {j.offersCount ? (
-                      <span className="font-medium text-action-text">{L(`${j.offersCount} عرض`, `${j.offersCount} offers`)}</span>
+                      <span className="font-medium text-action-text">{L(arOffers(j.offersCount), `${j.offersCount} offers`)}</span>
                     ) : (
                       <span className="text-muted-foreground">{L("في انتظار العروض", "Waiting for offers")}</span>
                     )}

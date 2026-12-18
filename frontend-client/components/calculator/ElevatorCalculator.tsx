@@ -40,6 +40,7 @@ import {
   type Tier,
 } from "@/lib/calculator/types";
 import type { CalculatorPreset } from "@/content/calculator/types";
+import { arPersons } from "@/lib/i18n/plural";
 
 const egp = (n: number) => formatCurrency(n, "ar");
 
@@ -276,7 +277,7 @@ export function ElevatorCalculator({
                   onClick={() => setCapacity(c)}
                 >
                   <span className="block tabular-nums">{c} كجم</span>
-                  <span className="block text-xs opacity-80">{CAPACITY_PERSONS[c]} أفراد</span>
+                  <span className="block text-xs opacity-80">{arPersons(CAPACITY_PERSONS[c])}</span>
                 </Chip>
               ))}
             </div>

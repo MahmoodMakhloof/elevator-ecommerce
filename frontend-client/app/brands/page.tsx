@@ -10,6 +10,7 @@ import { fetchBrands } from "@/lib/catalog/server";
 import { absoluteUploadUrl, publicApiBase } from "@/lib/home/home-data";
 import { countryAr } from "@/lib/seo/brand";
 import { SITE_URL, brandPath } from "@/lib/seo/site";
+import { arProducts } from "@/lib/i18n/plural";
 
 /**
  * Every manufacturer the catalogue carries, largest range first. It is the hub
@@ -101,7 +102,7 @@ export default async function BrandsPage() {
                   <span className="text-xs text-muted-foreground" dir="ltr">{b.name}</span>
                 )}
                 <span className="mt-2 text-xs text-muted-foreground">
-                  {b.productCount} منتج{b.country ? ` · ${countryAr(b.country)}` : ""}
+                  {arProducts(b.productCount)}{b.country ? ` · ${countryAr(b.country)}` : ""}
                 </span>
               </Link>
             </li>

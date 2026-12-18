@@ -7,6 +7,8 @@
 "use client";
 
 import { useI18n } from "./context";
+import { arProducts } from "./plural";
+import { useManagedMarket } from "@/components/providers/site-config-provider";
 
 const ar = {
   hero: {
@@ -49,7 +51,7 @@ const ar = {
     popular: "الأكثر بحثًا",
     brands: "الماركات",
     allBrands: "كل الماركات",
-    items: (n: number) => `${n} منتج`,
+    items: (n: number) => arProducts(n),
     searches: [
       ["ماكينة", "ماكينة"],
       ["كنترول", "كنترول"],
@@ -64,7 +66,7 @@ const ar = {
     lead: "من طلب قطعة واحدة إلى مناقصة مشروع كامل.",
     market: { title: "السوق المفتوح", body: "صوّر القطعة أو اكتب اسمها، ودع التجار يتنافسون على السعر.", cta: "أرسل طلب عرض سعر" },
     tenders: { title: "مناقصات المصاعد", body: "لمشروعك الكامل: عطاءات مختومة من شركات موثّقة، تُفتح كلها معًا في الموعد الذي تحدده.", cta: "أنشئ مناقصة" },
-    cabin: { title: "استوديو الكابينة", body: "صمّم كابينة مصعدك بالأبعاد الثلاثية وشاهد سعرها. يصنعها مصنع موثّق، ويركّبها الفني الذي تختاره.", cta: "ابدأ التصميم", alt: "اطلب فني للتركيب" },
+    cabin: { title: "استوديو مونترا", body: "صمّم كابينة مصعدك بالأبعاد الثلاثية وشاهد سعرها. يصنعها مصنع موثّق، ويركّبها الفني الذي تختاره.", cta: "ابدأ التصميم", alt: "اطلب فني للتركيب" },
     used: { title: "سوق المستعمل", body: "بِع واشترِ قطعًا ومعدات مستعملة وفائض مخزون، بحالة واضحة لكل قطعة.", cta: "تصفّح المستعمل" },
     techs: { title: "فنيون وشركات موثّقون", body: "للتركيب والصيانة والإصلاح. يرسل كل فني عرضه برسومه، وتختار بنفسك. مونترا لا تنفّذ الأعمال.", cta: "اطلب عروض فنيين", alt: "دليل الفنيين" },
     guides: { title: "أدلة صيانة المصاعد", body: "افهم العطل قبل أن تطلب الفني: الأعراض، والأسباب المحتملة، ومتى تطلب المساعدة.", cta: "كل الأدلة" },
@@ -162,7 +164,7 @@ const en: Copy = {
     lead: "From one part request to a whole project tender.",
     market: { title: "Open market", body: "Snap the part or type its name and let traders compete on price.", cta: "Send a quote request" },
     tenders: { title: "Elevator tenders", body: "For a whole project: sealed bids from verified companies, all opened together at the deadline you set.", cta: "Create a tender" },
-    cabin: { title: "Cabin Studio", body: "Design your elevator cabin in 3D and see its price. A verified factory makes it and the technician you choose installs it.", cta: "Start designing", alt: "Request an installer" },
+    cabin: { title: "Montra Studio", body: "Design your elevator cabin in 3D and see its price. A verified factory makes it and the technician you choose installs it.", cta: "Start designing", alt: "Request an installer" },
     used: { title: "Used market", body: "Buy and sell used parts, equipment and surplus stock, with a clear condition for every item.", cta: "Browse used" },
     techs: { title: "Verified technicians and companies", body: "For installation, maintenance and repair. Each technician sends an offer with their own fee and you choose. Montra does not do the work.", cta: "Get technician offers", alt: "Technician directory" },
     guides: { title: "Elevator maintenance guides", body: "Understand the fault before you call a technician: symptoms, likely causes and when to ask for help.", cta: "All guides" },
@@ -205,8 +207,36 @@ const en: Copy = {
 export const homeCopy = { ar, en };
 export type HomeCopy = Copy;
 
+/**
+ * Managed market (customers never see suppliers; admin switch `market.mode`):
+ * the steps and the hero demo stop promising direct contact and stop naming
+ * traders. Open mode keeps the copy above.
+ */
+const managed = {
+  ar: {
+    step: ["مونترا تتابع طلبك", "مونترا تختار لك أفضل عرض من تجار موثّقين وتتابع طلبك حتى التسليم."] as [string, string],
+    compare: ["قارن العروض", "تصلك العروض بأسعارها، مرتبة من الأقل سعرًا."] as [string, string],
+    traders: ["عرض 1", "عرض 2", "عرض 3"],
+  },
+  en: {
+    step: ["Montra follows your order", "Montra picks the best offer for you from verified traders and follows your order until delivery."] as [string, string],
+    compare: ["Compare offers", "Offers arrive with their prices, sorted from the lowest price."] as [string, string],
+    traders: ["Offer 1", "Offer 2", "Offer 3"],
+  },
+};
+
 export function useHomeCopy(): HomeCopy & { locale: "ar" | "en"; ar: boolean } {
   const { locale } = useI18n();
+  const isManaged = useManagedMarket();
   const l = locale === "en" ? "en" : "ar";
-  return { ...(l === "en" ? en : ar), locale: l, ar: l === "ar" };
+  const base = l === "en" ? en : ar;
+  if (!isManaged) return { ...base, locale: l, ar: l === "ar" };
+  const m = managed[l];
+  return {
+    ...base,
+    hero: { ...base.hero, board: { ...base.hero.board, traders: m.traders } },
+    how: { ...base.how, steps: [base.how.steps[0], m.compare, m.step] },
+    locale: l,
+    ar: l === "ar",
+  };
 }
