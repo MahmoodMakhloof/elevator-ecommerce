@@ -29,11 +29,11 @@ appId: com.montralift.app
     timeout: 4000
 - takeScreenshot: 01-after-skip
 # Language picker.
-- openLink: montra://settings/language
+- openLink: montra:///settings/language
 - waitForAnimationToEnd:
     timeout: 4000
 - takeScreenshot: 01-language
-- openLink: montra://settings/country
+- openLink: montra:///settings/country
 - waitForAnimationToEnd:
     timeout: 4000
 - takeScreenshot: 01-country

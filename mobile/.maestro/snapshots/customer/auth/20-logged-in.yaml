@@ -3,7 +3,7 @@ appId: com.montralift.app
 - launchApp:
     clearState: true
     permissions: { all: allow }
-- openLink: montra://sign-in-email
+- openLink: montra:///sign-in-email
 - waitForAnimationToEnd:
     timeout: 8000
 - tapOn:
@@ -41,27 +41,27 @@ appId: com.montralift.app
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 20-tab-account-signed-in-scrolled
-- openLink: montra://shop/orders
+- openLink: montra:///shop/orders
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: 20-store-orders
-- openLink: montra://shop/wallet
+- openLink: montra:///shop/wallet
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: 20-wallet
-- openLink: montra://shop/loyalty
+- openLink: montra:///shop/loyalty
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: 20-loyalty
-- openLink: montra://notifications
+- openLink: montra:///notifications
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: 20-notifications
-- openLink: montra://settings/profile
+- openLink: montra:///settings/profile
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: 20-profile
-- openLink: montra://shop/quote
+- openLink: montra:///shop/quote
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: 20-quote-form-signed-in

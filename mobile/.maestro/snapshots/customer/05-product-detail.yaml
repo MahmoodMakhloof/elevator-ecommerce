@@ -1,7 +1,7 @@
 appId: com.montralift.app
 ---
 - launchApp
-- openLink: montra://shop/search
+- openLink: montra:///shop/search
 - waitForAnimationToEnd:
     timeout: 6000
 - tapOn:

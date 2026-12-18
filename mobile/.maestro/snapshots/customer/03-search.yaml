@@ -1,7 +1,7 @@
 appId: com.montralift.app
 ---
 - launchApp
-- openLink: montra://shop/search
+- openLink: montra:///shop/search
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: 03-search-empty

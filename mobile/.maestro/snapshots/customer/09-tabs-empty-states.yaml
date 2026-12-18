@@ -32,11 +32,11 @@ appId: com.montralift.app
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 09-tab-account-scrolled
-- openLink: montra://notifications
+- openLink: montra:///notifications
 - waitForAnimationToEnd:
     timeout: 6000
 - takeScreenshot: 09-notifications
-- openLink: montra://shop/orders
+- openLink: montra:///shop/orders
 - waitForAnimationToEnd:
     timeout: 6000
 - takeScreenshot: 09-store-orders
