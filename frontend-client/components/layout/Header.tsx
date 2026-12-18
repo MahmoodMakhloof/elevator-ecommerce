@@ -38,6 +38,7 @@ import { toast } from "sonner";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useCartStore } from "@/lib/store/cart.store";
 import { useMounted } from "@/lib/hooks/useMounted";
+import { getCachedInitial } from "@/lib/home/session-hint";
 import { useIsDesktop } from "@/lib/hooks/useMediaQuery";
 import { useI18n } from "@/lib/i18n";
 import { useV2 } from "@/lib/i18n/v2";
@@ -89,6 +90,8 @@ export function Header() {
   const salesPhone = useSiteConfig().contact.phonePrimary;
   const pilot = usePilot();
   const mounted = useMounted();
+  // Read after mount only: localStorage does not exist during SSR.
+  const cachedInitial = mounted ? getCachedInitial() : null;
   // The account dropdown is desktop-only and the merged menu button phone-only;
   // only one of them is ever in the DOM (they share the account-menu test id).
   const isDesktop = useIsDesktop();
@@ -348,9 +351,22 @@ export function Header() {
 
               {isDesktop ? (
                 sessionState === "unknown" ? (
-                  // Session not resolved yet: reserve the space instead of
-                  // flashing "Login" at a signed-in customer on every load.
-                  <span className="inline-block h-11 w-32 rounded-md bg-muted/60" aria-hidden />
+                  // Session not resolved yet: never flash "Login" at a signed-in
+                  // customer. With a cached initial, show the account button's
+                  // own shape (inert) so nothing shifts when /auth/me answers.
+                  cachedInitial ? (
+                    <span aria-hidden className="flex h-11 min-w-32 shrink-0 items-center gap-2 rounded-md px-1 lg:pe-2">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-action-soft text-sm font-bold text-action-text">
+                        {cachedInitial}
+                      </span>
+                      <span className="flex items-center gap-1 text-sm font-semibold">
+                        {c.nav.account}
+                        <ChevronDown className="size-4 text-muted-foreground" strokeWidth={1.75} />
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="inline-block h-11 w-32 rounded-md bg-muted/60" aria-hidden />
+                  )
                 ) : (
                   accountMenu
                 )
