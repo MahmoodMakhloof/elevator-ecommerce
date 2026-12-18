@@ -24,17 +24,26 @@ import { Building, Building2, Eye, EyeOff, Loader2, Wrench } from "lucide-react"
 
 const schema = z.object({
   name: z.string().min(2),
-  email: z.email(),
-  phone: z.string().min(8),
+  email: z.string().min(1, "required").refine((v) => z.email().safeParse(v).success, "invalid"),
+  phone: z.string().min(1, "required").min(8, "invalid"),
+  // Same minimum as the API (PASSWORD_MIN_LENGTH in backend/src/common/auth/password-policy.ts).
   password: z.string().min(10),
 });
 
 type RegisterForm = z.infer<typeof schema>;
 
+/** «01012345678» → «+201012345678» (a typed «+» or «00» prefix is kept as the international form). */
+function toInternationalEg(raw: string): string {
+  const v = raw.replace(/[\s-]/g, "");
+  if (v.startsWith("+")) return v;
+  if (v.startsWith("00")) return `+${v.slice(2)}`;
+  return `+20${v.replace(/^0+/, "")}`;
+}
+
 const noSubscribe = () => () => {};
 function readRedirect(): string | null {
   try {
-    const target = new URLSearchParams(window.location.search).get("redirect");
+    const target = new URLSearchParams(window.location.search).get("redirect") ?? new URLSearchParams(window.location.search).get("next");
     return safeRedirectPath(target, window.location.origin);
   } catch {
     return null;
@@ -49,7 +58,7 @@ export default function RegisterPage() {
   const c = useV2();
   const [stage, setStage] = useState<"who" | "phone">("who");
   const [method, setMethod] = useState<"phone" | "email">("phone");
-  const [role, setRole] = useState<SignupRole>("TECHNICIAN");
+  const [role, setRole] = useState<SignupRole | null>(null);
   const [otpStep, setOtpStep] = useState(1);
   // After an email sign-up: «أدخل رمز التحقق المرسل لبريدك» (skippable; only phone linking waits for it).
   const [verifyEmail, setVerifyEmail] = useState(false);
@@ -65,6 +74,8 @@ export default function RegisterPage() {
     resolver: zodResolver(schema),
   });
 
+  // Past the «من أنت؟» step a role is always chosen (Continue stays disabled until then).
+  const chosenRole: SignupRole = role ?? "OWNER";
   const leave = useLeaveAuth(redirect);
   // Back inside sign-up returns to «من أنت؟», never to another page.
   const backToWho = () => {
@@ -74,17 +85,17 @@ export default function RegisterPage() {
   };
   // Technicians and companies continue to verification (A-Verify) and keep ?redirect= for after it.
   const nextAfterSignup = (fallback: string) =>
-    role === "TECHNICIAN" || role === "COMPANY"
-      ? `/profile/verification?type=${role}${redirect ? `&redirect=${encodeURIComponent(redirect)}` : ""}`
+    chosenRole === "TECHNICIAN" || chosenRole === "COMPANY"
+      ? `/profile/verification?type=${chosenRole}${redirect ? `&redirect=${encodeURIComponent(redirect)}` : ""}`
       : redirect ?? fallback;
 
   const onSubmit = async (data: RegisterForm) => {
     try {
-      await registerUser(data);
+      await registerUser({ ...data, phone: toInternationalEg(data.phone) });
       toast.success(t.auth.register.registerSuccess);
-      rememberRole(role);
+      rememberRole(chosenRole);
       // The email sign-up has no role field: save the «من أنت؟» answer on the new account (best effort).
-      void apiClient.updateUserProfile({ declaredRole: role }).catch(() => undefined);
+      void apiClient.updateUserProfile({ declaredRole: chosenRole }).catch(() => undefined);
       setVerifyEmail(true);
     } catch (err: any) {
       toast.error(
@@ -94,7 +105,7 @@ export default function RegisterPage() {
   };
 
   const finish = () => {
-    rememberRole(role);
+    rememberRole(chosenRole);
     router.push(nextAfterSignup("/"));
   };
 
@@ -129,10 +140,13 @@ export default function RegisterPage() {
       <AuthShell onBack={leave}>
         <div className="flex flex-1 flex-col gap-3" data-v2>
           {/* Phones: the navy welcome band of A-Welcome (desktop shows it beside the form). */}
-          <div className="relative -mx-5 -mt-2 mb-2 flex flex-col gap-4 overflow-hidden bg-ink px-6 pb-8 pt-6 text-white lg:hidden">
-            <FloorsArt className="pointer-events-none absolute -start-2 top-2 h-[200px] w-[160px] opacity-90 ltr:-scale-x-100" />
-            <p className="relative m-0 max-w-[250px] text-[26px] font-bold leading-[1.4]">{c.auth.welcomeTitle}</p>
-            <p className="relative m-0 max-w-[240px] text-sm leading-[1.7] text-on-ink-muted">{c.auth.welcomeBody}</p>
+          {/* The drawing has its own column (hidden on very narrow screens), so it never sits on the headline. */}
+          <div className="-mx-5 -mt-2 mb-2 flex items-center gap-4 overflow-hidden bg-ink px-6 pb-8 pt-6 text-white lg:hidden">
+            <div className="flex min-w-0 flex-1 flex-col gap-4">
+              <p className="m-0 text-[26px] font-bold leading-[1.4]">{c.auth.welcomeTitle}</p>
+              <p className="m-0 text-sm leading-[1.7] text-on-ink-muted">{c.auth.welcomeBody}</p>
+            </div>
+            <FloorsArt className="pointer-events-none h-[130px] w-[104px] shrink-0 opacity-90 max-[380px]:hidden ltr:-scale-x-100" />
           </div>
           <h1 className="m-0 mb-1 text-[17px] font-bold leading-[1.35] lg:text-2xl">{c.auth.whoTitle}</h1>
           <div role="radiogroup" aria-label={c.auth.whoTitle} className="flex flex-col gap-3">
@@ -147,7 +161,8 @@ export default function RegisterPage() {
             <button
               type="button"
               onClick={() => setStage("phone")}
-              className="focus-ring press flex h-[54px] w-full items-center justify-center rounded-md bg-action text-base font-semibold text-action-foreground hover:bg-action-hover"
+              disabled={!role}
+              className="focus-ring press flex h-[54px] w-full items-center justify-center rounded-md bg-action text-base font-semibold text-action-foreground hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               {c.auth.continue}
             </button>
@@ -164,7 +179,7 @@ export default function RegisterPage() {
   }
 
   if (verifyEmail) {
-    const next = () => router.push(nextAfterSignup("/items"));
+    const next = () => router.push(nextAfterSignup("/"));
     return (
       <AuthShell onBack={next}>
         <VerifyEmailCard onDone={next} onSkip={next} />
@@ -175,7 +190,7 @@ export default function RegisterPage() {
   if (method === "phone") {
     return (
       <AuthShell step={otpStep} onBack={backToWho}>
-        <PhoneOtpLogin declaredRole={role} onStepChange={(st) => setOtpStep(st === "phone" ? 1 : st === "code" ? 2 : 3)} onSuccess={finish} />
+        <PhoneOtpLogin declaredRole={chosenRole} onStepChange={(st) => setOtpStep(st === "phone" ? 1 : st === "code" ? 2 : 3)} onSuccess={finish} />
         <button type="button" onClick={() => setMethod("email")} className="focus-ring mt-4 min-h-11 self-center rounded-xs text-sm font-semibold text-action-text">
           {c.auth.emailRegister}
         </button>
@@ -213,30 +228,38 @@ export default function RegisterPage() {
             type="email"
             autoComplete="email"
             placeholder={t.auth.register.emailPlaceholder}
+            dir="ltr"
+            inputMode="email"
+            className="text-start rtl:placeholder:text-end"
             aria-invalid={!!errors.email}
             {...register("email")}
           />
           {errors.email && (
             <p className="text-xs font-medium text-destructive">
-              {t.auth.login.invalidEmail}
+              {errors.email.message === "required" ? t.auth.register.emailRequired : t.auth.login.invalidEmail}
             </p>
           )}
         </div>
         <div className="space-y-2">
           <Label htmlFor="phone">{t.auth.register.phone}</Label>
-          <Input
-            id="phone"
-            type="tel"
-            autoComplete="tel"
-            placeholder={t.auth.register.phonePlaceholder}
-            dir="ltr"
-            className="text-start rtl:placeholder:text-end"
-            aria-invalid={!!errors.phone}
-            {...register("phone")}
-          />
+          <div dir="ltr" className="flex gap-2">
+            <span aria-hidden className="grid h-12 shrink-0 place-items-center rounded border-[1.5px] border-input bg-muted px-3 text-[15px] font-semibold text-foreground">
+              +20
+            </span>
+            <Input
+              id="phone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel-national"
+              placeholder="1012345678"
+              className="text-start"
+              aria-invalid={!!errors.phone}
+              {...register("phone")}
+            />
+          </div>
           {errors.phone && (
             <p className="text-xs font-medium text-destructive">
-              {t.auth.register.invalidPhone}
+              {errors.phone.message === "required" ? t.auth.register.phoneRequired : t.auth.register.invalidPhone}
             </p>
           )}
         </div>
@@ -249,7 +272,9 @@ export default function RegisterPage() {
               autoComplete="new-password"
               placeholder={t.auth.register.passwordPlaceholder}
               aria-invalid={!!errors.password}
-              className="pe-12"
+              aria-describedby="password-hint"
+              dir="ltr"
+              className="pe-12 text-start rtl:placeholder:text-end"
               {...register("password")}
             />
             <button
@@ -269,11 +294,9 @@ export default function RegisterPage() {
               )}
             </button>
           </div>
-          {errors.password && (
-            <p className="text-xs font-medium text-destructive">
-              {t.auth.register.passwordTooShort}
-            </p>
-          )}
+          <p id="password-hint" className={cn("text-xs", errors.password ? "font-medium text-destructive" : "text-muted-foreground")}>
+            {errors.password ? t.auth.register.passwordTooShort : t.auth.register.passwordHint}
+          </p>
         </div>
         <Button
           type="submit"

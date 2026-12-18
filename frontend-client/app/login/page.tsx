@@ -60,7 +60,7 @@ export default function LoginPage() {
   useEffect(() => {
     try {
       const sp = new URLSearchParams(window.location.search);
-      const target = sp.get("redirect");
+      const target = sp.get("redirect") ?? sp.get("next");
       // Only follow same-origin paths to prevent open redirects; see
       // safeRedirectPath for why a prefix regex is not enough.
       if (target) {
@@ -139,7 +139,13 @@ export default function LoginPage() {
     );
 
   return (
-    <AuthShell step={method === "phone" ? otpStep : undefined} onBack={leave}>
+    <AuthShell onBack={leave}>
+      {/* Sent here by a protected page (checkout): say why, in one line. */}
+      {redirectParam ? (
+        <p className="m-0 mb-4 rounded-md bg-action-soft px-4 py-3 text-sm font-medium text-action-text">
+          {redirectParam.startsWith("/checkout") ? c.auth.loginForCheckout : c.auth.loginToContinue}
+        </p>
+      ) : null}
       {/* WhatsApp code first: most customers have a phone, not an email account. */}
       <div className="mb-6 grid grid-cols-2 gap-1 rounded-md bg-divider p-1" role="tablist" aria-label={c.auth.methods}>
         {METHODS.map((m) => (
@@ -224,7 +230,8 @@ export default function LoginPage() {
               placeholder={t.auth.login.passwordPlaceholder}
               aria-invalid={!!errors.password}
               aria-describedby={errors.password ? "password-error" : undefined}
-              className="pe-12"
+              dir="ltr"
+              className="pe-12 text-start rtl:placeholder:text-end"
               onKeyUp={trackCapsLock}
               onKeyDown={trackCapsLock}
               {...passwordField}
