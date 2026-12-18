@@ -9,6 +9,7 @@ import { ServiceSteps } from "@/components/services/ServiceSteps";
 import { GuideFaq } from "@/components/guides/GuideFaq";
 import { useI18n } from "@/lib/i18n";
 import { getInstallationSteps } from "@/lib/services/installationSteps";
+import { useManagedMarket } from "@/components/providers/site-config-provider";
 import { offerRequestHref } from "@/lib/services/offer-request";
 
 const INCLUDES_AR = [
@@ -25,6 +26,11 @@ const INCLUDES_EN = [
   "Choosing the machine and controller",
   "Safety requirements",
 ];
+
+const FAQ_MANAGED_OVERRIDES: Record<number, string> = {
+  0: "لا. مونترا سوق يجمعك بشركات تركيب موثّقة. ترسل طلبًا واحدًا، فتصلك عروض الشركات، وتختار مونترا لك الأنسب وتتابع معك المعاينة والسعر والتنفيذ والضمان.",
+  1: "لا. الطلب مجاني. تذكر كل شركة رسوم معاينتها وسعرها في عرضها، وتتابع مونترا الدفع والتنفيذ معك.",
+};
 
 const FAQ = [
   {
@@ -53,7 +59,9 @@ export function InstallationContent({
 }) {
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
-  const steps = getInstallationSteps(L);
+  const managed = useManagedMarket();
+  const steps = getInstallationSteps(L, managed);
+  const faq = managed ? FAQ.map((f, i) => (FAQ_MANAGED_OVERRIDES[i] ? { ...f, a: FAQ_MANAGED_OVERRIDES[i] } : f)) : FAQ;
 
   const includes = locale === "ar" ? INCLUDES_AR : INCLUDES_EN;
 
@@ -79,8 +87,12 @@ export function InstallationContent({
             </h1>
             <p className="mx-auto max-w-2xl text-lg leading-relaxed text-ink-foreground/75">
               {L(
-                "صف مبناك مرة واحدة، فتعاينه شركات التركيب وترسل عروضها. قارن الأسعار والتقييمات، وتعامل مع الشركة التي تختارها مباشرة.",
-                "Describe your building once; installation companies inspect it and send their offers. Compare prices and ratings, then deal with the company you choose directly."
+                managed
+                  ? "صف مبناك مرة واحدة، فتعاينه شركات التركيب وترسل عروضها. تختار مونترا لك الأنسب وتتابع التنفيذ معك."
+                  : "صف مبناك مرة واحدة، فتعاينه شركات التركيب وترسل عروضها. قارن الأسعار والتقييمات، وتعامل مع الشركة التي تختارها مباشرة.",
+                managed
+                  ? "Describe your building once; installation companies inspect it and send their offers. Montra picks the best fit for you and follows the work with you."
+                  : "Describe your building once; installation companies inspect it and send their offers. Compare prices and ratings, then deal with the company you choose directly."
               )}
             </p>
             <div className="flex justify-center pt-2">
@@ -128,8 +140,12 @@ export function InstallationContent({
               <h2 className="text-lg font-bold text-foreground">{L("الأسعار ورسوم المعاينة", "Prices and inspection fees")}</h2>
               <p className="mt-3 text-sm leading-relaxed text-text-muted">
                 {L(
-                  "تذكر كل شركة رسوم معاينتها وسعر التنفيذ في عرضها، والدفع بينك وبينها مباشرة. الطلب مجاني، ولا تدفع لمونترا أي رسوم.",
-                  "Each company states its inspection fee and price in its offer, and you pay it directly. Asking is free, and you pay Montra nothing.",
+                  managed
+                    ? "تذكر كل شركة رسوم معاينتها وسعر التنفيذ في عرضها، وتتابع مونترا الدفع والتنفيذ معك. الطلب مجاني، ولا تدفع لمونترا أي رسوم خدمة."
+                    : "تذكر كل شركة رسوم معاينتها وسعر التنفيذ في عرضها، والدفع بينك وبينها مباشرة. الطلب مجاني، ولا تدفع لمونترا أي رسوم.",
+                  managed
+                    ? "Each company states its inspection fee and price in its offer, and Montra follows the payment and the work with you. Asking is free, with no service fee."
+                    : "Each company states its inspection fee and price in its offer, and you pay it directly. Asking is free, and you pay Montra nothing.",
                 )}
               </p>
               <Button asChild variant="outline" className="mt-5">
@@ -178,7 +194,7 @@ export function InstallationContent({
 
         {/* ── FAQ ────────────────────────────────────────── */}
         <section className="mx-auto max-w-6xl">
-          <GuideFaq faq={FAQ} />
+          <GuideFaq faq={faq} />
         </section>
       </div>
     </div>

@@ -14,6 +14,7 @@ import type { ServiceStep } from "@/components/services/ServiceSteps";
 export function getOfferSteps(
   L: (ar: string, en: string) => string,
   kind: "installation" | "maintenance" = "installation",
+  managed = false,
 ): ServiceStep[] {
   return [
     {
@@ -39,16 +40,21 @@ export function getOfferSteps(
     },
     {
       icon: MessageCircle,
-      title: L("تواصل مباشرة", "Contact directly"),
-      body: L(
-        "تتفق مع من تختاره على الموعد والتنفيذ، دون وسيط.",
-        "Agree the visit and the work with the one you choose, with no middleman.",
-      ),
+      title: managed ? L("تتابع مونترا معك", "Montra follows up") : L("تواصل مباشرة", "Contact directly"),
+      body: managed
+        ? L(
+            "تختار مونترا لك الأنسب وتتابع الموعد والتنفيذ معك.",
+            "Montra picks the best fit and follows the visit and the work with you.",
+          )
+        : L(
+            "تتفق مع من تختاره على الموعد والتنفيذ، دون وسيط.",
+            "Agree the visit and the work with the one you choose, with no middleman.",
+          ),
     },
   ];
 }
 
 /** The installation form of the steps (kept for the existing imports). */
-export function getInstallationSteps(L: (ar: string, en: string) => string): ServiceStep[] {
-  return getOfferSteps(L, "installation");
+export function getInstallationSteps(L: (ar: string, en: string) => string, managed = false): ServiceStep[] {
+  return getOfferSteps(L, "installation", managed);
 }
