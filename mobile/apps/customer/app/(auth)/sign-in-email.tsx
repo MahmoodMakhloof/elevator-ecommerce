@@ -172,7 +172,7 @@ export default function EmailSignInScreen() {
   return (
     <OnboardingLayout
       onBack={() => goStep('sign-in', flow, parseRole(params.role))}
-      step={{ n: 1, total: onboardingTotal(role) }}
+      step={signup ? { n: 1, total: onboardingTotal(role) } : undefined}
       footer={
         <>
           <Button
