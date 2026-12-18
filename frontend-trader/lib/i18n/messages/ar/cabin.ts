@@ -173,10 +173,8 @@ export const cabin = {
     money: "المبالغ",
     yourPrice: "سعرك",
     yourPriceHint: "ما ستتقاضاه عن هذا الطلب كاملًا",
-    depositHeld: "العربون عند المنصة",
     collectOnDelivery: "تحصيل من العميل عند التسليم",
-    payoutAfterSettlement: "ستحوّل المنصة لك بعد التسوية",
-    settledOn: "تمت التسوية يوم {date}",
+    depositSettled: "تمت تسوية العربون يوم",
 
     cancellationTitle: "تم إلغاء هذا الطلب",
     cancelledByLabel: "أُلغي بواسطة",

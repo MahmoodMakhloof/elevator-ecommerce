@@ -4,6 +4,11 @@ export const balance: typeof Ar = {
   payDues: "Pay your dues",
   payOwnerOnly: "Dues are paid by the account owner. You can follow the invoice and its status here.",
   title: "Account with the platform",
+  moneyNavLabel: "My money with Montra",
+  moneyNavBalance: "Balance & dues",
+  moneyNavCharges: "Service invoices",
+  moneyNavHint:
+    "Balance & dues: what the platform holds for you and what you owe from orders. Service invoices: listings and maintenance fees. The wallet only pays service invoices; it is separate from your balance.",
   description: "What you owe the platform, what it owes you, and every movement on your account.",
   loadError: "Couldn't load your account. Try again.",
 
@@ -85,9 +90,10 @@ export const balance: typeof Ar = {
   invoiceNoLines: "No orders on this invoice",
 
   howToPayTitle: "How do I pay?",
-  howToPayBody: "Transfer to the platform account below, then send support the invoice number and the transfer receipt or reference. The Montra team will confirm the payment here.",
-  howToPayNoAccount: "Contact the Montra team through support and they'll send you the transfer details. After you transfer, send the invoice number and the transfer receipt or reference, and the team will confirm the payment here.",
-  howToPayAction: "Contact support",
+  howToPayBody: "Transfer the amount to the account below, then open the invoice and upload a photo of the transfer receipt. The Montra team confirms the payment here.",
+  howToPayNoAccount: "The platform account is not shown here yet. Contact support to get it; after you transfer, open the invoice and upload the receipt photo.",
+  howToPayAction: "Open the invoice and upload the receipt",
+  howToPaySupport: "Need help? Contact support",
   accountBank: "Bank",
   accountName: "Account name",
   accountNumber: "Account number",
@@ -96,7 +102,7 @@ export const balance: typeof Ar = {
   accountNotes: "Transfer notes",
 
   statementTitle: "Account activity",
-  statementDescription: "Every amount added to or taken off your account, newest first.",
+  statementDescription: "Every movement on your account, newest first. «+» (green) is money added for you, «−» (amber) is money you owe.",
   statementEmpty: "No activity yet",
   statementEmptyHint: "Movements will show here once an order is delivered.",
   statementLoadError: "Couldn't load account activity. Try again.",

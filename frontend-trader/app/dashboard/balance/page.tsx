@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 
 import { CreditStatusBanner } from "@/components/dashboard/CreditStatusBanner";
+import { MoneyNav } from "@/components/dashboard/MoneyNav";
 import { PayDuesPanel } from "@/components/dashboard/PayDuesPanel";
 import {
   DateText,
@@ -170,6 +171,7 @@ export default function BalancePage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={t.balance.title} description={t.balance.description} className="mb-0 md:mb-0" />
+      <MoneyNav />
 
       {positionError && !position ? (
         <ErrorState
@@ -262,7 +264,13 @@ export default function BalancePage() {
             onDownload={downloadPdf}
           />
 
-          <HowToPay />
+          <HowToPay
+            onOpenInvoice={
+              position.unpaidInvoices.length
+                ? () => setOpenInvoiceId([...position.unpaidInvoices].sort(byDueDate)[0].id)
+                : undefined
+            }
+          />
 
           <StatementSection isFactory={isFactory} />
 
@@ -513,7 +521,7 @@ function InvoicesSection({
  * Where to transfer. The platform account is one admin-owned record; until it
  * is filled in we say "ask support" rather than show half a bank account.
  */
-function HowToPay() {
+function HowToPay({ onOpenInvoice }: { onOpenInvoice?: () => void }) {
   const { t } = useI18n();
   const [account, setAccount] = React.useState<PlatformPaymentDetails | null>(null);
 
@@ -539,18 +547,25 @@ function HowToPay() {
       title={t.balance.howToPayTitle}
       icon={<HandCoins />}
       actions={
-        <Button variant="outline" size="sm" asChild>
-          <Link href="/dashboard/support/new">
-            <LifeBuoy aria-hidden="true" />
+        onOpenInvoice ? (
+          <Button variant="outline" size="sm" onClick={onOpenInvoice}>
+            <HandCoins aria-hidden="true" />
             {t.balance.howToPayAction}
-          </Link>
-        </Button>
+          </Button>
+        ) : null
       }
     >
       <div className="flex flex-col gap-4">
         <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
           {configured ? t.balance.howToPayBody : t.balance.howToPayNoAccount}
         </p>
+        <Link
+          href="/dashboard/support/new"
+          className="inline-flex w-fit items-center gap-1.5 text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <LifeBuoy className="size-4" aria-hidden="true" />
+          {t.balance.howToPaySupport}
+        </Link>
         {configured && account ? (
           <InfoList className="max-w-3xl">
             <InfoRow label={t.balance.accountBank} value={account.bankName} />
@@ -642,8 +657,10 @@ function StatementSection({ isFactory }: { isFactory: boolean }) {
       header: t.balance.colAmount,
       className: "text-end",
       cell: (e) => (
+        // The statement uses the platform's sign (positive = you owe). The trader
+        // reads it from their side: money added to them is +, money owed is −.
         <Money
-          amount={e.amount}
+          amount={-e.amount}
           signed
           className={cn(
             "font-semibold",

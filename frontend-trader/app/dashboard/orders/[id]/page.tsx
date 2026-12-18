@@ -13,7 +13,6 @@ import {
   Clock,
   FileText,
   History,
-  Info,
   MapPin,
   Package,
   PackageX,
@@ -736,9 +735,8 @@ function PhoneLink({ phone, label }: { phone: string; label: string }) {
 
 function MoneySection({ order }: { order: TraderSubOrder }) {
   const { t, locale } = useI18n();
-  const view = order.supplierView ?? { amountOwedToSupplier: 0, amountToCollectFromCustomer: 0, depositHeldByPlatform: 0, deliveryFee: 0 };
+  const view = order.supplierView ?? { amountOwedToSupplier: 0, amountToCollectFromCustomer: 0, customerPaidPlatform: false, deliveryFee: 0 };
   const collect = view.amountToCollectFromCustomer ?? 0;
-  const deposit = view.depositHeldByPlatform ?? 0;
 
   return (
     <Section title={t.orders.moneySection} icon={<Wallet />}>
@@ -766,15 +764,6 @@ function MoneySection({ order }: { order: TraderSubOrder }) {
             </div>
           ) : null}
         </div>
-
-        {deposit > 0 ? (
-          <p className="flex items-start gap-2 rounded border border-info/25 bg-info-soft px-3 py-2.5 text-sm leading-relaxed text-foreground/85">
-            <Info className="mt-0.5 size-4 shrink-0 text-info" aria-hidden="true" />
-            <span>
-              <CollectReminder amount={deposit} template={t.orders.depositHeld} />
-            </span>
-          </p>
-        ) : null}
       </div>
     </Section>
   );

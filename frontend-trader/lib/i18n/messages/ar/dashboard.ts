@@ -43,6 +43,8 @@ export const dashboard = {
   actionEmptyTitle: "لا يوجد ما ينتظرك",
   actionEmptyDescription: "كل الطلبات والمرتجعات تسير بشكل جيد. سنبلغك فور وصول جديد.",
   viewAllCount: "عرض الكل ({count})",
+  actionCount: "{count} بانتظار ردّك — ابدأ بالأقدم",
+  actionOpenInbox: "افتح الصندوق",
 
   // Recent orders
   recentOrders: "آخر الطلبات",

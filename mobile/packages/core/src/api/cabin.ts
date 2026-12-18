@@ -159,14 +159,10 @@ export interface CabinOrder {
   design: CabinOrderDesign;
   /** What this factory is paid for the job. */
   manufacturerPrice: number;
-  depositAmount: number;
   depositStatus: CabinDepositStatus;
-  depositPercent: number;
   depositSettledAt: IsoDate | null;
   /** Cash the factory collects from the customer on delivery. */
   amountToCollectFromCustomer: number;
-  /** Transferred from the held deposit at settlement. */
-  depositPayoutAmount: number;
   /** Owed to the platform when its dues exceed the held deposit. */
   manufacturerOwesPlatform: number;
   notes: string | null;

@@ -310,7 +310,8 @@ export interface SupplierView {
   amountOwedToSupplier: number;
   /** Cash to collect at the door, delivery fee included (0 = nothing). */
   amountToCollectFromCustomer: number;
-  depositHeldByPlatform: number;
+  /** The customer already paid the platform (no amount is ever sent). */
+  customerPaidPlatform: boolean;
   deliveryFee: number;
 }
 

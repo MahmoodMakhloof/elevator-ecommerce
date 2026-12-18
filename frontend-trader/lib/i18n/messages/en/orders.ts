@@ -145,7 +145,7 @@ export const orders: typeof Ar = {
   agreedPrice: "Price agreed when the order was placed",
   // Why this order came to you (supplier selection; never names other suppliers).
   assignmentReason: {
-    PRICED: "Assigned to you because your price set the selling price.",
+    PRICED: "This order was assigned to you.",
     FALLBACK: "Assigned to you as the best available supplier for this order.",
     MANUAL: "Assigned to you by the platform team.",
   },
@@ -155,8 +155,7 @@ export const orders: typeof Ar = {
   owedToYou: "You're owed",
   owedToYouHint: "At your prices, added to your account with the platform.",
   collectOnDelivery: "Collect from the customer on delivery",
-  nothingToCollect: "Nothing to collect — the customer paid the platform",
-  depositHeld: "The customer paid {amount} upfront to the platform; it's credited to your account with the platform.",
+  nothingToCollect: "The customer paid the platform for this order — collect nothing at delivery",
 
   timelineSection: "Order history",
   timeline: {

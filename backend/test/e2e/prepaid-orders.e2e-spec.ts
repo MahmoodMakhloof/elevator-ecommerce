@@ -143,7 +143,9 @@ describe('Prepaid orders (e2e)', () => {
 
     // PAID or not, the supplier is still told to collect the balance at the door.
     const view = await http().get(`${P}/sub-orders/${sub.id}`).set(auth(trader)).expect(200);
-    expect(view.body.supplierView.depositHeldByPlatform).toBeCloseTo(held, 2);
+    // The amount held is internal; the supplier only learns that the customer paid.
+    expect(view.body.supplierView.customerPaidPlatform).toBe(true);
+    expect(view.body.supplierView).not.toHaveProperty('depositHeldByPlatform');
     // Exact math, not just "some positive number": the customer-facing total of
     // THIS sub-order (its items + its own shipping cost) minus the deposit
     // share the platform already holds is exactly what's left to collect at
@@ -153,7 +155,7 @@ describe('Prepaid orders (e2e)', () => {
     const subOrderCustomerTotal = Number(deliveredSub.total) + Number(deliveredSub.shippingCost);
     const fee = Number(deliveredSub.deliveryFee ?? 0);
     expect(view.body.supplierView.amountToCollectFromCustomer).toBeCloseTo(
-      subOrderCustomerTotal - view.body.supplierView.depositHeldByPlatform + fee,
+      subOrderCustomerTotal - held + fee,
       2,
     );
     // This fixture has exactly one sub-order covering the whole order, and the
