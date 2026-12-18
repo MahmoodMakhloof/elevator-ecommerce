@@ -382,7 +382,6 @@ export default function InboxPage() {
   };
 
   const retry = () => setAttempt((n) => n + 1);
-  const subtitle = audience === "CABIN_MANUFACTURER" ? v.roleFactory : audience === "TRADER" ? v.roleTrader : "";
   const firstError = (serverOn && waiting.error && !waiting.items ? waiting.error : null) ?? (!serverOn ? extraError : null);
   const activeError = activeOn && active.error && !active.items ? active.error : null;
   const activeSettled = !activeOn || active.items !== null || activeError !== null;
@@ -413,7 +412,7 @@ export default function InboxPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={v.title} description={subtitle || t.business.inbox.description} className="mb-0 md:mb-0" />
+      <PageHeader title={v.title} description={t.business.inbox.description} className="mb-0 md:mb-0" />
 
       {kinds.length > 1 ? <FilterTabs value={kind} onChange={setKind} options={filterOptions} ariaLabel={v.typeLabel} /> : null}
 

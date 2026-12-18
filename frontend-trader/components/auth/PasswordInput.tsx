@@ -22,7 +22,7 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, React.ComponentP
             ref={ref}
             type={show ? "text" : "password"}
             dir="ltr"
-            className="pe-10 text-start"
+            className="pr-10 text-start"
             onKeyDown={(e) => {
               track(e);
               onKeyDown?.(e);
@@ -41,7 +41,7 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, React.ComponentP
             type="button"
             onClick={() => setShow((v) => !v)}
             aria-label={show ? t.auth.login.hidePassword : t.auth.login.showPassword}
-            className="absolute end-2 top-1/2 -translate-y-1/2 rounded-sm p-1 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-sm p-1 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
           </button>

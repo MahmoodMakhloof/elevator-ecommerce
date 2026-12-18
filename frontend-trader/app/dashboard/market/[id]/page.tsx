@@ -17,6 +17,7 @@ import { DeclineDialog, TraderDealCard } from "@/components/market/SellerOps";
 import { apiClient } from "@/lib/api/client";
 import { getErrorMessage } from "@/lib/api/errors";
 import { interpolate, useI18n } from "@/lib/i18n";
+import { useManagedMarket } from "@/lib/use-managed-market";
 import { formatMoney, localName, placeLabel, type MarketFileRef, type MarketRequest } from "@/lib/market";
 import { MarketFileList, OfferFilePicker } from "@/components/market/MarketFiles";
 import { UsageMeter } from "@/components/market/UsageMeter";
@@ -84,6 +85,8 @@ function MarketRequestView() {
   const [saving, setSaving] = React.useState(false);
   const [lineRows, setLineRows] = React.useState<Record<number, LineRow>>({});
   const [total, setTotal] = React.useState("");
+  const [discountOpen, setDiscountOpen] = React.useState(false);
+  const managed = useManagedMarket();
   const [sent, setSent] = React.useState(false);
   const [file, setFile] = React.useState<MarketFileRef | null>(null);
   const [pro, setPro] = React.useState(false);
@@ -109,6 +112,7 @@ function MarketRequestView() {
       }
       setLineRows(lr);
       setTotal(o.lineItems && o.discount ? String(o.total ?? o.minPrice) : "");
+      setDiscountOpen(Boolean(o.lineItems && o.discount));
       setFile(o.attachment ?? null);
       setIsAgent(o.isAgent === true ? "yes" : o.isAgent === false ? "no" : "");
       setOrigin(o.origin ?? "");
@@ -135,6 +139,11 @@ function MarketRequestView() {
   if (!req) return <LoadingState variant="detail" />;
 
   const cur = req.country.currency;
+  // Labels read «ج.م» in Arabic, never the ISO code.
+  const curLabel = locale === "ar" && cur === "EGP" ? "ج.م" : cur;
+  const offersLabel = (n: number) =>
+    interpolate(n === 0 ? m.offersZero : n === 1 ? m.offersOne : n === 2 ? m.offersTwo : n <= 10 ? m.offersFew : n < 100 ? m.offersMany : m.offers, { count: n });
+  const sentText = managed ? m.managed.sent : m.sent;
   const step = req.country.currencyDecimals > 0 ? String(10 ** -req.country.currencyDecimals) : "1";
   const open = req.status === "OPEN" && new Date(req.expiresAt) > new Date();
   const hasOffer = req.myOffer?.status === "ACTIVE";
@@ -177,7 +186,7 @@ function MarketRequestView() {
         validUntil: new Date(Date.now() + validHours * 3_600_000).toISOString(),
         ...(req.proPriceAllowed ? { proPrice: pro } : {}),
       });
-      toast.success(hasOffer ? m.updated : m.sent);
+      toast.success(hasOffer ? m.updated : sentText);
       // v7 motion: «تم الإرسال» replaces the button for a moment, then back to the inbox.
       setSent(true);
       window.setTimeout(() => router.push("/dashboard/market"), window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 750);
@@ -344,8 +353,16 @@ function MarketRequestView() {
         </div>
       ) : null}
       <p className="m-0 text-[13px] text-muted-foreground">
-        {interpolate(m.offers, { count: req.offersCount })} ·{" "}
-        {interpolate(m.expires, { date: new Date(req.expiresAt).toLocaleString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-US") })}
+        {offersLabel(req.offersCount)} ·{" "}
+        {interpolate(m.expires, {
+          date: new Date(req.expiresAt).toLocaleString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-US", {
+            weekday: "long",
+            day: "numeric",
+            month: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
+          }),
+        })}
       </p>
     </section>
   );
@@ -366,10 +383,10 @@ function MarketRequestView() {
 
       {req.managed ? (
         <Link href={req.thread ? `/dashboard/market/chat/${req.thread.id}` : "/dashboard/market/chat"} className="flex min-h-12 items-center justify-between gap-3 rounded-lg bg-action-soft px-4 py-3 text-sm font-semibold text-action-text">
-          <span>طلب مُدار: العميل مجهول وبتتكلموا من المحادثة بس (الدفع والتسليم من هناك)</span>
+          <span>{m.managedBanner}</span>
           <span className="flex items-center gap-2">
             {req.thread && req.thread.unread > 0 ? <span className="grid min-w-6 place-items-center rounded-full bg-action px-2 text-xs font-bold text-action-foreground">{req.thread.unread}</span> : null}
-            {req.thread ? "افتح المحادثة" : "المحادثات"}
+            {req.thread ? m.openChat : m.chats}
           </span>
         </Link>
       ) : null}
@@ -424,7 +441,7 @@ function MarketRequestView() {
                           min={0}
                           step={step}
                           dir="ltr"
-                          aria-label={interpolate(m.lineUnitPrice, { currency: cur })}
+                          aria-label={interpolate(m.lineUnitPrice, { currency: curLabel })}
                           placeholder={m.lineNotPriced}
                           value={r.price}
                           onChange={(e) => setLine(l.no, { price: e.target.value })}
@@ -458,16 +475,23 @@ function MarketRequestView() {
                 <span className="text-muted-foreground">{interpolate(m.lineCoverage, { priced: pricedLines.length, of: lines.length })}</span>
                 <span className="font-medium">{interpolate(m.linesSum, { price: money(linesTotal) })}</span>
               </div>
-              <label className="flex flex-col gap-2 text-sm">
-                <span className="font-medium">{interpolate(m.lineTotal, { currency: cur })}</span>
-                <Input type="number" inputMode="decimal" min={0} step={step} dir="ltr" placeholder={String(linesTotal || "")} value={total} onChange={(e) => setTotal(e.target.value)} className="h-12 tabular" />
-                <span className={cn("text-xs", totalError ? "text-destructive" : "text-muted-foreground")}>{totalError ?? m.lineTotalHint}</span>
-              </label>
+              {discountOpen || total ? (
+                <label className="flex flex-col gap-2 text-sm">
+                  <span className="font-medium">{interpolate(m.lineTotal, { currency: curLabel })}</span>
+                  <Input type="number" inputMode="decimal" min={0} step={step} dir="ltr" placeholder={String(linesTotal || "")} value={total} onChange={(e) => setTotal(e.target.value)} className="h-12 tabular" />
+                  <span className={cn("text-xs", totalError ? "text-destructive" : "text-muted-foreground")}>{totalError ?? m.lineTotalHint}</span>
+                </label>
+              ) : (
+                <button type="button" onClick={() => setDiscountOpen(true)} className="focus-ring min-h-11 self-start rounded-xs text-[13px] font-semibold text-action-text">
+                  {m.addDiscount}
+                </button>
+              )}
             </fieldset>
 
             {/* Agent and validity as choices, not native selects. */}
             <div role="radiogroup" aria-label={m.isAgent} className="flex flex-col gap-2">
               <span className="text-sm font-medium">{m.isAgent}</span>
+              <span className="text-[13px] text-muted-foreground">{m.agentHint}</span>
               <div className="grid grid-cols-3 gap-2">
                 {([["", m.agentUnset], ["yes", m.agentYes], ["no", m.agentNo]] as const).map(([v, label]) => (
                   <button key={v || "unset"} type="button" role="radio" aria-checked={isAgent === v} onClick={() => setIsAgent(v)} className={choice(isAgent === v)}>
@@ -505,7 +529,7 @@ function MarketRequestView() {
             <div className="flex flex-col gap-2">
               <Label htmlFor="offer-note">{m.note}</Label>
               <Textarea id="offer-note" rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
-              {contactish && <p className="m-0 rounded-md bg-signal-soft px-3 py-2 text-[13px] leading-relaxed text-signal-soft-foreground">{m.noteHint}</p>}
+              {contactish && <p className="m-0 rounded-md bg-signal-soft px-3 py-2 text-[13px] leading-relaxed text-signal-soft-foreground">{managed ? m.managed.noteHint : m.noteHint}</p>}
             </div>
             <OfferFilePicker file={file} onChange={setFile} />
             {req.proPriceAllowed ? (
@@ -530,7 +554,7 @@ function MarketRequestView() {
             ) : null}
             {hasOffer && (
               <p className="m-0 text-xs text-muted-foreground">
-                {m.priceUpdatedNote}
+                {managed ? m.managed.priceUpdatedNote : m.priceUpdatedNote}
                 {req.myOffer?.previousMinPrice != null && (
                   <>
                     {" "}
@@ -540,30 +564,28 @@ function MarketRequestView() {
               </p>
             )}
 
-            {/* Sticky total: the offer total is the hero number, above the one primary action. */}
-            <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-col gap-3 rounded-b-lg bg-card px-4 pb-4 pt-3 shadow-[0_-1px_0_hsl(var(--divider))] sm:-mx-5 sm:-mb-5 sm:px-5 sm:pb-5">
-              <div className="flex items-end justify-between gap-3">
-                <span className="flex flex-col gap-1">
-                  <span className="text-[13px] text-muted-foreground">{m.totalLabel}</span>
-                  <span className="price-ltr text-[28px] font-bold leading-none" aria-live="polite">
-                    <TweenMoney value={offerTotal} format={(n) => money(n)} />
-                  </span>
+            <p className="m-0 text-center text-xs text-muted-foreground">{managed ? m.managed.reassure : m.reassure}</p>
+
+            {/* Sticky bar (one line, about 72px): the offer total beside the one primary action. */}
+            <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex items-center gap-3 rounded-b-lg bg-card px-4 pb-3 pt-3 shadow-[0_-1px_0_hsl(var(--divider))] sm:-mx-5 sm:-mb-5 sm:px-5">
+              <span className="flex min-w-0 shrink-0 flex-col gap-0.5">
+                <span className="text-xs text-muted-foreground">{m.totalLabel}</span>
+                <span className="price-ltr text-xl font-bold leading-none" aria-live="polite">
+                  <TweenMoney value={offerTotal} format={(n) => money(n)} />
                 </span>
-                {lineMode && <span className="text-[13px] tabular text-muted-foreground">{interpolate(m.lineCoverage, { priced: pricedLines.length, of: lines.length })}</span>}
-              </div>
+              </span>
               {sent ? (
-                <SentPill label={hasOffer ? m.updated : m.sent} />
+                <SentPill label={hasOffer ? m.updated : sentText} />
               ) : (
                 <button
                   type="submit"
                   disabled={!canSend || saving}
-                  className="focus-ring press flex h-[54px] w-full items-center justify-center gap-2 rounded-md bg-action text-base font-semibold text-action-foreground hover:bg-action-hover disabled:opacity-50"
+                  className="focus-ring press flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-md bg-action text-base font-semibold text-action-foreground hover:bg-action-hover disabled:opacity-50"
                 >
-                  <Send aria-hidden className="size-5 rtl:-scale-x-100" strokeWidth={1.75} />
-                  {hasOffer ? m.updateOffer : m.sendOfferToCustomer}
+                  <Send aria-hidden className="size-5 shrink-0 rtl:-scale-x-100" strokeWidth={1.75} />
+                  <span className="truncate">{hasOffer ? m.updateOffer : m.sendOfferToCustomer}</span>
                 </button>
               )}
-              <p className="m-0 text-center text-xs text-muted-foreground">{m.reassure}</p>
             </div>
           </form>
         )}

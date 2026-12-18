@@ -23,7 +23,10 @@ const ar = {
   actionFailed: "تعذّر التنفيذ. حاول مرة أخرى.",
   call: "اتصال",
   whatsapp: "واتساب",
-  quick: ["لخّص الطلبات الجديدة", "طلبات المتجر", "طلبات الكبائن"],
+  // Chips per audience: a parts supplier never gets «طلبات الكبائن», a factory never «طلبات المتجر».
+  quickSupplier: ["لخّص الطلبات الجديدة", "طلبات المتجر"],
+  quickFactory: ["لخّص الطلبات الجديدة", "طلبات الكبائن"],
+  emptyFactory: "اسألني عن الطلبات الواردة أو اطلب: «لخّص الطلبات الجديدة»، «طلبات الكبائن».",
 };
 
 type Copy = typeof ar;
@@ -44,7 +47,9 @@ const en: Copy = {
   actionFailed: "Could not do it. Please try again.",
   call: "Call",
   whatsapp: "WhatsApp",
-  quick: ["Summarize new requests", "Shop orders", "Cabin orders"],
+  quickSupplier: ["Summarize new requests", "Shop orders"],
+  quickFactory: ["Summarize new requests", "Cabin orders"],
+  emptyFactory: "Ask about incoming requests, or say: “Summarize new requests”, “Cabin orders”.",
 };
 
 export function useAssistantCopy(): Copy & { locale: "ar" | "en"; dir: "rtl" | "ltr" } {

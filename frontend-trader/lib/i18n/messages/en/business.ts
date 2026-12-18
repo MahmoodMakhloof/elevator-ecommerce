@@ -3,7 +3,7 @@ import type { business as Ar } from "../ar/business";
 export const business: typeof Ar = {
   inbox: {
     v2: {
-      title: "Inbox",
+      title: "To do",
       roleTrader: "Parts trader",
       roleFactory: "Cabin manufacturer",
       waiting: "Waiting for you",

@@ -289,7 +289,10 @@ export function formatMoney(amount: number | string | null | undefined, currency
       currency,
       minimumFractionDigits: 0,
       maximumFractionDigits: decimals,
-    }).format(Number.isFinite(n) ? (n as number) : 0);
+    })
+      .format(Number.isFinite(n) ? (n as number) : 0)
+      // The Arabic EGP symbol ends with a stray full stop («ج.م.»); the portal writes «ج.م».
+      .replace("ج.م.", "ج.م");
   } catch {
     return `${n} ${currency}`;
   }

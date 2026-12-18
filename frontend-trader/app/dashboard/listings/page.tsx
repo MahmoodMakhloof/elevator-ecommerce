@@ -5,24 +5,21 @@ import Link from "next/link";
 import { toast } from "react-hot-toast";
 import {
   AlertTriangle,
-  Boxes,
-  Clock,
   Download,
   Eye,
   FileSpreadsheet,
-  Package,
   PackagePlus,
   Pause,
   Pencil,
   Plus,
   Trash2,
   Upload,
-  PauseCircle,
   SearchX,
   Zap,
 } from "lucide-react";
 
 import { RoleGate } from "@/components/RoleGate";
+import { Modal } from "@/components/ui/modal";
 import { VerificationStatusBanner } from "@/components/dashboard/VerificationStatusBanner";
 import { ImportPreviewDialog } from "@/components/listings/import-preview-dialog";
 import { ItemThumb } from "@/components/listings/item-thumb";
@@ -35,7 +32,6 @@ import {
   PageHeader,
   ResponsiveTable,
   SearchInput,
-  StatCard,
   StatusBadge,
   useConfirm,
   type ResponsiveColumn,
@@ -53,7 +49,6 @@ import {
 import { apiClient, type ImportEdits, type ImportPreview } from "@/lib/api/client";
 import { getErrorMessage } from "@/lib/api/errors";
 import {
-  LOW_STOCK_THRESHOLD,
   localizedBrand,
   localizedName,
   pluralize,
@@ -111,6 +106,7 @@ function ListingsContent() {
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [exporting, setExporting] = React.useState(false);
   const [exportingCatalog, setExportingCatalog] = React.useState(false);
+  const [excelOpen, setExcelOpen] = React.useState(false);
   const [previewing, setPreviewing] = React.useState(false);
   const [applying, setApplying] = React.useState(false);
   const [rechecking, setRechecking] = React.useState(false);
@@ -316,6 +312,7 @@ function ListingsContent() {
     const input = e.target;
     const file = input.files?.[0];
     if (!file) return;
+    setExcelOpen(false);
     setPreviewing(true);
     try {
       const result = await apiClient.previewListingsImport(file);
@@ -429,7 +426,13 @@ function ListingsContent() {
           <span className="line-clamp-2 font-medium text-foreground">{name}</span>
           {brand || other ? (
             <span className="truncate text-xs text-muted-foreground">
-              {[brand, other].filter(Boolean).join(" · ")}
+              {/* Each name isolated (bdi): a Latin brand next to an Arabic name no longer flips and clips at the wrong end. */}
+              {[brand, other].filter(Boolean).map((part, i) => (
+                <React.Fragment key={i}>
+                  {i > 0 ? " · " : null}
+                  <bdi>{part}</bdi>
+                </React.Fragment>
+              ))}
             </span>
           ) : null}
         </span>
@@ -538,10 +541,17 @@ function ListingsContent() {
   // ---- page ---------------------------------------------------------------
   const headerActions = (
     <>
+      {/* One primary (edit prices and stock in bulk), then «+ منتج» and the Excel sheet. */}
       <Button variant="default" asChild title={t.listings.quickEdit.openHint}>
         <Link href="/dashboard/listings/quick-edit">
           <Zap aria-hidden="true" />
           {t.listings.quickEdit.open}
+        </Link>
+      </Button>
+      <Button variant="secondary" asChild>
+        <Link href="/dashboard/listings/new">
+          <Plus aria-hidden="true" />
+          {t.listings.addNew}
         </Link>
       </Button>
       <input
@@ -553,38 +563,50 @@ function ListingsContent() {
         aria-hidden="true"
         onChange={handleFileChosen}
       />
-      <Button
-        variant="secondary"
-        onClick={() => fileInputRef.current?.click()}
-        disabled={previewing || applying}
-      >
-        {previewing ? <ButtonLoading /> : <Upload aria-hidden="true" />}
-        {previewing ? t.listings.importing : t.listings.importExcel}
-      </Button>
-      <Button
-        variant="secondary"
-        onClick={handleExportCatalog}
-        disabled={exportingCatalog}
-        title={t.listings.exportCatalogHint}
-      >
-        {exportingCatalog ? <ButtonLoading /> : <FileSpreadsheet aria-hidden="true" />}
-        {exportingCatalog ? t.listings.exportingCatalog : t.listings.exportCatalog}
-      </Button>
-      <Button
-        variant="secondary"
-        onClick={handleExport}
-        disabled={exporting || loading || listings.length === 0}
-      >
-        {exporting ? <ButtonLoading /> : <Download aria-hidden="true" />}
-        {exporting ? t.listings.exporting : t.listings.exportExcel}
-      </Button>
-      <Button variant="electric" asChild>
-        <Link href="/dashboard/listings/new">
-          <Plus aria-hidden="true" />
-          {t.listings.addNew}
-        </Link>
+      <Button variant="secondary" onClick={() => setExcelOpen(true)} disabled={previewing || applying}>
+        {previewing ? <ButtonLoading /> : <FileSpreadsheet aria-hidden="true" />}
+        {previewing ? t.listings.importing : t.listings.excel.open}
       </Button>
     </>
+  );
+
+  const excelDialog = (
+    <Modal open={excelOpen} onClose={() => setExcelOpen(false)} title={t.listings.excel.title}>
+      <ol className="flex list-none flex-col gap-4 p-0">
+        <li className="flex flex-col gap-2">
+          <p className="m-0 text-sm font-semibold text-foreground">{t.listings.excel.step1}</p>
+          <p className="m-0 text-sm text-muted-foreground">{t.listings.excel.step1Body}</p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button variant="secondary" onClick={handleExportCatalog} disabled={exportingCatalog} className="w-full sm:w-auto">
+              {exportingCatalog ? <ButtonLoading /> : <Download aria-hidden="true" />}
+              {exportingCatalog ? t.listings.exportingCatalog : t.listings.exportCatalog}
+            </Button>
+            <Button variant="outline" onClick={handleExport} disabled={exporting || loading || listings.length === 0} className="w-full sm:w-auto">
+              {exporting ? <ButtonLoading /> : <Download aria-hidden="true" />}
+              {exporting ? t.listings.exporting : t.listings.exportExcel}
+            </Button>
+          </div>
+        </li>
+        <li className="flex flex-col gap-1">
+          <p className="m-0 text-sm font-semibold text-foreground">{t.listings.excel.step2}</p>
+          <p className="m-0 text-sm text-muted-foreground">{t.listings.excel.step2Body}</p>
+        </li>
+        <li className="flex flex-col gap-2">
+          <p className="m-0 text-sm font-semibold text-foreground">{t.listings.excel.step3}</p>
+          <p className="m-0 text-sm text-muted-foreground">{t.listings.excel.step3Body}</p>
+          <Button
+            variant="default"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={previewing || applying}
+            className="w-full sm:w-auto sm:self-start"
+          >
+            <Upload aria-hidden="true" />
+            {t.listings.importExcel}
+          </Button>
+        </li>
+      </ol>
+      <p className="m-0 mt-4 rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">{t.listings.excel.phoneTip}</p>
+    </Modal>
   );
 
   const statusOptions = [
@@ -673,47 +695,6 @@ function ListingsContent() {
         actions={headerActions}
       />
 
-      {showStatsAndFilters ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          <StatCard
-            label={t.listings.statTotal}
-            value={formatNumber(stats.total, locale)}
-            icon={<Boxes />}
-            loading={loading}
-            className="col-span-2 sm:col-span-1"
-          />
-          <StatCard
-            label={t.listings.statLive}
-            value={formatNumber(stats.live, locale)}
-            icon={<Eye />}
-            tone="success"
-            loading={loading}
-          />
-          <StatCard
-            label={t.listings.statPaused}
-            value={formatNumber(stats.paused, locale)}
-            icon={<PauseCircle />}
-            loading={loading}
-          />
-          <StatCard
-            label={t.listings.statUnderReview}
-            value={formatNumber(stats.review, locale)}
-            icon={<Clock />}
-            tone="info"
-            loading={loading}
-          />
-          <StatCard
-            label={t.listings.statLowStock}
-            value={formatNumber(stats.low, locale)}
-            hint={interpolate(t.listings.statLowStockHint, { n: formatNumber(LOW_STOCK_THRESHOLD, locale) })}
-            icon={<Package />}
-            tone={stats.low > 0 ? "warning" : "neutral"}
-            emphasis={stats.low > 0}
-            loading={loading}
-          />
-        </div>
-      ) : null}
-
       {showStatsAndFilters && listings.length > 0 ? (
         <div className="flex flex-col gap-4">
           <FilterTabs
@@ -777,6 +758,8 @@ function ListingsContent() {
       ) : null}
 
       {body}
+
+      {excelDialog}
 
       {listings.length > 0 && !loadError ? (
         <p className="text-sm text-muted-foreground">

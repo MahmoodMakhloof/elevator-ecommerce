@@ -5,6 +5,8 @@ export const auth = {
     phoneBody: "سنرسل لك رمز الدخول على واتساب إلى الرقم المسجّل في حساب عملك.",
     phoneLabel: "رقم الموبايل",
     privacy: "لا يرى العملاء رقمك إلا حين تقبل التواصل معهم.",
+    // Managed market: customers never see the supplier at all.
+    privacyManaged: "بياناتك لا تظهر للعميل؛ مونترا تتابع الطلب معه.",
     otpTitle: "اكتب الرمز",
     sentWhatsapp: "أرسلنا رمزًا من 6 أرقام على واتساب إلى",
     sentSms: "أرسلنا رمزًا من 6 أرقام في رسالة SMS إلى",

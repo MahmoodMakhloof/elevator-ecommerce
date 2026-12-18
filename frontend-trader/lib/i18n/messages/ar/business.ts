@@ -2,7 +2,7 @@
 export const business = {
   inbox: {
     v2: {
-      title: "الصندوق",
+      title: "المطلوب مني",
       roleTrader: "تاجر قطع",
       roleFactory: "مصنع كبائن",
       waiting: "بانتظار ردّك",
@@ -87,8 +87,8 @@ export const business = {
     description: "أضف أعضاء إلى نشاطك وحدّد صلاحية كل عضو. المالك وحده يدير الفريق والعمليات المالية.",
     loadError: "تعذّر تحميل أعضاء الفريق.",
     inviteTitle: "دعوة عضو جديد",
-    inviteHint: "أدخل رقم الجوال، وإذا لم يكن لصاحبه حساب فسيرتبط بالنشاط عند أول تسجيل دخول بهذا الرقم.",
-    phone: "رقم الجوال",
+    inviteHint: "أدخل رقم الموبايل، وإذا لم يكن لصاحبه حساب فسيرتبط بالنشاط عند أول تسجيل دخول بهذا الرقم.",
+    phone: "رقم الموبايل",
     phonePlaceholder: "01012345678",
     role: "الصلاحية",
     invite: "إرسال الدعوة",
@@ -96,7 +96,7 @@ export const business = {
     invited: "تم إرسال الدعوة.",
     members: "الأعضاء",
     colName: "الاسم",
-    colPhone: "الجوال",
+    colPhone: "الموبايل",
     colRole: "الصلاحية",
     colStatus: "الحالة",
     colActions: "إجراءات",
@@ -162,7 +162,7 @@ export const business = {
       },
     },
     errors: {
-      invalidPhone: "رقم الجوال غير صالح.",
+      invalidPhone: "رقم الموبايل غير صالح.",
       alreadyMember: "هذا الرقم موجود في الفريق بالفعل.",
       ownerNumber: "هذا الرقم هو رقم مالك الحساب.",
       full: "بلغ الفريق الحد الأقصى للأعضاء.",

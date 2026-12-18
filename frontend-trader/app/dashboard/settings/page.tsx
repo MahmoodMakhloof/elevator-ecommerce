@@ -40,6 +40,7 @@ import { apiClient } from "@/lib/api/client";
 import { getErrorMessage, getErrorStatus } from "@/lib/api/errors";
 import { resolveAssetUrl } from "@/lib/asset-url";
 import { interpolate, isLocale, useI18n } from "@/lib/i18n";
+import { useManagedMarket } from "@/lib/use-managed-market";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useNotificationsStore } from "@/lib/store/notifications.store";
 import { canUsePortal } from "@/lib/portal-access";
@@ -227,6 +228,7 @@ function SaveRow({ busy, label, error }: { busy: boolean; label: string; error?:
 
 function StoreProfileForm({ profile }: { profile: SettingsProfile }) {
   const { t } = useI18n();
+  const managed = useManagedMarket();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const logoInputId = useId();
 
@@ -345,7 +347,7 @@ function StoreProfileForm({ profile }: { profile: SettingsProfile }) {
 
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
-      <Section title={t.settings.companyTitle} description={t.settings.companyInfoDescription} icon={<Building2 />}>
+      <Section title={t.settings.companyTitle} description={managed ? t.settings.companyInfoDescriptionManaged : t.settings.companyInfoDescription} icon={<Building2 />}>
         <div className="flex flex-col gap-6">
           {/* Logo */}
           <div className="flex flex-col gap-2">
@@ -1026,6 +1028,7 @@ function useTabParam(allowed: SettingsTab[]): [SettingsTab, (tab: string) => voi
 
 export default function SettingsPage() {
   const { t } = useI18n();
+  const managed = useManagedMarket();
   const profile = useLoad(loadProfile);
   const user = useAuthStore((s) => s.user);
   // Both portal audiences (suppliers and cabin factories) get notifications.
@@ -1086,7 +1089,7 @@ export default function SettingsPage() {
               )}
             </ProfileGate>
             {/* Opening hours are a parts-trader profile field (customers see them after «تواصل»). */}
-            {isTraderRole ? <OpeningHoursCard /> : null}
+            {isTraderRole && !managed ? <OpeningHoursCard /> : null}
             {/* Store-order coverage (governorates), as the app's trader/coverage screen. */}
             {isTraderRole ? <CoverageCard /> : null}
           </TabsContent>
