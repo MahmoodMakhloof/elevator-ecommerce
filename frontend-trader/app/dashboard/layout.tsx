@@ -246,7 +246,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       <Icon className="size-5" aria-hidden="true" />
                       {n ? <CountBadge n={n} label={interpolate(t.shell.pending, { count: n })} className="absolute -top-1.5 -end-2.5" /> : null}
                     </span>
-                    <span className="max-w-full truncate">{item.label}</span>
+                    <span className="max-w-full truncate">{t.shell.tabShort[item.key] ?? item.label}</span>
                   </Link>
                 </li>
               );
