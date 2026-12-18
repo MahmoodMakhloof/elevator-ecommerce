@@ -11,6 +11,7 @@ import {
   Boxes,
   Building2,
   Calculator,
+  ChevronDown,
   ChevronRight,
   ClipboardList,
   Compass,
@@ -174,36 +175,42 @@ export function MobileDrawer({
         ]),
   ];
 
-  const myWork: NavLink[] = user
+  // «حسابي» used to list ~13 "my …" rows, mirroring the backend. Grouped by what
+  // the customer is doing (W-09): orders (two hub rows), the rest of the activity
+  // folded away, and the account itself. No destination was removed.
+  const orderLinks: NavLink[] = user
     ? [
         { href: "/answers", label: L("بانتظار إجابتك", "Waiting for your answer"), icon: MessageCircleQuestion, badge: <PendingCount /> },
-        { href: "/orders", label: t.nav.orders, icon: Package },
-        { href: "/notifications", label: L("الإشعارات", "Notifications"), icon: Bell },
-        { href: "/market/requests", label: L("طلبات القطع وعروضها", "Part requests & offers"), icon: Zap },
+        { href: "/orders", label: L("طلبات الشراء", "Store orders"), icon: Package },
+        { href: "/market/requests", label: L("طلبات عروض الأسعار", "Quote requests"), icon: Zap },
+      ]
+    : [];
+  const moreActivity: NavLink[] = user
+    ? [
         { href: "/projects", label: t.nav.projects, icon: FileText },
-        {
-          href: "/service-requests",
-          label: L("طلبات الخدمة", "Service requests"),
-          icon: ClipboardList,
-        },
-        {
-          href: "/maintenance",
-          label: L("عقود الصيانة", "Maintenance contracts"),
-          icon: ClipboardList,
-        },
+        { href: "/service-requests", label: L("طلبات الخدمة", "Service requests"), icon: ClipboardList },
+        { href: "/maintenance", label: L("عقود الصيانة", "Maintenance contracts"), icon: ClipboardList },
         { href: "/technicians/jobs", label: L("طلبات الفنيين", "Technician requests"), icon: Wrench },
         { href: "/technicians/contracts", label: L("عقودي مع الفنيين والشركات", "My contracts with providers"), icon: ClipboardList },
         { href: "/tenders", label: L("مناقصاتي", "My tenders"), icon: Gavel },
         { href: "/used/mine", label: L("إعلاناتي في سوق المستعمل", "My used-market ads"), icon: Package },
+      ]
+    : [];
+  const accountLinks: NavLink[] = user
+    ? [
+        { href: "/notifications", label: L("الإشعارات", "Notifications"), icon: Bell },
+        { href: "/wallet", label: t.nav.wallet, icon: Wallet },
+        { href: "/favorites", label: t.nav.favorites, icon: Heart },
         // PROVIDERS: verified technicians/companies manage jobs, profile and plan here.
         ...(user.serviceProviderId || (user.proType && user.proVerifiedAt)
           ? [{ href: "/provider", label: L("لوحة مقدّم الخدمة", "Provider dashboard"), icon: LayoutDashboard }]
           : // The phone header's one menu button replaced the account dropdown: keep its «become pro» entry.
             [{ href: "/profile/verification", label: L("سجّل كفني أو شركة", "Register as a technician or company"), icon: BadgeCheck }]),
-        { href: "/wallet", label: t.nav.wallet, icon: Wallet },
-        { href: "/favorites", label: t.nav.favorites, icon: Heart },
       ]
     : [];
+  const open_ = (links: NavLink[]) => links.filter((l) => isHrefOpen(pilot, l.href));
+  const servicesOpen = open_(services);
+  const moreOpen = open_(moreActivity);
 
   const initial = (user?.name || "U").trim().charAt(0).toUpperCase();
 
@@ -278,15 +285,25 @@ export function MobileDrawer({
                 </div>
               )}
 
-              <SectionLabel>{L("الخدمات", "Services")}</SectionLabel>
-              <LinkGroup links={services.filter((l) => isHrefOpen(pilot, l.href))} isActive={isActive} />
-
-              {myWork.length > 0 && (
+              {orderLinks.length > 0 && (
                 <>
-                  <SectionLabel>{L("حسابي", "My account")}</SectionLabel>
-                  <LinkGroup links={myWork.filter((l) => isHrefOpen(pilot, l.href))} isActive={isActive} />
+                  <SectionLabel>{L("طلباتي", "My orders")}</SectionLabel>
+                  <LinkGroup links={open_(orderLinks)} isActive={isActive} />
+                  {moreOpen.length > 0 && (
+                    <Fold label={L("طلبات ونشاط آخر", "More activity")} links={moreOpen} isActive={isActive} />
+                  )}
                 </>
               )}
+
+              {accountLinks.length > 0 && (
+                <>
+                  <SectionLabel>{L("حسابي", "My account")}</SectionLabel>
+                  <LinkGroup links={open_(accountLinks)} isActive={isActive} />
+                </>
+              )}
+
+              <SectionLabel>{L("الخدمات", "Services")}</SectionLabel>
+              <Fold label={L("كل الخدمات", "All services")} links={servicesOpen} isActive={isActive} />
 
               <SectionLabel>{L("تصفّح", "Browse")}</SectionLabel>
               <LinkGroup links={browse.filter((l) => isHrefOpen(pilot, l.href))} isActive={isActive} />
@@ -365,16 +382,44 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** A group folded into one row (a native <details>); open when it holds the current page. */
+function Fold({
+  label,
+  links,
+  isActive,
+}: {
+  label: string;
+  links: NavLink[];
+  isActive: (href: string) => boolean;
+}) {
+  const hasActive = links.some((l) => isActive(l.href));
+  return (
+    <details open={hasActive || undefined} className="group mt-2 overflow-hidden rounded-xl border border-border bg-card">
+      <summary className="focus-ring flex min-h-11 cursor-pointer list-none items-center gap-3 px-4 py-3 text-sm font-semibold text-foreground marker:hidden [&::-webkit-details-marker]:hidden">
+        <span className="flex-1">{label}</span>
+        <span className="text-xs font-medium text-muted-foreground">{links.length}</span>
+        <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="border-t border-border">
+        <LinkGroup links={links} isActive={isActive} bare />
+      </div>
+    </details>
+  );
+}
+
 /** An inset grouped list: one card, hairline-divided rows, a chevron per row. */
 function LinkGroup({
   links,
   isActive,
+  bare,
 }: {
   links: NavLink[];
   isActive: (href: string) => boolean;
+  /** Inside a Fold: no card border of its own. */
+  bare?: boolean;
 }) {
   return (
-    <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+    <ul className={cn("divide-y divide-border overflow-hidden", !bare && "rounded-xl border border-border bg-card")}>
       {links.map((link) => {
         const Icon = link.icon;
         const active = isActive(link.href);
