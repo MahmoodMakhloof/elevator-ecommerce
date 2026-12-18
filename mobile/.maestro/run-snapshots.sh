@@ -18,6 +18,12 @@ adb shell settings put global window_animation_scale 0 || true
 adb shell settings put global transition_animation_scale 0 || true
 adb shell settings put global animator_duration_scale 0 || true
 
+# The software-rendered emulator is slow right after boot: hide ANR dialogs (they end up in screenshots) and let it settle.
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell settings put secure anr_show_background 0 || true
+adb shell input keyevent KEYCODE_HOME || true
+sleep 45
+
 pass=0; fail=0
 run_flow() { # file, debug(yes|no)
   local f="$1" dbg="$2" name; name="$(basename "$f" .yaml)"
