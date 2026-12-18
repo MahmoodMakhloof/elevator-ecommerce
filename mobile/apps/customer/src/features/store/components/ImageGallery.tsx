@@ -25,7 +25,8 @@ export function ImageGallery({ images, name }: { images: string[]; name: string 
   if (urls.length === 0) {
     return (
       <View style={[styles.frame, { width, height: side, backgroundColor: theme.colors.muted }]}>
-        <ProductImage uri={null} accessibilityLabel={name} />
+        {/* Same «cube» placeholder as the product cards, sized for the big frame. */}
+        <ProductImage uri={null} accessibilityLabel={name} iconSize={Math.round(side / 4)} />
       </View>
     );
   }
