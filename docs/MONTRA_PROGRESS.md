@@ -59,7 +59,9 @@ Owner: «go with your recommendations… finish all stages… don't ask me». Im
 - Final independent audit `docs/MONTRA_PRODUCTION_READINESS.md` (PR #130): 114 checks — 96 PASS / 9 FAIL / 9 NOT VERIFIED; smoke 70/70.
 - Audit fixes (PR #131, deployed bdaf8678): CORS rejection no longer returns 500; finance staff can confirm order deposits; uptime monitor (`uptime.yml`, every 15 min, emails on failure); staging API sends HSTS + X-Frame-Options.
 - Off-site backup: R2 bucket `montra-backups` (45-day lifecycle) and an encrypted upload step in the VPS backup script; **waiting for the owner's R2 API key** to switch it on.
-- UX/UI review of the customer website and both mobile apps started on staging (`docs/ux-review-2026-12/`).
+- UX/UI review (`docs/ux-review-2026-12/`), inside the existing identity: website 36 findings (#134, #135, #140 deployed 87e346e7; #143 round 2), mobile 32 (#137 + 1.0.1 APKs, #142 OTA), trader portal 32 (#145).
+- **Privacy fix (#144, deployed 644767f6 + OTA):** supplier/factory APIs no longer return the customer total or the deposit amounts; suppliers see only «العميل دفع للمنصة» or the cash to collect.
+- Staging: seed product photos restored (were `localhost` URLs); TLS renewal checked for montralift.com + erp (old montralifts.com renewal disabled).
 
 ## Repo visibility
 - Both `elevator-ecommerce` and `montra-erp` are **public** again (owner, 2026-12-13) so GitHub Actions runs. Merge to `master`/`main` = CI → automatic production deploy.
