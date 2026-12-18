@@ -6,7 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-export type LoadingVariant = "list" | "table" | "detail" | "cards" | "page";
+export type LoadingVariant = "list" | "table" | "detail" | "cards" | "page" | "form";
 
 export interface LoadingStateProps {
   /**
@@ -15,6 +15,7 @@ export interface LoadingStateProps {
    * detail — header block + two-column info sections
    * cards  — grid of stat/summary cards
    * page   — page header + cards + table (whole-page first load)
+   * form   — page header + one card of labelled fields + a submit button
    */
   variant?: LoadingVariant;
   /** Rows (list/table) or cards (cards). */
@@ -32,6 +33,7 @@ export function LoadingState({ variant = "list", count, className }: LoadingStat
       {variant === "table" && <TableSkeleton count={count ?? 6} />}
       {variant === "cards" && <CardsSkeleton count={count ?? 4} />}
       {variant === "detail" && <DetailSkeleton />}
+      {variant === "form" && <FormSkeleton />}
       {variant === "page" && (
         <div className="flex flex-col gap-6">
           <HeaderSkeleton />
@@ -126,6 +128,23 @@ function DetailSkeleton() {
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-10 w-full" />
         </div>
+      </div>
+    </div>
+  );
+}
+
+function FormSkeleton() {
+  return (
+    <div className="flex flex-col gap-6">
+      <HeaderSkeleton />
+      <div className="flex flex-col gap-5 rounded-md border border-border bg-card p-5">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <div key={i} className="flex flex-col gap-2">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-11 w-full" />
+          </div>
+        ))}
+        <Skeleton className="h-11 w-full sm:w-40" />
       </div>
     </div>
   );
