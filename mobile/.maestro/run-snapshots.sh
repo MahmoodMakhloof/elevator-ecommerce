@@ -32,6 +32,9 @@ run_flow() { # file, debug(yes|no)
 
 for f in "$FLOWS"/*.yaml; do run_flow "$f" yes; done
 
+# With --test-output-dir Maestro keeps screenshots under the output dir: flatten them next to the other PNGs.
+find "$SNAP_OUT/_debug" -path '*/takeScreenshot/*.png' -exec cp {} "$SNAP_OUT/" \;
+
 # Copied before the logged-in pass: those runs record the typed credentials in their logs.
 cp -r "$HOME/.maestro/tests" "$SNAP_OUT/_debug/maestro-tests" 2>/dev/null || true
 rm -rf "$HOME/.maestro/tests"
