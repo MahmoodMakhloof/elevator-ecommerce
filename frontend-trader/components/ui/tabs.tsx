@@ -25,16 +25,16 @@ function Tabs({ className, dir, ...props }: React.ComponentProps<typeof TabsPrim
 }
 
 function TabsList({ className, style, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
-  const fade = useScrollFade<HTMLDivElement>('[data-state="active"]');
+  const [attach, fadeStyle] = useScrollFade<HTMLDivElement>('[data-state="active"]');
   return (
     <TabsPrimitive.List
-      ref={fade.ref}
+      ref={attach}
       data-slot="tabs-list"
       className={cn(
         "scrollbar-hide inline-flex h-10 w-fit max-w-full items-center justify-start overflow-x-auto rounded-md border border-border bg-muted p-1 text-muted-foreground",
         className
       )}
-      style={{ ...style, ...fade.style }}
+      style={{ ...style, ...fadeStyle }}
       {...props}
     />
   );

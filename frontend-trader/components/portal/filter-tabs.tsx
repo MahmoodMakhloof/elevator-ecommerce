@@ -39,11 +39,11 @@ export function FilterTabs<V extends string = string>({
 }: FilterTabsProps<V>) {
   const { locale } = useI18n();
   const segmented = variant === "segmented";
-  const fade = useScrollFade<HTMLDivElement>('[aria-selected="true"]');
+  const [attach, fadeStyle] = useScrollFade<HTMLDivElement>('[aria-selected="true"]');
   return (
     <div
-      ref={fade.ref}
-      style={fade.style}
+      ref={attach}
+      style={fadeStyle}
       role="tablist"
       aria-label={ariaLabel}
       className={cn(

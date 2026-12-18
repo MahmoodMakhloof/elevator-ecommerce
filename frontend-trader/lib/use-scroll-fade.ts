@@ -10,11 +10,10 @@ import * as React from "react";
  * `activeSelector` must match the selected tab element inside the row.
  */
 export function useScrollFade<T extends HTMLElement>(activeSelector: string) {
-  const ref = React.useRef<T | null>(null);
+  const [el, setEl] = React.useState<T | null>(null);
   const [fade, setFade] = React.useState({ left: false, right: false });
 
   React.useEffect(() => {
-    const el = ref.current;
     if (!el) return;
     const update = () => {
       // scrollLeft runs 0..max in LTR and -max..0 in RTL.
@@ -31,8 +30,8 @@ export function useScrollFade<T extends HTMLElement>(activeSelector: string) {
       if (!active) return;
       const box = el.getBoundingClientRect();
       const tab = active.getBoundingClientRect();
-      if (tab.left < box.left) el.scrollLeft -= box.left - tab.left + 8;
-      else if (tab.right > box.right) el.scrollLeft += tab.right - box.right + 8;
+      if (tab.left < box.left) el.scrollBy({ left: -(box.left - tab.left + 8) });
+      else if (tab.right > box.right) el.scrollBy({ left: tab.right - box.right + 8 });
     };
     reveal();
     update();
@@ -49,12 +48,12 @@ export function useScrollFade<T extends HTMLElement>(activeSelector: string) {
       ro.disconnect();
       mo.disconnect();
     };
-  }, [activeSelector]);
+  }, [el, activeSelector]);
 
   const mask =
     fade.left || fade.right
       ? `linear-gradient(to right, ${fade.left ? "transparent, #000 28px" : "#000 0"}, ${fade.right ? "#000 calc(100% - 28px), transparent" : "#000 100%"})`
       : undefined;
   const style: React.CSSProperties | undefined = mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined;
-  return { ref, style };
+  return [setEl, style] as const;
 }
