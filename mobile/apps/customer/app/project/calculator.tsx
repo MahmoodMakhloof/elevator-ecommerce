@@ -100,7 +100,12 @@ export default function ProjectCalculatorScreen() {
     return (
       <Screen>
         {header}
-        <EmptyState icon="calculator-outline" title={t('projects.calculator.unavailable')} />
+        <EmptyState
+          icon="calculator-outline"
+          title={t('projects.calculator.unavailable')}
+          message={t('projects.calculator.unavailableHint')}
+          action={{ label: t('projects.calculator.unavailableAction'), onPress: () => router.push('/need') }}
+        />
       </Screen>
     );
   }
