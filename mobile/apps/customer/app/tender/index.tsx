@@ -21,7 +21,8 @@ export default function MyTendersScreen() {
     <View style={styles.intro}>
       <TenderScene />
       <Text variant="caption" tone="muted">{t('tenders.hub.hint')}</Text>
-      <Button label={t('tenders.hub.new')} icon="add" variant="electric" fullWidth onPress={newTender} />
+      {/* Signed out, the gate's sign-in is the one primary action; «مناقصة جديدة» steps back to secondary. */}
+      <Button label={t('tenders.hub.new')} icon="add" variant={signedIn ? 'electric' : 'outline'} fullWidth onPress={newTender} />
     </View>
   );
 
