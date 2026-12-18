@@ -35,6 +35,8 @@ export default function TechniciansDirectoryScreen() {
   const [brand, setBrand] = useState('');
   const [topRated, setTopRated] = useState(false);
   const [companies, setCompanies] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const filterCount = [categoryId, regionId, brand, topRated, companies].filter(Boolean).length;
 
   const list = usePagedList(
     (page, signal) =>
@@ -58,44 +60,35 @@ export default function TechniciansDirectoryScreen() {
   const header = (
     <View style={[styles.gap, { padding: theme.spacing.lg }]}>
       <Text tone="muted">{mt('services.directory.intro')}</Text>
-      {/* Installation / maintenance shortcuts: the same open-market request, with the service pre-selected
-          (owner decision 2026-12-06: Montra does not do the work; providers send offers, each with its own fee). */}
-      <Card>
-        <View style={styles.gap}>
-          <Text variant="bodyStrong">{t('services.quick.title')}</Text>
-          <Text variant="caption" tone="muted">
-            {mt('services.quick.hint')}
-          </Text>
-          <View style={styles.row}>
-            <Button
-              label={t('projects.hub.requestInstall')}
-              size="sm"
-              variant="outline"
-              icon="construct-outline"
-              style={styles.flex}
-              onPress={() => router.push(technicianRequestHref({ service: 'installation' }))}
-            />
-            <Button
-              label={t('projects.hub.requestMaintenance')}
-              size="sm"
-              variant="outline"
-              icon="build-outline"
-              style={styles.flex}
-              onPress={() => router.push(technicianRequestHref({ service: 'maintenance' }))}
-            />
-          </View>
-        </View>
-      </Card>
+      {/* One primary action; installation / maintenance (same open-market request, service pre-selected;
+          owner decision 2026-12-06: Montra does not do the work) and «طلباتي» are secondary. */}
+      <Button
+        label={t('services.directory.requestCta')}
+        icon="construct-outline"
+        variant="electric"
+        fullWidth
+        onPress={() => router.push('/technicians/request')}
+      />
       <View style={styles.row}>
         <Button
-          label={t('services.directory.requestCta')}
+          label={t('projects.hub.requestInstall')}
+          size="sm"
+          variant="outline"
           icon="construct-outline"
-          variant="electric"
           style={styles.flex}
-          onPress={() => router.push('/technicians/request')}
+          onPress={() => router.push(technicianRequestHref({ service: 'installation' }))}
+        />
+        <Button
+          label={t('projects.hub.requestMaintenance')}
+          size="sm"
+          variant="outline"
+          icon="build-outline"
+          style={styles.flex}
+          onPress={() => router.push(technicianRequestHref({ service: 'maintenance' }))}
         />
         <Button
           label={t('services.directory.myJobs')}
+          size="sm"
           variant="ghost"
           style={styles.flex}
           onPress={() => {
@@ -103,37 +96,50 @@ export default function TechniciansDirectoryScreen() {
           }}
         />
       </View>
-      <Input
-        placeholder={t('services.directory.searchPlaceholder')}
-        value={search}
-        onChangeText={setSearch}
-        onSubmitEditing={() => setQuery(search.trim())}
-        onBlur={() => setQuery(search.trim())}
-        returnKeyType="search"
-        accessibilityLabel={t('services.directory.searchPlaceholder')}
-      />
-      <Input
-        placeholder={t('services.directory.brandPlaceholder')}
-        value={brandText}
-        onChangeText={setBrandText}
-        onSubmitEditing={() => setBrand(brandText.trim())}
-        onBlur={() => setBrand(brandText.trim())}
-        returnKeyType="search"
-        accessibilityLabel={t('services.directory.brand')}
-      />
-      <CategoryPicker
-        compact
-        countryCode={countryCode}
-        selected={categoryId ? [categoryId] : []}
-        onToggle={(id) => setCategoryId((v) => (v === id ? null : id))}
-        allLabel={t('services.directory.allServices')}
-        onAll={() => setCategoryId(null)}
-      />
-      <RegionChips countryCode={countryCode} value={regionId} onChange={setRegionId} allowAll />
-      <View style={styles.chipsWrap}>
-        <Chip label={t('services.directory.minRating')} icon="star-outline" selected={topRated} onPress={() => setTopRated((v) => !v)} />
-        <Chip label={t('services.directory.companiesOnly')} icon="business-outline" selected={companies} onPress={() => setCompanies((v) => !v)} />
+      <View style={[styles.row, styles.center]}>
+        <Input
+          placeholder={t('services.directory.searchPlaceholder')}
+          value={search}
+          onChangeText={setSearch}
+          onSubmitEditing={() => setQuery(search.trim())}
+          onBlur={() => setQuery(search.trim())}
+          returnKeyType="search"
+          accessibilityLabel={t('services.directory.searchPlaceholder')}
+          containerStyle={styles.flex}
+        />
+        <Chip
+          label={filterCount ? `${t('services.directory.filters')} (${filterCount})` : t('services.directory.filters')}
+          icon="options-outline"
+          selected={showFilters}
+          onPress={() => setShowFilters((v) => !v)}
+        />
       </View>
+      {showFilters ? (
+        <View style={styles.gap}>
+          <Input
+            label={t('services.directory.brand')}
+            placeholder={t('services.directory.brandPlaceholder')}
+            value={brandText}
+            onChangeText={setBrandText}
+            onSubmitEditing={() => setBrand(brandText.trim())}
+            onBlur={() => setBrand(brandText.trim())}
+            returnKeyType="search"
+          />
+          <CategoryPicker
+            compact
+            countryCode={countryCode}
+            selected={categoryId ? [categoryId] : []}
+            onToggle={(id) => setCategoryId((v) => (v === id ? null : id))}
+            allLabel={t('services.directory.allServices')}
+            onAll={() => setCategoryId(null)}
+          />
+          <RegionChips countryCode={countryCode} value={regionId} onChange={setRegionId} allowAll />
+          <View style={styles.chipsWrap}>
+            <Chip label={t('services.directory.minRating')} icon="star-outline" selected={topRated} onPress={() => setTopRated((v) => !v)} />
+            <Chip label={t('services.directory.companiesOnly')} icon="business-outline" selected={companies} onPress={() => setCompanies((v) => !v)} />
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 
@@ -177,6 +183,7 @@ const styles = StyleSheet.create({
   gap: { gap: 12 },
   row: { flexDirection: 'row', gap: 8 },
   flex: { flex: 1 },
+  center: { alignItems: 'center' },
   chips: { gap: 8, paddingVertical: 2 },
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });
