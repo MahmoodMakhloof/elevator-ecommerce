@@ -38,6 +38,7 @@ import { BellButton, SectionTitle } from './HomeParts';
 import { AnswersBanner, DraftBanner, VerifyBanner } from './HomeBanners';
 import { HomeDiscover } from './HomeDiscover';
 import { HomeFeatures } from './HomeFeatures';
+import { SearchLauncher } from '../store/components/SearchBar';
 import type { RoleHome } from './useRoleHome';
 
 const LIVE_TENDER = new Set(['OPEN', 'PENDING_PAYMENT', 'CLOSED']);
@@ -117,6 +118,7 @@ export function CompanyHome({ home, hasDraft }: { home: RoleHome; hasDraft: bool
       </View>
 
       <View style={styles.body}>
+        <SearchLauncher onPress={() => router.push('/shop/search')} />
         <AnswersBanner />
         {hasDraft ? <DraftBanner /> : null}
         <View style={styles.gap}>
