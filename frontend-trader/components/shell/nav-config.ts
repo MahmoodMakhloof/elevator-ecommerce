@@ -155,7 +155,7 @@ function withGroups(items: NavItem[]): NavItem[] {
 }
 
 /**
- * Pages that carry their own sticky action bar (send quote, mark delivered, save prices) or a
+ * Pages that carry their own sticky action bar (send quote, mark delivered, save prices, save the cabin catalog basics) or a
  * chat composer: the phone tab bar and the assistant button step aside there so neither covers
  * the primary action.
  */
@@ -165,7 +165,8 @@ export function hasStickyBar(pathname: string | null): boolean {
     /^\/dashboard\/(orders|sub-orders|cabin-orders)\/[^/]+/.test(pathname) ||
     /^\/dashboard\/market\/(?!plan|report|featured|settings|chat$)[^/]+/.test(pathname) ||
     /^\/dashboard\/market\/chat\/[^/]+/.test(pathname) ||
-    /^\/dashboard\/listings\/(quick-edit|new|[^/]+\/edit)/.test(pathname)
+    /^\/dashboard\/listings\/(quick-edit|new|[^/]+\/edit)/.test(pathname) ||
+    /^\/dashboard\/cabin-catalog\/?$/.test(pathname)
   );
 }
 
