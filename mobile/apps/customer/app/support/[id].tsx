@@ -5,7 +5,7 @@
  */
 
 import { useState, type ReactNode } from 'react';
-import { Image, KeyboardAvoidingView, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import {
   apiErrorMessage,
@@ -126,7 +126,7 @@ export default function SupportTicketScreen() {
   const sorted = [...messages].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
 
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
+    <KeyboardAvoidingView style={styles.flex} behavior="padding" keyboardVerticalOffset={90}>
       <Screen
         scroll
         refreshing={refreshing}
