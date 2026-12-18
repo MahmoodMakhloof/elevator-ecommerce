@@ -79,6 +79,45 @@ export const HOME_FAQ: FaqEntry[] = [
   },
 ];
 
+/**
+ * Managed market (admin switch `market.mode`): customers never see suppliers
+ * and never deal with one directly, so these answers speak of Montra instead.
+ * Entries not listed read the same in both modes.
+ */
+const MANAGED_ANSWERS: Record<string, { ar: string; en: string }> = {
+  free: {
+    ar: "نعم. الطلب مجاني للعملاء، ولا تضيف مونترا أي رسوم خدمة. تتعامل مع مونترا في العرض والدفع والمتابعة حتى التسليم.",
+    en: "Yes. Requests are free for customers and Montra adds no service fee. You deal with Montra for the offer, the payment and the follow-up until delivery.",
+  },
+  prices: {
+    ar: "تختلف الأسعار حسب الماركة والمواصفات. أرسل طلبًا واحدًا فتصلك من مونترا أسعار حالية مختارة من تجار موثّقين، أو تصفّح أسعار القطع المعروضة في المتجر.",
+    en: "Prices depend on the brand and specification. Send one request and Montra brings you current prices selected from verified traders, or browse the parts listed in the store.",
+  },
+  verified: {
+    ar: "تراجع مونترا بيانات كل تاجر قبل توثيقه، وتختار لك العرض الأنسب من الموثّقين فقط، وتتابع طلبك حتى يصلك.",
+    en: "Montra reviews each trader's details before verifying them, picks the best offer for you from verified traders only, and follows your order until it reaches you.",
+  },
+  install: {
+    ar: "لا. مونترا سوق يجمعك بالتجار والفنيين والشركات. يرسل الفنيون والشركات الموثّقون عروضهم برسومهم، وتساعدك مونترا على اختيار الأنسب وتتابع الطلب معك.",
+    en: "No. Montra is a marketplace that connects you with traders, technicians and companies. Verified technicians and companies send offers with their own fees, and Montra helps you pick the right one and follows the request with you.",
+  },
+  guarantee: {
+    ar: "تتحمّل مونترا مسؤولية ما يجري عبرها: طلبات المتجر (إرجاع واستبدال)، وعربون الكابينة المحفوظ في ضمان حتى التسليم، وتتابع معك كل طلب تقدّمه عبر مونترا حتى يكتمل. وتتلقى مونترا بلاغاتك عن أي إساءة.",
+    en: "Montra stands behind what happens through it: store orders (returns and exchanges), the cabin deposit held in escrow until delivery, and every request you make through Montra until it is complete. Montra also takes your reports of any abuse.",
+  },
+};
+
+/** The home FAQ for the active market mode (the visible accordion and the JSON-LD both call this). */
+export function homeFaq(managed: boolean): FaqEntry[] {
+  if (!managed) return HOME_FAQ;
+  return HOME_FAQ.map((e) => (MANAGED_ANSWERS[e.id] ? { ...e, a: MANAGED_ANSWERS[e.id] } : e));
+}
+
+/** Managed-mode answers by id, for the other FAQ lists that reuse these entries. */
+export function managedAnswer(id: string): { ar: string; en: string } | undefined {
+  return MANAGED_ANSWERS[id];
+}
+
 /** schema.org FAQPage for the Arabic (canonical, indexed) page. */
 export function faqJsonLd(entries: FaqEntry[] = HOME_FAQ) {
   return {
