@@ -1,7 +1,6 @@
 "use client";
 
 import { ReactNode, useEffect } from "react";
-import { Toaster } from "react-hot-toast";
 import { useThemeStore } from "@/lib/store/theme.store";
 import { I18nProvider } from "@/lib/i18n";
 import { useAuthStore } from "@/lib/store/auth.store";
@@ -35,7 +34,6 @@ export function AppProvider({ children }: AppProviderProps) {
   return (
     <I18nProvider>
       {children}
-      <Toaster position="top-right" />
     </I18nProvider>
   );
 }

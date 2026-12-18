@@ -11,7 +11,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { BadgeCheck, Gift, Loader2, MessageCircleQuestion, Plug, Wallet } from "lucide-react";
+import { BadgeCheck, ClipboardList, Gift, Loader2, MessageCircleQuestion, Plug, Wallet } from "lucide-react";
 import { PendingCount } from "@/components/v10/PendingAnswers";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -27,12 +27,13 @@ import { DeleteAccountCard } from "@/components/account/DeleteAccountCard";
 import { LinkPhoneRow } from "@/components/account/LinkPhoneCard";
 import { AccountGroup, AccountRow } from "@/components/account/AccountRow";
 import { VerifyEmailCard } from "@/components/account/VerifyEmailCard";
+import { useI18n } from "@/lib/i18n";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useAccountCopy } from "@/lib/i18n/account";
 import { apiClient, type DeclaredRole } from "@/lib/api/client";
 import { useV10 } from "@/lib/i18n/v10";
 import { rememberRole } from "@/lib/home/role";
-import { toast } from "react-hot-toast";
+import { toast } from "sonner";
 import type { User } from "@/lib/types";
 
 export default function ProfilePage() {
@@ -123,6 +124,7 @@ export default function ProfilePage() {
             value={<PendingCount />}
             data-testid="profile-pending-answers"
           />
+          <MyOrdersRow />
           <WalletRow />
           <RewardsRow />
           <WhatsAppLinkRow />
@@ -274,6 +276,21 @@ interface WalletSummary {
   balance: number;
   currency?: string;
   isInDebt: boolean;
+}
+
+/** «طلباتي»: the hub for store orders and quote requests (W-07). */
+function MyOrdersRow() {
+  const { locale } = useI18n();
+  const ar = locale === "ar";
+  return (
+    <AccountRow
+      href="/orders"
+      icon={ClipboardList}
+      tone="action"
+      title={ar ? "طلباتي" : "My orders"}
+      subtitle={ar ? "طلبات الشراء وطلبات عروض الأسعار" : "Store orders and quote requests"}
+    />
+  );
 }
 
 function WalletRow() {

@@ -16,7 +16,7 @@ import { useAuthStore } from "@/lib/store/auth.store";
 import { PhoneOtpLogin } from "@/components/market/PhoneOtpLogin";
 import { useI18n } from "@/lib/i18n";
 import { safeRedirectPath } from "@/lib/safe-redirect";
-import { toast } from "react-hot-toast";
+import { toast } from "sonner";
 import { promptLinkPhone } from "@/components/account/linkPhonePrompt";
 import { AlertCircle, Check, Eye, EyeOff, Loader2 } from "lucide-react";
 

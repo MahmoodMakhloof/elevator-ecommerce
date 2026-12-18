@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { motion } from "framer-motion";
 import { Item } from "@/lib/types";
 import { ProductCard } from "@/components/product/ProductCard";
 import { useI18n } from "@/lib/i18n";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Button } from "@/components/ui/button";
 import { PackageSearch } from "lucide-react";
 
 interface ProductGridProps {
@@ -21,21 +23,47 @@ interface ProductGridProps {
    * only the first six on phones, for the home page.
    */
   columns?: "default" | "dense";
+  /**
+   * The search text behind an empty result. With it, the empty state offers
+   * «اطلب عرض سعر لـ "…"» (the platform's core action) instead of a dead end.
+   */
+  emptyQuery?: string;
+  /** Clears the active filters/search; shown in the empty state when given. */
+  onClearFilters?: () => void;
 }
 
-export function ProductGrid({ items, priorityCount = 0, columns = "default" }: ProductGridProps) {
+export function ProductGrid({ items, priorityCount = 0, columns = "default", emptyQuery, onClearFilters }: ProductGridProps) {
   const { t, locale } = useI18n();
 
   if (items.length === 0) {
+    const ar = locale === "ar";
+    const q = emptyQuery?.trim().slice(0, 200) ?? "";
     return (
       <EmptyState
         className="mt-6"
         icon={<PackageSearch />}
         title={t.items.noResults}
         description={
-          locale === "ar"
-            ? "جرب تغيير الفلاتر أو البحث"
-            : "Try adjusting your filters or search"
+          ar
+            ? "جرب تغيير الفلاتر أو البحث، أو اطلب القطعة وتصلك عروض الأسعار."
+            : "Try adjusting your filters or search, or request the part and get price offers."
+        }
+        action={
+          <div className="flex w-full max-w-sm flex-col gap-2">
+            <Button variant="electric" size="lg" asChild className="h-auto min-h-11 whitespace-normal py-2">
+              <Link href={q ? `/market?title=${encodeURIComponent(q)}` : "/market"}>
+                {q ? (ar ? `اطلب عرض سعر لـ «${q}»` : `Request a quote for "${q}"`) : ar ? "اطلب عرض سعر" : "Request a quote"}
+              </Link>
+            </Button>
+            {onClearFilters ? (
+              <Button type="button" variant="outline" size="lg" onClick={onClearFilters}>
+                {t.items.clearFilters}
+              </Button>
+            ) : null}
+            <Button variant="ghost" size="lg" asChild>
+              <Link href="/categories">{ar ? "تصفّح الأقسام" : "Browse categories"}</Link>
+            </Button>
+          </div>
         }
       />
     );

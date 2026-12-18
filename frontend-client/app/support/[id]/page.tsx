@@ -12,7 +12,7 @@ import { useI18n } from "@/lib/i18n";
 import type { SupportTicket, SupportStatus, SupportTicketMessage } from "@/lib/types";
 import { assetUrl } from "@/lib/used/asset";
 import { Textarea } from "@/components/ui/textarea";
-import { toast } from "react-hot-toast";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge, type BadgeProps } from "@/components/ui/badge";

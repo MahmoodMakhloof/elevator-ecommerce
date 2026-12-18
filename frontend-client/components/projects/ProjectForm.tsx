@@ -23,7 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { toast } from "react-hot-toast";
+import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
 import {
   cabinTypeOptions,

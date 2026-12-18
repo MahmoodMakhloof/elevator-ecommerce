@@ -2,6 +2,7 @@
 
 import { useStoreCurrency } from "@/lib/store/store-currency";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Heart, ShoppingCart, FileText } from "lucide-react";
 import { Item } from "@/lib/types";
@@ -20,7 +21,7 @@ import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceh
 import { ProPriceBadge } from "@/components/product/ProPriceBadge";
 import { useProPricedItem } from "@/lib/catalog/use-pro-prices";
 import { proOf } from "@/lib/catalog/pro-price";
-import { toast } from "react-hot-toast";
+import { toast } from "sonner";
 import Link from "next/link";
 
 interface ProductCardProps {
@@ -45,6 +46,7 @@ export function ProductCard({
   const { t, locale } = useI18n();
   const copy = useShopCopy();
   const v11 = useV11();
+  const router = useRouter();
   const currency = useStoreCurrency();
 
   // Avoid hydration mismatch by deferring favorites state until after mount
@@ -61,12 +63,12 @@ export function ProductCard({
     // Quote-only items go to the cart's quote section (v11 decision 2).
     if (isUnpriced(item)) {
       addItem(item, 1, undefined, 0, "QUOTE");
-      toast.success(v11.product.addedToQuote);
+      toast.success(v11.product.addedToQuote, { action: { label: locale === "ar" ? "عرض السلة" : "View cart", onClick: () => router.push("/cart") } });
       return;
     }
     const price = item.finalPrice || 0;
     addItem(item, 1, undefined, price);
-    toast.success(t.items.addedToCart);
+    toast.success(t.items.addedToCart, { action: { label: locale === "ar" ? "عرض السلة" : "View cart", onClick: () => router.push("/cart") } });
   };
 
   const handleFavorite = async () => {

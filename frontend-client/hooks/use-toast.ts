@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
-import { toast as hotToast } from "react-hot-toast";
+import { toast as hotToast } from "sonner";
 
 type ToastVariant = "default" | "destructive";
 

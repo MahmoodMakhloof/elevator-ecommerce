@@ -18,7 +18,7 @@ import { rememberRole, type SignupRole } from "@/lib/home/role";
 import { apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useI18n } from "@/lib/i18n";
-import { toast } from "react-hot-toast";
+import { toast } from "sonner";
 import { safeRedirectPath } from "@/lib/safe-redirect";
 import { Building, Building2, Eye, EyeOff, Loader2, Wrench } from "lucide-react";
 

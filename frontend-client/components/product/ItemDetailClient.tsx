@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { Item } from "@/lib/types";
@@ -13,7 +14,7 @@ import { useI18n } from "@/lib/i18n";
 import { cn, isUnpriced } from "@/lib/utils";
 import { Price } from "@/components/v2/Price";
 import { shopCopy, useShopCopy } from "@/lib/i18n/shop";
-import { toast } from "react-hot-toast";
+import { toast } from "sonner";
 import {
   Heart,
   ArrowLeft,
@@ -67,6 +68,7 @@ export function ItemDetailClient({
   const { t, locale } = useI18n();
   const copy = useShopCopy();
   const v11 = useV11();
+  const router = useRouter();
   const [item, setItem] = useState<Item>(initialItem);
   // Pro badge only when the backend returned a lower price for this account.
   const proDiscount =
@@ -110,6 +112,18 @@ export function ItemDetailClient({
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // The sticky buy bar (phones) only shows once the inline buy box has scrolled
+  // out of view, so two identical CTAs are never on screen together (W-02).
+  const buyBoxRef = useRef<HTMLDivElement>(null);
+  const [showBar, setShowBar] = useState(false);
+  useEffect(() => {
+    const el = buyBoxRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([entry]) => setShowBar(!entry.isIntersecting), { threshold: 0 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [item.id, isUnpriced(item)]);
 
   // One view_item per product page — feeds GA's "items viewed" report, which
   // is how demand for unpriced products shows up at all.
@@ -160,12 +174,12 @@ export function ItemDetailClient({
     // sends them, with any other quote lines, as ONE batch quote request.
     if (isUnpriced(item)) {
       addItem(item, quantity, undefined, 0, "QUOTE");
-      toast.success(v11.product.addedToQuote);
+      toast.success(v11.product.addedToQuote, { action: { label: locale === "ar" ? "عرض السلة" : "View cart", onClick: () => router.push("/cart") } });
       return;
     }
     const price = item.finalPrice || 0;
     addItem(item, quantity, undefined, price);
-    toast.success(t.items.addedToCart);
+    toast.success(t.items.addedToCart, { action: { label: locale === "ar" ? "عرض السلة" : "View cart", onClick: () => router.push("/cart") } });
   };
 
   const handleFavorite = async () => {
@@ -359,7 +373,7 @@ export function ItemDetailClient({
 
           {/* Buy panel — the hero (ق١); no price at all while no supplier lists this item */}
           {unpriced ? (
-            <div className="rounded-xl bg-card p-5 shadow-2">
+            <div ref={buyBoxRef} className="rounded-xl bg-card p-5 shadow-2">
               <div className="flex items-start gap-3">
                 <FileText className="mt-0.5 h-5 w-5 shrink-0 text-action" strokeWidth={1.75} aria-hidden />
                 <div className="min-w-0">
@@ -412,7 +426,7 @@ export function ItemDetailClient({
               )}
             </div>
           ) : (
-            <div className="rounded-xl bg-card p-5 shadow-2">
+            <div ref={buyBoxRef} className="rounded-xl bg-card p-5 shadow-2">
               {proDiscount && item.proDiscountType && typeof item.regularPrice === "number" ? (
                 <ProPriceBadge type={item.proDiscountType} regularPrice={item.regularPrice} className="mb-2" />
               ) : null}
@@ -568,8 +582,8 @@ export function ItemDetailClient({
       )}
 
       {/* Sticky mobile buy bar — the price and the one action */}
-      {unpriced ? (
-        <div data-page-bar className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-40 bg-card p-3 shadow-2 lg:hidden">
+      {!showBar ? null : unpriced ? (
+        <div data-page-bar className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-40 bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2 lg:hidden">
           {/* Two short actions side by side; no stepper here so neither label is cut on 360px. */}
           <div className="container mx-auto flex items-center gap-3 px-1">
             <Button
@@ -592,7 +606,7 @@ export function ItemDetailClient({
         </div>
       ) : (
         store.available && (
-          <div data-page-bar className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-40 bg-card p-3 shadow-2 lg:hidden">
+          <div data-page-bar className="fixed inset-x-0 bottom-[var(--bottom-nav-h)] z-40 bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2 lg:hidden">
             <div className="container mx-auto flex items-center gap-3 px-1">
               <Price
                 amount={(item.finalPrice || 0) * quantity}

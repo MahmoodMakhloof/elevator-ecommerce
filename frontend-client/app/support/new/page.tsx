@@ -26,7 +26,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import Link from "next/link";
-import { toast } from "react-hot-toast";
+import { toast } from "sonner";
 import { readSupportRef, refCategory, type TicketRef } from "@/lib/support-ref";
 import { useV10 } from "@/lib/i18n/v10";
 
