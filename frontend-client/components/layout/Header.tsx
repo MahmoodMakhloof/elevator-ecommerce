@@ -34,7 +34,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { MontraLogo, MontraMark } from "@/components/brand/MontraLogo";
-import { toast } from "react-hot-toast";
+import { toast } from "sonner";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useCartStore } from "@/lib/store/cart.store";
 import { useMounted } from "@/lib/hooks/useMounted";

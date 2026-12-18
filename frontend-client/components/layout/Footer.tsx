@@ -250,7 +250,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
       <div className="border-t border-border bg-background/40">
         <div className="container mx-auto flex flex-col items-center justify-between gap-1 px-3 py-3 text-xs text-muted-foreground sm:flex-row sm:px-5 lg:px-8">
           <p>
-            © {new Date().getFullYear()} Montra Marketplace. {t.footer.allRightsReserved}
+            © {new Date().getFullYear()} {locale === "ar" ? "مونترا ماركت بليس" : "Montra Marketplace"}. {t.footer.allRightsReserved}
           </p>
           <p className="font-medium tracking-wide">{t.brand.shortTagline}</p>
         </div>

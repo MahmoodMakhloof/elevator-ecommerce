@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { AxiosError } from "axios";
-import { toast } from "react-hot-toast";
+import { toast } from "sonner";
 import { ShoppingCart, Loader2, AlertTriangle, Link2Off, PackageCheck } from "lucide-react";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { Card, CardContent } from "@/components/ui/card";

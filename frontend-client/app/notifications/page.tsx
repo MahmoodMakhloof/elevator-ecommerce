@@ -102,7 +102,21 @@ export default function NotificationsPage() {
           ))}
         </div>
       )}
-      {items?.length === 0 && <EmptyState icon={<Bell className="size-6" />} title={L("لا توجد إشعارات بعد", "No notifications yet")} />}
+      {items?.length === 0 && <EmptyState
+          icon={<Bell className="size-6" />}
+          title={L("لا توجد إشعارات بعد", "No notifications yet")}
+          description={L("ستصلك هنا العروض وتحديثات طلباتك.", "Offers and updates on your requests will show up here.")}
+          action={
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button asChild>
+                <Link href="/market/requests">{L("طلباتي", "My orders")}</Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link href="/support">{L("الدعم والمساعدة", "Support & help")}</Link>
+              </Button>
+            </div>
+          }
+        />}
       {items && items.length > 0 && (
         <ul className="mt-4 divide-y rounded-lg border bg-card">
           {items.map((n) => {

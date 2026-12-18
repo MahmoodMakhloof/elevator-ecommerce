@@ -118,7 +118,7 @@ export default async function RootLayout({
   return (
     <html
       lang="ar"
-      dir="rtl"
+      dir="auto"
       data-scroll-behavior="smooth"
       suppressHydrationWarning
     >
@@ -169,7 +169,15 @@ export default async function RootLayout({
               </FocusGate>
             </SiteChrome>
           </div>
-          <Toaster position="top-right" richColors />
+          {/* The one toaster: bottom-centre, above the tab bar / page bar, clear of the header cart badge. */}
+          <Toaster
+            position="bottom-center"
+            richColors
+            dir="auto"
+            containerAriaLabel="الإشعارات"
+            offset={{ bottom: "calc(var(--bottom-nav-h, 0px) + var(--page-bar-h, 0px) + 12px)" }}
+            mobileOffset={{ bottom: "calc(var(--bottom-nav-h, 0px) + var(--page-bar-h, 0px) + 12px)" }}
+          />
           {/* Floating buttons would sit on the studio's canvas and inspector. */}
           <SiteChrome>
             <FocusGate>

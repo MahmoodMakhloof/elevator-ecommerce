@@ -15,6 +15,7 @@ import { apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
 import type { PartRequestStatus, PartRequestSummary } from "@/lib/market/types";
 import { apiError, useMarket } from "@/components/market/shared";
+import { OrdersSwitch } from "@/components/layout/OrdersSwitch";
 import { Img } from "@/components/v2/Img";
 import { Price } from "@/components/v2/Price";
 import { StatusBadge as V2Badge } from "@/components/v2/StatusBadge";
@@ -60,6 +61,7 @@ export function MyRequestsClient() {
 
   return (
     <div data-v2 className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-6 lg:py-10">
+      <OrdersSwitch active="requests" />
       <div className="flex items-center justify-between gap-3">
         <h1 className="m-0 text-[22px] font-bold leading-[1.35]">{c.market.listTitle}</h1>
         <Link

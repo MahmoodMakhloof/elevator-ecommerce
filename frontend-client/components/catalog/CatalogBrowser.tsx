@@ -613,7 +613,7 @@ function ItemsContent({
               <Search className="h-3 w-3" />
               <span>
                 {locale === "ar" ? "بحث: " : "Search: "}
-                &ldquo;{filters.search}&rdquo;
+                {locale === "ar" ? `«${filters.search}»` : `“${filters.search}”`}
               </span>
               <X className="h-3 w-3 opacity-70 group-hover:opacity-100" />
             </button>
@@ -730,9 +730,19 @@ function ItemsContent({
               onRetry={loadData}
             />
           ) : view === "list" ? (
-            <ProductList items={filteredItems} locale={locale} />
+            <ProductList
+              items={filteredItems}
+              locale={locale}
+              emptyQuery={filters.search}
+              onClearFilters={hasActiveFilters ? resetAll : undefined}
+            />
           ) : (
-            <ProductGrid items={filteredItems} priorityCount={4} />
+            <ProductGrid
+              items={filteredItems}
+              priorityCount={4}
+              emptyQuery={filters.search}
+              onClearFilters={hasActiveFilters ? resetAll : undefined}
+            />
           )}
 
           {/* Load more — reveals the rest of the catalogue/category beyond the
@@ -783,10 +793,20 @@ function ListItemThumb({ src, alt }: { src: string | null; alt: string }) {
   );
 }
 
-function ProductList({ items, locale }: { items: Item[]; locale: string }) {
+function ProductList({
+  items,
+  locale,
+  emptyQuery,
+  onClearFilters,
+}: {
+  items: Item[];
+  locale: string;
+  emptyQuery?: string;
+  onClearFilters?: () => void;
+}) {
   if (items.length === 0) {
     // Reuse the grid's EmptyState by delegating.
-    return <ProductGrid items={items} />;
+    return <ProductGrid items={items} emptyQuery={emptyQuery} onClearFilters={onClearFilters} />;
   }
   return (
     <div className="space-y-3">

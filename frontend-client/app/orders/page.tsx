@@ -15,6 +15,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Stat } from "@/components/ui/stat";
 import { PageContainer } from "@/components/layout/PageContainer";
+import { OrdersSwitch } from "@/components/layout/OrdersSwitch";
 import { formatCurrency, formatDate, cn } from "@/lib/utils";
 import { useRequireAuth } from "@/hooks/use-require-auth";
 import { useI18n } from "@/lib/i18n";
@@ -176,6 +177,7 @@ export default function OrdersPage() {
 
   return (
     <PageContainer>
+      <OrdersSwitch active="orders" />
       <PageHeader
         breadcrumb={
           <Badge variant="outline" className="uppercase tracking-wide">
