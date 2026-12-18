@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
 import { useCartStore } from "@/lib/store/cart.store";
 import { buyLines } from "@/lib/quotes/cart-mode";
 import { useAuthStore } from "@/lib/store/auth.store";
@@ -18,7 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
+import { ProductThumb } from "@/components/product/ProductThumb";
 import { useI18n } from "@/lib/i18n";
 import { cn, tFmt } from "@/lib/utils";
 import { useShopCopy } from "@/lib/i18n/shop";
@@ -834,13 +833,7 @@ export default function CheckoutPage() {
                   const pro = cartLinePro(ci);
                   return (
                     <li key={ci.item.id} className="flex items-center gap-3">
-                      <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-sm bg-well">
-                        {ci.item.images?.[0] ? (
-                          <Image src={ci.item.images[0]} alt="" fill sizes="48px" className="object-contain p-1" />
-                        ) : (
-                          <ProductImagePlaceholder className="bg-well" iconClassName="h-5 w-5" />
-                        )}
-                      </div>
+                      <ProductThumb src={ci.item.images?.[0]} sizes="48px" className="size-12 shrink-0 rounded-sm" iconClassName="h-5 w-5" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[15px] text-foreground">{itemName(ci)}</p>
                         <p className="text-[13px] text-muted-foreground">

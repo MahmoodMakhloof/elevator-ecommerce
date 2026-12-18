@@ -7,7 +7,7 @@ export const SERVICE_TYPE_META: Record<ServiceType, {
   feeKey: keyof SiteConfig["services"]; icon: LucideIcon;
 }> = {
   NEW_INSTALLATION: {
-    ar: "تركيب أسانسير جديد", en: "New elevator installation", shortAr: "تركيب جديد",
+    ar: "تركيب مصعد جديد", en: "New elevator installation", shortAr: "تركيب جديد",
     descAr: "من المعاينة والتصميم حتى التسليم والتشغيل — لمبنى جديد أو بئر جاهز.",
     descEn: "From survey and design to handover — for a new building or a ready shaft.",
     feeKey: "feeNewInstallation", icon: Building2,

@@ -104,7 +104,7 @@ export function ProductCard({
     <div className="group relative flex h-full flex-col overflow-hidden rounded-lg bg-card shadow-1">
       {/* Image — 1:1 on the sunken well (ق٧), reserved before it loads */}
       <Link href={productPath(item)} className="focus-ring relative block rounded-t-lg" tabIndex={-1} aria-hidden>
-        <div className="relative aspect-square w-full overflow-hidden bg-well">
+        <div className={cn("relative aspect-square w-full overflow-hidden bg-well", showImage && !loaded && "skeleton")}>
           {showImage ? (
             <Image
               src={trimmedSrc(image)}

@@ -26,7 +26,7 @@ const FAQ = [
     a: "لا. مونترا سوق يجمعك بفنيين وشركات موثّقين، والاتفاق والدفع والتنفيذ بينك وبين من تختاره. الطلب مجاني، ولا تدفع لمونترا أي رسوم.",
   },
   {
-    q: "الأسانسير ما زال في الضمان، فهل أحتاج إلى عقد صيانة؟",
+    q: "المصعد ما زال في الضمان، فهل أحتاج إلى عقد صيانة؟",
     a: "الضمان يغطي عيوب التصنيع والتركيب، لكن الصيانة الدورية هي التي تحافظ على الأداء وتقلل الأعطال الناتجة عن الاستخدام اليومي.",
   },
   {
@@ -57,11 +57,11 @@ export function MaintenanceContent() {
               </Badge>
             </div>
             <h1 className="text-3xl font-bold tracking-tight md:text-5xl">
-              {L("صيانة وإصلاح الأسانسيرات", "Elevator maintenance and repair")}
+              {L("صيانة وإصلاح المصاعد", "Elevator maintenance and repair")}
             </h1>
             <p className="mx-auto max-w-2xl text-lg leading-relaxed text-ink-foreground/75">
               {L(
-                "من إصلاح عطل مفاجئ إلى عقد صيانة دورية أو تحديث أسانسير قديم: اطلب مرة واحدة، فتصلك عروض من فنيين وشركات صيانة موثّقين، وتختار من تتعامل معه.",
+                "من إصلاح عطل مفاجئ إلى عقد صيانة دورية أو تحديث مصعد قديم: اطلب مرة واحدة، فتصلك عروض من فنيين وشركات صيانة موثّقين، وتختار من تتعامل معه.",
                 "From a sudden breakdown to a maintenance contract or modernizing an older lift: ask once, verified technicians and maintenance companies send offers, and you choose who to work with."
               )}
             </p>

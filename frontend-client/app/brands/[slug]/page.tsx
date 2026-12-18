@@ -10,6 +10,7 @@ import { fetchBrandBySlug, fetchBrandItems } from "@/lib/catalog/server";
 import { SITE_URL, brandPath, clampDescription } from "@/lib/seo/site";
 import { MIN_INDEXABLE_PRODUCTS, countryAr } from "@/lib/seo/brand";
 import type { Brand } from "@/lib/types";
+import { arProducts } from "@/lib/i18n/plural";
 
 /**
  * Manufacturer landing pages (/brands/montanari …).
@@ -64,7 +65,7 @@ export async function generateMetadata({
   const title = brand.seoTitle?.trim() || `أسعار منتجات ${arabicName(brand)} للمصاعد | مونترا`;
   const description = clampDescription(
     brand.seoDescription?.trim() ||
-      `كل منتجات ${displayName(brand)} لقطع غيار المصاعد في مصر: ${brand.productCount} منتج. اشترِ من المتجر أو اطلب عروض أسعار من تجار موثّقين.`,
+      `كل منتجات ${displayName(brand)} لقطع غيار المصاعد في مصر: ${arProducts(brand.productCount)}. اشترِ من المتجر أو اطلب عروض أسعار من تجار موثّقين.`,
     160,
   );
 
@@ -152,7 +153,7 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
           {name} — المنتجات والأسعار
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          {items.length || brand.productCount} منتج
+          {arProducts(items.length || brand.productCount)}
           {brand.country ? ` · المنشأ: ${countryAr(brand.country)}` : ""}
         </p>
         {lead && <p className="mt-4 max-w-3xl leading-8 text-foreground/90">{lead}</p>}

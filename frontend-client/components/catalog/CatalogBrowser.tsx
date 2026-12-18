@@ -25,6 +25,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatCurrency, cn, isUnpriced } from "@/lib/utils";
 import { productPath } from "@/lib/seo/site";
 import { trimmedSrc } from "@/lib/media/trimmed";
+import { arProducts } from "@/lib/i18n/plural";
 import {
   Search,
   X,
@@ -482,7 +483,7 @@ function ItemsContent({
               ? "جارٍ تحميل المنتجات..."
               : "Loading products..."
             : locale === "ar"
-            ? `${total.toLocaleString("ar-EG-u-nu-latn")} منتج متاح`
+            ? `${arProducts(total)} ${total === 1 ? "متاح" : "متاحة"}`
             : `${total.toLocaleString("en-US")} ${total === 1 ? "product" : "products"} available`}
         </p>
         {!loading && didYouMean && filters.search && (

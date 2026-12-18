@@ -88,9 +88,9 @@ export function VerifyEmailCard({ onDone, onSkip }: { onDone?: () => void; onSki
           {isAr ? "تحقّق من بريدك الإلكتروني" : "Verify your email"}
         </CardTitle>
         <p className="text-sm text-muted-foreground">
-          {isAr
-            ? `أدخل رمز التحقق المرسل لبريدك (${user?.email}). يلزم التحقق قبل ربط رقم هاتف بحسابك.`
-            : `Enter the verification code sent to your email (${user?.email}). It is needed before you link a phone number.`}
+          {isAr ? "أدخل رمز التحقق المرسل لبريدك (" : "Enter the verification code sent to your email ("}
+          <bdi dir="ltr" className="break-all font-medium text-foreground">{user?.email}</bdi>
+          {isAr ? "). يلزم التحقق قبل ربط رقم هاتف بحسابك." : "). It is needed before you link a phone number."}
         </p>
       </CardHeader>
       <CardContent className="pt-6">

@@ -65,7 +65,7 @@ export function CategoriesClient({
         title={t.nav.categories}
         description={
           locale === "ar"
-            ? "تصفح قطع غيار المصاعد حسب الفئة وانتقل مباشرة إلى المنتجات المتاحة."
+            ? "تصفح قطع غيار المصاعد حسب القسم وانتقل مباشرة إلى المنتجات المتاحة."
             : "Browse elevator spare parts by category and jump straight to the available products."
         }
         actions={
@@ -96,7 +96,7 @@ export function CategoriesClient({
         /* Error */
         <ErrorState
           className="mx-auto max-w-md"
-          title={locale === "ar" ? "تعذر تحميل الفئات" : "Couldn't load categories"}
+          title={locale === "ar" ? "تعذر تحميل الأقسام" : "Couldn't load categories"}
           description={
             locale === "ar" ? "يرجى المحاولة مرة أخرى." : "Please try again."
           }

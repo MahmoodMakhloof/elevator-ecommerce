@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useMemo, type CSSProperties } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useCartStore } from "@/lib/store/cart.store";
@@ -12,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoyaltyCard } from "@/components/loyalty/LoyaltyCard";
-import { ProductImagePlaceholder } from "@/components/product/ProductImagePlaceholder";
+import { ProductThumb } from "@/components/product/ProductThumb";
 import { Price } from "@/components/v2/Price";
 import { useI18n } from "@/lib/i18n";
 import { useShopCopy } from "@/lib/i18n/shop";
@@ -254,21 +253,11 @@ export default function CartPage() {
         {/* Thumbnail 80 / radius 8 on the well */}
         <Link
           href={productPath(cartItem.item)}
-          className="focus-ring relative h-20 w-20 shrink-0 overflow-hidden rounded-sm bg-well"
+          className="focus-ring relative block h-20 w-20 shrink-0 rounded-sm"
           tabIndex={-1}
           aria-hidden
         >
-          {cartItem.item.images?.[0] ? (
-            <Image
-              src={cartItem.item.images[0]}
-              alt=""
-              fill
-              sizes="80px"
-              className="object-contain p-1"
-            />
-          ) : (
-            <ProductImagePlaceholder className="bg-well" iconClassName="h-6 w-6" />
-          )}
+          <ProductThumb src={cartItem.item.images?.[0]} sizes="80px" className="size-full rounded-sm" iconClassName="h-6 w-6" />
         </Link>
 
         <div className="flex min-w-0 flex-1 flex-col gap-2">
