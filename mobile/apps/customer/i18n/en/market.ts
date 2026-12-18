@@ -219,6 +219,7 @@ export const market = {
   },
   offer: {
     subscriber: 'Subscribed trader',
+    subscriberManaged: 'Subscribed partner',
     confirmedDeals: '{count} confirmed deals',
     confirmedDeal: 'Confirmed deal',
     nearMarket: 'Close to the market average',
@@ -227,10 +228,13 @@ export const market = {
     withdrawn: 'Withdrawn',
     price: 'Price',
     verified: 'Verified trader',
+    verifiedManaged: 'Verified by Montra',
     founding: 'Founding trader',
+    foundingManaged: 'Founding partner',
     featured: 'Featured',
     foreign: 'Trader in {country}',
     newTrader: 'New trader',
+    newTraderManaged: 'New offer',
     agent: 'Authorised agent',
     notAgent: 'Not an agent',
     origin: 'Origin: {origin}',
@@ -248,6 +252,7 @@ export const market = {
     priceUpdated: 'Price updated',
     previousPrice: 'was {price}',
     maskedNote: 'Contact details typed in the offer are hidden. Tap “Contact the trader” to see them.',
+    maskedNoteManaged: 'Contact details typed in the offer are hidden. Tap “Contact Montra” for any question.',
   },
   contact: {
     whatsapp: 'Message on WhatsApp',
@@ -256,6 +261,7 @@ export const market = {
     whatsappMessage: 'Hello, about your Montra offer for: {title} (ref {ref})',
     openFailed: 'Could not open the app on this device.',
     noChannels: 'The trader has not added a contact number yet.',
+    noChannelsManaged: 'No contact channel is available right now. Contact Montra support.',
   },
   rate: {
     question: 'How was your experience with {name}?',
@@ -269,6 +275,7 @@ export const market = {
     doneTitle: 'Thanks for your rating',
     viewRequest: 'View request',
     later: 'You can rate the trader later, after dealing with them. We will remind you.',
+    laterManaged: 'You can rate your experience later, after you receive it. We will remind you.',
     laterFrom: 'You can rate the trader after dealing with them, from {date}.',
   },
   notifications: {
@@ -361,6 +368,7 @@ export const market = {
     compareItem: 'Item',
     files: 'Attached files',
     traderFile: 'File from the trader',
+    traderFileManaged: 'File attached to the offer',
     openFile: 'Open file {name}',
     fileFailed: 'Could not open the file',
     filesMaskedNote: 'Numbers inside attached files cannot be hidden.',

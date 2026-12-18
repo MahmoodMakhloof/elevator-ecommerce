@@ -228,6 +228,7 @@ export const market = {
   },
   offer: {
     subscriber: 'تاجر مشترك',
+    subscriberManaged: 'شريك مشترك',
     confirmedDeals: '{count} صفقات مؤكدة',
     confirmedDeal: 'صفقة مؤكدة',
     nearMarket: 'السعر قريب من متوسط السوق',
@@ -236,10 +237,13 @@ export const market = {
     withdrawn: 'سحبه التاجر',
     price: 'السعر',
     verified: 'تاجر موثّق',
+    verifiedManaged: 'موثّق من مونترا',
     founding: 'تاجر مؤسس',
+    foundingManaged: 'شريك مؤسس',
     featured: 'مميز',
     foreign: 'تاجر من {country}',
     newTrader: 'تاجر جديد',
+    newTraderManaged: 'عرض جديد',
     agent: 'وكيل',
     notAgent: 'غير وكيل',
     origin: 'المنشأ: {origin}',
@@ -257,6 +261,7 @@ export const market = {
     priceUpdated: 'السعر محدَّث',
     previousPrice: 'كان {price}',
     maskedNote: 'أخفينا بيانات التواصل المكتوبة في العرض. اضغط «تواصل مع التاجر» لتظهر.',
+    maskedNoteManaged: 'أخفينا بيانات التواصل المكتوبة في العرض. اضغط «تواصل مع مونترا» لأي استفسار.',
   },
   contact: {
     whatsapp: 'راسله على واتساب',
@@ -265,6 +270,7 @@ export const market = {
     whatsappMessage: 'السلام عليكم، بخصوص عرضكم على مونترا لطلب: {title} (رقم {ref})',
     openFailed: 'تعذّر فتح التطبيق على هذا الجهاز.',
     noChannels: 'لم يضف التاجر رقمًا للتواصل بعد.',
+    noChannelsManaged: 'لا توجد قناة تواصل متاحة الآن. تواصل مع دعم مونترا.',
   },
   rate: {
     question: 'كيف كانت تجربتك مع {name}؟',
@@ -278,6 +284,7 @@ export const market = {
     doneTitle: 'شكرًا على تقييمك',
     viewRequest: 'عرض الطلب',
     later: 'يمكنك تقييم التاجر لاحقًا بعد التعامل معه، وسنذكّرك بذلك.',
+    laterManaged: 'يمكنك تقييم تجربتك لاحقًا بعد الاستلام، وسنذكّرك بذلك.',
     laterFrom: 'يمكنك تقييم التاجر بعد التعامل معه، ابتداءً من {date}.',
   },
   notifications: {
@@ -370,6 +377,7 @@ export const market = {
     compareItem: 'البند',
     files: 'ملفات مرفقة',
     traderFile: 'ملف من التاجر',
+    traderFileManaged: 'ملف مرفق بالعرض',
     openFile: 'فتح الملف {name}',
     fileFailed: 'تعذّر فتح الملف',
     filesMaskedNote: 'لا يمكن إخفاء الأرقام داخل الملفات المرفقة.',

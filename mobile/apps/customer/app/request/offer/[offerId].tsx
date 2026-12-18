@@ -37,6 +37,7 @@ import {
   relativeTime,
   useApi,
   useI18n,
+  useMarketCopy,
   useSession,
   useTheme,
   type PartOffer,
@@ -53,6 +54,7 @@ import { ReportButton } from '../../../src/features/reports/ReportButton';
 export default function RequestOfferOfferIdScreen() {
   const theme = useTheme();
   const { t, locale } = useI18n();
+  const { t: mt } = useMarketCopy();
   const c = theme.colors;
   const { offerId, requestId } = useLocalSearchParams<{ offerId: string; requestId?: string }>();
   const signedIn = useSession((s) => s.status === 'signedIn');
@@ -147,11 +149,11 @@ export default function RequestOfferOfferIdScreen() {
   const price = offer.total ?? Number(offer.minPrice);
   const trader = offer.trader;
   const traderMeta = [
-    trader.rating > 0 ? `${formatNumber(trader.rating, 1)}${trader.ratingCount ? ` (${t('journey.offer.ratings', { count: trader.ratingCount })})` : ''}` : t('market.offer.newTrader'),
+    trader.rating > 0 ? `${formatNumber(trader.rating, 1)}${trader.ratingCount ? ` (${t('journey.offer.ratings', { count: trader.ratingCount })})` : ''}` : mt('market.offer.newTrader'),
     trader.confirmedDeals ? t('journey.offer.confirmedDeals', { count: trader.confirmedDeals }) : null,
     // Verified reads as text: the hero keeps one distinction only (the «سعر PRO» badge).
-    trader.isVerified ? t('market.offer.verified') : null,
-    trader.isFoundingTrader ? t('market.offer.founding') : null,
+    trader.isVerified ? mt('market.offer.verified') : null,
+    trader.isFoundingTrader ? mt('market.offer.founding') : null,
     offer.featured ? t('market.offer.featured') : null,
     localizeCity(trader.city, locale),
   ].filter(Boolean) as string[];
@@ -178,14 +180,14 @@ export default function RequestOfferOfferIdScreen() {
         offer.status === 'ACTIVE' || offer.contacted ? (
           <View style={styles.footer}>
             <Button
-              label={offer.contacted ? t('journey.offer.contactAgain') : offer.montra ? t('journey.offer.contactMontra') : t('journey.offer.contact')}
+              label={offer.contacted ? mt('journey.offer.contactAgain') : offer.montra ? t('journey.offer.contactMontra') : mt('journey.offer.contact')}
               icon={offer.contacted ? 'call-outline' : 'chatbubble-ellipses-outline'}
               size="lg"
               fullWidth
               onPress={openContact}
             />
             <Text variant="small" tone="muted" center>
-              {t('journey.offer.direct')}
+              {mt('journey.offer.direct')}
             </Text>
           </View>
         ) : undefined
@@ -247,7 +249,7 @@ export default function RequestOfferOfferIdScreen() {
         // no second reveal. The footer still opens T-Contact for the full card.
         <Card>
           <View style={styles.gap}>
-            <Text variant="label">{t('journey.offer.contactAgain')}</Text>
+            <Text variant="label">{mt('journey.offer.contactAgain')}</Text>
             {offer.contact.phone ? (
               <Text tabular selectable style={[styles.phone, { color: c.text }]} accessibilityLabel={offer.contact.phone}>
                 {formatPhone(offer.contact.phone)}
@@ -318,8 +320,8 @@ export default function RequestOfferOfferIdScreen() {
                   {offer.note}
                 </Text>
               ) : null}
-              {offer.attachment ? <MarketFiles files={[offer.attachment]} title={t('market.lines.traderFile')} /> : null}
-              {offer.contactMasked ? <Text variant="small" tone="muted">{t('market.offer.maskedNote')}</Text> : null}
+              {offer.attachment ? <MarketFiles files={[offer.attachment]} title={mt('market.lines.traderFile')} /> : null}
+              {offer.contactMasked ? <Text variant="small" tone="muted">{mt('market.offer.maskedNote')}</Text> : null}
             </View>
           </Card>
         </Rise>
@@ -327,7 +329,7 @@ export default function RequestOfferOfferIdScreen() {
 
       {offer.subscriber || offer.marketHints?.length ? (
         <View style={styles.inline}>
-          {offer.subscriber ? <Badge label={t('market.offer.subscriber')} tone="primary" icon="star-outline" /> : null}
+          {offer.subscriber ? <Badge label={mt('market.offer.subscriber')} tone="primary" icon="star-outline" /> : null}
           {offer.marketHints?.length ? <Text variant="small" tone="muted">{t('market.offer.nearMarket')}</Text> : null}
         </View>
       ) : null}

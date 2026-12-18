@@ -6,7 +6,7 @@
  */
 
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Badge, Icon, Price, Text, elevation, formatMoney, formatNumber, useI18n, useReducedMotion, useTheme, type PartOffer, type TFunction } from '@montra/core';
+import { Badge, Icon, Price, Text, elevation, formatMoney, formatNumber, useI18n, useMarketCopy, useReducedMotion, useTheme, type PartOffer, type TFunction } from '@montra/core';
 
 export function availabilityText(o: Pick<PartOffer, 'deliveryDays'>, t: TFunction): string | null {
   if (o.deliveryDays === null || o.deliveryDays === undefined) return null;
@@ -18,13 +18,14 @@ export function OfferRow({ offer, decimals, best, onPress }: { offer: PartOffer;
   const theme = useTheme();
   const reduce = useReducedMotion();
   const { t, locale } = useI18n();
+  const { t: mt } = useMarketCopy();
   const c = theme.colors;
   const active = offer.status === 'ACTIVE';
   const eta = availabilityText(offer, t);
   const meta = [
-    offer.trader.rating > 0 ? `${formatNumber(offer.trader.rating, 1)}${offer.trader.ratingCount ? ` (${offer.trader.ratingCount})` : ''}` : t('market.offer.newTrader'),
+    offer.trader.rating > 0 ? `${formatNumber(offer.trader.rating, 1)}${offer.trader.ratingCount ? ` (${offer.trader.ratingCount})` : ''}` : mt('market.offer.newTrader'),
     offer.trader.confirmedDeals ? t('journey.offers.deals', { count: offer.trader.confirmedDeals }) : null,
-    offer.trader.isFoundingTrader ? t('market.offer.founding') : null,
+    offer.trader.isFoundingTrader ? mt('market.offer.founding') : null,
     offer.featured ? t('market.offer.featured') : null,
     offer.distanceKm !== null && offer.distanceKm !== undefined ? t('roleHome.km', { km: offer.distanceKm }) : null,
   ].filter(Boolean) as string[];

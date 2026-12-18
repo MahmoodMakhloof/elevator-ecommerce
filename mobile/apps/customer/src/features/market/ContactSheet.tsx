@@ -17,6 +17,7 @@ import {
   formatDate,
   formatPhone,
   useI18n,
+  useMarketCopy,
   useTheme,
   type PartOffer,
   type TraderContact,
@@ -46,6 +47,7 @@ function rateLater(o: PartOffer): boolean {
 export function ContactSheet({ visible, onClose, offer, contact, request, onRated, rateOnly }: Props) {
   const theme = useTheme();
   const { t, locale } = useI18n();
+  const { t: mt } = useMarketCopy();
   const c = theme.colors;
   const traderName = contact?.trader.companyName ?? offer?.trader.companyName ?? '';
   const message = t('market.contact.whatsappMessage', { title: request.title, ref: request.reference });
@@ -62,7 +64,7 @@ export function ContactSheet({ visible, onClose, offer, contact, request, onRate
                 <View style={styles.row}>
                   <Icon name="checkmark-circle" size={16} color={c.success} />
                   <Text variant="small" tone="success">
-                    {t('market.offer.verified')}
+                    {mt('market.offer.verified')}
                   </Text>
                 </View>
               ) : null}
@@ -89,7 +91,7 @@ export function ContactSheet({ visible, onClose, offer, contact, request, onRate
               onPress={() => void callPhone(contact.phone!)}
             />
           ) : null}
-          {!contact.whatsappUrl && !contact.phone ? <Text variant="caption">{t('market.contact.noChannels')}</Text> : null}
+          {!contact.whatsappUrl && !contact.phone ? <Text variant="caption">{mt('market.contact.noChannels')}</Text> : null}
           {contact.trader.address ? (
             <View style={styles.row}>
               <Icon name="location-outline" size={18} color={c.textMuted} />
@@ -114,7 +116,7 @@ export function ContactSheet({ visible, onClose, offer, contact, request, onRate
             </View>
           ) : rateLater(offer) ? (
             <Text variant="small">
-              {offer.rateableAt ? t('market.rate.laterFrom', { date: formatDate(offer.rateableAt, locale, true) }) : t('market.rate.later')}
+              {offer.rateableAt ? t('market.rate.laterFrom', { date: formatDate(offer.rateableAt, locale, true) }) : mt('market.rate.later')}
             </Text>
           ) : (
             <RateForm offerId={offer.id} traderName={traderName} onDone={(review) => onRated(offer.id, review)} />
