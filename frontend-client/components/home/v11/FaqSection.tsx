@@ -8,15 +8,16 @@
  */
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
-import { useSiteConfig } from "@/components/providers/site-config-provider";
+import { useManagedMarket, useSiteConfig } from "@/components/providers/site-config-provider";
 import { openChat } from "@/lib/chat/open";
-import { HOME_FAQ } from "@/lib/home/faq";
+import { homeFaq } from "@/lib/home/faq";
 import { useHomeCopy } from "@/lib/i18n/home";
 import { whatsappHref } from "@/lib/site-config";
 import { Band } from "./parts";
 
 export function FaqSection() {
   const c = useHomeCopy();
+  const managed = useManagedMarket();
   const config = useSiteConfig();
   const wa = whatsappHref(config.contact.whatsapp, c.faq.waMessage);
   const l = c.locale;
@@ -49,7 +50,7 @@ export function FaqSection() {
           </div>
         </div>
         <div className="flex flex-col">
-          {HOME_FAQ.map((f) => (
+          {homeFaq(managed).map((f) => (
             <details key={f.id} className="group border-b border-divider first:border-t">
               <summary className="focus-ring flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-xs py-3 text-[15px] font-semibold [&::-webkit-details-marker]:hidden">
                 <h3 className="m-0 text-[15px] font-semibold leading-[1.5]">{f.q[l]}</h3>

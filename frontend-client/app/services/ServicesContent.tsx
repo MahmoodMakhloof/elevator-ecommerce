@@ -6,6 +6,7 @@ import type { LucideIcon } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useI18n } from "@/lib/i18n";
+import { useManagedMarket } from "@/components/providers/site-config-provider";
 
 interface Pillar {
   icon: LucideIcon;
@@ -46,6 +47,7 @@ const PILLARS: Pillar[] = [
 export function ServicesContent() {
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
+  const managed = useManagedMarket();
 
   return (
     <div dir={locale === "ar" ? "rtl" : "ltr"} className="min-h-screen pb-20">
@@ -76,8 +78,12 @@ export function ServicesContent() {
             </h1>
             <p className="mx-auto max-w-2xl text-lg leading-relaxed text-ink-foreground/75">
               {L(
-                "من قطعة غيار إلى مصعد كامل: اطلب مرة واحدة، فتصلك عروض من تجار وفنيين وشركات موثّقين، وتتعامل مع من تختاره مباشرة. مونترا لا تأخذ منك أي رسوم.",
-                "From a spare part to a complete elevator: ask once, verified traders, technicians and companies send offers, and you deal with the one you choose directly. Montra charges you nothing."
+                managed
+                  ? "من قطعة غيار إلى مصعد كامل: اطلب مرة واحدة، فتصلك عروض من تجار وفنيين وشركات موثّقين، وتختار مونترا لك الأنسب وتتابع طلبك حتى التسليم. مونترا لا تأخذ منك أي رسوم خدمة."
+                  : "من قطعة غيار إلى مصعد كامل: اطلب مرة واحدة، فتصلك عروض من تجار وفنيين وشركات موثّقين، وتتعامل مع من تختاره مباشرة. مونترا لا تأخذ منك أي رسوم.",
+                managed
+                  ? "From a spare part to a complete elevator: ask once, verified traders, technicians and companies send offers, and Montra picks the best fit and follows your order until delivery. No service fee."
+                  : "From a spare part to a complete elevator: ask once, verified traders, technicians and companies send offers, and you deal with the one you choose directly. Montra charges you nothing."
               )}
             </p>
           </div>

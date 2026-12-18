@@ -10,7 +10,13 @@ import { UrgentRequestCallout } from "@/components/services/UrgentRequestCallout
 import { GuideFaq } from "@/components/guides/GuideFaq";
 import { useI18n } from "@/lib/i18n";
 import { getOfferSteps } from "@/lib/services/installationSteps";
+import { useManagedMarket } from "@/components/providers/site-config-provider";
 import { offerRequestHref } from "@/lib/services/offer-request";
+
+const FAQ_MANAGED_OVERRIDES: Record<number, string> = {
+  1: "ترسل طلبًا واحدًا تصف فيه المصعد والمشكلة، فيصلك أكثر من عرض من فنيين وشركات صيانة موثّقين. يذكر كل عرض رسوم الزيارة والسعر، وتختار مونترا لك الأنسب وتتابع الموعد والتنفيذ معك.",
+  2: "لا. مونترا سوق يجمعك بفنيين وشركات موثّقين، وتتابع معك الاتفاق والدفع والتنفيذ مع من تختاره. الطلب مجاني، ولا تدفع لمونترا أي رسوم خدمة.",
+};
 
 const FAQ = [
   {
@@ -38,6 +44,8 @@ const FAQ = [
 export function MaintenanceContent() {
   const { locale } = useI18n();
   const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
+  const managed = useManagedMarket();
+  const faq = managed ? FAQ.map((f, i) => (FAQ_MANAGED_OVERRIDES[i] ? { ...f, a: FAQ_MANAGED_OVERRIDES[i] } : f)) : FAQ;
 
   return (
     <div dir={locale === "ar" ? "rtl" : "ltr"} className="min-h-screen pb-20">
@@ -97,7 +105,7 @@ export function MaintenanceContent() {
           <h2 id="maint-how-title" className="mb-4 text-xl font-bold text-foreground md:text-2xl">
             {L("كيف تطلب صيانة مصاعد على مونترا", "How elevator maintenance works on Montra")}
           </h2>
-          <ServiceSteps steps={getOfferSteps(L, "maintenance")} />
+          <ServiceSteps steps={getOfferSteps(L, "maintenance", managed)} />
         </section>
 
         {/* ── GUIDES CTA ─────────────────────────────────── */}
@@ -132,7 +140,7 @@ export function MaintenanceContent() {
 
         {/* ── FAQ ────────────────────────────────────────── */}
         <section className="mx-auto max-w-6xl">
-          <GuideFaq faq={FAQ} />
+          <GuideFaq faq={faq} />
         </section>
       </div>
     </div>

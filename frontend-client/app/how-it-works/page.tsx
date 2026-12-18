@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { faqJsonLd } from "@/lib/home/faq";
-import { HOW_FAQ } from "@/lib/how-it-works/faq";
+import { howFaq } from "@/lib/how-it-works/faq";
+import { isManagedMarket } from "@/lib/market-mode";
+import { getSiteConfig } from "@/lib/site-config";
 import { SITE_URL } from "@/lib/seo/site";
 import { HowItWorksContent } from "./HowItWorksContent";
 
@@ -16,10 +18,12 @@ export const metadata: Metadata = {
   openGraph: { title: TITLE, description: DESCRIPTION, url: `${SITE_URL}/how-it-works`, type: "website" },
 };
 
-export default function HowItWorksPage() {
+export default async function HowItWorksPage() {
+  // The JSON-LD must match the visible answers, which follow the market mode.
+  const managed = isManagedMarket(await getSiteConfig());
   return (
     <>
-      <JsonLd data={faqJsonLd(HOW_FAQ)} />
+      <JsonLd data={faqJsonLd(howFaq(managed))} />
       <HowItWorksContent />
     </>
   );

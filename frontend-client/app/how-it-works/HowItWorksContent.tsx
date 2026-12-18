@@ -14,7 +14,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { SectionHeader } from "@/components/ui/section-header";
 import { FlowDiagram, type FlowStep } from "@/components/how-it-works/FlowDiagram";
 import { AfterYouOrder } from "@/components/how-it-works/AfterYouOrder";
-import { HOW_FAQ } from "@/lib/how-it-works/faq";
+import { howFaq } from "@/lib/how-it-works/faq";
+import { useManagedMarket } from "@/components/providers/site-config-provider";
 import { useI18n } from "@/lib/i18n";
 
 const fadeUp = {
@@ -29,6 +30,10 @@ export function HowItWorksContent() {
   const isRTL = dir === "rtl";
   const l = locale === "ar" ? "ar" : "en";
   const L = (ar: string, en: string) => (l === "ar" ? ar : en);
+  // Managed market: Montra is the counterpart, so nothing promises a direct deal or a revealed number.
+  const managed = useManagedMarket();
+  const LM = (ar: string, en: string, mAr: string, mEn: string) => (managed ? L(mAr, mEn) : L(ar, en));
+  const faq = howFaq(managed);
 
   // The i18n provider renders nothing until mounted, so native anchor scroll
   // misses deep links like /how-it-works#tender; redo it once content exists.
@@ -52,7 +57,7 @@ export function HowItWorksContent() {
     { icon: UserRound, title: L("أنت", "You"), sub: L("تصف ما تحتاجه", "Say what you need") },
     { icon: Building2, title: L("مونترا", "Montra"), sub: L("توصّل طلبك للمختصين في بلدك", "Routes it to specialists in your country"), highlight: true },
     { icon: BadgeCheck, title: L("عروض موثّقة", "Verified offers"), sub: L("بأسعارها وتقييمات أصحابها", "With prices and ratings") },
-    { icon: Handshake, title: L("تختار وتتعامل مباشرة", "You choose and deal directly"), sub: L("تكشف رقمه وتتفقان", "Reveal the number, agree terms") },
+    { icon: Handshake, title: LM("تختار وتتعامل مباشرة", "You choose and deal directly", "تختار مونترا الأنسب", "Montra picks the best fit"), sub: LM("تكشف رقمه وتتفقان", "Reveal the number, agree terms", "وتتابع طلبك حتى التسليم", "And follows your order to delivery") },
     { icon: Star, title: L("تقيّم", "You rate"), sub: L("لتفيد من يأتي بعدك", "Helps the next buyer"), tone: "success" },
   ];
 
@@ -60,7 +65,7 @@ export function HowItWorksContent() {
     { icon: Camera, title: L("اكتب القطعة أو صوّرها", "Describe or snap the part"), sub: L("ويمكن إضافة عدة قطع معًا", "Several parts in one request") },
     { icon: Users, title: L("يصل الطلب للتجار المختصين", "Reaches the right traders"), sub: L("حسب القسم والبلد", "By category and country"), highlight: true },
     { icon: ListChecks, title: L("تصلك العروض", "Offers arrive"), sub: L("مرتبة من الأقل سعرًا", "Sorted from the lowest price") },
-    { icon: Eye, title: L("اكشف رقم من تختار", "Reveal your pick's number"), sub: L("واتفق على السعر والتوصيل", "Agree price and delivery") },
+    { icon: Eye, title: LM("اكشف رقم من تختار", "Reveal your pick's number", "تختار مونترا لك أفضل عرض", "Montra picks the best offer for you"), sub: LM("واتفق على السعر والتوصيل", "Agree price and delivery", "وتتابع السعر والتوصيل", "And follows price and delivery") },
     { icon: Star, title: L("قيّم التاجر", "Rate the trader"), tone: "success" },
   ];
 
@@ -77,7 +82,7 @@ export function HowItWorksContent() {
     { icon: Gavel, title: L("حوّله إلى مناقصة", "Turn it into a tender"), sub: L("وحدّد موعد الفتح", "Set the opening date"), highlight: true },
     { icon: ShieldCheck, title: L("عطاءات مختومة", "Sealed bids"), sub: L("لا يراها أحد قبل الموعد", "Nobody sees them early") },
     { icon: Eye, title: L("تُفتح كلها معًا", "All open together") },
-    { icon: Handshake, title: L("اختر المنفّذ", "Pick the winner"), sub: L("وتعاقد معه مباشرة", "And contract directly"), tone: "success" },
+    { icon: Handshake, title: L("اختر المنفّذ", "Pick the winner"), sub: LM("وتعاقد معه مباشرة", "And contract directly", "ومونترا تتابع التنفيذ", "Montra follows the work"), tone: "success" },
   ];
 
   const cabin: FlowStep[] = [
@@ -93,7 +98,7 @@ export function HowItWorksContent() {
     { icon: ClipboardList, title: L("صف العمل المطلوب", "Describe the job"), sub: L("تركيب أو صيانة أو إصلاح أو تحديث", "Install, maintain, repair, modernize") },
     { icon: Users, title: L("تصل عروض الفنيين والشركات", "Providers send offers"), sub: L("كل عرض برسوم صاحبه", "Each with its own fee"), highlight: true },
     { icon: Star, title: L("قارن التقييمات والأعمال السابقة", "Compare ratings and past work") },
-    { icon: Handshake, title: L("اختر وتعاقد مباشرة", "Choose and contract directly") },
+    { icon: Handshake, title: LM("اختر وتعاقد مباشرة", "Choose and contract directly", "اختر وتتابع مونترا التنفيذ", "Choose, and Montra follows the work") },
     { icon: Star, title: L("قيّم الفني", "Rate the provider"), tone: "success" },
   ];
 
@@ -101,7 +106,7 @@ export function HowItWorksContent() {
     {
       id: "quote", eyebrow: L("للقطع", "For parts"),
       title: L("اطلب عروض أسعار", "Request quotes"),
-      desc: L("لقطعة لا تعرف سعرها، أو لتقارن بين عدة تجار. الطلب مجاني، وتدفع للتاجر الذي تختاره مباشرة.", "For a part you can't price, or to compare traders. Free to send; you pay the trader you choose directly."),
+      desc: LM("لقطعة لا تعرف سعرها، أو لتقارن بين عدة تجار. الطلب مجاني، وتدفع للتاجر الذي تختاره مباشرة.", "For a part you can't price, or to compare traders. Free to send; you pay the trader you choose directly.", "لقطعة لا تعرف سعرها. الطلب مجاني، وتختار مونترا لك أفضل عرض وتتابع طلبك حتى التسليم.", "For a part you can't price. Free to send; Montra picks the best offer for you and follows your order until delivery."),
       steps: quote, cta: { href: "/market", label: L("أرسل طلبًا", "Send a request") },
     },
     {
@@ -154,7 +159,7 @@ export function HowItWorksContent() {
             <Badge variant="electric" className="bg-electric/15"><Sparkles className="size-3.5" />{L("كيف تعمل مونترا", "How Montra works")}</Badge>
             <h1 className="text-4xl font-bold tracking-tight md:text-5xl">{L("سوق المصاعد المفتوح: اطلب، قارن، واختر", "The open elevator market: ask, compare, choose")}</h1>
             <p className="mx-auto max-w-2xl text-lg leading-relaxed text-ink-foreground/75">
-              {L("تصل مونترا طلبك بتجار وفنيين وشركات ومصانع موثّقين في بلدك. تصلك عروضهم بأسعارهم، وتتعامل مع من تختاره مباشرة، بلا رسوم خدمة عليك.", "Montra connects your request with verified traders, technicians, companies and factories in your country. Their offers arrive with their prices, you deal directly with the one you pick, and pay no service fee.")}
+              {LM("تصل مونترا طلبك بتجار وفنيين وشركات ومصانع موثّقين في بلدك. تصلك عروضهم بأسعارهم، وتتعامل مع من تختاره مباشرة، بلا رسوم خدمة عليك.", "Montra connects your request with verified traders, technicians, companies and factories in your country. Their offers arrive with their prices, you deal directly with the one you pick, and pay no service fee.", "تصل مونترا طلبك بتجار وفنيين وشركات ومصانع موثّقين في بلدك، وتختار لك أفضل عرض وتتابع طلبك حتى التسليم، بلا رسوم خدمة عليك.", "Montra connects your request with verified traders, technicians, companies and factories in your country, picks the best offer for you and follows your order until delivery, with no service fee.")}
             </p>
             <div className="flex flex-col justify-center gap-3 pt-2 sm:flex-row">
               <Button size="lg" variant="electric" asChild><Link href="/market"><MessageSquare className="size-5" />{L("اطلب عروض أسعار", "Request quotes")}</Link></Button>
@@ -184,7 +189,7 @@ export function HowItWorksContent() {
           <motion.div {...fadeUp} className="mb-8">
             <SectionHeader align="center" className="mx-auto max-w-2xl" eyebrow={L("الفكرة", "The idea")}
               title={L("مونترا تجمعك بمن يملك ما تحتاجه", "Montra puts you in touch with whoever has what you need")}
-              description={L("أيًّا كان ما تطلبه، المسار واحد: تصف ما تريد، فتصلك عروض موثّقة، ثم تختار وتتفق مباشرة.", "Whatever you ask for, the path is the same: say what you want, get verified offers, then choose and agree directly.")} />
+              description={LM("أيًّا كان ما تطلبه، المسار واحد: تصف ما تريد، فتصلك عروض موثّقة، ثم تختار وتتفق مباشرة.", "Whatever you ask for, the path is the same: say what you want, get verified offers, then choose and agree directly.", "أيًّا كان ما تطلبه، المسار واحد: تصف ما تريد، فتختار مونترا لك أفضل عرض موثّق وتتابع طلبك حتى التسليم.", "Whatever you ask for, the path is the same: say what you want, and Montra picks the best verified offer for you and follows your order until delivery.")} />
           </motion.div>
           <FlowDiagram steps={overview} isRTL={isRTL} />
         </section>
@@ -232,7 +237,7 @@ export function HowItWorksContent() {
             <SectionHeader align="center" eyebrow={L("الأسئلة الشائعة", "FAQ")} title={L("أسئلة قبل أن تبدأ", "Questions before you start")} />
           </motion.div>
           <div className="flex flex-col">
-            {HOW_FAQ.map((f) => (
+            {faq.map((f) => (
               <details key={f.id} className="group border-b border-divider first:border-t">
                 <summary className="focus-ring flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-xs py-3 [&::-webkit-details-marker]:hidden">
                   <h3 className="m-0 text-[15px] font-semibold leading-[1.5]">{f.q[l]}</h3>

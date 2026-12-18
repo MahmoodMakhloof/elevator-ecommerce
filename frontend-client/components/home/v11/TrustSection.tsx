@@ -27,6 +27,8 @@ export interface TrustStats {
 
 /** Below this, a verified count reads as weakness, not proof: leave it out. */
 export const MIN_VERIFIED = 10;
+/** The stat row shows only with at least this many real numbers (W-16): one or two cards read thin. */
+export const MIN_STATS = 3;
 const MIN_PER_TRACK = 14;
 const fmt = (n: number) => n.toLocaleString("en-US");
 
@@ -42,7 +44,8 @@ export function trustNumbers(stats: TrustStats): Array<[keyof TrustStats, number
 
 export function TrustSection({ stats, clients, reviews }: { stats: TrustStats; clients: ShowcaseClient[]; reviews?: ReviewSummary | null }) {
   const c = useHomeCopy();
-  const numbers = trustNumbers(stats);
+  const all = trustNumbers(stats);
+  const numbers = all.length >= MIN_STATS ? all : [];
   const rated = hasPublicRating(reviews);
   if (!numbers.length && !clients.length && !rated) return null;
 
