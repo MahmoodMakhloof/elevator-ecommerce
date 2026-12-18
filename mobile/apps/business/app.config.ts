@@ -98,7 +98,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: 'مونترا للأعمال',
   slug: 'montra-business',
   scheme: 'montra-business',
-  version: '1.0.0',
+  version: '1.0.1',
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
   ...compact({ icon: asset('./assets/icon.png') }),

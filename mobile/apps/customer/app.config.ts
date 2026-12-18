@@ -104,7 +104,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: 'مونترا',
   slug: 'montra',
   scheme: 'montra',
-  version: '1.0.0',
+  version: '1.0.1',
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
   ...compact({ icon: asset('./assets/icon.png') }),
