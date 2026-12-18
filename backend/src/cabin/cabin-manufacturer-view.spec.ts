@@ -21,7 +21,10 @@ describe('toManufacturerOrderView money', () => {
     // total 10000, factory price 9500 → dues 500; deposit 1000 → payout 500.
     const view = toManufacturerOrderView(order({}), { yourPrice: 9500, revealCustomer: true });
     expect(view.amountToCollectFromCustomer).toBe(9000);
-    expect(view.depositPayoutAmount).toBe(500);
+    expect(view).not.toHaveProperty('depositPayoutAmount');
+    expect(view).not.toHaveProperty('depositAmount');
+    expect(view).not.toHaveProperty('depositPercent');
+    expect(view.customerPaidPlatform).toBe(true);
     expect(view.manufacturerOwesPlatform).toBe(0);
   });
 
@@ -29,7 +32,6 @@ describe('toManufacturerOrderView money', () => {
     // total 10000, factory price 8000 → dues 2000; deposit 1000 → owes 1000.
     const view = toManufacturerOrderView(order({}), { yourPrice: 8000, revealCustomer: true });
     expect(view.amountToCollectFromCustomer).toBe(9000);
-    expect(view.depositPayoutAmount).toBe(0);
     expect(view.manufacturerOwesPlatform).toBe(1000);
   });
 });

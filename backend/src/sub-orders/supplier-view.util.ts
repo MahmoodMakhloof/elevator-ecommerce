@@ -14,7 +14,12 @@ export interface SupplierView {
   amountOwedToSupplier: number;
   /** Cash the supplier must collect from the customer on delivery. */
   amountToCollectFromCustomer: number;
-  /** Share of the customer's platform-held deposit/prepayment allocated here. */
+  /**
+   * Share of the customer's platform-held deposit/prepayment allocated here.
+   * INTERNAL ONLY (commission accrual): when the order is fully prepaid this
+   * equals the customer's total, so it must never reach a supplier — use
+   * toSupplierFacingView() on every payload that leaves the API.
+   */
   depositHeldByPlatform: number;
   /** Shipping fee the courier collects for this shipment (supplier's money). */
   deliveryFee: number;
@@ -132,6 +137,22 @@ export function computeSupplierView({ subOrder, order }: SupplierViewInput): Sup
   };
 }
 
+/**
+ * The money view as it may leave the API for a supplier / cabin factory:
+ * depositHeldByPlatform (a customer-side amount that equals the customer's
+ * total on a prepaid order) is replaced by a boolean. The only amounts left
+ * are the supplier's own price, the cash to collect at the door and the fee.
+ */
+export type SupplierFacingView = Omit<SupplierView, "depositHeldByPlatform"> & {
+  /** The customer already paid the platform (all or part); no amount exposed. */
+  customerPaidPlatform: boolean;
+};
+
+export function toSupplierFacingView(view: SupplierView): SupplierFacingView {
+  const { depositHeldByPlatform, ...safe } = view;
+  return { ...safe, customerPaidPlatform: depositHeldByPlatform > 0 };
+}
+
 /** Prisma select for the order fields a supplier may see on their sub-order. */
 export const TRADER_ORDER_SELECT = {
   id: true,
@@ -189,7 +210,7 @@ export const TRADER_SUB_ORDER_INCLUDE = {
  */
 export function toTraderSubOrderView(subOrder: any): any {
   const order = subOrder.order ?? {};
-  const supplierView = computeSupplierView({ subOrder, order });
+  const supplierView = toSupplierFacingView(computeSupplierView({ subOrder, order }));
   const live = (subOrder.assignmentHistory ?? [])[0];
   const assignmentReason =
     live &&

@@ -392,12 +392,13 @@ describe('Cabin manufacturer (e2e)', () => {
       // No worst-cost line amount leaks through the design lines.
       for (const line of view.design.lines) expect(line).not.toHaveProperty('amount');
       expect(view.manufacturerPrice).toBe(PINNED_STANDARD.cost);
-      expect(view.depositAmount).toBe(toNumber(order.depositAmount));
+      // Customer-side amounts never reach the factory.
+      expect(view).not.toHaveProperty('depositAmount');
+      expect(view).not.toHaveProperty('depositPercent');
+      expect(view).not.toHaveProperty('depositPayoutAmount');
+      expect(typeof view.customerPaidPlatform).toBe('boolean');
       expect(view.amountToCollectFromCustomer).toBe(
         toNumber(order.total) - toNumber(order.depositAmount),
-      );
-      expect(view.depositPayoutAmount).toBe(
-        PINNED_STANDARD.cost - view.amountToCollectFromCustomer,
       );
       expect(view.manufacturerOwesPlatform).toBe(0);
       expect(view.design.dimensions).toEqual({ widthMm: 1500, depthMm: 1000, heightMm: 2100 });
