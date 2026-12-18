@@ -80,6 +80,8 @@ export const store = {
   brands: {
     filter: 'Find a brand',
     empty: 'No brands',
+    emptyHint: 'No brands have been added yet. Browse the categories to find what you need.',
+    browse: 'Browse categories',
   },
   item: {
     montraRating: 'Montra customer rating ({count} reviews)',

@@ -23,6 +23,7 @@ import {
   verificationApi,
   type MyVerification,
   type ProType,
+  useMarketCopy,
 } from '@montra/core';
 import { useVerificationForm, VerificationFields } from '../../src/features/account/VerificationForm';
 import { finish, goStep, type FlowParams } from '../../src/features/onboarding/flow';
@@ -86,6 +87,7 @@ function VerifyForm({
 }) {
   const theme = useTheme();
   const { t } = useI18n();
+  const { t: mt } = useMarketCopy();
   const c = theme.colors;
   const form = useVerificationForm(mine, defaultCountry, role);
 
@@ -111,7 +113,7 @@ function VerifyForm({
             {t(`onboarding.verify.title${role}`)}
           </Text>
           <Text variant="small" style={{ color: c.onInkMuted }}>
-            {t('onboarding.verify.body')}
+            {mt('onboarding.verify.body')}
           </Text>
         </View>
       </View>

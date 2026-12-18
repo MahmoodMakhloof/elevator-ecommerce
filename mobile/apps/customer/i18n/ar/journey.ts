@@ -20,7 +20,9 @@ export const journey = {
     moreHint: 'الماركة، القسم، بنود إضافية، ملفات',
     moreCount: { one: 'أضفت تفصيلًا واحدًا', two: 'أضفت تفصيلين', few: 'أضفت {count} تفاصيل', many: 'أضفت {count} تفصيلًا', other: 'أضفت {count} تفصيل' },
     sendTo: 'أرسل لتجار {place}',
+    sendToManaged: 'أرسل الطلب لمونترا',
     proHint: 'يرى التجار شارة PRO، فيرسلون أسعار المحترفين.',
+    proHintManaged: 'تظهر شارة PRO لمونترا، فنختار لك أسعار المحترفين.',
   },
   offers: {
     count: { zero: 'لا عروض', one: 'عرض واحد · مرتبة {sort}', two: 'عرضان · مرتبة {sort}', few: '{count} عروض · مرتبة {sort}', many: '{count} عرضًا · مرتبة {sort}', other: '{count} عرض · مرتبة {sort}' },

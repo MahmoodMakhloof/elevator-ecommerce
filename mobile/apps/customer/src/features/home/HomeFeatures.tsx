@@ -36,7 +36,7 @@ export type FeatureKey = 'tenders' | 'cabin' | 'used' | 'techs' | 'guides';
 const SECTION: Partial<Record<FeatureKey, PilotSection>> = { tenders: 'tenders', cabin: 'studio', techs: 'technicians', used: 'used' };
 
 /** One height for every slide so the cards line up (the tender scene needs the most). */
-const H = 304;
+const H = 324;
 
 export function HomeFeatures({ exclude = [], inset = 20 }: { exclude?: FeatureKey[]; inset?: number }) {
   const { t } = useI18n();

@@ -45,6 +45,7 @@ import {
   animateNextLayout,
   useArrivals,
   useReducedMotion,
+  useMarketCopy,
 } from '@montra/core';
 import { SignInPrompt } from '../../src/components/SignInPrompt';
 import { ContactSheet } from '../../src/features/market/ContactSheet';
@@ -80,6 +81,7 @@ function sortOffers(offers: PartOffer[]): PartOffer[] {
 export default function RequestIdScreen() {
   const theme = useTheme();
   const { t } = useI18n();
+  const { t: mt } = useMarketCopy();
   const { id, rate, deal, sent } = useLocalSearchParams<{ id: string; rate?: string; deal?: string; sent?: string }>();
   const reach = Number(sent) > 0 ? Number(sent) : null;
   const signedIn = useSession((s) => s.status === 'signedIn');
@@ -325,13 +327,13 @@ export default function RequestIdScreen() {
               {data.status === 'OPEN' ? (
                 <>
                   <MarketScene offers={false} style={styles.waitScene} />
-                  {reach ? <Text variant="label" center>{t('common.motion.live.reachedTraders', { n: String(reach) })}</Text> : null}
+                  {reach ? <Text variant="label" center>{mt('common.motion.live.reachedTraders', { count: reach })}</Text> : null}
                 </>
               ) : (
                 <Icon name="file-tray-outline" size={28} color={c.textMuted} />
               )}
               <Text variant="body" center tone="muted">
-                {data.status === 'OPEN' ? t('market.detail.noOffersOpen') : t('market.detail.noOffersClosed')}
+                {data.status === 'OPEN' ? mt('market.detail.noOffersOpen') : t('market.detail.noOffersClosed')}
               </Text>
               <Button
                 label={data.status === 'OPEN' ? t('market.detail.noOffersAction') : t('market.detail.noOffersNewRequest')}
@@ -517,7 +519,7 @@ export default function RequestIdScreen() {
                   value={editing.description}
                   multiline
                   maxLength={4000}
-                  hint={looksLikeContact(editing.description) ? t('market.new.contactHint') : undefined}
+                  hint={looksLikeContact(editing.description) ? mt('market.new.contactHint') : undefined}
                   onChangeText={(v) => setEditing({ ...editing, description: v })}
                 />
               </>

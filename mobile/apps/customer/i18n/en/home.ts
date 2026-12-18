@@ -23,5 +23,6 @@ export const home = {
   latestFailed: 'Could not load your requests.',
   verifyTitle: 'Technician or company?',
   verifyBody: 'Get verified so traders see a “verified” badge and give you professional prices.',
+  verifyBodyManaged: 'Get verified to receive professional prices from Montra.',
   verifyAction: 'Get verified',
 } satisfies Messages;

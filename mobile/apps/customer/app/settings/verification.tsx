@@ -21,6 +21,7 @@ import {
   useI18n,
   useSession,
   verificationApi,
+  useMarketCopy,
 } from '@montra/core';
 import { SignInPrompt } from '../../src/components/SignInPrompt';
 import { VerificationForm } from '../../src/features/account/VerificationForm';
@@ -28,6 +29,7 @@ import { VerificationStatus } from '../../src/features/account/VerificationStatu
 
 export default function SettingsVerificationScreen() {
   const { t } = useI18n();
+  const { t: mt } = useMarketCopy();
   const theme = useTheme();
   const c = theme.colors;
   const signedIn = useSession((s) => s.status === 'signedIn');
@@ -85,7 +87,7 @@ export default function SettingsVerificationScreen() {
               {t('market.verification.title')}
             </Text>
             <Text variant="small" style={{ color: c.onInkMuted }}>
-              {t('onboarding.verify.body')}
+              {mt('onboarding.verify.body')}
             </Text>
           </View>
         </View>

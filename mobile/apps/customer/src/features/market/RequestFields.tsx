@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Chip, Icon, Input, Text, normalizeDigits, useI18n, useTheme } from '@montra/core';
+import { Chip, Icon, Input, Text, normalizeDigits, useI18n, useTheme, useMarketCopy } from '@montra/core';
 import type { RequestDraft } from './draft';
 import { looksLikeContact } from './contactHint';
 import { technicianRequestHref } from '../services/technicianRequest';
@@ -21,6 +21,7 @@ const SPEEDS = ['0.5', '1', '1.5', '1.75', '2'];
 
 export function TitleField({ value, onChange, error }: { value: string; onChange: (v: string) => void; error?: string | null }) {
   const { t } = useI18n();
+  const { t: mt } = useMarketCopy();
   return (
     <View style={styles.gap}>
       <Input
@@ -31,7 +32,7 @@ export function TitleField({ value, onChange, error }: { value: string; onChange
         maxLength={200}
         error={error}
         // Phones typed here are hidden from traders anyway; say so gently.
-        hint={looksLikeContact(value) ? t('market.new.contactHint') : t('market.new.titleHint')}
+        hint={looksLikeContact(value) ? mt('market.new.contactHint') : t('market.new.titleHint')}
         returnKeyType="done"
       />
       <View style={styles.chips}>

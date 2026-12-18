@@ -11,11 +11,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect, type Href } from 'expo-router';
-import { Icon, Rise, Screen, StepProgress, Text, elevation, trackUsage, useI18n, useTheme, type IconName } from '@montra/core';
+import { Icon, Rise, Screen, StepProgress, Text, elevation, trackUsage, useI18n, useTheme, type IconName, useMarketCopy } from '@montra/core';
 import { NEED_ROUTES, nextNeedStep, type NeedKind, type NeedScope } from '../../src/features/need/route-need';
 
 export default function NeedScreen() {
   const { t } = useI18n();
+  const { t: mt } = useMarketCopy();
   const [kind, setKind] = useState<NeedKind | null>(null);
   const [scope, setScope] = useState<NeedScope | null>(null);
 
@@ -59,7 +60,7 @@ export default function NeedScreen() {
                 index={0}
                 icon="camera-outline"
                 title={t('need.kindParts')}
-                hint={t('need.kindPartsHint')}
+                hint={mt('need.kindPartsHint')}
                 onPress={() => {
                   trackUsage('needs.answered', { step: 'KIND', answer: 'PARTS' });
                   setKind('PARTS');

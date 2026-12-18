@@ -13,6 +13,7 @@ import {
   placeLabel,
   relativeTime,
   useI18n,
+  useMarketCopy,
   type PartRequestDetail,
   ImageViewer,
 } from '@montra/core';
@@ -23,6 +24,7 @@ import { StatusBadge } from './StatusBadge';
 
 export function RequestSummary({ request }: { request: PartRequestDetail }) {
   const { t, locale } = useI18n();
+  const { t: mt } = useMarketCopy();
   const [viewer, setViewer] = useState<number | null>(null);
   const images = request.images ?? [];
 
@@ -46,8 +48,8 @@ export function RequestSummary({ request }: { request: PartRequestDetail }) {
         {request.status === 'OPEN' && request.reach ? (
           <Text variant="small" tone="muted" testID="request-reach">
             {request.reach.sentTo > 0
-              ? t('market.detail.reach', { sent: request.reach.sentTo, seen: request.reach.seenBy, offers: request.reach.offers })
-              : t('market.detail.reachPending')}
+              ? mt('market.detail.reach', { count: request.reach.sentTo, sent: request.reach.sentTo, seen: request.reach.seenBy, offers: request.reach.offers })
+              : mt('market.detail.reachPending')}
           </Text>
         ) : null}
         {images.length ? <ImageGrid images={images} size={84} onPressImage={setViewer} /> : null}

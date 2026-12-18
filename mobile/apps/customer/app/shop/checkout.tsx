@@ -102,7 +102,7 @@ export default function ShopCheckoutScreen() {
     return (
       <Screen padded={false}>
         <Stack.Screen options={{ title: t('store.screens.checkout') }} />
-        <SignInPrompt message={t('store.checkout.signInHint')} />
+        <SignInPrompt context="checkout" message={t('store.checkout.signInHint')} />
       </Screen>
     );
   }

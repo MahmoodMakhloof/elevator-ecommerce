@@ -36,7 +36,7 @@ export default function SettingsProfileScreen() {
     return (
       <Screen padded={false}>
         {header}
-        <SignInPrompt />
+        <SignInPrompt context="profile" />
       </Screen>
     );
   }

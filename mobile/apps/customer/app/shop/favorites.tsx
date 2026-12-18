@@ -30,7 +30,7 @@ export default function ShopFavoritesScreen() {
     return (
       <Screen padded={false}>
         {header}
-        <SignInPrompt />
+        <SignInPrompt context="favorites" />
       </Screen>
     );
   }

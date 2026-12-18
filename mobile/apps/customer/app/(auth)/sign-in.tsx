@@ -29,6 +29,7 @@ import {
   usePhoneOtp,
   useTheme,
   type AuthSession,
+  useMarketCopy,
 } from '@montra/core';
 import { finish, goStep, type FlowParams } from '../../src/features/onboarding/flow';
 import { OnboardingHeading, OnboardingLayout } from '../../src/features/onboarding/OnboardingLayout';
@@ -39,6 +40,7 @@ import { useHardwareBack } from '../../src/features/onboarding/useHardwareBack';
 export default function SignInScreen() {
   const theme = useTheme();
   const { t, locale, locales, dir, setLocale } = useI18n();
+  const { t: mt } = useMarketCopy();
   const c = theme.colors;
   const params = useLocalSearchParams<{ returnTo?: string; from?: string; role?: string }>();
   const flow: FlowParams = { returnTo: params.returnTo, from: params.from };
@@ -205,7 +207,7 @@ export default function SignInScreen() {
           <View style={styles.privacy}>
             <Icon name="logo-whatsapp" size={18} color={c.whatsapp} />
             <Text variant="small" tone="muted" style={styles.flex}>
-              {t('onboarding.phone.privacy')}
+              {mt('onboarding.phone.privacy')}
             </Text>
           </View>
           <Button
@@ -221,7 +223,7 @@ export default function SignInScreen() {
             <Text variant="small" tone="link" onPress={() => void openWebPage('/terms')} accessibilityRole="link">
               {t('account.signIn.termsLink')}
             </Text>{' '}
-            {t('account.signIn.and')}{' '}
+            {t('account.signIn.and')}
             <Text variant="small" tone="link" onPress={() => void openWebPage('/privacy')} accessibilityRole="link">
               {t('account.signIn.privacyLink')}
             </Text>
@@ -271,7 +273,7 @@ export default function SignInScreen() {
           />
         </Pressable>
         <Text variant="small" tone={otp.error ? 'danger' : 'muted'} accessibilityRole={otp.error ? 'alert' : undefined}>
-          {otp.error ?? t('onboarding.phone.countryHint')}
+          {otp.error ?? mt('onboarding.phone.countryHint')}
         </Text>
       </View>
       {/* Secondary method: email + password (sign in or sign up) on its own screen.

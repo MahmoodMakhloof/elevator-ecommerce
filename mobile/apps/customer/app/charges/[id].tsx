@@ -10,7 +10,7 @@ export default function ChargeDetailRoute() {
   return (
     <>
       <Stack.Screen options={{ title: t('common.charges.detail') }} />
-      {signedIn ? <ChargeDetailScreen id={String(id)} onClosed={() => router.back()} /> : <SignInPrompt />}
+      {signedIn ? <ChargeDetailScreen id={String(id)} onClosed={() => router.back()} /> : <SignInPrompt context="charges" />}
     </>
   );
 }
