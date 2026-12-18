@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { apiClient } from "@/lib/api/client";
 import { useI18n } from "@/lib/i18n";
-import { toast } from "react-hot-toast";
+import { toast } from "sonner";
 import { AlertCircle, ArrowLeft, CheckCircle2, Loader2 } from "lucide-react";
 
 const schema = z.object({

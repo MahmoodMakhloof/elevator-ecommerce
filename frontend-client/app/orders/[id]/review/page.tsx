@@ -14,7 +14,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { Star, ChevronRight, PackageX } from "lucide-react";
-import { toast } from "react-hot-toast";
+import { toast } from "sonner";
 
 export default function ReviewOrderPage() {
   const params = useParams();

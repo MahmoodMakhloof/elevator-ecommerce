@@ -9,7 +9,7 @@
  * phone-only accounts). `onDone` lets the sign-up flow continue after it.
  */
 import { useEffect, useRef, useState } from "react";
-import { toast } from "react-hot-toast";
+import { toast } from "sonner";
 import { Loader2, MailCheck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";

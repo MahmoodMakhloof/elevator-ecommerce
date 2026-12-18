@@ -11,7 +11,7 @@ import { useI18n } from "@/lib/i18n";
 import { apiClient } from "@/lib/api/client";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { Download, Printer, ArrowLeft, Headphones } from "lucide-react";
-import { toast } from "react-hot-toast";
+import { toast } from "sonner";
 
 interface InvoiceMeta {
   invoiceNumber?: string;

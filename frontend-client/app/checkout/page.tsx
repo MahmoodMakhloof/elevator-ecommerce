@@ -31,7 +31,7 @@ import {
   useLoyalty,
   useLoyaltyTierName,
 } from "@/components/loyalty/LoyaltyCard";
-import { toast } from "react-hot-toast";
+import { toast } from "sonner";
 import { Lock, Loader2, Check, X, BookmarkPlus, TrendingUp } from "lucide-react";
 import { toGaItem, trackEvent } from "@/lib/analytics/track";
 import { CONVERSION_EVENTS } from "@/lib/analytics/config";

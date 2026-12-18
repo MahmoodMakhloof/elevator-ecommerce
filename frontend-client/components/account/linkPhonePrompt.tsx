@@ -6,7 +6,7 @@
  * («لا تذكّرني»); «اربط الآن» opens the card at /profile#link-phone.
  */
 import Link from "next/link";
-import { toast } from "react-hot-toast";
+import { toast } from "sonner";
 import { Smartphone, X } from "lucide-react";
 import type { User } from "@/lib/types";
 
@@ -19,7 +19,7 @@ export function promptLinkPhone(user: User | null | undefined, isAr: boolean): v
   } catch {
     /* storage unavailable: still show it once */
   }
-  const dismiss = (id: string) => {
+  const dismiss = (id: string | number) => {
     try {
       localStorage.setItem(DISMISSED_KEY, "1");
     } catch {
@@ -27,9 +27,9 @@ export function promptLinkPhone(user: User | null | undefined, isAr: boolean): v
     }
     toast.dismiss(id);
   };
-  toast(
+  toast.custom(
     (tt) => (
-      <div className="flex items-start gap-3" data-testid="link-phone-prompt">
+      <div className="flex items-start gap-3 rounded-lg border border-border bg-card p-4 text-foreground shadow-3" data-testid="link-phone-prompt">
         <Smartphone aria-hidden className="mt-0.5 size-5 shrink-0 text-action" />
         <div className="flex flex-col gap-2 text-sm">
           <p className="m-0 font-semibold">
@@ -38,14 +38,14 @@ export function promptLinkPhone(user: User | null | undefined, isAr: boolean): v
           <div className="flex flex-wrap gap-3">
             <Link
               href="/profile#link-phone"
-              onClick={() => toast.dismiss(tt.id)}
+              onClick={() => toast.dismiss(tt)}
               className="inline-flex min-h-11 items-center font-semibold text-action hover:underline"
             >
               {isAr ? "اربط الآن" : "Link now"}
             </Link>
             <button
               type="button"
-              onClick={() => dismiss(tt.id)}
+              onClick={() => dismiss(tt)}
               className="inline-flex min-h-11 items-center text-muted-foreground hover:underline"
             >
               {isAr ? "لا تذكّرني" : "Don't remind me"}
@@ -55,7 +55,7 @@ export function promptLinkPhone(user: User | null | undefined, isAr: boolean): v
         <button
           type="button"
           aria-label={isAr ? "إغلاق" : "Close"}
-          onClick={() => toast.dismiss(tt.id)}
+          onClick={() => toast.dismiss(tt)}
           className="-m-2 inline-flex size-11 shrink-0 items-center justify-center text-muted-foreground"
         >
           <X aria-hidden className="size-4" />
