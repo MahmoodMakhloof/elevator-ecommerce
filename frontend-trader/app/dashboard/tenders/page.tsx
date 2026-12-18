@@ -96,7 +96,8 @@ function TraderTenders() {
         <button type="button" role="tab" aria-selected={tab === "mine"} onClick={() => setTab("mine")} className={tabCls(tab === "mine")}>
           {L("انضممت إليها", "Joined")}
         </button>
-        {tab === "open" && elig?.eligible && (
+        {/* A parts trader only ever sees supply tenders (the server enforces it), so the 19-service filter has nothing to offer. */}
+        {tab === "open" && elig?.eligible && !elig.supplyOnly && (
           <select aria-label={L("الخدمة", "Service")} className="focus-ring ms-auto h-11 rounded-md border border-border-strong bg-card px-3 text-sm" value={service} onChange={(e) => setService(e.target.value)}>
             <option value="">{L("كل الخدمات", "All services")}</option>
             <ServiceOptions countryCode={elig.countryCode} />
@@ -106,7 +107,13 @@ function TraderTenders() {
       {error && <ErrorState description={error} onRetry={() => setElig((e) => (e ? { ...e } : e))} />}
       {tab === "open" && elig?.eligible && !error && (
         !open ? <LoadingState variant="list" count={4} /> : open.length === 0 ? (
-          <EmptyState title={L("لا توجد مناقصات مفتوحة الآن", "No open tenders right now")} />
+          <EmptyState
+            title={L("لا توجد مناقصات مفتوحة الآن", "No open tenders right now")}
+            description={L(
+              elig.supplyOnly ? "سنرسل لك إشعارًا عند فتح مناقصة توريد جديدة." : "سنرسل لك إشعارًا عند فتح مناقصة جديدة.",
+              "We'll notify you when a new tender opens.",
+            )}
+          />
         ) : (
           <ul className="m-0 flex list-none flex-col gap-3 p-0">{open.map((t, i) => row(t, t.myStatus === "JOINED" ? badge(L("منضم", "Joined")) : null, i))}</ul>
         )
