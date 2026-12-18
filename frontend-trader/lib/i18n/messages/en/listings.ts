@@ -78,16 +78,27 @@ export const listings: typeof Ar = {
   cantFindItem: "Can't find the item? Request it",
 
   // Export / import
-  exportExcel: "Export Excel",
+  exportExcel: "Download my current products",
   exporting: "Exporting…",
   exportDone: "Listings file downloaded",
   exportFailed: "Couldn't export the file. Try again.",
-  exportCatalog: "Download all items",
-  exportCatalogHint: "An Excel sheet with every catalog item. Fill in your price and stock for what you sell, then upload it with Import Excel.",
+  exportCatalog: "Download the all-items sheet",
+  exportCatalogHint: "An Excel sheet with every catalog item. Fill in your price and stock for what you sell, then upload it with “Upload the filled sheet”.",
   exportingCatalog: "Preparing the sheet…",
   exportCatalogDone: "All-items sheet downloaded. Fill in your price for what you sell and leave the rest empty.",
   exportCatalogFailed: "Couldn't prepare the sheet. Try again.",
-  importExcel: "Import Excel",
+  importExcel: "Upload the filled sheet",
+  excel: {
+    open: "Excel sheet",
+    title: "Edit products with an Excel sheet",
+    step1: "1. Download the sheet",
+    step1Body: "“All items” to price the whole catalog, or “my current products” to edit what you already added.",
+    step2: "2. Enter your price and stock",
+    step2Body: "Open the sheet on a computer and enter your price and stock next to what you sell. Leave the rest empty.",
+    step3: "3. Upload the sheet",
+    step3Body: "We show the changes in a preview first; nothing is saved until you confirm.",
+    phoneTip: "On your phone? Use “Edit prices and stock” to change prices and stock directly, or “Add the Montra catalog” to price new items.",
+  },
   importing: "Reading file…",
   importPreviewTitle: "Review the file before applying",
   importPreviewSubtitle: "Nothing is saved yet. You can edit the price and stock or untick any row before applying.",
@@ -154,7 +165,7 @@ export const listings: typeof Ar = {
 
   // Quick edit
   quickEdit: {
-    open: "Quick edit mode",
+    open: "Edit prices and stock",
     openHint: "Edit prices and stock for all your products on one page",
     title: "Quick edit mode",
     description: "Edit price and stock for all your products at once. Add items from the Montra catalog to price them; items you leave blank are not shown to customers.",

@@ -1,7 +1,7 @@
 import type { orders as Ar } from "../ar/orders";
 
 export const orders: typeof Ar = {
-  title: "My orders",
+  title: "Customer orders",
   description: "Orders assigned to you: prepare and ship them, then record when the customer receives them.",
   order: "Order",
   subOrder: "Order",
@@ -10,7 +10,7 @@ export const orders: typeof Ar = {
   customerName: "Customer",
   noOrders: "No orders",
   pendingOrders: "Orders waiting to ship",
-  backToOrders: "Back to my orders",
+  backToOrders: "Back to customer orders",
 
   tabs: {
     needsShipping: "New — needs shipping",

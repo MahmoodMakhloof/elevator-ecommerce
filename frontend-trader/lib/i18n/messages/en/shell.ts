@@ -2,8 +2,8 @@ import type { shell as Ar } from "../ar/shell";
 
 export const shell: typeof Ar = {
   brand: "Montra",
-  portalSupplier: "Supplier portal",
-  portalCabin: "Cabin factory portal",
+  portalSupplier: "Partner portal",
+  portalCabin: "Partner portal",
   actingFor: "Acting for",
   switchBusiness: "Choose the business",
   roleBlockedTitle: "This page is not available for your role",
@@ -13,9 +13,9 @@ export const shell: typeof Ar = {
   accountsHomeBody: "Your role is Accounts: you see the balance, dues, invoices and statement. Requests and offers are handled by the sales team.",
   accountsHomeCta: "Open money",
   home: "Home",
-  inbox: "Inbox",
+  inbox: "To do",
   team: "Team",
-  myOrders: "My orders",
+  myOrders: "Customer orders",
   market: "Quote requests",
   usedMarket: "Used market",
   trustProfile: "Trust profile",
@@ -35,6 +35,11 @@ export const shell: typeof Ar = {
   logoutServerFailed:
     "You're signed out on this device, but the server couldn't be reached to end the session. It may still be active — sign out again once you're back online.",
   mainNav: "Main navigation",
+  groups: { today: "Today's work", catalog: "My products", money: "Money", account: "Account and support" },
+  tabBar: "Quick navigation",
+  more: "More",
+  tabShort: { orders: "Orders", "cabin-orders": "Cabins", "cabin-catalog": "Prices" } as Record<string, string>,
+  pending: "{count} waiting for you",
   account: "Account",
   skipToContent: "Skip to content",
 };

@@ -4,7 +4,7 @@
  * No platform margin, commission or customer prices here (GLOSSARY.md).
  */
 export const orders = {
-  title: "طلباتي",
+  title: "طلبات العملاء",
   description: "الطلبات المعيّنة لك: جهّزها واشحنها، وسجّل التسليم عند استلام العميل.",
   order: "طلب",
   subOrder: "طلب",
@@ -13,7 +13,7 @@ export const orders = {
   customerName: "العميل",
   noOrders: "لا توجد طلبات",
   pendingOrders: "طلبات بانتظار الشحن",
-  backToOrders: "رجوع لطلباتي",
+  backToOrders: "رجوع لطلبات العملاء",
 
   tabs: {
     needsShipping: "جديدة تحتاج شحن",

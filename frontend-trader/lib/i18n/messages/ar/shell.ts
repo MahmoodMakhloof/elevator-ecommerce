@@ -1,8 +1,8 @@
 /** App shell: sidebar navigation, top bar, account menu. */
 export const shell = {
   brand: "مونترا",
-  portalSupplier: "بوابة الموردين",
-  portalCabin: "بوابة مصانع الكبائن",
+  portalSupplier: "بوابة الشركاء",
+  portalCabin: "بوابة الشركاء",
   actingFor: "تعمل لصالح",
   switchBusiness: "اختر النشاط التجاري",
   roleBlockedTitle: "هذه الصفحة غير متاحة لصلاحيتك",
@@ -12,9 +12,9 @@ export const shell = {
   accountsHomeBody: "صلاحيتك «حسابات»: تطّلع على الرصيد والمستحقات والفواتير وكشف الحساب. الطلبات والعروض يتابعها فريق المبيعات.",
   accountsHomeCta: "افتح الفلوس",
   home: "الرئيسية",
-  inbox: "الصندوق",
+  inbox: "المطلوب مني",
   team: "الفريق",
-  myOrders: "طلباتي",
+  myOrders: "طلبات العملاء",
   market: "طلبات عرض سعر",
   usedMarket: "سوق المستعمل",
   trustProfile: "ملف الثقة",
@@ -34,6 +34,12 @@ export const shell = {
   logoutServerFailed:
     "خرجت من حسابك على هذا الجهاز، لكن تعذر الوصول إلى الخادم لإنهاء الجلسة. قد تظل الجلسة نشطة — سجّل الخروج مرة أخرى عند عودة الاتصال.",
   mainNav: "القائمة الرئيسية",
+  groups: { today: "شغل اليوم", catalog: "منتجاتي وأصنافي", money: "الفلوس", account: "الحساب والدعم" },
+  tabBar: "التنقل السريع",
+  more: "المزيد",
+  // Short labels for the phone tab bar, where the full menu names are cut off.
+  tabShort: { orders: "الطلبات", "cabin-orders": "الكبائن", "cabin-catalog": "الأسعار" } as Record<string, string>,
+  pending: "{count} بانتظارك",
   account: "الحساب",
   skipToContent: "انتقل للمحتوى",
 };

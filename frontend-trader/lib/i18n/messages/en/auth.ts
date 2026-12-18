@@ -7,6 +7,7 @@ export const auth: typeof Ar = {
     phoneBody: "We will send your sign-in code on WhatsApp to the number on your business account.",
     phoneLabel: "Mobile number",
     privacy: "Customers see your number only when you accept to contact them.",
+    privacyManaged: "Your details are never shown to the customer; Montra follows the order with them.",
     otpTitle: "Enter the code",
     sentWhatsapp: "We sent a 6-digit code on WhatsApp to",
     sentSms: "We sent a 6-digit code by SMS to",
