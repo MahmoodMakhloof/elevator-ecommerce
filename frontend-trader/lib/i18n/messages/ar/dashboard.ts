@@ -6,6 +6,7 @@ export const dashboard = {
   /** Badge next to the name for a founding trader (supplier or factory). */
   foundingPartner: "تاجر مؤسس",
   foundingFactory: "مصنع مؤسس",
+  foundingNote: "شريك مؤسس في مونترا: تصلك الطلبات الجديدة قبل غيرك.",
   /** Kept for the interpolate() doc example. */
   welcomeBack: "أهلًا بك يا {name}",
   subtitleSupplier: "هذا ملخص طلباتك ومنتجاتك.",
@@ -136,4 +137,16 @@ export const dashboard = {
   verificationPendingHint: "إذا أردت التعجيل أو معرفة المستندات المطلوبة، تواصل مع الدعم.",
   verificationContactSupport: "تواصل مع الدعم",
   verificationListingHidden: "غير ظاهر للعملاء",
+  setup: {
+    title: "جهّز حسابك",
+    progress: "أنجزت {done} من {total}",
+    intro: "أكمل هذه الخطوات لتصلك الطلبات وتظهر أسعارك. تختفي هذه البطاقة عند اكتمالها.",
+    company: { title: "بيانات الشركة", hint: "اسم الشركة والسجل التجاري أو الرقم الضريبي ورقم الموبايل." },
+    address: { title: "عنوان الاستلام", hint: "العنوان ومنطقة الاستلام، لنحسب الشحن بدقة." },
+    listings: { title: "أضف منتجاتك وأسعارك", hint: "اختر الأصناف التي تبيعها وسعّرها، أو ارفع ملف Excel." },
+    cabinPrices: { title: "سعّر الكبائن", hint: "اكتب أسعارك الأساسية وحدود المقاسات لتصلك العروض." },
+    whatsapp: { title: "اربط واتساب", hint: "يصلك تنبيه على واتساب مع كل طلب جديد." },
+    go: "ابدأ",
+    done: "تم",
+  },
 };

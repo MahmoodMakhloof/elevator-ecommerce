@@ -16,8 +16,8 @@ test("trader can log in and the dashboard renders", async ({ page }) => {
   await expect(page.getByText("trader1@elevatorparts.com")).toBeVisible({
     timeout: 30_000,
   });
-  // The portal navigation (طلباتي = "my orders").
-  await expect(page.getByRole("link", { name: "طلباتي" }).first()).toBeVisible();
+  // The portal navigation (طلبات العملاء = the customer orders I fulfil).
+  await expect(page.getByRole("link", { name: "طلبات العملاء" }).first()).toBeVisible();
 
   // The dashboard headline greets the supplier ("أهلاً يا <company>" or the
   // generic "أهلاً بيك").

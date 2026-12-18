@@ -9,6 +9,7 @@ import { ButtonLoading } from "@/components/ui/loading";
 import { apiClient } from "@/lib/api/client";
 import { getErrorMessage, getErrorStatus } from "@/lib/api/errors";
 import { interpolate, useI18n } from "@/lib/i18n";
+import { useManagedMarket } from "@/lib/use-managed-market";
 import { toLatinDigits } from "@/lib/latin-digits";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { cn } from "@/lib/utils";
@@ -44,6 +45,7 @@ export function PhoneLoginForm({
 }) {
   const { t, locale } = useI18n();
   const l = t.auth.login;
+  const managed = useManagedMarket();
   const loginWithPhone = useAuthStore((s) => s.loginWithPhone);
   const [countries, setCountries] = useState<Country[]>([]);
   const [countryCode, setCountryCode] = useState("EG");
@@ -279,7 +281,7 @@ export function PhoneLoginForm({
       </div>
       <div className="flex items-center gap-2 text-xs leading-relaxed text-text-muted">
         <MessageCircle className="size-5 shrink-0 text-success" strokeWidth={1.75} aria-hidden="true" />
-        {l.privacy}
+        {managed ? l.privacyManaged : l.privacy}
       </div>
       <Button type="submit" variant="electric" size="xl" className="h-[54px] w-full" disabled={busy}>
         {busy ? (

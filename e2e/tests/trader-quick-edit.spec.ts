@@ -29,7 +29,7 @@ test("quick edit: add a catalog category, price items, warnings for half-filled 
   await loginTraderAs(page, email, NEW_ACCOUNT_PASSWORD);
 
   await page.goto(`${TRADER_URL}/dashboard/listings`);
-  await page.getByRole("link", { name: "وضع التعديل السريع" }).click();
+  await page.getByRole("link", { name: "عدّل الأسعار والمخزون" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "وضع التعديل السريع" })).toBeVisible();
 
   // No products yet: add one category from the Montra catalog.
@@ -91,7 +91,7 @@ test("quick edit: add a catalog category, price items, warnings for half-filled 
 
   // My products: grouped under the category, with the quick edit button.
   await page.goto(`${TRADER_URL}/dashboard/listings`);
-  await expect(page.getByRole("link", { name: "وضع التعديل السريع" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "عدّل الأسعار والمخزون" })).toBeVisible();
   const section = page.getByRole("region").filter({ has: page.getByRole("heading", { level: 2 }) }).first();
   await expect(section.getByRole("heading", { level: 2 })).toContainText(`${n(2)} منتج`);
 

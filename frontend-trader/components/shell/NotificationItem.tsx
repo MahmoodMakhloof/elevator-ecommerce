@@ -53,9 +53,12 @@ export function NotificationItem({
         <span className={cn("text-sm text-foreground", notification.read ? "font-medium" : "font-semibold")}>
           {notification.title}
         </span>
-        <span className={cn("text-sm text-muted-foreground", compact && "line-clamp-2")}>
-          {notification.message}
-        </span>
+        {/* Some events send the same sentence as title and body: show it once. */}
+        {notification.message?.trim() && notification.message.trim() !== notification.title?.trim() ? (
+          <span className={cn("text-sm text-muted-foreground", compact && "line-clamp-2")}>
+            {notification.message}
+          </span>
+        ) : null}
         <DateText value={notification.createdAt} relative className="mt-0.5 text-xs text-muted-foreground" />
       </span>
     </button>

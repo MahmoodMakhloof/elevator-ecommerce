@@ -16,6 +16,7 @@ import { interpolate, useI18n } from "@/lib/i18n";
 import { appendPage, mergeFirstPage } from "@/lib/inbox";
 import { formatMoney, placeLabel, type InboxItem, type InboxTab, type MarketStats } from "@/lib/market";
 import { useV11 } from "@/lib/i18n/v11";
+import { useManagedMarket } from "@/lib/use-managed-market";
 import { useTraderReportCopy } from "@/lib/i18n/trader-report";
 
 const POLL_MS = 30_000;
@@ -37,6 +38,7 @@ export default function MarketInboxPage() {
 function MarketInbox() {
   const isOwner = useBusinessRole() === "OWNER";
   const { t, locale } = useI18n();
+  const managed = useManagedMarket();
   const m = t.market;
   const v11 = useV11();
   const reportCopy = useTraderReportCopy();
@@ -130,7 +132,7 @@ function MarketInbox() {
     <div className="space-y-5">
       <PageHeader
         title={m.title}
-        description={m.subtitle}
+        description={managed ? m.managed.subtitle : m.subtitle}
         actions={
           // The plan page is reached from the usage meter below, which only
           // shows when the profit switch is on (phase ≠ OPEN). Categories and
@@ -177,7 +179,7 @@ function MarketInbox() {
         </div>
       )}
 
-      {stats && <StatsRow stats={stats} />}
+      {stats && <StatsRow stats={stats} managed={managed} />}
 
       <FilterTabs
         value={tab}
@@ -257,7 +259,7 @@ function MarketInbox() {
                     : ended
                       ? [statusLabel(r.status!), "bg-muted text-muted-foreground"]
                       : r.myOffer?.status === "ACTIVE"
-                        ? [r.myOffer.contacted ? m.contactedBadge : m.offerSent, r.myOffer.contacted ? "bg-success-soft text-success" : "bg-action-soft text-action-text"]
+                        ? [r.myOffer.contacted && !managed ? m.contactedBadge : m.offerSent, r.myOffer.contacted && !managed ? "bg-success-soft text-success" : "bg-action-soft text-action-text"]
                         : r.myOffer
                           ? [r.myOffer.status === "WITHDRAWN" ? m.offerStatusWithdrawn : m.offerStatusExpired, "bg-muted text-muted-foreground"]
                           : [m.priceNow, "bg-ink text-ink-foreground"];
@@ -325,14 +327,15 @@ function MarketInbox() {
 }
 
 /** Offers sent, requests received, response rate, customers who made contact, rating (N). */
-function StatsRow({ stats }: { stats: MarketStats }) {
+function StatsRow({ stats, managed }: { stats: MarketStats; managed: boolean }) {
   const { t } = useI18n();
   const m = t.market;
   const cells: Array<{ label: string; value: React.ReactNode; hint?: string }> = [
     { label: m.statsOffers, value: stats.offersSent, hint: interpolate(m.last30, { count: stats.offersSent30d }) },
     { label: m.statsReceived, value: stats.requestsReceived, hint: interpolate(m.last30, { count: stats.requestsReceived30d }) },
     { label: m.statsResponse, value: stats.responseRate == null ? "—" : `${stats.responseRate}%` },
-    { label: m.statsContacted, value: stats.contacted, hint: stats.contactRate == null ? undefined : `${stats.contactRate}%` },
+    // Managed market: customers never contact the supplier, so the figure would always read 0.
+    ...(managed ? [] : [{ label: m.statsContacted, value: stats.contacted, hint: stats.contactRate == null ? undefined : `${stats.contactRate}%` }]),
     ...(stats.confirmedDeals ? [{ label: m.statsDeals, value: stats.confirmedDeals }] : []),
     {
       label: m.statsRating,

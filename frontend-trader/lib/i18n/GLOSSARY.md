@@ -61,7 +61,7 @@ a government form and not slang.
 |---|---|---|---|
 | Catalog item (`Item`) | **صنف** / الأصناف | **item** | منتج (for catalog items) |
 | Supplier's price+stock on an item (`SupplierListing`) | **منتج** / منتجاتي | **listing** / My listings | عرض (reserved for quotes), قائمة |
-| Supplier's share of a customer order (`SubOrder`) | **طلب** / طلباتي | **order** / My orders | طلب فرعي، تعيين، التعيينات المعلقة |
+| Supplier's share of a customer order (`SubOrder`) | **طلب** / طلبات العملاء | **order** / Customer orders | طلب فرعي، تعيين، التعيينات المعلقة |
 | Order waiting for the supplier | طلب مستني ردك | order waiting on you | تعيين معلق |
 | Customer order number | رقم الطلب | order number | — |
 | Category | **القسم** / الأقسام | category | الفئة، التصنيف |
