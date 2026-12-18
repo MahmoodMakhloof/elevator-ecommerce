@@ -8,7 +8,10 @@
  * API client), within their role. Links open portal pages.
  */
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { MessageCircle, X } from "lucide-react";
+import { hasStickyBar } from "@/components/shell/nav-config";
+import { useAuthStore } from "@/lib/store/auth.store";
 import { apiClient } from "@/lib/api/client";
 import { useAssistantCopy } from "@/lib/chat/copy";
 import type { ChatActionResult, ChatCard, ChatTurn } from "@/lib/chat/types";
@@ -25,6 +28,11 @@ const SENT_TURNS = 14;
 
 export function AssistantWidget() {
   const copy = useAssistantCopy();
+  const pathname = usePathname();
+  // A cabin factory sees cabin chips, a parts supplier shop chips (never the other audience's).
+  const isFactory = useAuthStore((st) => st.portalRole() === "CABIN_MANUFACTURER");
+  const quick = isFactory ? copy.quickFactory : copy.quickSupplier;
+  const emptyText = isFactory ? copy.emptyFactory : copy.empty;
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
@@ -60,14 +68,16 @@ export function AssistantWidget() {
   };
 
   if (!open) {
+    // Quote form, order detail, quick-edit and chat have a sticky primary action: no floating button over it.
+    if (hasStickyBar(pathname)) return null;
     return (
       <button
         type="button"
         onClick={() => setOpen(true)}
         aria-label={copy.open}
-        className="fixed bottom-6 end-6 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none"
+        className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] end-4 z-30 flex h-11 w-11 items-center lg:bottom-6 lg:end-6 lg:h-14 lg:w-14 justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none"
       >
-        <MessageCircle className="h-6 w-6" aria-hidden />
+        <MessageCircle className="h-5 w-5 lg:h-6 lg:w-6" aria-hidden />
       </button>
     );
   }
@@ -94,9 +104,9 @@ export function AssistantWidget() {
       <div className="flex-1 space-y-3 overflow-y-auto p-3">
         {messages.length === 0 && (
           <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">{copy.empty}</p>
+            <p className="text-sm text-muted-foreground">{emptyText}</p>
             <div className="flex flex-wrap gap-2">
-              {copy.quick.map((q) => (
+              {quick.map((q) => (
                 <button
                   key={q}
                   type="button"

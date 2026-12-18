@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Lock, LogOut, Menu, X } from "lucide-react";
+import { Lock, LogOut, Menu, MoreHorizontal, X } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 import { NotificationAlerts } from "@/components/NotificationAlerts";
@@ -13,12 +13,14 @@ import { MontraMark } from "@/components/brand/MontraLogo";
 import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
 import { NotificationBell } from "@/components/shell/NotificationBell";
 import { ThemeToggle } from "@/components/shell/ThemeToggle";
-import { getNavigation, isBlockedForRole, isNavItemActive, type NavItem } from "@/components/shell/nav-config";
+import { NAV_GROUP_ORDER, getNavigation, hasStickyBar, isBlockedForRole, isNavItemActive, type NavItem } from "@/components/shell/nav-config";
 import { EmptyState } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { useBusinessRole } from "@/lib/business-role";
 import { usePilot } from "@/lib/use-pilot";
-import { useI18n } from "@/lib/i18n";
+import { interpolate, useI18n } from "@/lib/i18n";
+import type { NavCounts } from "@/lib/nav-counts";
+import { useNavCounts } from "@/lib/use-nav-counts";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { cn } from "@/lib/utils";
 
@@ -33,6 +35,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const teamRole = useBusinessRole();
   // Sections the admin closed for the pilot (docs/PILOT.md): hidden like the team-role ones.
   const pilot = usePilot();
+  const counts = useNavCounts(isAuthenticated && canAccessDashboard());
 
   // AuthProvider owns the redirect once checkAuth() has resolved.
   if (!isAuthenticated || !canAccessDashboard()) {
@@ -45,6 +48,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const navigation = getNavigation(audience, t, teamRole, isMember, pilot);
   // A hidden section or an owner-only page opened by URL: a clear note, never a page of 403s.
   const blocked = isBlockedForRole(pathname, audience, t, teamRole, isMember, pilot);
+  // Phone tab bar: the daily destinations; hidden on pages with their own sticky action bar.
+  const tabKeys = audience === "CABIN_MANUFACTURER" ? ["home", "inbox", "cabin-orders", "cabin-catalog"] : ["home", "inbox", "orders", "listings"];
+  const tabItems = tabKeys.map((k) => navigation.find((i) => i.key === k)).filter((i): i is NavItem => !!i);
+  const showTabBar = !hasStickyBar(pathname);
   const portalName = audience === "CABIN_MANUFACTURER" ? t.shell.portalCabin : t.shell.portalSupplier;
 
   const handleLogout = async () => {
@@ -132,7 +139,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       {/* Desktop sidebar */}
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-e border-border bg-card lg:flex">
         <div className="flex h-16 items-center border-b border-border px-5">{brand}</div>
-        <SidebarNav items={navigation} pathname={pathname} label={t.shell.mainNav} />
+        <SidebarNav items={navigation} pathname={pathname} label={t.shell.mainNav} counts={counts} t={t} />
         <div className="border-t border-border p-3">
           {businessCard}
           {userCard}
@@ -169,6 +176,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   items={navigation}
                   pathname={pathname}
                   label={t.shell.mainNav}
+                  counts={counts}
+                  t={t}
                   onNavigate={() => setMobileOpen(false)}
                 />
                 <div className="border-t border-border p-3">
@@ -189,7 +198,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
         </header>
 
-        <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 md:py-8 lg:px-8">
+        <main
+          id="main"
+          className={cn(
+            "mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 md:py-8 lg:px-8",
+            showTabBar && "max-lg:pb-[calc(5.5rem+env(safe-area-inset-bottom))]",
+          )}
+        >
           {blocked ? (
             <EmptyState
               icon={<Lock />}
@@ -206,7 +221,65 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           )}
         </main>
       </div>
+
+      {showTabBar && tabItems.length > 0 ? (
+        <nav
+          aria-label={t.shell.tabBar}
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-card/80 lg:hidden"
+        >
+          <ul className="mx-auto flex max-w-xl items-stretch">
+            {tabItems.map((item) => {
+              const Icon = item.icon;
+              const active = isNavItemActive(item, pathname);
+              const n = counts[item.key];
+              return (
+                <li key={item.key} className="min-w-0 flex-1">
+                  <Link
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      active ? "text-primary" : "text-muted-foreground",
+                    )}
+                  >
+                    <span className="relative">
+                      <Icon className="size-5" aria-hidden="true" />
+                      {n ? <CountBadge n={n} label={interpolate(t.shell.pending, { count: n })} className="absolute -top-1.5 -end-2.5" /> : null}
+                    </span>
+                    <span className="max-w-full truncate">{item.label}</span>
+                  </Link>
+                </li>
+              );
+            })}
+            <li className="min-w-0 flex-1">
+              <button
+                type="button"
+                onClick={() => setMobileOpen(true)}
+                className="flex min-h-14 w-full flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-medium text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <MoreHorizontal className="size-5" aria-hidden="true" />
+                <span>{t.shell.more}</span>
+              </button>
+            </li>
+          </ul>
+        </nav>
+      ) : null}
     </div>
+  );
+}
+
+function CountBadge({ n, label, className }: { n: number; label: string; className?: string }) {
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      className={cn(
+        "inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold leading-5 text-primary-foreground",
+        className,
+      )}
+    >
+      {n > 99 ? "99+" : n}
+    </span>
   );
 }
 
@@ -214,39 +287,53 @@ function SidebarNav({
   items,
   pathname,
   label,
+  counts,
+  t,
   onNavigate,
 }: {
   items: NavItem[];
   pathname: string | null;
   label: string;
+  counts: NavCounts;
+  t: ReturnType<typeof useI18n>["t"];
   onNavigate?: () => void;
 }) {
+  const renderItem = (item: NavItem) => {
+    const Icon = item.icon;
+    const active = isNavItemActive(item, pathname);
+    const n = counts[item.key];
+    return (
+      <li key={item.key}>
+        <Link
+          href={item.href}
+          aria-current={active ? "page" : undefined}
+          onClick={onNavigate}
+          className={cn(
+            "flex items-center gap-3 rounded px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            active ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+          )}
+        >
+          <Icon className={cn("size-[18px] shrink-0", active && "text-primary")} aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate">{item.label}</span>
+          {n ? <CountBadge n={n} label={interpolate(t.shell.pending, { count: n })} /> : null}
+        </Link>
+      </li>
+    );
+  };
+  const top = items.filter((i) => !i.group);
   return (
     <nav aria-label={label} className="flex-1 overflow-y-auto p-3">
-      <ul className="flex flex-col gap-0.5">
-        {items.map((item) => {
-          const Icon = item.icon;
-          const active = isNavItemActive(item, pathname);
-          return (
-            <li key={item.key}>
-              <Link
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                onClick={onNavigate}
-                className={cn(
-                  "flex items-center gap-3 rounded px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  active
-                    ? "bg-accent text-accent-foreground"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                )}
-              >
-                <Icon className={cn("size-[18px] shrink-0", active && "text-primary")} aria-hidden="true" />
-                <span className="truncate">{item.label}</span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+      {top.length > 0 ? <ul className="flex flex-col gap-0.5">{top.map(renderItem)}</ul> : null}
+      {NAV_GROUP_ORDER.map((g) => {
+        const group = items.filter((i) => i.group === g);
+        if (group.length === 0) return null;
+        return (
+          <section key={g} aria-label={t.shell.groups[g]} className="mt-4">
+            <h2 className="px-3 pb-1 text-xs font-semibold text-muted-foreground">{t.shell.groups[g]}</h2>
+            <ul className="flex flex-col gap-0.5">{group.map(renderItem)}</ul>
+          </section>
+        );
+      })}
     </nav>
   );
 }
