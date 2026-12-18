@@ -32,6 +32,7 @@ import {
   formatMoney,
   formatNumber,
   formatPhone,
+  localizeCity,
   marketApi,
   relativeTime,
   useApi,
@@ -152,7 +153,7 @@ export default function RequestOfferOfferIdScreen() {
     trader.isVerified ? t('market.offer.verified') : null,
     trader.isFoundingTrader ? t('market.offer.founding') : null,
     offer.featured ? t('market.offer.featured') : null,
-    trader.city,
+    localizeCity(trader.city, locale),
   ].filter(Boolean) as string[];
 
   const facts: Array<{ k: string; v: string }> = [];
