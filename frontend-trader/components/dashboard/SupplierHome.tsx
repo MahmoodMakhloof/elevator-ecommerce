@@ -226,9 +226,9 @@ export function SupplierHome({ period }: { period: PeriodDays }) {
   const oldestToShip = summary?.toShip[0];
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* KPIs */}
-      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-3">
+    <div className="grid gap-6 lg:grid-cols-3">
+      {/* KPIs — on phones «مطلوب منك» comes first (order-first below) */}
+      <div className="grid grid-cols-2 gap-3 lg:col-span-3 lg:grid-cols-3">
         <StatCard
           label={t.dashboard.kpiToShip}
           value={summary ? count(summary.toShip.length) : na}
@@ -272,6 +272,7 @@ export function SupplierHome({ period }: { period: PeriodDays }) {
           tone="primary"
           hint={t.dashboard.kpiSalesHint}
         />
+        {listings.data && lowStock.length === 0 ? null : (
         <StatCard
           label={t.dashboard.kpiLowStock}
           value={listings.data ? count(lowStock.length) : na}
@@ -282,6 +283,8 @@ export function SupplierHome({ period }: { period: PeriodDays }) {
           href="/dashboard/listings"
           hint={t.dashboard.kpiLowStockHint}
         />
+        )}
+        {listings.data && underReview === 0 ? null : (
         <StatCard
           label={t.dashboard.kpiUnderReview}
           value={listings.data ? count(underReview) : na}
@@ -291,12 +294,12 @@ export function SupplierHome({ period }: { period: PeriodDays }) {
           href="/dashboard/listings"
           hint={t.dashboard.kpiUnderReviewHint}
         />
+        )}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        {/* Needs your action */}
+      {/* Needs your action */}
         <Section
-          className="lg:col-span-2"
+          className="order-first lg:order-none lg:col-span-2"
           title={t.dashboard.actionTitle}
           description={
             actions.length > 0
@@ -561,7 +564,6 @@ export function SupplierHome({ period }: { period: PeriodDays }) {
             </ul>
           )}
         </Section>
-      </div>
     </div>
   );
 }
