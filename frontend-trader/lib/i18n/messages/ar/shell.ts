@@ -37,6 +37,8 @@ export const shell = {
   groups: { today: "شغل اليوم", catalog: "منتجاتي وأصنافي", money: "الفلوس", account: "الحساب والدعم" },
   tabBar: "التنقل السريع",
   more: "المزيد",
+  // Short labels for the phone tab bar, where the full menu names are cut off.
+  tabShort: { orders: "الطلبات", "cabin-orders": "الكبائن", "cabin-catalog": "الأسعار" } as Record<string, string>,
   pending: "{count} بانتظارك",
   account: "الحساب",
   skipToContent: "انتقل للمحتوى",

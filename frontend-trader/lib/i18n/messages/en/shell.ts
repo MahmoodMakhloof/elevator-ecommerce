@@ -38,6 +38,7 @@ export const shell: typeof Ar = {
   groups: { today: "Today's work", catalog: "My products", money: "Money", account: "Account and support" },
   tabBar: "Quick navigation",
   more: "More",
+  tabShort: { orders: "Orders", "cabin-orders": "Cabins", "cabin-catalog": "Prices" } as Record<string, string>,
   pending: "{count} waiting for you",
   account: "Account",
   skipToContent: "Skip to content",
