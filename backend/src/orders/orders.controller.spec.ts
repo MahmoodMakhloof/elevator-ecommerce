@@ -64,6 +64,21 @@ describe("OrdersController.settleDeposit", () => {
     );
   });
 
+  it("lets finance staff settle a payment", async () => {
+    mockOrdersService.settleDeposit.mockResolvedValue({ ok: true });
+    await controller.settleDeposit(
+      "order-1",
+      { action: "CONFIRM" },
+      { id: "fin-1", role: "FINANCE" }
+    );
+    expect(mockOrdersService.settleDeposit).toHaveBeenCalledWith(
+      "order-1",
+      "fin-1",
+      "CONFIRM",
+      undefined
+    );
+  });
+
   it("still blocks non-admins before checking the action", async () => {
     await expect(
       controller.settleDeposit(

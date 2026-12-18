@@ -1,0 +1,64 @@
+name: Uptime
+
+# External uptime check. A failed scheduled run makes GitHub email the repo
+# owner, which is the alert. Dependency-free: bash + curl + openssl.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Probe production endpoints
+        shell: bash
+        run: |
+          set -u
+          fail=0
+
+          # check <url> <space-separated acceptable HTTP codes>
+          check() {
+            local url="$1" ok="$2" code=""
+            for attempt in 1 2 3; do
+              code=$(curl -sS -o /dev/null -w '%{http_code}' \
+                --connect-timeout 10 --max-time 20 "$url" || true)
+              for want in $ok; do
+                if [ "$code" = "$want" ]; then
+                  echo "OK   $url -> $code (attempt $attempt)"
+                  return 0
+                fi
+              done
+              echo "TRY  $url -> ${code:-no response} (attempt $attempt/3)"
+              [ "$attempt" -lt 3 ] && sleep 20
+            done
+            echo "::error title=Site down::$url answered ${code:-nothing} (wanted: $ok) after 3 attempts"
+            return 1
+          }
+
+          check "https://montralift.com/" "200" || fail=1
+          check "https://api.montralift.com/api/v1/health" "200" || fail=1
+          # Admin sits behind basic auth, so 401 is the healthy answer.
+          check "https://admin.montralift.com/" "200 401" || fail=1
+          check "https://trader.montralift.com/" "200" || fail=1
+
+          exit "$fail"
+
+      - name: Warn when the TLS certificate is close to expiry
+        shell: bash
+        run: |
+          end=$(echo | openssl s_client -servername montralift.com -connect montralift.com:443 2>/dev/null \
+            | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2)
+          if [ -z "$end" ]; then
+            echo "::warning title=TLS check::could not read the certificate of montralift.com"
+            exit 0
+          fi
+          if ! echo | openssl s_client -servername montralift.com -connect montralift.com:443 2>/dev/null \
+            | openssl x509 -noout -checkend $((21 * 86400)) >/dev/null; then
+            echo "::warning title=TLS certificate expires soon::montralift.com certificate expires $end (within 21 days)"
+          else
+            echo "Certificate valid until $end"
+          fi
