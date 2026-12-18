@@ -298,6 +298,8 @@ export const common = {
       opened: 'فُتح الصندوق',
       sealedCount: 'عطاءات مختومة',
       winner: 'الفائز',
+      winnerManaged: 'أفضل عرض',
+      offerN: 'عرض {n}',
       days: '{n} يومًا',
       cos: { a: 'الأفق للمصاعد', b: 'رافعات الدلتا', c: 'النيل للمصاعد', d: 'نخبة الرفع' },
     },

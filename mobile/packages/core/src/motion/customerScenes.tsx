@@ -8,6 +8,7 @@
 
 import { useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
+import { useMarketMode } from '../hooks/useMarketMode';
 import { useI18n } from '../i18n/I18nProvider';
 import { FloorIndicator } from '../ui/FloorIndicator';
 import { Icon } from '../ui/Icon';
@@ -28,8 +29,11 @@ const BIDS: Array<{ co: 'a' | 'b' | 'c' | 'd'; price: number; days: number }> = 
 ];
 
 /** Publish → sealed envelopes arrive → the box opens at the deadline → the winner is stamped. */
-export function TenderScene({ active = true, height = 304, style, replayable }: SceneProps) {
+export function TenderScene({ active = true, height = 324, style, replayable }: SceneProps) {
   const { t } = useI18n();
+  // Managed market: customers never see suppliers, so the demo shows numbered offers, not companies.
+  const { managed } = useMarketMode();
+  const bidName = (co: string, i: number) => (managed ? t('common.motion.tender.offerN', { n: i + 1 }) : t(`common.motion.tender.cos.${co}`));
   const theme = useTheme();
   const col = theme.colors;
   const c = useSceneClock(7600, { hold: 1800, active });
@@ -40,7 +44,8 @@ export function TenderScene({ active = true, height = 304, style, replayable }: 
   const WIN = 6300;
   return (
     <Stage clock={c} label={t('common.motion.tender.a11y')} height={height} style={style} replayable={replayable}>
-      <View style={styles.pad}>
+      {/* paddingTop keeps the «مثال توضيحي» pill clear of the first floor. */}
+      <View style={[styles.pad, styles.tenderPad]}>
         <FloorIndicator
           steps={['publish', 'sealed', 'open', 'award'].map((k) => t(`common.motion.tender.floors.${k}`))}
           current={floor}
@@ -56,9 +61,6 @@ export function TenderScene({ active = true, height = 304, style, replayable }: 
             <View>
               <Animated.View style={{ opacity: fadeOut(c, OPEN - 300) }}>
                 <SceneText variant="heading" tabular style={styles.ltr}>72:00:00</SceneText>
-              </Animated.View>
-              <Animated.View style={[StyleSheet.absoluteFill, { opacity: show(c, OPEN - 300) }]}>
-                <SceneText variant="heading" tabular style={styles.ltr}>00:00:00</SceneText>
               </Animated.View>
             </View>
           </View>
@@ -81,10 +83,11 @@ export function TenderScene({ active = true, height = 304, style, replayable }: 
                   { transform: [{ translateY: keys(c, [arrive[i], arrive[i] + 300, arrive[i] + 420], [-14, 2, 0]) }] },
                 ]}
               >
-                <MiniCard style={styles.bid}>
-                  <View style={styles.rowGap6}>
-                    <Initial name={t(`common.motion.tender.cos.${b.co}`)} size={24} />
-                    <SceneText variant="caption" numberOfLines={1} style={styles.flex}>{t(`common.motion.tender.cos.${b.co}`)}</SceneText>
+                {/* No elevation here: a fading elevated card renders an inner rectangle on Android. */}
+                <MiniCard style={[styles.bid, styles.flat, { borderColor: col.divider }]}>
+                  <View style={[styles.rowGap6, winner && styles.winnerHead]}>
+                    <Initial name={managed ? String(i + 1) : bidName(b.co, i)} size={24} />
+                    <SceneText variant="caption" numberOfLines={1} style={styles.flex}>{bidName(b.co, i)}</SceneText>
                   </View>
                   <View style={styles.bidBody}>
                     <Animated.View style={{ opacity: fadeOut(c, openAt + 150, 250) }}>
@@ -100,7 +103,7 @@ export function TenderScene({ active = true, height = 304, style, replayable }: 
                   <>
                     <Animated.View pointerEvents="none" style={[styles.glow, { borderColor: col.signal, opacity: ramp(c, WIN, 300) }]} />
                     <Animated.View style={[styles.stamp, { borderColor: col.action, backgroundColor: col.card }, pop(c, WIN + 250, 360, 1.8)]}>
-                      <SceneText variant="label" style={{ color: col.actionText }}>{t('common.motion.tender.winner')}</SceneText>
+                      <SceneText variant="label" style={{ color: col.actionText }}>{t(managed ? 'common.motion.tender.winnerManaged' : 'common.motion.tender.winner')}</SceneText>
                     </Animated.View>
                   </>
                 ) : null}
@@ -509,11 +512,14 @@ const styles = StyleSheet.create({
   end: { alignItems: 'flex-end' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   cell: { width: '48.5%' },
+  tenderPad: { paddingTop: 30 },
+  flat: { elevation: 0, shadowOpacity: 0, shadowRadius: 0, borderWidth: 1 },
+  winnerHead: { paddingEnd: 56 },
   bid: { flexDirection: 'column', alignItems: 'stretch', gap: 6, paddingVertical: 8, paddingHorizontal: 8 },
   bidBody: { height: 36, alignItems: 'center', justifyContent: 'center' },
   bidPrice: { position: 'absolute', alignItems: 'center' },
   glow: { position: 'absolute', top: -2, bottom: -2, start: -2, end: -2, borderWidth: 2, borderRadius: 14 },
-  stamp: { position: 'absolute', bottom: -6, end: 6, borderWidth: 2, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 1, transform: [{ rotate: '-8deg' }] },
+  stamp: { position: 'absolute', top: -9, end: 6, borderWidth: 2, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 1, transform: [{ rotate: '-8deg' }] },
   radiate: { height: 110, alignItems: 'center', justifyContent: 'center' },
   radiateBox: { width: 240, height: 110 },
   pin: { position: 'absolute', top: 0, bottom: 0, start: 0, end: 0, alignItems: 'center', justifyContent: 'center' },

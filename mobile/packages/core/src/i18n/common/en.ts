@@ -251,6 +251,8 @@ export const common = {
       opened: 'The box is open',
       sealedCount: 'sealed bids',
       winner: 'Winner',
+      winnerManaged: 'Best offer',
+      offerN: 'Offer {n}',
       days: '{n} days',
       cos: { a: 'Horizon Lifts', b: 'Riverline Hoists', c: 'Nilewave Lifts', d: 'Elite Lifting' },
     },
