@@ -59,7 +59,7 @@ export function SetupChecklist({ isFactory }: { isFactory: boolean }) {
               <Link
                 href={step.href}
                 className={cn(
-                  "flex min-h-14 items-center gap-3 rounded-md border border-border px-3 py-2.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "flex min-h-14 items-center gap-3 rounded-md border border-border px-3 py-3 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   step.done && "bg-muted/50",
                 )}
               >
