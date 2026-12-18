@@ -34,13 +34,14 @@ export default function WelcomeScreen() {
   const { height } = useWindowDimensions();
   const short = height < 760;
   const stored = useAppRole((s) => s.chosen);
-  const [role, setRole] = useState<AppRole>(parseRole(params.role) ?? stored ?? 'TECHNICIAN');
+  const [role, setRole] = useState<AppRole | null>(parseRole(params.role) ?? stored ?? null);
 
   useEffect(() => {
     useAppRole.getState().markWelcomeSeen();
   }, []);
 
   const next = () => {
+    if (!role) return;
     useAppRole.getState().choose(role);
     // Already signed in (opened from the account to change the role): just apply it.
     if (signedIn) finish(flow);
@@ -50,19 +51,20 @@ export default function WelcomeScreen() {
   return (
     <SafeAreaView edges={['bottom']} style={[styles.flex, { backgroundColor: c.background }]}>
       <View style={[styles.hero, { backgroundColor: c.ink, maxHeight: Math.round(height / 3) }]}>
-        <SafeAreaView edges={['top']}>
+        {/* Painted first so the skip link and the title sit above it (it used to cover «لاحقًا»). */}
+        <FloorsArt />
+        <SafeAreaView edges={['top']} style={styles.heroTopLayer}>
           <View style={styles.heroTop}>
             <Text style={[styles.wordmark, { color: c.onInk }]} accessibilityRole="header">
               {t('onboarding.brand')}
             </Text>
-            <Pressable onPress={() => finish(flow)} accessibilityRole="button" accessibilityLabel={t('onboarding.welcome.later')} style={styles.later}>
-              <Text variant="label" style={{ color: c.onInkMuted }}>
+            <Pressable onPress={() => finish(flow)} accessibilityRole="button" accessibilityLabel={t('onboarding.welcome.later')} hitSlop={8} style={styles.later}>
+              <Text variant="label" style={{ color: c.onInk }}>
                 {t('onboarding.welcome.later')}
               </Text>
             </Pressable>
           </View>
         </SafeAreaView>
-        <FloorsArt />
         <Text style={[styles.heroTitle, { color: c.onInk }]}>{t('onboarding.welcome.title')}</Text>
         {short ? null : (
           <Text variant="caption" style={[styles.heroBody, { color: c.onInkMuted }]}>
@@ -94,7 +96,7 @@ export default function WelcomeScreen() {
       </ScrollView>
 
       <View style={styles.footer}>
-        <Button label={t('onboarding.welcome.continue')} variant="primary" size="lg" fullWidth onPress={next} />
+        <Button label={t('onboarding.welcome.continue')} variant="primary" size="lg" fullWidth disabled={!role} onPress={next} />
       </View>
     </SafeAreaView>
   );
@@ -118,12 +120,13 @@ function FloorsArt() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   hero: { paddingHorizontal: 24, paddingBottom: 24, gap: 12, overflow: 'hidden' },
+  heroTopLayer: { zIndex: 2 },
   heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8, minHeight: 48 },
   wordmark: { fontSize: 22, fontWeight: '700', lineHeight: 30 },
   later: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end' },
   heroTitle: { fontSize: 24, fontWeight: '700', lineHeight: 34, maxWidth: 250 },
   heroBody: { maxWidth: 240, marginTop: -4 },
-  art: { position: 'absolute', end: -10, top: 64, opacity: 0.9 },
+  art: { position: 'absolute', end: -10, top: 72, zIndex: 0, opacity: 0.9 },
   shaft: { width: 90, height: 160, alignItems: 'center', justifyContent: 'space-around', paddingVertical: 16 },
   light: { width: 24, height: 24, borderRadius: 12 },
   lightOn: { width: 30, height: 30, borderRadius: 15 },
