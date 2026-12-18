@@ -93,6 +93,8 @@ export function CoverageCard() {
 
   return (
     <Section
+      collapsible
+      defaultOpen={false}
       title={c.title}
       description={c.intro}
       icon={<MapPinned />}
@@ -114,6 +116,15 @@ export function CoverageCard() {
           <p className={cn("text-sm", selected.size ? "text-muted-foreground" : "font-medium text-warning")} aria-live="polite">
             {selected.size ? interpolate(c.count, { count: selected.size }) : c.all}
           </p>
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border border-border bg-card px-3 text-sm font-medium focus-within:ring-2 focus-within:ring-ring">
+            <input
+              type="checkbox"
+              className="size-4 accent-primary"
+              checked={selected.size === 0}
+              onChange={(e) => setSelected(e.target.checked ? new Set() : new Set(zones.map((z) => z.id)))}
+            />
+            {c.allToggle}
+          </label>
           <SearchInput value={search} onChange={setSearch} placeholder={c.search} />
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {list.map((z) => {

@@ -347,7 +347,7 @@ function StoreProfileForm({ profile }: { profile: SettingsProfile }) {
 
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
-      <Section title={t.settings.companyTitle} description={managed ? t.settings.companyInfoDescriptionManaged : t.settings.companyInfoDescription} icon={<Building2 />}>
+      <Section collapsible title={t.settings.companyTitle} description={managed ? t.settings.companyInfoDescriptionManaged : t.settings.companyInfoDescription} icon={<Building2 />}>
         <div className="flex flex-col gap-6">
           {/* Logo */}
           <div className="flex flex-col gap-2">
@@ -498,7 +498,7 @@ function LegalForm({ profile }: { profile: SettingsProfile }) {
 
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
-      <Section title={t.settings.legalTitle} description={t.settings.legalNote} icon={<Info />}>
+      <Section collapsible title={t.settings.legalTitle} description={t.settings.legalNote} icon={<Info />}>
         <div className="flex flex-col gap-6">
           <div className="grid gap-4 md:grid-cols-3">
             <Field id="companyName" label={t.settings.companyName} required error={errors.companyName?.message}>
@@ -572,7 +572,7 @@ function AddressForm({ profile }: { profile: SettingsProfile }) {
 
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
-      <Section title={t.settings.addressTitle} icon={<MapPin />}>
+      <Section collapsible title={t.settings.addressTitle} icon={<MapPin />}>
         <div className="flex flex-col gap-6">
           <div className="grid gap-4 md:grid-cols-3">
             <Field id="address" label={t.settings.address} className="md:col-span-3">
