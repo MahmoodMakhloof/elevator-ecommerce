@@ -49,7 +49,7 @@ export function ServicesSection() {
                 className={cn(liftClass, "relative flex h-full flex-col overflow-hidden rounded-lg border border-divider bg-card text-foreground")}
               >
                 {/* One scene height for the four cards, so titles and buttons line up. */}
-                <div className="flex h-[190px] items-center justify-center overflow-hidden border-b border-divider bg-background max-lg:hidden">
+                <div className="flex h-[224px] items-center justify-center overflow-hidden border-b border-divider bg-background max-lg:hidden">
                   <MotionScene scene={key} label={m.features[key].alt} className="w-full" />
                 </div>
                 <div className="flex flex-1 flex-col gap-2 p-4 lg:p-5">
