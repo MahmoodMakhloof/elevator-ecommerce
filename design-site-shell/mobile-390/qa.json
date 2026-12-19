@@ -34,12 +34,10 @@
     "small": [
       "172x34 ابحث عن قطعة…",
       "36x36 بحث",
-      "38x44 قضبان",
-      "196x21 قضيب توجيه T89 قياسي",
-      "196x21 طقم حوامل قضيب T89",
-      "196x41 قضيب توجيه T127 للخدمة الشاقة"
+      "196x41 لوحة تحكم ميتسوبيشي PLC 15 طابق",
+      "196x41 لوحة تحكم شنايدر PLC 30 طابق"
     ],
-    "smallCount": 6,
+    "smallCount": 4,
     "wide": [
       "div.w-[220px] shrink-0 snap-start",
       "div.group relative flex h-full flex-col overflow-hidden rounded-",
