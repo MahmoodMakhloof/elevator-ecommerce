@@ -1,9 +1,8 @@
 "use client";
 
 /**
- * S-Tech: the technician's home. RoleHero (greeting + PRO, live numbers,
- * «قدّم عروضك على الشغل القريب» as the main action, the assistant with a
- * technician's questions), then «يحتاج ردك» (my requests with offers I have not acted on) and
+ * S-Tech: the technician's home. RoleHero (greeting + PRO, the assistant,
+ * three live numbers and four shortcuts), then «يحتاج ردك» (my requests with offers I have not acted on) and
  * «شغل قريب منك» (nearby «اطلب فني» jobs for my provider profile).
  * Data: GET /home/technician (docs/API_V2.md §5).
  */
@@ -52,31 +51,24 @@ export function TechHome({
               <StatusBadge tone="signal" size="sm">
                 PRO
               </StatusBadge>
-              <span aria-hidden>·</span>
             </>
           ) : null
         }
-        tagline={h.techTag}
         error={error}
         stats={[
           { value: data ? (jobs?.items.length ?? 0) : undefined, label: h.statJobs, href: jobs ? "/provider" : "/provider/profile", hot: true },
           { value: data?.requests.newOffers, label: h.statNewOffers, href: "/market/requests", hot: true },
           { value: data?.requests.openRequests, label: h.statOpen, href: "/market/requests" },
         ]}
-        primary={
-          !verified
-            ? { href: "/profile/verification", label: h.verifyCta, body: h.verifyBody, icon: BadgeCheck }
-            : data && !jobs
-              ? { href: "/provider/profile", label: h.setupCta, body: h.setupBody, icon: Wrench }
-              : { href: "/provider", label: h.jobsCta, body: h.jobsBody(jobs?.items.length ?? 0), icon: Wrench }
-        }
         actions={[
-          { href: "/market", label: h.partPhoto, icon: Camera },
+          verified
+            ? { href: data && !jobs ? "/provider/profile" : "/provider", label: h.jobs, icon: Wrench }
+            : { href: "/profile/verification", label: h.verify, icon: BadgeCheck },
+          { href: "/market", label: h.part, icon: Camera },
           { href: "/fault-codes", label: h.faults, icon: Cpu },
           { href: "/items", label: c.home.store, icon: ShoppingBag },
         ]}
         askPlaceholder={h.askTech}
-        prompts={h.techPrompts}
       />
 
       <div className="mx-auto grid max-w-6xl gap-6 px-4 py-4 lg:grid-cols-2 lg:gap-8 lg:px-8 lg:py-8">

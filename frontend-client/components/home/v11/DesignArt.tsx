@@ -100,3 +100,153 @@ export function PhoneArt({ kind, className }: { kind: "customer" | "business"; c
     );
   return null;
 }
+
+/** The four services as the phone canvas draws them (320×160), for the 2×2 grid. */
+export function ServiceArt({ kind, className }: { kind: "market" | "techs" | "tenders" | "cabin"; className?: string }) {
+  return (
+    <svg viewBox="0 0 320 160" aria-hidden className={className}>
+      {kind === "market" ? (
+        <>
+          <rect width="320" height="160" fill="#E7F0FB" />
+          <rect x="118" y="18" width="84" height="130" rx="12" fill="#0B1B3A" />
+          <rect x="124" y="28" width="72" height="104" rx="5" fill="#FFFFFF" />
+          <rect x="136" y="50" width="48" height="48" rx="5" fill="#14652F" />
+          <rect x="146" y="60" width="16" height="16" rx="2" fill="#0B1B3A" />
+          <rect x="166" y="62" width="10" height="6" fill="#F5A524" />
+          <rect x="166" y="72" width="10" height="6" fill="#FFFFFF" />
+          <path d="M144 84h32M144 90h20" stroke="#5BC788" strokeWidth="2" />
+          <path d="M130 46v-8h8M190 46v-8h-8M130 102v8h8M190 102v8h-8" stroke="#0A6FD8" strokeWidth="3" fill="none" strokeLinecap="round" />
+          <circle cx="160" cy="139" r="5" fill="#FFFFFF" />
+          <g className={s.float}>
+          <rect x="22" y="34" width="78" height="34" rx="10" fill="#FFFFFF" />
+          <circle cx="82" cy="51" r="9" fill="#E7F0FB" />
+          <path d="M78 51l3 3 5-6" stroke="#0A6FD8" strokeWidth="2" fill="none" strokeLinecap="round" />
+          <rect x="32" y="44" width="34" height="5" rx="2.5" fill="#0B1B3A" />
+          <rect x="32" y="54" width="22" height="4" rx="2" fill="#C9D1DE" />
+          </g>
+          <g className={s.floatAlt}>
+          <rect x="30" y="84" width="78" height="34" rx="10" fill="#FFFFFF" />
+          <circle cx="90" cy="101" r="9" fill="#E7F0FB" />
+          <path d="M86 101l3 3 5-6" stroke="#0A6FD8" strokeWidth="2" fill="none" strokeLinecap="round" />
+          <rect x="40" y="94" width="34" height="5" rx="2.5" fill="#0B1B3A" />
+          <rect x="40" y="104" width="22" height="4" rx="2" fill="#C9D1DE" />
+          </g>
+          <g className={s.float}>
+          <rect x="222" y="50" width="78" height="34" rx="10" fill="#FFFFFF" />
+          <circle cx="282" cy="67" r="9" fill="#E7F0FB" />
+          <path d="M278 67l3 3 5-6" stroke="#0A6FD8" strokeWidth="2" fill="none" strokeLinecap="round" />
+          <rect x="232" y="60" width="34" height="5" rx="2.5" fill="#0B1B3A" />
+          <rect x="232" y="70" width="22" height="4" rx="2" fill="#C9D1DE" />
+          </g>
+          <g className={s.floatAlt}>
+          <rect x="214" y="100" width="78" height="34" rx="10" fill="#FFFFFF" />
+          <circle cx="274" cy="117" r="9" fill="#E7F0FB" />
+          <path d="M270 117l3 3 5-6" stroke="#0A6FD8" strokeWidth="2" fill="none" strokeLinecap="round" />
+          <rect x="224" y="110" width="34" height="5" rx="2.5" fill="#0B1B3A" />
+          <rect x="224" y="120" width="22" height="4" rx="2" fill="#C9D1DE" />
+          </g>
+        </>
+      ) : null}
+      {kind === "techs" ? (
+        <>
+          <rect width="320" height="160" fill="#FFF3DC" />
+          <rect x="40" y="24" width="110" height="124" rx="8" fill="#0B1B3A" />
+          <rect x="50" y="36" width="43" height="112" fill="#DDE3EC" />
+          <rect x="97" y="36" width="43" height="112" fill="#DDE3EC" />
+          <rect x="78" y="14" width="34" height="14" rx="4" fill="#17305A" />
+          <path d="M90 24l5-6 5 6z" fill="#F5A524" />
+          <g className={s.float}>
+          <path d="M95 62l22 38H73z" fill="#F5A524" stroke="#0B1B3A" strokeWidth="2.5" strokeLinejoin="round" />
+          <path d="M95 75v12M95 93v.5" stroke="#0B1B3A" strokeWidth="3" strokeLinecap="round" />
+          </g>
+          <g transform="translate(186,34)">
+          <circle cx="50" cy="50" r="50" fill="#FFFFFF" />
+          <path d="M14 108c0-22 16-34 36-34s36 12 36 34z" fill="#0A6FD8" />
+          <rect x="42" y="58" width="16" height="20" rx="6" fill="#E0AC7E" />
+          <circle cx="50" cy="46" r="18" fill="#E0AC7E" />
+          <path d="M30 43a20 20 0 0 1 40 0z" fill="#FFFFFF" stroke="#0B1B3A" strokeWidth="2" />
+          <rect x="26" y="41" width="48" height="5" rx="2.5" fill="#FFFFFF" stroke="#0B1B3A" strokeWidth="2" />
+          <circle cx="44" cy="50" r="1.8" fill="#0B1B3A" />
+          <circle cx="56" cy="50" r="1.8" fill="#0B1B3A" />
+          <path d="M45 56q5 3.5 10 0" stroke="#0B1B3A" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+          </g>
+          <g transform="translate(160,96) rotate(-20)">
+          <rect x="0" y="6" width="44" height="9" rx="4" fill="#0B1B3A" />
+          <circle cx="46" cy="10" r="10" fill="#0B1B3A" />
+          <circle cx="50" cy="10" r="5" fill="#FFF3DC" />
+          </g>
+        </>
+      ) : null}
+      {kind === "tenders" ? (
+        <>
+          <rect width="320" height="160" fill="#E6F4EA" />
+          <rect x="34" y="26" width="92" height="122" rx="6" fill="#0B1B3A" />
+          <rect x="46" y="38" width="16" height="13" rx="2" fill="#FFF3DC" />
+          <rect x="72" y="38" width="16" height="13" rx="2" fill="#23406F" />
+          <rect x="98" y="38" width="16" height="13" rx="2" fill="#23406F" />
+          <rect x="46" y="59" width="16" height="13" rx="2" fill="#23406F" />
+          <rect x="72" y="59" width="16" height="13" rx="2" fill="#23406F" />
+          <rect x="98" y="59" width="16" height="13" rx="2" fill="#FFF3DC" />
+          <rect x="46" y="80" width="16" height="13" rx="2" fill="#23406F" />
+          <rect x="72" y="80" width="16" height="13" rx="2" fill="#FFF3DC" />
+          <rect x="98" y="80" width="16" height="13" rx="2" fill="#23406F" />
+          <rect x="46" y="101" width="16" height="13" rx="2" fill="#FFF3DC" />
+          <rect x="72" y="101" width="16" height="13" rx="2" fill="#23406F" />
+          <rect x="98" y="101" width="16" height="13" rx="2" fill="#23406F" />
+          <rect x="46" y="122" width="16" height="13" rx="2" fill="#23406F" />
+          <rect x="72" y="122" width="16" height="13" rx="2" fill="#23406F" />
+          <rect x="98" y="122" width="16" height="13" rx="2" fill="#FFF3DC" />
+          <path d="M130 60h28" stroke="#14652F" strokeWidth="2.5" strokeDasharray="5 5" />
+          <g className={s.float}>
+          <rect x="168" y="22" width="96" height="40" rx="6" fill="#FFFFFF" stroke="#0B1B3A" strokeWidth="2" />
+          <path d="M168 25l48 20 48-20" stroke="#0B1B3A" strokeWidth="2" fill="none" />
+          <circle cx="216" cy="46" r="8" fill="#14652F" />
+          <path d="M212 46l3 3 5-6" stroke="#FFFFFF" strokeWidth="2" fill="none" strokeLinecap="round" />
+          </g>
+          <g className={s.floatAlt}>
+          <rect x="190" y="62" width="96" height="40" rx="6" fill="#FFFFFF" stroke="#0B1B3A" strokeWidth="2" />
+          <path d="M190 65l48 20 48-20" stroke="#0B1B3A" strokeWidth="2" fill="none" />
+          <circle cx="238" cy="86" r="8" fill="#14652F" />
+          <path d="M234 86l3 3 5-6" stroke="#FFFFFF" strokeWidth="2" fill="none" strokeLinecap="round" />
+          </g>
+          <g className={s.float}>
+          <rect x="168" y="102" width="96" height="40" rx="6" fill="#FFFFFF" stroke="#0B1B3A" strokeWidth="2" />
+          <path d="M168 105l48 20 48-20" stroke="#0B1B3A" strokeWidth="2" fill="none" />
+          <circle cx="216" cy="126" r="8" fill="#14652F" />
+          <path d="M212 126l3 3 5-6" stroke="#FFFFFF" strokeWidth="2" fill="none" strokeLinecap="round" />
+          </g>
+        </>
+      ) : null}
+      {kind === "cabin" ? (
+        <>
+          <rect width="320" height="160" fill="#EEF0F4" />
+          <rect x="96" y="14" width="128" height="136" rx="8" fill="#0B1B3A" />
+          <path d="M104 22h112l-18 18h-76z" fill="#FFFFFF" />
+          <ellipse cx="160" cy="31" rx="28" ry="5" fill="#FFF3DC" />
+          <path d="M104 22l18 18v84l-18 18z" fill="#C9D1DE" />
+          <path d="M216 22l-18 18v84l18 18z" fill="#AFC0D8" />
+          <rect x="122" y="40" width="76" height="84" fill="#E7F0FB" />
+          <rect x="146" y="50" width="28" height="60" rx="3" fill="#FFFFFF" opacity="0.8" />
+          <path d="M104 142l18-18h76l18 18z" fill="#7A869A" />
+          <path d="M124 92h72" stroke="#0B1B3A" strokeWidth="3" strokeLinecap="round" />
+          <rect x="202" y="70" width="8" height="24" rx="2" fill="#0B1B3A" />
+          <circle cx="206" cy="76" r="1.6" fill="#F5A524" />
+          <g className={s.float}>
+          <circle cx="48" cy="48" r="16" fill="#C9D1DE" stroke="#FFFFFF" strokeWidth="4" />
+          </g>
+          <g className={s.floatAlt}>
+          <circle cx="48" cy="82" r="16" fill="#7A4A00" stroke="#FFFFFF" strokeWidth="4" />
+          </g>
+          <g className={s.float}>
+          <circle cx="48" cy="116" r="16" fill="#0A3F8F" stroke="#FFFFFF" strokeWidth="4" />
+          </g>
+          <g className={s.floatAlt}>
+          <rect x="246" y="52" width="52" height="56" rx="10" fill="#FFFFFF" />
+          <path d="M258 68h28M258 80h28M258 92h18" stroke="#C9D1DE" strokeWidth="4" strokeLinecap="round" />
+          <circle cx="286" cy="92" r="6" fill="#0A6FD8" />
+          </g>
+        </>
+      ) : null}
+    </svg>
+  );
+}
