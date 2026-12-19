@@ -172,10 +172,7 @@ export function VoiceNoteRecorder({ value, onChange }: { value: Blob | null; onC
         <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-action-soft text-action-text">
           <Mic className="size-5" strokeWidth={1.75} />
         </span>
-        <span className="flex flex-col gap-1">
-          <span className="text-[15px] font-semibold">{c.market.voiceRecord}</span>
-          <span className="text-[13px] text-muted-foreground">{c.market.photoHintSub}</span>
-        </span>
+        <span className="text-[15px] font-semibold">{c.market.voiceRecord}</span>
       </button>
       </>
     );

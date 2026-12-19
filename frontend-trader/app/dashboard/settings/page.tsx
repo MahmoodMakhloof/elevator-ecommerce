@@ -26,6 +26,7 @@ import { ErrorState, PageHeader, Section, SegmentedControl } from "@/components/
 import { CoverageCard } from "@/components/settings/CoverageCard";
 import { OpeningHoursCard } from "@/components/settings/OpeningHoursCard";
 import { WhatsAppNotificationsCard } from "@/components/settings/WhatsAppNotificationsCard";
+import { SaveAllProvider, useSaveAllSection } from "@/components/settings/SaveAllBar";
 import { MobilePhoneCard } from "@/components/settings/MobilePhoneCard";
 import { DeleteAccountCard } from "@/components/settings/DeleteAccountCard";
 import { Button } from "@/components/ui/button";
@@ -345,6 +346,8 @@ function StoreProfileForm({ profile }: { profile: SettingsProfile }) {
     }
   };
 
+  useSaveAllSection("profile", Object.keys(dirtyFields).length > 0 || Boolean(logoFile) || logoRemoved, () => form.handleSubmit(onSubmit)());
+
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
       <Section collapsible title={t.settings.companyTitle} description={managed ? t.settings.companyInfoDescriptionManaged : t.settings.companyInfoDescription} icon={<Building2 />}>
@@ -496,6 +499,8 @@ function LegalForm({ profile }: { profile: SettingsProfile }) {
     }
   };
 
+  useSaveAllSection("legal", Object.keys(dirtyFields).length > 0, () => form.handleSubmit(onSubmit)());
+
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
       <Section collapsible title={t.settings.legalTitle} description={t.settings.legalNote} icon={<Info />}>
@@ -569,6 +574,8 @@ function AddressForm({ profile }: { profile: SettingsProfile }) {
 
   const sectionName = (s: PickupSection) => (locale === "ar" ? s.nameAr || s.name : s.name || s.nameAr || "");
   const pickupValue = form.watch("pickupSectionId") || NO_PICKUP;
+
+  useSaveAllSection("address", Object.keys(dirtyFields).length > 0, () => form.handleSubmit(onSubmit)());
 
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
@@ -1079,6 +1086,7 @@ export default function SettingsPage() {
 
         <div className="min-w-0">
           <TabsContent value="company" className="flex flex-col gap-6">
+            <SaveAllProvider>
             <ProfileGate profile={profile}>
               {(data) => (
                 <>
@@ -1092,6 +1100,7 @@ export default function SettingsPage() {
             {isTraderRole && !managed ? <OpeningHoursCard /> : null}
             {/* Store-order coverage (governorates), as the app's trader/coverage screen. */}
             {isTraderRole ? <CoverageCard /> : null}
+            </SaveAllProvider>
           </TabsContent>
           <TabsContent value="account">
             <ProfileGate profile={profile}>{(data) => <AccountForm profile={data} />}</ProfileGate>

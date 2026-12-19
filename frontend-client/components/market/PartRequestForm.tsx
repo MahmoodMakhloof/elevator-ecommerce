@@ -319,6 +319,13 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
   const label = "flex flex-col gap-2 text-[13px] font-semibold";
   const control = "focus-ring h-12 w-full rounded-md border-[1.5px] border-input bg-card px-3 text-[15px] font-normal";
   const isPro = !!(user?.proType && user?.proVerifiedAt);
+  const whyDisabled = canSubmit
+    ? null
+    : uploading > 0
+      ? c.market.needUploadWait
+      : !place.countryCode
+        ? c.market.needPlace
+        : c.market.needMedia;
   const sendLabel = placeName ? c.market.sendTo(placeName) : c.market.sendGeneric;
   const coverUrl = d.images[active] ?? d.images[0];
   const cover = coverUrl ? previewOf(coverUrl) : undefined;
@@ -358,7 +365,7 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
             </div>
           </>
         )}
-        <div className="absolute inset-x-3 bottom-3 flex items-center gap-2 overflow-x-auto">
+        <div className="absolute inset-x-5 bottom-5 flex items-center gap-2 overflow-x-auto">
           {d.images.map((src, i) => (
             <span key={src} className="relative shrink-0">
               <button
@@ -459,14 +466,8 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
           placeholder={c.market.partPlaceholder}
           value={d.title}
           onChange={(e) => set("title", e.target.value)}
-          aria-describedby={!hasMedia && d.title.trim().length < 2 ? "pr-title-hint" : undefined}
           className="font-normal"
         />
-        {!hasMedia && d.title.trim().length < 2 ? (
-          <span id="pr-title-hint" className="text-[13px] font-normal text-muted-foreground">
-            {c.market.partNameRequired}
-          </span>
-        ) : null}
       </label>
       )}
 
@@ -617,11 +618,17 @@ export function PartRequestForm({ compact = false, sticky = false }: { compact?:
           type="submit"
           disabled={!canSubmit || submitting}
           aria-busy={submitting}
+          aria-describedby={whyDisabled ? "pr-why-disabled" : undefined}
           className="focus-ring press flex h-[52px] w-full items-center justify-center gap-2 rounded-md bg-action px-4 text-base font-semibold text-action-foreground hover:bg-action-hover disabled:opacity-50"
         >
           {submitting && <Loader2 aria-hidden className="size-5 animate-spin" />}
           <span className="truncate">{sendLabel}</span>
         </button>
+        {whyDisabled ? (
+          <p id="pr-why-disabled" className="m-0 text-center text-[13px] text-muted-foreground">
+            {whyDisabled}
+          </p>
+        ) : null}
         <p className="m-0 text-center text-[13px] text-muted-foreground">{isPro ? c.market.proLine : c.market.freeLine}</p>
       </div>
     </form>

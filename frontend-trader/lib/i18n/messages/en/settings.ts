@@ -9,6 +9,8 @@ export const settings: typeof Ar = {
     legalUpdated: "Legal details saved",
     addressUpdated: "Address and pickup saved",
     saveAccount: "Save account details",
+    unsaved: "You have unsaved changes",
+    saveAll: "Save all",
   },
   coverage: {
     title: "Coverage areas",

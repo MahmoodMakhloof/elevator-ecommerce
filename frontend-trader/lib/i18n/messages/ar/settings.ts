@@ -7,6 +7,8 @@ export const settings = {
     legalUpdated: "حُفظت البيانات القانونية",
     addressUpdated: "حُفظ العنوان ومكان الاستلام",
     saveAccount: "احفظ بيانات الحساب",
+    unsaved: "لديك تعديلات غير محفوظة",
+    saveAll: "احفظ الكل",
   },
   coverage: {
     title: "مناطق التغطية",
