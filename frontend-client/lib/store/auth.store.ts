@@ -51,6 +51,32 @@ async function endServerSession(): Promise<boolean> {
   }
 }
 
+/**
+ * This browser has held a session before. The session cookie is httpOnly, so
+ * the page cannot see it; this flag is the only hint that a 401 may come from
+ * a dead cookie worth clearing, rather than from a visitor who never signed in
+ * (whose every page load used to POST /auth/logout for nothing).
+ */
+const SEEN_KEY = "montra.session-seen";
+const sessionSeen = {
+  get: (): boolean => {
+    try {
+      return typeof localStorage !== "undefined" && localStorage.getItem(SEEN_KEY) === "1";
+    } catch {
+      return false;
+    }
+  },
+  set: (on: boolean) => {
+    try {
+      if (typeof localStorage === "undefined") return;
+      if (on) localStorage.setItem(SEEN_KEY, "1");
+      else localStorage.removeItem(SEEN_KEY);
+    } catch {
+      /* storage unavailable */
+    }
+  },
+};
+
 export const useAuthStore = create<AuthState>()((set, get) => ({
   user: null,
   isLoading: false,
@@ -90,6 +116,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   logout: async () => {
     useCartStore.getState().clearCart();
     set({ user: null, sessionState: "anonymous" });
+    sessionSeen.set(false);
     // The httpOnly session cookie lives on the API host; only the server can
     // clear it, so wait for the answer instead of firing and forgetting.
     return endServerSession();
@@ -99,6 +126,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     try {
       const user = (await apiClient.getCurrentUser()) as User;
       set({ user, sessionState: "authenticated" });
+      sessionSeen.set(true);
       return user;
     } catch (err) {
       // Only a 401 means the session is gone. A 403 is a permission answer on
@@ -115,7 +143,11 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
           void get().logout();
         } else {
           set({ sessionState: "anonymous" });
-          void endServerSession(); // still drop a dead session cookie
+          // Drop a dead session cookie, but only if this browser ever had a session.
+          if (sessionSeen.get()) {
+            sessionSeen.set(false);
+            void endServerSession();
+          }
         }
         return null;
       }
@@ -124,6 +156,8 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     }
   },
 
-  setUser: (user) =>
-    set({ user, sessionState: user ? "authenticated" : "anonymous" }),
+  setUser: (user) => {
+    if (user) sessionSeen.set(true);
+    set({ user, sessionState: user ? "authenticated" : "anonymous" });
+  },
 }));

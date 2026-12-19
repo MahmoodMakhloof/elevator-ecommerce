@@ -762,7 +762,7 @@ export const translations = {
     // About
     about: {
       badge: 'عن مونترا',
-      title: 'سوق المصاعد المفتوح في العالم العربي',
+      title: 'سوق المصاعد المفتوح، يبدأ من مصر',
       description: 'مونترا تجمع أصحاب المصاعد بالتجار والفنيين والشركات والمصانع الموثّقين في بلدهم: تطلب ما تحتاجه فتصلك العروض، وتقارن وتختار وتتعامل مباشرة، بلا رسوم خدمة على العميل.',
       story: {
         eyebrow: 'لماذا مونترا؟',
@@ -793,7 +793,7 @@ export const translations = {
         title: 'ما نلتزم به',
         trust: { title: 'وضوح وثقة', description: 'توثيق للتجار والفنيين، وتقييمات لا تُكتب إلا بعد التعامل، وبلا رسوم خفية على العميل' },
         quality: { title: 'جودة وأصالة', description: 'نراجع بيانات من ينضم إلينا، ونحمي طلبات المتجر بالإرجاع والاستبدال، ونحفظ عربون الكابينة في ضمان حتى التسليم' },
-        region: { title: 'خبرة إقليمية', description: 'متخصّصون في المصاعد، نخدم مصر والخليج والعالم العربي بلغتكم وأسعاركم' },
+        region: { title: 'خبرة إقليمية', description: 'متخصّصون في المصاعد، نبدأ من مصر بلغتكم وأسعاركم' },
       },
       cta: {
         title: 'جاهز تبدأ؟',
@@ -1700,7 +1700,7 @@ export const translations = {
     // About
     about: {
       badge: 'About Montra',
-      title: 'The open elevator market for the Arab world',
+      title: 'The open elevator market, starting in Egypt',
       description: 'Montra connects lift owners with verified traders, technicians, companies and factories in their own country: ask for what you need, get offers, compare, choose and deal directly, with no service fee for customers.',
       story: {
         eyebrow: 'Why Montra?',
@@ -1731,7 +1731,7 @@ export const translations = {
         title: 'What we stand for',
         trust: { title: 'Clarity and trust', description: 'Verified traders and technicians, ratings only after dealing, and no hidden fees for customers' },
         quality: { title: 'Quality and authenticity', description: 'We review who joins, protect store orders with returns and exchanges, and hold the cabin deposit in escrow until delivery' },
-        region: { title: 'Regional expertise', description: 'Elevator specialists serving Egypt, the Gulf and the wider Arab world in your language and prices' },
+        region: { title: 'Regional expertise', description: 'Elevator specialists starting in Egypt, in your language and prices' },
       },
       cta: {
         title: 'Ready to start?',
