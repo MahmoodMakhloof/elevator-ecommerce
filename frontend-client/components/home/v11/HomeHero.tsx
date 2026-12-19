@@ -58,7 +58,7 @@ export function HomeHero() {
             <span aria-hidden className="size-2 rounded-full bg-signal" />
             {c.hero.badge}
           </span>
-          <h1 id="home-title" className="m-0 max-w-[16ch] text-balance text-[30px] font-bold leading-[1.4] lg:text-[48px] lg:leading-[1.3]">
+          <h1 id="home-title" className="m-0 max-w-[20ch] text-balance text-[28px] font-bold leading-[1.45] lg:text-[46px] lg:leading-[1.3]">
             {after !== undefined ? (
               <>
                 {before}
@@ -82,7 +82,8 @@ export function HomeHero() {
                 data-testid="home-ask-input"
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
-                placeholder={c.hero.askPlaceholder}
+                placeholder={c.hero.askShort}
+                title={c.hero.askPlaceholder}
                 maxLength={500}
                 enterKeyHint="send"
                 className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
@@ -138,7 +139,7 @@ export function HomeHero() {
           </div>
         </div>
 
-        <HeroScene label={c.hero.scene.label} cards={c.hero.scene} className="max-lg:max-w-[22rem]" />
+        <HeroScene label={c.hero.scene.label} cards={c.hero.scene} className="max-lg:max-w-[18rem]" />
       </div>
 
       <div className="border-t border-on-ink-line bg-ink-3">

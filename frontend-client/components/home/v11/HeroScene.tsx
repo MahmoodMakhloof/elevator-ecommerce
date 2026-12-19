@@ -149,17 +149,17 @@ export function HeroScene({
       <rect x="20" y="514" width="520" height="3" rx="1.5" fill="#17305A" />
       <path d="M236 508v-30h88v30" fill="none" stroke="#3A5578" strokeWidth="3" />
       </svg>
-      <SceneCard icon={Store} title={cards.offer} by={cards.offerBy} className={cn(s.float, "end-[-4%] top-[14%]")} />
+      <SceneCard icon={Store} title={cards.offer} by={cards.offerBy} className={cn(s.float, "end-0 top-[12%] lg:end-[-4%] lg:top-[14%]")} />
       <SceneCard icon={Wrench} title={cards.tech} by={cards.techBy} className={cn(s.floatAlt, "start-[-6%] top-[46%] max-sm:hidden")} />
-      <SceneCard icon={Factory} title={cards.cabin} by={cards.cabinBy} className={cn(s.float, "bottom-[12%] end-0")} />
+      <SceneCard icon={Factory} title={cards.cabin} by={cards.cabinBy} className={cn(s.float, "bottom-[10%] start-0 lg:start-auto lg:end-0 lg:bottom-[12%]")} />
     </div>
   );
 }
 
 function SceneCard({ icon: Icon, title, by, className }: { icon: LucideIcon; title: string; by: string; className?: string }) {
   return (
-    <div aria-hidden className={cn("absolute flex items-center gap-3 whitespace-nowrap rounded-lg bg-card py-2 pe-4 ps-3 text-foreground shadow-2", className)}>
-      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-action-soft text-action-text">
+    <div aria-hidden className={cn("absolute flex items-center gap-2 whitespace-nowrap rounded-lg bg-card py-2 pe-3 ps-2 text-foreground shadow-2 lg:gap-3 lg:pe-4 lg:ps-3", className)}>
+      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-action-soft text-action-text lg:size-10">
         <Icon className="size-5" strokeWidth={1.75} />
       </span>
       <span className="flex flex-col">
