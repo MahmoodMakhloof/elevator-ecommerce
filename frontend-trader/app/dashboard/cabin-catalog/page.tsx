@@ -346,7 +346,15 @@ function PriceBookInner() {
     <div className="flex flex-col gap-6" data-cabin-form>
       <PageHeader className="mb-0 md:mb-0" title={c.title} description={c.description} />
 
-      <OfferRules />
+      <OfferRules
+        active={profileLoaded ? Boolean(profile && profile.isActive !== false) : null}
+        options={
+          book
+            ? book.groups.some((g) => g.options.length > 0) &&
+              book.groups.every((g) => g.options.every((o) => isRowPriced(bookInitial[o.optionId])))
+            : null
+        }
+      />
 
       <BaseSection
         loaded={profileLoaded}
@@ -426,17 +434,32 @@ function PriceBookInner() {
 
 /* ───────────────────────────── pieces ───────────────────────────── */
 
-function OfferRules() {
+/** true = met, false = not met yet, null = can't be told from this page (depends on each request / the account). */
+type RuleState = boolean | null;
+
+function OfferRules({ active, options }: { active: RuleState; options: RuleState }) {
   const { t } = useI18n();
   const c = t.cabin.catalog;
-  const rules = [c.rules.active, c.rules.size, c.rules.capacity, c.rules.options, c.rules.account];
+  const rules: { text: string; state: RuleState }[] = [
+    { text: c.rules.active, state: active },
+    { text: c.rules.size, state: null },
+    { text: c.rules.capacity, state: null },
+    { text: c.rules.options, state: options },
+    { text: c.rules.account, state: null },
+  ];
   return (
     <Section title={c.howOffersWork} icon={<Info />}>
       <ul className="grid gap-2 text-sm text-foreground/90 sm:grid-cols-2">
         {rules.map((rule) => (
-          <li key={rule} className="flex items-start gap-2">
-            <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-            <span>{rule}</span>
+          <li key={rule.text} className="flex items-start gap-2">
+            {rule.state === true ? (
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-label={c.ruleMet} />
+            ) : rule.state === false ? (
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-label={c.ruleUnmet} />
+            ) : (
+              <span className="mt-2 ms-1.5 me-0.5 size-1.5 shrink-0 rounded-full bg-muted-foreground/60" aria-hidden="true" />
+            )}
+            <span>{rule.text}</span>
           </li>
         ))}
       </ul>
@@ -525,7 +548,7 @@ function NumberField({
           className={cn("numeric", unit && "pe-16")}
         />
         {unit ? (
-          <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs text-muted-foreground">
+          <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
             {unit}
           </span>
         ) : null}
@@ -871,7 +894,7 @@ function GroupSection({
                         aria-describedby={rowError?.price ? `${priceId}-error` : undefined}
                         className="numeric pe-28"
                       />
-                      <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs text-muted-foreground">
+                      <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
                         {unit}
                       </span>
                     </div>
@@ -902,7 +925,7 @@ function GroupSection({
                         aria-describedby={rowError?.extraDays ? `${daysId}-error` : `${daysId}-hint`}
                         className="numeric pe-12"
                       />
-                      <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs text-muted-foreground">
+                      <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
                         +{t.cabin.units.days}
                       </span>
                     </div>

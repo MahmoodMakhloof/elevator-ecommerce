@@ -15,6 +15,7 @@ export const settings: typeof Ar = {
     intro: "The governorates you serve for store orders. The open market is not affected.",
     all: "No governorates chosen: you get orders from every governorate.",
     count: "Selected: {count} governorates",
+    allToggle: "All governorates",
     search: "Search a governorate",
     save: "Save ({count})",
     saved: "Coverage areas saved",

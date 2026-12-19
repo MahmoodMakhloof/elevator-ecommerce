@@ -24,6 +24,7 @@ import { apiClient } from "@/lib/api/client";
 import { interpolate, useI18n } from "@/lib/i18n";
 import {
   ORDER_TABS,
+  shortOrderRef,
   countOrdersByTab,
   filterOrders,
   isOrderTab,
@@ -117,7 +118,7 @@ function OrdersList() {
       mobile: "title",
       cell: (o) => (
         <bdi dir="ltr" className="numeric">
-          {o.order?.orderNumber ?? o.orderId.slice(0, 8)}
+          {shortOrderRef(o.order?.orderNumber) || o.orderId.slice(0, 8)}
         </bdi>
       ),
     },

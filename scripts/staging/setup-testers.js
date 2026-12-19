@@ -17,6 +17,12 @@ const p = new PrismaClient(); const PW = process.env.STAGING_PW;
     const pr = await p.traderProfile.upsert({ where: { userId: t.id }, update: data, create: { userId: t.id, companySlug: `staging-${k}`, ...data } });
     out[k] = t.id; out[k + 'Profile'] = pr.id;
   }
+  { // Cabin factory: CABIN_MANUFACTURER + TraderProfile flagged isCabinManufacturer (not a parts supplier).
+    const f = await u('factory', 'CABIN_MANUFACTURER', 'مصنع كبائن التجربة'); const phone = '01155443322';
+    const data = { companyName: 'مصنع كبائن التجربة', isVerified: true, isActive: true, phone, whatsappPhone: phone, isCabinManufacturer: true, isSupplier: false };
+    const pr = await p.traderProfile.upsert({ where: { userId: f.id }, update: data, create: { userId: f.id, companySlug: 'staging-factory', ...data } });
+    out.factory = f.id; out.factoryProfile = pr.id;
+  }
   const sc = await p.serviceCategory.upsert({ where: { slug: 'repair' }, update: {}, create: { slug: 'repair', nameAr: 'إصلاح أعطال', nameEn: 'Repairs' } }); out.serviceCategoryId = sc.id;
   const reg = await p.region.findFirst({ where: { countryCode: 'EG' } }) || await p.region.create({ data: { countryCode: 'EG', nameAr: 'القاهرة', nameEn: 'Cairo', latitude: 30, longitude: 31 } }); out.regionId = reg.id;
   for (let i = 1; i <= 3; i++) {
@@ -26,7 +32,7 @@ const p = new PrismaClient(); const PW = process.env.STAGING_PW;
     out[`tech${i}`] = t.id;
   }
   await p.customerWallet.upsert({ where: { userId: out.customer }, create: { userId: out.customer, balance: 20000 }, update: { balance: 20000 } });
-  const bank = JSON.stringify({ bankName: 'بنك تجريبي', iban: 'TEST-0000', accountName: 'Montra STAGING' });
+  const bank = JSON.stringify({ bankName: 'بنك تجريبي', iban: 'TEST-0000', accountNumber: '0000000000', accountName: 'Montra STAGING' });
   await p.systemSetting.upsert({ where: { key: 'platform_bank_details' }, update: { value: bank }, create: { key: 'platform_bank_details', value: bank } });
   console.log(JSON.stringify(out));
 })().catch(e => { console.error(e.message); process.exit(1); }).finally(() => p.$disconnect());

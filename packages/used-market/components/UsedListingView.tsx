@@ -11,7 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Flag, Heart, MapPin, MessageCircle, Pencil, Share2, Star, Trash2 } from "lucide-react";
 import { assetUrl, usedApi, usedError } from "@/lib/used/api";
-import { notify, publicListingUrl, usedRoutes, useUsedSession } from "@/lib/used/adapter";
+import { localizeCity, notify, publicListingUrl, usedRoutes, useUsedSession } from "@/lib/used/adapter";
 import type { Contact, Listing } from "@/lib/used/types";
 import {
   BackToUsed,
@@ -135,7 +135,7 @@ export function UsedListingView({ id, initial }: { id: string; initial?: Listing
     });
   };
   const rateOpen = l.reveal && !l.reveal.reviewed && new Date(l.reveal.rateableAt).getTime() <= Date.now();
-  const place = [l.city, l.region ? (c.ar ? l.region.nameAr : l.region.nameEn) : null, l.country ? (c.ar ? l.country.nameAr : l.country.nameEn) : l.countryCode].filter(Boolean).join(" · ");
+  const place = [localizeCity(l.city, c.ar ? "ar" : "en"), l.region ? (c.ar ? l.region.nameAr : l.region.nameEn) : null, l.country ? (c.ar ? l.country.nameAr : l.country.nameEn) : l.countryCode].filter(Boolean).join(" · ");
   const specs: Array<[string, string | number]> = [
     ...(l.brand ? [[c.L("الماركة", "Brand"), l.brand] as [string, string]] : []),
     ...(l.model ? [[c.L("الموديل", "Model"), l.model] as [string, string]] : []),

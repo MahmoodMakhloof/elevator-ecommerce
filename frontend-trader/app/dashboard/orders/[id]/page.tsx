@@ -11,6 +11,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Copy,
   FileText,
   History,
   MapPin,
@@ -70,6 +71,7 @@ import {
   lineTotal,
   localizedItemName,
   orderItemImageUrl,
+  shortOrderRef,
   type StepState,
 } from "@/lib/orders";
 import { printHtmlDocument } from "@/lib/print";
@@ -218,6 +220,15 @@ function OrderDetail() {
   const action = getPrimaryAction(order.status);
   const orderNumber = order.order?.orderNumber ?? order.orderId.slice(0, 8);
 
+  // What happens after «تم التسليم»: prepaid orders credit the supplier's balance; when cash is
+  // still collected at the door the delivery is recorded and the account reconciled.
+  const deliverHint =
+    action === "deliver"
+      ? order.supplierView?.customerPaidPlatform && !hasBalanceDueAtDoor(order)
+        ? t.orders.deliverHintPaid
+        : t.orders.deliverHintCash
+      : null;
+
   const primaryButtons = (fullWidth: boolean) =>
     action === "ship" ? (
       <Button variant="electric" size={fullWidth ? "lg" : "default"} className={cn(fullWidth && "flex-1")} onClick={() => setShipOpen(true)}>
@@ -258,8 +269,21 @@ function OrderDetail() {
           <>
             {t.orders.order}{" "}
             <bdi dir="ltr" className="numeric">
-              {orderNumber}
+              {shortOrderRef(orderNumber)}
             </bdi>
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard?.writeText(orderNumber).then(
+                  () => toast.success(t.common.copied),
+                  () => undefined,
+                );
+              }}
+              aria-label={`${t.common.copy} ${t.orders.orderNumber}`}
+              className="ms-2 inline-flex size-8 items-center justify-center rounded-md align-middle text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Copy className="size-4" aria-hidden="true" />
+            </button>
           </>
         }
         meta={<StatusBadge kind="subOrder" status={order.status} />}
@@ -269,6 +293,7 @@ function OrderDetail() {
 
       <div className="flex flex-col gap-4 md:gap-6">
         <StatusGuidance order={order} now={now} t={t.orders} />
+        {deliverHint ? <p className="hidden text-sm text-muted-foreground md:block">{deliverHint}</p> : null}
         <OrderStepper order={order} t={t.orders} />
         {order.assignmentReason ? (
           <p className="text-sm text-muted-foreground">{t.orders.assignmentReason[order.assignmentReason]}</p>
@@ -301,8 +326,9 @@ function OrderDetail() {
       {/* Phones: keep the next step within thumb reach. */}
       {action ? (
         <>
-          <div className="h-24 md:hidden" aria-hidden="true" />
+          <div className={cn("md:hidden", deliverHint ? "h-32" : "h-24")} aria-hidden="true" />
           <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 shadow-lg backdrop-blur supports-[backdrop-filter]:bg-card/85 md:hidden">
+            {deliverHint ? <p className="mb-2 text-center text-xs text-muted-foreground">{deliverHint}</p> : null}
             <div className="flex items-center gap-2">{primaryButtons(true)}</div>
           </div>
         </>
@@ -633,7 +659,7 @@ function ItemsSection({ order }: { order: TraderSubOrder }) {
 function CustomerSection({ order, onRepick }: { order: TraderSubOrder; onRepick: () => void }) {
   const { t, locale } = useI18n();
   const customer = order.order?.user;
-  const address = formatShippingAddress(order.order?.shippingAddress, locale === "ar" ? "، " : ", ");
+  const address = formatShippingAddress(order.order?.shippingAddress, locale === "ar" ? "، " : ", ", locale);
   const showRecipient =
     address?.recipientName && address.recipientName.trim() !== (customer?.name ?? "").trim();
   const showRecipientPhone = address?.recipientPhone && address.recipientPhone !== customer?.phone;
@@ -641,6 +667,12 @@ function CustomerSection({ order, onRepick }: { order: TraderSubOrder; onRepick:
   return (
     <Section title={t.orders.customerSection} icon={<User />}>
       <InfoList>
+        <InfoRow
+          label={t.orders.orderNumber}
+          value={order.order?.orderNumber ?? order.orderId.slice(0, 8)}
+          ltr
+          copyable
+        />
         <InfoRow label={t.orders.customerName} value={customer?.name} />
         <InfoRow
           label={t.orders.phone}

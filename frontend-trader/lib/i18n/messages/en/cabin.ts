@@ -324,6 +324,8 @@ export const cabin: typeof Ar = {
     baseLoadError: "Couldn't load your base rates and sizes. Try again.",
 
     howOffersWork: "When do you get an offer?",
+    ruleMet: "Met",
+    ruleUnmet: "Not met yet",
     rules: {
       active: "Receiving offers is on and your base rates are saved.",
       size: "The cabin's size is within your range (width, depth and height).",

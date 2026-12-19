@@ -18,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { apiClient } from "@/lib/api/client";
 import { pluralize } from "@/lib/catalog";
+import { shortOrderRef } from "@/lib/orders";
 import { interpolate, useI18n } from "@/lib/i18n";
 import {
   appendPage,
@@ -292,7 +293,7 @@ export default function InboxPage() {
 
   const titleOf = (i: InboxRow) => {
     if (i.kind === "PART_ORDER" || i.kind === "CABIN_ORDER" || i.kind === "RETURN" || i.kind === "INVOICE")
-      return interpolate(v.titles[i.kind], { number: i.kind === "RETURN" || i.kind === "INVOICE" ? i.title : (i.reference ?? i.title) });
+      return interpolate(v.titles[i.kind], { number: i.kind === "INVOICE" ? i.title : shortOrderRef(i.kind === "RETURN" ? i.title : (i.reference ?? i.title)) });
     return i.title;
   };
   const metaOf = (i: InboxRow, m: MarketItem | undefined) => {

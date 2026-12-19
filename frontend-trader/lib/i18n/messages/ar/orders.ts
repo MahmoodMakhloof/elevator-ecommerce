@@ -56,6 +56,8 @@ export const orders = {
   // Primary actions
   shipAction: "جهّز واشحن",
   deliverAction: "تم التسليم للعميل",
+  deliverHintPaid: "بعد التأكيد يُضاف مستحقك لرصيدك.",
+  deliverHintCash: "بعد التأكيد يُسجَّل التسليم ويُحدَّث حسابك مع مونترا.",
   deliveryFailedAction: "تعذّر التوصيل",
   nextStep: "الخطوة التالية",
 

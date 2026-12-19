@@ -52,6 +52,8 @@ export const orders: typeof Ar = {
 
   shipAction: "Prepare & ship",
   deliverAction: "Delivered to customer",
+  deliverHintPaid: "Once confirmed, your amount is added to your balance.",
+  deliverHintCash: "Once confirmed, the delivery is recorded and your account with Montra is updated.",
   deliveryFailedAction: "Delivery didn't happen",
   nextStep: "Next step",
 
