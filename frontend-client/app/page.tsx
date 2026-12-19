@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { HomeContent } from "@/components/home/HomeContent";
-import type { HomeGuideLink } from "@/components/home/v11/PlatformSection";
+import type { HomeGuideLink } from "@/components/home/v11/ToolsSection";
 import type { TrustStats } from "@/components/home/v11/TrustSection";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { ALL_GUIDES } from "@/content/guides";

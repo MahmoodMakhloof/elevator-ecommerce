@@ -21,6 +21,7 @@ import type { Brand, Category, Item } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Band, SectionHead, TextLink, liftClass } from "./parts";
 
+// The «popular searches» chips moved to the hero strip («الأكثر طلبًا»).
 const CHIP =
   "focus-ring press inline-flex min-h-11 items-center gap-2 rounded-md border border-border-strong bg-card px-4 text-sm font-medium text-foreground hover:border-action hover:text-action-text";
 
@@ -81,19 +82,6 @@ export function BrowseSection({ categories: initial, featuredItems, brands }: { 
           </ul>
         </div>
       ) : null}
-
-      <div className="flex flex-col gap-3">
-        <h3 className="m-0 text-lg font-bold">{c.browse.popular}</h3>
-        <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
-          {c.browse.searches.map(([label, q]) => (
-            <li key={q}>
-              <Link href={`/items?search=${encodeURIComponent(q)}`} className={CHIP}>
-                {label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </div>
 
       {featuredItems.length > 0 ? (
         <div className="flex flex-col gap-4">

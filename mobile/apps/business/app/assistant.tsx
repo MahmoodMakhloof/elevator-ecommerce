@@ -9,9 +9,11 @@
  *
  * Signed-in transcripts are kept on the server, so only the last turns are
  * sent (below the summarizing threshold — no client-side memory protocol).
+ *
+ * `?q=` (the inbox's «اسأل مساعد مونترا» field) is sent once as the first question.
  */
-import { useCallback, useRef, useState } from 'react';
-import { Stack } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Chip, Icon, Loading, Screen, Text, projectsApi, useI18n, useTheme, useFontStyle } from '@montra/core';
 import { ChatCards } from '../src/features/assistant/ChatCards';
@@ -67,6 +69,15 @@ export default function BusinessAssistantScreen() {
     },
     [messages, sending, conversationId, locale, t],
   );
+
+  // The inbox field opens this screen with its question: send it once.
+  const { q } = useLocalSearchParams<{ q?: string }>();
+  const askedRef = useRef(false);
+  useEffect(() => {
+    if (askedRef.current || typeof q !== 'string' || !q.trim()) return;
+    askedRef.current = true;
+    void send(q);
+  }, [q, send]);
 
   const onActionResult = (r: projectsApi.ChatActionResult) => {
     if (r.status === 'DONE') {

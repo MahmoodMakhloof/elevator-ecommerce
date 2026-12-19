@@ -12,10 +12,12 @@
  * that spends money or cannot be undone runs until the user taps «تأكيد»
  * (ChatCards → POST /chat/actions/:id/confirm). The UI language and this
  * device's cart go with each message (the server re-prices the cart).
+ *
+ * `?q=` (the Home's «اسأل مساعد مونترا» field) is sent once as the first question.
  */
 
-import { useCallback, useRef, useState } from 'react';
-import { Stack } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { Alert, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import {
   Chip,
@@ -115,6 +117,15 @@ export default function ProjectAssistantScreen() {
     },
     [messages, memory, sending, t, locale, signedIn, cartLines],
   );
+
+  // The Home field opens this screen with its question: send it once.
+  const { q } = useLocalSearchParams<{ q?: string }>();
+  const askedRef = useRef(false);
+  useEffect(() => {
+    if (askedRef.current || typeof q !== 'string' || !q.trim()) return;
+    askedRef.current = true;
+    void sendText(q);
+  }, [q, sendText]);
 
   const sendImage = useCallback(
     async (res: PickResult) => {
