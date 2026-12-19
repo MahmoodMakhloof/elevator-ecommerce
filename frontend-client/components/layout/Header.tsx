@@ -404,7 +404,7 @@ export function Header() {
                     <Link
                       href="/market"
                       data-testid="header-quote-cta"
-                      className="focus-ring press ms-1 hidden h-11 shrink-0 items-center rounded-full bg-action px-5 text-sm font-semibold text-action-foreground hover:bg-action-hover xl:inline-flex"
+                      className="focus-ring press ms-1 hidden h-11 shrink-0 items-center rounded-full bg-action px-5 text-sm font-semibold text-action-foreground hover:bg-action-hover min-[1536px]:inline-flex"
                     >
                       {c.ar ? "اطلب عرض سعر" : "Request a quote"}
                     </Link>
