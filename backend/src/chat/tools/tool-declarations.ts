@@ -85,6 +85,30 @@ export const TOOL_DECLARATIONS: ToolDeclaration[] = [
       required: ['type'],
     },
   },
+  {
+    name: 'estimate_lift_size',
+    description:
+      'لما العميل مش عارف المقاس (قدرة الماكينة بالحصان، الحمولة، السرعة): اسأله عدد الأدوار وعدد الركاب، وهي ترجّع تقدير تقريبي (حمولة، سرعة، قدرة بالحصان) تختار بيه من الكتالوج. التقدير يأكده الفني.',
+    parameters: {
+      type: 'object',
+      properties: {
+        floors: { type: 'number', description: 'عدد الأدوار' },
+        passengers: { type: 'number', description: 'عدد الركاب (الأفراد)' },
+        loadKg: { type: 'number', description: 'الحمولة بالكيلو لو العميل عارفها' },
+        drive: { type: 'string', enum: ['geared', 'gearless'], description: 'نوع الماكينة لو معروف' },
+      },
+    },
+  },
+  {
+    name: 'note_learning',
+    description:
+      'سجّل معلومة مفيدة اتعلمتها من المحادثة عشان فريق مونترا يراجعها (مثلاً: اسم شائع لقطعة، سؤال بيتكرر، قطعة العملاء بيطلبوها ومش عندنا). ماتسجلش بيانات شخصية ولا أسعار ولا وعود.',
+    parameters: {
+      type: 'object',
+      properties: { fact: { type: 'string', description: 'المعلومة في جملة واحدة واضحة' } },
+      required: ['fact'],
+    },
+  },
 ];
 
 export async function executeTool(
@@ -107,6 +131,10 @@ export async function executeTool(
       return tools.getCompanyInfo(args);
     case 'get_part_knowledge':
       return tools.getPartKnowledge(args);
+    case 'estimate_lift_size':
+      return tools.estimateLiftSize(args);
+    case 'note_learning':
+      return tools.noteLearning(args);
     default:
       return { error: `unknown tool: ${name}` };
   }
