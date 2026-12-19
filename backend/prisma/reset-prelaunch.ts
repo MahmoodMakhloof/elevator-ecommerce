@@ -49,6 +49,7 @@ export const KEEP_MODELS: Record<string, string> = {
   ...group('CMS / home content / blog', 'Banner', 'CompletedProject', 'ShowcaseClient', 'BlogCategory', 'BlogPost'),
   ...group('used-market category taxonomy (reference data)', 'UsedCategory'),
   ...group('fault-code reference library', 'FaultCodeBrand', 'FaultCodeModel', 'FaultCode'),
+  ...group('what the assistant learned (admin-reviewed facts, missed searches)', 'AssistantNote'),
   ...group('integration clients (ERP API keys / webhooks)', 'IntegrationClient'),
   ...group('JUDGEMENT: real Search Console data, not test activity', 'SearchConsoleRow', 'SearchConsoleSync'),
   ...group('JUDGEMENT: compliance - record of who purged what (User FK is SET NULL)', 'PurgeAudit'),
