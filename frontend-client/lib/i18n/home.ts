@@ -12,7 +12,7 @@ import { useManagedMarket } from "@/components/providers/site-config-provider";
 
 const ar = {
   hero: {
-    badge: "المنصة التي تربط مجال المصاعد كله",
+    badge: "سوق المصاعد، في مكان واحد",
     title: "كل ما يخص مصعدك، في مكان واحد",
     titleMark: "مصعدك",
     body: "نربط العملاء بالفنيين والشركات والتجار والمصانع. اطلب مرة واحدة، وقارن العروض، واختر.",
@@ -67,7 +67,7 @@ const ar = {
     alt: "أضف إعلانك",
   },
   network: {
-    title: "مونترا تربط مجال المصاعد كله",
+    title: "سوق المصاعد كله على مونترا",
     lead: "كل من يعمل في المصاعد أو يحتاجها، في شبكة واحدة.",
     hub: "مونترا",
     nodes: [
@@ -155,7 +155,7 @@ type Copy = typeof ar;
 
 const en: Copy = {
   hero: {
-    badge: "The platform that connects the whole elevator trade",
+    badge: "The elevator market, in one place",
     title: "Everything for your elevator, in one place",
     titleMark: "elevator",
     body: "We connect customers with technicians, companies, traders and factories. Ask once, compare the offers, and choose.",
@@ -210,7 +210,7 @@ const en: Copy = {
     alt: "Post a listing",
   },
   network: {
-    title: "Montra connects the whole elevator trade",
+    title: "The whole elevator market on Montra",
     lead: "Everyone who works with elevators or needs one, in one network.",
     hub: "Montra",
     nodes: [

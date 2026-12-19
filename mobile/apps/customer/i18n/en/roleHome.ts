@@ -64,7 +64,7 @@ export const roleHome = {
   },
   customer: {
     signIn: 'Sign in',
-    badge: 'The platform that connects the whole elevator trade',
+    badge: 'The elevator market, in one place',
     title: 'Everything for your elevator, in one place',
     search: 'Search for a part or brand',
     ask: 'Ask',
