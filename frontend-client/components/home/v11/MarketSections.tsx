@@ -26,6 +26,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { MotionScene } from "@/components/motion/MotionScene";
+import { ProjectCard } from "@/components/projects-gallery/ProjectCard";
+import type { CompletedProject } from "@/lib/trust/types";
 import { usePilot } from "@/components/providers/site-config-provider";
 import { useHomeCopy } from "@/lib/i18n/home";
 import { useMotionCopy } from "@/lib/i18n/motion";
@@ -157,9 +159,33 @@ export function WhySection() {
   );
 }
 
-export function ProjectsSection() {
+/**
+ * «مشاريع تُنفَّذ عبر مونترا»: the latest real completed projects when the admin
+ * has published some (with the gallery link), otherwise the three building
+ * types as illustrations, each opening a new tender.
+ */
+export function ProjectsSection({ projects = [] }: { projects?: CompletedProject[] }) {
   const c = useHomeCopy();
   const pilot = usePilot();
+  if (projects.length > 0) {
+    return (
+      <Band id="projects" labelledBy="projects-title" className="bg-card">
+        <SectionHead
+          id="projects-title"
+          title={c.projects.title}
+          lead={c.projects.lead}
+          link={isHrefOpen(pilot, "/projects-gallery") ? { href: "/projects-gallery", label: c.projects.gallery } : undefined}
+        />
+        <ul className="m-0 grid list-none gap-4 p-0 md:grid-cols-3">
+          {projects.map((p, i) => (
+            <li key={p.id} data-reveal style={{ ["--i" as string]: i }} className="min-w-0">
+              <ProjectCard project={p} headingLevel="h3" />
+            </li>
+          ))}
+        </ul>
+      </Band>
+    );
+  }
   if (!isHrefOpen(pilot, "/tenders/new")) return null;
   return (
     <Band id="projects" labelledBy="projects-title" className="bg-card">

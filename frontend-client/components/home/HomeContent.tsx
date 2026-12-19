@@ -2,7 +2,7 @@
 
 import { RoleHome } from "@/components/home/v2/RoleHome";
 import { useAuthStore } from "@/lib/store/auth.store";
-import type { ReviewSummary, ShowcaseClient } from "@/lib/trust/types";
+import type { CompletedProject, ReviewSummary, ShowcaseClient } from "@/lib/trust/types";
 import type { Brand, Category, Item } from "@/lib/types";
 import { AppSection } from "./v11/AppSection";
 import { BrowseSection } from "./v11/BrowseSection";
@@ -22,6 +22,8 @@ export interface HomeContentProps {
   clients: ShowcaseClient[];
   reviews?: ReviewSummary | null;
   guides: HomeGuideLink[];
+  /** The latest completed projects (admin «المشاريع المنفذة»), newest first. */
+  projects?: CompletedProject[];
 }
 
 /**
@@ -49,7 +51,7 @@ export interface HomeContentProps {
  * before paint for a visitor who was signed in last time (data-guest-only,
  * lib/home/session-hint), then by `hidden` once the session is known.
  */
-export function HomeContent({ featuredItems, categories, brands, stats, clients, reviews, guides }: HomeContentProps) {
+export function HomeContent({ featuredItems, categories, brands, stats, clients, reviews, guides, projects = [] }: HomeContentProps) {
   const sessionState = useAuthStore((s) => s.sessionState);
   const guestOnly = {
     "data-guest-only": sessionState === "unknown" ? "" : undefined,
@@ -66,7 +68,7 @@ export function HomeContent({ featuredItems, categories, brands, stats, clients,
       <ToolsSection guides={guides} />
       <BrowseSection categories={categories} featuredItems={featuredItems} brands={brands} />
       <UsedSection />
-      <ProjectsSection />
+      <ProjectsSection projects={projects} />
       <NetworkSection />
       <WhySection />
       <TrustSection stats={stats} clients={clients} reviews={reviews} />
