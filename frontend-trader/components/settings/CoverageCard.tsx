@@ -11,6 +11,7 @@ import { apiClient } from "@/lib/api/client";
 import { getErrorMessage } from "@/lib/api/errors";
 import { interpolate, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { useSaveAllSection } from "./SaveAllBar";
 
 interface Zone {
   id: string;
@@ -90,6 +91,8 @@ export function CoverageCard() {
       setSaving(false);
     }
   };
+
+  useSaveAllSection("coverage", dirty, save);
 
   return (
     <Section
