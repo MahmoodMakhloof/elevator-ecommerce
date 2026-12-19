@@ -9,7 +9,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { AuthShell, FloorsArt, useLeaveAuth } from "@/components/auth/AuthShell";
+import { AuthShell, useLeaveAuth } from "@/components/auth/AuthShell";
 import { PhoneOtpLogin } from "@/components/market/PhoneOtpLogin";
 import { VerifyEmailCard } from "@/components/account/VerifyEmailCard";
 import { useV2 } from "@/lib/i18n/v2";
@@ -20,7 +20,7 @@ import { useAuthStore } from "@/lib/store/auth.store";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "sonner";
 import { safeRedirectPath } from "@/lib/safe-redirect";
-import { Building, Building2, Eye, EyeOff, Loader2, Wrench } from "lucide-react";
+import { Building, Building2, Check, Eye, EyeOff, Loader2, Wrench } from "lucide-react";
 
 const schema = z.object({
   name: z.string().min(2),
@@ -119,18 +119,25 @@ export default function RegisterPage() {
         aria-checked={on}
         onClick={() => setRole(key)}
         className={cn(
-          "focus-ring press flex w-full items-center gap-4 rounded-lg p-4 text-start",
+          "focus-ring press flex min-h-[76px] w-full items-center gap-4 rounded-xl p-4 text-start transition-colors",
           on ? "border-2 border-action bg-action-soft" : "border-[1.5px] border-border-strong bg-card",
         )}
       >
-        <span className={cn("grid size-12 shrink-0 place-items-center rounded-md", on ? "bg-card text-action-text" : "bg-divider text-muted-foreground")}>
+        <span className={cn("grid size-12 shrink-0 place-items-center rounded-full", on ? "bg-card text-action-text" : "bg-action-soft text-action-text")}>
           <Icon aria-hidden className="size-6" strokeWidth={1.75} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="text-base font-semibold">{title}</span>
           <span className="text-[13px] text-muted-foreground">{sub}</span>
         </span>
-        {on ? <span className="text-xs font-semibold text-action-text">{c.auth.selected}</span> : null}
+        {on ? (
+          <span className="grid size-6 shrink-0 place-items-center rounded-full bg-action text-action-foreground">
+            <Check aria-hidden className="size-3.5" strokeWidth={3} />
+            <span className="sr-only">{c.auth.selected}</span>
+          </span>
+        ) : (
+          <span aria-hidden className="size-6 shrink-0 rounded-full border-2 border-border-strong" />
+        )}
       </button>
     );
   };
@@ -139,16 +146,10 @@ export default function RegisterPage() {
     return (
       <AuthShell onBack={leave}>
         <div className="flex flex-1 flex-col gap-3" data-v2>
-          {/* Phones: the navy welcome band of A-Welcome (desktop shows it beside the form). */}
-          {/* The drawing has its own column (hidden on very narrow screens), so it never sits on the headline. */}
-          <div className="-mx-5 -mt-2 mb-2 flex items-center gap-4 overflow-hidden bg-ink px-6 pb-8 pt-6 text-white lg:hidden">
-            <div className="flex min-w-0 flex-1 flex-col gap-4">
-              <p className="m-0 text-[26px] font-bold leading-[1.4]">{c.auth.welcomeTitle}</p>
-              <p className="m-0 text-sm leading-[1.7] text-on-ink-muted">{c.auth.welcomeBody}</p>
-            </div>
-            <FloorsArt className="pointer-events-none h-[130px] w-[104px] shrink-0 opacity-90 max-[380px]:hidden ltr:-scale-x-100" />
+          <div className="mb-2 flex flex-col gap-2">
+            <h1 className="m-0 text-[26px] font-bold leading-[1.4] lg:text-[30px]">{c.auth.createTitle}</h1>
+            <p className="m-0 text-[15px] leading-[1.7] text-muted-foreground">{c.auth.whoTitle}</p>
           </div>
-          <h1 className="m-0 mb-1 text-[17px] font-bold leading-[1.35] lg:text-2xl">{c.auth.whoTitle}</h1>
           <div role="radiogroup" aria-label={c.auth.whoTitle} className="flex flex-col gap-3">
             {roleCard("TECHNICIAN", c.auth.roleTech as [string, string], Wrench)}
             {roleCard("COMPANY", c.auth.roleCompany as [string, string], Building2)}
@@ -162,7 +163,7 @@ export default function RegisterPage() {
               type="button"
               onClick={() => setStage("phone")}
               disabled={!role}
-              className="focus-ring press flex h-[54px] w-full items-center justify-center rounded-md bg-action text-base font-semibold text-action-foreground hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-50"
+              className="focus-ring press flex h-[54px] w-full items-center justify-center rounded-lg bg-action text-base font-semibold text-action-foreground hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               {c.auth.continue}
             </button>

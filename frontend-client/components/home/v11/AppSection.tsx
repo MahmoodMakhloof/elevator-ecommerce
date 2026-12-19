@@ -9,6 +9,7 @@
  * default): turn it on together with the store links once the apps are live.
  */
 import { Smartphone } from "lucide-react";
+import { PhoneArt } from "./DesignArt";
 import { useHomeCopy } from "@/lib/i18n/home";
 import { Band } from "./parts";
 
@@ -27,7 +28,11 @@ export function AppSection() {
     <Band labelledBy="app-title">
       <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-start gap-4">
-          <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-md bg-action-soft text-action-text">
+          <span aria-hidden className="hidden shrink-0 items-end gap-3 lg:flex">
+            <PhoneArt kind="customer" className="h-40 w-auto" />
+            <PhoneArt kind="business" className="h-32 w-auto" />
+          </span>
+          <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-md bg-action-soft text-action-text lg:hidden">
             <Smartphone className="size-6" strokeWidth={1.75} />
           </span>
           <div className="flex max-w-2xl flex-col gap-2">

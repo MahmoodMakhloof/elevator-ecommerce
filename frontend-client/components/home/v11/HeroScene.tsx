@@ -17,7 +17,8 @@ export function HeroScene({
   className,
 }: {
   label: string;
-  cards: { offer: string; offerBy: string; tech: string; techBy: string; cabin: string; cabinBy: string };
+  /** The floating notifications; left out (the sign-in panel), the tower stands alone. */
+  cards?: { offer: string; offerBy: string; tech: string; techBy: string; cabin: string; cabinBy: string };
   className?: string;
 }) {
   return (
@@ -149,9 +150,13 @@ export function HeroScene({
       <rect x="20" y="514" width="520" height="3" rx="1.5" fill="#17305A" />
       <path d="M236 508v-30h88v30" fill="none" stroke="#3A5578" strokeWidth="3" />
       </svg>
-      <SceneCard icon={Store} title={cards.offer} by={cards.offerBy} className={cn(s.float, "end-0 top-[12%] lg:end-[-4%] lg:top-[14%]")} />
-      <SceneCard icon={Wrench} title={cards.tech} by={cards.techBy} className={cn(s.floatAlt, "start-[-6%] top-[46%] max-sm:hidden")} />
-      <SceneCard icon={Factory} title={cards.cabin} by={cards.cabinBy} className={cn(s.float, "bottom-[10%] start-0 lg:start-auto lg:end-0 lg:bottom-[12%]")} />
+      {cards ? (
+        <>
+        <SceneCard icon={Store} title={cards.offer} by={cards.offerBy} className={cn(s.float, "end-0 top-[12%] lg:end-[-4%] lg:top-[14%]")} />
+        <SceneCard icon={Wrench} title={cards.tech} by={cards.techBy} className={cn(s.floatAlt, "start-[-6%] top-[46%] max-sm:hidden")} />
+        <SceneCard icon={Factory} title={cards.cabin} by={cards.cabinBy} className={cn(s.float, "bottom-[10%] start-0 lg:start-auto lg:end-0 lg:bottom-[12%]")} />
+        </>
+      ) : null}
     </div>
   );
 }

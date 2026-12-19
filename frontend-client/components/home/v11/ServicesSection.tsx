@@ -48,7 +48,10 @@ export function ServicesSection() {
                 aria-labelledby={`service-${key}`}
                 className={cn(liftClass, "relative flex h-full flex-col overflow-hidden rounded-lg border border-divider bg-card text-foreground")}
               >
-                <MotionScene scene={key} label={m.features[key].alt} className="border-b border-divider bg-background max-lg:hidden" />
+                {/* One scene height for the four cards, so titles and buttons line up. */}
+                <div className="flex h-[224px] items-center justify-center overflow-hidden border-b border-divider bg-background max-lg:hidden">
+                  <MotionScene scene={key} label={m.features[key].alt} className="w-full" />
+                </div>
                 <div className="flex flex-1 flex-col gap-2 p-4 lg:p-5">
                   <span aria-hidden className="grid size-11 place-items-center rounded-md bg-action-soft text-action-text lg:hidden">
                     <Icon className="size-6" strokeWidth={1.75} />
@@ -73,7 +76,10 @@ export function ServicesSection() {
                     >
                       {alt.label}
                     </Link>
-                  ) : null}
+                  ) : (
+                    // Keeps the main buttons on one line across the four cards.
+                    <span aria-hidden className="hidden min-h-11 lg:block" />
+                  )}
                 </div>
               </article>
             </li>

@@ -83,7 +83,7 @@ export const HeaderSearch = forwardRef<HTMLInputElement, HeaderSearchProps>(
         role="search"
         onSubmit={submit}
         className={cn(
-          "group flex w-full items-stretch overflow-hidden rounded-lg border border-border-strong bg-card shadow-xs transition-[border-color,box-shadow] duration-150 focus-within:border-electric focus-within:ring-2 focus-within:ring-ring/30",
+          "group flex w-full items-center gap-1 rounded-full border border-border-strong bg-card p-1 transition-[border-color,box-shadow] duration-150 focus-within:border-action focus-within:ring-2 focus-within:ring-ring/30",
           "h-11",
           className,
         )}
@@ -93,7 +93,7 @@ export const HeaderSearch = forwardRef<HTMLInputElement, HeaderSearchProps>(
         <Suspense fallback={null}>
           <QuerySync />
         </Suspense>
-        <label className="relative hidden shrink-0 items-center border-e border-border bg-muted/60 text-[13px] font-semibold text-foreground/80 transition-colors hover:bg-muted min-[1400px]:flex">
+        <label className="relative hidden h-full shrink-0 items-center rounded-full bg-muted/60 text-[13px] font-semibold text-foreground/80 transition-colors hover:bg-muted min-[1600px]:flex">
           <span className="sr-only">{scopeLabel}</span>
           <select
             value={categoryId}
@@ -126,19 +126,17 @@ export const HeaderSearch = forwardRef<HTMLInputElement, HeaderSearchProps>(
           aria-keyshortcuts="/"
           autoComplete="off"
           enterKeyHint="search"
-          className="min-w-0 flex-1 bg-transparent px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+          className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
         />
 
         <button
           type="submit"
           aria-label={t.common.search}
           className={cn(
-            "flex shrink-0 items-center gap-2 bg-electric text-sm font-semibold text-electric-foreground transition-colors hover:bg-electric-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-electric-foreground/60",
-            compact ? "px-3" : "px-4",
+            "grid size-9 shrink-0 place-items-center rounded-full bg-action text-action-foreground transition-colors hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           )}
         >
-          <Search className="h-[18px] w-[18px]" />
-          
+          <Search aria-hidden className="h-[18px] w-[18px]" />
         </button>
       </form>
     );

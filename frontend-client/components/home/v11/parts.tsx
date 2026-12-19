@@ -101,5 +101,6 @@ export function Band({ id, labelledBy, className, children }: { id?: string; lab
 
 export const liftClass = s.lift;
 export const goClass = s.go;
+export const flowClass = s.flow;
 export const guideLineClass = s.gline;
 export const guideTickClass = s.gtick;

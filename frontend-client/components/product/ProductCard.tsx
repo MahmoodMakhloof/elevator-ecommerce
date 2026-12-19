@@ -158,8 +158,9 @@ export function ProductCard({
             instead: the open-market request prefilled with it (owner 2026-12-07). */}
         {unpriced ? (
           <div className="mt-2 flex items-center gap-2">
-            {/* Phone grid cards are ~170px wide: 13px label, icon from sm up, never truncated. */}
-            <Button variant="outline" asChild className="h-11 min-w-0 flex-1 gap-2 whitespace-nowrap px-2 text-[13px] text-action-text sm:px-3 sm:text-sm">
+            {/* Phone grid cards are ~170px wide: the label may wrap to two short lines inside the
+                button (never past its edge, never truncated); the icon shows from sm up. */}
+            <Button variant="outline" asChild className="h-auto min-h-11 min-w-0 flex-1 gap-2 whitespace-normal px-2 py-1 text-center text-[13px] leading-tight text-action-text sm:px-3 sm:text-sm">
               <Link href={storeItemRequestHref(item)} aria-label={v11.product.askQuoteFor(itemName)}>
                 <FileText className="hidden h-4 w-4 shrink-0 sm:block" strokeWidth={1.75} />
                 <span>{v11.product.askQuote}</span>

@@ -164,6 +164,17 @@ export function MobileDrawer({
     },
   ];
 
+  // The 2026-12 redesign's two extra doors: the free tools and the partners.
+  const tools: NavLink[] = [
+    { href: "/elevator-price-calculator", label: L("حاسبة سعر المصعد", "Elevator price calculator"), icon: Calculator },
+    { href: "/projects/tool", label: L("المواصفات إلى قائمة مكوّنات", "Spec to bill of materials"), icon: ListChecks },
+    { href: "/fault-codes", label: L("أكواد الأعطال", "Fault codes"), icon: Zap },
+    { href: "/guides", label: L("أدلة الصيانة", "Maintenance guides"), icon: Compass },
+  ];
+  const partners: NavLink[] = [
+    { href: "/join", label: L("انضم كتاجر أو مصنع كبائن", "Join as a trader or cabin factory"), icon: Package },
+    { href: "/register", label: L("انضم كفني أو شركة", "Join as a technician or company"), icon: Wrench },
+  ];
   const browse: NavLink[] = [
     { href: "/", label: t.nav.home, icon: Home },
     { href: "/categories", label: t.nav.categories, icon: LayoutGrid },
@@ -236,6 +247,23 @@ export function MobileDrawer({
             <div className="container mx-auto flex h-14 items-center justify-between px-3 sm:px-5">
               {/* The brand lockup (mark + outlined MONTRA wordmark), as in the header. */}
               <MontraLogo size="sm" />
+              <span className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setLocale(isRtl ? "en" : "ar")}
+                aria-label={L("اللغة", "Language")}
+                className="h-10 shrink-0 rounded-full bg-muted px-3 text-sm font-semibold text-foreground transition-colors hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {isRtl ? "English" : "العربية"}
+              </button>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={isDark ? L("الوضع الفاتح", "Light mode") : L("الوضع الداكن", "Dark mode")}
+                className="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-foreground transition-colors hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {isDark ? <Sun className="size-4.5 text-warning" /> : <Moon className="size-4.5" />}
+              </button>
               <button
                 ref={closeRef}
                 type="button"
@@ -245,11 +273,12 @@ export function MobileDrawer({
               >
                 <X className="h-5 w-5" />
               </button>
+              </span>
             </div>
           </div>
 
           <div className="flex-1 overflow-y-auto overscroll-contain">
-            <div className="container mx-auto max-w-xl px-3 pb-8 pt-5 sm:px-5">
+            <div className="container mx-auto max-w-xl px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-5 sm:px-5">
               {/* account */}
               {sessionState === "unknown" ? (
                 <div className="h-14 rounded-xl bg-muted/60" aria-hidden />
@@ -308,6 +337,16 @@ export function MobileDrawer({
               <SectionLabel>{L("تصفّح", "Browse")}</SectionLabel>
               <LinkGroup links={browse.filter((l) => isHrefOpen(pilot, l.href))} isActive={isActive} />
 
+              <SectionLabel>{L("أدوات مجانية", "Free tools")}</SectionLabel>
+              <LinkGroup links={tools.filter((l) => isHrefOpen(pilot, l.href))} isActive={isActive} />
+
+              {!user && (
+                <>
+                  <SectionLabel>{L("للشركاء", "For partners")}</SectionLabel>
+                  <LinkGroup links={partners.filter((l) => isHrefOpen(pilot, l.href))} isActive={isActive} />
+                </>
+              )}
+
               <SectionLabel>{t.nav.company}</SectionLabel>
               <LinkGroup links={companyLinks} isActive={isActive} />
 
@@ -321,52 +360,22 @@ export function MobileDrawer({
                   {t.nav.logout}
                 </button>
               )}
-            </div>
-          </div>
-
-          {/* footer: call sales, language, theme */}
-          <div className="shrink-0 border-t border-border bg-background pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
-            <div className="container mx-auto flex max-w-xl items-center gap-2 px-3 sm:px-5">
               {salesPhone ? (
                 <a
                   href={`tel:${salesPhone.replace(/[^\d+]/g, "")}`}
                   aria-label={L("تواصل مع المبيعات", "Call sales")}
-                  className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg bg-success-soft px-3 text-success transition-colors hover:bg-success-soft/70"
+                  className="mt-6 flex min-h-12 items-center gap-3 rounded-xl bg-success-soft px-4 text-success transition-colors hover:bg-success-soft/70"
                 >
-                  <Phone className="size-4 shrink-0" />
-                  <span dir="ltr" className="truncate text-sm font-bold tabular-nums">
+                  <Phone className="size-5 shrink-0" />
+                  <span className="flex-1 text-sm font-semibold">{L("تواصل مع المبيعات", "Call sales")}</span>
+                  <span dir="ltr" className="text-sm font-bold tabular-nums">
                     {salesPhone}
                   </span>
                 </a>
-              ) : (
-                <span className="flex-1" />
-              )}
-              <button
-                type="button"
-                onClick={() => setLocale(isRtl ? "en" : "ar")}
-                aria-label={L("اللغة", "Language")}
-                className="h-10 shrink-0 rounded-lg bg-muted px-3 text-sm font-semibold text-foreground transition-colors hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {isRtl ? "English" : "العربية"}
-              </button>
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={
-                  isDark
-                    ? L("الوضع الفاتح", "Light mode")
-                    : L("الوضع الداكن", "Dark mode")
-                }
-                className="grid size-10 shrink-0 place-items-center rounded-lg bg-muted text-foreground transition-colors hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {isDark ? (
-                  <Sun className="size-4.5 text-warning" />
-                ) : (
-                  <Moon className="size-4.5" />
-                )}
-              </button>
+              ) : null}
             </div>
           </div>
+
         </motion.div>
       )}
     </AnimatePresence>,

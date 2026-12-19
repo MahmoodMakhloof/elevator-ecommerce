@@ -105,6 +105,27 @@ const ar = {
     clients: "جهات تعاملت معنا",
     rating: (n: number) => `من ${n} تقييم`,
   },
+  projects: {
+    title: "مشاريع تُنفَّذ عبر مونترا",
+    lead: "من عمارة سكنية إلى مستشفى: اطرح مشروعك، وقارن عروض الشركات.",
+    gallery: "معرض المشاريع",
+    cta: "اطرح مشروعك",
+    items: [
+      ["res", "عمارات سكنية", "مصاعد ركاب للعمارات والأبراج السكنية."],
+      ["com", "مبانٍ إدارية وتجارية", "مصاعد ركاب وبضائع للمولات والمكاتب."],
+      ["hos", "مستشفيات وفنادق", "مصاعد أسرّة وخدمات بمواصفات خاصة."],
+    ] as Array<["res" | "com" | "hos", string, string]>,
+  },
+  why: {
+    title: "لماذا مونترا؟",
+    lead: "ثقة قبل الطلب، ومكافأة بعده.",
+    items: [
+      ["warranty", "ضمان مونترا والمرتجعات", "اعرف ما يغطيه الضمان، وسياسة المرتجعات لمشتريات المتجر.", "تفاصيل الضمان"],
+      ["rewards", "مكافآت و«هات زميلك»", "ادعُ زملاءك، واكسب مكافآت على صفقاتهم المؤكدة.", "اعرف المكافآت"],
+      ["pro", "سعر خاص للموثّقين", "الفنيون والشركات الموثّقون يرون سعرًا خاصًا في المتجر.", "وثّق حسابك"],
+    ] as Array<["warranty" | "rewards" | "pro", string, string, string]>,
+  },
+  emergency: { title: "محتجز داخل المصعد الآن؟", body: "اضغط زر الإنذار داخل الكابينة، واتصل بالطوارئ." },
   partners: {
     title: "شركاء مونترا",
     lead: "لكل شريك مكانه، وطلبات تصله من عملاء حقيقيين.",
@@ -227,6 +248,27 @@ const en: Copy = {
     clients: "Organisations we've worked with",
     rating: (n: number) => `from ${n} reviews`,
   },
+  projects: {
+    title: "Projects delivered through Montra",
+    lead: "From a residential building to a hospital: post your project and compare companies' offers.",
+    gallery: "Projects gallery",
+    cta: "Post your project",
+    items: [
+      ["res", "Residential buildings", "Passenger lifts for buildings and residential towers."],
+      ["com", "Offices and retail", "Passenger and goods lifts for malls and offices."],
+      ["hos", "Hospitals and hotels", "Bed and service lifts with special specs."],
+    ],
+  },
+  why: {
+    title: "Why Montra?",
+    lead: "Trust before you ask, a reward after.",
+    items: [
+      ["warranty", "Montra warranty and returns", "See what the warranty covers and the returns policy for store purchases.", "Warranty details"],
+      ["rewards", "Rewards and «bring a colleague»", "Invite colleagues and earn rewards on their confirmed deals.", "See the rewards"],
+      ["pro", "A special price for the verified", "Verified technicians and companies see a special price in the store.", "Verify your account"],
+    ],
+  },
+  emergency: { title: "Stuck in an elevator right now?", body: "Press the alarm button inside the cabin and call emergency services." },
   partners: {
     title: "Montra's partners",
     lead: "A place for every partner, and requests from real customers.",

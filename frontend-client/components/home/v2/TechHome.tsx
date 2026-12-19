@@ -7,6 +7,7 @@
  * «شغل قريب منك» (nearby «اطلب فني» jobs for my provider profile).
  * Data: GET /home/technician (docs/API_V2.md §5).
  */
+import { AskAssistant } from "@/components/home/v11/AskAssistant";
 import Link from "next/link";
 import { Bell, Camera, ChevronLeft, ChevronRight, Mic, ShoppingBag, Wrench } from "lucide-react";
 import { FloorIndicator } from "@/components/v2/FloorIndicator";
@@ -72,6 +73,10 @@ export function TechHome({
               {c.home.store}
             </Link>
           </div>
+          <AskAssistant id="tech-ask" size="md" className="lg:hidden" />
+        </div>
+        <div className="mx-auto hidden max-w-6xl px-8 pb-8 lg:block">
+          <AskAssistant id="tech-ask-desktop" size="md" className="max-w-[36rem]" />
         </div>
       </header>
 
