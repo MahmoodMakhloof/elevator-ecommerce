@@ -114,7 +114,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
           <div className="space-y-2 sm:col-span-2 lg:col-span-2">
             <MontraLogo size="md" variant="mono" className="text-ink-foreground" />
             <p className="max-w-xs text-sm leading-relaxed text-on-ink-muted">
-              {locale === "ar" ? "المنصة التي تربط مجال المصاعد كله: عملاء، فنيون، شركات، تجار، ومصانع." : "The platform that connects the whole elevator trade: customers, technicians, companies, traders and factories."}
+              {locale === "ar" ? "سوق المصاعد، في مكان واحد: عملاء، فنيون، شركات، تجار، ومصانع." : "The elevator market, in one place: customers, technicians, companies, traders and factories."}
             </p>
           </div>
 

@@ -3,7 +3,7 @@
 /**
  * Three v12 bands of the home page:
  *   - UsedSection: the used market in its own band, with its approved motion scene.
- *   - NetworkSection: «مونترا تربط مجال المصاعد كله», the six sides of the trade around Montra.
+ *   - NetworkSection: «سوق المصاعد كله على مونترا», the six sides of the trade around Montra.
  *   - PartnersSection: one card per partner (trader, cabin factory, installation
  *     company, technician) and its own way in (#partners, the hero's «انضم كشريك»).
  */
