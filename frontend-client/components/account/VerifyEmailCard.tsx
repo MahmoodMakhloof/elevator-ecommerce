@@ -90,7 +90,9 @@ export function VerifyEmailCard({ onDone, onSkip }: { onDone?: () => void; onSki
         <p className="text-sm text-muted-foreground">
           {isAr ? "أدخل رمز التحقق المرسل إلى بريدك:" : "Enter the verification code sent to:"}
           {/* On its own line, so a long address wraps whole instead of splitting mid-word. */}
-          <bdi dir="ltr" className="my-1 block text-start font-medium text-foreground [overflow-wrap:anywhere]">{user?.email}</bdi>
+          <span className="my-1 block font-medium text-foreground [overflow-wrap:anywhere]">
+            <bdi dir="ltr">{user?.email}</bdi>
+          </span>
           {isAr ? "يلزم التحقق قبل ربط رقم هاتف بحسابك." : "It is needed before you link a phone number."}
         </p>
       </CardHeader>
