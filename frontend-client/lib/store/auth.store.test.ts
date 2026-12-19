@@ -52,4 +52,29 @@ describe("session probe", () => {
     expect(useAuthStore.getState().user).toBeNull();
     expect(useCartStore.getState().items).toHaveLength(0);
   });
+
+  const stubStorage = (seen: boolean) => {
+    const m = new Map<string, string>(seen ? [["montra.session-seen", "1"]] : []);
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => m.get(k) ?? null,
+      setItem: (k: string, v: string) => void m.set(k, v),
+      removeItem: (k: string) => void m.delete(k),
+    });
+  };
+
+  it("does not POST /auth/logout for a visitor who never had a session", async () => {
+    stubStorage(false);
+    useAuthStore.setState({ user: null, sessionState: "unknown" });
+    getCurrentUser.mockRejectedValue(unauthorized());
+    await useAuthStore.getState().fetchUser();
+    expect(logout).not.toHaveBeenCalled();
+  });
+
+  it("still clears a dead cookie when this browser had a session before", async () => {
+    stubStorage(true);
+    useAuthStore.setState({ user: null, sessionState: "unknown" });
+    getCurrentUser.mockRejectedValue(unauthorized());
+    await useAuthStore.getState().fetchUser();
+    expect(logout).toHaveBeenCalledTimes(1);
+  });
 });

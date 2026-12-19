@@ -11,7 +11,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { BadgeCheck, ClipboardList, Gift, Loader2, MessageCircleQuestion, Plug, Wallet } from "lucide-react";
+import { BadgeCheck, ChevronDown, ClipboardList, Gift, Loader2, MessageCircleQuestion, Plug, Wallet } from "lucide-react";
 import { PendingCount } from "@/components/v10/PendingAnswers";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -102,11 +102,22 @@ export default function ProfilePage() {
       <div className="mx-auto max-w-2xl space-y-6">
         <IdentityHeader user={user} />
 
+        <nav aria-label={c.quickLinks} className="grid grid-cols-2 gap-3">
+          <Link href="/orders" className="focus-ring press flex min-h-12 items-center justify-center gap-2 rounded-lg bg-card px-3 text-[15px] font-semibold shadow-1">
+            <ClipboardList aria-hidden className="size-5 text-action-text" strokeWidth={1.75} />
+            {c.quickOrders}
+          </Link>
+          <Link href="/wallet" className="focus-ring press flex min-h-12 items-center justify-center gap-2 rounded-lg bg-card px-3 text-[15px] font-semibold shadow-1">
+            <Wallet aria-hidden className="size-5 text-action-text" strokeWidth={1.75} />
+            {c.wallet}
+          </Link>
+        </nav>
+
         {/* Email accounts: confirm the address before linking a phone */}
         <VerifyEmailCard />
 
         <AccountGroup title={c.groupAccount}>
-          {user.role === "CUSTOMER" && (
+          {user.role === "CUSTOMER" && (user.proType || user.declaredRole === "TECHNICIAN" || user.declaredRole === "COMPANY") && (
             <AccountRow
               href="/profile/verification"
               icon={BadgeCheck}
@@ -129,7 +140,6 @@ export default function ProfilePage() {
           <RewardsRow />
           <WhatsAppLinkRow />
           <LinkPhoneRow />
-          <AccountRow icon={Plug} title={c.linkedApps} subtitle={c.linkedAppsSub} href="/profile/linked-apps" />
         </AccountGroup>
 
         <section aria-labelledby="profile-details" className="space-y-2">
@@ -209,6 +219,17 @@ export default function ProfilePage() {
             </div>
           </form>
         </section>
+
+        {/* Developer-ish settings stay one tap away, not in the main list (W-30). */}
+        <details className="group rounded-lg bg-card shadow-1 [&_summary::-webkit-details-marker]:hidden">
+          <summary className="focus-ring flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-4 text-[15px] font-semibold">
+            {c.advanced}
+            <ChevronDown aria-hidden className="size-5 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180" strokeWidth={1.75} />
+          </summary>
+          <div className="border-t border-divider">
+            <AccountRow icon={Plug} title={c.linkedApps} subtitle={c.linkedAppsSub} href="/profile/linked-apps" />
+          </div>
+        </details>
 
         {/* Self-service account deletion (App Store / Google Play requirement) */}
         <DeleteAccountCard />

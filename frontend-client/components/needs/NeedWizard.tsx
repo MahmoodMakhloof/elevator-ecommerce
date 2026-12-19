@@ -82,7 +82,7 @@ export function NeedWizard() {
       ) : (
         <section aria-labelledby="need-question" className="space-y-4">
           <p className="text-xs font-semibold text-muted-foreground">
-            {n.stepOf.replace("{n}", asking === "KIND" ? "1" : "2").replace("{total}", "2")}
+            {asking === "KIND" ? n.stepOf : n.stepLast}
           </p>
           <h2 id="need-question" className="text-xl font-semibold">
             {asking === "KIND" ? n.kindQuestion : n.scopeQuestion}

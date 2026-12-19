@@ -7,6 +7,7 @@ import { Clock } from "lucide-react";
 import { ErrorState, LoadingState, Section } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useSaveAllSection } from "./SaveAllBar";
 import { apiClient } from "@/lib/api/client";
 import { getErrorMessage } from "@/lib/api/errors";
 import { interpolate, useI18n } from "@/lib/i18n";
@@ -35,6 +36,8 @@ export function OpeningHoursCard() {
   const { t } = useI18n();
   const h = t.settings.hours;
   const [model, setModel] = useState<HoursModel | null>(null);
+  // What the server holds, to tell unsaved edits from a fresh load.
+  const [baseline, setBaseline] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
   const [showErrors, setShowErrors] = useState(false);
@@ -43,7 +46,12 @@ export function OpeningHoursCard() {
   useEffect(() => {
     let cancelled = false;
     apiClient.getMyTraderProfile().then(
-      (p: { openingHours?: OpeningHours | null }) => !cancelled && setModel(fromApi(p?.openingHours ?? null)),
+      (p: { openingHours?: OpeningHours | null }) => {
+        if (cancelled) return;
+        const loaded = fromApi(p?.openingHours ?? null);
+        setModel(loaded);
+        setBaseline(JSON.stringify(loaded));
+      },
       (err: unknown) => !cancelled && setError(err),
     );
     return () => {
@@ -67,6 +75,7 @@ export function OpeningHoursCard() {
     try {
       // All days closed and no note → null: the schedule is cleared on the server.
       await apiClient.updateTraderProfile({ openingHours: toApi(ready) });
+      setBaseline(JSON.stringify(ready));
       toast.success(h.saved);
     } catch (err) {
       const code = (err as { response?: { data?: { code?: string } } })?.response?.data?.code;
@@ -75,6 +84,8 @@ export function OpeningHoursCard() {
       setSaving(false);
     }
   };
+
+  useSaveAllSection("hours", model !== null && baseline !== null && JSON.stringify(model) !== baseline, save);
 
   return (
     <Section collapsible defaultOpen={false} title={h.title} description={h.intro} icon={<Clock />}>

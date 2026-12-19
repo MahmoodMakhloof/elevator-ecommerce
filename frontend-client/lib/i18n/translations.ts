@@ -62,27 +62,28 @@ export const translations = {
     },
 
     needs: {
-      nav: 'محتاج إيه؟',
-      title: 'محتاج إيه؟',
-      subtitle: 'جاوب على سؤالين ونوصّلك للخدمة المناسبة.',
-      stepOf: 'السؤال {n} من {total}',
-      kindQuestion: 'محتاج قطع غيار ولا خدمة أو شغل؟',
+      nav: 'ماذا تحتاج؟',
+      title: 'ماذا تحتاج؟',
+      subtitle: 'أجب عن سؤال أو سؤالين، وسنوجّهك إلى الخدمة المناسبة.',
+      stepOf: 'سؤال أو سؤالان فقط',
+      stepLast: 'السؤال الأخير',
+      kindQuestion: 'هل تحتاج إلى قطع غيار أم إلى خدمة؟',
       kindParts: 'قطع غيار',
-      kindPartsHint: 'اطلب سعر قطعة وتصلك عروض من التجار.',
-      kindWork: 'خدمة أو شغل',
+      kindPartsHint: 'اطلب سعر قطعة وستصلك عروض من التجار.',
+      kindWork: 'خدمة أو أعمال',
       kindWorkHint: 'صيانة أو إصلاح أو تركيب أو مشروع كامل.',
-      scopeQuestion: 'الشغل المطلوب عمل واحد ولا مشروع كامل؟',
+      scopeQuestion: 'هل المطلوب عمل واحد أم مشروع كامل؟',
       scopeSingle: 'عمل واحد',
-      scopeSingleHint: 'إصلاح أو صيانة أو تركيب، يقوم به فني أو شركة.',
+      scopeSingleHint: 'إصلاح أو صيانة أو تركيب، ينفّذه فني أو شركة.',
       scopeProject: 'مشروع كامل',
-      scopeProjectHint: 'عدة خدمات أو شركات، وعروض مغلقة (مناقصة).',
+      scopeProjectHint: 'عدة خدمات أو شركات، مع عروض مغلقة (مناقصة).',
       back: 'رجوع',
       routing: 'جارٍ تحويلك…',
       destPartsTitle: 'طلب عروض أسعار لقطعة',
       destTechnicianTitle: 'اطلب فني',
       destTenderTitle: 'مناقصة',
-      homeTitle: 'محتاج إيه؟ ابدأ من هنا',
-      homeSubtitle: 'قطعة غيار، فني، أو مشروع كامل: سؤالان ونوصّلك للخدمة المناسبة.',
+      homeTitle: 'ماذا تحتاج؟ ابدأ من هنا',
+      homeSubtitle: 'قطعة غيار أو فني أو مشروع كامل: سؤال أو سؤالان ونوجّهك إلى الخدمة المناسبة.',
       homeCta: 'ابدأ',
     },
 
@@ -761,7 +762,7 @@ export const translations = {
     // About
     about: {
       badge: 'عن مونترا',
-      title: 'سوق المصاعد المفتوح في العالم العربي',
+      title: 'سوق المصاعد المفتوح، يبدأ من مصر',
       description: 'مونترا تجمع أصحاب المصاعد بالتجار والفنيين والشركات والمصانع الموثّقين في بلدهم: تطلب ما تحتاجه فتصلك العروض، وتقارن وتختار وتتعامل مباشرة، بلا رسوم خدمة على العميل.',
       story: {
         eyebrow: 'لماذا مونترا؟',
@@ -792,7 +793,7 @@ export const translations = {
         title: 'ما نلتزم به',
         trust: { title: 'وضوح وثقة', description: 'توثيق للتجار والفنيين، وتقييمات لا تُكتب إلا بعد التعامل، وبلا رسوم خفية على العميل' },
         quality: { title: 'جودة وأصالة', description: 'نراجع بيانات من ينضم إلينا، ونحمي طلبات المتجر بالإرجاع والاستبدال، ونحفظ عربون الكابينة في ضمان حتى التسليم' },
-        region: { title: 'خبرة إقليمية', description: 'متخصّصون في المصاعد، نخدم مصر والخليج والعالم العربي بلغتكم وأسعاركم' },
+        region: { title: 'خبرة إقليمية', description: 'متخصّصون في المصاعد، نبدأ من مصر بلغتكم وأسعاركم' },
       },
       cta: {
         title: 'جاهز تبدأ؟',
@@ -1068,7 +1069,8 @@ export const translations = {
       nav: 'What do you need?',
       title: 'What do you need?',
       subtitle: 'Answer two short questions and we will take you to the right service.',
-      stepOf: 'Question {n} of {total}',
+      stepOf: 'One or two questions only',
+      stepLast: 'Last question',
       kindQuestion: 'Do you need parts, or a service or job done?',
       kindParts: 'Spare parts',
       kindPartsHint: 'Ask for a price and receive offers from traders.',
@@ -1698,7 +1700,7 @@ export const translations = {
     // About
     about: {
       badge: 'About Montra',
-      title: 'The open elevator market for the Arab world',
+      title: 'The open elevator market, starting in Egypt',
       description: 'Montra connects lift owners with verified traders, technicians, companies and factories in their own country: ask for what you need, get offers, compare, choose and deal directly, with no service fee for customers.',
       story: {
         eyebrow: 'Why Montra?',
@@ -1729,7 +1731,7 @@ export const translations = {
         title: 'What we stand for',
         trust: { title: 'Clarity and trust', description: 'Verified traders and technicians, ratings only after dealing, and no hidden fees for customers' },
         quality: { title: 'Quality and authenticity', description: 'We review who joins, protect store orders with returns and exchanges, and hold the cabin deposit in escrow until delivery' },
-        region: { title: 'Regional expertise', description: 'Elevator specialists serving Egypt, the Gulf and the wider Arab world in your language and prices' },
+        region: { title: 'Regional expertise', description: 'Elevator specialists starting in Egypt, in your language and prices' },
       },
       cta: {
         title: 'Ready to start?',
