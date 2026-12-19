@@ -8,7 +8,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Wrench } from "lucide-react";
+import { Filter, Wrench } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ErrorState, StateView } from "@/components/v2/StateView";
 import { RowsSkeleton } from "./_ui/list";
 import { Input } from "@/components/ui/input";
@@ -30,6 +32,7 @@ export function DirectoryClient() {
   const [brand, setBrand] = useState("");
   const [search, setSearch] = useState("");
   const [minRating, setMinRating] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [data, setData] = useState<Paged<ProviderCard> | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -65,6 +68,47 @@ export function DirectoryClient() {
     };
   }, [countryCode, regionId, categoryId, kind, brand, search, minRating, page, L]);
 
+  const sel = "focus-ring h-11 rounded-md border border-border-strong bg-card px-3 text-sm";
+  // One country enabled: the select is noise (W-29).
+  const countrySelect =
+    countries.length > 1 ? (
+      <select className={sel} value={countryCode} onChange={(e) => { setCountryCode(e.target.value); setPage(1); }} aria-label={L("الدولة", "Country")}>
+        {countries.map((c) => (
+          <option key={c.code} value={c.code}>{name(c)}</option>
+        ))}
+      </select>
+    ) : null;
+  const regionSelect = (
+    <select className={sel} value={regionId} onChange={(e) => { setRegionId(e.target.value); setPage(1); }} aria-label={L("المنطقة", "Region")}>
+      <option value="">{L("كل المناطق", "All regions")}</option>
+      {regions.map((r) => (
+        <option key={r.id} value={r.id}>{name(r)}</option>
+      ))}
+    </select>
+  );
+  const serviceSelect = (
+    <select className={sel} value={categoryId} onChange={(e) => { setCategoryId(e.target.value); setPage(1); }} aria-label={L("الخدمة", "Service")}>
+      <option value="">{L("كل الخدمات", "All services")}</option>
+      <CategoryOptions list={categories} />
+    </select>
+  );
+  const brandInput = <Input className="h-11" value={brand} onChange={(e) => { setBrand(e.target.value); setPage(1); }} placeholder={L("ماركة المصعد (Otis، Kone…)", "Elevator brand (Otis, Kone…)")} aria-label={L("ماركة المصعد", "Elevator brand")} />;
+  const searchInput = <Input className="h-11" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder={L("ابحث بالاسم", "Search by name")} aria-label={L("ابحث بالاسم", "Search by name")} />;
+  const ratingCheck = (
+    <label className="flex min-h-11 items-center gap-2 text-sm">
+      <input type="checkbox" className="size-5 accent-[hsl(var(--action))]" checked={minRating} onChange={(e) => { setMinRating(e.target.checked); setPage(1); }} />
+      {L("تقييم 4 فأعلى", "Rated 4+")}
+    </label>
+  );
+  const kindSelect = (
+    <select className={sel} value={kind} onChange={(e) => { setKind(e.target.value as ProKind | ""); setPage(1); }} aria-label={L("النوع", "Type")}>
+      <option value="">{L("فنيون وشركات", "Technicians and companies")}</option>
+      <option value="TECHNICIAN">{L("فنيون", "Technicians")}</option>
+      <option value="COMPANY">{L("شركات", "Companies")}</option>
+    </select>
+  );
+  const filterCount = [regionId, categoryId, kind, brand.trim(), minRating].filter(Boolean).length;
+
   const pages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
 
   return (
@@ -91,36 +135,48 @@ export function DirectoryClient() {
         <FeatureScene scene="techs" className="max-md:hidden" />
       </div>
 
-      <section className="mb-6 grid gap-3 rounded-lg bg-card p-4 shadow-1 sm:grid-cols-2 lg:grid-cols-3">
-        <select className="focus-ring h-11 rounded-md border border-border-strong bg-card px-3 text-sm" value={countryCode} onChange={(e) => { setCountryCode(e.target.value); setPage(1); }} aria-label={L("الدولة", "Country")}>
-          {countries.map((c) => (
-            <option key={c.code} value={c.code}>{name(c)}</option>
-          ))}
-        </select>
-        <select className="focus-ring h-11 rounded-md border border-border-strong bg-card px-3 text-sm" value={regionId} onChange={(e) => { setRegionId(e.target.value); setPage(1); }} aria-label={L("المنطقة", "Region")}>
-          <option value="">{L("كل المناطق", "All regions")}</option>
-          {regions.map((r) => (
-            <option key={r.id} value={r.id}>{name(r)}</option>
-          ))}
-        </select>
-        <select className="focus-ring h-11 rounded-md border border-border-strong bg-card px-3 text-sm" value={categoryId} onChange={(e) => { setCategoryId(e.target.value); setPage(1); }} aria-label={L("الخدمة", "Service")}>
-          <option value="">{L("كل الخدمات", "All services")}</option>
-          <CategoryOptions list={categories} />
-        </select>
-        <Input className="h-11" value={brand} onChange={(e) => { setBrand(e.target.value); setPage(1); }} placeholder={L("ماركة المصعد (Otis، Kone…)", "Elevator brand (Otis, Kone…)")} />
-        <Input className="h-11" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder={L("ابحث بالاسم", "Search by name")} />
+      {/* Phones: one search field + «التصفية (n)» (a bottom sheet, as on the items catalog). md+: the full grid. */}
+      <div className="mb-4 flex items-center gap-2 md:hidden">
+        <div className="min-w-0 flex-1">{searchInput}</div>
+        <Button variant="outline" className="h-11 shrink-0 gap-2" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog">
+          <Filter className="h-4 w-4" aria-hidden />
+          {L(`التصفية${filterCount > 0 ? ` (${filterCount})` : ""}`, `Filters${filterCount > 0 ? ` (${filterCount})` : ""}`)}
+        </Button>
+      </div>
+
+      <section className="mb-6 hidden gap-3 rounded-lg bg-card p-4 shadow-1 md:grid md:grid-cols-2 lg:grid-cols-3">
+        {countrySelect}
+        {regionSelect}
+        {serviceSelect}
+        {brandInput}
+        {searchInput}
         <div className="flex flex-wrap items-center gap-3 text-sm">
-          <label className="flex min-h-11 items-center gap-2">
-            <input type="checkbox" className="size-5 accent-[hsl(var(--action))]" checked={minRating} onChange={(e) => { setMinRating(e.target.checked); setPage(1); }} />
-            {L("تقييم 4 فأعلى", "Rated 4+")}
-          </label>
-          <select className="focus-ring h-11 rounded-md border border-border-strong bg-card px-3 text-sm" value={kind} onChange={(e) => { setKind(e.target.value as ProKind | ""); setPage(1); }} aria-label={L("النوع", "Type")}>
-            <option value="">{L("فنيون وشركات", "Technicians and companies")}</option>
-            <option value="TECHNICIAN">{L("فنيون", "Technicians")}</option>
-            <option value="COMPANY">{L("شركات", "Companies")}</option>
-          </select>
+          {ratingCheck}
+          {kindSelect}
         </div>
       </section>
+
+      <Dialog open={filtersOpen} onOpenChange={setFiltersOpen}>
+        <DialogContent className="bottom-0 left-0 top-auto flex max-h-[88dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-b-none rounded-t-xl p-0 data-[state=closed]:slide-out-to-bottom data-[state=closed]:slide-out-to-left-0 data-[state=open]:slide-in-from-bottom data-[state=open]:slide-in-from-left-0 data-[state=closed]:slide-out-to-top-0 data-[state=open]:slide-in-from-top-0 md:hidden">
+          <div className="border-b border-border px-5 py-4 pe-12">
+            <DialogTitle className="text-base font-semibold">{L("التصفية", "Filters")}</DialogTitle>
+            <DialogDescription className="sr-only">{L("اختر المنطقة والخدمة والماركة والتقييم والنوع", "Pick region, service, brand, rating and type")}</DialogDescription>
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-5">
+            {countrySelect}
+            {regionSelect}
+            {serviceSelect}
+            {brandInput}
+            {kindSelect}
+            {ratingCheck}
+          </div>
+          <div className="border-t border-border bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <Button className="h-11 w-full" onClick={() => setFiltersOpen(false)}>
+              {data ? L(`عرض النتائج (${data.total})`, `Show results (${data.total})`) : L("عرض النتائج", "Show results")}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {error && !data && <ErrorState message={error} />}
       {loading && !data && !error && <RowsSkeleton rows={4} height="h-[104px]" />}
