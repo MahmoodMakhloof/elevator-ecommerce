@@ -105,22 +105,22 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
     <footer
       // Clearance for the floating «مساعدة» button (HelpFab: 48px tall, 16px/24px
       // off the bottom), so the last footer line always scrolls clear of it.
-      className="relative mt-8 overflow-hidden border-t border-border bg-surface pb-[72px] md:mt-12 lg:pb-[88px]"
+      className="relative mt-8 overflow-hidden bg-ink pb-[72px] text-ink-foreground md:mt-12 lg:pb-[88px]"
     >
 
       <div className="container mx-auto px-3 sm:px-5 lg:px-8">
         <div className="grid grid-cols-1 gap-4 py-6 sm:grid-cols-2 sm:gap-6 lg:grid-cols-12 lg:gap-5 lg:py-10">
           {/* brand */}
           <div className="space-y-2 sm:col-span-2 lg:col-span-2">
-            <MontraLogo size="md" />
-            <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
-              {t.footer.description}
+            <MontraLogo size="md" variant="mono" className="text-ink-foreground" />
+            <p className="max-w-xs text-sm leading-relaxed text-on-ink-muted">
+              {locale === "ar" ? "المنصة التي تربط مجال المصاعد كله: عملاء، فنيون، شركات، تجار، ومصانع." : "The platform that connects the whole elevator trade: customers, technicians, companies, traders and factories."}
             </p>
           </div>
 
           {/* Link groups: collapsible rows on phones and tablets, open
               columns on desktop. The links stay in the DOM either way. */}
-          <div className="divide-y divide-border border-y border-border sm:col-span-2 lg:contents">
+          <div className="divide-y divide-on-ink-line border-y border-on-ink-line sm:col-span-2 lg:contents">
             {groups.map((group) => {
               const open = openGroup === group.id;
               return (
@@ -130,7 +130,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
                     onClick={() => setOpenGroup(open ? null : group.id)}
                     aria-expanded={open}
                     aria-controls={`footer-${group.id}`}
-                    className="flex w-full items-center justify-between py-4 text-sm font-semibold text-foreground lg:hidden"
+                    className="flex w-full items-center justify-between py-4 text-sm font-semibold text-ink-foreground lg:hidden"
                   >
                     {group.title}
                     <ChevronDown
@@ -140,7 +140,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
                       )}
                     />
                   </button>
-                  <p className="mb-2 hidden text-xs font-semibold uppercase tracking-wider text-foreground/80 lg:block">
+                  <p className="mb-2 hidden text-sm font-semibold text-ink-foreground lg:block">
                     {group.title}
                   </p>
                   <ul
@@ -154,9 +154,9 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
                       <li key={link.href + link.label}>
                         <Link
                           href={link.href}
-                          className="group inline-flex min-h-11 items-center gap-1.5 text-muted-foreground transition-colors duration-200 hover:text-primary lg:min-h-8"
+                          className="group inline-flex min-h-11 items-center gap-1.5 text-on-ink-muted transition-colors duration-200 hover:text-ink-foreground lg:min-h-8"
                         >
-                          <span className="h-1 w-0 rounded-full bg-electric transition-all duration-200 group-hover:w-2.5" />
+                          <span className="h-1 w-0 rounded-full bg-action-on-ink transition-all duration-200 group-hover:w-2.5" />
                           {link.label}
                         </Link>
                       </li>
@@ -169,17 +169,17 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
 
           {/* contact */}
           <div className="space-y-2 sm:col-span-2 lg:col-span-2">
-            <p className="hidden text-xs font-semibold uppercase tracking-wider text-foreground/80 lg:block">
+            <p className="hidden text-sm font-semibold text-ink-foreground lg:block">
               {t.footer.contactInfo}
             </p>
-            <ul className="space-y-1.5 text-sm text-muted-foreground">
+            <ul className="space-y-1.5 text-sm text-on-ink-muted">
               {phones.map((phone) => (
                 <li key={phone}>
                   <a
                     href={`tel:${phone.replace(/[^\d+]/g, "")}`}
-                    className="flex min-h-11 items-center gap-2.5 transition-colors duration-200 hover:text-primary"
+                    className="flex min-h-11 items-center gap-2.5 transition-colors duration-200 hover:text-ink-foreground"
                   >
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-card text-primary shadow-xs">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-ink-2 text-action-on-ink">
                       <Phone className="h-4 w-4" />
                     </span>
                     <span dir="ltr">{phone}</span>
@@ -190,9 +190,9 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
                 <li key={email}>
                   <a
                     href={`mailto:${email}`}
-                    className="flex min-h-11 items-center gap-2.5 transition-colors duration-200 hover:text-primary"
+                    className="flex min-h-11 items-center gap-2.5 transition-colors duration-200 hover:text-ink-foreground"
                   >
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-card text-primary shadow-xs">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-ink-2 text-action-on-ink">
                       <Mail className="h-4 w-4" />
                     </span>
                     <span dir="ltr">{email}</span>
@@ -201,7 +201,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
               ))}
               {address ? (
                 <li className="flex items-start gap-2.5">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-card text-primary shadow-xs">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-ink-2 text-action-on-ink">
                     <MapPin className="h-4 w-4" />
                   </span>
                   {mapsHref ? (
@@ -209,7 +209,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
                       href={mapsHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="pt-1 transition-colors duration-200 hover:text-primary"
+                      className="pt-1 transition-colors duration-200 hover:text-ink-foreground"
                     >
                       {address}
                     </a>
@@ -220,7 +220,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
               ) : null}
               {contact.businessHours ? (
                 <li className="flex items-start gap-2.5">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-card text-primary shadow-xs">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-ink-2 text-action-on-ink">
                     <Clock className="h-4 w-4" />
                   </span>
                   <span className="pt-1">{contact.businessHours}</span>
@@ -236,7 +236,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={label}
-                    className="flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-electric/40 hover:text-electric hover:shadow-sm"
+                    className="flex h-11 w-11 items-center justify-center rounded-lg border border-on-ink-line bg-ink-2 text-on-ink-muted transition-all duration-200 hover:-translate-y-0.5 hover:border-electric/40 hover:text-electric hover:shadow-sm"
                   >
                     <Icon className="h-4 w-4" />
                   </a>
@@ -247,8 +247,8 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
         </div>
       </div>
 
-      <div className="border-t border-border bg-background/40">
-        <div className="container mx-auto flex flex-col items-center justify-between gap-1 px-3 py-3 text-xs text-muted-foreground sm:flex-row sm:px-5 lg:px-8">
+      <div className="border-t border-on-ink-line">
+        <div className="container mx-auto flex flex-col items-center justify-between gap-1 px-3 py-3 text-xs text-on-ink-muted sm:flex-row sm:px-5 lg:px-8">
           <p>
             © {new Date().getFullYear()} {locale === "ar" ? "مونترا ماركت بليس" : "Montra Marketplace"}. {t.footer.allRightsReserved}
           </p>

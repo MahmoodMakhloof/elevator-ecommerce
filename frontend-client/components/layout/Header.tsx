@@ -14,6 +14,8 @@ import {
   ListChecks,
   LogOut,
   Menu,
+  Moon,
+  Sun,
   Newspaper,
   BookOpen,
   Package,
@@ -50,7 +52,8 @@ import { HeaderSearch } from "./HeaderSearch";
 import { MobileDrawer } from "./MobileDrawer";
 import { PendingCount } from "@/components/v10/PendingAnswers";
 import { useV10 } from "@/lib/i18n/v10";
-import { UtilityBar } from "./UtilityBar";
+import { LanguageSwitcher } from "./LanguageSwitcher";
+import { useTheme } from "@/lib/theme";
 import { SECTIONS, activeTab, isFocusRoute } from "./chrome";
 
 const SECTION_ICONS: Record<(typeof SECTIONS)[number]["key"], LucideIcon> = {
@@ -67,9 +70,11 @@ const SECTION_ICONS: Record<(typeof SECTIONS)[number]["key"], LucideIcon> = {
 /**
  * Customer-site header, v2 (docs/UX_IA.md §3).
  *
- * Desktop (lg+): the utility strip (contact, language, theme), then one
- * sticky bar — logo · the app's tabs (الرئيسية، ماذا تحتاج؟، طلباتي، الرسائل)
- * · «الأقسام» (the eight sections) · search · cart · حسابي (menu).
+ * Desktop (lg+, 2026-12 redesign): one sticky white bar — logo · for guests the
+ * site's big doors (الخدمات menu, الأدوات، الكتالوج، المستعمل، للشركاء), for a
+ * signed-in user the app's tabs (الرئيسية، طلباتي، الإشعارات) + الخدمات ·
+ * search · language · theme · cart · «اطلب عرض سعر» (guests) or حسابي.
+ * The old utility strip is gone: contact lives in the footer and the help button.
  *
  * Phones and tablets: logo mark · search (as wide as possible) · cart · ONE
  * menu button: the avatar initial when signed in, ☰ for guests. It opens the
@@ -79,6 +84,14 @@ const SECTION_ICONS: Record<(typeof SECTIONS)[number]["key"], LucideIcon> = {
  * open-market request and its offers) the page draws its own screen header
  * below lg, so this one steps aside there.
  */
+/** Guest desktop links beside «الخدمات» (the 2026-12 redesign's big doors). */
+const GUEST_LINKS = [
+  { key: "tools", href: "/#tools", ar: "الأدوات", en: "Tools" },
+  { key: "catalog", href: "/items", ar: "الكتالوج", en: "Catalogue" },
+  { key: "used", href: "/used", ar: "المستعمل", en: "Used" },
+  { key: "partners", href: "/#partners", ar: "للشركاء", en: "Partners" },
+];
+
 export function Header() {
   const pathname = usePathname();
   const router = useRouter();
@@ -89,6 +102,7 @@ export function Header() {
   const v10 = useV10();
   const salesPhone = useSiteConfig().contact.phonePrimary;
   const pilot = usePilot();
+  const { toggle: toggleTheme, isDark } = useTheme();
   const mounted = useMounted();
   // Read after mount only: localStorage does not exist during SSR.
   const cachedInitial = mounted ? getCachedInitial() : null;
@@ -267,7 +281,7 @@ export function Header() {
       </Link>
       <Link
         href="/register"
-        className="focus-ring press hidden h-11 shrink-0 items-center rounded-md bg-action px-4 text-sm font-semibold text-action-foreground hover:bg-action-hover lg:inline-flex"
+        className="focus-ring press hidden h-11 shrink-0 items-center rounded-full border border-border-strong bg-card px-4 text-sm font-semibold text-foreground hover:border-action hover:text-action-text lg:inline-flex"
       >
         {c.nav.register}
       </Link>
@@ -309,8 +323,6 @@ export function Header() {
 
   return (
     <>
-      <UtilityBar className="hidden lg:block" />
-
       <header
         data-v2
         className={cn(
@@ -329,11 +341,19 @@ export function Header() {
 
             {/* Desktop: the five tabs of the app (حسابي is the menu at the end) + the sections. */}
             <nav aria-label={c.nav.mainNav} className="ms-2 hidden items-center gap-1 lg:flex xl:ms-4">
-              {tabLink("home", "/", c.nav.home)}
-              {tabLink("need", "/need", c.nav.need)}
-              {tabLink("orders", "/market/requests", c.nav.orders)}
-              {tabLink("inbox", "/notifications", c.nav.inbox)}
-              {sectionsMenu}
+              {user ? (
+                <>
+                  {tabLink("home", "/", c.nav.home)}
+                  {tabLink("orders", "/market/requests", c.nav.orders)}
+                  {tabLink("inbox", "/notifications", c.nav.inbox)}
+                  {sectionsMenu}
+                </>
+              ) : (
+                <>
+                  {sectionsMenu}
+                  {GUEST_LINKS.filter((l) => isHrefOpen(pilot, l.href)).map((l) => tabLink(l.key, l.href, c.ar ? l.ar : l.en))}
+                </>
+              )}
             </nav>
 
             <HeaderSearch ref={mobileSearchRef} id="header-search-mobile" compact className="min-w-0 flex-1 lg:hidden" />
@@ -344,6 +364,15 @@ export function Header() {
             </Link>
 
             <div className="flex shrink-0 items-center gap-1">
+              <LanguageSwitcher className="hidden h-11 rounded-md px-2 text-sm font-semibold lg:inline-flex" />
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={isDark ? (c.ar ? "الوضع الفاتح" : "Light mode") : c.ar ? "الوضع الداكن" : "Dark mode"}
+                className={cn(iconBtn, "hidden lg:grid")}
+              >
+                {isDark ? <Sun aria-hidden className="size-5 text-warning" strokeWidth={1.75} /> : <Moon aria-hidden className="size-5" strokeWidth={1.75} />}
+              </button>
               <Link href="/cart" aria-label={c.nav.cart} title={c.nav.cart} className={iconBtn}>
                 <ShoppingCart aria-hidden className="size-[22px]" strokeWidth={1.75} />
                 {cartBadge}
@@ -367,8 +396,19 @@ export function Header() {
                   ) : (
                     <span className="inline-block h-11 w-32 rounded-md bg-muted/60" aria-hidden />
                   )
-                ) : (
+                ) : user ? (
                   accountMenu
+                ) : (
+                  <>
+                    {accountMenu}
+                    <Link
+                      href="/market"
+                      data-testid="header-quote-cta"
+                      className="focus-ring press ms-1 hidden h-11 shrink-0 items-center rounded-full bg-action px-5 text-sm font-semibold text-action-foreground hover:bg-action-hover xl:inline-flex"
+                    >
+                      {c.ar ? "اطلب عرض سعر" : "Request a quote"}
+                    </Link>
+                  </>
                 )
               ) : (
                 <>

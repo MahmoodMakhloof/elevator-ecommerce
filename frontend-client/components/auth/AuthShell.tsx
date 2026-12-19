@@ -7,9 +7,9 @@
  * step on bg with its primary action at the bottom (thumb zone). The site
  * header, footer and bottom bar step aside here (components/layout/chrome.ts).
  *
- * Desktop: the form column on the reading side and the navy welcome panel
- * of A-Welcome on the other, with the floors drawing — the one ink surface
- * of the screen (ق٢: under a third of the width).
+ * Desktop (2026-12 redesign): the form column on the reading side and, on
+ * the other half, the navy panel with the home's tower, the platform's
+ * promise and three reasons to sign in.
  */
 import type { ReactNode } from "react";
 import Link from "next/link";
@@ -19,6 +19,14 @@ import { BackButton } from "@/components/v2/AppBar";
 import { useI18n } from "@/lib/i18n";
 import { useV2 } from "@/lib/i18n/v2";
 import { cn } from "@/lib/utils";
+import { Check } from "lucide-react";
+import { HeroScene } from "@/components/home/v11/HeroScene";
+import { useHomeCopy } from "@/lib/i18n/home";
+
+const POINTS = {
+  ar: ["اطلب مرة واحدة، وقارن عروض الموثّقين.", "رقمك لا يظهر لأحد إلا إذا اخترت التواصل.", "دخول برمز على واتساب، دون كلمة مرور."],
+  en: ["Ask once and compare offers from verified partners.", "Your number stays hidden until you choose to share it.", "Sign in with a WhatsApp code, no password."],
+};
 
 /** The floors drawing of A-Welcome: three done (action), the current one amber. */
 export function FloorsArt({ className }: { className?: string }) {
@@ -70,9 +78,10 @@ export function AuthShell({
 }) {
   const { locale, setLocale } = useI18n();
   const c = useV2();
+  const h = useHomeCopy();
 
   return (
-    <div data-v2 className="flex min-h-[100dvh] bg-background lg:min-h-[calc(100dvh-var(--header-h)-2.25rem)]">
+    <div data-v2 className="flex min-h-[100dvh] bg-background lg:min-h-[calc(100dvh-var(--header-h))]">
       {/* Form column */}
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex h-[60px] items-center gap-1 pe-4 ps-2 lg:hidden">
@@ -89,7 +98,17 @@ export function AuthShell({
             {locale === "ar" ? c.auth.english : c.auth.arabic}
           </button>
         </div>
-        <div className="mx-auto flex w-full max-w-[440px] flex-1 flex-col px-5 pb-6 lg:justify-center lg:py-12">
+        <div className="hidden h-[72px] items-center justify-end px-10 lg:flex">
+          <button
+            type="button"
+            onClick={() => setLocale(locale === "ar" ? "en" : "ar")}
+            aria-label={locale === "ar" ? "Switch to English" : "التبديل إلى العربية"}
+            className="focus-ring press h-11 rounded-full px-4 text-sm font-semibold text-action-text hover:bg-action-soft"
+          >
+            {locale === "ar" ? c.auth.english : c.auth.arabic}
+          </button>
+        </div>
+        <div className="mx-auto flex w-full max-w-[440px] flex-1 flex-col px-5 pb-6 lg:justify-center lg:pb-16">
           {step ? (
             <div className="pb-6 lg:pb-8">
               <StepBar step={step} />
@@ -99,15 +118,23 @@ export function AuthShell({
         </div>
       </div>
 
-      {/* Welcome panel (desktop) */}
-      <aside className="relative hidden w-[32%] max-w-[480px] shrink-0 overflow-hidden bg-ink text-white lg:flex lg:flex-col lg:justify-between lg:p-12">
-        <FloorsArt className="pointer-events-none absolute -end-2 top-16 h-[300px] w-[240px] opacity-90" />
-        <Link href="/" aria-label="Montra" className="focus-ring relative self-start rounded-md text-white">
+      {/* Welcome panel (desktop, 2026-12 redesign): the home's tower on navy,
+          the platform's promise and three reasons to sign in. */}
+      <aside className="relative hidden w-1/2 shrink-0 flex-col justify-center gap-8 overflow-hidden bg-ink p-12 text-ink-foreground lg:flex">
+        <Link href="/" aria-label="Montra" className="focus-ring absolute start-12 top-10 rounded-md text-ink-foreground">
           <MontraLogo size="md" variant="mono" />
         </Link>
-        <div className="relative flex max-w-[300px] flex-col gap-4">
-          <p className="m-0 text-[26px] font-bold leading-[1.4]">{c.auth.welcomeTitle}</p>
-          <p className="m-0 text-sm leading-[1.7] text-on-ink-muted">{c.auth.welcomeBody}</p>
+        <HeroScene label={c.auth.welcomeTitle} className="max-w-[22rem]" />
+        <div className="mx-auto flex max-w-[28rem] flex-col gap-4">
+          <p className="m-0 text-[28px] font-bold leading-[1.45]">{h.hero.badge}</p>
+          <ul className="m-0 flex list-none flex-col gap-3 p-0">
+            {POINTS[h.ar ? "ar" : "en"].map((p) => (
+              <li key={p} className="flex items-start gap-3 text-[15px] leading-[1.7] text-on-ink-muted">
+                <Check aria-hidden className="mt-1 size-5 shrink-0 text-action-on-ink" strokeWidth={2.25} />
+                {p}
+              </li>
+            ))}
+          </ul>
         </div>
       </aside>
     </div>

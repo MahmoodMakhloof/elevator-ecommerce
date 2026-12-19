@@ -17,13 +17,12 @@
  * so they paint at once; the scene animates after.
  */
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
-import { Bot, Boxes, CheckCircle2, ClipboardList, PanelsTopLeft, Wrench, type LucideIcon } from "lucide-react";
+import { Boxes, CheckCircle2, ClipboardList, PanelsTopLeft, Wrench, type LucideIcon } from "lucide-react";
 import { usePilot } from "@/components/providers/site-config-provider";
-import { openChat } from "@/lib/chat/open";
 import { useHomeCopy } from "@/lib/i18n/home";
 import { isHrefOpen } from "@/lib/pilot";
 import { offerRequestHref } from "@/lib/services/offer-request";
+import { AskAssistant } from "./AskAssistant";
 import { HeroScene } from "./HeroScene";
 
 type ServiceKey = "market" | "techs" | "tenders" | "cabin";
@@ -39,14 +38,7 @@ export const SERVICE_LINKS: Array<{ key: ServiceKey; href: string; icon: LucideI
 export function HomeHero() {
   const c = useHomeCopy();
   const pilot = usePilot();
-  const [question, setQuestion] = useState("");
   const shortcuts = SERVICE_LINKS.filter((l) => isHrefOpen(pilot, l.href));
-
-  const ask = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    openChat(question);
-    setQuestion("");
-  };
 
   const [before, after] = c.hero.title.split(c.hero.titleMark);
 
@@ -75,32 +67,7 @@ export function HomeHero() {
           </h1>
           <p className="m-0 max-w-[34rem] text-base leading-[1.8] text-on-ink-muted lg:text-lg">{c.hero.body}</p>
 
-          <form role="search" onSubmit={ask} className="flex w-full max-w-[36rem] flex-col gap-3">
-            <div className="flex h-14 items-center gap-2 rounded-lg bg-card pe-2 ps-4 text-foreground shadow-2 lg:h-16">
-              <Bot aria-hidden className="size-6 shrink-0 text-action" strokeWidth={1.75} />
-              <label htmlFor="home-ask" className="sr-only">
-                {c.hero.askLabel}
-              </label>
-              <input
-                id="home-ask"
-                data-testid="home-ask-input"
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-                placeholder={c.hero.askShort}
-                title={c.hero.askPlaceholder}
-                maxLength={500}
-                enterKeyHint="send"
-                className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
-              />
-              <button
-                type="submit"
-                data-testid="home-ask-submit"
-                className="focus-ring press inline-flex h-11 shrink-0 items-center rounded-md bg-action px-5 text-[15px] font-semibold text-action-foreground hover:bg-action-hover lg:h-12 lg:px-6"
-              >
-                {c.hero.ask}
-              </button>
-            </div>
-          </form>
+          <AskAssistant className="max-w-[36rem]" />
 
           <nav aria-label={c.hero.shortcuts} className="w-full">
             <ul className="m-0 flex list-none flex-wrap gap-2 p-0">

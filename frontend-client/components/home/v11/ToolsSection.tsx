@@ -13,7 +13,10 @@ import { usePilot } from "@/components/providers/site-config-provider";
 import { useHomeCopy } from "@/lib/i18n/home";
 import { isHrefOpen } from "@/lib/pilot";
 import { cn } from "@/lib/utils";
+import { ToolArt } from "./DesignArt";
 import { Band, SectionHead, goClass, liftClass } from "./parts";
+
+const ART = { calc: "calc", bom: "bom", faults: "codes", guides: "guide" } as const;
 
 export interface HomeGuideLink {
   slug: string;
@@ -44,12 +47,13 @@ export function ToolsSection({ guides }: { guides: HomeGuideLink[] }) {
               <Link
                 href={href}
                 data-testid={`home-tool-${key}`}
-                className={cn(liftClass, "focus-ring flex h-full items-start gap-4 rounded-lg bg-background p-4 text-foreground lg:flex-col lg:p-5")}
+                className={cn(liftClass, "focus-ring flex h-full items-start gap-4 overflow-hidden rounded-lg bg-background text-foreground max-sm:p-4 sm:flex-col")}
               >
-                <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-md bg-action-soft text-action-text lg:size-12">
+                <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-md bg-action-soft text-action-text sm:hidden">
                   <Icon className="size-6" strokeWidth={1.5} />
                 </span>
-                <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <ToolArt kind={ART[key]} className="block h-auto w-full max-sm:hidden" />
+                <span className="flex min-w-0 flex-1 flex-col gap-1 sm:px-5 sm:pb-5">
                   <span className="text-base font-bold leading-[1.45]">{copy.title}</span>
                   <span className="text-sm leading-[1.7] text-muted-foreground">{copy.body}</span>
                   <span className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-action-text">

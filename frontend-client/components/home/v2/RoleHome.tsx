@@ -63,7 +63,7 @@ function HomePending() {
   const { total } = usePendingAnswers();
   if (!total) return null;
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 pt-4 lg:px-8">
+    <div className="mx-auto w-full max-w-6xl px-4 py-4 lg:px-8">
       <PendingAnswersBanner />
     </div>
   );

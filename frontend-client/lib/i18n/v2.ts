@@ -105,6 +105,7 @@ const ar = {
   auth: {
     welcomeTitle: "أهلًا بك في سوق المصاعد المفتوح",
     welcomeBody: "قطع، فنيون، كبائن ومشروعات من جهات موثّقة.",
+    createTitle: "أنشئ حسابك",
     whoTitle: "من أنت؟ سنجهّز لك الموقع على هذا الأساس",
     roleTech: ["فني مصاعد", "صيانة وتركيب، وتطلب قطعًا باستمرار"],
     roleCompany: ["شركة تركيب أو صيانة", "فريق، مشروعات، ومناقصات"],
@@ -537,6 +538,7 @@ const en: Dict = {
   auth: {
     welcomeTitle: "Welcome to the open elevator market",
     welcomeBody: "Parts, technicians, cabins and projects from verified businesses.",
+    createTitle: "Create your account",
     whoTitle: "Who are you? We will set the site up for you",
     roleTech: ["Elevator technician", "Maintenance and installation; you order parts often"],
     roleCompany: ["Installation or maintenance company", "A team, projects and tenders"],
