@@ -1,0 +1,157 @@
+{
+  "m01-home": {
+    "overflow": 0,
+    "small": [
+      "142x34 ابحث عن قطعة…",
+      "36x36 بحث",
+      "132x41 حذاء توجيه الوزن الموازن",
+      "132x41 جهاز الإنقاذ الأوتوماتيكي",
+      "132x21 مشغل الباب VVVF",
+      "132x21 جرس إنذار الطوارئ",
+      "132x41 لوحة تشغيل العربة ستانلس ستيل",
+      "132x41 مخمد نابضي 630 كجم",
+      "40x40 مساعدة"
+    ],
+    "smallCount": 9,
+    "wide": [
+      "li.shrink-0",
+      "a.focus-ring press inline-flex min-h-11 items-center rounded-f",
+      "li.shrink-0",
+      "a.focus-ring press inline-flex min-h-11 items-center rounded-f",
+      "li.shrink-0",
+      "a.focus-ring press inline-flex min-h-11 items-center rounded-f"
+    ]
+  },
+  "m02-cart": {
+    "overflow": 0,
+    "small": [
+      "142x34 ابحث عن قطعة…",
+      "36x36 بحث"
+    ],
+    "smallCount": 2,
+    "wide": []
+  },
+  "m03-item": {
+    "overflow": 0,
+    "small": [
+      "142x34 ابحث عن قطعة…",
+      "36x36 بحث",
+      "38x44 قضبان",
+      "196x21 قضيب توجيه T89 قياسي",
+      "196x21 طقم حوامل قضيب T89",
+      "196x41 قضيب توجيه T127 للخدمة الشاقة"
+    ],
+    "smallCount": 6,
+    "wide": [
+      "div.w-[220px] shrink-0 snap-start",
+      "div.group relative flex h-full flex-col overflow-hidden rounded-",
+      "button.focus-ring absolute end-1 top-1 z-20 grid h-11 w-11 place-it",
+      "span.grid h-9 w-9 place-items-center rounded-full bg-card shadow-",
+      "div.flex flex-1 flex-col gap-1 p-3 sm:p-4",
+      "p.truncate text-[13px] text-muted-foreground",
+      "div.flex-1",
+      "a.focus-ring rounded-sm"
+    ]
+  },
+  "m04-market": {
+    "overflow": 0,
+    "small": [
+      "44x42 أقل",
+      "44x42 أكثر",
+      "104x38 إضافة بند",
+      "285x38 إرفاق ملف (Excel أو PDF أو Word أو صورة)"
+    ],
+    "smallCount": 4,
+    "wide": []
+  },
+  "m05-tenders": {
+    "overflow": 0,
+    "small": [
+      "128x38 Montra"
+    ],
+    "smallCount": 1,
+    "wide": []
+  },
+  "m06-studio": {
+    "overflow": 0,
+    "small": [
+      "60x32 بسيط",
+      "64x32 احترافي",
+      "38x36 ثلاثي الأبعاد",
+      "48x36 مسقط أفقي",
+      "53x36 واجهة أمامية",
+      "52x36 واجهة جانبية",
+      "64x20 حجم اللوحة: اسحب، أو انقر مرتين، أو استخ",
+      "77x36 المقاس — لم يتم بعد",
+      "70x36 الأبواب — لم يتم بعد",
+      "74x36 الجدران — لم يتم بعد",
+      "76x36 الأرضية — لم يتم بعد",
+      "124x36 السقف والإضاءة — لم يتم بعد",
+      "102x36 راجع واطلب",
+      "125x40 ابدأ من الصفر",
+      "328x30 تسع 8 أشخاص",
+      "57x40 تخطّي",
+      "262x40 أنا مهندس — افتح الوضع الاحترافي"
+    ],
+    "smallCount": 17,
+    "wide": [
+      "ul.flex gap-2 lg:flex-col lg:gap-1.5",
+      "li.shrink-0",
+      "span.group/tip relative inline-flex max-lg:[&>[role=tooltip]]:hid",
+      "button.relative flex items-center justify-center transition-colors ",
+      "span.whitespace-nowrap lg:sr-only",
+      "li.shrink-0",
+      "span.group/tip relative inline-flex max-lg:[&>[role=tooltip]]:hid",
+      "button.relative flex items-center justify-center transition-colors "
+    ]
+  },
+  "m07-join": {
+    "overflow": 0,
+    "small": [
+      "142x34 ابحث عن قطعة…",
+      "36x36 بحث",
+      "161x40 مورد قطع غيار",
+      "161x40 مصنع كبائن",
+      "161x40 مورد قطع غيار",
+      "161x40 مصنع كبائن",
+      "88x36 سعر موتور باب VVVF",
+      "68x36 مخزون موتور باب VVVF",
+      "88x36 سعر كالون باب أوتوماتيك",
+      "68x36 مخزون كالون باب أوتوماتيك",
+      "88x36 سعر شاشة مؤشر الدور LED",
+      "68x36 مخزون شاشة مؤشر الدور LED",
+      "88x36 سعر كابل متحرك 24 سلك (متر)",
+      "68x36 مخزون كابل متحرك 24 سلك (متر)",
+      "87x40 السابق",
+      "24x24 اذهب للخطوة 1: شيت الأسعار",
+      "24x24 اذهب للخطوة 2: طلب جديد",
+      "24x24 اذهب للخطوة 3: التسوية",
+      "76x40 التالي",
+      "1x1 INPUT",
+      "1x1 INPUT",
+      "302x40 اختر المحافظةالقاهرةالجيزةالإسكندريةالقل",
+      "157x24 INPUT"
+    ],
+    "smallCount": 23,
+    "wide": []
+  },
+  "m08-categories": {
+    "overflow": 0,
+    "small": [
+      "142x34 ابحث عن قطعة…",
+      "36x36 بحث",
+      "40x40 مساعدة"
+    ],
+    "smallCount": 3,
+    "wide": []
+  },
+  "h2-header-signed-in": {
+    "overflow": 0,
+    "small": [
+      "142x34 ابحث عن قطعة…",
+      "36x36 بحث"
+    ],
+    "smallCount": 2,
+    "wide": []
+  }
+}
