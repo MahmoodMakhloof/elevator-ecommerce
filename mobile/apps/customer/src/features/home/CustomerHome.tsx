@@ -30,6 +30,7 @@ import { HomeActivity } from './HomeActivity';
 import { HomeDiscover } from './HomeDiscover';
 import { HomeFeatures } from './HomeFeatures';
 import { HomeHero } from './HomeHero';
+import { HomeTools } from './HomeTools';
 import { HomeJoin } from './HomeJoin';
 import { HomeTrust } from './HomeTrust';
 import { NearbyJobs } from './NearbyJobs';
@@ -76,6 +77,7 @@ export function CustomerHome({ home, hasDraft, inCart }: { home: RoleHome; hasDr
       <Rise index={4}>
         <HomeDiscover inset={INSET} />
       </Rise>
+      <HomeTools />
       <HomeFeatures inset={INSET} />
       <HomeTrust inset={INSET} />
       <HomeJoin />

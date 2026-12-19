@@ -431,6 +431,8 @@ export const shared = {
   assistant: {
     title: 'Montra assistant',
     open: 'Open the Montra assistant',
+    askPlaceholder: "Ask Montra's assistant, e.g. summarize today's requests",
+    ask: 'Ask',
     you: 'You',
     welcomeTitle: 'How can I help your business?',
     welcome: 'I read and summarize incoming requests, prepare a price offer with your prices that you send after confirming, and follow shop and cabin orders.',

@@ -86,6 +86,68 @@
   animation: tick 6s var(--ease-v2) infinite;
 }
 
+/*
+ * Hero scene (2026-12 redesign): the glass car rides up two floors and back
+ * (13s), the stars breathe, and the three notification cards float gently.
+ */
+@keyframes car {
+  0%,
+  10% {
+    transform: translateY(0);
+  }
+  36%,
+  50% {
+    transform: translateY(-192px);
+  }
+  76%,
+  88% {
+    transform: translateY(-384px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+.car {
+  animation: car 13s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.twinkle {
+  animation: twinkle 3s ease-in-out infinite;
+}
+.float {
+  animation: float 5s ease-in-out infinite;
+}
+.floatAlt {
+  animation: float 6s ease-in-out 1.2s infinite;
+}
+/* Service and tool cards: the arrow nudges toward the action on hover. */
+.go {
+  transition: transform 200ms var(--ease-v2);
+}
+.lift:hover .go {
+  transform: translateX(-3px);
+}
+:global([dir="ltr"]) .lift:hover .go {
+  transform: translateX(3px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lift,
   .lift:hover,
@@ -93,8 +155,17 @@
     transition: none;
     transform: none;
   }
+  .go,
+  .lift:hover .go {
+    transition: none;
+    transform: none;
+  }
   .gline,
-  .gtick {
+  .gtick,
+  .car,
+  .twinkle,
+  .float,
+  .floatAlt {
     animation: none;
     opacity: 1;
     transform: none;

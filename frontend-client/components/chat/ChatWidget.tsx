@@ -9,7 +9,7 @@ import type { ChatTurn, ChatPart, ChatAction } from "@/lib/chat/types";
 import type { Item } from "@/lib/types";
 import { EMPTY_CHAT_MEMORY, nextMemory, sendableTurns, sendStart, type ChatMemory } from "@/lib/chat/memory";
 import { downscaleImage } from "@/lib/chat/image";
-import { OPEN_CHAT_EVENT, takePendingOpen } from "@/lib/chat/open";
+import { OPEN_CHAT_EVENT, takePendingOpen, takePendingMessage } from "@/lib/chat/open";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useChatCopy } from "@/lib/chat/copy";
 import type { ChatActionResult, ChatCard } from "@/lib/chat/types";
@@ -53,10 +53,16 @@ export function ChatWidget() {
 
   // "اسأل مساعد مونترا" buttons elsewhere on the page open the panel through
   // a window event; a click before this widget mounted is picked up here.
+  // openChat(message) also asks that message as the visitor's first question.
+  const [queued, setQueued] = useState<string | null>(null);
   useEffect(() => {
-    if (takePendingOpen()) setOpen(true);
+    if (takePendingOpen()) {
+      setQueued(takePendingMessage() ?? null);
+      setOpen(true);
+    }
     const onOpen = () => {
       takePendingOpen(); // clear the flag so a later remount does not reopen on its own
+      setQueued(takePendingMessage() ?? null);
       setOpen(true);
     };
     window.addEventListener(OPEN_CHAT_EVENT, onOpen);
@@ -103,6 +109,14 @@ export function ChatWidget() {
       setLoading(false);
     }
   };
+
+  // A question queued by openChat(message) is sent once the panel is open and idle.
+  useEffect(() => {
+    if (!open || !queued || loading) return;
+    setQueued(null);
+    void send(queued);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- send reads the latest state on each render
+  }, [open, queued, loading]);
 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

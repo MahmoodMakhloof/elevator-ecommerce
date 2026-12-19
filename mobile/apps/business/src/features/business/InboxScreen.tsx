@@ -72,6 +72,7 @@ import {
   type InboxKind,
   type InboxRow,
 } from './inboxItems';
+import { AssistantAsk } from '../assistant/AssistantAsk';
 import { AssistantFab } from '../assistant/AssistantFab';
 import { rowView } from './inboxView';
 
@@ -446,6 +447,7 @@ export default function InboxScreen() {
           ListHeaderComponent={
             mode && mode !== 'unsupported' ? (
               <View style={styles.checklist}>
+                <AssistantAsk />
                 <StatusBanners factory={mode === 'factory'} money={money} />
                 {role === 'OWNER' ? <StartChecklist mode={mode} /> : null}
               </View>

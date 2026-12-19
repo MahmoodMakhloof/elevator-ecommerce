@@ -31,8 +31,7 @@ test.describe("services → offers request", () => {
     if ((await pressed.count()) > 0) await expect(pressed.first()).toContainText(/صيانة|maintenance/i);
   });
 
-  // Home v11: one technicians card (installation, maintenance and repair) in the
-  // platform section replaces the separate installation and maintenance sections.
+  // Home v12: the technicians card of «ماذا تحتاج اليوم؟» opens the offers request.
   test("home technicians card opens the offers request", async ({ page }) => {
     await page.goto("/");
     const cta = page.getByTestId("power-cta-techs");
@@ -46,8 +45,9 @@ test.describe("services → offers request", () => {
     await page.goto("/");
     const studio = page.locator("#cabin-studio");
     await expect(studio).toBeVisible();
-    await expect(studio.getByRole("link", { name: /ابدأ التصميم|Start designing/ }).first()).toHaveAttribute("href", "/studio");
-    await expect(studio.getByRole("link", { name: /اطلب فني للتركيب|Request an installer/ }).first()).toHaveAttribute(
+    await expect(studio.getByTestId("power-cta-cabin")).toHaveAttribute("href", "/studio");
+    // The installer link shows on desktop; on phones the compact tile keeps only the main action.
+    await expect(studio.locator('a[href*="service=installation"]').first()).toHaveAttribute(
       "href",
       /\/technicians\/request\?service=installation/,
     );

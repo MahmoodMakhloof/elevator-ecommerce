@@ -1,5 +1,5 @@
 /**
- * Copy of the public home page (v11): MSA Arabic + English, Latin digits.
+ * Copy of the public home page (v12: v11 data sections + the 2026-12 redesign): MSA Arabic + English, Latin digits.
  * Vocabulary follows what customers search for (قطع غيار مصاعد، أسعار، ماكينة،
  * كنترول، كابينة، مناقصات مصاعد، فني مصاعد). One job per section, each message
  * said once. The FAQ lives in lib/home/faq.ts (shared with the JSON-LD).
@@ -12,35 +12,72 @@ import { useManagedMarket } from "@/components/providers/site-config-provider";
 
 const ar = {
   hero: {
-    title: "قطع غيار المصاعد بأفضل سعر، من تجار موثّقين",
-    body: "اكتب القطعة التي تحتاجها أو صوّرها، فتصلك عروض أسعار من تجار موثّقين في بلدك. قارن بينها واختر الأنسب لك.",
-    primary: "اطلب عروض أسعار",
-    secondary: "انضم كتاجر",
+    badge: "المنصة التي تربط مجال المصاعد كله",
+    title: "كل ما يخص مصعدك، في مكان واحد",
+    titleMark: "مصعدك",
+    body: "نربط العملاء بالفنيين والشركات والتجار والمصانع. اطلب مرة واحدة، وقارن العروض، واختر.",
+    askLabel: "اسأل مساعد مونترا",
+    askPlaceholder: "اسأل مساعد مونترا، مثل: أحتاج كارت كنترول",
+    askShort: "اسأل مساعد مونترا",
+    ask: "اسأل",
+    shortcuts: "ابدأ مباشرة",
     free: "الطلب مجاني للعملاء، بلا رسوم خدمة.",
     need: "لا تعرف ما تحتاجه؟ ابدأ من هنا",
-    board: {
-      label: "مثال: طلب عرض سعر يصل إلى التجار، فتصل ثلاثة عروض مختومة، ثم تُفتح ويظهر أفضل سعر.",
-      part: "ماكينة جيرلس 630 كجم",
-      city: "القاهرة",
-      sealed: "3 عروض مختومة",
-      opening: "تُفتح العروض",
-      best: "أفضل سعر",
-      sorted: "مرتبة من الأقل سعرًا",
-      seal: "مختوم",
-      verified: "موثّق",
-      example: "مثال توضيحي",
-      currency: "ج.م",
-      traders: ["مؤسسة الرواد", "المصاعد الحديثة", "مخازن الشرق"],
+    join: "تاجر أو فني أو شركة؟ انضم كشريك",
+    popular: "الأكثر طلبًا",
+    scene: {
+      label: "مشهد توضيحي: مصعد يتحرك في برج، وتصل إشعارات العروض.",
+      offer: "وصلك عرض جديد",
+      offerBy: "تاجر موثّق",
+      tech: "فني قريب منك",
+      techBy: "فني موثّق",
+      cabin: "كابينتك في التصنيع",
+      cabinBy: "مصنع موثّق",
     },
   },
-  how: {
-    title: "كيف تحصل على أفضل سعر؟",
-    steps: [
-      ["أرسل طلبك", "اكتب اسم القطعة أو صوّرها، وحدّد بلدك. يصل طلبك إلى التجار المختصين بها."],
-      ["قارن العروض", "تصلك العروض بأسعارها وتقييمات أصحابها، مرتبة من الأقل سعرًا."],
-      ["تواصل واشترِ", "اكشف رقم التاجر الذي تختاره، واتفق معه مباشرة على السعر والتوصيل."],
+  services: {
+    title: "ماذا تحتاج اليوم؟",
+    lead: "اختر خدمتك، وابدأ بضغطة واحدة.",
+    market: { short: "قطعة غيار", title: "أحتاج قطعة غيار", body: "صوّرها أو اكتب اسمها، وتصلك أسعار التجار الموثّقين في بلدك.", cta: "اطلب عرض سعر" },
+    techs: { short: "فني أو صيانة", title: "مصعدي متعطّل أو يحتاج صيانة", body: "صف المشكلة، وتصلك عروض فنيين وشركات قريبة منك برسومهم. مونترا لا تنفّذ الأعمال.", cta: "اطلب فنيًّا", alt: "دليل الفنيين" },
+    tenders: { short: "مشروع كامل", title: "مصعد جديد أو مشروع كامل", body: "اطرح مشروعك مرة واحدة، وتتنافس الشركات بعروض مختومة تُفتح كلها معًا.", cta: "اطرح مناقصة" },
+    cabin: { short: "كابينة جديدة", title: "كابينة جديدة", body: "صمّمها بنفسك وشاهد سعرها. يصنعها مصنع موثّق، ويركّبها الفني الذي تختاره.", cta: "صمّم كابينتك", alt: "اطلب فني للتركيب" },
+  },
+  directory: {
+    eyebrow: "دليل الفنيين والشركات",
+    title: "تصفّح الموثّقين قبل أن تطلب",
+    body: "ابحث بالمحافظة والتخصص، وشاهد تقييمات كل فني وشركة قبل أن تختار.",
+    cta: "تصفّح الدليل",
+    kinds: ["فنيو صيانة وأعطال", "شركات تركيب وتوريد", "فنيو كبائن وديكور"],
+    verified: "موثّق",
+  },
+  tools: {
+    title: "أدوات مجانية تساعدك قبل أن تطلب",
+    lead: "احسب، وخطّط، وافهم العطل.",
+    calc: { title: "حاسبة سعر المصعد", body: "أدخل عدد الأدوار والحمولة، واعرف التكلفة التقريبية.", cta: "احسب السعر" },
+    bom: { title: "حوّل المواصفات إلى قائمة مكوّنات", body: "اكتب مواصفات المصعد، فتخرج لك قائمة مكوّنات تنزّلها Excel أو تحوّلها إلى مناقصة.", cta: "جرّب الأداة" },
+    faults: { title: "أكواد الأعطال", body: "اكتب الكود الظاهر على الكنترول، واعرف معناه.", cta: "ابحث عن كود" },
+    guides: { title: "أدلة الصيانة", body: "ابدأ من العَرَض، واعرف الأسباب المحتملة ومتى تطلب فنيًّا.", cta: "كل الأدلة" },
+  },
+  used: {
+    eyebrow: "سوق المستعمل",
+    title: "بِع واشترِ قطع المصاعد المستعملة",
+    points: ["أعلن عن قطعتك بالصور والحالة.", "تصفّح إعلانات البائعين وتواصل معهم.", "لم تجد ما تبحث عنه؟ انشر إعلان «مطلوب»."],
+    cta: "تصفّح المستعمل",
+    alt: "أضف إعلانك",
+  },
+  network: {
+    title: "مونترا تربط مجال المصاعد كله",
+    lead: "كل من يعمل في المصاعد أو يحتاجها، في شبكة واحدة.",
+    hub: "مونترا",
+    nodes: [
+      ["صاحب مبنى أو اتحاد ملاك", "يحتاج قطعة، أو فنيًّا، أو مصعدًا جديدًا."],
+      ["مقاول أو مطوّر", "يطرح مشروعه مناقصة ويقارن العروض."],
+      ["شركة تركيب وصيانة", "تشتري القطع، وتنفّذ المشاريع."],
+      ["فني مصاعد", "يشتري القطع، ويستقبل طلبات الأعطال."],
+      ["تاجر ومورّد", "يسعّر الطلبات، ويبيع في المتجر."],
+      ["مصنع كبائن", "يصنع الكبائن حسب تصميم العميل."],
     ] as Array<[string, string]>,
-    floors: "خطوات الطلب",
   },
   browse: {
     title: "تسوّق قطع غيار المصاعد",
@@ -61,16 +98,6 @@ const ar = {
       ["كابينة", "كابينة"],
     ] as Array<[string, string]>,
   },
-  power: {
-    title: "كل ما يحتاجه مصعدك في منصة واحدة",
-    lead: "من طلب قطعة واحدة إلى مناقصة مشروع كامل.",
-    market: { title: "السوق المفتوح", body: "صوّر القطعة أو اكتب اسمها، ودع التجار يتنافسون على السعر.", cta: "أرسل طلب عرض سعر" },
-    tenders: { title: "مناقصات المصاعد", body: "لمشروعك الكامل: عطاءات مختومة من شركات موثّقة، تُفتح كلها معًا في الموعد الذي تحدده.", cta: "أنشئ مناقصة" },
-    cabin: { title: "استوديو مونترا", body: "صمّم كابينة مصعدك بالأبعاد الثلاثية وشاهد سعرها. يصنعها مصنع موثّق، ويركّبها الفني الذي تختاره.", cta: "ابدأ التصميم", alt: "اطلب فني للتركيب" },
-    used: { title: "سوق المستعمل", body: "بِع واشترِ قطعًا ومعدات مستعملة وفائض مخزون، بحالة واضحة لكل قطعة.", cta: "تصفّح المستعمل" },
-    techs: { title: "فنيون وشركات موثّقون", body: "للتركيب والصيانة والإصلاح. يرسل كل فني عرضه برسومه، وتختار بنفسك. مونترا لا تنفّذ الأعمال.", cta: "اطلب عروض فنيين", alt: "دليل الفنيين" },
-    guides: { title: "أدلة صيانة المصاعد", body: "افهم العطل قبل أن تطلب الفني: الأعراض، والأسباب المحتملة، ومتى تطلب المساعدة.", cta: "كل الأدلة" },
-  },
   trust: {
     title: "يثق بنا التجار والعملاء",
     stats: { traders: "تاجر موثّق", providers: "فني وشركة موثّقون", products: "قطعة في المتجر", brands: "ماركة في الكتالوج" },
@@ -78,16 +105,13 @@ const ar = {
     clients: "جهات تعاملت معنا",
     rating: (n: number) => `من ${n} تقييم`,
   },
-  traders: {
-    title: "لديك محل قطع غيار أو مصنع كبائن؟",
-    body: "انضم إلى مونترا، واستقبل طلبات عملاء جادّين في بلدك، وأرسل عروضك من الموقع أو التطبيق.",
-    points: [
-      "طلبات تصلك حسب أقسامك وبلدك",
-      "مناقصات من شركات ومشاريع",
-      "طلبات تصنيع الكبائن للمصانع",
-      "صفحة موثّقة لمتجرك يراها العملاء",
-    ],
-    cta: "انضم كتاجر",
+  partners: {
+    title: "شركاء مونترا",
+    lead: "لكل شريك مكانه، وطلبات تصله من عملاء حقيقيين.",
+    trader: { tag: "للتجار والموردين", title: "تصلك طلبات الأسعار في أقسامك", points: ["طلبات حسب أقسامك وبلدك", "أرسل عرضك من الموقع أو التطبيق", "صفحة موثّقة لمتجرك"], cta: "انضم كتاجر" },
+    factory: { tag: "لمصانع الكبائن", title: "طلبات كبائن بمواصفات كاملة", points: ["العميل يصمّم الكابينة قبل الطلب", "عربون 40٪ محجوز قبل التصنيع", "الباقي يُدفع عند التسليم"], cta: "انضم كمصنع" },
+    company: { tag: "لشركات التركيب والصيانة", title: "مشاريع ومناقصات في منطقتك", points: ["ادخل مناقصات التوريد والتركيب", "أرسل عروضك وتابعها", "ملف موثّق وتقييمات تبني سمعتك"], cta: "سجّل شركتك" },
+    tech: { tag: "للفنيين", title: "أعطال وتركيبات قريبة منك", points: ["طلبات حسب منطقتك وتخصصك", "أرسل عرضك برسومك", "أكواد الأعطال وأدلة الصيانة في جيبك"], cta: "انضم كفني" },
   },
   app: {
     title: "مونترا على هاتفك",
@@ -110,35 +134,72 @@ type Copy = typeof ar;
 
 const en: Copy = {
   hero: {
-    title: "Elevator parts at the best price, from verified traders",
-    body: "Describe or snap the part you need and get quotes from verified traders in your country. Compare them and pick the one that suits you.",
-    primary: "Request quotes",
-    secondary: "Join as a trader",
+    badge: "The platform that connects the whole elevator trade",
+    title: "Everything for your elevator, in one place",
+    titleMark: "elevator",
+    body: "We connect customers with technicians, companies, traders and factories. Ask once, compare the offers, and choose.",
+    askLabel: "Ask Montra's assistant",
+    askPlaceholder: "Ask Montra's assistant, e.g. I need a control board",
+    askShort: "Ask Montra's assistant",
+    ask: "Ask",
+    shortcuts: "Start directly",
     free: "Free for customers, no service fees.",
     need: "Not sure what you need? Start here",
-    board: {
-      label: "Example: a quote request reaches traders, three sealed offers arrive, then they open and the best price shows.",
-      part: "Gearless machine 630 kg",
-      city: "Cairo",
-      sealed: "3 sealed offers",
-      opening: "Offers opening",
-      best: "Best price",
-      sorted: "Sorted from the lowest price",
-      seal: "Sealed",
-      verified: "Verified",
-      example: "Illustrative example",
-      currency: "EGP",
-      traders: ["Pioneers Trading", "Modern Lifts Store", "East Depots"],
+    join: "A trader, technician or company? Join as a partner",
+    popular: "Most requested",
+    scene: {
+      label: "Illustration: an elevator moving in a tower while offer notifications arrive.",
+      offer: "New offer received",
+      offerBy: "Verified trader",
+      tech: "Technician near you",
+      techBy: "Verified technician",
+      cabin: "Your cabin is in production",
+      cabinBy: "Verified factory",
     },
   },
-  how: {
-    title: "How do you get the best price?",
-    steps: [
-      ["Send your request", "Name or photograph the part and pick your country. Your request reaches the traders who sell it."],
-      ["Compare offers", "Offers arrive with their prices and the traders' ratings, sorted from the lowest price."],
-      ["Contact and buy", "Reveal the number of the trader you choose and agree on price and delivery directly."],
+  services: {
+    title: "What do you need today?",
+    lead: "Pick your service and start in one tap.",
+    market: { short: "Spare part", title: "I need a spare part", body: "Snap it or type its name and get prices from verified traders in your country.", cta: "Request a quote" },
+    techs: { short: "Technician or maintenance", title: "My elevator is broken or needs maintenance", body: "Describe the problem and get offers from nearby technicians and companies, with their own fees. Montra does not do the work.", cta: "Book a technician", alt: "Technician directory" },
+    tenders: { short: "Whole project", title: "A new elevator or a whole project", body: "Post your project once and companies compete with sealed bids that all open together.", cta: "Post a tender" },
+    cabin: { short: "New cabin", title: "A new cabin", body: "Design it yourself and see its price. A verified factory makes it and the technician you choose installs it.", cta: "Design your cabin", alt: "Request an installer" },
+  },
+  directory: {
+    eyebrow: "Technicians and companies directory",
+    title: "Browse the verified before you ask",
+    body: "Search by area and specialty, and see each technician's and company's ratings before you choose.",
+    cta: "Browse the directory",
+    kinds: ["Maintenance and fault technicians", "Installation and supply companies", "Cabin and decor technicians"],
+    verified: "Verified",
+  },
+  tools: {
+    title: "Free tools to help before you ask",
+    lead: "Estimate, plan, and understand the fault.",
+    calc: { title: "Elevator price calculator", body: "Enter the floors and the load, and get an approximate cost.", cta: "Estimate the price" },
+    bom: { title: "Turn a spec into a bill of materials", body: "Type the elevator's spec and get a component list to download as Excel or turn into a tender.", cta: "Try the tool" },
+    faults: { title: "Fault codes", body: "Type the code shown on the controller and see what it means.", cta: "Look up a code" },
+    guides: { title: "Maintenance guides", body: "Start from the symptom and learn the likely causes and when to call a technician.", cta: "All guides" },
+  },
+  used: {
+    eyebrow: "Used market",
+    title: "Buy and sell used elevator parts",
+    points: ["List your part with photos and its condition.", "Browse sellers' listings and contact them.", "Can't find it? Post a «wanted» listing."],
+    cta: "Browse used",
+    alt: "Post a listing",
+  },
+  network: {
+    title: "Montra connects the whole elevator trade",
+    lead: "Everyone who works with elevators or needs one, in one network.",
+    hub: "Montra",
+    nodes: [
+      ["Building owner or owners' union", "Needs a part, a technician, or a new elevator."],
+      ["Contractor or developer", "Posts the project as a tender and compares offers."],
+      ["Installation and maintenance company", "Buys parts and delivers projects."],
+      ["Elevator technician", "Buys parts and receives fault requests."],
+      ["Trader and supplier", "Prices requests and sells in the store."],
+      ["Cabin factory", "Builds cabins to the customer's design."],
     ],
-    floors: "Request steps",
   },
   browse: {
     title: "Shop elevator spare parts",
@@ -159,16 +220,6 @@ const en: Copy = {
       ["Cabin", "كابينة"],
     ],
   },
-  power: {
-    title: "Everything your elevator needs, on one platform",
-    lead: "From one part request to a whole project tender.",
-    market: { title: "Open market", body: "Snap the part or type its name and let traders compete on price.", cta: "Send a quote request" },
-    tenders: { title: "Elevator tenders", body: "For a whole project: sealed bids from verified companies, all opened together at the deadline you set.", cta: "Create a tender" },
-    cabin: { title: "Montra Studio", body: "Design your elevator cabin in 3D and see its price. A verified factory makes it and the technician you choose installs it.", cta: "Start designing", alt: "Request an installer" },
-    used: { title: "Used market", body: "Buy and sell used parts, equipment and surplus stock, with a clear condition for every item.", cta: "Browse used" },
-    techs: { title: "Verified technicians and companies", body: "For installation, maintenance and repair. Each technician sends an offer with their own fee and you choose. Montra does not do the work.", cta: "Get technician offers", alt: "Technician directory" },
-    guides: { title: "Elevator maintenance guides", body: "Understand the fault before you call a technician: symptoms, likely causes and when to ask for help.", cta: "All guides" },
-  },
   trust: {
     title: "Trusted by traders and customers",
     stats: { traders: "Verified traders", providers: "Verified technicians and companies", products: "Parts in the store", brands: "Brands in the catalogue" },
@@ -176,16 +227,13 @@ const en: Copy = {
     clients: "Organisations we've worked with",
     rating: (n: number) => `from ${n} reviews`,
   },
-  traders: {
-    title: "Do you run a parts shop or a cabin factory?",
-    body: "Join Montra, receive requests from serious customers in your country, and send offers from the website or the app.",
-    points: [
-      "Requests matched to your categories and country",
-      "Tenders from companies and projects",
-      "Cabin manufacturing requests for factories",
-      "A verified public page for your shop",
-    ],
-    cta: "Join as a trader",
+  partners: {
+    title: "Montra's partners",
+    lead: "A place for every partner, and requests from real customers.",
+    trader: { tag: "For traders and suppliers", title: "Quote requests in your categories", points: ["Requests matched to your categories and country", "Send offers from the website or the app", "A verified page for your shop"], cta: "Join as a trader" },
+    factory: { tag: "For cabin factories", title: "Cabin orders with a full spec", points: ["The customer designs the cabin before ordering", "A 40% deposit is held before production", "The rest is paid on delivery"], cta: "Join as a factory" },
+    company: { tag: "For installation and maintenance companies", title: "Projects and tenders in your area", points: ["Bid on supply and installation tenders", "Send and follow your offers", "A verified profile and ratings that build your name"], cta: "Register your company" },
+    tech: { tag: "For technicians", title: "Faults and installations near you", points: ["Requests matched to your area and specialty", "Send your offer with your own fee", "Fault codes and maintenance guides in your pocket"], cta: "Join as a technician" },
   },
   app: {
     title: "Montra on your phone",
@@ -209,20 +257,11 @@ export type HomeCopy = Copy;
 
 /**
  * Managed market (customers never see suppliers; admin switch `market.mode`):
- * the steps and the hero demo stop promising direct contact and stop naming
- * traders. Open mode keeps the copy above.
+ * the hero scene stops naming traders. Open mode keeps the copy above.
  */
 const managed = {
-  ar: {
-    step: ["مونترا تتابع طلبك", "مونترا تختار لك أفضل عرض من تجار موثّقين وتتابع طلبك حتى التسليم."] as [string, string],
-    compare: ["قارن العروض", "تصلك العروض بأسعارها، مرتبة من الأقل سعرًا."] as [string, string],
-    traders: ["عرض 1", "عرض 2", "عرض 3"],
-  },
-  en: {
-    step: ["Montra follows your order", "Montra picks the best offer for you from verified traders and follows your order until delivery."] as [string, string],
-    compare: ["Compare offers", "Offers arrive with their prices, sorted from the lowest price."] as [string, string],
-    traders: ["Offer 1", "Offer 2", "Offer 3"],
-  },
+  ar: { offerBy: "عرض موثّق" },
+  en: { offerBy: "Verified offer" },
 };
 
 export function useHomeCopy(): HomeCopy & { locale: "ar" | "en"; ar: boolean } {
@@ -231,11 +270,9 @@ export function useHomeCopy(): HomeCopy & { locale: "ar" | "en"; ar: boolean } {
   const l = locale === "en" ? "en" : "ar";
   const base = l === "en" ? en : ar;
   if (!isManaged) return { ...base, locale: l, ar: l === "ar" };
-  const m = managed[l];
   return {
     ...base,
-    hero: { ...base.hero, board: { ...base.hero.board, traders: m.traders } },
-    how: { ...base.how, steps: [base.how.steps[0], m.compare, m.step] },
+    hero: { ...base.hero, scene: { ...base.hero.scene, offerBy: managed[l].offerBy } },
     locale: l,
     ar: l === "ar",
   };
