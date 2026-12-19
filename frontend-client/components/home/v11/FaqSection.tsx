@@ -32,7 +32,7 @@ export function FaqSection() {
           <div className="flex flex-wrap gap-x-6">
             <button
               type="button"
-              onClick={openChat}
+              onClick={() => openChat()}
               className="focus-ring -my-2 inline-flex min-h-11 items-center rounded-xs text-sm font-semibold text-action-text underline-offset-4 hover:underline"
             >
               {c.faq.assistant}
