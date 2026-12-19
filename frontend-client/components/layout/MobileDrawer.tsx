@@ -9,7 +9,6 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   BadgeCheck,
   Boxes,
-  Building2,
   Calculator,
   ChevronDown,
   ChevronRight,
@@ -18,7 +17,6 @@ import {
   FileText,
   Gift,
   Heart,
-  Home,
   LayoutGrid,
   LogOut,
   Moon,
@@ -72,9 +70,10 @@ interface MobileDrawerProps {
  * floating panel. Laid out with logical properties only, so one markup
  * serves both directions.
  *
- * Top to bottom: account → services → my account → browse → company, with
- * call sales, language and theme pinned at the foot. No search: the header
- * already owns it.
+ * Top to bottom (2026-12-19 rebuild, each destination once): account, the
+ * four ways in as tiles, my orders, browse, free tools, my account (or
+ * partners), company, then log out and call sales. Language and theme sit
+ * in the top bar. No search: the header already owns it.
  *
  * Portaled to <body> (the header's backdrop-filter would otherwise trap the
  * fixed overlay), so the caller must only render it after mount.
@@ -134,37 +133,20 @@ export function MobileDrawer({
     };
   }, [open, onClose, returnFocusRef]);
 
-  const services: NavLink[] = [
-    { href: "/need", label: t.needs.nav, icon: Compass },
-    { href: "/market", label: L("اطلب قطعة واستلم عروض", "Request a part, get offers"), icon: Zap },
-    { href: "/items", label: L("قطع غيار", "Spare parts"), icon: Package },
-    { href: "/used", label: L("سوق المستعمل", "Used market"), icon: Package },
-    // Open market for elevator work (owner decision, 2026-12-06): the offers
-    // request first, then the directory of verified technicians/companies.
-    { href: "/technicians/request", label: L("اطلب عروض فنيين وشركات", "Get offers from technicians"), icon: Wrench },
-    { href: "/technicians", label: L("دليل الفنيين والشركات", "Technician directory"), icon: BadgeCheck },
-    {
-      href: "/services/installation",
-      label: L("تركيب أسانسير", "Installation"),
-      icon: Building2,
-    },
-    {
-      href: "/services/maintenance",
-      label: L("صيانة وإصلاح", "Maintenance & repair"),
-      icon: Wrench,
-    },
-    { href: "/studio", label: L("استوديو الكبائن", "Cabin Studio"), icon: Boxes },
-    // BOM tool (free, guests too) → «حوّلها لمناقصة»; tenders for any signed-in customer.
-    { href: "/projects/tool", label: L("أداة قائمة المواد (مجانًا)", "Free bill-of-materials tool"), icon: ListChecks },
+  // Each destination appears once (owner, 2026-12-19: «سهل ومفيهوش تكرارات»).
+  // The four ways in, as the home's service cards.
+  const doors: NavLink[] = [
+    { href: "/market", label: L("اطلب قطعة", "Ask for a part"), icon: Zap },
+    { href: "/technicians/request", label: L("اطلب فنيًّا", "Get a technician"), icon: Wrench },
     { href: "/tenders", label: L("المناقصات", "Tenders"), icon: Gavel },
-    {
-      href: "/elevator-price-calculator",
-      label: L("حاسبة سعر الأسانسير", "Price calculator"),
-      icon: Calculator,
-    },
+    { href: "/studio", label: L("صمّم كابينة", "Design a cabin"), icon: Boxes },
   ];
-
-  // The 2026-12 redesign's two extra doors: the free tools and the partners.
+  const browse: NavLink[] = [
+    { href: "/items", label: L("المتجر", "Store"), icon: Package },
+    { href: "/categories", label: t.nav.categories, icon: LayoutGrid },
+    { href: "/used", label: L("سوق المستعمل", "Used market"), icon: Package },
+    { href: "/technicians", label: L("دليل الفنيين والشركات", "Technician directory"), icon: BadgeCheck },
+  ];
   const tools: NavLink[] = [
     { href: "/elevator-price-calculator", label: L("حاسبة سعر المصعد", "Elevator price calculator"), icon: Calculator },
     { href: "/projects/tool", label: L("المواصفات إلى قائمة مكوّنات", "Spec to bill of materials"), icon: ListChecks },
@@ -175,20 +157,9 @@ export function MobileDrawer({
     { href: "/join", label: L("انضم كتاجر أو مصنع كبائن", "Join as a trader or cabin factory"), icon: Package },
     { href: "/register", label: L("انضم كفني أو شركة", "Join as a technician or company"), icon: Wrench },
   ];
-  const browse: NavLink[] = [
-    { href: "/", label: t.nav.home, icon: Home },
-    { href: "/categories", label: t.nav.categories, icon: LayoutGrid },
-    { href: "/rewards", label: t.loyalty.navLink, icon: Gift },
-    ...(user
-      ? []
-      : [
-          { href: "/favorites", label: t.nav.favorites, icon: Heart },
-        ]),
-  ];
 
-  // «حسابي» used to list ~13 "my …" rows, mirroring the backend. Grouped by what
-  // the customer is doing (W-09): orders (two hub rows), the rest of the activity
-  // folded away, and the account itself. No destination was removed.
+  // «حسابي» grouped by what the customer is doing (W-09): orders, the rest of
+  // the activity folded away, and the account itself.
   const orderLinks: NavLink[] = user
     ? [
         { href: "/answers", label: L("بانتظار إجابتك", "Waiting for your answer"), icon: MessageCircleQuestion, badge: <PendingCount /> },
@@ -203,7 +174,6 @@ export function MobileDrawer({
         { href: "/maintenance", label: L("عقود الصيانة", "Maintenance contracts"), icon: ClipboardList },
         { href: "/technicians/jobs", label: L("طلبات الفنيين", "Technician requests"), icon: Wrench },
         { href: "/technicians/contracts", label: L("عقودي مع الفنيين والشركات", "My contracts with providers"), icon: ClipboardList },
-        { href: "/tenders", label: L("مناقصاتي", "My tenders"), icon: Gavel },
         { href: "/used/mine", label: L("إعلاناتي في سوق المستعمل", "My used-market ads"), icon: Package },
       ]
     : [];
@@ -212,16 +182,17 @@ export function MobileDrawer({
         { href: "/notifications", label: L("الإشعارات", "Notifications"), icon: Bell },
         { href: "/wallet", label: t.nav.wallet, icon: Wallet },
         { href: "/favorites", label: t.nav.favorites, icon: Heart },
+        { href: "/rewards", label: t.loyalty.navLink, icon: Gift },
         // PROVIDERS: verified technicians/companies manage jobs, profile and plan here.
         ...(user.serviceProviderId || (user.proType && user.proVerifiedAt)
           ? [{ href: "/provider", label: L("لوحة مقدّم الخدمة", "Provider dashboard"), icon: LayoutDashboard }]
-          : // The phone header's one menu button replaced the account dropdown: keep its «become pro» entry.
-            [{ href: "/profile/verification", label: L("سجّل كفني أو شركة", "Register as a technician or company"), icon: BadgeCheck }]),
+          : [{ href: "/profile/verification", label: L("سجّل كفني أو شركة", "Register as a technician or company"), icon: BadgeCheck }]),
       ]
-    : [];
+    : [{ href: "/rewards", label: t.loyalty.navLink, icon: Gift }];
   const open_ = (links: NavLink[]) => links.filter((l) => isHrefOpen(pilot, l.href));
-  const servicesOpen = open_(services);
   const moreOpen = open_(moreActivity);
+  // The tools own «أدلة الصيانة»; the company rows keep the rest.
+  const aboutLinks = companyLinks.filter((l) => !tools.some((tl) => tl.href === l.href));
 
   const initial = (user?.name || "U").trim().charAt(0).toUpperCase();
 
@@ -277,7 +248,7 @@ export function MobileDrawer({
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto overscroll-contain">
+          <div className="flex-1 overflow-y-auto overscroll-contain bg-background">
             <div className="container mx-auto max-w-xl px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-5 sm:px-5">
               {/* account */}
               {sessionState === "unknown" ? (
@@ -285,7 +256,7 @@ export function MobileDrawer({
               ) : user ? (
                 <Link
                   href="/profile"
-                  className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 transition-colors hover:border-border-strong"
+                  className="flex items-center gap-3 rounded-lg bg-card p-3 shadow-1"
                 >
                   <span className="grid size-10 shrink-0 place-items-center rounded-full bg-action-soft text-action-text text-base font-bold">
                     {initial}
@@ -314,41 +285,52 @@ export function MobileDrawer({
                 </div>
               )}
 
+              {/* The four ways in, as on the home page. */}
+              <ul className="mt-4 grid list-none grid-cols-2 gap-2 p-0">
+                {open_(doors).map(({ href, label, icon: Icon }) => (
+                  <li key={href}>
+                    <Link
+                      href={href}
+                      aria-current={isActive(href) ? "page" : undefined}
+                      className="focus-ring press flex h-full items-center gap-3 rounded-lg bg-card p-3 text-sm font-semibold text-foreground shadow-1"
+                    >
+                      <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-action-soft text-action-text">
+                        <Icon className="size-5" strokeWidth={1.75} />
+                      </span>
+                      {label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+
               {orderLinks.length > 0 && (
                 <>
                   <SectionLabel>{L("طلباتي", "My orders")}</SectionLabel>
                   <LinkGroup links={open_(orderLinks)} isActive={isActive} />
                   {moreOpen.length > 0 && (
-                    <Fold label={L("طلبات ونشاط آخر", "More activity")} links={moreOpen} isActive={isActive} />
+                    <Fold label={L("نشاط آخر", "More activity")} links={moreOpen} isActive={isActive} />
                   )}
                 </>
               )}
 
-              {accountLinks.length > 0 && (
-                <>
-                  <SectionLabel>{L("حسابي", "My account")}</SectionLabel>
-                  <LinkGroup links={open_(accountLinks)} isActive={isActive} />
-                </>
-              )}
-
-              <SectionLabel>{L("الخدمات", "Services")}</SectionLabel>
-              <Fold label={L("كل الخدمات", "All services")} links={servicesOpen} isActive={isActive} />
-
               <SectionLabel>{L("تصفّح", "Browse")}</SectionLabel>
-              <LinkGroup links={browse.filter((l) => isHrefOpen(pilot, l.href))} isActive={isActive} />
+              <LinkGroup links={open_(browse)} isActive={isActive} />
 
               <SectionLabel>{L("أدوات مجانية", "Free tools")}</SectionLabel>
-              <LinkGroup links={tools.filter((l) => isHrefOpen(pilot, l.href))} isActive={isActive} />
+              <LinkGroup links={open_(tools)} isActive={isActive} />
+
+              <SectionLabel>{user ? L("حسابي", "My account") : L("المكافآت", "Rewards")}</SectionLabel>
+              <LinkGroup links={open_(accountLinks)} isActive={isActive} />
 
               {!user && (
                 <>
                   <SectionLabel>{L("للشركاء", "For partners")}</SectionLabel>
-                  <LinkGroup links={partners.filter((l) => isHrefOpen(pilot, l.href))} isActive={isActive} />
+                  <LinkGroup links={open_(partners)} isActive={isActive} />
                 </>
               )}
 
               <SectionLabel>{t.nav.company}</SectionLabel>
-              <LinkGroup links={companyLinks} isActive={isActive} />
+              <LinkGroup links={aboutLinks} isActive={isActive} />
 
               {user && (
                 <button
@@ -385,7 +367,7 @@ export function MobileDrawer({
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="mb-2 mt-6 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+    <p className="mb-2 mt-6 px-1 text-[13px] font-semibold text-muted-foreground">
       {children}
     </p>
   );
@@ -403,13 +385,13 @@ function Fold({
 }) {
   const hasActive = links.some((l) => isActive(l.href));
   return (
-    <details open={hasActive || undefined} className="group mt-2 overflow-hidden rounded-xl border border-border bg-card">
+    <details open={hasActive || undefined} className="group mt-2 overflow-hidden rounded-lg bg-card shadow-1">
       <summary className="focus-ring flex min-h-11 cursor-pointer list-none items-center gap-3 px-4 py-3 text-sm font-semibold text-foreground marker:hidden [&::-webkit-details-marker]:hidden">
         <span className="flex-1">{label}</span>
         <span className="text-xs font-medium text-muted-foreground">{links.length}</span>
         <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
       </summary>
-      <div className="border-t border-border">
+      <div className="border-t border-divider">
         <LinkGroup links={links} isActive={isActive} bare />
       </div>
     </details>
@@ -428,7 +410,7 @@ function LinkGroup({
   bare?: boolean;
 }) {
   return (
-    <ul className={cn("divide-y divide-border overflow-hidden", !bare && "rounded-xl border border-border bg-card")}>
+    <ul className={cn("divide-y divide-divider overflow-hidden", !bare && "rounded-lg bg-card shadow-1")}>
       {links.map((link) => {
         const Icon = link.icon;
         const active = isActive(link.href);
@@ -438,18 +420,14 @@ function LinkGroup({
               href={link.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex items-center gap-3 px-4 py-3 text-sm font-semibold transition-colors",
-                active
-                  ? "bg-electric/[0.07] text-foreground"
-                  : "text-foreground hover:bg-muted/60",
+                "flex min-h-12 items-center gap-3 px-4 py-2 text-sm font-semibold transition-colors",
+                active ? "bg-action-soft text-foreground" : "text-foreground hover:bg-background",
               )}
             >
               <span
                 className={cn(
                   "grid size-8 shrink-0 place-items-center rounded-lg",
-                  active
-                    ? "bg-electric text-electric-foreground"
-                    : "bg-muted text-muted-foreground",
+                  active ? "bg-action text-action-foreground" : "bg-action-soft text-action-text",
                 )}
               >
                 <Icon className="size-4" />

@@ -12,7 +12,7 @@ import { getSiteConfig } from "@/lib/site-config";
 import { absoluteUploadUrl, publicApiBase, topBrands } from "@/lib/home/home-data";
 import { SITE_URL } from "@/lib/seo/site";
 import { fetchPublicTraderSlugs } from "@/lib/traders/server";
-import { fetchReviewSummary, fetchShowcaseClients, fetchCompletedProjects } from "@/lib/trust/server";
+import { fetchReviewSummary, fetchShowcaseClients } from "@/lib/trust/server";
 import type { Item } from "@/lib/types";
 import { fetchProvidersSitemap } from "./technicians/_lib/server";
 
@@ -68,7 +68,7 @@ function homeGuides(): HomeGuideLink[] {
 }
 
 export default async function HomePage() {
-  const [featured, itemsTotal, categories, allBrands, clients, reviews, traders, providers, siteConfig, completedProjects] = await Promise.all([
+  const [featured, itemsTotal, categories, allBrands, clients, reviews, traders, providers, siteConfig] = await Promise.all([
     safeFetch<{ items: Item[] }>("/client/items?limit=8&featured=true", { items: [] }),
     // One row is enough: only `total` is read, for the numbers.
     safeFetch<{ total?: number }>("/client/items?limit=1", {}),
@@ -79,7 +79,6 @@ export default async function HomePage() {
     fetchPublicTraderSlugs(),
     fetchProvidersSitemap(),
     getSiteConfig(),
-    fetchCompletedProjects(),
   ]);
 
   const apiBase = publicApiBase({ NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL, API_URL: process.env.API_URL });
@@ -100,7 +99,6 @@ export default async function HomePage() {
         categories={categories}
         brands={topBrands(allBrands, 12, apiBase)}
         stats={stats}
-        projects={completedProjects.slice(0, 3)}
         clients={clients.map((c) => ({ ...c, logo: absoluteUploadUrl(c.logo, apiBase) ?? "" })).filter((c) => c.logo)}
         reviews={reviews}
         guides={homeGuides()}

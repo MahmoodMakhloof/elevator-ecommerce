@@ -8,6 +8,7 @@
  *     company, technician) and its own way in (#partners, the hero's «انضم كشريك»).
  */
 import Link from "next/link";
+import { useState } from "react";
 import {
   BadgeCheck,
   Briefcase,
@@ -26,8 +27,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { MotionScene } from "@/components/motion/MotionScene";
-import { ProjectCard } from "@/components/projects-gallery/ProjectCard";
-import type { CompletedProject } from "@/lib/trust/types";
 import { usePilot } from "@/components/providers/site-config-provider";
 import { useHomeCopy } from "@/lib/i18n/home";
 import { useMotionCopy } from "@/lib/i18n/motion";
@@ -102,14 +101,29 @@ export function NetworkSection() {
     </li>
   );
   return (
-    <Band labelledBy="network-title" className="bg-ink text-ink-foreground">
+    <Band labelledBy="network-title" className="bg-card lg:bg-ink lg:text-ink-foreground">
+      {/* Phones (design canvas): Montra in the middle, the six sides around it as a 2×2 grid. */}
+      <span aria-hidden className="mx-auto grid size-20 place-items-center rounded-full bg-action-soft lg:hidden">
+        <span className="grid size-14 place-items-center rounded-full bg-ink text-sm font-bold text-ink-foreground">{c.network.hub}</span>
+      </span>
       <div className="mx-auto flex max-w-2xl flex-col items-center gap-3 text-center">
         <h2 id="network-title" className="m-0 text-balance text-[24px] font-bold leading-[1.35] lg:text-[36px]">
           {c.network.title}
         </h2>
-        <p className="m-0 text-base leading-[1.7] text-on-ink-muted">{c.network.lead}</p>
+        <p className="m-0 text-base leading-[1.7] text-muted-foreground lg:text-on-ink-muted">{c.network.lead}</p>
       </div>
-      <div className="relative grid items-center gap-3 lg:grid-cols-[minmax(0,1fr)_12rem_minmax(0,1fr)] lg:gap-8">
+      <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0 lg:hidden">
+        {nodes.map(({ title, body, Icon }, i) => (
+          <li key={title} data-reveal style={{ ["--i" as string]: i }} className="flex min-w-0 flex-col items-center gap-2 rounded-lg bg-background px-2 py-4 text-center">
+            <span aria-hidden className="grid size-12 place-items-center rounded-full bg-card text-action-text">
+              <Icon className="size-6" strokeWidth={1.5} />
+            </span>
+            <span className="text-[13px] font-bold leading-normal">{title}</span>
+            <span className="text-xs leading-relaxed text-muted-foreground">{body}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="relative hidden items-center gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_12rem_minmax(0,1fr)]">
         {/* The lines from Montra to each side of the trade (desktop). */}
         <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 hidden h-full w-full lg:block">
           {[36, 64].flatMap((x) =>
@@ -160,32 +174,13 @@ export function WhySection() {
 }
 
 /**
- * «مشاريع تُنفَّذ عبر مونترا»: the latest real completed projects when the admin
- * has published some (with the gallery link), otherwise the three building
- * types as illustrations, each opening a new tender.
+ * «مشاريع تُنفَّذ عبر مونترا» (design canvas): the three building types as
+ * illustrations, each opening a new tender, and the gallery link. Phones
+ * swipe them as a row; wider screens show the three side by side.
  */
-export function ProjectsSection({ projects = [] }: { projects?: CompletedProject[] }) {
+export function ProjectsSection() {
   const c = useHomeCopy();
   const pilot = usePilot();
-  if (projects.length > 0) {
-    return (
-      <Band id="projects" labelledBy="projects-title" className="bg-card">
-        <SectionHead
-          id="projects-title"
-          title={c.projects.title}
-          lead={c.projects.lead}
-          link={isHrefOpen(pilot, "/projects-gallery") ? { href: "/projects-gallery", label: c.projects.gallery } : undefined}
-        />
-        <ul className="m-0 grid list-none gap-4 p-0 md:grid-cols-3">
-          {projects.map((p, i) => (
-            <li key={p.id} data-reveal style={{ ["--i" as string]: i }} className="min-w-0">
-              <ProjectCard project={p} headingLevel="h3" />
-            </li>
-          ))}
-        </ul>
-      </Band>
-    );
-  }
   if (!isHrefOpen(pilot, "/tenders/new")) return null;
   return (
     <Band id="projects" labelledBy="projects-title" className="bg-card">
@@ -195,15 +190,15 @@ export function ProjectsSection({ projects = [] }: { projects?: CompletedProject
         lead={c.projects.lead}
         link={isHrefOpen(pilot, "/projects-gallery") ? { href: "/projects-gallery", label: c.projects.gallery } : undefined}
       />
-      <ul className="m-0 grid list-none gap-4 p-0 md:grid-cols-3">
+      <ul className="-mx-5 m-0 flex list-none gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-3 md:gap-4 md:overflow-visible md:px-0 md:pb-0">
         {c.projects.items.map(([kind, title, body], i) => (
-          <li key={kind} data-reveal style={{ ["--i" as string]: i }} className="min-w-0">
+          <li key={kind} data-reveal style={{ ["--i" as string]: i }} className="w-[232px] min-w-0 shrink-0 md:w-auto">
             <Link href="/tenders/new" className={cn(liftClass, "focus-ring flex h-full flex-col overflow-hidden rounded-lg bg-background text-foreground")}>
               <BuildingArt kind={kind} className="block h-auto w-full" />
-              <span className="flex flex-col gap-1 p-5">
-                <span className="text-lg font-bold leading-[1.45]">{title}</span>
-                <span className="text-sm leading-[1.7] text-muted-foreground">{body}</span>
-                <span className="mt-2 text-sm font-semibold text-action-text">{c.projects.cta}</span>
+              <span className="flex flex-col gap-1 px-3 pb-3 pt-2 md:p-5">
+                <span className="text-sm font-bold leading-[1.45] md:text-lg">{title}</span>
+                <span className="hidden text-sm leading-[1.7] text-muted-foreground md:block">{body}</span>
+                <span className="mt-2 hidden text-sm font-semibold text-action-text md:block">{c.projects.cta}</span>
               </span>
             </Link>
           </li>
@@ -213,12 +208,12 @@ export function ProjectsSection({ projects = [] }: { projects?: CompletedProject
   );
 }
 
-/** «محتجز داخل المصعد الآن؟»: one calm line before the FAQ. */
+/** «محتجز داخل المصعد الآن؟»: one calm line closing the FAQ band. */
 export function EmergencyNote() {
   const c = useHomeCopy();
   return (
-    <div className="mx-auto max-w-6xl px-5 lg:px-8">
-      <p className="m-0 flex items-start gap-3 rounded-lg bg-warning-soft px-4 py-3 text-[15px] leading-[1.7]">
+    <div>
+      <p className="m-0 flex items-start gap-3 rounded-lg bg-warning-soft px-4 py-3 text-sm leading-[1.7]">
         <Siren aria-hidden className="mt-1 size-5 shrink-0 text-warning-text" strokeWidth={1.75} />
         <span>
           <strong className="font-bold">{c.emergency.title}</strong> <span className="text-muted-foreground">{c.emergency.body}</span>
@@ -248,7 +243,8 @@ export function PartnersSection() {
         </h2>
         <p className="m-0 text-base leading-[1.7] text-on-ink-muted">{c.partners.lead}</p>
       </div>
-      <ul className="m-0 grid list-none gap-4 p-0 md:grid-cols-2">
+      <PartnerTabs />
+      <ul className="m-0 hidden list-none gap-4 p-0 md:grid md:grid-cols-2">
         {PARTNERS.map(({ key, href, icon: Icon, testId }, i) => {
           const copy = c.partners[key];
           return (
@@ -288,5 +284,57 @@ export function PartnersSection() {
         })}
       </ul>
     </Band>
+  );
+}
+
+/** Phones (design canvas): one partner at a time, picked from four tabs. */
+function PartnerTabs() {
+  const c = useHomeCopy();
+  const Arrow = c.ar ? ChevronLeft : ChevronRight;
+  const [key, setKey] = useState<PartnerKey>("trader");
+  const partner = PARTNERS.find((p) => p.key === key) ?? PARTNERS[0];
+  const copy = c.partners[partner.key];
+  return (
+    <div className="flex flex-col gap-3 md:hidden">
+      <div role="tablist" aria-label={c.partners.title} className="grid grid-cols-4 gap-1 rounded-lg bg-ink-3 p-1">
+        {PARTNERS.map((p) => (
+          <button
+            key={p.key}
+            type="button"
+            role="tab"
+            id={`partner-tab-${p.key}`}
+            aria-selected={p.key === key}
+            aria-controls="partner-panel"
+            onClick={() => setKey(p.key)}
+            className={cn(
+              "focus-ring min-h-11 rounded-md px-1 text-[13px] font-semibold",
+              p.key === key ? "bg-card text-foreground" : "text-on-ink-muted",
+            )}
+          >
+            {c.partners[p.key].tab}
+          </button>
+        ))}
+      </div>
+      <div id="partner-panel" role="tabpanel" aria-labelledby={`partner-tab-${partner.key}`} className="flex flex-col gap-3 rounded-lg bg-ink-2 p-4">
+        <PartnerArt kind={PARTNER_ART[partner.key]} className="block h-auto w-full rounded-md" />
+        <h3 className="m-0 mt-1 text-lg font-bold leading-[1.45]">{copy.title}</h3>
+        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          {copy.points.map((pt) => (
+            <li key={pt} className="flex items-start gap-2 text-sm leading-[1.7] text-on-ink-muted">
+              <Check aria-hidden className="mt-1 size-4 shrink-0 text-action-on-ink" strokeWidth={2.5} />
+              {pt}
+            </li>
+          ))}
+        </ul>
+        <Link
+          href={partner.href}
+          data-testid={partner.testId ? `${partner.testId}-phone` : undefined}
+          className="focus-ring press mt-1 inline-flex h-12 items-center justify-center gap-2 rounded-md bg-card text-[15px] font-semibold text-foreground"
+        >
+          {copy.cta}
+          <Arrow aria-hidden className="size-[18px]" strokeWidth={2} />
+        </Link>
+      </div>
+    </div>
   );
 }
