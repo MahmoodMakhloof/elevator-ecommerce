@@ -1,15 +1,14 @@
 "use client";
 
 /**
- * S-Tech: the technician's home. Navy band (greeting, «فني موثّق · المدينة»
- * + PRO, the bell) with the three quick actions — «صوّر واطلب سعرًا» is the
- * hero —, then «يحتاج ردك» (my requests with offers I have not acted on) and
+ * S-Tech: the technician's home. RoleHero (greeting + PRO, live numbers,
+ * «قدّم عروضك على الشغل القريب» as the main action, the assistant with a
+ * technician's questions), then «يحتاج ردك» (my requests with offers I have not acted on) and
  * «شغل قريب منك» (nearby «اطلب فني» jobs for my provider profile).
  * Data: GET /home/technician (docs/API_V2.md §5).
  */
-import { AskAssistant } from "@/components/home/v11/AskAssistant";
 import Link from "next/link";
-import { Bell, Camera, ChevronLeft, ChevronRight, Mic, ShoppingBag, Wrench } from "lucide-react";
+import { BadgeCheck, Camera, ChevronLeft, ChevronRight, Cpu, ShoppingBag, Wrench } from "lucide-react";
 import { FloorIndicator } from "@/components/v2/FloorIndicator";
 import { Price } from "@/components/v2/Price";
 import { StatusBadge } from "@/components/v2/StatusBadge";
@@ -19,6 +18,7 @@ import { FLOOR } from "@/lib/market/floors";
 import type { TechnicianHome } from "@/lib/home/types";
 import { cn } from "@/lib/utils";
 import { HomeSection, VerifyBanner, greet } from "./parts";
+import { RoleHero } from "./RoleHero";
 
 export function TechHome({
   name,
@@ -38,47 +38,46 @@ export function TechHome({
   const Chevron = c.ar ? ChevronLeft : ChevronRight;
   const waiting = data?.waitingForYou ?? [];
   const jobs = data?.nearbyJobs;
+  const h = c.home.roleHero;
 
   return (
     <div data-v2 className="bg-background">
-      <header className="bg-ink text-white">
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 pb-5 pt-4 lg:flex-row lg:items-center lg:gap-8 lg:px-8 lg:py-8">
-          <div className="flex items-center justify-between gap-3 lg:flex-1">
-            <div className="flex flex-col gap-1">
-              <h1 className="m-0 text-[17px] font-bold lg:text-2xl">{greet(c, name)}</h1>
-              {verified ? (
-                <span className="flex items-center gap-2 text-xs text-on-ink-muted">
-                  {c.home.verifiedTech}
-                  <StatusBadge tone="signal" size="sm">
-                    PRO
-                  </StatusBadge>
-                </span>
-              ) : null}
-            </div>
-            <Link href="/notifications" aria-label={c.home.notifications} className="focus-ring grid size-11 shrink-0 place-items-center rounded-md bg-ink-2 lg:hidden">
-              <Bell aria-hidden className="size-5" strokeWidth={1.75} />
-            </Link>
-          </div>
-          <div className="grid grid-cols-[2fr_1fr_1fr] gap-2 lg:w-[520px]">
-            <Link href="/market" className="focus-ring press flex h-[76px] flex-col items-start justify-center gap-1 rounded-md bg-action px-4 text-white shadow-2">
-              <Camera aria-hidden className="size-6" strokeWidth={1.75} />
-              <span className="text-[15px] font-semibold">{c.home.photoRequest}</span>
-            </Link>
-            <Link href="/market" className="focus-ring press flex h-[76px] flex-col items-center justify-center gap-2 rounded-md bg-ink-2 text-[13px] font-semibold">
-              <Mic aria-hidden className="size-[22px]" strokeWidth={1.75} />
-              {c.home.voice}
-            </Link>
-            <Link href="/items" className="focus-ring press flex h-[76px] flex-col items-center justify-center gap-2 rounded-md bg-ink-2 text-[13px] font-semibold">
-              <ShoppingBag aria-hidden className="size-[22px]" strokeWidth={1.75} />
-              {c.home.store}
-            </Link>
-          </div>
-          <AskAssistant id="tech-ask" size="md" className="lg:hidden" />
-        </div>
-        <div className="mx-auto hidden max-w-6xl px-8 pb-8 lg:block">
-          <AskAssistant id="tech-ask-desktop" size="md" className="max-w-[36rem]" />
-        </div>
-      </header>
+      <RoleHero
+        id="tech"
+        title={greet(c, name)}
+        badge={
+          verified ? (
+            <>
+              {c.home.verifiedTech}
+              <StatusBadge tone="signal" size="sm">
+                PRO
+              </StatusBadge>
+              <span aria-hidden>·</span>
+            </>
+          ) : null
+        }
+        tagline={h.techTag}
+        error={error}
+        stats={[
+          { value: data ? (jobs?.items.length ?? 0) : undefined, label: h.statJobs, href: jobs ? "/provider" : "/provider/profile", hot: true },
+          { value: data?.requests.newOffers, label: h.statNewOffers, href: "/market/requests", hot: true },
+          { value: data?.requests.openRequests, label: h.statOpen, href: "/market/requests" },
+        ]}
+        primary={
+          !verified
+            ? { href: "/profile/verification", label: h.verifyCta, body: h.verifyBody, icon: BadgeCheck }
+            : data && !jobs
+              ? { href: "/provider/profile", label: h.setupCta, body: h.setupBody, icon: Wrench }
+              : { href: "/provider", label: h.jobsCta, body: h.jobsBody(jobs?.items.length ?? 0), icon: Wrench }
+        }
+        actions={[
+          { href: "/market", label: h.partPhoto, icon: Camera },
+          { href: "/fault-codes", label: h.faults, icon: Cpu },
+          { href: "/items", label: c.home.store, icon: ShoppingBag },
+        ]}
+        askPlaceholder={h.askTech}
+        prompts={h.techPrompts}
+      />
 
       <div className="mx-auto grid max-w-6xl gap-6 px-4 py-4 lg:grid-cols-2 lg:gap-8 lg:px-8 lg:py-8">
         {!verified ? <VerifyBanner className="lg:col-span-2" /> : null}
