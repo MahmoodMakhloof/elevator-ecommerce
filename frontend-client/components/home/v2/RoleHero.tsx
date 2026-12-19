@@ -72,7 +72,7 @@ export function RoleHero({
         </div>
       </div>
 
-      <div className="mx-auto -mt-8 max-w-6xl px-4 lg:-mt-10 lg:px-8">
+      <div className="relative mx-auto -mt-8 max-w-6xl px-4 lg:-mt-10 lg:px-8">
         <div className={cn("grid grid-cols-1 overflow-hidden rounded-lg bg-card shadow-2", stats?.length && "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]")}>
           {stats?.length ? (
           <dl className="m-0 grid grid-cols-3 border-b border-divider lg:border-b-0 lg:border-e">
