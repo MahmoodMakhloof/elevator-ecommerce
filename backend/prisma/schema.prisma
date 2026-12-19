@@ -3018,6 +3018,25 @@ model ChatMessage {
   @@map("chat_messages")
 }
 
+/// What «مساعد مونترا» learns (2026-12): facts it proposes from conversations
+/// (PENDING until an admin approves them; only APPROVED facts reach its prompt)
+/// and catalogue searches that found nothing (MISSED_SEARCH, counted in hits).
+model AssistantNote {
+  id        String   @id @default(uuid())
+  kind      String   @db.VarChar(20)
+  text      String   @db.Text
+  /// Normalised text for de-duplication (missed searches, repeated facts).
+  key       String   @db.VarChar(191)
+  status    String   @default("PENDING") @db.VarChar(12)
+  hits      Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([kind, key])
+  @@index([status, kind])
+  @@map("assistant_notes")
+}
+
 // ============================================
 // CUSTOMER WALLET SYSTEM
 // ============================================

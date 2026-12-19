@@ -3,7 +3,7 @@ import { TOOL_DECLARATIONS, executeTool } from './tool-declarations';
 describe('tool declarations', () => {
   it('declares the chat tools', () => {
     expect(TOOL_DECLARATIONS.map((t) => t.name).sort()).toEqual(
-      ['add_to_cart', 'get_company_info', 'get_maintenance_guide', 'get_part_details', 'get_part_knowledge', 'list_categories', 'search_parts'],
+      ['add_to_cart', 'estimate_lift_size', 'get_company_info', 'get_maintenance_guide', 'get_part_details', 'get_part_knowledge', 'list_categories', 'note_learning', 'search_parts'],
     );
     for (const decl of TOOL_DECLARATIONS) {
       expect(typeof decl.description).toBe('string');

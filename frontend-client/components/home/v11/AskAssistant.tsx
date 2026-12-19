@@ -11,7 +11,18 @@ import { openChat } from "@/lib/chat/open";
 import { useHomeCopy } from "@/lib/i18n/home";
 import { cn } from "@/lib/utils";
 
-export function AskAssistant({ id = "home-ask", className, size = "lg" }: { id?: string; className?: string; size?: "md" | "lg" }) {
+export function AskAssistant({
+  id = "home-ask",
+  className,
+  size = "lg",
+  placeholder,
+}: {
+  id?: string;
+  className?: string;
+  size?: "md" | "lg";
+  /** A role's own hint (technician, company); the guest one by default. */
+  placeholder?: string;
+}) {
   const c = useHomeCopy();
   const [question, setQuestion] = useState("");
   const ask = (e: FormEvent<HTMLFormElement>) => {
@@ -31,8 +42,8 @@ export function AskAssistant({ id = "home-ask", className, size = "lg" }: { id?:
           data-testid={`${id}-input`}
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          placeholder={c.hero.askShort}
-          title={c.hero.askPlaceholder}
+          placeholder={placeholder ?? c.hero.askShort}
+          title={placeholder ?? c.hero.askPlaceholder}
           maxLength={500}
           enterKeyHint="send"
           className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"

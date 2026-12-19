@@ -13,15 +13,20 @@ import { ChatAnalyticsService } from './analytics/chat-analytics.service';
 import { CompanyCardService } from './knowledge/company-card.service';
 import { ConversationSummarizer } from './memory/conversation-summarizer';
 import { AccountToolsService } from './agent/account-tools.service';
+import { ClientItemsModule } from '../client-items/client-items.module';
+import { AssistantNotesService } from './learning/assistant-notes.service';
+import { AssistantNotesController } from './learning/assistant-notes.controller';
 import { UserThrottleGuard, userThrottleStorageProvider } from '../common/throttle/user-throttle.guard';
 
 @Module({
   // SettingsModule provides SettingsFacadeService and PaymentOptionsService.
-  imports: [ConfigModule, PrismaModule, PricingEngineModule, SettingsModule],
-  controllers: [ChatController],
+  // ClientItemsModule: the storefront's typo-tolerant search (CatalogSearchService) for search_parts.
+  imports: [ConfigModule, PrismaModule, PricingEngineModule, SettingsModule, ClientItemsModule],
+  controllers: [ChatController, AssistantNotesController],
   providers: [
     ChatService,
     ChatToolsService,
+    AssistantNotesService,
     { provide: LlmService, useClass: OpenAiLlmService },
     ChatPersistenceService,
     ChatAnalyticsService,
@@ -34,6 +39,6 @@ import { UserThrottleGuard, userThrottleStorageProvider } from '../common/thrott
     userThrottleStorageProvider,
   ],
   // The WhatsApp bot answers through the same assistant and folds its own history.
-  exports: [ChatService, ConversationSummarizer],
+  exports: [ChatService, ConversationSummarizer, AssistantNotesService],
 })
 export class ChatModule {}

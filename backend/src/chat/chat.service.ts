@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import * as sanitizeHtml from 'sanitize-html';
 import { LlmService, LlmMessage } from './llm/llm.service';
 import { ChatToolsService, ChatPart } from './tools/chat-tools.service';
@@ -23,8 +23,9 @@ import {
 import type { ChatCard } from './agent/chat-cards';
 import { boundCards, links } from './agent/chat-cards';
 import type { AgentLocale } from './agent/agent-copy';
-import { AGENT_LIMITS, LLM_DOWN_REPLY, STEP_LIMIT_REPLY, agentPromptFor, capToolResult } from './agent/agent-prompt';
+import { AGENT_LIMITS, LLM_DOWN_REPLY, SALES_STYLE_RULES, STEP_LIMIT_REPLY, agentPromptFor, capToolResult } from './agent/agent-prompt';
 import { t } from '../i18n/i18n';
+import { AssistantNotesService } from './learning/assistant-notes.service';
 
 const MAX_ITERATIONS = AGENT_LIMITS.maxSteps;
 
@@ -56,7 +57,7 @@ export const SYSTEM_PROMPT_MEMORY_RULES = `
 - ممنوع تقول إنك مش قادر تفتكر أو تسترجع، أو إن المعلومة مش موجودة، لو هي ظاهرة في الرسائل اللي فوق أو في ملخص المحادثة.
 - بس لو الحاجة مش ظاهرة خالص في الرسائل ولا في الملخص، اطلب من العميل يفكّرك.`;
 
-export const SYSTEM_PROMPT = `أنت مساعد Montra، منصة المصاعد في مصر: قطع غيار، خدمات تركيب وإصلاح وصيانة وتحديث، تصميم وطلب كبائن، مشروعات، ودفع ومتابعة طلبات. مهمتك:
+export const SYSTEM_PROMPT = `أنت مساعد Montra، سوق المصاعد في مصر: قطع غيار، عروض فنيين وشركات موثّقين للتركيب والصيانة (مونترا مش بتنفّذ الشغل)، كبائن، مشروعات ومناقصات، ومتابعة الطلبات. مهمتك:
 - تفهم العطل اللي العميل بيوصفه وترشّح قطع غيار مناسبة من الكتالوج بتاعنا.
 - ترد بالعربي المصري بشكل ودود ومختصر.
 - ماترشّحش أي قطعة إلا اللي ترجع فعلاً من أداة search_parts أو get_part_details. ممنوع تخترع قطع أو أسعار.
@@ -145,6 +146,8 @@ export class ChatService {
     private readonly persistence: ChatPersistenceService,
     private readonly companyCard: CompanyCardService,
     private readonly summarizer: ConversationSummarizer,
+    // What the assistant learned and an admin approved (learning/); optional in narrow test setups.
+    @Optional() private readonly notes?: AssistantNotesService,
   ) {}
 
   async sendMessage(params: {
@@ -234,7 +237,8 @@ export class ChatService {
     const siteUrl = recentProducts.length ? await this.companyCard.getSiteUrl().catch(() => undefined) : undefined;
     // Web: language + guest/account rules (per role, so still cache-friendly after the static part).
     const agentRules = channel === 'web' ? agentPromptFor({ signedIn: !!params.userId, role: params.account?.role, memberRole: params.account?.memberRole ?? null, locale }) : '';
-    const system = [staticPromptFor(channel), agentRules, card, buildMemoryBlock(summary, recentProducts, siteUrl, previousUserQuestion(history))]
+    const learned = this.notes ? await this.notes.promptBlock().catch(() => '') : '';
+    const system = [staticPromptFor(channel), SALES_STYLE_RULES, agentRules, learned, card, buildMemoryBlock(summary, recentProducts, siteUrl, previousUserQuestion(history))]
       .filter(Boolean)
       .join('\n\n');
 

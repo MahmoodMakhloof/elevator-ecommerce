@@ -1,7 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PricingEngineService } from '../../pricing-engine/pricing-engine.service';
 import { CompanyCardService } from '../knowledge/company-card.service';
+import { CatalogSearchService } from '../../client-items/catalog-search.service';
+import { AssistantNotesService } from '../learning/assistant-notes.service';
+import { estimateLiftSize } from '../knowledge/lift-sizing';
 import { PART_CATEGORY_NAMES_AR, findPartKnowledge } from '../knowledge/part-knowledge';
 import { MAINTENANCE_GUIDES, MaintenanceGuideEntry } from '../knowledge/maintenance-guides.generated';
 
@@ -41,13 +44,75 @@ export interface PartKnowledgeResult {
   guides: { slug: string; titleAr: string; url: string }[];
 }
 
+/** Query variants tried in order until the catalogue answers (see `searchParts`). */
+export function searchVariants(query: string): string[] {
+  const latin = (query || '').replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).trim();
+  const out: string[] = [latin];
+  // Brand names typed in Arabic → as the catalogue spells them.
+  let translit = latin;
+  for (const [ar, en] of BRAND_ALIASES) translit = translit.replace(new RegExp(ar, 'g'), en);
+  out.push(translit);
+  // Without the units and numbers («10 حصان», «630 كجم»): the part type and brand stay.
+  const bare = translit.replace(/\d+([.,]\d+)?\s*(حصان|hp|كيلو ?وات|kw|كجم|كيلو|kg|مم|mm|متر|m)?/gi, ' ').replace(/\s+/g, ' ').trim();
+  if (bare) out.push(bare);
+  // Each long word alone, brand words first.
+  const words = bare.split(' ').filter((w) => w.length >= 4);
+  out.push(...words);
+  return [...new Set(out.filter(Boolean))];
+}
+
+const BRAND_ALIASES: Array<[string, string]> = [
+  ['مونتناري|مونتنارى|مونتانارى|مونتاناري', 'Montanari'],
+  ['سيكور', 'Sicor'],
+  ['سيجما', 'Sigma'],
+  ['مارازي', 'Marazzi'],
+  ['مونتيفيرو', 'Monteferro'],
+  ['ارترونيك|أرترونيك', 'Artronic'],
+  ['اوتاك|أوتاك', 'Otak'],
+  ['دور لايف', 'Door Life'],
+  ['ستار تك', 'Star Tek'],
+  ['كوني|كونى', 'Kone'],
+  ['اوتيس|أوتيس', 'Otis'],
+  ['شندلر|شيندلر', 'Schindler'],
+  ['ميتسوبيشي|ميتسوبيشى', 'Mitsubishi'],
+  ['فوجي|فوجى', 'Fuji'],
+];
+
 @Injectable()
 export class ChatToolsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly pricing: PricingEngineService,
     private readonly companyCard: CompanyCardService,
+    // Optional so narrow test setups and older wirings keep working.
+    @Optional() private readonly catalog?: CatalogSearchService,
+    @Optional() private readonly notes?: AssistantNotesService,
   ) {}
+
+  /** «كام حصان؟»: a rough lift size from floors and passengers (knowledge/lift-sizing.ts). */
+  estimateLiftSize(args: any) {
+    return estimateLiftSize(args ?? {});
+  }
+
+  /** A fact worth remembering, proposed for admin review (learning/assistant-notes.service.ts). */
+  async noteLearning(args: { fact?: unknown }) {
+    if (!this.notes) return { ok: false, code: 'UNAVAILABLE' };
+    return this.notes.proposeFact(args?.fact);
+  }
+
+  /**
+   * The storefront's typo-tolerant search, tried on query variants (Arabic digits,
+   * brand names in Arabic, without units, word by word) so «جيربوكس ١٠ حصان» or
+   * «ماكينة مونتناري» still find the catalogue's items. Null: not available here.
+   */
+  private async findIds(query: string): Promise<string[] | null> {
+    if (!this.catalog) return null;
+    for (const v of searchVariants(query)) {
+      const res = await this.catalog.search(v).catch(() => null);
+      if (res?.ids.length) return res.ids;
+    }
+    return [];
+  }
 
   async searchParts(args: SearchPartsArgs): Promise<ChatPart[]> {
     // NOTE: no `mode: 'insensitive'` — Prisma rejects it on MySQL; the
@@ -70,11 +135,24 @@ export class ChatToolsService {
       where.brand = { contains: args.brand };
     }
 
-    const items = await this.prisma.item.findMany({
-      where,
-      include: { category: true },
-      take: 5,
-    });
+    let items: any[] = [];
+    const ids = args.query ? await this.findIds(args.query) : null;
+    if (ids && ids.length) {
+      const top = ids.slice(0, 12);
+      const filtered: any = { id: { in: top }, isActive: true };
+      if (args.category) filtered.category = where.category;
+      if (args.brand) filtered.brand = where.brand;
+      let rows = await this.prisma.item.findMany({ where: filtered, include: { category: true } });
+      // A filter the model guessed must not hide what the words found.
+      if (!rows.length && (args.category || args.brand)) {
+        rows = await this.prisma.item.findMany({ where: { id: { in: top }, isActive: true }, include: { category: true } });
+      }
+      const rank = new Map(top.map((id, i) => [id, i]));
+      items = rows.sort((a: any, b: any) => (rank.get(a.id) ?? 99) - (rank.get(b.id) ?? 99)).slice(0, 5);
+    } else {
+      items = await this.prisma.item.findMany({ where, include: { category: true }, take: 5 });
+    }
+    if (!items.length && args.query) void this.notes?.recordMissedSearch(args.query);
 
     return Promise.all(
       items.map(async (item: any) => {

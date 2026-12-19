@@ -2,10 +2,10 @@ import { ChatService, SYSTEM_PROMPT, SYSTEM_PROMPT_MEMORY_RULES, WHATSAPP_PROMPT
 import { MAINTENANCE_GUIDES_KB } from './knowledge/maintenance-guides.generated';
 import { PART_KNOWLEDGE_INDEX } from './knowledge/part-knowledge';
 import { SUMMARY_BLOCK_TITLE } from './memory/memory-block';
-import { agentPromptFor } from './agent/agent-prompt';
+import { agentPromptFor, SALES_STYLE_RULES } from './agent/agent-prompt';
 
 /** The web prompt: static part + the per-request language/account rules (agent/agent-prompt.ts). */
-const webPrompt = (signedIn: boolean, role?: string) => `${SYSTEM_PROMPT}\n\n${agentPromptFor({ signedIn, role, locale: 'ar' })}`;
+const webPrompt = (signedIn: boolean, role?: string) => `${SYSTEM_PROMPT}\n\n${SALES_STYLE_RULES}\n\n${agentPromptFor({ signedIn, role, locale: 'ar' })}`;
 
 describe('SYSTEM_PROMPT', () => {
   it('includes the maintenance guides KB', () => {
@@ -63,7 +63,7 @@ describe('WHATSAPP_PROMPT_ADDENDUM — formatting', () => {
 
 describe('SYSTEM_PROMPT — whole platform scope', () => {
   it('introduces Montra as the whole elevator platform, not a spare-parts shop', () => {
-    expect(SYSTEM_PROMPT.startsWith('أنت مساعد Montra، منصة المصاعد في مصر')).toBe(true);
+    expect(SYSTEM_PROMPT.startsWith('أنت مساعد Montra، سوق المصاعد في مصر')).toBe(true);
     expect(SYSTEM_PROMPT).not.toContain('لمتجر قطع غيار مصاعد');
     expect(SYSTEM_PROMPT).not.toContain('خليك في مجال قطع غيار وصيانة المصاعد');
     expect(SYSTEM_PROMPT).toContain('إنت بتخدم المنصة كلها مش قطع الغيار بس');
