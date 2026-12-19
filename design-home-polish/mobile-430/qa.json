@@ -38,10 +38,22 @@
     "small": [
       "212x34 ابحث عن قطعة…",
       "36x36 بحث",
-      "196x41 نظام باب نصف أوتوماتيك 800 مم"
+      "196x21 مخمد نابضي 630 كجم",
+      "196x21 جهاز أمان فوري",
+      "196x21 جهاز أمان تدريجي",
+      "196x21 مخمد زيتي 1000 كجم"
     ],
-    "smallCount": 3,
-    "wide": []
+    "smallCount": 6,
+    "wide": [
+      "div.w-[220px] shrink-0 snap-start",
+      "div.group relative flex h-full flex-col overflow-hidden rounded-",
+      "button.focus-ring absolute end-1 top-1 z-20 grid h-11 w-11 place-it",
+      "span.grid h-9 w-9 place-items-center rounded-full bg-card shadow-",
+      "div.flex flex-1 flex-col gap-1 p-3 sm:p-4",
+      "p.truncate text-[13px] text-muted-foreground",
+      "div.flex-1",
+      "a.focus-ring rounded-sm"
+    ]
   },
   "m04-market": {
     "overflow": 0,
