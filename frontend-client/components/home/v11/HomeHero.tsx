@@ -62,8 +62,12 @@ export function HomeHero() {
             {after !== undefined ? (
               <>
                 {before}
-                <span className="inline-block leading-[1.2] shadow-[inset_0_-0.28em_0_hsl(var(--action))]">{c.hero.titleMark}</span>
-                {after}
+                {/* The mark and the comma after it stay on one line. */}
+                <span className="whitespace-nowrap">
+                  <span className="inline-block leading-[1.2] shadow-[inset_0_-0.28em_0_hsl(var(--action))]">{c.hero.titleMark}</span>
+                  {after.match(/^[،,]/)?.[0] ?? ""}
+                </span>
+                {after.replace(/^[،,]/, "")}
               </>
             ) : (
               c.hero.title
