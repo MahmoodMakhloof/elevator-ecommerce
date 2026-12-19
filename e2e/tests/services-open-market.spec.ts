@@ -34,7 +34,8 @@ test.describe("services → offers request", () => {
   // Home v12: the technicians card of «ماذا تحتاج اليوم؟» opens the offers request.
   test("home technicians card opens the offers request", async ({ page }) => {
     await page.goto("/");
-    const cta = page.getByTestId("power-cta-techs");
+    // Phones get the canvas card, desktop the scene card: the visible one is tapped.
+    const cta = page.locator('[data-testid^="power-cta-techs"]:visible').first();
     await cta.scrollIntoViewIfNeeded();
     await expect(cta).toHaveAttribute("href", /\/technicians\/request/);
     await cta.click();

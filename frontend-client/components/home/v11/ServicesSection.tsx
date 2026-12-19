@@ -4,8 +4,8 @@
  * «ماذا تحتاج اليوم؟» (v12): the four services as four doors, one tap each.
  * Desktop: a card per service with its approved motion scene (lazy, playing
  * only on screen; reduced motion draws the final frame), a short line and one
- * filled button. Phones: the same cards with their scenes, in a row that
- * swipes (snap), the next card peeking so the swipe is obvious.
+ * filled button. Phones: the design canvas's 2×2 grid, each card its
+ * illustration, a short title and the action (one tap).
  *
  * Year-1 truth: Montra does not install or maintain; technicians and companies
  * send offers with their own fees; the factory makes a cabin and the
@@ -20,6 +20,7 @@ import { useMotionCopy } from "@/lib/i18n/motion";
 import { isHrefOpen } from "@/lib/pilot";
 import { offerRequestHref } from "@/lib/services/offer-request";
 import { cn } from "@/lib/utils";
+import { ServiceArt } from "./DesignArt";
 import { SERVICE_LINKS } from "./HomeHero";
 import { Band, SectionHead, goClass, liftClass } from "./parts";
 
@@ -33,7 +34,7 @@ export function ServicesSection() {
   return (
     <Band id="services" labelledBy="services-title" className="bg-background">
       <SectionHead id="services-title" title={c.services.title} lead={c.services.lead} />
-      <ul className="-mx-4 m-0 flex list-none snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-4 lg:gap-4 lg:overflow-visible lg:px-0 lg:pb-0">
+      <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0 lg:grid-cols-4 lg:gap-4">
         {services.map(({ key, href }, i) => {
           const copy = c.services[key];
           const alt =
@@ -43,13 +44,28 @@ export function ServicesSection() {
                 ? { href: "/technicians", label: c.services.techs.alt }
                 : null;
           return (
-            <li key={key} id={key === "cabin" ? "cabin-studio" : undefined} data-reveal style={{ ["--i" as string]: i }} className="w-[82%] min-w-0 shrink-0 snap-start scroll-mt-24 sm:w-[46%] lg:w-auto">
+            <li key={key} id={key === "cabin" ? "cabin-studio" : undefined} data-reveal style={{ ["--i" as string]: i }} className="min-w-0 scroll-mt-24">
+              {/* Phones: the canvas card (illustration, short title, action). */}
+              <Link
+                href={href}
+                data-testid={`power-cta-${key}-phone`}
+                className="focus-ring press flex h-full flex-col overflow-hidden rounded-lg bg-card text-foreground shadow-1 lg:hidden"
+              >
+                <ServiceArt kind={key} className="block h-auto w-full" />
+                <span className="flex flex-col gap-1 px-3 pb-3 pt-2">
+                  <span className="text-[15px] font-bold leading-normal">{copy.short}</span>
+                  <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-action-text">
+                    {copy.cta}
+                    <Arrow aria-hidden className="size-[14px]" strokeWidth={2} />
+                  </span>
+                </span>
+              </Link>
               <article
                 aria-labelledby={`service-${key}`}
-                className={cn(liftClass, "relative flex h-full flex-col overflow-hidden rounded-lg border border-divider bg-card text-foreground")}
+                className={cn(liftClass, "relative hidden h-full flex-col overflow-hidden rounded-lg border border-divider bg-card text-foreground lg:flex")}
               >
                 {/* One scene height for the four cards, so titles and buttons line up. */}
-                <div className="flex h-[200px] items-center justify-center overflow-hidden border-b border-divider bg-background lg:h-[224px]">
+                <div className="flex h-[224px] items-center justify-center overflow-hidden border-b border-divider bg-background">
                   <MotionScene scene={key} label={m.features[key].alt} className="w-full" />
                 </div>
                 <div className="flex flex-1 flex-col gap-2 p-4 lg:p-5">

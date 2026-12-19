@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * S-Company: RoleHero (company, «موثّقة», three live numbers, «اطلب عروضًا
- * لمشروع كامل» as the main action, the assistant with a company's questions), then «طلبات المشروعات» (multi-line requests with a priced-lines
+ * S-Company: RoleHero (company, «موثّقة», the assistant, three live numbers and
+ * four shortcuts), then «طلبات المشروعات» (multi-line requests with a priced-lines
  * progress bar) and the tender closing soonest on the navy card.
  * Data: GET /home/company (docs/API_V2.md §5). Team activity is a data gap
  * (no team model for installation companies yet): not shown.
@@ -44,33 +44,24 @@ export function CompanyHome({
         title={name}
         badge={
           verified ? (
-            <>
-              <StatusBadge tone="verified" size="sm">
-                {c.home.verifiedCompany}
-              </StatusBadge>
-              <span aria-hidden>·</span>
-            </>
+            <StatusBadge tone="verified" size="sm">
+              {c.home.verifiedCompany}
+            </StatusBadge>
           ) : null
         }
-        tagline={h.companyTag}
         error={error}
         stats={[
           { value: k?.openRequests, label: h.statOpen, href: "/market/requests" },
           { value: k?.newOffers, label: h.statNewOffers, href: "/market/requests", hot: true },
           { value: k?.openTenders, label: h.statTenders, href: "/tenders" },
         ]}
-        primary={
-          verified
-            ? { href: "/market", label: h.projectCta, body: h.projectBody, icon: Layers }
-            : { href: "/profile/verification", label: h.verifyCta, body: h.verifyBody, icon: BadgeCheck }
-        }
         actions={[
+          verified ? { href: "/market", label: h.multi, icon: Layers } : { href: "/profile/verification", label: h.verify, icon: BadgeCheck },
           { href: "/tenders/new", label: c.home.newTender, icon: Gavel },
           { href: "/projects/tool", label: h.bom, icon: ListChecks },
           { href: "/items", label: c.home.store, icon: ShoppingBag },
         ]}
         askPlaceholder={h.askCompany}
-        prompts={h.companyPrompts}
       />
 
       <div className="mx-auto grid max-w-6xl gap-6 px-4 py-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-8 lg:px-8 lg:py-8">
