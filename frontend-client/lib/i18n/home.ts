@@ -129,10 +129,10 @@ const ar = {
   partners: {
     title: "شركاء مونترا",
     lead: "لكل شريك مكانه، وطلبات تصله من عملاء حقيقيين.",
-    trader: { tag: "للتجار والموردين", title: "تصلك طلبات الأسعار في أقسامك", points: ["طلبات حسب أقسامك وبلدك", "أرسل عرضك من الموقع أو التطبيق", "صفحة موثّقة لمتجرك"], cta: "انضم كتاجر" },
-    factory: { tag: "لمصانع الكبائن", title: "طلبات كبائن بمواصفات كاملة", points: ["العميل يصمّم الكابينة قبل الطلب", "عربون 40٪ محجوز قبل التصنيع", "الباقي يُدفع عند التسليم"], cta: "انضم كمصنع" },
-    company: { tag: "لشركات التركيب والصيانة", title: "مشاريع ومناقصات في منطقتك", points: ["ادخل مناقصات التوريد والتركيب", "أرسل عروضك وتابعها", "ملف موثّق وتقييمات تبني سمعتك"], cta: "سجّل شركتك" },
-    tech: { tag: "للفنيين", title: "أعطال وتركيبات قريبة منك", points: ["طلبات حسب منطقتك وتخصصك", "أرسل عرضك برسومك", "أكواد الأعطال وأدلة الصيانة في جيبك"], cta: "انضم كفني" },
+    trader: { tab: "تاجر", tag: "للتجار والموردين", title: "تصلك طلبات الأسعار في أقسامك", points: ["طلبات حسب أقسامك وبلدك", "أرسل عرضك من الموقع أو التطبيق", "صفحة موثّقة لمتجرك"], cta: "انضم كتاجر" },
+    factory: { tab: "مصنع", tag: "لمصانع الكبائن", title: "طلبات كبائن بمواصفات كاملة", points: ["العميل يصمّم الكابينة قبل الطلب", "عربون 40٪ محجوز قبل التصنيع", "الباقي يُدفع عند التسليم"], cta: "انضم كمصنع" },
+    company: { tab: "شركة", tag: "لشركات التركيب والصيانة", title: "مشاريع ومناقصات في منطقتك", points: ["ادخل مناقصات التوريد والتركيب", "أرسل عروضك وتابعها", "ملف موثّق وتقييمات تبني سمعتك"], cta: "سجّل شركتك" },
+    tech: { tab: "فني", tag: "للفنيين", title: "أعطال وتركيبات قريبة منك", points: ["طلبات حسب منطقتك وتخصصك", "أرسل عرضك برسومك", "أكواد الأعطال وأدلة الصيانة في جيبك"], cta: "انضم كفني" },
   },
   app: {
     title: "مونترا على هاتفك",
@@ -272,10 +272,10 @@ const en: Copy = {
   partners: {
     title: "Montra's partners",
     lead: "A place for every partner, and requests from real customers.",
-    trader: { tag: "For traders and suppliers", title: "Quote requests in your categories", points: ["Requests matched to your categories and country", "Send offers from the website or the app", "A verified page for your shop"], cta: "Join as a trader" },
-    factory: { tag: "For cabin factories", title: "Cabin orders with a full spec", points: ["The customer designs the cabin before ordering", "A 40% deposit is held before production", "The rest is paid on delivery"], cta: "Join as a factory" },
-    company: { tag: "For installation and maintenance companies", title: "Projects and tenders in your area", points: ["Bid on supply and installation tenders", "Send and follow your offers", "A verified profile and ratings that build your name"], cta: "Register your company" },
-    tech: { tag: "For technicians", title: "Faults and installations near you", points: ["Requests matched to your area and specialty", "Send your offer with your own fee", "Fault codes and maintenance guides in your pocket"], cta: "Join as a technician" },
+    trader: { tab: "Trader", tag: "For traders and suppliers", title: "Quote requests in your categories", points: ["Requests matched to your categories and country", "Send offers from the website or the app", "A verified page for your shop"], cta: "Join as a trader" },
+    factory: { tab: "Factory", tag: "For cabin factories", title: "Cabin orders with a full spec", points: ["The customer designs the cabin before ordering", "A 40% deposit is held before production", "The rest is paid on delivery"], cta: "Join as a factory" },
+    company: { tab: "Company", tag: "For installation and maintenance companies", title: "Projects and tenders in your area", points: ["Bid on supply and installation tenders", "Send and follow your offers", "A verified profile and ratings that build your name"], cta: "Register your company" },
+    tech: { tab: "Technician", tag: "For technicians", title: "Faults and installations near you", points: ["Requests matched to your area and specialty", "Send your offer with your own fee", "Fault codes and maintenance guides in your pocket"], cta: "Join as a technician" },
   },
   app: {
     title: "Montra on your phone",

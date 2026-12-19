@@ -5,7 +5,7 @@
  * the S-Customer section; signed-in visitors get the home of their role:
  *   declared technician → S-Tech   (GET /home/technician)
  *   declared company    → S-Company (GET /home/company)
- *   owner / none        → S-Customer + their latest requests.
+ *   owner / none        → RoleHero (greeting, assistant, shortcuts) + their latest requests.
  * v11 roles: the server's declaredRole decides (lib/home/role); the device hint
  * from sign-up is rewritten to match it (server wins).
  */
@@ -21,7 +21,9 @@ import { useMarket } from "@/components/market/shared";
 import { Price } from "@/components/v2/Price";
 import { useOnReconnect } from "@/components/v2/StateView";
 import { CompanyHome } from "./CompanyHome";
-import { CustomerHome } from "./CustomerHome";
+import { RoleHero } from "./RoleHero";
+import { Camera, PanelsTopLeft, ShoppingBag, Wrench } from "lucide-react";
+import { offerRequestHref } from "@/lib/services/offer-request";
 import { TechHome } from "./TechHome";
 import { greet } from "./parts";
 import { PendingAnswersBanner, usePendingAnswers } from "@/components/v10/PendingAnswers";
@@ -46,7 +48,6 @@ export function RoleHome() {
   const verified = !!(user.proType && user.proVerifiedAt);
   return (
     <>
-      <HomePending />
       {role === "tech" ? (
         <TechLoader name={user.name} verified={verified} />
       ) : role === "company" ? (
@@ -54,11 +55,13 @@ export function RoleHome() {
       ) : (
         <SignedInCustomer name={user.name} />
       )}
+      {/* Under the role's own home, not above its hero (owner, 2026-12-19). */}
+      <HomePending />
     </>
   );
 }
 
-/** «بانتظار إجابتك» above every signed-in home, only when something waits. */
+/** «بانتظار إجابتك» under every signed-in home, only when something waits. */
 function HomePending() {
   const { total } = usePendingAnswers();
   if (!total) return null;
@@ -99,12 +102,26 @@ function CompanyLoader({ name, verified }: { name: string; verified: boolean }) 
 function SignedInCustomer({ name }: { name: string }) {
   const c = useV2();
   const { ago } = useMarket();
+  const h = c.home.roleHero;
   const { data } = useLoad(() => apiClient.getMyPartRequests());
   const items: PartRequestSummary[] = (data?.items ?? []).slice(0, 3);
+  // The services below already offer the four ways in; this hero only greets,
+  // asks and gives the shortcuts (owner, 2026-12-19: no repeated sections).
   return (
-    <CustomerHome greeting={greet(c, name)}>
+    <div data-v2 className="bg-background">
+      <RoleHero
+        id="owner"
+        title={greet(c, name)}
+        actions={[
+          { href: "/market", label: h.part, icon: Camera },
+          { href: offerRequestHref(), label: h.tech, icon: Wrench },
+          { href: "/studio", label: h.cabin, icon: PanelsTopLeft },
+          { href: "/items", label: c.home.store, icon: ShoppingBag },
+        ]}
+        askPlaceholder={h.askOwner}
+      />
       {items.length ? (
-        <section className="flex flex-col gap-3 pt-4">
+        <section className="mx-auto flex max-w-6xl flex-col gap-3 px-4 pt-6 lg:px-8">
           <div className="flex items-baseline justify-between">
             <h2 className="m-0 text-base font-semibold">{c.home.myRequests}</h2>
             <Link href="/market/requests" className="focus-ring -my-3 flex min-h-11 items-center rounded-xs text-[13px] font-semibold text-action-text">
@@ -129,7 +146,7 @@ function SignedInCustomer({ name }: { name: string }) {
           </ul>
         </section>
       ) : null}
-    </CustomerHome>
+    </div>
   );
 }
 

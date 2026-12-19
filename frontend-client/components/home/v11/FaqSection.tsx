@@ -13,6 +13,7 @@ import { openChat } from "@/lib/chat/open";
 import { homeFaq } from "@/lib/home/faq";
 import { useHomeCopy } from "@/lib/i18n/home";
 import { whatsappHref } from "@/lib/site-config";
+import { EmergencyNote } from "./MarketSections";
 import { Band } from "./parts";
 
 export function FaqSection() {
@@ -68,6 +69,7 @@ export function FaqSection() {
           ))}
         </div>
       </div>
+      <EmergencyNote />
     </Band>
   );
 }

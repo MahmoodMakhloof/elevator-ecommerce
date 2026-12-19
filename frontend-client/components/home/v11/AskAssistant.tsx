@@ -46,7 +46,7 @@ export function AskAssistant({
           title={placeholder ?? c.hero.askPlaceholder}
           maxLength={500}
           enterKeyHint="send"
-          className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
+          className={cn("h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground", placeholder && "placeholder:text-sm")}
         />
         <button
           type="submit"

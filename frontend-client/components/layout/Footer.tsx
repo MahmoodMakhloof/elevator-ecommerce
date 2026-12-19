@@ -120,7 +120,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
 
           {/* Link groups: collapsible rows on phones and tablets, open
               columns on desktop. The links stay in the DOM either way. */}
-          <div className="divide-y divide-on-ink-line border-y border-on-ink-line sm:col-span-2 lg:contents">
+          <div className="divide-y divide-ink-2 border-y border-ink-2 sm:col-span-2 lg:contents">
             {groups.map((group) => {
               const open = openGroup === group.id;
               return (
@@ -146,7 +146,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
                   <ul
                     id={`footer-${group.id}`}
                     className={cn(
-                      "grid grid-cols-2 gap-x-4 pb-3 text-sm lg:block lg:space-y-0.5 lg:pb-0",
+                      "-mt-1 grid grid-cols-2 gap-x-4 pb-3 text-sm lg:mt-0 lg:block lg:space-y-0.5 lg:pb-0",
                       !open && "hidden",
                     )}
                   >
@@ -154,7 +154,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
                       <li key={link.href + link.label}>
                         <Link
                           href={link.href}
-                          className="group inline-flex min-h-11 items-center gap-1.5 text-on-ink-muted transition-colors duration-200 hover:text-ink-foreground lg:min-h-8"
+                          className="group inline-flex min-h-9 items-center gap-1.5 text-on-ink-muted transition-colors duration-200 hover:text-ink-foreground lg:min-h-8"
                         >
                           <span className="h-1 w-0 rounded-full bg-action-on-ink transition-all duration-200 group-hover:w-2.5" />
                           {link.label}
