@@ -81,7 +81,7 @@ export function AuthShell({
   const h = useHomeCopy();
 
   return (
-    <div data-v2 className="flex min-h-[100dvh] bg-background lg:min-h-[calc(100dvh-var(--header-h))]">
+    <div data-v2 className="flex min-h-[100dvh] bg-background">
       {/* Form column */}
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex h-[60px] items-center gap-1 pe-4 ps-2 lg:hidden">
@@ -98,7 +98,8 @@ export function AuthShell({
             {locale === "ar" ? c.auth.english : c.auth.arabic}
           </button>
         </div>
-        <div className="hidden h-[72px] items-center justify-end px-10 lg:flex">
+        <div className="hidden h-[72px] items-center justify-between px-10 lg:flex">
+          <BackButton onClick={onBack} label={c.nav.back} />
           <button
             type="button"
             onClick={() => setLocale(locale === "ar" ? "en" : "ar")}

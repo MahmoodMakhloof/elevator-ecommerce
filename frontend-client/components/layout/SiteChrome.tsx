@@ -3,6 +3,8 @@
 import { usePathname } from "next/navigation";
 import { useInMontraApp } from "@/lib/studio/app-bridge";
 
+const AUTH_ROUTES = ["/login", "/register", "/forgot-password", "/reset-password"];
+
 /** Routes that are full-screen apps (or one-screen link pages) and draw their own chrome. */
 export function isAppShellRoute(pathname: string | null): boolean {
   if (!pathname) return false;
@@ -13,7 +15,9 @@ export function isAppShellRoute(pathname: string | null): boolean {
     // The trader's signed reply link (/r/<token>): a one-screen page, no site chrome.
     pathname.startsWith("/r/") ||
     // The customer's signed tracking link (/t/<token>): same one-screen page, no chrome.
-    pathname.startsWith("/t/")
+    pathname.startsWith("/t/") ||
+    // Sign-in and sign-up draw their own full-screen frame (AuthShell): one logo, no footer.
+    AUTH_ROUTES.includes(pathname)
   );
 }
 
