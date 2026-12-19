@@ -548,7 +548,7 @@ function NumberField({
           className={cn("numeric", unit && "pe-16")}
         />
         {unit ? (
-          <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs text-muted-foreground">
+          <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
             {unit}
           </span>
         ) : null}
@@ -894,7 +894,7 @@ function GroupSection({
                         aria-describedby={rowError?.price ? `${priceId}-error` : undefined}
                         className="numeric pe-28"
                       />
-                      <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs text-muted-foreground">
+                      <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
                         {unit}
                       </span>
                     </div>
@@ -925,7 +925,7 @@ function GroupSection({
                         aria-describedby={rowError?.extraDays ? `${daysId}-error` : `${daysId}-hint`}
                         className="numeric pe-12"
                       />
-                      <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs text-muted-foreground">
+                      <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
                         +{t.cabin.units.days}
                       </span>
                     </div>
