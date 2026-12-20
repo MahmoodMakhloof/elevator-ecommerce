@@ -37,26 +37,24 @@ export function ToolsSection({ guides }: { guides: HomeGuideLink[] }) {
   const Arrow = c.ar ? ChevronLeft : ChevronRight;
   const tools = TOOLS.filter((t) => isHrefOpen(pilot, t.href));
   return (
-    <Band id="tools" labelledBy="tools-title" className="bg-card">
+    <Band id="tools" labelledBy="tools-title" className="bg-background">
       <SectionHead id="tools-title" title={c.tools.title} lead={c.tools.lead} />
-      <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4">
-        {tools.map(({ key, href, icon: Icon }, i) => {
+      {/* Design canvas: white cards with their picture on a light band; phones swipe a row. */}
+      <ul className="-mx-5 m-0 flex list-none gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4 lg:gap-5">
+        {tools.map(({ key, href }, i) => {
           const copy = c.tools[key];
           return (
-            <li key={key} data-reveal style={{ ["--i" as string]: i }} className="min-w-0">
+            <li key={key} data-reveal style={{ ["--i" as string]: i }} className="w-[176px] min-w-0 shrink-0 sm:w-auto">
               <Link
                 href={href}
                 data-testid={`home-tool-${key}`}
-                className={cn(liftClass, "focus-ring flex h-full items-start gap-4 overflow-hidden rounded-lg bg-background text-foreground max-sm:p-4 sm:flex-col")}
+                className={cn(liftClass, "focus-ring flex h-full flex-col overflow-hidden rounded-lg bg-card text-foreground shadow-1")}
               >
-                <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-md bg-action-soft text-action-text sm:hidden">
-                  <Icon className="size-6" strokeWidth={1.5} />
-                </span>
-                <ToolArt kind={ART[key]} className="block h-auto w-full max-sm:hidden" />
-                <span className="flex min-w-0 flex-1 flex-col gap-1 sm:px-5 sm:pb-5">
-                  <span className="text-base font-bold leading-[1.45]">{copy.title}</span>
-                  <span className="text-sm leading-[1.7] text-muted-foreground">{copy.body}</span>
-                  <span className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-action-text">
+                <ToolArt kind={ART[key]} className="block h-auto w-full" />
+                <span className="flex min-w-0 flex-1 flex-col gap-1 px-3 pb-3 pt-2 sm:p-4">
+                  <span className="text-sm font-bold leading-[1.5] sm:text-[17px]">{copy.title}</span>
+                  <span className="hidden text-sm leading-[1.7] text-muted-foreground sm:block">{copy.body}</span>
+                  <span className="mt-auto inline-flex items-center gap-1 pt-1 text-[13px] font-semibold text-action-text sm:text-sm">
                     {copy.cta}
                     <Arrow aria-hidden className={cn(goClass, "size-4")} strokeWidth={2} />
                   </span>
@@ -72,7 +70,7 @@ export function ToolsSection({ guides }: { guides: HomeGuideLink[] }) {
             <li key={g.slug}>
               <Link
                 href={`/guides/${encodeURIComponent(g.slug)}`}
-                className="focus-ring press inline-flex min-h-11 items-center gap-2 rounded-md border border-border-strong bg-background px-4 text-sm font-medium hover:border-action hover:text-action-text"
+                className="focus-ring press inline-flex min-h-11 items-center gap-2 rounded-md border border-border-strong bg-card px-4 text-sm font-medium hover:border-action hover:text-action-text"
               >
                 <BookOpen aria-hidden className="size-4 text-action-text" strokeWidth={1.75} />
                 {g.title}
