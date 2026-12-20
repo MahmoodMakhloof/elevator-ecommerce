@@ -103,6 +103,7 @@ export const roleHome = {
       inspect: 'فني يكشف',
       tender: 'مناقصة توريد أو تركيب',
       cabin: 'صمّم كابينة',
+      used: 'سوق المستعمل',
       inspectTitle: 'معاينة وكشف على المصعد',
     },
     tools: {

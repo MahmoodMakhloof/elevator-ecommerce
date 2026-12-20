@@ -499,6 +499,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'cabin.err.cancelReceipt': 'The deposit receipt is under review. Wait for the review or contact support to cancel the order.',
   'cabin.err.cancelClosed': 'This order cannot be cancelled in its current state.',
   'contracts.err.notMaintenance': 'Contract offers are available on maintenance requests only.',
+  'contracts.err.companyOnly': 'Maintenance contracts are for verified companies only.',
   'contracts.err.offerTerms': 'Enter the monthly price, visits per month and the contract length in months.',
   'contracts.err.noContractOffer': 'This offer has no maintenance contract terms.',
   'contracts.err.alreadyAccepted': 'You already accepted a contract from this request.',

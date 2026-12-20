@@ -522,6 +522,10 @@ export class ServiceJobsService {
     if (!acceptsOffers(job, job.assignment)) {
       throw new ConflictException({ statusCode: 409, code: 'JOB_INSTANT', message: t(p.locale, 'services.instant.err.instant') });
     }
+    // Contract terms on an offer: companies only (owner, 2026-12-21).
+    if ((dto.monthlyPrice != null || dto.visitsPerMonth != null || dto.months != null) && p.kind !== 'COMPANY') {
+      throw new ForbiddenException({ statusCode: 403, code: 'CONTRACT_COMPANY_ONLY', message: t(p.locale, 'contracts.err.companyOnly') });
+    }
     // Maintenance jobs: the offer may carry contract terms (all three or none).
     const contractProblem = contractOfferProblem(dto, job.category?.slug);
     if (contractProblem) {

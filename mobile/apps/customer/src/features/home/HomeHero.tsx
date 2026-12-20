@@ -42,6 +42,7 @@ export function HomeHero() {
     { key: 'inspect', href: { pathname: '/technicians/request', params: { service: 'repair', title: inspectTitle } }, icon: 'search-outline' },
     { key: 'tender', href: '/tender/new', icon: 'document-text-outline' },
     { key: 'cabin', href: '/project/studio', icon: 'layers-outline' },
+    { key: 'used', href: '/used', icon: 'pricetags-outline' },
   ];
   const services = SERVICES.filter((s) => !s.section || pilotApi.isSectionOpen(pilot, s.section));
 

@@ -10,13 +10,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMarket } from "@/components/market/shared";
+import { useAuthStore } from "@/lib/store/auth.store";
 
-const LINKS: Array<{ href: string; ar: string; en: string; exact?: boolean }> = [
+const LINKS: Array<{ href: string; ar: string; en: string; exact?: boolean; companyOnly?: boolean }> = [
   { href: "/provider", ar: "الطلبات", en: "Jobs", exact: true },
   { href: "/provider/profile", ar: "ملفي", en: "My profile" },
   { href: "/provider/works", ar: "أعمال سابقة", en: "Past work" },
   { href: "/provider/reviews", ar: "التقييمات", en: "Reviews" },
-  { href: "/provider/contracts", ar: "عقود الصيانة", en: "Contracts" },
+  // Maintenance contracts are a company product (owner, 2026-12-21).
+  { href: "/provider/contracts", ar: "عقود الصيانة", en: "Contracts", companyOnly: true },
   { href: "/provider/earnings", ar: "أرباحي", en: "Earnings" },
   { href: "/provider/subscription", ar: "الاشتراك", en: "Subscription" },
   { href: "/account/charges", ar: "فواتير مونترا", en: "Montra invoices" },
@@ -27,10 +29,11 @@ const LINKS: Array<{ href: string; ar: string; en: string; exact?: boolean }> = 
 export function ProviderNav() {
   const { L } = useMarket();
   const path = usePathname() ?? "";
+  const isCompany = useAuthStore((s) => s.user?.proType === "COMPANY");
   return (
     <nav aria-label={L("لوحة مقدّم الخدمة", "Provider dashboard")} className="border-b bg-card">
       <div className="mx-auto flex max-w-4xl gap-1 overflow-x-auto px-4 py-2">
-        {LINKS.map((l) => {
+        {LINKS.filter((l) => !l.companyOnly || isCompany).map((l) => {
           const active = l.exact ? path === l.href || path.startsWith("/provider/jobs") : path.startsWith(l.href);
           return (
             <Link

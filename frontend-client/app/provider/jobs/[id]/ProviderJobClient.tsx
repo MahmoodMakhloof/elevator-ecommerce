@@ -89,7 +89,9 @@ export function ProviderJobClient() {
 
   // Maintenance jobs: the offer may carry contract terms (all three or none).
   const slug = String(job.category?.slug ?? "").toLowerCase();
-  const contractJob = slug === "maintenance" || slug.startsWith("maintenance-");
+  // Contract terms are a company product (owner, 2026-12-21): technicians price per job.
+  const isCompany = user?.proType === "COMPANY";
+  const contractJob = isCompany && (slug === "maintenance" || slug.startsWith("maintenance-"));
   const send = async () => {
     const terms = contractJob ? [num(f.monthlyPrice), num(f.visitsPerMonth), num(f.months)] : [undefined, undefined, undefined];
     const given = terms.filter((v) => v != null).length;
@@ -201,9 +203,11 @@ export function ProviderJobClient() {
           {offer?.contacted && (
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge tone="success">{L("تواصل معك العميل", "The customer contacted you")}</StatusBadge>
-              <Link className="focus-ring flex min-h-11 items-center rounded-xs text-sm font-semibold text-action-text" href={`/provider/contracts?jobId=${job.id}`}>
-                {L("اعرض عليه عقد صيانة شهريًا", "Offer them a monthly maintenance contract")}
-              </Link>
+              {isCompany ? (
+                <Link className="focus-ring flex min-h-11 items-center rounded-xs text-sm font-semibold text-action-text" href={`/provider/contracts?jobId=${job.id}`}>
+                  {L("اعرض عليه عقد صيانة شهريًا", "Offer them a monthly maintenance contract")}
+                </Link>
+              ) : null}
             </div>
           )}
           {!open && <p className="m-0 text-sm text-muted-foreground">{L("هذا الطلب لم يعد يستقبل عروضًا.", "This job no longer accepts offers.")}</p>}

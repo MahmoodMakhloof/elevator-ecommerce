@@ -103,6 +103,7 @@ export const roleHome = {
       inspect: 'Inspection',
       tender: 'Supply or install tender',
       cabin: 'Design a cabin',
+      used: 'Used market',
       inspectTitle: 'Elevator inspection',
     },
     tools: {

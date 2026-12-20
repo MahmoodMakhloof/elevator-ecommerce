@@ -505,6 +505,7 @@ export const ar = {
   'cabin.err.cancelReceipt': 'إيصال العربون قيد المراجعة. انتظر نتيجة المراجعة أو تواصل مع الدعم لإلغاء الطلب.',
   'cabin.err.cancelClosed': 'لا يمكن إلغاء هذا الطلب في حالته الحالية.',
   'contracts.err.notMaintenance': 'عرض العقد متاح لطلبات الصيانة فقط.',
+  'contracts.err.companyOnly': 'عقود الصيانة للشركات الموثّقة فقط.',
   'contracts.err.offerTerms': 'أدخل السعر الشهري وعدد الزيارات في الشهر ومدة العقد بالأشهر.',
   'contracts.err.noContractOffer': 'هذا العرض لا يتضمن شروط عقد صيانة.',
   'contracts.err.alreadyAccepted': 'قبلت عقدًا من هذا الطلب من قبل.',

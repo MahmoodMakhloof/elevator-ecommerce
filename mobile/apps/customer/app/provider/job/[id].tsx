@@ -31,8 +31,7 @@ import {
   servicesApi,
   toast,
   useApi,
-  useI18n,
-} from '@montra/core';
+  useI18n, useSession } from '@montra/core';
 import { QuotaBanner } from '../../../src/features/provider/QuotaBanner';
 
 const REASONS: servicesApi.ServiceReportReason[] = ['SPAM', 'MISLEADING', 'ABUSIVE', 'FRAUD', 'PROHIBITED', 'OTHER'];
@@ -48,6 +47,7 @@ const str = (v: string | number | null | undefined) => (v == null ? '' : String(
 export default function ProviderJobScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useI18n();
+  const isCompany = useSession((s) => s.user?.proType === 'COMPANY');
   const { data: job, error, loading, refreshing, refresh, reload, setData } = useApi((signal) => servicesApi.providerJob(String(id), signal), [id]);
   const [visitFee, setVisitFee] = useState('');
   const [estimateMin, setEstimateMin] = useState('');
@@ -81,7 +81,8 @@ export default function ProviderJobScreen() {
   if (error || !job) return <ErrorState error={error} onRetry={reload} />;
 
   const open = job.status === 'OPEN';
-  const contractJob = servicesApi.isContractCategory(job.category?.slug);
+  // Contract terms are a company product (owner, 2026-12-21): technicians price per job.
+  const contractJob = isCompany && servicesApi.isContractCategory(job.category?.slug);
   const send = async () => {
     const terms = [num(monthly), num(visits), num(months)];
     const given = terms.filter((v) => v !== undefined).length;
@@ -209,7 +210,7 @@ export default function ProviderJobScreen() {
         <SectionHeader title={t('provider.job.offerTitle')} />
         {offer?.hiddenAt ? <Badge label={t('provider.job.offerHidden', { reason: offer.hiddenReason ?? '' })} tone="warning" /> : null}
         {offer?.contacted ? <Badge label={t('provider.inbox.contacted')} tone="success" /> : null}
-        {offer?.contacted ? (
+        {offer?.contacted && isCompany ? (
           <Button label={t('contracts.action.proposeFromJob')} variant="outline" size="sm" icon="document-text-outline" onPress={() => router.push({ pathname: '/provider/contract/new', params: { jobId: job.id } })} />
         ) : null}
         {!open ? <Text tone="muted">{t('provider.job.closed')}</Text> : null}

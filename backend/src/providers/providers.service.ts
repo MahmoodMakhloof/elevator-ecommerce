@@ -364,7 +364,7 @@ export class ProvidersService {
     if (!e.providerId) throw new NotFoundException({ statusCode: 404, code: 'NO_PROVIDER_PROFILE', message: 'Create your provider profile first' });
     const p = await this.prisma.serviceProviderProfile.findUniqueOrThrow({
       where: { id: e.providerId },
-      select: { id: true, userId: true, countryCode: true, tier: true, subscribedUntil: true, mutedAt: true, mutedUntil: true, hiddenAt: true, displayName: true },
+      select: { id: true, userId: true, countryCode: true, tier: true, subscribedUntil: true, mutedAt: true, mutedUntil: true, hiddenAt: true, displayName: true, kind: true },
     });
     if (opts.forOffer && (p.hiddenAt || isMuted(p, now))) {
       throw new ForbiddenException({ statusCode: 403, code: 'PROVIDER_MUTED', message: t(locale, 'services.muted') });
