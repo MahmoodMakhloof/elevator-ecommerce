@@ -38,7 +38,8 @@ export default function HomeScreen() {
   const focusedOnce = useRef(false);
   const homeRef = useRef(home);
   homeRef.current = home;
-  const inkHeader = home.role === 'TECHNICIAN';
+  // Technician and company Homes open on the navy RoleHero band: light status bar.
+  const inkHeader = home.role === 'TECHNICIAN' || home.role === 'COMPANY';
 
   // The header cart icon appears only with items, so load the device cart here.
   useEffect(() => {

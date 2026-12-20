@@ -6,13 +6,21 @@
  * Entrance: each piece rises in turn (Rise, instant with «reduce motion»).
  */
 
-import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Image } from 'expo-image';
 import { router, type Href } from 'expo-router';
-import { Icon, Rise, Text, pilotApi, useFontStyle, useI18n, useTheme, type IconName, type PilotSection } from '@montra/core';
+import { Icon, Rise, Text, elevation, pilotApi, useI18n, useTheme, type IconName, type PilotSection } from '@montra/core';
+import { AskField } from './AskField';
 import { usePilot } from './usePilot';
 
 type ServiceKey = 'part' | 'tech' | 'tender' | 'cabin';
+// The web's service pictures (design canvas), rasterised from frontend-client ServiceArt.
+const ART: Record<ServiceKey, number> = {
+  part: require('../../../assets/home/service-part.png'),
+  tech: require('../../../assets/home/service-tech.png'),
+  tender: require('../../../assets/home/service-tender.png'),
+  cabin: require('../../../assets/home/service-cabin.png'),
+};
 const SERVICES: Array<{ key: ServiceKey; href: Href; icon: IconName; testID: string; section?: PilotSection }> = [
   { key: 'part', href: '/request/new', icon: 'cube-outline', testID: 'home-quote-cta' },
   { key: 'tech', href: '/technicians/request', icon: 'construct-outline', testID: 'home-tech-cta', section: 'technicians' },
@@ -23,17 +31,21 @@ const SERVICES: Array<{ key: ServiceKey; href: Href; icon: IconName; testID: str
 export function HomeHero() {
   const { t } = useI18n();
   const theme = useTheme();
-  const font = useFontStyle();
   const pilot = usePilot();
   const c = theme.colors;
-  const [question, setQuestion] = useState('');
+  const inspectTitle = t('roleHome.customer.needs.inspectTitle');
+  const needs: Array<{ key: string; href: Href; icon: IconName }> = [
+    { key: 'part', href: '/request/new', icon: 'cube-outline' },
+    { key: 'price', href: '/project/calculator', icon: 'calculator-outline' },
+    { key: 'install', href: { pathname: '/technicians/request', params: { service: 'installation' } }, icon: 'business-outline' },
+    { key: 'maint', href: { pathname: '/technicians/request', params: { service: 'maintenance' } }, icon: 'construct-outline' },
+    { key: 'inspect', href: { pathname: '/technicians/request', params: { service: 'repair', title: inspectTitle } }, icon: 'search-outline' },
+    { key: 'tender', href: '/tender/new', icon: 'document-text-outline' },
+    { key: 'cabin', href: '/project/studio', icon: 'layers-outline' },
+  ];
   const services = SERVICES.filter((s) => !s.section || pilotApi.isSectionOpen(pilot, s.section));
 
-  const ask = () => {
-    const q = question.trim();
-    setQuestion('');
-    router.push(q ? { pathname: '/project/assistant', params: { q } } : '/project/assistant');
-  };
+
 
   return (
     <View style={styles.hero}>
@@ -47,31 +59,27 @@ export function HomeHero() {
       </Rise>
 
       <Rise index={1}>
-        <View style={[styles.ask, { backgroundColor: c.card, borderColor: c.borderStrong, borderRadius: theme.radius.md }]}>
-          <Icon name="chatbubble-ellipses-outline" size={22} color={c.action} />
-          <TextInput
-            value={question}
-            onChangeText={setQuestion}
-            onSubmitEditing={ask}
-            placeholder={t('roleHome.customer.askPlaceholder')}
-            placeholderTextColor={c.textMuted}
-            accessibilityLabel={t('roleHome.customer.askLabel')}
-            returnKeyType="send"
-            maxLength={500}
-            style={[styles.input, { color: c.text }, font('400')]}
-            testID="home-ask-input"
-          />
-          <Pressable
-            onPress={ask}
-            accessibilityRole="button"
-            accessibilityLabel={t('roleHome.customer.askLabel')}
-            style={({ pressed }) => [styles.askBtn, { backgroundColor: pressed ? c.primary : c.action, borderRadius: theme.radius.sm }]}
-            testID="home-ask-submit"
-          >
-            <Text variant="label" style={{ color: c.onAction }}>
-              {t('roleHome.customer.ask')}
-            </Text>
-          </Pressable>
+        <AskField testID="home-ask" />
+        {/* «ماذا تحتاج؟» (web parity, 2026-12-21): every way in, one tap each. Installation,
+            maintenance and inspection reach technicians AND companies (one request). */}
+        <View style={styles.needs} accessibilityRole="menu" accessibilityLabel={t('roleHome.customer.needs.title')}>
+          {needs.map((n) => {
+            const label = t(`roleHome.customer.needs.${n.key}`);
+            return (
+              <Pressable
+                key={n.key}
+                onPress={() => router.push(n.href)}
+                accessibilityRole="button"
+                accessibilityLabel={label}
+                style={({ pressed }) => [styles.need, { backgroundColor: pressed ? c.actionSoft : c.card, borderColor: c.border, borderRadius: 999 }]}
+              >
+                <Icon name={n.icon} size={18} color={c.actionText} />
+                <Text variant="small" style={styles.needText} numberOfLines={1}>
+                  {label}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
         <Pressable onPress={() => router.push('/shop/search')} accessibilityRole="search" accessibilityLabel={t('roleHome.customer.search')} style={styles.searchLink}>
           <Icon name="search-outline" size={18} color={c.actionText} />
@@ -85,27 +93,34 @@ export function HomeHero() {
         <Text variant="subheading" accessibilityRole="header">
           {t('roleHome.customer.services.title')}
         </Text>
+        {/* Design canvas: a 2×2 grid of picture cards (title + action). */}
         <View style={styles.grid}>
-          {services.map((s) => (
-            <Pressable
-              key={s.key}
-              onPress={() => router.push(s.href)}
-              accessibilityRole="button"
-              accessibilityLabel={t(`roleHome.customer.services.${s.key}`)}
-              testID={s.testID}
-              style={({ pressed }) => [
-                styles.tile,
-                { backgroundColor: pressed ? c.background : c.card, borderColor: c.border, borderRadius: theme.radius.lg },
-              ]}
-            >
-              <View style={[styles.tileIcon, { backgroundColor: c.actionSoft, borderRadius: theme.radius.md }]}>
-                <Icon name={s.icon} size={24} color={c.actionText} />
-              </View>
-              <Text variant="bodyStrong" numberOfLines={2}>
-                {t(`roleHome.customer.services.${s.key}`)}
-              </Text>
-            </Pressable>
-          ))}
+          {services.map((s) => {
+            const label = t(`roleHome.customer.services.${s.key}`);
+            return (
+              <Pressable
+                key={s.key}
+                onPress={() => router.push(s.href)}
+                accessibilityRole="button"
+                accessibilityLabel={label}
+                testID={s.testID}
+                style={({ pressed }) => [styles.tile, { backgroundColor: pressed ? c.background : c.card, borderRadius: theme.radius.lg }, elevation(1)]}
+              >
+                <Image source={ART[s.key]} style={styles.art} contentFit="cover" accessible={false} />
+                <View style={styles.tileBody}>
+                  <Text variant="bodyStrong" numberOfLines={1}>
+                    {label}
+                  </Text>
+                  <View style={styles.cta}>
+                    <Text variant="small" tone="link" style={styles.ctaText} numberOfLines={1}>
+                      {t(`roleHome.customer.services.cta.${s.key}`)}
+                    </Text>
+                    <Icon name="chevron-forward" size={14} color={c.actionText} flipRTL />
+                  </View>
+                </View>
+              </Pressable>
+            );
+          })}
         </View>
       </Rise>
 
@@ -123,13 +138,16 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   hero: { gap: 20 },
   head: { gap: 8 },
-  ask: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 56, paddingStart: 16, paddingEnd: 6, borderWidth: 1 },
-  input: { flex: 1, minHeight: 48, fontSize: 16, textAlign: 'auto' },
-  askBtn: { minHeight: 44, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
   searchLink: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, alignSelf: 'flex-start' },
+  needs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  need: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, borderWidth: 1 },
+  needText: { fontWeight: '600' },
   servicesBlock: { gap: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  tile: { flexBasis: '47%', flexGrow: 1, minHeight: 112, padding: 16, gap: 12, borderWidth: 1 },
-  tileIcon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  tile: { flexBasis: '47%', flexGrow: 1, overflow: 'hidden' },
+  art: { width: '100%', aspectRatio: 2 },
+  tileBody: { paddingHorizontal: 12, paddingTop: 10, paddingBottom: 12, gap: 4 },
+  cta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  ctaText: { fontWeight: '600' },
   free: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 });

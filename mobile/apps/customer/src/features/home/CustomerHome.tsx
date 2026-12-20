@@ -5,9 +5,10 @@
  *
  *   header      wordmark · cart (with items) · bell (signed in) or «تسجيل الدخول»
  *   1 hero      the promise (only title), search, «اطلب عروض أسعار» + photo / voice, one free line
- *   2 answers   «بانتظار إجابتك» — only when questions wait (AnswersBanner); unsent draft banner
+ *   2 draft     the unsent draft banner
  *   3 activity  open requests (needing a reply first) and active store orders — only if any
- *               (+ «شغل قريب منك» for an owner who also has a provider profile: declaredRole decides the Home)
+ *               (+ «شغل قريب منك» for an owner who also has a provider profile: declaredRole decides the Home),
+ *               then «بانتظار إجابتك» when questions wait (AnswersBanner)
  *   4–5 browse  categories, featured products, brands (HomeDiscover)
  *   6 platform  tenders, cabin studio, technicians, used, guides — one card each (HomeFeatures)
  *   7 trust     real numbers, client logos, rating — only what exists (HomeTrust)
@@ -68,11 +69,12 @@ export function CustomerHome({ home, hasDraft, inCart }: { home: RoleHome; hasDr
         <HomeHero />
       </View>
 
-      <AnswersBanner />
       {hasDraft ? <DraftBanner /> : null}
       <HomeActivity home={home} inset={INSET} />
       {/* An OWNER who also runs a provider profile keeps this Home and gets its jobs here (v11 roles). */}
       {home.providerExtras ? <NearbyJobs tech={home.tech} /> : null}
+      {/* Under the activity, not above it (web parity, 2026-12-19). */}
+      <AnswersBanner />
 
       <Rise index={4}>
         <HomeDiscover inset={INSET} />
