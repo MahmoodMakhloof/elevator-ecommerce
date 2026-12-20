@@ -118,7 +118,7 @@ export function NetworkSection() {
     return { x: 50 + 37 * Math.cos(r), y: 50 + 37 * Math.sin(r) };
   });
   return (
-    <Band labelledBy="network-title" className="bg-card">
+    <Band labelledBy="network-title" className="bg-background">
       <div className="mx-auto flex max-w-2xl flex-col items-center gap-3 text-center">
         <h2 id="network-title" className="m-0 text-balance text-[24px] font-bold leading-[1.35] lg:text-[30px]">
           {c.network.title}
@@ -186,13 +186,13 @@ export function WhySection() {
   const c = useHomeCopy();
   const pilot = usePilot();
   return (
-    <Band labelledBy="why-title" className="bg-background">
+    <Band labelledBy="why-title" className="bg-card">
       <SectionHead id="why-title" title={c.why.title} lead={c.why.lead} />
       <ul className="m-0 grid list-none gap-4 p-0 md:grid-cols-3">
         {c.why.items.map(([key, title, body, cta], i) => {
           const { href, icon: Icon } = WHY[key];
           return (
-            <li key={key} data-reveal style={{ ["--i" as string]: i }} className="flex flex-col gap-3 rounded-lg bg-card p-5 lg:p-6">
+            <li key={key} data-reveal style={{ ["--i" as string]: i }} className="flex flex-col gap-3 rounded-lg bg-background p-5 lg:p-6">
               <span aria-hidden className="grid size-12 place-items-center rounded-lg bg-action-soft text-action-text">
                 <Icon className="size-6" strokeWidth={1.5} />
               </span>

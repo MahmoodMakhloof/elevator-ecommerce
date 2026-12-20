@@ -91,9 +91,9 @@ export function DirectorySection() {
   const pilot = usePilot();
   if (!isHrefOpen(pilot, "/technicians")) return null;
   return (
-    <section aria-labelledby="directory-title" className="bg-background">
-      <div className="mx-auto max-w-6xl px-5 pb-12 lg:px-8">
-        <div className="grid items-center gap-6 rounded-xl bg-card p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:gap-8 lg:p-8">
+    <section aria-labelledby="directory-title" className="bg-card">
+      <div className="mx-auto max-w-6xl px-5 py-12 lg:px-8">
+        <div className="grid items-center gap-6 rounded-xl bg-background p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:gap-8 lg:p-8">
           <div className="flex flex-col items-start gap-3">
             <span className="text-[13px] font-semibold text-action-text">{c.directory.eyebrow}</span>
             <h2 id="directory-title" className="m-0 text-balance text-[22px] font-bold leading-[1.4] lg:text-[28px]">

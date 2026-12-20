@@ -22,8 +22,6 @@ import { cn } from "@/lib/utils";
 import { Band, SectionHead, TextLink, liftClass } from "./parts";
 
 // The «popular searches» chips moved to the hero strip («الأكثر طلبًا»).
-const CHIP =
-  "focus-ring press inline-flex min-h-11 items-center gap-2 rounded-md border border-border-strong bg-card px-4 text-sm font-medium text-foreground hover:border-action hover:text-action-text";
 
 export function BrowseSection({ categories: initial, featuredItems, brands }: { categories: Category[]; featuredItems: Item[]; brands: Brand[] }) {
   const c = useHomeCopy();
@@ -44,7 +42,7 @@ export function BrowseSection({ categories: initial, featuredItems, brands }: { 
   const showBrands = brands.length >= 4;
 
   return (
-    <Band labelledBy="browse-title" className="bg-card">
+    <Band labelledBy="browse-title" className="bg-action-soft">
       <SectionHead id="browse-title" title={c.browse.title} lead={c.browse.lead} link={{ href: "/categories", label: c.browse.allCategories }} />
 
       {/* «كتالوج مونترا» (design canvas): the categories as light tiles, each
@@ -58,7 +56,7 @@ export function BrowseSection({ categories: initial, featuredItems, brands }: { 
               <li key={cat.id} data-reveal style={{ ["--i" as string]: i }}>
                 <Link
                   href={categoryPath(cat)}
-                  className={cn("focus-ring flex h-full flex-col items-center gap-2 rounded-lg bg-background px-1 py-3 text-center lg:gap-3 lg:px-2 lg:py-5", liftClass)}
+                  className={cn("focus-ring flex h-full flex-col items-center gap-2 rounded-lg bg-card px-1 py-3 text-center shadow-1 lg:gap-3 lg:px-2 lg:py-5", liftClass)}
                 >
                   <span className="block size-16 overflow-hidden rounded-md bg-card lg:size-24">
                     {cat.image ? (
@@ -91,12 +89,22 @@ export function BrowseSection({ categories: initial, featuredItems, brands }: { 
             <h3 className="m-0 text-lg font-bold">{c.browse.brands}</h3>
             <TextLink href="/brands">{c.browse.allBrands}</TextLink>
           </div>
-          <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+          {/* Each brand by its logo (its own, else the bundled one; initials when
+              neither): a swipe row on phones, six per row on desktop. */}
+          <ul className="-mx-5 m-0 flex list-none gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-6 lg:overflow-visible lg:px-0 lg:pb-0">
             {brands.map((b) => (
-              <li key={b.id}>
-                <Link href={brandPath(b)} className={CHIP}>
-                  {name(b)}
-                  <span className="text-xs font-normal text-muted-foreground tabular-nums">{b.productCount.toLocaleString("en-US")}</span>
+              <li key={b.id} className="w-[132px] shrink-0 lg:w-auto">
+                <Link href={brandPath(b)} className={cn("focus-ring flex h-full flex-col items-center gap-2 rounded-lg bg-card p-3 text-center shadow-1", liftClass)}>
+                  <span className="flex h-14 w-full items-center justify-center rounded-md bg-card px-2">
+                    {b.logo ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- small logos from the API host or this site, already sized
+                      <img src={b.logo} alt="" loading="lazy" className="max-h-10 w-auto max-w-full object-contain" />
+                    ) : (
+                      <span aria-hidden className="text-lg font-bold text-muted-foreground">{b.name.slice(0, 2).toUpperCase()}</span>
+                    )}
+                  </span>
+                  <span className="line-clamp-1 text-[13px] font-semibold">{name(b)}</span>
+                  <span className="text-xs text-muted-foreground tabular-nums">{c.browse.items(b.productCount)}</span>
                 </Link>
               </li>
             ))}
