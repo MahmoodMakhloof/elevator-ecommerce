@@ -40,10 +40,12 @@
     "small": [
       "142x34 ابحث عن قطعة…",
       "36x36 بحث",
-      "196x41 محرك ميتسوبيشي بتروس 630 كجم",
-      "196x21 محرك عام بتروس 450 كجم"
+      "196x21 جهاز أمان تدريجي",
+      "196x21 جهاز أمان فوري",
+      "196x21 مخمد نابضي 630 كجم",
+      "196x21 مخمد زيتي 1000 كجم"
     ],
-    "smallCount": 4,
+    "smallCount": 6,
     "wide": [
       "div.w-[220px] shrink-0 snap-start",
       "div.group relative flex h-full flex-col overflow-hidden rounded-",
