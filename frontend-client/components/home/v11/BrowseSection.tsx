@@ -90,8 +90,8 @@ export function BrowseSection({ categories: initial, featuredItems, brands }: { 
             <TextLink href="/brands">{c.browse.allBrands}</TextLink>
           </div>
           {/* Each brand by its logo (its own, else the bundled one; initials when
-              neither): a swipe row on phones, six per row on desktop. */}
-          <ul className="-mx-5 m-0 flex list-none gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-6 lg:overflow-visible lg:px-0 lg:pb-0">
+              neither): a swipe row on phones, one row of six on desktop. */}
+          <ul className="-mx-5 m-0 flex list-none gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-6 lg:overflow-visible lg:px-0 lg:pb-0 lg:[&>*:nth-child(n+7)]:hidden">
             {brands.map((b) => (
               <li key={b.id} className="w-[132px] shrink-0 lg:w-auto">
                 <Link href={brandPath(b)} className={cn("focus-ring flex h-full flex-col items-center gap-2 rounded-lg bg-card p-3 text-center shadow-1", liftClass)}>
