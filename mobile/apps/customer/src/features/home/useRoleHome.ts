@@ -95,7 +95,9 @@ export function useRoleHome(): RoleHome {
     role,
     signedIn,
     // `proType` is only set once an admin approved the application.
-    verified: !!user?.proType,
+    // Verified for THIS Home's role (owner, 2026-12-21): a verified technician who
+    // declares «شركة» is not a verified company.
+    verified: !!user?.proVerifiedAt && user?.proType === (role === 'COMPANY' ? 'COMPANY' : 'TECHNICIAN'),
     pending,
     providerExtras,
     requests,

@@ -33,6 +33,16 @@ export function HomeHero() {
   const theme = useTheme();
   const pilot = usePilot();
   const c = theme.colors;
+  const inspectTitle = t('roleHome.customer.needs.inspectTitle');
+  const needs: Array<{ key: string; href: Href; icon: IconName }> = [
+    { key: 'part', href: '/request/new', icon: 'cube-outline' },
+    { key: 'price', href: '/project/calculator', icon: 'calculator-outline' },
+    { key: 'install', href: { pathname: '/technicians/request', params: { service: 'installation' } }, icon: 'business-outline' },
+    { key: 'maint', href: { pathname: '/technicians/request', params: { service: 'maintenance' } }, icon: 'construct-outline' },
+    { key: 'inspect', href: { pathname: '/technicians/request', params: { service: 'repair', title: inspectTitle } }, icon: 'search-outline' },
+    { key: 'tender', href: '/tender/new', icon: 'document-text-outline' },
+    { key: 'cabin', href: '/project/studio', icon: 'layers-outline' },
+  ];
   const services = SERVICES.filter((s) => !s.section || pilotApi.isSectionOpen(pilot, s.section));
 
 
@@ -50,6 +60,27 @@ export function HomeHero() {
 
       <Rise index={1}>
         <AskField testID="home-ask" />
+        {/* «ماذا تحتاج؟» (web parity, 2026-12-21): every way in, one tap each. Installation,
+            maintenance and inspection reach technicians AND companies (one request). */}
+        <View style={styles.needs} accessibilityRole="menu" accessibilityLabel={t('roleHome.customer.needs.title')}>
+          {needs.map((n) => {
+            const label = t(`roleHome.customer.needs.${n.key}`);
+            return (
+              <Pressable
+                key={n.key}
+                onPress={() => router.push(n.href)}
+                accessibilityRole="button"
+                accessibilityLabel={label}
+                style={({ pressed }) => [styles.need, { backgroundColor: pressed ? c.actionSoft : c.card, borderColor: c.border, borderRadius: 999 }]}
+              >
+                <Icon name={n.icon} size={18} color={c.actionText} />
+                <Text variant="small" style={styles.needText} numberOfLines={1}>
+                  {label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
         <Pressable onPress={() => router.push('/shop/search')} accessibilityRole="search" accessibilityLabel={t('roleHome.customer.search')} style={styles.searchLink}>
           <Icon name="search-outline" size={18} color={c.actionText} />
           <Text variant="small" tone="link">
@@ -108,6 +139,9 @@ const styles = StyleSheet.create({
   hero: { gap: 20 },
   head: { gap: 8 },
   searchLink: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, alignSelf: 'flex-start' },
+  needs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  need: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, borderWidth: 1 },
+  needText: { fontWeight: '600' },
   servicesBlock: { gap: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   tile: { flexBasis: '47%', flexGrow: 1, overflow: 'hidden' },

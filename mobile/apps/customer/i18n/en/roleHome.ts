@@ -89,10 +89,21 @@ export const roleHome = {
     services: {
       title: 'What do you need today?',
       part: 'Spare part',
-      tech: 'Technician or maintenance',
+      tech: 'Technician or company',
       tender: 'Whole project',
       cabin: 'New cabin',
-      cta: { part: 'Ask for a quote', tech: 'Get a technician', tender: 'Post a tender', cabin: 'Design your cabin' },
+      cta: { part: 'Ask for a quote', tech: 'Get a technician or company', tender: 'Post a tender', cabin: 'Design your cabin' },
+    },
+    needs: {
+      title: 'What do you need?',
+      part: 'Spare part',
+      price: 'Full elevator price',
+      install: 'Installation',
+      maint: 'Maintenance',
+      inspect: 'Inspection',
+      tender: 'Supply or install tender',
+      cabin: 'Design a cabin',
+      inspectTitle: 'Elevator inspection',
     },
     tools: {
       title: 'Free tools',
