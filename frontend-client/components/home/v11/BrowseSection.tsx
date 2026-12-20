@@ -53,27 +53,34 @@ export function BrowseSection({ categories: initial, featuredItems, brands }: { 
             <h3 className="m-0 text-lg font-bold">{c.browse.categories}</h3>
             <TextLink href="/categories">{c.browse.allCategories}</TextLink>
           </div>
-          <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3 lg:grid-cols-4 lg:gap-4">
+          {/* Categories read as places to browse, not products: phones get a
+              3-column grid of small square tiles; desktop compact rows (a small
+              framed picture beside the name and count) on a tinted panel,
+              unlike the product cards below. */}
+          <ul className="m-0 grid list-none grid-cols-3 gap-2 p-0 sm:grid-cols-4 lg:grid-cols-4 lg:gap-3 lg:rounded-lg lg:bg-well lg:p-3">
             {tiles.map((cat, i) => {
               const label = name(cat);
               const count = cat._count?.items ?? 0;
               return (
-                // Phones show the top 6 (3 rows of 2); «كل الأقسام» above leads to the rest.
+                // Phones show the top 6 (two rows of three); «كل الأقسام» above leads to the rest.
                 <li key={cat.id} data-reveal style={{ ["--i" as string]: i }} className={cn(i >= 6 && "max-sm:hidden")}>
                   <Link
                     href={categoryPath(cat)}
-                    className={cn("focus-ring flex h-full flex-col overflow-hidden rounded-lg bg-card shadow-1", liftClass)}
-                  >
-                    {cat.image ? (
-                      <Img src={cat.image} alt={c.ar ? `قطع غيار مصاعد: ${label}` : `Elevator ${label}`} frameClassName="aspect-[4/3] w-full" />
-                    ) : (
-                      <span className="block aspect-[4/3] w-full">
-                        <ProductImagePlaceholder className="bg-well" iconClassName="size-8" />
-                      </span>
+                    className={cn(
+                      "focus-ring flex h-full flex-col items-center gap-2 rounded-lg bg-card p-2 text-center shadow-1 lg:flex-row lg:gap-3 lg:p-3 lg:text-start lg:shadow-none",
+                      liftClass,
                     )}
-                    <span className="flex flex-col gap-1 p-4">
-                      <span className="line-clamp-1 text-[15px] font-semibold">{label}</span>
-                      {count > 0 ? <span className="text-[13px] text-muted-foreground tabular-nums">{c.browse.items(count)}</span> : null}
+                  >
+                    <span className="block aspect-square w-full shrink-0 overflow-hidden rounded-md bg-background lg:size-16 lg:w-16">
+                      {cat.image ? (
+                        <Img src={cat.image} alt={c.ar ? `قطع غيار مصاعد: ${label}` : `Elevator ${label}`} frameClassName="size-full" />
+                      ) : (
+                        <ProductImagePlaceholder className="bg-well" iconClassName="size-6" />
+                      )}
+                    </span>
+                    <span className="flex min-w-0 flex-col gap-1">
+                      <span className="line-clamp-2 text-[13px] font-semibold leading-snug lg:line-clamp-1 lg:text-[15px]">{label}</span>
+                      {count > 0 ? <span className="hidden text-[13px] text-muted-foreground tabular-nums lg:block">{c.browse.items(count)}</span> : null}
                     </span>
                   </Link>
                 </li>
