@@ -75,7 +75,7 @@ export function TrustSection({ stats, clients, reviews }: { stats: TrustStats; c
   };
 
   return (
-    <Band labelledBy="trust-title">
+    <Band labelledBy="trust-title" className="bg-background">
       <SectionHead id="trust-title" title={c.trust.title} />
 
       {numbers.length ? (

@@ -59,9 +59,14 @@ export function RequestJobClient() {
         setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
         setLocating(false);
       },
-      () => {
+      (err) => {
         setLocating(false);
-        toast.error(L("تعذّر تحديد موقعك. يمكنك كتابة العنوان فقط.", "Could not get your location. You can type the address only."));
+        // 1 = the visitor (or the browser setting) refused; say how to allow it.
+        toast.error(
+          err.code === 1
+            ? L("اسمح للموقع بمعرفة مكانك من إعدادات المتصفح، أو اكتب العنوان فقط.", "Allow location for this site in your browser settings, or just type the address.")
+            : L("تعذّر تحديد موقعك. يمكنك كتابة العنوان فقط.", "Could not get your location. You can type the address only."),
+        );
       },
       { enableHighAccuracy: true, timeout: 10_000 },
     );
