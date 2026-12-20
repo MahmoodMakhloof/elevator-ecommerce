@@ -20,10 +20,10 @@
       "a.focus-ring press inline-flex min-h-11 items-center rounded-f",
       "li.shrink-0",
       "a.focus-ring press inline-flex min-h-11 items-center rounded-f",
-      "div.",
-      "div.group relative flex h-full flex-col overflow-hidden rounded-",
-      "button.focus-ring absolute end-1 top-1 z-20 grid h-11 w-11 place-it",
-      "span.grid h-9 w-9 place-items-center rounded-full bg-card shadow-"
+      "li.w-[176px] min-w-0 shrink-0 sm:w-auto",
+      "a.q5JSRa_lift focus-ring flex h-full flex-col overflow-hidden ",
+      "span.flex min-w-0 flex-1 flex-col gap-1 px-3 pb-3 pt-2 sm:p-4",
+      "span.text-sm font-bold leading-[1.5] sm:text-[17px]"
     ]
   },
   "m02-cart": {
@@ -40,11 +40,14 @@
     "small": [
       "212x34 ابحث عن قطعة…",
       "36x36 بحث",
-      "196x21 باب شيندلر أوتوماتيك 900 مم",
-      "196x21 باب أوتيس أوتوماتيك 800 مم",
-      "196x21 باب كوني أوتوماتيك 1000 مم"
+      "196x41 لوحة تشغيل العربة ستانلس ستيل",
+      "196x21 جهاز الإنقاذ الأوتوماتيكي",
+      "196x21 صندوق فحص سطح العربة",
+      "196x21 شاشة LED مؤشر الطابق",
+      "196x21 لوحة تشغيل الطابق",
+      "196x21 حذاء توجيه الوزن الموازن"
     ],
-    "smallCount": 5,
+    "smallCount": 8,
     "wide": [
       "div.w-[220px] shrink-0 snap-start",
       "div.group relative flex h-full flex-col overflow-hidden rounded-",
