@@ -22,6 +22,7 @@ import { usePilot } from "@/components/providers/site-config-provider";
 import { useHomeCopy } from "@/lib/i18n/home";
 import { isHrefOpen } from "@/lib/pilot";
 import { offerRequestHref } from "@/lib/services/offer-request";
+import { homeNeeds } from "@/lib/home/needs";
 import { AskAssistant } from "./AskAssistant";
 import { HeroScene } from "./HeroScene";
 
@@ -38,7 +39,7 @@ export const SERVICE_LINKS: Array<{ key: ServiceKey; href: string; icon: LucideI
 export function HomeHero() {
   const c = useHomeCopy();
   const pilot = usePilot();
-  const shortcuts = SERVICE_LINKS.filter((l) => isHrefOpen(pilot, l.href));
+  const shortcuts = homeNeeds(c.needs.inspectTitle).filter((l) => isHrefOpen(pilot, l.href));
 
   const [before, after] = c.hero.title.split(c.hero.titleMark);
 
@@ -69,7 +70,7 @@ export function HomeHero() {
 
           <AskAssistant className="max-w-[36rem]" />
 
-          <nav aria-label={c.hero.shortcuts} className="w-full">
+          <nav aria-label={c.needs.title} className="w-full">
             <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
               {shortcuts.map(({ key, href, icon: Icon }) => (
                 <li key={key}>
@@ -79,7 +80,7 @@ export function HomeHero() {
                     className="focus-ring press inline-flex min-h-11 items-center gap-2 rounded-full border border-on-ink-line bg-ink-2 px-4 text-sm font-semibold text-ink-foreground hover:border-action-on-ink"
                   >
                     <Icon aria-hidden className="size-[18px] text-action-on-ink" strokeWidth={1.75} />
-                    {c.services[key].short}
+                    {c.needs[key]}
                   </Link>
                 </li>
               ))}
