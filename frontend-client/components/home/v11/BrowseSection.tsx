@@ -44,7 +44,7 @@ export function BrowseSection({ categories: initial, featuredItems, brands }: { 
   const showBrands = brands.length >= 4;
 
   return (
-    <Band labelledBy="browse-title">
+    <Band labelledBy="browse-title" className="bg-card">
       <SectionHead id="browse-title" title={c.browse.title} lead={c.browse.lead} link={{ href: "/categories", label: c.browse.allCategories }} />
 
       {/* «كتالوج مونترا» (design canvas): the categories as light tiles, each

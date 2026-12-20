@@ -126,7 +126,7 @@ export function NetworkSection() {
         <p className="m-0 text-base leading-[1.7] text-muted-foreground">{c.network.lead}</p>
       </div>
 
-      <div className="relative mx-auto aspect-square w-full max-w-[24rem] lg:hidden">
+      <div className="relative mx-auto my-4 aspect-square w-full max-w-[22rem] lg:hidden">
         <svg aria-hidden viewBox="0 0 100 100" className="absolute inset-0 size-full">
           <circle cx="50" cy="50" r="37" fill="none" stroke="hsl(var(--action))" strokeOpacity="0.18" strokeWidth="1" vectorEffect="non-scaling-stroke" />
           {ring.map((p, i) => (
@@ -140,12 +140,20 @@ export function NetworkSection() {
               key={title}
               data-reveal
               style={{ ["--i" as string]: i, left: `${ring[i].x}%`, top: `${ring[i].y}%` }}
-              className="absolute flex w-24 -translate-x-1/2 -translate-y-6 flex-col items-center gap-1 text-center"
+              className="absolute size-12 -translate-x-1/2 -translate-y-1/2"
             >
               <span aria-hidden className="grid size-12 place-items-center rounded-full bg-card text-action-text shadow-2">
                 <Icon className="size-5" strokeWidth={1.75} />
               </span>
-              <span className="text-xs font-bold leading-snug">{title}</span>
+              {/* The name sits on the outer side, away from the lines. */}
+              <span
+                className={cn(
+                  "absolute left-1/2 w-24 -translate-x-1/2 rounded-xs bg-card px-1 text-center text-xs font-bold leading-snug",
+                  ring[i].y < 50 ? "bottom-full mb-1" : "top-full mt-1",
+                )}
+              >
+                {title}
+              </span>
             </li>
           ))}
         </ul>
