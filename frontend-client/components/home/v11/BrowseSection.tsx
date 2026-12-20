@@ -40,47 +40,39 @@ export function BrowseSection({ categories: initial, featuredItems, brands }: { 
     };
   }, [initial.length]);
   const name = (x: { name: string; nameAr?: string | null }) => (c.ar ? x.nameAr || x.name : x.name);
-  const tiles = categories.slice(0, 8);
+  const tiles = categories.slice(0, 6);
   const showBrands = brands.length >= 4;
 
   return (
-    <Band labelledBy="browse-title">
-      <SectionHead id="browse-title" title={c.browse.title} />
+    <Band labelledBy="browse-title" className="bg-card">
+      <SectionHead id="browse-title" title={c.browse.title} lead={c.browse.lead} link={{ href: "/categories", label: c.browse.allCategories }} />
 
+      {/* «كتالوج مونترا» (design canvas): the categories as light tiles, each
+          its real picture in a white frame and its name; three per row on
+          phones, six on desktop. */}
       {tiles.length > 0 ? (
-        <div className="flex flex-col gap-4">
-          <div className="flex items-baseline justify-between gap-4">
-            <h3 className="m-0 text-lg font-bold">{c.browse.categories}</h3>
-            <TextLink href="/categories">{c.browse.allCategories}</TextLink>
-          </div>
-          <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3 lg:grid-cols-4 lg:gap-4">
-            {tiles.map((cat, i) => {
-              const label = name(cat);
-              const count = cat._count?.items ?? 0;
-              return (
-                // Phones show the top 6 (3 rows of 2); «كل الأقسام» above leads to the rest.
-                <li key={cat.id} data-reveal style={{ ["--i" as string]: i }} className={cn(i >= 6 && "max-sm:hidden")}>
-                  <Link
-                    href={categoryPath(cat)}
-                    className={cn("focus-ring flex h-full flex-col overflow-hidden rounded-lg bg-card shadow-1", liftClass)}
-                  >
+        <ul className="m-0 grid list-none grid-cols-3 gap-2 p-0 sm:gap-3 lg:grid-cols-6 lg:gap-4">
+          {tiles.map((cat, i) => {
+            const label = name(cat);
+            return (
+              <li key={cat.id} data-reveal style={{ ["--i" as string]: i }}>
+                <Link
+                  href={categoryPath(cat)}
+                  className={cn("focus-ring flex h-full flex-col items-center gap-2 rounded-lg bg-background px-1 py-3 text-center lg:gap-3 lg:px-2 lg:py-5", liftClass)}
+                >
+                  <span className="block size-16 overflow-hidden rounded-md bg-card lg:size-24">
                     {cat.image ? (
-                      <Img src={cat.image} alt={c.ar ? `قطع غيار مصاعد: ${label}` : `Elevator ${label}`} frameClassName="aspect-[4/3] w-full" />
+                      <Img src={cat.image} alt={c.ar ? `قطع غيار مصاعد: ${label}` : `Elevator ${label}`} frameClassName="size-full bg-card" />
                     ) : (
-                      <span className="block aspect-[4/3] w-full">
-                        <ProductImagePlaceholder className="bg-well" iconClassName="size-8" />
-                      </span>
+                      <ProductImagePlaceholder className="bg-card" iconClassName="size-6" />
                     )}
-                    <span className="flex flex-col gap-1 p-4">
-                      <span className="line-clamp-1 text-[15px] font-semibold">{label}</span>
-                      {count > 0 ? <span className="text-[13px] text-muted-foreground tabular-nums">{c.browse.items(count)}</span> : null}
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
+                  </span>
+                  <span className="line-clamp-2 text-[13px] font-semibold leading-snug lg:text-sm">{label}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       ) : null}
 
       {featuredItems.length > 0 ? (

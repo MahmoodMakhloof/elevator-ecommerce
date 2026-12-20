@@ -67,7 +67,7 @@ const ar = {
     alt: "أضف إعلانك",
   },
   network: {
-    title: "سوق المصاعد كله على مونترا",
+    title: "مونترا تربط مجال المصاعد كله",
     lead: "كل من يعمل في المصاعد أو يحتاجها، في شبكة واحدة.",
     hub: "مونترا",
     nodes: [
@@ -80,9 +80,10 @@ const ar = {
     ] as Array<[string, string]>,
   },
   browse: {
-    title: "تسوّق قطع غيار المصاعد",
+    title: "كتالوج مونترا",
+    lead: "قطع بأسعار معلنة، اطلبها مباشرة أو اطلب عرض سعر.",
     categories: "الأقسام",
-    allCategories: "كل الأقسام",
+    allCategories: "تصفّح الكتالوج",
     products: "منتجات مختارة",
     allProducts: "كل المنتجات",
     popular: "الأكثر بحثًا",
@@ -210,7 +211,7 @@ const en: Copy = {
     alt: "Post a listing",
   },
   network: {
-    title: "The whole elevator market on Montra",
+    title: "Montra connects the whole elevator trade",
     lead: "Everyone who works with elevators or needs one, in one network.",
     hub: "Montra",
     nodes: [
@@ -223,9 +224,10 @@ const en: Copy = {
     ],
   },
   browse: {
-    title: "Shop elevator spare parts",
+    title: "Montra catalogue",
+    lead: "Parts at listed prices: order directly or ask for a quote.",
     categories: "Categories",
-    allCategories: "All categories",
+    allCategories: "Browse the catalogue",
     products: "Featured products",
     allProducts: "All products",
     popular: "Popular searches",

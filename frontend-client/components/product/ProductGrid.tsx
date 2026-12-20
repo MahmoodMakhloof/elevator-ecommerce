@@ -19,8 +19,8 @@ interface ProductGridProps {
   priorityCount?: number;
   /**
    * Phones always get two cards per row (one tall card per row made the
-   * catalogue ~26,000 px long on a phone). "dense": four per row from lg and
-   * only the first six on phones, for the home page.
+   * catalogue ~26,000 px long on a phone). "dense" (the home page): a row
+   * that swipes on phones, three per row from sm and four from lg.
    */
   columns?: "default" | "dense";
   /**
@@ -73,7 +73,7 @@ export function ProductGrid({ items, priorityCount = 0, columns = "default", emp
     <div
       className={
         columns === "dense"
-          ? "mt-4 grid grid-cols-2 gap-2 max-sm:[&>*:nth-child(n+7)]:hidden sm:grid-cols-3 sm:gap-3 lg:grid-cols-4"
+          ? "-mx-5 mt-4 flex snap-x gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] max-sm:[&>*]:w-[44%] max-sm:[&>*]:shrink-0 max-sm:[&>*]:snap-start sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4"
           : "mt-4 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3 2xl:grid-cols-4"
       }
     >

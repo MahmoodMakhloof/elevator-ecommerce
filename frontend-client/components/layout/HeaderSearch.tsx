@@ -93,7 +93,9 @@ export const HeaderSearch = forwardRef<HTMLInputElement, HeaderSearchProps>(
         <Suspense fallback={null}>
           <QuerySync />
         </Suspense>
-        <label className="relative hidden h-full shrink-0 items-center rounded-full bg-muted/60 text-[13px] font-semibold text-foreground/80 transition-colors hover:bg-muted min-[1600px]:flex">
+        {/* The scope picker squeezed the field to a few letters (owner, 2026-12-20):
+            the header search covers every category; «الأقسام» in the nav scopes. */}
+        <label className="relative hidden h-full shrink-0 items-center rounded-full bg-muted/60 text-[13px] font-semibold text-foreground/80 transition-colors hover:bg-muted">
           <span className="sr-only">{scopeLabel}</span>
           <select
             value={categoryId}
