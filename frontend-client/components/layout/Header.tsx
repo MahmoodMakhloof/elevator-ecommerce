@@ -357,7 +357,7 @@ export function Header() {
             </nav>
 
             <HeaderSearch ref={mobileSearchRef} id="header-search-mobile" compact className="min-w-0 flex-1 lg:hidden" />
-            <HeaderSearch ref={desktopSearchRef} className="ms-auto hidden min-w-[15rem] max-w-lg flex-1 xl:flex" />
+            <HeaderSearch ref={desktopSearchRef} className="ms-auto hidden min-w-[15rem] max-w-xl flex-1 xl:flex min-[1536px]:min-w-[20rem]" />
             {/* lg–xl: no room for the box beside the tabs; the catalogue search page instead. */}
             <Link href="/items" aria-label={c.nav.search} className={cn(iconBtn, "ms-auto hidden lg:grid xl:hidden")}>
               <Search aria-hidden className="size-[22px]" strokeWidth={1.75} />

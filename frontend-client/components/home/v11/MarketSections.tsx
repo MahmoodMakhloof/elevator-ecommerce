@@ -26,6 +26,7 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
+import { MontraMarkMono } from "@/components/brand/MontraLogo";
 import { MotionScene } from "@/components/motion/MotionScene";
 import { usePilot } from "@/components/providers/site-config-provider";
 import { useHomeCopy } from "@/lib/i18n/home";
@@ -33,6 +34,7 @@ import { useMotionCopy } from "@/lib/i18n/motion";
 import { isHrefOpen } from "@/lib/pilot";
 import { cn } from "@/lib/utils";
 import { BuildingArt, PartnerArt } from "./DesignArt";
+import s from "./home.module.css";
 import { Band, SectionHead, TextLink, flowClass, goClass, liftClass } from "./parts";
 
 export function UsedSection() {
@@ -90,53 +92,77 @@ export function NetworkSection() {
   const c = useHomeCopy();
   const nodes = c.network.nodes.map(([title, body], i) => ({ title, body, Icon: NODE_ICONS[i] ?? BadgeCheck }));
   const node = ({ title, body, Icon }: (typeof nodes)[number], i: number) => (
-    <li key={title} data-reveal style={{ ["--i" as string]: i }} className="flex items-center gap-4 rounded-lg bg-ink-2 p-4">
-      <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-full bg-ink-3 text-action-on-ink">
+    <li key={title} data-reveal style={{ ["--i" as string]: i }} className="flex items-center gap-4 rounded-lg bg-card p-4 shadow-1">
+      <span aria-hidden className="grid size-14 shrink-0 place-items-center rounded-full bg-action-soft text-action-text">
         <Icon className="size-6" strokeWidth={1.5} />
       </span>
       <span className="flex min-w-0 flex-col gap-1">
-        <span className="text-base font-bold leading-[1.45]">{title}</span>
-        <span className="text-sm leading-[1.6] text-on-ink-muted">{body}</span>
+        <span className="text-[17px] font-bold leading-[1.5]">{title}</span>
+        <span className="text-sm leading-[1.7] text-muted-foreground">{body}</span>
       </span>
     </li>
   );
-  return (
-    <Band labelledBy="network-title" className="bg-card lg:bg-ink lg:text-ink-foreground">
-      {/* Phones (design canvas): Montra in the middle, the six sides around it as a 2×2 grid. */}
-      <span aria-hidden className="mx-auto grid size-20 place-items-center rounded-full bg-action-soft lg:hidden">
-        <span className="grid size-14 place-items-center rounded-full bg-ink text-sm font-bold text-ink-foreground">{c.network.hub}</span>
+  const hub = (size: "md" | "lg") => (
+    <span aria-hidden className={cn("relative grid place-items-center", size === "lg" ? "size-48" : "size-24")}>
+      <span className={cn("absolute inset-0 rounded-full bg-action-soft", s.twinkle)} />
+      <span className={cn("absolute rounded-full bg-action-soft brightness-95", size === "lg" ? "inset-6" : "inset-3")} />
+      <span className={cn("relative flex flex-col items-center justify-center gap-1 rounded-full bg-ink text-ink-foreground shadow-2", size === "lg" ? "size-28" : "size-16")}>
+        <MontraMarkMono className={size === "lg" ? "h-8 w-auto" : "h-5 w-auto"} />
+        <span className={cn("font-bold", size === "lg" ? "text-sm" : "text-xs")}>{c.network.hub}</span>
       </span>
+    </span>
+  );
+  // Phones: the six sides on a ring around Montra, joined to it (a network).
+  const ring = [-90, -30, 30, 90, 150, 210].map((deg) => {
+    const r = (deg * Math.PI) / 180;
+    return { x: 50 + 37 * Math.cos(r), y: 50 + 37 * Math.sin(r) };
+  });
+  return (
+    <Band labelledBy="network-title" className="bg-card">
       <div className="mx-auto flex max-w-2xl flex-col items-center gap-3 text-center">
-        <h2 id="network-title" className="m-0 text-balance text-[24px] font-bold leading-[1.35] lg:text-[36px]">
+        <h2 id="network-title" className="m-0 text-balance text-[24px] font-bold leading-[1.35] lg:text-[30px]">
           {c.network.title}
         </h2>
-        <p className="m-0 text-base leading-[1.7] text-muted-foreground lg:text-on-ink-muted">{c.network.lead}</p>
+        <p className="m-0 text-base leading-[1.7] text-muted-foreground">{c.network.lead}</p>
       </div>
-      <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0 lg:hidden">
-        {nodes.map(({ title, body, Icon }, i) => (
-          <li key={title} data-reveal style={{ ["--i" as string]: i }} className="flex min-w-0 flex-col items-center gap-2 rounded-lg bg-background px-2 py-4 text-center">
-            <span aria-hidden className="grid size-12 place-items-center rounded-full bg-card text-action-text">
-              <Icon className="size-6" strokeWidth={1.5} />
-            </span>
-            <span className="text-[13px] font-bold leading-normal">{title}</span>
-            <span className="text-xs leading-relaxed text-muted-foreground">{body}</span>
-          </li>
-        ))}
-      </ul>
-      <div className="relative hidden items-center gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_12rem_minmax(0,1fr)]">
-        {/* The lines from Montra to each side of the trade (desktop). */}
-        <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 hidden h-full w-full lg:block">
+
+      <div className="relative mx-auto aspect-square w-full max-w-[24rem] lg:hidden">
+        <svg aria-hidden viewBox="0 0 100 100" className="absolute inset-0 size-full">
+          <circle cx="50" cy="50" r="37" fill="none" stroke="hsl(var(--action))" strokeOpacity="0.18" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+          {ring.map((p, i) => (
+            <line key={i} x1="50" y1="50" x2={p.x} y2={p.y} stroke="hsl(var(--action))" strokeOpacity="0.5" strokeWidth="1.5" strokeDasharray="4 6" vectorEffect="non-scaling-stroke" className={flowClass} />
+          ))}
+        </svg>
+        <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">{hub("md")}</span>
+        <ul className="m-0 list-none p-0">
+          {nodes.map(({ title, Icon }, i) => (
+            <li
+              key={title}
+              data-reveal
+              style={{ ["--i" as string]: i, left: `${ring[i].x}%`, top: `${ring[i].y}%` }}
+              className="absolute flex w-24 -translate-x-1/2 -translate-y-6 flex-col items-center gap-1 text-center"
+            >
+              <span aria-hidden className="grid size-12 place-items-center rounded-full bg-card text-action-text shadow-2">
+                <Icon className="size-5" strokeWidth={1.75} />
+              </span>
+              <span className="text-xs font-bold leading-snug">{title}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="relative hidden items-center gap-14 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+        {/* The lines from Montra to each side of the trade. */}
+        <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full">
           {[36, 64].flatMap((x) =>
             [17, 50, 83].map((y) => (
-              <line key={`${x}-${y}`} x1="50" y1="50" x2={x} y2={y} stroke="hsl(var(--action-on-ink))" strokeWidth="1.5" strokeDasharray="6 8" vectorEffect="non-scaling-stroke" className={flowClass} />
+              <line key={`${x}-${y}`} x1="50" y1="50" x2={x} y2={y} stroke="hsl(var(--action))" strokeOpacity="0.45" strokeWidth="1.5" strokeDasharray="6 8" vectorEffect="non-scaling-stroke" className={flowClass} />
             )),
           )}
         </svg>
-        <ul className="relative m-0 flex list-none flex-col gap-3 p-0">{nodes.slice(0, 3).map(node)}</ul>
-        <div aria-hidden className="relative mx-auto hidden size-44 place-items-center rounded-full bg-ink-2 ring-[12px] ring-ink-3 lg:grid">
-          <span className="grid size-28 place-items-center rounded-full bg-action text-xl font-bold text-action-foreground">{c.network.hub}</span>
-        </div>
-        <ul className="relative m-0 flex list-none flex-col gap-3 p-0">{nodes.slice(3).map((n, i) => node(n, i + 3))}</ul>
+        <ul className="relative m-0 flex list-none flex-col gap-4 p-0">{nodes.slice(0, 3).map(node)}</ul>
+        {hub("lg")}
+        <ul className="relative m-0 flex list-none flex-col gap-4 p-0">{nodes.slice(3).map((n, i) => node(n, i + 3))}</ul>
       </div>
     </Band>
   );
