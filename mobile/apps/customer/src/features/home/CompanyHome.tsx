@@ -1,6 +1,7 @@
 /**
- * S-Company — the company's Home: organised. White header (company initial on
- * ink, name, «موثّقة»), three numbers (open requests · offers · tenders), the
+ * S-Company — the company's Home: organised. RoleHero (web parity, 2026-12-20: name,
+ * «موثّقة», the assistant, three numbers: open requests · offers · tenders, and four
+ * shortcuts: multi-item request, new tender, specs to items, store), the
  * project requests with their stage bar, then a tender tile (the one ink
  * surface) and the maintenance-contracts tile, the catalogue (categories, featured,
  * brands), then the platform tools once (HomeFeatures without tenders: the tile above is
@@ -13,10 +14,8 @@
 
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Badge,
-  Rise,
   SkeletonBox,
   Text,
   contractsApi,
@@ -34,11 +33,11 @@ import {
   type PartRequestSummary,
 } from '@montra/core';
 import { summaryFloor } from '../market/stage';
-import { BellButton, SectionTitle } from './HomeParts';
+import { SectionTitle } from './HomeParts';
 import { AnswersBanner, DraftBanner, VerifyBanner } from './HomeBanners';
 import { HomeDiscover } from './HomeDiscover';
 import { HomeFeatures } from './HomeFeatures';
-import { SearchLauncher } from '../store/components/SearchBar';
+import { RoleHero } from './RoleHero';
 import type { RoleHome } from './useRoleHome';
 
 const LIVE_TENDER = new Set(['OPEN', 'PENDING_PAYMENT', 'CLOSED']);
@@ -47,7 +46,6 @@ export function CompanyHome({ home, hasDraft }: { home: RoleHome; hasDraft: bool
   const theme = useTheme();
   const { t } = useI18n();
   const c = theme.colors;
-  const insets = useSafeAreaInsets();
   const user = useSession((s) => s.user);
   const provider = isServiceProvider(user);
   const summary = home.company.data;
@@ -87,39 +85,27 @@ export function CompanyHome({ home, hasDraft }: { home: RoleHome; hasDraft: bool
         ) : undefined
       }
     >
-      <View style={[styles.header, { backgroundColor: c.card, paddingTop: insets.top + 16, borderBottomColor: c.border }]}>
-        <View style={styles.headRow}>
-          <View style={[styles.mark, { backgroundColor: c.ink, borderRadius: theme.radius.md }]}>
-            <Text style={[styles.markText, { color: c.onInk }]}>{name.trim().charAt(0)}</Text>
-          </View>
-          <View style={styles.flex}>
-            <Text variant="bodyStrong" numberOfLines={1} style={styles.name} accessibilityRole="header">
-              {name}
-            </Text>
-            <Text variant="small" tone="muted" numberOfLines={1} tabular>
+      <RoleHero
+        title={name}
+        badge={
+          <>
+            <Text variant="small" style={{ color: c.onInkMuted }} numberOfLines={1}>
               {sub}
             </Text>
-          </View>
-          {home.verified ? <Badge label={t('roleHome.company.verified')} tone="verified" /> : null}
-          <BellButton />
-        </View>
-        <View style={styles.kpis}>
-          {kpis.map((k, i) => (
-            <Rise key={k.label} index={i} style={[styles.kpi, { backgroundColor: c.background, borderRadius: theme.radius.md }]}>
-              <View accessible accessibilityLabel={`${k.n} ${k.label}`}>
-                {k.loading ? <SkeletonBox width={32} height={24} /> : <Text tabular style={[styles.kpiN, { color: c.text }]}>{String(k.n)}</Text>}
-                <Text variant="small" tone="muted" numberOfLines={1}>
-                  {k.label}
-                </Text>
-              </View>
-            </Rise>
-          ))}
-        </View>
-      </View>
+            {home.verified ? <Badge label={t('roleHome.company.verified')} tone="onInk" size="sm" /> : null}
+          </>
+        }
+        stats={home.signedIn ? kpis.map((k, i) => ({ value: k.loading ? undefined : k.n, label: k.label, href: i === 2 ? '/tender' : '/requests', hot: i === 1 })) : undefined}
+        actions={[
+          { href: '/request/new', label: t('roleHome.hero.multi'), icon: 'layers-outline' },
+          { href: '/tender/new', label: t('roleHome.hero.tender'), icon: 'business-outline' },
+          { href: '/project/tool', label: t('roleHome.hero.bom'), icon: 'list-outline' },
+          { href: '/shop', label: t('roleHome.hero.store'), icon: 'storefront-outline' },
+        ]}
+        askPlaceholder={t('roleHome.hero.askCompany')}
+      />
 
       <View style={styles.body}>
-        <SearchLauncher onPress={() => router.push('/shop/search')} />
-        <AnswersBanner />
         {hasDraft ? <DraftBanner /> : null}
         <View style={styles.gap}>
           <SectionTitle
@@ -177,6 +163,8 @@ export function CompanyHome({ home, hasDraft }: { home: RoleHome; hasDraft: bool
         </View>
 
         {!home.verified && !home.pending ? <VerifyBanner /> : null}
+        {/* Under the hero's content, as on the web (owner, 2026-12-19). */}
+        <AnswersBanner />
         <HomeDiscover inset={16} />
         <HomeFeatures exclude={['tenders']} inset={16} />
       </View>
@@ -265,15 +253,7 @@ function ProjectRow({ item, first }: { item: PartRequestSummary; first: boolean 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { flexGrow: 1, paddingBottom: 88 },
-  header: { paddingHorizontal: 16, paddingBottom: 16, gap: 16, borderBottomWidth: 1 },
-  headRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  mark: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  markText: { fontSize: 16, fontWeight: '600' },
-  name: { fontSize: 16 },
-  kpis: { flexDirection: 'row', gap: 8 },
-  kpi: { flex: 1, padding: 12 },
-  kpiN: { fontSize: 20, fontWeight: '700', lineHeight: 28 },
-  body: { padding: 16, gap: 24 },
+  body: { padding: 16, paddingTop: 20, gap: 24 },
   gap: { gap: 12 },
   list: {},
   row: { paddingVertical: 12, paddingHorizontal: 16, gap: 8, minHeight: 64 },

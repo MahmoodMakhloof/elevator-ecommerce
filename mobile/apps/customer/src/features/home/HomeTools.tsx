@@ -1,11 +1,13 @@
 /**
  * «أدوات مجانية» on the customer Home (web v12 ToolsSection parity): the price
  * calculator, the spec → bill of materials tool, the fault codes and the
- * maintenance guides, one tap each, before any request.
+ * maintenance guides, one tap each, before any request. Design canvas (2026-12-20):
+ * picture cards in a row that swipes.
  */
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image } from 'expo-image';
 import { router, type Href } from 'expo-router';
-import { Icon, Text, useI18n, useTheme, type IconName } from '@montra/core';
+import { Icon, Text, elevation, useI18n, useTheme, type IconName } from '@montra/core';
 import { SectionTitle } from './HomeParts';
 
 type ToolKey = 'calculator' | 'bom' | 'faults' | 'guides';
@@ -16,6 +18,14 @@ const TOOLS: Array<{ key: ToolKey; href: Href; icon: IconName }> = [
   { key: 'guides', href: '/guides', icon: 'book-outline' },
 ];
 
+// The web's tool pictures (design canvas), rasterised from frontend-client ToolArt.
+const ART: Record<ToolKey, number> = {
+  calculator: require('../../../assets/home/tool-calculator.png'),
+  bom: require('../../../assets/home/tool-bom.png'),
+  faults: require('../../../assets/home/tool-faults.png'),
+  guides: require('../../../assets/home/tool-guides.png'),
+};
+
 export function HomeTools() {
   const { t } = useI18n();
   const theme = useTheme();
@@ -23,7 +33,8 @@ export function HomeTools() {
   return (
     <View style={styles.block}>
       <SectionTitle title={t('roleHome.customer.tools.title')} />
-      <View style={styles.grid}>
+      {/* Design canvas: a row of picture cards (title + action) that swipes. */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row} style={styles.bleed}>
         {TOOLS.map((tool) => {
           const label = t(`roleHome.customer.tools.${tool.key}`);
           return (
@@ -32,26 +43,37 @@ export function HomeTools() {
               onPress={() => router.push(tool.href)}
               accessibilityRole="button"
               accessibilityLabel={label}
-              style={({ pressed }) => [
-                styles.row,
-                { backgroundColor: pressed ? c.background : c.card, borderColor: c.border, borderRadius: theme.radius.md },
-              ]}
+              style={({ pressed }) => [styles.card, { backgroundColor: pressed ? c.background : c.card, borderRadius: theme.radius.lg }, elevation(1)]}
             >
-              <Icon name={tool.icon} size={20} color={c.actionText} />
-              <Text variant="label" numberOfLines={2} style={styles.flex}>
-                {label}
-              </Text>
+              <Image source={ART[tool.key]} style={styles.art} contentFit="cover" accessible={false} />
+              <View style={styles.body}>
+                <Text variant="label" numberOfLines={2} style={styles.title}>
+                  {label}
+                </Text>
+                <View style={styles.cta}>
+                  <Text variant="small" tone="link" style={styles.ctaText}>
+                    {t('roleHome.customer.tools.open')}
+                  </Text>
+                  <Icon name="chevron-forward" size={14} color={c.actionText} flipRTL />
+                </View>
+              </View>
             </Pressable>
           );
         })}
-      </View>
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   block: { gap: 12 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  row: { flexBasis: '47%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 56, paddingHorizontal: 12, borderWidth: 1 },
+  // The row runs to the screen edges (the Home's 20 inset), cards keep it inside.
+  bleed: { marginHorizontal: -20 },
+  row: { gap: 12, paddingHorizontal: 20, paddingBottom: 4 },
+  card: { width: 176, overflow: 'hidden' },
+  art: { width: '100%', aspectRatio: 2 },
+  body: { padding: 12, gap: 6, flexGrow: 1 },
+  title: { minHeight: 40 },
+  cta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  ctaText: { fontWeight: '600' },
 });

@@ -20,7 +20,6 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { assetUrl, Card, localizedName, SkeletonBox, storeApi, Text, useApi, useI18n } from '@montra/core';
-import { BrandChip } from '../store/components/BrandChip';
 import { ItemCard, ITEM_CARD_HEIGHT } from '../store/components/ItemCard';
 import { ProductImage } from '../store/components/ProductImage';
 import { usePriceScope } from '../store/hooks/usePriceScope';
@@ -115,7 +114,7 @@ const CATEGORY_WIDTH = 112;
 function CategoriesBlock() {
   const { t, locale } = useI18n();
   const { data, loading, error } = useApi((signal) => storeApi.listCategories(signal), []);
-  const top = (data ?? []).filter((c) => !c.parentId && c.isActive !== false).slice(0, 10);
+  const top = (data ?? []).filter((c) => !c.parentId && c.isActive !== false).slice(0, 6);
   if (loading) {
     return (
       <Block title={t('roleHome.discover.categories')}>
@@ -126,7 +125,8 @@ function CategoriesBlock() {
   if (error || top.length === 0) return null;
   return (
     <Block title={t('roleHome.discover.categories')} seeAll="/shop">
-      <Rail>
+      {/* «كتالوج مونترا» (web parity): three per row, the top six. */}
+      <View style={styles.catGrid}>
         {top.map((c) => {
           const name = localizedName(c, locale);
           return (
@@ -136,21 +136,22 @@ function CategoriesBlock() {
               accessibilityLabel={name}
               style={styles.category}
             >
-              <ProductImage uri={assetUrl(c.image)} size={48} contentFit="cover" />
-              <Text variant="label" center numberOfLines={2}>
+              <ProductImage uri={assetUrl(c.image)} size={64} contentFit="cover" />
+              <Text variant="small" center numberOfLines={2} style={styles.catName}>
                 {name}
               </Text>
             </Card>
           );
         })}
-      </Rail>
+      </View>
     </Block>
   );
 }
 
 // ─────────────────────────────────────────────────────────── featured products
 
-const FEATURED_WIDTH = 168;
+// Wider cards (web parity, 2026-12-20), so about one and a half show.
+const FEATURED_WIDTH = 220;
 
 function FeaturedBlock() {
   const { t } = useI18n();
@@ -198,12 +199,31 @@ function BrandsBlock() {
   if (error || brands.length === 0) return null;
   return (
     <Block title={t('roleHome.discover.brands')} seeAll="/shop/brands">
+      {/* Web parity: one row of chips, a small logo with the name beside it. */}
       <Rail>
         {brands.map((b) => (
-          <BrandChip key={b.id} brand={b} />
+          <BrandPill key={b.id} brand={b} />
         ))}
       </Rail>
     </Block>
+  );
+}
+
+function BrandPill({ brand }: { brand: storeApi.StoreBrand }) {
+  const { locale } = useI18n();
+  const name = localizedName(brand, locale);
+  return (
+    <Card
+      onPress={() => router.push({ pathname: '/shop/brand/[id]', params: { id: brand.slug } })}
+      accessibilityLabel={name}
+      padded={false}
+      style={styles.pill}
+    >
+      <ProductImage uri={assetUrl(brand.logo)} size={32} />
+      <Text variant="label" numberOfLines={1}>
+        {name}
+      </Text>
+    </Card>
   );
 }
 
@@ -213,6 +233,9 @@ const styles = StyleSheet.create({
   rowGap: { flexDirection: 'row', gap: 12, overflow: 'hidden' },
   // Rails run edge to edge (negative inset margin); content still starts on the Home's grid.
   rail: { gap: 12, paddingBottom: 8 },
-  category: { width: CATEGORY_WIDTH, minHeight: 112, padding: 12, gap: 8, alignItems: 'center' },
+  catGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  category: { flexBasis: '30%', flexGrow: 1, padding: 8, paddingVertical: 12, gap: 8, alignItems: 'center' },
+  catName: { fontWeight: '600' },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingStart: 8, paddingEnd: 16, minHeight: 48 },
   featuredCell: { width: FEATURED_WIDTH, height: ITEM_CARD_HEIGHT },
 });
