@@ -381,6 +381,12 @@ html[data-session="in"] [data-guest-only] { display: none; }
   outline: none;
   box-shadow: var(--shadow-focus);
 }
+/* A field that sits inside a pill/box which shows the focus itself (focus-within):
+   no second rectangle inside it (owner, 2026-12-20: header search, the assistant field). */
+input.field-bare:focus-visible,
+textarea.field-bare:focus-visible {
+  outline: none;
+}
 ::selection {
   background: hsl(var(--primary) / 0.16);
   color: hsl(var(--foreground));

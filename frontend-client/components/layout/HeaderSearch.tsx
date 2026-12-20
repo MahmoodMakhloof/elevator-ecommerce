@@ -128,7 +128,7 @@ export const HeaderSearch = forwardRef<HTMLInputElement, HeaderSearchProps>(
           aria-keyshortcuts="/"
           autoComplete="off"
           enterKeyHint="search"
-          className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+          className="field-bare h-full min-w-0 flex-1 bg-transparent px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
         />
 
         <button

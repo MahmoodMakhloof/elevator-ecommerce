@@ -22,8 +22,8 @@ import { Price } from "@/components/v2/Price";
 import { useOnReconnect } from "@/components/v2/StateView";
 import { CompanyHome } from "./CompanyHome";
 import { RoleHero } from "./RoleHero";
-import { Camera, PanelsTopLeft, ShoppingBag, Wrench } from "lucide-react";
-import { offerRequestHref } from "@/lib/services/offer-request";
+import { homeNeeds } from "@/lib/home/needs";
+import { useHomeCopy } from "@/lib/i18n/home";
 import { TechHome } from "./TechHome";
 import { greet } from "./parts";
 import { PendingAnswersBanner, usePendingAnswers } from "@/components/v10/PendingAnswers";
@@ -45,7 +45,9 @@ export function RoleHome() {
     return sessionState === "unknown" ? <HomeSkeleton /> : null;
   }
   const role = homeRole(user);
-  const verified = !!(user.proType && user.proVerifiedAt);
+  // Verified for THIS home's role: a verified technician who now says «شركة»
+  // is not a verified company (owner, 2026-12-21).
+  const verified = !!user.proVerifiedAt && user.proType === (role === "company" ? "COMPANY" : "TECHNICIAN");
   return (
     <>
       {role === "tech" ? (
@@ -103,6 +105,7 @@ function SignedInCustomer({ name }: { name: string }) {
   const c = useV2();
   const { ago } = useMarket();
   const h = c.home.roleHero;
+  const hc = useHomeCopy();
   const { data } = useLoad(() => apiClient.getMyPartRequests());
   const items: PartRequestSummary[] = (data?.items ?? []).slice(0, 3);
   // The services below already offer the four ways in; this hero only greets,
@@ -112,12 +115,8 @@ function SignedInCustomer({ name }: { name: string }) {
       <RoleHero
         id="owner"
         title={greet(c, name)}
-        actions={[
-          { href: "/market", label: h.part, icon: Camera },
-          { href: offerRequestHref(), label: h.tech, icon: Wrench },
-          { href: "/studio", label: h.cabin, icon: PanelsTopLeft },
-          { href: "/items", label: c.home.store, icon: ShoppingBag },
-        ]}
+        // Every way in, as on the guest hero (owner, 2026-12-21): two rows of four.
+        actions={homeNeeds(hc.needs.inspectTitle).map((n) => ({ href: n.href, label: hc.needs[n.key], icon: n.icon }))}
         askPlaceholder={h.askOwner}
       />
       {items.length ? (

@@ -120,7 +120,7 @@ export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: 
 
           {/* Link groups: collapsible rows on phones and tablets, open
               columns on desktop. The links stay in the DOM either way. */}
-          <div className="divide-y divide-ink-2 border-y border-ink-2 sm:col-span-2 lg:contents">
+          <div className="divide-y divide-on-ink-line/25 border-y border-on-ink-line/25 sm:col-span-2 lg:contents">
             {groups.map((group) => {
               const open = openGroup === group.id;
               return (

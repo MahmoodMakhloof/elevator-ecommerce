@@ -50,6 +50,7 @@ export function CompanyHome({
           ) : null
         }
         error={error}
+        loading={!data && !error}
         stats={[
           { value: k?.openRequests, label: h.statOpen, href: "/market/requests" },
           { value: k?.newOffers, label: h.statNewOffers, href: "/market/requests", hot: true },

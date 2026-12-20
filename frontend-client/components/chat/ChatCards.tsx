@@ -17,7 +17,7 @@ const TONE: Record<ChatCardTone, string> = {
 };
 
 function Badge({ label, tone }: { label: string; tone: ChatCardTone }) {
-  return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${TONE[tone] ?? TONE.neutral}`}>{label}</span>;
+  return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${TONE[tone] ?? TONE.neutral}`}>{label}</span>;
 }
 
 function Money({ value, currency }: { value: number; currency: string }) {
@@ -80,7 +80,7 @@ function ConfirmCardView({ card, onResult }: { card: ChatConfirmCard; onResult: 
 
   const settled = state === "done" || state === "cancelled";
   return (
-    <div className="rounded-lg border border-border-strong bg-card p-3 text-card-foreground" role="group" aria-label={card.title}>
+    <div className="rounded-lg bg-card p-3 shadow-1 text-card-foreground" role="group" aria-label={card.title}>
       <p className="text-sm font-semibold">{card.title}</p>
       <ul className="mt-1.5 space-y-0.5 text-xs text-muted-foreground">
         {card.lines.map((l, i) => (
@@ -92,7 +92,7 @@ function ConfirmCardView({ card, onResult }: { card: ChatConfirmCard; onResult: 
           <Money value={card.amount.value} currency={card.amount.currency} />
         </p>
       )}
-      {card.note && <p className="mt-1.5 text-[11px] text-muted-foreground">{card.note}</p>}
+      {card.note && <p className="mt-1.5 text-xs text-muted-foreground">{card.note}</p>}
       {error && (
         <p className="mt-2 text-xs text-destructive" role="alert">
           {error}
@@ -108,7 +108,7 @@ function ConfirmCardView({ card, onResult }: { card: ChatConfirmCard; onResult: 
             type="button"
             onClick={() => run("confirm")}
             disabled={state === "busy"}
-            className="min-h-11 flex-1 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+            className="min-h-11 flex-1 rounded-md bg-action px-3 text-sm font-medium text-action-foreground transition-colors hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
           >
             {state === "busy" ? copy.confirming : card.confirmLabel}
           </button>
@@ -136,17 +136,17 @@ export function ChatCards({ cards, onActionResult }: { cards: ChatCard[]; onActi
           const tel = telHref(card.phone);
           const wa = safeWhatsappUrl(card.whatsappUrl);
           return (
-            <div key={i} className="rounded-lg border border-border bg-card p-3">
+            <div key={i} className="rounded-lg bg-card shadow-1 p-3">
               <p className="text-sm font-semibold">{card.title}</p>
               {card.phone && (
                 <p className="mt-0.5 text-sm tabular-nums" dir="ltr">
                   {card.phone}
                 </p>
               )}
-              {card.subtitle && <p className="mt-1 text-[11px] text-muted-foreground">{card.subtitle}</p>}
+              {card.subtitle && <p className="mt-1 text-xs text-muted-foreground">{card.subtitle}</p>}
               <div className="mt-2 flex gap-2">
                 {tel && (
-                  <a href={tel} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground">
+                  <a href={tel} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md bg-action px-3 text-sm font-medium text-action-foreground">
                     <Phone className="h-4 w-4" aria-hidden />
                     {copy.call}
                   </a>
@@ -163,21 +163,21 @@ export function ChatCards({ cards, onActionResult }: { cards: ChatCard[]; onActi
         }
         if (card.kind === "offers" || card.kind === "list") {
           return (
-            <div key={i} className="overflow-hidden rounded-lg border border-border bg-card">
-              <CardLink link={card.link} className="flex items-center gap-2 border-b border-border px-3 py-2">
+            <div key={i} className="overflow-hidden rounded-lg bg-card shadow-1">
+              <CardLink link={card.link} className="flex items-center gap-2 border-b border-divider px-3 py-2">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold">{card.title}</p>
-                  {card.subtitle && <p className="text-[11px] text-muted-foreground">{card.subtitle}</p>}
+                  {card.subtitle && <p className="text-xs text-muted-foreground">{card.subtitle}</p>}
                 </div>
                 {cardHref(card.link) && <Chevron />}
               </CardLink>
-              <ul className="divide-y divide-border">
+              <ul className="divide-y divide-divider">
                 {card.rows.map((row) => (
                   <li key={row.id}>
                     <CardLink link={row.link} className="flex min-h-11 items-center gap-2 px-3 py-2">
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm">{row.title}</p>
-                        {row.subtitle && <p className="truncate text-[11px] text-muted-foreground">{row.subtitle}</p>}
+                        {row.subtitle && <p className="truncate text-xs text-muted-foreground">{row.subtitle}</p>}
                         {row.badges && row.badges.length > 0 && (
                           <div className="mt-1 flex flex-wrap gap-1">
                             {row.badges.map((b, j) => (
@@ -200,12 +200,12 @@ export function ChatCards({ cards, onActionResult }: { cards: ChatCard[]; onActi
         }
         const info = card as ChatInfoCard;
         return (
-          <CardLink key={i} link={info.link} className="flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-3 py-2">
+          <CardLink key={i} link={info.link} className="flex min-h-11 items-center gap-2 rounded-lg bg-card shadow-1 px-3 py-2">
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold">{info.title}</p>
-              {info.subtitle && <p className="text-[11px] text-muted-foreground">{info.subtitle}</p>}
+              {info.subtitle && <p className="text-xs text-muted-foreground">{info.subtitle}</p>}
               {info.meta?.map((m, j) => (
-                <p key={j} className="text-[11px] text-muted-foreground">
+                <p key={j} className="text-xs text-muted-foreground">
                   {m}
                 </p>
               ))}

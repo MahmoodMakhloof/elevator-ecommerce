@@ -32,7 +32,7 @@ export function AskAssistant({
   };
   return (
     <form role="search" onSubmit={ask} className={cn("w-full", className)}>
-      <div className={cn("flex items-center gap-2 rounded-lg bg-card pe-2 ps-4 text-foreground shadow-2", size === "lg" ? "h-14 lg:h-16" : "h-14")}>
+      <div className={cn("flex items-center gap-2 rounded-lg bg-card pe-2 ps-4 text-foreground shadow-2 focus-within:ring-2 focus-within:ring-action/40", size === "lg" ? "h-14 lg:h-16" : "h-14")}>
         <Bot aria-hidden className="size-6 shrink-0 text-action" strokeWidth={1.75} />
         <label htmlFor={id} className="sr-only">
           {c.hero.askLabel}
@@ -46,7 +46,7 @@ export function AskAssistant({
           title={placeholder ?? c.hero.askPlaceholder}
           maxLength={500}
           enterKeyHint="send"
-          className={cn("h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground", placeholder && "placeholder:text-sm")}
+          className={cn("field-bare h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground", placeholder && "placeholder:text-sm")}
         />
         <button
           type="submit"

@@ -55,6 +55,7 @@ export function TechHome({
           ) : null
         }
         error={error}
+        loading={!data && !error}
         stats={[
           { value: data ? (jobs?.items.length ?? 0) : undefined, label: h.statJobs, href: jobs ? "/provider" : "/provider/profile", hot: true },
           { value: data?.requests.newOffers, label: h.statNewOffers, href: "/market/requests", hot: true },

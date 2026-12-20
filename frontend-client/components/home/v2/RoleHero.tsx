@@ -38,6 +38,7 @@ export function RoleHero({
   badge,
   stats,
   error,
+  loading = true,
   actions,
   askPlaceholder,
 }: {
@@ -46,6 +47,8 @@ export function RoleHero({
   badge?: ReactNode;
   stats?: HeroStat[];
   error?: boolean;
+  /** Numbers still loading (skeletons); once done, a missing number shows «—». */
+  loading?: boolean;
   actions: HeroAction[];
   askPlaceholder: string;
 }) {
@@ -58,7 +61,7 @@ export function RoleHero({
       <div className="relative isolate overflow-hidden bg-ink text-white">
         <Image src="/media/cabin-panoramic-glass.webp" alt="" fill priority sizes="100vw" className="-z-10 object-cover" />
         <div aria-hidden className="absolute inset-0 -z-10 bg-ink/85" />
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 pb-12 pt-5 lg:flex-row lg:items-center lg:justify-between lg:gap-10 lg:px-8 lg:pb-16 lg:pt-8">
+        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 pb-20 pt-6 lg:flex-row lg:items-center lg:justify-between lg:gap-10 lg:px-8 lg:pb-24 lg:pt-10">
           <div className="flex min-w-0 items-start justify-between gap-3">
             <div className="flex min-w-0 flex-col gap-1">
               <h1 className="m-0 truncate text-xl font-bold lg:text-2xl">{title}</h1>
@@ -72,7 +75,7 @@ export function RoleHero({
         </div>
       </div>
 
-      <div className="relative mx-auto -mt-8 max-w-6xl px-4 lg:-mt-10 lg:px-8">
+      <div className="relative mx-auto -mt-14 max-w-6xl px-4 lg:-mt-14 lg:px-8">
         <div className={cn("grid grid-cols-1 overflow-hidden rounded-lg bg-card shadow-2", stats?.length && "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]")}>
           {stats?.length ? (
           <dl className="m-0 grid grid-cols-3 border-b border-divider lg:border-b-0 lg:border-e">
@@ -80,13 +83,13 @@ export function RoleHero({
               <Link key={s.label} href={s.href} className={cn("focus-ring flex flex-col items-center gap-1 px-2 py-4 text-center hover:bg-background", i > 0 && "border-s border-divider")}>
                 <dt className="order-2 text-xs text-muted-foreground">{s.label}</dt>
                 <dd className={cn("order-1 m-0 text-xl font-bold tabular lg:text-2xl", s.hot && s.value ? "text-action-text" : "text-foreground")}>
-                  {s.value ?? (error ? "—" : <span className="skeleton inline-block h-6 w-8 rounded-xs align-middle" />)}
+                  {s.value ?? (error || !loading ? "—" : <span className="skeleton inline-block h-6 w-8 rounded-xs align-middle" />)}
                 </dd>
               </Link>
             ))}
           </dl>
           ) : null}
-          <nav aria-label={title} className="grid grid-cols-4">
+          <nav aria-label={title} className="grid grid-cols-4 gap-y-1">
             {open.map(({ href, label, icon: Icon }) => (
               <Link key={href} href={href} className="focus-ring press flex flex-col items-center gap-2 px-1 py-4 text-center text-xs font-semibold leading-snug hover:bg-background">
                 <span aria-hidden className="grid size-11 place-items-center rounded-full bg-action-soft text-action-text">
