@@ -90,22 +90,24 @@ export function BrowseSection({ categories: initial, featuredItems, brands }: { 
             <TextLink href="/brands">{c.browse.allBrands}</TextLink>
           </div>
           {/* Each brand by its logo (its own, else the bundled one; initials when
-              neither). Phones: one swipe row of small logo + name side by side;
-              desktop: one row of six cards. */}
+              neither), the logo beside the name everywhere (owner 2026-12-21).
+              Phones: one swipe row; desktop: one row of six. */}
           <ul className="-mx-5 m-0 flex list-none gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-6 lg:overflow-visible lg:px-0 lg:pb-0 lg:[&>*:nth-child(n+7)]:hidden">
             {brands.map((b) => (
               <li key={b.id} className="shrink-0 lg:w-auto">
-                <Link href={brandPath(b)} className={cn("focus-ring flex h-full items-center gap-2 rounded-lg bg-card py-2 pe-4 ps-2 shadow-1 lg:flex-col lg:p-3 lg:text-center", liftClass)}>
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-card lg:h-14 lg:w-full lg:px-2">
+                <Link href={brandPath(b)} className={cn("focus-ring flex h-full items-center gap-2 rounded-lg bg-card py-2 pe-4 ps-2 shadow-1 lg:gap-3 lg:p-3", liftClass)}>
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-card lg:size-12">
                     {b.logo ? (
                       // eslint-disable-next-line @next/next/no-img-element -- small logos from the API host or this site, already sized
                       <img src={b.logo} alt="" loading="lazy" className="max-h-8 w-auto max-w-full object-contain lg:max-h-10" />
                     ) : (
-                      <span aria-hidden className="text-sm font-bold text-muted-foreground lg:text-lg">{b.name.slice(0, 2).toUpperCase()}</span>
+                      <span aria-hidden className="text-sm font-bold text-muted-foreground">{b.name.slice(0, 2).toUpperCase()}</span>
                     )}
                   </span>
-                  <span className="whitespace-nowrap text-[13px] font-semibold lg:line-clamp-1 lg:whitespace-normal">{name(b)}</span>
-                  <span className="hidden text-xs text-muted-foreground tabular-nums lg:block">{c.browse.items(b.productCount)}</span>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="whitespace-nowrap text-[13px] font-semibold lg:line-clamp-1 lg:whitespace-normal lg:text-sm">{name(b)}</span>
+                    <span className="hidden text-xs text-muted-foreground tabular-nums lg:block">{c.browse.items(b.productCount)}</span>
+                  </span>
                 </Link>
               </li>
             ))}
