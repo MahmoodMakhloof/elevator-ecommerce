@@ -34,7 +34,7 @@ export class OwnerAlertsService {
   constructor(private readonly prisma: PrismaService, private readonly cronLock: CronLockService) {}
 
   /** Test seam. */
-  protected fetchImpl: typeof fetch = (...a) => fetch(...a);
+  protected fetchImpl: typeof fetch = (input, init) => fetch(input, init);
 
   @Cron('*/1 * * * *', { name: 'owner-telegram' })
   async tick() {
