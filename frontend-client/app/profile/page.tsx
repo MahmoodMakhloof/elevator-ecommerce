@@ -1,8 +1,9 @@
 "use client";
 
 /**
- * «حسابي» on the website: an identity header (the screen's hero), one grouped
- * list of account rows (verification, wallet, rewards, WhatsApp, phone link —
+ * «حسابي» on the website (and, since 2026-12-21, the phone header's only account
+ * entry — no drawer): an identity header, new request tiles, «طلباتي» (every
+ * kind of request), one grouped list of account rows (verification, wallet, rewards, WhatsApp, phone link —
  * each opens its own page or sheet), the editable details with the single
  * primary «احفظ التعديلات», then account deletion and the legal links.
  * docs/DESIGN_PREMIUM.md: one hero, one primary, cards with shadow-1 only,
@@ -11,7 +12,14 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { BadgeCheck, ChevronDown, ClipboardList, Gift, Loader2, MessageCircleQuestion, Plug, Wallet } from "lucide-react";
+import {
+  BadgeCheck, Bell, Boxes, Calculator, ChevronDown, Compass, FileText, Gavel, Gift, Heart, Languages, LayoutDashboard,
+  ListChecks, Loader2, LifeBuoy, LogOut, MessageCircleQuestion, Moon, Package, Plug, Sun, Tag, Wallet, Wrench, Zap,
+  type LucideIcon,
+} from "lucide-react";
+import { usePilot } from "@/components/providers/site-config-provider";
+import { isHrefOpen } from "@/lib/pilot";
+import { useTheme } from "@/lib/theme";
 import { PendingCount } from "@/components/v10/PendingAnswers";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -102,16 +110,9 @@ export default function ProfilePage() {
       <div className="mx-auto max-w-2xl space-y-6">
         <IdentityHeader user={user} />
 
-        <nav aria-label={c.quickLinks} className="grid grid-cols-2 gap-3">
-          <Link href="/orders" className="focus-ring press flex min-h-12 items-center justify-center gap-2 rounded-lg bg-card px-3 text-[15px] font-semibold shadow-1">
-            <ClipboardList aria-hidden className="size-5 text-action-text" strokeWidth={1.75} />
-            {c.quickOrders}
-          </Link>
-          <Link href="/wallet" className="focus-ring press flex min-h-12 items-center justify-center gap-2 rounded-lg bg-card px-3 text-[15px] font-semibold shadow-1">
-            <Wallet aria-hidden className="size-5 text-action-text" strokeWidth={1.75} />
-            {c.wallet}
-          </Link>
-        </nav>
+        <NewRequestTiles />
+
+        <MyRequestsGroup />
 
         {/* Email accounts: confirm the address before linking a phone */}
         <VerifyEmailCard />
@@ -135,9 +136,9 @@ export default function ProfilePage() {
             value={<PendingCount />}
             data-testid="profile-pending-answers"
           />
-          <MyOrdersRow />
           <WalletRow />
           <RewardsRow />
+          <HubRows />
           <WhatsAppLinkRow />
           <LinkPhoneRow />
         </AccountGroup>
@@ -220,6 +221,10 @@ export default function ProfilePage() {
           </form>
         </section>
 
+        <BrowseGroup />
+
+        <PreferencesGroup />
+
         {/* Developer-ish settings stay one tap away, not in the main list (W-30). */}
         <details className="group rounded-lg bg-card shadow-1 [&_summary::-webkit-details-marker]:hidden">
           <summary className="focus-ring flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-4 text-[15px] font-semibold">
@@ -230,6 +235,8 @@ export default function ProfilePage() {
             <AccountRow icon={Plug} title={c.linkedApps} subtitle={c.linkedAppsSub} href="/profile/linked-apps" />
           </div>
         </details>
+
+        <LogoutButton />
 
         {/* Self-service account deletion (App Store / Google Play requirement) */}
         <DeleteAccountCard />
@@ -299,18 +306,144 @@ interface WalletSummary {
   isInDebt: boolean;
 }
 
-/** «طلباتي»: the hub for store orders and quote requests (W-07). */
-function MyOrdersRow() {
+/**
+ * Owner 2026-12-21: the phone drawer is gone; the header's avatar opens this page,
+ * so it carries every account destination the drawer had: new request tiles,
+ * «طلباتي» (every kind of request), the account rows, browse and tools,
+ * language and theme, and log out. Sections closed in the pilot are left out.
+ */
+type HubLink = { href: string; ar: string; en: string; icon: LucideIcon; sub?: [string, string] };
+
+function useHub() {
   const { locale } = useI18n();
-  const ar = locale === "ar";
+  const pilot = usePilot();
+  const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
+  const open = (links: HubLink[]) => links.filter((l) => isHrefOpen(pilot, l.href));
+  return { L, open };
+}
+
+function NewRequestTiles() {
+  const { L, open } = useHub();
+  const tiles: HubLink[] = [
+    { href: "/market", ar: "اطلب قطعة", en: "Ask for a part", icon: Zap },
+    { href: "/technicians/request", ar: "اطلب فنيًّا أو شركة", en: "Technician or company", icon: Wrench },
+    { href: "/tenders/new", ar: "اعمل مناقصة", en: "Start a tender", icon: Gavel },
+    { href: "/studio", ar: "صمّم كابينة", en: "Design a cabin", icon: Boxes },
+  ];
   return (
-    <AccountRow
-      href="/orders"
-      icon={ClipboardList}
-      tone="action"
-      title={ar ? "طلباتي" : "My orders"}
-      subtitle={ar ? "طلبات الشراء وطلبات عروض الأسعار" : "Store orders and quote requests"}
-    />
+    <nav aria-label={L("طلب جديد", "New request")}>
+      <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-4">
+        {open(tiles).map(({ href, ar, en, icon: Icon }) => (
+          <li key={href}>
+            <Link href={href} className="focus-ring press flex h-full min-h-14 items-center gap-3 rounded-lg bg-card p-3 text-sm font-semibold shadow-1">
+              <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-action-soft text-action-text">
+                <Icon className="size-5" strokeWidth={1.75} />
+              </span>
+              {L(ar, en)}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+/** «طلباتي»: every kind of request the customer makes, each opening its list. */
+function MyRequestsGroup() {
+  const { L, open } = useHub();
+  const rows: HubLink[] = [
+    { href: "/market/requests", ar: "طلبات عروض الأسعار", en: "Quote requests", icon: Zap, sub: ["قطع الغيار وعروض التجار", "Parts and traders' offers"] },
+    { href: "/orders", ar: "المشتريات", en: "Store orders", icon: Package, sub: ["طلبات الشراء من المتجر", "What you bought in the store"] },
+    { href: "/technicians/jobs", ar: "طلبات الفنيين والشركات", en: "Technician and company requests", icon: Wrench, sub: ["التركيب والصيانة والكشف", "Installation, maintenance, inspection"] },
+    { href: "/tenders", ar: "المناقصات", en: "Tenders", icon: Gavel, sub: ["مناقصاتك وطلبات أسعار الكبائن", "Your tenders and cabin quote requests"] },
+    { href: "/cabin-orders", ar: "الكبائن", en: "Cabins", icon: Boxes, sub: ["طلبات تصنيع الكبائن", "Cabin manufacturing orders"] },
+    { href: "/technicians/contracts", ar: "عقود الصيانة", en: "Maintenance contracts", icon: FileText },
+    { href: "/used/mine", ar: "إعلاناتي في سوق المستعمل", en: "My used-market ads", icon: Tag },
+  ];
+  return (
+    <AccountGroup title={L("طلباتي", "My requests")}>
+      {open(rows).map(({ href, ar, en, icon, sub }) => (
+        <AccountRow key={href} href={href} icon={icon} tone="action" title={L(ar, en)} subtitle={sub ? L(sub[0], sub[1]) : undefined} />
+      ))}
+    </AccountGroup>
+  );
+}
+
+/** The drawer's account rows that the account group did not have yet. */
+function HubRows() {
+  const { L } = useHub();
+  const user = useAuthStore((s) => s.user);
+  const provider = !!(user?.serviceProviderId || (user?.proType && user?.proVerifiedAt));
+  return (
+    <>
+      <AccountRow href="/notifications" icon={Bell} title={L("الإشعارات", "Notifications")} />
+      <AccountRow href="/favorites" icon={Heart} title={L("المفضلة", "Favorites")} />
+      {provider ? <AccountRow href="/provider" icon={LayoutDashboard} tone="action" title={L("لوحة مقدّم الخدمة", "Provider dashboard")} /> : null}
+    </>
+  );
+}
+
+function BrowseGroup() {
+  const { L, open } = useHub();
+  const rows: HubLink[] = [
+    { href: "/items", ar: "المتجر", en: "Store", icon: Package },
+    { href: "/used", ar: "سوق المستعمل", en: "Used market", icon: Tag },
+    { href: "/technicians", ar: "دليل الفنيين والشركات", en: "Technicians and companies", icon: BadgeCheck },
+    { href: "/elevator-price-calculator", ar: "حاسبة سعر المصعد", en: "Elevator price calculator", icon: Calculator },
+    { href: "/projects/tool", ar: "المواصفات إلى قائمة مكوّنات", en: "Spec to bill of materials", icon: ListChecks },
+    { href: "/fault-codes", ar: "أكواد الأعطال", en: "Fault codes", icon: Zap },
+    { href: "/guides", ar: "أدلة الصيانة", en: "Maintenance guides", icon: Compass },
+    { href: "/support", ar: "الدعم", en: "Support", icon: LifeBuoy },
+  ];
+  return (
+    <AccountGroup title={L("تصفّح وأدوات مجانية", "Browse and free tools")}>
+      {open(rows).map(({ href, ar, en, icon }) => (
+        <AccountRow key={href} href={href} icon={icon} title={L(ar, en)} />
+      ))}
+    </AccountGroup>
+  );
+}
+
+function PreferencesGroup() {
+  const { locale, setLocale } = useI18n();
+  const { toggle, isDark } = useTheme();
+  const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
+  return (
+    <AccountGroup title={L("التفضيلات", "Preferences")}>
+      <AccountRow
+        icon={Languages}
+        title={L("اللغة", "Language")}
+        value={<span className="text-sm font-semibold text-action-text">{locale === "ar" ? "English" : "العربية"}</span>}
+        onClick={() => setLocale(locale === "ar" ? "en" : "ar")}
+      />
+      <AccountRow
+        icon={isDark ? Sun : Moon}
+        title={isDark ? L("الوضع الفاتح", "Light mode") : L("الوضع الداكن", "Dark mode")}
+        onClick={toggle}
+      />
+    </AccountGroup>
+  );
+}
+
+function LogoutButton() {
+  const { L } = useHub();
+  const router = useRouter();
+  const logout = useAuthStore((s) => s.logout);
+  const { t } = useI18n();
+  const onLogout = async () => {
+    const serverEnded = logout();
+    router.push("/");
+    if (!(await serverEnded)) toast.error(t.nav.logoutServerFailed);
+  };
+  return (
+    <button
+      type="button"
+      onClick={onLogout}
+      className="focus-ring press flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-card text-[15px] font-semibold text-destructive shadow-1"
+    >
+      <LogOut aria-hidden className="size-5" strokeWidth={1.75} />
+      {L("تسجيل الخروج", "Log out")}
+    </button>
   );
 }
 

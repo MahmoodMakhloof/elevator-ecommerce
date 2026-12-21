@@ -191,7 +191,7 @@ export function RequestJobClient() {
   return (
     <div className="mx-auto max-w-2xl space-y-5 px-4 py-8">
       <div className="space-y-2">
-        <h1 className="text-2xl font-bold">{L("اطلب فني", "Request a technician")}</h1>
+        <h1 className="text-2xl font-bold">{L("اطلب فنيًّا أو شركة", "Request a technician or company")}</h1>
         <p className="text-sm leading-relaxed text-muted-foreground">
           {L(
             "صف ما تحتاجه، فيرسل لك فنيون وشركات موثّقون عروضهم بسعر الزيارة والعمل. قارن بينهم وتواصل مع من تختاره مباشرة، دون رسوم لمونترا.",

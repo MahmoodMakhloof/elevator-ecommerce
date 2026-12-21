@@ -101,6 +101,8 @@ function audienceNavigation(role: UserRole | undefined, t: Messages): NavItem[] 
       inbox,
       { key: "cabin-orders", href: "/dashboard/cabin-orders", label: t.shell.cabinOrders, icon: ClipboardList },
       { key: "cabin-catalog", href: "/dashboard/cabin-catalog", label: t.shell.cabinPrices, icon: Boxes },
+      // Cabin design requests for quotes: free for factories (owner 2026-12-21).
+      { key: "tenders", href: "/dashboard/tenders", label: t.shell.cabinQuotes, icon: Gavel },
       { key: "used", href: "/dashboard/used", label: t.shell.usedMarket, icon: Recycle },
       ...shared,
     ];

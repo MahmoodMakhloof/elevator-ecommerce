@@ -73,9 +73,12 @@ function TraderTenders() {
   return (
     <div data-v2 className="mx-auto flex max-w-3xl flex-col gap-4">
       <header className="flex flex-col gap-2">
-        <h1 className="m-0 text-2xl font-bold leading-[1.35]">{L("المناقصات", "Tenders")}</h1>
+        <h1 className="m-0 text-2xl font-bold leading-[1.35]">{elig?.factory && !elig.trader ? L("طلبات أسعار الكبائن", "Cabin quote requests") : L("المناقصات", "Tenders")}</h1>
         <p className="m-0 text-sm leading-relaxed text-muted-foreground">
-          {L(
+          {elig?.factory && !elig.trader ? L(
+            "عملاء صمّموا كابينة في استوديو مونترا ويطلبون سعر التصنيع. افتح الطلب مجانًا، وشاهد التصميم، وأرسل سعرك وموعد التسليم. لا يرى أحد سعرك قبل الموعد النهائي.",
+            "Customers designed a cabin in Montra Studio and want a manufacturing price. Open the request for free, see the design, and send your price and delivery date. Nobody sees your price before the deadline.",
+          ) : L(
             "مناقصات التوريد مفتوحة لتجار القطع المعتمدين. ادفع رسوم الدخول لرؤية الملف الكامل وتقديم عرضك. لا يرى أحد سعرك قبل الموعد النهائي، ويمكنك تعديله أو سحبه حتى ذلك الحين.",
             "Supply tenders are open to approved parts traders. Pay the entry fee to see the full file and bid. Nobody sees your price before the deadline, and you can edit or withdraw it until then.",
           )}
@@ -97,7 +100,7 @@ function TraderTenders() {
           {L("انضممت إليها", "Joined")}
         </button>
         {/* A parts trader only ever sees supply tenders (the server enforces it), so the 19-service filter has nothing to offer. */}
-        {tab === "open" && elig?.eligible && !elig.supplyOnly && (
+        {tab === "open" && elig?.eligible && !elig.supplyOnly && !(elig.factory && !elig.trader) && (
           <select aria-label={L("الخدمة", "Service")} className="focus-ring ms-auto h-11 rounded-md border border-border-strong bg-card px-3 text-sm" value={service} onChange={(e) => setService(e.target.value)}>
             <option value="">{L("كل الخدمات", "All services")}</option>
             <ServiceOptions countryCode={elig.countryCode} />

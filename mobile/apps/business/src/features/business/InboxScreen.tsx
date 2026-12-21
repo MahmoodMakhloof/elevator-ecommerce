@@ -121,7 +121,8 @@ export default function InboxScreen() {
     const out: InboxKind[] = [];
     if (work && supplier) out.push('PART_REQUEST', 'PART_ORDER', 'RETURN');
     if (work && factory) out.push('CABIN_ORDER');
-    if (work && supplier) out.push('TENDER');
+    // Supply tenders for parts traders; cabin design requests for quotes for factories.
+    if (work && (supplier || factory)) out.push('TENDER');
     if (money) out.push('INVOICE');
     return out;
   }, [work, money, supplier, factory]);

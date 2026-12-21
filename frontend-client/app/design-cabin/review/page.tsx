@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { AlertOctagon, AlertTriangle, ArrowLeft, Loader2, CheckCircle2, Clock, DraftingCompass } from "lucide-react";
+import { AlertOctagon, AlertTriangle, ArrowLeft, Loader2, CheckCircle2, Clock, DraftingCompass, Factory } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -119,33 +119,59 @@ function ReviewCabin() {
     };
   }, [quote, elevatorType, dimensions, doors, cop]);
 
-  const handleSubmit = async () => {
-    if (blocked) return;
-    if (!user) {
-      // Inside the Montra app the sign-in is native (lib/studio/app-bridge.ts).
-      if (isInMontraApp()) postToApp({ type: "auth-required" });
-      else router.push("/login?redirect=/design-cabin/review");
-      return;
+  const [asking, setAsking] = useState(false);
+
+  /** Signed in, or sent to sign in (native inside the Montra app, lib/studio/app-bridge.ts). */
+  const requireUser = () => {
+    if (user) return true;
+    if (isInMontraApp()) postToApp({ type: "auth-required" });
+    else router.push("/login?redirect=/design-cabin/review");
+    return false;
+  };
+
+  /**
+   * Saves the studio's design: the saved draft rather than a duplicate of it. A design
+   * that was already ordered (400) or deleted (404) can't be — create a fresh one.
+   */
+  const saveDesign = async () => {
+    const input = buildInput();
+    const name = designName.trim();
+    const savedId = useCabinDesignStore.getState().savedDesignId;
+    if (savedId) {
+      try {
+        return (await apiClient.updateCabinDesign(savedId, { ...input, name })).id;
+      } catch (err) {
+        if (!isStaleDesignError(err)) throw err;
+      }
     }
+    return (await apiClient.createCabinDesign({ ...input, name: name || undefined })).id;
+  };
+
+  /**
+   * «اطلب عروض أسعار من المصانع» (owner 2026-12-21): the design goes to the cabin
+   * factories as a free request for quotes; each sends its own price and date, and the
+   * customer compares and picks on the request page. Works even when no factory can
+   * price the design automatically.
+   */
+  const handleQuotes = async () => {
+    if (blocked || !requireUser()) return;
+    setAsking(true);
+    try {
+      const designId = await saveDesign();
+      const { tenderId } = await apiClient.requestCabinFactoryOffers(designId);
+      toast.success(L("أرسلنا تصميمك إلى المصانع، وستصلك عروضهم هنا", "Your design went to the factories; their offers will arrive here"));
+      router.push(`/tenders/${tenderId}`);
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message || L("تعذّر إرسال الطلب إلى المصانع", "We could not send the request to the factories"));
+      setAsking(false);
+    }
+  };
+
+  const handleSubmit = async () => {
+    if (blocked || !requireUser()) return;
     setSubmitting(true);
     try {
-      const input = buildInput();
-      const name = designName.trim();
-      // Order the studio's saved draft rather than a duplicate of it. A design
-      // that was already ordered (400) or deleted (404) can't be — create a
-      // fresh one, as for a design that was never saved.
-      let designId: string | null = null;
-      const savedId = useCabinDesignStore.getState().savedDesignId;
-      if (savedId) {
-        try {
-          designId = (await apiClient.updateCabinDesign(savedId, { ...input, name })).id;
-        } catch (err) {
-          if (!isStaleDesignError(err)) throw err;
-        }
-      }
-      if (!designId) {
-        designId = (await apiClient.createCabinDesign({ ...input, name: name || undefined })).id;
-      }
+      const designId = await saveDesign();
       const order = await apiClient.submitCabinDesign(designId, { notes: notes || undefined });
       reset();
       toast.success(L("تم تسجيل طلبك", "Your order is placed"));
@@ -206,14 +232,35 @@ function ReviewCabin() {
       )}
 
       {quoteError && (
-        <Card className="border-destructive/30 bg-destructive-soft">
-          <CardContent className="flex items-center justify-between gap-4 p-4">
-            <span className="text-sm text-destructive">{quoteError}</span>
-            <Button asChild variant="outline" size="sm">
-              <Link href="/studio">{L("عدّل اختياراتك", "Change your choices")}</Link>
-            </Button>
-          </CardContent>
-        </Card>
+        quoteErrorRaw === QUOTE_THROTTLED ? (
+          <Card className="border-destructive/30 bg-destructive-soft">
+            <CardContent className="p-4 text-sm text-destructive">{quoteError}</CardContent>
+          </Card>
+        ) : (
+          // No automatic price (no factory prices this design yet): the factories quote it instead.
+          <Card>
+            <CardContent className="flex flex-col gap-3 p-4">
+              <p className="m-0 text-[15px] font-semibold text-foreground">
+                {L("لا يوجد سعر فوري لهذا التصميم الآن", "No instant price for this design right now")}
+              </p>
+              <p className="m-0 text-sm leading-relaxed text-muted-foreground">
+                {L(
+                  "أرسله إلى مصانع الكبائن الموثّقة، وكل مصنع يرسل لك سعره وموعد التسليم، فتقارن وتختار. الطلب مجاني.",
+                  "Send it to the verified cabin factories: each sends you its price and delivery date, and you compare and choose. It is free.",
+                )}
+              </p>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Button variant="electric" size="lg" disabled={asking || blocked} onClick={handleQuotes} className="sm:flex-1">
+                  {asking ? <Loader2 className="size-4 animate-spin" /> : <Factory className="size-4" />}
+                  {user ? L("اطلب عروض أسعار من المصانع", "Ask factories for quotes") : L("سجّل الدخول واطلب عروض الأسعار", "Log in to ask for quotes")}
+                </Button>
+                <Button asChild variant="outline" size="lg">
+                  <Link href="/studio">{L("عدّل اختياراتك", "Change your choices")}</Link>
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )
       )}
 
       {!quote && !quoteError && <Skeleton className="h-72 w-full rounded-xl" />}
@@ -320,6 +367,16 @@ function ReviewCabin() {
                   </>
                 )}
               </Button>
+
+              <div className="mt-3 border-t border-divider pt-3 text-center">
+                <p className="m-0 mb-2 text-xs text-muted-foreground">
+                  {L("تريد مقارنة أسعار أكثر من مصنع؟", "Want to compare several factories' prices?")}
+                </p>
+                <Button variant="outline" className="w-full" disabled={asking || submitting || blocked} onClick={handleQuotes}>
+                  {asking ? <Loader2 className="size-4 animate-spin" /> : <Factory className="size-4" />}
+                  {L("اطلب عروض أسعار من المصانع", "Ask factories for quotes")}
+                </Button>
+              </div>
             </CardContent>
           </Card>
         </div>

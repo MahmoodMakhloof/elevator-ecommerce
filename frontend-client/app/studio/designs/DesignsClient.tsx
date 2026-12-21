@@ -184,7 +184,7 @@ export default function DesignsClient() {
       const { tenderId } = await apiClient.requestCabinFactoryOffers(design.id);
       router.push(`/tenders/${tenderId}`);
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || (locale === "ar" ? "تعذّر إنشاء المناقصة" : "Could not create the tender"));
+      toast.error(err?.response?.data?.message || (locale === "ar" ? "تعذّر إرسال الطلب إلى المصانع" : "Could not send the request"));
     } finally {
       setBusy(null);
     }
@@ -323,12 +323,12 @@ export default function DesignsClient() {
                         {t("designs.duplicate")}
                       </Button>
                       {!ordered && (
-                        <Tip label={locale === "ar" ? "اطلب عروضاً من مصانع" : "Ask factories for offers"}>
+                        <Tip label={locale === "ar" ? "اطلب عروض أسعار من المصانع" : "Ask factories for quotes"}>
                           <Button
                             size="sm"
                             variant="outline"
                             className="w-9 px-0"
-                            aria-label={`${locale === "ar" ? "اطلب عروضاً من مصانع" : "Ask factories for offers"}: ${name}`}
+                            aria-label={`${locale === "ar" ? "اطلب عروض أسعار من المصانع" : "Ask factories for quotes"}: ${name}`}
                             disabled={!!busy}
                             onClick={() => void factoryOffers(design)}
                           >

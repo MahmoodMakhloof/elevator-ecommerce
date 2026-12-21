@@ -67,6 +67,8 @@ export const tenders = {
     hint: "Installation, maintenance and supply tenders from customers",
   },
   list: {
+    introFactory: "Customers designed a cabin in Montra Studio and want a manufacturing price. Open the request for free, see the design, and send your price and delivery date.",
+    titleFactory: "Cabin quote requests",
     intro: "Pay the entry fee to see the full file and bid. Bids are sealed: nobody sees your price before the deadline.",
     open: "Open",
     mine: "Joined",

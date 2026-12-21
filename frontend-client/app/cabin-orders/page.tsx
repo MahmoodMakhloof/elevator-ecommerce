@@ -1,5 +1,6 @@
 "use client";
 
+import { OrdersSwitch } from "@/components/layout/OrdersSwitch";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
@@ -56,6 +57,7 @@ export default function CabinOrdersPage() {
 
   return (
     <PageContainer>
+      <OrdersSwitch active="cabins" />
       <PageHeader
         breadcrumb={
           <Badge variant="outline" className="uppercase tracking-wide">
