@@ -148,7 +148,8 @@ export class BusinessInboxService {
     if (caps.supplier && wants('PART_ORDER')) sources.push(this.partOrders(businessId, q.bucket, take));
     if (caps.supplier && wants('PART_REQUEST')) sources.push(this.partRequests(businessId, q.bucket, take));
     if (caps.cabinManufacturer && wants('CABIN_ORDER')) sources.push(this.cabinOrders(businessId, q.bucket, take));
-    if (caps.supplier && wants('TENDER')) sources.push(this.tenders(businessId, q.bucket, take));
+    // Tenders: supply tenders (supplier) and cabin design requests for quotes (factory).
+    if ((caps.supplier || caps.cabinManufacturer) && wants('TENDER')) sources.push(this.tenders(businessId, q.bucket, take));
 
     const parts = await Promise.all(sources);
     const total = parts.reduce((n, p) => n + p.total, 0);
@@ -213,7 +214,7 @@ export class BusinessInboxService {
     if (caps.cabinManufacturer) {
       perBucket('CABIN_ORDER', (b) => this.prisma.cabinOrderAssignment.count({ where: this.cabinOrdersWhere(businessId, b) }));
     }
-    if (caps.supplier) {
+    if (caps.supplier || caps.cabinManufacturer) {
       perBucket('TENDER', (b) => this.prisma.tenderParticipant.count({ where: this.tendersWhere(businessId, b) }));
     }
     await runLimited(jobs, COUNTS_CONCURRENCY);

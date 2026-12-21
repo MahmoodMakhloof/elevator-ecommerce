@@ -131,7 +131,7 @@ export function DirectoryClient({ initial = null }: { initial?: Paged<ProviderCa
           <div className="flex gap-2">
             <Link href="/technicians/request" className="focus-ring press flex h-12 items-center gap-2 rounded-md bg-action px-5 text-[15px] font-semibold text-action-foreground hover:bg-action-hover">
               <Wrench aria-hidden className="size-5" strokeWidth={1.75} />
-              {L("اطلب فني", "Request a technician")}
+              {L("اطلب فنيًّا أو شركة", "Request a technician or company")}
             </Link>
             <Link href="/technicians/jobs" className="focus-ring flex min-h-11 items-center rounded-md px-3 text-sm font-semibold text-action-text">
               {L("طلباتي", "My requests")}

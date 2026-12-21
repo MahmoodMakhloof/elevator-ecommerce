@@ -1,5 +1,6 @@
 "use client";
 
+import { OrdersSwitch } from "@/components/layout/OrdersSwitch";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -40,6 +41,7 @@ export function TendersListClient() {
   const Chevron = ar ? ChevronLeft : ChevronRight;
   return (
     <div data-v2 className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-6 lg:py-10">
+      <OrdersSwitch active="tenders" />
       <header className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-3">
           <h1 className="m-0 text-2xl font-bold leading-[1.35]">{f.tender.myTenders}</h1>

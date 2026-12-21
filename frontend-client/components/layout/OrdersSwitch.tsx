@@ -1,40 +1,55 @@
 "use client";
 
 /**
- * «طلباتي» is one hub (docs/UX_IA.md §1): store orders and quote requests were
- * two pages with the same title and no link between them (W-07). This segmented
- * switch sits at the top of both, so the tab bar's «طلباتي» reaches either.
- * Plain links: both URLs keep working and the browser back button behaves.
+ * «طلباتي» is one hub (docs/UX_IA.md §1). Owner 2026-12-21: «طلباتي خلي فيها كل
+ * انواع الطلبات» — every kind of request the customer makes sits behind this one
+ * row of tabs, at the top of each list: quote requests, store orders, technician
+ * and company requests, tenders, cabins and maintenance contracts. Plain links:
+ * every URL keeps working and the browser back button behaves. Sections closed in
+ * the pilot are left out. Scrolls sideways on phones.
  */
 import Link from "next/link";
+import { usePilot } from "@/components/providers/site-config-provider";
+import { isHrefOpen } from "@/lib/pilot";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-export function OrdersSwitch({ active }: { active: "orders" | "requests" }) {
+export type OrdersTab = "requests" | "orders" | "jobs" | "tenders" | "cabins" | "contracts";
+
+export function OrdersSwitch({ active }: { active: OrdersTab }) {
   const { locale } = useI18n();
+  const pilot = usePilot();
   const ar = locale === "ar";
-  const items = [
-    { key: "orders" as const, href: "/orders", label: ar ? "طلبات الشراء" : "Store orders" },
-    { key: "requests" as const, href: "/market/requests", label: ar ? "طلبات عروض الأسعار" : "Quote requests" },
+  const items: Array<{ key: OrdersTab; href: string; label: string }> = [
+    { key: "requests", href: "/market/requests", label: ar ? "عروض الأسعار" : "Quote requests" },
+    { key: "orders", href: "/orders", label: ar ? "المشتريات" : "Store orders" },
+    { key: "jobs", href: "/technicians/jobs", label: ar ? "الفنيون والشركات" : "Technicians & companies" },
+    { key: "tenders", href: "/tenders", label: ar ? "المناقصات" : "Tenders" },
+    { key: "cabins", href: "/cabin-orders", label: ar ? "الكبائن" : "Cabins" },
+    { key: "contracts", href: "/technicians/contracts", label: ar ? "عقود الصيانة" : "Maintenance contracts" },
   ];
+  const shown = items.filter((it) => it.key === active || isHrefOpen(pilot, it.href));
   return (
-    <nav aria-label={ar ? "طلباتي" : "My orders"} className="mb-4 grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
-      {items.map((it) => {
-        const on = it.key === active;
-        return (
-          <Link
-            key={it.key}
-            href={it.href}
-            aria-current={on ? "page" : undefined}
-            className={cn(
-              "focus-ring flex min-h-11 items-center justify-center rounded-md px-3 text-center text-sm font-semibold transition-colors",
-              on ? "bg-card text-action-text shadow-1" : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {it.label}
-          </Link>
-        );
-      })}
+    <nav aria-label={ar ? "طلباتي" : "My requests"} className="-mx-4 mb-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
+      <ul className="m-0 flex w-max list-none gap-2 p-0">
+        {shown.map((it) => {
+          const on = it.key === active;
+          return (
+            <li key={it.key}>
+              <Link
+                href={it.href}
+                aria-current={on ? "page" : undefined}
+                className={cn(
+                  "focus-ring press flex min-h-11 items-center whitespace-nowrap rounded-full px-4 text-sm font-semibold transition-colors",
+                  on ? "bg-ink text-ink-foreground" : "bg-card text-foreground shadow-1 hover:text-action-text",
+                )}
+              >
+                {it.label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </nav>
   );
 }

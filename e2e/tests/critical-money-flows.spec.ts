@@ -255,17 +255,20 @@ test("login, an expired session on a protected page, and logout", async ({ page,
   // On a phone the "signed in" toast sits over the header and takes the tap
   // until it leaves.
   await expect(tab.locator("[data-rht-toaster] [role=status]")).toHaveCount(0, { timeout: 15_000 });
-  // Desktop: the account dropdown. Phones (below lg): the header's one menu
-  // button (avatar when signed in) opens the drawer, which holds the logout.
+  // Desktop: the account dropdown. Phones (below lg, no drawer since 2026-12-21):
+  // the header's avatar opens the profile page, which holds the logout.
   const phone = (tab.viewportSize()?.width ?? 1280) < 1024;
   await header.getByTestId("account-menu").click();
-  if (phone) await tab.getByRole("dialog", { name: "القائمة" }).getByRole("button", { name: "تسجيل الخروج" }).click();
+  if (phone) {
+    await tab.waitForURL(/\/profile(\?|$)/, { timeout: 30_000 });
+    await tab.getByRole("button", { name: "تسجيل الخروج" }).click();
+  }
   else await tab.getByRole("menuitem", { name: "تسجيل الخروج" }).click();
   await expect(header.getByTestId("account-menu")).toHaveCount(0, { timeout: 15_000 });
   // Logging out on a protected page lands on /login. On a phone that is a
   // focused screen (v2): it draws its own app bar and hides the site header,
   // so the header's signed-out control is only asserted where the header shows
-  // (desktop: the sign-in link; phone: the ☰ menu button, the drawer holds sign-in).
+  // (desktop: the sign-in link; phone: the sign-in icon link, test id header-menu).
   if (!/\/login(\?|$)/.test(new URL(tab.url()).pathname + new URL(tab.url()).search)) {
     if (phone) await expect(header.getByTestId("header-menu")).toBeVisible({ timeout: 15_000 });
     else await expect(header.locator('a[href="/login"]').first()).toBeVisible({ timeout: 15_000 });

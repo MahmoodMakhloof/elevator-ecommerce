@@ -168,11 +168,11 @@ describe('BusinessInboxService.countsByKind', () => {
     expect(traderFilters(out)).toEqual({ all: 7 + 5 + 1, awaitingPrice: 5, partRequests: 7, storeOrders: 5, tenders: 1, cabinOrders: null });
   });
 
-  it('cabin manufacturer: CABIN_ORDER cell present (and supplier kinds only with the supplier capability)', async () => {
+  it('cabin manufacturer: CABIN_ORDER and TENDER (cabin requests for quotes) cells; part kinds only with the supplier capability', async () => {
     const f = fakePrisma();
     const svc = new BusinessInboxService(f.prisma);
     const only: any = await svc.countsByKind('b2', { supplier: false, cabinManufacturer: true });
-    expect(Object.keys(only)).toEqual(['CABIN_ORDER']);
+    expect(Object.keys(only).sort()).toEqual(['CABIN_ORDER', 'TENDER']);
     expect(only.CABIN_ORDER).toEqual({ NEW: 3, ACTIVE: 0, DONE: 0, CLOSED: 0 });
     const both: any = await svc.countsByKind('b3', { supplier: true, cabinManufacturer: true });
     expect(Object.keys(both).sort()).toEqual(['CABIN_ORDER', 'PART_ORDER', 'PART_REQUEST', 'TENDER']);

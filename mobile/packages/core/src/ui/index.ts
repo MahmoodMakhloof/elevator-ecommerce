@@ -15,6 +15,7 @@ export { ErrorState, type ErrorStateProps } from './ErrorState';
 export { errorMessage } from './errors';
 export { TrustCard, TrustCardView, type TrustCardProps } from './TrustCard';
 export { Stars, type StarsProps } from './Stars';
+export { MontraLogo } from './MontraLogo';
 export { Avatar, type AvatarProps } from './Avatar';
 export { ImageGrid, type ImageGridProps } from './ImageGrid';
 export { Price, type PriceProps } from './Price';

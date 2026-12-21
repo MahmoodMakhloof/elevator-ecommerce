@@ -2,6 +2,7 @@
 
 /** OWNER: agent "PROVIDERS". My «اطلب فني» jobs (GET /service-jobs). */
 
+import { OrdersSwitch } from "@/components/layout/OrdersSwitch";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -42,8 +43,9 @@ export function MyJobsClient() {
   const Chevron = ar ? ChevronLeft : ChevronRight;
   return (
     <div data-v2 className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-6 lg:py-10">
+      <OrdersSwitch active="jobs" />
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="m-0 text-2xl font-bold leading-[1.35]">{L("طلبات الفنيين", "Technician requests")}</h1>
+        <h1 className="m-0 text-2xl font-bold leading-[1.35]">{L("طلبات الفنيين والشركات", "Technician and company requests")}</h1>
         <div className="flex items-center gap-2">
           <Link href="/technicians/contracts" className="focus-ring flex min-h-11 items-center rounded-md px-3 text-sm font-semibold text-action-text">
             {L("عقودي", "My contracts")}

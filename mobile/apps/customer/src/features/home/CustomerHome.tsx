@@ -3,7 +3,7 @@
  * (frontend-client/components/home/HomeContent.tsx): one job per section, each message
  * said once (audit: app-home-audit.md).
  *
- *   header      wordmark · cart (with items) · bell (signed in) or «تسجيل الدخول»
+ *   header      Montra logo (core MontraLogo) · cart (with items) · bell (signed in) or «تسجيل الدخول»
  *   1 hero      the promise (only title), search, «اطلب عروض أسعار» + photo / voice, one free line
  *   2 draft     the unsent draft banner
  *   3 activity  open requests (needing a reply first) and active store orders — only if any
@@ -23,7 +23,7 @@
 
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Rise, Text, useI18n, useTheme } from '@montra/core';
+import { Button, MontraLogo, Rise, Text, useI18n, useTheme } from '@montra/core';
 import { useRequireAuth } from '../../lib/auth';
 import { CartButton } from '../store/components/CartButton';
 import { BellButton } from './HomeParts';
@@ -54,9 +54,7 @@ export function CustomerHome({ home, hasDraft, inCart }: { home: RoleHome; hasDr
     >
       <View style={styles.top}>
         <View style={styles.header}>
-          <Text variant="subheading" style={{ color: c.ink }}>
-            {t('onboarding.brand')}
-          </Text>
+          <MontraLogo height={24} />
           <View style={styles.headerEnd}>
             {inCart > 0 ? <CartButton /> : null}
             {home.signedIn ? (

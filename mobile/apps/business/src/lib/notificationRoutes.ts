@@ -97,8 +97,9 @@ export const resolveNotification: NotificationResolver = (data) => {
   } else if (mode === 'unsupported') {
     if (PROVIDER_SCREENS.has(screen) || screen === 'tender-bid') return '/unsupported' as Href;
   }
-  // Tenders (TENDERS): traders bid on SUPPLY tenders (companies bid in the customer app).
-  if (screen === 'tender-bid' && mode === 'trader') {
+  // Tenders (TENDERS): traders bid on SUPPLY tenders, cabin factories on cabin design requests
+  // for quotes (companies bid in the customer app).
+  if (screen === 'tender-bid' && (mode === 'trader' || mode === 'factory')) {
     return detail('/tenders/[id]', pick(data, 'id', 'tenderId'), '/tenders');
   }
   // Used market (USED-MARKET): the same screens in every mode (any account buys and sells).

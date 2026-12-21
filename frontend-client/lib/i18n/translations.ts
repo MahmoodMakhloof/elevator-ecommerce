@@ -80,7 +80,7 @@ export const translations = {
       back: 'رجوع',
       routing: 'جارٍ تحويلك…',
       destPartsTitle: 'طلب عروض أسعار لقطعة',
-      destTechnicianTitle: 'اطلب فني',
+      destTechnicianTitle: 'اطلب فنيًّا أو شركة',
       destTenderTitle: 'مناقصة',
       homeTitle: 'ماذا تحتاج؟ ابدأ من هنا',
       homeSubtitle: 'قطعة غيار أو فني أو مشروع كامل: سؤال أو سؤالان ونوجّهك إلى الخدمة المناسبة.',
