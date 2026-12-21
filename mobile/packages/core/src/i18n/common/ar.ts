@@ -125,6 +125,7 @@ export const common = {
     counter: '{index} من {total}',
   },
   a11y: {
+    logo: 'مونترا',
     back: 'رجوع',
     close: 'إغلاق',
     selected: 'محدد',
