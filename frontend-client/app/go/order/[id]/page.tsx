@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { GoOrderClient } from "./GoOrderClient";
 
 export const metadata: Metadata = {
-  title: "طلبك — مونترا",
+  title: "طلبك",
   robots: { index: false, follow: false },
 };
 

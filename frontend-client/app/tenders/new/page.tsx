@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { NewTenderClient } from "./NewTenderClient";
 
 export const metadata: Metadata = {
-  title: "مناقصة جديدة — مونترا",
+  title: "مناقصة جديدة",
   robots: { index: false, follow: false },
 };
 

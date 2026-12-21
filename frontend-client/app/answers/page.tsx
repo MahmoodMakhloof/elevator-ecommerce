@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { AnswersClient } from "./AnswersClient";
 
 export const metadata: Metadata = {
-  title: "بانتظار إجابتك — مونترا",
+  title: "بانتظار إجابتك",
   robots: { index: false, follow: false },
 };
 

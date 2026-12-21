@@ -3,7 +3,7 @@ import CartShareClient from "./CartShareClient";
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: "سلتك الجاهزة — مونترا",
+    title: "سلتك الجاهزة",
     // A private link the WhatsApp assistant sent one customer: never indexed.
     robots: { index: false, follow: false },
   };

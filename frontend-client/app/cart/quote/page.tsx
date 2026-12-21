@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { BatchQuoteClient } from "@/components/quote/BatchQuoteClient";
 
 export const metadata: Metadata = {
-  title: "طلب عرض سعر — مونترا",
+  title: "طلب عرض سعر",
   robots: { index: false, follow: false },
 };
 

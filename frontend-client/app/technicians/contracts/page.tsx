@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ContractsClient } from "./ContractsClient";
 
 export const metadata: Metadata = {
-  title: "عقودي — عقود الصيانة — مونترا",
+  title: "عقودي — عقود الصيانة",
   robots: { index: false, follow: false },
 };
 

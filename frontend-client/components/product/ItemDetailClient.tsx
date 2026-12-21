@@ -53,11 +53,14 @@ import { useV11 } from "@/lib/i18n/v11";
  */
 export function ItemDetailClient({
   initialItem,
+  initialRelated,
   governorateCount = null,
   montraRating,
   belowBuy,
 }: {
   initialItem: Item;
+  /** Related products read on the server (SEO: links in the HTML); refreshed on the client. */
+  initialRelated?: Item[];
   /** Secondary routes rendered under the buy panel (used alternatives). */
   belowBuy?: ReactNode;
   /** Governorates accepting parts orders (checkout's list); null = unknown. */
@@ -76,7 +79,7 @@ export function ItemDetailClient({
     item.regularPrice > (item.finalPrice || 0);
   const [activeImage, setActiveImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
-  const [relatedItems, setRelatedItems] = useState<Item[]>([]);
+  const [relatedItems, setRelatedItems] = useState<Item[]>(initialRelated ?? []);
   const [loadingRelated, setLoadingRelated] = useState(false);
   const [mounted, setMounted] = useState(false);
   // Src of the gallery image that failed to load (swaps to the placeholder)
@@ -142,6 +145,11 @@ export function ItemDetailClient({
     setQuantity(1);
     setBrokenSrc(null);
 
+    // The server already read them with this item (new route → new props).
+    if (initialRelated?.length) {
+      setRelatedItems(initialRelated);
+      return;
+    }
     const categoryId = initialItem.category?.id;
     if (!categoryId) {
       setRelatedItems([]);
@@ -165,7 +173,7 @@ export function ItemDetailClient({
     return () => {
       cancelled = true;
     };
-  }, [initialItem]);
+  }, [initialItem, initialRelated]);
 
   const handleAddToCart = () => {
     if (!item) return;

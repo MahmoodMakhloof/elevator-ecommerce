@@ -27,12 +27,13 @@ import { DealBox, TrustBadges } from "../_ui/trust";
 import { WorkGallery } from "../_ui/works";
 import { contractsApi } from "../_lib/contracts";
 
-export function ProviderProfileClient() {
+/** `initial`: the public profile read on the server (SEO); refreshed here for the signed-in view. */
+export function ProviderProfileClient({ initial = null }: { initial?: ProviderProfile | null } = {}) {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { L, ar, name } = useMarket();
   const { user, sessionState } = useAuthStore();
-  const [p, setP] = useState<ProviderProfile | null>(null);
+  const [p, setP] = useState<ProviderProfile | null>(initial);
   const [error, setError] = useState<string | null>(null);
   const [contact, setContact] = useState<Contact | null>(null);
   const [busy, setBusy] = useState(false);

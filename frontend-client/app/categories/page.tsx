@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   alternates: { canonical: `${SITE_URL}/categories` },
   openGraph: {
     type: "website",
-    title: "فئات قطع غيار المصاعد — مونترا",
+    title: "فئات قطع غيار المصاعد",
     description:
       "تصفح كتالوج قطع غيار المصاعد والأسانسير في مصر حسب الفئة بأسعار واضحة أو عروض أسعار من تجار موثّقين.",
     url: `${SITE_URL}/categories`,
