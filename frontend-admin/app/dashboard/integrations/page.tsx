@@ -9,6 +9,7 @@ import { useAuthStore } from "@/lib/store/auth.store";
 import { apiErrorText } from "@/lib/i18n";
 import { formatNumber } from "@/lib/format/format";
 import { useAsync } from "@/lib/use-async";
+import { seoAdmin } from "@/lib/seo-admin";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -71,6 +72,7 @@ function IntegrationsBody() {
   return (
     <div>
       <PageHeader title={TITLE} description={DESCRIPTION} />
+      <TelegramCard />
       <div className="mb-4">
         <FilterTabs
           value={tab}
@@ -395,5 +397,34 @@ function DeliveriesPanel() {
         </div>
       )}
     </Section>
+  );
+}
+
+/**
+ * Owner alerts on Telegram (backend/src/owner-alerts): every admin notice and the main business
+ * events reach the owner once a minute. Needs TELEGRAM_BOT_TOKEN (Secret) + TELEGRAM_OWNER_CHAT_ID
+ * (Variable) in GitHub; this button sends one test message.
+ */
+function TelegramCard() {
+  const [busy, setBusy] = useState(false);
+  async function test() {
+    setBusy(true);
+    try {
+      const r = await seoAdmin.telegramTest();
+      if (r.ok) toast.success("اتبعتت رسالة تجربة على تليجرام");
+      else toast.error("تليجرام لسه مش متربط: ضيف TELEGRAM_BOT_TOKEN وTELEGRAM_OWNER_CHAT_ID في GitHub واعمل نشر");
+    } catch {
+      toast.error("مقدرناش نبعت الرسالة");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded border bg-muted/30 p-3 text-sm">
+      <span>إشعارات صاحب البيزنس على تليجرام: أي تنبيه للإدارة، وتسجيلات وطلبات ومناقصات وتذاكر جديدة، كل دقيقة.</span>
+      <Button variant="outline" size="sm" onClick={test} disabled={busy}>
+        جرّب إشعار تليجرام
+      </Button>
+    </div>
   );
 }

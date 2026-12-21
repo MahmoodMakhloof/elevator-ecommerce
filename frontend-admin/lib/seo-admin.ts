@@ -91,6 +91,8 @@ export const CHANNEL_AR: Record<string, string> = {
 };
 
 export const seoAdmin = {
+  /** One test message to the owner on Telegram (backend/src/owner-alerts). */
+  telegramTest: () => d<{ ok: boolean; reason?: string }>(http.post("/admin/ops/telegram/test")),
   analytics: (days: number) => d<Ga4Overview>(http.get("/admin/seo/analytics/overview", { params: { days } })),
   status: () => d<GscStatus>(http.get("/admin/seo/search-console/status")),
   pages: (q: Q) => d<{ window: { from: string; to: string }; status: GscStatus; pages: PageRow[] }>(http.get("/admin/seo/search-console/pages", { params: q })),
