@@ -55,10 +55,10 @@ export function parseSiteUrl(raw: string | undefined | null): string | null {
 const b64url = (b: Buffer | string) => Buffer.from(b).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
 
 /** Signed JWT («assertion») Google exchanges for an access token (RS256, valid one hour). */
-export function buildJwtAssertion(sa: ServiceAccount, now: Date): string {
+export function buildJwtAssertion(sa: ServiceAccount, now: Date, scope: string = GSC_SCOPE): string {
   const iat = Math.floor(now.getTime() / 1000);
   const head = b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
-  const claims = b64url(JSON.stringify({ iss: sa.client_email, scope: GSC_SCOPE, aud: sa.token_uri || GSC_TOKEN_URL, iat, exp: iat + 3600 }));
+  const claims = b64url(JSON.stringify({ iss: sa.client_email, scope, aud: sa.token_uri || GSC_TOKEN_URL, iat, exp: iat + 3600 }));
   const signer = createSign('RSA-SHA256');
   signer.update(`${head}.${claims}`);
   return `${head}.${claims}.${b64url(signer.sign(sa.private_key))}`;
