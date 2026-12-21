@@ -296,8 +296,8 @@ export const projects = {
     receiptRejected: 'رُفض الإيصال السابق: {reason}',
   },
   cabin: {
-    factoryOffers: 'اطلب عروضًا من مصانع',
-    factoryOffersFailed: 'تعذّر إنشاء المناقصة',
+    factoryOffers: 'اطلب عروض أسعار من المصانع',
+    factoryOffersFailed: 'تعذّر إرسال الطلب إلى المصانع',
     walletPaid: 'مدفوع من المحفظة: {amount}',
     delivery: {
       title: 'استلام الكابينة',
@@ -349,7 +349,7 @@ export const projects = {
     install: {
       title: 'التركيب',
       hint: 'ينتهي دور المصنع عند تسليم الكابينة. اطلب فنيًا أو شركة للتركيب، وتصلك عروض من فنيين موثّقين وتتعامل معهم مباشرة.',
-      cta: 'اطلب فني للتركيب',
+      cta: 'اطلب فنيًّا أو شركة للتركيب',
       prefill: 'تركيب كابينة الطلب {number}',
     },
     designDetails: 'تفاصيل التصميم',
@@ -370,7 +370,7 @@ export const projects = {
     printFailed: 'تعذّرت الطباعة. حاول مرة أخرى.',
   },
   services: {
-    new: 'اطلب فني',
+    new: 'اطلب فنيًّا أو شركة',
     openMarketNote: 'هنا طلباتك وعقودك السابقة. يصل الطلب الجديد إلى فنيين وشركات موثّقين يرسلون عروضهم، لكلٍّ منهم رسوم زيارته وسعره، وتتعامل معهم مباشرة.',
     tabRequests: 'الطلبات',
     tabContracts: 'العقود',

@@ -84,7 +84,7 @@ function kindsFor(role: string | undefined, teamRole: ReturnType<typeof useBusin
   const out: RowKind[] = [];
   // Tender bids are personal to the account: a team member does not get them.
   if (work && role === "TRADER") out.push("PART_REQUEST", "PART_ORDER", "RETURN", ...(isMember ? [] : (["TENDER"] as RowKind[])));
-  if (work && role === "CABIN_MANUFACTURER") out.push("CABIN_ORDER");
+  if (work && role === "CABIN_MANUFACTURER") out.push("CABIN_ORDER", ...(isMember ? [] : (["TENDER"] as RowKind[])));
   if (money) out.push("INVOICE");
   return out;
 }

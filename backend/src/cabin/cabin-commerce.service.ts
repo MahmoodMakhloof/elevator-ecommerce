@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
+import { newShareToken } from './cabin-share';
 import { PrismaService } from '../prisma/prisma.service';
 import { emitNotificationCreated } from '../notifications/notification-events';
 import { notificationI18n } from '../notifications/notification-i18n';
@@ -387,13 +388,19 @@ export class CabinCommerceService {
   }
 
   /**
-   * «اطلب عروض من مصانع»: a tender DRAFT (category cabin-manufacturing) built
-   * from the design; the customer publishes it from the tender screen. 409
+   * «اطلب عروض أسعار من المصانع»: a request for quotes (a tender, category
+   * cabin-manufacturing) built from the design and published at once — free for the
+   * customer and the factories; only cabin factories see and bid on it. 409
    * CABIN_TENDER_CATEGORY_MISSING when the category is not active.
    */
   async requestFactoryOffers(userId: string, designId: string, body: { countryCode?: string; deadlineDays?: number } = {}) {
-    const design = await this.prisma.cabinDesign.findUnique({ where: { id: designId } });
+    let design = await this.prisma.cabinDesign.findUnique({ where: { id: designId } });
     if (!design || design.userId !== userId) throw new NotFoundException('Cabin design not found');
+    // The factories quote from the design itself: make sure it has a view-only link.
+    if (!design.shareToken) {
+      await this.prisma.cabinDesign.updateMany({ where: { id: designId, userId, shareToken: null }, data: { shareToken: newShareToken(), sharedAt: new Date() } });
+      design = (await this.prisma.cabinDesign.findUnique({ where: { id: designId } }))!;
+    }
     const category = await this.prisma.serviceCategory.findUnique({ where: { slug: CABIN_TENDER_SERVICE_SLUG } });
     if (!category || !category.isActive) {
       throw new BadRequestException({ statusCode: 409, code: 'CABIN_TENDER_CATEGORY_MISSING', message: 'Cabin manufacturing tenders are not available.' });
@@ -418,7 +425,19 @@ export class CabinCommerceService {
       countryCode,
       deadline: new Date(Date.now() + days * 86_400_000).toISOString(),
     } as any);
-    return { tenderId: (tender as any)?.id, tender };
+    // Published at once (owner 2026-12-21): a cabin request for quotes is free, so the
+    // factories get it now instead of the customer finding a draft to publish.
+    const tenderId = (tender as any)?.id as string | undefined;
+    let published = false;
+    if (tenderId) {
+      try {
+        const r = await this.tenders.payCreation(userId, tenderId, 'WALLET');
+        published = !!(r as any)?.published;
+      } catch (err) {
+        this.logger.warn(`cabin quote request ${tenderId} stayed a draft: ${(err as Error).message}`);
+      }
+    }
+    return { tenderId, published, tender };
   }
 
   // ───────────────────────────── admin ─────────────────────────────

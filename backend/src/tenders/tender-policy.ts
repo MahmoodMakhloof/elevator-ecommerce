@@ -264,7 +264,27 @@ export const walletKeys = {
 export interface BidderFacts {
   /** isVerifiedCompanyProvider (providers/provider-eligibility.ts). */
   verifiedCompany: boolean;
-  trader: { isActive: boolean; marketMutedAt: Date | null; marketMutedUntil: Date | null; anonymizedAt?: Date | null } | null;
+  trader: { isActive: boolean; marketMutedAt: Date | null; marketMutedUntil: Date | null; anonymizedAt?: Date | null; isCabinManufacturer?: boolean } | null;
+}
+
+/**
+ * A cabin design's request for quotes («اطلب عروض أسعار من المصانع», owner 2026-12-21)
+ * is a tender in the cabin-manufacturing category (cabin/cabin-commerce.ts
+ * CABIN_TENDER_SERVICE_SLUG, kept equal). Only cabin factories bid on it — a factory is
+ * a TraderProfile with isCabinManufacturer, so it bids as kind TRADER with its
+ * traderId (cards, contact and rating reuse the trader paths) — and it is free:
+ * no creation fee for the customer, no entry fee for the factories.
+ */
+export const CABIN_TENDER_SLUG = 'cabin-manufacturing';
+
+export function isCabinTender(services: unknown): boolean {
+  return normalizeServices(services).includes(CABIN_TENDER_SLUG);
+}
+
+/** Tender fees, with the cabin request for quotes always free. */
+export function feesForTender(s: TenderSettings, countryCode: string, services: unknown): TenderFees | null {
+  if (isCabinTender(services)) return { creation: 0, entry: 0 };
+  return feesFor(s, countryCode);
 }
 
 export function traderMuted(t: { marketMutedAt: Date | null; marketMutedUntil: Date | null }, now: Date): boolean {
@@ -277,10 +297,12 @@ export function traderApproved(t: BidderFacts['trader'], now: Date): boolean {
 }
 
 /**
- * Verified companies may bid on any tender; approved parts traders only on
- * tenders that want SUPPLY. Technicians never (they are not companies).
+ * Verified companies may bid on any tender but a cabin request for quotes; approved
+ * parts traders only on tenders that want SUPPLY; cabin factories only on cabin
+ * requests (as TRADER). Technicians never (they are not companies).
  */
-export function bidderKind(f: BidderFacts, tender: { hasSupply: boolean }, now: Date): 'COMPANY' | 'TRADER' | null {
+export function bidderKind(f: BidderFacts, tender: { hasSupply: boolean; cabin?: boolean }, now: Date): 'COMPANY' | 'TRADER' | null {
+  if (tender.cabin) return f.trader?.isCabinManufacturer && traderApproved(f.trader, now) ? 'TRADER' : null;
   if (f.verifiedCompany) return 'COMPANY';
   if (tender.hasSupply && traderApproved(f.trader, now)) return 'TRADER';
   return null;

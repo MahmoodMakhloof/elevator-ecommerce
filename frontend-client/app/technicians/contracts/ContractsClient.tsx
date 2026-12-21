@@ -2,6 +2,7 @@
 
 /** OWNER: agent "COMPLETE-SERVICES". «عقودي»: maintenance contracts offered to me (offers, active, past). */
 
+import { OrdersSwitch } from "@/components/layout/OrdersSwitch";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -67,8 +68,9 @@ export function ContractsClient() {
 
   return (
     <div data-v2 className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-6 lg:py-10">
+      <OrdersSwitch active="contracts" />
       <header className="flex flex-col gap-2">
-        <h1 className="m-0 text-2xl font-bold leading-[1.35]">{L("عقودي", "My contracts")}</h1>
+        <h1 className="m-0 text-2xl font-bold leading-[1.35]">{L("عقود الصيانة", "Maintenance contracts")}</h1>
         <p className="m-0 text-sm leading-relaxed text-muted-foreground">
           {L(
             "عقود صيانة المصاعد التي يعرضها عليك الفنيون والشركات: تقبلها هنا، وتتابع جدول الزيارات وتؤكد كل زيارة. الدفع يتم مباشرةً بينكما.",
@@ -83,10 +85,10 @@ export function ContractsClient() {
         empty={items?.length === 0}
         emptyIcon={<FileSignature strokeWidth={1.75} />}
         emptyTitle={L("لا توجد عقود بعد", "No contracts yet")}
-        emptyBody={L("اطلب فنيًا للصيانة، ويمكنه أن يعرض عليك عقدًا شهريًا.", "Request a maintenance technician; they can offer you a monthly contract.")}
+        emptyBody={L("اطلب شركة صيانة، ويمكنها أن تعرض عليك عقدًا شهريًا.", "Request a maintenance company; it can offer you a monthly contract.")}
         emptyAction={
           <Link className="focus-ring press flex h-12 items-center rounded-md bg-action px-5 text-[15px] font-semibold text-action-foreground" href="/technicians/request">
-            {L("اطلب فني", "Request a technician")}
+            {L("اطلب شركة صيانة", "Request a maintenance company")}
           </Link>
         }
       >

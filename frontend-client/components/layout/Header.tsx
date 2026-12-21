@@ -1,23 +1,17 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   BadgeCheck,
   Boxes,
-  Building2,
   ChevronDown,
-  FileText,
   Gavel,
-  LifeBuoy,
   ListChecks,
   LogOut,
-  Menu,
   Moon,
   Sun,
-  Newspaper,
-  BookOpen,
   Package,
   Recycle,
   Search,
@@ -44,12 +38,11 @@ import { getCachedInitial } from "@/lib/home/session-hint";
 import { useIsDesktop } from "@/lib/hooks/useMediaQuery";
 import { useI18n } from "@/lib/i18n";
 import { useV2 } from "@/lib/i18n/v2";
-import { usePilot, useSiteConfig } from "@/components/providers/site-config-provider";
+import { usePilot } from "@/components/providers/site-config-provider";
 import { isHrefOpen } from "@/lib/pilot";
 import { StatusBadge } from "@/components/v2/StatusBadge";
 import { cn } from "@/lib/utils";
 import { HeaderSearch } from "./HeaderSearch";
-import { MobileDrawer } from "./MobileDrawer";
 import { PendingCount } from "@/components/v10/PendingAnswers";
 import { useV10 } from "@/lib/i18n/v10";
 import { LanguageSwitcher } from "./LanguageSwitcher";
@@ -100,7 +93,6 @@ export function Header() {
   const { t } = useI18n();
   const c = useV2();
   const v10 = useV10();
-  const salesPhone = useSiteConfig().contact.phonePrimary;
   const pilot = usePilot();
   const { toggle: toggleTheme, isDark } = useTheme();
   const mounted = useMounted();
@@ -109,31 +101,11 @@ export function Header() {
   // The account dropdown is desktop-only and the merged menu button phone-only;
   // only one of them is ever in the DOM (they share the account-menu test id).
   const isDesktop = useIsDesktop();
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const mobileSearchRef = useRef<HTMLInputElement>(null);
   const desktopSearchRef = useRef<HTMLInputElement>(null);
-  const closeMobile = useCallback(() => setMobileOpen(false), []);
   const focus = isFocusRoute(pathname);
   const tab = activeTab(pathname);
-
-  // The drawer's collapsed "company" group.
-  const companyLinks = [
-    { href: "/blog", label: t.nav.blog, icon: Newspaper },
-    { href: "/guides", label: c.footer.guides, icon: BookOpen },
-    { href: "/how-it-works", label: t.nav.howItWorks, icon: FileText },
-    { href: "/about", label: t.nav.about, icon: Building2 },
-    { href: "/support", label: t.nav.support, icon: LifeBuoy },
-  ];
-
-  // Navigating closes the drawer (the "previous prop" pattern avoids a flash
-  // of the old overlay on the new page that an effect would leave).
-  const [lastPath, setLastPath] = useState(pathname);
-  if (lastPath !== pathname) {
-    setLastPath(pathname);
-    setMobileOpen(false);
-  }
 
   // Raise the bar (shadow-2) only once content scrolls under it.
   useEffect(() => {
@@ -164,8 +136,6 @@ export function Header() {
     router.push("/");
     if (!(await serverEnded)) toast.error(t.nav.logoutServerFailed);
   };
-
-  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
   const firstName = (user?.name || "").trim().split(/\s+/)[0];
   const isPro = !!(user?.serviceProviderId || (user?.proType && user?.proVerifiedAt));
@@ -413,15 +383,13 @@ export function Header() {
               ) : (
                 <>
                   <span className="hidden h-11 w-32 lg:inline-block" aria-hidden />
-                  {/* Phones and tablets: one button for the account and the menu. */}
-                  <button
-                    type="button"
-                    ref={menuButtonRef}
+                  {/* Phones and tablets (owner 2026-12-21: no drawer): the avatar opens the
+                      profile page, which holds every account link; a guest gets sign-in. */}
+                  <Link
+                    href={user ? "/profile" : "/login"}
                     data-testid={user ? "account-menu" : "header-menu"}
-                    aria-label={user ? c.nav.account : c.nav.menu}
-                    aria-expanded={mobileOpen}
-                    aria-haspopup="dialog"
-                    onClick={() => setMobileOpen(true)}
+                    aria-label={user ? c.nav.account : c.nav.login}
+                    aria-current={user && pathname.startsWith("/profile") ? "page" : undefined}
                     className={cn(iconBtn, "-me-2 lg:hidden")}
                   >
                     {user ? (
@@ -429,9 +397,9 @@ export function Header() {
                         {(user.name || "M").trim().charAt(0).toUpperCase()}
                       </span>
                     ) : (
-                      <Menu aria-hidden className="size-[22px]" strokeWidth={1.75} />
+                      <UserRound aria-hidden className="size-[22px]" strokeWidth={1.75} />
                     )}
-                  </button>
+                  </Link>
                 </>
               )}
             </div>
@@ -439,19 +407,6 @@ export function Header() {
         </div>
       </header>
 
-      {mounted && (
-        <MobileDrawer
-          open={mobileOpen}
-          onClose={closeMobile}
-          returnFocusRef={menuButtonRef}
-          user={user}
-          sessionState={sessionState}
-          onLogout={handleLogout}
-          isActive={isActive}
-          companyLinks={companyLinks}
-          salesPhone={salesPhone}
-        />
-      )}
     </>
   );
 }

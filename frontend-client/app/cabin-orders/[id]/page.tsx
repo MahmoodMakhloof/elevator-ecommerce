@@ -170,7 +170,7 @@ export default function CabinOrderPage() {
                 </div>
                 <Button asChild variant="outline" size="lg" className="w-full shrink-0 sm:w-auto">
                   <Link href={offerRequestHref("installation", { title: L("تركيب كابينة مصعد", "Installing an elevator cabin") })}>
-                    {L("اطلب فني للتركيب", "Request an installer")}
+                    {L("اطلب فنيًّا أو شركة للتركيب", "Request an installer")}
                     <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
                   </Link>
                 </Button>

@@ -68,7 +68,9 @@ export default function BidderTendersScreen() {
 
   // A guest (or a deep link before sign-in) goes to sign-in like every other gated route.
   if (status === 'signedOut') return <Redirect href={SIGN_IN_ROUTE} />;
-  const title = <Stack.Screen options={{ title: t('tenders.screens.list') }} />;
+  // A cabin factory only sees cabin design requests for quotes (free): its own words.
+  const factoryOnly = !!elig.data?.factory && !elig.data?.trader;
+  const title = <Stack.Screen options={{ title: factoryOnly ? t('tenders.list.titleFactory') : t('tenders.screens.list') }} />;
   if (elig.loading && !elig.data) return <>{title}<ListSkeleton rows={4} height={96} /></>;
   if (elig.error && !elig.data) return <>{title}<ErrorState error={elig.error} onRetry={elig.reload} signInHref={SIGN_IN_ROUTE} /></>;
 
@@ -76,7 +78,7 @@ export default function BidderTendersScreen() {
     <>
       {title}
       <View style={styles.top}>
-        <Text variant="caption" tone="muted">{t('tenders.list.intro')}</Text>
+        <Text variant="caption" tone="muted">{factoryOnly ? t('tenders.list.introFactory') : t('tenders.list.intro')}</Text>
         {!elig.data?.eligible ? <Text tone="warning">{t('tenders.list.notEligible')}</Text> : null}
         <SegmentedTabs<Tab>
           options={[
@@ -86,7 +88,7 @@ export default function BidderTendersScreen() {
           value={tab}
           onChange={setTab}
         />
-        {tab === 'open' && elig.data?.eligible ? (
+        {tab === 'open' && elig.data?.eligible && !factoryOnly ? (
           <ServicePicker
             countryCode={elig.data?.countryCode ?? null}
             selected={service ? [service] : []}

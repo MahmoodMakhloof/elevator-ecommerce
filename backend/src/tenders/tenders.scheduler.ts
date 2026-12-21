@@ -5,7 +5,7 @@ import { CronLockService } from '../common/cron-lock.service';
 import { TendersService } from './tenders.service';
 import { TenderFilesService } from './tender-files.service';
 import { notifyTender, readTenderSettings } from './tenders.util';
-import { followUpDue, traderMuted } from './tender-policy';
+import { followUpDue, isCabinTender, traderMuted } from './tender-policy';
 import { quietCountryCodes } from '../common/quiet-countries.util';
 
 const TICK_MS = 60_000;
@@ -81,6 +81,22 @@ export class TendersScheduler {
       // Claim first: a crash means some companies miss the notice, never a duplicate.
       const { count } = await this.prisma.tender.updateMany({ where: { id: t.id, announcedAt: null }, data: { announcedAt: now } });
       if (!count) continue;
+      // A cabin design's request for quotes goes to the cabin factories only.
+      if (isCabinTender(t.services)) {
+        const factories = await this.prisma.traderProfile.findMany({
+          where: {
+            isCabinManufacturer: true,
+            isActive: true,
+            anonymizedAt: null,
+            userId: { not: t.customerId },
+            OR: [{ countryCode: t.countryCode }, { servedCountries: { some: { countryCode: t.countryCode } } }],
+          },
+          select: { userId: true, marketMutedAt: true, marketMutedUntil: true },
+          take: ANNOUNCE_MAX,
+        });
+        for (const f of factories) if (!traderMuted(f, now)) await notifyTender(this.prisma, f.userId, 'bidder', t, 'newTender');
+        continue;
+      }
       const companies = await this.prisma.user.findMany({
         where: {
           id: { not: t.customerId },

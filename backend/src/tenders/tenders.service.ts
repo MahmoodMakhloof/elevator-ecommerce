@@ -24,6 +24,9 @@ import {
   deadlineProblem,
   earlyClosePlan,
   feesFor,
+  feesForTender,
+  isCabinTender,
+  CABIN_TENDER_SLUG,
   normalizeService,
   normalizeServices,
   roundMoney,
@@ -117,10 +120,10 @@ export class TendersService {
     if (recent >= createCap) throw tenderError(HttpStatus.TOO_MANY_REQUESTS, 'TENDER_CREATE_CAP', `At most ${createCap} tenders per day`);
 
     const place = await this.checkPlace(dto.countryCode, dto.regionId ?? null);
-    if (!feesFor(s, place.code)) {
+    const services = await this.validateServices(dto.services, place.code);
+    if (!feesForTender(s, place.code, services)) {
       throw tenderError(HttpStatus.CONFLICT, 'TENDER_FEES_NOT_CONFIGURED', 'Tenders are not open in this country yet');
     }
-    const services = await this.validateServices(dto.services, place.code);
     const deadline = new Date(dto.deadline);
     this.assertDeadline(deadline, s);
     if (dto.sourceProjectId) {
@@ -197,7 +200,7 @@ export class TendersService {
           throw tenderError(HttpStatus.CONFLICT, 'TENDER_LOCKED', 'Cancel the pending payment before changing the country');
         }
         const place = await this.checkPlace(code, dto.regionId ?? (code === t.countryCode ? t.regionId : null));
-        if (!feesFor(s, place.code)) throw tenderError(HttpStatus.CONFLICT, 'TENDER_FEES_NOT_CONFIGURED', 'Tenders are not open in this country yet');
+        if (!feesForTender(s, place.code, dto.services ?? t.services)) throw tenderError(HttpStatus.CONFLICT, 'TENDER_FEES_NOT_CONFIGURED', 'Tenders are not open in this country yet');
         data.countryCode = place.code;
         data.currency = place.currency;
         data.currencyDecimals = place.currencyDecimals;
@@ -270,7 +273,7 @@ export class TendersService {
         throw tenderError(HttpStatus.CONFLICT, 'TENDER_STATE', `The tender is ${t.status}`);
       }
       this.assertDeadline(t.deadline, { ...s, minDurationHours: 1 });
-      const fees = feesFor(s, t.countryCode);
+      const fees = feesForTender(s, t.countryCode, t.services);
       if (!fees) throw tenderError(HttpStatus.CONFLICT, 'TENDER_FEES_NOT_CONFIGURED', 'Tenders are not open in this country yet');
       const amount = roundMoney(fees.creation, t.currencyDecimals);
       const open = await tx.tenderPayment.findFirst({
@@ -329,7 +332,7 @@ export class TendersService {
   /** DRAFT/PENDING_PAYMENT → OPEN; freezes the entry fee bidders will pay. */
   async publishTx(tx: Tx, tenderId: string, s: TenderSettings, creationFee: number) {
     const t = await tx.tender.findUniqueOrThrow({ where: { id: tenderId } });
-    const fees = feesFor(s, t.countryCode) ?? { creation: 0, entry: 0 };
+    const fees = feesForTender(s, t.countryCode, t.services) ?? { creation: 0, entry: 0 };
     const { count } = await tx.tender.updateMany({
       where: { id: tenderId, status: { in: ['DRAFT', 'PENDING_PAYMENT'] } },
       data: {
@@ -881,11 +884,14 @@ export class TendersService {
       isVerifiedCompanyProvider(this.prisma as any, userId),
       this.prisma.traderProfile.findUnique({
         where: { userId },
-        select: { id: true, isActive: true, marketMutedAt: true, marketMutedUntil: true, anonymizedAt: true, countryCode: true },
+        select: { id: true, isActive: true, marketMutedAt: true, marketMutedUntil: true, anonymizedAt: true, countryCode: true, isCabinManufacturer: true, isSupplier: true },
       }),
     ]);
     const now = new Date();
-    const anySupply = bidderKind({ verifiedCompany: company, trader }, { hasSupply: true }, now);
+    // A factory-only business (no parts supply) bids on cabin requests, not supply tenders.
+    const supplier = trader && trader.isSupplier !== false ? trader : null;
+    const anySupply = bidderKind({ verifiedCompany: company, trader: supplier }, { hasSupply: true }, now);
+    const factory = bidderKind({ verifiedCompany: company, trader }, { hasSupply: false, cabin: true }, now) === 'TRADER';
     const profile = company
       ? await this.prisma.serviceProviderProfile.findUnique({ where: { userId }, select: { countryCode: true } })
       : null;
@@ -894,20 +900,26 @@ export class TendersService {
       trader: anySupply === 'TRADER',
       /** Traders only see tenders that want SUPPLY. */
       supplyOnly: !company && anySupply === 'TRADER',
-      eligible: !!anySupply,
+      /** A cabin factory: bids on cabin requests for quotes only (free). */
+      factory,
+      eligible: !!anySupply || factory,
       countryCode: profile?.countryCode ?? trader?.countryCode ?? null,
       traderId: trader?.id ?? null,
     };
   }
 
-  private async requireBidder(userId: string, tender: { hasSupply: boolean }) {
+  private async requireBidder(userId: string, tender: { hasSupply: boolean; services: unknown }) {
     const e = await this.eligibility(userId);
     const trader = e.traderId
-      ? await this.prisma.traderProfile.findUnique({ where: { id: e.traderId }, select: { isActive: true, marketMutedAt: true, marketMutedUntil: true, anonymizedAt: true } })
+      ? await this.prisma.traderProfile.findUnique({ where: { id: e.traderId }, select: { isActive: true, marketMutedAt: true, marketMutedUntil: true, anonymizedAt: true, isCabinManufacturer: true, isSupplier: true } })
       : null;
-    const kind = bidderKind({ verifiedCompany: e.company, trader }, tender, new Date());
+    const cabin = isCabinTender(tender.services);
+    const bidder = cabin || trader?.isSupplier !== false ? trader : null;
+    const kind = bidderKind({ verifiedCompany: e.company, trader: bidder }, { hasSupply: tender.hasSupply, cabin }, new Date());
     if (!kind) {
-      throw tenderError(HttpStatus.FORBIDDEN, 'TENDER_NOT_ELIGIBLE', tender.hasSupply
+      throw tenderError(HttpStatus.FORBIDDEN, 'TENDER_NOT_ELIGIBLE', cabin
+        ? 'Only cabin factories can send offers on this cabin design'
+        : tender.hasSupply
         ? 'Only verified companies and approved parts traders can join this tender'
         : 'Only verified installation/maintenance companies can join tenders');
     }
@@ -927,7 +939,9 @@ export class TendersService {
       customerId: { not: userId },
       ...(countryCode ? { countryCode } : {}),
       ...(q.regionId ? { regionId: q.regionId } : {}),
-      ...(e.supplyOnly ? { hasSupply: true } : {}),
+      // Who sees what: companies everything but cabin requests, parts traders SUPPLY
+      // tenders, cabin factories the cabin requests for quotes.
+      AND: [{ OR: this.bidderScopes(e) }],
       ...(q.service && normalizeService(q.service)
         ? { OR: storedServiceVariants(normalizeService(q.service)!).map((v) => ({ services: { array_contains: [v] } })) }
         : {}),
@@ -957,6 +971,15 @@ export class TendersService {
       pageSize,
       countryCode: countryCode ?? null,
     };
+  }
+
+  private bidderScopes(e: { company: boolean; trader: boolean; factory: boolean }): Prisma.TenderWhereInput[] {
+    const cabin: Prisma.TenderWhereInput = { services: { array_contains: [CABIN_TENDER_SLUG] } };
+    const scopes: Prisma.TenderWhereInput[] = [];
+    if (e.company) scopes.push({ NOT: cabin });
+    else if (e.trader) scopes.push({ hasSupply: true, NOT: cabin });
+    if (e.factory) scopes.push(cabin);
+    return scopes.length ? scopes : [{ id: '' }];
   }
 
   async myParticipations(userId: string) {
@@ -1008,7 +1031,15 @@ export class TendersService {
       // Not joined: only open, visible tenders, and only to eligible bidders.
       if (status !== 'OPEN' || t.hiddenAt) throw new NotFoundException('Tender not found');
       const e = await this.eligibility(userId);
-      const kind = e.eligible && (e.company || t.hasSupply) ? (e.company ? 'COMPANY' : 'TRADER') : null;
+      const kind = !e.eligible
+        ? null
+        : isCabinTender(t.services)
+          ? (e.factory ? 'TRADER' : null)
+          : e.company
+            ? 'COMPANY'
+            : t.hasSupply && e.trader
+              ? 'TRADER'
+              : null;
       const pending = participant
         ? await this.prisma.tenderPayment.findFirst({ where: { participantId: participant.id, status: { in: ['PENDING', 'RECEIPT_SUBMITTED', 'REJECTED'] } }, orderBy: { createdAt: 'desc' } })
         : null;
@@ -1054,7 +1085,7 @@ export class TendersService {
   }
 
   async join(userId: string, id: string, method: 'WALLET' | 'BANK_TRANSFER') {
-    const pre = await this.prisma.tender.findUnique({ where: { id }, select: { hasSupply: true, customerId: true } });
+    const pre = await this.prisma.tender.findUnique({ where: { id }, select: { hasSupply: true, services: true, customerId: true } });
     if (!pre || pre.customerId === userId) throw new NotFoundException('Tender not found');
     const who = await this.requireBidder(userId, pre);
     const audits: WalletAuditItem[] = [];

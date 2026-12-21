@@ -269,6 +269,8 @@ export interface TenderEligibility {
   company: boolean;
   trader: boolean;
   supplyOnly: boolean;
+  /** A cabin factory: sees only cabin design requests for quotes (free to join). */
+  factory?: boolean;
   eligible: boolean;
   countryCode: string | null;
 }

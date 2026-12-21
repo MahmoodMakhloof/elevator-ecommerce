@@ -13,6 +13,8 @@ import {
   detectTenderFile,
   earlyClosePlan,
   feesFor,
+  feesForTender,
+  isCabinTender,
   mayReadTenderFile,
   nextStatus,
   normalizeService,
@@ -182,6 +184,21 @@ describe('who may bid', () => {
     expect(bidderKind({ verifiedCompany: false, trader: { ...trader, marketMutedAt: NOW } }, { hasSupply: true }, NOW)).toBeNull();
     expect(bidderKind({ verifiedCompany: false, trader: { ...trader, marketMutedAt: NOW, marketMutedUntil: new Date(NOW.getTime() + H) } }, { hasSupply: true }, NOW)).toBeNull();
     expect(bidderKind({ verifiedCompany: false, trader: { ...trader, marketMutedAt: new Date(0), marketMutedUntil: new Date(NOW.getTime() - H) } }, { hasSupply: true }, NOW)).toBe('TRADER');
+  });
+
+  it('cabin design requests for quotes: cabin factories only, never companies or parts traders', () => {
+    const factory = { ...trader, isCabinManufacturer: true };
+    expect(bidderKind({ verifiedCompany: false, trader: factory }, { hasSupply: false, cabin: true }, NOW)).toBe('TRADER');
+    expect(bidderKind({ verifiedCompany: true, trader: null }, { hasSupply: false, cabin: true }, NOW)).toBeNull();
+    expect(bidderKind({ verifiedCompany: false, trader }, { hasSupply: true, cabin: true }, NOW)).toBeNull();
+    expect(bidderKind({ verifiedCompany: false, trader: { ...factory, isActive: false } }, { hasSupply: false, cabin: true }, NOW)).toBeNull();
+  });
+
+  it('cabin requests for quotes are free whatever the tender fees', () => {
+    expect(isCabinTender(['cabin-manufacturing'])).toBe(true);
+    expect(isCabinTender(['installation', 'SUPPLY'])).toBe(false);
+    const s = parseTenderSettings({});
+    expect(feesForTender({ ...s, defaultFees: { creation: 100, entry: 50 } }, 'EG', ['cabin-manufacturing'])).toEqual({ creation: 0, entry: 0 });
   });
 
   it('technicians (not verified companies, no trader profile) never', () => {
