@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ProviderJobClient } from "./ProviderJobClient";
 
 export const metadata: Metadata = {
-  title: "طلب فني — لوحة مقدّم الخدمة — مونترا",
+  title: "طلب فني — لوحة مقدّم الخدمة",
   robots: { index: false, follow: false },
 };
 

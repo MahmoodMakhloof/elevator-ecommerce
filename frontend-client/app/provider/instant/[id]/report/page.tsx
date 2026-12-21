@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { InstantReportClient } from "./InstantReportClient";
 
 export const metadata: Metadata = {
-  title: "تقرير الزيارة — لوحة مقدّم الخدمة — مونترا",
+  title: "تقرير الزيارة — لوحة مقدّم الخدمة",
   robots: { index: false, follow: false },
 };
 

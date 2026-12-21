@@ -24,6 +24,13 @@ export default function robots(): MetadataRoute.Robots {
         '/favorites',
         '/notifications',
         '/rewards',
+        // More account-only lists (SEO review 2026-12-21): they rendered an empty
+        // shell to crawlers with no noindex.
+        '/maintenance',
+        '/service-requests',
+        '/market/requests',
+        '/market/chat',
+        '/studio/designs',
         // Exact page and its subtree only: a bare '/projects' prefix also
         // matched the public portfolio at /projects-gallery.
         '/projects$',

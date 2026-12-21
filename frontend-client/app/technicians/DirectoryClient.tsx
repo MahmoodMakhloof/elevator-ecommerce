@@ -6,7 +6,7 @@
  * rating and kind; ranked by the server. Phones are never shown here.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Filter, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,8 @@ import { servicesApi, type Paged, type ProKind, type ProviderCard } from "./_lib
 import { CategoryOptions, ProviderCardView, useCategories } from "./_ui/bits";
 import { FeatureScene } from "@/components/motion/FeatureScene";
 
-export function DirectoryClient() {
+/** `initial`: the first page read on the server (Egypt, no filters), so the HTML lists providers. */
+export function DirectoryClient({ initial = null }: { initial?: Paged<ProviderCard> | null } = {}) {
   const { L, name } = useMarket();
   const [countries, setCountries] = useState<Country[]>([]);
   const [regions, setRegions] = useState<Region[]>([]);
@@ -34,9 +35,9 @@ export function DirectoryClient() {
   const [minRating, setMinRating] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [page, setPage] = useState(1);
-  const [data, setData] = useState<Paged<ProviderCard> | null>(null);
+  const [data, setData] = useState<Paged<ProviderCard> | null>(initial);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initial);
   const categories = useCategories(countryCode);
 
   useEffect(() => {
@@ -51,7 +52,13 @@ export function DirectoryClient() {
     apiClient.getRegions(countryCode).then(setRegions).catch(() => setRegions([]));
   }, [countryCode]);
 
+  // The server already read the first, unfiltered page: keep it on screen until a filter changes.
+  const serverPage = useRef(!!initial);
   useEffect(() => {
+    if (serverPage.current) {
+      serverPage.current = false;
+      return;
+    }
     let off = false;
     setLoading(true);
     setError(null);

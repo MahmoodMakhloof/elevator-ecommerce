@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { FeatureScene } from "@/components/motion/FeatureScene";
 
 export const metadata: Metadata = {
-  title: "سوق المستعمل — معدات وقطع مصاعد مستعملة وفائض مخزون | مونترا",
+  title: "سوق المستعمل — معدات وقطع مصاعد مستعملة وفائض مخزون",
   description: "اشترِ وبِع معدات وقطع مصاعد مستعملة وفائض مخزون التجار مباشرة من البائعين: ماكينات، كنترول، أبواب، كبائن، سكك وحبال، في مصر والدول العربية.",
   alternates: { canonical: `${SITE_URL}/used` },
 };

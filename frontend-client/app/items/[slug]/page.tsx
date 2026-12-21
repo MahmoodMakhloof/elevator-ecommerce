@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import type { Item } from "@/lib/types";
-import { fetchItem, fetchItemBySlug, fetchOrderGovernorateCount } from "@/lib/catalog/server";
+import { fetchCatalogPage, fetchItem, fetchItemBySlug, fetchOrderGovernorateCount } from "@/lib/catalog/server";
 import { ItemDetailClient } from "@/components/product/ItemDetailClient";
 import { ProductJsonLd } from "@/components/product/ProductJsonLd";
 import { UsedAlternatives } from "@/components/used/StoreLink";
@@ -98,12 +98,18 @@ export default async function ItemDetailsPage({
   }
 
   const governorateCount = await fetchOrderGovernorateCount();
+  // SEO (2026-12-21): related products read on the server, so the page links to its
+  // neighbours in the HTML (they were loaded in the browser only).
+  const related = item.category?.id
+    ? (await fetchCatalogPage({ categoryId: item.category.id, limit: 8 })).items.filter((i) => i.id !== item.id).slice(0, 6)
+    : [];
 
   return (
     <>
       <ProductJsonLd item={item} />
       <ItemDetailClient
         initialItem={item}
+        initialRelated={related}
         governorateCount={governorateCount}
         montraRating={await fetchReviewSummary()}
         belowBuy={

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ProviderEarningsClient } from "./ProviderEarningsClient";
 
 export const metadata: Metadata = {
-  title: "أرباحي — مونترا",
+  title: "أرباحي",
   robots: { index: false, follow: false },
 };
 

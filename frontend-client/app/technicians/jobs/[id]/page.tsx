@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { JobDetailClient } from "./JobDetailClient";
 
 export const metadata: Metadata = {
-  title: "عروض الفنيين على طلبك — مونترا",
+  title: "عروض الفنيين على طلبك",
   robots: { index: false, follow: false },
 };
 

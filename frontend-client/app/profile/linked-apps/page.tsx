@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LinkedAppsClient } from "./LinkedAppsClient";
 
 export const metadata: Metadata = {
-  title: "التطبيقات المرتبطة — مونترا",
+  title: "التطبيقات المرتبطة",
   robots: { index: false, follow: false },
 };
 

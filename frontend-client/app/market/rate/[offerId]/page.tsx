@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { RateClient } from "./RateClient";
 
 export const metadata: Metadata = {
-  title: "قيّم التاجر — مونترا",
+  title: "قيّم التاجر",
   robots: { index: false, follow: false },
 };
 

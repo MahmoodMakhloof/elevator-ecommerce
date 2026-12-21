@@ -62,7 +62,7 @@ export function CategoriesClient({
             {locale === "ar" ? "كتالوج المنتجات" : "Catalog"}
           </Badge>
         }
-        title={t.nav.categories}
+        title={locale === "ar" ? "أقسام قطع غيار المصاعد" : "Elevator spare parts categories"}
         description={
           locale === "ar"
             ? "تصفح قطع غيار المصاعد حسب القسم وانتقل مباشرة إلى المنتجات المتاحة."
