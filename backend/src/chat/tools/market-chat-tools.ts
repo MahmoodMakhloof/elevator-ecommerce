@@ -5,7 +5,8 @@
  * talking: the model passes arguments, never a user id.
  *
  * Safety (same rules as the other bot tools):
- *  - every tool needs a WhatsApp chat linked to a Montra account (by code);
+ *  - every tool acts for the account of the number that is writing (whatsapp-link.service.ts,
+ *    accountForChat); a number without an account gets one when it asks for something;
  *  - nothing is posted without the customer's explicit «تمام»: prepare_* only
  *    stores a draft (30 minutes, bound to this chat) and returns a summary; the
  *    confirm_* tool posts that exact draft once, and only after the customer
@@ -57,7 +58,7 @@ export const MARKET_CHAT_TOOL_DECLARATIONS: ToolDeclaration[] = [
   {
     name: 'confirm_quote_request',
     description: 'انشر طلب عرض السعر اللي اتجهّز بـ prepare_quote_request. استخدمها بس بعد ما العميل يوافق صراحة على الملخص.',
-    parameters: { type: 'object', properties: { draftId: { type: 'string', description: 'معرّف المسودة' } }, required: ['draftId'] },
+    parameters: { type: 'object', properties: { draftId: { type: 'string', description: 'معرّف المسودة (اختياري: من غيره بتتنشر آخر مسودة في الشات)' } } },
   },
   {
     name: 'prepare_technician_request',
@@ -82,11 +83,11 @@ export const MARKET_CHAT_TOOL_DECLARATIONS: ToolDeclaration[] = [
   {
     name: 'confirm_technician_request',
     description: 'انشر طلب الفني اللي اتجهّز بـ prepare_technician_request، بعد موافقة العميل الصريحة بس.',
-    parameters: { type: 'object', properties: { draftId: { type: 'string', description: 'معرّف المسودة' } }, required: ['draftId'] },
+    parameters: { type: 'object', properties: { draftId: { type: 'string', description: 'معرّف المسودة (اختياري: من غيره بتتنشر آخر مسودة في الشات)' } } },
   },
   {
     name: 'get_my_requests',
-    description: 'حالة طلباتي: آخر طلبات عروض الأسعار (عدد العروض وأقل سعر) وطلبات الفنيين للحساب المربوط بالواتساب ده، مع رابط كل طلب.',
+    description: 'حالة طلباتي: آخر طلبات عروض الأسعار (عدد العروض وأقل سعر) وطلبات الفنيين للعميل ده، مع رابط كل طلب.',
     parameters: { type: 'object', properties: {} },
   },
 ];

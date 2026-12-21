@@ -27,6 +27,8 @@ export interface User {
   createdAt?: string;
   updatedAt?: string;
   isActive?: boolean;
+  /** Set while a Montra admin works as this account (docs/ACT_AS.md): shows the ActingBar. */
+  actingAdmin?: { name: string; until: string | null };
 }
 
 export interface TraderProfile {

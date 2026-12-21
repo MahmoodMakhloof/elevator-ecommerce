@@ -128,3 +128,28 @@ describe('JwtStrategy — ADMIN absolute session cap (SEC-4)', () => {
     ).resolves.toBeTruthy();
   });
 });
+
+describe('JwtStrategy — an admin working as a customer (act-as)', () => {
+  const admin = { id: 'a1', name: 'Boss', role: 'ADMIN', isActive: true, tokenVersion: 4 };
+  const customer = { ...baseUser, id: 'c1', role: 'CUSTOMER' };
+  const now = () => Math.floor(Date.now() / 1000);
+  const claims = (o: object = {}) => ({ sub: 'c1', tokenVersion: 0, scope: 'act', act: 'a1', actTv: 4, oiat: now(), iat: now(), exp: now() + 7200, ...o });
+  const strategy = (c: any, a: any) => new JwtStrategy({ user: { findUnique: jest.fn(async ({ where }: any) => (where.id === 'a1' ? a : c)) } } as unknown as PrismaService);
+
+  it('is the customer, and says which admin is behind it', async () => {
+    const r: any = await strategy(customer, admin).validate(claims());
+    expect(r).toMatchObject({ id: 'c1', role: 'CUSTOMER', actingAdmin: { id: 'a1', name: 'Boss' } });
+  });
+
+  it.each([
+    ['the admin was demoted', customer, { ...admin, role: 'CUSTOMER' }, {}],
+    ['the admin was disabled', customer, { ...admin, isActive: false }, {}],
+    ['the admin signed out everywhere', customer, { ...admin, tokenVersion: 5 }, {}],
+    ['the admin is gone', customer, null, {}],
+    ['two hours have passed', customer, admin, { oiat: now() - 7300 }],
+    ['the account became staff', { ...customer, role: 'FINANCE' }, admin, {}],
+    ['the scope is missing', customer, admin, { scope: undefined }],
+  ])('ends when %s', async (_why, c, a, o) => {
+    await expect(strategy(c, a).validate(claims(o))).rejects.toMatchObject({ status: 401 });
+  });
+});

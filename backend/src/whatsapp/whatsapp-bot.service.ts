@@ -9,6 +9,7 @@ import { formatBotReply, withCartLink } from './format';
 import { WhatsAppBotToolsService } from './whatsapp-bot-tools';
 import { overAiHourlyCap } from './scheduling';
 import { ADMIN_TEXT, WA_TEXT } from './texts';
+import { withSignInLink } from './whatsapp-account-tools';
 import { USABLE, buildHistory } from './history';
 import { WhatsAppMemoryService, WhatsAppMemory } from './whatsapp-memory.service';
 
@@ -74,8 +75,8 @@ export class WhatsAppBotService {
     try {
       // A photo from a linked customer is kept for a quote request / technician job (COMPLETE-MARKET).
       if (image) await this.botTools.rememberPhoto?.(conv.chatId, image).catch(() => undefined);
-      // Bound to this chat: order lookups can only ever see the linked account.
-      const tools = this.botTools.forChat(conv.chatId);
+      // Bound to this chat: the tools only ever act for the account of the number that is writing.
+      const tools = this.botTools.forChat(conv.chatId, (await this.botTools.accountFor?.(conv.chatId)) ?? null);
       const res = await this.chat.sendMessage({
         channel: 'whatsapp',
         messages,
@@ -83,9 +84,9 @@ export class WhatsAppBotService {
         recentProducts: memory.recentProducts,
         channelTools: tools,
       });
-      const body = withCartLink(
-        formatBotReply(res.reply, res.parts ?? [], this.env.clientUrl),
-        tools.cartLinks[tools.cartLinks.length - 1],
+      const body = withSignInLink(
+        withCartLink(formatBotReply(res.reply, res.parts ?? [], this.env.clientUrl), tools.cartLinks[tools.cartLinks.length - 1]),
+        tools.signInLink,
       );
       if (!body.trim()) return 'failed';
       await this.outbox.enqueue({ conversationId: conv.id, kind: 'AI', body }, now);

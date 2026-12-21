@@ -1,19 +1,19 @@
 import { createMockPrisma } from '../../test/helpers/prisma.mock';
 import { readWhatsAppEnv } from './whatsapp.env';
-import { HOW_TO_LINK_AR, WHATSAPP_TOOL_DECLARATIONS, WhatsAppBotToolsService } from './whatsapp-bot-tools';
+import { NO_ACCOUNT_YET, WHATSAPP_TOOL_DECLARATIONS, WhatsAppBotToolsService } from './whatsapp-bot-tools';
 
 describe('WhatsAppBotToolsService', () => {
   const CHAT = '201111111111@c.us';
   let prisma: ReturnType<typeof createMockPrisma>;
   let shares: { create: jest.Mock };
-  let link: { customerForChat: jest.Mock };
+  let link: { accountForChat: jest.Mock };
   let service: WhatsAppBotToolsService;
   const env = { ...readWhatsAppEnv({}), enabled: true };
 
   beforeEach(() => {
     prisma = createMockPrisma(['order']);
     shares = { create: jest.fn() };
-    link = { customerForChat: jest.fn() };
+    link = { accountForChat: jest.fn() };
     service = new WhatsAppBotToolsService(prisma as any, shares as any, link as any, env);
   });
 
@@ -23,23 +23,23 @@ describe('WhatsAppBotToolsService', () => {
   });
 
   describe('get_my_orders', () => {
-    it('an unlinked chat gets how-to-link and no order query at all', async () => {
-      link.customerForChat.mockResolvedValue(null);
+    it('a number without an account gets a plain answer and no order query at all', async () => {
+      link.accountForChat.mockResolvedValue(null);
       const res = await service.forChat(CHAT).execute('get_my_orders', {});
-      expect(res).toEqual({ linked: false, howToLink: HOW_TO_LINK_AR });
+      expect(res).toEqual(NO_ACCOUNT_YET);
       expect(prisma.order.findMany).not.toHaveBeenCalled();
     });
 
     it('reads only the linked account, whatever the model passes', async () => {
-      link.customerForChat.mockResolvedValue({ id: 'u1', name: 'A' });
+      link.accountForChat.mockResolvedValue({ id: 'u1', name: 'A' });
       prisma.order.findMany.mockResolvedValue([]);
       await service.forChat(CHAT).execute('get_my_orders', { reference: 'ORD-9', userId: 'u2' });
-      expect(link.customerForChat).toHaveBeenCalledWith(CHAT);
+      expect(link.accountForChat).toHaveBeenCalledWith(CHAT);
       expect(prisma.order.findMany.mock.calls[0][0].where).toEqual({ userId: 'u1', orderNumber: 'ORD-9' });
     });
 
     it('returns reference, Arabic status, total, next step and our own link', async () => {
-      link.customerForChat.mockResolvedValue({ id: 'u1', name: 'A' });
+      link.accountForChat.mockResolvedValue({ id: 'u1', name: 'A' });
       prisma.order.findMany.mockResolvedValue([
         {
           id: 'o1',
@@ -71,7 +71,7 @@ describe('WhatsAppBotToolsService', () => {
     });
 
     it('says so when a reference is not on this account', async () => {
-      link.customerForChat.mockResolvedValue({ id: 'u1', name: 'A' });
+      link.accountForChat.mockResolvedValue({ id: 'u1', name: 'A' });
       prisma.order.findMany.mockResolvedValue([]);
       const res: any = await service.getMyOrders(CHAT, { reference: 'ORD-X' });
       expect(res).toMatchObject({ linked: true, orders: [], note: expect.any(String) });

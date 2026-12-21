@@ -86,6 +86,7 @@ export const NAV_ITEMS: NavItem[] = [
   page("referrals", "هات زميلك", "/referrals", Gift, "operations", { keywords: ["دعوة", "إحالة", "مكافأة", "referral", "زميل", "مشبوه"] }),
   page("approvals", "طابور الموافقات", "/approvals", ClipboardCheck, "operations", { keywords: ["موافقة", "مراجعة", "إيصالات", "مسؤول", "مهلة", "مكافأة صفقة", "approvals"] }),
   page("pilot", "المرحلة التجريبية", "/pilot", FlaskConical, "operations", { keywords: ["تجريبي", "pilot", "مناطق", "أقسام مخفية", "قائمة انتظار", "القاهرة الكبرى"] }),
+  page("act-as", "اشتغل باسم عميل", "/act-as", UserCog, "operations", { keywords: ["بالنيابة", "ادخل كأنه", "مكالمة", "مبيعات", "رقم", "impersonate", "act as"] }),
   page("concierge", "تسجيل طلب مكالمة", "/concierge", PhoneCall, "operations", { keywords: ["مكالمة", "تليفون", "واتساب", "طلب بالنيابة", "كونسيرج", "concierge"] }),
   page("supplier-tasks", "الطلب اللي ما اتلبّاش", "/supplier-tasks", Search, "operations", { keywords: ["ما اتلبّاش", "دوّر على مورّد", "طلب بلا عروض", "مهمة مورّد", "unmet"] }),
   page("concierge-offers", "مونترا كوسيط", "/concierge-offers", Handshake, "operations", { keywords: ["عرض بالنيابة", "هامش", "مونترا", "استلام", "تسليم", "concierge"] }),

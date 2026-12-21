@@ -27,6 +27,7 @@
  */
 
 import { maxSessionAgeMs } from '../common/auth/session-policy';
+import { ACT_SCOPE } from '../common/auth/act-session';
 
 export const STUDIO_EXCHANGE_SCOPE = 'studio-exchange';
 export const STUDIO_SCOPE = 'studio';
@@ -96,6 +97,8 @@ export function tokenAllowedFor(token: string, method: string, originalUrl: stri
   const scope = unverifiedScope(token);
   if (!scope) return true;
   if (scope === STUDIO_SCOPE) return studioScopeAllows(method, routePath(originalUrl));
+  // An admin acting as this account: whole site, minus what ActAsGuard refuses (act-as/).
+  if (scope === ACT_SCOPE) return true;
   // studio-exchange and any unknown scope never authenticate a request.
   return false;
 }

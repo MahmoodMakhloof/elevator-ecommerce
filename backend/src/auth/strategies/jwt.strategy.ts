@@ -6,6 +6,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { getJwtSecret } from '../../common/config/jwt.config';
 import { extractSession } from '../../common/auth/session-cookie';
 import { tokenAllowedFor } from '../../cabin/studio-session';
+import { ACT_SCOPE, ACT_SESSION_TTL_S, isActable } from '../../common/auth/act-session';
 import { ADMIN_MAX_SESSION_AGE_MS, WEB_MAX_SESSION_AGE_MS, isAdminRole, maxSessionAgeMs } from '../../common/auth/session-policy';
 
 function extractJwtFromCookieOrHeader(req: Request): string | null {
@@ -86,6 +87,8 @@ export async function validateJwtPayload(prisma: PrismaService, payload: any) {
     throw new UnauthorizedException('Token revoked');
   }
 
+  const actingAdmin = payload?.scope === ACT_SCOPE || payload?.act ? await actingAdminOf(prisma, payload, user.role) : null;
+
   return {
     id: user.id,
     email: user.email,
@@ -101,5 +104,23 @@ export async function validateJwtPayload(prisma: PrismaService, payload: any) {
     // unenrolled admin when the "required" setting is on.
     totpEnabledAt: user.totpEnabledAt ?? null,
     traderProfile: user.traderProfile,
+    // Set only while an admin works as this account (common/auth/act-session.ts).
+    ...(actingAdmin ? { actingAdmin } : {}),
   };
+}
+
+/**
+ * The admin behind an act-as token, re-read on every request: demoted, disabled or signed out
+ * (tokenVersion) ends the session at once, and it never outlives its 2 hours nor opens a staff account.
+ */
+async function actingAdminOf(prisma: PrismaService, payload: any, targetRole: string): Promise<{ id: string; name: string; until: string | null }> {
+  const age = typeof payload?.oiat === 'number' ? Date.now() / 1000 - payload.oiat : Infinity;
+  if (payload?.scope !== ACT_SCOPE || typeof payload?.act !== 'string' || age > ACT_SESSION_TTL_S || !isActable(targetRole)) {
+    throw new UnauthorizedException('Session expired');
+  }
+  const admin = await prisma.user.findUnique({ where: { id: payload.act }, select: { id: true, name: true, role: true, isActive: true, tokenVersion: true } });
+  if (!admin || !admin.isActive || !isAdminRole(admin.role) || (admin.tokenVersion ?? 0) !== payload.actTv) {
+    throw new UnauthorizedException('Session expired');
+  }
+  return { id: admin.id, name: admin.name, until: typeof payload.exp === 'number' ? new Date(payload.exp * 1000).toISOString() : null };
 }

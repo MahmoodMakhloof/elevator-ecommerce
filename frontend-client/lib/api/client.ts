@@ -262,6 +262,11 @@ class ApiClient {
     return response.data;
   }
 
+  /** The one-time sign-in link the WhatsApp bot sent (app/enter): sets the session cookie, returns the page to open. */
+  async consumeLoginLink(token: string): Promise<{ user: { id: string }; path: string }> {
+    return (await this.client.post("/auth/link/consume", { token })).data;
+  }
+
   async getCurrentUser() {
     const response = await this.client.get("/auth/me");
     return response.data;

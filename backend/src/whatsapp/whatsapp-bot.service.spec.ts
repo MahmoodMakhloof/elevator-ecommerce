@@ -97,7 +97,7 @@ describe('WhatsAppBotService', () => {
       channelTools: chatTools,
     });
     // The tools are bound to the chat that is talking, never to model input.
-    expect(botTools.forChat).toHaveBeenCalledWith(conv.chatId);
+    expect(botTools.forChat).toHaveBeenCalledWith(conv.chatId, null);
     expect(memory.load).toHaveBeenCalledWith('c1', null, NOW); // window not full
   });
 

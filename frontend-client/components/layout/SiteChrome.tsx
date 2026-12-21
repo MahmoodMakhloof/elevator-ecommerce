@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useInMontraApp } from "@/lib/studio/app-bridge";
 
-const AUTH_ROUTES = ["/login", "/register", "/forgot-password", "/reset-password"];
+const AUTH_ROUTES = ["/login", "/register", "/forgot-password", "/reset-password", "/enter"];
 
 /** Routes that are full-screen apps (or one-screen link pages) and draw their own chrome. */
 export function isAppShellRoute(pathname: string | null): boolean {

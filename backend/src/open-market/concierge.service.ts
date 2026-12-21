@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, HttpException, HttpStatus, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import * as bcrypt from 'bcrypt';
-import { randomBytes } from 'crypto';
+import { isActable } from '../common/auth/act-session';
 import { PrismaService } from '../prisma/prisma.service';
+import { findOrCreateByPhone } from '../users/phone-account';
 import { StorageService } from '../storage/storage.service';
 import { AttributionService } from '../growth/attribution.service';
 import { firstWhatsAppTag, RawAttribution } from '../growth/attribution';
@@ -24,7 +24,6 @@ import type { CreatePartRequestDto } from './dto/open-market.dto';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
-const NEW_CUSTOMER_NAME = { ar: 'عميل مونترا', en: 'Montra customer' } as const;
 
 export type NotifyResult =
   | { sent: true; via: 'TEMPLATE' | 'TEXT' }
@@ -128,45 +127,12 @@ export class ConciergeService {
 
   /** The account that owns this number, or a new shadow one. Never touches an email account's data. */
   private async customerFor(e164: string, dto: ConciergeRequestDto): Promise<{ id: string; created: boolean; locale: string }> {
-    const find = () =>
-      this.prisma.user.findUnique({
-        where: { loginPhone: e164 },
-        select: { id: true, role: true, isActive: true, anonymizedAt: true, locale: true },
-      });
-    const existing = await find();
-    if (existing) {
-      // A request for an admin / finance account, or a disabled one, is never opened this way.
-      if (!existing.isActive || existing.anonymizedAt || !['CUSTOMER', 'TRADER', 'CABIN_MANUFACTURER'].includes(existing.role)) {
-        throw new ConflictException({ statusCode: 409, code: 'CUSTOMER_NOT_ELIGIBLE', message: 'This number belongs to an account that cannot receive requests' });
-      }
-      return { id: existing.id, created: false, locale: existing.locale };
+    const { account, created } = await findOrCreateByPhone(this.prisma, e164, { name: dto.name, locale: dto.locale, countryCode: dto.countryCode });
+    // A request for an admin / finance account, or a disabled one, is never opened this way.
+    if (!created && (!account.isActive || account.anonymizedAt || !isActable(account.role))) {
+      throw new ConflictException({ statusCode: 409, code: 'CUSTOMER_NOT_ELIGIBLE', message: 'This number belongs to an account that cannot receive requests' });
     }
-    const locale = normalizeLocale(dto.locale ?? 'ar');
-    try {
-      const user = await this.prisma.user.create({
-        data: {
-          name: dto.name?.trim() || NEW_CUSTOMER_NAME[locale === 'en' ? 'en' : 'ar'],
-          phone: e164,
-          loginPhone: e164,
-          // Not verified: nobody proved this number yet. The first WhatsApp-code sign-in does, and takes the account over.
-          loginPhoneVerifiedAt: null,
-          locale,
-          countryCode: dto.countryCode,
-          // Unusable: the account has no password and no email, only the phone code can open it.
-          password: await bcrypt.hash(randomBytes(32).toString('hex'), 10),
-          role: 'CUSTOMER',
-          isShadow: true,
-        },
-        select: { id: true, locale: true },
-      });
-      return { id: user.id, created: true, locale: user.locale };
-    } catch (err: any) {
-      if (err?.code !== 'P2002') throw err;
-      // Someone created it a moment ago (another admin, or the customer signing in): use that one.
-      const raced = await find();
-      if (!raced) throw err;
-      return { id: raced.id, created: false, locale: raced.locale };
-    }
+    return { id: account.id, created, locale: account.locale };
   }
 
   /**

@@ -25,6 +25,10 @@ import { CreatePartRequestDto, SubmitOfferDto } from '../../open-market/dto/open
 import { ServiceJobsService } from '../../service-jobs/service-jobs.service';
 import { CreateServiceJobDto } from '../../service-jobs/dto/service-jobs.dto';
 import { CabinOrdersService, toCustomerCabinOrderView } from '../../cabin/cabin-orders.service';
+import { UsedMarketService } from '../../used-market/used-market.service';
+import { CreateListingDto } from '../../used-market/dto/used-market.dto';
+import { TendersService } from '../../tenders/tenders.service';
+import { UsersService } from '../../users/users.service';
 import { SupportService } from '../../support/support.service';
 import { WalletService } from '../../wallet/wallet.service';
 import { LoyaltyService } from '../../loyalty/loyalty.service';
@@ -46,6 +50,8 @@ export interface AccountUser {
   role: string;
   /** Set when a delegated team member acts for a business (X-Business-Id, business/member-access.ts). */
   member?: { userId: string; role: string; businessId: string } | null;
+  /** The chat has no buttons: the customer confirms by writing (whatsapp/whatsapp-bot-tools.ts). */
+  channel?: 'whatsapp';
 }
 
 /** The person who really acts (audit, pending-action binding). */
@@ -60,6 +66,10 @@ export interface AccountContext {
   locale: AgentLocale;
   /** The client's cart (web/app carts live on the device). Untrusted: re-priced and re-validated here. */
   cart: CartLine[];
+  /** Photos the user sent in this chat, already stored by us under their own account (WhatsApp). */
+  images?: () => Promise<string[]>;
+  /** How long a prepared action waits for the user's «yes» (default 10 minutes, the on-screen card). */
+  pendingTtlMs?: number;
 }
 
 /** What a tool hands back: data for the model, cards for the user. */
@@ -198,6 +208,12 @@ export class AccountToolsService {
         }
         try {
           const out = await this.run(def, user, checked.value, ctx);
+          // A chat without buttons gives the user longer to answer «تمام».
+          if (ctx.pendingTtlMs) {
+            for (const card of out.cards ?? []) {
+              if (card.kind === 'confirm') await this.store.extend(card.actionId, actorId(user), new Date(Date.now() + ctx.pendingTtlMs));
+            }
+          }
           if (def.risk === 'confirm' && out.cards?.some((c) => c.kind === 'confirm')) prepared++;
           cards.push(...(out.cards ?? []));
           this.audit({ event: def.risk === 'confirm' && out.cards?.some((c) => c.kind === 'confirm') ? 'action.prepared' : 'tool', tool: name, risk: def.risk, userId: actorId(user), role: user.member ? `member:${user.member.role}` : user.role, outcome: 'OK', ms: Date.now() - started });
@@ -250,6 +266,20 @@ export class AccountToolsService {
         return this.prepareTechnician(user, a, l);
       case 'cancel_job':
         return this.prepareCancelJob(user, a, l);
+      case 'reveal_job_contact':
+        return this.prepareRevealJob(user, a, l);
+      case 'get_my_used_listings':
+        return this.myUsedListings(user, l);
+      case 'create_used_listing':
+        return this.prepareUsedListing(user, a, ctx);
+      case 'mark_used_listing':
+        return this.prepareMarkListing(user, a, l);
+      case 'get_my_tenders':
+        return this.myTenders(user, l);
+      case 'save_my_address':
+        return this.saveAddress(user, a);
+      case 'update_my_name':
+        return this.updateName(user, a);
       case 'get_my_cabin_orders':
         return this.myCabinOrders(user, l);
       case 'get_my_tickets':
@@ -278,7 +308,7 @@ export class AccountToolsService {
   // ── Pending actions ─────────────────────────────────────────────────────────
 
   private async pending(user: AccountUser, type: string, args: Record<string, unknown>, locale: AgentLocale, card: Omit<ConfirmCard, 'kind' | 'actionId' | 'action' | 'expiresAt' | 'confirmLabel' | 'cancelLabel'>): Promise<ToolOutcome> {
-    const payload: PendingPayload = { type, args, locale, ...(user.member ? { asBusiness: { ownerId: user.id, ownerRole: user.role } } : {}) };
+    const payload: PendingPayload = { type, args, locale, ...(user.member ? { asBusiness: { ownerId: user.id, ownerRole: user.role } } : {}), ...(user.channel ? { via: user.channel } : {}) };
     // Bound to the person who asked: a member's card can only be confirmed by that member.
     const { id, expiresAt } = await this.store.create(actorId(user), payload);
     const c = copyFor(locale);
@@ -289,7 +319,9 @@ export class AccountToolsService {
         ok: true,
         pendingConfirmation: true,
         summary: { title: card.title, lines: card.lines, amount: card.amount ?? null },
-        next: 'ظهرت للمستخدم بطاقة «تأكيد / إلغاء». لم يُنفّذ شيء بعد: اطلب منه مراجعة الملخص والضغط على «تأكيد». لا تقل إن العملية تمت.',
+        next: user.channel === 'whatsapp'
+          ? 'لم يُنفّذ شيء بعد: اكتب للعميل الملخص كاملًا واسأله «أأكد؟». لو وافق صراحة في رسالته الجاية استخدم confirm_action.'
+          : 'ظهرت للمستخدم بطاقة «تأكيد / إلغاء». لم يُنفّذ شيء بعد: اطلب منه مراجعة الملخص والضغط على «تأكيد». لا تقل إن العملية تمت.',
       },
       cards: [confirm],
     };
@@ -392,6 +424,33 @@ export class AccountToolsService {
       await this.svc(ServiceJobsService).closeJob(user.id, String(args.jobId), 'CANCELLED');
       const msg = copyFor(l).jobCancelled(String(args.reference));
       return { status: 'DONE', resultId: String(args.jobId), message: msg, cards: [this.doneCard(msg, links.job(String(args.jobId)))] };
+    },
+    reveal_job_contact: async (user, args, _id, l) => {
+      const r: any = await this.svc(ServiceJobsService).revealOffer(user.id, String(args.offerId));
+      const c = copyFor(l);
+      const card = {
+        kind: 'contact' as const,
+        title: c.contact(String(args.name ?? '')),
+        subtitle: c.offPlatform,
+        phone: typeof r?.phone === 'string' ? r.phone : null,
+        whatsappUrl: typeof r?.whatsappUrl === 'string' ? r.whatsappUrl : null,
+        link: links.job(String(args.jobId)),
+      };
+      return { status: 'DONE', resultId: String(args.offerId), message: card.title, cards: [card] };
+    },
+    create_used_listing: async (user, args, _id, l) => {
+      const row: any = await this.svc(UsedMarketService).create(user.id, args.dto as CreateListingDto);
+      const pending = row?.status === 'PENDING_REVIEW';
+      const ref = String(row?.reference ?? '');
+      const msg = l === 'en' ? `Listing ${ref} ${pending ? 'is waiting for review' : 'is live'}` : pending ? `إعلانك ${ref} وصل وهو الآن قيد المراجعة` : `نُشر إعلانك ${ref}`;
+      return { status: 'DONE', resultId: String(row?.id ?? ''), message: msg, cards: [this.doneCard(msg, links.usedListing(String(row?.id ?? '')))] };
+    },
+    mark_used_listing: async (user, args, _id, l) => {
+      const used = this.svc(UsedMarketService);
+      if (args.action === 'REMOVE') await used.remove(user.id, String(args.listingId));
+      else await used.setStatus(user.id, String(args.listingId), { status: 'SOLD' } as any);
+      const msg = args.action === 'REMOVE' ? (l === 'en' ? 'Listing removed' : 'حُذف الإعلان') : l === 'en' ? 'Marked as sold' : 'سُجّل الإعلان كمباع';
+      return { status: 'DONE', resultId: String(args.listingId), message: msg, cards: [this.doneCard(msg, links.usedListings())] };
     },
     open_support_ticket: async (user, args, _id, l) => {
       const t: any = await this.svc(SupportService).createTicket(user.id, { title: String(args.title), message: String(args.message), category: args.category ? String(args.category) : undefined });
@@ -992,6 +1051,114 @@ export class AccountToolsService {
       data: { enabled: !!p.enabled, tier: p.tier, tierLabel: tierLabel(l, p.tier), discountPercent: num(p.discountPercent), nextTier: p.nextTier ?? null, amountToNextTier: p.amountToNextTier ?? null, monthlyCapRemaining: p.monthlyCapRemaining ?? null },
       cards: p.enabled ? [{ kind: 'rewards', title: `${c.rewards}: ${tierLabel(l, p.tier)}`, badge: { label: c.discount(num(p.discountPercent)), tone: 'success' }, meta, link: links.rewards() }] : [],
     };
+  }
+
+  // ── Used market, tenders, profile ───────────────────────────────────────────
+
+  private async prepareRevealJob(user: AccountUser, a: Record<string, any>, l: AgentLocale): Promise<ToolOutcome> {
+    const offer = await this.prisma.serviceJobOffer.findFirst({
+      where: { id: a.offerId, hiddenAt: null, job: { userId: user.id } },
+      select: { id: true, jobId: true, visitFee: true, currency: true, provider: { select: { displayName: true } } },
+    });
+    if (!offer) throw new NotFoundException('Offer not found');
+    const c = copyFor(l);
+    const name = str(offer.provider?.displayName, 80);
+    return this.pending(user, 'reveal_job_contact', { offerId: offer.id, jobId: offer.jobId, name }, l, {
+      title: c.confirmReveal(name),
+      lines: offer.visitFee === null ? [] : [money(num(offer.visitFee), offer.currency ?? '')],
+      note: c.revealNote,
+    });
+  }
+
+  private async myUsedListings(user: AccountUser, l: AgentLocale): Promise<ToolOutcome> {
+    const res: any = await this.svc(UsedMarketService).mine(user.id, { page: 1, limit: 10 } as any);
+    const rows: any[] = res.items ?? [];
+    return {
+      data: { total: res.total, listings: rows.map((r) => ({ id: r.id, reference: r.reference, title: r.title, status: r.status, price: num(r.price), currency: r.currency })) },
+      cards: rows.length
+        ? [{ kind: 'list', title: l === 'en' ? 'My used listings' : 'إعلاناتي المستعملة', rows: rows.map((r): ListRow => ({ id: r.id, title: `${r.reference} · ${str(r.title, 80)}`, amount: { value: num(r.price), currency: r.currency ?? '' }, link: links.usedListing(r.id) })), link: links.usedListings() }]
+        : [],
+    };
+  }
+
+  private async prepareUsedListing(user: AccountUser, a: Record<string, any>, ctx: AccountContext): Promise<ToolOutcome> {
+    const l = ctx.locale;
+    const images = ((await ctx.images?.().catch(() => [])) ?? []).slice(0, 10);
+    if (!images.length) {
+      return { data: { ok: false, needs: ['photo'], message: 'الإعلان يحتاج صورة واحدة على الأقل: اطلب من المستخدم إرسال صورة واضحة في المحادثة (واتساب)، أو إكمال الإعلان من الرابط.' }, cards: [{ kind: 'link', title: l === 'en' ? 'Post a used listing' : 'أضف إعلانًا مستعملًا', link: links.usedNew() }] };
+    }
+    const me = await this.prisma.user.findUnique({ where: { id: user.id }, select: { countryCode: true } });
+    const countries: any[] = await this.enabledCountries();
+    const country = countries.find((x) => x.code === cleanCountry(a.countryCode, me?.countryCode));
+    if (!country) return { data: { ok: false, needs: ['countryCode'], countries: countries.map((x) => ({ code: x.code, name: x.nameAr })) } };
+    const cats: any[] = await this.prisma.usedCategory.findMany({ where: { isActive: true }, orderBy: { sortOrder: 'asc' } });
+    const pick = pickByName(str(a.category, 120), cats.map((x) => ({ id: x.id, names: [x.nameAr, x.nameEn].filter(Boolean) })));
+    if (!pick) return { data: { ok: false, needs: ['category'], categories: cats.map((x) => x.nameAr), message: 'اسأل المستخدم عن قسم الإعلان من هذه القائمة.' } };
+    const dto = {
+      title: str(a.title, 150),
+      description: str(a.description, 4000),
+      categoryId: pick.id,
+      price: a.price,
+      priceMode: a.negotiable === true ? 'NEGOTIABLE' : 'FIXED',
+      quantity: a.quantity ?? 1,
+      countryCode: country.code,
+      ...(a.brand ? { brand: str(a.brand, 80) } : {}),
+      ...(a.model ? { model: str(a.model, 80) } : {}),
+      ...(a.city ? { city: str(a.city, 100) } : {}),
+      images,
+    };
+    const errors = await dtoErrors(CreateListingDto, dto);
+    if (errors.length) return { data: { ok: false, code: 'INVALID_LISTING', errors } };
+    const c = copyFor(l);
+    return this.pending(user, 'create_used_listing', { dto }, l, {
+      title: l === 'en' ? 'Post this used listing' : 'نشر إعلان مستعمل',
+      lines: [
+        dto.title,
+        str(a.description, 200),
+        c.category(pick.names[0]),
+        c.country(l === 'en' ? country.nameEn ?? country.code : country.nameAr ?? country.code),
+        l === 'en' ? `Price: ${a.price}${a.negotiable ? ' (negotiable)' : ''}` : `السعر: ${a.price}${a.negotiable ? ' (قابل للتفاوض)' : ''}`,
+        l === 'en' ? `Photos: ${images.length}` : `الصور: ${images.length}`,
+      ],
+    });
+  }
+
+  private async prepareMarkListing(user: AccountUser, a: Record<string, any>, l: AgentLocale): Promise<ToolOutcome> {
+    const row = await this.prisma.usedListing.findFirst({ where: { sellerUserId: user.id, removedAt: null, OR: [{ id: a.listing }, { reference: a.listing }] }, select: { id: true, reference: true, title: true } });
+    if (!row) throw new NotFoundException('Listing not found');
+    const title = a.action === 'REMOVE' ? (l === 'en' ? `Remove listing ${row.reference}` : `حذف الإعلان ${row.reference}`) : l === 'en' ? `Mark ${row.reference} as sold` : `تسجيل الإعلان ${row.reference} كمباع`;
+    return this.pending(user, 'mark_used_listing', { listingId: row.id, action: a.action }, l, { title, lines: [str(row.title, 120)] });
+  }
+
+  private async myTenders(user: AccountUser, l: AgentLocale): Promise<ToolOutcome> {
+    const res: any = await this.svc(TendersService).listMine(user.id, 1, 10);
+    const rows: any[] = res.items ?? [];
+    return {
+      data: { total: res.total, tenders: rows.map((t) => ({ id: t.id, title: t.title, status: t.status, bids: t.bidsCount, deadline: t.deadline ?? t.deadlineAt ?? null })) },
+      cards: rows.length
+        ? [{ kind: 'list', title: l === 'en' ? 'My tenders' : 'مناقصاتي', rows: rows.map((t): ListRow => ({ id: t.id, title: str(t.title, 100), subtitle: copyFor(l).offers(num(t.bidsCount)), link: links.tender(t.id) })), link: links.tenders() }]
+        : [],
+    };
+  }
+
+  private async saveAddress(user: AccountUser, a: Record<string, any>): Promise<ToolOutcome> {
+    const has = await this.prisma.address.count({ where: { userId: user.id } });
+    if (has >= 20) return { data: { ok: false, code: 'TOO_MANY_ADDRESSES' } };
+    const row: any = await this.svc(UsersService).saveAddress(user.id, {
+      label: str(a.label, 80) || str(a.city, 80),
+      street: str(a.street, 500),
+      city: str(a.city, 100),
+      governorate: str(a.governorate, 100),
+      ...(a.phone ? { phone: str(a.phone, 30) } : {}),
+      isDefault: has === 0,
+    } as any);
+    return { data: { ok: true, addressId: row.id, saved: { governorate: row.governorate, city: row.city, street: row.street } } };
+  }
+
+  private async updateName(user: AccountUser, a: Record<string, any>): Promise<ToolOutcome> {
+    const name = str(a.name, 120).replace(/\s+/g, ' ');
+    await this.prisma.user.update({ where: { id: user.id }, data: { name } });
+    return { data: { ok: true, name } };
   }
 
   // ── Business ────────────────────────────────────────────────────────────────

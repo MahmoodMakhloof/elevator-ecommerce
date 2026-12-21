@@ -16,6 +16,7 @@ import { TotpService } from './totp/totp.service';
 import { TotpAttemptsService } from './totp/totp-attempts.service';
 import { BusinessModule } from '../business/business.module';
 import { WhatsAppModule } from '../whatsapp/whatsapp.module';
+import { LoginLinkService } from './login-link.service';
 import { PhoneAuthService } from './phone-auth.service';
 import { AccountDeletionService } from './account-deletion.service';
 import { SmsOtpChannel } from './otp/otp-channel';
@@ -50,6 +51,7 @@ import { SessionRefreshInterceptor } from '../common/interceptors/session-refres
   providers: [
     AuthService,
     PhoneAuthService,
+    LoginLinkService,
     SmsOtpChannel,
     AccountDeletionService,
     JwtStrategy,
@@ -62,7 +64,7 @@ import { SessionRefreshInterceptor } from '../common/interceptors/session-refres
       useClass: SessionRefreshInterceptor,
     },
   ],
-  exports: [AuthService, TotpService, PhoneAuthService],
+  exports: [AuthService, TotpService, PhoneAuthService, LoginLinkService],
 })
 export class AuthModule {}
 

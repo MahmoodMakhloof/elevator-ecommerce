@@ -14,6 +14,7 @@ import { HelpFab } from "@/components/layout/HelpFab";
 import { SiteChrome } from "@/components/layout/SiteChrome";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { FocusGate } from "@/components/layout/FocusGate";
+import { ActingBar } from "@/components/layout/ActingBar";
 import { SessionHintSync } from "@/components/layout/SessionHintSync";
 import { SESSION_HINT_SCRIPT } from "@/lib/home/session-hint";
 import { getSiteConfig } from "@/lib/site-config";
@@ -156,6 +157,7 @@ export default async function RootLayout({
           <NotificationAlerts />
           {/* The mobile bottom bar (BottomNav) overlays the page: pad for it. */}
           <div className="flex min-h-screen flex-col pb-[var(--bottom-nav-h)]">
+            <ActingBar />
             {/* The studio is a full-screen app: no site header/footer there. */}
             <SiteChrome>
               <Header />

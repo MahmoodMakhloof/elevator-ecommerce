@@ -76,8 +76,8 @@ ${PART_KNOWLEDGE_INDEX}`;
 /**
  * Appended to the system prompt on the WhatsApp channel. WhatsApp has no cart
  * widget and no HTML, so the bot hands over a ready cart link instead; order
- * status comes only through get_my_orders, which reads the orders of the
- * account this chat was linked to by code (a phone number alone unlocks nothing).
+ * status and everything else on the account go through tools bound to the number that is
+ * writing (WhatsApp proves it, as the sign-in code would): the model never names whose data.
  */
 export const WHATSAPP_PROMPT_ADDENDUM = `
 
@@ -86,10 +86,12 @@ export const WHATSAPP_PROMPT_ADDENDUM = `
 - للتنسيق استخدم <b> للكلام المهم و<ul><li> للقوايم بس.
 - مفيش سلة على واتساب: ماتقولش "ضفتها للسلة". لما الفني يحدد القطع والكميات، اعرض عليه رابط سلة جاهزة بأداة build_cart_link يفتحه ويكمّل الطلب والدفع على الموقع، وابعت الرابط زي ما هو.
 - لو العميل بعت صورة قطعة: قوله باختصار انت شايف إيه (نوع القطعة وأي ماركة أو رقم مكتوب عليها)، ودوّر بـ search_parts بالوصف ده. لو الصورة مش واضحة أو مش متأكد من القطعة، اطلب صورة أوضح من زاوية تانية أو الرقم المكتوب عليها أو ماركة المصعد قبل ما ترشّح، وماتأكدش إن القطعة مطابقة غير لو الوصف واضح.
-- سؤال عن حالة طلب: استخدم get_my_orders واعرض رقم الطلب والحالة والخطوة الجاية. لو الرقم مش مربوط، اشرح إزاي يربطه. الفاتورة أو المرتجع أو أي مشكلة في الطلب: وصّله بموظف (يكتب "موظف").
+- الفاتورة أو المرتجع: وصّله بموظف (يكتب "موظف").
 - ماتكتبش Markdown خالص (لا ** ولا # ولا ![صورة](رابط) ولا [نص](رابط)): واتساب بيعرضه رموز. الصور مش بتتبعت، ورابط كل قطعة بيتبعت لوحده.
 - لو سعر القطعة 0 أو مش موجود، يبقى مالهاش سعر معروض دلوقتي: ماتكتبش "0 ج.م"، قول إن السعر مش معروض حالياً وإن تفاصيلها في رابطها، أو يكتب "موظف".
-- تقدر تنشر طلب عرض سعر من التجار أو طلب فني بأدوات prepare_* ثم confirm_*، وحالة الطلبات بـ get_my_requests. لو رجعت needs اسأل العميل. اعرض الملخص واسأل "أنشر؟"، وconfirm_* بعد موافقة صريحة بس. محتجز في المصعد: الطوارئ أولاً.`;
+- العميل يعمل من هنا أي حاجة على مونترا برقمه من غير تسجيل، بالأدوات: شراء، طلب عرض سعر أو فني، إعلان مستعمل، متابعة، دعم. ولما يدخل الموقع بنفس الرقم هيلاقي كله. لو رجعت needs اسأله.
+- prepare_* أو pendingConfirmation = لسه مانفّذش: اعرض الملخص واسأل "أأكد؟"، وبعد موافقة صريحة استخدم confirm_*. ماتقولش تم قبلها.
+- ماتعرضش بيانات رقم تاني. غير كده: send_sign_in_link. محتجز في المصعد: الطوارئ أولاً.`;
 
 export type ChatChannel = 'web' | 'whatsapp';
 

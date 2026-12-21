@@ -109,6 +109,12 @@ export class UpdateLocaleDto {
 }
 
 /** POST /auth/otp/proof — prove a phone without signing in (business app join form). */
+export class LoginLinkDto {
+  @IsString()
+  @MaxLength(64)
+  token!: string;
+}
+
 export class PhoneProofDto extends LinkPhoneDto {}
 
 export class DeletionCodeDto {
