@@ -56,7 +56,7 @@ export function ActingBar() {
       <p className="m-0 min-w-0 flex-1 truncate">
         {ar ? "بتشتغل باسم " : "Working as "}
         <b>{user.name}</b>
-        {user.loginPhone ? <span dir="ltr"> · {user.loginPhone}</span> : null}
+        {user.loginPhone ? <> · <bdi dir="ltr">{user.loginPhone}</bdi></> : null}
       </p>
       <Button size="sm" variant="outline" onClick={end} disabled={busy}>
         {ar ? "إنهاء" : "End"}

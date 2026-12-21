@@ -179,7 +179,9 @@ class ApiClient {
         // anonymous visitor its 401 is the expected answer, and redirecting on
         // it would bounce people off the homepage. Pages that need a session
         // redirect themselves once the store says the visitor is anonymous.
-        const isSessionProbe = (error.config?.url ?? "").endsWith("/auth/me");
+        const url = error.config?.url ?? "";
+        // A used or expired sign-in link says so on its own page (app/enter).
+        const isSessionProbe = url.endsWith("/auth/me") || url.endsWith("/auth/link/consume");
         // Inside the Montra app (the Cabin Studio WebView) the session is a
         // studio-scoped cookie that only authenticates /cabin/* and GET
         // /auth/me (backend cabin/studio-session.ts): any other route answers
