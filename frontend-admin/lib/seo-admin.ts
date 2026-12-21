@@ -20,6 +20,8 @@ export interface GscStatus {
   /** NOT_CONFIGURED: key/site missing in the server env. SWITCHED_OFF: `seo.gscEnabled` is 0. */
   reason: "NOT_CONFIGURED" | "SWITCHED_OFF" | null;
   siteUrl: string | null;
+  /** How the server signs in to Google: the service account key, or the owner's Google account (OAuth). */
+  signIn?: "SERVICE_ACCOUNT" | "OAUTH" | null;
   lastSyncedDay: string | null;
   lastSyncedAt: string | null;
   lastFailure: { day: string; message: string | null } | null;
@@ -58,7 +60,38 @@ export const GAP_REASON_AR: Record<GapReason, string> = {
   LOW_CTR: "نقر ضعيف",
 };
 
+export interface Ga4Breakdown { key: string; sessions: number; users: number }
+export type Ga4Overview =
+  | { enabled: false; reason: "NOT_CONFIGURED" }
+  | { enabled: true; ok: false; message: string }
+  | {
+      enabled: true;
+      ok: true;
+      days: number;
+      totals: { sessions: number; users: number; newUsers: number; engagementRate: number; pageViews: number };
+      channels: Ga4Breakdown[];
+      landingPages: Ga4Breakdown[];
+      countries: Ga4Breakdown[];
+      daily: Array<{ date: string; sessions: number; users: number }>;
+    };
+
+/** GA4 channel names → Arabic. */
+export const CHANNEL_AR: Record<string, string> = {
+  "Organic Search": "بحث جوجل المجاني",
+  Direct: "دخول مباشر",
+  "Organic Social": "سوشيال (مجاني)",
+  "Paid Social": "سوشيال (إعلانات)",
+  "Paid Search": "بحث (إعلانات)",
+  Referral: "روابط من مواقع تانية",
+  Email: "إيميل",
+  "Organic Shopping": "تسوق مجاني",
+  "Organic Video": "فيديو مجاني",
+  Unassigned: "غير محدد",
+  "Cross-network": "إعلانات متعددة",
+};
+
 export const seoAdmin = {
+  analytics: (days: number) => d<Ga4Overview>(http.get("/admin/seo/analytics/overview", { params: { days } })),
   status: () => d<GscStatus>(http.get("/admin/seo/search-console/status")),
   pages: (q: Q) => d<{ window: { from: string; to: string }; status: GscStatus; pages: PageRow[] }>(http.get("/admin/seo/search-console/pages", { params: q })),
   gaps: (q: Q) =>

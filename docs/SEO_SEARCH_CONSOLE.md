@@ -19,6 +19,37 @@ Without the keys the feature is simply **off**: the page shows what is missing, 
 
 The same deploy step now also carries `META_PIXEL_ID` (Variable), `META_CAPI_TOKEN` (Secret) and, for the storefront build, the Variable `NEXT_PUBLIC_META_PIXEL_ID`.
 
+## Sign in with your own Google account (OAuth) — when Google refuses the service account
+
+Since April 2026 Search Console and GA4 often refuse a newly created service account in
+«Users and permissions» («email not found», a Google bug). The backend can sign in with the
+owner's Google account instead; when the three OAuth values are set they win over the service account.
+One sign-in serves both Search Console and Google Analytics 4.
+
+1. Google Cloud → APIs & Services → **Library**: enable **Google Search Console API** and
+   **Google Analytics Data API**.
+2. **OAuth consent screen**: User type *External*, app name «Montra reports», your email. Then
+   **Publish app** (status *In production*): in *Testing* the refresh token expires after 7 days.
+   Google shows «unverified app» once when you sign in; that is expected for your own use.
+3. **Credentials → Create credentials → OAuth client ID** → *Web application*; Authorized redirect
+   URI: `https://developers.google.com/oauthplayground`.
+4. Open `https://developers.google.com/oauthplayground` → ⚙ → *Use your own OAuth credentials* →
+   paste the client ID and secret. In «Input your own scopes» paste
+   `https://www.googleapis.com/auth/webmasters.readonly https://www.googleapis.com/auth/analytics.readonly`
+   → *Authorize APIs* → sign in with the Google account that owns the Search Console property and
+   the GA4 property → *Exchange authorization code for tokens* → copy the **Refresh token**.
+5. GitHub → Settings → Secrets and variables → Actions:
+   - Variable `GOOGLE_OAUTH_CLIENT_ID`
+   - Secret `GOOGLE_OAUTH_CLIENT_SECRET`
+   - Secret `GOOGLE_OAUTH_REFRESH_TOKEN`
+   - Variable `GA4_PROPERTY_ID`: GA4 → Admin → Property settings → **Property ID** (numbers only, not the `G-…` measurement ID)
+   - keep Variable `GSC_SITE_URL` (`sc-domain:montralift.com`)
+6. Deploy (any merge to master, or re-run «Build and Deploy»), then admin → «بحث جوجل (SEO)»:
+   the banner says «بحسابك على جوجل», press «اسحب آخر 30 يوم»; the GA4 block fills by itself.
+
+A refused refresh token (revoked, password changed, app left in *Testing*) shows «mint a new one»:
+repeat step 4 and replace the secret.
+
 ## How it works
 
 - `backend/src/growth/search-console.client.ts`: service-account JWT (RS256, `webmasters.readonly`) → access token → `searchAnalytics.query` for **one UTC day** at a time, dimensions `date, page, query`, top 5 000 rows by clicks per day, final data only. No Google SDK: plain `fetch`.

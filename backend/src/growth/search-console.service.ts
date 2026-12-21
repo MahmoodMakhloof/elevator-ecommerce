@@ -56,6 +56,8 @@ export class SearchConsoleService {
       enabled: reason === null,
       reason,
       siteUrl: readGscConfig()?.siteUrl ?? null,
+      /** How it signs in: the service account key, or the owner's Google account (OAuth). */
+      signIn: (() => { const c = readGscConfig(); return c ? (c.account ? 'SERVICE_ACCOUNT' : 'OAUTH') : null; })() as 'SERVICE_ACCOUNT' | 'OAUTH' | null,
       lastSyncedDay: last ? isoDay(last.day) : null,
       lastSyncedAt: last ? last.syncedAt.toISOString() : null,
       lastFailure,
