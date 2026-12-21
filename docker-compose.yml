@@ -194,6 +194,8 @@ services:
       GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
       GOOGLE_OAUTH_REFRESH_TOKEN: ${GOOGLE_OAUTH_REFRESH_TOKEN:-}
       GA4_PROPERTY_ID: ${GA4_PROPERTY_ID:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_OWNER_CHAT_ID: ${TELEGRAM_OWNER_CHAT_ID:-}
       # Expo push notifications for the mobile app (optional access token).
       EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
       # Readiness: storage (uploads volumes / R2 buckets) is a required check;
