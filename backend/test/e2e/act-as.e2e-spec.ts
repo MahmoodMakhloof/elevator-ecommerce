@@ -66,9 +66,12 @@ describe('An admin working as a customer (e2e)', () => {
   });
 
   it('cannot touch sign-in details or take wallet money out', async () => {
-    const pass = await asCustomer(http().post(`${P}/auth/change-password`)).send({ currentPassword: 'x', newPassword: 'Password123!' }).expect(403);
+    const pass = await asCustomer(http().patch(`${P}/auth/change-password`)).send({ currentPassword: 'x', newPassword: 'Password123!' }).expect(403);
     expect(pass.body.code).toBe('ACT_AS_BLOCKED');
-    await asCustomer(http().post(`${P}/wallet/withdrawals`)).send({ amount: 10 }).expect(403);
+    for (const path of ['/wallet/withdrawals', '/auth/otp/link', '/auth/email/verify', '/auth/totp/enroll', '/auth/me/delete', '/client/whatsapp/link-code', '/business/team/invite', '/devices']) {
+      const res = await asCustomer(http().post(`${P}${path}`)).send({});
+      expect([path, res.status, res.body.code]).toEqual([path, 403, 'ACT_AS_BLOCKED']);
+    }
   });
 
   it('ends at once when the admin is disabled', async () => {

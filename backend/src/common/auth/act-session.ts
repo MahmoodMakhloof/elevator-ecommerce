@@ -39,6 +39,8 @@ const ACT_BLOCKED: RegExp[] = [
   /^\/integration(\/|$)/,
   /^\/business\/team(\/|$)/,
   /^\/business-invitations(\/|$)/,
+  // Push notifications of the account go to its owner's phone.
+  /^\/devices(\/|$)/,
   // Money leaving the wallet to a bank account.
   /^\/wallet\/withdrawals(\/|$)/,
   // A studio token would be a second, unlogged session.

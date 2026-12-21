@@ -18,9 +18,9 @@ describe('act-as rules', () => {
 
   it('keeps the sign-in identity, linked systems and withdrawals for the owner', () => {
     for (const [m, p] of [
-      ['POST', '/auth/change-password'], ['POST', '/auth/otp/request'], ['POST', '/auth/email/verify'], ['POST', '/auth/totp/setup'],
-      ['DELETE', '/auth/me'], ['POST', '/client/whatsapp/link'], ['POST', '/trader/whatsapp/link-code'], ['POST', '/wallet/withdrawals'],
-      ['POST', '//wallet//withdrawals/'], ['POST', '/WALLET/withdrawals?x=1'], ['POST', '/business/team/members'], ['POST', '/cabin/studio-token'],
+      ['PATCH', '/auth/change-password'], ['POST', '/auth/otp/request'], ['POST', '/auth/email/verify'], ['POST', '/auth/totp/enroll'],
+      ['DELETE', '/auth/me'], ['POST', '/client/whatsapp/link-code'], ['POST', '/trader/whatsapp/link-code'], ['POST', '/wallet/withdrawals'],
+      ['POST', '//wallet//withdrawals/'], ['POST', '/WALLET/withdrawals?x=1'], ['POST', '/business/team/invite'], ['POST', '/cabin/studio-token'],
     ]) expect([p, actBlocked(m, p)]).toEqual([p, true]);
     expect(actBlocked('PATCH', '/auth/me', { email: 'x@y.z' })).toBe(true);
   });
