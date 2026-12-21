@@ -85,6 +85,7 @@ export const common = {
     counter: '{index} of {total}',
   },
   a11y: {
+    logo: 'Montra',
     back: 'Back',
     close: 'Close',
     selected: 'Selected',

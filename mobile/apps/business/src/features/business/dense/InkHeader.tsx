@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Text, useTheme } from '@montra/core';
+import { MontraLogo, Text, useTheme } from '@montra/core';
 import { onInkSelected, radii, space } from './tokens';
 
 /**
- * The navy header of the supply-side home (S-Trader): title (17/700), one
+ * The navy header of the supply-side home (S-Trader): the Montra logo and the end slot
+ * (the bell) on the first row (owner 2026-12-21), then the title (17/700), one
  * secondary line, an end slot (the bell) and a row of filters on ink.
  * Draws under the status bar (the tab header is hidden by the screen).
  */
@@ -15,6 +16,10 @@ export function InkHeader({ title, subtitle, end, children }: { title: string; s
   const c = theme.colors;
   return (
     <View style={[styles.wrap, { backgroundColor: c.ink, paddingTop: insets.top + space.s16 }]}>
+      <View style={styles.top}>
+        <MontraLogo tone="ink" height={22} />
+        {end}
+      </View>
       <View style={styles.top}>
         <View style={styles.titles}>
           <Text accessibilityRole="header" style={{ color: c.onInk, fontSize: 17, fontWeight: '700', lineHeight: 24 }} numberOfLines={1}>
@@ -26,7 +31,6 @@ export function InkHeader({ title, subtitle, end, children }: { title: string; s
             </Text>
           ) : null}
         </View>
-        {end}
       </View>
       {children}
     </View>

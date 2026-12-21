@@ -10,7 +10,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Icon, SkeletonBox, Text, elevation, useTheme, type IconName } from '@montra/core';
+import { Icon, MontraLogo, SkeletonBox, Text, elevation, useTheme, type IconName } from '@montra/core';
 import { AskField } from './AskField';
 import { BellButton } from './HomeParts';
 
@@ -52,14 +52,15 @@ export function RoleHero({
       <View style={[styles.band, { backgroundColor: c.ink, paddingTop: insets.top + 16 }]}>
         <Image source={BAND} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
         <View style={[StyleSheet.absoluteFill, { backgroundColor: c.ink, opacity: 0.85 }]} />
-        <View style={styles.headRow}>
-          <View style={styles.flex}>
-            <Text variant="subheading" style={{ color: c.onInk, fontSize: 19 }} accessibilityRole="header" numberOfLines={1}>
-              {title}
-            </Text>
-            {badge ? <View style={styles.badgeRow}>{badge}</View> : null}
-          </View>
+        <View style={styles.brandRow}>
+          <MontraLogo tone="ink" height={22} />
           <BellButton onInk />
+        </View>
+        <View>
+          <Text variant="subheading" style={{ color: c.onInk, fontSize: 19 }} accessibilityRole="header" numberOfLines={1}>
+            {title}
+          </Text>
+          {badge ? <View style={styles.badgeRow}>{badge}</View> : null}
         </View>
         <AskField placeholder={askPlaceholder} testID="role-ask" />
       </View>
@@ -115,7 +116,7 @@ export function RoleHero({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   band: { paddingHorizontal: 16, paddingBottom: 48, gap: 16, overflow: 'hidden' },
-  headRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  brandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   badgeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
   card: { marginHorizontal: 16, marginTop: -32, overflow: 'hidden' },
   stats: { flexDirection: 'row', borderBottomWidth: 1 },
