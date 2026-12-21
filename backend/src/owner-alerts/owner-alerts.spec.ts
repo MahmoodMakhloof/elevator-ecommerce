@@ -18,7 +18,7 @@ describe('owner Telegram alerts', () => {
 
   it('packs events oldest first under the size limit', () => {
     const ev = (i: number): OwnerEvent => ({ key: `U:${i}`, kind: 'SIGNUP', at: new Date(2026, 0, 1, 0, i), title: `t${i}`.padEnd(100, 'x') });
-    const msgs = packMessages([ev(3), ev(1), ev(2)], 250);
+    const msgs = packMessages([ev(3), ev(1), ev(2)], 150);
     expect(msgs.length).toBe(3);
     expect(msgs[0]).toContain('t1');
     expect(packMessages([ev(1), ev(2)])).toHaveLength(1);
