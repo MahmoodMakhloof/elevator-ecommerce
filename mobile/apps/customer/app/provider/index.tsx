@@ -39,6 +39,8 @@ export default function ProviderJobsScreen() {
   const { t } = useI18n();
   const theme = useTheme();
   const signedIn = useSession((s) => s.status === 'signedIn');
+  // Maintenance contracts are a company product (owner, 2026-12-21).
+  const isCompany = useSession((s) => s.user?.proType === 'COMPANY');
   const [tab, setTab] = useState<servicesApi.ProviderInboxTab>('new');
   const [focused, setFocused] = useState(true);
   const me = useApi((signal) => servicesApi.myProvider(signal), [], { enabled: signedIn });
@@ -93,8 +95,12 @@ export default function ProviderJobsScreen() {
               <Divider />
               <ListItem leading="images-outline" title={t('provider.hub.works')} subtitle={t('provider.hub.worksHint')} chevron onPress={() => router.push('/provider/works')} />
               <Divider />
-              <ListItem leading="document-text-outline" title={t('provider.hub.contracts')} chevron onPress={() => router.push('/provider/contracts')} />
-              <Divider />
+              {isCompany ? (
+                <>
+                  <ListItem leading="document-text-outline" title={t('provider.hub.contracts')} chevron onPress={() => router.push('/provider/contracts')} />
+                  <Divider />
+                </>
+              ) : null}
               <ListItem leading="hammer-outline" title={t('provider.hub.tenders')} subtitle={t('provider.hub.tendersHint')} chevron onPress={() => router.push('/provider/tenders')} />
               <Divider />
               <ListItem leading="star-outline" title={t('provider.profile.reviews')} chevron onPress={() => router.push('/provider/reviews')} />

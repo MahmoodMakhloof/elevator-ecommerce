@@ -248,6 +248,9 @@ export class ServiceContractsService {
 
   async propose(userId: string, dto: ProposeContractDto, now = new Date(), renewalOf?: { id: string; customerId: string }) {
     const p = await this.providers.requireProvider(userId, { forOffer: true }, now);
+    // Owner, 2026-12-21: maintenance contracts are a company product; a single
+    // technician sends offers per job instead.
+    if (p.kind !== 'COMPANY') throw this.error(HttpStatus.FORBIDDEN, 'CONTRACT_COMPANY_ONLY', t(p.locale, 'contracts.err.companyOnly'));
     const sources = [dto.jobId, dto.revealId, dto.customerPhone].filter(Boolean).length;
     if (!renewalOf && sources !== 1) throw new BadRequestException('Give exactly one of jobId, revealId or customerPhone');
     const today = await this.prisma.serviceContract.count({ where: { providerId: p.id, createdAt: { gte: new Date(now.getTime() - DAY_MS) } } });

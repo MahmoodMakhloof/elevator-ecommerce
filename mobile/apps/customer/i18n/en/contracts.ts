@@ -8,8 +8,13 @@ export const contracts = {
     detail: 'Maintenance contract',
     propose: 'Offer a maintenance contract',
   },
+  companyOnly: {
+    title: 'Maintenance contracts are for companies',
+    body: 'Monthly maintenance contracts are for verified companies. As a technician, answer each maintenance request with your own fee.',
+    jobs: 'Job requests',
+  },
   intro: {
-    customer: 'Elevator maintenance contracts offered by technicians and companies: accept here, follow the visit schedule and confirm each visit. Payment is made directly between you.',
+    customer: 'Elevator maintenance contracts offered by companies: accept here, follow the visit schedule and confirm each visit. Payment is made directly between you.',
     provider: 'Offer your customers a monthly maintenance contract: they accept in their account, visits are scheduled, you log each visit for them to confirm. Payment stays between you; Montra records the price only.',
   },
   empty: {

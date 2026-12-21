@@ -2,13 +2,23 @@
 
 import { FlatList } from 'react-native';
 import { Stack, router } from 'expo-router';
-import { Button, EmptyState, ErrorState, ListSkeleton, Screen, Text, contractsApi, usePagedList, useI18n, useTheme } from '@montra/core';
+import { Button, EmptyState, ErrorState, ListSkeleton, Screen, Text, contractsApi, usePagedList, useI18n, useSession, useTheme } from '@montra/core';
 import { ContractRow } from '../../../src/features/services/ContractKit';
 
 export default function ProviderContractsScreen() {
   const { t } = useI18n();
   const theme = useTheme();
-  const list = usePagedList((page, signal) => contractsApi.providerContracts({ page }, signal), []);
+  // Maintenance contracts are a company product (owner, 2026-12-21).
+  const isCompany = useSession((s) => s.user?.proType === 'COMPANY');
+  const list = usePagedList((page, signal) => contractsApi.providerContracts({ page }, signal), [], { enabled: isCompany });
+  if (!isCompany) {
+    return (
+      <Screen>
+        <Stack.Screen options={{ title: t('contracts.screens.provider') }} />
+        <EmptyState icon="document-text-outline" title={t('contracts.companyOnly.title')} message={t('contracts.companyOnly.body')} action={{ label: t('contracts.companyOnly.jobs'), onPress: () => router.replace('/provider') }} />
+      </Screen>
+    );
+  }
   return (
     <Screen padded={false}>
       <Stack.Screen options={{ title: t('contracts.screens.provider') }} />

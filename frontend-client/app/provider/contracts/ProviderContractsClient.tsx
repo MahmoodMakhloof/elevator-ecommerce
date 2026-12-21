@@ -7,7 +7,9 @@
  */
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useAuthStore } from "@/lib/store/auth.store";
 import { Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -21,10 +23,30 @@ import { RowsSkeleton } from "../../technicians/_ui/list";
 
 export function ProviderContractsClient() {
   const { me, error, reload } = useMyProvider("/provider/contracts");
+  const isCompany = useAuthStore((s) => s.user?.proType === "COMPANY");
   return (
     <ProviderGate me={me} error={error}>
-      <Inner onReload={reload} />
+      {isCompany ? <Inner onReload={reload} /> : <CompanyOnly />}
     </ProviderGate>
+  );
+}
+
+/** Maintenance contracts are a company product (owner, 2026-12-21). */
+function CompanyOnly() {
+  const { L } = useMarket();
+  return (
+    <div className="mx-auto flex max-w-xl flex-col items-center gap-3 px-4 py-12 text-center">
+      <h1 className="m-0 text-xl font-bold">{L("عقود الصيانة للشركات", "Maintenance contracts are for companies")}</h1>
+      <p className="m-0 text-sm leading-relaxed text-muted-foreground">
+        {L(
+          "عقد الصيانة الشهري متاح للشركات الموثّقة. كفني، قدّم عرضك على كل طلب صيانة يصلك برسومك.",
+          "Monthly maintenance contracts are for verified companies. As a technician, answer each maintenance request with your own fee.",
+        )}
+      </p>
+      <Link href="/provider" className="focus-ring press inline-flex h-12 items-center justify-center rounded-md bg-action px-5 text-[15px] font-semibold text-action-foreground">
+        {L("طلبات الشغل", "Job requests")}
+      </Link>
+    </div>
   );
 }
 

@@ -10,7 +10,8 @@
  *               (+ «شغل قريب منك» for an owner who also has a provider profile: declaredRole decides the Home),
  *               then «بانتظار إجابتك» when questions wait (AnswersBanner)
  *   4–5 browse  categories, featured products, brands (HomeDiscover)
- *   6 platform  tenders, cabin studio, technicians, used, guides — one card each (HomeFeatures)
+ *   6 (removed 2026-12-21) the 3D platform carousel repeated the picture service cards;
+ *               the used market is a «ماذا تحتاج؟» chip now
  *   7 trust     real numbers, client logos, rating — only what exists (HomeTrust)
  *   8 join      trader / factory → business app; technician / company → verification (HomeJoin)
  *
@@ -29,7 +30,6 @@ import { BellButton } from './HomeParts';
 import { AnswersBanner, DraftBanner } from './HomeBanners';
 import { HomeActivity } from './HomeActivity';
 import { HomeDiscover } from './HomeDiscover';
-import { HomeFeatures } from './HomeFeatures';
 import { HomeHero } from './HomeHero';
 import { HomeTools } from './HomeTools';
 import { HomeJoin } from './HomeJoin';
@@ -80,7 +80,6 @@ export function CustomerHome({ home, hasDraft, inCart }: { home: RoleHome; hasDr
         <HomeDiscover inset={INSET} />
       </Rise>
       <HomeTools />
-      <HomeFeatures inset={INSET} />
       <HomeTrust inset={INSET} />
       <HomeJoin />
     </ScrollView>

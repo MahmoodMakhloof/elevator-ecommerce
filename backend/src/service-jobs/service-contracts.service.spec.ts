@@ -29,7 +29,7 @@ function setup(row: any) {
   };
   prisma.$transaction = jest.fn(async (fn: any) => fn(prisma));
   const notifications: any = { create: jest.fn(async () => ({})) };
-  const providers: any = { refreshBadges: jest.fn(async () => ({})), requireProvider: jest.fn(async () => ({ id: 'p1', locale: 'ar' })) };
+  const providers: any = { refreshBadges: jest.fn(async () => ({})), requireProvider: jest.fn(async () => ({ id: 'p1', locale: 'ar', kind: 'COMPANY' })) };
   const svc = new ServiceContractsService(prisma, notifications, {} as any, providers);
   return { svc, prisma, created, notifications, providers };
 }
@@ -43,6 +43,12 @@ describe('ServiceContractsService', () => {
     expect(notifications.create).toHaveBeenCalled();
     expect((notifications.create as jest.Mock).mock.calls[0][0].metadata).toMatchObject({ serviceContractId: 'c1', contractRole: 'provider' });
     expect(providers.refreshBadges).toHaveBeenCalledWith('p1', expect.any(Date));
+  });
+
+  it('propose: a technician (not a company) cannot offer a maintenance contract', async () => {
+    const { svc, providers } = setup(contract());
+    providers.requireProvider.mockResolvedValueOnce({ id: 'p1', locale: 'ar', kind: 'TECHNICIAN' });
+    await expect(svc.propose('pu', { customerPhone: '01000000002' } as any)).rejects.toMatchObject({ response: { code: 'CONTRACT_COMPANY_ONLY' } });
   });
 
   it('accept: someone else cannot; a non-pending offer is a conflict', async () => {
