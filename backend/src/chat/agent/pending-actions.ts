@@ -55,6 +55,8 @@ export interface PendingPayload {
   locale: 'ar' | 'en';
   /** Prepared by a team member for a business: the owner account it runs as. */
   asBusiness?: { ownerId: string; ownerRole: string };
+  /** Prepared in a WhatsApp chat: only a «تمام» there runs it, and nothing prepared on the site is run from there. */
+  via?: 'whatsapp';
 }
 
 export function readPayload(raw: unknown): PendingPayload | null {
@@ -66,6 +68,7 @@ export function readPayload(raw: unknown): PendingPayload | null {
     type: p.type,
     args: p.args as Record<string, unknown>,
     locale: p.locale === 'en' ? 'en' : 'ar',
+    ...(p.via === 'whatsapp' ? { via: 'whatsapp' as const } : {}),
     ...(biz && typeof biz.ownerId === 'string' && typeof biz.ownerRole === 'string' ? { asBusiness: { ownerId: biz.ownerId, ownerRole: biz.ownerRole } } : {}),
   };
 }
@@ -75,6 +78,7 @@ export interface PendingDb {
   chatMarketDraft: {
     create(args: any): Promise<{ id: string }>;
     findUnique(args: any): Promise<PendingRow | null>;
+    findMany(args: any): Promise<any[]>;
     updateMany(args: any): Promise<{ count: number }>;
     update(args: any): Promise<unknown>;
   };
@@ -90,6 +94,19 @@ export class PendingActionStore {
       select: { id: true },
     });
     return { id: row.id, expiresAt };
+  }
+
+  /** The user's actions still waiting for a «yes», newest first (WhatsApp: the model does not keep ids between turns). */
+  async waiting(userId: string, now = new Date()): Promise<Array<PendingRow & { createdAt: Date }>> {
+    return this.db.chatMarketDraft.findMany({
+      where: { userId, chatId: pendingChatId(userId), kind: PENDING_ACTION_KIND, postedAt: null, expiresAt: { gt: now } },
+      orderBy: { createdAt: 'desc' },
+      take: 5,
+    });
+  }
+
+  async extend(id: string, userId: string, expiresAt: Date): Promise<void> {
+    await this.db.chatMarketDraft.updateMany({ where: { id, userId, chatId: pendingChatId(userId), kind: PENDING_ACTION_KIND, postedAt: null }, data: { expiresAt } });
   }
 
   async load(id: string): Promise<PendingRow | null> {

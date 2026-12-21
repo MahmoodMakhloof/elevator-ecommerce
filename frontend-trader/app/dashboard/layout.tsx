@@ -11,6 +11,7 @@ import { NotificationAlerts } from "@/components/NotificationAlerts";
 import { AssistantWidget } from "@/components/assistant/AssistantWidget";
 import { MontraMark } from "@/components/brand/MontraLogo";
 import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
+import { ActingBar } from "@/components/shell/ActingBar";
 import { NotificationBell } from "@/components/shell/NotificationBell";
 import { ThemeToggle } from "@/components/shell/ThemeToggle";
 import { NAV_GROUP_ORDER, getNavigation, hasStickyBar, isBlockedForRole, isNavItemActive, type NavItem } from "@/components/shell/nav-config";
@@ -147,6 +148,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
+        <ActingBar />
         {/* Top bar */}
         <header className="sticky top-0 z-40 flex h-16 items-center gap-2 border-b border-border bg-card/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-card/80 sm:px-6">
           <DialogPrimitive.Root open={mobileOpen} onOpenChange={setMobileOpen}>

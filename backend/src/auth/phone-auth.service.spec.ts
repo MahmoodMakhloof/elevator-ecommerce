@@ -238,4 +238,22 @@ describe('PhoneAuthService', () => {
       expect(prisma.phoneOtp.findFirst).not.toHaveBeenCalled();
     });
   });
+
+  describe('an account opened for the number by an admin or the WhatsApp bot', () => {
+    it('is the SAME account after signing in with the code, history included', async () => {
+      prisma.phoneOtp.findMany.mockResolvedValue([]);
+      prisma.phoneOtp.create.mockResolvedValue({});
+      await service.requestCode(PHONE, NOW);
+      const code = (provider.calls[0] as any[])[2].params[0];
+      prisma.phoneOtp.findFirst.mockResolvedValue({ id: 'o1', codeHash: hashOtp(PHONE, code), attempts: 0, expiresAt: new Date(NOW.getTime() + 60_000) });
+      prisma.phoneOtp.updateMany.mockResolvedValue({ count: 1 });
+      prisma.phoneOtp.update.mockResolvedValue({});
+      prisma.user.findUnique.mockResolvedValue(user({ id: 'shadow1', isShadow: true, claimedAt: null, loginPhoneVerifiedAt: null }));
+      prisma.user.update.mockResolvedValue({});
+      const res: any = await service.verify(PHONE, code, undefined, NOW);
+      expect(res.user?.id).toBe('shadow1');
+      expect(prisma.user.create).not.toHaveBeenCalled();
+      expect(prisma.user.update.mock.calls.some(([c]: any[]) => c.where.id === 'shadow1' && c.data.claimedAt)).toBe(true);
+    });
+  });
 });

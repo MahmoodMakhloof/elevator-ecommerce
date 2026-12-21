@@ -44,6 +44,7 @@ import {
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import Image from "next/image";
+import { ActAsButton } from "@/components/market/ActAsButton";
 import { TraderMarketSection } from "@/components/market/trader-market-section";
 import { TraderReportSection } from "@/components/market/trader-report-section";
 import { BusinessTeamSection } from "@/components/business/business-team-section";
@@ -295,7 +296,13 @@ export default function TraderDetailsPage() {
             تفاصيل التاجر
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {trader.userId && trader.isActive !== false ? (
+            <>
+              <ActAsButton input={{ userId: trader.userId, app: "trader" }} label="افتح بوابته باسمه" size="default" />
+              <ActAsButton input={{ userId: trader.userId, app: "client" }} label="افتح الموقع باسمه" size="default" />
+            </>
+          ) : null}
           <Dialog open={editOpen} onOpenChange={setEditOpen}>
             <DialogTrigger asChild>
               <Button variant="outline">

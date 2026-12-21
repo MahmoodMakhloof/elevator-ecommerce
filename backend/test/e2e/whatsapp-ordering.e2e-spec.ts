@@ -8,7 +8,8 @@ import { PrismaService } from '../../src/prisma/prisma.service';
 import { LlmService } from '../../src/chat/llm/llm.service';
 import { WhatsAppProvider } from '../../src/whatsapp/providers/whatsapp.provider';
 import { WhatsAppInboundService } from '../../src/whatsapp/whatsapp-inbound.service';
-import { WhatsAppBotToolsService } from '../../src/whatsapp/whatsapp-bot-tools';
+import { NO_ACCOUNT_YET, WhatsAppBotToolsService } from '../../src/whatsapp/whatsapp-bot-tools';
+import { WhatsAppLinkService } from '../../src/whatsapp/whatsapp-link.service';
 import { WhatsAppOrderNotifierService } from '../../src/whatsapp/whatsapp-order-notifier.service';
 import { CartSharesService } from '../../src/cart-shares/cart-shares.service';
 import { FakeWhatsAppProvider } from '../../src/whatsapp/testing/fake-provider';
@@ -166,11 +167,13 @@ describe('WhatsApp ordering (e2e)', () => {
       await http().get(`${P}/client/whatsapp`).expect(401);
     });
 
-    it('an unlinked chat gets how-to-link, never orders', async () => {
+    it('a number without an account gets no orders, and asking does not open one', async () => {
       await signedMessage(CHAT_STRANGER, 'طلبي فين؟').expect(200);
       await drain();
       const res: any = await app.get(WhatsAppBotToolsService).getMyOrders(CHAT_STRANGER, { reference: orderA.orderNumber });
-      expect(res).toEqual({ linked: false, howToLink: expect.any(String) });
+      expect(res).toEqual(NO_ACCOUNT_YET);
+      const conv = await prisma.whatsAppConversation.findUnique({ where: { chatId: CHAT_STRANGER } });
+      expect(await prisma.user.count({ where: { loginPhone: `+${conv!.phone}` } })).toBe(0);
     });
 
     it('linking by code sees only that customer’s orders', async () => {
@@ -220,10 +223,27 @@ describe('WhatsApp ordering (e2e)', () => {
       expect(await notifier.scan()).toBe(0);
     });
 
-    it('unlink makes the chat anonymous again', async () => {
+    it('without the link, a chat sees only the account that signs in with its own number', async () => {
       await http().delete(`${P}/client/whatsapp`).set(bearer(customerB)).expect(200);
       const res: any = await app.get(WhatsAppBotToolsService).getMyOrders(CHAT_B, {});
-      expect(res.linked).toBe(false);
+      expect(res).toEqual(NO_ACCOUNT_YET);
+
+      const conv = await prisma.whatsAppConversation.findUnique({ where: { chatId: CHAT_B } });
+      await prisma.user.update({ where: { id: customerB.id }, data: { loginPhone: `+${conv!.phone}` } });
+      const own: any = await app.get(WhatsAppBotToolsService).getMyOrders(CHAT_B, {});
+      expect(own.orders.map((o: any) => o.reference)).toEqual([orderB.orderNumber]);
+    });
+
+    it('asking for something opens an account for the number once, linked to the chat', async () => {
+      const accounts = app.get(WhatsAppLinkService);
+      const chat = '201222222222@c.us';
+      await signedMessage(chat, 'السلام عليكم').expect(200);
+      await drain();
+      const first = await accounts.ensureAccountForChat(chat);
+      const again = await accounts.ensureAccountForChat(chat);
+      expect(again?.id).toBe(first!.id);
+      const user = await prisma.user.findUnique({ where: { id: first!.id } });
+      expect(user).toMatchObject({ role: 'CUSTOMER', isShadow: true, claimedAt: null, whatsappChatId: chat });
     });
   });
 });

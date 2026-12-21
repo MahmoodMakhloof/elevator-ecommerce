@@ -22,7 +22,7 @@ import {
 } from './market-chat-tools';
 
 export const HOW_TO_LINK_MARKET_AR =
-  'عشان أقدر أنشر طلب باسمك لازم الواتساب ده يكون مربوط بحسابك على مونترا: ادخل حسابك من صفحة "حسابي"، اضغط "ربط واتساب"، وابعت الكود اللي هيظهرلك هنا.';
+  'مش قادر أحدد رقمك من واتساب، فلازم تربطه بحسابك على مونترا: ادخل حسابك من صفحة "حسابي"، اضغط "ربط واتساب"، وابعت الكود اللي هيظهرلك هنا.';
 
 type Customer = { id: string; name: string } | null;
 
@@ -105,6 +105,21 @@ export class MarketChatToolsService {
     code: 'NEEDS_CONFIRMATION',
     message: 'لسه العميل ماوافقش: اعرض عليه الملخص واسأله "أنشر؟"، واستنى رده قبل ما تستخدم confirm.',
   };
+
+  /** Photos of this chat a new listing can carry (stored under the customer's own account). */
+  photosOf(chatId: string, now = new Date()): Promise<string[]> {
+    return this.chatPhotos(chatId, now);
+  }
+
+  /**
+   * The draft the customer is answering: the id the model passed, else the newest one waiting in
+   * this chat (the history keeps only message text, so the model often no longer has the id).
+   */
+  private async draftFor(chatId: string, userId: string, kind: 'MARKET' | 'SERVICE', id: unknown, now: Date) {
+    const byId = id ? await this.prisma.chatMarketDraft.findUnique({ where: { id: String(id) } }) : null;
+    if (byId && byId.kind === kind && byId.userId === userId && byId.chatId === chatId) return byId;
+    return this.prisma.chatMarketDraft.findFirst({ where: { chatId, userId, kind, postedAt: null, expiresAt: { gt: now } }, orderBy: { createdAt: 'desc' } });
+  }
 
   private async chatPhotos(chatId: string, now: Date): Promise<string[]> {
     const rows = await this.prisma.chatMarketPhoto.findMany({
@@ -197,7 +212,7 @@ export class MarketChatToolsService {
   }
 
   async confirmQuote(chatId: string, userId: string, args: any, siteUrl: string, now = new Date()) {
-    const draft = await this.prisma.chatMarketDraft.findUnique({ where: { id: String(args.draftId ?? '') } });
+    const draft = await this.draftFor(chatId, userId, 'MARKET', args.draftId, now);
     const state = draftUsable(draft && draft.kind === 'MARKET' && draft.userId === userId ? draft : null, chatId, now);
     if (state !== 'OK') return { ok: false, code: state, message: state === 'POSTED' ? 'الطلب ده اتنشر قبل كده.' : 'المسودة مش موجودة أو انتهت: جهّز الطلب من جديد.' };
     if (!(await this.customerConfirmedSince(chatId, draft!.createdAt))) return MarketChatToolsService.ASK_FIRST;
@@ -273,7 +288,7 @@ export class MarketChatToolsService {
   async confirmJob(chatId: string, userId: string, args: any, siteUrl: string, now = new Date()) {
     const jobs = this.serviceJobs();
     if (!jobs) return { ok: false, code: 'UNAVAILABLE', message: 'خدمة طلب الفني مش متاحة دلوقتي من الواتساب: ابعت للعميل رابط الموقع.', link: `${siteUrl}/technicians/request` };
-    const draft = await this.prisma.chatMarketDraft.findUnique({ where: { id: String(args.draftId ?? '') } });
+    const draft = await this.draftFor(chatId, userId, 'SERVICE', args.draftId, now);
     const state = draftUsable(draft && draft.kind === 'SERVICE' && draft.userId === userId ? draft : null, chatId, now);
     if (state !== 'OK') return { ok: false, code: state, message: state === 'POSTED' ? 'الطلب ده اتنشر قبل كده.' : 'المسودة مش موجودة أو انتهت: جهّز الطلب من جديد.' };
     if (!(await this.customerConfirmedSince(chatId, draft!.createdAt))) return MarketChatToolsService.ASK_FIRST;

@@ -235,6 +235,82 @@ export const ACCOUNT_TOOLS: AccountToolDef[] = [
     risk: 'confirm',
     roles: MARKET,
   },
+  {
+    name: 'reveal_job_contact',
+    description: 'يجهّز إظهار رقم الفني أو الشركة صاحبة عرض على طلب فني للمستخدم. يظهر زر تأكيد.',
+    parameters: { type: 'object', properties: { offerId: { type: 'string', maxLength: 64, description: 'معرّف العرض من get_job_offers' } }, required: ['offerId'] },
+    risk: 'confirm',
+    roles: MARKET,
+  },
+  // ── Used market, tenders, profile ───────────────────────────────────────────
+  {
+    name: 'get_my_used_listings',
+    description: 'إعلانات المستخدم في سوق المستعمل وحالتها.',
+    parameters: none,
+    risk: 'read',
+    roles: MARKET,
+  },
+  {
+    name: 'create_used_listing',
+    description:
+      'يجهّز إعلان بيع في سوق المستعمل (قطعة أو معدة مستعملة أو فائض). يحتاج عنوانًا ووصفًا وسعرًا وقسمًا وصورة واحدة على الأقل مرفوعة في المحادثة. إن نقص شيء ترجع needs فاسأل المستخدم. لا تخترع سعرًا أو حالة. يظهر ملخص وزر تأكيد.',
+    parameters: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', maxLength: 150, minLength: 3 },
+        description: { type: 'string', maxLength: 4000, minLength: 3 },
+        price: { type: 'number', minimum: 0.001, maximum: 1e11, description: 'بعملة الدولة' },
+        negotiable: { type: 'boolean', description: 'السعر قابل للتفاوض' },
+        category: { type: 'string', maxLength: 120, description: 'اسم قسم سوق المستعمل' },
+        brand: { type: 'string', maxLength: 80 },
+        model: { type: 'string', maxLength: 80 },
+        quantity: { type: 'integer', minimum: 1, maximum: 100000 },
+        countryCode: { type: 'string', maxLength: 2 },
+        city: { type: 'string', maxLength: 100 },
+      },
+      required: ['title', 'description', 'price'],
+    },
+    risk: 'confirm',
+    roles: MARKET,
+  },
+  {
+    name: 'mark_used_listing',
+    description: 'يجهّز تغيير حالة إعلان مستعمل للمستخدم: SOLD (اتباع) أو REMOVE (حذف الإعلان). يظهر زر تأكيد.',
+    parameters: { type: 'object', properties: { listing: ref('الإعلان'), action: { type: 'string', enum: ['SOLD', 'REMOVE'] } }, required: ['listing', 'action'] },
+    risk: 'confirm',
+    roles: MARKET,
+  },
+  {
+    name: 'get_my_tenders',
+    description: 'مناقصات المستخدم وطلبات أسعار الكبائن وحالتها وعدد العروض.',
+    parameters: none,
+    risk: 'read',
+    roles: MARKET,
+  },
+  {
+    name: 'save_my_address',
+    description: 'يحفظ عنوان توصيل للمستخدم (في مصر) ليُستخدم في place_order. استخدمها فقط بعد أن يكتب المستخدم العنوان بنفسه، واذكر في ردك ما حُفظ.',
+    parameters: {
+      type: 'object',
+      properties: {
+        governorate: { type: 'string', maxLength: 100, minLength: 2 },
+        city: { type: 'string', maxLength: 100, minLength: 1 },
+        street: { type: 'string', maxLength: 500, minLength: 3, description: 'الشارع ورقم المبنى والدور' },
+        label: { type: 'string', maxLength: 80, description: 'اسم للعنوان، مثل: المخزن' },
+        phone: { type: 'string', maxLength: 30, description: 'رقم المستلم إن كان مختلفًا' },
+      },
+      required: ['governorate', 'city', 'street'],
+    },
+    risk: 'write',
+    roles: SHOPPER,
+  },
+  {
+    name: 'update_my_name',
+    description: 'يحدّث اسم المستخدم في حسابه عندما يذكره بنفسه، واذكر في ردك أنه تم.',
+    parameters: { type: 'object', properties: { name: { type: 'string', maxLength: 120, minLength: 2 } }, required: ['name'] },
+    risk: 'write',
+    roles: MARKET,
+  },
   // ── Cabins, support, wallet, rewards ────────────────────────────────────────
   {
     name: 'get_my_cabin_orders',

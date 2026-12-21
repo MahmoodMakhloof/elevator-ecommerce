@@ -101,7 +101,7 @@ export const WIPE_MODELS: Record<string, string> = {
   ...group('chatbot conversations and memory', 'ChatConversation', 'ChatMessage', 'ChatMarketPhoto', 'ChatMarketDraft'),
   ...group('WhatsApp conversations / events', 'WhatsAppConversation', 'WhatsAppMessage', 'WhatsAppInboundEvent'),
   ...group('OTP / verification codes (sessions and refresh tokens are stateless JWT: nothing to wipe)',
-    'PhoneOtp', 'EmailVerificationCode', 'CustomerVerification'),
+    'PhoneOtp', 'LoginLink', 'EmailVerificationCode', 'CustomerVerification'),
   ...group('open market: requests, offers, threads, files, reports',
     'PartRequest', 'PartRequestCategory', 'PartRequestDispatch', 'PartOffer', 'PartOfferContactReveal',
     'TraderLinkUse', 'SupplierTask', 'MarketThread', 'MarketMessage', 'MarketInvoice', 'MarketMaskAttempt',

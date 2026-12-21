@@ -1,8 +1,9 @@
 import { NextFunction, Request, Response } from 'express';
 import { SESSION_COOKIES, isAppClientRequest } from './auth/session-cookie';
+import { ACT_COOKIES } from './auth/act-session';
 
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-const SESSION_COOKIE_NAMES = new Set(Object.values(SESSION_COOKIES));
+const SESSION_COOKIE_NAMES = new Set<string>([...Object.values(SESSION_COOKIES), ...Object.values(ACT_COOKIES)]);
 
 /**
  * Paths exempt from the check. Neither is ever called by a browser with a

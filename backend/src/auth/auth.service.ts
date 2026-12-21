@@ -12,6 +12,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { createHash, randomUUID, timingSafeEqual } from 'crypto';
+import { ACT_SCOPE, ACT_SESSION_TTL_S } from '../common/auth/act-session';
 import { PrismaService } from '../prisma/prisma.service';
 import { RegisterDto } from './dto/register.dto';
 import { RegisterTraderDto } from './dto/register-trader.dto';
@@ -696,6 +697,24 @@ export class AuthService {
       traderProfile: user.traderProfile ?? null,
       token: this.generateToken(user.id, user.email, user.role, user.tokenVersion ?? 0, opts),
     };
+  }
+
+  /** An admin's short session as a customer / trader (common/auth/act-session.ts). Never renewed. */
+  actToken(target: { id: string; email: string | null; role: string; tokenVersion: number }, admin: { id: string; tokenVersion: number }): string {
+    return this.jwtService.sign(
+      {
+        sub: target.id,
+        email: target.email,
+        role: target.role,
+        tokenVersion: target.tokenVersion ?? 0,
+        oiat: Math.floor(Date.now() / 1000),
+        cls: 'web',
+        scope: ACT_SCOPE,
+        act: admin.id,
+        actTv: admin.tokenVersion ?? 0,
+      },
+      { expiresIn: ACT_SESSION_TTL_S },
+    );
   }
 
   private generateToken(userId: string, email: string | null, role: string, tokenVersion: number, opts: { app?: boolean } = {}) {

@@ -39,6 +39,6 @@ import { UserThrottleGuard, userThrottleStorageProvider } from '../common/thrott
     userThrottleStorageProvider,
   ],
   // The WhatsApp bot answers through the same assistant and folds its own history.
-  exports: [ChatService, ConversationSummarizer, AssistantNotesService],
+  exports: [ChatService, ConversationSummarizer, AssistantNotesService, AccountToolsService],
 })
 export class ChatModule {}

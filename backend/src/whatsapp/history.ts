@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { ChatRequestMessage } from '../chat/chat.service';
+import { hideSignInLinks } from './whatsapp-account-tools';
 
 export interface StoredMessage {
   direction: string;
@@ -20,7 +21,7 @@ export function buildHistory(messages: StoredMessage[]): ChatRequestMessage[] {
   for (const m of messages) {
     if (m.kind === 'NOTIFICATION') continue;
     if (m.direction === 'OUT' && (m.status === 'FAILED' || m.status === 'SKIPPED')) continue;
-    const text = (m.body ?? '').trim();
+    const text = hideSignInLinks((m.body ?? '').trim());
     if (!text) continue;
     const role: ChatRequestMessage['role'] = m.direction === 'IN' ? 'user' : 'model';
     if (!out.length && role === 'model') continue;

@@ -11,6 +11,9 @@ import { WHATSAPP_ENV, WhatsAppEnv } from './whatsapp.env';
 import { formatLinkCode, generateLinkCode } from './commands';
 import { WA_TEXT } from './texts';
 import { orderMilestone } from './order-status';
+import { isActable } from '../common/auth/act-session';
+import { parsePhone } from '../common/phone/international-phone';
+import { findOrCreateByPhone } from '../users/phone-account';
 
 export const LINK_CODE_TTL_MS = 15 * 60_000;
 /** Retries on a unique-code collision when issuing a code. */
@@ -34,6 +37,12 @@ export interface LinkCodeResult {
   code: string;
   expiresAt: Date;
   waLink: string;
+}
+
+export interface ChatAccount {
+  id: string;
+  name: string;
+  role: string;
 }
 
 const isUniqueViolation = (e: unknown) => (e as { code?: string })?.code === 'P2002';
@@ -238,9 +247,10 @@ export class WhatsAppLinkService {
   // ───────────────────────── customers (storefront accounts) ─────────────────────────
   //
   // Same opt-in as traders: the storefront issues a short-lived code, the
-  // customer sends it from their own phone, and only then may that chat read
-  // their orders or receive order updates. A phone number alone never unlocks
-  // anything (numbers on accounts are unverified).
+  // customer sends it from their own phone. That links a chat to an account opened with ANOTHER
+  // number or an e-mail. For the chat's own number no code is needed (owner 2026-12-21): the
+  // provider tells us who sent the message, and it is the number a sign-in code would go to, so
+  // the chat acts for the account whose sign-in number it is (accountForChat).
 
   async getCustomerStatus(userId: string): Promise<TraderWhatsAppStatus> {
     const u = await this.prisma.user.findUnique({
@@ -319,6 +329,52 @@ export class WhatsAppLinkService {
     });
     if (!u || !u.isActive || u.anonymizedAt) return null;
     return { id: u.id, name: u.name };
+  }
+
+  /**
+   * Whose account this chat acts for: the one linked by code, else the account that signs in with
+   * the chat's number, else the linked trader's. Never staff, never a disabled account.
+   */
+  async accountForChat(chatId: string): Promise<ChatAccount | null> {
+    const select = { id: true, name: true, role: true, isActive: true, anonymizedAt: true } as const;
+    const usable = (u: { id: string; name: string; role: string; isActive: boolean; anonymizedAt: Date | null } | null | undefined): ChatAccount | null =>
+      u && u.isActive && !u.anonymizedAt && isActable(u.role) ? { id: u.id, name: u.name, role: u.role } : null;
+    const linked = await this.prisma.user.findUnique({ where: { whatsappChatId: chatId }, select });
+    if (linked) return usable(linked);
+    const e164 = await this.chatPhone(chatId);
+    const byPhone = e164 ? await this.prisma.user.findUnique({ where: { loginPhone: e164 }, select }) : null;
+    if (byPhone) return usable(byPhone);
+    const trader = await this.prisma.traderProfile.findUnique({ where: { whatsappChatId: chatId }, select: { user: { select } } });
+    return usable(trader?.user);
+  }
+
+  /**
+   * The same, opening an account for the chat's number when it has none (the customer asked for
+   * something real). It is linked to the chat, so its order updates arrive here, and the person
+   * takes it over with its history when they sign in with the number.
+   */
+  async ensureAccountForChat(chatId: string, now: Date = new Date()): Promise<ChatAccount | null> {
+    const existing = await this.accountForChat(chatId);
+    if (existing) return existing;
+    const conv = await this.prisma.whatsAppConversation.findUnique({ where: { chatId }, select: { phone: true, displayName: true } });
+    const phone = conv?.phone ? parsePhone(`+${conv.phone.replace(/\D/g, '')}`) : null;
+    if (!phone) return null;
+    const { account, created } = await findOrCreateByPhone(this.prisma, phone.e164, { name: conv?.displayName, countryCode: phone.countryCode });
+    if (created) {
+      await this.prisma.user
+        .update({ where: { id: account.id }, data: { whatsappChatId: chatId, whatsappPhone: conv!.phone, whatsappNotify: true, whatsappLinkedAt: now } })
+        // The chat was linked elsewhere meanwhile: the number still finds the account.
+        .catch((err) => {
+          if (!isUniqueViolation(err)) throw err;
+        });
+    }
+    if (!account.isActive || account.anonymizedAt || !isActable(account.role)) return null;
+    return { id: account.id, name: account.name, role: account.role };
+  }
+
+  private async chatPhone(chatId: string): Promise<string | null> {
+    const conv = await this.prisma.whatsAppConversation.findUnique({ where: { chatId }, select: { phone: true } });
+    return conv?.phone ? parsePhone(`+${conv.phone.replace(/\D/g, '')}`)?.e164 ?? null : null;
   }
 
   private async linkCustomerByCode(

@@ -69,6 +69,7 @@ import { OwnerAlertsModule } from "./owner-alerts/owner-alerts.service";
 import { FaultCodesModule } from "./fault-codes/fault-codes.module";
 import { ReferralModule } from "./referral/referral.module";
 import { OpsModule } from "./ops/ops.module";
+import { ActAsModule } from "./act-as/act-as.module";
 import { ProvidersModule } from "./providers/providers.module";
 import { TendersModule } from "./tenders/tenders.module";
 import { UsedMarketModule } from "./used-market/used-market.module";
@@ -158,6 +159,7 @@ import { IntegrationModule } from "./integration/integration.module";
     FaultCodesModule,
     ReferralModule,
     OpsModule,
+    ActAsModule,
     ProvidersModule,
     TendersModule,
     UsedMarketModule,

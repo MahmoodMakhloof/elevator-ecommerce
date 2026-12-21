@@ -316,6 +316,30 @@ export interface ConciergeRequestInput {
   notify?: boolean;
 }
 
+export interface ActAsLookup {
+  phone: string;
+  exists: boolean;
+  eligible: boolean;
+  id?: string;
+  name?: string;
+  role?: "CUSTOMER" | "TRADER" | "CABIN_MANUFACTURER";
+  companyName?: string | null;
+  /** Opened for them; they have not signed in themselves yet. */
+  neverSignedIn?: boolean;
+}
+export interface ActAsStarted {
+  url: string;
+  account: { id: string; name: string; role: string; companyName: string | null; created: boolean };
+}
+export interface ActAsRecent {
+  id: string;
+  kind: "START" | "WRITE";
+  description: string | null;
+  admin: string | null;
+  customer: { id: string; name: string | null; phone: string | null } | null;
+  at: string;
+}
+
 export interface ConciergeLookup {
   phone: string;
   exists: boolean;
@@ -2818,6 +2842,20 @@ class ApiClient {
 
   async conciergeLookup(phone: string, countryCode: string) {
     return (await this.client.get("/admin/concierge/lookup", { params: { phone, countryCode } })).data as ConciergeLookup;
+  }
+
+  // ── «اشتغل باسم عميل» (docs/ACT_AS.md) ──
+  async actAsLookup(phone: string, countryCode: string) {
+    return (await this.client.get("/admin/act-as/lookup", { params: { phone, countryCode } })).data as ActAsLookup;
+  }
+
+  async actAsRecent() {
+    return (await this.client.get("/admin/act-as/recent")).data as ActAsRecent[];
+  }
+
+  /** Starts the session (httpOnly cookie on the API host) and returns the page to open. */
+  async actAsStart(input: { phone?: string; countryCode?: string; name?: string; userId?: string; app?: "client" | "trader"; path?: string }) {
+    return (await this.client.post("/admin/act-as", input)).data as ActAsStarted;
   }
 
   async conciergeRecent() {

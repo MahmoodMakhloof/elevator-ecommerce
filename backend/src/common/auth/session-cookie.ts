@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { ExtractJwt } from 'passport-jwt';
 import { ADMIN_MAX_SESSION_AGE_MS, isAdminRole } from './session-policy';
+import { ACT_COOKIES, ACT_SESSION_TTL_S, ActAudience } from './act-session';
 
 /**
  * Which front-end a request came from.
@@ -86,6 +87,12 @@ export function sessionCookieName(req: Request): string {
   return SESSION_COOKIES[resolveAudience(req)];
 }
 
+/** The act-as cookie of the app this request comes from; the admin panel has none. */
+export function actCookieName(req: Request): string | null {
+  const audience = resolveAudience(req);
+  return audience === 'admin' ? null : ACT_COOKIES[audience];
+}
+
 export interface ExtractedSession {
   token: string;
   /** The cookie the token arrived in, or null when it came from a header. */
@@ -140,6 +147,12 @@ export function extractSession(req: Request): ExtractedSession | null {
   // live cookie, so a dashboard falling back to it authenticated as whichever
   // customer was signed in to the same browser. Pre-split sessions have all
   // expired or been migrated by SessionRefreshInterceptor since the split.
+  // An admin working as a customer / trader (act-session.ts): wins while it exists.
+  const actName = actCookieName(req);
+  if (actName && cookies[actName]) {
+    return { token: cookies[actName], cookieName: actName };
+  }
+
   const name = sessionCookieName(req);
   if (cookies[name]) {
     return { token: cookies[name], cookieName: name };
@@ -214,6 +227,22 @@ export function setSessionCookie(
     ...cookieOptions(),
     maxAge: sessionTtlMsForToken(token),
   });
+  // Somebody signed in for real: an act-as cookie left behind would hide the new session.
+  const act = actCookieName(req);
+  if (act && (req as any)?.cookies?.[act]) res.clearCookie(act, cookieOptions());
+}
+
+/** Starts an act-as session for one app (called from the admin panel, for the storefront or the trader portal). */
+export function setActCookie(res: Response, audience: ActAudience, token: string): void {
+  res.cookie(ACT_COOKIES[audience], token, { ...cookieOptions(), maxAge: ACT_SESSION_TTL_S * 1000 });
+}
+
+/** Ends the act-as session of the app this request comes from. False when there was none. */
+export function clearActCookie(req: Request, res: Response): boolean {
+  const name = actCookieName(req);
+  if (!name || !(req as any)?.cookies?.[name]) return false;
+  res.clearCookie(name, cookieOptions());
+  return true;
 }
 
 /**

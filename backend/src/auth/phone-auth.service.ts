@@ -16,6 +16,8 @@ import {
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { randomBytes } from 'crypto';
+import { isActable } from '../common/auth/act-session';
+import { PLACEHOLDER_NAMES } from '../users/phone-account';
 import { PrismaService } from '../prisma/prisma.service';
 import { WhatsAppProvider } from '../whatsapp/providers/whatsapp.provider';
 import { WHATSAPP_ENV, WhatsAppEnv } from '../whatsapp/whatsapp.env';
@@ -243,6 +245,44 @@ export class PhoneAuthService {
     }
   }
 
+  /** The person proved the number: accounts opened for them by an admin or the bot become theirs, history included. */
+  private async takeOver(user: any, name: string | undefined, now: Date): Promise<void> {
+    // A «light» trader (added by an admin, answers by WhatsApp link) signing in with the number's
+    // code takes over the SAME account: history, offers and ratings stay. The code proved the
+    // phone and the account has no email/password to hijack, so no extra check applies.
+    if (user.traderProfile && (user.traderProfile as any).lightAt && !(user.traderProfile as any).lightClaimedAt) {
+      await this.prisma.traderProfile
+        .update({ where: { id: user.traderProfile.id }, data: { lightClaimedAt: now } })
+        .catch((e) => this.logger.warn(`Marking a light trader claimed failed: ${e?.message ?? e}`));
+    }
+    // A «shadow» customer (opened by an admin for someone who wrote or called) signing in with the
+    // number's code takes the SAME account over: requests, offers and notices stay. Only the
+    // WhatsApp/SMS code proves ownership of the number; an e-mail account is never merged into it.
+    if ((user as any).isShadow && !(user as any).claimedAt) {
+      await this.prisma.user
+        .update({
+          where: { id: user.id },
+          data: {
+            claimedAt: now,
+            loginPhoneVerifiedAt: now,
+            ...(name?.trim() && PLACEHOLDER_NAMES.includes(user.name) ? { name: name.trim() } : {}),
+          },
+        })
+        .catch((e) => this.logger.warn(`Marking a shadow customer claimed failed: ${e?.message ?? e}`));
+      track('auth.signed_up', { userId: user.id, props: { role: 'CUSTOMER', method: 'PHONE' } });
+    }
+  }
+
+  /** A session for someone who proved the account's number another way than a typed code (auth/login-link.service.ts). */
+  async sessionForProvenNumber(userId: string, now: Date = new Date()) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, include: { traderProfile: true, serviceProviderProfile: { select: { id: true } } } });
+    if (!user || !user.isActive || user.traderProfile?.isActive === false || user.anonymizedAt || !isActable(user.role)) {
+      throw new ForbiddenException('This account is disabled');
+    }
+    await this.takeOver(user, undefined, now);
+    return this.auth.sessionFor(user as any);
+  }
+
   /** Consumes a valid code for `phone`, or throws 401. */
   private async consume(phone: string, code: string, now: Date): Promise<void> {
     const otp = await this.prisma.phoneOtp.findFirst({
@@ -332,30 +372,7 @@ export class PhoneAuthService {
     if (!user || !user.isActive || user.traderProfile?.isActive === false || user.anonymizedAt) {
       throw new ForbiddenException('This account is disabled');
     }
-    // A «light» trader (added by an admin, answers by WhatsApp link) signing in with the number's
-    // code takes over the SAME account: history, offers and ratings stay. The code proved the
-    // phone and the account has no email/password to hijack, so no extra check applies.
-    if (user.traderProfile && (user.traderProfile as any).lightAt && !(user.traderProfile as any).lightClaimedAt) {
-      await this.prisma.traderProfile
-        .update({ where: { id: user.traderProfile.id }, data: { lightClaimedAt: now } })
-        .catch((e) => this.logger.warn(`Marking a light trader claimed failed: ${e?.message ?? e}`));
-    }
-    // A «shadow» customer (opened by an admin for someone who wrote or called) signing in with the
-    // number's code takes the SAME account over: requests, offers and notices stay. Only the
-    // WhatsApp/SMS code proves ownership of the number; an e-mail account is never merged into it.
-    if ((user as any).isShadow && !(user as any).claimedAt) {
-      await this.prisma.user
-        .update({
-          where: { id: user.id },
-          data: {
-            claimedAt: now,
-            loginPhoneVerifiedAt: now,
-            ...(name?.trim() && ['عميل مونترا', 'Montra customer'].includes(user.name) ? { name: name.trim() } : {}),
-          },
-        })
-        .catch((e) => this.logger.warn(`Marking a shadow customer claimed failed: ${e?.message ?? e}`));
-      track('auth.signed_up', { userId: user.id, props: { role: 'CUSTOMER', method: 'PHONE' } });
-    }
+    await this.takeOver(user, name, now);
     // The code proved this number: bind (and activate) team invites addressed to it.
     if (this.team) {
       await this.team.bindInvites(user.id, phone).catch((e) => this.logger.warn(`Binding team invites failed: ${e?.message ?? e}`));

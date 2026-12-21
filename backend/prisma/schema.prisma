@@ -6175,6 +6175,22 @@ model ChatMarketPhoto {
   @@map("chat_market_photos")
 }
 
+/// A one-time sign-in link the WhatsApp bot sends to the customer's own number (auth/login-link.service.ts).
+/// Only the SHA-256 of the token is stored.
+model LoginLink {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique @db.VarChar(64)
+  /// Same-site path to open after signing in.
+  path      String    @db.VarChar(300)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@map("login_links")
+}
+
 /// A request the WhatsApp bot prepared and is waiting for the customer's «تمام» to post.
 model ChatMarketDraft {
   id        String    @id @default(uuid())

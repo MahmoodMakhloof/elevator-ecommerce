@@ -29,6 +29,7 @@ import {
 } from "@/lib/api/client";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -599,6 +600,11 @@ export function Inbox({ handoffHours }: Props) {
                     </p>
                   )}
                 </div>
+                {conversation.phone ? (
+                  <Button variant="outline" size="sm" asChild>
+                    <Link href={`/dashboard/act-as?phone=${encodeURIComponent(`+${conversation.phone.replace(/\D/g, "")}`)}`}>اشتغل باسمه</Link>
+                  </Button>
+                ) : null}
                 <Button variant="outline" size="sm" onClick={() => setOpenRequest(true)}>
                   <FilePlus2 className="h-4 w-4" />
                   افتح طلب

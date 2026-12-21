@@ -11,6 +11,7 @@ import { apiClient } from "@/lib/api/client";
 import { useAsync } from "@/lib/use-async";
 import { apiErrorText, arabicLabel } from "@/lib/i18n";
 import { accountStatus, roleVariant } from "@/lib/accounts";
+import { ActAsButton } from "@/components/market/ActAsButton";
 import { TrustSection } from "@/components/trust/TrustSection";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -144,6 +145,14 @@ export default function UserDetailsPage() {
         title={user.name}
         description="تفاصيل المستخدم"
         meta={<StatusBadge status={accountStatus(user.isActive ?? true)} />}
+        actions={
+          (user.isActive ?? true) && ["CUSTOMER", "TRADER", "CABIN_MANUFACTURER"].includes(user.role) ? (
+            <div className="flex flex-wrap gap-2">
+              <ActAsButton input={{ userId: user.id, app: "client" }} label="افتح الموقع باسمه" />
+              {user.role !== "CUSTOMER" ? <ActAsButton input={{ userId: user.id, app: "trader" }} label="افتح بوابته باسمه" /> : null}
+            </div>
+          ) : undefined
+        }
         {...BACK}
       />
 

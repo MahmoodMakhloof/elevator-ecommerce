@@ -28,6 +28,7 @@ import {
   DeleteAccountDto,
   DeletionCodeDto,
   LinkPhoneDto,
+  LoginLinkDto,
   PhoneProofDto,
   RequestPhoneOtpDto,
   UpdateLocaleDto,
@@ -36,6 +37,7 @@ import {
 import { AccountDeletionService } from './account-deletion.service';
 import { issuePhoneProof } from './otp/phone-proof';
 import { localeFromHeader } from '../i18n/i18n';
+import { LoginLinkService } from './login-link.service';
 import { PhoneAuthService } from './phone-auth.service';
 import { EmailVerificationService } from './email-verification.service';
 import { VerifyEmailCodeDto } from './dto/verify-email.dto';
@@ -48,6 +50,7 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import {
+  clearActCookie,
   clearSessionCookie,
   extractSession,
   setSessionCookie,
@@ -91,6 +94,7 @@ export class AuthController {
     private readonly attribution: AttributionService,
     private readonly referral: ReferralService,
     private readonly totp: TotpService,
+    private readonly loginLinks: LoginLinkService,
   ) {}
 
   @Public()
@@ -204,6 +208,18 @@ export class AuthController {
     if (dto.client === 'app') return result; // Bearer token kept by the app
     setSessionCookie(req, res, result.token);
     return withoutToken(result);
+  }
+
+  @Public()
+  @Post('link/consume')
+  @Throttle(AUTH_THROTTLE)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Sign in with the one-time link the WhatsApp bot sent to the account\'s own number' })
+  @ApiResponse({ status: 401, description: 'LOGIN_LINK_INVALID: used, expired or unknown' })
+  async consumeLoginLink(@Body() dto: LoginLinkDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const { session, path } = await this.loginLinks.consume(dto.token);
+    setSessionCookie(req, res, session.token);
+    return { ...withoutToken(session), path };
   }
 
   @Patch('me/locale')
@@ -412,6 +428,9 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
+    // An admin working as this customer only leaves the act-as session: the customer's own
+    // devices stay signed in, and so does the admin's own storefront session.
+    if (clearActCookie(req, res)) return { message: 'Logged out successfully' };
     // Revoke server-side too: a copied/stolen token must not survive logout.
     // tokenVersion is per user, so this also signs out the user's other
     // sessions (other browsers/devices) — accepted trade-off.
@@ -428,7 +447,9 @@ export class AuthController {
   @ApiResponse({ status: 200, description: 'Current user information' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async getMe(@CurrentUser() user: any) {
-    return this.authService.getCurrentUser(user.id);
+    const me = await this.authService.getCurrentUser(user.id);
+    // Drives the «بتشتغل باسم …» bar on the storefront and the trader portal.
+    return user.actingAdmin ? { ...me, actingAdmin: { name: user.actingAdmin.name, until: user.actingAdmin.until } } : me;
   }
 
   @Patch('me')

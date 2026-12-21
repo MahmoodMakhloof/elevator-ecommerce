@@ -296,7 +296,7 @@ export function Header() {
       <header
         data-v2
         className={cn(
-          "sticky top-0 z-50 bg-card transition-shadow duration-200",
+          "sticky top-[var(--acting-h,0px)] z-50 bg-card transition-shadow duration-200",
           scrolled ? "shadow-2" : "shadow-[0_1px_0_hsl(var(--border))]",
           focus && "max-lg:hidden",
         )}
