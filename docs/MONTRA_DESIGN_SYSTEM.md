@@ -35,7 +35,7 @@ Never hard-code hex in components, including Tailwind arbitrary values such as `
 
 ## 3. Colour (light values; dark values are in `tokens.json`)
 
-All tokens are HSL channels without the `hsl()` wrapper so opacity modifiers work (`bg-primary/10`). Use the Tailwind utility (`bg-action`, `text-muted-foreground`, `border-border`), never the hex.
+All tokens are HSL channels without the `hsl()` wrapper so opacity modifiers work (`bg-primary/10`). Use the Tailwind utility (`bg-action`, `text-muted-foreground`, `border-border`), never the hex. Rules for bare elements (`*`, `a`, `button`…) in `globals.css` go inside `@layer base`: a rule outside a layer beats every utility, which is how all coloured borders were grey until 2026-12-23.
 
 | Token (utility) | Hex | Use |
 |---|---|---|

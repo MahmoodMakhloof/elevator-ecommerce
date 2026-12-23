@@ -199,7 +199,7 @@ function MarketInbox() {
       <UsageMeter />
 
       {!hasCategories && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm dark:border-amber-800 dark:bg-amber-950">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning-soft p-4 text-sm">
           <div>
             <p className="font-semibold">{m.noCategoriesTitle}</p>
             <p className="text-muted-foreground">{m.noCategoriesBody}</p>
@@ -390,7 +390,7 @@ function StatsRow({ stats, managed }: { stats: MarketStats; managed: boolean }) 
       label: m.statsRating,
       value: (
         <span className="inline-flex items-center gap-1">
-          <Star className="size-4 fill-amber-400 text-amber-400" />
+          <Star className="size-4 fill-signal text-signal" />
           {stats.ratingCount ? stats.rating.toFixed(1) : "—"}
           <span className="text-xs font-normal text-muted-foreground">{interpolate(m.ratingCount, { count: stats.ratingCount })}</span>
         </span>
