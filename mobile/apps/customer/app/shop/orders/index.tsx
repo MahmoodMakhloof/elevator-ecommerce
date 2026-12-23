@@ -91,7 +91,7 @@ export default function ShopOrdersScreen() {
 }
 
 const styles = StyleSheet.create({
-  tabs: { padding: 12, paddingBottom: 0 },
-  content: { padding: 12, flexGrow: 1 },
+  tabs: { padding: 16, paddingBottom: 0 },
+  content: { padding: 16, flexGrow: 1 },
   sep: { height: 12 },
 });

@@ -10,16 +10,18 @@
  *  - B «اطلب عروض أسعار»: quote-only lines and priced lines the customer moved
  *    there → ONE batch quote request (/shop/quote). Each priced line can move
  *    between A and B; quote-only lines stay in B.
- * The footer holds the cart's main action: checkout when A has lines, else the
- * quote request; with both, B carries its own button at the end of its section.
+ * The footer holds the total and the cart's main action: checkout when A has lines,
+ * else the quote request; with both, B carries its own button at the end of its section.
+ * The note for the order opens on demand.
  */
 
-import { useCallback, useMemo, type ReactNode } from 'react';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { router, Stack, useFocusEffect } from 'expo-router';
-import { Button, Card, EmptyState, Icon, Input, ListSkeleton, Price, Screen, storeApi, Text, useI18n, useTheme, type IconName } from '@montra/core';
+import { Button, EmptyState, Icon, Input, ListSkeleton, Screen, Text, useI18n, useTheme, type IconName } from '@montra/core';
 import { buyLines, cartProSavings, cartProType, cartSubtotal, computeStockIssues, quoteLines, useCart, type CartLine } from '../../src/features/store/cart/cartStore';
 import { CartLineRow } from '../../src/features/store/components/CartLineRow';
+import { PayBar } from '../../src/features/store/components/PayBar';
 import { useMoney } from '../../src/features/store/lib/format';
 import { useRequireAuth } from '../../src/lib/auth';
 import { useStoreAvailability } from '../../src/features/store/availability/useStoreAvailability';
@@ -28,7 +30,7 @@ import { ShareCartButton } from '../../src/features/store/cartShare/ShareCartBut
 
 type Row =
   | { type: 'head'; key: string; section: 'buy' | 'quote'; count: number }
-  | { type: 'line'; key: string; line: CartLine }
+  | { type: 'line'; key: string; line: CartLine; first: boolean; last: boolean }
   | { type: 'buyTotals'; key: string }
   | { type: 'quoteAction'; key: string };
 
@@ -42,6 +44,7 @@ export default function ShopCartScreen() {
   const stock = useCart((s) => s.stock);
   const checking = useCart((s) => s.checking);
   const notes = useCart((s) => s.notes);
+  const [noteOpen, setNoteOpen] = useState(false);
   const priceChanges = useCart((s) => s.priceChanges);
   // Store countries only (Egypt today): elsewhere the open market replaces checkout.
   const store = useStoreAvailability();
@@ -68,12 +71,12 @@ export default function ShopCartScreen() {
     const out: Row[] = [];
     if (buy.length) {
       out.push({ type: 'head', key: 'head-buy', section: 'buy', count: buy.length });
-      for (const l of buy) out.push({ type: 'line', key: `buy-${l.itemId}`, line: l });
+      buy.forEach((l, i) => out.push({ type: 'line', key: `buy-${l.itemId}`, line: l, first: i === 0, last: i === buy.length - 1 }));
       out.push({ type: 'buyTotals', key: 'buy-totals' });
     }
     if (quote.length) {
       out.push({ type: 'head', key: 'head-quote', section: 'quote', count: quote.length });
-      for (const l of quote) out.push({ type: 'line', key: `quote-${l.itemId}`, line: l });
+      quote.forEach((l, i) => out.push({ type: 'line', key: `quote-${l.itemId}`, line: l, first: i === 0, last: i === quote.length - 1 }));
       // With both sections the footer is checkout: B gets its own button.
       if (buy.length) out.push({ type: 'quoteAction', key: 'quote-action' });
     }
@@ -162,51 +165,54 @@ export default function ShopCartScreen() {
       case 'head': {
         const isBuy = item.section === 'buy';
         return (
-          <View style={[styles.head, { borderBottomColor: theme.colors.border }]} accessibilityRole="header">
+          <View style={styles.head} accessibilityRole="header">
             <View style={styles.headTitle}>
-              <Icon name={isBuy ? 'bag-check-outline' : 'pricetags-outline'} size={20} color={theme.colors.action} />
-              <Text variant="heading" style={styles.flex}>
+              <Text variant="subheading" style={styles.flex}>
                 {isBuy ? t('store.quoteCart.sectionBuy') : t('store.quoteCart.sectionQuote')}
               </Text>
               <Text variant="small" tone="muted" tabular>
                 {t('store.quoteCart.parts', { count: item.count })}
               </Text>
             </View>
-            <Text variant="small" tone="muted">
-              {isBuy ? t('store.quoteCart.sectionBuyHint') : t('store.quoteCart.sectionQuoteHint')}
-            </Text>
+            {isBuy ? null : (
+              <Text variant="small" tone="muted">
+                {t('store.quoteCart.sectionQuoteHint')}
+              </Text>
+            )}
           </View>
         );
       }
       case 'line':
-        return <CartLineRow line={item.line} stock={stock[item.line.itemId]} priceFrom={priceChanges[item.line.itemId]?.from} />;
+        return <CartLineRow line={item.line} stock={stock[item.line.itemId]} priceFrom={priceChanges[item.line.itemId]?.from} first={item.first} last={item.last} />;
       case 'buyTotals':
         return (
           <View style={styles.summary}>
-            <Input
-              label={t('store.cart.notes')}
-              value={notes}
-              onChangeText={(v) => useCart.getState().setNotes(v)}
-              placeholder={t('store.cart.notesPlaceholder')}
-              multiline
-              maxLength={500}
-            />
-            <Card style={styles.totals}>
-              <View style={styles.totalRow}>
-                <Text variant="bodyStrong">{t('store.cart.subtotal')}</Text>
-                <Price amount={subtotal} currency={storeApi.STORE_CURRENCY} variant="heading" currencyStyle={styles.currency} />
-              </View>
-              {proSavings > 0 ? (
-                <View style={styles.totalRow}>
-                  <Text variant="body" tone="success" style={styles.flex}>
-                    {t(proType === 'COMPANY' ? 'store.pro.savedCompany' : 'store.pro.savedTechnician', { amount: money(proSavings) })}
-                  </Text>
-                </View>
-              ) : null}
-              <Text variant="small" tone="muted">
-                {t('store.cart.shippingNote')}
+            {proSavings > 0 ? (
+              <Text variant="label" tone="success">
+                {t(proType === 'COMPANY' ? 'store.pro.savedCompany' : 'store.pro.savedTechnician', { amount: money(proSavings) })}
               </Text>
-            </Card>
+            ) : null}
+            <Text variant="small" tone="muted">
+              {t('store.cart.shippingNote')}
+            </Text>
+            {noteOpen || notes ? (
+              <Input
+                label={t('store.cart.notes')}
+                value={notes}
+                onChangeText={(v) => useCart.getState().setNotes(v)}
+                placeholder={t('store.cart.notesPlaceholder')}
+                multiline
+                maxLength={500}
+                autoFocus={noteOpen && !notes}
+              />
+            ) : (
+              <Pressable onPress={() => setNoteOpen(true)} accessibilityRole="button" style={({ pressed }) => [styles.note, pressed && styles.pressed]}>
+                <Icon name="create-outline" size={18} color={theme.colors.actionText} />
+                <Text variant="label" tone="link">
+                  {t('store.cart.addNote')}
+                </Text>
+              </Pressable>
+            )}
           </View>
         );
       case 'quoteAction':
@@ -223,16 +229,7 @@ export default function ShopCartScreen() {
       !store.available ? (
         <StoreUnavailableBanner />
       ) : (
-        <Button
-          label={t('store.cart.checkout')}
-          variant="electric"
-          size="lg"
-          icon="lock-closed-outline"
-          disabled={issues.length > 0 || checking}
-          loading={checking && buy.length > 0}
-          onPress={checkout}
-          fullWidth
-        />
+        <PayBar label={t('store.cart.subtotal')} amount={subtotal} action={t('store.cart.checkout')} disabled={issues.length > 0 || checking} loading={checking} onPress={checkout} />
       )
     ) : (
       // Only quote lines: the open market works in every country.
@@ -272,11 +269,10 @@ const styles = StyleSheet.create({
   noticeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12 },
   noticeBody: { flex: 1, gap: 8 },
   noticeAction: { alignSelf: 'flex-start' },
-  head: { paddingHorizontal: 16, paddingTop: 24, paddingBottom: 12, gap: 4, borderBottomWidth: StyleSheet.hairlineWidth },
+  head: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12, gap: 4 },
   headTitle: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  currency: { fontSize: 12 },
-  summary: { padding: 16, gap: 16 },
-  totals: { gap: 8 },
-  totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  summary: { padding: 16, gap: 8 },
+  note: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, alignSelf: 'flex-start' },
+  pressed: { opacity: 0.6 },
   flex: { flex: 1 },
 });
