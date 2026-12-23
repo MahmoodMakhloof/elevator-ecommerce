@@ -105,10 +105,23 @@ export function catalogRows(groups: CatalogGroup[], chosen: ReadonlySet<string>)
     .flatMap((g) => g.items.map((i) => ({ itemId: i.id, price: 0, stock: 0, editPrice: '', editStock: '', fromCatalog: true })));
 }
 
-/** After a (re)load: my products as the server has them, and the catalog items that are still not among them. */
+/**
+ * After a (re)load: my products as the server has them, and the catalog items that are still not
+ * among them. A price or stock typed and not saved yet stays typed (a quiet refresh never eats it);
+ * what was not touched follows the server.
+ */
 export function mergeServerRows(current: BulkRow[] | null, mine: BulkRow[]): BulkRow[] {
   const have = new Set(mine.map((r) => r.itemId));
-  return [...(current ?? []).filter((r) => r.fromCatalog && !have.has(r.itemId)), ...mine];
+  const before = new Map((current ?? []).map((r) => [r.itemId, r]));
+  const keep = (typed: string, was: number | null, now: string) => (blank(typed) || num(typed) === was ? now : typed);
+  return [
+    ...(current ?? []).filter((r) => r.fromCatalog && !have.has(r.itemId)),
+    ...mine.map((r) => {
+      const b = before.get(r.itemId);
+      if (!b) return r;
+      return { ...r, editPrice: keep(b.editPrice, b.fromCatalog ? null : b.price, r.editPrice), editStock: keep(b.editStock, b.fromCatalog ? null : b.stock, r.editStock) };
+    }),
+  ];
 }
 
 /** The rows after a save: each saved one is a product with its new values, a refused one keeps what was typed. */

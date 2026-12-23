@@ -55,6 +55,15 @@ test('a reload keeps the items still to price and drops the ones that became pro
   assert.deepEqual(mergeServerRows(null, [mine('c', 2, 1)]).length, 1);
 });
 
+test('a refresh keeps what is typed and not saved yet, and only that', () => {
+  const rows = mergeServerRows([mine('a', 1, 1, { editPrice: '7' }), mine('b', 2, 2), added('c', '9', '')], [mine('a', 1, 4), mine('b', 3, 2), mine('c', 5, 6)]);
+  assert.deepEqual(rows.map((r) => [r.itemId, r.price, r.editPrice, r.editStock]), [['a', 1, '7', '4'], ['b', 3, '3', '2'], ['c', 5, '9', '6']]);
+  // Refused by the server, then the quiet refresh: the typed price is still there to correct.
+  const sent = [mine('a', 1, 1, { editPrice: '900' })];
+  const after = mergeServerRows(markSaved(sent, changedRows(sent), new Set(['a'])), [mine('a', 1, 1)]);
+  assert.equal(after[0].editPrice, '900');
+});
+
 test('after a save the saved rows are products and a refused one keeps what was typed', () => {
   const rows = [added('a', '5', '2'), added('b', '9', '1'), added('c'), mine('d', 1, 1, { editPrice: '3' })];
   const next = markSaved(rows, changedRows(rows), new Set(['b']));
