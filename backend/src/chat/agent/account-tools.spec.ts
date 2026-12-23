@@ -247,11 +247,11 @@ describe('account tools — pending action confirm flow', () => {
   it('a failed execution releases the claim so the user can retry', async () => {
     const { svc, actionId, orders, db } = await prepared();
     orders.cancelOwnOrder.mockImplementationOnce(async () => {
-      throw Object.assign(new Error('x'), { status: 400, response: { message: 'مينفعش تلغي الطلب في المرحلة دي.' } });
+      throw Object.assign(new Error('x'), { status: 400, response: { message: 'لا يمكن إلغاء الطلب في هذه المرحلة.' } });
     });
     let msg = '';
     await svc.confirmAction(A, actionId).catch((e: any) => (msg = e.response?.message));
-    expect(msg).toBe('مينفعش تلغي الطلب في المرحلة دي.');
+    expect(msg).toBe('لا يمكن إلغاء الطلب في هذه المرحلة.');
     expect(db.drafts[0].postedAt).toBeNull();
     expect((await svc.confirmAction(A, actionId)).status).toBe('DONE');
   });
