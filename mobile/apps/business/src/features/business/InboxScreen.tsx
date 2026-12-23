@@ -40,11 +40,7 @@ import {
   formatDate,
   formatMoney,
   joinList,
-  listSeparator,
-  localizeCity,
-  localizedName,
   marketApi,
-  placeLabel,
   relativeTime,
   traderApi,
   useApi,
@@ -82,6 +78,7 @@ import {
   type InboxKind,
   type InboxRow,
 } from './inboxItems';
+import { shortPlace } from './inboxPlace';
 import { rowView } from './inboxView';
 
 /** 'PART_REQUEST' is the «ينتظر سعرك» chip: unpriced quote requests only (status NEW). */
@@ -405,11 +402,7 @@ export default function InboxScreen() {
     () => ({
       t,
       locale,
-      // City and governorate; the country only when the request comes from another one.
-      place: (m: MarketInboxItem) =>
-        home && m.country?.code && m.country.code !== home
-          ? placeLabel(m, locale)
-          : [...new Set([localizeCity(m.city, locale), localizedName(m.region, locale)].filter(Boolean))].join(listSeparator(locale)),
+      place: (m: MarketInboxItem) => shortPlace(m, home, locale),
       date: (iso: string, withTime: boolean) => formatDate(iso, locale, withTime),
       money: (amount: number, currency: string, decimals: number | null) => formatMoney(amount, currency, decimals, locale),
     }),

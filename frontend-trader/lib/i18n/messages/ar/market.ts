@@ -85,6 +85,7 @@ export const market = {
   requestColumn: "الطلب",
   receivedColumn: "وصل",
   priceNow: "سعّر الآن",
+  priceShort: "سعّر",
   offerSent: "أرسلت عرضك",
   who: { TECHNICIAN: "فني PRO", COMPANY: "شركة", CUSTOMER: "عميل" },
   sendOffer: "أرسل العرض",

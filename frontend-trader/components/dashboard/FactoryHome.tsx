@@ -70,7 +70,8 @@ function time(value: string | null | undefined): number {
   return Number.isNaN(t) ? 0 : t;
 }
 
-export function FactoryHome({ period }: { period: PeriodDays }) {
+/** The offers waiting for an answer first, then the numbers with their own period control. */
+export function FactoryHome({ period, periodControl }: { period: PeriodDays; periodControl: React.ReactNode }) {
   const { t, locale } = useI18n();
   const offers = useLoad(loadOffers);
   const orders = useLoad(loadOrders);
@@ -110,76 +111,81 @@ export function FactoryHome({ period }: { period: PeriodDays }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-        <StatCard
-          label={t.dashboard.kpiOpenOffers}
-          value={offers.data ? count(openOffers.length) : na}
-          loading={offers.loading}
-          icon={<Inbox />}
-          tone={openOffers.length > 0 ? "warning" : "neutral"}
-          emphasis={openOffers.length > 0}
-          href="/dashboard/cabin-orders"
-          hint={
-            deadline
-              ? interpolate(t.dashboard.kpiOpenOffersHint, { time: formatRelativeTime(deadline, locale) })
-              : offers.data
-                ? t.dashboard.kpiOpenOffersNone
-                : undefined
-          }
-        />
-        <StatCard
-          label={t.dashboard.kpiInProduction}
-          value={stats ? count(stats.inProduction) : na}
-          loading={orders.loading}
-          icon={<Factory />}
-          tone="info"
-          href="/dashboard/cabin-orders"
-          hint={t.dashboard.kpiInProductionHint}
-        />
-        <StatCard
-          label={t.dashboard.kpiShipped}
-          value={stats ? count(stats.shipped) : na}
-          loading={orders.loading}
-          icon={<Truck />}
-          tone="info"
-          href="/dashboard/cabin-orders"
-          hint={t.dashboard.kpiShippedHint}
-        />
-        <StatCard
-          label={t.dashboard.kpiDelivered}
-          value={stats ? count(stats.delivered) : na}
-          loading={orders.loading}
-          icon={<CheckCircle2 />}
-          tone="success"
-          hint={periodLabel}
-        />
-        <StatCard
-          label={pricingKnown ? t.dashboard.kpiPricing : t.dashboard.kpiPricingReview}
-          value={
-            pricingKnown
-              ? formatNumber(pricingRatio, locale, { style: "percent", maximumFractionDigits: 0 })
-              : na
-          }
-          loading={priceBook.loading}
-          icon={<Tags />}
-          tone={pricingKnown && pricingRatio >= 1 ? "success" : "warning"}
-          href="/dashboard/cabin-catalog"
-          hint={
-            pricingKnown
-              ? interpolate(t.dashboard.kpiPricingHint, {
-                  priced: count(pricing.priced),
-                  total: count(pricing.total),
-                })
-              : priceBook.error
-                ? t.dashboard.kpiPricingReviewHint
-                : undefined
-          }
-        />
-      </div>
-
       <div className="grid gap-6 lg:grid-cols-3">
+        <section aria-labelledby="home-numbers" className="order-2 flex flex-col gap-3 lg:order-3 lg:col-span-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="home-numbers" className="text-base font-bold leading-snug">{t.dashboard.numbersTitle}</h2>
+            {periodControl}
+          </div>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5">
+            <StatCard
+              label={t.dashboard.kpiOpenOffers}
+              value={offers.data ? count(openOffers.length) : na}
+              loading={offers.loading}
+              icon={<Inbox />}
+              tone={openOffers.length > 0 ? "warning" : "neutral"}
+              emphasis={openOffers.length > 0}
+              href="/dashboard/cabin-orders"
+              hint={
+                deadline
+                  ? interpolate(t.dashboard.kpiOpenOffersHint, { time: formatRelativeTime(deadline, locale) })
+                  : offers.data
+                    ? t.dashboard.kpiOpenOffersNone
+                    : undefined
+              }
+            />
+            <StatCard
+              label={t.dashboard.kpiInProduction}
+              value={stats ? count(stats.inProduction) : na}
+              loading={orders.loading}
+              icon={<Factory />}
+              tone="info"
+              href="/dashboard/cabin-orders"
+              hint={t.dashboard.kpiInProductionHint}
+            />
+            <StatCard
+              label={t.dashboard.kpiShipped}
+              value={stats ? count(stats.shipped) : na}
+              loading={orders.loading}
+              icon={<Truck />}
+              tone="info"
+              href="/dashboard/cabin-orders"
+              hint={t.dashboard.kpiShippedHint}
+            />
+            <StatCard
+              label={t.dashboard.kpiDelivered}
+              value={stats ? count(stats.delivered) : na}
+              loading={orders.loading}
+              icon={<CheckCircle2 />}
+              tone="success"
+              hint={periodLabel}
+            />
+            <StatCard
+              label={pricingKnown ? t.dashboard.kpiPricing : t.dashboard.kpiPricingReview}
+              value={
+                pricingKnown
+                  ? formatNumber(pricingRatio, locale, { style: "percent", maximumFractionDigits: 0 })
+                  : na
+              }
+              loading={priceBook.loading}
+              icon={<Tags />}
+              tone={pricingKnown && pricingRatio >= 1 ? "success" : "warning"}
+              href="/dashboard/cabin-catalog"
+              hint={
+                pricingKnown
+                  ? interpolate(t.dashboard.kpiPricingHint, {
+                      priced: count(pricing.priced),
+                      total: count(pricing.total),
+                    })
+                  : priceBook.error
+                    ? t.dashboard.kpiPricingReviewHint
+                    : undefined
+              }
+            />
+          </div>
+        </section>
         <Section
-          className="lg:col-span-2"
+          className="order-1 lg:col-span-2"
           title={t.dashboard.offersTitle}
           description={t.dashboard.offersDescription}
           icon={<Inbox />}
@@ -239,7 +245,7 @@ export function FactoryHome({ period }: { period: PeriodDays }) {
           )}
         </Section>
 
-        <Section title={t.dashboard.quickActions}>
+        <Section className="order-3 lg:order-2" title={t.dashboard.quickActions}>
           <div className="flex flex-col gap-2">
             <Button asChild className="justify-start">
               <Link href="/dashboard/cabin-orders">
@@ -257,7 +263,7 @@ export function FactoryHome({ period }: { period: PeriodDays }) {
         </Section>
 
         <Section
-          className="lg:col-span-3"
+          className="order-4 lg:col-span-3"
           title={t.dashboard.recentCabinOrders}
           icon={<ClipboardList />}
           actions={

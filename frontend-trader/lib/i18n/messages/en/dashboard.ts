@@ -12,6 +12,8 @@ export const dashboard: typeof Ar = {
   subtitleFactory: "Here's where your cabin offers and orders stand.",
 
   periodLabel: "Period",
+  numbersTitle: "Your numbers",
+  closes: "closes",
   period7: "Last 7 days",
   period30: "Last 30 days",
   period90: "Last 3 months",
@@ -126,8 +128,8 @@ export const dashboard: typeof Ar = {
   verificationListingHidden: "Hidden from customers",
   setup: {
     title: "Set up your account",
-    progress: "{done} of {total} done",
-    intro: "Finish these steps so requests reach you and your prices show. This card disappears when everything is done.",
+    progress: "{done} of {total}",
+    intro: "Finish these steps so requests reach you and your prices show.",
     company: { title: "Company details", hint: "Company name, commercial register or tax number, and a mobile number." },
     address: { title: "Pickup address", hint: "Your address and pickup zone, so shipping is calculated correctly." },
     listings: { title: "Add your products and prices", hint: "Pick the items you sell and price them, or upload an Excel sheet." },

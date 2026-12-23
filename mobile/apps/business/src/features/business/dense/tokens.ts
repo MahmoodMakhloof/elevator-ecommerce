@@ -22,14 +22,6 @@ export const durations = { press: 120, state: 200, enter: 300, stagger: 40, stag
  */
 export const onInkSelected = { bg: '#FFFFFF', fg: '#0B1B3A' } as const;
 
-/**
- * The «act now» tag (tone 'new'): navy with white text on a white row; in dark the
- * row itself is navy, so the tag inverts to light with navy text (≥ 4.5:1 both).
- */
-export function strongTag(dark: boolean): { bg: string; fg: string } {
-  return dark ? { bg: '#E6ECF5', fg: '#0B1B3A' } : { bg: '#0B1B3A', fg: '#FFFFFF' };
-}
-
 const SHADOWS: Record<1 | 2 | 3, { opacity: number; radius: number; y: number; elevation: number }> = {
   1: { opacity: 0.06, radius: 8, y: 2, elevation: 1 },
   2: { opacity: 0.1, radius: 16, y: 6, elevation: 4 },

@@ -1,11 +1,12 @@
 /**
  * One line of «الصندوق» inside a white card: photo or the kind's icon, title (bold until it is
  * opened), one or two muted lines saying what is asked, where and when, then the answer at the
- * end: a small «سعّر» button for a request to price, a chevron for everything else. The rows of
- * a section touch, so the list stays one FlatList and still reads as one card.
+ * end: a small «سعّر» button for a request to price, my price once it is sent, a chevron for
+ * everything else. The rows of a section touch, so the list stays one FlatList and still reads
+ * as one card. Also the row of the full «طلبات عرض سعر» list (trader/market/InboxRow).
  */
 
-import { memo } from 'react';
+import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Button, Icon, SkeletonBox, Text, assetUrl, elevation, inReadingOrder, useI18n, useTheme, type IconName } from '@montra/core';
@@ -34,14 +35,18 @@ export interface InboxCardRowProps {
   title: string;
   /** What is asked («جهّز للشحن»), before the muted part; ink. */
   ask?: string | null;
+  /** Green for good news («صفقة مؤكدة»). */
+  askTone?: 'default' | 'success';
   /** «الجيزة · منذ 22 دقيقة». */
   detail: string | null;
   /** New to the user: the title is bold. */
   fresh: boolean;
   image: string | null;
   icon: IconName;
-  /** A button at the end («سعّر»); without it the row ends with a chevron. */
+  /** A button at the end («سعّر»); without it the row ends with `trailing`, else a chevron. */
   action?: string | null;
+  /** My price, at the end. */
+  trailing?: ReactNode;
   first: boolean;
   last: boolean;
   onPress: () => void;
@@ -75,7 +80,7 @@ export const InboxCardRow = memo(function InboxCardRow(p: InboxCardRowProps) {
             {inReadingOrder(p.title, locale)}
           </Text>
           <Text variant="small" tabular numberOfLines={2} style={styles.detail}>
-            {p.ask ? <Text variant="small" style={[styles.detail, styles.ask, { color: c.text }]}>{p.ask}</Text> : null}
+            {p.ask ? <Text variant="small" style={[styles.detail, styles.ask, { color: p.askTone === 'success' ? c.success : c.text }]}>{p.ask}</Text> : null}
             {p.ask && p.detail ? ' · ' : ''}
             {p.ask || !p.detail ? p.detail : inReadingOrder(p.detail, locale)}
           </Text>
@@ -84,7 +89,7 @@ export const InboxCardRow = memo(function InboxCardRow(p: InboxCardRowProps) {
           // Same place as the row; a real button so the answer is one obvious tap.
           <Button label={p.action} accessibilityLabel={`${p.action}: ${p.title}`} variant="actionOutline" onPress={p.onPress} style={styles.action} />
         ) : (
-          <Icon name="chevron-forward" size={20} color={c.tabInactive} flipRTL />
+          (p.trailing ?? <Icon name="chevron-forward" size={20} color={c.tabInactive} flipRTL />)
         )}
       </Pressable>
     </View>

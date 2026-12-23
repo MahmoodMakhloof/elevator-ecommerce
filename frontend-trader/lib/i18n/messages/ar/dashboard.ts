@@ -13,6 +13,8 @@ export const dashboard = {
   subtitleFactory: "هذا ملخص عروض وطلبات الكبائن الخاصة بك.",
 
   periodLabel: "الفترة",
+  numbersTitle: "أرقامك",
+  closes: "ينتهي",
   period7: "آخر 7 أيام",
   period30: "آخر 30 يوم",
   period90: "آخر 3 شهور",
@@ -139,8 +141,8 @@ export const dashboard = {
   verificationListingHidden: "غير ظاهر للعملاء",
   setup: {
     title: "جهّز حسابك",
-    progress: "أنجزت {done} من {total}",
-    intro: "أكمل هذه الخطوات لتصلك الطلبات وتظهر أسعارك. تختفي هذه البطاقة عند اكتمالها.",
+    progress: "{done} من {total}",
+    intro: "أكمل هذه الخطوات لتصلك الطلبات وتظهر أسعارك.",
     company: { title: "بيانات الشركة", hint: "اسم الشركة والسجل التجاري أو الرقم الضريبي ورقم الموبايل." },
     address: { title: "عنوان الاستلام", hint: "العنوان ومنطقة الاستلام، لنحسب الشحن بدقة." },
     listings: { title: "أضف منتجاتك وأسعارك", hint: "اختر الأصناف التي تبيعها وسعّرها، أو ارفع ملف Excel." },
