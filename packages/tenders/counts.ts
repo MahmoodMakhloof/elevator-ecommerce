@@ -34,6 +34,10 @@ export interface TenderCounts {
   elevators: (n: number) => string;
   hoursLeft: (n: number) => string;
   daysLeft: (n: number) => string;
+  /** The days of a countdown, said after «بعد» and before its clock: «يومين و» 02:10:05. */
+  daysAnd: (n: number) => string;
+  /** «5 عطاءات مختومة» before the opening. */
+  sealed: (n: number) => string;
   /** «مصر» for "EG"; the code itself when the browser does not know it. */
   country: (code: string) => string;
   /** «ج.م» for "EGP". */
@@ -55,6 +59,9 @@ export function tenderCounts(arabic: boolean): TenderCounts {
     elevators: pick(["مصعد واحد", "مصعدان", "مصاعد", "مصعدًا", "مصعد"], "elevator"),
     hoursLeft: (n) => (arabic ? `متبقٍ ${ar(n, ["ساعة واحدة", "ساعتان", "ساعات", "ساعة", "ساعة"])}` : `${en(n, "hour")} left`),
     daysLeft: (n) => (arabic ? `متبقٍ ${ar(n, ["يوم واحد", "يومان", "أيام", "يومًا", "يوم"])}` : `${en(n, "day")} left`),
+    daysAnd: (n) => (arabic ? `${ar(n, ["يوم", "يومين", "أيام", "يومًا", "يوم"])} و` : `${en(n, "day")} and`),
+    sealed: (n) =>
+      n === 0 ? (arabic ? "لا عطاءات بعد" : "No bids yet") : pick(["عطاء مختوم واحد", "عطاءان مختومان", "عطاءات مختومة", "عطاءً مختومًا", "عطاء مختوم"], "sealed bid")(n),
     country: (code) => {
       try {
         return new Intl.DisplayNames([arabic ? "ar" : "en"], { type: "region" }).of(code) ?? code;

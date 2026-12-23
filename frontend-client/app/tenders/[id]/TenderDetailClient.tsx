@@ -87,7 +87,7 @@ export function TenderDetailClient() {
   const cur = (n: number) => money(n, t.currency, t.currencyDecimals);
   const rateLater = t.rateableAt && new Date(t.rateableAt).getTime() > Date.now();
   const live = t.status === "OPEN" || t.status === "CLOSED" || t.status === "AWARDED";
-  const meta = [t.reference, [name(t.region), t.countryCode].filter(Boolean).join("، "), `${f.tender.deadline}: ${date(t.deadline)}`].join(" · ");
+  const meta = [t.reference, [name(t.region), n.country(t.countryCode)].filter(Boolean).join(L("، ", ", ")), `${f.tender.deadline}: ${date(t.deadline)}`].join(" · ");
   const SECONDARY = "focus-ring press flex h-12 items-center justify-center gap-2 rounded-md border-[1.5px] border-border-strong bg-card px-4 text-[15px] font-semibold disabled:opacity-60";
   const PRIMARY = "focus-ring press flex h-[52px] w-full items-center justify-center gap-2 rounded-md bg-action text-base font-semibold text-action-foreground hover:bg-action-hover disabled:opacity-60";
 

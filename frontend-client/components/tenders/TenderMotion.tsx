@@ -19,6 +19,8 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { BadgeCheck, Lock } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
+import { tenderCounts } from "@/lib/tenders/counts";
 import type { SealedEnvelope } from "@/lib/tenders/types";
 import { cn } from "@/lib/utils";
 
@@ -95,6 +97,8 @@ export function SealedBox({
   L: (ar: string, en: string) => string;
 }) {
   const cd = useCountdown(deadline);
+  const { locale } = useI18n();
+  const n = tenderCounts(locale === "ar");
   const shown = Math.min(bidsCount, 12);
   const named = envelopes && envelopes.length > 0 ? envelopes : null;
   const fmt = (iso: string) => (time ? time(iso) : iso);
@@ -105,7 +109,7 @@ export function SealedBox({
           <p className="m-0 text-[13px] text-muted-foreground">{L("يُفتح الصندوق بعد", "The box opens in")}</p>
           <p className="m-0 flex items-baseline gap-2 text-[28px] font-bold leading-tight">
             {cd.days > 0 ? (
-              <span className="text-base font-semibold">{L(`${cd.days} يوم و`, `${cd.days} d +`)}</span>
+              <span className="text-base font-semibold">{n.daysAnd(cd.days)}</span>
             ) : null}
             <bdi dir="ltr" className="tabular-nums">
               {cd.text}
@@ -114,9 +118,7 @@ export function SealedBox({
         </div>
         <p className="m-0 flex items-center gap-1.5 text-[13px]">
           <Lock className="size-4" aria-hidden />
-          <span>
-            <bdi className="tabular-nums font-semibold">{bidsCount}</bdi> {L("عطاءات مختومة", "sealed bids")}
-          </span>
+          <span className="font-medium">{n.sealed(bidsCount)}</span>
         </p>
       </div>
       {named ? (

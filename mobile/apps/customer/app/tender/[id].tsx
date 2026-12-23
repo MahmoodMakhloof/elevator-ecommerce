@@ -28,10 +28,11 @@ import {
   Text,
   apiErrorMessage,
   formatDate,
-  localizedName,
+  placeLabel,
   tendersApi,
   toast,
   useApi,
+  useCountries,
   useI18n,
   useSession,
 } from '@montra/core';
@@ -47,6 +48,7 @@ export default function TenderScreen() {
   const serviceLabel = useServiceLabel();
   const signedIn = useSession((s) => s.status === 'signedIn');
   const { data: tender, error, loading, refreshing, refresh, reload, setData } = useApi(() => tendersApi.get(String(id)), [id], { enabled: signedIn });
+  const { data: countries } = useCountries(true);
   const { data: fees } = useApi(() => (tender?.canPay ? tendersApi.fees(tender.countryCode) : Promise.resolve(null)), [tender?.canPay, tender?.countryCode]);
   const [busy, setBusy] = useState<string | null>(null);
   const [rating, setRating] = useState(0);
@@ -107,7 +109,7 @@ export default function TenderScreen() {
       <TenderHero
         title={tn.title}
         badge={<TenderStatusBadge status={tn.status} />}
-        meta={t('tenders.detail.meta', { place: [localizedName(tn.region, locale), tn.countryCode].filter(Boolean).join(' · '), date: formatDate(tn.deadline, locale, true) })}
+        meta={t('tenders.detail.meta', { place: placeLabel({ region: tn.region, country: countries?.find((x) => x.code === tn.countryCode) }, locale), date: formatDate(tn.deadline, locale, true) })}
         floor={tenderFloor(tn.status, !!tn.review)}
         deadline={tn.status === 'OPEN' ? tn.deadline : null}
         bidsCount={live ? tn.bidsCount : null}

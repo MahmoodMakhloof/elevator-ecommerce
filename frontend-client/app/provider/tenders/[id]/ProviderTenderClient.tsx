@@ -138,7 +138,7 @@ export function ProviderTenderClient() {
         title={t.title}
         back={{ href: "/provider/tenders", label: f.provider.tenders }}
         badge={<TenderStatusBadge status={t.status} />}
-        meta={[t.reference, [name(t.region ?? null), t.countryCode].filter(Boolean).join("، "), `${f.tender.deadline}: ${date(t.deadline)}`].join(" · ")}
+        meta={[t.reference, [name(t.region ?? null), n.country(t.countryCode)].filter(Boolean).join(L("، ", ", ")), `${f.tender.deadline}: ${date(t.deadline)}`].join(" · ")}
         floor={tenderFloor(t.status, false)}
         deadline={t.status === "OPEN" ? t.deadline : null}
       />

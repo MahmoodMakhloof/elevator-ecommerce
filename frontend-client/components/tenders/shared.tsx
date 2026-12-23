@@ -19,8 +19,12 @@ export function useTenders() {
   const { L, ar } = m;
   // Category names from GET /service-categories; SUPPLY / OTHER / legacy values have fixed labels.
   const serviceLabel: (s: TenderService) => string = useServiceLabel();
+  // The month by name («22 ديسمبر 2026»), as the apps write it.
+  const day = (iso: string) => new Intl.DateTimeFormat(ar ? "ar-EG-u-nu-latn" : "en-GB", { day: "numeric", month: "long", year: "numeric" }).format(new Date(iso));
   const date = (iso: string | null | undefined) =>
-    iso ? new Intl.DateTimeFormat(ar ? "ar-EG-u-nu-latn" : "en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso)) : "—";
+    iso
+      ? new Intl.DateTimeFormat(ar ? "ar-EG-u-nu-latn" : "en-GB", { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso))
+      : "—";
   const n = useMemo(() => tenderCounts(ar), [ar]);
   const left = (iso: string) => {
     const ms = new Date(iso).getTime() - Date.now();
@@ -28,7 +32,7 @@ export function useTenders() {
     const h = Math.floor(ms / 3_600_000);
     return h < 48 ? n.hoursLeft(Math.max(1, h)) : n.daysLeft(Math.floor(h / 24));
   };
-  return { ...m, serviceLabel, date, left, n };
+  return { ...m, serviceLabel, date, day, left, n };
 }
 
 export function TenderStatusBadge({ status }: { status: TenderStatus }) {

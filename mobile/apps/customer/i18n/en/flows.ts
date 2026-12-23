@@ -22,7 +22,7 @@ export const flows = {
   tender: {
     closesIn: 'Closes in',
     closed: 'Bidding has closed',
-    bids: 'bids',
+    bids: { one: '1 bid', other: '{count} bids' },
     lowest: 'Lowest price',
     award: 'Award',
     bidSheet: 'Bid details',

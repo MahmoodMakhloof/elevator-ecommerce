@@ -20,7 +20,9 @@ import { Sheet } from "@/components/v2/Sheet";
 import { StatusBadge } from "@/components/v2/StatusBadge";
 import { useCountdown, WinnerStamp } from "@/components/tenders/TenderMotion";
 import { FileList } from "@/components/tenders/shared";
+import { useI18n } from "@/lib/i18n";
 import { useFlows } from "@/lib/i18n/flows";
+import { tenderCounts } from "@/lib/tenders/counts";
 import type { OwnerBid, TenderService, TenderStatus } from "@/lib/tenders/types";
 import { cn } from "@/lib/utils";
 
@@ -44,12 +46,13 @@ export function tenderFloor(status: TenderStatus, reviewed: boolean): number | n
 /** Live «closes in» line for an open tender; Latin digits, LTR clock. */
 export function Countdown({ deadline, tone = "dark" }: { deadline: string; tone?: "dark" | "light" }) {
   const f = useFlows();
+  const { locale } = useI18n();
   const cd = useCountdown(deadline);
   if (cd.done) return <span className={tone === "dark" ? "text-on-ink-muted" : "text-muted-foreground"}>{f.tender.closed}</span>;
   return (
     <span className="inline-flex items-baseline gap-1">
       <span className={tone === "dark" ? "text-on-ink-muted" : "text-muted-foreground"}>{f.tender.closesIn}</span>
-      {cd.days > 0 && <span className="font-medium">{f.common.days(cd.days)}</span>}
+      {cd.days > 0 && <span className="font-medium">{tenderCounts(locale === "ar").daysAnd(cd.days)}</span>}
       <bdi dir="ltr" className="font-bold tabular">
         {cd.text}
       </bdi>
@@ -78,6 +81,7 @@ export function TenderHero({
   extra?: ReactNode;
 }) {
   const f = useFlows();
+  const { locale } = useI18n();
   return (
     <header className="bg-ink text-white">
       <div className="mx-auto w-full max-w-5xl px-2 pb-6 pt-2 lg:px-8 lg:pb-8 lg:pt-6">
@@ -103,10 +107,9 @@ export function TenderHero({
               </span>
             )}
             {bidsCount != null && (
-              <span className="inline-flex items-baseline gap-1">
-                <Lock aria-hidden className="size-4 self-center text-on-ink-muted" strokeWidth={1.75} />
-                <bdi className="font-bold tabular">{bidsCount}</bdi>
-                <span className="text-on-ink-muted">{f.tender.bidsCount}</span>
+              <span className="inline-flex items-center gap-1 font-medium">
+                <Lock aria-hidden className="size-4 text-on-ink-muted" strokeWidth={1.75} />
+                {tenderCounts(locale === "ar").bids(bidsCount)}
               </span>
             )}
             {extra}

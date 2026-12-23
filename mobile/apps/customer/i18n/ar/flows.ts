@@ -22,7 +22,7 @@ export const flows = {
   tender: {
     closesIn: 'يُغلق بعد',
     closed: 'أُغلق باب العروض',
-    bids: 'عرض',
+    bids: { zero: 'لا عروض بعد', one: 'عرض واحد', two: 'عرضان', few: '{count} عروض', many: '{count} عرضًا', other: '{count} عرض' },
     lowest: 'أقل سعر',
     award: 'ترسية',
     bidSheet: 'تفاصيل العرض',

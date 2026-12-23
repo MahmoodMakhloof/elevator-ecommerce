@@ -72,7 +72,6 @@ export const common = {
   },
   empty: {
     title: 'لا يوجد شيء هنا بعد',
-    hint: 'سيظهر المحتوى هنا عند توفره.',
   },
   time: {
     justNow: 'الآن',
@@ -268,13 +267,21 @@ export const common = {
     replay: 'أعد تشغيل المشهد',
     live: {
       opensIn: 'يُفتح الصندوق بعد',
-      sealedBids: 'عطاءات مختومة',
+      sealedBids: {
+        zero: 'لا عطاءات بعد',
+        one: 'عطاء مختوم واحد',
+        two: 'عطاءان مختومان',
+        few: '{count} عطاءات مختومة',
+        many: '{count} عطاءً مختومًا',
+        other: '{count} عطاء مختوم',
+      },
       noBids: 'لم يصل أي عطاء بعد.',
       nobodySees: 'ترى أسماء الشركات التي قدّمت ووقت التقديم فقط؛ الأسعار والتفاصيل تبقى مختومة حتى الموعد، ولا ترى أي شركة عطاءات غيرها.',
       envelopeA11y: 'عطاء مختوم من {name}، قُدّم {time}',
       verified: 'موثّقة',
       ownerSeesName: 'يرى صاحب المناقصة اسم شركتك ووقت التقديم فقط، ولا يرى السعر قبل الموعد.',
-      days: '{n} يوم و',
+      // Said after «بعد» and before the clock: «يومين و» 02:10:05.
+      days: { one: 'يوم و', two: 'يومين و', few: '{count} أيام و', many: '{count} يومًا و', other: '{count} يوم و' },
       winner: 'الفائز',
       lowest: 'أقل سعر',
       sealedTitle: 'عرضك مختوم',

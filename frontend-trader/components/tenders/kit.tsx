@@ -81,7 +81,9 @@ export function useTenders() {
     return f ? L(f[0], f[1]) : s;
   };
   const date = (iso: string | null | undefined) =>
-    iso ? new Intl.DateTimeFormat(ar ? "ar-EG-u-nu-latn" : "en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso)) : "—";
+    iso
+      ? new Intl.DateTimeFormat(ar ? "ar-EG-u-nu-latn" : "en-GB", { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso))
+      : "—";
   const n = useMemo(() => tenderCounts(ar), [ar]);
   const left = (iso: string) => {
     const ms = new Date(iso).getTime() - Date.now();

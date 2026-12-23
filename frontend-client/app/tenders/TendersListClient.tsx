@@ -20,7 +20,7 @@ import { TenderStatusBadge, apiError, useTenders } from "@/components/tenders/sh
  * none yet; whoever has one sees their own right under the title.
  */
 export function TendersListClient() {
-  const { L, ar, left, date, n } = useTenders();
+  const { L, ar, left, day, n } = useTenders();
   const f = useFlows();
   const [tick, setTick] = useState(0);
   const router = useRouter();
@@ -41,6 +41,12 @@ export function TendersListClient() {
   }, [user, L, tick]);
 
   const Chevron = ar ? ChevronLeft : ChevronRight;
+  /** «متبقٍ يومان» while it receives bids, «آخر موعد …» before it is published, «أُغلقت …» after. */
+  const when = (t: MyTenderRow) => {
+    if (t.status === "OPEN") return left(t.deadline);
+    if (t.status === "DRAFT" || t.status === "PENDING_PAYMENT") return `${L("آخر موعد", "Deadline")} ${day(t.deadline)}`;
+    return `${L("أُغلقت", "Closed")} ${day(t.deadline)}`;
+  };
   return (
     <div data-v2 className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-4 lg:gap-6 lg:py-10">
       <OrdersSwitch active="tenders" />
@@ -88,7 +94,7 @@ export function TendersListClient() {
                     </span>
                     {floor !== null && <FloorIndicator current={floor} floors={f.tender.floors} size="sm" calm offTone="divider" label={f.tender.floorsLabel} />}
                     <span className="text-[13px] text-muted-foreground">
-                      {[t.status === "OPEN" ? left(t.deadline) : date(t.deadline), n.bids(t.bidsCount), t.participantsCount ? n.companies(t.participantsCount) : null].filter(Boolean).join(" · ")}
+                      {[when(t), n.bids(t.bidsCount), t.participantsCount ? n.companies(t.participantsCount) : null].filter(Boolean).join(" · ")}
                     </span>
                   </span>
                   <Chevron aria-hidden className="size-5 shrink-0 text-text-faint" strokeWidth={1.75} />
