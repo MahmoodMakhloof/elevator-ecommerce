@@ -5,7 +5,16 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Icon, Modal, Text, useI18n, useTheme } from '@montra/core';
 import { ACTIVITY_FILTERS, type ActivityFilterId } from './activity';
 
-export function TypePicker({ value, onChange }: { value: ActivityFilterId; onChange: (id: ActivityFilterId) => void }) {
+export function TypePicker({
+  value,
+  onChange,
+  hidden,
+}: {
+  value: ActivityFilterId;
+  onChange: (id: ActivityFilterId) => void;
+  /** A type this account never has (contracts for a technician). */
+  hidden?: ActivityFilterId;
+}) {
   const theme = useTheme();
   const { t } = useI18n();
   const c = theme.colors;
@@ -32,7 +41,7 @@ export function TypePicker({ value, onChange }: { value: ActivityFilterId; onCha
       </Pressable>
       <Modal visible={open} onClose={() => setOpen(false)} title={t('nav.orders.pickType')}>
         <View accessibilityRole="radiogroup">
-          {ACTIVITY_FILTERS.map((f, i) => {
+          {ACTIVITY_FILTERS.filter((f) => f.id !== hidden || f.id === value).map((f, i) => {
             const selected = f.id === value;
             return (
               <Pressable

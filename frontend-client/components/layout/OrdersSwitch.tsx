@@ -12,7 +12,9 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePilot } from "@/components/providers/site-config-provider";
 import { isHrefOpen } from "@/lib/pilot";
+import { proRole } from "@/lib/home/pro";
 import { useI18n } from "@/lib/i18n";
+import { useAuthStore } from "@/lib/store/auth.store";
 import { cn } from "@/lib/utils";
 
 export type OrdersTab = "requests" | "orders" | "jobs" | "tenders" | "cabins" | "contracts";
@@ -29,7 +31,9 @@ export function OrdersSwitch({ active }: { active: OrdersTab }) {
     { key: "cabins", href: "/cabin-orders", label: ar ? "الكبائن" : "Cabins" },
     { key: "contracts", href: "/technicians/contracts", label: ar ? "عقود الصيانة" : "Maintenance contracts" },
   ];
-  const shown = items.filter((it) => it.key === active || isHrefOpen(pilot, it.href));
+  // Maintenance contracts run between a company and a building: a technician has none (owner, 2026-12-21).
+  const technician = useAuthStore((s) => proRole(s.user) === "TECHNICIAN");
+  const shown = items.filter((it) => it.key === active || (isHrefOpen(pilot, it.href) && !(technician && it.key === "contracts")));
 
   // The current tab can be the last of six: centre it on phones. Measured on screen, so it works in both directions.
   const nav = useRef<HTMLElement>(null);

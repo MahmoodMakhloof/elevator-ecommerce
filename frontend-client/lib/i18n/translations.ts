@@ -64,7 +64,7 @@ export const translations = {
     needs: {
       nav: 'ماذا تحتاج؟',
       title: 'ماذا تحتاج؟',
-      groups: { parts: 'قطع غيار', work: 'فني أو شركة', project: 'مشروع كامل' },
+      groups: { parts: 'قطع غيار', work: 'فني أو شركة', project: 'مشروع أو كابينة' },
       choices: {
         PARTS: { title: 'اطلب سعر قطعة', hint: 'صوّرها أو اكتبها، وتصلك الأسعار' },
         REPAIR: { title: 'إصلاح عطل', hint: 'المصعد متوقف أو به مشكلة' },
@@ -72,6 +72,7 @@ export const translations = {
         INSTALLATION: { title: 'تركيب مصعد', hint: 'مصعد جديد لبيت أو عمارة' },
         MODERNIZATION: { title: 'تحديث مصعد قديم', hint: 'كنترول أو ماكينة أو أبواب جديدة' },
         PROJECT: { title: 'اطرح مناقصة', hint: 'عروض مغلقة من عدة شركات' },
+        CABIN: { title: 'صمّم كابينة جديدة', hint: 'اختر الخامات، ويصنعها مصنع موثّق' },
       },
       unsure: 'لست متأكدًا؟ اسأل المساعد',
     },
@@ -1057,7 +1058,7 @@ export const translations = {
     needs: {
       nav: 'What do you need?',
       title: 'What do you need?',
-      groups: { parts: 'Spare parts', work: 'Technician or company', project: 'A full project' },
+      groups: { parts: 'Spare parts', work: 'Technician or company', project: 'A project or a cabin' },
       choices: {
         PARTS: { title: 'Ask for a part price', hint: 'Snap it or type it and get prices' },
         REPAIR: { title: 'Repair a fault', hint: 'The elevator stopped or has a problem' },
@@ -1065,6 +1066,7 @@ export const translations = {
         INSTALLATION: { title: 'Install an elevator', hint: 'A new elevator for a house or building' },
         MODERNIZATION: { title: 'Modernise an old elevator', hint: 'New controller, machine or doors' },
         PROJECT: { title: 'Publish a tender', hint: 'Sealed bids from several companies' },
+        CABIN: { title: 'Design a new cabin', hint: 'Pick the materials; a verified factory makes it' },
       },
       unsure: 'Not sure? Ask the assistant',
     },

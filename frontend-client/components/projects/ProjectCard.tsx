@@ -65,7 +65,7 @@ export function ProjectCard({ project }: ProjectCardProps) {
           </div>
 
           {/* Building metrics */}
-          <dl className="grid grid-cols-3 divide-x divide-border rounded-md border border-border rtl:divide-x-reverse">
+          <dl className="grid grid-cols-3 divide-x divide-border rounded-md border border-border">
             {stats.map(({ icon: Icon, value, label }) => (
               <div key={label} className="flex flex-col items-center gap-1 px-2 py-3 text-center">
                 <Icon className="size-4 text-electric" />

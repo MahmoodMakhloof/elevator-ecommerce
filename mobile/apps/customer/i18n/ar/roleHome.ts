@@ -35,7 +35,7 @@ export const roleHome = {
     kind: 'شركة تركيب وصيانة',
     team: { one: 'عضو واحد في الفريق', two: 'عضوان في الفريق', few: '{count} أعضاء في الفريق', many: '{count} عضوًا في الفريق', other: '{count} عضو في الفريق' },
     verified: 'موثّقة',
-    priced: '{priced} من {total} بنود مسعّرة',
+    priced: 'البنود المسعّرة {priced} من {total}',
     projects: 'طلبات المشروعات',
     newMulti: 'طلب جديد بعدة بنود',
     noProjects: 'لا طلبات مفتوحة. أضف طلبًا بعدة بنود وتصلك العروض.',

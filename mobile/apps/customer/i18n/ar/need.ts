@@ -3,7 +3,7 @@ import type { Messages } from '@montra/core';
 
 export const need = {
   title: 'ماذا تحتاج؟',
-  groups: { parts: 'قطع غيار', work: 'فني أو شركة', project: 'مشروع كامل' },
+  groups: { parts: 'قطع غيار', work: 'فني أو شركة', project: 'مشروع أو كابينة' },
   parts: 'اطلب سعر قطعة',
   partsHint: 'صوّرها أو اكتبها، وتصلك الأسعار',
   partsHintManaged: 'صوّرها أو اكتبها، وتصلك أفضل الأسعار',
@@ -17,5 +17,7 @@ export const need = {
   modernizationHint: 'كنترول أو ماكينة أو أبواب جديدة',
   project: 'اطرح مناقصة',
   projectHint: 'عروض مغلقة من عدة شركات',
+  cabin: 'صمّم كابينة جديدة',
+  cabinHint: 'اختر الخامات، ويصنعها مصنع موثّق',
   unsure: 'لست متأكدًا؟ اسأل المساعد',
 } satisfies Messages;
