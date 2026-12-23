@@ -314,7 +314,8 @@ export class BusinessInboxService {
           order: { select: { orderNumber: true } },
           subOrderItems: {
             take: 1,
-            orderBy: { createdAt: 'asc' },
+            // Lines written together share a createdAt: the id keeps the pick stable.
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
             select: { orderItem: { select: { quantity: true, item: { select: { name: true, nameAr: true, images: true } } } } },
           },
           _count: { select: { subOrderItems: true } },
