@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { MontraLogo } from "@/components/brand/MontraLogo";
@@ -9,6 +10,8 @@ import { TikTokIcon, XIcon } from "@/components/brand/SocialIcons";
 import { externalHref } from "@/lib/site-config";
 import { useSiteConfig } from "@/components/providers/site-config-provider";
 import { isHrefOpen } from "@/lib/pilot";
+import { usesCompactFooter } from "./chrome";
+import { FooterCompact } from "./FooterCompact";
 import {
   Mail,
   Phone,
@@ -21,7 +24,13 @@ import {
   ChevronDown,
 } from "lucide-react";
 
+/** The site footer; one compact row on the pages that ask for it (chrome.ts). */
 export function Footer({ showProjectsGallery = false }: { showProjectsGallery?: boolean }) {
+  const compact = usesCompactFooter(usePathname());
+  return compact ? <FooterCompact /> : <SiteFooter showProjectsGallery={showProjectsGallery} />;
+}
+
+function SiteFooter({ showProjectsGallery }: { showProjectsGallery: boolean }) {
   const { t, locale } = useI18n();
   const config = useSiteConfig();
   const pilot = config.pilot;

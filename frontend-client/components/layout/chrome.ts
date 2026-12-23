@@ -26,6 +26,14 @@ export function isTransactionalRoute(pathname: string | null): boolean {
   );
 }
 
+/**
+ * Pages where the customer is deciding something (comparing the offers on a
+ * request): one row of links instead of the full site footer (FooterCompact).
+ */
+export function usesCompactFooter(pathname: string | null): boolean {
+  return !!pathname && /^\/market\/requests\/[^/]+\/?$/.test(pathname);
+}
+
 /** Bottom bar hidden: the focused journeys and the transactional routes. */
 export function hidesBottomNav(pathname: string | null): boolean {
   return isFocusRoute(pathname) || isTransactionalRoute(pathname);

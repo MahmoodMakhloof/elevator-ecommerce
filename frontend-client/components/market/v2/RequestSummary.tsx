@@ -1,23 +1,26 @@
 "use client";
 
 /**
- * The request itself (desktop aside, phone «تفاصيل الطلب» disclosure): what
- * was asked (photos, voice, text, specs, lines, files), where it stands
- * (status + floors), and what the customer can still do with it (share,
+ * The request itself: what was asked (photos, voice, text, specs, lines,
+ * files), where it stands, and what the customer can still do with it (share,
  * edit, extend, repost, close, cancel). Secondary actions only: the primary
  * action of the screen lives with the offers.
+ *   desktop aside  one card: the photo first, then the title, the stage as a
+ *                  thin line, «وجدت ما أحتاجه», and the rest as quiet links;
+ *   phone          the «تفاصيل الطلب» disclosure (title and floors are in its header).
  */
 import { CalendarPlus, Pencil, RefreshCw, Share2, XCircle, CheckCircle2 } from "lucide-react";
 import { MarketFileList } from "@/components/market/MarketFiles";
 import { RequestLinesTable } from "@/components/market/QuoteLines";
-import { FloorIndicator } from "@/components/v2/FloorIndicator";
 import { Img } from "@/components/v2/Img";
+import { StageLine } from "@/components/v2/StageLine";
 import { StatusBadge } from "@/components/v2/StatusBadge";
 import { useV2 } from "@/lib/i18n/v2";
 import type { PartRequestDetail } from "@/lib/market/types";
 import { assetUrl } from "@/lib/used/asset";
 import Link from "next/link";
 import { useV11 } from "@/lib/i18n/v11";
+import { cn } from "@/lib/utils";
 import { CatalogChip } from "@/components/market/CatalogCard";
 
 export function RequestSummary({
@@ -60,17 +63,32 @@ export function RequestSummary({
 
   const secondary =
     "focus-ring press flex min-h-11 items-center justify-center gap-2 rounded-md border-[1.5px] border-border-strong bg-card px-3 text-[13px] font-semibold disabled:opacity-50";
+  const quiet = "focus-ring flex min-h-11 items-center justify-center gap-2 rounded-md px-2 text-sm font-medium disabled:opacity-50";
+
+  const images = req.images ?? [];
+  const photo = (src: string, i: number, frame: string) => (
+    <a key={src} href={src} target="_blank" rel="noreferrer" aria-label={c.market.openPhoto(i + 1, images.length)} className="focus-ring block rounded-sm">
+      <Img src={src} frameClassName={frame} className={i === 0 && showHeading ? "object-contain" : undefined} />
+    </a>
+  );
+  // Desktop: the first photo leads the card, the others follow small under it.
+  const small = showHeading ? images.slice(1) : images;
 
   return (
     <div className="flex flex-col gap-4">
-      <section className="flex flex-col gap-4 rounded-lg bg-card p-4 shadow-1">
+      <section className={cn("flex flex-col gap-4 rounded-lg bg-card shadow-1", showHeading ? "p-5" : "p-4")}>
+        {showHeading && images.length ? photo(images[0], 0, "h-40 rounded-md bg-card") : null}
+        {showHeading && small.length ? <div className="grid grid-cols-4 gap-2">{small.map((src, i) => photo(src, i + 1, "aspect-square rounded-sm"))}</div> : null}
         {showHeading ? (
-          <div className="flex flex-col gap-2">
-            <div className="flex items-start justify-between gap-3">
-              <h1 className="m-0 text-[22px] font-bold leading-[1.35]">{req.title}</h1>
-              <StatusBadge tone={tone}>{c.market.status[req.status]}</StatusBadge>
-            </div>
-            <p className="m-0 text-[13px] text-muted-foreground tabular">{meta}</p>
+          <div className="flex flex-col gap-1">
+            <h1 className="m-0 text-xl font-bold leading-[1.5]">{req.title}</h1>
+            <p className="m-0 text-sm leading-relaxed text-muted-foreground tabular">{meta}</p>
+            {/* An open request says where it stands below; any other status is said here. */}
+            {req.status !== "OPEN" ? (
+              <StatusBadge tone="neutral" className="self-start">
+                {c.market.status[req.status]}
+              </StatusBadge>
+            ) : null}
           </div>
         ) : (
           <div className="flex items-center justify-between gap-3">
@@ -78,17 +96,8 @@ export function RequestSummary({
             <StatusBadge tone={tone}>{c.market.status[req.status]}</StatusBadge>
           </div>
         )}
-        {showHeading ? <FloorIndicator current={floor} label={c.market.summary} /> : null}
 
-        {req.images?.length ? (
-          <div className="grid grid-cols-4 gap-2">
-            {req.images.map((src, i, all) => (
-              <a key={src} href={src} target="_blank" rel="noreferrer" aria-label={c.market.openPhoto(i + 1, all.length)} className="focus-ring block rounded-sm">
-                <Img src={src} frameClassName="aspect-square rounded-sm" />
-              </a>
-            ))}
-          </div>
-        ) : null}
+        {!showHeading && small.length ? <div className="grid grid-cols-4 gap-2">{small.map((src, i) => photo(src, i, "aspect-square rounded-sm"))}</div> : null}
         {req.voiceNoteUrl ? <audio controls src={assetUrl(req.voiceNoteUrl)} className="h-11 w-full" /> : null}
         {req.description ? <p className="m-0 whitespace-pre-line text-sm leading-[1.7]">{req.description}</p> : null}
         {/* v11: the catalog link and the customer's own note on a catalog-linked request. */}
@@ -124,13 +133,38 @@ export function RequestSummary({
         ) : null}
         {req.attachments?.length ? <MarketFileList files={req.attachments} /> : null}
 
-        <button type="button" onClick={onShare} className={secondary}>
-          <Share2 aria-hidden className="size-4" strokeWidth={1.75} />
-          {c.market.share}
-        </button>
+        {showHeading ? (
+          <>
+            <StageLine current={floor} className="border-t border-divider pt-4" />
+            <div className="flex flex-col gap-2">
+              {req.status === "OPEN" ? (
+                <button type="button" disabled={busy} onClick={() => onClose("close")} className={cn(secondary, "min-h-12 border-border-strong! text-[15px] font-bold")}>
+                  <CheckCircle2 aria-hidden className="size-5" strokeWidth={1.75} />
+                  {c.market.foundShort}
+                </button>
+              ) : null}
+              <div className={cn("grid gap-2", req.status === "OPEN" && "grid-cols-2")}>
+                <button type="button" onClick={onShare} className={cn(quiet, "text-action-text hover:bg-action-soft")}>
+                  <Share2 aria-hidden className="size-[18px]" strokeWidth={1.75} />
+                  {c.market.share}
+                </button>
+                {req.status === "OPEN" ? (
+                  <button type="button" disabled={busy} onClick={() => onClose("cancel")} className={cn(quiet, "text-destructive hover:bg-destructive-soft")}>
+                    {c.market.cancel}
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          </>
+        ) : (
+          <button type="button" onClick={onShare} className={secondary}>
+            <Share2 aria-hidden className="size-4" strokeWidth={1.75} />
+            {c.market.share}
+          </button>
+        )}
       </section>
 
-      {(req.canEdit || req.canExtend || req.canRepost || req.status === "OPEN") && (
+      {(req.canEdit || req.canExtend || req.canRepost || (req.status === "OPEN" && !showHeading)) && (
         <section className="flex flex-col gap-2">
           {req.canRepost && (
             <button type="button" disabled={busy} onClick={onRepost} className={secondary}>
@@ -150,7 +184,7 @@ export function RequestSummary({
               {req.status === "OPEN" ? c.market.extend : c.market.reopen}
             </button>
           )}
-          {req.status === "OPEN" && (
+          {req.status === "OPEN" && !showHeading && (
             <div className="grid grid-cols-1 gap-2">
               <button type="button" disabled={busy} onClick={() => onClose("close")} className={secondary}>
                 <CheckCircle2 aria-hidden className="size-4" strokeWidth={1.75} />

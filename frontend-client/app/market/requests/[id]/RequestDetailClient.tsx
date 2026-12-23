@@ -7,8 +7,9 @@
  *
  * Phones match the references: the navy header with the floors over the
  * offers; an offer opens as its own screen (?offer=<id>, so Back works).
- * Desktop: two columns — the request (summary, floors, actions) in the aside,
- * the offers or the open offer in the main column.
+ * Desktop: two columns — the request (photo, stage, actions) in the aside; in
+ * the main column the offers side by side in one table (OffersTable) or as the
+ * list, whichever the customer chose last, or the open offer.
  *
  * "Contact" reveals the trader's phone and WhatsApp (and is how Montra knows
  * who won the deal). Offers refresh every 30s while the request is open.
@@ -17,7 +18,7 @@ import { Radiating } from "@/components/market/v2/Radiating";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ChevronDown, ChevronLeft, ChevronRight, Clock, Headphones, Inbox, MessageCircleQuestion } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Clock, Headphones, Inbox, MessageCircleQuestion, Rows3, Table2 } from "lucide-react";
 import { useV10 } from "@/lib/i18n/v10";
 import { supportHref } from "@/lib/support-ref";
 import { toast } from "sonner";
@@ -31,21 +32,35 @@ import { ContactSheet } from "@/components/market/v2/ContactSheet";
 import { DealSheet } from "@/components/market/v2/DealSheet";
 import { OfferDetail } from "@/components/market/v2/OfferDetail";
 import { OffersList } from "@/components/market/v2/OffersList";
+import { OffersTable } from "@/components/market/v2/OffersTable";
 import { ManagedOffers } from "@/components/market/chat/ManagedOffers";
 import { RequestSummary } from "@/components/market/v2/RequestSummary";
 import { AppBar, BackButton } from "@/components/v2/AppBar";
 import { FloorIndicator } from "@/components/v2/FloorIndicator";
+import { currencyLabel, formatAmount } from "@/components/v2/Price";
 import { Sheet } from "@/components/v2/Sheet";
 import { ErrorState, OfflineBanner, SignInState, StateView, useOnReconnect } from "@/components/v2/StateView";
 import { apiClient } from "@/lib/api/client";
 import { useIsDesktop } from "@/lib/hooks/useMediaQuery";
 import { useV2 } from "@/lib/i18n/v2";
 import { marketFloor } from "@/lib/market/floors";
-import { bestOfferId, savedContact, type OfferSort } from "@/lib/market/offers";
+import { bestOfferId, priceSpread, savedContact, type OfferSort } from "@/lib/market/offers";
 import type { ManagedOffer, PartOffer, PartRequestDetail, TraderContact } from "@/lib/market/types";
 import { useAuthStore } from "@/lib/store/auth.store";
+import { cn } from "@/lib/utils";
 
 const POLL_MS = 30_000;
+
+/** How the customer last chose to see the offers on a wide screen. */
+type OffersView = "table" | "list";
+const VIEW_KEY = "montra-offers-view";
+function savedView(): OffersView {
+  try {
+    return window.localStorage.getItem(VIEW_KEY) === "list" ? "list" : "table";
+  } catch {
+    return "table";
+  }
+}
 
 /** ?offer=<id> in the address bar: the open offer survives reload and Back. */
 function readOfferParam(): string | null {
@@ -68,6 +83,7 @@ export function RequestDetailClient() {
   const [error, setError] = useState<string | null>(null);
   const [offerId, setOfferId] = useState<string | null>(null);
   const [sort, setSort] = useState<OfferSort>("price");
+  const [view, setView] = useState<OffersView>("table");
   const [contact, setContact] = useState<{ offer: PartOffer; data: TraderContact } | null>(null);
   const [revealing, setRevealing] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ title: string; description: string; brand: string; quantity: number } | null>(null);
@@ -100,6 +116,7 @@ export function RequestDetailClient() {
     const n = Number(new URLSearchParams(window.location.search).get("sent"));
     if (Number.isFinite(n) && n > 0) setSentTo(n);
     setOfferId(readOfferParam());
+    setView(savedView());
     if (window.location.hash === "#deal") setDealOpen(true);
     const onPop = () => setOfferId(readOfferParam());
     window.addEventListener("popstate", onPop);
@@ -122,6 +139,15 @@ export function RequestDetailClient() {
     return () => clearInterval(t);
   }, [req?.status, load]);
   useOnReconnect(useCallback(() => void load(), [load]));
+
+  const chooseView = (v: OffersView) => {
+    setView(v);
+    try {
+      window.localStorage.setItem(VIEW_KEY, v);
+    } catch {
+      // Private mode: the choice lasts for this visit.
+    }
+  };
 
   const openOffer = (o: PartOffer) => {
     // Mark the entry we push, so closing knows Back returns to this list.
@@ -435,9 +461,53 @@ export function RequestDetailClient() {
     </p>
   ) : null;
 
+  // Wide screens with something to compare: the heading, how to see the offers, then the table or the list.
+  const wide = desktop && !req.managed && active.length > 1;
+  const spread = priceSpread(req.offers);
+  const wideHead = (
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+      <div className="min-w-0">
+        <h2 aria-live="polite" className="m-0 text-2xl font-bold leading-[1.5]">
+          {view === "table" ? c.market.sideBySide(active.length) : c.market.offersCount(active.length)}
+        </h2>
+        <p data-testid="request-reach" className="m-0 text-[15px] leading-relaxed text-muted-foreground tabular">
+          {[
+            reach && reach.sentTo > 0 ? c.market.reachLine(reach.sentTo, reach.seenBy) : null,
+            spread !== null ? c.market.spreadLine(`${formatAmount(spread, dec)} ${currencyLabel(cur, c.ar)}`) : null,
+          ]
+            .filter(Boolean)
+            .join(" ")}
+        </p>
+      </div>
+      <div role="group" aria-label={c.market.viewAs} className="flex rounded-md bg-well p-0.5">
+        {(
+          [
+            ["table", c.market.viewTable, Table2],
+            ["list", c.market.viewList, Rows3],
+          ] as const
+        ).map(([v, label, Icon]) => (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={view === v}
+            onClick={() => chooseView(v)}
+            className={cn(
+              "focus-ring flex h-11 items-center gap-2 rounded-[10px] px-4 text-sm",
+              view === v ? "bg-card font-bold text-foreground shadow-1" : "font-medium text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <Icon aria-hidden className="size-[18px]" strokeWidth={1.75} />
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+  const contactedAny = req.offers.some((o) => o.contacted);
+
   const listView = (
     <>
-      {reachView}
+      {wide ? wideHead : reachView}
       {dealBlock}
       {req.managed && (
         <Link href="/market/chat" className="focus-ring flex min-h-11 items-center justify-between rounded-md bg-card px-4 text-sm font-semibold shadow-1">
@@ -450,10 +520,22 @@ export function RequestDetailClient() {
       {waiting ??
         (req.managed ? (
           <ManagedOffers offers={req.offers as unknown as ManagedOffer[]} currency={cur} decimals={dec} requestOpen={req.status === "OPEN"} />
+        ) : wide && view === "table" ? (
+          <OffersTable
+            offers={active}
+            lines={lines}
+            decimals={dec}
+            currency={cur}
+            revealing={revealing}
+            primary={!contactedAny}
+            onOpen={openOffer}
+            onContact={(o) => void reveal(o)}
+          />
         ) : (
-          <OffersList offers={req.offers} decimals={dec} currency={cur} onOpen={openOffer} sort={sort} onSort={setSort} />
+          <OffersList offers={req.offers} decimals={dec} currency={cur} onOpen={openOffer} sort={sort} onSort={setSort} compact={wide} />
         ))}
-      {multi && active.length > 1 && (
+      {/* The table has every line's price already. */}
+      {multi && active.length > 1 && !(wide && view === "table") && (
         <div className="flex flex-col gap-2">
           <button
             type="button"
@@ -472,13 +554,23 @@ export function RequestDetailClient() {
       )}
       {/* Store link + used listings (alternatives / no-response rescue). */}
       <Alternatives req={req} />
-      <Link
-        href={supportHref("PART_REQUEST", req.id, req.reference)}
-        className="focus-ring flex min-h-11 items-center justify-center gap-2 self-center rounded-md px-3 text-[13px] font-semibold text-action-text"
-      >
-        <Headphones aria-hidden className="size-4" strokeWidth={1.75} />
-        {v10.support.help}
-      </Link>
+      <div className={cn("flex flex-wrap items-center gap-x-4", wide ? "justify-between" : "justify-center")}>
+        {wide ? <p className="m-0 text-sm text-muted-foreground">{c.market.payDirect}</p> : null}
+        <span className="flex flex-wrap items-center gap-x-2">
+          <Link
+            href={supportHref("PART_REQUEST", req.id, req.reference)}
+            className="focus-ring flex min-h-11 items-center justify-center gap-2 rounded-md px-3 text-[13px] font-semibold text-action-text"
+          >
+            <Headphones aria-hidden className="size-4" strokeWidth={1.75} />
+            {v10.support.help}
+          </Link>
+          {wide ? (
+            <Link href="/market" className="focus-ring flex min-h-11 items-center rounded-md px-3 text-[13px] font-semibold text-action-text">
+              {c.market.newRequest}
+            </Link>
+          ) : null}
+        </span>
+      </div>
       {!desktop && (
         <details className="group rounded-lg bg-card shadow-1 [&_summary::-webkit-details-marker]:hidden">
           <summary className="focus-ring flex min-h-[52px] cursor-pointer list-none items-center justify-between rounded-lg px-4 text-[15px] font-semibold">
@@ -507,7 +599,7 @@ export function RequestDetailClient() {
           </header>
         ))}
 
-      <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 pb-6 pt-3 lg:grid-cols-[360px_minmax(0,1fr)] lg:px-8 lg:py-8">
+      <div className="mx-auto grid w-full max-w-[1200px] gap-6 px-4 pb-6 pt-3 lg:grid-cols-[300px_minmax(0,1fr)] lg:px-6 lg:py-8 xl:grid-cols-[320px_minmax(0,1fr)]">
         {desktop && <aside className="flex flex-col gap-4 self-start lg:sticky lg:top-[calc(var(--header-h)+24px)]">{summary}</aside>}
 
         {/* Not <main>: app/layout.tsx already wraps every page in one. */}
@@ -534,7 +626,7 @@ export function RequestDetailClient() {
           ) : (
             listView
           )}
-          {!selected && (
+          {!selected && !wide && (
             <Link href="/market" className="focus-ring flex min-h-11 items-center self-center rounded-xs px-2 text-[13px] font-semibold text-action-text">
               {c.market.newRequest}
             </Link>
@@ -624,13 +716,14 @@ function DetailSkeleton() {
           ))}
         </div>
       </div>
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 pt-4 lg:grid-cols-[360px_minmax(0,1fr)] lg:px-8 lg:py-8">
+      <div className="mx-auto grid max-w-[1200px] gap-6 px-4 pt-4 lg:grid-cols-[300px_minmax(0,1fr)] lg:px-6 lg:py-8 xl:grid-cols-[320px_minmax(0,1fr)]">
         <div className="skeleton hidden h-[420px] rounded-lg lg:block" />
-        <div className="flex flex-col gap-2">
-          <div className="skeleton mb-2 h-5 w-40 rounded-xs" />
+        <div className="flex flex-col gap-2 lg:gap-4">
+          <div className="skeleton mb-2 h-5 w-40 rounded-xs lg:mb-0 lg:h-14 lg:w-72" />
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="skeleton h-[76px] rounded-lg" />
+            <div key={i} className="skeleton h-[76px] rounded-lg lg:hidden" />
           ))}
+          <div className="skeleton hidden h-[440px] rounded-lg lg:block" />
         </div>
       </div>
     </div>
