@@ -1,6 +1,6 @@
 "use client";
 
-/** «بتشتغل باسم …»: shown while a Montra admin works as this business (GET /auth/me → actingAdmin). */
+/** «تعمل الآن باسم …»: shown while a Montra admin works as this business (GET /auth/me → actingAdmin). */
 import { useEffect, useState } from "react";
 import { UserCog } from "lucide-react";
 import { toast } from "react-hot-toast";
@@ -54,7 +54,7 @@ export function ActingBar() {
     <div role="status" className="flex h-12 items-center gap-3 border-b border-warning bg-warning-soft px-4 text-sm font-medium text-foreground sm:px-6">
       <UserCog aria-hidden className="size-5 shrink-0" />
       <p className="m-0 min-w-0 flex-1 truncate">
-        {ar ? "بتشتغل باسم " : "Working as "}
+        {ar ? "تعمل الآن باسم " : "Working as "}
         <b>{user.name}</b>
         {user.loginPhone ? <> · <bdi dir="ltr">{user.loginPhone}</bdi></> : null}
       </p>

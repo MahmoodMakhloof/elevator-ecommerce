@@ -10,9 +10,9 @@ export const GUIDE_SYMPTOMS: { key: string; labelAr: string; slug: string }[] = 
   { key: 'stuckBetween', labelAr: 'متوقف بين الدورين', slug: 'المصعد-يقف-بين-الأدوار' },
   { key: 'loudNoise', labelAr: 'صوت عالي', slug: 'المصعد-يصدر-صوت-عالي' },
   { key: 'vibration', labelAr: 'يهتز أثناء الحركة', slug: 'المصعد-يهتز' },
-  { key: 'wrongLevel', labelAr: 'بيقف أعلى أو أقل من الدور', slug: 'حساسات-المصعد' },
-  { key: 'buttons', labelAr: 'الأزرار مابتشتغلش', slug: 'لوحة-الطلبات' },
-  { key: 'breakerTrips', labelAr: 'الكهرباء بتفصل', slug: 'قاطع-التيار' },
+  { key: 'wrongLevel', labelAr: 'لا يقف على مستوى الدور', slug: 'حساسات-المصعد' },
+  { key: 'buttons', labelAr: 'الأزرار لا تعمل', slug: 'لوحة-الطلبات' },
+  { key: 'breakerTrips', labelAr: 'قاطع الكهرباء يفصل', slug: 'قاطع-التيار' },
   { key: 'faultCode', labelAr: 'ظهر كود عطل', slug: 'الانفرتر' },
 ]
 

@@ -253,7 +253,7 @@ export function StepAddress({
         />
         {streetInvalid && (
           <p className="text-xs text-destructive" data-invalid="true">
-            {L("العنوان لازم يكون 3 حروف على الأقل", "The address must be at least 3 characters")}
+            {L("يجب ألا يقل العنوان عن 3 حروف", "The address must be at least 3 characters")}
           </p>
         )}
         {streetRequiredInvalid && (
@@ -287,7 +287,7 @@ export function StepAddress({
           />
           {mapUrlInvalid && (
             <p className="text-xs text-destructive" data-invalid="true">
-              {L("الرابط لازم يبدأ بـ http:// أو https://", "The link must start with http:// or https://")}
+              {L("يجب أن يبدأ الرابط بـ http:// أو https://", "The link must start with http:// or https://")}
             </p>
           )}
         </div>
@@ -310,7 +310,7 @@ export function StepAddress({
           />
           {contactNameInvalid && (
             <p className="text-xs text-destructive" data-invalid="true">
-              {L("الاسم لازم يكون حرفين على الأقل", "Name must be at least 2 characters")}
+              {L("يجب ألا يقل الاسم عن حرفين", "Name must be at least 2 characters")}
             </p>
           )}
         </div>
@@ -409,7 +409,7 @@ export function StepAddress({
           />
           {preferredDateInvalid && (
             <p className="text-xs text-destructive" data-invalid="true">
-              {L("الميعاد لازم يكون النهاردة أو بعده", "The date must be today or later")}
+              {L("اختر موعدًا اليوم أو بعده", "The date must be today or later")}
             </p>
           )}
         </div>

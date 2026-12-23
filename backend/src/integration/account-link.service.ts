@@ -103,7 +103,7 @@ export class AccountLinkService {
         userId: user.id,
         type: 'SYSTEM_ALERT',
         title: 'تم ربط حسابك بنظام خارجي',
-        message: `تم ربط حسابك على مونترا بـ «${client.name}». تقدر تفصل الربط في أي وقت من صفحة حسابك ← التطبيقات المرتبطة.`,
+        message: `تم ربط حسابك على مونترا بـ «${client.name}». يمكنك إلغاء الربط في أي وقت من صفحة حسابك ← التطبيقات المرتبطة.`,
         link: '/profile/linked-apps',
         metadata: { linkId: link.id, kind: 'EXTERNAL_LINK' },
       })

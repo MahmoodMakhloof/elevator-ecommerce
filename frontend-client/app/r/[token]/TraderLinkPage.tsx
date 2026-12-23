@@ -5,10 +5,12 @@
  * button or notice): no account, no password. Photos, description and voice note, a price per
  * line, availability, a note and ONE send button; or «غير متوفر» with a reason. Same rules as
  * the apps (quota, PRO price, priority) because the API calls the same offer logic. At the end:
- * «نزّل التطبيق وشوف كل طلباتك». Plain fetch + native controls to stay light on a weak phone.
+ * «حمّل التطبيق وتابع كل طلباتك». Plain fetch + native controls to stay light on a weak phone.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { MontraLogo } from "@/components/brand/MontraLogo";
 import { useMarket } from "@/components/market/shared";
+import { currencyLabel } from "@/components/v2/Price";
 import {
   DECLINE_REASONS,
   LinkError,
@@ -62,9 +64,9 @@ export function TraderLinkPage({ token }: { token: string }) {
 
   const reasonLabel = useMemo(
     () => ({
-      OUT_OF_STOCK: L("القطعة مش متوفرة عندي", "I do not have this part"),
-      NOT_MY_CATEGORY: L("مش تخصصي", "Not my category"),
-      PRICE_UNKNOWN: L("مش قادر أحدد السعر دلوقتي", "I cannot price it right now"),
+      OUT_OF_STOCK: L("القطعة غير متوفرة عندي", "I do not have this part"),
+      NOT_MY_CATEGORY: L("ليست من تخصصي", "Not my category"),
+      PRICE_UNKNOWN: L("لا أستطيع تحديد السعر الآن", "I cannot price it right now"),
       OTHER: L("سبب آخر", "Other"),
     }),
     [L],
@@ -81,7 +83,7 @@ export function TraderLinkPage({ token }: { token: string }) {
   const editable = link.status === "EDITABLE";
   const done = link.status === "DONE";
   const lines = r.lines;
-  const currency = r.country.currency;
+  const currency = currencyLabel(r.country.currency, ar);
   const where = [r.city, name(r.region), name(r.country)].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(ar ? "، " : ", ");
 
   const applyState = (s: LinkState, what: "OFFER" | "DECLINE") => {
@@ -97,10 +99,10 @@ export function TraderLinkPage({ token }: { token: string }) {
     if (built.ok === false) {
       setProblem(
         built.error === "NO_PRICE"
-          ? L("اكتب سعر القطعة الأول.", "Enter a price first.")
+          ? L("اكتب سعر القطعة أولًا.", "Enter a price first.")
           : built.error === "BAD_PRICE"
-            ? L("السعر لازم يكون رقم أكبر من صفر.", "The price must be a number above zero.")
-            : L("اكتب عدد الأيام من 1 لـ 365.", "Enter days from 1 to 365."),
+            ? L("يجب أن يكون السعر رقمًا أكبر من صفر.", "The price must be a number above zero.")
+            : L("اكتب عدد الأيام من 1 إلى 365.", "Enter days from 1 to 365."),
       );
       return;
     }
@@ -112,7 +114,7 @@ export function TraderLinkPage({ token }: { token: string }) {
       const err = e instanceof LinkError ? e : new LinkError("NETWORK", 0, "");
       if (err.status === 402) setQuota(err.message || L("وصلت للحد المجاني لهذا الشهر.", "You reached this month's free limit."));
       else if (["LINK_CLOSED", "LINK_EXPIRED", "LINK_INVALID", "LINK_USED"].includes(err.code)) await load();
-      else setProblem(err.status === 0 ? L("مفيش اتصال. جرّب تاني.", "No connection. Try again.") : err.message || L("حصلت مشكلة. جرّب تاني.", "Something went wrong. Try again."));
+      else setProblem(err.status === 0 ? L("لا يوجد اتصال بالإنترنت. حاول مرة أخرى.", "No connection. Try again.") : err.message || L("حدثت مشكلة. حاول مرة أخرى.", "Something went wrong. Try again."));
     } finally {
       setBusy(false);
     }
@@ -127,7 +129,7 @@ export function TraderLinkPage({ token }: { token: string }) {
     } catch (e) {
       const err = e instanceof LinkError ? e : new LinkError("NETWORK", 0, "");
       if (["LINK_CLOSED", "LINK_EXPIRED", "LINK_INVALID", "LINK_USED"].includes(err.code)) await load();
-      else setProblem(err.message || L("حصلت مشكلة. جرّب تاني.", "Something went wrong. Try again."));
+      else setProblem(err.message || L("حدثت مشكلة. حاول مرة أخرى.", "Something went wrong. Try again."));
     } finally {
       setBusy(false);
     }
@@ -188,7 +190,7 @@ export function TraderLinkPage({ token }: { token: string }) {
       )}
       {justSent === "DECLINE" && (
         <p role="status" className="mt-4 rounded-md bg-surface-sunken p-3 text-[14px] font-semibold text-foreground">
-          {L("تمام، سجّلنا إنها مش متوفرة. شكراً لك.", "Noted, thank you.")}
+          {L("سجّلنا أنها غير متوفرة. شكرًا لك.", "Noted, thank you.")}
         </p>
       )}
 
@@ -198,15 +200,15 @@ export function TraderLinkPage({ token }: { token: string }) {
             ? L("سجّلنا ردّك: غير متوفر.", "Your answer is recorded: not available.")
             : link.answered === "OFFER"
               ? L("عرضك وصل للعميل وانتهت مهلة التعديل.", "Your offer reached the customer and the edit window is over.")
-              : L("الرابط ده خلص استخدامه.", "This link has been used up.")}
+              : L("انتهى استخدام هذا الرابط.", "This link has been used up.")}
         </p>
       ) : (
         <>
           {editable && link.editUntil && (
             <p className="mt-4 rounded-md bg-signal-soft p-3 text-[13px] text-signal-soft-foreground">
               {link.answered === "DECLINE"
-                ? L("سجّلت «غير متوفر». لو غيّرت رأيك ابعت سعرك لحد ", "You said not available. Changed your mind? Send a price until ")
-                : L("عرضك اتبعت. تقدر تعدّله لحد ", "Your offer is sent. You can edit it until ")}
+                ? L("سجّلت «غير متوفر». إن غيّرت رأيك، أرسل سعرك حتى ", "You said not available. Changed your mind? Send a price until ")
+                : L("أُرسل عرضك. يمكنك تعديله حتى ", "Your offer is sent. You can edit it until ")}
               {new Date(link.editUntil).toLocaleTimeString(ar ? "ar-EG-u-nu-latn" : "en-US", { hour: "2-digit", minute: "2-digit" })}
             </p>
           )}
@@ -245,7 +247,7 @@ export function TraderLinkPage({ token }: { token: string }) {
                 </label>
               ))}
               {lines.length > 1 && (
-                <p className="text-[13px] text-muted-foreground">{L("سعّر اللي عندك بس، وسيب الباقي فاضي.", "Price only what you have; leave the rest empty.")}</p>
+                <p className="text-[13px] text-muted-foreground">{L("اكتب أسعار المتوفر عندك فقط، واترك الباقي فارغًا.", "Price only what you have; leave the rest empty.")}</p>
               )}
             </div>
 
@@ -258,7 +260,7 @@ export function TraderLinkPage({ token }: { token: string }) {
                     className={`flex h-12 cursor-pointer items-center justify-center rounded-md border-[1.5px] text-[15px] font-semibold ${form.availability === v ? "border-action bg-action-soft text-action-text" : "border-border-strong bg-card text-foreground"}`}
                   >
                     <input type="radio" className="sr-only" name="availability" checked={form.availability === v} onChange={() => setForm({ ...form, availability: v })} />
-                    {v === "now" ? L("متوفرة الآن", "Available now") : L("محتاجة أيام", "Needs days")}
+                    {v === "now" ? L("متوفرة الآن", "Available now") : L("تحتاج أيامًا", "Needs days")}
                   </label>
                 ))}
               </div>
@@ -267,7 +269,7 @@ export function TraderLinkPage({ token }: { token: string }) {
                   className={`${field} mt-2`}
                   inputMode="numeric"
                   dir="ltr"
-                  placeholder={L("كام يوم؟", "How many days?")}
+                  placeholder={L("كم يومًا؟", "How many days?")}
                   value={form.days}
                   onChange={(e) => setForm({ ...form, days: e.target.value })}
                   aria-label={L("عدد الأيام", "Days")}
@@ -285,7 +287,7 @@ export function TraderLinkPage({ token }: { token: string }) {
               />
             </label>
             <p className="text-[13px] text-muted-foreground">
-              {L("اكتب سعرك بدون أرقام تليفون — التواصل بيتم من مونترا بعد ما العميل يختارك.", "Do not write phone numbers — contact goes through Montra once the customer picks you.")}
+              {L("اكتب سعرك بدون أرقام هاتف. يتم التواصل من خلال مونترا بعد أن يختارك العميل.", "Do not write phone numbers — contact goes through Montra once the customer picks you.")}
             </p>
 
             {problem && <p role="alert" className="rounded-md bg-danger-soft p-3 text-[14px] text-danger">{problem}</p>}
@@ -299,7 +301,7 @@ export function TraderLinkPage({ token }: { token: string }) {
             )}
 
             <button type="submit" className={primary} disabled={busy}>
-              {busy ? L("جاري الإرسال…", "Sending…") : editable && link.answered === "OFFER" ? L("حدّث العرض", "Update offer") : L("ابعت العرض", "Send offer")}
+              {busy ? L("جاري الإرسال…", "Sending…") : editable && link.answered === "OFFER" ? L("حدّث العرض", "Update offer") : L("أرسل العرض", "Send offer")}
             </button>
           </form>
 
@@ -337,13 +339,13 @@ export function TraderLinkPage({ token }: { token: string }) {
 function AppCta({ appUrl, requestId, L }: { appUrl: string; requestId: string; L: (a: string, e: string) => string }) {
   return (
     <section className="mt-8 rounded-md border border-border bg-surface p-4 text-center">
-      <p className="text-[15px] font-semibold text-foreground">{L("عايز تشوف كل طلباتك وتردّ بسرعة؟", "Want all your requests in one place?")}</p>
-      <a href={appUrl} className={`${primary} mt-3 flex items-center justify-center`}>
-        {L("نزّل التطبيق وشوف كل طلباتك", "Get the app and see all your requests")}
+      <p className="text-[15px] font-semibold text-foreground">{L("تريد متابعة كل طلباتك والرد بسرعة؟", "Want all your requests in one place?")}</p>
+      <a href={appUrl} className={`${secondary} mt-3 flex items-center justify-center`}>
+        {L("حمّل التطبيق وتابع كل طلباتك", "Get the app and see all your requests")}
       </a>
       {/* Already a Montra trader signed in on the web? The same request opens in the portal. */}
       <a href={`${TRADER_WEB}/dashboard/market/${requestId}`} className="mt-3 inline-block text-[14px] font-semibold text-action-text underline" rel="noopener">
-        {L("عندي حساب — افتح الطلب في حسابي", "I have an account — open this in my account")}
+        {L("لديّ حساب، افتح الطلب في حسابي", "I have an account — open this in my account")}
       </a>
     </section>
   );
@@ -352,21 +354,21 @@ function AppCta({ appUrl, requestId, L }: { appUrl: string; requestId: string; L
 function Dead({ code, status, onRetry, L }: { code: string; status: number; onRetry: () => void; L: (a: string, e: string) => string }) {
   const msg =
     code === "LINK_EXPIRED"
-      ? [L("انتهت مدة الرابط", "This link has expired"), L("لو لسه الطلب مهم لك، هتوصلك طلبات جديدة على واتساب.", "New requests will reach you on WhatsApp.")]
+      ? [L("انتهت مدة الرابط", "This link has expired"), L("ستصلك الطلبات الجديدة على واتساب.", "New requests will reach you on WhatsApp.")]
       : code === "LINK_CLOSED"
-        ? [L("الطلب ده اتقفل", "This request is closed"), L("العميل خلّص أو انتهت مدة الطلب. شكراً لك.", "The customer is done or the request expired. Thank you.")]
+        ? [L("أُغلق هذا الطلب", "This request is closed"), L("اكتفى العميل أو انتهت مدة الطلب. شكرًا لك.", "The customer is done or the request expired. Thank you.")]
         : status === 429
-          ? [L("محاولات كتير", "Too many attempts"), L("استنى دقيقة وجرّب تاني.", "Wait a minute and try again.")]
+          ? [L("محاولات كثيرة", "Too many attempts"), L("انتظر دقيقة ثم حاول مرة أخرى.", "Wait a minute and try again.")]
           : status === 0
-            ? [L("مفيش اتصال", "No connection"), L("اتأكد من الإنترنت وجرّب تاني.", "Check your internet and try again.")]
-            : [L("الرابط غير صحيح", "This link is not valid"), L("اتأكد إنك فتحت الرابط كامل من رسالة مونترا.", "Open the full link from the Montra message.")];
+            ? [L("لا يوجد اتصال", "No connection"), L("تأكد من الإنترنت ثم حاول مرة أخرى.", "Check your internet and try again.")]
+            : [L("الرابط غير صحيح", "This link is not valid"), L("تأكد من فتح الرابط كاملًا من رسالة مونترا.", "Open the full link from the Montra message.")];
   return (
     <div className="py-12 text-center">
       <h1 className="text-xl font-bold text-foreground">{msg[0]}</h1>
       <p className="mx-auto mt-2 max-w-sm text-[15px] text-muted-foreground">{msg[1]}</p>
       {(status === 0 || status === 429) && (
         <button type="button" className={`${secondary} mx-auto mt-6 max-w-xs`} onClick={onRetry}>
-          {L("جرّب تاني", "Try again")}
+          {L("إعادة المحاولة", "Try again")}
         </button>
       )}
     </div>
@@ -376,7 +378,7 @@ function Dead({ code, status, onRetry, L }: { code: string; status: number; onRe
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="mx-auto min-h-screen w-full max-w-xl bg-background px-4 pb-12 pt-5">
-      <div className="mb-4 text-[15px] font-extrabold tracking-wide text-foreground">مونترا · Montra</div>
+      <MontraLogo size="sm" className="mb-5" />
       {children}
     </div>
   );

@@ -391,7 +391,7 @@ export const ar = {
   'services.deal.body': '{title} — أخبرنا مع من اتفقت وبكم، لنعرض لغيرك الصفقات المؤكدة.',
   'services.dealProfile.title': 'هل اتفقت مع {name}؟',
   'services.dealProfile.body': 'أخبرنا إن تمّ الاتفاق وبكم، لنعرض لغيرك الصفقات المؤكدة.',
-  'tenders.followUp.title': 'المشروع ماشي؟',
+  'tenders.followUp.title': 'هل يسير المشروع على ما يرام؟',
   'tenders.followUp.body': '{title} ({reference}) — أخبرنا بحال التنفيذ وقيّم الطرف الآخر.',
   // used market (used-market/used-market.util.ts notifyUsed, usedError)
   'used.approved.title': 'نُشر إعلانك',

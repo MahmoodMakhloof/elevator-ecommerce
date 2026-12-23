@@ -57,7 +57,7 @@ export function WaitlistCard({
         <div className="flex flex-col gap-1">
           <p className="m-0 text-[15px] font-semibold">{L("لم نصل إلى منطقتك بعد", "We are not in your area yet")}</p>
           <p className="m-0 text-[14px] leading-[1.7] text-muted-foreground">
-            {message ?? L("نبدأ في مناطق محددة أولًا. اترك رقمك وسنخبرك أول ما نبدأ عندك.", "We are starting in a few areas first. Leave your number and we will tell you as soon as we start there.")}
+            {message ?? L("نبدأ في مناطق محددة أولًا. اترك رقمك وسنخبرك عندما نبدأ في منطقتك.", "We are starting in a few areas first. Leave your number and we will tell you as soon as we start there.")}
           </p>
         </div>
       </div>

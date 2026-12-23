@@ -164,9 +164,9 @@ export class MaintenanceService {
     await this.notifier.toCustomer(
       created,
       'عقد الصيانة بدأ',
-      `عقد الصيانة ${created.referenceCode} بدأ من ${fmtDate(startDate)} لمدة ${months} شهر. تقدر تتابع الزيارات والفواتير من صفحة عقود الصيانة.`,
+      `عقد الصيانة ${created.referenceCode} بدأ من ${fmtDate(startDate)} لمدة ${months} شهر. يمكنك متابعة الزيارات والفواتير من صفحة عقود الصيانة.`,
     );
-    await this.notifier.toAdmin(created, 'عقد صيانة جديد', `اتعمل عقد الصيانة ${created.referenceCode} من الطلب ${req.referenceCode}.`);
+    await this.notifier.toAdmin(created, 'عقد صيانة جديد', `أُنشئ عقد الصيانة ${created.referenceCode} من الطلب ${req.referenceCode}.`);
     return created;
   }
 
@@ -308,10 +308,10 @@ export class MaintenanceService {
       });
       if (count !== 1) continue;
       stats.reminders++;
-      const msg = `عقد الصيانة ${s.referenceCode} بينتهي يوم ${fmtDate(s.endDate)}. جدّد العقد عشان الأسانسير يفضل تحت صيانة مونترا من غير انقطاع.`;
-      await this.notifier.toCustomer(s, 'عقد الصيانة قرب ينتهي', msg);
+      const msg = `ينتهي عقد الصيانة ${s.referenceCode} يوم ${fmtDate(s.endDate)}. جدّد العقد لتستمر صيانة المصعد بلا انقطاع.`;
+      await this.notifier.toCustomer(s, 'اقترب انتهاء عقد الصيانة', msg);
       await this.notifier.emailCustomer(s.customer?.email, 'تجديد عقد الصيانة — مونترا', msg);
-      await this.notifier.toAdmin(s, 'عقد صيانة قرب ينتهي', `عقد ${s.referenceCode} (${s.contactName}) بينتهي ${fmtDate(s.endDate)}.`);
+      await this.notifier.toAdmin(s, 'عقد صيانة اقترب انتهاؤه', `عقد ${s.referenceCode} (${s.contactName}) ينتهي ${fmtDate(s.endDate)}.`);
     }
 
     // 4. Expiry.

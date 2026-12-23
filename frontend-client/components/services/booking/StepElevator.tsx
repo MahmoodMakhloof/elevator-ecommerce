@@ -244,7 +244,7 @@ export function StepElevator({
           />
           {stopsInvalid && (
             <p className="text-xs text-destructive" data-invalid="true">
-              {L("عدد المحطات لازم يكون من 2 إلى 200", "Number of stops must be between 2 and 200")}
+              {L("يجب أن يكون عدد المحطات من 2 إلى 200", "Number of stops must be between 2 and 200")}
             </p>
           )}
         </div>

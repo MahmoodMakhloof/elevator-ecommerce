@@ -1564,7 +1564,7 @@ export class SubOrdersService {
     }
 
     if (options?.shippingClass && newStatus !== "SHIPPED") {
-      throw new BadRequestException("حجم الشحنة بيتحدد وقت الشحن بس");
+      throw new BadRequestException("يُحدَّد حجم الشحنة وقت الشحن فقط");
     }
 
     // Prepare update data with timestamps
@@ -1743,7 +1743,7 @@ export class SubOrdersService {
     });
     if (!subOrder) throw new NotFoundException("SubOrder not found");
     if (!subOrder.order.destinationSectionId) {
-      throw new BadRequestException("محافظة التسليم مش متحددة على الطلب — كلّم الإدارة");
+      throw new BadRequestException("محافظة التسليم غير محددة في الطلب. تواصل مع الإدارة.");
     }
     const result = await this.shippingCostService.calculateClassShippingCost(
       {
@@ -1785,10 +1785,10 @@ export class SubOrdersService {
 
   private assertFeeEditable(status: string) {
     if (status === "DELIVERED" || status === "CASH_RECEIVED") {
-      throw new BadRequestException("مصاريف الشحن اتقفلت بعد التسليم");
+      throw new BadRequestException("أُغلقت مصاريف الشحن بعد التسليم");
     }
     if (!SubOrdersService.FEE_EDITABLE.has(status)) {
-      throw new BadRequestException("الشحنة لسه ماتشحنتش");
+      throw new BadRequestException("لم تُشحن الشحنة بعد");
     }
   }
 
@@ -1820,7 +1820,7 @@ export class SubOrdersService {
     // An admin override is final for the supplier: a re-pick must never
     // silently replace the price the platform agreed with the customer.
     if (so.deliveryFeeOverriddenAt) {
-      throw new BadRequestException("سعر الشحن اتحدد من الإدارة — كلّم الإدارة لو محتاج تغيّره");
+      throw new BadRequestException("حددت الإدارة سعر الشحن. تواصل معها إن أردت تغييره.");
     }
     const fee = await this.computeDeliveryFee(subOrderId, shippingClass);
     const { count } = await this.prisma.subOrder.updateMany({

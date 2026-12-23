@@ -28,7 +28,7 @@ export class LoginLinkService {
     if (!user || !user.isActive || user.anonymizedAt || !isActable(user.role)) throw new UnauthorizedException();
     const recent = await this.prisma.loginLink.count({ where: { userId, createdAt: { gte: new Date(now.getTime() - 3_600_000) } } });
     if (recent >= LOGIN_LINKS_PER_HOUR) {
-      throw new HttpException({ statusCode: 429, code: 'LOGIN_LINK_LIMIT', message: 'اتبعتلك روابط دخول كتير، جرّب بعد ساعة أو ادخل برقمك من الموقع.' }, HttpStatus.TOO_MANY_REQUESTS);
+      throw new HttpException({ statusCode: 429, code: 'LOGIN_LINK_LIMIT', message: 'أُرسلت إليك روابط دخول كثيرة. حاول بعد ساعة، أو ادخل برقمك من الموقع.' }, HttpStatus.TOO_MANY_REQUESTS);
     }
     const token = randomBytes(32).toString('base64url');
     await this.prisma.loginLink.create({
@@ -39,7 +39,7 @@ export class LoginLinkService {
   }
 
   async consume(token: string, now = new Date()) {
-    const invalid = () => new UnauthorizedException({ statusCode: 401, code: 'LOGIN_LINK_INVALID', message: 'الرابط انتهى أو اتستخدم قبل كده. اطلب رابط جديد من واتساب، أو ادخل برقمك.' });
+    const invalid = () => new UnauthorizedException({ statusCode: 401, code: 'LOGIN_LINK_INVALID', message: 'انتهى الرابط أو استُخدم من قبل. اطلب رابطًا جديدًا من واتساب، أو ادخل برقمك.' });
     if (typeof token !== 'string' || !TOKEN.test(token)) throw invalid();
     const tokenHash = hash(token);
     const claimed = await this.prisma.loginLink.updateMany({ where: { tokenHash, usedAt: null, expiresAt: { gt: now } }, data: { usedAt: now } });

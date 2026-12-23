@@ -7,7 +7,9 @@
  * first OTP with this number takes over the account the team opened for the customer.
  */
 import { useCallback, useEffect, useState } from "react";
+import { MontraLogo } from "@/components/brand/MontraLogo";
 import { useMarket } from "@/components/market/shared";
+import { arCount } from "@/lib/i18n/v2-count";
 import { TrackError, claimHref, fetchTrack, revealTrackContact, type TrackContact, type TrackOffer, type TrackView } from "@/lib/market/request-track";
 
 const primary = "press focus-ring flex h-[52px] w-full items-center justify-center rounded bg-action px-5 text-base font-bold text-action-foreground hover:bg-action-hover disabled:opacity-50";
@@ -41,7 +43,7 @@ export function TrackPage({ token }: { token: string }) {
       const c = await revealTrackContact(token, offerId);
       setContacts((m) => ({ ...m, [offerId]: c }));
     } catch (e) {
-      setProblem(e instanceof TrackError && e.status === 429 ? L("حاول بعد دقيقة.", "Try again in a minute.") : L("حصلت مشكلة. جرّب تاني.", "Something went wrong. Try again."));
+      setProblem(e instanceof TrackError && e.status === 429 ? L("حاول بعد دقيقة.", "Try again in a minute.") : L("حدثت مشكلة. حاول مرة أخرى.", "Something went wrong. Try again."));
     } finally {
       setBusy(null);
     }
@@ -53,14 +55,16 @@ export function TrackPage({ token }: { token: string }) {
     return (
       <Shell>
         <h1 className="mt-6 text-xl font-extrabold text-foreground">
-          {gone ? L("الرابط ده خلصت صلاحيته", "This link has expired") : screen.status === 0 ? L("مفيش اتصال", "No connection") : L("الرابط مش صحيح", "This link is not valid")}
+          {gone ? L("انتهت صلاحية هذا الرابط", "This link has expired") : screen.status === 0 ? L("لا يوجد اتصال", "No connection") : L("الرابط غير صحيح", "This link is not valid")}
         </h1>
         <p className="mt-2 text-[15px] text-muted-foreground">
           {gone
-            ? L("افتح تطبيق مونترا وسجّل بنفس رقمك عشان تشوف طلبك، أو ابعتلنا على واتساب.", "Open the Montra app and sign in with your number to see your request, or message us on WhatsApp.")
-            : L("اطلب من فريق مونترا يبعتلك الرابط تاني.", "Ask the Montra team to send you the link again.")}
+            ? L("افتح تطبيق مونترا وادخل برقمك نفسه لترى طلبك، أو راسلنا على واتساب.", "Open the Montra app and sign in with your number to see your request, or message us on WhatsApp.")
+            : screen.status === 0
+              ? L("تأكد من الإنترنت ثم حاول مرة أخرى.", "Check your internet and try again.")
+              : L("اطلب من فريق مونترا إرسال الرابط مرة أخرى.", "Ask the Montra team to send you the link again.")}
         </p>
-        {screen.status === 0 && <button type="button" onClick={() => void load()} className={`${secondary} mt-4`}>{L("جرّب تاني", "Retry")}</button>}
+        {screen.status === 0 && <button type="button" onClick={() => void load()} className={`${secondary} mt-4`}>{L("إعادة المحاولة", "Retry")}</button>}
       </Shell>
     );
   }
@@ -88,9 +92,9 @@ export function TrackPage({ token }: { token: string }) {
       )}
 
       <h2 className="mt-6 text-base font-bold text-foreground">
-        {offers.length ? L(`عروض التجار (${offers.length})`, `Trader offers (${offers.length})`) : L("لسه مفيش عروض", "No offers yet")}
+        {offers.length ? L(`عروض التجار (${offers.length})`, `Trader offers (${offers.length})`) : L("لا توجد عروض بعد", "No offers yet")}
       </h2>
-      {!offers.length && <p className="mt-1 text-[14px] text-muted-foreground">{L("بنبلّغ التجار المناسبين. هنبعتلك على واتساب أول ما يوصل عرض.", "We are notifying matching traders. We will WhatsApp you when an offer arrives.")}</p>}
+      {!offers.length && <p className="mt-1 text-[14px] text-muted-foreground">{L("نبلّغ التجار المناسبين الآن، وسنراسلك على واتساب فور وصول أول عرض.", "We are notifying matching traders. We will WhatsApp you when an offer arrives.")}</p>}
 
       <ul className="mt-3 space-y-3">
         {offers.map((o) => {
@@ -102,7 +106,7 @@ export function TrackPage({ token }: { token: string }) {
                 <span className="text-[17px] font-extrabold text-foreground">{money(priceOf(o), currency, decimals)}</span>
               </div>
               {o.deliveryDays != null && (
-                <p className="mt-1 text-[13px] text-muted-foreground">{o.deliveryDays > 0 ? L(`التوريد خلال ${o.deliveryDays} يوم`, `Ready in ${o.deliveryDays} days`) : L("متوفر دلوقتي", "Available now")}</p>
+                <p className="mt-1 text-[13px] text-muted-foreground">{o.deliveryDays > 0 ? L(`التوريد خلال ${arCount(o.deliveryDays, ["يوم واحد", "يومين", "أيام", "يومًا", "يوم"])}`, `Ready in ${o.deliveryDays} ${o.deliveryDays === 1 ? "day" : "days"}`) : L("متوفر الآن", "Available now")}</p>
               )}
               {o.note && <p className="mt-2 text-[14px] text-foreground">{o.note}</p>}
               {c ? (
@@ -123,9 +127,9 @@ export function TrackPage({ token }: { token: string }) {
 
       {link.claimable && (
         <section className="mt-8 rounded-md border border-border bg-surface p-4 text-center">
-          <p className="text-[15px] font-semibold text-foreground">{L("عايز تتابع طلباتك وتطلب تاني بسهولة؟", "Want to track your requests and reorder easily?")}</p>
+          <p className="text-[15px] font-semibold text-foreground">{L("تريد متابعة طلباتك والطلب مرة أخرى بسهولة؟", "Want to track your requests and reorder easily?")}</p>
           <a href={claimHref(r.id)} className={`${primary} mt-3`}>{L("افتح في حسابي (برقمك)", "Open in my account (with your number)")}</a>
-          <p className="mt-2 text-[12px] text-muted-foreground">{L("هنبعتلك كود على واتساب. مفيش كلمة سر.", "We send a code on WhatsApp. No password.")}</p>
+          <p className="mt-2 text-[12px] text-muted-foreground">{L("سنرسل لك رمزًا على واتساب. لا حاجة إلى كلمة مرور.", "We send a code on WhatsApp. No password.")}</p>
         </section>
       )}
       <p className="mt-8 text-center text-[12px] text-muted-foreground">{L("مونترا — السوق المفتوح للمصاعد", "Montra — the open elevator market")}</p>
@@ -136,7 +140,7 @@ export function TrackPage({ token }: { token: string }) {
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="mx-auto min-h-screen w-full max-w-xl bg-background px-4 pb-12 pt-5">
-      <div className="mb-4 text-[15px] font-extrabold tracking-wide text-foreground">مونترا · Montra</div>
+      <MontraLogo size="sm" className="mb-5" />
       {children}
     </div>
   );

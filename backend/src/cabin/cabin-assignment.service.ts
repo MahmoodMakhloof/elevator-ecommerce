@@ -126,7 +126,7 @@ export class CabinAssignmentService {
           userId: order.userId,
           type: 'ORDER_STATUS_CHANGED',
           title: 'تم إسناد تصنيع الكابينة',
-          message: `طلبك ${order.orderNumber} اتأكد ودخل مرحلة التصنيع.`,
+          message: `تأكد طلبك ${order.orderNumber} ودخل مرحلة التصنيع.`,
           link: `/cabin-orders/${cabinOrderId}`,
           metadata: { cabinOrderId },
         },

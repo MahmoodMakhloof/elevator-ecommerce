@@ -666,7 +666,7 @@ export const translations = {
     },
     productDelivery: {
       title: 'التوصيل والشحن',
-      coverage: 'بنوصّل لـ {count}',
+      coverage: 'نوصّل إلى {count}',
       shipsIn: 'يُجهَّز الطلب خلال {days}',
       shippingCost: 'تُحدَّد مصاريف الشحن عند شحن الطلب، حسب حجم الشحنة والمسافة إلى محافظتك. سيصلك إشعار بالمبلغ مع فاتورة شحن منفصلة تدفعها للمندوب عند الاستلام.',
     },
@@ -706,7 +706,7 @@ export const translations = {
       finalizedAtOrderNote: 'يتأكد الخصم النهائي عند إنشاء الطلب ويُموَّل من هامش المنصّة.',
       loyaltyDiscountLabel: 'خصم الولاء',
       completeMotivator: 'هذا الطلب قرّبك من الدرجة التالية 🎉',
-      seeRewards: 'اعرف أكتر عن مكافآت مونترا',
+      seeRewards: 'اعرف المزيد عن مكافآت مونترا',
       guaranteeFooter: 'وكل مشترياتك محمية بـ',
     },
 

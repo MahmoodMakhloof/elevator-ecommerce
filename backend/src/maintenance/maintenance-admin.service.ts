@@ -95,7 +95,7 @@ export class MaintenanceAdminService {
       data: { status: 'UNPAID', receiptRejectedReason: reason },
     });
     if (count !== 1) throw new ConflictException('The invoice changed meanwhile — reload and try again');
-    await this.notifier.toCustomer(sub, 'محتاجين إيصال تاني', `إيصال فاتورة شهر ${inv.periodIndex} لعقد ${sub.referenceCode} ما اتقبلش: ${reason}. ارفع إيصال صحيح من صفحة عقود الصيانة.`);
+    await this.notifier.toCustomer(sub, 'نحتاج إيصالًا آخر', `لم يُقبل إيصال فاتورة شهر ${inv.periodIndex} لعقد ${sub.referenceCode}: ${reason}. ارفع إيصالًا صحيحًا من صفحة عقود الصيانة.`);
     return this.getOne(id);
   }
 

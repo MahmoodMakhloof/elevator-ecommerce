@@ -47,16 +47,16 @@ export function passwordResetEmail(args: {
         الرابط صالح لمدة ${args.expiresInMinutes} دقيقة.
       </p>
       <p style="margin:0 0 24px;">
-        <a href="${link}" style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;padding:12px 24px;border-radius:8px;font-weight:700;">
+        <a href="${link}" style="display:inline-block;background:#0A6FD8;color:#fff;text-decoration:none;padding:12px 24px;border-radius:8px;font-weight:700;">
           تعيين كلمة مرور جديدة
         </a>
       </p>
       <p style="margin:0 0 8px;line-height:1.7;font-size:13px;color:#5b6270;">
-        لو الزر مش شغال، انسخ الرابط ده في المتصفح:
+        إذا لم يعمل الزر، انسخ هذا الرابط في المتصفح:
       </p>
       <p style="margin:0 0 24px;font-size:13px;word-break:break-all;color:#5b6270;">${link}</p>
       <p style="margin:0;line-height:1.7;font-size:13px;color:#5b6270;">
-        لو مش إنت اللي طلبت ده، تجاهل الرسالة — كلمة مرورك ما اتغيرتش.
+        إن لم تطلب ذلك، فتجاهل هذه الرسالة. كلمة مرورك لم تتغير.
       </p>
     </div>
   </body>
@@ -91,11 +91,11 @@ export function emailChangedEmail(args: {
       <h1 style="margin:0 0 16px;font-size:20px;">تم تغيير البريد الإلكتروني</h1>
       <p style="margin:0 0 12px;line-height:1.7;">${greeting}</p>
       <p style="margin:0 0 20px;line-height:1.7;">
-        البريد الإلكتروني لحسابك في مونترا اتغيّر إلى: <strong dir="ltr">${escapeHtml(args.newEmail)}</strong>.
-        كل الجلسات المفتوحة على الحساب اتقفلت.
+        تغيّر البريد الإلكتروني لحسابك في مونترا إلى: <strong dir="ltr">${escapeHtml(args.newEmail)}</strong>.
+        أُغلقت كل الجلسات المفتوحة على الحساب.
       </p>
       <p style="margin:0;line-height:1.7;font-size:13px;color:#5b6270;">
-        لو مش إنت اللي عملت التغيير ده، كلّم الدعم فوراً.
+        إن لم تكن أنت من غيّره، فتواصل مع الدعم فورًا.
       </p>
     </div>
   </body>

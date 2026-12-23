@@ -70,7 +70,7 @@ function friendlyError(error: any, locale: string): string {
   if (/does not belong to you/i.test(message))
     return ar("هذا الطلب غير مسجّل باسمك.", "This order is not yours.");
   if (/Exchange quantity is required/i.test(message))
-    return ar("لازم تحدد كمية الصنف البديل.", "A replacement quantity is required.");
+    return ar("حدّد كمية الصنف البديل.", "A replacement quantity is required.");
   if (/no subOrders|not associated with any SubOrder/i.test(message))
     return ar(
       "لا نستطيع إكمال طلب الإرجاع لهذا المنتج الآن — تواصل معنا وسنحلّها معك.",
@@ -194,7 +194,7 @@ export default function CreateReturnPage() {
       return;
     }
     if (missingReplacement) {
-      toast.error(L("لازم تختار الصنف البديل لكل صنف في الاستبدال.", "Pick a replacement for every item you're exchanging."));
+      toast.error(L("اختر الصنف البديل لكل صنف تريد استبداله.", "Pick a replacement for every item you're exchanging."));
       return;
     }
 
@@ -807,7 +807,7 @@ function ReplacementPicker({
                 <Input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder={L("دوّر على الصنف البديل...", "Search for the replacement...")}
+                  placeholder={L("ابحث عن الصنف البديل…", "Search for the replacement...")}
                   className="h-9 ps-8"
                 />
               </div>

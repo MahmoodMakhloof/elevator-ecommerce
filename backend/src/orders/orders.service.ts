@@ -252,7 +252,7 @@ export class OrdersService {
       throw new ConflictException({
         statusCode: 409,
         code: "PRICE_CHANGED",
-        message: "سعر بعض المنتجات اتغيّر. راجع الأسعار الجديدة وأكّد الطلب تاني.",
+        message: "تغيّر سعر بعض المنتجات. راجع الأسعار الجديدة ثم أكّد الطلب مرة أخرى.",
         items: priceChanges,
       });
     }
@@ -338,7 +338,7 @@ export class OrdersService {
           `Refusing checkout: item ${item.itemId} priced ${finalPrice} below chosen supplier ${chosen.supplierId} cost ${internalPrice}`
         );
         throw new ConflictException(
-          `سعر "${itemNames.get(item.itemId) ?? item.itemId}" اتغيّر. حدّث السلة وحاول تاني.`
+          `تغيّر سعر "${itemNames.get(item.itemId) ?? item.itemId}". حدّث السلة وحاول مرة أخرى.`
         );
       }
 
@@ -2367,7 +2367,7 @@ export class OrdersService {
     const cancellable: OrderStatus[] = ["PENDING", "CONFIRMED"];
     if (!cancellable.includes(order.status as OrderStatus)) {
       throw new BadRequestException(
-        "مينفعش تلغي الطلب في المرحلة دي. تواصل مع خدمة العملاء."
+        "لا يمكن إلغاء الطلب في هذه المرحلة. تواصل مع خدمة العملاء."
       );
     }
 
@@ -2426,7 +2426,7 @@ export class OrdersService {
       });
       if (inTransit > 0) {
         throw new BadRequestException(
-          "مينفعش تلغي الطلب: فيه شحنة في الطريق أو اتسلمت. سجّل فشل التسليم للشحنة دي الأول."
+          "لا يمكن إلغاء الطلب: توجد شحنة في الطريق أو تم تسليمها. سجّل فشل التسليم لهذه الشحنة أولًا."
         );
       }
     }
@@ -2458,7 +2458,7 @@ export class OrdersService {
         : 0;
       if (unfinished > 0 || heldLines > 0) {
         throw new BadRequestException(
-          "مينفعش تعلّم الطلب إنه اتسلّم: فيه شحنات لسه ماخلصتش أو مخزون لسه محجوز للطلب. سلّم أو الغي كل شحنة من صفحة الشحنات الأول."
+          "لا يمكن تسجيل الطلب كمُسلَّم: توجد شحنات لم تكتمل أو مخزون ما زال محجوزًا للطلب. سلّم كل شحنة أو ألغها من صفحة الشحنات أولًا."
         );
       }
     }
