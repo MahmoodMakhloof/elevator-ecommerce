@@ -7,7 +7,7 @@
 "use client";
 
 import { useI18n } from "./context";
-import { arProducts } from "./plural";
+import { arProducts, pluralAr } from "./plural";
 import { useManagedMarket } from "@/components/providers/site-config-provider";
 
 const ar = {
@@ -117,7 +117,7 @@ const ar = {
     stats: { traders: "تاجر موثّق", providers: "فني وشركة موثّقون", products: "قطعة في المتجر", brands: "ماركة في الكتالوج" },
     statsLabel: "مونترا بالأرقام",
     clients: "جهات تعاملت معنا",
-    rating: (n: number) => `من ${n} تقييم`,
+    rating: (n: number) => `من ${pluralAr(n, { one: "تقييم واحد", two: "تقييمين", few: "تقييمات", many: "تقييمًا", other: "تقييم" })}`,
   },
   projects: {
     title: "مشاريع تُنفَّذ عبر مونترا",

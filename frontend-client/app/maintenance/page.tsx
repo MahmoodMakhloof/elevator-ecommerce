@@ -35,6 +35,7 @@ import { formatCurrency, formatDate } from "@/lib/utils";
 import { useRequireAuth } from "@/hooks/use-require-auth";
 import { useI18n } from "@/lib/i18n";
 import { offerRequestHref } from "@/lib/services/offer-request";
+import { arMonths } from "@/lib/i18n/plural";
 
 type BadgeVariant = NonNullable<BadgeProps["variant"]>;
 type Meta = { ar: string; en: string; variant: BadgeVariant };
@@ -196,7 +197,7 @@ function SubscriptionCard({
         <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
           <Fact label={ar ? "من" : "From"} value={formatDate(sub.startDate, locale)} />
           <Fact label={ar ? "إلى" : "Until"} value={formatDate(sub.endDate, locale)} />
-          <Fact label={ar ? "المدة" : "Duration"} value={ar ? `${sub.contractMonths} شهر` : `${sub.contractMonths} months`} />
+          <Fact label={ar ? "المدة" : "Duration"} value={ar ? arMonths(sub.contractMonths) : `${sub.contractMonths} months`} />
           <Fact
             label={ar ? "الزيارات" : "Visits"}
             value={ar ? `${sub.visitsPerMonth} في الشهر` : `${sub.visitsPerMonth} / month`}

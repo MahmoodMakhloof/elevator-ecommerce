@@ -54,6 +54,12 @@ export const ACTIVITY_FILTERS = [
 
 export type ActivityFilterId = (typeof ACTIVITY_FILTERS)[number]['id'];
 
+/**
+ * What every Home adds to the price requests it already loads: the other kinds that can wait for
+ * the customer (a technician's or a company's offers, a transfer, a contract to accept).
+ */
+export const HOME_KINDS: readonly ActivityKind[] = ['order', 'job', 'tender', 'cabin', 'contract'];
+
 const PAGE = 20;
 const latest = (...dates: Array<string | null | undefined>): string => dates.filter((d): d is string => !!d).sort().pop() ?? '';
 

@@ -3,17 +3,17 @@ import type { Messages } from '@montra/core';
 
 export const services = {
   hub: {
-    title: 'اطلب فني أو شركة',
+    title: 'اطلب فنيًّا أو شركة',
     hint: 'فنيو وشركات تركيب وصيانة وإصلاح موثّقون، ولف المواتير والسقالات والأوناش. صف ما تحتاجه وتصلك عروض من عدة فنيين.',
     browse: 'تصفّح الفنيين',
     request: 'اطلب فنيًّا أو شركة',
-    mine: 'طلبات الفنيين',
+    mine: 'طلبات الفنيين والشركات',
   },
   screens: {
     directory: 'الفنيون والشركات',
     provider: 'ملف مقدّم الخدمة',
     request: 'اطلب فنيًّا أو شركة',
-    jobs: 'طلبات الفنيين',
+    jobs: 'طلبات الفنيين والشركات',
     job: 'تفاصيل الطلب',
   },
   group: {
@@ -74,7 +74,7 @@ export const services = {
       other: '{count} تقييم',
     },
     responseRate: 'معدل الرد {rate}%',
-    years: 'خبرة {count} سنة',
+    years: { zero: 'خبرة أقل من سنة', one: 'خبرة سنة', two: 'خبرة سنتين', few: 'خبرة {count} سنوات', many: 'خبرة {count} سنة', other: 'خبرة {count} سنة' },
   },
   profile: {
     verified: 'موثّق من مونترا',
@@ -112,7 +112,7 @@ export const services = {
     submit: 'إرسال التقييم',
     done: 'شكرًا، تم حفظ تقييمك.',
     notCounted: 'شكرًا. سيُحتسب تقييمك بعد مرور فترة على إنشاء حسابك.',
-    availableAt: 'يمكنك التقييم بعد {time}',
+    availableAt: 'يُفتح التقييم {time}',
     yours: 'تقييمك',
     pick: 'اختر عدد النجوم',
   },
@@ -169,7 +169,7 @@ export const services = {
     },
   },
   jobs: {
-    empty: 'لم ترسل أي طلب فني بعد.',
+    empty: 'لم تطلب فنيًّا أو شركة بعد.',
     newJob: 'طلب جديد',
     offers: {
       zero: 'في انتظار العروض',
@@ -192,7 +192,7 @@ export const services = {
     availability: 'المواعيد المتاحة',
     contact: 'تواصل',
     contacted: 'تم التواصل',
-    close: 'وجدت فنيًا',
+    close: 'وجدت من ينفّذه',
     cancel: 'إلغاء الطلب',
     closed: 'تم إغلاق الطلب.',
     hidden: 'أخفت الإدارة هذا الطلب عن مقدّمي الخدمة.',
@@ -340,7 +340,7 @@ export const services = {
       decision: 'قرار مونترا في الاعتراض: {outcome}',
       outcome: { CONFIRM: 'تثبيت المبلغ', ADJUST: 'تعديل المبلغ', CANCEL: 'إلغاء الطلب', REFUND: 'رد المبلغ للعميل' },
       dues: {
-        owed: 'عليك مستحقات لمونترا: {amount} ({count} فاتورة).',
+        owed: { one: 'عليك مستحقات لمونترا: {amount} (فاتورة واحدة).', two: 'عليك مستحقات لمونترا: {amount} (فاتورتان).', few: 'عليك مستحقات لمونترا: {amount} ({count} فواتير).', many: 'عليك مستحقات لمونترا: {amount} ({count} فاتورة).', other: 'عليك مستحقات لمونترا: {amount} ({count} فاتورة).' },
         blocked: 'وصلت مستحقاتك لمونترا ({amount}) إلى الحد المسموح، فتوقفت الطلبات الفورية الجديدة عنك حتى تسدد.',
         pay: 'سدد من فواتير مونترا',
       },

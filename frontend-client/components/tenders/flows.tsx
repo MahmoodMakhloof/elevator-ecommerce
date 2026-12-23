@@ -152,7 +152,7 @@ export function BidRows({
           >
             <span className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="flex items-center gap-1 text-[15px] font-medium">
-                <span className="truncate">{b.bidder?.name ?? "—"}</span>
+                <span dir="auto" className="truncate">{b.bidder?.name ?? "—"}</span>
                 {b.bidder?.verified && <BadgeCheck aria-label={f.provider.verified} className="size-4 shrink-0 text-action-text" strokeWidth={1.75} />}
                 {b.isWinner && (
                   <span className="ms-1">

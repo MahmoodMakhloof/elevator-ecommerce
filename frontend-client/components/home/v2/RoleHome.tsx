@@ -5,9 +5,11 @@
  * the S-Customer section; signed-in visitors get the home of their role:
  *   declared technician → S-Tech   (GET /home/technician)
  *   declared company    → S-Company (GET /home/company)
- *   owner / none        → RoleHero (greeting, assistant), then their own requests:
- *                         what waits for a reply first, then what is running. The
- *                         services (ServicesSection) follow, as for a guest.
+ *   owner / none        → RoleHero (greeting, assistant), then everything they asked
+ *                         for (useMyActivity: price requests, technicians and
+ *                         companies, orders, tenders, contracts): what waits for a
+ *                         reply first, then what is running. The services
+ *                         (ServicesSection) follow, as for a guest.
  * v11 roles: the server's declaredRole decides (lib/home/role); the device hint
  * from sign-up is rewritten to match it (server wins).
  */
@@ -21,10 +23,12 @@ import { useProStatus } from "@/lib/hooks/useProStatus";
 import { tendersApi } from "@/lib/tenders/api";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useV2 } from "@/lib/i18n/v2";
-import { ReplyRequests, RequestRows, useRequestEntries } from "@/components/market/RequestList";
+import { ReplyRequests, RequestRows } from "@/components/market/RequestList";
+import { useMyActivity } from "@/components/market/useMyActivity";
 import { useOnReconnect } from "@/components/v2/StateView";
 import { CompanyHome } from "./CompanyHome";
 import type { JobEntry } from "./NearbyJobs";
+import { entriesOfActivity } from "./OfferRows";
 import { RoleHero } from "./RoleHero";
 import { TechHome } from "./TechHome";
 import { HomeSection, greet } from "./parts";
@@ -91,7 +95,8 @@ function useLoad<T>(fetcher: () => Promise<T>) {
 function TechLoader({ name }: { name: string }) {
   const pro = useProStatus();
   const { data, error, load } = useLoad<TechnicianHome>(() => apiClient.getTechnicianHome());
-  return <TechHome name={name} pro={pro} data={data} error={error} onRetry={load} />;
+  const { entries } = useMyActivity({ requests: false });
+  return <TechHome name={name} pro={pro} data={data} others={entriesOfActivity(entries ?? [])} error={error} onRetry={load} />;
 }
 
 function CompanyLoader({ name, provider }: { name: string; provider: boolean }) {
@@ -101,6 +106,7 @@ function CompanyLoader({ name, provider }: { name: string; provider: boolean }) 
   const { data, error, load } = useLoad<CompanyData>(() => apiClient.getCompanyHome());
   // Extras: each one failing only leaves its own rows out.
   const requests = useLoad(() => apiClient.getMyPartRequests());
+  const { entries } = useMyActivity({ requests: false });
   const jobs = useLoad<JobEntry[]>(() =>
     provider
       ? servicesApi
@@ -108,9 +114,10 @@ function CompanyLoader({ name, provider }: { name: string; provider: boolean }) 
           .then((r) => r.items.slice(0, 3).map((j) => ({ id: j.id, title: j.title, urgent: j.urgent, createdAt: j.createdAt, distanceKm: null, offered: !!j.myOffer })))
       : Promise.resolve([]),
   );
-  // Tenders and maintenance contracts are for verified companies only.
-  const bids = useLoad<number | null>(() => (verified ? tendersApi.browse({}).then((r) => r.total) : Promise.resolve(null)));
-  const contracts = useLoad<number | null>(() => (verified ? contractsApi.providerList("ACTIVE").then((r) => r.total) : Promise.resolve(null)));
+  // Tenders and maintenance contracts are for verified companies, once their service profile exists.
+  const working = verified && provider;
+  const bids = useLoad<number | null>(() => (working ? tendersApi.browse({}).then((r) => r.total) : Promise.resolve(null)));
+  const contracts = useLoad<number | null>(() => (working ? contractsApi.providerList("ACTIVE").then((r) => r.total) : Promise.resolve(null)));
   const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(c.ar ? "ar-EG-u-nu-latn" : "en-GB", { day: "numeric", month: "short" });
   return (
     <CompanyHome
@@ -118,6 +125,8 @@ function CompanyLoader({ name, provider }: { name: string; provider: boolean }) 
       pro={pro}
       data={data}
       requests={requests.data?.items ?? []}
+      others={entriesOfActivity(entries ?? [])}
+      hasProfile={provider}
       jobs={jobs.data ?? []}
       openTenders={bids.data}
       activeContracts={contracts.data}
@@ -133,11 +142,10 @@ const HOME_ROWS = 3;
 
 function SignedInCustomer({ name }: { name: string }) {
   const c = useV2();
-  const { data } = useLoad(() => apiClient.getMyPartRequests());
-  const entries = useRequestEntries(data?.items ?? []);
-  const reply = entries.filter((e) => e.group === "reply").slice(0, HOME_ROWS);
-  const running = entries.filter((e) => e.group === "running").slice(0, HOME_ROWS);
-  const all = { href: "/market/requests", label: c.home.all };
+  const { entries } = useMyActivity();
+  const reply = (entries ?? []).filter((e) => e.group === "reply").slice(0, HOME_ROWS);
+  const running = (entries ?? []).filter((e) => e.group === "running").slice(0, HOME_ROWS);
+  const all = { href: "/requests", label: c.home.all };
   return (
     <div data-v2 className="bg-background">
       <RoleHero id="owner" title={greet(c, name)} askPlaceholder={c.home.roleHero.askOwner} />

@@ -52,6 +52,7 @@ export function helpFabMode(pathname: string | null): "none" | "desktop" {
 
 /** Tabs of the customer site (docs/UX_IA.md §3): the same five as the app. */
 export const ORDERS_PREFIXES = [
+  "/requests",
   "/market/requests",
   "/orders",
   "/returns",

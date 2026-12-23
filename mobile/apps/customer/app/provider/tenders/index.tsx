@@ -21,13 +21,35 @@ import {
   useApi,
   useCountries,
   useI18n,
+  useSession,
   useTheme,
 } from '@montra/core';
 import { ServiceLine, ServicePicker, TenderStatusBadge } from '../../../src/features/tenders/kit';
 import { TeaserTrust } from '../../../src/features/services/ContractKit';
+import { VerifyCard } from '../../../src/features/account/VerifyCard';
+import { useProStatus } from '../../../src/features/account/useProStatus';
 import { signedInOnly } from '../../../src/components/signedInOnly';
 
 type Tab = 'open' | 'mine';
+
+/** Why no tender shows, with the one step that opens them: the company's service profile, or its verification. */
+function NotEligible() {
+  const { t } = useI18n();
+  const user = useSession((s) => s.user);
+  const pro = useProStatus();
+  if (user?.proType === 'COMPANY' && user.proVerifiedAt && !user.serviceProviderId) {
+    return (
+      <EmptyState
+        icon="person-add-outline"
+        title={t('bids.list.noProfileTitle')}
+        message={t('bids.list.noProfileBody')}
+        action={{ label: t('provider.inbox.createProfile'), onPress: () => router.push('/provider/edit') }}
+      />
+    );
+  }
+  if (pro.role === 'COMPANY' && pro.state !== 'verified') return <VerifyCard pro={pro} />;
+  return <EmptyState icon="briefcase-outline" title={t('bids.list.notEligibleTitle')} message={t('bids.list.notEligible')} />;
+}
 
 function BidderTendersScreen() {
   const { t, locale } = useI18n();
@@ -77,11 +99,22 @@ function BidderTendersScreen() {
   if (elig.loading && !elig.data) return <ListSkeleton rows={4} height={96} />;
   if (elig.error && !elig.data) return <ErrorState error={elig.error} onRetry={elig.reload} />;
 
+  const eligible = !!elig.data?.eligible;
+  // Nothing to list yet, open or joined: one reason and its next step, not two empty tabs under it.
+  if (!eligible && !mine.data?.items.length) {
+    return (
+      <>
+        <Stack.Screen options={{ title: t('bids.screens.list') }} />
+        {mine.loading ? <ListSkeleton rows={4} height={96} /> : <View style={styles.top}><NotEligible /></View>}
+      </>
+    );
+  }
+
   return (
     <>
       <Stack.Screen options={{ title: t('bids.screens.list') }} />
       <View style={styles.top}>
-        {!elig.data?.eligible ? <Text tone="warning">{t('bids.list.notEligible')}</Text> : null}
+        {!eligible ? <NotEligible /> : null}
         <SegmentedTabs<Tab>
           options={[
             { key: 'open', label: t('bids.list.open') },
@@ -90,7 +123,7 @@ function BidderTendersScreen() {
           value={tab}
           onChange={setTab}
         />
-        {tab === 'open' && elig.data?.eligible ? (
+        {tab === 'open' && eligible ? (
           <ServicePicker
             countryCode={elig.data?.countryCode ?? null}
             selected={service ? [service] : []}
@@ -112,7 +145,7 @@ function BidderTendersScreen() {
           refreshing={open.refreshing}
           onRefresh={open.refresh}
           ListFooterComponent={<Text variant="caption" tone="muted">{t('bids.list.intro')}</Text>}
-          ListEmptyComponent={elig.data?.eligible ? <EmptyState icon="hammer-outline" title={t('bids.list.empty')} /> : null}
+          ListEmptyComponent={eligible ? <EmptyState icon="hammer-outline" title={t('bids.list.empty')} /> : null}
           renderItem={({ item }) => row(item, item.myStatus === 'JOINED' ? t('bids.list.joined') : undefined)}
         />
       ) : (

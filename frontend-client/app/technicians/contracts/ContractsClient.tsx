@@ -14,6 +14,7 @@ import { useAuthStore } from "@/lib/store/auth.store";
 import { apiError, useMarket } from "@/components/market/shared";
 import { contractsApi, type Contract } from "../_lib/contracts";
 import { ContractStatusBadge } from "../_ui/trust";
+import { arMonths } from "@/lib/i18n/plural";
 
 /** One line per contract (shared with the provider list). */
 export function ContractRow({ c, href, party }: { c: Contract; href: string; party: string }) {
@@ -30,7 +31,7 @@ export function ContractRow({ c, href, party }: { c: Contract; href: string; par
           <bdi dir="ltr" className="tabular">{c.reference}</bdi> · {c.buildingAddress}
         </span>
         <span className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
-          <span>{L(`${c.elevatorsCount} مصعد · ${c.visitsPerMonth} زيارة شهريًا · ${c.months} شهرًا`, `${c.elevatorsCount} elevator(s) · ${c.visitsPerMonth} visit(s)/month · ${c.months} months`)}</span>
+          <span>{L(`المصاعد: ${c.elevatorsCount} · الزيارات شهريًا: ${c.visitsPerMonth} · المدة: ${arMonths(c.months)}`, `Elevators: ${c.elevatorsCount} · Visits per month: ${c.visitsPerMonth} · Months: ${c.months}`)}</span>
           <span className="font-bold">
             <bdi dir="ltr" className="tabular">{money(c.monthlyPrice, c.currency, c.currencyDecimals)}</bdi>{" "}
             <span className="text-xs font-normal text-muted-foreground">{L("شهريًا", "/ month")}</span>

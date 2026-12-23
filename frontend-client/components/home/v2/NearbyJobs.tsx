@@ -3,10 +3,12 @@
 /**
  * «شغل قريب منك» (the app's NearbyJobs): requests for a technician or a company
  * sent to my provider profile. Each row: a tile (amber when urgent), the full
- * title, the distance and age, «قدّم عرضًا».
+ * title, the distance and age, «قدّم عرضًا». Verified and without a profile yet,
+ * no request can arrive: ProviderSetup takes the VerifyCard's place with that one
+ * step.
  */
 import Link from "next/link";
-import { Wrench, Zap } from "lucide-react";
+import { UserPlus, Wrench, Zap } from "lucide-react";
 import { useMarket } from "@/components/market/shared";
 import { useV2 } from "@/lib/i18n/v2";
 import { cn } from "@/lib/utils";
@@ -18,6 +20,37 @@ export interface JobEntry {
   createdAt: string;
   distanceKm: number | null;
   offered: boolean;
+}
+
+/** `quiet`: another button on the page is the filled one. */
+export function ProviderSetup({ company = false, quiet = false, className }: { company?: boolean; quiet?: boolean; className?: string }) {
+  const c = useV2();
+  const [title, body] = company ? c.home.providerSetupCompany : c.home.providerSetup;
+  return (
+    <section
+      data-testid="provider-setup"
+      className={cn("flex flex-col gap-4 rounded-lg bg-card p-4 shadow-1 lg:flex-row lg:items-center lg:justify-between lg:gap-8 lg:p-5", className)}
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-md bg-action-soft text-action-text">
+          <UserPlus className="size-[22px]" strokeWidth={1.75} />
+        </span>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 className="m-0 text-base font-bold leading-snug">{title}</h2>
+          <p className="m-0 text-[13px] leading-relaxed text-muted-foreground">{body}</p>
+        </div>
+      </div>
+      <Link
+        href="/provider/profile"
+        className={cn(
+          "focus-ring press flex h-12 shrink-0 items-center justify-center rounded-md px-6 text-[15px] font-semibold",
+          quiet ? "border-[1.5px] border-action! text-action-text hover:bg-action-soft" : "bg-action text-action-foreground hover:bg-action-hover",
+        )}
+      >
+        {c.home.providerSetupCta}
+      </Link>
+    </section>
+  );
 }
 
 export function NearbyJobs({ jobs }: { jobs: JobEntry[] }) {

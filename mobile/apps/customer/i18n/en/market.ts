@@ -229,7 +229,7 @@ export const market = {
   offer: {
     subscriber: 'Subscribed trader',
     subscriberManaged: 'Subscribed partner',
-    confirmedDeals: '{count} confirmed deals',
+    confirmedDeals: { one: '1 confirmed deal', other: '{count} confirmed deals' },
     confirmedDeal: 'Confirmed deal',
     nearMarket: 'Close to the market average',
     best: 'Best price',

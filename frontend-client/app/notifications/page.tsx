@@ -24,7 +24,8 @@ import { useI18n } from "@/lib/i18n";
 import { notificationHref } from "@/lib/notification-links";
 import { whatsappHref } from "@/lib/site-config";
 import { useAuthStore } from "@/lib/store/auth.store";
-import { cn } from "@/lib/utils";
+import { useUnreadStore } from "@/lib/store/unread.store";
+import { cn, keepCodes } from "@/lib/utils";
 
 interface Notice {
   id: string;
@@ -63,6 +64,7 @@ export default function MessagesPage() {
   const open = async (n: Notice) => {
     if (!n.read) {
       setItems((cur) => cur?.map((x) => (x.id === n.id ? { ...x, read: true } : x)) ?? cur);
+      useUnreadStore.getState().setCount(useUnreadStore.getState().count - 1);
       void apiClient.markNotificationAsRead(n.id).catch(() => undefined);
     }
   };
@@ -71,6 +73,7 @@ export default function MessagesPage() {
     try {
       await apiClient.markAllNotificationsAsRead();
       setItems((cur) => cur?.map((x) => ({ ...x, read: true })) ?? cur);
+      useUnreadStore.getState().setCount(0);
     } catch {
       setError(true);
     }
@@ -149,7 +152,7 @@ export default function MessagesPage() {
                 description={L("ستصلك هنا العروض وتحديثات طلباتك.", "Offers and updates on your requests will show up here.")}
                 action={
                   <Button asChild>
-                    <Link href="/market/requests">{L("طلباتي", "My orders")}</Link>
+                    <Link href="/requests">{L("طلباتي", "My requests")}</Link>
                   </Button>
                 }
               />
@@ -163,7 +166,7 @@ export default function MessagesPage() {
                       <span aria-hidden className={cn("mt-2 size-2 shrink-0 rounded-full", n.read ? "bg-transparent" : "bg-electric")} />
                       <span className="flex min-w-0 flex-1 flex-col gap-1">
                         <span className={cn("text-[15px] leading-[1.6]", n.read ? "font-medium" : "font-bold")}>{n.title}</span>
-                        {n.message ? <span className="whitespace-pre-line text-sm leading-[1.6] text-muted-foreground">{n.message}</span> : null}
+                        {n.message ? <span className="whitespace-pre-line text-sm leading-[1.6] text-muted-foreground">{keepCodes(n.message)}</span> : null}
                         <span className="text-[13px] text-muted-foreground tabular">{fmt(n.createdAt)}</span>
                       </span>
                     </span>

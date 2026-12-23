@@ -28,6 +28,7 @@ export default function robots(): MetadataRoute.Robots {
         // shell to crawlers with no noindex.
         '/maintenance',
         '/service-requests',
+        '/requests',
         '/market/requests',
         '/market/chat',
         '/studio/designs',

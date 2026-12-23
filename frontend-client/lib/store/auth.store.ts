@@ -2,6 +2,7 @@
 
 import axios from "axios";
 import { create } from "zustand";
+import { withRealName } from "@/lib/account/name";
 import { apiClient } from "@/lib/api/client";
 import { useCartStore } from "@/lib/store/cart.store";
 import type { AuthResponse, User } from "@/lib/types";
@@ -17,6 +18,7 @@ import type { AuthResponse, User } from "@/lib/types";
 export type SessionState = "unknown" | "authenticated" | "anonymous" | "unreachable";
 
 interface AuthState {
+  /** `user.name` is the person's own name, "" while there is none (lib/account/name). */
   user: User | null;
   isLoading: boolean;
   sessionState: SessionState;
@@ -91,7 +93,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       if (previousUserId && previousUserId !== data.user?.id) {
         useCartStore.getState().clearCart();
       }
-      set({ user: data.user });
+      set({ user: withRealName(data.user) });
       await get().fetchUser();
     } finally {
       set({ isLoading: false });
@@ -106,7 +108,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       if (previousUserId && previousUserId !== data.user?.id) {
         useCartStore.getState().clearCart();
       }
-      set({ user: data.user });
+      set({ user: withRealName(data.user) });
       await get().fetchUser();
     } finally {
       set({ isLoading: false });
@@ -124,7 +126,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
 
   fetchUser: async () => {
     try {
-      const user = (await apiClient.getCurrentUser()) as User;
+      const user = withRealName((await apiClient.getCurrentUser()) as User);
       set({ user, sessionState: "authenticated" });
       sessionSeen.set(true);
       return user;
@@ -158,6 +160,6 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
 
   setUser: (user) => {
     if (user) sessionSeen.set(true);
-    set({ user, sessionState: user ? "authenticated" : "anonymous" });
+    set({ user: withRealName(user), sessionState: user ? "authenticated" : "anonymous" });
   },
 }));

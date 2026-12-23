@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { BadgeCheck, MapPin, Star } from "lucide-react";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
+import { initialOf } from "@/lib/account/name";
 import { SITE_URL, clampDescription } from "@/lib/seo/site";
 import { fetchPublicTrader, type PublicTrader } from "@/lib/traders/server";
 
@@ -84,7 +85,7 @@ export default async function TraderProfilePage({ params }: { params: Promise<{ 
             <Image unoptimized src={t.logo} alt={t.name} width={72} height={72} className="size-16 rounded-2xl border border-border object-cover" />
           ) : (
             <div className="grid size-16 place-items-center rounded-2xl bg-muted text-2xl font-bold text-muted-foreground" aria-hidden>
-              {t.name.slice(0, 1)}
+              {initialOf(t.name)}
             </div>
           )}
           <div className="min-w-0">

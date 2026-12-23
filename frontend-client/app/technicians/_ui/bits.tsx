@@ -11,6 +11,7 @@ import { Avatar } from "@/components/v2/Avatar";
 import { Rating, StarPicker } from "@/components/v2/Rating";
 import { Sheet } from "@/components/v2/Sheet";
 import { StatusBadge } from "@/components/v2/StatusBadge";
+import { arHoursOf } from "@/lib/i18n/plural";
 import { cn } from "@/lib/utils";
 import { apiError, useMarket } from "@/components/market/shared";
 import { servicesApi, type Contact, type MyReview, type ProviderCard, type ReportReason } from "../_lib/api";
@@ -122,7 +123,7 @@ export function RateBox({
   }
   if (rateableAt && new Date(rateableAt).getTime() > Date.now()) {
     const hours = Math.max(1, Math.round((new Date(rateableAt).getTime() - Date.now()) / 3_600_000));
-    return <p className="m-0 text-[13px] text-muted-foreground">{L(`يمكنك التقييم بعد نحو ${hours} ساعة.`, `You can rate in about ${hours} h.`)}</p>;
+    return <p className="m-0 text-[13px] text-muted-foreground">{L(`يمكنك التقييم بعد نحو ${arHoursOf(hours)}.`, `You can rate in about ${hours} h.`)}</p>;
   }
   const send = async () => {
     if (!rating) return toast.error(L("اختر عدد النجوم", "Choose the number of stars"));

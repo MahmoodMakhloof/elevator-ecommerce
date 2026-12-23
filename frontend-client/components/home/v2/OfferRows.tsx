@@ -2,14 +2,17 @@
 
 /**
  * «3 عروض جديدة» on the technician's and the company's home (the app's
- * HomeOffers): my requests that have offers, as one white card of rows (photo,
+ * HomeOffers): what waits for my answer, as one white card of rows (photo,
  * name, how many offers and from what price) with a button each; only the
- * first is filled. A company's request with several items adds how many of them
- * are priced. The section title is offersTitle(): what arrived in the last
- * 24 h, else «يحتاج ردك».
+ * first is filled. Mostly my price requests, and whatever else I asked for
+ * (entryOfActivity: another technician's or company's offers, a transfer, a
+ * contract). A company's request with several items adds how many of them are
+ * priced. The section title is offersTitle(): what arrived in the last 24 h,
+ * else «يحتاج ردك».
  */
 import Link from "next/link";
 import { Layers, Tag } from "lucide-react";
+import { KIND_ICON, type RequestEntry } from "@/components/market/RequestList";
 import { Img } from "@/components/v2/Img";
 import { InlineMoney } from "@/components/v2/InlineMoney";
 import type { CompanyHome, WaitingRequest } from "@/lib/home/types";
@@ -19,6 +22,7 @@ import { cn } from "@/lib/utils";
 
 export interface OfferEntry {
   id: string;
+  href: string;
   title: string;
   photo: string | null;
   offers: number;
@@ -26,10 +30,23 @@ export interface OfferEntry {
   fresh: number;
   best: { amount: number | string; currency: string; decimals?: number } | null;
   lines?: { priced: number; total: number; percent: number };
+  /** Another kind than a price request (the words of «طلباتي»). */
+  other?: Pick<RequestEntry, "ask"> & { kind: Exclude<RequestEntry["kind"], "request"> };
 }
+
+const requestHref = (id: string) => `/market/requests/${id}`;
+
+/** Everything else I asked for that waits for me. */
+export const entriesOfActivity = (entries: RequestEntry[]): OfferEntry[] =>
+  entries.flatMap((e) =>
+    e.kind !== "request" && e.group === "reply"
+      ? [{ id: e.key, href: e.href, title: e.title, photo: e.photo, offers: e.offers, fresh: 0, best: e.best, other: { kind: e.kind, ask: e.ask } }]
+      : [],
+  );
 
 export const entryOfWaiting = (r: WaitingRequest): OfferEntry => ({
   id: r.id,
+  href: requestHref(r.id),
   title: r.title,
   photo: r.image,
   offers: r.offersCount,
@@ -39,6 +56,7 @@ export const entryOfWaiting = (r: WaitingRequest): OfferEntry => ({
 
 export const entryOfRequest = (r: PartRequestSummary): OfferEntry => ({
   id: r.id,
+  href: requestHref(r.id),
   title: r.title,
   photo: r.images?.[0] ?? null,
   offers: r.offersCount,
@@ -51,6 +69,7 @@ export const entryOfProject = (p: CompanyHome["projectRequests"][number]): Offer
   const priced = p.bestCoverage ?? { pricedLines: p.pricedLines, lineCount: p.lineCount };
   return {
     id: p.id,
+    href: requestHref(p.id),
     title: p.title,
     photo: null,
     offers: p.offersCount,
@@ -70,12 +89,15 @@ export function OfferRows({ entries, max = 3 }: { entries: OfferEntry[]; max?: n
   return (
     <ul className="m-0 list-none rounded-lg bg-card p-0 shadow-1">
       {entries.slice(0, max).map((e, i) => {
-        const count = e.fresh ? c.home.newOffers(e.fresh) : c.market.offersCount(e.offers);
+        const ask = e.other?.ask;
+        const kind = e.other ? c.activity.kind[e.other.kind] : null;
+        // «عرض عقد صيانة» already names its kind.
+        const count = ask ? (ask.title.includes(kind!) ? ask.title : `${kind} · ${ask.title}`) : e.fresh ? c.home.newOffers(e.fresh) : c.market.offersCount(e.offers);
         const many = e.offers > 1;
-        const Icon = e.lines ? Layers : Tag;
+        const Icon = e.other ? KIND_ICON[e.other.kind] : e.lines ? Layers : Tag;
         return (
           <li key={e.id} className={cn(i > 0 && "border-t border-divider!")}>
-            <Link href={`/market/requests/${e.id}`} className="group/row focus-ring flex min-h-[72px] items-center gap-3 rounded-lg px-4 py-3">
+            <Link href={e.href} className="group/row focus-ring flex min-h-[72px] items-center gap-3 rounded-lg px-4 py-3">
               {e.photo ? (
                 <Img src={e.photo} frameClassName="size-12 shrink-0 rounded-sm border" />
               ) : (
@@ -88,7 +110,8 @@ export function OfferRows({ entries, max = 3 }: { entries: OfferEntry[]; max?: n
                 <span className="text-[13px] leading-[1.6] text-muted-foreground tabular">
                   {e.best ? (
                     <>
-                      {many ? c.home.offersFrom(count) : `${count}:`} <InlineMoney {...e.best} />
+                      {many && !ask ? c.home.offersFrom(count) : `${count}:`} <InlineMoney {...e.best} />
+                      {ask?.after ? ` ${ask.after}` : null}
                     </>
                   ) : (
                     count
@@ -112,7 +135,7 @@ export function OfferRows({ entries, max = 3 }: { entries: OfferEntry[]; max?: n
                     : "border-[1.5px] border-border-strong! text-foreground group-hover/row:bg-muted",
                 )}
               >
-                {many ? c.home.compareShort : c.home.reviewShort}
+                {ask ? ask.short : many ? c.home.compareShort : c.home.reviewShort}
               </span>
             </Link>
           </li>

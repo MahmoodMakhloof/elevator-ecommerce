@@ -1,18 +1,19 @@
 /**
- * A-Profile «عرّفنا بنفسك» (onboarding step 3, new accounts only): the name a
- * trader sees once the customer contacts them (PATCH /auth/me). Then PRO
+ * A-Profile «عرّفنا بنفسك» (onboarding step 3: new accounts, and older ones that never gave a
+ * name): the name a trader sees once the customer contacts them (PATCH /auth/me). Then PRO
  * verification for technicians/companies (step 4), or done.
  * Not built (no API yet): profile photo, governorate, specialties chips — see the V2 report.
- * Android back is blocked with an explanation (a signed-in account without a name is not left behind).
+ * «لاحقًا» and Android back leave, already signed in, as on the site; no screen greets or
+ * fills a form with the name an account is opened with (core auth/names.ts).
  * v10: «ما الذي يصفك؟» (declaredRole, optional) prefilled from the role picked on
  * A-Welcome; the answer here is the account's: it shapes the Home and step 4.
  * Params: `returnTo`, `from`, `role`.
  */
 
 import { useState } from 'react';
-import { Alert } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { Button, Input, authApi, errorMessage, useI18n, useSession, type DeclaredRole, useMarketCopy } from '@montra/core';
+import { Button, Input, Text, authApi, errorMessage, useI18n, useSession, type DeclaredRole, useMarketCopy } from '@montra/core';
 import { DeclaredRolePicker } from '../../src/features/account/DeclaredRolePicker';
 import { finish, goStep, type FlowParams } from '../../src/features/onboarding/flow';
 import { OnboardingHeading, OnboardingLayout } from '../../src/features/onboarding/OnboardingLayout';
@@ -31,9 +32,8 @@ export default function OnboardingProfileScreen() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // The account already exists: Android back must not close the modal on a nameless user.
   useHardwareBack(() => {
-    if (!saving) Alert.alert(t('onboarding.profile.backTitle'), t('onboarding.profile.backBody'), [{ text: t('common.ok') }]);
+    if (!saving) finish(flow);
     return true;
   });
 
@@ -64,6 +64,13 @@ export default function OnboardingProfileScreen() {
 
   return (
     <OnboardingLayout
+      headerEnd={
+        <Pressable onPress={() => finish(flow)} disabled={saving} accessibilityRole="button" style={styles.later}>
+          <Text variant="label" tone="link">
+            {t('onboarding.welcome.later')}
+          </Text>
+        </Pressable>
+      }
       step={{ n: 3, total: onboardingTotal(declared) }}
       footer={<Button label={t('onboarding.profile.continue')} size="lg" fullWidth loading={saving} onPress={() => void save()} />}
     >
@@ -88,3 +95,7 @@ export default function OnboardingProfileScreen() {
     </OnboardingLayout>
   );
 }
+
+const styles = StyleSheet.create({
+  later: { minHeight: 44, minWidth: 44, paddingHorizontal: 8, justifyContent: 'center', alignItems: 'center' },
+});

@@ -3,6 +3,7 @@
 import { useI18n } from "@/lib/i18n";
 import { hasPublicRating, type ReviewSummary } from "@/lib/trust/types";
 import { Stars } from "./Stars";
+import { arRatings } from "@/lib/i18n/plural";
 
 /**
  * Compact "Montra rating" line. It is the rating of Montra's service as a
@@ -19,8 +20,8 @@ export function MontraRatingLine({ summary }: { summary?: ReviewSummary | null }
       <span className="font-semibold tabular-nums text-foreground">{summary.average.toFixed(1)}</span>
       <span>
         {isAr
-          ? `تقييم عملاء مونترا (${summary.count} تقييم)`
-          : `Montra customer rating (${summary.count} reviews)`}
+          ? `تقييم عملاء مونترا (${arRatings(summary.count)})`
+          : `Montra customer rating (${summary.count} ${summary.count === 1 ? "review" : "reviews"})`}
       </span>
     </p>
   );

@@ -210,11 +210,18 @@ export function partRequestDraft(
   };
 }
 
-/** A visit may be logged once it is due soon (logEarlyDays) and never with a future visit date. */
+/** The countries Montra serves run up to four hours ahead of UTC: their day starts before the server's. */
+const DAY_AHEAD_MS = 4 * 60 * 60_000;
+
+/**
+ * A visit may be logged once it is due soon (logEarlyDays) and never for a later day. By the day,
+ * not the hour: the clients send noon UTC of the chosen date, which is «later today» all morning
+ * (visits could not be logged before 1 pm in Cairo).
+ */
 export function canLogVisit(v: { status: VisitStatus; dueDate: Date }, visitedAt: Date, now: Date): 'OK' | 'STATE' | 'TOO_EARLY' | 'FUTURE_DATE' {
   if (!visitTransition(v.status, 'LOG')) return 'STATE';
   if (v.dueDate.getTime() - now.getTime() > CONTRACT_LIMITS.logEarlyDays * DAY_MS) return 'TOO_EARLY';
-  if (visitedAt.getTime() > now.getTime() + 60 * 60_000) return 'FUTURE_DATE';
+  if (dayStart(visitedAt).getTime() > dayStart(new Date(now.getTime() + DAY_AHEAD_MS)).getTime()) return 'FUTURE_DATE';
   return 'OK';
 }
 

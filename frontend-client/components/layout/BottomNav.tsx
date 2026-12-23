@@ -6,16 +6,19 @@
  * button: a 50px action circle raised 24px with a 4px white ring; it opens
  * «ماذا تحتاج؟». Hidden from lg up (the header carries the tabs) and on the
  * focused journeys and transactional pages (cart, checkout, product), which
- * own the bottom of the screen. «طلباتي» is one hub: quote requests and store
- * orders sit behind a switch (components/layout/OrdersSwitch). «الرسائل» is the
- * app's tab of the same name: the assistant, support, then the notifications.
+ * own the bottom of the screen. «طلباتي» opens every kind of request in one list
+ * (/requests), with a tab for each kind (components/layout/OrdersSwitch). «الرسائل» is the
+ * app's tab of the same name: the assistant, support, then the notifications,
+ * with how many of them are unread.
  */
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { ClipboardList, Home, MessageCircle, Plus, UserRound } from "lucide-react";
 import { useV2 } from "@/lib/i18n/v2";
+import { useUnread } from "@/lib/store/unread.store";
 import { cn } from "@/lib/utils";
+import { UnreadBadge } from "./UnreadBadge";
 import { activeTab, hidesBottomNav } from "./chrome";
 
 export function BottomNav() {
@@ -23,6 +26,7 @@ export function BottomNav() {
   const c = useV2();
   const focus = hidesBottomNav(pathname);
   const on = activeTab(pathname);
+  const unread = useUnread();
 
   // Pages pad their bottom by --bottom-nav-h; the focused journeys reset it.
   useEffect(() => {
@@ -45,7 +49,10 @@ export function BottomNav() {
           active ? "font-semibold text-action-text" : "font-medium text-text-subtle",
         )}
       >
-        <Icon aria-hidden className="size-6" strokeWidth={1.75} />
+        <span className="relative">
+          <Icon aria-hidden className="size-6" strokeWidth={1.75} />
+          {key === "inbox" ? <UnreadBadge count={unread} className="absolute -end-2.5 -top-1.5 ring-2 ring-card" /> : null}
+        </span>
         {label}
       </Link>
     );
@@ -59,7 +66,7 @@ export function BottomNav() {
     >
       <div className="mx-auto grid h-[68px] max-w-xl grid-cols-5 items-center px-2">
         {tab("home", "/", c.nav.home, Home)}
-        {tab("orders", "/market/requests", c.nav.orders, ClipboardList)}
+        {tab("orders", "/requests", c.nav.orders, ClipboardList)}
         <Link
           href="/need"
           aria-label={c.nav.callLabel}

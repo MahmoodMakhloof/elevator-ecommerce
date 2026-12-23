@@ -47,6 +47,12 @@ const CURRENCY_AR: Record<string, string> = {
   EUR: '€',
 };
 
+/** The calendar day here, «2026-12-24», for a date field: toISOString() still says yesterday until 2 am in Cairo. */
+export function localDay(d: Date = new Date()): string {
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
 export function currencyDecimals(currency: string, decimals?: number | null): number {
   if (typeof decimals === 'number' && decimals >= 0) return decimals;
   return CURRENCY_DECIMALS[currency?.toUpperCase()] ?? 2;

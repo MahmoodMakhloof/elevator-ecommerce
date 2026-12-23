@@ -82,8 +82,8 @@ export function ActingBar() {
       <UserCog aria-hidden className="size-5 shrink-0" />
       <p className="m-0 min-w-0 flex-1 truncate">
         {ar ? "تعمل الآن باسم " : "Working as "}
-        <b>{user.name}</b>
-        {user.loginPhone ? <> · <bdi dir="ltr">{user.loginPhone}</bdi></> : null}
+        {user.name ? <b>{user.name}</b> : null}
+        {user.loginPhone ? <>{user.name ? " · " : ""}<bdi dir="ltr" className={user.name ? undefined : "font-bold"}>{user.loginPhone}</bdi></> : null}
       </p>
       <button type="button" onClick={end} disabled={busy} className="focus-ring h-9 shrink-0 rounded-md bg-ink px-3 text-[13px] font-semibold text-ink-foreground disabled:opacity-60">
         {ar ? "إنهاء" : "End"}

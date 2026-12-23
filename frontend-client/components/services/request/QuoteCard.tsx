@@ -20,6 +20,7 @@ import { useI18n } from "@/lib/i18n";
 import { cn, formatCurrency } from "@/lib/utils";
 import { formatCairoDate } from "@/lib/services/labels";
 import type { ServiceQuote } from "@/lib/services/types";
+import { arMonths } from "@/lib/i18n/plural";
 
 interface Props {
   quote: ServiceQuote;
@@ -151,7 +152,7 @@ export function QuoteCard({ quote, interactive, onAccept, onDecline }: Props) {
           <div className="flex flex-wrap gap-x-4 gap-y-1 rounded-md bg-accent/40 p-3 text-sm text-foreground">
             {quote.contractMonths && (
               <span>
-                {ar ? `مدة العقد: ${quote.contractMonths} شهر` : `Contract term: ${quote.contractMonths} months`}
+                {ar ? `مدة العقد: ${arMonths(quote.contractMonths)}` : `Contract term: ${quote.contractMonths} months`}
               </span>
             )}
             {quote.visitsPerMonth && (

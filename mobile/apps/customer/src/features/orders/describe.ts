@@ -3,7 +3,7 @@
  * to, its name, its photo (or the icon of its type) and one line about where it stands. Pure,
  * so the screen and its rows only draw.
  *
- *   reply    something waits for the customer: offers to compare, a transfer, a contract
+ *   reply    something waits for the customer: offers to compare, a transfer, a contract or a visit
  *   running  open, nothing to do now
  *   done     finished, cancelled or expired
  */
@@ -30,14 +30,20 @@ export type ActivityGroup = 'reply' | 'running' | 'done';
 export interface ActivityAsk {
   /** «3 عروض», «المطلوب تحويله». */
   title: string;
-  /** The amount under it: the best offer or what is due. */
-  price: { label: string | null; amount: Money; currency: string; decimals?: number | null } | null;
+  /** Offers to compare; 0 when something else waits (a transfer, a contract). */
+  offers: number;
+  /** The amount under it: the best offer or what is due, with what stands before it («تبدأ من») or after it («شهريًا»). */
+  price: { label: string | null; amount: Money; after?: string; currency: string; decimals?: number | null } | null;
   /** The button: «قارن العروض», «أكمل الدفع». */
   action: string;
+  /** The same in one word, for a row's small button: «قارن», «أكمل». */
+  short: string;
 }
 
 export interface ActivityView {
   group: ActivityGroup;
+  /** The type in short: «طلب فني», «مناقصة». */
+  kind: string;
   title: string;
   photo: string | null;
   icon: IconName;
@@ -71,8 +77,14 @@ const money = (v: Money | null | undefined): v is Money => v !== null && v !== u
 export function describeActivity(item: ActivityItem, { t, mt, locale }: { t: TFunction; mt: TFunction; locale: Locale }): ActivityView {
   const kind = t(`nav.orders.short.${item.kind}`);
   const when = relativeTime(item.at, t);
-  const compare = (offers: number) => t(offers > 1 ? 'roleHome.compare' : 'roleHome.customer.viewOffer');
+  const compare = (offers: number) => ({
+    action: t(offers > 1 ? 'roleHome.compare' : 'roleHome.customer.viewOffer'),
+    short: t(offers > 1 ? 'roleHome.compareShort' : 'roleHome.reviewShort'),
+  });
+  const finish = (action: string) => ({ action, short: t('roleHome.finishShort') });
+  const review = (action: string) => ({ action, short: t('roleHome.reviewShort') });
   const view = (v: Partial<ActivityView> & Pick<ActivityView, 'group' | 'title' | 'status' | 'href'>): ActivityView => ({
+    kind,
     photo: null,
     icon: ICONS[item.kind],
     meta: dots(kind, when),
@@ -100,11 +112,12 @@ export function describeActivity(item: ActivityItem, { t, mt, locale }: { t: TFu
         ask: offers
           ? {
               title: t('roleHome.offersBadge', { count: offers }),
+              offers,
               price:
                 !item.batch && money(d.bestPrice)
                   ? { label: t(offers > 1 ? 'nav.orders.from' : 'nav.orders.at'), amount: d.bestPrice, currency: d.country.currency, decimals: d.country.currencyDecimals }
                   : null,
-              action: compare(offers),
+              ...compare(offers),
             }
           : null,
         href: item.batch
@@ -129,8 +142,9 @@ export function describeActivity(item: ActivityItem, { t, mt, locale }: { t: TFu
         ask: owes
           ? {
               title: t('store.payment.awaitingTransfer'),
+              offers: 0,
               price: money(d.depositAmount) ? { label: null, amount: d.depositAmount, currency: d.currency } : null,
-              action: t('nav.orders.pay'),
+              ...finish(t('nav.orders.pay')),
             }
           : null,
         href: { pathname: '/shop/orders/[id]', params: { id: d.id } },
@@ -146,7 +160,7 @@ export function describeActivity(item: ActivityItem, { t, mt, locale }: { t: TFu
         photo: assetUrl(d.images?.[0]),
         meta: dots(localizedName(d.category, locale) || kind, localizeCity(d.city, locale), when),
         status: open ? dots(kind, t('services.jobs.offers', { count: 0 })) : dots(kind, t(`services.status.${d.status}`), when),
-        ask: offers ? { title: t('roleHome.offersBadge', { count: offers }), price: null, action: compare(offers) } : null,
+        ask: offers ? { title: t('roleHome.offersBadge', { count: offers }), offers, price: null, ...compare(offers) } : null,
         href: { pathname: '/technicians/jobs/[id]', params: { id: d.id } },
       });
     }
@@ -162,9 +176,9 @@ export function describeActivity(item: ActivityItem, { t, mt, locale }: { t: TFu
             ? dots(kind, t('nav.orders.until', { date: formatDate(d.deadline, locale) }), d.bidsCount ? t('roleHome.offersBadge', { count: d.bidsCount }) : null)
             : dots(kind, t(`tenders.status.${d.status}`)),
         ask: draft
-          ? { title: t(`tenders.status.${d.status}`), price: null, action: t(d.status === 'DRAFT' ? 'nav.orders.finishTender' : 'nav.orders.pay') }
+          ? { title: t(`tenders.status.${d.status}`), offers: 0, price: null, ...finish(t(d.status === 'DRAFT' ? 'nav.orders.finishTender' : 'nav.orders.pay')) }
           : bids
-            ? { title: t('roleHome.offersBadge', { count: bids }), price: null, action: compare(bids) }
+            ? { title: t('roleHome.offersBadge', { count: bids }), offers: bids, price: null, ...compare(bids) }
             : null,
         href: { pathname: '/tender/[id]', params: { id: d.id } },
       });
@@ -181,8 +195,9 @@ export function describeActivity(item: ActivityItem, { t, mt, locale }: { t: TFu
         ask: owes
           ? {
               title: t('projects.cabin.depositDue'),
+              offers: 0,
               price: money(d.depositAmount) ? { label: null, amount: d.depositAmount, currency: d.currency } : null,
-              action: t('nav.orders.pay'),
+              ...finish(t('nav.orders.pay')),
             }
           : null,
         href: { pathname: '/project/cabin-orders/[id]', params: { id: d.id } },
@@ -191,17 +206,22 @@ export function describeActivity(item: ActivityItem, { t, mt, locale }: { t: TFu
     case 'contract': {
       const d = item.data;
       const asks = d.status === 'PROPOSED' && d.can.accept;
+      // Visits the company logged: each one waits for the customer's word.
+      const visits = d.status === 'ACTIVE' ? d.summary.logged : 0;
       return view({
-        group: asks ? 'reply' : d.status === 'PROPOSED' || d.status === 'ACTIVE' ? 'running' : 'done',
+        group: asks || visits ? 'reply' : d.status === 'PROPOSED' || d.status === 'ACTIVE' ? 'running' : 'done',
         title: d.provider.displayName,
         status: dots(kind, t(`contracts.status.${d.status}`), d.status === 'ACTIVE' && d.summary.nextDue ? t('nav.orders.nextVisit', { date: formatDate(d.summary.nextDue, locale) }) : null),
         ask: asks
           ? {
               title: t('nav.orders.contractOffer'),
-              price: money(d.monthlyPrice) ? { label: t('nav.orders.monthly'), amount: d.monthlyPrice, currency: d.currency, decimals: d.currencyDecimals } : null,
-              action: t('nav.orders.reviewContract'),
+              offers: 0,
+              price: money(d.monthlyPrice) ? { label: null, amount: d.monthlyPrice, after: t('nav.orders.monthly'), currency: d.currency, decimals: d.currencyDecimals } : null,
+              ...review(t('nav.orders.reviewContract')),
             }
-          : null,
+          : visits
+            ? { title: t('nav.orders.visitLogged', { count: visits }), offers: 0, price: null, ...review(t('nav.orders.reviewVisit')) }
+            : null,
         href: { pathname: '/technicians/contracts/[id]', params: { id: d.id } },
       });
     }
@@ -214,7 +234,7 @@ export function describeActivity(item: ActivityItem, { t, mt, locale }: { t: TFu
         title: t(`projects.services.type.${d.type}`),
         meta: dots(kind, localizeCity(d.city, locale), when),
         status: dots(kind, t(`projects.status.service.${d.status}`)),
-        ask: asks ? { title: t(`projects.status.service.${d.status}`), price: null, action: pays ? t('nav.orders.pay') : compare(1) } : null,
+        ask: asks ? { title: t(`projects.status.service.${d.status}`), offers: 0, price: null, ...(pays ? finish(t('nav.orders.pay')) : compare(1)) } : null,
         href: { pathname: '/project/services/[id]', params: { id: d.id } },
       });
     }
@@ -225,7 +245,7 @@ export function describeActivity(item: ActivityItem, { t, mt, locale }: { t: TFu
         group: unpaid ? 'reply' : d.status === 'ACTIVE' || d.status === 'PAUSED' ? 'running' : 'done',
         title: t('projects.maintenance.contractTitle', { ref: d.referenceCode }),
         status: dots(kind, t(`projects.status.maintenance.${d.status}`)),
-        ask: unpaid ? { title: t('projects.maintenance.unpaidInvoices', { count: unpaid }), price: null, action: t('nav.orders.reviewInvoices') } : null,
+        ask: unpaid ? { title: t('projects.maintenance.unpaidInvoices', { count: unpaid }), offers: 0, price: null, ...review(t('nav.orders.reviewInvoices')) } : null,
         href: { pathname: '/project/maintenance/[id]', params: { id: d.id } },
       });
     }

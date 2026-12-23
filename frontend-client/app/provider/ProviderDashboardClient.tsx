@@ -140,8 +140,8 @@ export function ProviderDashboardClient() {
               <li key={j.id} className="v2-rise" style={{ ["--i" as string]: i }}>
                 <Link href={`/provider/jobs/${j.id}`} className={cn(ROW, !j.seen && !j.myOffer && "shadow-[inset_0_0_0_2px_hsl(var(--action)),var(--shadow-1)]")}>
                   <span className="flex min-w-0 flex-1 flex-col gap-1">
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="truncate text-[15px] font-medium">{j.title}</span>
+                    <span className="flex items-start justify-between gap-2">
+                      <span className="line-clamp-2 text-[15px] font-semibold leading-snug">{j.title}</span>
                       <span className="flex shrink-0 gap-1">
                         {j.urgent && <StatusBadge tone="danger">{L("عاجل", "Urgent")}</StatusBadge>}
                         {j.myOffer?.contacted ? (

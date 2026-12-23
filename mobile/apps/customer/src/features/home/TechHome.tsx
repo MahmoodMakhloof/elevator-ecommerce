@@ -10,7 +10,8 @@
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Badge, Text, isServiceProvider, localizedName, useI18n, useSession, useTheme } from '@montra/core';
 import { VerifyCard } from '../account/VerifyCard';
-import { HomeOffers, entryOfRequest } from './HomeOffers';
+import { motionLoading } from './HomeActivity';
+import { HomeOffers, entriesOf } from './HomeOffers';
 import { RoleHero } from './RoleHero';
 import { AnswersBanner, DraftBanner } from './HomeBanners';
 import { HomeFeatures } from './HomeFeatures';
@@ -29,7 +30,7 @@ export function TechHome({ home, hasDraft }: { home: RoleHome; hasDraft: boolean
   const status = verified ? t('roleHome.tech.verified') : home.pro.state === 'pending' ? t('roleHome.tech.pending') : t('roleHome.tech.role');
 
   const h = (key: string) => t(`roleHome.hero.${key}`);
-  const offers = home.needsReply.map((r) => entryOfRequest(r, home.newOffers[r.id]));
+  const offers = entriesOf(home.motion.reply, home.newOffers);
 
   return (
     <ScrollView
@@ -58,7 +59,7 @@ export function TechHome({ home, hasDraft }: { home: RoleHome; hasDraft: boolean
 
       <View style={styles.body}>
         {hasDraft ? <DraftBanner /> : null}
-        <HomeOffers loading={home.requests.loading || home.tech.loading} entries={offers} waiting={home.open[0]} />
+        <HomeOffers loading={motionLoading(home) || home.tech.loading} entries={offers} waiting={home.motion.running[0]} />
         <VerifyCard pro={home.pro} quiet={offers.length > 0} />
         {verified || isServiceProvider(user) ? <NearbyJobs tech={home.tech} /> : null}
         <AnswersBanner />

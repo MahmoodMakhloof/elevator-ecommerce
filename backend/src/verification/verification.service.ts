@@ -223,19 +223,20 @@ export class VerificationService {
   }
 
   private async tellUser(userId: string, outcome: 'approved' | 'rejected', p: { type: 'TECHNICIAN' | 'COMPANY'; reason?: string }) {
-    const texts = (locale: string) =>
+    const texts = (locale: string, step: 'setup' | 'ready') =>
       outcome === 'approved'
         ? {
             title: t(locale, 'verification.approved.title'),
-            body: t(locale, 'verification.approved.body', { type: t(locale, `pro.${p.type}`) }),
+            body: t(locale, `verification.approved.${step}.${p.type}`),
           }
         : {
             title: t(locale, 'verification.rejected.title'),
             body: t(locale, 'verification.rejected.body', { reason: p.reason ?? '' }),
           };
     try {
-      const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { locale: true } });
-      const inApp = texts(user?.locale ?? 'ar');
+      const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { locale: true, serviceProviderProfile: { select: { id: true } } } });
+      const step = user?.serviceProviderProfile ? 'ready' : 'setup';
+      const inApp = texts(user?.locale ?? 'ar', step);
       await this.notifications.create({
         userId,
         type: 'PRO_VERIFICATION_REVIEWED',
@@ -243,7 +244,7 @@ export class VerificationService {
         message: inApp.body,
         link: '/profile/verification',
       });
-      await this.push.sendToUsers([userId], (locale) => ({ ...texts(locale), data: { screen: 'verification' } }));
+      await this.push.sendToUsers([userId], (locale) => ({ ...texts(locale, step), data: { screen: 'verification' } }));
     } catch (err) {
       this.logger.warn(`Could not tell user ${userId} about verification: ${(err as Error).message}`);
     }

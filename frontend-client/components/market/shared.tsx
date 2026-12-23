@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import axios from "axios";
 import { useI18n } from "@/lib/i18n";
 import type { PlaceInfo, ProType, Region } from "@/lib/market/types";
+import { plainCurrency } from "@/lib/utils";
 
 /** Copy, money and place names for the open market, in the visitor's language. */
 export function useMarket() {
@@ -16,12 +17,14 @@ export function useMarket() {
     (amount: number | string | null | undefined, currency: string, decimals = 2) => {
       const n = typeof amount === "string" ? Number(amount) : amount ?? 0;
       try {
-        return new Intl.NumberFormat(ar ? "ar-EG-u-nu-latn" : "en-US", {
-          style: "currency",
-          currency,
-          minimumFractionDigits: 0,
-          maximumFractionDigits: decimals,
-        }).format(Number.isFinite(n) ? (n as number) : 0);
+        return plainCurrency(
+          new Intl.NumberFormat(ar ? "ar-EG-u-nu-latn" : "en-US", {
+            style: "currency",
+            currency,
+            minimumFractionDigits: 0,
+            maximumFractionDigits: decimals,
+          }).format(Number.isFinite(n) ? (n as number) : 0),
+        );
       } catch {
         return `${n} ${currency}`;
       }

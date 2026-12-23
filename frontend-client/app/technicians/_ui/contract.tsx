@@ -23,8 +23,10 @@ import { useAuthStore } from "@/lib/store/auth.store";
 import { apiClient } from "@/lib/api/client";
 import { compressImage } from "@/lib/market/compress";
 import { apiError, useMarket } from "@/components/market/shared";
+import { localDay } from "@/lib/utils";
 import { VISIT_STATUS_LABEL, contractsApi, partDraftUrl, type Contract, type ContractVisit, type PartyContact } from "../_lib/contracts";
 import { ContractStatusBadge } from "./trust";
+import { arElevators, arMonths, arVisits } from "@/lib/i18n/plural";
 
 type Role = "customer" | "provider";
 
@@ -36,6 +38,7 @@ export function ContractDetail({ role }: { role: Role }) {
   const [c, setC] = useState<Contract | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [accepting, setAccepting] = useState(false);
   const [reasonFor, setReasonFor] = useState<"cancel" | "decline" | null>(null);
   const [reason, setReason] = useState("");
   const [dispute, setDispute] = useState<ContractVisit | null>(null);
@@ -73,6 +76,8 @@ export function ContractDetail({ role }: { role: Role }) {
   const d = c.currencyDecimals;
   const date = (s: string | null) => (s ? new Date(s).toLocaleDateString("en-GB") : "—");
   const other: PartyContact | null = role === "customer" ? c.providerContact : c.customerContact;
+  // One main button on the schedule: the visit whose turn it is.
+  const nextVisit = c.visits?.find((v) => v.canLog && v.status === "SCHEDULED")?.id;
 
   return (
     <div className="mx-auto max-w-3xl space-y-5 px-4 py-8">
@@ -96,7 +101,7 @@ export function ContractDetail({ role }: { role: Role }) {
         <p>{L("الزيارات", "Visits")}: <b>{L(`${c.visitsPerMonth} شهريًا`, `${c.visitsPerMonth} / month`)}</b></p>
         <p>{L("السعر الشهري", "Monthly price")}: <b>{money(c.monthlyPrice, c.currency, d)}</b></p>
         <p>{L("القيمة الإجمالية", "Total value")}: <b>{money(c.totalValue, c.currency, d)}</b></p>
-        <p>{L("المدة", "Term")}: <b>{L(`${c.months} شهرًا`, `${c.months} months`)}</b> ({date(c.startDate)} → {date(c.endDate)})</p>
+        <p>{L("المدة", "Term")}: <b>{L(arMonths(c.months), `${c.months} months`)}</b> {L(`(من ${date(c.startDate)} إلى ${date(c.endDate)})`, `(${date(c.startDate)} to ${date(c.endDate)})`)}</p>
         <p>
           {L("الدفع", "Payment")}:{" "}
           {c.billing === "IN_APP"
@@ -111,7 +116,7 @@ export function ContractDetail({ role }: { role: Role }) {
 
       {other && (other.phone || other.whatsapp) && (
         <section className="rounded-lg bg-card shadow-1 flex flex-wrap items-center gap-2 p-4">
-          <span className="text-sm font-semibold">{role === "customer" ? L("تواصل مع مقدّم الخدمة", "Contact the provider") : L("بيانات العميل", "Customer contact")}</span>
+          <span className="w-full text-sm font-semibold sm:w-auto">{role === "customer" ? L("تواصل مع مقدّم الخدمة", "Contact the provider") : L("بيانات العميل", "Customer contact")}</span>
           {other.phone && (
             <Button asChild size="sm" variant="outline">
               <a href={`tel:${other.phone}`} dir="ltr"><Phone />{other.phone}</a>
@@ -127,10 +132,7 @@ export function ContractDetail({ role }: { role: Role }) {
 
       <div className="flex flex-wrap gap-2">
         {c.can.accept && (
-          <Button variant="success" disabled={!!busy} onClick={() => run("accept", () => contractsApi.accept(c.id), L("بدأ العقد وجُدولت الزيارات", "The contract started and visits are scheduled"))}>
-            {busy === "accept" && <Loader2 className="animate-spin" />}
-            {L("قبول العقد", "Accept the contract")}
-          </Button>
+          <Button disabled={!!busy} onClick={() => setAccepting(true)}>{L("قبول العقد", "Accept the contract")}</Button>
         )}
         {c.can.decline && <Button variant="outline" disabled={!!busy} onClick={() => setReasonFor("decline")}>{L("رفض", "Decline")}</Button>}
         {c.can.withdraw && <Button variant="outline" disabled={!!busy} onClick={() => run("withdraw", () => contractsApi.withdraw(c.id))}>{L("سحب العرض", "Withdraw the offer")}</Button>}
@@ -208,7 +210,7 @@ export function ContractDetail({ role }: { role: Role }) {
                   </>
                 )}
                 {v.canLog && (
-                  <Button size="sm" variant={v.status === "SCHEDULED" ? "default" : "outline"} onClick={() => setLogging(v)}>
+                  <Button size="sm" variant={v.id === nextVisit ? "default" : "outline"} onClick={() => setLogging(v)}>
                     {v.status === "SCHEDULED" || v.status === "MISSED" ? L("تسجيل الزيارة", "Log the visit") : L("تعديل التسجيل", "Edit the log")}
                   </Button>
                 )}
@@ -217,6 +219,40 @@ export function ContractDetail({ role }: { role: Role }) {
           ))}
         </section>
       )}
+
+      {/* A year of visits starts here: one look at the terms before it does. */}
+      <Dialog open={accepting} onOpenChange={setAccepting}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{L("قبول عقد الصيانة", "Accept the maintenance contract")}</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-1 text-sm">
+            <p className="font-semibold">{c.provider.displayName}</p>
+            <p>
+              {L(
+                `${arElevators(c.elevatorsCount)} · ${arVisits(c.visitsPerMonth)} شهريًا · ${arMonths(c.months)}`,
+                `${c.elevatorsCount} ${c.elevatorsCount === 1 ? "elevator" : "elevators"} · ${c.visitsPerMonth} ${c.visitsPerMonth === 1 ? "visit" : "visits"} a month · ${c.months} ${c.months === 1 ? "month" : "months"}`,
+              )}
+            </p>
+            <p>{money(c.monthlyPrice, c.currency, d)} {L("شهريًا", "a month")}</p>
+            <p className="text-muted-foreground">
+              {L("تُجدول الزيارات فور القبول، والدفع مباشرةً بينك وبين الشركة. يمكنك إلغاء العقد لاحقًا.", "The visits are scheduled once you accept, and you pay the company directly. You can cancel later.")}
+            </p>
+          </div>
+          <DialogFooter>
+            <Button
+              disabled={!!busy}
+              onClick={async () => {
+                await run("accept", () => contractsApi.accept(c.id), L("بدأ العقد وجُدولت الزيارات", "The contract started and visits are scheduled"));
+                setAccepting(false);
+              }}
+            >
+              {busy === "accept" && <Loader2 className="animate-spin" />}
+              {L("قبول العقد", "Accept the contract")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!reasonFor} onOpenChange={(o) => !o && setReasonFor(null)}>
         <DialogContent>
@@ -280,7 +316,7 @@ export function ContractDetail({ role }: { role: Role }) {
 /** Provider: log a visit (date, notes, photo URLs from uploads, issues found; "needs a part" gives the customer a part-request draft). */
 function LogVisitDialog({ contract, visit, onClose, onSaved }: { contract: Contract; visit: ContractVisit; onClose: () => void; onSaved: (c: Contract) => void }) {
   const { L } = useMarket();
-  const [visitedAt, setVisitedAt] = useState((visit.visitedAt ?? new Date().toISOString()).slice(0, 10));
+  const [visitedAt, setVisitedAt] = useState(visit.visitedAt?.slice(0, 10) ?? localDay());
   const [notes, setNotes] = useState(visit.notes ?? "");
   const [photos, setPhotos] = useState<string[]>(visit.photos);
   const [uploading, setUploading] = useState(false);
@@ -326,7 +362,7 @@ function LogVisitDialog({ contract, visit, onClose, onSaved }: { contract: Contr
         </DialogHeader>
         <label className="space-y-1 text-sm">
           <span>{L("تاريخ الزيارة", "Visit date")}</span>
-          <Input type="date" value={visitedAt} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setVisitedAt(e.target.value)} />
+          <Input type="date" value={visitedAt} max={localDay()} onChange={(e) => setVisitedAt(e.target.value)} />
         </label>
         <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={L("ما تم في الزيارة (تزييت، فحص الفرامل، ضبط الأبواب…)", "What was done (lubrication, brake check, door adjustment…)")} />
         <div className="space-y-1 text-sm">

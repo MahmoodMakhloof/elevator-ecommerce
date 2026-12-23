@@ -48,6 +48,14 @@ interface OrderLine {
 export const orderLines = (order: Order): OrderLine[] => ((order.items ?? order.orderItems ?? []) as unknown as OrderLine[]);
 export const orderRef = (order: Order): string => order.orderNumber || order.id.slice(-6).toUpperCase();
 
+/** «كارت كنترول وقطعة أخرى»: said by what was bought; null when no line has a name. */
+export function orderTitle(order: Order, ar: boolean): string | null {
+  const lines = orderLines(order);
+  const first = lines[0]?.item;
+  const name = (ar ? first?.nameAr || first?.name : first?.name || first?.nameAr) || null;
+  return name && lines.length > 1 ? `${name} ${more(lines.length - 1, ar)}` : name;
+}
+
 /** «وقطعة أخرى», «و3 قطع أخرى»: the products after the first. */
 function more(n: number, ar: boolean): string {
   if (!ar) return `and ${n} more`;
@@ -60,7 +68,7 @@ export function OrderRow({ order, locale }: { order: Order; locale: "ar" | "en" 
   const ar = locale === "ar";
   const lines = orderLines(order);
   const first = lines[0]?.item;
-  const name = (ar ? first?.nameAr || first?.name : first?.name || first?.nameAr) || null;
+  const name = orderTitle(order, ar);
   const number = ar ? `طلب رقم ${orderRef(order)}` : `Order ${orderRef(order)}`;
   const status = (order.status || "").toUpperCase();
   const owes = status !== "CANCELLED" && order.depositStatus === "PENDING";
@@ -72,7 +80,7 @@ export function OrderRow({ order, locale }: { order: Order; locale: "ar" | "en" 
       <ProductThumb src={first?.images?.[0]} sizes="64px" className="size-16 shrink-0 rounded-md" iconClassName="h-6 w-6" />
       <span className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-6">
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="line-clamp-2 text-[15px] font-semibold leading-snug">{name ? (lines.length > 1 ? `${name} ${more(lines.length - 1, ar)}` : name) : number}</span>
+          <span className="line-clamp-2 text-[15px] font-semibold leading-snug">{name ?? number}</span>
           <span className="text-[13px] text-muted-foreground">
             {name ? (
               <>

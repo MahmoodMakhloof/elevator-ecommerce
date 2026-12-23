@@ -185,11 +185,14 @@ export default function RegisterPage() {
 
   if (method === "phone") {
     return (
-      <AuthShell step={otpStep} onBack={backToWho}>
+      // The code opened the account: past it, back leaves, and there is no other way to sign up.
+      <AuthShell step={otpStep} onBack={otpStep === 3 ? leave : backToWho}>
         <PhoneOtpLogin declaredRole={chosenRole} onStepChange={(st) => setOtpStep(st === "phone" ? 1 : st === "code" ? 2 : 3)} onSuccess={finish} />
-        <button type="button" onClick={() => setMethod("email")} className="focus-ring mt-4 min-h-11 self-center rounded-xs text-sm font-semibold text-action-text">
-          {c.auth.emailRegister}
-        </button>
+        {otpStep === 3 ? null : (
+          <button type="button" onClick={() => setMethod("email")} className="focus-ring mt-4 min-h-11 self-center rounded-xs text-sm font-semibold text-action-text">
+            {c.auth.emailRegister}
+          </button>
+        )}
       </AuthShell>
     );
   }

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { DateText } from "@/components/portal";
 import { resolveNotificationHref, useNotificationsStore } from "@/lib/store/notifications.store";
 import type { AppNotification } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { cn, keepCodes } from "@/lib/utils";
 
 /**
  * One notification row (bell dropdown + inbox page). Clicking marks it read
@@ -56,7 +56,7 @@ export function NotificationItem({
         {/* Some events send the same sentence as title and body: show it once. */}
         {notification.message?.trim() && notification.message.trim() !== notification.title?.trim() ? (
           <span className={cn("text-sm text-muted-foreground", compact && "line-clamp-2")}>
-            {notification.message}
+            {keepCodes(notification.message)}
           </span>
         ) : null}
         <DateText value={notification.createdAt} relative className="mt-0.5 text-xs text-muted-foreground" />

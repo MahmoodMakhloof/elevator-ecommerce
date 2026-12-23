@@ -61,7 +61,7 @@ export function OfferDetail({
           <Avatar name={t.companyName} src={t.logo} tone="dark" />
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <span className="flex min-w-0 items-center gap-2">
-              <span className="truncate text-base font-semibold">{t.companyName}</span>
+              <span dir="auto" className="truncate text-base font-semibold">{t.companyName}</span>
               {t.isVerified ? <BadgeCheck role="img" aria-label={c.market.verifiedTrader} className="size-5 shrink-0 text-white" strokeWidth={1.75} /> : null}
               {t.isFoundingTrader ? <StatusBadge tone="signal" size="sm">{c.market.foundingTrader}</StatusBadge> : null}
               {offer.featured ? <StatusBadge tone="signal" size="sm">{c.market.featuredTrader}</StatusBadge> : null}

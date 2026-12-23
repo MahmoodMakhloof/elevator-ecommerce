@@ -1,3 +1,4 @@
+import { PLACEHOLDER } from '../i18n/i18n';
 import { ar } from '../i18n/messages/ar';
 import { en } from '../i18n/messages/en';
 import { labelParam, money, msg, notificationI18n, renderI18n, renderNotificationText } from './notification-i18n';
@@ -91,7 +92,7 @@ describe('renderNotificationText', () => {
 
   it('every notification key has an English translation with the same placeholders', () => {
     const prefixes = ['currency.', 'orderStatus.', 'supportStatus.', 'order.', 'subOrder.', 'support.', 'wallet.', 'cabin.'];
-    const names = (s: string) => Array.from(s.matchAll(/\{(\w+)\}/g), (m) => m[1]).sort();
+    const names = (s: string) => Array.from(s.matchAll(PLACEHOLDER), (m) => m[1]).sort();
     for (const key of Object.keys(ar) as (keyof typeof ar)[]) {
       if (!prefixes.some((p) => key.startsWith(p))) continue;
       expect(typeof en[key]).toBe('string');

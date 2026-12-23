@@ -239,6 +239,7 @@ export function AttachmentsPicker({
 /** Pay a fee: wallet now, or bank transfer + receipt photo (finance confirms). */
 export function FeePanel({
   title,
+  freeAction,
   amount,
   currency,
   decimals,
@@ -247,6 +248,8 @@ export function FeePanel({
   onChanged,
 }: {
   title: string;
+  /** The button when nothing is due: «انشر المناقصة», «انضم إلى المناقصة». */
+  freeAction: string;
   amount: number;
   currency: string;
   decimals: number;
@@ -304,7 +307,7 @@ export function FeePanel({
     return (
       <Card>
         <Text variant="bodyStrong">{t('tenders.kit.free', { title })}</Text>
-        <Button label={t('tenders.kit.continue')} variant="electric" loading={busy === 'WALLET'} onPress={() => void pay('WALLET')} />
+        <Button label={freeAction} variant="electric" loading={busy === 'WALLET'} onPress={() => void pay('WALLET')} />
       </Card>
     );
   }

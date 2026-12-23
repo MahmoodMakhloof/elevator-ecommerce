@@ -33,6 +33,10 @@ test('Arabic money uses Latin digits (docs/DESIGN_PREMIUM.md rule 6)', () => {
   assert.doesNotMatch(out, /[٠-٩]/)
 })
 
+test('the Arabic currency has no closing dot', () => {
+  assert.match(formatCurrency(4150, 'ar'), /4,150.ج\.م\u200f?$/)
+})
+
 test('currencyParts splits the number from the currency label', () => {
   assert.deepEqual(currencyParts(4150, 'ar'), { number: '4,150', currency: 'ج.م' })
   assert.deepEqual(currencyParts(4150, 'en'), { number: '4,150', currency: 'EGP' })

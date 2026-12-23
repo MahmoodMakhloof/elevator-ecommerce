@@ -4,8 +4,8 @@
  * servicesApi.providerInbox (tab new, the same list as /provider; also how the
  * company Home gets them). Each row: a tile (amber when urgent), the full title,
  * «عاجل · 2.3 كم · منذ 10 دقائق» (distance when the API sends `distanceKm`),
- * «قدّم عرضًا». Technicians without a provider profile get one row that opens
- * the provider area (set up / verify).
+ * «قدّم عرضًا». A verified technician or company without a service profile gets one row
+ * that opens the profile form itself (a second «أنشئ ملفك» page in between said nothing new).
  */
 
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -19,7 +19,6 @@ import {
   elevation,
   formatNumber,
   inReadingOrder,
-  isServiceProvider,
   relativeTime,
   servicesApi,
   useApi,
@@ -48,9 +47,10 @@ export function NearbyJobs({ tech, hideEmpty = false }: { tech: UseApiResult<Tec
   // The summary answers first; `undefined` data = still loading or the call failed.
   const summary = tech.data;
   const fromSummary = summary !== undefined && summary !== null;
-  const provider = fromSummary ? !!summary.nearbyJobs : isServiceProvider(user);
+  // With a service profile, not only verified: until it exists no job reaches the account, and this row says so.
+  const provider = fromSummary ? !!summary.nearbyJobs : !!user?.serviceProviderId;
   const legacy = useApi((signal) => servicesApi.providerInbox({ tab: 'new', page: 1, limit: 3 }, signal), [user?.id], {
-    enabled: !tech.loading && !fromSummary && isServiceProvider(user),
+    enabled: !tech.loading && !fromSummary && !!user?.serviceProviderId,
   });
   const jobs = fromSummary ? tech : legacy;
   const items: Row[] = fromSummary
@@ -64,7 +64,7 @@ export function NearbyJobs({ tech, hideEmpty = false }: { tech: UseApiResult<Tec
       <View style={styles.gap}>
         {header}
         <Pressable
-          onPress={() => router.push('/provider')}
+          onPress={() => router.push(user?.serviceProviderId ? '/provider' : '/provider/edit')}
           accessibilityRole="button"
           style={({ pressed }) => [styles.setup, { backgroundColor: pressed ? c.background : c.card, borderRadius: theme.radius.lg }, elevation(1)]}
         >
@@ -74,7 +74,7 @@ export function NearbyJobs({ tech, hideEmpty = false }: { tech: UseApiResult<Tec
           <View style={styles.flex}>
             <Text variant="label">{t('roleHome.tech.setupTitle')}</Text>
             <Text variant="small" tone="muted">
-              {t('roleHome.tech.setupBody')}
+              {t(user?.proType === 'COMPANY' ? 'roleHome.company.setupBody' : 'roleHome.tech.setupBody')}
             </Text>
           </View>
           <Icon name="chevron-forward" size={20} color={c.iconFaint} flipRTL />
@@ -131,10 +131,12 @@ export function NearbyJobs({ tech, hideEmpty = false }: { tech: UseApiResult<Tec
             ]
               .filter(Boolean)
               .join(' · ');
+            const open = () => router.push({ pathname: '/provider/job/[id]', params: { id: j.id } });
             return (
               <View key={j.id}>
                 {i > 0 ? <Divider /> : null}
-                <View style={styles.row}>
+                {/* The whole row opens the job; a screen reader gets the text and the one button. */}
+                <Pressable onPress={open} accessible={false} style={({ pressed }) => [styles.row, pressed && { backgroundColor: c.background, borderRadius: theme.radius.lg }]}>
                   <View style={[styles.tile, { backgroundColor: j.urgent ? c.signalSoft : c.actionSoft, borderRadius: theme.radius.sm }]}>
                     <Icon name={j.urgent ? 'flash-outline' : 'construct-outline'} size={22} color={j.urgent ? c.signalSoftText : c.actionText} />
                   </View>
@@ -158,9 +160,9 @@ export function NearbyJobs({ tech, hideEmpty = false }: { tech: UseApiResult<Tec
                     size="sm"
                     accessibilityLabel={`${t('roleHome.tech.offer')}: ${j.title}`}
                     style={styles.button}
-                    onPress={() => router.push({ pathname: '/provider/job/[id]', params: { id: j.id } })}
+                    onPress={open}
                   />
-                </View>
+                </Pressable>
               </View>
             );
           })

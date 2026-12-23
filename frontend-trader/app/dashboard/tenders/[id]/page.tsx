@@ -142,12 +142,13 @@ function TraderTender() {
       {!d.joined && (
         <>
           <p className={NOTE}>
-            {L(`تحتوي المناقصة على ${n.lines(t.linesCount)} و${n.files(t.filesCount)}. ادفع رسوم الدخول لرؤية الوصف الكامل والملفات وتقديم عرضك.`,
-              `This tender has ${t.linesCount} lines and ${t.filesCount} files. Pay the entry fee to see the full description and files and to bid.`)}
+            {t.linesCount || t.filesCount ? L(`في المناقصة ${n.contents(t.linesCount, t.filesCount)}. `, `This tender has ${n.contents(t.linesCount, t.filesCount)}. `) : null}
+            {L("انضم إليها لترى الوصف الكامل وتقدّم عرضك.", "Join to see the full description and to bid.")}
           </p>
           {d.canJoin ? (
             <FeePanel
               title={L("رسوم دخول المناقصة", "Tender entry fee")}
+              freeAction={L("انضم إلى المناقصة", "Join the tender")}
               amount={t.entryFee}
               currency={t.currency}
               decimals={t.currencyDecimals}

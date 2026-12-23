@@ -286,6 +286,14 @@ html[data-session="in"] [data-guest-only] { display: none; }
 .bg-ink .bg-card .text-electric,
 .bg-ink .bg-card .text-primary,
 .bg-ink .bg-card .text-action-text { color: hsl(var(--action-text)); }
+/* A light chip on the navy keeps its own text («مغلقة، العروض ظاهرة» was light blue on light blue). */
+.bg-ink .bg-action-soft.text-action-text,
+.bg-ink .bg-action-soft .text-action-text,
+.bg-ink .bg-card.text-action-text { color: hsl(var(--action-text)); }
+.bg-ink .bg-divider.text-muted-foreground,
+.bg-ink .bg-muted.text-muted-foreground,
+.bg-ink .bg-card.text-muted-foreground { color: hsl(var(--muted-foreground)); }
+.bg-ink .bg-accent.text-accent-foreground { color: hsl(var(--accent-foreground)); }
 
 /* ==========================================================================
    Directionality

@@ -7,6 +7,7 @@
  *   https://montralift.com/items/<slug>          → /shop/item/<slug>   (the item screen accepts a slug as id)
  *   https://montralift.com/market/requests/<id>  → /request/<id>
  *   https://montralift.com/market/requests       → /requests
+ *   https://montralift.com/requests              → /requests           (the site's «كل طلباتي»; not claimed as an app link yet)
  *   https://montralift.com/market/rate/<offerId> → /request/offer/<offerId>  (WhatsApp template montra_rate_trader)
  *   https://montralift.com/market/r/<id>         → /request/<id>       (only if one arrives: not claimed as an app link, the web teaser serves non-owners)
  *   https://montralift.com/cart/share/<token>    → /shop/cart-share/<token>  (ready cart link)
@@ -50,6 +51,7 @@ export function appPathForWebPath(webPath: string): string | null {
     if (parts.length === 1) return '/guides';
     if (parts.length === 2 && GUIDE_SLUG.test(parts[1])) return `/guides/${parts[1]}`;
   }
+  if (parts[0] === 'requests' && parts.length === 1) return '/requests';
   if (parts[0] === 'market' && parts[1] === 'requests') {
     if (parts.length === 2) return '/requests';
     if (parts.length === 3 && SEGMENT.test(parts[2])) return `/request/${parts[2]}`;

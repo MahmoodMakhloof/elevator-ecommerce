@@ -33,6 +33,7 @@ import {
   useCountries,
   useI18n,
   useRegions,
+  useSession,
 } from '@montra/core';
 import { signedInOnly } from '../../src/components/signedInOnly';
 
@@ -128,7 +129,11 @@ function ProviderEditScreen() {
         otherServices: offersOther ? otherServices.trim() : '',
       });
       toast.success(t('provider.edit.saved'));
-      router.back();
+      // The first save makes the account a provider: Home, «طلباتي» and the tenders read it from the account.
+      void useSession.getState().refreshMe().catch(() => undefined);
+      // Back to where the card was; opened from a notification there is nothing behind, so to the jobs.
+      if (router.canGoBack()) router.back();
+      else router.replace('/provider');
     } catch (err) {
       toast.error(apiErrorMessage(err, t('provider.job.failed')));
     } finally {

@@ -47,7 +47,7 @@ function toNumber(amount: number | string | null | undefined): number {
 }
 
 /** ICU writes «ج.م.» with a closing dot; the site writes «ج.م» (like <Price>). The direction mark after it stays. */
-const plainCurrency = (s: string) => s.replace(/\.\u200f/g, "\u200f");
+export const plainCurrency = (s: string) => s.replace(/\.\u200f/g, "\u200f");
 
 /**
  * Money in whole Egyptian pounds everywhere: "6,300 ج.م" in Arabic,
@@ -113,6 +113,12 @@ export function truncate(text = "", length = 120) {
   return `${text.slice(0, length)}…`;
 }
 
+/** The calendar day here, «2026-12-24», for a date field: toISOString() still says yesterday until 2 am in Cairo. */
+export function localDay(d: Date = new Date()): string {
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
 export function formatDate(input?: string | Date, locale: "ar" | "en" = "en") {
   if (!input) return "";
   return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB", {
@@ -121,3 +127,10 @@ export function formatDate(input?: string | Date, locale: "ar" | "en" = "en") {
   }).format(new Date(input));
 }
 
+/**
+ * A sentence with a request's code in it («… (TN-TH7VBV) — قارن العروض»): a line may break after the
+ * hyphen and leave «TN-» alone at its end, so invisible joiners keep each code in one piece. For
+ * running text only; a code shown to be copied stays as it is. Same as mobile/packages/core/src/codes.ts.
+ */
+export const keepCodes = (text: string): string =>
+  text.replace(/\b[A-Z]{2,4}-(?=[A-Z0-9]{4,}\b)/g, (m) => `${m.slice(0, -1)}\u2060-\u2060`);

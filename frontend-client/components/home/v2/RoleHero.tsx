@@ -14,8 +14,10 @@ import type { LucideIcon } from "lucide-react";
 import { Bell } from "lucide-react";
 import { AskAssistant } from "@/components/home/v11/AskAssistant";
 import { usePilot } from "@/components/providers/site-config-provider";
+import { UnreadBadge } from "@/components/layout/UnreadBadge";
 import { useV2 } from "@/lib/i18n/v2";
 import { isHrefOpen } from "@/lib/pilot";
+import { useUnread } from "@/lib/store/unread.store";
 import { cn } from "@/lib/utils";
 
 export interface HeroAction {
@@ -41,6 +43,7 @@ export function RoleHero({
 }) {
   const c = useV2();
   const pilot = usePilot();
+  const unread = useUnread();
   const open = (actions ?? []).filter((a) => isHrefOpen(pilot, a.href));
 
   return (
@@ -59,8 +62,10 @@ export function RoleHero({
               <h1 className="m-0 truncate text-[22px] font-bold leading-[1.4] lg:text-2xl">{title}</h1>
               {badge ? <span className="flex flex-wrap items-center gap-2 text-sm text-on-ink-muted">{badge}</span> : null}
             </div>
-            <Link href="/notifications" aria-label={c.home.notifications} className="focus-ring grid size-11 shrink-0 place-items-center rounded-md bg-ink-2 lg:hidden">
+            <Link href="/notifications" className="focus-ring relative grid size-11 shrink-0 place-items-center rounded-md bg-ink-2 lg:hidden">
               <Bell aria-hidden className="size-5" strokeWidth={1.75} />
+              <span className="sr-only">{c.home.notifications}</span>
+              <UnreadBadge count={unread} className="absolute -end-1 -top-1 ring-2 ring-ink" />
             </Link>
           </div>
           <AskAssistant id={`${id}-ask`} size="md" placeholder={askPlaceholder} className="lg:max-w-[34rem]" />

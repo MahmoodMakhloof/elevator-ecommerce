@@ -9,7 +9,7 @@
 
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { apiErrorMessage, Button, Chip, Input, Modal, normalizeDigits, storeApi, Text, toast, useI18n } from '@montra/core';
+import { apiErrorMessage, Button, Chip, Input, Modal, normalizeDigits, storeApi, Text, toast, useI18n, currencyLabel } from '@montra/core';
 import { BankDetailsCard } from '../components/BankDetailsCard';
 import { ReceiptUpload } from '../components/ReceiptUpload';
 import { useMoney } from '../lib/format';
@@ -26,7 +26,7 @@ export interface TopupSheetProps {
 }
 
 export function TopupSheet({ visible, onClose, resume, currency, onChanged }: TopupSheetProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const money = useMoney();
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState<storeApi.WalletTopupMethod>('BANK_TRANSFER');
@@ -65,7 +65,7 @@ export function TopupSheet({ visible, onClose, resume, currency, onChanged }: To
       {!topup ? (
         <View style={styles.step}>
           <Input
-            label={t('store.wallet.amount', { currency })}
+            label={t('store.wallet.amount', { currency: currencyLabel(currency, locale) })}
             value={amount}
             onChangeText={setAmount}
             keyboardType="decimal-pad"

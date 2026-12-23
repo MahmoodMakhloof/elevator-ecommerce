@@ -18,6 +18,7 @@ import { apiClient } from "@/lib/api/client";
 import { compressImage } from "@/lib/market/compress";
 import type { Country, Region } from "@/lib/market/types";
 import { apiError, useMarket } from "@/components/market/shared";
+import { useAuthStore } from "@/lib/store/auth.store";
 import { OTHER_CATEGORY_SLUG, servicesApi } from "../../technicians/_lib/api";
 import { CategoryButtons, useCategories } from "../../technicians/_ui/bits";
 import { ProviderGate, useMyProvider } from "../_guard";
@@ -118,6 +119,8 @@ export function ProviderProfileFormClient() {
         otherServices: offersOther ? otherServices.trim() : "",
       });
       toast.success(L("تم حفظ ملفك.", "Your profile was saved."));
+      // The first save makes the account a provider: the home, the menus and the tenders read it from the account.
+      void useAuthStore.getState().fetchUser();
       router.push("/provider");
     } catch (err) {
       toast.error(apiError(err, L("تعذّر حفظ الملف", "Could not save the profile")));

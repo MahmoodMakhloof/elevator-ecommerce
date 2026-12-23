@@ -28,6 +28,7 @@ import {
   toast,
   useI18n,
   useTheme,
+  currencyLabel,
 } from '@montra/core';
 import { ChoiceRow } from '../../components/ChoiceRow';
 
@@ -44,8 +45,12 @@ export function CloseJobSheet({ visible, onClose, job, onClosed }: { visible: bo
     const seen = new Set<string>();
     return job.offers.filter((o) => (seen.has(o.provider.id) ? false : (seen.add(o.provider.id), true)));
   }, [job.offers]);
-  const [pick, setPick] = useState<string | null>(null); // provider id | 'outside'
-  const [price, setPrice] = useState('');
+  // «مع مَن اتفقت؟» on the job page asks the same: an answer given there is already chosen here.
+  const answered = job.deal?.answer === 'HIRED' ? job.deal.providerId : job.deal?.answer === 'HIRED_ELSEWHERE' ? 'outside' : null;
+  const [picked, setPick] = useState<string | null>(null); // provider id | 'outside'
+  const pick = picked ?? answered;
+  const [typed, setPrice] = useState<string | null>(null);
+  const price = typed ?? (job.deal?.price ? String(job.deal.price) : '');
   const [busy, setBusy] = useState<'deal' | 'plain' | null>(null);
   const sending = useRef(false);
 
@@ -99,7 +104,7 @@ export function CloseJobSheet({ visible, onClose, job, onClosed }: { visible: bo
       </View>
       {pick ? (
         <Input
-          label={t('buyer.job.price', { currency: job.country.currency })}
+          label={t('buyer.job.price', { currency: currencyLabel(job.country.currency, locale) })}
           value={price}
           onChangeText={(v) => setPrice(cleanAmount(v))}
           keyboardType="decimal-pad"

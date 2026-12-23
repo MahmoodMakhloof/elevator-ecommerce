@@ -145,6 +145,7 @@ export type { DevicePlatform } from './api/devices';
 // Session & roles
 export { useSession, getSession, isSignedIn, onBeforeSignOut, holdSessionWhile, type SessionState, type SessionStatus } from './auth/session';
 export * from './auth/roles';
+export * from './auth/names';
 export { PhoneOtpForm, type PhoneOtpFormProps } from './auth/PhoneOtpForm';
 export { usePhoneOtp, OTP_CODE_LENGTH, type PhoneOtp, type UsePhoneOtpOptions } from './auth/usePhoneOtp';
 export { DeleteAccountForm, type DeleteAccountFormProps } from './auth/DeleteAccountForm';
@@ -153,6 +154,7 @@ export { DeleteAccountForm, type DeleteAccountFormProps } from './auth/DeleteAcc
 export * from './i18n';
 
 // Formatting
+export * from './codes';
 export * from './format';
 
 // Device features

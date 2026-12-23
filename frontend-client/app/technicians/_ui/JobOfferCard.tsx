@@ -17,6 +17,7 @@ import { useMarket } from "@/components/market/shared";
 import { cn } from "@/lib/utils";
 import type { JobOffer } from "../_lib/api";
 import { KIND_LABEL } from "../_lib/labels";
+import { arMonths } from "@/lib/i18n/plural";
 
 export function JobOfferCard({
   offer: o,
@@ -52,7 +53,7 @@ export function JobOfferCard({
       <div className="flex items-center gap-3">
         <Avatar name={o.provider.displayName} src={o.provider.logo} shape={o.provider.kind === "COMPANY" ? "square" : "round"} />
         <div className="flex min-w-0 flex-1 flex-col">
-          <h3 className="m-0 truncate text-base font-bold leading-7">{o.provider.displayName}</h3>
+          <h3 dir="auto" className="m-0 w-fit max-w-full truncate text-base font-bold leading-7">{o.provider.displayName}</h3>
           <p className="m-0 flex flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground">
             {o.provider.ratingCount > 0 && <Rating value={o.provider.rating} count={o.provider.ratingCount} />}
             <span>{L(...KIND_LABEL[o.provider.kind])}</span>
@@ -87,7 +88,7 @@ export function JobOfferCard({
         {contract && (
           <li className="flex items-center gap-2">
             <CalendarClock aria-hidden className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
-            {L(`زيارات الشهر: ${o.visitsPerMonth} · مدة العقد: ${o.months} شهر`, `${o.visitsPerMonth} visits a month · ${o.months} months`)}
+            {L(`زيارات الشهر: ${o.visitsPerMonth} · مدة العقد: ${arMonths(o.months ?? 0)}`, `${o.visitsPerMonth} visits a month · ${o.months} months`)}
           </li>
         )}
         {o.visitFee != null && (

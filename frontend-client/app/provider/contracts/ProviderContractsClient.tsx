@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { apiError, useMarket } from "@/components/market/shared";
+import { localDay } from "@/lib/utils";
 import { contractsApi, type Candidate, type Contract } from "../../technicians/_lib/contracts";
 import { ContractRow } from "../../technicians/contracts/ContractsClient";
 import { ProviderGate, useMyProvider } from "../_guard";
@@ -58,7 +59,7 @@ function Inner({ onReload: _ }: { onReload: () => void }) {
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [open, setOpen] = useState(!!params.get("jobId"));
   const [target, setTarget] = useState<string>(params.get("jobId") ? `job:${params.get("jobId")}` : "phone");
-  const [f, setF] = useState({ customerPhone: "", elevatorsCount: "1", buildingAddress: "", brand: "", monthlyPrice: "", visitsPerMonth: "1", months: "12", startDate: new Date().toISOString().slice(0, 10), terms: "" });
+  const [f, setF] = useState({ customerPhone: "", elevatorsCount: "1", buildingAddress: "", brand: "", monthlyPrice: "", visitsPerMonth: "1", months: "12", startDate: localDay(), terms: "" });
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {

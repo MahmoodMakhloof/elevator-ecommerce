@@ -15,7 +15,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  BadgeCheck, Banknote, Bell, Boxes, Briefcase, Calculator, ChevronDown, Compass, CreditCard, FileText, Gavel, Gift, Heart, Images,
+  BadgeCheck, Banknote, Bell, Boxes, Briefcase, Calculator, ChevronDown, ClipboardList, Compass, CreditCard, FileText, Gavel, Gift, Heart, Images,
   Languages, ListChecks, Loader2, LifeBuoy, LogOut, MessageCircleQuestion, Moon, Package, Plug, Star, Sun, Tag, UserRound, Wallet, Wrench, Zap,
   type LucideIcon,
 } from "lucide-react";
@@ -247,7 +247,6 @@ export default function ProfilePage() {
 
 function IdentityHeader({ user, pro }: { user: User; pro: ProStatus }) {
   const c = useAccountCopy();
-  const name = user.name?.trim() || c.fallbackName;
   const phone = user.loginPhone || user.phone || "";
   const since = user.createdAt
     ? new Intl.DateTimeFormat(c.isAr ? "ar-EG-u-nu-latn" : "en-GB", { month: "long", year: "numeric" }).format(
@@ -260,9 +259,15 @@ function IdentityHeader({ user, pro }: { user: User; pro: ProStatus }) {
 
   return (
     <header className="flex items-center gap-4 rounded-xl bg-card p-5 shadow-2">
-      <Avatar name={name} size="lg" shape="round" />
+      <Avatar name={user.name} size="lg" shape="round" />
       <div className="min-w-0 flex-1 space-y-1">
-        <h1 className="truncate text-[22px] font-bold leading-[1.35]">{name}</h1>
+        <h1 className="truncate text-[22px] font-bold leading-[1.35]">
+          {user.name || (
+            <a href="#name" className="focus-ring rounded-xs text-action-text">
+              {c.addName}
+            </a>
+          )}
+        </h1>
         {phone ? (
           <p className="text-[15px] tabular-nums text-text-muted">
             <bdi dir="ltr">{phone}</bdi>
@@ -384,6 +389,7 @@ function MyRequestsGroup() {
   // A technician's or a company's contracts are the ones with its customers («عملي على مونترا»).
   const trade = useAuthStore((s) => !!proRole(s.user));
   const rows: HubLink[] = [
+    { href: "/requests", ar: "كل الطلبات", en: "All requests", icon: ClipboardList, sub: ["ما يحتاج ردك أولًا، ثم ما هو جارٍ", "What needs your reply first, then what is running"] },
     { href: "/market/requests", ar: "طلبات عروض الأسعار", en: "Quote requests", icon: Zap, sub: ["قطع الغيار وعروض التجار", "Parts and traders' offers"] },
     { href: "/orders", ar: "المشتريات", en: "Store orders", icon: Package, sub: ["طلبات الشراء من المتجر", "What you bought in the store"] },
     { href: "/technicians/jobs", ar: "طلبات الفنيين والشركات", en: "Technician and company requests", icon: Wrench, sub: ["التركيب والصيانة والكشف", "Installation, maintenance, inspection"] },

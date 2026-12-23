@@ -125,7 +125,7 @@ export function TenderDetailClient() {
         extra={
           live ? (
             <span className="text-on-ink-muted">
-              {L(`${n.companies(t.participantsCount)} منضمة`, `${n.companies(t.participantsCount)} joined`)}
+              {n.joined(t.participantsCount)}
             </span>
           ) : null
         }
@@ -150,6 +150,7 @@ export function TenderDetailClient() {
           {t.canPay && (
             <FeePanel
               title={L("رسوم إنشاء المناقصة", "Tender creation fee")}
+              freeAction={L("انشر المناقصة", "Publish the tender")}
               amount={pendingCreation?.status === "PENDING" ? pendingCreation.amount : creationFee ?? t.creationFee ?? 0}
               currency={t.currency}
               decimals={t.currencyDecimals}

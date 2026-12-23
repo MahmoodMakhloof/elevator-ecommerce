@@ -52,6 +52,8 @@ glass-cladding, painting-finishing (SITE_WORKS); cranes-transport (LOGISTICS); s
 - A `User` whose pro verification an admin approved (`proType` TECHNICIAN | COMPANY + `proVerifiedAt`), who created a
   `ServiceProviderProfile` (`PUT /provider/profile`). Revoking the verification takes the profile out of the directory
   and out of matching at once (the row stays).
+- Verified is not enough to receive jobs: they reach the **profile**. Until it is saved, Home, `/provider` and the tenders page
+  show one card that opens the profile form, and the approval notice says the same (`verification.approved.setup.*`).
 - `provider-eligibility.ts`: `providerEligibility(prisma, userId)`, `isVerifiedProvider`, and
   `isVerifiedCompanyProvider(prisma, userId)` (used by tenders: active, verified COMPANY with a non-hidden profile).
 - Mobile: `/auth/me` and the sign-in session carry `proVerifiedAt` and `serviceProviderId`. Since phase 3 the provider side
@@ -73,11 +75,11 @@ glass-cladding, painting-finishing (SITE_WORKS); cranes-transport (LOGISTICS); s
 | Post a job | `POST /service-jobs` `{categoryId, title, description?, elevator?{type,floors,loadKg,ageYears,machineRoom}, brand?, images?, voiceNoteUrl?, countryCode, regionId?, city?, preferredTime?, preferredDate?, urgent?, source?}` | Own media only (`MEDIA_NOT_ALLOWED`). Cap `SERVICE_JOBS_PER_DAY` (5) / `_PRO` (15) → 429 `SERVICE_JOB_CAP`. Open `providers.jobTtlDays` (7). Returns the job + `providersNotified`. |
 | Matching | `ServiceJobsDispatcher` | `matchesJob`: category offered, same country, region covered (or whole country; a job without region reaches the whole country), accepting jobs, not muted/hidden, still verified, never the customer's own profile. Dispatch rows (`notifyPending`), worker every 15 s → in-app notice + push. A provider that saves its profile gets the matching open jobs in its inbox (backfill, no notice per job). |
 | Provider inbox | `GET /provider/jobs?tab=new|offered|closed|history`, `GET /provider/jobs/:id` (marks seen) | Customer anonymous: `requester {proType, companyName (COMPANY), jobsCount}`; title/description contact-masked. |
-| Offer | `PUT /provider/jobs/:id/offer` `{visitFee?, estimateMin?, estimateMax?, availability?, availableFrom?, note?}` · `DELETE …/offer` · `POST …/decline` | Amounts in the job country's currency, rounded to its minor units. Edits free. New offers: 60/day (`SERVICE_OFFERS_PER_DAY`) and the monthly quota (below) → 403 `PROVIDER_QUOTA_EXCEEDED` {limit, resetsAt}. Muted/hidden → 403 `PROVIDER_MUTED`. |
+| Offer | `PUT /provider/jobs/:id/offer` `{visitFee?, estimateMin?, estimateMax?, availability?, availableFrom?, note?}` · `DELETE …/offer` · `POST …/decline` | Amounts in the job country's currency, rounded to its minor units. Edits free; once the job closes, what was sent stays readable on the job page. New offers: 60/day (`SERVICE_OFFERS_PER_DAY`) and the monthly quota (below) → 403 `PROVIDER_QUOTA_EXCEEDED` {limit, resetsAt}. Muted/hidden → 403 `PROVIDER_MUTED`. |
 | Customer sees offers | `GET /service-jobs/:id` | Offer note/availability masked until the reveal (`contactMasked`). Notice + push on the first offer, then batched (at most every 10 min). |
 | Reveal | `POST /service-jobs/offers/:offerId/contact` | Phone, WhatsApp, wa.me link, offer text unmasked; recorded (one per customer+offer). |
 | Rate | `POST /service-jobs/offers/:offerId/review`, `POST /providers/:id/review` (profile contact), `POST /providers/reveals/:revealId/review` | `ratingDecision` (market-policy): from 24 h after the reveal (`RATING_TOO_SOON`), never own profile / shared phone (`RATING_OWN_PROVIDER` / `RATING_SAME_PHONE`), new accounts (< 14 days, not verified pro) stored but not counted. One rating per reveal = per job. Rating = public, counted reviews, each customer once. Reminder notice 3 days after a reveal. |
-| Close / cancel | `POST /service-jobs/:id/close`, `…/cancel` | Expired jobs: offers expire; "expired without offers" notice. |
+| Close / cancel | `POST /service-jobs/:id/close`, `…/cancel` | «مع من اتفقت؟» starts from the answer already given on the job page (`deal`). Expired jobs: offers expire; "expired without offers" notice. |
 | Report | `POST /service-reports` `{targetType OFFER|PROVIDER (customer) / JOB|CUSTOMER (provider), reason, note?, offerId?, providerId?, jobId?}` | Same pattern as market reports: 20/day, repeat of an open report returns it. |
 
 ## Monetization phases (admin settings, no code change)
@@ -161,7 +163,9 @@ account). `data.screen`: `provider-instant` (→ `/provider/instant/[id]`), `pro
 in the business app all of these open the «moved to the customer app» screen, `service-job` (customer → `/technicians/jobs/[id]`), `rate-provider`
 (→ `/technicians/jobs/[id]?rate=<offerId>`), `provider-profile` (→ `/technicians/[id]`). Types reused to avoid altering
 the MySQL enum: `SERVICE_REQUEST_CREATED` (new job), `SERVICE_REQUEST_UPDATED` (offers, expiry, rating reminder),
-`PAYMENT_RECEIVED` (subscription) with `metadata.kind`. Texts are rendered in the recipient's language.
+`PAYMENT_RECEIVED` (subscription) with `metadata.kind`. Texts are rendered in the recipient's language
+(`src/i18n`): a count is written with its noun, `{count#offer}` → «عرضان», «3 عروض», «12 عرضًا» (`messages/nouns.ts`), money with the
+Arabic currency name, and a push that starts with a Latin code keeps the Arabic direction (`inReadingOrder`).
 
 **WhatsApp fallback** (`ServiceJobsScheduler.providerWhatsAppFallback`, every 5 min): a provider that did not open a
 pushed job 20 min after the push gets the utility template named by `SERVICE_JOB_WA_TEMPLATE` (suggested
@@ -227,10 +231,10 @@ service `service-contracts.service.ts`; scheduler `service-contracts.scheduler.t
 |---|---|---|
 | Who can I offer to | `GET /provider/contracts/candidates` | Customers who revealed my contact on a job or my profile (180 days), anonymous for profile contacts. |
 | Propose | `POST /provider/contracts {jobId \| revealId \| customerPhone, elevatorsCount 1–200, buildingAddress, brand?, countryCode?, regionId?, city?, monthlyPrice, visitsPerMonth 1–8, months 1–36, startDate (−31…+180 days), terms?}` | Verified provider (`requireProvider forOffer`), 20 proposals/day. `customerPhone` must be a Montra account (404 `CONTRACT_CUSTOMER_NOT_FOUND`). Currency = the country's. → `PROPOSED` (expires after 14 days). |
-| Customer answers | `POST /service-contracts/:id/accept` · `…/decline {reason?}` | Accept → `ACTIVE`, visit schedule generated (`buildVisitSchedule`: N visits per contract month, spread evenly), both contacts shown. |
+| Customer answers | `POST /service-contracts/:id/accept` · `…/decline {reason?}` | The site and the app show the terms once more and ask before sending it. Accept → `ACTIVE`, visit schedule generated (`buildVisitSchedule`: N visits per contract month, spread evenly), both contacts shown. |
 | Provider withdraws | `POST /provider/contracts/:id/withdraw` | `PROPOSED` only. |
-| Log a visit | `PUT /provider/contracts/:id/visits/:visitId {visitedAt, notes?, photos? (our uploads), issues?: [{title, description?, needsPart?}]}` | `ACTIVE`; from 15 days before the due date; re-log allowed while not confirmed. |
-| Customer confirms | `POST /service-contracts/:id/visits/:visitId/confirm` · `…/dispute {note}` | Unanswered for 7 days → `CONFIRMED` (`confirmedBy AUTO`). Scheduled visits 10 days overdue → `MISSED`. |
+| Log a visit | `PUT /provider/contracts/:id/visits/:visitId {visitedAt, notes?, photos? (our uploads), issues?: [{title, description?, needsPart?}]}` | `ACTIVE`; from 15 days before the due date; re-log allowed while not confirmed. `visitedAt` is a day, not a moment: today is accepted from midnight in the provider's country, whatever the hour the client sends (`canLogVisit`). |
+| Customer confirms | `POST /service-contracts/:id/visits/:visitId/confirm` · `…/dispute {note}` | A logged visit stands under «يحتاج ردك» on Home and in «طلباتي» (`summary.logged`). Unanswered for 7 days → `CONFIRMED` (`confirmedBy AUTO`). Scheduled visits 10 days overdue → `MISSED`. |
 | Issue needs a part | `partRequestDraft` on the customer's view of each issue | The apps put it into the open-market request form's **saved draft** (web `sessionStorage montra.market.draft`, app `MarketKeys.draft`; skipped when another request is in progress) and open the form pre-filled (`/market?title=&brand=`, app `/request/new?title=&brand=`). The customer adds photos and sends it. Optional link back: `POST /service-contracts/:id/visits/:visitId/issues/:index/part-request {partRequestId}`. |
 | Cancel | `POST /service-contracts/:id/cancel {reason}` · `POST /provider/contracts/:id/cancel {reason}` · admin `POST /admin/services/contracts/:id/cancel` | `ACTIVE` only, reason ≥ 3 chars; future scheduled visits → `CANCELLED`, logged ones stay confirmable. |
 | Renew | `POST /provider/contracts/:id/renew {monthlyPrice?, visitsPerMonth?, months?, terms?}` | From 60 days before the end to 30 days after it, one pending renewal; a new `PROPOSED` contract (`renewalOfId`) starting at the end. |

@@ -34,6 +34,7 @@ import {
   useSession,
   usedApi,
   type PickedImage,
+  currencyLabel,
 } from '@montra/core';
 import { GuestGate } from '../../src/components/GuestGate';
 import { UsedFiles, useCategoryName, useUsedCategories } from '../../src/features/used/kit';
@@ -214,7 +215,7 @@ export default function UsedListingFormScreen() {
         <Input label={t('used.form.title')} placeholder={t('used.form.titlePlaceholder')} value={title} onChangeText={(v) => { setTitle(v); clearError('title'); }} error={fieldErrors.title} maxLength={150} />
         <Input label={t('used.form.description')} hint={t('used.form.descriptionHint')} value={description} onChangeText={(v) => { setDescription(v); clearError('description'); }} error={fieldErrors.description} multiline maxLength={4000} />
 
-        <Input label={t('used.form.price', { currency })} value={price} onChangeText={(v) => { setPrice(v); clearError('price'); }} error={fieldErrors.price} keyboardType="decimal-pad" ltr />
+        <Input label={t('used.form.price', { currency: currencyLabel(currency, locale) })} value={price} onChangeText={(v) => { setPrice(v); clearError('price'); }} error={fieldErrors.price} keyboardType="decimal-pad" ltr />
         <View style={styles.row}>
           <Chip label={t('used.priceMode.NEGOTIABLE')} icon={negotiable ? 'checkmark' : undefined} selected={negotiable} onPress={() => setNegotiable((v) => !v)} />
         </View>

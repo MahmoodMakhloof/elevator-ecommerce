@@ -17,6 +17,7 @@ import { productPath } from "@/lib/seo/site";
 import type { Item } from "@/lib/types";
 import { lineMode, parseMode } from "@/lib/quotes/cart-mode";
 import { useV11 } from "@/lib/i18n/v11";
+import { pluralAr } from "@/lib/i18n/plural";
 
 /** v11: a shared line's section; old links have no mode (→ BUY, or QUOTE when unpriced). */
 const shareMode = (line: CartShare["items"][number]) => lineMode({ price: line.price, mode: parseMode(line.mode) });
@@ -150,9 +151,7 @@ function ShareBody({
         <div className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning-soft p-3 text-sm">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
           <span>
-            {share.droppedCount === 1
-              ? "توجد قطعة في الرابط لم تعد متاحة للطلب أونلاين، فأزلناها."
-              : `توجد ${share.droppedCount} قطع في الرابط لم تعد متاحة للطلب أونلاين، فأزلناها.`}
+            {`أزلنا من الرابط ${pluralAr(share.droppedCount, { one: "قطعة واحدة لم تعد متاحة", two: "قطعتين لم تعودا متاحتين", few: "قطع لم تعد متاحة", many: "قطعة لم تعد متاحة", other: "قطعة لم تعد متاحة" })} للطلب أونلاين.`}
           </span>
         </div>
       )}

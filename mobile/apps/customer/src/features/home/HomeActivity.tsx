@@ -1,16 +1,16 @@
 /**
  * What is in motion on the customer Home, as white cards of rows (the sideways strip hid
  * everything after the first two):
- *   NeedsReplyCard   «يحتاج ردك»: open requests with offers. The first one is open, with its
- *                    photo, best price, stage line and the screen's one primary button; the
- *                    others are compact rows. Above the needs.
- *   RunningCard      «طلباتك الجارية»: open requests still waiting for offers and store orders
- *                    that are neither delivered nor cancelled. Above the needs when nothing
- *                    waits for a reply, under them otherwise.
+ *   NeedsReplyCard   «يحتاج ردك»: open requests with offers, whoever sent them (traders, a
+ *                    technician, a company), a transfer to make, a contract to accept. The first
+ *                    one is open, with its photo, best price, stage line and the screen's one
+ *                    primary button; the others are compact rows. Above the needs.
+ *   RunningCard      «طلباتك الجارية»: what is open with nothing to do now. Above the needs when
+ *                    nothing waits for a reply, under them otherwise.
  *
- * Data the app already loads: GET /market/requests/mine (useRoleHome) and GET /orders.
+ * Data: useRoleHome (`motion`), the words of the other kinds from «طلباتي» (orders/describe.ts).
  * States: a skeleton on the first load; nothing at all when nothing is open; a one-line
- * error with retry only when both lists failed.
+ * error with retry only when every list failed.
  */
 
 import type { ReactNode } from 'react';
@@ -20,14 +20,12 @@ import {
   Button,
   Icon,
   SkeletonBox,
-  storeApi,
   Text,
   assetUrl,
   elevation,
   formatMoney,
   inReadingOrder,
   joinList,
-  useApi,
   useI18n,
   useMarketCopy,
   useTheme,
@@ -37,53 +35,27 @@ import { InlineMoney } from '../../components/InlineMoney';
 import { Thumb } from '../../components/Thumb';
 import { summaryFloor } from '../market/stage';
 import { StageLine } from '../market/StageLine';
+import type { ActivityAsk, ActivityView } from '../orders/describe';
 import { SectionTitle } from './HomeParts';
+import type { MotionEntry } from './motion';
 import type { RoleHome } from './useRoleHome';
 
 /** Rows per card; «كل طلباتي» has the rest. */
 const MAX = 3;
 
-type Running = { kind: 'request'; item: PartRequestSummary } | { kind: 'order'; item: storeApi.StoreOrder };
-
-export interface HomeActivityState {
-  /** First load, nothing to show yet. */
-  loading: boolean;
-  /** Both lists failed. */
-  failed: boolean;
-  reply: PartRequestSummary[];
-  running: Running[];
-  refresh: () => Promise<unknown>;
-  reload: () => void;
-}
-
-export function useHomeActivity(home: RoleHome): HomeActivityState {
-  const orders = useApi((signal) => storeApi.listOrders(signal), [home.signedIn], { enabled: home.signedIn });
-  const waiting = new Set(home.needsReply.map((r) => r.id));
-  const running: Running[] = home.signedIn
-    ? [
-        ...(orders.data ?? []).filter((o) => o.status !== 'DELIVERED' && o.status !== 'CANCELLED').map((item): Running => ({ kind: 'order', item })),
-        ...home.open.filter((r) => !waiting.has(r.id)).map((item): Running => ({ kind: 'request', item })),
-      ]
-    : [];
-  const empty = !home.needsReply.length && !running.length;
-  return {
-    loading: home.signedIn && empty && ((home.requests.loading && !home.requests.data) || (orders.loading && !orders.data)),
-    failed: home.signedIn && empty && !!home.requests.error && !!orders.error,
-    reply: home.signedIn ? home.needsReply : [],
-    running,
-    refresh: () => (home.signedIn ? orders.refresh() : Promise.resolve()),
-    reload: () => void Promise.all([home.requests.reload(), orders.reload()]),
-  };
-}
+/** First load: nothing waits yet, and a list that could say so is still on its way. */
+export const motionLoading = (home: RoleHome) =>
+  home.signedIn && !home.motion.reply.length && ((home.requests.loading && !home.requests.data) || (home.others.loading && !home.others.data));
 
 const openRequests = () => router.navigate('/(tabs)/requests');
 const openRequest = (id: string) => router.push({ pathname: '/request/[id]', params: { id } });
 
 /** The card above the needs: what waits for a reply, else what is running, else its loading / error line. */
-export function HomeActivityTop({ home, activity }: { home: RoleHome; activity: HomeActivityState }) {
+export function HomeActivityTop({ home }: { home: RoleHome }) {
   const { t } = useI18n();
   const theme = useTheme();
-  if (activity.loading) {
+  const { reply, running } = home.motion;
+  if (motionLoading(home)) {
     return (
       <View style={styles.gap} accessibilityRole="progressbar" accessibilityLabel={t('common.a11y.loading')}>
         <SectionTitle title={t('roleHome.customer.activity.title')} />
@@ -91,10 +63,10 @@ export function HomeActivityTop({ home, activity }: { home: RoleHome; activity: 
       </View>
     );
   }
-  if (activity.failed) {
+  if (home.signedIn && !reply.length && !running.length && home.requests.error && home.others.error) {
     return (
       <Pressable
-        onPress={activity.reload}
+        onPress={() => void Promise.all([home.requests.reload(), home.others.reload()])}
         accessibilityRole="button"
         accessibilityLabel={`${t('roleHome.customer.activity.failed')} ${t('roleHome.customer.activity.retry')}`}
         style={styles.error}
@@ -109,16 +81,16 @@ export function HomeActivityTop({ home, activity }: { home: RoleHome; activity: 
       </Pressable>
     );
   }
-  if (!activity.reply.length) return <RunningCard activity={activity} all />;
+  if (!reply.length) return <RunningCard entries={running} all />;
 
-  const [first, ...rest] = activity.reply.slice(0, MAX);
+  const [first, ...rest] = reply.slice(0, MAX);
   return (
     <View style={styles.gap}>
       <SectionTitle title={t('roleHome.needsReply')} action={{ label: t('roleHome.customer.allRequests'), onPress: openRequests }} />
       <View style={[{ backgroundColor: theme.colors.card, borderRadius: theme.radius.lg }, elevation(1)]}>
-        <Lead item={first!} newOffers={home.newOffers[first!.id]} />
-        {rest.map((r) => (
-          <RequestRow key={r.id} item={r} newOffers={home.newOffers[r.id]} divided />
+        {first!.kind === 'request' ? <Lead item={first!.item} newOffers={home.newOffers[first!.item.id]} /> : <OtherLead view={first!.view} />}
+        {rest.map((e) => (
+          <EntryRow key={e.key} entry={e} newOffers={home.newOffers} divided />
         ))}
       </View>
     </View>
@@ -126,20 +98,28 @@ export function HomeActivityTop({ home, activity }: { home: RoleHome; activity: 
 }
 
 /** «طلباتك الجارية»; `all` adds the «كل طلباتي» link when no card above has it. */
-export function RunningCard({ activity, all = false }: { activity: HomeActivityState; all?: boolean }) {
+export function RunningCard({ entries, all = false }: { entries: MotionEntry[]; all?: boolean }) {
   const { t } = useI18n();
   const theme = useTheme();
-  const rows = activity.running.slice(0, MAX);
+  const rows = entries.slice(0, MAX);
   if (!rows.length) return null;
   return (
     <View style={styles.gap}>
       <SectionTitle title={t('roleHome.customer.activity.title')} action={all ? { label: t('roleHome.customer.allRequests'), onPress: openRequests } : undefined} />
       <View style={[{ backgroundColor: theme.colors.card, borderRadius: theme.radius.lg }, elevation(1)]}>
-        {rows.map((e, i) =>
-          e.kind === 'request' ? <RequestRow key={e.item.id} item={e.item} divided={i > 0} /> : <OrderRow key={e.item.id} order={e.item} divided={i > 0} />,
-        )}
+        {rows.map((e, i) => (
+          <EntryRow key={e.key} entry={e} divided={i > 0} />
+        ))}
       </View>
     </View>
+  );
+}
+
+function EntryRow({ entry, newOffers, divided }: { entry: MotionEntry; newOffers?: Record<string, number>; divided: boolean }) {
+  return entry.kind === 'request' ? (
+    <RequestRow item={entry.item} newOffers={newOffers?.[entry.item.id]} divided={divided} />
+  ) : (
+    <OtherRow view={entry.view} divided={divided} />
   );
 }
 
@@ -177,6 +157,23 @@ function OffersLine({ item, newOffers, size }: { item: PartRequestSummary; newOf
   );
 }
 
+/** What another kind waits for, in one line: «طلب فني · عرضان», «طلب شراء · بانتظار التحويل: 4,150 ج.م». */
+export function AskLine({ ask, kind, size }: { ask: ActivityAsk; kind: string; size: number }) {
+  return (
+    <Text variant="small" tabular numberOfLines={2} style={{ fontSize: size }}>
+      {/* «عرض عقد صيانة» already names its type. */}
+      {ask.title.includes(kind) ? ask.title : `${kind} · ${ask.title}`}
+      {ask.price ? (
+        <>
+          {ask.price.label ? `: ${ask.price.label} ` : ': '}
+          <InlineMoney amount={ask.price.amount} currency={ask.price.currency} decimals={ask.price.decimals} size={size} />
+          {ask.price.after ? ` ${ask.price.after}` : ''}
+        </>
+      ) : null}
+    </Text>
+  );
+}
+
 /** The first request that waits for a reply, with the screen's one primary button. */
 function Lead({ item, newOffers }: { item: PartRequestSummary; newOffers?: number }) {
   const { t, locale } = useI18n();
@@ -205,6 +202,37 @@ function Lead({ item, newOffers }: { item: PartRequestSummary; newOffers?: numbe
   );
 }
 
+/** The same place for another kind; its place and age stand where the stage line does. */
+function OtherLead({ view }: { view: ActivityView }) {
+  const { locale } = useI18n();
+  const ask = view.ask!;
+  const open = () => router.push(view.href);
+  return (
+    <View style={styles.lead}>
+      <Pressable
+        onPress={open}
+        accessibilityRole="button"
+        accessibilityLabel={joinList([view.title, view.kind, ask.title], locale)}
+        style={({ pressed }) => [styles.leadTop, pressed && styles.pressed]}
+      >
+        <Thumb uri={view.photo} size={56} icon={view.icon} />
+        <View style={styles.flex}>
+          <Text variant="subheading" numberOfLines={1}>
+            {view.title}
+          </Text>
+          <AskLine ask={ask} kind={view.kind} size={14} />
+        </View>
+      </Pressable>
+      <View style={styles.leadFoot}>
+        <Text variant="small" numberOfLines={2} style={[styles.flex, styles.detail]}>
+          {view.meta}
+        </Text>
+        <Button label={ask.action} onPress={open} />
+      </View>
+    </View>
+  );
+}
+
 function RequestRow({ item, newOffers, divided }: { item: PartRequestSummary; newOffers?: number; divided: boolean }) {
   const { locale } = useI18n();
   const { t: mt } = useMarketCopy();
@@ -215,36 +243,36 @@ function RequestRow({ item, newOffers, divided }: { item: PartRequestSummary; ne
       onPress={() => openRequest(item.id)}
       label={joinList([item.title, item.offersCount ? offers : mt('roleHome.customer.waiting'), best], locale)}
       thumb={<Thumb uri={assetUrl(item.images?.[0])} size={44} />}
-      title={item.title}
+      title={inReadingOrder(item.title, locale)}
     >
       <OffersLine item={item} newOffers={newOffers} size={13} />
     </Row>
   );
 }
 
-function OrderRow({ order, divided }: { order: storeApi.StoreOrder; divided: boolean }) {
-  const { t, locale } = useI18n();
-  const title = t('roleHome.customer.activity.order', { ref: order.orderNumber });
-  const status = t(`store.orderStatus.${order.status}`);
+function OtherRow({ view, divided }: { view: ActivityView; divided: boolean }) {
+  const { locale } = useI18n();
   return (
     <Row
       divided={divided}
-      onPress={() => router.push({ pathname: '/shop/orders/[id]', params: { id: order.id } })}
-      label={joinList([title, status, formatMoney(order.total, order.currency, null, locale)], locale)}
-      thumb={<Thumb uri={null} size={44} icon="bag-handle-outline" />}
-      title={title}
+      onPress={() => router.push(view.href)}
+      label={joinList([view.title, view.ask ? view.ask.title : view.status], locale)}
+      thumb={<Thumb uri={view.photo} size={44} icon={view.icon} />}
+      title={view.title}
     >
-      <Text variant="small" tabular numberOfLines={1} style={styles.detail}>
-        {`${status} · `}
-        <InlineMoney amount={order.total} currency={order.currency} />
-      </Text>
+      {view.ask ? (
+        <AskLine ask={view.ask} kind={view.kind} size={13} />
+      ) : (
+        <Text variant="small" tabular numberOfLines={1} style={styles.detail}>
+          {view.status}
+        </Text>
+      )}
     </Row>
   );
 }
 
 function Row({ divided, onPress, label, thumb, title, children }: { divided: boolean; onPress: () => void; label: string; thumb: ReactNode; title: string; children: ReactNode }) {
   const c = useTheme().colors;
-  const { locale } = useI18n();
   return (
     <Pressable
       onPress={onPress}
@@ -255,7 +283,7 @@ function Row({ divided, onPress, label, thumb, title, children }: { divided: boo
       {thumb}
       <View style={styles.flex}>
         <Text variant="bodyStrong" numberOfLines={1} style={styles.rowTitle}>
-          {inReadingOrder(title, locale)}
+          {title}
         </Text>
         {children}
       </View>

@@ -77,8 +77,9 @@ export function JobCloseActions({ job, onChanged }: { job: JobDetail; onChanged:
   };
 
   const open = (k: "close" | "cancel") => {
-    setWho(null);
-    setPrice("");
+    // «مع مَن اتفقت؟» on the job page asks the same: an answer given there is already chosen here.
+    setWho(job.deal?.answer === "HIRED" ? job.deal.providerId : job.deal?.answer === "HIRED_ELSEWHERE" ? "outside" : null);
+    setPrice(job.deal?.price ? String(job.deal.price) : "");
     setReason("");
     setSheet(k);
   };

@@ -26,6 +26,7 @@ import { ContactDialog, RateBox, ReportDialog } from "../_ui/bits";
 import { DealBox, TrustBadges } from "../_ui/trust";
 import { WorkGallery } from "../_ui/works";
 import { contractsApi } from "../_lib/contracts";
+import { pluralAr } from "@/lib/i18n/plural";
 
 /** `initial`: the public profile read on the server (SEO); refreshed here for the signed-in view. */
 export function ProviderProfileClient({ initial = null }: { initial?: ProviderProfile | null } = {}) {
@@ -78,7 +79,7 @@ export function ProviderProfileClient({ initial = null }: { initial?: ProviderPr
   const H2 = "m-0 text-base font-bold";
   const meta = [
     p.responseRate != null ? L(`معدل الرد ${p.responseRate}%`, `${p.responseRate}% response rate`) : null,
-    p.yearsExperience ? L(`خبرة ${p.yearsExperience} سنة`, `${p.yearsExperience} years`) : null,
+    p.yearsExperience ? L(`خبرة ${pluralAr(p.yearsExperience, { one: "سنة", two: "سنتين", few: "سنوات", many: "سنة", other: "سنة" })}`, `${p.yearsExperience} ${p.yearsExperience === 1 ? "year" : "years"}`) : null,
   ].filter(Boolean);
 
   return (

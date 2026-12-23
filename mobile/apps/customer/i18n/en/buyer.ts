@@ -14,7 +14,7 @@ export const buyer = {
     refType: {
       ORDER: 'Store order',
       PART_REQUEST: 'Part request',
-      JOB: 'Technician request',
+      JOB: 'Technician or company request',
       TENDER: 'Tender',
       CABIN_ORDER: 'Cabin order',
     },
@@ -49,7 +49,7 @@ export const buyer = {
   },
   job: {
     closeTitle: 'Who did you agree with?',
-    closeHint: 'Pick the technician you agreed with and roughly for how much. It helps others choose.',
+    closeHint: 'Pick who you agreed with and roughly for how much. It helps others choose.',
     outside: 'Someone outside Montra',
     visitFeeHint: 'Visit fee {amount}',
     price: 'Agreed price ({currency}) — optional',

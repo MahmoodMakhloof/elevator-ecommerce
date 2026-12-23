@@ -82,8 +82,6 @@ export const onboarding = {
     body: 'Traders see your name only when you contact them.',
     bodyManaged: 'Montra uses your name to follow your requests with you.',
     nameLabel: 'Name',
-    backTitle: 'Add your name first',
-    backBody: 'Your account is ready. Traders need your name when you contact them, so type it and tap “Continue”.',
     continue: 'Continue',
   },
   verify: {

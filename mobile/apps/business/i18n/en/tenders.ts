@@ -44,7 +44,6 @@ export const tenders = {
     receiptFailed: "Could not upload the receipt",
     underReview: "Your transfer receipt is under review (ref {ref}). We will notify you once confirmed.",
     free: "{title}: free",
-    continue: "Continue",
     rejected: "Previous receipt rejected: {reason}",
     payWallet: "Pay from wallet",
     payBank: "Bank transfer",
@@ -69,7 +68,7 @@ export const tenders = {
   list: {
     introFactory: "Customers designed a cabin in Montra Studio and want a manufacturing price. Open the request for free, see the design, and send your price and delivery date.",
     titleFactory: "Cabin quote requests",
-    intro: "Pay the entry fee to see the full file and bid. Bids are sealed: nobody sees your price before the deadline.",
+    intro: "Join a tender to see its full file and bid. Bids are sealed: nobody sees your price before the deadline.",
     open: "Open",
     mine: "Joined",
     allServices: "All services",
@@ -88,7 +87,9 @@ export const tenders = {
     noBid: "No bid yet",
   },
   bidder: {
-    teaser: "This tender has {lines} and {files}. Pay the entry fee to see the full description and files and to bid.",
+    holds: "This tender has {contents}.",
+    teaser: "Join to see the full description and to bid.",
+    join: "Join the tender",
     entryFee: "Tender entry fee",
     joined: "You joined the tender",
     receiptReview: "Your receipt is under review.",

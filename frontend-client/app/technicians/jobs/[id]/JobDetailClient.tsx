@@ -37,6 +37,7 @@ import { contractsApi } from "../../_lib/contracts";
 import { assetUrl } from "@/lib/used/asset";
 import { ProviderDisclaimer } from "@/components/legal/SafetyDisclaimer";
 import { useJobEvents, pollMs } from "@/lib/market-chat/use-job-events";
+import { arServiceProviders } from "@/lib/i18n/plural";
 
 export function JobDetailClient() {
   const { id } = useParams<{ id: string }>();
@@ -164,7 +165,7 @@ export function JobDetailClient() {
             // v7 motion: the request reaching nearby providers; the real reach (providersNotified) when we have it.
             <div className="flex flex-col items-center gap-2 rounded-lg bg-card px-4 py-6 text-center shadow-1">
               <Radiating />
-              {reach ? <p className="m-0 text-sm font-medium">{L(`أُرسل طلبك إلى ${reach} مقدّم خدمة.`, `Your request was sent to ${reach} providers.`)}</p> : null}
+              {reach ? <p className="m-0 text-sm font-medium">{L(`أُرسل طلبك إلى ${arServiceProviders(reach)}.`, `Your request was sent to ${reach} ${reach === 1 ? "provider" : "providers"}.`)}</p> : null}
               <p className="m-0 text-sm text-muted-foreground">{L("لم تصل عروض بعد. سنبلغك فور وصول أول عرض.", "No offers yet. We will tell you as soon as the first one arrives.")}</p>
             </div>
           ) : job.offers.length === 0 ? (

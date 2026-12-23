@@ -31,6 +31,7 @@ import {
   useTheme,
   type PickedImage,
   listSeparator,
+  currencyLabel,
 } from '@montra/core';
 import { CategoryPicker } from '../../../src/features/trader/itemRequests/CategoryPicker';
 import { Section } from '../../../src/features/trader/shared/Section';
@@ -219,7 +220,7 @@ export default function NewItemRequestScreen() {
         <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
           <View style={{ flex: 1 }}>
             <Input
-              label={t('seller.itemRequest.price', { currency: traderApi.STORE_CURRENCY })}
+              label={t('seller.itemRequest.price', { currency: currencyLabel(traderApi.STORE_CURRENCY, locale) })}
               value={price}
               onChangeText={(v) => {
                 setPrice(normalizeDigits(v).replace(/[^\d.,]/g, ''));

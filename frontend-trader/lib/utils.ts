@@ -52,12 +52,17 @@ export function formatCurrency(
   locale: AppLocale = "ar",
   currency: string = activeCurrency,
 ): string {
-  return new Intl.NumberFormat(INTL_LOCALE[locale].number, {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(toNumber(amount));
+  return (
+    new Intl.NumberFormat(INTL_LOCALE[locale].number, {
+      style: "currency",
+      currency,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    })
+      .format(toNumber(amount))
+      // ICU writes «ج.م.» with a closing dot; the portal writes «ج.م». The direction mark after it stays.
+      .replace(/\.\u200f/g, "\u200f")
+  );
 }
 
 /**
@@ -141,3 +146,11 @@ export function formatRelativeTime(
   if (abs < 7 * 86400) return rtf.format(Math.round(seconds / 86400), "day");
   return formatDate(date, { locale });
 }
+
+/**
+ * A sentence with a request's code in it («… (TN-TH7VBV) — قارن العروض»): a line may break after the
+ * hyphen and leave «TN-» alone at its end, so invisible joiners keep each code in one piece. For
+ * running text only; a code shown to be copied stays as it is. Same as mobile/packages/core/src/codes.ts.
+ */
+export const keepCodes = (text: string): string =>
+  text.replace(/\b[A-Z]{2,4}-(?=[A-Z0-9]{4,}\b)/g, (m) => `${m.slice(0, -1)}\u2060-\u2060`);

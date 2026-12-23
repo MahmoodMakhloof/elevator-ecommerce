@@ -160,7 +160,7 @@ export default function TraderProductScreen() {
 
       <Section title={t('trader.products.details')} icon="create-outline">
         <Input
-          label={t('trader.products.price', { currency: cur })}
+          label={t('trader.products.price', { currency: currencyLabel(cur, locale) })}
           value={price}
           ltr
           keyboardType="decimal-pad"

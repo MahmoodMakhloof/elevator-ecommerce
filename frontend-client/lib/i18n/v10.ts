@@ -73,9 +73,9 @@ const ar = {
     signIn: "سجّل الدخول لترى الأسئلة التي تنتظرك.",
   },
   job: {
-    found: "وجدت فنيًا",
+    found: "وجدت من ينفّذه",
     closeTitle: "مع من اتفقت؟",
-    closeBody: "إجابتك اختيارية وتساعد غيرك على اختيار الفني المناسب.",
+    closeBody: "إجابتك اختيارية وتساعد غيرك على الاختيار.",
     outside: "من خارج مونترا",
     noAnswer: "أفضّل ألا أجيب",
     price: "بكم اتفقت؟",
@@ -225,9 +225,9 @@ const en: Dict = {
     signIn: "Sign in to see the questions waiting for you.",
   },
   job: {
-    found: "I found a technician",
+    found: "I found someone",
     closeTitle: "Who did you hire?",
-    closeBody: "Optional — it helps others choose the right technician.",
+    closeBody: "Optional. It helps others choose.",
     outside: "Someone outside Montra",
     noAnswer: "I'd rather not say",
     price: "Agreed price",

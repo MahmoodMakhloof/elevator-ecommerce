@@ -14,6 +14,7 @@ export const account = {
     note: 'Your phone number is enough, no password.',
   },
   editProfile: 'Edit profile',
+  addName: 'Add your name',
   verifiedBadge: 'Verified',
   sections: {
     learn: 'Your elevator guide',

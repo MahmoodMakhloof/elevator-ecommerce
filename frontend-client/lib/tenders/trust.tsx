@@ -15,6 +15,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { apiError, useMarket } from "@/components/market/shared";
+import { currencyLabel } from "@/components/v2/Price";
 import { tenderCounts } from "./counts";
 import type { BuildingType, CustomerRecord, TenderProgress, TenderScale, ValueBand } from "./types";
 
@@ -62,7 +63,7 @@ export function scaleBody(f: ScaleForm) {
 
 /** Optional scale inputs for the tender form. */
 export function ScaleFields({ value, onChange, currency }: { value: ScaleForm; onChange: (v: ScaleForm) => void; currency?: string | null }) {
-  const { L } = useMarket();
+  const { L, ar } = useMarket();
   const set = (k: keyof ScaleForm) => (e: { target: { value: string } }) => onChange({ ...value, [k]: e.target.value });
   return (
     <fieldset className="space-y-2">
@@ -73,7 +74,7 @@ export function ScaleFields({ value, onChange, currency }: { value: ScaleForm; o
           {(Object.keys(BUILDING_LABEL) as BuildingType[]).map((b) => <option key={b} value={b}>{L(...BUILDING_LABEL[b])}</option>)}
         </select>
         <select className="h-10 rounded-md border bg-background px-3 text-sm" value={value.valueBand} onChange={set("valueBand")} aria-label={L("قيمة المشروع", "Project value")}>
-          <option value="">{L("قيمة المشروع التقريبية", "Approximate project value")}{currency ? ` (${currency})` : ""}</option>
+          <option value="">{L("قيمة المشروع التقريبية", "Approximate project value")}{currency ? ` (${currencyLabel(currency, ar)})` : ""}</option>
           {(Object.keys(VALUE_BAND_LABEL) as ValueBand[]).map((b) => <option key={b} value={b}>{L(...VALUE_BAND_LABEL[b])}</option>)}
         </select>
         <Input type="number" min={1} max={200} placeholder={L("عدد الأدوار", "Floors")} value={value.floors} onChange={set("floors")} />
@@ -103,12 +104,7 @@ export function TeaserTrust({ scale, companiesJoined, customer, currency }: { sc
       {customer && (
         <p className="text-muted-foreground">
           {L("العميل", "Customer")}:{" "}
-          {customer.published === 0
-            ? L("أول مناقصة له", "first tender")
-            : L(
-                `${customer.published} مناقصة · رُسّيت ${customer.awarded} · أُلغيت ${customer.cancelled}${customer.awardRate != null ? ` · نسبة الترسية ${customer.awardRate}%` : ""}`,
-                `${customer.published} tenders · awarded ${customer.awarded} · cancelled ${customer.cancelled}${customer.awardRate != null ? ` · award rate ${customer.awardRate}%` : ""}`,
-              )}
+          {n.record(customer)}
           {customer.reliability.average != null &&
             L(` · تقييم الشركات له ${customer.reliability.average}/5 (${customer.reliability.count})`, ` · rated ${customer.reliability.average}/5 by companies (${customer.reliability.count})`)}
         </p>

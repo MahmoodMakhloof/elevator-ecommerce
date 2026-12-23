@@ -97,6 +97,16 @@ describe('maintenance contract policy', () => {
     expect(canLogVisit({ ...v, status: 'CONFIRMED' }, NOW, NOW)).toBe('STATE');
   });
 
+  it("logs today's visit from the first hour of the day, whatever the server's clock says", () => {
+    const v = { status: 'SCHEDULED' as const, dueDate: new Date('2026-12-24T00:00:00Z') };
+    const noon = (day: string) => new Date(`${day}T12:00:00Z`);
+    // 9 am in Cairo; the clients send noon UTC of the chosen date.
+    expect(canLogVisit(v, noon('2026-12-24'), new Date('2026-12-24T07:00:00Z'))).toBe('OK');
+    // Half past midnight in Cairo is still yesterday in UTC.
+    expect(canLogVisit(v, noon('2026-12-24'), new Date('2026-12-23T22:30:00Z'))).toBe('OK');
+    expect(canLogVisit(v, noon('2026-12-25'), new Date('2026-12-24T07:00:00Z'))).toBe('FUTURE_DATE');
+  });
+
   it('cleans issues and prepares a part-request draft', () => {
     const issues = cleanIssues([{ title: '  حبل الجر متآكل ', description: 'يحتاج تغيير', needsPart: true }, { title: 'x' }, null, { title: 'باب الكابينة', needsPart: 'yes' }]);
     expect(issues).toEqual([
