@@ -79,6 +79,8 @@ export const shared = {
   },
 
   account: {
+    sections: { business: 'Your business', account: 'Your account', help: 'Help' },
+    tourHint: { trader: 'Short scenes: quotes, tenders, orders and your team', factory: 'Short scenes: cabin making and your team' },
     company: 'Company',
     traderMode: 'Trader account',
     factoryMode: 'Cabin factory',

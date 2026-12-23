@@ -1,22 +1,21 @@
-/** «ماذا تحتاج؟» (centre tab «اطلب»): one entry point that routes to a quote request, «اطلب فني» or a tender. */
+/** «ماذا تحتاج؟» (centre tab «اطلب»): one screen, each choice opens its own form. */
 import type { Messages } from '@montra/core';
 
 export const need = {
   title: 'ماذا تحتاج؟',
-  subtitle: 'سؤالان فقط، ثم نوجّهك إلى الخدمة المناسبة.',
-  stepOf: 'السؤال {n} من {total}',
-  kindQuestion: 'هل تحتاج قطع غيار أم خدمة؟',
-  kindParts: 'قطع غيار',
-  kindPartsHint: 'صوّر القطعة، وتصلك أسعار التجار.',
-  kindPartsHintManaged: 'صوّر القطعة، وتصلك أفضل الأسعار من مونترا.',
-  kindWork: 'خدمة أو عمل',
-  kindWorkHint: 'صيانة أو إصلاح أو تركيب أو مشروع كامل.',
-  scopeQuestion: 'هل هو عمل واحد أم مشروع كامل؟',
-  scopeSingle: 'عمل واحد',
-  scopeSingleHint: 'إصلاح أو صيانة أو تركيب، يقوم به فني أو شركة.',
-  scopeProject: 'مشروع كامل',
-  scopeProjectHint: 'عدة خدمات، وعروض مغلقة من الشركات (مناقصة).',
-  back: 'رجوع',
-  homeTitle: 'ماذا تحتاج؟ ابدأ من هنا',
-  homeHint: 'قطعة غيار، أو فني، أو مشروع كامل: سؤالان ونوجّهك إلى الخدمة المناسبة.',
+  groups: { parts: 'قطع غيار', work: 'فني أو شركة', project: 'مشروع كامل' },
+  parts: 'اطلب سعر قطعة',
+  partsHint: 'صوّرها أو اكتبها، وتصلك الأسعار',
+  partsHintManaged: 'صوّرها أو اكتبها، وتصلك أفضل الأسعار',
+  repair: 'إصلاح عطل',
+  repairHint: 'المصعد متوقف أو به مشكلة',
+  maintenance: 'صيانة',
+  maintenanceHint: 'فحص المصعد وصيانته',
+  installation: 'تركيب مصعد',
+  installationHint: 'مصعد جديد لبيت أو عمارة',
+  modernization: 'تحديث مصعد قديم',
+  modernizationHint: 'كنترول أو ماكينة أو أبواب جديدة',
+  project: 'اطرح مناقصة',
+  projectHint: 'عروض مغلقة من عدة شركات',
+  unsure: 'لست متأكدًا؟ اسأل المساعد',
 } satisfies Messages;

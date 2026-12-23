@@ -21,7 +21,8 @@ import { usePilot } from './usePilot';
 
 const H = 262;
 
-export function BusinessShowcase({ mode }: { mode: 'trader' | 'factory' }) {
+/** `onOpen` runs before a screen opens (the account shows this in a sheet, which must close first). */
+export function BusinessShowcase({ mode, onOpen }: { mode: 'trader' | 'factory'; onOpen?: () => void }) {
   const { t } = useI18n();
   const pilot = usePilot();
   const slide = (key: string, href: Href, render: FeatureSlide['render']): FeatureSlide => ({
@@ -29,7 +30,10 @@ export function BusinessShowcase({ mode }: { mode: 'trader' | 'factory' }) {
     tag: t(`common.motion.biz.${key}.tag`),
     title: t(`common.motion.biz.${key}.title`),
     render,
-    onPress: () => router.push(href),
+    onPress: () => {
+      onOpen?.();
+      router.push(href);
+    },
   });
   const slides: FeatureSlide[] =
     mode === 'factory'
@@ -43,5 +47,5 @@ export function BusinessShowcase({ mode }: { mode: 'trader' | 'factory' }) {
           slide('orders', '/trader/orders', (a) => <OrdersFlowScene active={a} height={H} replayable={false} />),
           slide('team', '/(trader)/team', (a) => <TeamScene active={a} height={H} replayable={false} />),
         ];
-  return <FeatureCarousel title={t('common.motion.biz.title')} slides={slides} inset={16} />;
+  return <FeatureCarousel slides={slides} inset={16} />;
 }

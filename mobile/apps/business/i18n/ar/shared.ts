@@ -84,6 +84,8 @@ export const shared = {
   },
 
   account: {
+    sections: { business: 'نشاطك', account: 'حسابك', help: 'المساعدة' },
+    tourHint: { trader: 'لقطات قصيرة: عرض السعر والمناقصة والطلب والفريق', factory: 'لقطات قصيرة: تصنيع الكبائن والفريق' },
     company: 'الشركة',
     traderMode: 'حساب تاجر',
     factoryMode: 'مصنع كبائن',
