@@ -223,8 +223,10 @@ Import only from `'@montra/core'` (never deep paths). Highlights:
   limits `MAX_REQUEST_FILES`, `MAX_OFFER_FILES`, `MARKET_FILE_MAX_MB`),
   `useVoiceRecorder()` + `uploadVoice(uri)`, `<VoiceNotePlayer uri/>`, `<ImageGrid images onAdd onRemove/>`.
 - **UI kit**: `Screen, Text, Button, Input, Card, Badge, Chip, ListItem, SectionHeader, Divider, EmptyState, ComingSoon,
-  ErrorState, Loading, Stars, Avatar, ImageGrid, ImageViewer, Price, SegmentedTabs, Modal (bottom sheet), CountryPicker, Icon, toast,
-  CopyButton / copyToClipboard(value)` (expo-clipboard + toast).
+  ErrorState, Loading, Stars, Avatar, ImageGrid, ImageViewer, PhotoPager (swiped photos, «1 / 5»), Price, SearchField, SegmentedTabs,
+  Modal (bottom sheet), CountryPicker, Icon, toast, CopyButton / copyToClipboard(value)` (expo-clipboard + toast).
+  `Button variant="soft"` is the quiet action inside a card; the screen's one primary goes in `Screen footer`.
+  Lists follow «Working-screen patterns» in `docs/MONTRA_DESIGN_SYSTEM.md` §7 (list first, filters in a sheet, rows in one card).
   Theme via `useTheme()` (`colors`, `spacing`, `radius`, `fontSize`) — do not hard-code colors.
 - **Type & icons**: text goes through core `Text` (Tajawal, family picked by weight; never set `fontFamily` yourself).
   A raw `TextInput` takes `useFontStyle()('400')`. `Icon` names come from `packages/core/src/ui/iconMap.ts`
