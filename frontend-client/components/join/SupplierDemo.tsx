@@ -369,7 +369,7 @@ export function SupplierDemo() {
                     ? L("سُلِّم", "Delivered")
                     : stage === "SHIPPED"
                       ? L("في الطريق", "On the way")
-                      : L("محتاج تجهيز", "To prepare")}
+                      : L("يحتاج تجهيزًا", "To prepare")}
                 </Badge>
               </div>
               <ul className="divide-y divide-border rounded-md border border-border text-sm">

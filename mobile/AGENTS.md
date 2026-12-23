@@ -163,7 +163,7 @@ trader/request/[id]  trader/market-settings  trader/orders/[id]
 trader/products/{new,[id]}  trader/item-requests/{index,new}  trader/returns/{index,[id]}
 factory/cabin-orders/[id]  factory/catalog/[id]  factory/catalog/pricing
 account/{notifications,settings,settlements,whatsapp,link-phone,delete}  account/support/{index,new,[id]}  account/invoices/[id]
-trader/products/bulk (bulk pricing)  trader/coverage (store coverage governorates)
+trader/products/bulk (bulk pricing; ?add=catalog opens «أضف من كتالوج مونترا»)  trader/coverage (store coverage governorates)
 tenders  tenders/[id]   TENDERS: traders bid on SUPPLY tenders (inbox type filter → full list)
 used/…   USED-MARKET: same routes as the customer app («منتجاتي» → «سوق المستعمل» in every mode)
 +native-intent   rewrites trader-portal links (trader.montralift.com): /market/<id> → /trader/request/<id>, /dashboard/… (README "App links (business app)"),

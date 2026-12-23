@@ -181,7 +181,6 @@ export const ALLOWLIST = {
   "frontend-trader/app/dashboard/listings/new/page.tsx": ["offgrid"],
   "frontend-trader/app/dashboard/listings/quick-edit/page.tsx": ["offgrid"],
   "frontend-trader/app/dashboard/market/[id]/page.tsx": ["palette"],
-  "frontend-trader/app/dashboard/market/page.tsx": ["palette"],
   "frontend-trader/app/dashboard/market/plan/page.tsx": ["palette"],
   "frontend-trader/app/dashboard/orders/[id]/page.tsx": ["offgrid","tinytext"],
   "frontend-trader/app/dashboard/support/[id]/page.tsx": ["offgrid"],

@@ -104,7 +104,7 @@ export function JoinForm({
       } else if (status === 400) {
         setSubmitError({
           tone: "destructive",
-          title: L("في بيانات محتاجة تتراجع", "Some details need another look"),
+          title: L("بعض البيانات تحتاج مراجعة", "Some details need another look"),
           body:
             serverMessage(axios.isAxiosError(err) ? err.response?.data : null) ??
             L("راجع البيانات وجرّب مرة أخرى.", "Please check your details and try again."),

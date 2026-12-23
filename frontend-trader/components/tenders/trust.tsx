@@ -97,7 +97,7 @@ export function FollowUpBox({
   };
   return (
     <Card className="space-y-3 p-4">
-      <p className="font-semibold">{L("المشروع ماشي؟", "Is the project on track?")}</p>
+      <p className="font-semibold">{L("هل يسير المشروع على ما يرام؟", "Is the project on track?")}</p>
       <div className="flex flex-wrap gap-2">
         {(Object.keys(PROGRESS) as TenderProgress[]).map((p) => (
           <Button key={p} size="sm" variant={mine === p ? "default" : "outline"} disabled={!!busy} onClick={() => go(p, () => submit(p))}>

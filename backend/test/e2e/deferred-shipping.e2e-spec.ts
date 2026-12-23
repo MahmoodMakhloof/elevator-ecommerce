@@ -275,7 +275,7 @@ describe('Deferred shipping (e2e)', () => {
     await shipAsTrader(sub.id, { status: 'SHIPPED', shippingClass: 'SMALL' }).expect(200);
     await http().post(`${P}/sub-orders/${sub.id}/admin-delivery-fee`).set(auth(admin)).send({ amount: 275, reason: 'اتفاق' }).expect(201);
     const res = await http().patch(`${P}/sub-orders/${sub.id}/delivery-fee`).set(auth(trader)).send({ shippingClass: 'LARGE' }).expect(400);
-    expect(res.body.message).toContain('سعر الشحن اتحدد من الإدارة');
+    expect(res.body.message).toContain('حددت الإدارة سعر الشحن');
     const so = await prisma.subOrder.findUniqueOrThrow({ where: { id: sub.id } });
     expect(Number(so.deliveryFee)).toBe(275);
     expect(so.deliveryFeeOverriddenAt).not.toBeNull();

@@ -157,7 +157,7 @@ describe("Shipping finalization", () => {
     });
     await expect(
       service.updateSubOrderStatus("sub", "trader", "DELIVERED", "user", { shippingClass: "MEDIUM" }),
-    ).rejects.toThrow("حجم الشحنة بيتحدد وقت الشحن بس");
+    ).rejects.toThrow("يُحدَّد حجم الشحنة وقت الشحن فقط");
   });
 
   it("claims the status with a guarded updateMany before writing", async () => {
@@ -241,7 +241,7 @@ describe("Shipping finalization", () => {
     parent.destinationSectionId = null;
     await expect(
       service.updateSubOrderStatus("sub", "trader", "SHIPPED", "user", { shippingClass: "MEDIUM" }),
-    ).rejects.toThrow("محافظة التسليم مش متحددة على الطلب — كلّم الإدارة");
+    ).rejects.toThrow("محافظة التسليم غير محددة في الطلب. تواصل مع الإدارة.");
     expect(prisma.subOrder.update).not.toHaveBeenCalled();
   });
 
@@ -276,7 +276,7 @@ describe("Shipping finalization", () => {
     it("refuses a supplier re-pick once an admin overrode the fee", async () => {
       shipped({ deliveryFeeOverriddenAt: new Date() });
       await expect(service.repickDeliveryFee("sub", "trader", "LARGE", "trader-user")).rejects.toThrow(
-        "سعر الشحن اتحدد من الإدارة — كلّم الإدارة لو محتاج تغيّره",
+        "حددت الإدارة سعر الشحن. تواصل معها إن أردت تغييره.",
       );
       expect(prisma.subOrder.updateMany).not.toHaveBeenCalled();
       expect(invoices.upsertShippingInvoice).not.toHaveBeenCalled();

@@ -134,7 +134,7 @@ export class ServiceCoverageService {
   /** Bulk upsert of `{ sectionId, type, isEnabled, inspectionFee|null }`. */
   async upsertAdmin(entries: UpsertCoverageEntry[]): Promise<AdminCoverageRow[]> {
     if (entries.length === 0) {
-      throw new BadRequestException('مفيش تغييرات للحفظ');
+      throw new BadRequestException('لا توجد تغييرات للحفظ');
     }
 
     // Validate every sectionId up front so an unknown id surfaces as a clean

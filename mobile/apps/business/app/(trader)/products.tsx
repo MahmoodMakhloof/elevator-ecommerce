@@ -172,7 +172,8 @@ export default function TraderProductsScreen() {
       icon="cube-outline"
       title={t('trader.products.emptyTitle')}
       message={t('trader.products.emptyHint')}
-      action={{ label: t('trader.products.add'), onPress: () => router.push('/trader/products/new'), icon: 'add' }}
+      action={{ label: t('trader.bulk.catalog.link'), onPress: () => router.push({ pathname: '/trader/products/bulk', params: { add: 'catalog' } }), icon: 'albums-outline' }}
+      secondaryAction={{ label: t('trader.products.add'), onPress: () => router.push('/trader/products/new'), icon: 'add' }}
     />
   ) : (
     <EmptyState icon="search-outline" title={t('trader.products.noMatchTitle')} message={t('trader.products.noMatchHint')} />

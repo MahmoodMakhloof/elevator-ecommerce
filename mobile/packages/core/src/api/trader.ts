@@ -262,6 +262,20 @@ export function availableItems(q: { search?: string; limit?: number } = {}): Pro
   return http.get('/supplier/listings/available-items', { search, limit });
 }
 
+/** What a pricing row shows of a catalog item. */
+export type CatalogItemBrief = Pick<CatalogItem, 'id' | 'name' | 'nameAr' | 'brand'> & {
+  category: { id: string; name: string; nameAr?: string | null } | null;
+};
+
+/**
+ * Every active catalog item I have not listed yet, to choose from by category and price at
+ * once. `compact` answers with names and category only, light enough for the whole catalog;
+ * an older backend ignores it and sends the full rows.
+ */
+export function catalogToPrice(signal?: AbortSignal): Promise<CatalogItemBrief[]> {
+  return http.get('/supplier/listings/available-items', { compact: 'true' }, { signal });
+}
+
 export function listingPriceHistory(id: string): Promise<ListingPriceHistoryEntry[]> {
   return http.get(`/supplier/listings/${encodeURIComponent(id)}/price-history`);
 }
@@ -629,6 +643,8 @@ export interface QuickEditResult {
   skipped: number;
   excluded: number;
   errors: string[];
+  /** The rows behind `errors` (an older backend leaves them out). */
+  rowErrors?: Array<{ itemId: string; code: string; message: string }>;
 }
 
 /** Dry-run preview (backend ImportPreview): per-row price-guard verdicts + totals. */

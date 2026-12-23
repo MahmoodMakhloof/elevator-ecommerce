@@ -89,11 +89,11 @@ export function reviewRequestEmailHtml(args: { orderNumber: string; firstName?: 
       <h1 style="margin:0 0 16px;font-size:20px;">قيّم تجربتك مع مونترا</h1>
       <p style="margin:0 0 12px;line-height:1.7;">${greeting}</p>
       <p style="margin:0 0 20px;line-height:1.7;">
-        طلبك رقم <strong dir="ltr">${escapeHtml(args.orderNumber)}</strong> وصلك، ونتمنى يكون كل حاجة تمام.
-        رأيك بيساعدنا نحسّن الخدمة، والتقييم مش هياخد أكتر من دقيقة.
+        طلبك رقم <strong dir="ltr">${escapeHtml(args.orderNumber)}</strong> وصلك، ونتمنى أن يكون كل شيء على ما يرام.
+        رأيك يساعدنا على تحسين الخدمة، ولا يستغرق التقييم أكثر من دقيقة.
       </p>
       <p style="margin:0 0 24px;">
-        <a href="${link}" style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;padding:12px 24px;border-radius:8px;font-weight:700;">
+        <a href="${link}" style="display:inline-block;background:#0A6FD8;color:#fff;text-decoration:none;padding:12px 24px;border-radius:8px;font-weight:700;">
           قيّم الطلب
         </a>
       </p>

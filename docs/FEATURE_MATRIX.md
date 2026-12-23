@@ -75,6 +75,7 @@ F cabin factory, P provider (verified technician / company), A admin.
 | Projects gallery | C, A | ✓ | — | ✓ `/projects-gallery` | — | ✓ `/completed-projects` |
 | Order reviews (Montra rating, no supplier identity) | C, A | ✓ | — | ✓ | — | ✓ `/reviews` |
 | Bulk pricing | T | — | ✓ `trader/products/bulk` | — | ✓ `listings/quick-edit` | — |
+| Add many catalog items at once, by category, and price them | T | — | ✓ `trader/products/bulk` («أضف من كتالوج مونترا»; a new shop lands there) | — | ✓ `listings/quick-edit` | — |
 | Store coverage (governorates) | T, A | — | ✓ `trader/coverage` | — | ✓ settings | ✓ |
 
 ## Services («اطلب فني», providers)

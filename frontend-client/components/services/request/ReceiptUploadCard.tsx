@@ -66,7 +66,7 @@ export function ReceiptUploadCard({
     setError(null);
 
     if (!file.type.startsWith("image/")) {
-      setError(ar ? "الملف لازم يكون صورة." : "The file must be an image.");
+      setError(ar ? "اختر ملف صورة." : "The file must be an image.");
       return;
     }
     if (file.size > MAX_FILE_BYTES) {

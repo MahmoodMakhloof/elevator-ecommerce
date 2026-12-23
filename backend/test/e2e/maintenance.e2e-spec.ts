@@ -249,7 +249,7 @@ describe('Maintenance subscriptions (e2e)', () => {
     await svc.runDaily(nearEnd);
     const reminded = await prisma.maintenanceSubscription.findUniqueOrThrow({ where: { id: sub.id } });
     expect(reminded.renewalReminderSentAt).not.toBeNull();
-    const reminders = await prisma.notification.count({ where: { userId: alice.id, title: 'عقد الصيانة قرب ينتهي' } });
+    const reminders = await prisma.notification.count({ where: { userId: alice.id, title: 'اقترب انتهاء عقد الصيانة' } });
     expect(reminders).toBe(1);
 
     await svc.runDaily(new Date(sub.endDate.getTime() + 2 * 86400000));

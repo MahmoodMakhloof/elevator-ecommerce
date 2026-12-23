@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * «بتشتغل باسم …»: shown on every page while a Montra admin works as this customer
+ * «تعمل الآن باسم …»: shown on every page while a Montra admin works as this customer
  * (GET /auth/me → actingAdmin). Ending drops only that session: the admin's own one comes back.
  */
 import { useEffect, useState } from "react";
@@ -81,7 +81,7 @@ export function ActingBar() {
     <div role="status" className="sticky top-0 z-[60] flex h-12 items-center gap-3 bg-signal px-4 text-sm font-medium text-signal-foreground">
       <UserCog aria-hidden className="size-5 shrink-0" />
       <p className="m-0 min-w-0 flex-1 truncate">
-        {ar ? "بتشتغل باسم " : "Working as "}
+        {ar ? "تعمل الآن باسم " : "Working as "}
         <b>{user.name}</b>
         {user.loginPhone ? <> · <bdi dir="ltr">{user.loginPhone}</bdi></> : null}
       </p>

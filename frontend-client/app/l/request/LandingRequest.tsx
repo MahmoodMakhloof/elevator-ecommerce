@@ -100,7 +100,7 @@ export function LandingRequest() {
         attribution: attributionPayload({ landingPath: "/l/request", ...metaContext(eventId.current) }),
       });
       trackMetaLead(eventId.current);
-      toast.success(L("اتبعت طلبك للتجار", "Your request was sent to traders"));
+      toast.success(L("أُرسل طلبك إلى التجار", "Your request was sent to traders"));
       router.push(`/market/requests/${created.id}?sent=${Math.max(0, Number(created.tradersNotified) || 0)}`);
     } catch (err) {
       const pilot = pilotRefusal(err);
@@ -108,7 +108,7 @@ export function LandingRequest() {
         setOutOfArea({ message: pilot.message });
         return;
       }
-      toast.error(apiError(err, L("مقدرناش نبعت الطلب، جرّب تاني", "Could not send the request, try again")));
+      toast.error(apiError(err, L("تعذّر إرسال الطلب. حاول مرة أخرى", "Could not send the request, try again")));
     } finally {
       setSubmitting(false);
     }
@@ -125,15 +125,15 @@ export function LandingRequest() {
 
   const wa = whatsappHref(
     contact.whatsapp,
-    `${L("السلام عليكم، محتاج قطعة مصعد.", "Hello, I need an elevator part.")}${whatsappTag()}`,
+    `${L("السلام عليكم، أحتاج قطعة مصعد.", "Hello, I need an elevator part.")}${whatsappTag()}`,
   );
 
   if (needLogin && !user) {
     return (
       <main data-v2 className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 px-4 py-6">
-        <h1 className="m-0 text-xl font-bold">{L("كمّل بالموبايل", "Continue with your phone")}</h1>
+        <h1 className="m-0 text-xl font-bold">{L("أكمل برقم موبايلك", "Continue with your phone")}</h1>
         <p className="m-0 text-[14px] text-muted-foreground">
-          {L("هنبعتلك كود على واتساب عشان توصلك العروض على نفس الرقم.", "We send a code on WhatsApp so the offers reach you on the same number.")}
+          {L("سنرسل لك رمزًا على واتساب لتصلك العروض على الرقم نفسه.", "We send a code on WhatsApp so the offers reach you on the same number.")}
         </p>
         <PhoneOtpLogin
           embedded
@@ -150,9 +150,9 @@ export function LandingRequest() {
     <main data-v2 className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 px-4 py-6">
       {outOfArea ? <WaitlistCard countryCode={countryCode} section="market" message={outOfArea.message} /> : null}
       <header className="flex flex-col gap-1">
-        <h1 className="m-0 text-2xl font-extrabold leading-tight">{L("محتاج قطعة مصعد؟", "Need an elevator part?")}</h1>
+        <h1 className="m-0 text-2xl font-extrabold leading-tight">{L("تحتاج قطعة مصعد؟", "Need an elevator part?")}</h1>
         <p className="m-0 text-[14px] text-muted-foreground">
-          {L("صوّرها أو قول اسمها، وتجيلك عروض من تجار في بلدك. مجاناً.", "Snap it or name it, and get offers from traders in your country. Free.")}
+          {L("صوّرها أو اكتب اسمها، وتصلك عروض من تجار في بلدك مجانًا.", "Snap it or name it, and get offers from traders in your country. Free.")}
         </p>
       </header>
 
@@ -185,7 +185,7 @@ export function LandingRequest() {
       </div>
       {photos.length === 0 && (
         <button type="button" onClick={() => gallery.current?.click()} className="focus-ring -mt-2 self-start text-[13px] font-semibold text-action underline">
-          {L("أو اختار من الصور", "Or pick from your photos")}
+          {L("أو اختر من الصور", "Or pick from your photos")}
         </button>
       )}
 
@@ -214,7 +214,7 @@ export function LandingRequest() {
         className="focus-ring press mt-1 flex h-14 items-center justify-center gap-2 rounded-md bg-action text-[16px] font-bold text-action-foreground disabled:opacity-50"
       >
         {submitting ? <Loader2 aria-hidden className="size-5 animate-spin" /> : null}
-        {L("ابعت الطلب للتجار", "Send to traders")}
+        {L("أرسل الطلب إلى التجار", "Send to traders")}
       </button>
 
       {wa ? (
@@ -224,7 +224,7 @@ export function LandingRequest() {
           rel="noopener noreferrer"
           className="focus-ring press flex h-12 items-center justify-center gap-2 rounded-md border-[1.5px] border-border-strong text-[15px] font-semibold"
         >
-          <MessageCircle aria-hidden className="size-5" /> {L("كلمنا على واتساب", "Chat on WhatsApp")}
+          <MessageCircle aria-hidden className="size-5" /> {L("راسلنا على واتساب", "Chat on WhatsApp")}
         </a>
       ) : null}
     </main>

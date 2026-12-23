@@ -190,16 +190,23 @@ export class SupplierListingsController {
   @ApiOperation({ summary: "Get items not yet listed by current supplier" })
   @ApiQuery({ name: "search", required: false, description: "Every word must match the name, Arabic name or brand" })
   @ApiQuery({ name: "limit", required: false, description: `At most this many items (max ${AVAILABLE_ITEMS_MAX_LIMIT}); all when absent` })
+  @ApiQuery({
+    name: "compact",
+    required: false,
+    description: "true: only the id, names, brand and category of each item (the app lists the whole catalog to price it)",
+  })
   findAvailable(
     @CurrentUser("id") userId: string,
     @Query("search") search?: string,
     @Query("q") q?: string,
-    @Query("limit") limit?: string
+    @Query("limit") limit?: string,
+    @Query("compact") compact?: string
   ) {
     return this.listingsService.findAvailableItems(userId, {
       // `q` is accepted as an alias of `search`.
       search: typeof search === "string" && search.trim() ? search : typeof q === "string" ? q : undefined,
       limit: parseOptionalLimit(limit, AVAILABLE_ITEMS_MAX_LIMIT),
+      compact: compact === "true",
     });
   }
 

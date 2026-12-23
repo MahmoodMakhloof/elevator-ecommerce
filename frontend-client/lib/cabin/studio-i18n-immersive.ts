@@ -93,7 +93,7 @@ export const IMMERSIVE_AR: Record<keyof typeof IMMERSIVE_EN, string> = {
   "imm.cancel": "إلغاء",
   "imm.photoDone": "تم تنزيل الصورة.",
   "imm.photoFailed": "تعذّر إنشاء الصورة. جرّب مقاس أصغر.",
-  "imm.photoNo3d": "الصورة الاحترافية محتاجة العرض ثلاثي الأبعاد، وهو غير متاح على هذا الجهاز.",
+  "imm.photoNo3d": "تحتاج الصورة الاحترافية إلى العرض ثلاثي الأبعاد، وهو غير متاح على هذا الجهاز.",
 
   "imm.ar": "شاهدها في مكانها",
   "imm.arShort": "AR",

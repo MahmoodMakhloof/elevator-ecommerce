@@ -329,7 +329,7 @@ export function InstantStepper({ jobId, decimals, onChange, initial }: { jobId: 
             {L(`ادفع ${money(v.pay.amount, v.pay.currency ?? "EGP", decimals)} لمونترا`, `Pay ${money(v.pay.amount, v.pay.currency ?? "EGP", decimals)} to Montra`)}
           </h3>
           <p className="m-0 text-sm text-muted-foreground">
-            {L("ادفع لمونترا وليس للفني. نحتفظ بالمبلغ وندفعه للفني بعد انتهاء فترة الاعتراض، فلو حصلت مشكلة فمبلغك محفوظ.", "Pay Montra, not the technician. We hold the money and release it to him after the objection window, so your payment is protected.")}
+            {L("ادفع لمونترا وليس للفني. نحتفظ بالمبلغ وندفعه للفني بعد انتهاء فترة الاعتراض، فإن حدثت مشكلة فمبلغك محفوظ.", "Pay Montra, not the technician. We hold the money and release it to him after the objection window, so your payment is protected.")}
           </p>
           {v.pay.charge?.status === "RECEIPT_SUBMITTED" ? (
             <p role="status" className="m-0 rounded-md bg-muted px-4 py-3 text-sm">{L("استلمنا إيصال التحويل وفريق مونترا يراجعه الآن. سيتأكد الدفع تلقائيًا.", "We received your transfer receipt and Montra is reviewing it. The payment confirms automatically.")}</p>

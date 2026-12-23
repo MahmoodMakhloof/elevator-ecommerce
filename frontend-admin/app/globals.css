@@ -168,9 +168,14 @@
     "Segoe UI", Tahoma, sans-serif;
 }
 
-* {
-  box-sizing: border-box;
-  border-color: hsl(var(--border));
+/* The default border colour. In the base layer, so a border utility (border-input, border-action,
+   border-transparent…) wins over it: outside a layer it beat every one of them. */
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: hsl(var(--border));
+  }
 }
 
 html {
