@@ -20,7 +20,6 @@ import {
   ChevronRight,
   FileText,
   Heart,
-  MapPin,
   Megaphone,
   MessageCircle,
   MessagesSquare,
@@ -101,7 +100,8 @@ export function useUsedCopy() {
         .map((p) => p.value)
         .join("")
         .replace(/[‎‏؜]/g, "");
-      const unit = parts.find((p) => p.type === "currency")?.value ?? currency;
+      // «ج.م.‏» → «ج.م», as everywhere else on the site.
+      const unit = (parts.find((p) => p.type === "currency")?.value ?? currency).replace(/[\u200e\u200f\u061c]/g, "").replace(/\.$/, "");
       return { value, unit };
     } catch {
       return { value: String(amount), unit: currency };
@@ -285,24 +285,20 @@ export function UsedPrice({ item, big }: { item: { priceMode: PriceMode; price: 
   );
 }
 
-/** Seller name + one trust signal: «بائع موثّق», else the rating, else the seller kind. */
+/** The seller on one line: the name with the verified mark, and the rating (else what they are). */
 export function SellerTrust({ seller }: { seller: Seller | null }) {
   const c = useUsedCopy();
   if (!seller) return null;
   return (
-    <span className="flex min-w-0 items-center gap-2 text-[13px] text-muted-foreground">
+    <span className="flex min-w-0 items-center gap-2 text-[13px]">
       <span className="truncate">{seller.name}</span>
-      {seller.verified ? (
-        <Pill tone="action">
-          <BadgeCheck aria-hidden strokeWidth={1.75} />
-          {c.L("بائع موثّق", "Verified seller")}
-        </Pill>
-      ) : seller.ratingCount ? (
-        <span aria-label={c.L(`التقييم ${seller.rating.toFixed(1)} من ${seller.ratingCount}`, `Rated ${seller.rating.toFixed(1)} by ${seller.ratingCount}`)}>
+      {seller.verified ? <BadgeCheck role="img" aria-label={c.L("بائع موثّق", "Verified seller")} className="size-4 shrink-0 text-action-text" strokeWidth={2} /> : null}
+      {seller.ratingCount ? (
+        <span className="shrink-0 text-muted-foreground" aria-label={c.L(`التقييم ${seller.rating.toFixed(1)} من ${seller.ratingCount}`, `Rated ${seller.rating.toFixed(1)} by ${seller.ratingCount}`)}>
           <RatingText rating={seller.rating} count={seller.ratingCount} />
         </span>
-      ) : (
-        <Pill>{c.sellerKind(seller.kind)}</Pill>
+      ) : seller.verified ? null : (
+        <span className="shrink-0 text-muted-foreground">{c.sellerKind(seller.kind)}</span>
       )}
     </span>
   );
@@ -313,41 +309,37 @@ export function UsedThumb({ src, alt, className = "size-24" }: { src: string | n
   const c = useUsedCopy();
   if (src) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={assetUrl(src)} alt={alt} className={`${className} shrink-0 rounded-sm bg-surface-sunken object-cover`} loading="lazy" />;
+    return <img src={assetUrl(src)} alt={alt} className={`${className} shrink-0 rounded-md bg-surface-sunken object-cover`} loading="lazy" />;
   }
   return (
-    <span className={`${className} grid shrink-0 place-items-center rounded-sm bg-surface-sunken text-text-faint`} role="img" aria-label={c.L("لا توجد صورة", "No photo")}>
+    <span className={`${className} grid shrink-0 place-items-center rounded-md bg-surface-sunken text-text-faint`} role="img" aria-label={c.L("لا توجد صورة", "No photo")}>
       <Box aria-hidden className="size-7" strokeWidth={1.75} />
     </span>
   );
 }
 
 /**
- * The one listing card of سوق المستعمل: 96px square photo (radius 8), title,
- * price (LTR, Latin digits), condition, place, seller trust. `sellerView` swaps
- * the seller line for the seller's own numbers (views, contacts, buyers who
+ * The one listing card of سوق المستعمل: 96px square photo, title, price (LTR, Latin
+ * digits), then condition and place on one line and the seller under them. `sellerView`
+ * swaps the seller line for the seller's own numbers (views, contacts, buyers who
  * confirmed).
  */
 export function ListingCard({ item, showStatus, sellerView }: { item: Listing; showStatus?: boolean; sellerView?: boolean }) {
   const c = useUsedCopy();
-  const place = c.place(item);
+  const about = [item.condition ? c.condition(item.condition) : null, c.place(item)].filter(Boolean).join(" · ");
   return (
-    <Link href={usedRoutes.listing(item.id)} className={`${card} press flex gap-3 transition-shadow hover:shadow-2 ${focus}`}>
+    <Link href={usedRoutes.listing(item.id)} className={`${card} press flex gap-3 transition-shadow hover:shadow-2 max-md:p-3 ${focus}`}>
       <UsedThumb src={item.images[0]} alt={item.title} />
-      <div className="min-w-0 flex-1 space-y-1">
-        <p className="line-clamp-2 text-[15px] font-medium leading-snug">{item.title}</p>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <p className="line-clamp-2 text-[15px] font-semibold leading-snug">{item.title}</p>
         <UsedPrice item={item} />
-        <div className="flex flex-wrap gap-1">
-          {showStatus ? <StatusPill status={item.status} /> : null}
-          <ConditionPill condition={item.condition} />
-          {item.safetyCritical ? <Pill tone="warning">{c.L("قطعة أمان", "Safety part")}</Pill> : null}
-          {item.featured ? <Pill tone="action">{c.L("مميز", "Featured")}</Pill> : null}
-        </div>
-        {place ? (
-          <span className="flex items-center gap-1 truncate text-[13px] text-muted-foreground">
-            <MapPin aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />
-            <span className="truncate">{place}</span>
-          </span>
+        {about ? <span className="truncate text-[13px] text-muted-foreground">{about}</span> : null}
+        {showStatus || item.safetyCritical || item.featured ? (
+          <div className="flex flex-wrap gap-1">
+            {showStatus ? <StatusPill status={item.status} /> : null}
+            {item.safetyCritical ? <Pill tone="warning">{c.L("قطعة أمان", "Safety part")}</Pill> : null}
+            {item.featured ? <Pill tone="action">{c.L("مميز", "Featured")}</Pill> : null}
+          </div>
         ) : null}
         {sellerView ? (
           <span className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
@@ -577,12 +569,12 @@ export type UsedSide = "buy" | "sell";
 export function UsedSideSwitch({ value, onChange }: { value: UsedSide; onChange: (s: UsedSide) => void }) {
   const c = useUsedCopy();
   const sides = [
-    { key: "buy" as const, Icon: ShoppingBag, title: c.L("اشترِ مستعملًا", "Buy used"), hint: c.L("ابحث وقارن واحفظ ما يناسبك", "Search, compare and save what suits you") },
-    { key: "sell" as const, Icon: Tag, title: c.L("بِع قطعتك", "Sell your part"), hint: c.L("اعرض قطعتك ويتواصل معك المشترون", "List your part and buyers contact you") },
+    { key: "buy" as const, Icon: ShoppingBag, title: c.L("اشترِ مستعملًا", "Buy used") },
+    { key: "sell" as const, Icon: Tag, title: c.L("بِع قطعتك", "Sell your part") },
   ];
   return (
-    <div role="tablist" aria-label={c.L("شراء أو بيع", "Buy or sell")} className="grid grid-cols-2 gap-3">
-      {sides.map(({ key, Icon, title, hint }) => {
+    <div role="tablist" aria-label={c.L("شراء أو بيع", "Buy or sell")} className="grid grid-cols-2 gap-1 rounded-md bg-muted p-1 md:max-w-md">
+      {sides.map(({ key, Icon, title }) => {
         const active = value === key;
         return (
           <button
@@ -591,13 +583,12 @@ export function UsedSideSwitch({ value, onChange }: { value: UsedSide; onChange:
             role="tab"
             aria-selected={active}
             onClick={() => onChange(key)}
-            className={`press flex min-h-28 flex-col items-start gap-1 rounded-lg p-4 text-start shadow-1 transition-colors ${focus} ${
-              active ? "bg-action-soft text-action-text ring-2 ring-action" : "bg-card text-foreground hover:bg-muted"
+            className={`flex h-11 items-center justify-center gap-2 rounded-sm text-[15px] transition-colors ${focus} ${
+              active ? "bg-card font-bold text-foreground shadow-1" : "font-medium text-muted-foreground hover:text-foreground"
             }`}
           >
-            <Icon aria-hidden className="size-6" strokeWidth={1.75} />
-            <span className="text-base font-bold">{title}</span>
-            <span className={`text-[13px] ${active ? "text-action-text" : "text-muted-foreground"}`}>{hint}</span>
+            <Icon aria-hidden className={`size-5 ${active ? "text-action-text" : ""}`} strokeWidth={1.75} />
+            {title}
           </button>
         );
       })}
@@ -607,22 +598,22 @@ export function UsedSideSwitch({ value, onChange }: { value: UsedSide; onChange:
 
 const LINK_ICONS = { heart: Heart, megaphone: Megaphone, chats: MessagesSquare, tags: Tags };
 
-/** The side's own screens, one row each (a single card, divider rows inside). */
-export function UsedLinks({ links }: { links: Array<{ href: string; icon: keyof typeof LINK_ICONS; title: string; subtitle?: string; onClick?: (e: React.MouseEvent) => void }> }) {
-  const c = useUsedCopy();
-  const Chevron = c.ar ? ChevronLeft : ChevronRight;
+/** The side's own screens in one strip (icon and a short name each), so the listings start on the first screen. */
+export function UsedLinks({ links }: { links: Array<{ href: string; icon: keyof typeof LINK_ICONS; title: string; hint?: string; onClick?: (e: React.MouseEvent) => void }> }) {
   return (
-    <nav className="divide-y divide-divider overflow-hidden rounded-lg bg-card shadow-1">
+    <nav className="grid auto-cols-fr grid-flow-col divide-x divide-divider overflow-hidden rounded-lg bg-card shadow-1">
       {links.map((l) => {
         const Icon = LINK_ICONS[l.icon];
         return (
-          <Link key={l.href} href={l.href} onClick={l.onClick} className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action">
-            <Icon aria-hidden className="size-5 shrink-0 text-action-text" strokeWidth={1.75} />
-            <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-medium">{l.title}</span>
-              {l.subtitle ? <span className="block text-[13px] text-muted-foreground">{l.subtitle}</span> : null}
-            </span>
-            <Chevron aria-hidden className="size-4 shrink-0 text-text-faint" strokeWidth={1.75} />
+          <Link
+            key={l.href}
+            href={l.href}
+            onClick={l.onClick}
+            title={l.hint}
+            className="flex min-h-[52px] min-w-0 items-center justify-center gap-2 px-2 text-[13px] font-medium hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action md:text-sm"
+          >
+            <Icon aria-hidden className="size-[18px] shrink-0 text-action-text" strokeWidth={1.75} />
+            <span className="truncate">{l.title}</span>
           </Link>
         );
       })}

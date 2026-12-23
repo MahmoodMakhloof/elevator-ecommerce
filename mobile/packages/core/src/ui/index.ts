@@ -28,6 +28,7 @@ export { CountryPicker, type CountryPickerProps } from './CountryPicker';
 export { VoiceNotePlayer, type VoiceNotePlayerProps } from './VoiceNotePlayer';
 export { CopyButton, copyToClipboard, type CopyButtonProps } from './CopyButton';
 export { ImageViewer, type ImageViewerProps } from './ImageViewer';
+export { PhotoPager, type PhotoPagerProps } from './PhotoPager';
 export { SkeletonBox, ListSkeleton, DetailSkeleton } from './Skeleton';
 export { OfflineBanner } from './OfflineBanner';
 export { NoPermission, type NoPermissionProps } from './NoPermission';

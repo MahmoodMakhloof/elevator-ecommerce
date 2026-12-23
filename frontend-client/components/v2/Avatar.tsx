@@ -22,7 +22,8 @@ export function Avatar({
   shape?: "square" | "round";
   className?: string;
 }) {
-  const initial = (name || "").trim().charAt(0).toUpperCase() || "M";
+  // «الأفق للمصاعد» → «أ»: the article says nothing.
+  const initial = (name || "").trim().replace(/^ال(?=[\u0600-\u06FF]{2})/, "").charAt(0).toUpperCase() || "M";
   return (
     <span
       aria-hidden
