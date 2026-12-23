@@ -277,9 +277,9 @@ export function ItemDetailClient({
       {/* grid-cols-1 (minmax(0,1fr)) on phones: an auto column would grow to
           its widest child and push the page past the screen edge. */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-12">
-        {/* Gallery — 1:1 on the sunken well, the frame reserved before load (ق٧) */}
+        {/* Gallery — 1:1 on white like the photos themselves, the frame reserved before load (ق٧) */}
         <div className="min-w-0 space-y-3 lg:sticky lg:top-24 lg:self-start">
-          <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-well">
+          <div className={cn("relative aspect-square w-full overflow-hidden rounded-xl shadow-1", showActiveImage ? "bg-photo" : "bg-well")}>
             {showActiveImage ? (
               <Image
                 key={activeSrc}
@@ -320,7 +320,7 @@ export function ItemDetailClient({
                   type="button"
                   key={img + index}
                   className={cn(
-                    "focus-ring relative aspect-square min-h-11 overflow-hidden rounded-sm bg-well transition-opacity duration-200",
+                    "focus-ring relative aspect-square min-h-11 overflow-hidden rounded-sm border bg-photo transition-opacity duration-200",
                     index === activeImage ? "ring-2 ring-action" : "opacity-80 hover:opacity-100"
                   )}
                   onClick={() => setActiveImage(index)}

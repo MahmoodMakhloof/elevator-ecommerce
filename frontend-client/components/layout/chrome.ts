@@ -42,15 +42,12 @@ export function hidesBottomNav(pathname: string | null): boolean {
 /**
  * Where the floating «مساعدة» button may show.
  *  - "none": never (cart and checkout: nothing may cover «المتابعة للدفع»).
- *  - "all": desktop and phones (browse pages UX_IA §3 names: home, categories).
- *  - "desktop": lg and up only: on phones it would sit over cards and CTAs.
+ *  - "desktop": lg and up only. On phones it sat over cards and their buttons
+ *    (owner, 2026-12-23); there the assistant and support are the first rows of
+ *    «الرسائل» in the bottom bar.
  */
-export function helpFabMode(pathname: string | null): "none" | "all" | "desktop" {
-  if (!pathname) return "desktop";
-  if (/^\/(cart|checkout)(\/|$)/.test(pathname)) return "none";
-  if (isFocusRoute(pathname) || isTransactionalRoute(pathname)) return "desktop";
-  if (["/", "/categories", "/how-it-works", "/about"].includes(pathname)) return "all";
-  return "desktop";
+export function helpFabMode(pathname: string | null): "none" | "desktop" {
+  return pathname && /^\/(cart|checkout)(\/|$)/.test(pathname) ? "none" : "desktop";
 }
 
 /** Tabs of the customer site (docs/UX_IA.md §3): the same five as the app. */

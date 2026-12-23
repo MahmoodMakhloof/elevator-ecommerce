@@ -20,7 +20,7 @@ interface ProductGridProps {
   /**
    * Phones always get two cards per row (one tall card per row made the
    * catalogue ~26,000 px long on a phone). "dense" (the home page): a row
-   * that swipes on phones (wide, short cards: a 4:3 picture), one row of three from sm and of four from lg.
+   * that swipes on phones (two cards and the edge of the third), one row of three from sm and of four from lg.
    */
   columns?: "default" | "dense";
   /**
@@ -73,7 +73,7 @@ export function ProductGrid({ items, priorityCount = 0, columns = "default", emp
     <div
       className={
         columns === "dense"
-          ? "-mx-5 mt-4 flex snap-x gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] max-sm:[&>*]:w-[64%] max-sm:[&_.aspect-square]:aspect-[4/3] max-sm:[&>*]:shrink-0 max-sm:[&>*]:snap-start sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0 sm:max-lg:[&>*:nth-child(n+4)]:hidden lg:grid-cols-4 lg:[&>*:nth-child(n+5)]:hidden"
+          ? "-mx-5 flex snap-x scroll-px-5 gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] max-sm:[&>*]:w-[168px] max-sm:[&>*]:shrink-0 max-sm:[&>*]:snap-start sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0 sm:max-lg:[&>*:nth-child(n+4)]:hidden lg:grid-cols-4 lg:[&>*:nth-child(n+5)]:hidden"
           : "mt-4 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3 2xl:grid-cols-4"
       }
     >

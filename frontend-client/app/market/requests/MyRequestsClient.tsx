@@ -1,28 +1,26 @@
 "use client";
 
 /**
- * «طلباتي» → price requests (the open market). v2 rows: photo (or a camera
- * glyph on the sunken surface), title + status, meta, then offers — «عرضان
- * جديدان» and the lowest price on one vertical line — or «في انتظار العروض».
+ * «طلباتي» → price requests (the open market), in the order the customer needs
+ * them: «يحتاج ردك» first (offers to compare), then «قيد المتابعة», then
+ * «منتهية» (components/market/RequestList.tsx, the same order as the app).
  * States: skeleton, empty (with the one action), error (retry), offline.
  */
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
-import { Camera, ChevronLeft, ChevronRight, ClipboardList, Plus } from "lucide-react";
+import { ClipboardList, Loader2, Plus } from "lucide-react";
+import { toast } from "sonner";
 import { apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
 import type { PartRequestStatus, PartRequestSummary } from "@/lib/market/types";
-import { apiError, useMarket } from "@/components/market/shared";
+import { apiError } from "@/components/market/shared";
+import { ReplyRequests, RequestRows, useRequestEntries } from "@/components/market/RequestList";
 import { OrdersSwitch } from "@/components/layout/OrdersSwitch";
-import { Img } from "@/components/v2/Img";
-import { Price } from "@/components/v2/Price";
 import { StatusBadge as V2Badge } from "@/components/v2/StatusBadge";
 import { ErrorState, OfflineBanner, SignInState, StateView, useOnReconnect } from "@/components/v2/StateView";
 import { useV2 } from "@/lib/i18n/v2";
-import { useV11 } from "@/lib/i18n/v11";
-import { groupByBatch } from "@/lib/quotes/cart-mode";
 
 /** Kept for other screens that import it: the request status as a v2 badge. */
 export function StatusBadge({ status }: { status: PartRequestStatus }) {
@@ -31,14 +29,14 @@ export function StatusBadge({ status }: { status: PartRequestStatus }) {
 }
 
 export function MyRequestsClient() {
-  const { place, ago } = useMarket();
   const c = useV2();
-  const v11 = useV11();
   const router = useRouter();
   const { user, sessionState } = useAuthStore();
   const [items, setItems] = useState<PartRequestSummary[] | null>(null);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const Chevron = c.ar ? ChevronLeft : ChevronRight;
 
   useEffect(() => {
     if (sessionState === "anonymous") router.replace("/login?redirect=/market/requests");
@@ -48,7 +46,11 @@ export function MyRequestsClient() {
     setError(null);
     apiClient
       .getMyPartRequests()
-      .then((r) => setItems(r.items))
+      .then((r) => {
+        setItems(r.items);
+        setTotal(r.total ?? r.items.length);
+        setPage(1);
+      })
       .catch((err) => setError(apiError(err, c.home.loadError)));
   }, [c.home.loadError]);
 
@@ -56,6 +58,26 @@ export function MyRequestsClient() {
     if (user) load();
   }, [user, load]);
   useOnReconnect(load);
+
+  const more = () => {
+    setLoadingMore(true);
+    apiClient
+      .getMyPartRequests(page + 1)
+      .then((r) => {
+        // A request sent meanwhile shifts the pages by one: never show an entry twice.
+        setItems((old) => [...(old ?? []), ...r.items.filter((x) => !(old ?? []).some((o) => o.id === x.id))]);
+        setTotal(r.items.length ? r.total : 0);
+        setPage((n) => n + 1);
+      })
+      .catch((err) => toast.error(apiError(err, c.home.loadError)))
+      .finally(() => setLoadingMore(false));
+  };
+
+  const entries = useRequestEntries(items ?? []);
+  const reply = entries.filter((e) => e.group === "reply");
+  const running = entries.filter((e) => e.group === "running");
+  const done = entries.filter((e) => e.group === "done");
+  const heading = "m-0 flex items-center gap-2 text-[17px] font-bold leading-6";
 
   if (sessionState === "anonymous") return <SignInState redirect="/market/requests" />;
 
@@ -67,14 +89,12 @@ export function MyRequestsClient() {
         <Link
           href="/market"
           className={cn(
-            "focus-ring press flex h-11 items-center gap-2 rounded-md px-4 text-sm font-semibold",
-            // One filled primary per screen: the empty state's own CTA takes it when there is nothing yet.
-            items?.length === 0
-              ? "border-[1.5px] border-action text-action-text"
-              : "bg-action text-action-foreground hover:bg-action-hover",
+            "focus-ring press flex h-11 shrink-0 items-center gap-1.5 rounded-md px-4 text-sm font-semibold",
+            // One filled primary per screen: the first request to answer, or the empty state's own CTA, takes it.
+            items && !reply.length && items.length > 0 ? "bg-action text-action-foreground hover:bg-action-hover" : "bg-action-soft text-action-text",
           )}
         >
-          <Plus aria-hidden className="size-5" strokeWidth={1.75} />
+          <Plus aria-hidden className="size-[18px]" strokeWidth={2} />
           {c.market.newRequest}
         </Link>
       </div>
@@ -101,92 +121,37 @@ export function MyRequestsClient() {
         />
       ) : null}
 
-      {items?.length ? (
-        <ul className="m-0 flex list-none flex-col gap-3 p-0">
-          {/* v11: requests sent together (one batchId) show as one row → the batch page. */}
-          {groupByBatch<PartRequestSummary>(items).map((g, i) => {
-            if (g.kind === "single") {
-              const r = g.row;
-              return (
-                <li key={r.id} className="v2-rise" style={{ ["--i" as string]: i }}>
-                  <Link href={`/market/requests/${r.id}`} className="focus-ring press flex items-center gap-4 rounded-lg bg-card p-4 shadow-1">
-                    {r.images?.[0] ? (
-                      <Img src={r.images[0]} frameClassName="size-16 shrink-0 rounded-sm" />
-                    ) : (
-                      <span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-sm bg-divider text-muted-foreground">
-                        <Camera className="size-6" strokeWidth={1.5} />
-                      </span>
-                    )}
-                    <span className="flex min-w-0 flex-1 flex-col gap-1">
-                      <span className="flex items-start justify-between gap-2">
-                        <span className="truncate text-[15px] font-semibold">{r.title}</span>
-                        <StatusBadge status={r.status} />
-                      </span>
-                      <span className="truncate text-[13px] text-muted-foreground tabular">
-                        {[r.reference, place(r), ago(r.createdAt), (r.lineCount ?? 1) > 1 ? c.market.items(r.lineCount ?? 1) : null].filter(Boolean).join(" · ")}
-                      </span>
-                      <span className="flex items-center justify-between gap-2 text-[13px]">
-                        {r.offersCount > 0 ? (
-                          <>
-                            <span className="font-semibold text-action-text tabular">{c.market.offersCount(r.offersCount)}</span>
-                            {r.bestPrice != null ? (
-                              <span className="flex items-baseline gap-1 text-muted-foreground">
-                                {c.home.lowestOffer}{" "}
-                                <Price amount={r.bestPrice} currency={r.country.currency} decimals={r.country.currencyDecimals} size="sm" className="text-foreground" />
-                              </span>
-                            ) : null}
-                          </>
-                        ) : (
-                          <span className="text-muted-foreground">{c.home.waiting}</span>
-                        )}
-                      </span>
-                    </span>
-                    <Chevron aria-hidden className="size-5 shrink-0 text-text-faint" strokeWidth={1.75} />
-                  </Link>
-                </li>
-              );
-            }
-            const first = g.rows[0];
-            const size = Math.max(g.rows.length, first.batchSize ?? 0);
-            const offers = g.rows.reduce((n, x) => n + (x.offersCount || 0), 0);
-            const open = g.rows.some((x) => x.status === "OPEN");
-            return (
-              <li key={g.batchId} className="v2-rise" style={{ ["--i" as string]: i }}>
-                <Link
-                  href={`/market/batches/${encodeURIComponent(g.batchId)}`}
-                  data-batch-row={g.batchId}
-                  className="focus-ring press flex items-center gap-4 rounded-lg bg-card p-4 shadow-1"
-                >
-                  {first.images?.[0] ? (
-                    <Img src={first.images[0]} frameClassName="size-16 shrink-0 rounded-sm" />
-                  ) : (
-                    <span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-sm bg-divider text-muted-foreground">
-                      <Camera className="size-6" strokeWidth={1.5} />
-                    </span>
-                  )}
-                  <span className="flex min-w-0 flex-1 flex-col gap-1">
-                    <span className="flex items-start justify-between gap-2">
-                      <span className="truncate text-[15px] font-semibold">{v11.list.batchTitle(size)}</span>
-                      <StatusBadge status={open ? "OPEN" : first.status} />
-                    </span>
-                    <span className="truncate text-[13px] text-foreground">{g.rows.map((x) => x.title).join("، ")}</span>
-                    <span className="truncate text-[13px] text-muted-foreground tabular">
-                      {[first.reference, place(first), ago(first.createdAt)].filter(Boolean).join(" · ")}
-                    </span>
-                    <span className="flex items-center justify-between gap-2 text-[13px]">
-                      {offers > 0 ? (
-                        <span className="font-semibold text-action-text tabular">{c.market.offersCount(offers)}</span>
-                      ) : (
-                        <span className="text-muted-foreground">{c.home.waiting}</span>
-                      )}
-                    </span>
-                  </span>
-                  <Chevron aria-hidden className="size-5 shrink-0 text-text-faint" strokeWidth={1.75} />
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+      {reply.length ? (
+        <section className="flex flex-col gap-3">
+          <h2 className={heading}>
+            {c.home.needsReply}
+            <span className="grid h-[22px] min-w-[22px] place-items-center rounded-full bg-signal px-1 text-[13px] font-bold leading-none text-signal-foreground tabular">{reply.length}</span>
+          </h2>
+          <ReplyRequests entries={reply} />
+        </section>
+      ) : null}
+      {running.length ? (
+        <section className="mt-1 flex flex-col gap-3">
+          <h2 className={heading}>{c.market.follow}</h2>
+          <RequestRows entries={running} />
+        </section>
+      ) : null}
+      {done.length ? (
+        <section className="mt-1 flex flex-col gap-3">
+          <h2 className={heading}>{c.market.finished}</h2>
+          <RequestRows entries={done} />
+        </section>
+      ) : null}
+      {items && items.length < total ? (
+        <button
+          type="button"
+          onClick={more}
+          disabled={loadingMore}
+          className="focus-ring press flex h-11 items-center justify-center gap-2 self-center rounded-md border-[1.5px] border-border-strong! bg-card px-6 text-sm font-semibold text-foreground disabled:opacity-60"
+        >
+          {loadingMore ? <Loader2 aria-hidden className="size-4 animate-spin" /> : null}
+          {c.market.showMore}
+        </button>
       ) : null}
     </div>
   );

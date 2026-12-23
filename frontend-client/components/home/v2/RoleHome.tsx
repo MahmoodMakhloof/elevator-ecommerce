@@ -5,7 +5,9 @@
  * the S-Customer section; signed-in visitors get the home of their role:
  *   declared technician → S-Tech   (GET /home/technician)
  *   declared company    → S-Company (GET /home/company)
- *   owner / none        → RoleHero (greeting, assistant, shortcuts) + their latest requests.
+ *   owner / none        → RoleHero (greeting, assistant), then their own requests:
+ *                         what waits for a reply first, then what is running. The
+ *                         services (ServicesSection) follow, as for a guest.
  * v11 roles: the server's declaredRole decides (lib/home/role); the device hint
  * from sign-up is rewritten to match it (server wins).
  */
@@ -14,18 +16,16 @@ import Link from "next/link";
 import { apiClient } from "@/lib/api/client";
 import { homeRole, syncRoleHint } from "@/lib/home/role";
 import type { CompanyHome as CompanyData, TechnicianHome } from "@/lib/home/types";
-import type { PartRequestSummary } from "@/lib/market/types";
+import { servicesApi } from "@/app/technicians/_lib/api";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useV2 } from "@/lib/i18n/v2";
-import { useMarket } from "@/components/market/shared";
-import { Price } from "@/components/v2/Price";
+import { ReplyRequests, RequestRows, useRequestEntries } from "@/components/market/RequestList";
 import { useOnReconnect } from "@/components/v2/StateView";
 import { CompanyHome } from "./CompanyHome";
+import type { JobEntry } from "./NearbyJobs";
 import { RoleHero } from "./RoleHero";
-import { homeNeeds } from "@/lib/home/needs";
-import { useHomeCopy } from "@/lib/i18n/home";
 import { TechHome } from "./TechHome";
-import { greet } from "./parts";
+import { HomeSection, greet } from "./parts";
 import { PendingAnswersBanner, usePendingAnswers } from "@/components/v10/PendingAnswers";
 
 export function RoleHome() {
@@ -53,7 +53,7 @@ export function RoleHome() {
       {role === "tech" ? (
         <TechLoader name={user.name} verified={verified} />
       ) : role === "company" ? (
-        <CompanyLoader name={user.proCompanyName || user.name} verified={verified} />
+        <CompanyLoader name={user.proCompanyName || user.name} verified={verified} provider={!!user.serviceProviderId} />
       ) : (
         <SignedInCustomer name={user.name} />
       )}
@@ -94,56 +94,59 @@ function TechLoader({ name, verified }: { name: string; verified: boolean }) {
   return <TechHome name={name} verified={verified} data={data} error={error} onRetry={load} />;
 }
 
-function CompanyLoader({ name, verified }: { name: string; verified: boolean }) {
+function CompanyLoader({ name, verified, provider }: { name: string; verified: boolean; provider: boolean }) {
   const c = useV2();
   const { data, error, load } = useLoad<CompanyData>(() => apiClient.getCompanyHome());
+  // Extras: each one failing only leaves its own rows out.
+  const requests = useLoad(() => apiClient.getMyPartRequests());
+  const jobs = useLoad<JobEntry[]>(() =>
+    provider
+      ? servicesApi
+          .inbox("new")
+          .then((r) => r.items.slice(0, 3).map((j) => ({ id: j.id, title: j.title, urgent: j.urgent, createdAt: j.createdAt, distanceKm: null, offered: !!j.myOffer })))
+      : Promise.resolve([]),
+  );
   const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(c.ar ? "ar-EG-u-nu-latn" : "en-GB", { day: "numeric", month: "short" });
-  return <CompanyHome name={name} verified={verified} data={data} error={error} onRetry={load} fmtDate={fmtDate} />;
+  return (
+    <CompanyHome
+      name={name}
+      verified={verified}
+      data={data}
+      requests={requests.data?.items ?? []}
+      jobs={jobs.data ?? []}
+      error={error}
+      onRetry={load}
+      fmtDate={fmtDate}
+    />
+  );
 }
+
+/** How many of each kind the home shows; «الكل» has the rest. */
+const HOME_ROWS = 3;
 
 function SignedInCustomer({ name }: { name: string }) {
   const c = useV2();
-  const { ago } = useMarket();
-  const h = c.home.roleHero;
-  const hc = useHomeCopy();
   const { data } = useLoad(() => apiClient.getMyPartRequests());
-  const items: PartRequestSummary[] = (data?.items ?? []).slice(0, 3);
-  // The services below already offer the four ways in; this hero only greets,
-  // asks and gives the shortcuts (owner, 2026-12-19: no repeated sections).
+  const entries = useRequestEntries(data?.items ?? []);
+  const reply = entries.filter((e) => e.group === "reply").slice(0, HOME_ROWS);
+  const running = entries.filter((e) => e.group === "running").slice(0, HOME_ROWS);
+  const all = { href: "/market/requests", label: c.home.all };
   return (
     <div data-v2 className="bg-background">
-      <RoleHero
-        id="owner"
-        title={greet(c, name)}
-        // Every way in, as on the guest hero (owner, 2026-12-21): two rows of four.
-        actions={homeNeeds(hc.needs.inspectTitle).map((n) => ({ href: n.href, label: hc.needs[n.key], icon: n.icon }))}
-        askPlaceholder={h.askOwner}
-      />
-      {items.length ? (
-        <section className="mx-auto flex max-w-6xl flex-col gap-3 px-4 pt-6 lg:px-8">
-          <div className="flex items-baseline justify-between">
-            <h2 className="m-0 text-base font-semibold">{c.home.myRequests}</h2>
-            <Link href="/market/requests" className="focus-ring -my-3 flex min-h-11 items-center rounded-xs text-[13px] font-semibold text-action-text">
-              {c.home.all}
-            </Link>
-          </div>
-          <ul className="m-0 grid list-none gap-3 p-0 lg:grid-cols-3">
-            {items.map((r) => (
-              <li key={r.id}>
-                <Link href={`/market/requests/${r.id}`} className="focus-ring press flex h-full flex-col gap-2 rounded-lg bg-card p-4 shadow-1">
-                  <span className="truncate text-[15px] font-semibold">{r.title}</span>
-                  <span className="text-xs text-muted-foreground tabular">{ago(r.createdAt)}</span>
-                  <span className="mt-auto flex items-center justify-between gap-2 text-[13px]">
-                    <span className={r.offersCount ? "font-semibold text-action-text" : "text-muted-foreground"}>
-                      {r.offersCount ? c.market.offersCount(r.offersCount) : c.home.waiting}
-                    </span>
-                    {r.bestPrice != null ? <Price amount={r.bestPrice} currency={r.country.currency} decimals={r.country.currencyDecimals} size="sm" /> : null}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+      <RoleHero id="owner" title={greet(c, name)} askPlaceholder={c.home.roleHero.askOwner} />
+      {reply.length || running.length ? (
+        <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 pt-5 lg:px-8 lg:pt-8">
+          {reply.length ? (
+            <HomeSection title={c.home.needsReply} action={all} loading={false} error={false} onRetry={() => undefined}>
+              <ReplyRequests entries={reply} className={reply.length > 1 ? "lg:grid lg:grid-cols-2 lg:gap-4" : undefined} />
+            </HomeSection>
+          ) : null}
+          {running.length ? (
+            <HomeSection title={c.home.running} action={reply.length ? undefined : all} loading={false} error={false} onRetry={() => undefined}>
+              <RequestRows entries={running} />
+            </HomeSection>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

@@ -7,13 +7,13 @@
  * «ماذا تحتاج؟». Hidden from lg up (the header carries the tabs) and on the
  * focused journeys and transactional pages (cart, checkout, product), which
  * own the bottom of the screen. «طلباتي» is one hub: quote requests and store
- * orders sit behind a switch (components/layout/OrdersSwitch). The fourth tab is
- * the notifications page, so it carries that name and icon.
+ * orders sit behind a switch (components/layout/OrdersSwitch). «الرسائل» is the
+ * app's tab of the same name: the assistant, support, then the notifications.
  */
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
-import { ClipboardList, Home, Bell, Plus, UserRound } from "lucide-react";
+import { ClipboardList, Home, MessageCircle, Plus, UserRound } from "lucide-react";
 import { useV2 } from "@/lib/i18n/v2";
 import { cn } from "@/lib/utils";
 import { activeTab, hidesBottomNav } from "./chrome";
@@ -71,7 +71,7 @@ export function BottomNav() {
           </span>
           {c.nav.call}
         </Link>
-        {tab("inbox", "/notifications", c.nav.inbox, Bell)}
+        {tab("inbox", "/notifications", c.nav.inbox, MessageCircle)}
         {tab("account", "/profile", c.nav.account, UserRound)}
       </div>
     </nav>

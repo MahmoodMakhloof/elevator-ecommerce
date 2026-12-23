@@ -1,10 +1,9 @@
 "use client";
 
 /**
- * One floating «مساعدة» button (owner feedback 2026-12-07; a 40px circle on
- * phones, the labelled pill from sm up): it replaces the
- * stacked WhatsApp and assistant bubbles, which covered the footer logo and
- * tagline on phones and whose notification dot sat on the text.
+ * One floating «مساعدة» button on desktop (owner feedback 2026-12-07): it
+ * replaces the stacked WhatsApp and assistant bubbles. Phones have the same two
+ * in «الرسائل», where nothing covers the content.
  *
  *  - A tap opens two actions above it: the Montra assistant (the lazy chat
  *    panel, lib/chat/open) and WhatsApp (only when a number is configured).
@@ -97,8 +96,7 @@ export function HelpFab() {
       data-testid="help-fab"
       className={cn(
         "fixed bottom-[calc(var(--bottom-nav-h)+var(--page-bar-h)+0.75rem)] end-3 z-30 flex flex-col items-end gap-3 lg:bottom-6 lg:end-6",
-        // Phones: only on the browse pages that have room for it (helpFabMode).
-        mode === "desktop" && "max-lg:hidden",
+        "max-lg:hidden",
       )}
     >
       {expanded ? (

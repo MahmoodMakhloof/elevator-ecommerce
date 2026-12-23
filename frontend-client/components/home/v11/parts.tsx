@@ -55,20 +55,23 @@ export function SectionHead({
   lead,
   link,
   className,
+  compact = false,
 }: {
   id: string;
   title: string;
   lead?: string;
   link?: { href: string; label: string };
   className?: string;
+  /** Phones: the title and its link on one line, the lead from lg up only. */
+  compact?: boolean;
 }) {
   return (
-    <div className={cn("flex flex-wrap items-end justify-between gap-x-8 gap-y-2", className)}>
+    <div className={cn("flex items-end justify-between gap-x-8 gap-y-2", compact ? "max-lg:items-center" : "flex-wrap", className)}>
       <div className="flex max-w-2xl flex-col gap-2">
-        <h2 id={id} className="m-0 text-balance text-[24px] font-bold leading-[1.35] lg:text-[32px]">
+        <h2 id={id} className={cn("m-0 text-balance font-bold leading-[1.35]", compact ? "text-[22px] lg:text-[28px]" : "text-[24px] lg:text-[32px]")}>
           {title}
         </h2>
-        {lead ? <p className="m-0 text-base leading-[1.7] text-muted-foreground">{lead}</p> : null}
+        {lead ? <p className={cn("m-0 text-base leading-[1.7] text-muted-foreground", compact && "max-lg:hidden")}>{lead}</p> : null}
       </div>
       {link ? <TextLink href={link.href}>{link.label}</TextLink> : null}
     </div>
@@ -91,10 +94,23 @@ export function TextLink({ href, children, className, testId }: { href: string; 
 }
 
 /** Section frame: one width and one vertical rhythm for every section. */
-export function Band({ id, labelledBy, className, children }: { id?: string; labelledBy: string; className?: string; children: ReactNode }) {
+export function Band({
+  id,
+  labelledBy,
+  className,
+  inner,
+  children,
+}: {
+  id?: string;
+  labelledBy: string;
+  className?: string;
+  /** Overrides for the frame's own spacing. */
+  inner?: string;
+  children: ReactNode;
+}) {
   return (
     <section id={id} aria-labelledby={labelledBy} className={cn("scroll-mt-24", className)}>
-      <div className="mx-auto flex max-w-6xl flex-col gap-8 px-5 py-12 lg:px-8">{children}</div>
+      <div className={cn("mx-auto flex max-w-6xl flex-col gap-8 px-5 py-12 lg:px-8", inner)}>{children}</div>
     </section>
   );
 }
