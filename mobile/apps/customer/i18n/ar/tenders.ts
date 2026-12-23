@@ -71,7 +71,10 @@ export const tenders = {
   },
   list: {
     empty: "لم تنشئ أي مناقصة بعد.",
-    meta: "{ref} · الموعد {date} · {companies} شركة · {bids} عرض",
+    deadline: "آخر موعد {date}",
+    closed: "أُغلقت {date}",
+    bids: { zero: 'لا عروض بعد', one: 'عرض واحد', two: 'عرضان', few: '{count} عروض', many: '{count} عرضًا', other: '{count} عرض' },
+    companies: { zero: 'لا شركات بعد', one: 'شركة واحدة', two: 'شركتان', few: '{count} شركات', many: '{count} شركة', other: '{count} شركة' },
   },
   form: {
     notEditable: "لم يعد تعديل هذه المناقصة ممكنًا",
@@ -118,7 +121,7 @@ export const tenders = {
     creationFee: "رسوم إنشاء المناقصة",
     published: "نُشرت مناقصتك",
     receiptReview: "إيصال التحويل قيد المراجعة، وستُنشر المناقصة فور تأكيده.",
-    counts: "{companies} شركة منضمة · {bids} عرض",
+    counts: "{companies} منضمة، {bids}",
     sealed: "العروض مغلقة: لا تظهر قيمتها قبل الموعد النهائي.",
     closeEarly: "إغلاق مبكر وكشف العروض",
     closeEarlyConfirm: "لن تُقبل عروض جديدة بعد الإغلاق، وتُرد رسوم دخول من لم يقدّم عرضًا بعد.",

@@ -20,7 +20,7 @@ import { BidsOpening, SealedBox, TenderMotionStyles, openingPending } from "@/co
 
 /** The owner's tender: pay to publish, follow, close, compare the sealed bids after close, award, rate. */
 export function TenderDetailClient() {
-  const { L, money, name, date, serviceLabel } = useTenders();
+  const { L, money, name, date, serviceLabel, n } = useTenders();
   const f = useFlows();
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
@@ -125,7 +125,7 @@ export function TenderDetailClient() {
         extra={
           live ? (
             <span className="text-on-ink-muted">
-              {L(`${t.participantsCount} شركة منضمة`, `${t.participantsCount} companies joined`)}
+              {L(`${n.companies(t.participantsCount)} منضمة`, `${n.companies(t.participantsCount)} joined`)}
             </span>
           ) : null
         }

@@ -130,7 +130,7 @@ export default function BidderTenderScreen() {
 
       {!d.joined ? (
         <>
-          <Card><Text>{t('bids.bidder.teaser', { lines: tz.linesCount, files: tz.filesCount })}</Text></Card>
+          <Card><Text>{t('bids.bidder.teaser', { lines: t('bids.list.lines', { count: tz.linesCount }), files: t('bids.list.files', { count: tz.filesCount }) })}</Text></Card>
           {d.canJoin ? (
             <FeePanel
               title={t('bids.bidder.entryFee')}

@@ -71,7 +71,10 @@ export const tenders = {
   },
   list: {
     empty: "You have not created a tender yet.",
-    meta: "{ref} · deadline {date} · {companies} companies · {bids} bids",
+    deadline: "Deadline {date}",
+    closed: "Closed {date}",
+    bids: { zero: 'No bids yet', one: '1 bid', other: '{count} bids' },
+    companies: { zero: 'No companies yet', one: '1 company', other: '{count} companies' },
   },
   form: {
     notEditable: "This tender can no longer be edited",
@@ -114,7 +117,7 @@ export const tenders = {
     creationFee: "Tender creation fee",
     published: "Your tender is live",
     receiptReview: "Your transfer receipt is under review; the tender goes live once confirmed.",
-    counts: "{companies} companies joined · {bids} bids",
+    counts: "{companies} joined, {bids}",
     sealed: "Bids are sealed: amounts are shown after the deadline.",
     closeEarly: "Close early and reveal",
     closeEarlyConfirm: "No more bids will be accepted; companies that had not bid get their entry fee back.",

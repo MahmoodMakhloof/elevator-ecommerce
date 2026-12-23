@@ -76,7 +76,8 @@ export const tenders = {
     empty: "لا توجد مناقصات مفتوحة الآن.",
     emptyMine: "لم تنضم إلى أي مناقصة بعد.",
     notEligible: "المناقصات متاحة لشركات التركيب والصيانة الموثّقة التي لديها ملف خدمات، ولتجار قطع الغيار الموثّقين في مناقصات التوريد.",
-    meta: "{ref} · {place} · {lines} بند · {files} ملف",
+    lines: { zero: 'بلا بنود', one: 'بند واحد', two: 'بندان', few: '{count} بنود', many: '{count} بندًا', other: '{count} بند' },
+    files: { zero: 'بلا ملفات', one: 'ملف واحد', two: 'ملفان', few: '{count} ملفات', many: '{count} ملفًا', other: '{count} ملف' },
     entryFee: "رسوم الدخول: {fee}",
     entryFree: "الدخول مجاني",
     deadlineAt: "آخر موعد {date}",
@@ -87,7 +88,7 @@ export const tenders = {
     noBid: "لم تقدّم عرضًا",
   },
   bidder: {
-    teaser: "تحتوي المناقصة على {lines} بند و{files} ملف. ادفع رسوم الدخول لرؤية الوصف الكامل والملفات وتقديم عرضك.",
+    teaser: "تحتوي المناقصة على {lines} و{files}. ادفع رسوم الدخول لرؤية الوصف الكامل والملفات وتقديم عرضك.",
     entryFee: "رسوم دخول المناقصة",
     joined: "انضممت إلى المناقصة",
     receiptReview: "إيصالك قيد المراجعة.",

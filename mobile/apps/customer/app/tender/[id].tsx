@@ -133,7 +133,7 @@ export default function TenderScreen() {
         <Card><Text>{t('tenders.detail.receiptReview')}</Text></Card>
       ) : null}
 
-      {live ? <Text variant="caption" tone="muted">{t('tenders.detail.counts', { companies: tn.participantsCount, bids: tn.bidsCount })}</Text> : null}
+      {live ? <Text variant="caption" tone="muted">{t('tenders.detail.counts', { companies: t('tenders.list.companies', { count: tn.participantsCount }), bids: t('tenders.list.bids', { count: tn.bidsCount }) })}</Text> : null}
       {tn.status === 'OPEN' && !tn.bidsRevealed ? <SealedBox deadline={tn.deadline} count={tn.bidsCount} envelopes={tn.sealedBids} formatTime={(iso) => formatDate(iso, locale, true)} /> : null}
 
       {tn.bids ? (

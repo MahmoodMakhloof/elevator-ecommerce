@@ -5,7 +5,7 @@
  * private files, attachments, entry-fee panel). Same behaviour as
  * frontend-client/components/tenders/shared.tsx; plain Tailwind + the portal UI kit.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { FileText, Landmark, Loader2, Paperclip, Upload, Wallet, X } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useI18n } from "@/lib/i18n";
 import { apiError, tendersApi, type ServiceCategory } from "@/lib/tenders/api";
+import { tenderCounts } from "@/lib/tenders/counts";
 import type { BankDetails, PayMethod, TenderFile, TenderPayment, TenderStatus } from "@/lib/tenders/types";
 
 export { apiError };
@@ -81,14 +82,14 @@ export function useTenders() {
   };
   const date = (iso: string | null | undefined) =>
     iso ? new Intl.DateTimeFormat(ar ? "ar-EG-u-nu-latn" : "en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso)) : "—";
+  const n = useMemo(() => tenderCounts(ar), [ar]);
   const left = (iso: string) => {
     const ms = new Date(iso).getTime() - Date.now();
     if (ms <= 0) return L("انتهى الموعد", "Deadline passed");
     const h = Math.floor(ms / 3_600_000);
-    if (h < 48) return L(`متبقٍ ${h} ساعة`, `${h} h left`);
-    return L(`متبقٍ ${Math.floor(h / 24)} يوم`, `${Math.floor(h / 24)} days left`);
+    return h < 48 ? n.hoursLeft(Math.max(1, h)) : n.daysLeft(Math.floor(h / 24));
   };
-  return { L, ar, money, name, serviceLabel, date, left };
+  return { L, ar, money, name, serviceLabel, date, left, n };
 }
 
 export function TenderStatusBadge({ status }: { status: TenderStatus }) {

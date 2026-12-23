@@ -15,6 +15,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { apiError, useMarket } from "@/components/market/shared";
+import { tenderCounts } from "./counts";
 import type { BuildingType, CustomerRecord, TenderProgress, TenderScale, ValueBand } from "./types";
 
 export const BUILDING_LABEL: Record<BuildingType, [string, string]> = {
@@ -84,19 +85,20 @@ export function ScaleFields({ value, onChange, currency }: { value: ScaleForm; o
 
 /** Scale + companies already in + the customer's seriousness, for bidders. */
 export function TeaserTrust({ scale, companiesJoined, customer, currency }: { scale?: TenderScale; companiesJoined?: number; customer?: CustomerRecord | null; currency?: string }) {
-  const { L } = useMarket();
+  const { L, ar } = useMarket();
+  const n = tenderCounts(ar);
   const parts: string[] = [];
   if (scale?.buildingType) parts.push(L(...BUILDING_LABEL[scale.buildingType]));
-  if (scale?.floors) parts.push(L(`${scale.floors} دور`, `${scale.floors} floors`));
-  if (scale?.elevatorsCount) parts.push(L(`${scale.elevatorsCount} مصعد`, `${scale.elevatorsCount} elevators`));
-  if (scale?.valueBand) parts.push(`${L(...VALUE_BAND_LABEL[scale.valueBand])}${currency ? ` ${currency}` : ""}`);
+  if (scale?.floors) parts.push(n.floors(scale.floors));
+  if (scale?.elevatorsCount) parts.push(n.elevators(scale.elevatorsCount));
+  if (scale?.valueBand) parts.push(`${L(...VALUE_BAND_LABEL[scale.valueBand])}${currency ? ` ${n.currency(currency)}` : ""}`.replace(/ /g, "\u00a0"));
   return (
     <div className="space-y-1 text-sm">
       {parts.length > 0 && (
         <p className="flex items-center gap-1"><Building2 className="size-4 text-muted-foreground" />{parts.join(" · ")}</p>
       )}
       {companiesJoined != null && (
-        <p className="flex items-center gap-1 text-muted-foreground"><Users className="size-4" />{L(`${companiesJoined} شركة انضمت`, `${companiesJoined} companies joined`)}</p>
+        <p className="flex items-center gap-1 text-muted-foreground"><Users className="size-4" />{n.joined(companiesJoined)}</p>
       )}
       {customer && (
         <p className="text-muted-foreground">

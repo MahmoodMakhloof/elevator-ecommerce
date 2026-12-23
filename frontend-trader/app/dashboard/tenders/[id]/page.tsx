@@ -35,7 +35,7 @@ interface BidForm {
 const emptyForm: BidForm = { totalAmount: "", breakdown: {}, executionDays: "", warranty: "", paymentTerms: "", notes: "", files: [] };
 
 function TraderTender() {
-  const { L, ar, money, name, date, serviceLabel } = useTenders();
+  const { L, ar, money, name, date, serviceLabel, n } = useTenders();
   const { id } = useParams<{ id: string }>();
   const [d, setD] = useState<BidderTender | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -142,7 +142,7 @@ function TraderTender() {
       {!d.joined && (
         <>
           <p className={NOTE}>
-            {L(`تحتوي المناقصة على ${t.linesCount} بند و${t.filesCount} ملف. ادفع رسوم الدخول لرؤية الوصف الكامل والملفات وتقديم عرضك.`,
+            {L(`تحتوي المناقصة على ${n.lines(t.linesCount)} و${n.files(t.filesCount)}. ادفع رسوم الدخول لرؤية الوصف الكامل والملفات وتقديم عرضك.`,
               `This tender has ${t.linesCount} lines and ${t.filesCount} files. Pay the entry fee to see the full description and files and to bid.`)}
           </p>
           {d.canJoin ? (
