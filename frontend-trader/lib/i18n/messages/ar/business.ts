@@ -35,6 +35,7 @@ export const business = {
       activeError: "تعذّر تحميل الطلبات قيد التنفيذ.",
       who: { TECHNICIAN: "فني PRO", COMPANY: "شركة", CUSTOMER: "عميل" },
       pieces: { zero: "لا قطع", one: "قطعة واحدة", two: "قطعتان", few: "{n} قطع", many: "{n} قطعة", other: "{n} قطعة" },
+      moreItems: { zero: "", one: "وصنف آخر", two: "وصنفان آخران", few: "و{n} أصناف أخرى", many: "و{n} صنفًا آخر", other: "و{n} صنف آخر" },
       lines: { zero: "لا بنود", one: "بند واحد", two: "بندان", few: "{n} بنود", many: "{n} بندًا", other: "{n} بند" },
       fullList: {
         PART_REQUEST: "كل طلبات عرض السعر",

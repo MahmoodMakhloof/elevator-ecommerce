@@ -35,6 +35,7 @@ export const business: typeof Ar = {
       activeError: "Could not load the requests in progress.",
       who: { TECHNICIAN: "PRO technician", COMPANY: "Company", CUSTOMER: "Customer" },
       pieces: { zero: "No pieces", one: "1 piece", two: "{n} pieces", few: "{n} pieces", many: "{n} pieces", other: "{n} pieces" },
+      moreItems: { zero: "", one: "and 1 more item", two: "and {n} more items", few: "and {n} more items", many: "and {n} more items", other: "and {n} more items" },
       lines: { zero: "No items", one: "1 item", two: "{n} items", few: "{n} items", many: "{n} items", other: "{n} items" },
       fullList: {
         PART_REQUEST: "All quote requests",

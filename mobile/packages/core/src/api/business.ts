@@ -27,6 +27,8 @@ export interface InboxItem {
   deadline: IsoDate | null;
   /** Portal path; the app maps `kind` + `sourceId` to its own screens instead. */
   link: string;
+  /** Store orders: the first line and how many lines there are (absent on an older API). */
+  preview?: { name: string; nameAr: string | null; image: string | null; quantity: number; lines: number } | null;
 }
 
 export type MemberRole = 'OWNER' | 'SALES' | 'ACCOUNTS';

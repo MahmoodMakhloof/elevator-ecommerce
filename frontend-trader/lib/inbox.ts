@@ -128,6 +128,15 @@ export function inboxTag(
   return { key: item.bucket, tone: BUCKET_TONE[item.bucket] };
 }
 
+/** What a store order is about: «كونتاكتور 32 أمبير × 4»; null when the API does not say (the row shows its number). */
+export function orderPreviewTitle(item: Pick<InboxRow, "kind" | "preview">, ar: boolean): string | null {
+  const p = item.kind === "PART_ORDER" ? item.preview : null;
+  if (!p) return null;
+  const name = ar ? p.nameAr || p.name : p.name || p.nameAr;
+  if (!name) return null;
+  return p.quantity > 1 ? `${name} × ${p.quantity}` : name;
+}
+
 /** Append the next page (ids already shown are skipped). */
 export function appendPage<T extends { id: string }>(prev: readonly T[], next: readonly T[]): T[] {
   const seen = new Set(prev.map((i) => i.id));

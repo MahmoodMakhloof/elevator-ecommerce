@@ -86,7 +86,9 @@ withdrawal endpoints today (the wallet is the customer's).
 ## 6. Unified inbox
 
 Four sources merged into one common shape `{id, kind, sourceId, reference, title, status, bucket, createdAt,
-deadline, link}` (no customer identity, no money, no margin):
+deadline, link}` (no customer identity, no money, no margin). Store orders (PART_ORDER) also carry an optional
+`preview: {name, nameAr, image, quantity, lines}` (the first line of the order and how many lines it has; `null` when the
+catalogue item is gone), so the row names and shows what was ordered:
 
 | Kind | Source | Needs |
 |---|---|---|

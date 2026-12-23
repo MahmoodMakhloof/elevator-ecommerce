@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { appendPage, chipCounts, inboxAction, inboxTag, invoiceRow, isServerKind, listsActive, mergeFirstPage, mergeRows, returnRow, visibleKinds, type InboxRow } from '../inbox'
+import { appendPage, chipCounts, inboxAction, inboxTag, invoiceRow, isServerKind, listsActive, mergeFirstPage, mergeRows, orderPreviewTitle, returnRow, visibleKinds, type InboxRow } from '../inbox'
 import type { BusinessHome } from '../types/business'
 
 const home: BusinessHome = {
@@ -91,4 +91,14 @@ test('mergeRows: invoices pinned, newest first, older extras wait for the server
   assert.deepEqual(mergeRows(server, extra, false).map((r) => r.id), ['inv', 's1', 'r-new', 's2'])
   assert.deepEqual(mergeRows(server, extra, true).map((r) => r.id), ['inv', 's1', 'r-new', 's2', 'r-old'])
   assert.deepEqual(mergeRows([], extra, false).map((r) => r.id), ['inv', 'r-new', 'r-old'])
+})
+
+test('a store order reads as what was ordered, with its quantity; without a preview the row keeps its number', () => {
+  const preview = { name: 'Contactor 32A', nameAr: 'كونتاكتور 32 أمبير', image: null, quantity: 4, lines: 2 }
+  assert.equal(orderPreviewTitle({ kind: 'PART_ORDER', preview }, true), 'كونتاكتور 32 أمبير × 4')
+  assert.equal(orderPreviewTitle({ kind: 'PART_ORDER', preview: { ...preview, quantity: 1 } }, false), 'Contactor 32A')
+  assert.equal(orderPreviewTitle({ kind: 'PART_ORDER', preview: { ...preview, nameAr: null, quantity: 1 } }, true), 'Contactor 32A')
+  assert.equal(orderPreviewTitle({ kind: 'PART_ORDER', preview: null }, true), null)
+  assert.equal(orderPreviewTitle({ kind: 'PART_ORDER' }, true), null)
+  assert.equal(orderPreviewTitle({ kind: 'PART_REQUEST', preview }, true), null)
 })
