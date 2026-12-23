@@ -162,7 +162,7 @@ function MarketInbox() {
   return (
     <div className="space-y-4 md:space-y-5">
       <PageHeader
-        className="mb-0 gap-3 md:mb-0"
+        className="mb-4 gap-3 md:mb-5"
         title={m.title}
         description={<span className="hidden sm:inline">{managed ? m.managed.subtitle : m.subtitle}</span>}
         actions={
