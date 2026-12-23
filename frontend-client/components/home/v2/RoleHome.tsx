@@ -12,7 +12,6 @@
  * from sign-up is rewritten to match it (server wins).
  */
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { apiClient } from "@/lib/api/client";
 import { homeRole, syncRoleHint } from "@/lib/home/role";
 import type { CompanyHome as CompanyData, TechnicianHome } from "@/lib/home/types";

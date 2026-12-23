@@ -46,13 +46,13 @@ export function AskAssistant({
           title={placeholder ?? c.hero.askPlaceholder}
           maxLength={500}
           enterKeyHint="send"
-          className={cn("field-bare h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground", placeholder && "placeholder:text-sm")}
+          className={cn("field-bare h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-sm placeholder:text-muted-foreground", !placeholder && "lg:placeholder:text-base")}
         />
         <button
           type="submit"
           data-testid={`${id}-submit`}
           className={cn(
-            "focus-ring press inline-flex h-11 shrink-0 items-center rounded-md bg-action px-5 text-[15px] font-semibold text-action-foreground hover:bg-action-hover",
+            "focus-ring press inline-flex h-11 shrink-0 items-center rounded-md bg-action px-4 text-[15px] lg:px-5 font-semibold text-action-foreground hover:bg-action-hover",
             size === "lg" && "lg:h-12 lg:px-6",
           )}
         >

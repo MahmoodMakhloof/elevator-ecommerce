@@ -56,6 +56,8 @@ export const services = {
     region: 'المنطقة',
     brand: 'ماركة المصعد',
     filters: 'تصفية',
+    show: 'عرض النتائج',
+    clear: 'مسح',
     brandPlaceholder: 'مثل Otis أو Kone',
     minRating: 'تقييم 4 فأعلى',
     companiesOnly: 'شركات فقط',

@@ -190,7 +190,7 @@ export default function ShopWalletScreen() {
         <FlatList
           data={txs}
           keyExtractor={(x: storeApi.WalletTransaction) => x.id}
-          renderItem={({ item }: { item: storeApi.WalletTransaction }) => <TransactionRow tx={item} currency={currency} />}
+          renderItem={({ item, index }: { item: storeApi.WalletTransaction; index: number }) => <TransactionRow tx={item} currency={currency} first={index === 0} last={index === txs.length - 1} />}
           ListHeaderComponent={header}
           ListEmptyComponent={
             txLoading ? <ListSkeleton rows={4} height={56} /> : txError ? <ErrorState error={txError} onRetry={() => void loadTx(1)} /> : <EmptyState icon="wallet-outline" title={t('store.wallet.noHistory')} />
@@ -215,7 +215,7 @@ export default function ShopWalletScreen() {
         <FlatList
           data={withdrawals.data ?? []}
           keyExtractor={(x: storeApi.WalletWithdrawal) => x.id}
-          renderItem={({ item }: { item: storeApi.WalletWithdrawal }) => <WithdrawalRow w={item} />}
+          renderItem={({ item, index }: { item: storeApi.WalletWithdrawal; index: number }) => <WithdrawalRow w={item} first={index === 0} last={index === (withdrawals.data?.length ?? 0) - 1} />}
           ListHeaderComponent={header}
           ListEmptyComponent={
             withdrawals.loading ? (
@@ -233,8 +233,8 @@ export default function ShopWalletScreen() {
         <FlatList
           data={topups.data ?? []}
           keyExtractor={(x: storeApi.WalletTopup) => x.id}
-          renderItem={({ item }: { item: storeApi.WalletTopup }) => (
-            <TopupRow topup={item} currency={currency} onResume={() => setSheet({ open: true, resume: item })} onCancel={() => cancelTopup(item)} />
+          renderItem={({ item, index }: { item: storeApi.WalletTopup; index: number }) => (
+            <TopupRow topup={item} currency={currency} first={index === 0} last={index === (topups.data?.length ?? 0) - 1} onResume={() => setSheet({ open: true, resume: item })} onCancel={() => cancelTopup(item)} />
           )}
           ListHeaderComponent={header}
           ListEmptyComponent={

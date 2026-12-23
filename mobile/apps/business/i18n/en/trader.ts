@@ -596,9 +596,9 @@ export const trader = {
     forbidden: 'This step is done by the platform team, not the supplier.',
   },
   bulk: {
+    product: 'Product',
     link: 'Edit prices in bulk',
     title: 'Bulk pricing',
-    intro: 'Edit the prices and stock of your products in one go, then review the changes before saving.',
     adjustTitle: 'Change the prices of the shown products ({count}) by',
     increase: 'Increase',
     decrease: 'Decrease',

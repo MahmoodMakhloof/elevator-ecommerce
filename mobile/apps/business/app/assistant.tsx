@@ -155,7 +155,7 @@ export default function BusinessAssistantScreen() {
         }}
         ListEmptyComponent={
           <View style={{ gap: theme.spacing.md, paddingTop: theme.spacing.xl }}>
-            <Icon name="sparkles-outline" size={40} color={c.electric} />
+            <Icon name="chatbubble-ellipses-outline" size={40} color={c.electric} style={{ alignSelf: 'flex-start' }} />
             <Text variant="heading">{t('shared.assistant.welcomeTitle')}</Text>
             <Text variant="caption">{t('shared.assistant.welcome')}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>

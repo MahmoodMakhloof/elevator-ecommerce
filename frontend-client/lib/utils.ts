@@ -46,6 +46,9 @@ function toNumber(amount: number | string | null | undefined): number {
   return Number.isFinite(n) ? (n as number) : 0;
 }
 
+/** ICU writes «ج.م.» with a closing dot; the site writes «ج.م» (like <Price>). The direction mark after it stays. */
+const plainCurrency = (s: string) => s.replace(/\.\u200f/g, "\u200f");
+
 /**
  * Money in whole Egyptian pounds everywhere: "6,300 ج.م" in Arabic,
  * "EGP 6,300" in English — never "6,300.00" (owner request). Mirrors
@@ -56,32 +59,36 @@ export function formatCurrency(
   locale: AppLocale = activeLocale,
   currency = "EGP"
 ) {
-  return new Intl.NumberFormat(INTL_LOCALE[locale] ?? INTL_LOCALE.ar, {
-    style: "currency",
-    currency: currency || "EGP",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(toNumber(amount));
+  return plainCurrency(
+    new Intl.NumberFormat(INTL_LOCALE[locale] ?? INTL_LOCALE.ar, {
+      style: "currency",
+      currency: currency || "EGP",
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(toNumber(amount)),
+  );
 }
 
 /**
- * A credit shown with its plus sign: "+500 ج.م." in Arabic, "+EGP 500" in
+ * A credit shown with its plus sign: "+500 ج.م" in Arabic, "+EGP 500" in
  * English. The sign comes from Intl inside the formatted string (with the
  * Arabic letter mark it needs), so it stays next to the number in both RTL
- * and LTR instead of landing on the far side of "ج.م.".
+ * and LTR instead of landing on the far side of "ج.م".
  */
 export function formatCreditAmount(
   amount: number | string | null | undefined,
   locale: AppLocale = activeLocale,
   currency = "EGP"
 ) {
-  return new Intl.NumberFormat(INTL_LOCALE[locale] ?? INTL_LOCALE.ar, {
-    style: "currency",
-    currency: currency || "EGP",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-    signDisplay: "always",
-  }).format(Math.abs(toNumber(amount)));
+  return plainCurrency(
+    new Intl.NumberFormat(INTL_LOCALE[locale] ?? INTL_LOCALE.ar, {
+      style: "currency",
+      currency: currency || "EGP",
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+      signDisplay: "always",
+    }).format(Math.abs(toNumber(amount))),
+  );
 }
 
 /** Replace {placeholders} in a translation template: tFmt("Hi {name}", { name: "Ali" }) */

@@ -56,6 +56,8 @@ export const services = {
     region: 'Region',
     brand: 'Elevator brand',
     filters: 'Filters',
+    show: 'Show results',
+    clear: 'Clear',
     brandPlaceholder: 'e.g. Otis or Kone',
     minRating: 'Rated 4+',
     companiesOnly: 'Companies only',

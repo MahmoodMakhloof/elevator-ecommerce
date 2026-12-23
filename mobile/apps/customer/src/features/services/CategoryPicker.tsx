@@ -25,7 +25,7 @@ export function CategoryPicker({ countryCode, selected, onToggle, allLabel, onAl
   const list = cats.data ?? [];
   if (compact) {
     return (
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.row}>
         {allLabel ? <Chip label={allLabel} selected={!selected.length} onPress={onAll} /> : null}
         {list.map((c) => (
           <Chip key={c.id} label={localizedName(c, locale)} selected={selected.includes(c.id)} onPress={() => onToggle(c.id)} />
@@ -56,7 +56,9 @@ export function CategoryPicker({ countryCode, selected, onToggle, allLabel, onAl
 }
 
 const styles = StyleSheet.create({
-  row: { gap: 8, paddingVertical: 2 },
+  // To the screen's edges (16 around the content), so the row reads as one that scrolls.
+  bleed: { marginHorizontal: -16 },
+  row: { gap: 8, paddingVertical: 2, paddingHorizontal: 16 },
   gap: { gap: 10 },
   gapSm: { gap: 6 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

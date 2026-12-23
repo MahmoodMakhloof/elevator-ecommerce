@@ -9,6 +9,9 @@ import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 import { currencyLabel, formatAmount } from "@/components/v2/Price";
 
+/** The number and its currency never split over two lines. */
+const NBSP = "\u00a0";
+
 export function InlineMoney({
   amount,
   currency,
@@ -26,11 +29,15 @@ export function InlineMoney({
   const number = <span className={cn("price-ltr font-bold text-foreground", className)}>{formatAmount(amount, decimals)}</span>;
   return ar ? (
     <>
-      {number} {currencyLabel(currency, true)}
+      {number}
+      {NBSP}
+      {currencyLabel(currency, true)}
     </>
   ) : (
     <>
-      {currencyLabel(currency, false)} {number}
+      {currencyLabel(currency, false)}
+      {NBSP}
+      {number}
     </>
   );
 }
