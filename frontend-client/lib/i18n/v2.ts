@@ -431,7 +431,7 @@ const ar = {
     contactDetails: "بيانات التواصل",
     offPlatform: "الاتفاق والدفع بينك وبين التاجر مباشرة.",
     contactMontra: "اطلب عبر مونترا",
-    montraFulfils: "مونترا هي اللي بتوفّر لك القطعة وتتابع معاك التسليم والدفع.",
+    montraFulfils: "توفّر لك مونترا القطعة، وتتابع معك التسليم والدفع.",
     revealFailed: "تعذّر جلب بيانات التاجر",
     otherCountry: "من دولة أخرى",
     // Contact (T-Contact)

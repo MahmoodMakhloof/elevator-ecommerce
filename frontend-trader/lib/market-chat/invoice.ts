@@ -85,17 +85,17 @@ export interface InvoiceInput {
 
 export const INVOICE_STATUS_AR: Record<InvoiceStatus, string> = {
   OPEN: "في انتظار الدفع",
-  SUPERSEDED: "اتعدّلت بفاتورة أحدث",
+  SUPERSEDED: "حلّت محلها فاتورة أحدث",
   EXPIRED: "انتهت صلاحيتها",
-  WITHDRAWN: "اتسحبت",
-  AWAITING_CONFIRMATION: "مونترا بتراجع التحويل",
-  PAID: "اتدفعت - مونترا مأكّدة الدفع",
-  SHIPPED: "اتشحنت",
-  RECEIVED: "الاستلام اتأكد",
-  DISPUTED: "فيها شكوى عند مونترا",
-  RELEASED: "اتسلّمت وانتهت",
-  REFUNDED: "اتردّت للمحفظة",
-  SPLIT: "اتقسمت بقرار مونترا",
+  WITHDRAWN: "سُحبت",
+  AWAITING_CONFIRMATION: "مونترا تراجع التحويل",
+  PAID: "دُفعت وأكّدتها مونترا",
+  SHIPPED: "شُحنت",
+  RECEIVED: "تأكّد الاستلام",
+  DISPUTED: "عليها شكوى لدى مونترا",
+  RELEASED: "سُلّمت وانتهت",
+  REFUNDED: "أُعيدت إلى المحفظة",
+  SPLIT: "قُسمت بقرار مونترا",
 };
 
 export function money(n: number, currency = "EGP"): string {

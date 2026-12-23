@@ -35,13 +35,13 @@ function Inbox() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="المحادثات" description="محادثاتك مع العملاء على الطلبات اللي قدّمت عليها عروض. الدفع والتسليم بيتمّوا من هنا." backHref="/dashboard/market" backLabel="السوق المفتوح" />
+      <PageHeader title="المحادثات" description="محادثاتك مع العملاء على الطلبات التي قدّمت عليها عروضًا. يتم الدفع والتسليم من هنا." backHref="/dashboard/market" backLabel="السوق المفتوح" />
       {failed ? (
         <ErrorState onRetry={load} />
       ) : !items ? (
         <LoadingState />
       ) : items.length === 0 ? (
-        <EmptyState icon={<MessageCircle />} title="مفيش محادثات لسه" description="بتظهر هنا أول ما تقدّم عرض على طلب في السوق المُدار." />
+        <EmptyState icon={<MessageCircle />} title="لا محادثات بعد" description="تظهر هنا عندما تقدّم عرضًا على طلب في السوق المُدار." />
       ) : (
         <ul className="flex flex-col gap-2">
           {items.map((t) => (

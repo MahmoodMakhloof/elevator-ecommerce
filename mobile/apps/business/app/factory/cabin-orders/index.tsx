@@ -38,8 +38,16 @@ const TAB_LABEL: Record<Tab, string> = {
 type Row = { key: string; order: cabinApi.CabinOrder; respondBy?: string | null; yourPrice?: number };
 
 export default function FactoryCabinOrdersRoute() {
+  const { t } = useI18n();
   const redirect = useModeGuard('factory');
-  return redirect ?? <FactoryCabinOrdersScreen />;
+  return (
+    redirect ?? (
+      <>
+        <Stack.Screen options={{ title: t('factory.screens.cabinOrders') }} />
+        <FactoryCabinOrdersScreen />
+      </>
+    )
+  );
 }
 
 function FactoryCabinOrdersScreen() {

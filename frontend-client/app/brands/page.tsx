@@ -78,7 +78,7 @@ export default async function BrandsPage() {
         <EmptyState
           icon={<Tags />}
           title="لا توجد ماركات متاحة حاليًا"
-          description="تقدر تتصفح كل المنتجات أو تطلب القطعة اللي محتاجها وتوصلك عروض الأسعار."
+          description="تصفّح كل المنتجات، أو اطلب القطعة التي تحتاجها وتصلك عروض الأسعار."
           action={
             <Link
               href="/items"
