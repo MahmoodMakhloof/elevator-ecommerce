@@ -134,7 +134,8 @@ function TraderMarketScreen() {
       ) : null}
       {/* Profit switch (phase ≠ OPEN): «استخدمت ٧ من ٢٠ عرضًا هذا الشهر» → plan / subscription. */}
       <UsageMeter style={styles.inset} />
-      {stats ? <StatsStrip stats={stats} /> : null}
+      {/* A new trader has nothing to count yet: a row of zeros says nothing. */}
+      {stats && (stats.requestsReceived || stats.offersSent) ? <StatsStrip stats={stats} /> : null}
     </View>
   );
 

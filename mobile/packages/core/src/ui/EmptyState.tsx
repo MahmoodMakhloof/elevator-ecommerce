@@ -25,9 +25,11 @@ export function EmptyState({ icon = 'file-tray-outline', title, message, action,
       <Text variant="subheading" center accessibilityRole="header" style={{ fontSize: 17 }}>
         {title ?? t('common.empty.title')}
       </Text>
-      <Text variant="caption" center>
-        {message ?? t('common.empty.hint')}
-      </Text>
+      {message ? (
+        <Text variant="caption" center>
+          {message}
+        </Text>
+      ) : null}
       {action ? (
         <Button label={action.label} onPress={action.onPress} variant={action.variant ?? 'primary'} icon={action.icon} style={styles.action} />
       ) : null}

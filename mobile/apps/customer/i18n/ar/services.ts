@@ -62,7 +62,7 @@ export const services = {
     minRating: 'تقييم 4 فأعلى',
     companiesOnly: 'شركات فقط',
     empty: 'لا يوجد مقدّمو خدمة مطابقون بعد.',
-    emptyAction: 'اطلب فني وسنرسل طلبك للمتاحين',
+    emptyHint: 'أرسل طلبك وسنوصله إلى المتاحين في منطقتك.',
     featured: 'مميّز',
     noReviews: 'بدون تقييمات بعد',
     reviews: {

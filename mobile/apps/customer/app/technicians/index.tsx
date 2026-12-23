@@ -199,7 +199,7 @@ export default function TechniciansDirectoryScreen() {
               <EmptyState
                 icon="people-outline"
                 title={t('services.directory.empty')}
-                action={{ label: t('services.directory.emptyAction'), onPress: () => router.push('/technicians/request') }}
+                message={t('services.directory.emptyHint')}
               />
             )
           }

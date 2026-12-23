@@ -212,7 +212,8 @@ function MarketInbox() {
         </div>
       )}
 
-      {stats && <StatsRow stats={stats} managed={managed} />}
+      {/* A new trader has nothing to count yet: a row of zeros says nothing. */}
+      {stats && (stats.requestsReceived || stats.offersSent) ? <StatsRow stats={stats} managed={managed} /> : null}
 
       <FilterTabs
         value={tab}

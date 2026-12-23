@@ -62,7 +62,7 @@ export const services = {
     minRating: 'Rated 4+',
     companiesOnly: 'Companies only',
     empty: 'No matching providers yet.',
-    emptyAction: 'Request a technician and we will send it to those available',
+    emptyHint: 'Send your request and we will pass it to those available in your area.',
     featured: 'Featured',
     noReviews: 'No reviews yet',
     reviews: {
