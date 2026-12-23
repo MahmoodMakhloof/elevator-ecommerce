@@ -17,7 +17,7 @@ import {
 import * as bcrypt from 'bcrypt';
 import { randomBytes } from 'crypto';
 import { isActable } from '../common/auth/act-session';
-import { PLACEHOLDER_NAMES } from '../users/phone-account';
+import { NEW_CUSTOMER_NAME, PLACEHOLDER_NAMES } from '../users/phone-account';
 import { PrismaService } from '../prisma/prisma.service';
 import { WhatsAppProvider } from '../whatsapp/providers/whatsapp.provider';
 import { WHATSAPP_ENV, WhatsAppEnv } from '../whatsapp/whatsapp.env';
@@ -50,8 +50,6 @@ export interface OtpRequestResult {
   /** The client may offer "send by SMS" (after the resend cooldown). */
   smsAvailable: boolean;
 }
-
-const DEFAULT_NAME = 'عميل مونترا';
 
 /**
  * Phone sign-in (any country, E.164): a 6-digit code sent over WhatsApp. Verifying it signs in the
@@ -349,7 +347,8 @@ export class PhoneAuthService {
       try {
         user = await this.prisma.user.create({
           data: {
-            name: name?.trim() || DEFAULT_NAME,
+            // The apps ask for it right after; until then nobody is greeted by this one (realName).
+            name: name?.trim() || NEW_CUSTOMER_NAME[normalizeLocale(locale) === 'en' ? 'en' : 'ar'],
             phone,
             loginPhone: phone,
             loginPhoneVerifiedAt: now,

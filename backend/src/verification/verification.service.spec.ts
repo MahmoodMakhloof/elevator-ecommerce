@@ -149,6 +149,18 @@ describe('VerificationService', () => {
       const pushed = push.sendToUsers.mock.calls[0][1]('ar');
       expect(pushed.data).toEqual({ screen: 'verification' });
       expect(typeof pushed.title).toBe('string');
+      // No service profile yet: the notice says to create it (nothing reaches the company before that).
+      expect(pushed.body).toBe('شركتك الآن موثّقة. أنشئ ملفها لتصلك طلبات العملاء والمناقصات.');
+      expect(notifications.create.mock.calls[0][0].message).toContain('Create its profile');
+    });
+
+    it('does not ask an account with a service profile to create it', async () => {
+      prisma.customerVerification.findUnique.mockResolvedValue({ ...pending, type: 'TECHNICIAN' });
+      prisma.customerVerification.updateMany.mockResolvedValue({ count: 1 });
+      prisma.user.update.mockResolvedValue({});
+      prisma.user.findUnique.mockResolvedValue({ locale: 'ar', serviceProviderProfile: { id: 'p1' } });
+      await service.approve('v1', 'admin1', NOW);
+      expect(notifications.create.mock.calls[0][0].message).toBe('أنت الآن فني موثّق، وتظهر الشارة في ملفك وعروضك.');
     });
 
     it('refuses an unknown or already reviewed application', async () => {

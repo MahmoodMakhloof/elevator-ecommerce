@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { inReadingOrder } from '../i18n/i18n';
 import { PrismaService } from '../prisma/prisma.service';
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
@@ -77,15 +78,16 @@ export class PushService {
       const chunk = devices.slice(i, i + BATCH);
       const tickets = await this.post(
         chunk.map((d) => {
-          const m = messageFor(d.user?.locale || 'ar');
+          const locale = d.user?.locale || 'ar';
+          const m = messageFor(locale);
           return {
-          to: d.token,
-          title: m.title,
-          body: m.body,
-          data: m.data ?? {},
-          sound: 'default',
-          priority: 'high',
-          channelId: 'default',
+            to: d.token,
+            title: inReadingOrder(m.title, locale),
+            body: inReadingOrder(m.body, locale),
+            data: m.data ?? {},
+            sound: 'default',
+            priority: 'high',
+            channelId: 'default',
           };
         }),
       );

@@ -14,6 +14,12 @@ import type { PrismaService } from '../prisma/prisma.service';
 export const NEW_CUSTOMER_NAME = { ar: 'عميل مونترا', en: 'Montra customer' } as const;
 export const PLACEHOLDER_NAMES: readonly string[] = Object.values(NEW_CUSTOMER_NAME);
 
+/** The person's own name, or '' while the account still has the one it was opened with. */
+export function realName(name: string | null | undefined): string {
+  const n = name?.trim() ?? '';
+  return PLACEHOLDER_NAMES.includes(n) ? '' : n;
+}
+
 const SELECT = { id: true, name: true, role: true, isActive: true, anonymizedAt: true, locale: true, isShadow: true, claimedAt: true } as const;
 
 export interface PhoneAccount {

@@ -41,6 +41,7 @@ import { dealRatingShare } from './trust-badges';
 import { DEAL_ASK_DELAY_MS } from '../service-jobs/deal-policy';
 import { track } from '../analytics/track';
 import { readRegistryNumber } from '../settings/settings-reader';
+import { realName } from '../users/phone-account';
 
 /** Profile contacts (without a job) one customer may reveal per rolling day: admin setting services.profileContactsPerDay. */
 const PROFILE_CONTACTS_PER_DAY_KEY = 'services.profileContactsPerDay';
@@ -381,7 +382,7 @@ export class ProvidersService {
     });
     const settings = await readProviderSettings(this.prisma);
     if (!e.providerId) {
-      return { eligible: e.verifiedPro, proType: e.proType, profile: null, plan: null, suggested: { displayName: user?.proCompanyName || user?.name || '', countryCode: user?.countryCode ?? 'EG' }, phase: settings.phase };
+      return { eligible: e.verifiedPro, proType: e.proType, profile: null, plan: null, suggested: { displayName: user?.proCompanyName || realName(user?.name), countryCode: user?.countryCode ?? 'EG' }, phase: settings.phase };
     }
     const p = await this.prisma.serviceProviderProfile.findUniqueOrThrow({
       where: { id: e.providerId },

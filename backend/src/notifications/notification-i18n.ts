@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, LOCALES, formatMoney, normalizeLocale, t } from '../i18n/i18n';
+import { DEFAULT_LOCALE, formatMoney, LOCALES, normalizeLocale, PLACEHOLDER, t } from '../i18n/i18n';
 import { ar, MessageKey } from '../i18n/messages/ar';
 
 /**
@@ -96,7 +96,7 @@ function renderParam(locale: string, v: unknown): string | null {
 /** Every `{name}` the template for `key` in `locale` needs. */
 function placeholders(locale: string, key: MessageKey): string[] {
   const template = LOCALES[locale]?.messages[key] ?? ar[key];
-  return Array.from(String(template).matchAll(/\{(\w+)\}/g), (m) => m[1]);
+  return Array.from(String(template).matchAll(PLACEHOLDER), (m) => m[1]);
 }
 
 /**
