@@ -43,7 +43,7 @@ import {
   useArrivals,
 } from '@montra/core';
 import { ContactSheet } from '../../../src/features/services/ContactSheet';
-import { JobOfferCard } from '../../../src/features/services/JobOfferCard';
+import { CostRange, JobOfferCard } from '../../../src/features/services/JobOfferCard';
 import { RateBox } from '../../../src/features/services/RateBox';
 import { ReportSheet } from '../../../src/features/services/ReportSheet';
 import { WorkGallery } from '../../../src/features/services/WorkGallery';
@@ -172,13 +172,18 @@ export default function MyJobScreen() {
         </View>
       )}
 
-      <SectionHeader title={t('flows.common.details')} />
-      <Card style={styles.gap}>
-        {job.otherService ? <Text variant="bodyStrong">{job.otherService}</Text> : null}
-        {job.description ? <Text>{job.description}</Text> : null}
-        {job.images?.length ? <ImageGrid images={job.images} size={80} /> : null}
-        {job.voiceNoteUrl ? <VoiceNotePlayer uri={job.voiceNoteUrl} /> : null}
-      </Card>
+      {/* A request sent with a title alone has nothing to show here. */}
+      {job.otherService || job.description || job.images?.length || job.voiceNoteUrl ? (
+        <>
+          <SectionHeader title={t('flows.common.details')} />
+          <Card style={styles.gap}>
+            {job.otherService ? <Text variant="bodyStrong">{job.otherService}</Text> : null}
+            {job.description ? <Text>{job.description}</Text> : null}
+            {job.images?.length ? <ImageGrid images={job.images} size={80} /> : null}
+            {job.voiceNoteUrl ? <VoiceNotePlayer uri={job.voiceNoteUrl} /> : null}
+          </Card>
+        </>
+      ) : null}
 
       {job.canClose ? (
         <View style={styles.gapSm}>
@@ -218,10 +223,11 @@ export default function MyJobScreen() {
             {sel.estimateMin != null ? (
               <View style={styles.row}>
                 <Text variant="body" tone="muted" style={styles.flex}>{t('services.job.estimate')}</Text>
-                <Text variant="bodyStrong" tabular style={styles.ltr}>
-                  {money(sel.estimateMin, sel.currency)}
-                  {sel.estimateMax != null ? ` – ${money(sel.estimateMax, sel.currency)}` : ''}
-                </Text>
+                {sel.estimateMax != null && Number(sel.estimateMax) > Number(sel.estimateMin) ? (
+                  <CostRange min={sel.estimateMin} max={sel.estimateMax} currency={sel.currency} decimals={job.country.currencyDecimals} variant="bodyStrong" />
+                ) : (
+                  <Text variant="bodyStrong" tabular>{money(sel.estimateMin, sel.currency)}</Text>
+                )}
               </View>
             ) : null}
             {sel.availability ? (
@@ -291,7 +297,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   offers: { gap: 12 },
   flex: { flex: 1 },
-  ltr: { writingDirection: 'ltr' },
   start: { alignSelf: 'flex-start' },
   quiet: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
 });

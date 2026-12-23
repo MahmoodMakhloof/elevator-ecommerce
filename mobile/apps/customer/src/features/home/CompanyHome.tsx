@@ -4,9 +4,9 @@
  * moves money first: the offers on its requests (HomeOffers; a project request shows how many
  * of its items are priced), one VerifyCard while it is not verified, «شغل قريب منك» for a
  * company with a provider profile, and the project requests still waiting. Its own open tender
- * is the one ink surface. Verified, two tiles lead to the work only a company gets: tenders to
- * bid on and maintenance contracts. Then the catalogue (categories, featured, brands) and the
- * tools a company uses (HomeFeatures).
+ * is the one ink surface. Verified and with a service profile, two tiles lead to the work only a
+ * company gets: tenders to bid on and maintenance contracts (without the profile, the way to it).
+ * Then the catalogue (categories, featured, brands) and the tools a company uses (HomeFeatures).
  * Project requests and the open tender come from GET /home/company (API v2 §5) when present,
  * else from the lists the app already loads. «نشاط الفريق» is not shown: the API has no team
  * model yet (team: null).
@@ -32,7 +32,8 @@ import {
 } from '@montra/core';
 import { Thumb } from '../../components/Thumb';
 import { SectionTitle } from './HomeParts';
-import { HomeOffers, entryOfProject, entryOfRequest } from './HomeOffers';
+import { motionLoading } from './HomeActivity';
+import { HomeOffers, entriesOf, entryOfProject } from './HomeOffers';
 import { NearbyJobs } from './NearbyJobs';
 import { VerifyCard } from '../account/VerifyCard';
 import { AnswersBanner, DraftBanner } from './HomeBanners';
@@ -54,21 +55,27 @@ export function CompanyHome({ home, hasDraft }: { home: RoleHome; hasDraft: bool
   const fromSummary = summary !== undefined && summary !== null;
   const tenders = useApi(() => tendersApi.mine(1), [user?.id], { enabled: home.signedIn && !home.company.loading && !fromSummary });
   const verified = home.pro.state === 'verified';
-  // Tenders and maintenance contracts are for verified companies only.
-  const contracts = useApi((signal) => contractsApi.providerContracts({ status: 'ACTIVE' }, signal), [user?.id], { enabled: verified });
-  const bids = useApi(() => tendersApi.browse(), [user?.id], { enabled: verified });
+  // Tenders and maintenance contracts are for verified companies, once their service profile exists.
+  const working = verified && !!user?.serviceProviderId;
+  const contracts = useApi((signal) => contractsApi.providerContracts({ status: 'ACTIVE' }, signal), [user?.id], { enabled: working });
+  const bids = useApi(() => tendersApi.browse(), [user?.id], { enabled: working });
 
   const name = user?.proCompanyName || user?.name || t('onboarding.roles.COMPANY.title');
   const liveTenders = (tenders.data?.items ?? []).filter((x) => LIVE_TENDER.has(x.status));
   const openTender = fromSummary ? summary.openTender : liveTenders.find((x) => x.status === 'OPEN') ?? liveTenders[0] ?? null;
-  const loading = home.company.loading || home.requests.loading;
+  const loading = home.company.loading || motionLoading(home);
   // One request, one row: what has offers is above, the project requests still waiting under it.
   const projects = summary?.projectRequests ?? [];
   const isProject = new Set(projects.map((p) => p.id));
   const offers = [
     ...projects.filter((p) => p.offersCount > 0).map(entryOfProject),
-    ...home.needsReply.filter((r) => !isProject.has(r.id)).map((r) => entryOfRequest(r, home.newOffers[r.id])),
+    ...entriesOf(
+      home.motion.reply.filter((e) => e.kind === 'other' || !isProject.has(e.item.id)),
+      home.newOffers,
+    ),
   ].sort((a, b) => b.fresh - a.fresh);
+  // A tender that waits for the choice is in the offers above.
+  const tenderAbove = !!openTender && home.motion.reply.some((e) => e.key === `tender:${openTender.id}`);
   const waiting = fromSummary
     ? projects.filter((p) => !p.offersCount).map((p) => ({ id: p.id, title: p.title }))
     : home.open.filter((r) => !r.offersCount).slice(0, 3).map((r) => ({ id: r.id, title: r.title }));
@@ -80,7 +87,7 @@ export function CompanyHome({ home, hasDraft }: { home: RoleHome; hasDraft: bool
         home.signedIn ? (
           <RefreshControl
             refreshing={home.requests.refreshing}
-            onRefresh={() => void Promise.all([home.refresh(), fromSummary ? undefined : tenders.refresh(), ...(verified ? [contracts.refresh(), bids.refresh()] : [])])}
+            onRefresh={() => void Promise.all([home.refresh(), fromSummary ? undefined : tenders.refresh(), ...(working ? [contracts.refresh(), bids.refresh()] : [])])}
             tintColor={c.action}
             colors={[c.action]}
           />
@@ -145,7 +152,7 @@ export function CompanyHome({ home, hasDraft }: { home: RoleHome; hasDraft: bool
           </View>
         ) : null}
 
-        {openTender ? (
+        {openTender && !tenderAbove ? (
           <Pressable
             onPress={() => router.push({ pathname: '/tender/[id]', params: { id: openTender.id } })}
             accessibilityRole="button"
@@ -166,7 +173,7 @@ export function CompanyHome({ home, hasDraft }: { home: RoleHome; hasDraft: bool
           </Pressable>
         ) : null}
 
-        {verified ? (
+        {working ? (
           <View style={styles.tiles}>
             <WorkTile
               label={t('roleHome.company.tenders')}

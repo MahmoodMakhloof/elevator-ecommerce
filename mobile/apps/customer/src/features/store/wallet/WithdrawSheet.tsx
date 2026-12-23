@@ -22,6 +22,7 @@ import {
   toast,
   useI18n,
   type WithdrawalMethod,
+  currencyLabel,
 } from '@montra/core';
 import { ChoiceRow } from '../../../components/ChoiceRow';
 import { useMoney } from '../lib/format';
@@ -41,7 +42,7 @@ export function WithdrawSheet({
   currency: string;
   onRequested: (w: storeApi.WalletWithdrawal) => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const money = useMoney();
   const [method, setMethod] = useState<WithdrawalMethod>('BANK_TRANSFER');
   const [details, setDetails] = useState('');
@@ -130,7 +131,7 @@ export function WithdrawSheet({
       </View>
       {!whole ? (
         <Input
-          label={t('buyer.withdraw.amountLabel', { currency })}
+          label={t('buyer.withdraw.amountLabel', { currency: currencyLabel(currency, locale) })}
           value={amount}
           onChangeText={(v) => {
             setAmount(normalizeDigits(v).replace(/[^\d.,]/g, ''));

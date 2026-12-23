@@ -155,7 +155,7 @@ export function JobOfferCard({ offer, decimals, lead, primary, marked, busy, onO
 }
 
 /** «400 – 900 ج.م»: two amounts, the currency once, left to right. */
-function CostRange({ min, max, currency, decimals }: { min: servicesApi.JobOffer['estimateMin']; max: servicesApi.JobOffer['estimateMax']; currency: string; decimals: number }) {
+export function CostRange({ min, max, currency, decimals, variant = 'heading' }: { min: servicesApi.JobOffer['estimateMin']; max: servicesApi.JobOffer['estimateMax']; currency: string; decimals: number; variant?: 'heading' | 'bodyStrong' }) {
   const { locale } = useI18n();
   const theme = useTheme();
   const a = moneyParts(min, currency, decimals, locale);
@@ -166,7 +166,7 @@ function CostRange({ min, max, currency, decimals }: { min: servicesApi.JobOffer
     </Text>
   );
   return (
-    <Text variant="heading" tabular style={styles.ltr}>
+    <Text variant={variant} tabular style={styles.ltr}>
       {locale === 'ar' ? null : cur}
       {locale === 'ar' ? '' : ' '}
       {`${a.number} – ${b.number}`}

@@ -26,6 +26,7 @@ import {
   useApi,
   useI18n,
   useTheme,
+  currencyLabel,
 } from '@montra/core';
 
 type NumKey =
@@ -80,7 +81,7 @@ function num(text: string): number | null {
 }
 
 export default function FactoryPricingScreen() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const theme = useTheme();
   const { data, error, loading, refreshing, refresh, reload, setData } = useApi((signal) => cabinApi.getPricing(signal), []);
   const [form, setForm] = useState<Form>(() => toForm(null));
@@ -188,7 +189,7 @@ export default function FactoryPricingScreen() {
 
       <Card style={styles.card}>
         <SectionHeader title={t('factory.pricing.prices')} />
-        <Text variant="small">{t('factory.pricing.currency', { currency: data?.currency ?? 'EGP' })}</Text>
+        <Text variant="small">{t('factory.pricing.currency', { currency: currencyLabel(data?.currency ?? 'EGP', locale) })}</Text>
         {field('basePrice', t('factory.pricing.basePrice'))}
         {field('pricePerCubicMeter', t('factory.pricing.pricePerCubicMeter'))}
         {field('pricePerExtraDoor', t('factory.pricing.pricePerExtraDoor'))}

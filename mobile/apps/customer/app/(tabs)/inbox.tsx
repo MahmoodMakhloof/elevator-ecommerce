@@ -10,7 +10,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { router, Tabs, useFocusEffect } from 'expo-router';
-import { Card, Divider, EmptyState, errorMessage, ErrorState, Icon, ListItem, ListSkeleton, notificationsApi, relativeTime, Screen, SectionHeader, Text, toast, type AppNotification, type IconName, useApi, useI18n, useSession, useTheme, useUnreadNotifications } from '@montra/core';
+import { Card, Divider, EmptyState, errorMessage, ErrorState, Icon, inReadingOrder, keepCodes, ListItem, ListSkeleton, notificationsApi, relativeTime, Screen, SectionHeader, Text, toast, type AppNotification, type IconName, useApi, useI18n, useSession, useTheme, useUnreadNotifications } from '@montra/core';
 import { SignInPrompt } from '../../src/components/SignInPrompt';
 import { openSupport, supportWhatsapp } from '../../src/features/account/links';
 import { notificationTarget } from '../../src/features/market/notificationTarget';
@@ -28,7 +28,7 @@ function iconFor(n: AppNotification): IconName {
 
 export default function InboxScreen() {
   const theme = useTheme();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const c = theme.colors;
   const signedIn = useSession((s) => s.status === 'signedIn');
   const { data, error, loading, refreshing, refresh, reload, setData } = useApi(() => notificationsApi.listNotifications(), [], {
@@ -139,10 +139,10 @@ export default function InboxScreen() {
       </View>
       <View style={styles.body}>
         <Text variant="bodyStrong" numberOfLines={2}>
-          {item.title}
+          {inReadingOrder(item.title, locale)}
         </Text>
         <Text variant="caption" numberOfLines={3}>
-          {item.message}
+          {inReadingOrder(keepCodes(item.message), locale)}
         </Text>
         <Text variant="small">{relativeTime(item.createdAt, t)}</Text>
       </View>

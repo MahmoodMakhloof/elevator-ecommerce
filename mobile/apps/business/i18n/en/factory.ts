@@ -219,7 +219,7 @@ export const factory = {
     unknownFinish: 'Material no longer in the catalog',
     glass: 'Panoramic glass',
     split: 'Up to {height} mm: {lower}; above: {upper}',
-    panels: '{count} panels — {joint}',
+    panels: { one: '1 panel — {joint}', other: '{count} panels — {joint}' },
     rail: 'Horizontal rail at {height} mm, {size} mm high — {finish}',
     joints: { FLUSH: 'Flush joint', V_GROOVE: 'V-groove', STEEL_STRIP: 'Steel strip' },
     steel: 'Brushed steel',

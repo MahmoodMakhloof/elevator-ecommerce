@@ -3,7 +3,7 @@
  * on WhatsApp (core's usePhoneOtp: same API, cooldown and SMS fallback as
  * PhoneOtpForm). Two steps on one screen so the code step can go back to the
  * number without losing it. After the code:
- *   new account → A-Profile (step 3) → A-Verify for technicians/companies (step 4);
+ *   new account, or one without a name yet → A-Profile (step 3) → A-Verify for technicians/companies (step 4);
  *   existing account → finishSignIn (back to the screen that asked, drafts kept).
  * Secondary method: «الدخول بالبريد الإلكتروني» (text button under the number) → (auth)/sign-in-email
  * (email + password sign-in or sign-up, same continuation). Phone stays the default.
@@ -22,11 +22,13 @@ import {
   OTP_CODE_LENGTH,
   OtpInput,
   Text,
+  authApi,
   formatPhone,
   toast,
   useFontFamily,
   useI18n,
   usePhoneOtp,
+  useSession,
   useTheme,
   type AuthSession,
   useMarketCopy,
@@ -57,11 +59,19 @@ export default function SignInScreen() {
   }, []);
 
   const afterSignIn = (session: AuthSession) => {
-    if (session.isNewUser) {
+    // New here, or opened by the WhatsApp bot or an admin and never given a name.
+    if (session.isNewUser || !session.user.name) {
       goStep('profile', flow, role);
       return;
     }
-    if (session.user.name) toast.success(t('common.auth.welcome', { name: session.user.name }));
+    // An older account that never said who it is keeps the answer just given to «من أنت؟».
+    if (role && !session.user.declaredRole) {
+      void authApi
+        .updateProfile({ declaredRole: role })
+        .then(() => useSession.getState().refreshMe())
+        .catch(() => undefined);
+    }
+    toast.success(t('common.auth.welcome', { name: session.user.name }));
     finish(flow);
   };
 

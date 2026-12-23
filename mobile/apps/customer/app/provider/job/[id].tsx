@@ -5,7 +5,7 @@
  * (PUT …/offer; edits are free, a new offer may need the monthly quota).
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import {
@@ -24,6 +24,7 @@ import {
   VoiceNotePlayer,
   apiErrorMessage,
   formatDate,
+  formatMoney,
   localizedName,
   normalizeDigits,
   placeLabel,
@@ -31,8 +32,12 @@ import {
   servicesApi,
   toast,
   useApi,
-  useI18n, useSession } from '@montra/core';
+  useI18n, useSession,
+  currencyLabel,
+  type Money,
+} from '@montra/core';
 import { QuotaBanner } from '../../../src/features/provider/QuotaBanner';
+import { CostRange } from '../../../src/features/services/JobOfferCard';
 import { signedInOnly } from '../../../src/components/signedInOnly';
 
 const REASONS: servicesApi.ServiceReportReason[] = ['SPAM', 'MISLEADING', 'ABUSIVE', 'FRAUD', 'PROHIBITED', 'OTHER'];
@@ -214,13 +219,15 @@ function ProviderJobScreen() {
         {offer?.contacted && isCompany ? (
           <Button label={t('contracts.action.proposeFromJob')} variant="outline" size="sm" icon="document-text-outline" onPress={() => router.push({ pathname: '/provider/contract/new', params: { jobId: job.id } })} />
         ) : null}
+        {/* What I offered stays readable once the form is gone: this is what the customer agreed to. */}
+        {!open && offer ? <SentOffer offer={offer} decimals={job.country.currencyDecimals} /> : null}
         {!open ? <Text tone="muted">{t('provider.job.closed')}</Text> : null}
         {open && !job.canOffer && !offer ? <QuotaBanner plan={{ phase: 'SUBSCRIPTION', tier: 'FREE', limited: true, used: 0, limit: job.quota.limit ?? 0, remaining: 0, resetsAt: job.quota.resetsAt ?? null }} /> : null}
         {open && (job.canOffer || offer) ? (
           <Card>
             <View style={styles.gap}>
               <Text variant="caption" tone="muted">
-                {t('provider.job.currency', { currency: job.country.currency })}
+                {t('provider.job.currency', { currency: currencyLabel(job.country.currency, locale) })}
               </Text>
               <Input label={t('provider.job.visitFee')} hint={t('provider.job.visitFeeHint')} value={visitFee} onChangeText={setVisitFee} keyboardType="decimal-pad" ltr />
               <View style={styles.row}>
@@ -242,7 +249,7 @@ function ProviderJobScreen() {
                     {t('provider.contractOffer.hint')}
                   </Text>
                   <Input
-                    label={t('provider.contractOffer.monthly', { currency: job.country.currency })}
+                    label={t('provider.contractOffer.monthly', { currency: currencyLabel(job.country.currency, locale) })}
                     value={monthly}
                     onChangeText={(v) => {
                       setMonthly(v);
@@ -313,6 +320,35 @@ function ProviderJobScreen() {
   );
 }
 
+/** My offer in words, for a job that no longer takes offers. */
+function SentOffer({ offer, decimals }: { offer: servicesApi.MyServiceOffer; decimals: number }) {
+  const { t, locale } = useI18n();
+  const money = (v: Money) => formatMoney(v, offer.currency, decimals, locale);
+  const range = offer.estimateMin != null && offer.estimateMax != null && Number(offer.estimateMax) > Number(offer.estimateMin);
+  const row = (label: string, value: ReactNode) => (
+    <View style={styles.sentRow}>
+      <Text tone="muted">{label}</Text>
+      <View style={styles.sentValue}>{typeof value === 'string' ? <Text variant="bodyStrong" tabular>{value}</Text> : value}</View>
+    </View>
+  );
+  return (
+    <Card>
+      <View style={styles.gap}>
+        {offer.visitFee != null ? row(t('services.job.visitFee'), Number(offer.visitFee) > 0 ? money(offer.visitFee) : t('services.job.freeVisit')) : null}
+        {offer.estimateMin != null
+          ? row(
+              t('services.job.estimate'),
+              range ? <CostRange min={offer.estimateMin} max={offer.estimateMax} currency={offer.currency} decimals={decimals} variant="bodyStrong" /> : money(offer.estimateMin),
+            )
+          : null}
+        {offer.monthlyPrice != null ? row(t('buyer.contract.monthly'), money(offer.monthlyPrice)) : null}
+        {offer.availability ? row(t('services.job.availability'), offer.availability) : null}
+        {offer.note ? <Text tone="muted">{offer.note}</Text> : null}
+      </View>
+    </Card>
+  );
+}
+
 export default signedInOnly('provider.screens.job', ProviderJobScreen);
 
 const styles = StyleSheet.create({
@@ -323,4 +359,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
   flex: { flex: 1 },
+  sentRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
+  sentValue: { flexShrink: 1 },
 });

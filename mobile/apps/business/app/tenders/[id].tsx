@@ -28,6 +28,8 @@ import {
   useApi,
   useCountries,
   useI18n,
+  currencyLabel,
+  joinList,
 } from '@montra/core';
 import { AttachmentsPicker, FeePanel, ServiceBadges, TenderFiles, TenderStatusBadge, useServiceLabel } from '../../src/features/tenders/kit';
 import { FollowUpBox, TeaserTrust } from '../../src/features/tenders/TenderTrust';
@@ -74,6 +76,10 @@ export default function BidderTenderScreen() {
   if (loading && !d) return <Screen padded={false}><DetailSkeleton blocks={3} /></Screen>;
   if (error || !d) return <Screen padded={false}><ErrorState error={error} onRetry={reload} /></Screen>;
   const tz = d.teaser;
+  const contents = [
+    tz.linesCount ? t('tenders.list.lines', { count: tz.linesCount }) : '',
+    tz.filesCount ? t('tenders.list.files', { count: tz.filesCount }) : '',
+  ].filter(Boolean);
   const num = (v: string) => Number(normalizeDigits(v).replace(',', '.'));
 
   const save = async () => {
@@ -138,10 +144,16 @@ export default function BidderTenderScreen() {
 
       {!d.joined ? (
         <>
-          <Card><Text>{t('tenders.bidder.teaser', { lines: t('tenders.list.lines', { count: tz.linesCount }), files: t('tenders.list.files', { count: tz.filesCount }) })}</Text></Card>
+          <Card>
+            <Text>
+              {contents.length ? `${t('tenders.bidder.holds', { contents: joinList(contents, locale) })} ` : ''}
+              {t('tenders.bidder.teaser')}
+            </Text>
+          </Card>
           {d.canJoin ? (
             <FeePanel
               title={t('tenders.bidder.entryFee')}
+              freeAction={t('tenders.bidder.join')}
               amount={tz.entryFee}
               currency={tz.currency}
               decimals={tz.currencyDecimals}
@@ -218,7 +230,7 @@ export default function BidderTenderScreen() {
           {d.canBid ? (
             <Card style={styles.gap}>
               <Text variant="bodyStrong">{d.myBid?.status === 'SUBMITTED' ? t('tenders.bidder.editBid') : t('tenders.bidder.placeBid')}</Text>
-              <Input label={t('tenders.bidder.total', { currency: tz.currency })} value={form.total} onChangeText={(v) => setForm({ ...form, total: normalizeDigits(v) })} keyboardType="decimal-pad" ltr />
+              <Input label={t('tenders.bidder.total', { currency: currencyLabel(tz.currency, locale) })} value={form.total} onChangeText={(v) => setForm({ ...form, total: normalizeDigits(v) })} keyboardType="decimal-pad" ltr />
               {tz.services.length > 1
                 ? tz.services.map((s) => (
                     <Input

@@ -33,8 +33,10 @@ export function TeaserTrust({ teaser }: { teaser: Pick<tendersApi.TenderTeaser, 
           {c.published === 0
             ? t('contracts.tender.firstTender')
             : [
-                t('contracts.tender.customer', { published: c.published, awarded: c.awarded, cancelled: c.cancelled }),
-                c.awardRate != null ? t('contracts.tender.awardRate', { rate: c.awardRate }) : null,
+                t('contracts.tender.customer', { count: c.published }),
+                c.awarded ? t('contracts.tender.awarded', { count: c.awarded }) : null,
+                c.cancelled ? t('contracts.tender.cancelled', { count: c.cancelled }) : null,
+                c.awarded && c.awardRate != null ? t('contracts.tender.awardRate', { rate: c.awardRate }) : null,
                 c.reliability.average != null ? t('contracts.tender.reliability', { avg: c.reliability.average, count: c.reliability.count }) : null,
               ]
                 .filter(Boolean)

@@ -9,13 +9,14 @@ export function ProfileHeader({ user, pro }: { user: User; pro: ProStatus }) {
   const theme = useTheme();
   const { t } = useI18n();
   const phone = user.loginPhone ?? user.phone;
+  const name = user.name || t('account.addName');
   return (
-    <Card onPress={() => router.push('/settings/profile')} accessibilityLabel={`${user.name}. ${t('account.editProfile')}`}>
+    <Card onPress={() => router.push('/settings/profile')} accessibilityLabel={`${name}. ${t('account.editProfile')}`}>
       <View style={styles.row}>
         <Avatar name={user.name} size={56} />
         <View style={styles.flex}>
           <Text variant="heading" numberOfLines={1}>
-            {user.name}
+            {name}
           </Text>
           {phone ? <Text variant="caption">{formatPhone(phone)}</Text> : null}
           {pro.role && pro.state !== 'verified' ? (

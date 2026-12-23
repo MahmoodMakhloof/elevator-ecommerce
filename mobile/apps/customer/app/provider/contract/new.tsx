@@ -20,6 +20,7 @@ import {
   toast,
   useApi,
   useI18n,
+  localDay,
 } from '@montra/core';
 import { signedInOnly } from '../../../src/components/signedInOnly';
 
@@ -29,7 +30,7 @@ function ProposeContractScreen() {
   const { data } = useApi((signal) => contractsApi.candidates(signal), []);
   const [target, setTarget] = useState<string>(jobId ? `job:${jobId}` : 'phone');
   const [phone, setPhone] = useState('');
-  const [f, setF] = useState({ elevators: '1', address: '', brand: '', price: '', visits: '1', months: '12', start: new Date().toISOString().slice(0, 10), terms: '' });
+  const [f, setF] = useState({ elevators: '1', address: '', brand: '', price: '', visits: '1', months: '12', start: localDay(), terms: '' });
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
   const num = (v: string) => Number(normalizeDigits(v));

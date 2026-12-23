@@ -9,7 +9,7 @@
 import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { router, Stack } from 'expo-router';
-import { Button, Divider, EmptyState, ErrorState, joinList, ListSkeleton, notificationsApi, relativeTime, Screen, SegmentedTabs, Text, toast, type AppNotification, useApi, useI18n, usePolling, useTheme, useUnreadNotifications } from '@montra/core';
+import { Button, Divider, EmptyState, ErrorState, inReadingOrder, joinList, keepCodes, ListSkeleton, notificationsApi, relativeTime, Screen, SegmentedTabs, Text, toast, type AppNotification, useApi, useI18n, usePolling, useTheme, useUnreadNotifications } from '@montra/core';
 import { useBusinessMode } from '../../src/lib/mode';
 import { notificationTarget } from '../../src/features/shared/notificationTarget';
 
@@ -109,7 +109,7 @@ export default function AccountNotificationsScreen() {
 }
 
 function NotificationRow({ item, onPress }: { item: AppNotification; onPress: () => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { colors, spacing } = useTheme();
   return (
     <Pressable
@@ -124,8 +124,8 @@ function NotificationRow({ item, onPress }: { item: AppNotification; onPress: ()
     >
       <View style={[styles.dot, { backgroundColor: item.read ? 'transparent' : colors.electric }]} />
       <View style={styles.body}>
-        <Text variant={item.read ? 'body' : 'bodyStrong'}>{item.title}</Text>
-        {item.message ? <Text variant="caption">{item.message}</Text> : null}
+        <Text variant={item.read ? 'body' : 'bodyStrong'}>{inReadingOrder(item.title, locale)}</Text>
+        {item.message ? <Text variant="caption">{inReadingOrder(keepCodes(item.message), locale)}</Text> : null}
         <Text variant="small">{relativeTime(item.createdAt, t)}</Text>
       </View>
     </Pressable>

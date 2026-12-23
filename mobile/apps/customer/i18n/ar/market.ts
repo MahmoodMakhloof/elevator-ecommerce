@@ -238,7 +238,7 @@ export const market = {
   offer: {
     subscriber: 'تاجر مشترك',
     subscriberManaged: 'شريك مشترك',
-    confirmedDeals: '{count} صفقات مؤكدة',
+    confirmedDeals: { one: 'صفقة مؤكدة واحدة', two: 'صفقتان مؤكدتان', few: '{count} صفقات مؤكدة', many: '{count} صفقة مؤكدة', other: '{count} صفقة مؤكدة' },
     confirmedDeal: 'صفقة مؤكدة',
     nearMarket: 'السعر قريب من متوسط السوق',
     best: 'أقل سعر',

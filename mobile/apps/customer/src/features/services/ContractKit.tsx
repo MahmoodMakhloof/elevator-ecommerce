@@ -22,6 +22,7 @@ import {
   contractsApi,
   formatDate,
   formatMoney,
+  localDay,
   normalizeDigits,
   pickImages,
   tendersApi,
@@ -140,6 +141,10 @@ export function DealBox({ deal, submit, onDone }: { deal: contractsApi.DealView 
   );
 }
 
+/** «مصعدان · زيارتان شهريًا · 12 شهرًا». */
+const termsLine = (c: Contract, t: ReturnType<typeof useI18n>['t']) =>
+  [t('contracts.row.elevators', { count: c.elevatorsCount }), t('contracts.row.visits', { count: c.visitsPerMonth }), t('contracts.row.months', { count: c.months })].join(' · ');
+
 /** One line per contract. */
 export function ContractRow({ c, party, onPress }: { c: Contract; party: string; onPress: () => void }) {
   const { t, locale } = useI18n();
@@ -156,8 +161,7 @@ export function ContractRow({ c, party, onPress }: { c: Contract; party: string;
             {c.reference} · {c.buildingAddress}
           </Text>
           <Text variant="small">
-            {t('contracts.row.terms', { elevators: c.elevatorsCount, visits: c.visitsPerMonth, months: c.months })} ·{' '}
-            {t('contracts.row.perMonth', { price: formatMoney(c.monthlyPrice, c.currency, c.currencyDecimals, locale) })}
+            {`${termsLine(c, t)} · ${t('contracts.row.perMonth', { price: formatMoney(c.monthlyPrice, c.currency, c.currencyDecimals, locale) })}`}
           </Text>
           {c.status === 'ACTIVE' ? (
             <Text variant="caption" tone="muted">
@@ -194,6 +198,7 @@ export function ContractView({
 }) {
   const { t, locale } = useI18n();
   const [busy, setBusy] = useState<string | null>(null);
+  const [accepting, setAccepting] = useState(false);
   const [reasonFor, setReasonFor] = useState<'cancel' | 'decline' | null>(null);
   const [reason, setReason] = useState('');
   const [dispute, setDispute] = useState<contractsApi.ContractVisit | null>(null);
@@ -201,6 +206,8 @@ export function ContractView({
   const date = (s: string | null) => (s ? formatDate(s, locale) : '—');
   const money = (v: number) => formatMoney(v, c.currency, c.currencyDecimals, locale);
   const other = role === 'customer' ? c.providerContact : c.customerContact;
+  // One main button on the schedule: the visit whose turn it is.
+  const nextVisit = c.visits?.find((v) => v.canLog && v.status === 'SCHEDULED')?.id;
 
   const run = async (key: string, fn: () => Promise<Contract>, ok?: string) => {
     setBusy(key);
@@ -230,10 +237,10 @@ export function ContractView({
       {extra}
       <Card>
         <View style={styles.gapSm}>
-          <Text>{t('contracts.row.terms', { elevators: c.elevatorsCount, visits: c.visitsPerMonth, months: c.months })}{c.brand ? ` (${c.brand})` : ''}</Text>
+          <Text>{[termsLine(c, t), c.brand].filter(Boolean).join(' · ')}</Text>
           <Text>{t('contracts.row.perMonth', { price: money(c.monthlyPrice) })} · {t('contracts.field.total')}: {money(c.totalValue)}</Text>
           <Text>
-            {t('contracts.field.term')}: {date(c.startDate)} → {date(c.endDate)}
+            {t('contracts.field.term')}: {t('contracts.field.fromTo', { from: date(c.startDate), to: date(c.endDate) })}
           </Text>
           <Text variant="small" tone="muted">
             {t('contracts.field.payment')}: {c.billing === 'IN_APP' ? t('contracts.field.inApp') : t('contracts.field.offPlatform')}
@@ -270,7 +277,7 @@ export function ContractView({
 
       <View style={styles.gapSm}>
         {c.can.accept ? (
-          <Button label={t('contracts.action.accept')} variant="electric" loading={busy === 'accept'} onPress={() => void run('accept', () => contractsApi.acceptContract(c.id), t('contracts.toast.accepted'))} />
+          <Button label={t('contracts.action.accept')} variant="electric" onPress={() => setAccepting(true)} />
         ) : null}
         {c.can.decline ? <Button label={t('contracts.action.decline')} variant="outline" onPress={() => setReasonFor('decline')} /> : null}
         {c.can.withdraw ? <Button label={t('contracts.action.withdraw')} variant="outline" loading={busy === 'withdraw'} onPress={() => void run('withdraw', () => contractsApi.withdraw(c.id))} /> : null}
@@ -317,7 +324,7 @@ export function ContractView({
                     {i.needsPart ? <Badge label={t('contracts.visit.needsPart')} tone="electric" /> : null}
                     {i.partRequestId && onOpenPart ? <Button label={t('contracts.action.viewPart')} variant="ghost" size="sm" onPress={() => onOpenPart(i.partRequestId!)} /> : null}
                     {role === 'customer' && i.partRequestDraft && onRequestPart ? (
-                      <Button label={t('contracts.action.requestPart')} variant="electric" size="sm" onPress={() => onRequestPart(i.partRequestDraft!)} />
+                      <Button label={t('contracts.action.requestPart')} variant={v.canConfirm ? 'actionOutline' : 'electric'} size="sm" onPress={() => onRequestPart(i.partRequestDraft!)} />
                     ) : null}
                   </View>
                 ))}
@@ -336,7 +343,7 @@ export function ContractView({
                   <Button
                     label={v.status === 'SCHEDULED' || v.status === 'MISSED' ? t('contracts.action.log') : t('contracts.action.editLog')}
                     size="sm"
-                    variant={v.status === 'SCHEDULED' ? 'primary' : 'outline'}
+                    variant={v.id === nextVisit ? 'primary' : 'outline'}
                     onPress={() => setLogging(v)}
                   />
                 ) : null}
@@ -345,6 +352,32 @@ export function ContractView({
           ))}
         </>
       ) : null}
+
+      {/* A year of visits starts here: one look at the terms before it does. */}
+      <Modal
+        visible={accepting}
+        onClose={() => setAccepting(false)}
+        title={t('contracts.dialog.acceptTitle')}
+        footer={
+          <Button
+            label={t('contracts.action.accept')}
+            loading={busy === 'accept'}
+            onPress={async () => {
+              await run('accept', () => contractsApi.acceptContract(c.id), t('contracts.toast.accepted'));
+              setAccepting(false);
+            }}
+          />
+        }
+      >
+        <View style={styles.gapSm}>
+          <Text variant="bodyStrong">{c.provider.displayName}</Text>
+          <Text>{termsLine(c, t)}</Text>
+          <Text>{t('contracts.row.perMonth', { price: money(c.monthlyPrice) })}</Text>
+          <Text variant="small" tone="muted">
+            {t('contracts.dialog.acceptHint')}
+          </Text>
+        </View>
+      </Modal>
 
       <Modal
         visible={!!reasonFor}
@@ -406,7 +439,7 @@ export function ContractView({
 /** Provider: log a visit (date, notes, photos, issues; "needs a part" gives the customer a part-request draft). */
 function LogVisitSheet({ c, visit, onClose, onSaved }: { c: Contract; visit: contractsApi.ContractVisit; onClose: () => void; onSaved: (c: Contract) => void }) {
   const { t } = useI18n();
-  const [visitedAt, setVisitedAt] = useState((visit.visitedAt ?? new Date().toISOString()).slice(0, 10));
+  const [visitedAt, setVisitedAt] = useState(visit.visitedAt?.slice(0, 10) ?? localDay());
   const [notes, setNotes] = useState(visit.notes ?? '');
   const [photos, setPhotos] = useState<string[]>(visit.photos);
   const [issues, setIssues] = useState(visit.issues.map((i) => ({ title: i.title, description: i.description ?? '', needsPart: i.needsPart })));
@@ -552,8 +585,10 @@ export function TeaserTrust({ teaser }: { teaser: Pick<tendersApi.TenderTeaser, 
           {c.published === 0
             ? t('contracts.tender.firstTender')
             : [
-                t('contracts.tender.customer', { published: c.published, awarded: c.awarded, cancelled: c.cancelled }),
-                c.awardRate != null ? t('contracts.tender.awardRate', { rate: c.awardRate }) : null,
+                t('contracts.tender.customer', { count: c.published }),
+                c.awarded ? t('contracts.tender.awarded', { count: c.awarded }) : null,
+                c.cancelled ? t('contracts.tender.cancelled', { count: c.cancelled }) : null,
+                c.awarded && c.awardRate != null ? t('contracts.tender.awardRate', { rate: c.awardRate }) : null,
                 c.reliability.average != null ? t('contracts.tender.reliability', { avg: c.reliability.average, count: c.reliability.count }) : null,
               ]
                 .filter(Boolean)

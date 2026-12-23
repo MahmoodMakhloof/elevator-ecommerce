@@ -104,14 +104,16 @@ export function toneColor(colors: ColorTokens, tone: TextTone, variant?: TextVar
 /**
  * «طلب رقم MO-20418 · 21 ديسمبر»: after a Latin code, the dot and the next number join its left-to-right
  * run, so the row reads «طلب رقم 21 · MO-20418 ديسمبر». A direction mark on both sides of each dot keeps
- * the parts in the order they were written (the same swap happens after an Arabic name in English).
+ * the parts in the order they were written (the same swap happens after an Arabic name in English), and
+ * one at the start keeps a row that opens with a code: «SC-FUDNEP · 12 شارع النصر» took its direction
+ * from the S and showed the address first.
  */
 const DOT = ' · ';
 function keepOrder(children: ReactNode): ReactNode[] | null {
   const parts = Array.isArray(children) ? (children as ReactNode[]) : [children];
   if (!parts.some((c) => typeof c === 'string' && c.includes(DOT))) return null;
   const mark = I18nManager.isRTL ? '\u200f' : '\u200e';
-  return parts.map((c) => (typeof c === 'string' ? c.split(DOT).join(`${mark}${DOT}${mark}`) : c));
+  return [mark, ...parts.map((c) => (typeof c === 'string' ? c.split(DOT).join(`${mark}${DOT}${mark}`) : c))];
 }
 
 /**

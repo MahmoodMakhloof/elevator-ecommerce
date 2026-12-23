@@ -1,6 +1,7 @@
 /** Phone (WhatsApp OTP) sign-in and the current user. Backend: backend/src/auth/auth.controller.ts */
 
 import { appAttributionPayload } from '../attribution';
+import { realName } from '../auth/names';
 import { http } from './http';
 import type { IsoDate } from './types';
 
@@ -94,6 +95,9 @@ export interface AuthSession {
   memberships?: import('./business').MemberBusiness[];
 }
 
+/** `user.name` is the person's own name or '' (never «عميل مونترا»): every screen reads it from here. */
+const named = <T extends { user: User }>(session: T): T => ({ ...session, user: { ...session.user, name: realName(session.user.name) } });
+
 export function requestOtp(phone: string, countryCode: string, channel?: OtpChannel): Promise<OtpRequestResult> {
   return http.post('/auth/otp/request', { phone, countryCode, ...(channel ? { channel } : {}) }, { auth: false });
 }
@@ -142,15 +146,15 @@ export function deleteAccount(input: { code?: string; password?: string }): Prom
 export async function verifyOtp(input: VerifyOtpInput): Promise<AuthSession> {
   // First touch (campaign deep link): the server stores it only when this creates the account.
   const attribution = await appAttributionPayload();
-  return http.post('/auth/otp/verify', { ...(attribution ? { attribution } : {}), ...input, client: 'app' }, { auth: false });
+  return named(await http.post<AuthSession>('/auth/otp/verify', { ...(attribution ? { attribution } : {}), ...input, client: 'app' }, { auth: false }));
 }
 
 /**
  * Email + password sign-in (traders whose account has no verified phone yet).
  * `client: 'app'` returns the token in the body.
  */
-export function login(email: string, password: string): Promise<Omit<AuthSession, 'isNewUser'>> {
-  return http.post('/auth/login', { email, password, client: 'app' }, { auth: false });
+export async function login(email: string, password: string): Promise<Omit<AuthSession, 'isNewUser'>> {
+  return named(await http.post<Omit<AuthSession, 'isNewUser'>>('/auth/login', { email, password, client: 'app' }, { auth: false }));
 }
 
 /**
@@ -163,8 +167,9 @@ export function register(input: { name: string; email: string; password: string;
   return http.post('/auth/register', input, { auth: false });
 }
 
-export function me(): Promise<User> {
-  return http.get('/auth/me');
+export async function me(): Promise<User> {
+  const user = await http.get<User>('/auth/me');
+  return { ...user, name: realName(user.name) };
 }
 
 /** TRADER / CABIN_MANUFACTURER only (GET /traders/me). */

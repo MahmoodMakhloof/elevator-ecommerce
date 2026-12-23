@@ -14,7 +14,7 @@ export const buyer = {
     refType: {
       ORDER: 'طلب من المتجر',
       PART_REQUEST: 'طلب قطعة',
-      JOB: 'طلب فني',
+      JOB: 'طلب فني أو شركة',
       TENDER: 'مناقصة',
       CABIN_ORDER: 'طلب كابينة',
     },
@@ -53,7 +53,7 @@ export const buyer = {
   },
   job: {
     closeTitle: 'مع من اتفقت؟',
-    closeHint: 'اختر الفني الذي اتفقت معه وبكم تقريبًا. إجابتك تساعد غيرك على اختيار الفني المناسب.',
+    closeHint: 'اختر من اتفقت معه وبكم تقريبًا. إجابتك تساعد غيرك على الاختيار.',
     outside: 'من خارج مونترا',
     visitFeeHint: 'رسوم الزيارة {amount}',
     price: 'السعر المتفق عليه ({currency}) — اختياري',

@@ -29,7 +29,7 @@ import { useRequireAuth } from '../../lib/auth';
 import { CartButton } from '../store/components/CartButton';
 import { BellButton } from './HomeParts';
 import { AnswersBanner, DraftBanner } from './HomeBanners';
-import { HomeActivityTop, RunningCard, useHomeActivity } from './HomeActivity';
+import { HomeActivityTop, RunningCard } from './HomeActivity';
 import { HomeDiscover } from './HomeDiscover';
 import { HomeHero } from './HomeHero';
 import { HomeNeeds } from './HomeNeeds';
@@ -47,14 +47,13 @@ export function CustomerHome({ home, hasDraft, inCart }: { home: RoleHome; hasDr
   const c = theme.colors;
   const insets = useSafeAreaInsets();
   const requireAuth = useRequireAuth();
-  const activity = useHomeActivity(home);
   const user = useSession((s) => s.user);
 
   return (
     <ScrollView
       style={[styles.flex, { backgroundColor: c.background }]}
       contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}
-      refreshControl={home.signedIn ? <RefreshControl refreshing={home.requests.refreshing} onRefresh={() => void Promise.all([home.refresh(), activity.refresh()])} tintColor={c.action} colors={[c.action]} /> : undefined}
+      refreshControl={home.signedIn ? <RefreshControl refreshing={home.requests.refreshing} onRefresh={() => void home.refresh()} tintColor={c.action} colors={[c.action]} /> : undefined}
     >
       <View style={styles.top}>
         <View style={styles.header}>
@@ -72,9 +71,9 @@ export function CustomerHome({ home, hasDraft, inCart }: { home: RoleHome; hasDr
       </View>
 
       {hasDraft ? <DraftBanner /> : null}
-      <HomeActivityTop home={home} activity={activity} />
+      <HomeActivityTop home={home} />
       <HomeNeeds />
-      {activity.reply.length ? <RunningCard activity={activity} /> : null}
+      {home.motion.reply.length ? <RunningCard entries={home.motion.running} /> : null}
       {/* An OWNER who also runs a provider profile keeps this Home and gets its jobs here (v11 roles). */}
       {home.providerExtras ? <NearbyJobs tech={home.tech} /> : null}
       {/* Under the activity, not above it (web parity, 2026-12-19). */}

@@ -119,6 +119,7 @@ export default function TenderScreen() {
       {tn.canPay ? (
         <FeePanel
           title={t('tenders.detail.creationFee')}
+          freeAction={t('tenders.detail.publish')}
           amount={pending?.status === 'PENDING' ? pending.amount : fees?.creationFee ?? tn.creationFee ?? 0}
           currency={tn.currency}
           decimals={tn.currencyDecimals}
@@ -135,7 +136,7 @@ export default function TenderScreen() {
         <Card><Text>{t('tenders.detail.receiptReview')}</Text></Card>
       ) : null}
 
-      {live ? <Text variant="caption" tone="muted">{t('tenders.detail.counts', { companies: t('tenders.list.companies', { count: tn.participantsCount }), bids: t('tenders.list.bids', { count: tn.bidsCount }) })}</Text> : null}
+      {live ? <Text variant="caption" tone="muted">{`${t('contracts.tender.joined', { count: tn.participantsCount })} · ${t('tenders.list.bids', { count: tn.bidsCount })}`}</Text> : null}
       {tn.status === 'OPEN' && !tn.bidsRevealed ? <SealedBox deadline={tn.deadline} count={tn.bidsCount} envelopes={tn.sealedBids} formatTime={(iso) => formatDate(iso, locale, true)} /> : null}
 
       {tn.bids ? (

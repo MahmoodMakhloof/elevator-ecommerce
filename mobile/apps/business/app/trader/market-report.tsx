@@ -171,7 +171,7 @@ export default function TraderMarketReportScreen() {
             )}
             {r.missedCount > r.missed.length ? (
               <Text variant="small" tone="muted">
-                {t('trader.monthReport.missedMore', { n: r.missedCount - r.missed.length })}
+                {t('trader.monthReport.missedMore', { count: r.missedCount - r.missed.length })}
               </Text>
             ) : null}
 

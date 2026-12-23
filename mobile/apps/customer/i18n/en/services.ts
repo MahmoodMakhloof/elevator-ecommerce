@@ -7,13 +7,13 @@ export const services = {
     hint: 'Verified installation, maintenance and repair pros, plus motor rewinding, scaffolding and cranes. Describe the job and get offers from several pros.',
     browse: 'Browse technicians',
     request: 'Request a technician',
-    mine: 'My technician requests',
+    mine: 'Technician and company requests',
   },
   screens: {
     directory: 'Technicians and companies',
     provider: 'Provider profile',
     request: 'Request a technician',
-    jobs: 'My technician requests',
+    jobs: 'Technician and company requests',
     job: 'Request details',
   },
   group: {
@@ -74,7 +74,7 @@ export const services = {
       other: '{count} reviews',
     },
     responseRate: '{rate}% response rate',
-    years: '{count} years of experience',
+    years: { zero: 'Less than a year of experience', one: '1 year of experience', other: '{count} years of experience' },
   },
   profile: {
     verified: 'Verified by Montra',
@@ -112,7 +112,7 @@ export const services = {
     submit: 'Send rating',
     done: 'Thank you, your rating was saved.',
     notCounted: 'Thank you. Your rating will count once your account is a little older.',
-    availableAt: 'You can rate {time}',
+    availableAt: 'Rating opens {time}',
     yours: 'Your rating',
     pick: 'Choose the number of stars',
   },
@@ -169,7 +169,7 @@ export const services = {
     },
   },
   jobs: {
-    empty: 'You have not requested a technician yet.',
+    empty: 'You have not requested a technician or a company yet.',
     newJob: 'New request',
     offers: {
       zero: 'Waiting for offers',
@@ -192,7 +192,7 @@ export const services = {
     availability: 'Availability',
     contact: 'Contact',
     contacted: 'Contacted',
-    close: 'I found a technician',
+    close: 'I found someone',
     cancel: 'Cancel request',
     closed: 'The request was closed.',
     hidden: 'Montra hid this request from providers.',
@@ -340,7 +340,7 @@ export const services = {
       decision: "Montra's decision on the objection: {outcome}",
       outcome: { CONFIRM: 'amount kept', ADJUST: 'amount adjusted', CANCEL: 'request cancelled', REFUND: 'refunded to the customer' },
       dues: {
-        owed: 'You owe Montra {amount} ({count} invoices).',
+        owed: { one: 'You owe Montra {amount} (1 invoice).', other: 'You owe Montra {amount} ({count} invoices).' },
         blocked: 'Your dues to Montra ({amount}) reached the limit, so new instant jobs are paused until you pay.',
         pay: 'Pay under Montra invoices',
       },

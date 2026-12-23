@@ -45,6 +45,7 @@ export function ReplyCard({ view, primary }: { view: ActivityView; primary: bool
               <Text variant="small" style={styles.meta}>
                 {ask.price.label ? `${ask.price.label} ` : ''}
                 <InlineMoney amount={ask.price.amount} currency={ask.price.currency} decimals={ask.price.decimals} size={14} />
+                {ask.price.after ? ` ${ask.price.after}` : ''}
               </Text>
             ) : null}
           </View>

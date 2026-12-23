@@ -223,7 +223,7 @@ export const factory = {
     unknownFinish: 'خامة لم تعد في الكتالوج',
     glass: 'زجاج بانورامي',
     split: 'حتى {height} مم: {lower}، وما فوقه: {upper}',
-    panels: '{count} ألواح — {joint}',
+    panels: { one: 'لوح واحد — {joint}', two: 'لوحان — {joint}', few: '{count} ألواح — {joint}', many: '{count} لوحًا — {joint}', other: '{count} لوح — {joint}' },
     rail: 'شريط أفقي على {height} مم بارتفاع {size} مم — {finish}',
     joints: { FLUSH: 'فاصل مستوٍ', V_GROOVE: 'مجرى V', STEEL_STRIP: 'شريط ستانلس' },
     steel: 'ستانلس مصنفر',

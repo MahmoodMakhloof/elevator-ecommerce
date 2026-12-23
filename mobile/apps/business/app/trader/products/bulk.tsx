@@ -274,7 +274,7 @@ export default function TraderBulkPricingScreen() {
           {t('trader.bulk.product')}
         </Text>
         <Text variant="small" tone="muted" style={styles.priceField} numberOfLines={1}>
-          {t('trader.products.price', { currency: cur })}
+          {t('trader.products.price', { currency: currencyLabel(cur, locale) })}
         </Text>
         <Text variant="small" tone="muted" style={styles.stockField} numberOfLines={1}>
           {t('trader.products.stock')}

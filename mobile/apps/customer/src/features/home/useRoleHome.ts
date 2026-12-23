@@ -1,9 +1,11 @@
 /**
  * Data for the role homes (S-Tech, S-Company, S-Customer): my requests (the
- * list the app already uses, for prices in the right currency) plus the role
- * summary of API v2 (GET /home/technician | /home/company, docs/API_V2.md §5;
- * null on an older API → everything is derived from the lists). Every source
- * fails on its own: one failing call hides its section, it never blanks the Home.
+ * list the app already uses, for prices in the right currency), the other kinds
+ * of «طلباتي» that can wait for an answer (`others`: a technician's offers, a
+ * transfer, a contract), and the role summary of API v2 (GET /home/technician |
+ * /home/company, docs/API_V2.md §5; null on an older API → everything is derived
+ * from the lists). Every source fails on its own: one failing call hides its
+ * section, it never blanks the Home.
  */
 
 import {
@@ -12,6 +14,8 @@ import {
   isServiceProvider,
   marketApi,
   useApi,
+  useI18n,
+  useMarketCopy,
   useSession,
   type CompanyHome,
   type Paged,
@@ -19,10 +23,13 @@ import {
   type TechnicianHome,
   type UseApiResult,
 } from '@montra/core';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useProStatus, type ProStatus } from '../account/useProStatus';
 import { effectiveRole, useAppRole, type AppRole } from '../onboarding/role';
+import { HOME_KINDS, useMyActivity, type ActivityData } from '../orders/activity';
+import { describeActivity } from '../orders/describe';
+import { buildMotion, type Motion } from './motion';
 
 export interface RoleHome {
   role: AppRole;
@@ -35,7 +42,11 @@ export interface RoleHome {
    */
   providerExtras: boolean;
   requests: UseApiResult<Paged<PartRequestSummary>>;
-  /** GET /home/technician (technician role only; null on an older API). */
+  /** Everything else I asked for (HOME_KINDS), as «طلباتي» loads it. */
+  others: UseApiResult<ActivityData>;
+  /** `requests` and `others` as one list: what waits for me, what runs. */
+  motion: Motion;
+  /** GET /home/technician: whoever has a service profile, and every technician (null on an older API). */
   tech: UseApiResult<TechnicianHome | null>;
   /** GET /home/company (company role only; null on an older API). */
   company: UseApiResult<CompanyHome | null>;
@@ -67,11 +78,20 @@ export function useRoleHome(): RoleHome {
 
   const pro = useProStatus();
   const requests = useApi(() => marketApi.listMyRequests({ page: 1, limit: 10 }), [user?.id], { enabled: signedIn });
+  const others = useMyActivity(HOME_KINDS, signedIn);
+  const { t, locale } = useI18n();
+  const { t: mt } = useMarketCopy();
+  const views = useMemo(
+    () => (signedIn ? (others.data?.items ?? []).map((item) => ({ item, view: describeActivity(item, { t, mt, locale }) })) : []),
+    [signedIn, others.data, t, mt, locale],
+  );
 
   // declaredRole from the server decides (a pending application does not switch the Home); a guest has none.
   const role = effectiveRole(signedIn ? user : null);
   const providerExtras = customer && role === 'OWNER' && isServiceProvider(user);
-  const tech = useApi((signal) => homeApi.technicianHome(signal), [user?.id, role], { enabled: customer && (role === 'TECHNICIAN' || providerExtras) });
+  // Jobs reach a company through its service profile, exactly as they reach a technician.
+  const jobs = customer && (role === 'TECHNICIAN' || providerExtras || (role === 'COMPANY' && !!user?.serviceProviderId));
+  const tech = useApi((signal) => homeApi.technicianHome(signal), [user?.id, role], { enabled: jobs });
   const company = useApi((signal) => homeApi.companyHome(signal), [user?.id, role], { enabled: customer && role === 'COMPANY' });
 
   const items = requests.data?.items ?? [];
@@ -91,6 +111,8 @@ export function useRoleHome(): RoleHome {
     pro,
     providerExtras,
     requests,
+    others,
+    motion: buildMotion({ needsReply: signedIn ? needsReply : [], open: signedIn ? open : [], others: views }),
     tech,
     company,
     newOffers,
@@ -99,7 +121,8 @@ export function useRoleHome(): RoleHome {
     refresh: async () => {
       await Promise.all([
         requests.refresh(),
-        (role === 'TECHNICIAN' || providerExtras) && customer ? tech.refresh() : undefined,
+        others.refresh(),
+        jobs ? tech.refresh() : undefined,
         role === 'COMPANY' && customer ? company.refresh() : undefined,
         pro.refresh(),
       ]);
