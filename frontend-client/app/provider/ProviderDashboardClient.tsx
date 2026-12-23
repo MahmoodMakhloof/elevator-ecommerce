@@ -88,7 +88,7 @@ export function ProviderDashboardClient() {
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-col gap-1">
             <h1 className="m-0 text-2xl font-bold leading-[1.35]">{p?.displayName}</h1>
-            <p className="m-0 text-[13px] text-muted-foreground">{L("لوحة مقدّم الخدمة", "Provider dashboard")}</p>
+            <p className="m-0 text-[13px] text-muted-foreground">{L("طلبات الشغل وعروضي", "Jobs and my offers")}</p>
           </div>
           <nav className="flex flex-wrap items-center gap-1">
             <Link href="/provider/profile" className="focus-ring flex min-h-11 items-center rounded-md px-3 text-sm font-semibold text-action-text">{L("عدّل الملف", "Edit profile")}</Link>

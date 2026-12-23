@@ -304,6 +304,8 @@ export const market = {
     verifiedTECHNICIAN: 'Verified technician',
     verifiedCOMPANY: 'Verified company',
     verifiedSince: 'Verified since {date}',
+    toJobs: 'Jobs and my offers',
+    again: 'Change the account type or documents',
     pendingTitle: 'Under review',
     pending: 'Your request is under review. We will let you know when it is done.',
     rejectedTitle: 'Your last request was not approved',

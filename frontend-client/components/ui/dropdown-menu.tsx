@@ -4,9 +4,14 @@ import * as React from "react";
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import { Check, ChevronRight, Circle } from "lucide-react";
 
+import { useI18nOptional } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-const DropdownMenu = DropdownMenuPrimitive.Root;
+/** Radix reads the direction from a prop, not from <html dir>: without it Arabic menus open and align as English ones. */
+function DropdownMenu(props: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
+  const { dir } = useI18nOptional();
+  return <DropdownMenuPrimitive.Root dir={dir} {...props} />;
+}
 
 const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
 

@@ -313,6 +313,8 @@ export const market = {
     verifiedTECHNICIAN: 'فني موثّق',
     verifiedCOMPANY: 'شركة موثّقة',
     verifiedSince: 'موثّق منذ {date}',
+    toJobs: 'طلبات الشغل وعروضي',
+    again: 'غيّر نوع الحساب أو المستندات',
     pendingTitle: 'قيد المراجعة',
     pending: 'طلبك قيد المراجعة. سنبلغك فور الانتهاء.',
     rejectedTitle: 'لم يُقبل الطلب السابق',

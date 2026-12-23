@@ -65,6 +65,7 @@ const ar = {
   },
   tools: {
     title: "أدوات مجانية تساعدك قبل أن تطلب",
+    trade: { TECHNICIAN: "أدوات تساعدك في عملك", COMPANY: "أدوات تساعد شركتك" },
     lead: "احسب، وخطّط، وافهم العطل.",
     calc: { title: "حاسبة سعر المصعد", body: "أدخل عدد الأدوار والحمولة، واعرف التكلفة التقريبية.", cta: "احسب السعر" },
     bom: { title: "حوّل المواصفات إلى قائمة مكوّنات", body: "اكتب مواصفات المصعد، فتخرج لك قائمة مكوّنات تنزّلها Excel أو تحوّلها إلى مناقصة.", cta: "جرّب الأداة" },
@@ -229,6 +230,7 @@ const en: Copy = {
   },
   tools: {
     title: "Free tools to help before you ask",
+    trade: { TECHNICIAN: "Tools for your work", COMPANY: "Tools for your company" },
     lead: "Estimate, plan, and understand the fault.",
     calc: { title: "Elevator price calculator", body: "Enter the floors and the load, and get an approximate cost.", cta: "Estimate the price" },
     bom: { title: "Turn a spec into a bill of materials", body: "Type the elevator's spec and get a component list to download as Excel or turn into a tender.", cta: "Try the tool" },

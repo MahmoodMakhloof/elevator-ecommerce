@@ -13,6 +13,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2, MessageCircle } from "lucide-react";
 import { apiClient, type DeclaredRole } from "@/lib/api/client";
+import { RoleChips } from "@/components/account/RoleChips";
+import { rememberRole } from "@/lib/home/role";
 import { useAuthStore } from "@/lib/store/auth.store";
 import type { Country } from "@/lib/market/types";
 import { useV2 } from "@/lib/i18n/v2";
@@ -50,6 +52,9 @@ export function PhoneOtpLogin({
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [fullName, setFullName] = useState("");
+  // A new account opened on the sign-in page was never asked «من أنت؟» (sign-up asks first). Not inside
+  // a sheet: there the person is in the middle of sending something, and the account page asks later.
+  const [role, setRole] = useState<DeclaredRole | null>(null);
   const [step, setStepState] = useState<OtpStep>("phone");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -135,7 +140,8 @@ export function PhoneOtpLogin({
     setBusy(true);
     setError(null);
     try {
-      await apiClient.updateUserProfile({ name: fullName.trim() });
+      await apiClient.updateUserProfile({ name: fullName.trim(), ...(role ? { declaredRole: role } : {}) });
+      if (role) rememberRole(role);
       await fetchUser();
       onSuccess();
     } catch (err) {
@@ -355,6 +361,7 @@ export function PhoneOtpLogin({
           className="focus-ring h-12 rounded-md border-[1.5px] border-input bg-card px-3 text-[15px] font-normal text-foreground outline-none focus:border-action"
         />
       </label>
+      {declaredRole || embedded ? null : <RoleChips value={role} onChange={setRole} />}
       {footer(c.auth.continue, busy)}
       <button type="button" onClick={onSuccess} className="focus-ring -mt-2 min-h-11 self-center rounded-xs text-sm font-semibold text-action-text">
         {c.auth.later}

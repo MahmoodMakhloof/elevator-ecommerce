@@ -1,5 +1,6 @@
 "use client";
 
+import { WorkDoor } from "@/components/account/WorkDoor";
 import { OrdersSwitch } from "@/components/layout/OrdersSwitch";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -9,6 +10,7 @@ import { FloorIndicator } from "@/components/v2/FloorIndicator";
 import { ErrorState, OfflineBanner, StateView } from "@/components/v2/StateView";
 import { TenderListSkeleton, tenderFloor } from "@/components/tenders/flows";
 import { useFlows } from "@/lib/i18n/flows";
+import { proRole } from "@/lib/home/pro";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { tendersApi } from "@/lib/tenders/api";
 import type { MyTenderRow } from "@/lib/tenders/types";
@@ -17,7 +19,8 @@ import { TenderStatusBadge, apiError, useTenders } from "@/components/tenders/sh
 
 /**
  * The customer's tenders, newest first. The scene and the explanation are for someone who has
- * none yet; whoever has one sees their own right under the title.
+ * none yet; whoever has one sees their own right under the title. A company also bids on other
+ * people's: that door is on top for it, at the end for a customer, and not there for a technician.
  */
 export function TendersListClient() {
   const { L, ar, left, day, n } = useTenders();
@@ -47,9 +50,18 @@ export function TendersListClient() {
     if (t.status === "DRAFT" || t.status === "PENDING_PAYMENT") return `${L("آخر موعد", "Deadline")} ${day(t.deadline)}`;
     return `${L("أُغلقت", "Closed")} ${day(t.deadline)}`;
   };
+  const trade = proRole(user);
   return (
     <div data-v2 className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-4 lg:gap-6 lg:py-10">
       <OrdersSwitch active="tenders" />
+      {trade === "COMPANY" ? (
+        <WorkDoor
+          href="/provider/tenders"
+          icon={Briefcase}
+          title={L("مناقصات العملاء المفتوحة", "Customers’ open tenders")}
+          body={L("قدّم عرض شركتك على مشروعات التركيب والصيانة والتوريد", "Bid on installation, maintenance and supply projects")}
+        />
+      ) : null}
       <header className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-3">
           <h1 className="m-0 text-2xl font-bold leading-[1.35]">{f.tender.myTenders}</h1>
@@ -105,10 +117,12 @@ export function TendersListClient() {
         </ul>
       )}
 
-      <Link href="/provider/tenders" className="focus-ring inline-flex min-h-11 items-center gap-2 self-start rounded-xs text-sm font-semibold text-action-text">
-        <Briefcase aria-hidden className="size-5" strokeWidth={1.75} />
-        {L("هل أنت شركة؟ تصفّح المناقصات المفتوحة", "A company? Browse open tenders")}
-      </Link>
+      {user && !trade ? (
+        <Link href="/provider/tenders" className="focus-ring inline-flex min-h-11 items-center gap-2 self-start rounded-xs text-sm font-semibold text-action-text">
+          <Briefcase aria-hidden className="size-5" strokeWidth={1.75} />
+          {L("هل أنت شركة؟ تصفّح المناقصات المفتوحة", "A company? Browse open tenders")}
+        </Link>
+      ) : null}
     </div>
   );
 }

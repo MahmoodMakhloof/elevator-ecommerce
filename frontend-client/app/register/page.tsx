@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
@@ -19,7 +19,7 @@ import { apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "sonner";
-import { safeRedirectPath } from "@/lib/safe-redirect";
+import { readAuthTarget } from "@/lib/safe-redirect";
 import { Building, Building2, Check, Eye, EyeOff, Loader2, Wrench } from "lucide-react";
 
 const schema = z.object({
@@ -41,14 +41,7 @@ function toInternationalEg(raw: string): string {
 }
 
 const noSubscribe = () => () => {};
-function readRedirect(): string | null {
-  try {
-    const target = new URLSearchParams(window.location.search).get("redirect") ?? new URLSearchParams(window.location.search).get("next");
-    return safeRedirectPath(target, window.location.origin);
-  } catch {
-    return null;
-  }
-}
+const readSearch = () => window.location.search;
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -63,9 +56,11 @@ export default function RegisterPage() {
   // After an email sign-up: «أدخل رمز التحقق المرسل لبريدك» (skippable; only phone linking waits for it).
   const [verifyEmail, setVerifyEmail] = useState(false);
   // Where to go after signing up — e.g. back to the studio that asked for an
-  // account. Same-origin paths only (see safeRedirectPath), as on /login.
+  // account. Same-origin paths only (see readAuthTarget), as on /login.
   // Read from the URL on the client only; the server render has no target.
-  const redirect = useSyncExternalStore(noSubscribe, readRedirect, () => null);
+  const search = useSyncExternalStore(noSubscribe, readSearch, () => "");
+  const target = useMemo(() => (search ? readAuthTarget(search, window.location.origin) : null), [search]);
+  const redirect = target?.path ?? null;
   const {
     register,
     handleSubmit,
@@ -76,7 +71,7 @@ export default function RegisterPage() {
 
   // Past the «من أنت؟» step a role is always chosen (Continue stays disabled until then).
   const chosenRole: SignupRole = role ?? "OWNER";
-  const leave = useLeaveAuth(redirect);
+  const leave = useLeaveAuth(target?.required ? redirect : null);
   // Back inside sign-up returns to «من أنت؟», never to another page.
   const backToWho = () => {
     setStage("who");
@@ -170,7 +165,7 @@ export default function RegisterPage() {
           </div>
           <p className="m-0 text-center text-sm text-muted-foreground">
             {c.auth.haveAccount}{" "}
-            <Link href={redirect ? `/login?redirect=${encodeURIComponent(redirect)}` : "/login"} className="focus-ring rounded-xs font-semibold text-action-text">
+            <Link href={`/login${target?.query ?? ""}`} className="focus-ring rounded-xs font-semibold text-action-text">
               {c.auth.signIn}
             </Link>
           </p>
@@ -322,7 +317,7 @@ export default function RegisterPage() {
       <p className="mt-6 text-center text-sm text-muted-foreground">
         {t.auth.register.haveAccount}{" "}
         <Link
-          href={redirect ? `/login?redirect=${encodeURIComponent(redirect)}` : "/login"}
+          href={`/login${target?.query ?? ""}`}
           className="focus-ring rounded-xs font-semibold text-action-text"
         >
           {t.auth.register.signIn}

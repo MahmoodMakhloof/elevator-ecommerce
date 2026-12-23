@@ -16,6 +16,9 @@ import { apiClient } from "@/lib/api/client";
 import { homeRole, syncRoleHint } from "@/lib/home/role";
 import type { CompanyHome as CompanyData, TechnicianHome } from "@/lib/home/types";
 import { servicesApi } from "@/app/technicians/_lib/api";
+import { contractsApi } from "@/app/technicians/_lib/contracts";
+import { useProStatus } from "@/lib/hooks/useProStatus";
+import { tendersApi } from "@/lib/tenders/api";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useV2 } from "@/lib/i18n/v2";
 import { ReplyRequests, RequestRows, useRequestEntries } from "@/components/market/RequestList";
@@ -44,15 +47,12 @@ export function RoleHome() {
     return sessionState === "unknown" ? <HomeSkeleton /> : null;
   }
   const role = homeRole(user);
-  // Verified for THIS home's role: a verified technician who now says «شركة»
-  // is not a verified company (owner, 2026-12-21).
-  const verified = !!user.proVerifiedAt && user.proType === (role === "company" ? "COMPANY" : "TECHNICIAN");
   return (
     <>
       {role === "tech" ? (
-        <TechLoader name={user.name} verified={verified} />
+        <TechLoader name={user.name} />
       ) : role === "company" ? (
-        <CompanyLoader name={user.proCompanyName || user.name} verified={verified} provider={!!user.serviceProviderId} />
+        <CompanyLoader name={user.proCompanyName || user.name} provider={!!user.serviceProviderId} />
       ) : (
         <SignedInCustomer name={user.name} />
       )}
@@ -88,12 +88,15 @@ function useLoad<T>(fetcher: () => Promise<T>) {
   return { data, error, load };
 }
 
-function TechLoader({ name, verified }: { name: string; verified: boolean }) {
+function TechLoader({ name }: { name: string }) {
+  const pro = useProStatus();
   const { data, error, load } = useLoad<TechnicianHome>(() => apiClient.getTechnicianHome());
-  return <TechHome name={name} verified={verified} data={data} error={error} onRetry={load} />;
+  return <TechHome name={name} pro={pro} data={data} error={error} onRetry={load} />;
 }
 
-function CompanyLoader({ name, verified, provider }: { name: string; verified: boolean; provider: boolean }) {
+function CompanyLoader({ name, provider }: { name: string; provider: boolean }) {
+  const pro = useProStatus();
+  const verified = pro.state === "verified";
   const c = useV2();
   const { data, error, load } = useLoad<CompanyData>(() => apiClient.getCompanyHome());
   // Extras: each one failing only leaves its own rows out.
@@ -105,14 +108,19 @@ function CompanyLoader({ name, verified, provider }: { name: string; verified: b
           .then((r) => r.items.slice(0, 3).map((j) => ({ id: j.id, title: j.title, urgent: j.urgent, createdAt: j.createdAt, distanceKm: null, offered: !!j.myOffer })))
       : Promise.resolve([]),
   );
+  // Tenders and maintenance contracts are for verified companies only.
+  const bids = useLoad<number | null>(() => (verified ? tendersApi.browse({}).then((r) => r.total) : Promise.resolve(null)));
+  const contracts = useLoad<number | null>(() => (verified ? contractsApi.providerList("ACTIVE").then((r) => r.total) : Promise.resolve(null)));
   const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(c.ar ? "ar-EG-u-nu-latn" : "en-GB", { day: "numeric", month: "short" });
   return (
     <CompanyHome
       name={name}
-      verified={verified}
+      pro={pro}
       data={data}
       requests={requests.data?.items ?? []}
       jobs={jobs.data ?? []}
+      openTenders={bids.data}
+      activeContracts={contracts.data}
       error={error}
       onRetry={load}
       fmtDate={fmtDate}

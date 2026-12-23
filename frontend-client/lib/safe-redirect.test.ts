@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { safeRedirectPath } from "./safe-redirect";
+import { readAuthTarget, safeRedirectPath } from "./safe-redirect";
 
 const ORIGIN = "https://montralift.com";
 
@@ -29,5 +29,18 @@ describe("safeRedirectPath", () => {
     "\\\\evil.com",
   ])("rejects %j", (target) => {
     expect(safeRedirectPath(target, ORIGIN)).toBeNull();
+  });
+});
+
+describe("readAuthTarget", () => {
+  it("knows a page that needs an account from one the header left", () => {
+    expect(readAuthTarget("?redirect=/checkout", ORIGIN)).toEqual({ path: "/checkout", required: true, query: "?redirect=%2Fcheckout" });
+    expect(readAuthTarget("?next=%2Fitems%3Fq%3Ddoor", ORIGIN)).toEqual({ path: "/items?q=door", required: false, query: "?next=%2Fitems%3Fq%3Ddoor" });
+  });
+
+  it("goes home without a target or with an unsafe one", () => {
+    for (const search of ["", "?redirect=//evil.com", "?next=https://evil.com"]) {
+      expect(readAuthTarget(search, ORIGIN)).toEqual({ path: null, required: false, query: "" });
+    }
   });
 });

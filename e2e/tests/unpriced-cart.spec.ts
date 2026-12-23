@@ -42,7 +42,7 @@ async function createQuoteOnlyItem(stamp: string) {
 async function signIn(page: Page, customer: Actor) {
   await page.goto("/login");
   await submitClientEmailLogin(page, customer.user.email, REGISTERED_CUSTOMER_PASSWORD);
-  await page.waitForURL(/\/items(\?|$)/, { timeout: 30_000 });
+  await page.waitForURL((u) => u.pathname === "/", { timeout: 30_000 });
 }
 
 test("a quote-only product page asks for a quote with the catalog item locked", async ({ page }) => {

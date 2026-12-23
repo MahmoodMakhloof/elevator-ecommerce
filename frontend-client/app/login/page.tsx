@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { PhoneOtpLogin } from "@/components/market/PhoneOtpLogin";
 import { useI18n } from "@/lib/i18n";
-import { safeRedirectPath } from "@/lib/safe-redirect";
+import { readAuthTarget, type AuthTarget } from "@/lib/safe-redirect";
 import { toast } from "sonner";
 import { promptLinkPhone } from "@/components/account/linkPhonePrompt";
 import { AlertCircle, Check, Eye, EyeOff, Loader2 } from "lucide-react";
@@ -35,9 +35,9 @@ export default function LoginPage() {
   const c = useV2();
   const [otpStep, setOtpStep] = useState(1);
 
-  const [redirect, setRedirect] = useState<string>("/items");
-  // The validated ?redirect=, carried over when the visitor switches to sign-up.
-  const [redirectParam, setRedirectParam] = useState<string | null>(null);
+  // Back to the page the visitor came from; without one, home: each account type has its own.
+  const [target, setTarget] = useState<AuthTarget>({ path: null, required: false, query: "" });
+  const redirect = target.path ?? "/";
   const { login } = useAuthStore();
   const [method, setMethod] = useState<"phone" | "email">("phone");
   const [error, setError] = useState<string | null>(null);
@@ -58,21 +58,8 @@ export default function LoginPage() {
   const emailLooksValid = schema.shape.email.safeParse(emailValue).success;
 
   useEffect(() => {
-    try {
-      const sp = new URLSearchParams(window.location.search);
-      const target = sp.get("redirect") ?? sp.get("next");
-      // Only follow same-origin paths to prevent open redirects; see
-      // safeRedirectPath for why a prefix regex is not enough.
-      if (target) {
-        const safe = safeRedirectPath(target, window.location.origin);
-        setRedirect(safe ?? "/");
-        setRedirectParam(safe);
-      } else {
-        setRedirect("/items");
-      }
-    } catch {
-      setRedirect("/items");
-    }
+    // Same-origin paths only: see safeRedirectPath for why a prefix regex is not enough.
+    setTarget(readAuthTarget(window.location.search, window.location.origin));
   }, []);
 
   // Prefill the email the buyer asked us to remember last time.
@@ -114,8 +101,14 @@ export default function LoginPage() {
     setCapsLock(e.getModifierState?.("CapsLock") ?? false);
   };
 
-  const leave = useLeaveAuth(redirectParam);
+  const leave = useLeaveAuth(target.required ? target.path : null);
   const METHODS = ["phone", "email"] as const;
+  // The code opens the account, new or not: past it, no other ways in and no «أنشئ حسابًا».
+  const signedIn = method === "phone" && otpStep === 3;
+  const pick = (m: (typeof METHODS)[number]) => {
+    setMethod(m);
+    setOtpStep(1);
+  };
   // Tabs (WAI-ARIA): arrows / Home / End move and select; only the selected tab is in the Tab order.
   const onTabKey = (e: React.KeyboardEvent<HTMLButtonElement>) => {
     const i = METHODS.indexOf(method);
@@ -128,7 +121,7 @@ export default function LoginPage() {
     if (next === null) return;
     e.preventDefault();
     const m = METHODS[(next + METHODS.length) % METHODS.length];
-    setMethod(m);
+    pick(m);
     document.getElementById(`login-tab-${m}`)?.focus();
   };
 
@@ -141,32 +134,37 @@ export default function LoginPage() {
   return (
     <AuthShell onBack={leave}>
       {/* Sent here by a protected page (checkout): say why, in one line. */}
-      {redirectParam ? (
+      {target.required ? (
         <p className="m-0 mb-4 rounded-md bg-action-soft px-4 py-3 text-sm font-medium text-action-text">
-          {redirectParam.startsWith("/checkout") ? c.auth.loginForCheckout : c.auth.loginToContinue}
+          {redirect.startsWith("/checkout") ? c.auth.loginForCheckout : c.auth.loginToContinue}
         </p>
       ) : null}
       {/* WhatsApp code first: most customers have a phone, not an email account. */}
-      <div className="mb-6 grid grid-cols-2 gap-1 rounded-md bg-divider p-1" role="tablist" aria-label={c.auth.methods}>
-        {METHODS.map((m) => (
-          <button
-            key={m}
-            type="button"
-            role="tab"
-            id={`login-tab-${m}`}
-            aria-controls={`login-panel-${m}`}
-            aria-selected={method === m}
-            tabIndex={method === m ? 0 : -1}
-            onClick={() => setMethod(m)}
-            onKeyDown={onTabKey}
-            className={tabCls(method === m)}
-          >
-            {m === "phone" ? c.auth.tabPhone : c.auth.tabEmail}
-          </button>
-        ))}
-      </div>
+      {signedIn ? null : (
+        <div className="mb-6 grid grid-cols-2 gap-1 rounded-md bg-divider p-1" role="tablist" aria-label={c.auth.methods}>
+          {METHODS.map((m) => (
+            <button
+              key={m}
+              type="button"
+              role="tab"
+              id={`login-tab-${m}`}
+              aria-controls={`login-panel-${m}`}
+              aria-selected={method === m}
+              tabIndex={method === m ? 0 : -1}
+              onClick={() => pick(m)}
+              onKeyDown={onTabKey}
+              className={tabCls(method === m)}
+            >
+              {m === "phone" ? c.auth.tabPhone : c.auth.tabEmail}
+            </button>
+          ))}
+        </div>
+      )}
 
-      <div role="tabpanel" id={`login-panel-${method}`} aria-labelledby={`login-tab-${method}`} className="flex flex-1 flex-col">
+      <div
+        {...(signedIn ? {} : { role: "tabpanel", id: `login-panel-${method}`, "aria-labelledby": `login-tab-${method}` })}
+        className={cn("flex flex-1 flex-col", signedIn && "pt-4")}
+      >
 
       {method === "phone" ? (
         <PhoneOtpLogin
@@ -280,15 +278,17 @@ export default function LoginPage() {
       )}
       </div>
 
-      <p className="mt-6 text-center text-sm text-muted-foreground">
-        {c.auth.noAccount}{" "}
-        <Link
-          href={redirectParam ? `/register?redirect=${encodeURIComponent(redirectParam)}` : "/register"}
-          className="focus-ring rounded-xs font-semibold text-action-text"
-        >
-          {c.auth.signUp}
-        </Link>
-      </p>
+      {signedIn ? null : (
+        <p className="mt-6 text-center text-sm text-muted-foreground">
+          {c.auth.noAccount}{" "}
+          <Link
+            href={`/register${target.query}`}
+            className="focus-ring rounded-xs font-semibold text-action-text"
+          >
+            {c.auth.signUp}
+          </Link>
+        </p>
+      )}
     </AuthShell>
   );
 }

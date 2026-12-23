@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, type MouseEvent as ReactMouseEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -34,6 +34,8 @@ import { toast } from "sonner";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useCartStore } from "@/lib/store/cart.store";
 import { useMounted } from "@/lib/hooks/useMounted";
+import { isProvider, isVerifiedPro, proRole } from "@/lib/home/pro";
+import { useAccountCopy } from "@/lib/i18n/account";
 import { getCachedInitial } from "@/lib/home/session-hint";
 import { useIsDesktop } from "@/lib/hooks/useMediaQuery";
 import { useI18n } from "@/lib/i18n";
@@ -43,7 +45,7 @@ import { isHrefOpen } from "@/lib/pilot";
 import { StatusBadge } from "@/components/v2/StatusBadge";
 import { cn } from "@/lib/utils";
 import { HeaderSearch } from "./HeaderSearch";
-import { PendingCount } from "@/components/v10/PendingAnswers";
+import { PendingCount, usePendingAnswers } from "@/components/v10/PendingAnswers";
 import { useV10 } from "@/lib/i18n/v10";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { useTheme } from "@/lib/theme";
@@ -66,7 +68,10 @@ const SECTION_ICONS: Record<(typeof SECTIONS)[number]["key"], LucideIcon> = {
  * Desktop (lg+, 2026-12 redesign): one sticky white bar — logo · for guests the
  * site's big doors (الخدمات menu, الأدوات، الكتالوج، المستعمل، للشركاء), for a
  * signed-in user the app's tabs (الرئيسية، طلباتي، الرسائل) + الخدمات ·
- * search · language · theme · cart · «اطلب عرض سعر» (guests) or حسابي.
+ * search · language · theme · cart · «تسجيل الدخول» and, where there is room,
+ * «اطلب عرض سعر» (guests) or حسابي. A guest has one door in: the sign-in opens an
+ * account for a new number too (two buttons pushed the bar out of the page at 1280).
+ * حسابي lists what this person uses: a technician's or a company's work first.
  * The old utility strip is gone: contact lives in the footer and the help button.
  *
  * Phones and tablets: logo mark · search (as wide as possible) · cart · ONE
@@ -92,7 +97,6 @@ export function Header() {
   const { items } = useCartStore();
   const { t } = useI18n();
   const c = useV2();
-  const v10 = useV10();
   const pilot = usePilot();
   const { toggle: toggleTheme, isDark } = useTheme();
   const mounted = useMounted();
@@ -106,6 +110,13 @@ export function Header() {
   const desktopSearchRef = useRef<HTMLInputElement>(null);
   const focus = isFocusRoute(pathname);
   const tab = activeTab(pathname);
+
+  /** Signing in from an open page brings the person back to it. The href stays plain: no ?next= addresses for crawlers. */
+  const toSignIn = (e: ReactMouseEvent<HTMLAnchorElement>) => {
+    if (user || pathname === "/" || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    router.push(`/login?next=${encodeURIComponent(pathname + window.location.search)}`);
+  };
 
   // Raise the bar (shadow-2) only once content scrolls under it.
   useEffect(() => {
@@ -138,7 +149,9 @@ export function Header() {
   };
 
   const firstName = (user?.name || "").trim().split(/\s+/)[0];
-  const isPro = !!(user?.serviceProviderId || (user?.proType && user?.proVerifiedAt));
+  const account = useAccountCopy();
+  const trade = proRole(user);
+  const works = isProvider(user);
 
   const iconBtn =
     "focus-ring relative grid size-11 shrink-0 place-items-center rounded-md text-foreground transition-colors duration-200 hover:bg-muted";
@@ -170,10 +183,12 @@ export function Header() {
   );
 
   const menuLink = (href: string, label: string) => (
-    <DropdownMenuItem asChild className="min-h-11 px-3 text-sm">
+    <DropdownMenuItem asChild className="min-h-10 px-3 text-sm">
       <Link href={href}>{label}</Link>
     </DropdownMenuItem>
   );
+
+  const menuHead = (label: string) => <p className="m-0 px-3 pb-1 pt-2 text-xs font-medium text-muted-foreground">{label}</p>;
 
   const accountMenu = user ? (
     <DropdownMenu>
@@ -200,37 +215,44 @@ export function Header() {
         <DropdownMenuLabel className="flex flex-col gap-1 px-3 py-2 font-normal">
           <span className="flex items-center gap-2 text-[15px] font-semibold">
             {firstName ? c.nav.hi(firstName) : user.name}
-            {isPro ? <StatusBadge tone="pro" size="sm">PRO</StatusBadge> : null}
+            {isVerifiedPro(user) ? <StatusBadge tone="pro" size="sm">PRO</StatusBadge> : null}
           </span>
-          <span className="truncate text-[13px] text-muted-foreground" dir="ltr">
-            {user.email ?? user.loginPhone}
+          <span className="truncate text-[13px] text-muted-foreground">
+            <bdi dir="ltr">{user.loginPhone || user.phone || user.email}</bdi>
           </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild className="min-h-11 px-3 text-sm">
-          <Link href="/answers" data-testid="menu-pending-answers" className="flex items-center justify-between gap-2">
-            {v10.answers.entry}
-            <PendingCount />
-          </Link>
-        </DropdownMenuItem>
+        <PendingAnswersItem />
+        {/* A technician or a company: what they work with comes first. */}
+        {works || trade ? (
+          <>
+            {menuHead(account.groupWork)}
+            {works ? menuLink("/provider", c.nav.jobs) : menuLink("/profile/verification", account.verifyCard[trade ?? "TECHNICIAN"].action)}
+            {works && user.proType === "COMPANY" ? (
+              <>
+                {menuLink("/provider/tenders", c.home.tenders)}
+                {menuLink("/provider/contracts", c.menu.maintenance)}
+              </>
+            ) : null}
+            {works ? menuLink("/provider/profile", c.nav.publicProfile) : menuLink("/provider/works", c.nav.pastWork)}
+            {works ? menuLink("/provider/earnings", c.nav.earnings) : null}
+            <DropdownMenuSeparator />
+          </>
+        ) : null}
+        {/* Every other kind of request is a tab at the top of these lists (OrdersSwitch). */}
+        {menuHead(c.nav.orders)}
         {menuLink("/market/requests", c.market.myRequests)}
-        {menuLink("/orders", t.nav.orders)}
-        {menuLink("/projects", t.nav.projects)}
-        {menuLink("/tenders", c.home.myTenders)}
-        {menuLink("/technicians/jobs", c.sections.technicians[0])}
-        {menuLink("/technicians/contracts", c.menu.contracts)}
-        {menuLink("/service-requests", c.menu.serviceRequests)}
-        {menuLink("/maintenance", c.menu.maintenance)}
+        {menuLink("/orders", c.menu.purchases)}
+        {menuLink("/projects", c.menu.projects)}
         {menuLink("/used/mine", c.menu.usedAds)}
         <DropdownMenuSeparator />
-        {menuLink("/notifications", c.nav.inbox)}
+        {menuLink("/profile", c.nav.account)}
         {menuLink("/wallet", t.nav.wallet)}
         {menuLink("/favorites", t.nav.favorites)}
         {menuLink("/rewards", t.loyalty.navLink)}
-        {menuLink("/profile", t.nav.profile)}
-        {isPro ? menuLink("/provider", c.nav.providerAccount) : menuLink("/profile/verification", c.nav.becomePro)}
+        {works || trade ? null : menuLink("/profile/verification", c.nav.becomePro)}
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={handleLogout} className="min-h-11 gap-2 px-3 text-sm text-destructive focus:text-destructive">
+        <DropdownMenuItem onClick={handleLogout} className="min-h-10 gap-2 px-3 text-sm text-destructive focus:text-destructive">
           <LogOut aria-hidden className="size-4" strokeWidth={1.75} />
           {c.nav.logout}
         </DropdownMenuItem>
@@ -238,24 +260,14 @@ export function Header() {
       </DropdownMenuContent>
     </DropdownMenu>
   ) : (
-    <>
-      <Link
-        href="/login"
-        aria-label={c.nav.login}
-        className="focus-ring flex h-11 shrink-0 items-center gap-2 rounded-md px-1 transition-colors duration-200 hover:bg-muted lg:px-3"
-      >
-        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-foreground lg:hidden">
-          <UserRound aria-hidden className="size-5" strokeWidth={1.75} />
-        </span>
-        <span className="hidden text-sm font-semibold lg:inline">{c.nav.login}</span>
-      </Link>
-      <Link
-        href="/register"
-        className="focus-ring press hidden h-11 shrink-0 items-center rounded-full border border-border-strong bg-card px-4 text-sm font-semibold text-foreground hover:border-action hover:text-action-text lg:inline-flex"
-      >
-        {c.nav.register}
-      </Link>
-    </>
+    <Link
+      href="/login"
+      onClick={toSignIn}
+      aria-label={c.nav.login}
+      className="focus-ring press flex h-11 shrink-0 items-center rounded-full border border-border-strong bg-card px-4 text-sm font-semibold text-foreground hover:border-action hover:text-action-text"
+    >
+      {c.nav.login}
+    </Link>
   );
 
   const sectionsMenu = (
@@ -302,7 +314,7 @@ export function Header() {
         )}
       >
         <div className="container mx-auto px-3 sm:px-4 lg:px-8">
-          <div className="flex h-14 items-center gap-2 lg:h-16 lg:gap-4">
+          <div className="flex h-14 items-center gap-2 lg:h-16 lg:gap-3 xl:gap-4">
             <Link href="/" aria-label={c.ar ? "مونترا" : "Montra"} className="focus-ring flex min-h-11 min-w-11 shrink-0 items-center rounded-md">
               <MontraMark className="h-6 md:hidden" />
               <MontraLogo size="sm" className="hidden md:inline-flex lg:hidden" />
@@ -327,7 +339,7 @@ export function Header() {
             </nav>
 
             <HeaderSearch ref={mobileSearchRef} id="header-search-mobile" compact className="min-w-0 flex-1 lg:hidden" />
-            <HeaderSearch ref={desktopSearchRef} className="ms-auto hidden min-w-[15rem] max-w-xl flex-1 xl:flex min-[1536px]:min-w-[20rem]" />
+            <HeaderSearch ref={desktopSearchRef} className="ms-auto hidden min-w-[15rem] max-w-xl flex-1 xl:flex" />
             {/* lg–xl: no room for the box beside the tabs; the catalogue search page instead. */}
             <Link href="/items" aria-label={c.nav.search} className={cn(iconBtn, "ms-auto hidden lg:grid xl:hidden")}>
               <Search aria-hidden className="size-[22px]" strokeWidth={1.75} />
@@ -387,6 +399,7 @@ export function Header() {
                       profile page, which holds every account link; a guest gets sign-in. */}
                   <Link
                     href={user ? "/profile" : "/login"}
+                    onClick={toSignIn}
                     data-testid={user ? "account-menu" : "header-menu"}
                     aria-label={user ? c.nav.account : c.nav.login}
                     aria-current={user && pathname.startsWith("/profile") ? "page" : undefined}
@@ -408,5 +421,20 @@ export function Header() {
       </header>
 
     </>
+  );
+}
+
+/** «بانتظار إجابتك» in the account menu, only while something waits; asks the server when the menu opens. */
+function PendingAnswersItem() {
+  const v10 = useV10();
+  const { total } = usePendingAnswers();
+  if (!total) return null;
+  return (
+    <DropdownMenuItem asChild className="min-h-11 px-3 text-sm">
+      <Link href="/answers" data-testid="menu-pending-answers" className="flex items-center justify-between gap-2">
+        {v10.answers.entry}
+        <PendingCount />
+      </Link>
+    </DropdownMenuItem>
   );
 }

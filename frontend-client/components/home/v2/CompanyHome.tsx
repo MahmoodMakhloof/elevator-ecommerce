@@ -1,42 +1,52 @@
 "use client";
 
 /**
- * S-Company: RoleHero (company, «موثّقة», the assistant and four shortcuts),
- * then what moves money first: the offers on its requests (OfferRows; a
- * project request says how many of its items are priced), «شغل قريب منك» for a
- * company with a provider profile, the project requests still waiting, and the
- * tender closing soonest on the navy card.
+ * S-Company: RoleHero (company, «موثّقة», the assistant and the same four
+ * shortcuts before and after the verification), one VerifyCard while it is not
+ * verified, then what moves money first: the offers on its requests (OfferRows;
+ * a project request says how many of its items are priced), «شغل قريب منك» for
+ * a company with a provider profile, the project requests still waiting, and
+ * its own tender closing soonest on the navy card. Verified, two tiles lead to
+ * the work only a company gets: tenders to bid on and maintenance contracts.
  * Data: GET /home/company (docs/API_V2.md §5), plus my requests (single-item
  * ones are not in it) and the provider inbox. Team activity is a data gap (no
  * team model for installation companies yet): not shown.
  */
 import Link from "next/link";
-import { BadgeCheck, Gavel, Layers, ListChecks, Plus, Store } from "lucide-react";
+import { Gavel, Layers, ListChecks, Store } from "lucide-react";
+import { VerifyCard } from "@/components/account/VerifyCard";
 import { RequestRows, type RequestEntry } from "@/components/market/RequestList";
 import { StatusBadge } from "@/components/v2/StatusBadge";
 import { useV2 } from "@/lib/i18n/v2";
+import type { ProStatus } from "@/lib/hooks/useProStatus";
 import type { CompanyHome as CompanyHomeData } from "@/lib/home/types";
 import type { PartRequestSummary } from "@/lib/market/types";
 import { NearbyJobs, type JobEntry } from "./NearbyJobs";
 import { OfferRows, entryOfProject, entryOfRequest, offersTitle } from "./OfferRows";
-import { HomeSection, VerifyBanner } from "./parts";
+import { HomeSection } from "./parts";
 import { RoleHero } from "./RoleHero";
+import { cn } from "@/lib/utils";
 
 export function CompanyHome({
   name,
-  verified,
+  pro,
   data,
   requests,
   jobs,
+  openTenders,
+  activeContracts,
   error,
   onRetry,
   fmtDate,
 }: {
   name: string;
-  verified: boolean;
+  pro: ProStatus;
   data: CompanyHomeData | null;
   requests: PartRequestSummary[];
   jobs: JobEntry[];
+  /** Tenders this company may bid on, and its running maintenance contracts; null while unknown. */
+  openTenders: number | null;
+  activeContracts: number | null;
   error: boolean;
   onRetry: () => void;
   fmtDate: (iso: string) => string;
@@ -45,6 +55,7 @@ export function CompanyHome({
   const h = c.home.roleHero;
   const tender = data?.openTender;
   const loading = !data && !error;
+  const verified = pro.state === "verified";
   // One request, one row: what has offers is on top, the project requests still waiting under it.
   const projects = data?.projectRequests ?? [];
   const isProject = new Set(projects.map((p) => p.id));
@@ -67,6 +78,9 @@ export function CompanyHome({
       status: `${c.market.items(p.lineCount)} · ${c.home.waiting}`,
     }));
 
+  /** The second column on desktop: only what this company has. */
+  const side = jobs.length > 0 || verified;
+
   return (
     <div data-v2 className="bg-background">
       <RoleHero
@@ -83,7 +97,7 @@ export function CompanyHome({
           </>
         }
         actions={[
-          verified ? { href: "/market", label: h.multi, icon: Layers } : { href: "/profile/verification", label: h.verify, icon: BadgeCheck },
+          { href: "/market", label: h.multi, icon: Layers },
           { href: "/tenders/new", label: c.home.newTender, icon: Gavel },
           { href: "/projects/tool", label: h.bom, icon: ListChecks },
           { href: "/items", label: c.home.store, icon: Store },
@@ -92,9 +106,9 @@ export function CompanyHome({
       />
 
       <div className="mx-auto grid max-w-6xl items-start gap-6 px-4 pb-4 pt-5 lg:grid-cols-2 lg:gap-8 lg:px-8 lg:py-8">
-        {!verified ? <VerifyBanner className="lg:col-span-2" /> : null}
+        <VerifyCard pro={pro} quiet={offers.length > 0} className="lg:col-span-2" />
 
-        <div className="flex flex-col gap-6 lg:gap-8">
+        <div className={cn("flex min-w-0 flex-col gap-6 lg:gap-8", !side && "lg:col-span-2")}>
           {loading || error || offers.length ? (
             <HomeSection title={offersTitle(c, offers)} action={{ href: "/market/requests", label: c.home.all }} loading={loading} error={error} onRetry={onRetry}>
               <OfferRows entries={offers} />
@@ -105,40 +119,56 @@ export function CompanyHome({
               {waiting.length ? (
                 <RequestRows entries={waiting} />
               ) : (
-                <Link href="/market" className="focus-ring press flex items-center gap-3 rounded-lg bg-card p-4 text-[13px] text-muted-foreground shadow-1">
-                  <Plus aria-hidden className="size-5 text-action-text" strokeWidth={1.75} />
-                  {c.home.newMulti}
-                </Link>
+                <p className="m-0 rounded-lg bg-card p-4 text-[13px] leading-relaxed text-muted-foreground shadow-1">{c.home.noProjects}</p>
               )}
             </HomeSection>
           ) : null}
+          {tender ? (
+            <Link href={`/tenders/${tender.id}`} className="focus-ring press flex flex-col gap-2 rounded-lg bg-ink p-4 text-white">
+              <span className="text-xs font-medium text-on-ink-muted">{`${c.home.ownTender} · ${tender.reference}`}</span>
+              <span className="text-[15px] font-semibold leading-[1.4]">{tender.title}</span>
+              <span className="text-xs text-white tabular">{c.home.tenderMeta(fmtDate(tender.deadline), tender.bidsCount, tender.participantsCount)}</span>
+            </Link>
+          ) : null}
         </div>
 
-        <div className="flex flex-col gap-6 lg:gap-8">
-          {jobs.length ? (
-            <HomeSection title={c.home.nearbyJobs} action={{ href: "/provider", label: c.home.all }} loading={false} error={false} onRetry={onRetry}>
-              <NearbyJobs jobs={jobs} />
-            </HomeSection>
-          ) : null}
-          <HomeSection title={c.home.tenders} action={{ href: "/tenders", label: c.home.all }} loading={loading} error={error} onRetry={onRetry}>
-            {tender ? (
-              <Link href={`/tenders/${tender.id}`} className="focus-ring press flex flex-col gap-2 rounded-lg bg-ink p-4 text-white">
-                <span className="text-xs font-medium text-on-ink-muted">{tender.reference}</span>
-                <span className="text-[15px] font-semibold leading-[1.4]">{tender.title}</span>
-                <span className="text-xs text-white tabular">{c.home.tenderMeta(fmtDate(tender.deadline), tender.bidsCount, tender.participantsCount)}</span>
-              </Link>
-            ) : data ? (
-              <Link href="/tenders/new" className="focus-ring press flex items-center gap-3 rounded-lg bg-card p-4 shadow-1">
-                <Gavel aria-hidden className="size-5 text-action-text" strokeWidth={1.75} />
-                <span className="flex flex-col gap-1">
-                  <span className="text-sm font-semibold">{c.home.newTender}</span>
-                  <span className="text-[13px] text-muted-foreground">{c.home.noTenders}</span>
-                </span>
-              </Link>
+        {side ? (
+          <div className="flex min-w-0 flex-col gap-6 lg:gap-8">
+            {jobs.length ? (
+              <HomeSection title={c.home.nearbyJobs} action={{ href: "/provider", label: c.home.all }} loading={false} error={false} onRetry={onRetry}>
+                <NearbyJobs jobs={jobs} />
+              </HomeSection>
             ) : null}
-          </HomeSection>
-        </div>
+            {verified ? (
+              <div className="grid grid-cols-2 gap-3">
+                <WorkTile
+                  href="/provider/tenders"
+                  label={c.home.tenders}
+                  title={openTenders === null ? c.home.bidsAny : c.home.openBids(openTenders)}
+                  cta={c.home.viewTenders}
+                />
+                <WorkTile
+                  href="/provider/contracts"
+                  label={c.home.contracts}
+                  title={activeContracts === null ? c.home.contractsAny : c.home.activeContracts(activeContracts)}
+                  cta={c.home.viewContracts}
+                />
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </div>
+  );
+}
+
+/** One of the two doors to the work only a verified company gets. */
+function WorkTile({ href, label, title, cta }: { href: string; label: string; title: string; cta: string }) {
+  return (
+    <Link href={href} className="focus-ring press flex min-h-28 flex-col gap-2 rounded-lg bg-card p-4 shadow-1">
+      <span className="text-[13px] text-muted-foreground">{label}</span>
+      <span className="grow text-[15px] font-semibold leading-[1.4] tabular">{title}</span>
+      <span className="text-[13px] font-semibold text-action-text">{cta}</span>
+    </Link>
   );
 }

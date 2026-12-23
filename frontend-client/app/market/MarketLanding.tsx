@@ -17,6 +17,8 @@ import { FeatureScene } from "@/components/motion/FeatureScene";
 import { AppBar } from "@/components/v2/AppBar";
 import { OfflineBanner } from "@/components/v2/StateView";
 import { useAuthStore } from "@/lib/store/auth.store";
+import { isVerifiedPro, proRole } from "@/lib/home/pro";
+import { useAccountCopy } from "@/lib/i18n/account";
 import { useV2 } from "@/lib/i18n/v2";
 
 const STEP_ICONS = [Camera, Store, MessagesSquare, Phone];
@@ -24,6 +26,9 @@ const STEP_ICONS = [Camera, Store, MessagesSquare, Phone];
 export function MarketLanding() {
   const c = useV2();
   const user = useAuthStore((s) => s.user);
+  const verifyCopy = useAccountCopy().verifyCard;
+  // Pro prices are for a technician or a company; a building owner is not asked.
+  const pro = isVerifiedPro(user) ? null : proRole(user);
 
   return (
     <div data-v2 className="flex min-h-[100dvh] flex-col bg-background lg:min-h-0">
@@ -79,12 +84,12 @@ export function MarketLanding() {
               {c.market.myRequests}
             </Link>
           )}
-          {user && !user.proType && (
+          {pro && (
             <Link href="/profile/verification" className="focus-ring press flex items-center gap-3 rounded-lg bg-card p-4 shadow-1">
               <BadgeCheck aria-hidden className="size-5 shrink-0 text-action-text" strokeWidth={1.75} />
               <span className="flex flex-col gap-1">
-                <span className="text-[15px] font-semibold">{c.home.verifyBannerTitle}</span>
-                <span className="text-[13px] text-muted-foreground">{c.home.verifyBannerBody}</span>
+                <span className="text-[15px] font-semibold">{verifyCopy[pro].action}</span>
+                <span className="text-[13px] text-muted-foreground">{verifyCopy[pro].points[2]}</span>
               </span>
             </Link>
           )}
