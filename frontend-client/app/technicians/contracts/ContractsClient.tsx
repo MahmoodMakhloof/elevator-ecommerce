@@ -73,8 +73,8 @@ export function ContractsClient() {
         <h1 className="m-0 text-2xl font-bold leading-[1.35]">{L("عقود الصيانة", "Maintenance contracts")}</h1>
         <p className="m-0 text-sm leading-relaxed text-muted-foreground">
           {L(
-            "عقود صيانة المصاعد التي يعرضها عليك الفنيون والشركات: تقبلها هنا، وتتابع جدول الزيارات وتؤكد كل زيارة. الدفع يتم مباشرةً بينكما.",
-            "Elevator maintenance contracts offered by technicians and companies: accept here, follow the visit schedule and confirm each visit. Payment is made directly between you.",
+            "عقود صيانة المصاعد التي تعرضها عليك الشركات: تقبلها هنا، وتتابع جدول الزيارات وتؤكد كل زيارة. الدفع يتم مباشرةً بينكما.",
+            "Elevator maintenance contracts offered by companies: accept here, follow the visit schedule and confirm each visit. Payment is made directly between you.",
           )}
         </p>
       </header>

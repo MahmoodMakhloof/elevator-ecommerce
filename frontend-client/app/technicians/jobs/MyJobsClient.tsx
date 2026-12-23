@@ -44,17 +44,16 @@ export function MyJobsClient() {
   return (
     <div data-v2 className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-6 lg:py-10">
       <OrdersSwitch active="jobs" />
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="m-0 text-2xl font-bold leading-[1.35]">{L("طلبات الفنيين والشركات", "Technician and company requests")}</h1>
-        <div className="flex items-center gap-2">
-          <Link href="/technicians/contracts" className="focus-ring flex min-h-11 items-center rounded-md px-3 text-sm font-semibold text-action-text">
-            {L("عقودي", "My contracts")}
-          </Link>
-          <Link href="/technicians/request" className="focus-ring press flex h-12 items-center gap-2 rounded-md bg-action px-4 text-[15px] font-semibold text-action-foreground hover:bg-action-hover">
-            <Plus aria-hidden className="size-5" strokeWidth={1.75} />
-            {L("طلب جديد", "New request")}
-          </Link>
-        </div>
+      {/* The title and «طلب جديد» on one line, as in «طلبات عرض السعر»; the contracts are a tab above. */}
+      <header className="flex items-center justify-between gap-3">
+        <h1 className="m-0 text-[22px] font-bold leading-[1.35]">{L("طلبات الفنيين", "Technician requests")}</h1>
+        <Link
+          href="/technicians/request"
+          className="focus-ring press flex h-11 shrink-0 items-center gap-1.5 rounded-md bg-action px-4 text-sm font-semibold text-action-foreground hover:bg-action-hover"
+        >
+          <Plus aria-hidden className="size-[18px]" strokeWidth={2} />
+          {L("طلب جديد", "New request")}
+        </Link>
       </header>
       <ListState
         loading={!items}

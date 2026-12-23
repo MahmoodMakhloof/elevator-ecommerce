@@ -20,7 +20,7 @@ export default function MyContractsScreen() {
         <FlatList
           data={list.items}
           keyExtractor={(c) => c.id}
-          contentContainerStyle={{ padding: theme.spacing.lg, gap: theme.spacing.sm }}
+          contentContainerStyle={{ padding: theme.spacing.lg, gap: theme.spacing.sm, flexGrow: 1 }}
           ListHeaderComponent={
             <Text variant="small" tone="muted">
               {t('contracts.intro.customer')}
@@ -29,7 +29,18 @@ export default function MyContractsScreen() {
           renderItem={({ item }) => (
             <ContractRow c={item} party={item.provider.displayName} onPress={() => router.push({ pathname: '/technicians/contracts/[id]', params: { id: item.id } })} />
           )}
-          ListEmptyComponent={list.loading ? <ListSkeleton /> : <EmptyState icon="document-text-outline" title={t('contracts.empty.customer')} />}
+          ListEmptyComponent={
+            list.loading ? (
+              <ListSkeleton />
+            ) : (
+              <EmptyState
+                icon="document-text-outline"
+                title={t('contracts.empty.customer')}
+                message={t('contracts.empty.customerHint')}
+                action={{ label: t('services.directory.requestCta'), onPress: () => router.push('/technicians/request') }}
+              />
+            )
+          }
           onEndReached={() => void list.loadMore()}
           onEndReachedThreshold={0.4}
           refreshing={list.refreshing}

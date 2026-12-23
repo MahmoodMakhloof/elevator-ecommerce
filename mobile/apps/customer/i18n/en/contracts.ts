@@ -18,7 +18,8 @@ export const contracts = {
     provider: 'Offer your customers a monthly maintenance contract: they accept in their account, visits are scheduled, you log each visit for them to confirm. Payment stays between you; Montra records the price only.',
   },
   empty: {
-    customer: 'No contracts yet. Request a maintenance technician; they can offer you a monthly contract.',
+    customer: 'No contracts yet',
+    customerHint: 'Request a maintenance company; it can offer you a monthly contract.',
     provider: 'No contracts yet.',
   },
   status: {
