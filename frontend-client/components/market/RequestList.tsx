@@ -1,35 +1,45 @@
 "use client";
 
 /**
- * The customer's price requests in the order they need them, as in the app's
+ * What the customer asked for in the order they need it, as in the app's
  * «طلباتي» (mobile/apps/customer/src/features/orders):
- *   ReplyRequests   open with offers: photo, full name, the offers, and the
- *                   button that opens them. Only the first button is filled.
+ *   ReplyRequests   something waits for them: photo, full name, the offers (or
+ *                   the transfer, the contract), and the button that answers.
+ *                   Only the first button is filled.
  *   RequestRows     everything else: one white card of rows, name first and
  *                   where it stands under it.
- * Requests sent together (one batchId) are one entry that opens the batch page.
+ * Price requests come from here (useRequestEntries; those sent together, one
+ * batchId, are one entry that opens the batch page); every other kind, and the
+ * merged list, from ./useMyActivity.
  */
 import Link from "next/link";
-import { Camera, ChevronLeft, ChevronRight, Clock, Layers } from "lucide-react";
+import { Boxes, Camera, ChevronLeft, ChevronRight, Clock, FileSignature, Gavel, Layers, ShoppingBag, Wrench, type LucideIcon } from "lucide-react";
 import { useMarket } from "@/components/market/shared";
 import { Img } from "@/components/v2/Img";
 import { InlineMoney } from "@/components/v2/InlineMoney";
 import { useV2 } from "@/lib/i18n/v2";
 import { useV11 } from "@/lib/i18n/v11";
 import type { PartRequestSummary } from "@/lib/market/types";
+import { latest, type ActivityKind } from "@/lib/home/activity";
 import { groupByBatch } from "@/lib/quotes/cart-mode";
 import { cn } from "@/lib/utils";
 
 export interface RequestEntry {
   key: string;
+  kind: ActivityKind;
+  /** ISO time of its latest change: the merged list is newest first. */
+  at: string;
   href: string;
   title: string;
   photo: string | null;
   /** Set for requests sent together. */
   batchId: string | null;
   group: "reply" | "running" | "done";
+  /** Offers to compare; 0 when something else waits (`ask`). */
   offers: number;
-  best: { amount: number | string; currency: string; decimals: number } | null;
+  best: { amount: number | string; currency: string; decimals?: number } | null;
+  /** What waits when it is not offers on a price request: its words, what follows the amount, and its button. */
+  ask?: { title: string; after?: string; action: string; short: string };
   /** «عرض سعر · القاهرة · منذ 57 دقيقة». */
   meta: string;
   /** «في انتظار العروض», «مغلق · منذ 4 أيام». */
@@ -51,6 +61,8 @@ export function useRequestEntries(items: PartRequestSummary[]): RequestEntry[] {
     const when = ago(first.createdAt);
     return {
       key: g.kind === "batch" ? g.batchId : first.id,
+      kind: "request",
+      at: latest(...rows.flatMap((r) => [r.createdAt, r.extendedAt])),
       href: g.kind === "batch" ? `/market/batches/${encodeURIComponent(g.batchId)}` : `/market/requests/${first.id}`,
       title: g.kind === "batch" ? v11.list.batchTitle(size) : first.title,
       photo: rows.find((r) => r.images?.[0])?.images?.[0] ?? null,
@@ -73,9 +85,17 @@ export function useRequestEntries(items: PartRequestSummary[]): RequestEntry[] {
   });
 }
 
+export const KIND_ICON: Record<Exclude<ActivityKind, "request">, LucideIcon> = {
+  order: ShoppingBag,
+  job: Wrench,
+  tender: Gavel,
+  cabin: Boxes,
+  contract: FileSignature,
+};
+
 function Photo({ entry, className }: { entry: RequestEntry; className: string }) {
   if (entry.photo) return <Img src={entry.photo} frameClassName={cn("shrink-0 rounded-sm border", className)} />;
-  const Icon = entry.batchId ? Layers : entry.group === "running" ? Clock : Camera;
+  const Icon = entry.kind !== "request" ? KIND_ICON[entry.kind] : entry.batchId ? Layers : entry.group === "running" ? Clock : Camera;
   return (
     <span aria-hidden className={cn("grid shrink-0 place-items-center rounded-sm bg-action-soft text-action-text", className)}>
       <Icon className="size-6" strokeWidth={1.75} />
@@ -103,10 +123,12 @@ export function ReplyRequests({ entries, className }: { entries: RequestEntry[];
             </span>
             <span className="flex shrink-0 items-center justify-between gap-4">
               <span className="flex flex-col text-[13px] leading-[1.7] text-muted-foreground tabular">
-                <span className="text-sm font-bold text-foreground">{c.market.offersCount(e.offers)}</span>
+                <span className="text-sm font-bold text-foreground">{e.ask ? e.ask.title : c.market.offersCount(e.offers)}</span>
                 {e.best ? (
                   <span>
-                    {e.offers > 1 ? c.market.fromPrice : c.market.atPrice} <InlineMoney {...e.best} className="text-sm" />
+                    {e.ask ? null : e.offers > 1 ? `${c.market.fromPrice} ` : `${c.market.atPrice} `}
+                    <InlineMoney {...e.best} className="text-sm" />
+                    {e.ask?.after ? ` ${e.ask.after}` : null}
                   </span>
                 ) : null}
               </span>
@@ -118,7 +140,7 @@ export function ReplyRequests({ entries, className }: { entries: RequestEntry[];
                     : "border-[1.5px] border-border-strong! text-foreground group-hover/req:bg-muted",
                 )}
               >
-                {e.offers > 1 ? c.home.compare : c.market.reviewOffer}
+                {e.ask ? e.ask.action : e.offers > 1 ? c.home.compare : c.market.reviewOffer}
               </span>
             </span>
           </Link>

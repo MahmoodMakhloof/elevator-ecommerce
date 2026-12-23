@@ -10,6 +10,7 @@ import { categoryPath } from "@/lib/seo/site";
 import type { Category } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useNavCategories } from "./useNavCategories";
+import { arProducts } from "@/lib/i18n/plural";
 
 const CHILDREN_SHOWN = 5;
 const HOVER_OPEN_MS = 120;
@@ -192,7 +193,7 @@ export function CategoriesMenu() {
                       </Link>
                       {count > 0 && (
                         <p className="text-xs text-muted-foreground" dir="auto">
-                          {ar ? `${count} منتج` : `${count} products`}
+                          {ar ? arProducts(count) : `${count} products`}
                         </p>
                       )}
                       {shown.length > 0 && (

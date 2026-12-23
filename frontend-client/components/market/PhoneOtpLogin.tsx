@@ -2,10 +2,11 @@
 
 /**
  * Sign in (or sign up) with a mobile number and a code sent on WhatsApp — the
- * v2 auth steps A-Phone → A-Otp → A-Profile (docs/design/montra-v2). No
- * password, no email: works for a number from any Arab country, and for an
- * expatriate's foreign number typed with "+". SMS is offered after the
- * cooldown when the API says it is configured.
+ * v2 auth steps A-Phone → A-Otp → A-Profile (docs/design/montra-v2; the last
+ * one for an account without a name: a new one, or one the WhatsApp bot or an
+ * admin opened). No password, no email: works for a number from any Arab
+ * country, and for an expatriate's foreign number typed with "+". SMS is
+ * offered after the cooldown when the API says it is configured.
  *
  * `embedded` (inside a sheet, e.g. at «send request»): h2 headings and no
  * sticky footer. The parent can mirror the step in a progress bar.
@@ -26,12 +27,6 @@ export type OtpStep = "phone" | "code" | "profile";
 const field =
   "h-14 w-full rounded-md border-[1.5px] border-input bg-card transition-[border-color,box-shadow] duration-200 focus-within:border-action focus-within:shadow-focus";
 
-/** A name we can greet with: not empty and not just the phone number. */
-function hasRealName(name: string | null | undefined): boolean {
-  const n = (name ?? "").trim();
-  return n.length >= 2 && !/^[+\d\s()-]+$/.test(n);
-}
-
 export function PhoneOtpLogin({
   onSuccess,
   onStepChange,
@@ -41,7 +36,7 @@ export function PhoneOtpLogin({
   onSuccess: () => void;
   onStepChange?: (step: OtpStep) => void;
   embedded?: boolean;
-  /** Sign-up: the «من أنت؟» answer, saved on a new account (ignored for existing ones). */
+  /** Sign-up: the «من أنت؟» answer, saved on the account unless it already has one. */
   declaredRole?: DeclaredRole;
 }) {
   const { name, locale } = useMarket();
@@ -118,7 +113,12 @@ export function PhoneOtpLogin({
     try {
       await apiClient.verifyPhoneOtp({ phone, countryCode, code: value, locale, ...(declaredRole ? { declaredRole } : {}) });
       const user = await fetchUser();
-      if (user && !hasRealName(user.name)) {
+      // The server saves the answer of sign-up on a new account only; an older one that never gave it keeps it too.
+      if (declaredRole && user && !user.declaredRole) {
+        await apiClient.updateUserProfile({ declaredRole }).then(fetchUser).catch(() => undefined);
+      }
+      if (user && !user.name) {
+        setRole(user.declaredRole ?? null);
         setStep("profile");
       } else {
         onSuccess();

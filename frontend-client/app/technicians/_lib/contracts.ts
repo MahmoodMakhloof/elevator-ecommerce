@@ -194,7 +194,7 @@ export const contractsApi = {
 };
 
 export const CONTRACT_STATUS_LABEL: Record<ContractStatus, [string, string]> = {
-  PROPOSED: ["بانتظار موافقتك", "Awaiting acceptance"],
+  PROPOSED: ["بانتظار الموافقة", "Awaiting acceptance"],
   ACTIVE: ["ساري", "Active"],
   DECLINED: ["مرفوض", "Declined"],
   WITHDRAWN: ["سُحب العرض", "Withdrawn"],
@@ -204,7 +204,7 @@ export const CONTRACT_STATUS_LABEL: Record<ContractStatus, [string, string]> = {
 };
 export const VISIT_STATUS_LABEL: Record<VisitStatus, [string, string]> = {
   SCHEDULED: ["مجدولة", "Scheduled"],
-  LOGGED: ["بانتظار تأكيدك", "Awaiting confirmation"],
+  LOGGED: ["بانتظار التأكيد", "Awaiting confirmation"],
   CONFIRMED: ["مؤكدة", "Confirmed"],
   DISPUTED: ["معترض عليها", "Disputed"],
   MISSED: ["فائتة", "Missed"],
@@ -219,7 +219,7 @@ export const BADGE_LABEL: Record<BadgeCode, [string, string]> = {
 };
 export const DEAL_LABEL: Record<DealAnswer, [string, string]> = {
   HIRED: ["تعاقدت مع أحدهم عبر المنصة", "I hired one of them"],
-  HIRED_ELSEWHERE: ["تعاقدت مع فني من خارج مونترا", "I hired someone outside Montra"],
+  HIRED_ELSEWHERE: ["تعاقدت مع غيرهم من خارج مونترا", "I hired someone outside Montra"],
   NOT_YET: ["لم أتفق بعد", "Not yet"],
   NO_DEAL: ["لن أتعاقد", "No deal"],
 };

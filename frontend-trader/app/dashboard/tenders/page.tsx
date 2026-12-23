@@ -55,7 +55,7 @@ function TraderTenders() {
           </span>
           <ServiceChips services={t.services} />
           <span className="text-[13px] text-muted-foreground">
-            {[name(t.region ?? null) || n.country(t.countryCode), n.lines(t.linesCount), t.filesCount ? n.files(t.filesCount) : null].filter(Boolean).join(" · ")} · {L("رسوم الدخول", "Entry fee")}:{" "}
+            {[name(t.region ?? null) || n.country(t.countryCode), t.linesCount ? n.lines(t.linesCount) : null, t.filesCount ? n.files(t.filesCount) : null].filter(Boolean).join(" · ")} · {L("رسوم الدخول", "Entry fee")}:{" "}
             {t.entryFee ? <bdi dir="ltr" className="tabular">{money(t.entryFee, t.currency, t.currencyDecimals)}</bdi> : L("مجانًا", "free")}
           </span>
           <TeaserTrust scale={t.scale} companiesJoined={t.companiesJoined} customer={t.customer} currency={t.currency} />
@@ -78,8 +78,8 @@ function TraderTenders() {
             "عملاء صمّموا كابينة في استوديو مونترا ويطلبون سعر التصنيع. افتح الطلب مجانًا، وشاهد التصميم، وأرسل سعرك وموعد التسليم. لا يرى أحد سعرك قبل الموعد النهائي.",
             "Customers designed a cabin in Montra Studio and want a manufacturing price. Open the request for free, see the design, and send your price and delivery date. Nobody sees your price before the deadline.",
           ) : L(
-            "مناقصات التوريد مفتوحة لتجار القطع المعتمدين. ادفع رسوم الدخول لرؤية الملف الكامل وتقديم عرضك. لا يرى أحد سعرك قبل الموعد النهائي، ويمكنك تعديله أو سحبه حتى ذلك الحين.",
-            "Supply tenders are open to approved parts traders. Pay the entry fee to see the full file and bid. Nobody sees your price before the deadline, and you can edit or withdraw it until then.",
+            "مناقصات التوريد مفتوحة لتجار القطع المعتمدين. انضم إلى المناقصة لترى ملفها الكامل وتقدّم عرضك. لا يرى أحد سعرك قبل الموعد النهائي، ويمكنك تعديله أو سحبه حتى ذلك الحين.",
+            "Supply tenders are open to approved parts traders. Join a tender to see its full file and bid. Nobody sees your price before the deadline, and you can edit or withdraw it until then.",
           )}
         </p>
       </header>

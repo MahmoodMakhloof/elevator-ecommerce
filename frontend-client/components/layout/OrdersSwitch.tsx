@@ -2,9 +2,10 @@
 
 /**
  * «طلباتي» is one hub (docs/UX_IA.md §1). Owner 2026-12-21: «طلباتي خلي فيها كل
- * انواع الطلبات» — every kind of request the customer makes sits behind this one
- * row of tabs, at the top of each list: quote requests, store orders, technician
- * and company requests, tenders, cabins and maintenance contracts. Plain links:
+ * انواع الطلبات» — «الكل» (/requests, where every «طلباتي» link goes) merges them,
+ * and each kind has its own list behind this one row of tabs: quote requests, store
+ * orders, technician and company requests, tenders, cabins and maintenance
+ * contracts. Plain links:
  * every URL keeps working and the browser back button behaves. Sections closed in
  * the pilot are left out. Scrolls sideways on phones, with the current tab in view.
  */
@@ -17,13 +18,14 @@ import { useI18n } from "@/lib/i18n";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { cn } from "@/lib/utils";
 
-export type OrdersTab = "requests" | "orders" | "jobs" | "tenders" | "cabins" | "contracts";
+export type OrdersTab = "all" | "requests" | "orders" | "jobs" | "tenders" | "cabins" | "contracts";
 
 export function OrdersSwitch({ active }: { active: OrdersTab }) {
   const { locale } = useI18n();
   const pilot = usePilot();
   const ar = locale === "ar";
   const items: Array<{ key: OrdersTab; href: string; label: string }> = [
+    { key: "all", href: "/requests", label: ar ? "الكل" : "All" },
     { key: "requests", href: "/market/requests", label: ar ? "عروض الأسعار" : "Quote requests" },
     { key: "orders", href: "/orders", label: ar ? "المشتريات" : "Store orders" },
     { key: "jobs", href: "/technicians/jobs", label: ar ? "الفنيون والشركات" : "Technicians & companies" },
@@ -35,7 +37,7 @@ export function OrdersSwitch({ active }: { active: OrdersTab }) {
   const technician = useAuthStore((s) => proRole(s.user) === "TECHNICIAN");
   const shown = items.filter((it) => it.key === active || (isHrefOpen(pilot, it.href) && !(technician && it.key === "contracts")));
 
-  // The current tab can be the last of six: centre it on phones. Measured on screen, so it works in both directions.
+  // The current tab can be the last of seven: centre it on phones. Measured on screen, so it works in both directions.
   const nav = useRef<HTMLElement>(null);
   useEffect(() => {
     const row = nav.current;

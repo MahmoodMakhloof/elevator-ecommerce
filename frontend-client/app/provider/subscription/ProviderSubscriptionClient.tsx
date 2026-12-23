@@ -16,6 +16,7 @@ import { apiError, useMarket } from "@/components/market/shared";
 import { servicesApi, type Plan } from "../../technicians/_lib/api";
 import { ProviderGate, useMyProvider } from "../_guard";
 import { RowsSkeleton } from "../../technicians/_ui/list";
+import { arMonths, pluralAr } from "@/lib/i18n/plural";
 
 const STATUS: Record<string, [string, string]> = {
   PENDING: ["بانتظار الإيصال", "Waiting for receipt"],
@@ -99,11 +100,11 @@ export function ProviderSubscriptionClient() {
             ) : (
               <section className="rounded-lg bg-card shadow-1 flex flex-col gap-4 p-4">
                 <p className="text-lg font-bold">{L(`${money(plan.monthlyPrice ?? 0, cur, d)} شهريًا`, `${money(plan.monthlyPrice ?? 0, cur, d)} per month`)}</p>
-                <p className="text-sm text-muted-foreground">{L(`الخطة المجانية: ${plan.freeJobsPerMonth} ردود شهريًا`, `Free plan: ${plan.freeJobsPerMonth} answers per month`)}</p>
+                <p className="text-sm text-muted-foreground">{L(`الخطة المجانية: ${pluralAr(plan.freeJobsPerMonth, { one: "رد واحد", two: "ردان", few: "ردود", many: "ردًا", other: "رد" })} شهريًا`, `Free plan: ${plan.freeJobsPerMonth} answers per month`)}</p>
                 <div className="flex flex-wrap gap-2">
                   {[1, 3, 6, 12].map((m) => (
                     <Button key={m} size="sm" variant={months === m ? "default" : "outline"} onClick={() => setMonths(m)}>
-                      {L(`${m} شهر`, `${m} mo`)}
+                      {L(arMonths(m), `${m} mo`)}
                     </Button>
                   ))}
                 </div>
@@ -127,7 +128,7 @@ export function ProviderSubscriptionClient() {
               <section key={s.id} className="rounded-lg bg-card shadow-1 flex flex-col gap-2 p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="font-semibold">
-                    {money(s.amount, s.currency, d)} · {L(`${s.months} شهر`, `${s.months} mo`)}
+                    {money(s.amount, s.currency, d)} · {L(arMonths(s.months), `${s.months} mo`)}
                   </p>
                   <Badge variant={s.status === "ACTIVE" ? "success" : s.status === "REJECTED" ? "destructive" : "secondary"}>{L(...STATUS[s.status])}</Badge>
                 </div>

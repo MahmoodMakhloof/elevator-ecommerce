@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useI18n } from "@/lib/i18n";
+import { formatMoney } from "@/lib/market";
 import { apiError, tendersApi, type ServiceCategory } from "@/lib/tenders/api";
 import { tenderCounts } from "@/lib/tenders/counts";
 import type { BankDetails, PayMethod, TenderFile, TenderPayment, TenderStatus } from "@/lib/tenders/types";
@@ -65,13 +66,7 @@ export function useTenders() {
   const ar = locale !== "en";
   const L = useCallback((a: string, e: string) => (ar ? a : e), [ar]);
   const all = useCategories(null);
-  const money = (n: number, currency: string, decimals = 2) => {
-    try {
-      return new Intl.NumberFormat(ar ? "ar-EG-u-nu-latn" : "en-US", { style: "currency", currency, minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(n);
-    } catch {
-      return `${n} ${currency}`;
-    }
-  };
+  const money = (n: number, currency: string, decimals = 2) => formatMoney(n, currency, decimals, locale);
   const name = (row: { nameAr?: string | null; nameEn?: string | null } | null | undefined) =>
     row ? (ar ? row.nameAr || row.nameEn : row.nameEn || row.nameAr) || "" : "";
   const serviceLabel = (s: string) => {
@@ -241,6 +236,7 @@ export function FeePanel({
   onPay,
   onChanged,
   title,
+  freeAction,
 }: {
   amount: number;
   currency: string;
@@ -249,6 +245,8 @@ export function FeePanel({
   onPay: (m: PayMethod) => Promise<{ bankDetails: BankDetails | null; payment: TenderPayment | null }>;
   onChanged: () => void;
   title: string;
+  /** The button when nothing is due: «انضم إلى المناقصة». */
+  freeAction: string;
 }) {
   const { L, money } = useTenders();
   const [busy, setBusy] = useState<PayMethod | "receipt" | null>(null);
@@ -304,7 +302,7 @@ export function FeePanel({
         </p>
         <Button variant="electric" disabled={!!busy} onClick={() => void pay("WALLET")}>
           {busy && <Loader2 className="size-4 animate-spin" />}
-          {L("متابعة", "Continue")}
+          {freeAction}
         </Button>
       </Card>
     );

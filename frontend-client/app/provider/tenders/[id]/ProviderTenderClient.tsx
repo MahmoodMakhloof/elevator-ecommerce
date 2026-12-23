@@ -16,6 +16,7 @@ import { tendersApi } from "@/lib/tenders/api";
 import type { BidderTender, TenderFile, TenderService } from "@/lib/tenders/types";
 import { FollowUpBox, TeaserTrust } from "@/lib/tenders/trust";
 import { AttachmentsInput, FeePanel, FileList, ServiceChips, TenderStatusBadge, apiError, useTenders } from "@/components/tenders/shared";
+import { currencyLabel } from "@/components/v2/Price";
 
 interface BidForm {
   totalAmount: string;
@@ -31,7 +32,7 @@ const emptyForm: BidForm = { totalAmount: "", breakdown: {}, executionDays: "", 
 
 /** A bidder's view: teaser → pay entry → full file → sealed bid (edit/withdraw until the deadline) → outcome. */
 export function ProviderTenderClient() {
-  const { L, money, name, date, serviceLabel, n } = useTenders();
+  const { L, ar, money, name, date, serviceLabel, n } = useTenders();
   const f = useFlows();
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
@@ -150,12 +151,13 @@ export function ProviderTenderClient() {
         {!d.joined && (
           <>
             <p className={NOTE}>
-              {L(`تحتوي المناقصة على ${n.lines(t.linesCount)} و${n.files(t.filesCount)}. ادفع رسوم الدخول لرؤية الوصف الكامل والملفات وتقديم عرضك.`,
-                `This tender has ${t.linesCount} lines and ${t.filesCount} files. Pay the entry fee to see the full description and files and to bid.`)}
+              {t.linesCount || t.filesCount ? L(`في المناقصة ${n.contents(t.linesCount, t.filesCount)}. `, `This tender has ${n.contents(t.linesCount, t.filesCount)}. `) : null}
+              {L("انضم إليها لترى الوصف الكامل وتقدّم عرضك.", "Join to see the full description and to bid.")}
             </p>
             {d.canJoin ? (
               <FeePanel
                 title={L("رسوم دخول المناقصة", "Tender entry fee")}
+                freeAction={L("انضم إلى المناقصة", "Join the tender")}
                 amount={t.entryFee}
                 currency={t.currency}
                 decimals={t.currencyDecimals}
@@ -249,7 +251,7 @@ export function ProviderTenderClient() {
                   {d.myBid?.status === "SUBMITTED" ? L("عرضك (يمكنك تعديله)", "Your bid (editable)") : L("قدّم عرضك", "Place your bid")}
                 </h2>
                 <div className="flex flex-col gap-2">
-                  <Label htmlFor="b-total">{L(`السعر الإجمالي (${t.currency})`, `Total price (${t.currency})`)}</Label>
+                  <Label htmlFor="b-total">{L("السعر الإجمالي", "Total price")} ({currencyLabel(t.currency, ar)})</Label>
                   <Input id="b-total" type="number" inputMode="decimal" dir="ltr" min={0.001} step="any" required value={form.totalAmount} onChange={(e) => setForm({ ...form, totalAmount: e.target.value })} className="h-12 text-[17px] font-bold tabular" />
                 </div>
                 {t.services.length > 1 && (

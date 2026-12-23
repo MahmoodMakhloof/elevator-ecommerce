@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { formatCreditAmount } from "./utils";
+import { formatCreditAmount, localDay } from "./utils";
+
+describe("localDay", () => {
+  it("is the day on this clock, not in UTC", () => {
+    expect(localDay(new Date(2026, 11, 24, 0, 30))).toBe("2026-12-24");
+    expect(localDay(new Date(2026, 0, 5, 23, 59))).toBe("2026-01-05");
+  });
+});
 
 describe("formatCreditAmount", () => {
   it("puts the plus sign inside the Arabic amount, before the digits", () => {

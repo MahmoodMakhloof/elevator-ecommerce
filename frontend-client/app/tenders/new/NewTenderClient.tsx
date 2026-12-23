@@ -180,8 +180,8 @@ export function NewTenderClient() {
         <h1 className="m-0 text-2xl font-bold leading-[1.35]">{editId ? L("تعديل المناقصة", "Edit the tender") : L("مناقصة جديدة", "New tender")}</h1>
         <p className="m-0 text-sm leading-relaxed text-muted-foreground">
           {L(
-            "اكتب المطلوب وأرفق ملفاتك بأي صيغة (جدول كميات، مخططات، صور). تُحفظ المناقصة مسودة، ثم تُنشر بعد دفع رسوم الإنشاء.",
-            "Describe the job and attach your files in any format (bill of quantities, drawings, photos). The tender is saved as a draft and published once the creation fee is paid.",
+            "اكتب المطلوب وأرفق ملفاتك بأي صيغة (جدول كميات، مخططات، صور). تُحفظ المناقصة مسودة لتراجعها، ثم تنشرها للشركات الموثّقة.",
+            "Describe the job and attach your files in any format (bill of quantities, drawings, photos). The tender is saved as a draft for you to review, then you publish it to verified companies.",
           )}
         </p>
         {prefilling && <span aria-busy className="skeleton mt-2 block h-5 w-40 rounded-xs" />}

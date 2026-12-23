@@ -221,6 +221,9 @@ class ApiClient {
   async getNotifications(unreadOnly?: boolean) {
     return (await this.client.get('/notifications', { params: unreadOnly ? { unreadOnly: 'true' } : {} })).data;
   }
+  async getUnreadNotifications(): Promise<{ count: number }> {
+    return (await this.client.get('/notifications/unread-count')).data;
+  }
   async markNotificationAsRead(id: string) {
     return (await this.client.patch(`/notifications/${id}/read`)).data;
   }

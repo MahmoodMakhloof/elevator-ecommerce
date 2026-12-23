@@ -26,6 +26,7 @@ import { parseOfferPrefill, prefillDetails, prefillTitle, type OfferPrefill } fr
 import { WaitlistCard } from "@/components/pilot/WaitlistCard";
 import { ProviderDisclaimer } from "@/components/legal/SafetyDisclaimer";
 import { pilotRefusal } from "@/lib/pilot";
+import { arServiceProviders } from "@/lib/i18n/plural";
 
 const MAX_IMAGES = 6;
 
@@ -172,7 +173,7 @@ export function RequestJobClient() {
       }
       toast.success(
         job.providersNotified
-          ? L(`أُرسل طلبك إلى ${job.providersNotified} مقدّم خدمة.`, `Your request was sent to ${job.providersNotified} providers.`)
+          ? L(`أُرسل طلبك إلى ${arServiceProviders(job.providersNotified)}.`, `Your request was sent to ${job.providersNotified} ${job.providersNotified === 1 ? "provider" : "providers"}.`)
           : L("استلمنا طلبك، وسنرسله إلى الفنيين المناسبين فور توفرهم.", "We got your request and will send it to suitable technicians."),
       );
       router.push(`/technicians/jobs/${job.id}${job.providersNotified ? `?sent=${job.providersNotified}` : ""}`);

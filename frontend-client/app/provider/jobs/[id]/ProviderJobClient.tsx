@@ -26,6 +26,8 @@ import { servicesApi, type OfferInput, type ProviderJob } from "../../../technic
 import { ELEVATOR_LABEL, STATUS_LABEL } from "../../../technicians/_lib/labels";
 import { ReportDialog } from "../../../technicians/_ui/bits";
 import { assetUrl } from "@/lib/used/asset";
+import { arFloors, arMonths, arRequests, arVisits } from "@/lib/i18n/plural";
+import { currencyLabel, formatAmount } from "@/components/v2/Price";
 
 const num = (s: string) => {
   const v = s.replace(/[,\s]/g, "");
@@ -38,7 +40,7 @@ const str = (v: string | number | null | undefined) => (v == null ? "" : String(
 export function ProviderJobClient() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { L, name, place, ago } = useMarket();
+  const { L, ar, name, place, ago, money } = useMarket();
   const fl = useFlows();
   const { user, sessionState } = useAuthStore();
   const [job, setJob] = useState<ProviderJob | null>(null);
@@ -138,6 +140,30 @@ export function ProviderJobClient() {
   };
   const e = job.elevator;
 
+  const cash = (v: string | number) => money(v, offer?.currency ?? job.country.currency, job.country.currencyDecimals);
+  const between = (min: string | number, max: string | number | null) =>
+    max != null && Number(max) > Number(min) ? `\u2066${formatAmount(min, job.country.currencyDecimals)} – ${formatAmount(max, job.country.currencyDecimals)}\u2069 ${currencyLabel(offer?.currency ?? job.country.currency, ar)}` : cash(min);
+  /** My offer in words, for when the job is closed and the form is gone. */
+  const sent: Array<[string, string]> = !offer
+    ? []
+    : (
+        [
+          [L("رسوم المعاينة", "Visit fee"), offer.visitFee == null ? null : Number(offer.visitFee) > 0 ? cash(offer.visitFee) : L("معاينة مجانية", "Free visit")],
+          [L("التكلفة التقديرية", "Estimate"), offer.estimateMin == null ? null : between(offer.estimateMin, offer.estimateMax)],
+          [
+            L("عقد صيانة شهري", "Monthly contract"),
+            offer.monthlyPrice == null || !offer.visitsPerMonth || !offer.months
+              ? null
+              : L(
+                  `${cash(offer.monthlyPrice)} شهريًا · ${arVisits(offer.visitsPerMonth)} شهريًا · ${arMonths(offer.months)}`,
+                  `${cash(offer.monthlyPrice)} a month · ${offer.visitsPerMonth} ${offer.visitsPerMonth === 1 ? "visit" : "visits"} a month · ${offer.months} ${offer.months === 1 ? "month" : "months"}`,
+                ),
+          ],
+          [L("المواعيد المتاحة", "Availability"), offer.availability],
+          [L("ملاحظة للعميل", "Note to the customer"), offer.note],
+        ] as Array<[string, string | null]>
+      ).filter((row): row is [string, string] => !!row[1]);
+
   // Floors from the provider's side: request → offers → contact → work → rating.
   const floor = !offer || offer.status !== "ACTIVE" ? 1 : offer.contacted ? 3 : 2;
   const FIELD = "flex flex-col gap-2 text-sm";
@@ -178,7 +204,7 @@ export function ProviderJobClient() {
             {(e?.type || e?.floors || job.brand) && (
               <div className="flex items-baseline justify-between gap-4 py-2">
                 <dt className="shrink-0 text-muted-foreground">{L("المصعد", "Elevator")}</dt>
-                <dd className="m-0 text-end">{[e?.type && ELEVATOR_LABEL[e.type] ? L(...ELEVATOR_LABEL[e.type]) : null, e?.floors ? L(`${e.floors} أدوار`, `${e.floors} floors`) : null, job.brand].filter(Boolean).join(" · ")}</dd>
+                <dd className="m-0 text-end">{[e?.type && ELEVATOR_LABEL[e.type] ? L(...ELEVATOR_LABEL[e.type]) : null, e?.floors ? L(arFloors(e.floors), `${e.floors} ${e.floors === 1 ? "floor" : "floors"}`) : null, job.brand].filter(Boolean).join(" · ")}</dd>
               </div>
             )}
             {job.preferredTime && (
@@ -191,7 +217,7 @@ export function ProviderJobClient() {
               <dt className="shrink-0 text-muted-foreground">{L("العميل", "Customer")}</dt>
               <dd className="m-0 text-end">
                 {job.requester.proType === "COMPANY" ? `${L("شركة", "Company")}${job.requester.companyName ? ` · ${job.requester.companyName}` : ""}` : job.requester.proType === "TECHNICIAN" ? L("فني", "Technician") : L("فرد", "Individual")} ·{" "}
-                {L(`${job.requester.jobsCount} طلبات على مونترا`, `${job.requester.jobsCount} requests on Montra`)}
+                {L(`${arRequests(job.requester.jobsCount)} على مونترا`, `${job.requester.jobsCount} ${job.requester.jobsCount === 1 ? "request" : "requests"} on Montra`)}
               </dd>
             </div>
           </dl>
@@ -210,6 +236,17 @@ export function ProviderJobClient() {
               ) : null}
             </div>
           )}
+          {/* What I offered stays readable once the form is gone: this is what the customer agreed to. */}
+          {!open && sent.length ? (
+            <dl className="m-0 flex flex-col divide-y divide-divider text-sm">
+              {sent.map(([label, value]) => (
+                <div key={label} className="flex items-baseline justify-between gap-4 py-2">
+                  <dt className="shrink-0 text-muted-foreground">{label}</dt>
+                  <dd className="m-0 min-w-0 break-words text-end font-semibold">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
           {!open && <p className="m-0 text-sm text-muted-foreground">{L("هذا الطلب لم يعد يستقبل عروضًا.", "This job no longer accepts offers.")}</p>}
           {open && !job.canOffer && !offer && (
             <div className="flex flex-col gap-3 text-sm">
@@ -221,8 +258,9 @@ export function ProviderJobClient() {
             <>
               <div className="grid gap-3 sm:grid-cols-3">
                 <label className={FIELD}>
-                  <span className="font-medium">{L(`رسوم المعاينة (${job.country.currency})`, `Visit fee (${job.country.currency})`)}</span>
-                  <Input dir="ltr" inputMode="decimal" className="h-12 tabular" value={f.visitFee} onChange={(ev) => setF({ ...f, visitFee: ev.target.value })} placeholder={L("0 = مجانية", "0 = free")} />
+                  <span className="font-medium">{L("رسوم المعاينة", "Visit fee")} ({currencyLabel(job.country.currency, ar)})</span>
+                  <Input dir="ltr" inputMode="decimal" className="h-12 tabular" value={f.visitFee} onChange={(ev) => setF({ ...f, visitFee: ev.target.value })} />
+                  <span className="text-[13px] text-muted-foreground">{L("اكتب 0 إذا كانت المعاينة مجانية.", "Type 0 if the visit is free.")}</span>
                 </label>
                 <label className={FIELD}>
                   <span className="font-medium">{L("التكلفة التقديرية من", "Estimate from")}</span>
@@ -241,7 +279,7 @@ export function ProviderJobClient() {
                   </p>
                   <div className="grid gap-3 sm:grid-cols-3">
                     <label className={FIELD}>
-                      <span className="font-medium">{L(`السعر الشهري (${job.country.currency})`, `Monthly price (${job.country.currency})`)}</span>
+                      <span className="font-medium">{L("السعر الشهري", "Monthly price")} ({currencyLabel(job.country.currency, ar)})</span>
                       <Input dir="ltr" inputMode="decimal" className="h-12 tabular" value={f.monthlyPrice} onChange={(ev) => setF({ ...f, monthlyPrice: ev.target.value })} />
                     </label>
                     <label className={FIELD}>

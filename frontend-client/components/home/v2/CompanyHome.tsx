@@ -6,11 +6,13 @@
  * verified, then what moves money first: the offers on its requests (OfferRows;
  * a project request says how many of its items are priced), «شغل قريب منك» for
  * a company with a provider profile, the project requests still waiting, and
- * its own tender closing soonest on the navy card. Verified, two tiles lead to
- * the work only a company gets: tenders to bid on and maintenance contracts.
+ * its own tender closing soonest on the navy card. Verified and with a service
+ * profile, two tiles lead to the work only a company gets: tenders to bid on and
+ * maintenance contracts; without the profile, the way to create it (ProviderSetup).
  * Data: GET /home/company (docs/API_V2.md §5), plus my requests (single-item
- * ones are not in it) and the provider inbox. Team activity is a data gap (no
- * team model for installation companies yet): not shown.
+ * ones are not in it), what else I asked for (others) and the provider inbox.
+ * Team activity is a data gap (no team model for installation companies yet):
+ * not shown.
  */
 import Link from "next/link";
 import { Gavel, Layers, ListChecks, Store } from "lucide-react";
@@ -21,8 +23,8 @@ import { useV2 } from "@/lib/i18n/v2";
 import type { ProStatus } from "@/lib/hooks/useProStatus";
 import type { CompanyHome as CompanyHomeData } from "@/lib/home/types";
 import type { PartRequestSummary } from "@/lib/market/types";
-import { NearbyJobs, type JobEntry } from "./NearbyJobs";
-import { OfferRows, entryOfProject, entryOfRequest, offersTitle } from "./OfferRows";
+import { NearbyJobs, ProviderSetup, type JobEntry } from "./NearbyJobs";
+import { OfferRows, entryOfProject, entryOfRequest, offersTitle, type OfferEntry } from "./OfferRows";
 import { HomeSection } from "./parts";
 import { RoleHero } from "./RoleHero";
 import { cn } from "@/lib/utils";
@@ -32,6 +34,8 @@ export function CompanyHome({
   pro,
   data,
   requests,
+  others,
+  hasProfile,
   jobs,
   openTenders,
   activeContracts,
@@ -43,6 +47,10 @@ export function CompanyHome({
   pro: ProStatus;
   data: CompanyHomeData | null;
   requests: PartRequestSummary[];
+  /** What waits for me besides my price requests. */
+  others: OfferEntry[];
+  /** The company's service profile exists: jobs, tenders and contracts reach it. */
+  hasProfile: boolean;
   jobs: JobEntry[];
   /** Tenders this company may bid on, and its running maintenance contracts; null while unknown. */
   openTenders: number | null;
@@ -62,11 +70,14 @@ export function CompanyHome({
   const offers = [
     ...projects.filter((p) => p.offersCount > 0).map(entryOfProject),
     ...requests.filter((r) => r.status === "OPEN" && r.offersCount > 0 && !isProject.has(r.id)).map(entryOfRequest),
+    ...others,
   ].sort((a, b) => b.fresh - a.fresh);
   const waiting: RequestEntry[] = projects
     .filter((p) => !p.offersCount)
     .map((p) => ({
       key: p.id,
+      kind: "request",
+      at: p.expiresAt,
       href: `/market/requests/${p.id}`,
       title: p.title,
       photo: null,
@@ -79,7 +90,7 @@ export function CompanyHome({
     }));
 
   /** The second column on desktop: only what this company has. */
-  const side = jobs.length > 0 || verified;
+  const side = jobs.length > 0 || (verified && hasProfile);
 
   return (
     <div data-v2 className="bg-background">
@@ -107,10 +118,11 @@ export function CompanyHome({
 
       <div className="mx-auto grid max-w-6xl items-start gap-6 px-4 pb-4 pt-5 lg:grid-cols-2 lg:gap-8 lg:px-8 lg:py-8">
         <VerifyCard pro={pro} quiet={offers.length > 0} className="lg:col-span-2" />
+        {verified && !hasProfile ? <ProviderSetup company quiet={offers.length > 0} className="lg:col-span-2" /> : null}
 
         <div className={cn("flex min-w-0 flex-col gap-6 lg:gap-8", !side && "lg:col-span-2")}>
           {loading || error || offers.length ? (
-            <HomeSection title={offersTitle(c, offers)} action={{ href: "/market/requests", label: c.home.all }} loading={loading} error={error} onRetry={onRetry}>
+            <HomeSection title={offersTitle(c, offers)} action={{ href: "/requests", label: c.home.all }} loading={loading} error={error} onRetry={onRetry}>
               <OfferRows entries={offers} />
             </HomeSection>
           ) : null}
@@ -139,7 +151,7 @@ export function CompanyHome({
                 <NearbyJobs jobs={jobs} />
               </HomeSection>
             ) : null}
-            {verified ? (
+            {verified && hasProfile ? (
               <div className="grid grid-cols-2 gap-3">
                 <WorkTile
                   href="/provider/tenders"

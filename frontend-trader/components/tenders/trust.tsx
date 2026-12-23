@@ -55,12 +55,7 @@ export function TeaserTrust({ scale, companiesJoined, customer, currency }: { sc
       {customer && (
         <p className="text-muted-foreground">
           {L("العميل", "Customer")}:{" "}
-          {customer.published === 0
-            ? L("أول مناقصة له", "first tender")
-            : L(
-                `${customer.published} مناقصة · رُسّيت ${customer.awarded} · أُلغيت ${customer.cancelled}${customer.awardRate != null ? ` · نسبة الترسية ${customer.awardRate}%` : ""}`,
-                `${customer.published} tenders · awarded ${customer.awarded} · cancelled ${customer.cancelled}${customer.awardRate != null ? ` · award rate ${customer.awardRate}%` : ""}`,
-              )}
+          {n.record(customer)}
           {customer.reliability.average != null &&
             L(` · تقييم الشركات له ${customer.reliability.average}/5 (${customer.reliability.count})`, ` · rated ${customer.reliability.average}/5 by bidders (${customer.reliability.count})`)}
         </p>

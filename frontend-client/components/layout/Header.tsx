@@ -33,9 +33,11 @@ import { MontraLogo, MontraMark } from "@/components/brand/MontraLogo";
 import { toast } from "sonner";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useCartStore } from "@/lib/store/cart.store";
+import { useUnread } from "@/lib/store/unread.store";
 import { useMounted } from "@/lib/hooks/useMounted";
 import { isProvider, isVerifiedPro, proRole } from "@/lib/home/pro";
 import { useAccountCopy } from "@/lib/i18n/account";
+import { initialOf } from "@/lib/account/name";
 import { getCachedInitial } from "@/lib/home/session-hint";
 import { useIsDesktop } from "@/lib/hooks/useMediaQuery";
 import { useI18n } from "@/lib/i18n";
@@ -48,6 +50,7 @@ import { HeaderSearch } from "./HeaderSearch";
 import { PendingCount, usePendingAnswers } from "@/components/v10/PendingAnswers";
 import { useV10 } from "@/lib/i18n/v10";
 import { LanguageSwitcher } from "./LanguageSwitcher";
+import { UnreadBadge } from "./UnreadBadge";
 import { useTheme } from "@/lib/theme";
 import { SECTIONS, activeTab, isFocusRoute } from "./chrome";
 
@@ -140,6 +143,7 @@ export function Header() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  const unread = useUnread();
   const itemCount = mounted ? items.reduce((count, cartItem) => count + cartItem.quantity, 0) : 0;
 
   const handleLogout = async () => {
@@ -158,7 +162,7 @@ export function Header() {
 
   // Text-only tabs: the header row is capped at the 1400px container, and with
   // an icon on every tab the search box beside them was squeezed to nothing.
-  const tabLink = (key: string, href: string, label: string) => {
+  const tabLink = (key: string, href: string, label: string, count = 0) => {
     const active = tab === key;
     return (
       <Link
@@ -172,6 +176,7 @@ export function Header() {
         )}
       >
         {label}
+        <UnreadBadge count={count} />
       </Link>
     );
   };
@@ -199,7 +204,7 @@ export function Header() {
           className="focus-ring flex h-11 shrink-0 items-center gap-2 rounded-md px-1 text-start transition-colors duration-200 hover:bg-muted lg:pe-2"
         >
           <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-action-soft text-sm font-bold text-action-text">
-            {(user.name || "M").trim().charAt(0).toUpperCase()}
+            {user.name ? initialOf(user.name) : <UserRound className="size-5" strokeWidth={1.75} />}
           </span>
           {/* The accessible name is the visible label «حسابي» (label in name), on phones too. */}
           <span className="sr-only lg:hidden">{c.nav.account}</span>
@@ -214,7 +219,7 @@ export function Header() {
         <div className="max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto overscroll-contain p-2">
         <DropdownMenuLabel className="flex flex-col gap-1 px-3 py-2 font-normal">
           <span className="flex items-center gap-2 text-[15px] font-semibold">
-            {firstName ? c.nav.hi(firstName) : user.name}
+            {firstName ? c.nav.hi(firstName) : c.nav.account}
             {isVerifiedPro(user) ? <StatusBadge tone="pro" size="sm">PRO</StatusBadge> : null}
           </span>
           <span className="truncate text-[13px] text-muted-foreground">
@@ -241,6 +246,7 @@ export function Header() {
         ) : null}
         {/* Every other kind of request is a tab at the top of these lists (OrdersSwitch). */}
         {menuHead(c.nav.orders)}
+        {menuLink("/requests", c.activity.allRequests)}
         {menuLink("/market/requests", c.market.myRequests)}
         {menuLink("/orders", c.menu.purchases)}
         {menuLink("/projects", c.menu.projects)}
@@ -326,8 +332,8 @@ export function Header() {
               {user ? (
                 <>
                   {tabLink("home", "/", c.nav.home)}
-                  {tabLink("orders", "/market/requests", c.nav.orders)}
-                  {tabLink("inbox", "/notifications", c.nav.inbox)}
+                  {tabLink("orders", "/requests", c.nav.orders)}
+                  {tabLink("inbox", "/notifications", c.nav.inbox, unread)}
                   {sectionsMenu}
                 </>
               ) : (
@@ -407,7 +413,7 @@ export function Header() {
                   >
                     {user ? (
                       <span aria-hidden className="grid size-9 place-items-center rounded-full bg-action-soft text-sm font-bold text-action-text">
-                        {(user.name || "M").trim().charAt(0).toUpperCase()}
+                        {user.name ? initialOf(user.name) : <UserRound className="size-5" strokeWidth={1.75} />}
                       </span>
                     ) : (
                       <UserRound aria-hidden className="size-[22px]" strokeWidth={1.75} />

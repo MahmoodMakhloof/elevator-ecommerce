@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { initialOf } from "@/lib/account/name";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { setCachedInitial, setSessionHint, settleSessionAttr } from "@/lib/home/session-hint";
 
@@ -11,7 +12,8 @@ export function SessionHintSync() {
   useEffect(() => {
     if (sessionState === "authenticated") {
       setSessionHint(true);
-      setCachedInitial((name || "M").trim().charAt(0).toUpperCase());
+      // Without a name there is no letter to show before /auth/me answers.
+      setCachedInitial(name ? initialOf(name) : null);
     } else if (sessionState === "anonymous") {
       setSessionHint(false);
       setCachedInitial(null);

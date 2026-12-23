@@ -14,7 +14,7 @@ import {
 import { useI18n } from "@/lib/i18n";
 import { useSiteConfig } from "@/components/providers/site-config-provider";
 import { whatsappHref } from "@/lib/site-config";
-import { cn } from "@/lib/utils";
+import { cn, localDay } from "@/lib/utils";
 import type {
   CreateServiceRequestInput,
   ServiceCoverageRow,
@@ -30,12 +30,6 @@ const SLOTS: Array<{ value: ServicePreferredSlot; ar: string; en: string }> = [
   { value: "AFTERNOON", ar: "بعد الظهر", en: "Afternoon" },
   { value: "EVENING", ar: "مساءً", en: "Evening" },
 ];
-
-function todayIso() {
-  const d = new Date();
-  const tz = d.getTimezoneOffset() * 60000;
-  return new Date(d.getTime() - tz).toISOString().slice(0, 10);
-}
 
 function Chip({
   selected,
@@ -133,7 +127,7 @@ export function StepAddress({
   const whatsappInvalid = !!value.whatsapp && !PHONE_RE.test(value.whatsapp);
   const mapUrlInvalid = !!value.mapUrl && !HTTP_URL_RE.test(value.mapUrl);
   const preferredDateInvalid =
-    showErrors && !!value.preferredDate && value.preferredDate < todayIso();
+    showErrors && !!value.preferredDate && value.preferredDate < localDay();
   const sameAsContact = !!value.contactPhone && value.whatsapp === value.contactPhone;
 
   return (
@@ -402,7 +396,7 @@ export function StepAddress({
           <Input
             id="preferredDate"
             type="date"
-            min={todayIso()}
+            min={localDay()}
             value={value.preferredDate ?? ""}
             onChange={(e) => onChange({ preferredDate: e.target.value || undefined })}
             aria-invalid={preferredDateInvalid}

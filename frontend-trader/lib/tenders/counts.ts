@@ -39,6 +39,10 @@ export interface TenderCounts {
   daysAnd: (n: number) => string;
   /** «5 عطاءات مختومة» before the opening. */
   sealed: (n: number) => string;
+  /** What a tender holds: «بندان وملف واحد»; "" when it has neither. */
+  contents: (lines: number, files: number) => string;
+  /** The customer's tenders so far: «مناقصتان · رُسّيت واحدة»; what never happened is left out. */
+  record: (r: { published: number; awarded: number; cancelled: number; awardRate?: number | null }) => string;
   /** «مصر» for "EG"; the code itself when the browser does not know it. */
   country: (code: string) => string;
   /** «ج.م» for "EGP". */
@@ -47,9 +51,21 @@ export interface TenderCounts {
 
 export function tenderCounts(arabic: boolean): TenderCounts {
   const pick = (forms: Forms, one: string, many?: string) => (n: number) => (arabic ? ar(n, forms) : en(n, one, many));
+  const lines = pick(["بند واحد", "بندان", "بنود", "بندًا", "بند"], "line");
+  const files = pick(["ملف واحد", "ملفان", "ملفات", "ملفًا", "ملف"], "file");
+  const tenders = pick(["مناقصة واحدة", "مناقصتان", "مناقصات", "مناقصة", "مناقصة"], "tender");
   return {
-    lines: pick(["بند واحد", "بندان", "بنود", "بندًا", "بند"], "line"),
-    files: pick(["ملف واحد", "ملفان", "ملفات", "ملفًا", "ملف"], "file"),
+    lines,
+    files,
+    contents: (l, f) => [l ? lines(l) : "", f ? files(f) : ""].filter(Boolean).join(arabic ? " و" : " and "),
+    record: ({ published, awarded, cancelled, awardRate }) => {
+      if (!published) return arabic ? "أول مناقصة له" : "first tender";
+      const parts = [tenders(published)];
+      if (awarded) parts.push(arabic ? `رُسّيت ${awarded === 1 ? "واحدة" : awarded}` : `awarded ${awarded}`);
+      if (cancelled) parts.push(arabic ? `أُلغيت ${cancelled === 1 ? "واحدة" : cancelled}` : `cancelled ${cancelled}`);
+      if (awarded && awardRate != null) parts.push(arabic ? `نسبة الترسية ${awardRate}%` : `award rate ${awardRate}%`);
+      return parts.join(" · ");
+    },
     bids: (n) => (n === 0 ? (arabic ? "لا عروض بعد" : "No bids yet") : pick(["عرض واحد", "عرضان", "عروض", "عرضًا", "عرض"], "bid")(n)),
     companies: (n) => (n === 0 ? (arabic ? "لا شركات بعد" : "No companies yet") : pick(["شركة واحدة", "شركتان", "شركات", "شركة", "شركة"], "company", "companies")(n)),
     joined: (n) => {

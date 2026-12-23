@@ -35,19 +35,20 @@ export function useTenders() {
   return { ...m, serviceLabel, date, day, left, n };
 }
 
+export const TENDER_STATUS: Record<TenderStatus, [ar: string, en: string, tone: StatusTone]> = {
+  DRAFT: ["مسودة", "Draft", "neutral"],
+  PENDING_PAYMENT: ["بانتظار الدفع", "Awaiting payment", "signal-soft"],
+  OPEN: ["تستقبل العروض", "Receiving bids", "success"],
+  CLOSED: ["مغلقة، العروض ظاهرة", "Closed, bids open", "verified"],
+  AWARDED: ["تمت الترسية", "Awarded", "verified"],
+  CANCELLED: ["ملغاة", "Cancelled", "neutral"],
+  EXPIRED_NO_BIDS: ["انتهت دون عروض", "Ended without bids", "neutral"],
+};
+
 export function TenderStatusBadge({ status }: { status: TenderStatus }) {
   const { L } = useMarket();
-  const map: Record<TenderStatus, [string, string, StatusTone]> = {
-    DRAFT: ["مسودة", "Draft", "neutral"],
-    PENDING_PAYMENT: ["بانتظار الدفع", "Awaiting payment", "signal-soft"],
-    OPEN: ["تستقبل العروض", "Receiving bids", "success"],
-    CLOSED: ["مغلقة، العروض ظاهرة", "Closed, bids open", "verified"],
-    AWARDED: ["تمت الترسية", "Awarded", "verified"],
-    CANCELLED: ["ملغاة", "Cancelled", "neutral"],
-    EXPIRED_NO_BIDS: ["انتهت دون عروض", "Ended without bids", "neutral"],
-  };
-  const [ar, en, v] = map[status];
-  return <StatusBadge tone={v}>{L(ar, en)}</StatusBadge>;
+  const [ar, en, tone] = TENDER_STATUS[status];
+  return <StatusBadge tone={tone}>{L(ar, en)}</StatusBadge>;
 }
 
 export function ServiceChips({ services }: { services: TenderService[] }) {
@@ -162,6 +163,7 @@ export function FeePanel({
   onPay,
   onChanged,
   title,
+  freeAction,
 }: {
   amount: number;
   currency: string;
@@ -170,6 +172,8 @@ export function FeePanel({
   onPay: (m: PayMethod) => Promise<{ bankDetails: BankDetails | null; payment: TenderPayment | null }>;
   onChanged: () => void;
   title: string;
+  /** The button when nothing is due: «انشر المناقصة», «انضم إلى المناقصة». */
+  freeAction: string;
 }) {
   const { L, money } = useMarket();
   const [busy, setBusy] = useState<PayMethod | "receipt" | null>(null);
@@ -226,7 +230,7 @@ export function FeePanel({
         <p className="m-0 text-[15px] font-medium">{title}: {L("مجانًا", "Free")}</p>
         <button type="button" className={PRIMARY} disabled={!!busy} onClick={() => void pay("WALLET")}>
           {busy && <Loader2 aria-hidden className="size-5 animate-spin" />}
-          {L("متابعة", "Continue")}
+          {freeAction}
         </button>
       </section>
     );

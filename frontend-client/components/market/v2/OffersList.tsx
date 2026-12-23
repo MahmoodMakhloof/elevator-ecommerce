@@ -121,7 +121,7 @@ export function OffersList({
                 )}
               >
                 <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
-                  <span className="truncate">{o.trader.companyName}</span>
+                  <span dir="auto" className="truncate">{o.trader.companyName}</span>
                   {o.trader.isVerified ? (
                     <BadgeCheck role="img" aria-label={c.market.verifiedTrader} className="size-4 shrink-0 text-action-text" strokeWidth={2} />
                   ) : null}

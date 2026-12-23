@@ -6,7 +6,7 @@ import type { V2Copy } from "@/lib/i18n/v2";
 import { useV2 } from "@/lib/i18n/v2";
 import { cn } from "@/lib/utils";
 
-/** «صباح الخير يا أحمد» before noon, «مساء الخير» after 5 pm, «أهلًا» between. */
+/** «صباح الخير يا أحمد» before noon, «مساء الخير» after 5 pm, «أهلًا» between; without a name, the greeting alone. */
 export function greet(c: V2Copy, fullName: string): string {
   const first = (fullName || "").trim().split(/\s+/)[0] || "";
   const h = new Date().getHours();

@@ -13,6 +13,7 @@ import { servicesApi, type ProviderOwnReview } from "../../technicians/_lib/api"
 import { Stars } from "../../technicians/_ui/bits";
 import { ProviderGate, useMyProvider } from "../_guard";
 import { RowsSkeleton } from "../../technicians/_ui/list";
+import { arRatings } from "@/lib/i18n/plural";
 
 export function ProviderReviewsClient() {
   const { L, ago } = useMarket();
@@ -44,7 +45,7 @@ export function ProviderReviewsClient() {
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
               {p.ratingCount ? (
                 <>
-                  <Stars value={p.rating} /> {p.rating.toFixed(1)} · {L(`${p.ratingCount} تقييم`, `${p.ratingCount} reviews`)}
+                  <Stars value={p.rating} /> {p.rating.toFixed(1)} · {L(arRatings(p.ratingCount), `${p.ratingCount} ${p.ratingCount === 1 ? "review" : "reviews"}`)}
                 </>
               ) : (
                 L("لا توجد تقييمات محسوبة بعد.", "No counted reviews yet.")

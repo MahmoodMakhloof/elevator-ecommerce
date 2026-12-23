@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { apiClient } from "@/lib/api/client";
-import { cn } from "@/lib/utils";
+import { cn, localDay } from "@/lib/utils";
 import type { CabinPaymentDetails } from "@/lib/cabin/types";
 import type {
   CreateServiceRequestInput,
@@ -34,12 +34,6 @@ const BUILDING_TYPES: ServiceBuildingType[] = [
 // (see app/login/page.tsx); no `type` on the way back since the draft
 // (including the chosen type) already restores from sessionStorage.
 const LOGIN_REDIRECT = "/services/book";
-
-function todayIso() {
-  const d = new Date();
-  const tz = d.getTimezoneOffset() * 60000;
-  return new Date(d.getTime() - tz).toISOString().slice(0, 10);
-}
 
 function isServiceType(v: string | null): v is ServiceType {
   return (
@@ -288,7 +282,7 @@ export function BookServiceContent() {
     if (draft.altPhone && !PHONE_RE.test(draft.altPhone)) return false;
     if (draft.whatsapp && !PHONE_RE.test(draft.whatsapp)) return false;
     if (draft.mapUrl && (!HTTP_URL_RE.test(draft.mapUrl) || draft.mapUrl.length > 500)) return false;
-    if (draft.preferredDate && draft.preferredDate < todayIso()) return false;
+    if (draft.preferredDate && draft.preferredDate < localDay()) return false;
     return true;
   }, [
     draft.sectionId,

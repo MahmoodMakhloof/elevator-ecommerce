@@ -9,6 +9,7 @@
 
 import { useI18n } from "./context";
 import { arCount } from "./v2-count";
+import { pluralAr } from "./plural";
 
 const enCount = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -102,7 +103,7 @@ const ar = {
     returnsSub: (n: number) => arCount(n, ["طلب واحد", "طلبان", "طلبات", "طلبًا", "طلب"]),
     returnsHint: "يمكنك طلب الإرجاع أو الاستبدال خلال 14 يومًا من التسليم.",
     returnRequested: (d: string) => `أُرسل في ${d}`,
-    subRequests: (n: number) => `${n} طلبات فرعية`,
+    subRequests: (n: number) => pluralAr(n, { one: "طلب فرعي واحد", two: "طلبان فرعيان", few: "طلبات فرعية", many: "طلبًا فرعيًا", other: "طلب فرعي" }),
     invoice: "الفاتورة",
     invoiceSub: "عرضها وطباعتها",
     help: "المساعدة",

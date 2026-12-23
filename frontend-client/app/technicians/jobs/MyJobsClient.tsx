@@ -46,7 +46,7 @@ export function MyJobsClient() {
       <OrdersSwitch active="jobs" />
       {/* The title and «طلب جديد» on one line, as in «طلبات عرض السعر»; the contracts are a tab above. */}
       <header className="flex items-center justify-between gap-3">
-        <h1 className="m-0 text-[22px] font-bold leading-[1.35]">{L("طلبات الفنيين", "Technician requests")}</h1>
+        <h1 className="m-0 text-[22px] font-bold leading-[1.35]">{L("الفنيون والشركات", "Technicians and companies")}</h1>
         <Link
           href="/technicians/request"
           className="focus-ring press flex h-11 shrink-0 items-center gap-1.5 rounded-md bg-action px-4 text-sm font-semibold text-action-foreground hover:bg-action-hover"
@@ -61,15 +61,15 @@ export function MyJobsClient() {
         onRetry={() => { setError(null); setTick((n) => n + 1); }}
         empty={items?.length === 0}
         emptyIcon={<Wrench strokeWidth={1.75} />}
-        emptyTitle={L("لم ترسل أي طلب فني بعد", "You have not requested a technician yet")}
+        emptyTitle={L("لم تطلب فنيًّا أو شركة بعد", "You have not requested a technician or a company yet")}
       >
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
           {items?.map((j, i) => (
             <li key={j.id} className="v2-rise" style={{ ["--i" as string]: i }}>
               <Link href={`/technicians/jobs/${j.id}`} className={ROW}>
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="truncate text-[15px] font-medium">{j.title}</span>
+                  <span className="flex items-start justify-between gap-2">
+                    <span className="line-clamp-2 text-[15px] font-semibold leading-snug">{j.title}</span>
                     <JobStatusBadge status={j.status} />
                   </span>
                   <span className="text-[13px] text-muted-foreground">{[name(j.category), j.reference, place(j), ago(j.createdAt)].filter(Boolean).join(" · ")}</span>
