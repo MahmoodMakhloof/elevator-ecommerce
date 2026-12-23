@@ -162,6 +162,24 @@ describe("trader list pagination", () => {
       const args = service.prisma.item.findMany.mock.calls[0][0];
       expect(args.take).toBeUndefined();
       expect(args.where.AND).toBeUndefined();
+      expect(args.include).toEqual({ category: true });
+      expect(args.select).toBeUndefined();
+    });
+
+    it("findAvailableItems compact sends only what a pricing row shows", async () => {
+      const service = make();
+      await service.findAvailableItems("u1", { compact: true });
+      const args = service.prisma.item.findMany.mock.calls[0][0];
+      expect(args.include).toBeUndefined();
+      expect(args.select).toEqual({
+        id: true,
+        name: true,
+        nameAr: true,
+        brand: true,
+        category: { select: { id: true, name: true, nameAr: true } },
+      });
+      // Same rule as the full list: active items this supplier does not list yet.
+      expect(args.where).toEqual({ isActive: true, supplierListings: { none: { supplierId: "s1" } } });
     });
 
     it("findAvailableItems searches every word and caps the result", async () => {

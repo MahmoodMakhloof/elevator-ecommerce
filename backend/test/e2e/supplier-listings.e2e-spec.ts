@@ -178,6 +178,17 @@ describe('Supplier Listings (e2e)', () => {
       expect(ids).not.toContain(item2Id); // B already listed item2
     });
 
+    it('200: compact answers with the names, brand and category only', async () => {
+      const res = await http()
+        .get(`${P}/supplier/listings/available-items?compact=true`)
+        .set(auth(traderB))
+        .expect(200);
+      const row = res.body.find((i: any) => i.id === item1Id);
+      expect(Object.keys(row).sort()).toEqual(['brand', 'category', 'id', 'name', 'nameAr']);
+      expect(Object.keys(row.category).sort()).toEqual(['id', 'name', 'nameAr']);
+      expect(res.body.map((i: any) => i.id)).not.toContain(item2Id); // still only what B has not listed
+    });
+
     it('200: leaves out items hidden from the store', async () => {
       const hidden = await createItem(getPrisma(app), { categoryId });
       await getPrisma(app).item.update({ where: { id: hidden.id }, data: { isActive: false } });

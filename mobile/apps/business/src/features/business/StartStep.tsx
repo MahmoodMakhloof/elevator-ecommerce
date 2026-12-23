@@ -68,7 +68,8 @@ export function StartStep({ mode }: { mode: Exclude<BusinessMode, 'unsupported'>
   };
   const go: Record<Step, () => void> = {
     profile: () => router.push('/account/settings'),
-    product: () => router.push((mode === 'trader' ? '/trader/products/new' : '/(factory)/catalog') as Href),
+    // A new shop prices many items at once from the Montra catalog; one by one stays in «منتجاتي».
+    product: () => router.push((mode === 'trader' ? { pathname: '/trader/products/bulk', params: { add: 'catalog' } } : '/(factory)/catalog') as Href),
     notifications: () => void enableNotifications(),
   };
 

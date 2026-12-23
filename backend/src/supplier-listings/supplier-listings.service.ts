@@ -162,8 +162,8 @@ export class SupplierListingsService {
     // Admin notification: neither userId nor traderId set
     await this.notifications.create({
       type: "LISTING_PRICE_FLAGGED",
-      title: "سعر منتج محتاج مراجعة",
-      message: `سعر ${params.price} للصنف "${params.itemName}" يبعد ${deviation} عن السعر المرجعي (${params.guard.referencePrice}). المنتج متوقف لحد المراجعة.`,
+      title: "سعر منتج يحتاج مراجعة",
+      message: `سعر ${params.price} للصنف "${params.itemName}" يبعد ${deviation} عن السعر المرجعي (${params.guard.referencePrice}). المنتج متوقف حتى المراجعة.`,
       link: "/dashboard/listings/pending-review",
       metadata: { listingId: params.listingId, ...params.guard },
     });
@@ -172,7 +172,7 @@ export class SupplierListingsService {
       traderId: params.supplierId,
       type: "LISTING_PRICE_FLAGGED",
       title: "سعر منتجك تحت المراجعة",
-      message: `سعرك ${params.price} للصنف "${params.itemName}" بعيد ${deviation} عن سعر السوق. المنتج متوقف لحد ما فريق المنصة يراجعه.`,
+      message: `سعرك ${params.price} للصنف "${params.itemName}" يبعد ${deviation} عن سعر السوق. المنتج متوقف حتى يراجعه فريق مونترا.`,
       link: "/dashboard/listings",
       metadata: { listingId: params.listingId, ...params.guard },
     });
@@ -337,9 +337,10 @@ export class SupplierListingsService {
   /**
    * Catalog items this supplier has not listed yet. `search` (every word must
    * appear in the name, Arabic name or brand) and `limit` are optional: with
-   * neither, the whole list is returned as before.
+   * neither, the whole list is returned as before. `compact` sends only what a
+   * pricing row shows, so a phone can list the whole catalog.
    */
-  async findAvailableItems(userId: string, opts: { search?: string; limit?: number } = {}) {
+  async findAvailableItems(userId: string, opts: { search?: string; limit?: number; compact?: boolean } = {}) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       include: { traderProfile: true },
@@ -352,7 +353,7 @@ export class SupplierListingsService {
     // Items that have NO listing by this supplier yet, hidden ones left out
     // (as on the all-products sheet).
     const words = availableItemsSearchWords(opts.search);
-    return this.prisma.item.findMany({
+    const list = {
       where: {
         isActive: true,
         supplierListings: {
@@ -366,12 +367,22 @@ export class SupplierListingsService {
             }
           : {}),
       },
-      include: {
-        category: true,
-      },
-      orderBy: { name: "asc" },
+      orderBy: { name: "asc" as const },
       ...(opts.limit ? { take: opts.limit } : {}),
-    });
+    };
+    if (opts.compact) {
+      return this.prisma.item.findMany({
+        ...list,
+        select: {
+          id: true,
+          name: true,
+          nameAr: true,
+          brand: true,
+          category: { select: { id: true, name: true, nameAr: true } },
+        },
+      });
+    }
+    return this.prisma.item.findMany({ ...list, include: { category: true } });
   }
 
   async findOne(userId: string, id: string) {
@@ -808,8 +819,8 @@ export class SupplierListingsService {
       const excel = source === "EXCEL";
       await this.notifications.create({
         type: "LISTING_PRICE_FLAGGED",
-        title: excel ? "أسعار من ملف Excel محتاجة مراجعة" : "أسعار من التعديل السريع محتاجة مراجعة",
-        message: `${results.flagged} سعر من ${excel ? "ملف Excel" : "التعديل السريع"} بعيد جدًا عن سعر السوق ومتوقف لحد المراجعة.`,
+        title: excel ? "أسعار من ملف Excel تحتاج مراجعة" : "أسعار من التعديل السريع تحتاج مراجعة",
+        message: `${results.flagged} سعر من ${excel ? "ملف Excel" : "التعديل السريع"} بعيد جدًا عن سعر السوق، ومتوقف حتى المراجعة.`,
         link: "/dashboard/listings/pending-review",
         metadata: { supplierId, flagged: results.flagged, source },
       });
@@ -817,7 +828,7 @@ export class SupplierListingsService {
         traderId: supplierId,
         type: "LISTING_PRICE_FLAGGED",
         title: excel ? "بعض أسعار ملفك تحت المراجعة" : "بعض أسعارك تحت المراجعة",
-        message: `${results.flagged} سعر ${excel ? "من ملف Excel اللي رفعته" : "من التعديل السريع"} بعيد جدًا عن سعر السوق. المنتجات دي متوقفة لحد ما فريق المنصة يراجعها.`,
+        message: `${results.flagged} سعر ${excel ? "من ملف Excel الذي رفعته" : "من التعديل السريع"} بعيد جدًا عن سعر السوق. هذه المنتجات متوقفة حتى يراجعها فريق مونترا.`,
         link: "/dashboard/listings",
         metadata: { flagged: results.flagged, source },
       });
