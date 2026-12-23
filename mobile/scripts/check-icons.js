@@ -54,7 +54,7 @@ const FEATHER = new Set(
 /** The only fallback glyphs allowed (keep tiny; each is documented in iconMap.ts). */
 const FALLBACKS = {
   fa: new Set(['whatsapp', 'star', 'star-half-o', 'heart', 'circle']),
-  mci: new Set(['elevator-passenger', 'calculator-variant-outline', 'office-building-outline', 'storefront-outline', 'wallet-outline']),
+  mci: new Set(['elevator-passenger', 'calculator-variant-outline', 'office-building-outline', 'storefront-outline', 'wallet-outline', 'check-decagram-outline']),
 };
 
 const ICON_PROPS = new Set(['icon', 'leading', 'trailing', 'iconName', 'outline', 'filled']);

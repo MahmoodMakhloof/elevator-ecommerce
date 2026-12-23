@@ -14,7 +14,8 @@
  *        `circle` (small "current step" dot).
  *  - mci (MaterialCommunityIcons, outline glyphs only): `elevator-passenger`,
  *        `calculator-variant-outline`, `office-building-outline` (Lucide building-2),
- *        `storefront-outline` (Lucide store), `wallet-outline` (Lucide wallet).
+ *        `storefront-outline` (Lucide store), `wallet-outline` (Lucide wallet),
+ *        `check-decagram-outline` (Lucide badge-check, the site's «verified» mark).
  *
  * Adding a name: add it here (npm run check fails on any unmapped name in the apps).
  */
@@ -125,6 +126,7 @@ export const ICON_MAP = {
   'shield-checkmark': 'shield',
   'shield-checkmark-outline': 'shield',
   'shield-outline': 'shield',
+  'verified-outline': ['mci', 'check-decagram-outline'],
   'lock-closed': 'lock',
   'lock-closed-outline': 'lock',
   'flag-outline': 'flag',

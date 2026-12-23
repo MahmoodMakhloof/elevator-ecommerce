@@ -118,7 +118,7 @@ needs a change to accept it, write a change request.
 | Area | Files |
 | --- | --- |
 | Browse, listing, post/edit, mine, saved, contacts, seller page, «مطلوب» | folder `apps/*/app/used/` (same screens in both apps), `apps/*/src/features/used/` (`kit.tsx` identical; `gate.ts` differs: customer asks guests to sign in) |
-| Entries (small edits) | customer Account tab «المزيد» row; business «منتجاتي وأسعاري» chips (trader) / catalog row (factory) |
+| Entries (small edits) | customer Account tab «المزيد» row; business «منتجاتي» chips (trader) / catalog row (factory) |
 | API | `packages/core/src/api/used.ts` (`usedApi`) |
 | i18n | `apps/*/i18n/{ar,en}/used.ts` |
 
@@ -156,7 +156,7 @@ CABIN_MANUFACTURER → `/(factory)/inbox`, anything else (incl. verified technic
 
 ```
 (auth)/sign-in  (auth)/join   unsupported
-(trader)/inbox | products | finance | team | account    docs/UX_IA.md §2: الصندوق · منتجاتي وأسعاري · الفلوس · الفريق · حسابي
+(trader)/inbox | products | finance | team | account    docs/UX_IA.md §2: الصندوق · منتجاتي · الفلوس · الفريق · حسابي
 (factory)/inbox | catalog | finance | team | account     team role hides tabs (src/lib/teamRole.ts); inbox tab carries the waiting count, its header bell the unread count
 trader/market (quote requests, full list)  trader/orders (shop orders, full list)  factory/cabin-orders (full list)   reached from the inbox type filter
 trader/request/[id]  trader/market-settings  trader/orders/[id]
@@ -165,7 +165,7 @@ factory/cabin-orders/[id]  factory/catalog/[id]  factory/catalog/pricing
 account/{notifications,settings,settlements,whatsapp,link-phone,delete}  account/support/{index,new,[id]}  account/invoices/[id]
 trader/products/bulk (bulk pricing)  trader/coverage (store coverage governorates)
 tenders  tenders/[id]   TENDERS: traders bid on SUPPLY tenders (inbox type filter → full list)
-used/…   USED-MARKET: same routes as the customer app («منتجاتي وأسعاري» → «سوق المستعمل» in every mode)
+used/…   USED-MARKET: same routes as the customer app («منتجاتي» → «سوق المستعمل» in every mode)
 +native-intent   rewrites trader-portal links (trader.montralift.com): /market/<id> → /trader/request/<id>, /dashboard/… (README "App links (business app)"),
                  incl. /dashboard/tenders[/<id>] → /tenders[/<id>], /dashboard/used[/<id>] → /used[/<id>]
 trader/request/[id] offer form: optional file (OfferFile → marketApi.uploadMarketFile, ≤ 1)

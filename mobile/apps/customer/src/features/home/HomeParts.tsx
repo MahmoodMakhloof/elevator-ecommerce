@@ -1,10 +1,11 @@
 /**
  * Small pieces shared by the role homes: the notifications bell (with the
- * unread count), the «يحتاج ردك» section, and the section title row.
+ * unread count), the «يحتاج ردك» section, the section title row, and the
+ * narrow-screen test.
  */
 
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import {
   Icon,
@@ -18,6 +19,9 @@ import {
   type PartRequestSummary,
 } from '@montra/core';
 import { NeedsReplyCard } from './NeedsReplyCard';
+
+/** Most Android phones here are 360 wide: under 380 the pictures give the words some of their room. */
+export const useNarrow = () => useWindowDimensions().width < 380;
 
 /** 44×44 bell; `onInk` on the navy header, otherwise on white. */
 export function BellButton({ onInk = false }: { onInk?: boolean }) {
@@ -117,5 +121,6 @@ const styles = StyleSheet.create({
   count: { position: 'absolute', top: 4, end: 4, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
   countText: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
   sectionRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  link: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end' },
+  // 44 to touch, without pushing the section's content down (titles keep one gap with or without a link).
+  link: { minHeight: 44, minWidth: 44, marginVertical: -10, justifyContent: 'center', alignItems: 'flex-end' },
 });

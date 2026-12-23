@@ -5,32 +5,30 @@ import { MontraLogo, Text, useTheme } from '@montra/core';
 import { onInkSelected, radii, space } from './tokens';
 
 /**
- * The navy header of the supply-side home (S-Trader): the Montra logo and the end slot
- * (the bell) on the first row (owner 2026-12-21), then the title (17/700), one
- * secondary line, an end slot (the bell) and a row of filters on ink.
+ * The navy header of the supply-side home: the Montra logo and the end slot (assistant,
+ * bell) on the first row (owner 2026-12-21), then the title with the business's name at
+ * the other end of the same line, then a row of filters on ink.
  * Draws under the status bar (the tab header is hidden by the screen).
  */
-export function InkHeader({ title, subtitle, end, children }: { title: string; subtitle?: string | null; end?: ReactNode; children?: ReactNode }) {
+export function InkHeader({ title, aside, end, children }: { title: string; aside?: string | null; end?: ReactNode; children?: ReactNode }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const c = theme.colors;
   return (
-    <View style={[styles.wrap, { backgroundColor: c.ink, paddingTop: insets.top + space.s16 }]}>
+    <View style={[styles.wrap, { backgroundColor: c.ink, paddingTop: insets.top + space.s8 }]}>
       <View style={styles.top}>
         <MontraLogo tone="ink" height={22} />
-        {end}
+        <View style={styles.end}>{end}</View>
       </View>
-      <View style={styles.top}>
-        <View style={styles.titles}>
-          <Text accessibilityRole="header" style={{ color: c.onInk, fontSize: 17, fontWeight: '700', lineHeight: 24 }} numberOfLines={1}>
-            {title}
+      <View style={styles.titles}>
+        <Text variant="title" accessibilityRole="header" style={{ color: c.onInk }} numberOfLines={1}>
+          {title}
+        </Text>
+        {aside ? (
+          <Text variant="small" style={[styles.aside, { color: c.onInkMuted }]} numberOfLines={1}>
+            {aside}
           </Text>
-          {subtitle ? (
-            <Text variant="small" style={{ color: c.onInkMuted }} numberOfLines={1}>
-              {subtitle}
-            </Text>
-          ) : null}
-        </View>
+        ) : null}
       </View>
       {children}
     </View>
@@ -44,17 +42,17 @@ export interface InkFilter<K extends string> {
 }
 
 /**
- * Filter pills on the navy header: selected = white pill with ink text, others
- * ink-2 with white text; the count follows the label in Latin digits («الكل · 12»).
+ * Filter pills on the navy header: selected = white pill with ink text, others ink-2 with
+ * white text; the count follows the label («ينتظر سعرك 4»). The row runs to the screen edges.
  */
 export function InkFilters<K extends string>({ options, value, onChange, label }: { options: InkFilter<K>[]; value: K; onChange: (k: K) => void; label: string }) {
   const theme = useTheme();
   const c = theme.colors;
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters} accessibilityLabel={label}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.filters} accessibilityRole="tablist" accessibilityLabel={label}>
       {options.map((o) => {
         const on = o.key === value;
-        const text = o.count !== undefined ? `${o.label} · ${o.count}` : o.label;
+        const text = o.count !== undefined ? `${o.label} ${o.count}` : o.label;
         return (
           <Pressable
             key={o.key}
@@ -62,13 +60,10 @@ export function InkFilters<K extends string>({ options, value, onChange, label }
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
             accessibilityLabel={text}
-            hitSlop={{ top: 4, bottom: 4 }}
-            style={({ pressed }) => [
-              styles.pill,
-              { backgroundColor: on ? onInkSelected.bg : c.ink2, opacity: pressed ? 0.85 : 1 },
-            ]}
+            hitSlop={{ top: 2, bottom: 2 }}
+            style={({ pressed }) => [styles.pill, { backgroundColor: on ? onInkSelected.bg : c.ink2, opacity: pressed ? 0.85 : 1 }]}
           >
-            <Text style={{ color: on ? onInkSelected.fg : c.onInk, fontSize: 12, fontWeight: '600', lineHeight: 18 }} tabular numberOfLines={1}>
+            <Text variant="label" style={{ color: on ? onInkSelected.fg : c.onInk, fontWeight: on ? '700' : '500' }} tabular numberOfLines={1}>
               {text}
             </Text>
           </Pressable>
@@ -79,9 +74,12 @@ export function InkFilters<K extends string>({ options, value, onChange, label }
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingHorizontal: space.s16, paddingBottom: space.s12, gap: space.s12 },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.s8 },
-  titles: { flexShrink: 1, gap: space.s4 },
-  filters: { gap: space.s8 },
-  pill: { height: 40, paddingHorizontal: space.s12, borderRadius: radii.thumb, alignItems: 'center', justifyContent: 'center' },
+  wrap: { paddingHorizontal: space.s16, paddingBottom: space.s16, gap: space.s8 },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.s8, minHeight: 48 },
+  end: { flexDirection: 'row', alignItems: 'center', gap: space.s8 },
+  titles: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.s12 },
+  aside: { fontSize: 13, flexShrink: 1 },
+  bleed: { marginHorizontal: -space.s16, marginTop: space.s4 },
+  filters: { gap: space.s8, paddingHorizontal: space.s16 },
+  pill: { minHeight: 44, paddingHorizontal: 14, borderRadius: radii.control, alignItems: 'center', justifyContent: 'center' },
 });

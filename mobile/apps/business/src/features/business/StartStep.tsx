@@ -1,7 +1,8 @@
 /**
- * «خطوات البداية» at the top of «الصندوق» until all three are done
- * (docs/UX_IA.md §2): complete your profile → add your first product → turn on
- * notifications. Uses data the app already has:
+ * The next start step, as one line at the top of «الصندوق» until all three are done
+ * (docs/UX_IA.md §2): name and sign-in phone → first product → notifications. The three-row
+ * checklist pushed the requests off the first screen; one step at a time does the same job.
+ * Uses data the app already has:
  *   - profile: a name and a linked sign-in phone (both set from «الإعدادات»);
  *   - first product: trader → at least one listing (GET /supplier/listings, 1 row);
  *     factory → at least one priced cabin option (the price book);
@@ -10,30 +11,19 @@
  */
 
 import { useCallback, useRef, useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { router, useFocusEffect, type Href } from 'expo-router';
-import {
-  Card,
-  Divider,
-  Icon,
-  ListItem,
-  Text,
-  cabinApi,
-  registerForPushNotifications,
-  traderApi,
-  useApi,
-  useI18n,
-  useSession,
-  useTheme,
-  type BusinessMode,
-} from '@montra/core';
+import { Icon, Text, cabinApi, registerForPushNotifications, traderApi, useApi, useI18n, useSession, useTheme, type BusinessMode, type IconName } from '@montra/core';
 
 type Step = 'profile' | 'product' | 'notifications';
+const STEPS: Step[] = ['profile', 'product', 'notifications'];
+const ICONS: Record<Step, IconName> = { profile: 'person-outline', product: 'cube-outline', notifications: 'notifications-outline' };
 
-export function StartChecklist({ mode }: { mode: Exclude<BusinessMode, 'unsupported'> }) {
+export function StartStep({ mode }: { mode: Exclude<BusinessMode, 'unsupported'> }) {
   const { t } = useI18n();
   const theme = useTheme();
+  const c = theme.colors;
   const user = useSession((s) => s.user);
   const [pushGranted, setPushGranted] = useState<boolean | null>(null);
   const product = useApi(
@@ -67,8 +57,8 @@ export function StartChecklist({ mode }: { mode: Exclude<BusinessMode, 'unsuppor
     product: product.data ?? null,
     notifications: pushGranted,
   };
-  const steps: Step[] = ['profile', 'product', 'notifications'];
-  if (steps.some((s) => done[s] === null) || steps.every((s) => done[s])) return null;
+  const next = STEPS.find((s) => !done[s]);
+  if (!next || STEPS.some((s) => done[s] === null)) return null;
 
   const enableNotifications = async () => {
     const result = await registerForPushNotifications().catch(() => null);
@@ -76,48 +66,35 @@ export function StartChecklist({ mode }: { mode: Exclude<BusinessMode, 'unsuppor
     if (result?.status === 'denied') await Linking.openSettings().catch(() => undefined);
     checkPush();
   };
-
   const go: Record<Step, () => void> = {
     profile: () => router.push('/account/settings'),
     product: () => router.push((mode === 'trader' ? '/trader/products/new' : '/(factory)/catalog') as Href),
     notifications: () => void enableNotifications(),
   };
 
-  const count = steps.filter((s) => done[s]).length;
-
+  const line = t(`business.start.${next}.${mode === 'factory' ? 'lineFactory' : 'line'}`);
+  const action = t(`business.start.${next}.action`);
   return (
-    <Card padded={false}>
-      <View style={[styles.head, { padding: theme.spacing.md }]}>
-        <Text variant="heading" style={styles.flex}>
-          {t('business.start.title')}
-        </Text>
-        <Text variant="caption" tone="muted">
-          {t('business.start.progress', { done: count, total: steps.length })}
-        </Text>
-      </View>
-      {steps.map((s) => (
-        <View key={s}>
-          <Divider inset={48} />
-          <ListItem
-            leading={
-              <Icon
-                name={done[s] ? 'checkmark-circle' : 'ellipse-outline'}
-                size={24}
-                color={done[s] ? theme.colors.success : theme.colors.textMuted}
-              />
-            }
-            title={t(`business.start.steps.${s}.${mode === 'factory' && s === 'product' ? 'titleFactory' : 'title'}`)}
-            subtitle={done[s] ? t('business.start.done') : t(`business.start.steps.${s}.${mode === 'factory' && s === 'product' ? 'hintFactory' : 'hint'}`)}
-            onPress={done[s] ? undefined : go[s]}
-            chevron={!done[s]}
-          />
-        </View>
-      ))}
-    </Card>
+    <Pressable
+      onPress={go[next]}
+      accessibilityRole="button"
+      accessibilityLabel={`${line}. ${action}`}
+      style={({ pressed }) => [styles.row, { backgroundColor: c.actionSoft, borderRadius: theme.radius.md, opacity: pressed ? 0.85 : 1 }]}
+      testID={`start-${next}`}
+    >
+      <Icon name={ICONS[next]} size={20} color={c.actionText} />
+      <Text variant="label" style={styles.line}>
+        {line}
+      </Text>
+      <Text variant="label" style={[styles.action, { color: c.actionText }]}>
+        {action}
+      </Text>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  flex: { flex: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 12, paddingVertical: 8 },
+  line: { flex: 1 },
+  action: { fontWeight: '700' },
 });

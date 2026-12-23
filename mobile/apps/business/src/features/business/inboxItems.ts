@@ -30,8 +30,11 @@ export interface InboxRow {
   createdAt: string;
   deadline: string | null;
   action: InboxAction | null;
-  /** Invoices only: the amount to pay. */
+  /** Invoices only: the amount to pay, in the platform's currency. */
   amount?: number;
+  currency?: string;
+  /** Store orders: what was ordered (null on an older API or when the item was removed). */
+  preview?: businessApi.InboxItem['preview'];
 }
 
 function serverAction(item: businessApi.InboxItem): InboxAction | null {
@@ -67,6 +70,7 @@ export function serverRow(item: businessApi.InboxItem): InboxRow {
     createdAt: item.createdAt,
     deadline: item.deadline,
     action: serverAction(item),
+    preview: item.preview ?? null,
   };
 }
 
@@ -108,7 +112,7 @@ export function returnRow(r: traderApi.TraderReturn): InboxRow {
 
 // ---- unpaid dues invoices (always «waiting for you») ----
 
-export function invoiceRow(inv: cabinApi.UnpaidInvoice): InboxRow {
+export function invoiceRow(inv: cabinApi.UnpaidInvoice, currency: string): InboxRow {
   return {
     id: `INVOICE:${inv.id}`,
     kind: 'INVOICE',
@@ -120,6 +124,7 @@ export function invoiceRow(inv: cabinApi.UnpaidInvoice): InboxRow {
     deadline: inv.dueDate,
     action: 'uploadReceipt',
     amount: inv.amount,
+    currency,
   };
 }
 

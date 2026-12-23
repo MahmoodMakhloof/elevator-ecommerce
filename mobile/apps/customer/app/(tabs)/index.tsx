@@ -5,8 +5,9 @@
  * Signed in, the role is the server's declaredRole (Settings › Profile «ما الذي يصفك؟»;
  * OWNER or none → S-Customer); a guest's is the A-Welcome answer kept on the device
  * (src/features/onboarding/role.ts, v11 roles).
- * Every Home shows each platform tool once (HomeFeatures, v11 dedupe), keeps the
- * unsent draft banner and the floating assistant. First launch (guest, never asked)
+ * Every Home shows each platform tool once (HomeFeatures, v11 dedupe) and keeps the
+ * unsent draft banner. The floating assistant stays on the technician and company Homes;
+ * the customer Home has «المساعد» in its search field. First launch (guest, never asked)
  * opens A-Welcome once.
  */
 
@@ -85,7 +86,7 @@ export default function HomeScreen() {
       )}
       {/* Solid status-bar backdrop: scrolled content no longer slides under the clock and icons. */}
       <View pointerEvents="none" style={[styles.statusBackdrop, { height: insets.top, backgroundColor: inkHeader ? c.ink : c.background }]} />
-      <AssistantFab />
+      {inkHeader ? <AssistantFab /> : null}
     </View>
   );
 }

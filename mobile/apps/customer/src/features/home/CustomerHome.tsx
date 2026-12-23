@@ -1,23 +1,23 @@
 /**
- * S-Customer — the building owner's / guest's Home, unified with the web home v11
- * (frontend-client/components/home/HomeContent.tsx): one job per section, each message
- * said once (audit: app-home-audit.md).
+ * S-Customer — the building owner's / guest's Home: what waits for the customer first, then
+ * the ways to start something new, then the catalogue. One job per section, each message
+ * said once.
  *
  *   header      Montra logo (core MontraLogo) · cart (with items) · bell (signed in) or «تسجيل الدخول»
- *   1 hero      the promise (only title), search, «اطلب عروض أسعار» + photo / voice, one free line
+ *   1 hero      greeting and what changed (guest: the promise and the reassurance line), then one
+ *               field: search + «المساعد» (HomeSearch; no floating assistant on this Home)
  *   2 draft     the unsent draft banner
- *   3 activity  open requests (needing a reply first) and active store orders — only if any
- *               (+ «شغل قريب منك» for an owner who also has a provider profile: declaredRole decides the Home),
- *               then «بانتظار إجابتك» when questions wait (AnswersBanner)
- *   4–5 browse  categories, featured products, brands (HomeDiscover)
- *   6 (removed 2026-12-21) the 3D platform carousel repeated the picture service cards;
- *               the used market is a «ماذا تحتاج؟» chip now
+ *   3 activity  «يحتاج ردك», else «طلباتك الجارية» (HomeActivityTop) — only if any
+ *   4 needs     «ماذا تحتاج اليوم؟»: four tiles and three quick links (HomeNeeds)
+ *   5 running   «طلباتك الجارية» when 3 showed replies; «شغل قريب منك» for an owner who also has a
+ *               provider profile (declaredRole decides the Home); then «بانتظار إجابتك» (AnswersBanner)
+ *   6 browse    categories, featured products, brands (HomeDiscover), then the free tools
  *   7 trust     real numbers, client logos, rating — only what exists (HomeTrust)
  *   8 join      trader / factory → business app; technician / company → verification (HomeJoin)
  *
  * Year-1 truth: Montra does not install or maintain; verified technicians and companies
  * send their own offers; cabins are made by the factory and installed by the customer's
- * technician; there are no service fees. The floating assistant stays (AssistantFab).
+ * technician; there are no service fees.
  * Spacing: 24 between sections, 12 inside (ق٣); one card style (core Card, shadow-1).
  */
 
@@ -28,9 +28,10 @@ import { useRequireAuth } from '../../lib/auth';
 import { CartButton } from '../store/components/CartButton';
 import { BellButton } from './HomeParts';
 import { AnswersBanner, DraftBanner } from './HomeBanners';
-import { HomeActivity } from './HomeActivity';
+import { HomeActivityTop, RunningCard, useHomeActivity } from './HomeActivity';
 import { HomeDiscover } from './HomeDiscover';
 import { HomeHero } from './HomeHero';
+import { HomeNeeds } from './HomeNeeds';
 import { HomeTools } from './HomeTools';
 import { HomeJoin } from './HomeJoin';
 import { HomeTrust } from './HomeTrust';
@@ -45,12 +46,13 @@ export function CustomerHome({ home, hasDraft, inCart }: { home: RoleHome; hasDr
   const c = theme.colors;
   const insets = useSafeAreaInsets();
   const requireAuth = useRequireAuth();
+  const activity = useHomeActivity(home);
 
   return (
     <ScrollView
       style={[styles.flex, { backgroundColor: c.background }]}
       contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}
-      refreshControl={home.signedIn ? <RefreshControl refreshing={home.requests.refreshing} onRefresh={() => void home.refresh()} tintColor={c.action} colors={[c.action]} /> : undefined}
+      refreshControl={home.signedIn ? <RefreshControl refreshing={home.requests.refreshing} onRefresh={() => void Promise.all([home.refresh(), activity.refresh()])} tintColor={c.action} colors={[c.action]} /> : undefined}
     >
       <View style={styles.top}>
         <View style={styles.header}>
@@ -64,11 +66,13 @@ export function CustomerHome({ home, hasDraft, inCart }: { home: RoleHome; hasDr
             )}
           </View>
         </View>
-        <HomeHero />
+        <HomeHero home={home} />
       </View>
 
       {hasDraft ? <DraftBanner /> : null}
-      <HomeActivity home={home} inset={INSET} />
+      <HomeActivityTop home={home} activity={activity} />
+      <HomeNeeds />
+      {activity.reply.length ? <RunningCard activity={activity} /> : null}
       {/* An OWNER who also runs a provider profile keeps this Home and gets its jobs here (v11 roles). */}
       {home.providerExtras ? <NearbyJobs tech={home.tech} /> : null}
       {/* Under the activity, not above it (web parity, 2026-12-19). */}
@@ -86,7 +90,7 @@ export function CustomerHome({ home, hasDraft, inCart }: { home: RoleHome; hasDr
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { flexGrow: 1, paddingHorizontal: INSET, paddingBottom: 88, gap: 24 },
+  content: { flexGrow: 1, paddingHorizontal: INSET, paddingBottom: 32, gap: 24 },
   top: { gap: 12 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 },
   headerEnd: { flexDirection: 'row', alignItems: 'center', gap: 8 },

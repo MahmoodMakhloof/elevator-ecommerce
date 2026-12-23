@@ -45,7 +45,7 @@ import {
 import { SignInPrompt } from '../../../src/components/SignInPrompt';
 import { MarketFiles } from '../../../src/features/market/MarketFiles';
 import { CoverageBadge, OfferLines } from '../../../src/features/market/OfferLines';
-import { availabilityText } from '../../../src/features/market/OfferRow';
+import { availabilityText } from '../../../src/features/market/offerFacts';
 import { callPhone, openWhatsApp } from '../../../src/features/market/contactLinks';
 import { openingLine } from '../../../src/features/market/openingHours';
 import { RateForm } from '../../../src/features/market/RateForm';

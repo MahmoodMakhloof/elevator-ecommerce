@@ -14,14 +14,16 @@ export interface ChipProps {
 
 /**
  * Toggle chip for quick answers (جديد / مستعمل / الكمية…) instead of typing.
- * v2 (T-Request): height 40, radius 10, 1.5 px #C9D1DE border; selected = ink fill.
+ * v2 (T-Request): height 40, radius 10, 1.5 px #C9D1DE border; selected = ink fill (in dark
+ * mode, where ink is the canvas, a light fill with ink text).
  * A long label wraps inside the chip (the chip grows taller), it is never cut: the chip
  * may not be wider than its row and its text may shrink and wrap.
  */
 export function Chip({ label, selected = false, onPress, icon, disabled, style }: ChipProps) {
   const theme = useTheme();
   const c = theme.colors;
-  const fg = selected ? c.onInk : c.text;
+  const on = theme.dark ? { bg: c.text, fg: c.ink } : { bg: c.ink, fg: c.onInk };
+  const fg = selected ? on.fg : c.text;
   return (
     <Pressable
       onPress={onPress}
@@ -41,8 +43,8 @@ export function Chip({ label, selected = false, onPress, icon, disabled, style }
           paddingVertical: theme.spacing.xs,
           borderRadius: theme.radius.md,
           borderWidth: 1.5,
-          borderColor: selected ? c.ink : c.borderStrong,
-          backgroundColor: selected ? c.ink : c.card,
+          borderColor: selected ? on.bg : c.borderStrong,
+          backgroundColor: selected ? on.bg : c.card,
           opacity: disabled ? 0.5 : pressed ? 0.85 : 1,
         },
         style,

@@ -5,7 +5,7 @@
  * (item name, brand, category) and the status / low-stock chip are applied by the server,
  * whose `counts` label the chips. One row's quick editor is open at a time; saves patch
  * the row in place without refetching the list.
- * «منتجاتي وأسعاري» tab: also the way to bulk pricing, item requests, coverage,
+ * «منتجاتي» tab: also the way to bulk pricing, item requests, coverage,
  * quote-request (market) settings, the used market (docs/UX_IA.md §2) and the portal's
  * Excel import / export (opens /dashboard/listings in the browser).
  */

@@ -4,7 +4,7 @@
  * (owner only, /account/company), notifications
  * (unread count), WhatsApp link status, sign-in phone, support, trust, trader
  * portal, account deletion, sign out. Work screens live in the other tabs
- * (الصندوق، منتجاتي وأسعاري، الفلوس، الفريق).
+ * (الصندوق، منتجاتي، الفلوس، الفريق).
  *
  * The unread count (shared core store, also updated by the notifications screen) and
  * the WhatsApp status are small calls refreshed whenever the tab regains focus, never

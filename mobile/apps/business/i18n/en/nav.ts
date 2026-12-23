@@ -4,7 +4,7 @@ import type { Messages } from '@montra/core';
 export const nav = {
   tabs: {
     inbox: 'Inbox',
-    products: 'Products & prices',
+    products: 'Products',
     finance: 'Money',
     team: 'Team',
     account: 'My account',

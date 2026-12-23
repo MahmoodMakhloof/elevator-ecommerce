@@ -1,6 +1,6 @@
 /**
  * OWNER: foundation — feature agents must not edit (use mobile/CHANGE_REQUESTS.md).
- * Cabin-factory mode tabs (docs/UX_IA.md §2): الصندوق · منتجاتي وأسعاري · الفلوس · الفريق · حسابي.
+ * Cabin-factory mode tabs (docs/UX_IA.md §2): الصندوق · منتجاتي · الفلوس · الفريق · حسابي.
  * The team role hides tabs (SALES: no money, no team; ACCOUNTS: no products, no team).
  * Detail and full-list screens live in app/factory/** and app/account/**.
  */
