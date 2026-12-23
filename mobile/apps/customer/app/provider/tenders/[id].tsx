@@ -29,6 +29,7 @@ import {
 import { AttachmentsPicker, FeePanel, ServiceBadges, TenderFiles, TenderStatusBadge, useServiceLabel } from '../../../src/features/tenders/kit';
 import { TenderHero, tenderFloor } from '../../../src/features/tenders/flows';
 import { FollowUpBox, TeaserTrust } from '../../../src/features/services/ContractKit';
+import { signedInOnly } from '../../../src/components/signedInOnly';
 
 interface Form {
   total: string;
@@ -42,7 +43,7 @@ interface Form {
 
 const EMPTY: Form = { total: '', perService: {}, days: '', warranty: '', terms: '', notes: '', files: [] };
 
-export default function BidderTenderScreen() {
+function BidderTenderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useI18n();
   const serviceLabel = useServiceLabel();
@@ -249,6 +250,8 @@ export default function BidderTenderScreen() {
     </Screen>
   );
 }
+
+export default signedInOnly('bids.screens.list', BidderTenderScreen);
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },

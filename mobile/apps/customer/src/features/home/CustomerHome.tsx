@@ -13,7 +13,8 @@
  *               provider profile (declaredRole decides the Home); then «بانتظار إجابتك» (AnswersBanner)
  *   6 browse    categories, featured products, brands (HomeDiscover), then the free tools
  *   7 trust     real numbers, client logos, rating — only what exists (HomeTrust)
- *   8 join      trader / factory → business app; technician / company → verification (HomeJoin)
+ *   8 join      trader / factory → business app; technician / company → onboarding or verification
+ *               (HomeJoin; not for a declared building owner)
  *
  * Year-1 truth: Montra does not install or maintain; verified technicians and companies
  * send their own offers; cabins are made by the factory and installed by the customer's
@@ -23,7 +24,7 @@
 
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, MontraLogo, Rise, Text, useI18n, useTheme } from '@montra/core';
+import { Button, MontraLogo, Rise, useI18n, useSession, useTheme } from '@montra/core';
 import { useRequireAuth } from '../../lib/auth';
 import { CartButton } from '../store/components/CartButton';
 import { BellButton } from './HomeParts';
@@ -47,6 +48,7 @@ export function CustomerHome({ home, hasDraft, inCart }: { home: RoleHome; hasDr
   const insets = useSafeAreaInsets();
   const requireAuth = useRequireAuth();
   const activity = useHomeActivity(home);
+  const user = useSession((s) => s.user);
 
   return (
     <ScrollView
@@ -83,7 +85,8 @@ export function CustomerHome({ home, hasDraft, inCart }: { home: RoleHome; hasDr
       </Rise>
       <HomeTools />
       <HomeTrust inset={INSET} />
-      <HomeJoin />
+      {/* Somebody who said they are a building owner has nothing to join; the account tab keeps the way in. */}
+      {user?.declaredRole === 'OWNER' ? null : <HomeJoin />}
     </ScrollView>
   );
 }

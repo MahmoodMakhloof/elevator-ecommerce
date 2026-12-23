@@ -2,10 +2,11 @@
  * S-Company — the company's Home. RoleHero (name, «موثّقة», one field with «المساعد» beside
  * it, four shortcuts: multi-item request, new tender, specs to items, store), then what
  * moves money first: the offers on its requests (HomeOffers; a project request shows how many
- * of its items are priced), «شغل قريب منك» for a company with a provider profile, and the
- * project requests still waiting. Then a tender tile (the one ink surface) and the
- * maintenance-contracts tile, the catalogue (categories, featured, brands) and the platform
- * tools once (HomeFeatures without tenders: the tile above is the tender entry).
+ * of its items are priced), one VerifyCard while it is not verified, «شغل قريب منك» for a
+ * company with a provider profile, and the project requests still waiting. Its own open tender
+ * is the one ink surface. Verified, two tiles lead to the work only a company gets: tenders to
+ * bid on and maintenance contracts. Then the catalogue (categories, featured, brands) and the
+ * tools a company uses (HomeFeatures).
  * Project requests and the open tender come from GET /home/company (API v2 §5) when present,
  * else from the lists the app already loads. «نشاط الفريق» is not shown: the API has no team
  * model yet (team: null).
@@ -33,7 +34,8 @@ import { Thumb } from '../../components/Thumb';
 import { SectionTitle } from './HomeParts';
 import { HomeOffers, entryOfProject, entryOfRequest } from './HomeOffers';
 import { NearbyJobs } from './NearbyJobs';
-import { AnswersBanner, DraftBanner, VerifyBanner } from './HomeBanners';
+import { VerifyCard } from '../account/VerifyCard';
+import { AnswersBanner, DraftBanner } from './HomeBanners';
 import { HomeDiscover } from './HomeDiscover';
 import { HomeFeatures } from './HomeFeatures';
 import { RoleHero } from './RoleHero';
@@ -51,7 +53,10 @@ export function CompanyHome({ home, hasDraft }: { home: RoleHome; hasDraft: bool
   const summary = home.company.data;
   const fromSummary = summary !== undefined && summary !== null;
   const tenders = useApi(() => tendersApi.mine(1), [user?.id], { enabled: home.signedIn && !home.company.loading && !fromSummary });
-  const contracts = useApi((signal) => contractsApi.providerContracts({ status: 'ACTIVE' }, signal), [user?.id], { enabled: home.signedIn && provider });
+  const verified = home.pro.state === 'verified';
+  // Tenders and maintenance contracts are for verified companies only.
+  const contracts = useApi((signal) => contractsApi.providerContracts({ status: 'ACTIVE' }, signal), [user?.id], { enabled: verified });
+  const bids = useApi(() => tendersApi.browse(), [user?.id], { enabled: verified });
 
   const name = user?.proCompanyName || user?.name || t('onboarding.roles.COMPANY.title');
   const liveTenders = (tenders.data?.items ?? []).filter((x) => LIVE_TENDER.has(x.status));
@@ -75,7 +80,7 @@ export function CompanyHome({ home, hasDraft }: { home: RoleHome; hasDraft: bool
         home.signedIn ? (
           <RefreshControl
             refreshing={home.requests.refreshing}
-            onRefresh={() => void Promise.all([home.refresh(), fromSummary ? undefined : tenders.refresh(), provider ? contracts.refresh() : undefined])}
+            onRefresh={() => void Promise.all([home.refresh(), fromSummary ? undefined : tenders.refresh(), ...(verified ? [contracts.refresh(), bids.refresh()] : [])])}
             tintColor={c.action}
             colors={[c.action]}
           />
@@ -89,7 +94,7 @@ export function CompanyHome({ home, hasDraft }: { home: RoleHome; hasDraft: bool
             <Text variant="small" style={[styles.status, { color: c.onInkMuted }]} numberOfLines={1}>
               {t('roleHome.company.kind')}
             </Text>
-            {home.verified ? <Badge label={t('roleHome.company.verified')} tone="onInk" size="sm" /> : null}
+            {verified ? <Badge label={t('roleHome.company.verified')} tone="onInk" size="sm" /> : null}
           </>
         }
         actions={[
@@ -103,8 +108,9 @@ export function CompanyHome({ home, hasDraft }: { home: RoleHome; hasDraft: bool
 
       <View style={styles.body}>
         {hasDraft ? <DraftBanner /> : null}
-        {home.signedIn ? <HomeOffers loading={loading} entries={offers} /> : null}
-        {home.signedIn && provider ? <NearbyJobs tech={home.tech} hideEmpty /> : null}
+        <HomeOffers loading={loading} entries={offers} />
+        <VerifyCard pro={home.pro} quiet={offers.length > 0} />
+        {provider ? <NearbyJobs tech={home.tech} hideEmpty /> : null}
         {!loading && (waiting.length || !offers.length) ? (
           <View style={styles.gap}>
             <SectionTitle title={t('roleHome.company.projects')} action={{ label: t('roleHome.company.newMulti'), onPress: () => router.push('/request/new') }} />
@@ -139,48 +145,74 @@ export function CompanyHome({ home, hasDraft }: { home: RoleHome; hasDraft: bool
           </View>
         ) : null}
 
-        <View style={styles.tiles}>
+        {openTender ? (
           <Pressable
-            onPress={() => (openTender ? router.push({ pathname: '/tender/[id]', params: { id: openTender.id } }) : router.push('/tender/new'))}
+            onPress={() => router.push({ pathname: '/tender/[id]', params: { id: openTender.id } })}
             accessibilityRole="button"
-            style={({ pressed }) => [styles.tile, { backgroundColor: c.ink, borderRadius: theme.radius.lg, opacity: pressed ? 0.9 : 1 }]}
+            style={({ pressed }) => [styles.tender, { backgroundColor: c.ink, borderRadius: theme.radius.lg, opacity: pressed ? 0.9 : 1 }]}
           >
-            <Text variant="small" style={{ color: c.onInkMuted }}>
-              {openTender ? t('roleHome.company.openTender') : t('roleHome.company.tenders')}
-            </Text>
-            <Text variant="label" numberOfLines={2} style={[styles.tileTitle, { color: c.onInk }]}>
-              {openTender ? openTender.title : t('roleHome.company.newTender')}
-            </Text>
-            <Text variant="small" style={{ color: c.onInk }} numberOfLines={1}>
-              {openTender ? t('roleHome.company.closes', { when: relativeTime(openTender.deadline, t) }) : t('roleHome.company.newTenderHint')}
-            </Text>
+            <View style={styles.flex}>
+              <Text variant="small" style={{ color: c.onInkMuted }}>
+                {t('roleHome.company.openTender')}
+              </Text>
+              <Text variant="label" numberOfLines={2} style={[styles.tileTitle, { color: c.onInk }]}>
+                {openTender.title}
+              </Text>
+              <Text variant="small" style={{ color: c.onInk }} numberOfLines={1}>
+                {t('roleHome.company.closes', { when: relativeTime(openTender.deadline, t) })}
+              </Text>
+            </View>
+            <Icon name="chevron-forward" size={20} color={c.onInkMuted} flipRTL />
           </Pressable>
-          <Pressable
-            onPress={() => router.push(provider ? '/provider/contracts' : '/provider')}
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.tile, { backgroundColor: pressed ? c.background : c.card, borderRadius: theme.radius.lg }, elevation(1)]}
-          >
-            <Text variant="small" tone="muted">
-              {t('roleHome.company.contracts')}
-            </Text>
-            <Text variant="label" numberOfLines={2} style={styles.tileTitle} tabular>
-              {provider
-                  ? t('roleHome.company.activeContracts', { count: contracts.data?.total ?? 0 })
-                  : t('roleHome.company.setupProvider')}
-            </Text>
-            <Text variant="small" tone="link" numberOfLines={1}>
-              {provider ? t('roleHome.company.openContracts') : t('roleHome.company.setupProviderHint')}
-            </Text>
-          </Pressable>
-        </View>
+        ) : null}
 
-        {!home.verified && !home.pending ? <VerifyBanner /> : null}
+        {verified ? (
+          <View style={styles.tiles}>
+            <WorkTile
+              label={t('roleHome.company.tenders')}
+              title={bids.data ? t('roleHome.company.bids', { count: bids.data.total }) : t('roleHome.company.bidsAny')}
+              link={t('roleHome.company.openBids')}
+              onPress={() => router.push('/provider/tenders')}
+            />
+            <WorkTile
+              label={t('roleHome.company.contracts')}
+              title={t('roleHome.company.activeContracts', { count: contracts.data?.total ?? 0 })}
+              link={t('roleHome.company.openContracts')}
+              onPress={() => router.push('/provider/contracts')}
+            />
+          </View>
+        ) : null}
+
         {/* Under the hero's content, as on the web (owner, 2026-12-19). */}
         <AnswersBanner />
         <HomeDiscover inset={16} />
-        <HomeFeatures exclude={['tenders']} inset={16} />
+        <HomeFeatures role="COMPANY" inset={16} />
       </View>
     </ScrollView>
+  );
+}
+
+/** One of the two doors to the work only a verified company gets. */
+function WorkTile({ label, title, link, onPress }: { label: string; title: string; link: string; onPress: () => void }) {
+  const theme = useTheme();
+  const c = theme.colors;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}. ${title}`}
+      style={({ pressed }) => [styles.tile, { backgroundColor: pressed ? c.background : c.card, borderRadius: theme.radius.lg }, elevation(1)]}
+    >
+      <Text variant="small" tone="muted">
+        {label}
+      </Text>
+      <Text variant="label" numberOfLines={2} style={[styles.tileTitle, styles.grow]} tabular>
+        {title}
+      </Text>
+      <Text variant="small" tone="link" numberOfLines={1}>
+        {link}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -194,6 +226,9 @@ const styles = StyleSheet.create({
   rowTitle: { fontWeight: '700' },
   rowDetail: { fontSize: 13 },
   tiles: { flexDirection: 'row', gap: 12 },
-  tile: { flex: 1, padding: 16, gap: 8, minHeight: 120 },
+  tile: { flex: 1, padding: 16, gap: 8, minHeight: 112 },
+  // The two links sit on one line whatever the titles take.
+  grow: { flexGrow: 1 },
+  tender: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
   tileTitle: { fontSize: 15, lineHeight: 21 },
 });

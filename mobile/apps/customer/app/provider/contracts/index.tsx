@@ -4,8 +4,9 @@ import { FlatList } from 'react-native';
 import { Stack, router } from 'expo-router';
 import { Button, EmptyState, ErrorState, ListSkeleton, Screen, Text, contractsApi, usePagedList, useI18n, useSession, useTheme } from '@montra/core';
 import { ContractRow } from '../../../src/features/services/ContractKit';
+import { signedInOnly } from '../../../src/components/signedInOnly';
 
-export default function ProviderContractsScreen() {
+function ProviderContractsScreen() {
   const { t } = useI18n();
   const theme = useTheme();
   // Maintenance contracts are a company product (owner, 2026-12-21).
@@ -50,3 +51,5 @@ export default function ProviderContractsScreen() {
     </Screen>
   );
 }
+
+export default signedInOnly('contracts.screens.provider', ProviderContractsScreen);

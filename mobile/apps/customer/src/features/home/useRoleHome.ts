@@ -13,7 +13,6 @@ import {
   marketApi,
   useApi,
   useSession,
-  verificationApi,
   type CompanyHome,
   type Paged,
   type PartRequestSummary,
@@ -22,15 +21,14 @@ import {
 } from '@montra/core';
 import { useCallback, useEffect } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { effectiveRole, isVerifiedRole, useAppRole, type AppRole } from '../onboarding/role';
+import { useProStatus, type ProStatus } from '../account/useProStatus';
+import { effectiveRole, useAppRole, type AppRole } from '../onboarding/role';
 
 export interface RoleHome {
   role: AppRole;
   signedIn: boolean;
-  /** Admin-approved PRO (technician or company). */
-  verified: boolean;
-  /** A verification is waiting for review. */
-  pending: boolean;
+  /** Where this technician or company stands with its verification. */
+  pro: ProStatus;
   /**
    * The person said OWNER (or nothing) but has a provider profile: the customer
    * Home adds «شغل قريب منك» without becoming the technician Home.
@@ -67,12 +65,9 @@ export function useRoleHome(): RoleHome {
     }, [signedIn, roleHydrated]),
   );
 
-  // Only needed to know a pending application's type (the Home follows it before approval).
-  const verification = useApi(() => verificationApi.myVerification(), [user?.id], { enabled: customer && !user?.proType });
+  const pro = useProStatus();
   const requests = useApi(() => marketApi.listMyRequests({ page: 1, limit: 10 }), [user?.id], { enabled: signedIn });
 
-  const latest = verification.data?.latest;
-  const pending = latest?.status === 'PENDING';
   // declaredRole from the server decides (a pending application does not switch the Home); a guest has none.
   const role = effectiveRole(signedIn ? user : null);
   const providerExtras = customer && role === 'OWNER' && isServiceProvider(user);
@@ -93,8 +88,7 @@ export function useRoleHome(): RoleHome {
   return {
     role,
     signedIn,
-    verified: isVerifiedRole(user),
-    pending,
+    pro,
     providerExtras,
     requests,
     tech,
@@ -107,7 +101,7 @@ export function useRoleHome(): RoleHome {
         requests.refresh(),
         (role === 'TECHNICIAN' || providerExtras) && customer ? tech.refresh() : undefined,
         role === 'COMPANY' && customer ? company.refresh() : undefined,
-        customer && !user?.proType ? verification.refresh() : undefined,
+        pro.refresh(),
       ]);
     },
   };

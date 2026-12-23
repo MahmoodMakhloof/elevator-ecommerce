@@ -26,6 +26,7 @@ import {
 import { SignInPrompt } from '../../src/components/SignInPrompt';
 import { VerificationForm } from '../../src/features/account/VerificationForm';
 import { VerificationStatus } from '../../src/features/account/VerificationStatus';
+import { effectiveRole, isProRole } from '../../src/features/onboarding/role';
 
 export default function SettingsVerificationScreen() {
   const { t } = useI18n();
@@ -75,6 +76,7 @@ export default function SettingsVerificationScreen() {
   }
 
   const pending = data.latest?.status === 'PENDING';
+  const role = effectiveRole(user);
   return (
     <Screen scroll refreshing={refreshing} onRefresh={() => void refresh()}>
       {header}
@@ -106,6 +108,7 @@ export default function SettingsVerificationScreen() {
         <VerificationForm
           mine={data}
           defaultCountry={user?.countryCode ?? null}
+          startType={isProRole(role) ? role : undefined}
           onSubmitted={() => {
             void refresh();
             void useSession.getState().refreshMe().catch(() => undefined);

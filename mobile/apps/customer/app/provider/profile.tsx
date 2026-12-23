@@ -25,8 +25,9 @@ import {
 } from '@montra/core';
 import { ModerationBanner, ProviderSetup } from '../../src/features/provider/ProviderGate';
 import { TrustBadges } from '../../src/features/services/ContractKit';
+import { signedInOnly } from '../../src/components/signedInOnly';
 
-export default function ProviderProfileTab() {
+function ProviderProfileTab() {
   const { t, locale } = useI18n();
   const theme = useTheme();
   const me = useApi((signal) => servicesApi.myProvider(signal), []);
@@ -114,6 +115,8 @@ export default function ProviderProfileTab() {
     </Screen>
   );
 }
+
+export default signedInOnly('provider.screens.profile', ProviderProfileTab);
 
 const styles = StyleSheet.create({
   gap: { gap: 12 },

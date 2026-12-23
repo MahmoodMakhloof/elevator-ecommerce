@@ -32,6 +32,15 @@ export function finish(p: FlowParams, target?: string): void {
   finishSignIn(target ?? p.returnTo, target ? undefined : p.from);
 }
 
+/**
+ * «تعمل فنيًا أو لديك شركة؟»: a guest starts the onboarding as a technician (the first screen can
+ * change it), an account goes to the verification.
+ */
+export function joinAsPro(signedIn: boolean): void {
+  if (signedIn) router.push('/settings/verification');
+  else router.push({ pathname: '/(auth)/welcome', params: { role: 'TECHNICIAN' } } as Href);
+}
+
 /** «أنا تاجر أو مصنع كبائن»: the business app if installed, else the trader portal. */
 export async function openBusinessApp(): Promise<void> {
   const app = 'montra-business://';

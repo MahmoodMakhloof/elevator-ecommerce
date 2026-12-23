@@ -187,18 +187,28 @@ export default function SignInScreen() {
       onBack={back}
       backIcon={params.role ? 'back' : 'close'}
       headerEnd={
-        locales.length > 1 ? (
-          <Pressable
-            onPress={switchLanguage}
-            accessibilityRole="button"
-            accessibilityLabel={t('common.language')}
-            style={[styles.lang, { borderColor: c.borderStrong, borderRadius: theme.radius.md, backgroundColor: c.card }]}
-          >
-            <Text variant="label" style={styles.langText}>
-              {locales.find((l) => l.code !== locale)?.name ?? ''}
-            </Text>
-          </Pressable>
-        ) : null
+        <>
+          {/* The arrow goes back to «من أنت؟»: the way out of the sign-in stays on this screen too. */}
+          {params.role ? (
+            <Pressable onPress={() => finish(flow)} accessibilityRole="button" style={styles.later}>
+              <Text variant="label" tone="link">
+                {t('onboarding.welcome.later')}
+              </Text>
+            </Pressable>
+          ) : null}
+          {locales.length > 1 ? (
+            <Pressable
+              onPress={switchLanguage}
+              accessibilityRole="button"
+              accessibilityLabel={t('common.language')}
+              style={[styles.lang, { borderColor: c.borderStrong, borderRadius: theme.radius.md, backgroundColor: c.card }]}
+            >
+              <Text variant="label" style={styles.langText}>
+                {locales.find((l) => l.code !== locale)?.name ?? ''}
+              </Text>
+            </Pressable>
+          ) : null}
+        </>
       }
       step={{ n: 1, total }}
       footer={
@@ -296,6 +306,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   ltr: { writingDirection: 'ltr' },
   bold: { fontWeight: '600' },
+  later: { minHeight: 44, minWidth: 44, paddingHorizontal: 8, justifyContent: 'center', alignItems: 'center' },
   lang: { minHeight: 44, paddingHorizontal: 12, borderWidth: 1.5, justifyContent: 'center' },
   langText: { fontSize: 13, fontWeight: '500' },
   field: { gap: 8 },

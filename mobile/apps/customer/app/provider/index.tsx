@@ -1,23 +1,25 @@
 /**
- * OWNER: agent "PROVIDERS". «حسابي كمقدّم خدمة» home (moved from the business
+ * OWNER: agent "PROVIDERS". «طلبات الشغل وعروضي» (moved from the business
  * app's «خدمات» mode): the provider inbox (GET /provider/jobs) with tabs
- * new / offered (= my offers) / closed / history, shortcuts to profile,
- * contracts, tenders, subscription, reviews and notifications, the monthly
- * quota banner in paid phases. Unverified users see the verification status
- * and the way to apply instead (ProviderGate). Polls the live tabs every 30 s.
+ * new / offered (= my offers) / closed / history on the first screen. The other
+ * pages of the provider area are one strip of links above it (the account tab
+ * lists them too: src/features/account/workLinks.ts), then the monthly quota
+ * banner in paid phases. Unverified users see the verification card instead
+ * (ProviderGate). Polls the live tabs every 30 s.
  */
 
 import { useCallback, useState } from 'react';
-import { FlatList, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Stack, router, useFocusEffect } from 'expo-router';
 import {
-  Card,
-  Divider,
+  DetailSkeleton,
   EmptyState,
   ErrorState,
-  ListItem,
-  DetailSkeleton, ListSkeleton, Screen,
+  Icon,
+  ListSkeleton,
+  Screen,
   SegmentedTabs,
+  Text,
   servicesApi,
   useApi,
   useSession,
@@ -27,6 +29,7 @@ import {
   useI18n,
   useTheme,
 } from '@montra/core';
+import { workLinks } from '../../src/features/account/workLinks';
 import { SignInPrompt } from '../../src/components/SignInPrompt';
 import { JobRow } from '../../src/features/provider/JobRow';
 import { ModerationBanner, ProviderSetup } from '../../src/features/provider/ProviderGate';
@@ -90,27 +93,21 @@ export default function ProviderJobsScreen() {
           <View style={{ gap: theme.spacing.md, marginBottom: theme.spacing.sm }}>
             {me.data ? <ModerationBanner me={me.data} /> : null}
             <InstantInbox enabled={hasProfile} focused={focused} />
-            <Card padded={false}>
-              <ListItem leading="person-circle-outline" title={t('provider.hub.profile')} chevron onPress={() => router.push('/provider/profile')} />
-              <Divider />
-              <ListItem leading="images-outline" title={t('provider.hub.works')} subtitle={t('provider.hub.worksHint')} chevron onPress={() => router.push('/provider/works')} />
-              <Divider />
-              {isCompany ? (
-                <>
-                  <ListItem leading="document-text-outline" title={t('provider.hub.contracts')} chevron onPress={() => router.push('/provider/contracts')} />
-                  <Divider />
-                </>
-              ) : null}
-              <ListItem leading="hammer-outline" title={t('provider.hub.tenders')} subtitle={t('provider.hub.tendersHint')} chevron onPress={() => router.push('/provider/tenders')} />
-              <Divider />
-              <ListItem leading="star-outline" title={t('provider.profile.reviews')} chevron onPress={() => router.push('/provider/reviews')} />
-              <Divider />
-              <ListItem leading="cash-outline" title={t('provider.hub.earnings')} chevron onPress={() => router.push('/provider/earnings')} />
-              <Divider />
-              <ListItem leading="card-outline" title={t('provider.profile.subscription')} chevron onPress={() => router.push('/provider/subscription')} />
-              <Divider />
-              <ListItem leading="notifications-outline" title={t('provider.hub.notifications')} chevron onPress={() => router.push('/inbox')} />
-            </Card>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.links} contentContainerStyle={styles.linksRow}>
+              {workLinks(t, isCompany).map((l) => (
+                <Pressable
+                  key={l.key}
+                  onPress={() => router.push(l.href)}
+                  accessibilityRole="link"
+                  style={({ pressed }) => [styles.link, { backgroundColor: pressed ? theme.colors.background : theme.colors.card, borderColor: theme.colors.border }]}
+                >
+                  <Icon name={l.icon} size={18} color={theme.colors.actionText} />
+                  <Text variant="label" style={styles.linkText}>
+                    {l.title}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
             <QuotaBanner plan={me.data?.plan ?? null} />
             <SegmentedTabs options={TABS.map((k) => ({ key: k, label: t(`provider.inbox.tabs.${k}`) }))} value={tab} onChange={setTab} />
           </View>
@@ -144,3 +141,11 @@ export default function ProviderJobsScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  // Edge to edge: the strip scrolls under the page's side padding.
+  links: { marginHorizontal: -16 },
+  linksRow: { gap: 8, paddingHorizontal: 16 },
+  link: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1 },
+  linkText: { fontSize: 13, fontWeight: '500' },
+});

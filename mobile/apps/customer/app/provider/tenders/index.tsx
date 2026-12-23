@@ -25,10 +25,11 @@ import {
 } from '@montra/core';
 import { ServiceLine, ServicePicker, TenderStatusBadge } from '../../../src/features/tenders/kit';
 import { TeaserTrust } from '../../../src/features/services/ContractKit';
+import { signedInOnly } from '../../../src/components/signedInOnly';
 
 type Tab = 'open' | 'mine';
 
-export default function BidderTendersScreen() {
+function BidderTendersScreen() {
   const { t, locale } = useI18n();
   const theme = useTheme();
   const { data: countries } = useCountries(true);
@@ -139,6 +140,8 @@ export default function BidderTendersScreen() {
     </>
   );
 }
+
+export default signedInOnly('bids.screens.list', BidderTendersScreen);
 
 const styles = StyleSheet.create({
   top: { padding: 16, gap: 12 },

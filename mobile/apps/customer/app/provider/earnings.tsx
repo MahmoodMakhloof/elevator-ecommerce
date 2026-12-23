@@ -9,10 +9,11 @@ import { StyleSheet, View } from 'react-native';
 import { Stack, router } from 'expo-router';
 import { Card, Divider, DetailSkeleton, ErrorState, Input, ListItem, Screen, Text, formatMoney, servicesApi, useApi, useI18n } from '@montra/core';
 import { DuesBanner } from '../../src/features/provider/DuesBanner';
+import { signedInOnly } from '../../src/components/signedInOnly';
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-export default function ProviderEarningsScreen() {
+function ProviderEarningsScreen() {
   const { t, locale } = useI18n();
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -59,6 +60,8 @@ export default function ProviderEarningsScreen() {
     </Screen>
   );
 }
+
+export default signedInOnly('provider.screens.earnings', ProviderEarningsScreen);
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (

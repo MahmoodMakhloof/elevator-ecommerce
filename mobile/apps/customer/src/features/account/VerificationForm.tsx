@@ -63,11 +63,12 @@ export interface VerificationFormState {
   countries: ReturnType<typeof useCountries>;
 }
 
-export function useVerificationForm(mine: MyVerification, defaultCountry: string | null, fixedType?: ProType): VerificationFormState {
+/** `startType`: what the account says it is (still changeable where the type is shown); without it, the last application's. */
+export function useVerificationForm(mine: MyVerification, defaultCountry: string | null, startType?: ProType): VerificationFormState {
   const { t } = useI18n();
   // All countries: documents may come from a country Montra does not deliver to yet.
   const countries = useCountries(true);
-  const [type, setTypeState] = useState<ProType>(fixedType ?? mine.latest?.type ?? 'TECHNICIAN');
+  const [type, setTypeState] = useState<ProType>(startType ?? mine.latest?.type ?? 'TECHNICIAN');
   const [countryCode, setCountryState] = useState<string | null>(mine.latest?.countryCode ?? defaultCountry);
   const [companyName, setCompanyNameState] = useState(mine.latest?.companyName ?? '');
   const [note, setNote] = useState('');
@@ -241,13 +242,15 @@ export function VerificationFields({ form, showType = true, showNote = true }: {
 interface Props {
   mine: MyVerification;
   defaultCountry: string | null;
+  /** The type picked at first: what the account says it is. */
+  startType?: ProType;
   onSubmitted: () => void;
 }
 
 /** Fields + the submit button (settings screen). */
-export function VerificationForm({ mine, defaultCountry, onSubmitted }: Props) {
+export function VerificationForm({ mine, defaultCountry, startType, onSubmitted }: Props) {
   const { t } = useI18n();
-  const form = useVerificationForm(mine, defaultCountry);
+  const form = useVerificationForm(mine, defaultCountry, startType);
   return (
     <View style={styles.gap}>
       <VerificationFields form={form} />

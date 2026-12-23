@@ -29,7 +29,7 @@ const BIDS: Array<{ co: 'a' | 'b' | 'c' | 'd'; price: number; days: number }> = 
 ];
 
 /** Publish → sealed envelopes arrive → the box opens at the deadline → the winner is stamped. */
-export function TenderScene({ active = true, height = 324, style, replayable }: SceneProps) {
+export function TenderScene({ active = true, height = 336, style, replayable }: SceneProps) {
   const { t } = useI18n();
   // Managed market: customers never see suppliers, so the demo shows numbered offers, not companies.
   const { managed } = useMarketMode();
@@ -44,8 +44,7 @@ export function TenderScene({ active = true, height = 324, style, replayable }: 
   const WIN = 6300;
   return (
     <Stage clock={c} label={t('common.motion.tender.a11y')} height={height} style={style} replayable={replayable}>
-      {/* paddingTop keeps the «مثال توضيحي» pill clear of the first floor. */}
-      <View style={[styles.pad, styles.tenderPad]}>
+      <View style={[styles.pad, styles.underPill]}>
         <FloorIndicator
           steps={['publish', 'sealed', 'open', 'award'].map((k) => t(`common.motion.tender.floors.${k}`))}
           current={floor}
@@ -302,7 +301,7 @@ export function CabinScene({ active = true, height = 268, style, replayable }: S
   const sx = isRTL ? -1 : 1;
   return (
     <Stage clock={c} label={t('common.motion.cabin.a11y')} height={height} style={style} replayable={replayable}>
-      <View style={styles.pad}>
+      <View style={[styles.pad, styles.underPill]}>
         <View style={styles.cabinRow}>
           {/* illustration colours (premium rule 4: not counted in the colour budget) */}
           <View style={[styles.cabin, { borderColor: col.ink }]}>
@@ -512,7 +511,8 @@ const styles = StyleSheet.create({
   end: { alignItems: 'flex-end' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   cell: { width: '48.5%' },
-  tenderPad: { paddingTop: 30 },
+  /** The «مثال توضيحي» pill (Stage, top start, ends at 32) stays clear of what starts under it. */
+  underPill: { paddingTop: 40 },
   flat: { elevation: 0, shadowOpacity: 0, shadowRadius: 0, borderWidth: 1 },
   winnerHead: { paddingEnd: 56 },
   bid: { flexDirection: 'column', alignItems: 'stretch', gap: 6, paddingVertical: 8, paddingHorizontal: 8 },

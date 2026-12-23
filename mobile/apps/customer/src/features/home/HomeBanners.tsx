@@ -1,11 +1,12 @@
 /**
- * Small tinted rows on the Home: continue an unsent draft, the verification
- * invitation, and (v10) «بانتظار إجابتك» when deal questions / ratings wait.
+ * Small tinted rows on the Home: continue an unsent draft, and (v10) «بانتظار
+ * إجابتك» when deal questions / ratings wait. The verification invitation is
+ * VerifyCard (../account).
  */
 
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Icon, Text, useI18n, useTheme, type IconName, useMarketCopy } from '@montra/core';
+import { Icon, Text, useI18n, useTheme, type IconName } from '@montra/core';
 import { usePendingAnswers } from '../answers/pending';
 
 function Banner({ icon, title, body, onPress, tone }: { icon: IconName; title: string; body: string; onPress: () => void; tone: 'accent' | 'warning' }) {
@@ -59,21 +60,6 @@ export function AnswersBanner() {
       title={t('buyer.answers.bannerTitle', { count: total })}
       body={t('buyer.answers.bannerBody')}
       onPress={() => router.push('/answers')}
-    />
-  );
-}
-
-export function VerifyBanner() {
-  const { t } = useI18n();
-  const { t: mt } = useMarketCopy();
-  return (
-    <Banner
-      icon="shield-checkmark-outline"
-      tone="accent"
-      title={`${t('home.verifyTitle')} ${t('home.verifyAction')}`}
-      body={mt('home.verifyBody')}
-      // The verification screen itself asks guests to sign in.
-      onPress={() => router.push('/settings/verification')}
     />
   );
 }

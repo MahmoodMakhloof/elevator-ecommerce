@@ -67,6 +67,8 @@ describe('VerificationService', () => {
         documents: technician.documents,
       });
       expect(prisma.uploadedAsset.updateMany.mock.calls[0][0].where).toMatchObject({ attachedAt: null });
+      // Applying says what the person is; somebody verified already keeps their role until the approval.
+      expect(prisma.user.updateMany).toHaveBeenCalledWith({ where: { id: 'u1', proType: null }, data: { declaredRole: 'TECHNICIAN' } });
       expect(notifications.create).toHaveBeenCalledTimes(1);
       expect(notifications.create.mock.calls[0][0]).toMatchObject({ type: 'PRO_VERIFICATION_SUBMITTED', link: '/dashboard/verifications/v1' });
       expect(notifications.create.mock.calls[0][0].userId).toBeUndefined();
@@ -137,8 +139,11 @@ describe('VerificationService', () => {
         where: { id: 'u1' },
         data: { proType: 'COMPANY', proCompanyName: 'شركة النور', proVerifiedAt: NOW },
       });
-      // v11 roles: declaredRole only filled when empty (an explicit OWNER is kept).
-      expect(prisma.user.updateMany).toHaveBeenCalledWith({ where: { id: 'u1', declaredRole: null }, data: { declaredRole: 'COMPANY' } });
+      // The role becomes the approved type (a technician approved as a company); an explicit OWNER is kept.
+      expect(prisma.user.updateMany).toHaveBeenCalledWith({
+        where: { id: 'u1', OR: [{ declaredRole: null }, { declaredRole: { in: ['TECHNICIAN', 'COMPANY'] } }] },
+        data: { declaredRole: 'COMPANY' },
+      });
       expect(notifications.create.mock.calls[0][0]).toMatchObject({ userId: 'u1', type: 'PRO_VERIFICATION_REVIEWED', link: '/profile/verification' });
       expect(push.sendToUsers.mock.calls[0][0]).toEqual(['u1']);
       const pushed = push.sendToUsers.mock.calls[0][1]('ar');

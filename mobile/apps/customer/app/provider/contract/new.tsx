@@ -21,8 +21,9 @@ import {
   useApi,
   useI18n,
 } from '@montra/core';
+import { signedInOnly } from '../../../src/components/signedInOnly';
 
-export default function ProposeContractScreen() {
+function ProposeContractScreen() {
   const { jobId } = useLocalSearchParams<{ jobId?: string }>();
   const { t, locale } = useI18n();
   const { data } = useApi((signal) => contractsApi.candidates(signal), []);
@@ -103,6 +104,8 @@ export default function ProposeContractScreen() {
     </Screen>
   );
 }
+
+export default signedInOnly('contracts.screens.propose', ProposeContractScreen);
 
 const styles = StyleSheet.create({
   gap: { gap: 10 },

@@ -5,8 +5,8 @@ export const onboarding = {
   brand: 'Montra',
   pro: 'PRO',
   roles: {
-    TECHNICIAN: { title: 'Elevator technician', hint: 'Maintenance and installation; you order parts often' },
-    COMPANY: { title: 'Installation or maintenance company', hint: 'Team, projects and tenders' },
+    TECHNICIAN: { title: 'Elevator technician', hint: 'Maintenance and installation requests reach you, and you order parts' },
+    COMPANY: { title: 'Installation or maintenance company', hint: 'Projects, tenders and maintenance contracts' },
     OWNER: { title: 'Building or project owner', hint: 'I have an elevator or I am building one' },
   },
   welcome: {
@@ -89,8 +89,8 @@ export const onboarding = {
   verify: {
     titleTECHNICIAN: 'Verify your account as a technician',
     titleCOMPANY: 'Verify your account as a company',
-    body: 'Traders see your badge and send pro prices, and you get a discount in the store.',
-    bodyManaged: 'Montra sees your badge and picks professional prices for you, and you get a store discount.',
+    body: 'Customer requests near you reach you, traders send you pro prices, and you get a discount in the store.',
+    bodyManaged: 'Customer requests near you reach you, we pick professional prices for you, and you get a store discount.',
     docsTitle: 'Upload the required documents',
     upload: 'Upload',
     later: 'Later',

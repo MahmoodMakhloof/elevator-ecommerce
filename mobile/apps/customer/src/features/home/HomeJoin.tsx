@@ -1,15 +1,15 @@
 /**
  * The supply side, once, at the end of the customer Home (web v11 TradersSection):
  * a parts trader or cabin factory goes to «مونترا للأعمال» (the business app when
- * installed, else the trader portal); a technician or company verifies in this app
- * (/settings/verification, which asks guests to sign in). Two text links, no filled
+ * installed, else the trader portal); a technician or company starts in this app
+ * (joinAsPro: the onboarding for a guest). Not for somebody who said they are a
+ * building owner (CustomerHome). Two text links, no filled
  * button: the Home's one primary action is «اطلب عروض أسعار».
  */
 
 import { Pressable, StyleSheet, View } from 'react-native';
-import { router } from 'expo-router';
-import { Card, Icon, Text, useI18n, useTheme } from '@montra/core';
-import { openBusinessApp } from '../onboarding/flow';
+import { Card, Icon, Text, isSignedIn, useI18n, useTheme } from '@montra/core';
+import { joinAsPro, openBusinessApp } from '../onboarding/flow';
 
 export function HomeJoin() {
   const { t } = useI18n();
@@ -35,7 +35,7 @@ export function HomeJoin() {
         <View>
           {link(t('roleHome.customer.join.trader'), () => void openBusinessApp())}
           <View style={[styles.hairline, { backgroundColor: c.divider }]} />
-          {link(t('roleHome.customer.join.pro'), () => router.push('/settings/verification'))}
+          {link(t('roleHome.customer.join.pro'), () => joinAsPro(isSignedIn()))}
         </View>
       </View>
     </Card>
