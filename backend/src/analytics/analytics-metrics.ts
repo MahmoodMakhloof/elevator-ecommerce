@@ -176,6 +176,7 @@ export const FUNNELS: FunnelDef[] = [
       { key: 'parts', label: 'منهم: طلب قطعة', event: 'needs.routed', where: { destination: 'PARTS' } },
       { key: 'technician', label: 'منهم: اطلب فني', event: 'needs.routed', where: { destination: 'TECHNICIAN' } },
       { key: 'tender', label: 'منهم: مناقصة', event: 'needs.routed', where: { destination: 'TENDER' } },
+      { key: 'cabin', label: 'منهم: كابينة', event: 'needs.routed', where: { destination: 'CABIN' } },
     ],
   },
   {

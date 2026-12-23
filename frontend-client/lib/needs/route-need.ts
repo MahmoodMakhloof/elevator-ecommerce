@@ -7,10 +7,11 @@
  *   PARTS                                              → open-market quote request
  *   REPAIR · MAINTENANCE · INSTALLATION · MODERNIZATION → «اطلب فني», that service picked
  *   PROJECT                                            → tender (sealed offers from companies)
+ *   CABIN                                              → the cabin studio (a factory makes the design)
  */
 
-export type NeedChoice = "PARTS" | "REPAIR" | "MAINTENANCE" | "INSTALLATION" | "MODERNIZATION" | "PROJECT";
-export type NeedDestination = "PARTS" | "TECHNICIAN" | "TENDER";
+export type NeedChoice = "PARTS" | "REPAIR" | "MAINTENANCE" | "INSTALLATION" | "MODERNIZATION" | "PROJECT" | "CABIN";
+export type NeedDestination = "PARTS" | "TECHNICIAN" | "TENDER" | "CABIN";
 
 export interface NeedGroup {
   key: "parts" | "work" | "project";
@@ -20,18 +21,26 @@ export interface NeedGroup {
 export const NEED_GROUPS: readonly NeedGroup[] = [
   { key: "parts", choices: ["PARTS"] },
   { key: "work", choices: ["REPAIR", "MAINTENANCE", "INSTALLATION", "MODERNIZATION"] },
-  { key: "project", choices: ["PROJECT"] },
+  { key: "project", choices: ["PROJECT", "CABIN"] },
 ];
+
+/** A technician or a company asks for parts, tenders and cabins; for another technician last. */
+export function needGroups(trade: boolean): readonly NeedGroup[] {
+  if (!trade) return NEED_GROUPS;
+  return [...NEED_GROUPS.filter((g) => g.key !== "work"), ...NEED_GROUPS.filter((g) => g.key === "work")];
+}
 
 /** The existing create flows. */
 export const NEED_ROUTES: Record<NeedDestination, string> = {
   PARTS: "/market",
   TECHNICIAN: "/technicians/request",
   TENDER: "/tenders/new",
+  CABIN: "/studio",
 };
 
 export function needDestination(choice: NeedChoice): NeedDestination {
   if (choice === "PARTS") return "PARTS";
+  if (choice === "CABIN") return "CABIN";
   return choice === "PROJECT" ? "TENDER" : "TECHNICIAN";
 }
 
@@ -43,11 +52,11 @@ export function needHref(choice: NeedChoice): string {
 
 /**
  * The analytics answers one tap stands for (docs/ANALYTICS.md, needs.answered): the funnel
- * still counts KIND (parts or work) and SCOPE (a single job or a project).
+ * still counts KIND (parts, work or a cabin) and SCOPE (a single job or a project).
  */
-export function needAnswers(choice: NeedChoice): Array<{ step: "KIND" | "SCOPE"; answer: "PARTS" | "WORK" | "SINGLE" | "PROJECT" }> {
+export function needAnswers(choice: NeedChoice): Array<{ step: "KIND" | "SCOPE"; answer: "PARTS" | "WORK" | "CABIN" | "SINGLE" | "PROJECT" }> {
   const destination = needDestination(choice);
-  if (destination === "PARTS") return [{ step: "KIND", answer: "PARTS" }];
+  if (destination === "PARTS" || destination === "CABIN") return [{ step: "KIND", answer: destination }];
   return [
     { step: "KIND", answer: "WORK" },
     { step: "SCOPE", answer: destination === "TENDER" ? "PROJECT" : "SINGLE" },

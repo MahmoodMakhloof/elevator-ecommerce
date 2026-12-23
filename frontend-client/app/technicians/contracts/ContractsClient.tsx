@@ -2,7 +2,9 @@
 
 /** OWNER: agent "COMPLETE-SERVICES". «عقودي»: maintenance contracts offered to me (offers, active, past). */
 
+import { WorkDoor } from "@/components/account/WorkDoor";
 import { OrdersSwitch } from "@/components/layout/OrdersSwitch";
+import { isProvider } from "@/lib/home/pro";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -69,6 +71,14 @@ export function ContractsClient() {
   return (
     <div data-v2 className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-6 lg:py-10">
       <OrdersSwitch active="contracts" />
+      {isProvider(user) && user?.proType === "COMPANY" ? (
+        <WorkDoor
+          href="/provider/contracts"
+          icon={FileSignature}
+          title={L("عقود شركتك مع العملاء", "Your company’s contracts")}
+          body={L("العقود التي عرضتها، والزيارات القادمة", "The contracts you offered and the next visits")}
+        />
+      ) : null}
       <header className="flex flex-col gap-2">
         <h1 className="m-0 text-2xl font-bold leading-[1.35]">{L("عقود الصيانة", "Maintenance contracts")}</h1>
         <p className="m-0 text-sm leading-relaxed text-muted-foreground">

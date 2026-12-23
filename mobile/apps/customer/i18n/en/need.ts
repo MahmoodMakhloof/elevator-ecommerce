@@ -3,7 +3,7 @@ import type { Messages } from '@montra/core';
 
 export const need = {
   title: 'What do you need?',
-  groups: { parts: 'Spare parts', work: 'Technician or company', project: 'A full project' },
+  groups: { parts: 'Spare parts', work: 'Technician or company', project: 'A project or a cabin' },
   parts: 'Ask for a part price',
   partsHint: 'Snap it or type it and get prices',
   partsHintManaged: 'Snap it or type it and get the best price',
@@ -17,5 +17,7 @@ export const need = {
   modernizationHint: 'New controller, machine or doors',
   project: 'Publish a tender',
   projectHint: 'Sealed bids from several companies',
+  cabin: 'Design a new cabin',
+  cabinHint: 'Pick the materials; a verified factory makes it',
   unsure: 'Not sure? Ask the assistant',
 } satisfies Messages;

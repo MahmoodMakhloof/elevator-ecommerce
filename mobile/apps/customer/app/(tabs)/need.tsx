@@ -1,17 +1,18 @@
 /**
  * «ماذا تحتاج؟» — opened by the centre call tab «اطلب» (docs/UX_IA.md §1). One screen with
- * every choice, grouped (parts, a technician or company, a full project); a tap opens the
+ * every choice, grouped (parts, a technician or company, a project or a cabin); a tap opens the
  * existing form, with the service already picked. It was two questions one after the other.
  * Every answer and the destination are tracked (docs/ANALYTICS.md, needs.*).
- * A group whose section is closed in the pilot area is hidden, as on Home.
+ * A choice whose section is closed in the pilot area is hidden, as on Home.
  */
 
 import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router, useFocusEffect, type Href } from 'expo-router';
-import { Button, Card, Divider, Icon, ListItem, Screen, Text, pilotApi, trackUsage, useI18n, useMarketCopy, useTheme, type IconName, type PilotSection } from '@montra/core';
+import { Button, Card, Divider, Icon, ListItem, Screen, Text, pilotApi, trackUsage, useI18n, useMarketCopy, useSession, useTheme, type IconName, type PilotSection } from '@montra/core';
 import { usePilot } from '../../src/features/home/usePilot';
-import { NEED_GROUPS, needAnswers, needDestination, needHref, type NeedChoice, type NeedGroup } from '../../src/features/need/route-need';
+import { needAnswers, needDestination, needGroups, needHref, type NeedChoice, type NeedDestination } from '../../src/features/need/route-need';
+import { effectiveRole, isProRole } from '../../src/features/onboarding/role';
 
 const ICON: Record<NeedChoice, IconName> = {
   PARTS: 'camera-outline',
@@ -21,8 +22,9 @@ const ICON: Record<NeedChoice, IconName> = {
   MODERNIZATION: 'arrow-up-circle',
   // The same icon a tender has in «طلباتي».
   PROJECT: 'document-text-outline',
+  CABIN: 'cube-outline',
 };
-const SECTION: Partial<Record<NeedGroup['key'], PilotSection>> = { work: 'technicians', project: 'tenders' };
+const SECTION: Partial<Record<NeedDestination, PilotSection>> = { TECHNICIAN: 'technicians', TENDER: 'tenders', CABIN: 'studio' };
 
 export default function NeedScreen() {
   const { t } = useI18n();
@@ -45,10 +47,14 @@ export default function NeedScreen() {
     router.push(needHref(choice) as Href);
   };
 
-  const groups = NEED_GROUPS.filter((g) => {
-    const section = SECTION[g.key];
+  const trade = isProRole(effectiveRole(useSession((s) => s.user)));
+  const open = (choice: NeedChoice) => {
+    const section = SECTION[needDestination(choice)];
     return !section || pilotApi.isSectionOpen(pilot, section);
-  });
+  };
+  const groups = needGroups(trade)
+    .map((g) => ({ ...g, choices: g.choices.filter(open) }))
+    .filter((g) => g.choices.length > 0);
 
   return (
     <Screen scroll>

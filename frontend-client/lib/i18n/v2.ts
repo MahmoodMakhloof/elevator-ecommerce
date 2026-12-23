@@ -211,7 +211,7 @@ const ar = {
     compareShort: "قارن",
     reviewShort: "راجع",
     offersFrom: (offers: string) => `${offers}، من`,
-    pricedLines: (priced: number, total: number) => `سُعّر ${priced} من ${total} بنود`,
+    pricedLines: (priced: number, total: number) => `البنود المسعّرة ${priced} من ${total}`,
     urgent: "عاجل",
     running: "طلباتك الجارية",
     waiting: "في انتظار العروض",

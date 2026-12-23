@@ -1,21 +1,23 @@
 "use client";
 
 /**
- * «ماذا تحتاج؟»: every choice on one page, grouped (parts, a technician or company, a full
- * project). Each is a plain link to the existing form, with the service already picked, so it
+ * «ماذا تحتاج؟»: every choice on one page, grouped (parts, a technician or company, a project
+ * or a cabin). Each is a plain link to the existing form, with the service already picked, so it
  * works before the page's code loads and search engines follow it. It was two questions, one
  * after the other. The answers and the destination are tracked (docs/ANALYTICS.md, needs.*).
  */
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { ArrowUpCircle, Building2, Camera, ChevronLeft, ChevronRight, ClipboardCheck, Gavel, MessageCircle, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowUpCircle, Boxes, Building2, Camera, ChevronLeft, ChevronRight, ClipboardCheck, Gavel, MessageCircle, Wrench, type LucideIcon } from "lucide-react";
 import { usePilot } from "@/components/providers/site-config-provider";
 import { trackUsage } from "@/lib/analytics/usage";
 import { openChat } from "@/lib/chat/open";
 import { useI18n } from "@/lib/i18n";
 import { isHrefOpen } from "@/lib/pilot";
-import { NEED_GROUPS, needAnswers, needDestination, needHref, type NeedChoice } from "@/lib/needs/route-need";
+import { proRole } from "@/lib/home/pro";
+import { needAnswers, needDestination, needGroups, needHref, type NeedChoice } from "@/lib/needs/route-need";
+import { useAuthStore } from "@/lib/store/auth.store";
 import { cn } from "@/lib/utils";
 
 const ICON: Record<NeedChoice, LucideIcon> = {
@@ -25,6 +27,7 @@ const ICON: Record<NeedChoice, LucideIcon> = {
   INSTALLATION: Building2,
   MODERNIZATION: ArrowUpCircle,
   PROJECT: Gavel,
+  CABIN: Boxes,
 };
 
 function track(choice: NeedChoice) {
@@ -42,8 +45,11 @@ export function NeedChoices() {
     trackUsage("needs.opened");
   }, []);
 
-  // A group whose section is closed in the pilot area is hidden, as on the home page.
-  const groups = NEED_GROUPS.filter((g) => isHrefOpen(pilot, needHref(g.choices[0])));
+  const trade = useAuthStore((s) => s.sessionState === "authenticated" && !!proRole(s.user));
+  // A choice whose section is closed in the pilot area is hidden, as on the home page.
+  const groups = needGroups(trade)
+    .map((g) => ({ ...g, choices: g.choices.filter((choice) => isHrefOpen(pilot, needHref(choice))) }))
+    .filter((g) => g.choices.length > 0);
 
   return (
     <div data-v2 className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-6 lg:py-10">

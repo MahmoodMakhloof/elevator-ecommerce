@@ -15,7 +15,7 @@ test.describe("«ماذا تحتاج؟» entry", () => {
     await page.getByTestId("home-need-cta").click();
     await page.waitForURL(/\/need$/);
     await expect(page.getByRole("heading", { level: 2, name: /قطع غيار|parts/i })).toBeVisible();
-    for (const id of ["parts", "repair", "maintenance", "installation", "modernization", "project"]) {
+    for (const id of ["parts", "repair", "maintenance", "installation", "modernization", "project", "cabin"]) {
       await expect(page.getByTestId(`need-choice-${id}`)).toBeVisible();
     }
   });
@@ -36,5 +36,10 @@ test.describe("«ماذا تحتاج؟» entry", () => {
     await page.goto("/need");
     await page.getByTestId("need-choice-project").click();
     await page.waitForURL(/\/tenders\/new$|\/login\?redirect=(%2F|\/)tenders(%2F|\/)new/, { timeout: 30_000 });
+  });
+
+  test("a cabin goes to the studio", async ({ page }) => {
+    await page.goto("/need");
+    await expect(page.getByTestId("need-choice-cabin")).toHaveAttribute("href", "/studio");
   });
 });

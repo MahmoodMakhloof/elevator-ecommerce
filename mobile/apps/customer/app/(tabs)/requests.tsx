@@ -17,6 +17,7 @@ import { router, Tabs, useFocusEffect, type Href } from 'expo-router';
 import { Button, Card, EmptyState, ErrorState, ListItem, ListSkeleton, Screen, SegmentedTabs, Text, isServiceProvider, useI18n, useMarketCopy, useSession, useTheme } from '@montra/core';
 import { SignInPrompt } from '../../src/components/SignInPrompt';
 import { ActivityRows, ReplyCard } from '../../src/features/orders/ActivityList';
+import { effectiveRole } from '../../src/features/onboarding/role';
 import { TypePicker } from '../../src/features/orders/TypePicker';
 import { ACTIVITY_FILTERS, useMyActivity, type ActivityFilterId, type ActivityKind } from '../../src/features/orders/activity';
 import { describeActivity } from '../../src/features/orders/describe';
@@ -116,7 +117,8 @@ export default function MyOrdersScreen() {
             { key: 'done', label: label('done', done.length) },
           ]}
         />
-        <TypePicker value={filterId} onChange={pickType} />
+        {/* Maintenance contracts run between a company and a building (owner, 2026-12-21). */}
+        <TypePicker value={filterId} onChange={pickType} hidden={effectiveRole(user) === 'TECHNICIAN' ? 'contracts' : undefined} />
       </View>
 
       {activity.data?.partial ? (
