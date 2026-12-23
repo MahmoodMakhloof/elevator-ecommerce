@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { toast } from "react-hot-toast";
-import { AlertTriangle, ChevronLeft, Download, FileSpreadsheet, MoreHorizontal, PackagePlus, Plus, Upload, SearchX, Zap } from "lucide-react";
+import { AlertTriangle, ChevronLeft, Download, FileSpreadsheet, Library, MoreHorizontal, PackagePlus, Plus, Upload, SearchX, Zap } from "lucide-react";
 
 import { RoleGate } from "@/components/RoleGate";
 import { Modal } from "@/components/ui/modal";
@@ -476,7 +476,14 @@ function ListingsContent() {
         description={t.listings.noListingsDescription}
         action={
           <>
+            {/* The fast way in for a new shop: many items at once. On phones this is its only entry until the list exists. */}
             <Button variant="electric" asChild>
+              <Link href="/dashboard/listings/quick-edit?add=catalog">
+                <Library aria-hidden="true" />
+                {t.listings.addFromCatalog}
+              </Link>
+            </Button>
+            <Button variant="outline" asChild>
               <Link href="/dashboard/listings/new">
                 <Plus aria-hidden="true" />
                 {t.listings.addNew}

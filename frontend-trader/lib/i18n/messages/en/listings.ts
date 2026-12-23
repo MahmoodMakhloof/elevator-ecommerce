@@ -78,6 +78,7 @@ export const listings: typeof Ar = {
   loadFailed: "Couldn't load your listings",
   noListings: "No listings yet",
   noListingsDescription: "Pick an item from the catalog and add your price and stock so customers can see it.",
+  addFromCatalog: "Add from the Montra catalog",
   noMatches: "No matching listings",
   noMatchesDescription: "Try another search or clear the filters.",
   cantFindItem: "Can't find the item? Request it",
