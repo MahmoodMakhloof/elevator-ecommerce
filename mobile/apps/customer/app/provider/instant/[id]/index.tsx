@@ -13,8 +13,9 @@ import { Badge, Button, Card, DetailSkeleton, ErrorState, Screen, Text, apiError
 import { InstantReportCard } from '../../../../src/features/services/InstantJob';
 import { DisputeBox } from '../../../../src/features/services/DisputeBox';
 import { ETA_CHOICES, fmtSeconds, useCountdown } from '../../../../src/features/provider/InstantInbox';
+import { signedInOnly } from '../../../../src/components/signedInOnly';
 
-export default function ProviderInstantJobScreen() {
+function ProviderInstantJobScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useI18n();
   const { data: job, error, loading, refresh, reload } = useApi((signal) => servicesApi.instantJob(String(id), signal), [id]);
@@ -156,6 +157,8 @@ export default function ProviderInstantJobScreen() {
     </Screen>
   );
 }
+
+export default signedInOnly('provider.screens.job', ProviderInstantJobScreen);
 
 const styles = StyleSheet.create({
   gap: { gap: 12 },

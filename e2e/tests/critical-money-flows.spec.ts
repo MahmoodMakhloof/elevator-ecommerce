@@ -62,7 +62,7 @@ const CONFIRMED_LABEL = /^(مؤكد|قيد التجهيز|قيد المعالج�
 async function loginCustomer(page: Page, email: string = CREDS.customer.email, password: string = CREDS.customer.password) {
   await page.goto("/login");
   await submitClientEmailLogin(page, email, password);
-  await page.waitForURL(/\/items(\?|$)/, { timeout: 30_000 });
+  await page.waitForURL((u) => u.pathname === "/", { timeout: 30_000 });
 }
 
 /** Item detail page → "أضف للسلة" → the persisted cart holds it. */

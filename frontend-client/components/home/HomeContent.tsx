@@ -1,6 +1,7 @@
 "use client";
 
 import { RoleHome } from "@/components/home/v2/RoleHome";
+import { homeRole, type HomeRole } from "@/lib/home/role";
 import { useAuthStore } from "@/lib/store/auth.store";
 import type { ReviewSummary, ShowcaseClient } from "@/lib/trust/types";
 import type { Brand, Category, Item } from "@/lib/types";
@@ -44,36 +45,54 @@ export interface HomeContentProps {
  *  12. Apps, then the FAQ with the emergency line under it (+ FAQPage JSON-LD in app/page.tsx)
  *
  * Signed in, the visitor's own role home (v2/RoleHome: customer, technician
- * or company: their requests and jobs first) replaces the marketing hero; the
- * rest stays.
+ * or company: their requests and jobs first) replaces the marketing hero, and
+ * only what they use follows it: a customer keeps the doors, the directory and
+ * the projects; a company the last two; a technician neither. Who we are, the
+ * numbers, the partners and the FAQ are for somebody who does not know us yet.
  * The guest blocks are the server HTML (what crawlers index) and are hidden
  * before paint for a visitor who was signed in last time (data-guest-only,
  * lib/home/session-hint), then by `hidden` once the session is known.
  */
 export function HomeContent({ featuredItems, categories, brands, stats, clients, reviews, guides }: HomeContentProps) {
   const sessionState = useAuthStore((s) => s.sessionState);
+  const user = useAuthStore((s) => s.user);
+  const role: HomeRole | null = sessionState === "authenticated" && user ? homeRole(user) : null;
   const guestOnly = {
     "data-guest-only": sessionState === "unknown" ? "" : undefined,
     hidden: sessionState === "authenticated",
   };
+  /** Guests, and these signed-in roles. */
+  const also = (...roles: HomeRole[]) => ({ hidden: !!role && !roles.includes(role) });
   return (
     <RevealRoot>
       <RoleHome />
       <div {...guestOnly}>
         <HomeHero />
       </div>
-      <ServicesSection />
+      <div {...also("customer")}>
+        <ServicesSection />
+      </div>
       <BrowseSection categories={categories} featuredItems={featuredItems} brands={brands} />
-      <WhySection />
-      <DirectorySection />
+      <div {...guestOnly}>
+        <WhySection />
+      </div>
+      <div {...also("customer", "company")}>
+        <DirectorySection />
+      </div>
       <ToolsSection guides={guides} />
       <UsedSection />
-      <ProjectsSection />
-      <NetworkSection />
-      <TrustSection stats={stats} clients={clients} reviews={reviews} />
-      <PartnersSection />
+      <div {...also("customer", "company")}>
+        <ProjectsSection />
+      </div>
+      <div {...guestOnly}>
+        <NetworkSection />
+        <TrustSection stats={stats} clients={clients} reviews={reviews} />
+        <PartnersSection />
+      </div>
       <AppSection />
-      <FaqSection />
+      <div {...guestOnly}>
+        <FaqSection />
+      </div>
     </RevealRoot>
   );
 }

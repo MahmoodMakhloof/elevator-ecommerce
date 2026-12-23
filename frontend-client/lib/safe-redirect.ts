@@ -30,3 +30,21 @@ export function safeRedirectPath(
 
   return url.pathname + url.search + url.hash;
 }
+
+/** Where signing in or up leads back to. */
+export interface AuthTarget {
+  /** Same-origin path, or null: the person's own home. */
+  path: string | null;
+  /** `?redirect=`: a members' page sent the visitor here, so leaving without signing in must not go back to it. */
+  required: boolean;
+  /** The same target as a query string, for the link between sign-in and sign-up. */
+  query: string;
+}
+
+/** `?redirect=` comes from a page that needs an account; `?next=` from the header, on a page open to everyone. */
+export function readAuthTarget(search: string, origin: string): AuthTarget {
+  const q = new URLSearchParams(search);
+  const required = safeRedirectPath(q.get("redirect"), origin);
+  const path = required ?? safeRedirectPath(q.get("next"), origin);
+  return { path, required: !!required, query: path ? `?${required ? "redirect" : "next"}=${encodeURIComponent(path)}` : "" };
+}

@@ -33,6 +33,7 @@ import {
   useApi,
   useI18n, useSession } from '@montra/core';
 import { QuotaBanner } from '../../../src/features/provider/QuotaBanner';
+import { signedInOnly } from '../../../src/components/signedInOnly';
 
 const REASONS: servicesApi.ServiceReportReason[] = ['SPAM', 'MISLEADING', 'ABUSIVE', 'FRAUD', 'PROHIBITED', 'OTHER'];
 
@@ -44,7 +45,7 @@ const num = (s: string): number | undefined => {
 };
 const str = (v: string | number | null | undefined) => (v == null ? '' : String(Number(v)));
 
-export default function ProviderJobScreen() {
+function ProviderJobScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useI18n();
   const isCompany = useSession((s) => s.user?.proType === 'COMPANY');
@@ -311,6 +312,8 @@ export default function ProviderJobScreen() {
     </Screen>
   );
 }
+
+export default signedInOnly('provider.screens.job', ProviderJobScreen);
 
 const styles = StyleSheet.create({
   gap: { gap: 8 },

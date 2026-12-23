@@ -10,14 +10,16 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
-import { ClipboardList, Loader2, Plus } from "lucide-react";
+import { ClipboardList, Loader2, Plus, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/api/client";
 import { useAuthStore } from "@/lib/store/auth.store";
 import type { PartRequestStatus, PartRequestSummary } from "@/lib/market/types";
 import { apiError } from "@/components/market/shared";
 import { ReplyRequests, RequestRows, useRequestEntries } from "@/components/market/RequestList";
+import { WorkDoor } from "@/components/account/WorkDoor";
 import { OrdersSwitch } from "@/components/layout/OrdersSwitch";
+import { isProvider } from "@/lib/home/pro";
 import { StatusBadge as V2Badge } from "@/components/v2/StatusBadge";
 import { ErrorState, OfflineBanner, SignInState, StateView, useOnReconnect } from "@/components/v2/StateView";
 import { useV2 } from "@/lib/i18n/v2";
@@ -84,6 +86,7 @@ export function MyRequestsClient() {
   return (
     <div data-v2 className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-6 lg:py-10">
       <OrdersSwitch active="requests" />
+      {isProvider(user) ? <WorkDoor href="/provider" icon={Wrench} title={c.nav.jobs} body={c.nav.jobsSub} /> : null}
       <div className="flex items-center justify-between gap-3">
         <h1 className="m-0 text-[22px] font-bold leading-[1.35]">{c.market.listTitle}</h1>
         <Link

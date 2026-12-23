@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { BadgeCheck } from "lucide-react";
 import type { V2Copy } from "@/lib/i18n/v2";
 import { useV2 } from "@/lib/i18n/v2";
 import { cn } from "@/lib/utils";
@@ -59,22 +58,5 @@ export function HomeSection({
         children
       )}
     </section>
-  );
-}
-
-/** «فني أو شركة؟ وثّق حسابك» — for the unverified. */
-export function VerifyBanner({ className }: { className?: string }) {
-  const c = useV2();
-  return (
-    <Link href="/profile/verification" className={cn("focus-ring press flex items-center gap-3 rounded-lg bg-card p-4 shadow-1", className)}>
-      <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-action-soft text-action-text">
-        <BadgeCheck className="size-5" strokeWidth={1.75} />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="text-[15px] font-semibold">{c.home.verifyBannerTitle}</span>
-        <span className="text-[13px] text-muted-foreground">{c.home.verifyBannerBody}</span>
-      </span>
-      <span className="shrink-0 text-[13px] font-semibold text-action-text">{c.home.verifyBannerCta}</span>
-    </Link>
   );
 }

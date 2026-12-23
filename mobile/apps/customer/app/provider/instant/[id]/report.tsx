@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { Button, Card, ErrorState, ImageGrid, Input, Screen, Text, apiErrorMessage, formatMoney, normalizeDigits, pickImages, servicesApi, toast, uploadCompressedImage, useApi, useI18n } from '@montra/core';
+import { signedInOnly } from '../../../../src/components/signedInOnly';
 
 const MAX_PHOTOS = 6;
 const MAX_PARTS = 30;
@@ -12,7 +13,7 @@ const toNum = (s: string): number => {
   return Number.isFinite(n) && n >= 0 ? n : 0;
 };
 
-export default function InstantReportScreen() {
+function InstantReportScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useI18n();
   const job = useApi((signal) => servicesApi.instantJob(String(id), signal), [id]);
@@ -128,6 +129,8 @@ export default function InstantReportScreen() {
     </Screen>
   );
 }
+
+export default signedInOnly('provider.screens.job', InstantReportScreen);
 
 const styles = StyleSheet.create({
   gap: { gap: 12 },

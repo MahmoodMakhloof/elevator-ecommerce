@@ -14,7 +14,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router, Tabs, useFocusEffect, type Href } from 'expo-router';
-import { Button, EmptyState, ErrorState, ListSkeleton, Screen, SegmentedTabs, Text, useI18n, useMarketCopy, useSession, useTheme } from '@montra/core';
+import { Button, Card, EmptyState, ErrorState, ListItem, ListSkeleton, Screen, SegmentedTabs, Text, isServiceProvider, useI18n, useMarketCopy, useSession, useTheme } from '@montra/core';
 import { SignInPrompt } from '../../src/components/SignInPrompt';
 import { ActivityRows, ReplyCard } from '../../src/features/orders/ActivityList';
 import { TypePicker } from '../../src/features/orders/TypePicker';
@@ -31,6 +31,7 @@ export default function MyOrdersScreen() {
   const { t, locale } = useI18n();
   const { t: mt } = useMarketCopy();
   const signedIn = useSession((st) => st.status === 'signedIn');
+  const user = useSession((st) => st.user);
   const [filterId, setFilterId] = useState<ActivityFilterId>('all');
   const [tab, setTab] = useState<Tab>('running');
   const [limit, setLimit] = useState(STEP);
@@ -99,6 +100,12 @@ export default function MyOrdersScreen() {
   return (
     <Screen scroll refreshing={activity.refreshing} onRefresh={() => void activity.refresh()} contentStyle={styles.content}>
       {headerAction}
+      {/* This tab is what the person asked for; a technician's or a company's jobs and offers have their own list. */}
+      {isServiceProvider(user) ? (
+        <Card padded={false}>
+          <ListItem leading="construct-outline" title={t('account.menu.jobs')} subtitle={t('account.menu.jobsHint')} onPress={() => router.push('/provider')} />
+        </Card>
+      ) : null}
       <View style={styles.filters}>
         <SegmentedTabs<Tab>
           value={tab}

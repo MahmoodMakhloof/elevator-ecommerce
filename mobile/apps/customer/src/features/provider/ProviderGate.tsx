@@ -6,8 +6,9 @@
 
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Button, EmptyState, Text, useApi, useI18n, useTheme, verificationApi, type servicesApi } from '@montra/core';
-import { VerificationStatus } from '../account/VerificationStatus';
+import { Button, EmptyState, Text, useI18n, useTheme, type servicesApi } from '@montra/core';
+import { VerifyCard } from '../account/VerifyCard';
+import { useProStatus } from '../account/useProStatus';
 
 export function ProviderSetup({ me }: { me: servicesApi.MyProvider }) {
   const { t } = useI18n();
@@ -22,26 +23,30 @@ export function ProviderSetup({ me }: { me: servicesApi.MyProvider }) {
   );
 }
 
-/** Not verified yet: the application status (pending / rejected) and the way to apply. No jobs arrive before an admin approves. */
+/**
+ * Not verified yet: no jobs arrive before an admin approves. A technician or a company gets its
+ * VerifyCard (apply, under review, turned down) and may add photos of past work meanwhile, which
+ * admins see with the application (v11); a customer account gets the way to apply.
+ */
 function VerificationGate() {
   const { t } = useI18n();
-  const mine = useApi(() => verificationApi.myVerification(), []);
-  const pending = mine.data?.latest?.status === 'PENDING';
-  return (
-    <View style={styles.gate}>
-      {mine.data ? <VerificationStatus mine={mine.data} /> : null}
+  const pro = useProStatus();
+  if (!pro.role) {
+    return (
       <EmptyState
         icon="shield-outline"
-        title={pending ? t('provider.inbox.pendingTitle') : t('provider.inbox.notVerifiedTitle')}
-        message={pending ? t('provider.inbox.pendingBody') : t('provider.inbox.notVerifiedBody')}
-        action={{
-          label: pending ? t('provider.inbox.viewApplication') : t('provider.inbox.applyNow'),
-          onPress: () => router.push('/settings/verification'),
-          icon: 'shield-checkmark-outline',
-        }}
+        title={t('provider.inbox.notVerifiedTitle')}
+        message={t('provider.inbox.notVerifiedBody')}
+        action={{ label: t('provider.inbox.applyNow'), onPress: () => router.push('/settings/verification'), icon: 'shield-checkmark-outline' }}
       />
-      {/* v11: applicants add proof photos per service; admins see them with the application. */}
-      <Button label={t('provider.inbox.addWorks')} variant="outline" icon="images-outline" fullWidth onPress={() => router.push('/provider/works')} />
+    );
+  }
+  return (
+    <View style={styles.gate}>
+      <VerifyCard pro={pro} />
+      {pro.ready && pro.state !== 'pending' ? (
+        <Button label={t('provider.inbox.addWorks')} variant="actionOutline" icon="images-outline" fullWidth onPress={() => router.push('/provider/works')} />
+      ) : null}
     </View>
   );
 }

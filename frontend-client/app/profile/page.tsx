@@ -2,10 +2,12 @@
 
 /**
  * «حسابي» on the website (and, since 2026-12-21, the phone header's only account
- * entry — no drawer): an identity header, new request tiles, «طلباتي» (every
- * kind of request), one grouped list of account rows (verification, wallet, rewards, WhatsApp, phone link —
- * each opens its own page or sheet), the editable details with the single
- * primary «احفظ التعديلات», then account deletion and the legal links.
+ * entry — no drawer): an identity header (a technician or a company sees where its
+ * verification stands), then for them what they work with («عملي على مونترا») or the
+ * one card that asks to verify, new request tiles, «طلباتي» (every kind of request),
+ * one grouped list of account rows (wallet, rewards, WhatsApp, phone link — each
+ * opens its own page or sheet), the editable details with the single primary
+ * «احفظ التعديلات», then account deletion and the legal links.
  * docs/DESIGN_PREMIUM.md: one hero, one primary, cards with shadow-1 only,
  * Latin digits, rows ≥ 64px.
  */
@@ -13,14 +15,14 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  BadgeCheck, Bell, Boxes, Calculator, ChevronDown, Compass, FileText, Gavel, Gift, Heart, Languages, LayoutDashboard,
-  ListChecks, Loader2, LifeBuoy, LogOut, MessageCircleQuestion, Moon, Package, Plug, Sun, Tag, Wallet, Wrench, Zap,
+  BadgeCheck, Banknote, Bell, Boxes, Briefcase, Calculator, ChevronDown, Compass, CreditCard, FileText, Gavel, Gift, Heart, Images,
+  Languages, ListChecks, Loader2, LifeBuoy, LogOut, MessageCircleQuestion, Moon, Package, Plug, Star, Sun, Tag, UserRound, Wallet, Wrench, Zap,
   type LucideIcon,
 } from "lucide-react";
 import { usePilot } from "@/components/providers/site-config-provider";
 import { isHrefOpen } from "@/lib/pilot";
 import { useTheme } from "@/lib/theme";
-import { PendingCount } from "@/components/v10/PendingAnswers";
+import { PendingCount, usePendingAnswers } from "@/components/v10/PendingAnswers";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -33,14 +35,18 @@ import { useLoyalty, useLoyaltyTierName } from "@/components/loyalty/LoyaltyCard
 import { WhatsAppLinkRow } from "@/components/whatsapp/WhatsAppLinkCard";
 import { DeleteAccountCard } from "@/components/account/DeleteAccountCard";
 import { LinkPhoneRow } from "@/components/account/LinkPhoneCard";
+import { RoleChips } from "@/components/account/RoleChips";
 import { AccountGroup, AccountRow } from "@/components/account/AccountRow";
+import { VerifyCard } from "@/components/account/VerifyCard";
 import { VerifyEmailCard } from "@/components/account/VerifyEmailCard";
 import { useI18n } from "@/lib/i18n";
 import { useAuthStore } from "@/lib/store/auth.store";
 import { useAccountCopy } from "@/lib/i18n/account";
 import { apiClient, type DeclaredRole } from "@/lib/api/client";
 import { useV10 } from "@/lib/i18n/v10";
+import { isProvider, proRole } from "@/lib/home/pro";
 import { rememberRole } from "@/lib/home/role";
+import { useProStatus, type ProStatus } from "@/lib/hooks/useProStatus";
 import { toast } from "sonner";
 import type { User } from "@/lib/types";
 
@@ -51,6 +57,8 @@ export default function ProfilePage() {
   const [formData, setFormData] = useState({ name: "", phone: "", email: "" });
   const [declaredRole, setDeclaredRole] = useState<DeclaredRole | null>(null);
   const v10 = useV10();
+  const pro = useProStatus();
+  const answers = usePendingAnswers();
   const [saving, setSaving] = useState(false);
   const [mounted, setMounted] = useState(false);
 
@@ -108,7 +116,11 @@ export default function ProfilePage() {
   return (
     <PageContainer>
       <div className="mx-auto max-w-2xl space-y-6">
-        <IdentityHeader user={user} />
+        <IdentityHeader user={user} pro={pro} />
+
+        <VerifyCard pro={pro} className="lg:flex-col lg:items-stretch lg:gap-4" />
+
+        <WorkGroup />
 
         <NewRequestTiles />
 
@@ -118,30 +130,31 @@ export default function ProfilePage() {
         <VerifyEmailCard />
 
         <AccountGroup title={c.groupAccount}>
-          {user.role === "CUSTOMER" && (user.proType || user.declaredRole === "TECHNICIAN" || user.declaredRole === "COMPANY") && (
+          {/* Only while something waits for an answer. */}
+          {answers.total > 0 ? (
             <AccountRow
-              href="/profile/verification"
-              icon={BadgeCheck}
-              tone={user.proType ? "success" : "neutral"}
-              title={user.proType ? (user.proType === "COMPANY" ? c.verifiedCompany : c.verifiedTechnician) : c.verifyTitle}
-              subtitle={user.proType ? c.verifiedSub : c.verifySub}
+              href="/answers"
+              icon={MessageCircleQuestion}
+              tone="action"
+              title={v10.answers.entry}
+              subtitle={v10.answers.intro}
+              value={<PendingCount />}
+              data-testid="profile-pending-answers"
             />
-          )}
-          <AccountRow
-            href="/answers"
-            icon={MessageCircleQuestion}
-            tone="action"
-            title={v10.answers.entry}
-            subtitle={v10.answers.intro}
-            value={<PendingCount />}
-            data-testid="profile-pending-answers"
-          />
+          ) : null}
           <WalletRow />
           <RewardsRow />
           <HubRows />
           <WhatsAppLinkRow />
           <LinkPhoneRow />
         </AccountGroup>
+
+        {/* The way in stays with a customer who may also do the work. */}
+        {user.role === "CUSTOMER" && !pro.role && !isProvider(user) ? (
+          <AccountGroup>
+            <AccountRow href="/profile/verification" icon={Wrench} title={c.joinProTitle} subtitle={c.joinProSub} />
+          </AccountGroup>
+        ) : null}
 
         <section aria-labelledby="profile-details" className="space-y-2">
           <h2 id="profile-details" className="px-1 text-[13px] font-medium text-text-muted">
@@ -177,32 +190,7 @@ export default function ProfilePage() {
                 />
               </div>
             </div>
-            <fieldset className="m-0 space-y-2 border-0 p-0">
-              <legend className="text-sm font-medium">
-                {v10.role.title} <span className="font-normal text-text-muted">({v10.common.optional})</span>
-              </legend>
-              <p className="m-0 text-[13px] text-text-muted">{v10.role.hint}</p>
-              <div role="radiogroup" aria-label={v10.role.title} data-testid="declared-role" className="flex flex-wrap gap-2 pt-1">
-                {([null, "TECHNICIAN", "COMPANY", "OWNER"] as const).map((r) => {
-                  const on = declaredRole === r;
-                  return (
-                    <button
-                      key={r ?? "none"}
-                      type="button"
-                      role="radio"
-                      aria-checked={on}
-                      onClick={() => setDeclaredRole(r)}
-                      className={
-                        "focus-ring press min-h-11 rounded-md px-4 text-sm font-semibold " +
-                        (on ? "border-2 border-action bg-action-soft text-action-text" : "border-[1.5px] border-border-strong bg-card text-foreground")
-                      }
-                    >
-                      {r ? v10.role[r] : v10.role.none}
-                    </button>
-                  );
-                })}
-              </div>
-            </fieldset>
+            <RoleChips value={declaredRole} onChange={setDeclaredRole} options={[null, "TECHNICIAN", "COMPANY", "OWNER"]} />
             {formData.email ? (
               <div className="space-y-2">
                 <Label htmlFor="email">{c.emailLabel}</Label>
@@ -257,7 +245,7 @@ export default function ProfilePage() {
   );
 }
 
-function IdentityHeader({ user }: { user: User }) {
+function IdentityHeader({ user, pro }: { user: User; pro: ProStatus }) {
   const c = useAccountCopy();
   const name = user.name?.trim() || c.fallbackName;
   const phone = user.loginPhone || user.phone || "";
@@ -266,7 +254,9 @@ function IdentityHeader({ user }: { user: User }) {
         new Date(user.createdAt),
       )
     : null;
-  const pro = user.proType ? (user.proType === "COMPANY" ? c.verifiedCompany : c.verifiedTechnician) : null;
+  // Not verified (yet) for the role the account says it has: say which and where it stands.
+  const waiting = pro.role && pro.state !== "verified" ? c.roleBadge[pro.role][pro.state] : null;
+  const verified = user.proType ? (user.proType === "COMPANY" ? c.verifiedCompany : c.verifiedTechnician) : null;
 
   return (
     <header className="flex items-center gap-4 rounded-xl bg-card p-5 shadow-2">
@@ -274,19 +264,25 @@ function IdentityHeader({ user }: { user: User }) {
       <div className="min-w-0 flex-1 space-y-1">
         <h1 className="truncate text-[22px] font-bold leading-[1.35]">{name}</h1>
         {phone ? (
-          <p dir="ltr" className="text-[15px] tabular-nums text-text-muted [text-align:start]">
-            {phone}
+          <p className="text-[15px] tabular-nums text-text-muted">
+            <bdi dir="ltr">{phone}</bdi>
           </p>
         ) : user.email ? (
-          <p dir="ltr" className="truncate text-[15px] text-text-muted [text-align:start]">
-            {user.email}
+          <p className="truncate text-[15px] text-text-muted">
+            <bdi dir="ltr">{user.email}</bdi>
           </p>
         ) : null}
         <div className="flex flex-wrap items-center gap-2 pt-1">
-          {pro ? (
+          {waiting ? (
+            pro.ready ? (
+              <Badge variant={pro.state === "pending" ? "warning" : pro.state === "rejected" ? "destructive" : "secondary"} className="rounded-xs">
+                {waiting}
+              </Badge>
+            ) : null
+          ) : verified ? (
             <Badge variant="verified" className="rounded-xs">
               <BadgeCheck aria-hidden strokeWidth={1.75} />
-              {pro}
+              {verified}
             </Badge>
           ) : (
             <Badge variant="secondary" className="rounded-xs">
@@ -327,7 +323,7 @@ function NewRequestTiles() {
   const tiles: HubLink[] = [
     { href: "/market", ar: "اطلب قطعة", en: "Ask for a part", icon: Zap },
     { href: "/technicians/request", ar: "اطلب فنيًّا أو شركة", en: "Technician or company", icon: Wrench },
-    { href: "/tenders/new", ar: "اعمل مناقصة", en: "Start a tender", icon: Gavel },
+    { href: "/tenders/new", ar: "اطرح مناقصة", en: "Start a tender", icon: Gavel },
     { href: "/studio", ar: "صمّم كابينة", en: "Design a cabin", icon: Boxes },
   ];
   return (
@@ -348,16 +344,52 @@ function NewRequestTiles() {
   );
 }
 
+/** «عملي على مونترا»: the provider area, for whoever works through Montra; before the verification only the photos of past work. */
+function WorkGroup() {
+  const { L } = useHub();
+  const c = useAccountCopy();
+  const user = useAuthStore((s) => s.user);
+  const works = isProvider(user);
+  if (!works && !proRole(user)) return null;
+  const company = user?.proType === "COMPANY";
+  const rows: HubLink[] = works
+    ? [
+        { href: "/provider", ar: "طلبات الشغل وعروضي", en: "Jobs and my offers", icon: Wrench, sub: ["طلبات العملاء في خدماتك ومناطقك", "Customer requests in your services and regions"] },
+        ...(company
+          ? [
+              { href: "/provider/tenders", ar: "المناقصات", en: "Tenders", icon: Briefcase },
+              { href: "/provider/contracts", ar: "عقود الصيانة", en: "Maintenance contracts", icon: FileText },
+            ]
+          : []),
+        { href: "/provider/profile", ar: "ملفي العام", en: "My public profile", icon: UserRound },
+        { href: "/provider/works", ar: "أعمال سابقة", en: "Past work", icon: Images },
+        { href: "/provider/reviews", ar: "التقييمات", en: "Reviews", icon: Star },
+        { href: "/provider/earnings", ar: "أرباحي", en: "Earnings", icon: Banknote },
+        { href: "/provider/subscription", ar: "الاشتراك", en: "Subscription", icon: CreditCard },
+        { href: "/profile/verification", ar: c.verificationTitle, en: c.verificationTitle, icon: BadgeCheck, sub: [c.verifiedSub, c.verifiedSub] },
+      ]
+    : [{ href: "/provider/works", ar: "أعمال سابقة", en: "Past work", icon: Images, sub: ["صور تثبت خبرتك في كل خدمة", "Photos that show your experience in each service"] }];
+  return (
+    <AccountGroup title={c.groupWork}>
+      {rows.map(({ href, ar, en, icon, sub }) => (
+        <AccountRow key={href} href={href} icon={icon} tone="action" title={L(ar, en)} subtitle={sub ? L(sub[0], sub[1]) : undefined} />
+      ))}
+    </AccountGroup>
+  );
+}
+
 /** «طلباتي»: every kind of request the customer makes, each opening its list. */
 function MyRequestsGroup() {
   const { L, open } = useHub();
+  // A technician's or a company's contracts are the ones with its customers («عملي على مونترا»).
+  const trade = useAuthStore((s) => !!proRole(s.user));
   const rows: HubLink[] = [
     { href: "/market/requests", ar: "طلبات عروض الأسعار", en: "Quote requests", icon: Zap, sub: ["قطع الغيار وعروض التجار", "Parts and traders' offers"] },
     { href: "/orders", ar: "المشتريات", en: "Store orders", icon: Package, sub: ["طلبات الشراء من المتجر", "What you bought in the store"] },
     { href: "/technicians/jobs", ar: "طلبات الفنيين والشركات", en: "Technician and company requests", icon: Wrench, sub: ["التركيب والصيانة والكشف", "Installation, maintenance, inspection"] },
     { href: "/tenders", ar: "المناقصات", en: "Tenders", icon: Gavel, sub: ["مناقصاتك وطلبات أسعار الكبائن", "Your tenders and cabin quote requests"] },
     { href: "/cabin-orders", ar: "الكبائن", en: "Cabins", icon: Boxes, sub: ["طلبات تصنيع الكبائن", "Cabin manufacturing orders"] },
-    { href: "/technicians/contracts", ar: "عقود الصيانة", en: "Maintenance contracts", icon: FileText },
+    ...(trade ? [] : [{ href: "/technicians/contracts", ar: "عقود الصيانة", en: "Maintenance contracts", icon: FileText }]),
     { href: "/used/mine", ar: "إعلاناتي في سوق المستعمل", en: "My used-market ads", icon: Tag },
   ];
   return (
@@ -372,13 +404,10 @@ function MyRequestsGroup() {
 /** The drawer's account rows that the account group did not have yet. */
 function HubRows() {
   const { L } = useHub();
-  const user = useAuthStore((s) => s.user);
-  const provider = !!(user?.serviceProviderId || (user?.proType && user?.proVerifiedAt));
   return (
     <>
       <AccountRow href="/notifications" icon={Bell} title={L("الإشعارات", "Notifications")} />
       <AccountRow href="/favorites" icon={Heart} title={L("المفضلة", "Favorites")} />
-      {provider ? <AccountRow href="/provider" icon={LayoutDashboard} tone="action" title={L("لوحة مقدّم الخدمة", "Provider dashboard")} /> : null}
     </>
   );
 }

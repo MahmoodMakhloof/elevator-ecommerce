@@ -112,6 +112,10 @@ export class VerificationService {
         where: { filename: { in: files.map((f) => f.filename!) }, attachedAt: null },
         data: { attachedAt: new Date() },
       });
+      // Applying says what the person is, later than the answer at sign-up: the account becomes a
+      // technician or a company under review on every surface. Somebody verified as one keeps it
+      // until the new application is approved.
+      await tx.user.updateMany({ where: { id: userId, proType: null }, data: { declaredRole: dto.type } });
       return created;
     });
 
@@ -181,9 +185,13 @@ export class VerificationService {
         where: { id: v.userId },
         data: { proType: v.type, proCompanyName: v.companyName, proVerifiedAt: now },
       });
-      // The role home follows declaredRole (v11): an approved pro who never said what they
-      // are gets the verified type. An explicit answer (OWNER included) is never overwritten.
-      await tx.user.updateMany({ where: { id: v.userId, declaredRole: null }, data: { declaredRole: v.type } });
+      // The role home follows declaredRole (v11): it becomes the approved type, so a technician
+      // approved as a company is not shown as «not verified». Only an explicit OWNER (chosen
+      // after applying) is never overwritten.
+      await tx.user.updateMany({
+        where: { id: v.userId, OR: [{ declaredRole: null }, { declaredRole: { in: ['TECHNICIAN', 'COMPANY'] } }] },
+        data: { declaredRole: v.type },
+      });
     });
     track('provider.verified', { userId: v.userId, props: { kind: v.type } });
     await this.tellUser(v.userId, 'approved', { type: v.type });

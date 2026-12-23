@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { BadgeCheck, Building2, Camera, Clock, FileText, IdCard, Loader2, Upload, Wrench, XCircle } from "lucide-react";
@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { apiClient } from "@/lib/api/client";
 import { compressImage } from "@/lib/market/compress";
+import { proRole } from "@/lib/home/pro";
 import { useAuthStore } from "@/lib/store/auth.store";
 import type { Country, MyVerification, ProType } from "@/lib/market/types";
 import { DOC_LABELS, apiError, useMarket } from "@/components/market/shared";
@@ -36,6 +37,7 @@ export function VerificationClient() {
   // From sign-up (A-Welcome): /profile/verification?type=TECHNICIAN|COMPANY.
   const [presetType, setPresetType] = useState<ProType | null>(null);
   const [type, setType] = useState<ProType>("TECHNICIAN");
+  const typeKnown = useRef(false);
   // Sign-up keeps its ?redirect= (e.g. back to the studio): «لاحقًا» goes there.
   const [redirect, setRedirect] = useState<string | null>(null);
   useEffect(() => {
@@ -44,6 +46,7 @@ export function VerificationClient() {
     if (t === "TECHNICIAN" || t === "COMPANY") {
       setPresetType(t);
       setType(t);
+      typeKnown.current = true;
     }
     setRedirect(safeRedirectPath(q.get("redirect"), window.location.origin));
   }, []);
@@ -54,6 +57,8 @@ export function VerificationClient() {
   const [uploading, setUploading] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // Verified already: the form (another type, new documents) opens on request.
+  const [again, setAgain] = useState(false);
 
   useEffect(() => {
     if (sessionState === "anonymous") router.replace("/login?redirect=/profile/verification");
@@ -67,6 +72,11 @@ export function VerificationClient() {
       const [v, list] = await Promise.all([apiClient.getMyVerification(), apiClient.getCountries(true)]);
       setMine(v);
       setCountries(list);
+      // The type picked at first: the sign-up's (?type=), else what the account says it is, else the
+      // last application's. Only once: loading again never undoes the person's own choice.
+      const known = proRole(useAuthStore.getState().user) ?? v.latest?.type;
+      if (!typeKnown.current && known) setType(known);
+      typeKnown.current = true;
     } catch (err) {
       setLoadError(apiError(err, c.verify.loadFailed));
     }
@@ -126,7 +136,7 @@ export function VerificationClient() {
       <AppBar
         tone="plain"
         back={{ href: "/profile", label: c.nav.back }}
-        title={mine?.latest?.status === "PENDING" ? c.verify.statusTitle : undefined}
+        title={mine?.latest?.status === "PENDING" || mine?.proType ? c.verify.statusTitle : undefined}
         trailing={
           fromSignup ? (
             <Link href={redirect ?? "/"} className="focus-ring flex min-h-11 items-center rounded-xs px-2 text-sm font-semibold text-action-text">
@@ -164,6 +174,8 @@ export function VerificationClient() {
   }
 
   const pending = mine.latest?.status === "PENDING";
+  // A verified technician who now says «شركة» came to apply as one: the form is what they need.
+  const settled = !!mine.proType && (proRole(user) ?? mine.proType) === mine.proType && mine.latest?.status !== "REJECTED" && !again;
   // Documents are required unless the country list (or the API) says this
   // country truly needs none; unknown requirements block sending.
   const ready =
@@ -252,6 +264,21 @@ export function VerificationClient() {
           </section>
         )}
 
+        {settled ? (
+          <div className="flex flex-col gap-3">
+            <Link href="/provider" className="focus-ring press flex h-12 items-center justify-center rounded-md bg-action text-[15px] font-semibold text-action-foreground hover:bg-action-hover">
+              {c.verify.toJobs}
+            </Link>
+            <button
+              type="button"
+              onClick={() => setAgain(true)}
+              className="focus-ring press flex h-12 items-center justify-center rounded-md border-[1.5px] border-action! text-[15px] font-semibold text-action-text hover:bg-action-soft"
+            >
+              {c.verify.again}
+            </button>
+          </div>
+        ) : null}
+
         {mine.latest?.status === "REJECTED" && (
           <div role="alert" className="flex items-start gap-3 rounded-md bg-destructive-soft px-4 py-3 text-sm text-destructive">
             <XCircle aria-hidden className="mt-0.5 size-5 shrink-0" strokeWidth={1.75} />
@@ -262,111 +289,115 @@ export function VerificationClient() {
           </div>
         )}
 
-        <div role="radiogroup" aria-label={c.verify.typeLabel} className="grid grid-cols-2 gap-1 rounded-md bg-divider p-1">
-          {(["TECHNICIAN", "COMPANY"] as ProType[]).map((t) => (
-            <button
-              key={t}
-              type="button"
-              role="radio"
-              aria-checked={type === t}
-              onClick={() => {
-                setType(t);
-                setDocs({});
-              }}
-              className={cn(
-                "focus-ring flex min-h-11 items-center justify-center gap-2 rounded-md px-2 text-sm font-semibold transition-colors duration-200",
-                type === t ? "bg-card text-foreground shadow-1" : "text-muted-foreground",
-              )}
-            >
-              {t === "TECHNICIAN" ? <Wrench aria-hidden className="size-5" strokeWidth={1.75} /> : <Building2 aria-hidden className="size-5" strokeWidth={1.75} />}
-              {t === "TECHNICIAN" ? c.verify.tech : c.verify.company}
-            </button>
-          ))}
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="flex flex-col gap-2 text-[13px] font-semibold">
-            {c.verify.country}
-            <select
-              className="focus-ring h-12 w-full rounded-md border-[1.5px] border-input bg-card px-3 text-[15px] font-normal"
-              value={countryCode}
-              onChange={(e) => {
-                setCountryCode(e.target.value);
-                setDocs({});
-              }}
-            >
-              {countries.map((x) => (
-                <option key={x.code} value={x.code}>
-                  {name(x)}
-                </option>
+        {settled ? null : (
+          <>
+            <div role="radiogroup" aria-label={c.verify.typeLabel} className="grid grid-cols-2 gap-1 rounded-md bg-divider p-1">
+              {(["TECHNICIAN", "COMPANY"] as ProType[]).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  role="radio"
+                  aria-checked={type === t}
+                  onClick={() => {
+                    setType(t);
+                    setDocs({});
+                  }}
+                  className={cn(
+                    "focus-ring flex min-h-11 items-center justify-center gap-2 rounded-md px-2 text-sm font-semibold transition-colors duration-200",
+                    type === t ? "bg-card text-foreground shadow-1" : "text-muted-foreground",
+                  )}
+                >
+                  {t === "TECHNICIAN" ? <Wrench aria-hidden className="size-5" strokeWidth={1.75} /> : <Building2 aria-hidden className="size-5" strokeWidth={1.75} />}
+                  {t === "TECHNICIAN" ? c.verify.tech : c.verify.company}
+                </button>
               ))}
-            </select>
-          </label>
-          {type === "COMPANY" && (
-            <label className="flex flex-col gap-2 text-[13px] font-semibold">
-              {c.verify.companyName}
-              <Input id="v-company" maxLength={200} value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
-            </label>
-          )}
-        </div>
+            </div>
 
-        <h2 className="m-0 mt-1 text-base font-semibold">{c.verify.docsTitle}</h2>
-        <div className="flex flex-col gap-3">
-          {required.map((kind, i) => {
-            const [ar, en] = DOC_LABELS[kind] ?? [kind, kind];
-            const Icon = docIcon(kind);
-            const done = !!docs[kind];
-            return (
-              <label
-                key={kind}
-                style={{ ["--i" as string]: i }}
-                className={cn(
-                  "v2-rise flex min-h-[68px] cursor-pointer items-center gap-3 rounded-lg bg-card px-4 py-3 focus-within:shadow-focus",
-                  done ? "border-2 border-action" : "shadow-1",
-                )}
-              >
-                <span aria-hidden className={cn("grid size-11 shrink-0 place-items-center rounded-md", done ? "bg-action-soft text-action-text" : "bg-divider text-muted-foreground")}>
-                  <Icon className="size-[22px]" strokeWidth={1.75} />
-                </span>
-                <span className="min-w-0 flex-1 text-sm font-semibold">{L(ar, en)}</span>
-                {uploading === kind ? (
-                  <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
-                    <Loader2 aria-hidden className="size-4 animate-spin" />
-                    {c.verify.uploading}
-                  </span>
-                ) : done ? (
-                  <StatusBadge tone="success">{c.verify.uploaded}</StatusBadge>
-                ) : (
-                  <span className="flex items-center gap-1 text-[13px] font-semibold text-action-text">
-                    <Upload aria-hidden className="size-4" strokeWidth={1.75} />
-                    {c.verify.upload}
-                  </span>
-                )}
-                <input type="file" accept="image/*" className="sr-only" onChange={(e) => void upload(kind, e.target.files?.[0])} />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="flex flex-col gap-2 text-[13px] font-semibold">
+                {c.verify.country}
+                <select
+                  className="focus-ring h-12 w-full rounded-md border-[1.5px] border-input bg-card px-3 text-[15px] font-normal"
+                  value={countryCode}
+                  onChange={(e) => {
+                    setCountryCode(e.target.value);
+                    setDocs({});
+                  }}
+                >
+                  {countries.map((x) => (
+                    <option key={x.code} value={x.code}>
+                      {name(x)}
+                    </option>
+                  ))}
+                </select>
               </label>
-            );
-          })}
-        </div>
+              {type === "COMPANY" && (
+                <label className="flex flex-col gap-2 text-[13px] font-semibold">
+                  {c.verify.companyName}
+                  <Input id="v-company" maxLength={200} value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
+                </label>
+              )}
+            </div>
 
-        <label className="flex flex-col gap-2 text-[13px] font-semibold">
-          {c.verify.note}
-          <Textarea id="v-note" rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} className="font-normal" />
-        </label>
+            <h2 className="m-0 mt-1 text-base font-semibold">{c.verify.docsTitle}</h2>
+            <div className="flex flex-col gap-3">
+              {required.map((kind, i) => {
+                const [ar, en] = DOC_LABELS[kind] ?? [kind, kind];
+                const Icon = docIcon(kind);
+                const done = !!docs[kind];
+                return (
+                  <label
+                    key={kind}
+                    style={{ ["--i" as string]: i }}
+                    className={cn(
+                      "v2-rise flex min-h-[68px] cursor-pointer items-center gap-3 rounded-lg bg-card px-4 py-3 focus-within:shadow-focus",
+                      done ? "border-2 border-action" : "shadow-1",
+                    )}
+                  >
+                    <span aria-hidden className={cn("grid size-11 shrink-0 place-items-center rounded-md", done ? "bg-action-soft text-action-text" : "bg-divider text-muted-foreground")}>
+                      <Icon className="size-[22px]" strokeWidth={1.75} />
+                    </span>
+                    <span className="min-w-0 flex-1 text-sm font-semibold">{L(ar, en)}</span>
+                    {uploading === kind ? (
+                      <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
+                        <Loader2 aria-hidden className="size-4 animate-spin" />
+                        {c.verify.uploading}
+                      </span>
+                    ) : done ? (
+                      <StatusBadge tone="success">{c.verify.uploaded}</StatusBadge>
+                    ) : (
+                      <span className="flex items-center gap-1 text-[13px] font-semibold text-action-text">
+                        <Upload aria-hidden className="size-4" strokeWidth={1.75} />
+                        {c.verify.upload}
+                      </span>
+                    )}
+                    <input type="file" accept="image/*" className="sr-only" onChange={(e) => void upload(kind, e.target.files?.[0])} />
+                  </label>
+                );
+              })}
+            </div>
 
-        <p className="m-0 text-[13px] leading-[1.7] text-muted-foreground">{c.verify.private}</p>
+            <label className="flex flex-col gap-2 text-[13px] font-semibold">
+              {c.verify.note}
+              <Textarea id="v-note" rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} className="font-normal" />
+            </label>
 
-        <div className="mt-auto pt-2 max-lg:sticky max-lg:bottom-0 max-lg:-mx-5 max-lg:bg-background max-lg:px-5 max-lg:pb-6">
-          <button
-            type="button"
-            disabled={!ready || submitting}
-            aria-busy={submitting}
-            onClick={() => void submit()}
-            className="focus-ring press flex h-[54px] w-full items-center justify-center gap-2 rounded-md bg-action text-base font-semibold text-action-foreground hover:bg-action-hover disabled:opacity-50"
-          >
-            {submitting && <Loader2 aria-hidden className="size-5 animate-spin" />}
-            {c.verify.send}
-          </button>
-        </div>
+            <p className="m-0 text-[13px] leading-[1.7] text-muted-foreground">{c.verify.private}</p>
+
+            <div className="mt-auto pt-2 max-lg:sticky max-lg:bottom-0 max-lg:-mx-5 max-lg:bg-background max-lg:px-5 max-lg:pb-6">
+              <button
+                type="button"
+                disabled={!ready || submitting}
+                aria-busy={submitting}
+                onClick={() => void submit()}
+                className="focus-ring press flex h-[54px] w-full items-center justify-center gap-2 rounded-md bg-action text-base font-semibold text-action-foreground hover:bg-action-hover disabled:opacity-50"
+              >
+                {submitting && <Loader2 aria-hidden className="size-5 animate-spin" />}
+                {c.verify.send}
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

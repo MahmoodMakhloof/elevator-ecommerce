@@ -51,7 +51,7 @@ F cabin factory, P provider (verified technician / company), A admin.
 
 | Feature | Roles | CA | BA | WS | TP | AD |
 |---|---|---|---|---|---|---|
-| Pro verification (technician / company documents) | C, A | ✓ `settings/verification` | — (the provider area in CA needs it first) | ✓ `/profile/verification` | — | ✓ `/verifications` |
+| Pro verification (technician / company documents; one `VerifyCard` on home, account and provider area until it is approved, then the page shows the status and the form opens on request) | C, A | ✓ `settings/verification` | — (the provider area in CA needs it first) | ✓ `/profile/verification` | — | ✓ `/verifications` |
 | Trust profile (ratings per market, verifications, confirmed deals, upheld reports; `docs/TRUST_PROFILE.md`) | C, T, F, P, A | ✅ `TrustCard` on `/technicians/[id]` and `/used/seller/[id]` (offer card keeps its own rating + confirmed-deals badge) | ✅ «ملف الثقة» `/account/trust` (own, `/trust/me`) from More; cards on `/used/seller/[id]` | ✚ `TrustCard` on `/technicians/[id]`, `/used/seller/[id]` | ✚ `/dashboard/trust` (own), card on used seller page | ✚ section on `/users/[id]` |
 | Account deletion | C, T, F, P | ✓ | ✓ `account/delete` | ✓ `/account/delete` | ✓ settings card | — |
 | Partner applications / join | T, F, A | — | ✓ `(auth)/join` | ✓ `/join` | ✓ login link | ✓ `/partner-applications` |
@@ -87,7 +87,7 @@ F cabin factory, P provider (verified technician / company), A admin.
 | «فني فوري» (INSTANT dispatch, off by default via `services.dispatchMode`): nearest-first waves, first-accept-wins, stepper → report → direct payment confirm → rate; technician pending card + job + report; admin board + cancel/re-dispatch | C, P, A | ✓ job stepper (`/technicians/jobs/[id]`), address on request, `/provider/instant/[id]` + report | — | ✓ same screens | — | ✓ `/dashboard/providers/instant`, dispatch section on `/providers/settings` |
 | «فني فوري» PR2: commission (`services.jobCommissionEnabled`, off by default), settlement after the dispute window (exactly-once, `JOB_COMMISSION` invoice), customer/technician disputes + admin resolve, dues limit, technician earnings | C, P, A | ✓ dispute box on the job stepper; technician `/provider/earnings`, money block + dues banner on `/provider/instant/[id]` | — | ✓ same (`/provider/earnings`) | — | ✓ settlements + disputes tabs, resolve on the job page, commission settings, ops inbox `instantJobDisputes` |
 | «فني فوري» PR3: pay through Montra (`services.jobPayment`, off by default): wallet or bank receipt, payout to the technician wallet after the window, refund on disputes | C, P, A, F | ✓ pay step on the job stepper (wallet / bank + receipt); technician earnings «مدفوع لمونترا» | — | ✓ same | — | ✓ «المدفوعات» receipt queue, REFUND on disputes, payment mode on the board, `jobPayment` in settings |
-| Provider inbox, offer, decline, report | P | ✓ «حسابي كمقدّم خدمة» (`/provider`; unverified → verification flow) | — (moved; `unsupported` points to CA) | ✓ `/provider` | — | ✓ |
+| Provider inbox, offer, decline, report | P | ✓ «عملي على مونترا» (`/provider`; unverified → `VerifyCard`) | — (moved; `unsupported` points to CA) | ✓ `/provider` | — | ✓ |
 | Provider profile, reviews, maintenance contracts | P | ✓ `/provider/profile`, `/reviews`, `/contracts` | — | ✓ | — | ✓ |
 | Subscription (wallet / receipt) | P, A | ✓ `/provider/subscription` | — | ✓ | — | ✓ `/providers/subscriptions` |
 | Categories, phase settings, KPIs, reports | A | — | — | — | — | ✓ |

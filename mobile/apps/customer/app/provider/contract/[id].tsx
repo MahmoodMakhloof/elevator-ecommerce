@@ -3,8 +3,9 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { ErrorState, Loading, Screen, contractsApi, useApi, useI18n } from '@montra/core';
 import { ContractView } from '../../../src/features/services/ContractKit';
+import { signedInOnly } from '../../../src/components/signedInOnly';
 
-export default function ProviderContractScreen() {
+function ProviderContractScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useI18n();
   const { data, error, loading, refreshing, refresh, reload, setData } = useApi((signal) => contractsApi.providerContract(String(id), signal), [id]);
@@ -17,3 +18,5 @@ export default function ProviderContractScreen() {
     </Screen>
   );
 }
+
+export default signedInOnly('contracts.screens.detail', ProviderContractScreen);

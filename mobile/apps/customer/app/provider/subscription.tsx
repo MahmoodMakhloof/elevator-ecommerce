@@ -28,10 +28,11 @@ import {
   useApi,
   useI18n,
 } from '@montra/core';
+import { signedInOnly } from '../../src/components/signedInOnly';
 
 const MONTHS = [1, 3, 6, 12];
 
-export default function ProviderSubscriptionScreen() {
+function ProviderSubscriptionScreen() {
   const { t, locale } = useI18n();
   const { data: plan, error, loading, refreshing, refresh, reload } = useApi((signal) => servicesApi.subscriptionPlan(signal), []);
   const [months, setMonths] = useState(1);
@@ -170,6 +171,8 @@ export default function ProviderSubscriptionScreen() {
     </Screen>
   );
 }
+
+export default signedInOnly('provider.screens.subscription', ProviderSubscriptionScreen);
 
 const styles = StyleSheet.create({
   gap: { gap: 12 },

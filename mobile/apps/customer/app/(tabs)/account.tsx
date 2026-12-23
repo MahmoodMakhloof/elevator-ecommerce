@@ -1,7 +1,12 @@
 /**
- * OWNER: agent "customer-market" — Account tab (docs/UX_IA.md §1): profile, verification,
- * wallet, rewards, favorites, «حسابي كمقدّم خدمة» (verified providers only; others see
- * «سجّل كفني أو شركة»), language, country, help and legal, sign out (guest: sign-in + language).
+ * OWNER: agent "customer-market" — Account tab (docs/UX_IA.md §1), one list per state:
+ *   guest       one sign-in card, then «انضم إلى مونترا» (technician / company, trader / factory)
+ *   customer    wallet, bills, rewards, invitation, favorites; at the end the way in for a
+ *               technician or a company
+ *   technician  first what they work with («عملي على مونترا»: jobs and offers, public profile,
+ *   / company   past work, reviews, earnings; a company also tenders and contracts), then the
+ *               same account rows. Not verified yet: one VerifyCard in its place
+ * All end with language, country, help and legal, sign out.
  * Orders, requests and projects moved to «طلباتي»; notifications to «الرسائل».
  * Guides, warranty, about and legal pages sit behind one «المساعدة والمعلومات» row that
  * opens a sheet, so the tab stays a short list (docs/DESIGN_PREMIUM.md ق١).
@@ -10,7 +15,7 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import Constants from 'expo-constants';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, type Href } from 'expo-router';
 import {
   Card,
   Divider,
@@ -28,11 +33,15 @@ import {
   useSession,
   type IconName,
 } from '@montra/core';
-import { SignInPrompt } from '../../src/components/SignInPrompt';
 import { openSupport, openWebPage, supportWhatsapp } from '../../src/features/account/links';
 import { usePendingAnswers } from '../../src/features/answers/pending';
 import { CountBadge } from '../../src/features/answers/CountBadge';
+import { GuestCard } from '../../src/features/account/GuestCard';
 import { ProfileHeader } from '../../src/features/account/ProfileHeader';
+import { VerifyCard } from '../../src/features/account/VerifyCard';
+import { useProStatus } from '../../src/features/account/useProStatus';
+import { workLinks } from '../../src/features/account/workLinks';
+import { joinAsPro, openBusinessApp } from '../../src/features/onboarding/flow';
 import { getLastCountry } from '../../src/features/market/storage';
 
 interface Row {
@@ -75,6 +84,7 @@ export default function TabsAccountScreen() {
   const [countryCode, setCountryCode] = useState<string | null>(null);
   const [infoOpen, setInfoOpen] = useState(false);
   const answers = usePendingAnswers();
+  const pro = useProStatus();
 
   // Refresh cheap things whenever the tab is shown (after reading notifications, changing country…).
   useFocusEffect(
@@ -148,12 +158,19 @@ export default function TabsAccountScreen() {
     </Modal>
   );
 
+  const joinPro: Row = { key: 'join-pro', icon: 'construct-outline', title: t('account.menu.joinPro'), subtitle: t('account.menu.joinProHint'), onPress: () => joinAsPro(signedIn) };
+
   if (!signedIn || !user) {
     return (
       <Screen scroll>
-        <View style={styles.guest}>
-          <SignInPrompt title={t('account.guest')} message={t('account.guestHint')} />
-        </View>
+        <GuestCard />
+        <Section
+          title={t('account.sections.join')}
+          rows={[
+            joinPro,
+            { key: 'join-trader', icon: 'storefront-outline', title: t('account.menu.joinTrader'), subtitle: t('account.menu.joinTraderHint'), onPress: () => void openBusinessApp() },
+          ]}
+        />
         <Section title={t('account.sections.settings')} rows={settings} />
         <Section title={t('account.sections.help')} rows={help} />
         {version ? <Text variant="small" center>{t('account.version', { version })}</Text> : null}
@@ -162,43 +179,41 @@ export default function TabsAccountScreen() {
     );
   }
 
-  const mine: Row[] = [
-    // v10: «بانتظار إجابتك» — deal questions and ratings waiting for me (count badge).
-    {
-      key: 'answers',
-      icon: 'help-circle-outline',
-      title: t('buyer.answers.title'),
-      subtitle: answers.total > 0 ? t('buyer.answers.rowWaiting', { count: answers.total }) : t('buyer.answers.rowNone'),
-      trailing: <CountBadge count={answers.total} />,
-      onPress: () => router.push('/answers'),
-    },
-    // Verification applies to customer accounts only (the backend refuses other roles).
-    ...(isCustomer(user)
+  // A verified technician or company, or a customer who also runs a provider profile.
+  const works = isCustomer(user) && isServiceProvider(user);
+  const work: Row[] = [
+    ...(works
+      ? [{ key: 'jobs', icon: 'construct-outline' as IconName, title: t('account.menu.jobs'), subtitle: t('account.menu.jobsHint'), onPress: () => router.push('/provider') }]
+      : []),
+    ...workLinks(t, user.proType === 'COMPANY')
+      // Before the verification only the photos of past work can be added (they go with the application).
+      .filter((l) => works || l.key === 'works')
+      .map((l) => ({ key: l.key, icon: l.icon, title: l.title, onPress: () => router.push(l.href as Href) })),
+    ...(works
       ? [
           {
             key: 'verification',
             icon: 'shield-checkmark-outline' as IconName,
             title: t('account.menu.verification'),
-            subtitle: user.proType ? t('account.menu.verificationDone') : t('account.menu.verificationHint'),
+            subtitle: pro.role && pro.state !== 'verified' ? undefined : t('account.menu.verificationDone'),
             onPress: () => router.push('/settings/verification'),
           },
-          // PROVIDERS: «حسابي كمقدّم خدمة» for verified technicians/companies only;
-          // everyone else gets the way in (verification) instead of a missing row.
-          isServiceProvider(user)
-            ? {
-                key: 'provider-account',
-                icon: 'briefcase-outline' as IconName,
-                title: t('account.menu.providerAccount'),
-                subtitle: t('account.menu.providerHintVerified'),
-                onPress: () => router.push('/provider'),
-              }
-            : {
-                key: 'provider-apply',
-                icon: 'briefcase-outline' as IconName,
-                title: t('account.menu.providerApply'),
-                subtitle: t('account.menu.providerHintApply'),
-                onPress: () => router.push('/settings/verification'),
-              },
+        ]
+      : []),
+  ];
+
+  const mine: Row[] = [
+    // v10: «بانتظار إجابتك» — deal questions and ratings waiting for me, only while there are any.
+    ...(answers.total > 0
+      ? [
+          {
+            key: 'answers',
+            icon: 'help-circle-outline' as IconName,
+            title: t('buyer.answers.title'),
+            subtitle: t('buyer.answers.rowWaiting', { count: answers.total }),
+            trailing: <CountBadge count={answers.total} />,
+            onPress: () => router.push('/answers'),
+          },
         ]
       : []),
     { key: 'wallet', icon: 'wallet-outline', title: t('store.links.wallet'), onPress: () => router.push('/shop/wallet') },
@@ -210,14 +225,18 @@ export default function TabsAccountScreen() {
 
   return (
     <Screen scroll>
-      <ProfileHeader user={user} />
+      <ProfileHeader user={user} pro={pro} />
       {/* Email sign-ups that have not entered the emailed code yet (security audit 2026-12-07). */}
       {user.email && user.emailVerifiedAt === null ? (
         <Card padded={false}>
           <ListItem leading="mail-unread-outline" title={t('onboarding.email.verifyBanner')} onPress={() => router.push('/settings/verify-email')} />
         </Card>
       ) : null}
+      <VerifyCard pro={pro} />
+      {works || pro.role ? <Section title={t('account.sections.work')} rows={work} /> : null}
       <Section title={t('account.sections.mine')} rows={mine} />
+      {/* The way in stays with the customer who may also do the work (verification is for customer accounts). */}
+      {isCustomer(user) && !works && !pro.role ? <Rows rows={[joinPro]} /> : null}
       <Section title={t('account.sections.settings')} rows={settings} />
       <Section title={t('account.sections.help')} rows={help} />
       <Card padded={false}>
@@ -234,5 +253,4 @@ export default function TabsAccountScreen() {
 
 const styles = StyleSheet.create({
   section: { gap: 8 },
-  guest: { minHeight: 280 },
 });

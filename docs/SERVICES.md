@@ -35,6 +35,9 @@ glass-cladding, painting-finishing (SITE_WORKS); cranes-transport (LOGISTICS); s
   uploads only — `POST /upload/image`, refused otherwise with 400 `MEDIA_NOT_ALLOWED`). Keyed by the user so an applicant
   can add proof before approval. Who: verified pros, users with a PENDING/APPROVED verification, or `declaredRole`
   TECHNICIAN/COMPANY (else 403 `NOT_A_PROVIDER`).
+- **What the account is** (`User.declaredRole`): `POST /verification` sets it to the type applied for while the account is
+  not verified yet (it was left as «customer»); an approval sets it to the approved type, unless the person said OWNER
+  after applying. The homes, the account pages and the verification card follow it (`docs/UX_IA.md`, «الحالات الأربع»).
   - `GET /provider/works` → `{ max, maxCaption, offeredCategoryIds, items: [{ id, category, caption, updatedAt, photos: [{ id, url, hidden, hiddenReason }] }] }`
   - `PUT /provider/works/:categoryId` `{ caption?, photos: string[] }` replaces that service (kept photos keep their
     moderation; an empty caption + no photos deletes it) · `DELETE /provider/works/:categoryId`

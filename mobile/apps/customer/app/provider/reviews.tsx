@@ -3,8 +3,9 @@
 import { FlatList, StyleSheet, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { Card, EmptyState, ErrorState, ListSkeleton, Screen, Stars, Text, formatDate, servicesApi, usePagedList, useI18n, useTheme } from '@montra/core';
+import { signedInOnly } from '../../src/components/signedInOnly';
 
-export default function ProviderReviewsScreen() {
+function ProviderReviewsScreen() {
   const { t, locale } = useI18n();
   const theme = useTheme();
   const list = usePagedList((page, signal) => servicesApi.myReviews({ page, limit: 20 }, signal), []);
@@ -40,5 +41,7 @@ export default function ProviderReviewsScreen() {
     </Screen>
   );
 }
+
+export default signedInOnly('provider.screens.reviews', ProviderReviewsScreen);
 
 const styles = StyleSheet.create({ gap: { gap: 6 }, row: { flexDirection: 'row', alignItems: 'center', gap: 8 } });

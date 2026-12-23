@@ -10,8 +10,10 @@
 import Link from "next/link";
 import { BadgeCheck, BookOpen, Building2, Calculator, ChevronLeft, ChevronRight, Cpu, ListChecks, PanelsTopLeft, Search, Wrench, type LucideIcon } from "lucide-react";
 import { usePilot } from "@/components/providers/site-config-provider";
+import { proRole } from "@/lib/home/pro";
 import { useHomeCopy } from "@/lib/i18n/home";
 import { isHrefOpen } from "@/lib/pilot";
+import { useAuthStore } from "@/lib/store/auth.store";
 import { cn } from "@/lib/utils";
 import { ToolArt } from "./DesignArt";
 import { Band, SectionHead, goClass, liftClass } from "./parts";
@@ -36,9 +38,11 @@ export function ToolsSection({ guides }: { guides: HomeGuideLink[] }) {
   const pilot = usePilot();
   const Arrow = c.ar ? ChevronLeft : ChevronRight;
   const tools = TOOLS.filter((t) => isHrefOpen(pilot, t.href));
+  // A technician or a company works with them; the rest use them before asking.
+  const trade = useAuthStore((s) => (s.sessionState === "authenticated" ? proRole(s.user) : null));
   return (
     <Band id="tools" labelledBy="tools-title" className="bg-background">
-      <SectionHead id="tools-title" title={c.tools.title} lead={c.tools.lead} />
+      <SectionHead id="tools-title" title={trade ? c.tools.trade[trade] : c.tools.title} lead={trade ? undefined : c.tools.lead} />
       {/* Design canvas: white cards with their picture on a light band; phones swipe a row. */}
       <ul className="-mx-5 m-0 flex list-none gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4 lg:gap-5">
         {tools.map(({ key, href }, i) => {

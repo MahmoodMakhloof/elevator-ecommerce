@@ -75,7 +75,7 @@ export function apiError(err: unknown, fallback: string): string {
 
 export const DOC_LABELS: Record<string, [string, string]> = {
   NATIONAL_ID: ["البطاقة الشخصية / الهوية", "National ID"],
-  PROFESSION_PROOF: ["إثبات المهنة (كارنيه النقابة أو شهادة)", "Proof of profession (union card or certificate)"],
+  PROFESSION_PROOF: ["إثبات المهنة (بطاقة النقابة أو شهادة)", "Proof of profession (union card or certificate)"],
   COMMERCIAL_REGISTER: ["السجل التجاري", "Commercial register"],
   TAX_CARD: ["البطاقة الضريبية", "Tax card"],
   OTHER: ["مستند آخر", "Other document"],

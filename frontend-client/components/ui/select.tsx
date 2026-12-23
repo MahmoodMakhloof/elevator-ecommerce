@@ -4,9 +4,14 @@ import * as React from "react";
 import * as SelectPrimitive from "@radix-ui/react-select";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 
+import { useI18nOptional } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-const Select = SelectPrimitive.Root;
+/** Radix reads the direction from a prop, not from <html dir>: without it an Arabic field shows its text on the left. */
+function Select(props: React.ComponentProps<typeof SelectPrimitive.Root>) {
+  const { dir } = useI18nOptional();
+  return <SelectPrimitive.Root dir={dir} {...props} />;
+}
 
 const SelectGroup = SelectPrimitive.Group;
 

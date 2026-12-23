@@ -21,8 +21,4 @@ export const home = {
   },
   latestTitle: 'طلباتك المفتوحة',
   latestFailed: 'تعذّر تحميل طلباتك.',
-  verifyTitle: 'فني أو شركة؟',
-  verifyBody: 'وثّق حسابك ليرى التجار شارة «موثّق» ويعطوك أسعار المحترفين.',
-  verifyBodyManaged: 'وثّق حسابك لتحصل على أسعار المحترفين من مونترا.',
-  verifyAction: 'وثّق حسابك',
 } satisfies Messages;

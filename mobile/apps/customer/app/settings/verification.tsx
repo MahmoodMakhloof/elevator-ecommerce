@@ -4,6 +4,7 @@
  * status card is always first.
  */
 
+import { useState } from 'react';
 import { Stack, router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import {
@@ -26,6 +27,7 @@ import {
 import { SignInPrompt } from '../../src/components/SignInPrompt';
 import { VerificationForm } from '../../src/features/account/VerificationForm';
 import { VerificationStatus } from '../../src/features/account/VerificationStatus';
+import { effectiveRole, isProRole } from '../../src/features/onboarding/role';
 
 export default function SettingsVerificationScreen() {
   const { t } = useI18n();
@@ -35,6 +37,8 @@ export default function SettingsVerificationScreen() {
   const signedIn = useSession((s) => s.status === 'signedIn');
   const user = useSession((s) => s.user);
   const customer = isCustomer(user);
+  // Verified already: the form (another type, new documents) opens on request.
+  const [again, setAgain] = useState(false);
   const { data, error, loading, refreshing, refresh, reload } = useApi(() => verificationApi.myVerification(), [], {
     enabled: signedIn && customer,
   });
@@ -75,6 +79,10 @@ export default function SettingsVerificationScreen() {
   }
 
   const pending = data.latest?.status === 'PENDING';
+  const role = effectiveRole(user);
+  // A verified technician who now says «شركة» came to apply as one: the form is what they need.
+  const asVerified = !isProRole(role) || role === data.proType;
+  const settled = !!data.proType && asVerified && !pending && data.latest?.status !== 'REJECTED' && !again;
   return (
     <Screen scroll refreshing={refreshing} onRefresh={() => void refresh()}>
       {header}
@@ -101,11 +109,17 @@ export default function SettingsVerificationScreen() {
           </Text>
           <Button label={t('onboarding.status.start')} icon="camera-outline" fullWidth onPress={() => router.push({ pathname: '/request/new', params: { mode: 'camera' } })} />
         </View>
+      ) : settled ? (
+        <View style={styles.actions}>
+          <Button label={t('market.verification.toJobs')} fullWidth onPress={() => router.push('/provider')} />
+          <Button label={t('market.verification.again')} variant="actionOutline" fullWidth onPress={() => setAgain(true)} />
+        </View>
       ) : (
         // One application at a time; a verified user may re-apply (e.g. technician → company).
         <VerificationForm
           mine={data}
           defaultCountry={user?.countryCode ?? null}
+          startType={isProRole(role) ? role : undefined}
           onSubmitted={() => {
             void refresh();
             void useSession.getState().refreshMe().catch(() => undefined);
@@ -121,4 +135,5 @@ const styles = StyleSheet.create({
   hero: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
   pro: { paddingHorizontal: 12, paddingVertical: 8, alignSelf: 'center' },
   card: { padding: 16, gap: 12 },
+  actions: { gap: 12 },
 });

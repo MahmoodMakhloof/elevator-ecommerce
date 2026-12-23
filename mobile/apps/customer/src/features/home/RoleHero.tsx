@@ -86,7 +86,8 @@ const styles = StyleSheet.create({
   card: { marginHorizontal: 16, marginTop: -40, flexDirection: 'row', paddingHorizontal: 2, overflow: 'hidden' },
   action: { flex: 1, alignItems: 'center', gap: 6, paddingTop: 14, paddingBottom: 10, minHeight: 48 },
   actionIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  actionLabel: { textAlign: 'center', fontSize: 13, lineHeight: 20, fontWeight: '500' },
+  // The full column width: a box as tight as the word loses its last letter on some Android phones («المتجر»).
+  actionLabel: { alignSelf: 'stretch', textAlign: 'center', fontSize: 13, lineHeight: 20, fontWeight: '500' },
   // Four labels on one line each at 360.
   actionLabelNarrow: { fontSize: 12 },
   count: { position: 'absolute', top: -4, start: -4, minWidth: 20, height: 20, borderRadius: 10, borderWidth: 2, paddingHorizontal: 3, alignItems: 'center', justifyContent: 'center' },

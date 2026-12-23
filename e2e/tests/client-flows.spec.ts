@@ -21,8 +21,8 @@ test.describe("client critical flows", () => {
 
     await submitClientEmailLogin(page, own.user.email, REGISTERED_CUSTOMER_PASSWORD);
 
-    // Lands on /items and the header now shows the authenticated account menu.
-    await page.waitForURL(/\/items(\?|$)/, { timeout: 30_000 });
+    // Lands on the home page and the header now shows the authenticated account menu.
+    await page.waitForURL((u) => u.pathname === "/", { timeout: 30_000 });
 
     // The logged-out "register" CTA is gone as the authenticated signal.
     await expect(

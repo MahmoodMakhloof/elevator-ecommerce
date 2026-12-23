@@ -31,13 +31,12 @@ export async function submitClientEmailLogin(page: Page, email: string, password
 
 /**
  * Log in to the CLIENT (customer) marketplace via the real UI.
- * Login route is /login; default post-login redirect is /items.
+ * Login route is /login; without a ?redirect= it leads home (each account type has its own).
  */
 export async function loginClient(page: Page) {
   await page.goto("/login");
   await submitClientEmailLogin(page, CREDS.customer.email, CREDS.customer.password);
-  // After login the client pushes to /items.
-  await page.waitForURL(/\/items(\?|$)/, { timeout: 30_000 });
+  await page.waitForURL((u) => u.pathname === "/", { timeout: 30_000 });
 }
 
 /**

@@ -34,8 +34,9 @@ import {
   useI18n,
   useRegions,
 } from '@montra/core';
+import { signedInOnly } from '../../src/components/signedInOnly';
 
-export default function ProviderEditScreen() {
+function ProviderEditScreen() {
   const { t, locale } = useI18n();
   const me = useApi((signal) => servicesApi.myProvider(signal), []);
   const countries = useCountries();
@@ -202,6 +203,8 @@ export default function ProviderEditScreen() {
     </Screen>
   );
 }
+
+export default signedInOnly('provider.screens.edit', ProviderEditScreen);
 
 const styles = StyleSheet.create({
   gap: { gap: 12 },
