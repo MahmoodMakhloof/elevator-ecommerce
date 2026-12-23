@@ -1,8 +1,9 @@
 /**
  * A-Welcome «من أنت؟» — first screen of the onboarding (shown once on the first
- * launch, and from the sign-in screen's back). The answer is kept on the device
- * (src/features/onboarding/role.ts) and shapes the Home and the next steps:
- * technicians and companies get the PRO verification step after their profile.
+ * launch, and from the sign-in screen's back). The answer seeds the new account
+ * (src/features/onboarding/role.ts) and the next steps: technicians and companies
+ * get the PRO verification step after their profile. The Home stays the common one
+ * until they sign in.
  * Traders and cabin factories are pointed to the business app.
  * The ink hero stays within a third of the screen (premium ق٢): compact spacing, and on short
  * screens the body line is dropped and the hero is capped at height / 3.

@@ -34,6 +34,7 @@ import { OnboardingHeading, OnboardingLayout } from '../../src/features/onboardi
 import { isProRole, onboardingTotal, parseRole, useAppRole } from '../../src/features/onboarding/role';
 import { openWebPage } from '../../src/features/account/links';
 import { VerifyEmailForm } from '../../src/features/account/VerifyEmailForm';
+import { useHardwareBack } from '../../src/features/onboarding/useHardwareBack';
 
 type Mode = 'signin' | 'signup';
 
@@ -148,6 +149,15 @@ export default function EmailSignInScreen() {
     }
   };
 
+  const back = () => goStep('sign-in', flow, parseRole(params.role));
+  // Android back is the header button: the number step (after a sign-up: «لاحقًا»).
+  useHardwareBack(() => {
+    if (busy) return true;
+    if (verifyNext) verifyNext();
+    else back();
+    return true;
+  });
+
   const toggleEye = (
     <Pressable
       onPress={() => setShowPassword((v) => !v)}
@@ -171,7 +181,7 @@ export default function EmailSignInScreen() {
 
   return (
     <OnboardingLayout
-      onBack={() => goStep('sign-in', flow, parseRole(params.role))}
+      onBack={back}
       step={signup ? { n: 1, total: onboardingTotal(role) } : undefined}
       footer={
         <>

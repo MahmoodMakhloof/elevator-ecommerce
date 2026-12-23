@@ -56,7 +56,7 @@ export default function TenderScreen() {
   const [justAwarded, setJustAwarded] = useState(false);
   const [openBid, setOpenBid] = useState<string | null>(null);
 
-  if (!signedIn) return <Screen><GuestGate /></Screen>;
+  if (!signedIn) return <Screen><GuestGate title={t('tenders.screens.mine')} /></Screen>;
   if (loading && !tender) return <Screen padded={false}><DetailSkeleton blocks={3} /></Screen>;
   if (error || !tender) return <Screen padded={false}><ErrorState error={error} onRetry={reload} /></Screen>;
   const tn = tender;

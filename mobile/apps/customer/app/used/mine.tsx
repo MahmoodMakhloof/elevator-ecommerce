@@ -26,7 +26,7 @@ export default function MyUsedListingsScreen() {
     [tab, user?.id],
     { enabled: !!user },
   );
-  if (!user) return <GuestGate />;
+  if (!user) return <GuestGate title={t('used.mine.title')} />;
   if (list.loading && !list.items.length) return <ListSkeleton />;
   if (list.error && !list.items.length) return <ErrorState error={list.error} onRetry={list.reload} />;
   return (

@@ -20,8 +20,9 @@ import {
   type TechnicianHome,
   type UseApiResult,
 } from '@montra/core';
-import { useEffect } from 'react';
-import { effectiveRole, syncedDeviceRole, useAppRole, type AppRole } from '../onboarding/role';
+import { useCallback, useEffect } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { effectiveRole, isVerifiedRole, useAppRole, type AppRole } from '../onboarding/role';
 
 export interface RoleHome {
   role: AppRole;
@@ -51,22 +52,20 @@ export interface RoleHome {
 export function useRoleHome(): RoleHome {
   const user = useSession((s) => s.user);
   const signedIn = useSession((s) => s.status === 'signedIn');
-  const chosen = useAppRole((s) => s.chosen);
   const roleHydrated = useAppRole((s) => s.hydrated);
   const customer = signedIn && isCustomer(user);
-  const declared = user?.declaredRole;
 
   useEffect(() => {
     void useAppRole.getState().hydrate();
   }, []);
 
-  // Server wins (v11 roles): a device role that disagrees with /auth/me is replaced,
-  // so an old A-Welcome «فني» never brings the technician Home back.
-  useEffect(() => {
-    if (!signedIn || !roleHydrated) return;
-    const next = syncedDeviceRole(declared, useAppRole.getState().chosen);
-    if (next) useAppRole.getState().choose(next);
-  }, [signedIn, roleHydrated, declared]);
+  // Signed in and out of the onboarding: the account says who this is, so the A-Welcome answer is
+  // dropped and never reaches the next person who signs up on this phone.
+  useFocusEffect(
+    useCallback(() => {
+      if (signedIn && roleHydrated) useAppRole.getState().forget();
+    }, [signedIn, roleHydrated]),
+  );
 
   // Only needed to know a pending application's type (the Home follows it before approval).
   const verification = useApi(() => verificationApi.myVerification(), [user?.id], { enabled: customer && !user?.proType });
@@ -74,8 +73,8 @@ export function useRoleHome(): RoleHome {
 
   const latest = verification.data?.latest;
   const pending = latest?.status === 'PENDING';
-  // declaredRole from the server decides; a pending application no longer switches the Home.
-  const role = effectiveRole(user, chosen, signedIn);
+  // declaredRole from the server decides (a pending application does not switch the Home); a guest has none.
+  const role = effectiveRole(signedIn ? user : null);
   const providerExtras = customer && role === 'OWNER' && isServiceProvider(user);
   const tech = useApi((signal) => homeApi.technicianHome(signal), [user?.id, role], { enabled: customer && (role === 'TECHNICIAN' || providerExtras) });
   const company = useApi((signal) => homeApi.companyHome(signal), [user?.id, role], { enabled: customer && role === 'COMPANY' });
@@ -94,10 +93,7 @@ export function useRoleHome(): RoleHome {
   return {
     role,
     signedIn,
-    // `proType` is only set once an admin approved the application.
-    // Verified for THIS Home's role (owner, 2026-12-21): a verified technician who
-    // declares «شركة» is not a verified company.
-    verified: !!user?.proVerifiedAt && user?.proType === (role === 'COMPANY' ? 'COMPANY' : 'TECHNICIAN'),
+    verified: isVerifiedRole(user),
     pending,
     providerExtras,
     requests,

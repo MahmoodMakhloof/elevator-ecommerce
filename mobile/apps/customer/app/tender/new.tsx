@@ -4,6 +4,7 @@
  * `?fromProject=<id>` → projectsApi.tenderPrefill(id); `?fromDraft=<token>` →
  * takeTenderDraft(token) (docs/BOM_TOOL.md "Tender hand-over").
  * `?edit=<id>` edits a DRAFT / unpaid tender (PATCH /tenders/:id, while `canEdit`).
+ * A guest may fill it in: the account is asked for when saving (then it saves by itself) or attaching a file.
  */
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -31,7 +32,7 @@ import {
 import { takeTenderDraft } from '../../src/features/projects/project/tenderHandoff';
 import { AttachmentsPicker, ServicePicker } from '../../src/features/tenders/kit';
 import { ScaleFields, scaleBody, scaleForm } from '../../src/features/services/ContractKit';
-import { useRequireAuth } from '../../src/lib/auth';
+import { useRequireAuth, useSignedInAction } from '../../src/lib/auth';
 
 const DAY = 86_400_000;
 
@@ -63,10 +64,6 @@ export default function NewTenderScreen() {
   const pendingRegion = useRef<string | null>(null);
   const countryRef = useRef<string | null>(null);
   const { data: regions } = useRegions(countryCode);
-
-  useEffect(() => {
-    requireAuth();
-  }, [requireAuth]);
 
   useEffect(() => {
     if (countryCode || !countries?.length) return;
@@ -133,15 +130,22 @@ export default function NewTenderScreen() {
     setServices((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s]));
   };
 
-  const submit = async () => {
-    if (!requireAuth()) return;
+  const save = useSignedInAction(() => void send());
+  const submit = () => {
     const found = {
       title: title.trim().length < 3 ? t('tenders.form.titleRequired') : undefined,
       services: services.length ? undefined : t('tenders.form.servicesRequired'),
     };
     setFieldErrors(found);
     setSubmitError(null);
-    if (found.title || found.services) return toast.error(t('common.states.fixFields'));
+    if (found.title || found.services) {
+      toast.error(t('common.states.fixFields'));
+      return;
+    }
+    save();
+  };
+
+  const send = async () => {
     if (!countryCode) return;
     const d = Math.max(1, Math.min(365, parseInt(normalizeDigits(days), 10) || 7));
     setSaving(true);
@@ -171,7 +175,7 @@ export default function NewTenderScreen() {
   const enabledCountries = (countries ?? []).filter((c) => c.isEnabled);
 
   return (
-    <Screen scroll footer={<Button label={t('tenders.form.save')} variant="electric" fullWidth loading={saving} disabled={fees?.enabled === false} onPress={() => void submit()} />}>
+    <Screen scroll footer={<Button label={t('tenders.form.save')} variant="electric" fullWidth loading={saving} disabled={fees?.enabled === false} onPress={submit} />}>
       <Stack.Screen options={{ title: editId ? t('tenders.screens.edit') : t('tenders.screens.new') }} />
       <Text variant="caption" tone="muted">{t('tenders.form.intro')}</Text>
       {submitError ? <Text variant="caption" tone="danger" accessibilityRole="alert">{submitError}</Text> : null}
@@ -199,7 +203,7 @@ export default function NewTenderScreen() {
       <ScaleFields value={scale} onChange={setScale} />
 
       <Text variant="label">{t('tenders.form.attachments')}</Text>
-      <AttachmentsPicker value={files} onChange={setFiles} />
+      <AttachmentsPicker value={files} onChange={setFiles} beforePick={() => requireAuth()} />
 
       {items.length ? (
         <Card>

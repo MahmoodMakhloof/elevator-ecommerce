@@ -20,7 +20,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { router, Stack } from 'expo-router';
+import { router, Stack, useFocusEffect } from 'expo-router';
 import {
   Button,
   Card,
@@ -34,6 +34,7 @@ import {
   Screen,
   Text,
   errorMessage,
+  isSignedIn,
   localizedName,
   marketApi,
   pickImages,
@@ -183,6 +184,14 @@ export default function ShopBatchQuoteScreen() {
       setSubmitting(false);
     }
   }, [draft, lines, locale, clear, t]);
+
+  // Back from the sign-in without an account: the pending "send" is dropped, so signing in later
+  // (to attach a file, say) does not send the request on its own.
+  useFocusEffect(
+    useCallback(() => {
+      if (!isSignedIn()) setSendWhenReady(false);
+    }, []),
+  );
 
   // Continue a pending "send" once signed in, back on this screen, and every photo is up.
   useEffect(() => {

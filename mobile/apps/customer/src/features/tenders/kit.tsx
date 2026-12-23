@@ -186,14 +186,18 @@ export function AttachmentsPicker({
   value,
   onChange,
   max = 15,
+  beforePick,
 }: {
   value: tendersApi.TenderFile[];
   onChange: (files: tendersApi.TenderFile[]) => void;
   max?: number;
+  /** Return false to stop (e.g. the guest is asked to sign in: files upload to an account). */
+  beforePick?: () => boolean;
 }) {
   const { t } = useI18n();
   const [uploading, setUploading] = useState(false);
   const add = async () => {
+    if (beforePick && !beforePick()) return;
     const { files, tooLarge } = await pickDocuments({ multiple: true, maxSizeMb: 15 });
     if (tooLarge.length) toast.error(t('tenders.kit.tooLarge', { names: tooLarge.join(', ') }));
     if (!files.length) return;

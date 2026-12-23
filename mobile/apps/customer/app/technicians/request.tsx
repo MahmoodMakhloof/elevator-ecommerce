@@ -43,7 +43,7 @@ import { CategoryPicker } from '../../src/features/services/CategoryPicker';
 import { RegionChips } from '../../src/features/services/RegionChips';
 import { PRESET_TITLES, findCategoryBySlug, parseTechnicianPrefill, prefillDetailParts } from '../../src/features/services/technicianRequest';
 import { WaitlistCard } from '../../src/features/pilot/WaitlistCard';
-import { useRequireAuth } from '../../src/lib/auth';
+import { useRequireAuth, useSignedInAction } from '../../src/lib/auth';
 
 const KINDS: servicesApi.ElevatorKind[] = ['PASSENGER', 'FREIGHT', 'HOME', 'HOSPITAL', 'ESCALATOR', 'OTHER'];
 
@@ -121,6 +121,8 @@ export default function RequestTechnicianScreen() {
   const clearError = (k: 'service' | 'title' | 'region' | 'other') => setFieldErrors((e) => (e[k] ? { ...e, [k]: undefined } : e));
 
   const addPhotos = async () => {
+    // Photos and the voice note go up as they are added, so they need the account first.
+    if (!requireAuth()) return;
     const res = await pickImages(servicesApi.MAX_JOB_IMAGES - images.length);
     if (res.status !== 'picked') return;
     setUploading(true);
@@ -146,13 +148,16 @@ export default function RequestTechnicianScreen() {
         toast.error(apiErrorMessage(err, t('services.request.uploadFailed')));
       }
     } else {
+      if (!requireAuth()) return;
       const result = await rec.start();
       if (result === 'denied') explainPermissionDenied('mic');
       else if (result === 'failed') toast.error(t('common.media.recordFailed'));
     }
   };
 
-  const submit = async () => {
+  /** Sends now, or by itself once a guest is back from the sign-in. */
+  const post = useSignedInAction(() => void send());
+  const submit = () => {
     const found = {
       service: categoryId ? undefined : t('services.request.serviceRequired'),
       title: title.trim().length < 2 ? t('services.request.titleRequired') : undefined,
@@ -166,7 +171,11 @@ export default function RequestTechnicianScreen() {
       toast.error(t('common.states.fixFields'));
       return;
     }
-    if (!requireAuth()) return;
+    post();
+  };
+
+  const send = async () => {
+    if (!categoryId || !regionId) return;
     setBusy(true);
     try {
       const n = parseInt(normalizeDigits(floors), 10);
@@ -301,7 +310,7 @@ export default function RequestTechnicianScreen() {
           maxLength={200}
         />
         <Chip label={t('services.request.urgent')} icon="alert-circle-outline" selected={urgent} onPress={() => setUrgent((v) => !v)} />
-        <Button label={t('services.request.submit')} size="lg" variant="electric" fullWidth loading={busy} disabled={uploading || rec.recording} onPress={() => void submit()} />
+        <Button label={t('services.request.submit')} size="lg" variant="electric" fullWidth loading={busy} disabled={uploading || rec.recording} onPress={submit} />
       </View>
     </Screen>
   );

@@ -16,7 +16,7 @@ export default function UsedContactsScreen() {
   const user = useSignedInUser();
   const [rateId, setRateId] = useState<string | null>(null);
   const list = usePagedList((page, signal) => usedApi.contacts({ page, limit: 20 }, signal), [user?.id], { enabled: !!user });
-  if (!user) return <GuestGate />;
+  if (!user) return <GuestGate title={t('used.contacts.title')} />;
   if (list.loading && !list.items.length) return <ListSkeleton />;
   if (list.error && !list.items.length) return <ErrorState error={list.error} onRetry={list.reload} />;
   return (

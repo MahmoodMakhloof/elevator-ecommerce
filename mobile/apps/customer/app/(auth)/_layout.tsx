@@ -2,9 +2,11 @@
 
 import { Stack } from 'expo-router';
 import { useTheme } from '@montra/core';
+import { useAuthModal } from '../../src/lib/auth';
 
 export default function AuthLayout() {
   const theme = useTheme();
+  useAuthModal();
   return (
     <Stack
       screenOptions={{

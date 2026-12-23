@@ -86,6 +86,8 @@ function AppShell() {
       <StatusBar style={theme.dark ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
+          // Until a screen names itself (loading, guest) the header is empty, never the route's file name.
+          title: '',
           headerStyle: { backgroundColor: theme.colors.card },
           headerTintColor: theme.colors.text,
           headerTitleStyle,

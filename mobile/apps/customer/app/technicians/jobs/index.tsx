@@ -33,7 +33,7 @@ export default function MyJobsScreen() {
   const signedIn = useSession((s) => s.status === 'signedIn');
   const list = usePagedList((page, signal) => servicesApi.listMyJobs({ page, limit: 20 }, signal), [], { enabled: signedIn });
 
-  if (!signedIn) return <Screen><GuestGate /></Screen>;
+  if (!signedIn) return <Screen><GuestGate title={t('services.screens.jobs')} /></Screen>;
 
   const newJob = () => router.push('/technicians/request');
   return (

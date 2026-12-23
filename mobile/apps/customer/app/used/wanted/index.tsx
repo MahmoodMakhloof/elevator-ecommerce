@@ -22,7 +22,7 @@ export default function WantedListScreen() {
     [tab, user?.id],
     { enabled: !!user },
   );
-  if (!user) return <GuestGate />;
+  if (!user) return <GuestGate title={t('used.wanted.title')} />;
   return (
     <Screen
       padded={false}

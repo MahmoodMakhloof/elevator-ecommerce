@@ -128,7 +128,7 @@ Customer (`apps/customer/app`): guests can browse everything.
 
 ```
 (tabs)/index | requests | store | projects | account      tabs (root Stack hides header for the group); Account carries the unread badge
-(auth)/sign-in                                            modal; params: returnTo, from (set by requireAuth)
+(auth)/sign-in                                            modal; params: returnTo, from (set by requireAuth); rules in src/lib/authRoutes.ts
 request/new  request/[id]?rate=<offerId>  request/offer/[offerId]?requestId=     request/new attaches files (AttachFiles → marketApi.uploadMarketFile)
 request/batch/[batchId]   v11 batch quote request (several parts sent together from the cart's «اطلب عروض أسعار» section via shop/quote)
 notifications   settings/{verification,language,country,profile,delete-account}
@@ -211,6 +211,13 @@ Import only from `'@montra/core'` (never deep paths). Highlights:
   Unread inbox count: `useUnreadNotifications((s) => s.count)` (kept in sync by the layouts; call `setCount`/`decrement` after marking read).
 - **Session**: `useSession((s) => s.user)`, `s.status`, `s.signOut()`, `s.refreshMe()`; role helpers `isTrader(user)`, `businessModeFor(user)`.
   Customer app: gate actions with `const requireAuth = useRequireAuth(); if (!requireAuth()) return;` (`src/lib/auth.ts`).
+  - From a tap only, never from an effect: a screen that opens the sign-in by itself opens it again each time it is closed
+    (2026-12-23, the tender form: nobody could leave the login page). A private screen shows `<GuestGate title={…} />` or `<SignInPrompt />`.
+  - A form a guest may fill in sends through `useSignedInAction(send)`: it goes out by itself after the sign-in, and nothing is sent when it is closed.
+  - The `(auth)` modal is left with `finish(flow)` only: it closes whole, whatever steps it holds; closed without signing in, the person stays where they were.
+- **The four states** (customer app and website): guest, customer, technician, company. `effectiveRole(user)` + `isVerifiedRole(user)`
+  (`src/features/onboarding/roleRules.ts`) decide, from `/auth/me` alone. A guest has no role: always the common Home, whatever was answered in
+  A-Welcome or whoever used the phone before (that answer only seeds the new account's `declaredRole`).
 - **i18n**: `const { t, locale, dir, isRTL, setLocale, locales } = useI18n()`; `t('market.offers.title', { count })`.
   Plurals: a leaf may be `{ zero, one, two, few, many, other }` chosen by `count` (Arabic uses all six).
   Outside components use `getT()`. Shared words live in `common.*` (see `packages/core/src/i18n/common/ar.ts`).

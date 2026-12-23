@@ -5,7 +5,7 @@
  * Not built (no API yet): profile photo, governorate, specialties chips — see the V2 report.
  * Android back is blocked with an explanation (a signed-in account without a name is not left behind).
  * v10: «ما الذي يصفك؟» (declaredRole, optional) prefilled from the role picked on
- * A-Welcome; a change also updates that choice (it shapes the Home and step 4).
+ * A-Welcome; the answer here is the account's: it shapes the Home and step 4.
  * Params: `returnTo`, `from`, `role`.
  */
 
@@ -37,10 +37,7 @@ export default function OnboardingProfileScreen() {
     return true;
   });
 
-  const next = () => {
-    const effective = declared ?? role;
-    return isProRole(effective) ? goStep('verify', flow, effective) : finish(flow);
-  };
+  const next = () => (isProRole(declared) ? goStep('verify', flow, declared) : finish(flow));
 
   const save = async () => {
     const trimmed = name.trim();
@@ -49,7 +46,6 @@ export default function OnboardingProfileScreen() {
       return;
     }
     const roleChanged = declared !== (user?.declaredRole ?? null);
-    if (declared && declared !== useAppRole.getState().chosen) useAppRole.getState().choose(declared);
     if (trimmed === user?.name && !roleChanged) {
       next();
       return;
@@ -68,7 +64,7 @@ export default function OnboardingProfileScreen() {
 
   return (
     <OnboardingLayout
-      step={{ n: 3, total: onboardingTotal(role) }}
+      step={{ n: 3, total: onboardingTotal(declared) }}
       footer={<Button label={t('onboarding.profile.continue')} size="lg" fullWidth loading={saving} onPress={() => void save()} />}
     >
       <OnboardingHeading title={t('onboarding.profile.title')} body={mt('onboarding.profile.body')} />

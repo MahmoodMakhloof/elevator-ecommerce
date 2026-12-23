@@ -5,7 +5,8 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Stack, router, type Href } from 'expo-router';
-import { Button, Chip, CountryPicker, Input, Loading, Screen, Text, apiErrorMessage, normalizeDigits, toast, useCountries, useI18n, usedApi } from '@montra/core';
+import { Button, Chip, CountryPicker, Input, Screen, Text, apiErrorMessage, normalizeDigits, toast, useCountries, useI18n, usedApi } from '@montra/core';
+import { GuestGate } from '../../../src/components/GuestGate';
 import { useCategoryName, useSignedInUser, useUsedCategories } from '../../../src/features/used/kit';
 
 export default function NewWantedScreen() {
@@ -21,7 +22,7 @@ export default function NewWantedScreen() {
   const [budget, setBudget] = useState('');
   const [countryCode, setCountryCode] = useState<string | null>(user?.countryCode ?? 'EG');
   const [busy, setBusy] = useState(false);
-  if (!user) return <Loading />;
+  if (!user) return <GuestGate title={t('used.wanted.formTitle')} />;
   const currency = countries?.find((c) => c.code === countryCode)?.currency ?? '';
 
   const submit = async () => {
