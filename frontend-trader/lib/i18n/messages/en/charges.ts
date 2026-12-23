@@ -37,7 +37,7 @@ export const charges: typeof Ar = {
   statusVOID: "Waived",
 
   featureTitle: "Feature your used-market listings",
-  featureIntro: "A featured listing shows a «Featured» badge above the results for {days} days. The price is {price} per listing. An invoice is created that you pay from the wallet or by transfer.",
+  featureIntro: "A featured listing shows a «Featured» badge above the results for {days#day}. The price is {price} per listing. An invoice is created that you pay from the wallet or by transfer.",
   featureNone: "You have no live listings to feature.",
   featureButton: "Request featuring",
   featuredUntil: "Featured until {date}",

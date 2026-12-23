@@ -35,7 +35,7 @@ export const orders = {
     collect: "للتحصيل",
     status: "الحالة",
   },
-  moreItems: "و{n} أصناف أخرى",
+  moreItems: "و{n#صنف آخر}",
   oneMoreItem: "وصنف آخر",
   noItems: "لا توجد أصناف",
   lateShipping: "متأخر في الشحن",
@@ -150,7 +150,7 @@ export const orders = {
   shipmentSizeUpdated: "تم تعديل حجم الشحنة",
 
   itemsSection: "الأصناف",
-  itemsCount: "{n} صنف",
+  itemsCount: "{n#صنف}",
   item: "الصنف",
   quantity: "الكمية",
   yourUnitPrice: "سعرك للوحدة",

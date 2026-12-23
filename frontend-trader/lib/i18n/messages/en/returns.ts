@@ -25,7 +25,7 @@ export const returns: typeof Ar = {
   type: "Type",
   items: "Items",
   itemsSummary: "{count} pcs",
-  moreItems: "+{count} more items",
+  moreItems: "and {count#more item}",
   valueAtYourPrices: "Value at your prices",
   status: "Status",
   requestedAt: "Requested",

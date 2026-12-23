@@ -74,8 +74,8 @@ interface OperationsData {
 
 const WINDOWS = [
   { days: 7, label: "7 أيام" },
-  { days: 30, label: "30 يوم" },
-  { days: 90, label: "90 يوم" },
+  { days: 30, label: "30 يومًا" },
+  { days: 90, label: "90 يومًا" },
   { days: 365, label: "سنة" },
 ];
 

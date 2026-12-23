@@ -158,7 +158,7 @@ export const cabin: typeof Ar = {
     noOptions: "No selections recorded for this design.",
     otherGroup: "Other selections",
     leadTime: "Estimated lead time",
-    leadTimeValue: "{days} days",
+    leadTimeValue: "{days#day}",
     customerNotes: "Customer notes",
 
     customerAndDelivery: "Customer & delivery",

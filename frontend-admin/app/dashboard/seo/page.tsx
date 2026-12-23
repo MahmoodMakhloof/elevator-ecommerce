@@ -47,7 +47,7 @@ function StatusBanner({ s, onSync, syncing }: { s: GscStatus; onSync: () => void
       </span>
       <Button variant="outline" size="sm" onClick={onSync} disabled={syncing}>
         <RefreshCw aria-hidden="true" />
-        اسحب آخر 30 يوم
+        اسحب آخر 30 يومًا
       </Button>
       {s.lastFailure && (
         <span role="alert" className="text-destructive">آخر سحب فشل ({s.lastFailure.day}): {s.lastFailure.message ?? "سبب غير معروف"}</span>

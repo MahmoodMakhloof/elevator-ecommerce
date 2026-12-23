@@ -140,7 +140,7 @@ export const orders: typeof Ar = {
   shipmentSizeUpdated: "Shipment size updated",
 
   itemsSection: "Items",
-  itemsCount: "{n} items",
+  itemsCount: "{n#item}",
   item: "Item",
   quantity: "Quantity",
   yourUnitPrice: "Your unit price",

@@ -8,6 +8,7 @@ import { RoleGate } from "@/components/RoleGate";
 import { EmptyState, ErrorState, LoadingState, PageHeader } from "@/components/portal";
 import { apiClient } from "@/lib/api/client";
 import type { ChatThreadRow } from "@/lib/market-chat/types";
+import { counted } from "@/lib/i18n/nouns";
 
 export default function MarketChatInboxPage() {
   return (
@@ -55,7 +56,7 @@ function Inbox() {
                   <span className="block truncate text-xs text-muted-foreground">{t.lastMessagePreview ?? "ابدأ المحادثة"}</span>
                 </span>
                 {t.unread > 0 ? (
-                  <span aria-label={`${t.unread} رسالة جديدة`} className="grid min-w-6 place-items-center rounded-full bg-action px-2 text-xs font-bold text-action-foreground">
+                  <span aria-label={counted("رسالة جديدة", String(t.unread))} className="grid min-w-6 place-items-center rounded-full bg-action px-2 text-xs font-bold text-action-foreground">
                     {t.unread}
                   </span>
                 ) : null}

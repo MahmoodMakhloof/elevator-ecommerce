@@ -16,7 +16,7 @@ export const dashboard = {
   numbersTitle: "أرقامك",
   closes: "ينتهي",
   period7: "آخر 7 أيام",
-  period30: "آخر 30 يوم",
+  period30: "آخر 30 يومًا",
   period90: "آخر 3 شهور",
   period365: "آخر سنة",
 
@@ -58,7 +58,7 @@ export const dashboard = {
   colYourAmount: "مستحقك",
   colYourPrice: "سعرك",
   colStatus: "الحالة",
-  itemsCount: "{count} صنف",
+  itemsCount: "{count#صنف}",
 
   // Sales chart
   salesChartTitle: "مبيعاتك",
@@ -66,13 +66,13 @@ export const dashboard = {
   salesChartEmptyTitle: "لا توجد مبيعات في هذه الفترة",
   salesChartEmptyDescription: "جرّب فترة أطول، أو انتظر تسليم أول طلب.",
   chartSalesSeries: "مبيعاتك",
-  chartOrdersCount: "{count} طلب",
+  chartOrdersCount: "{count#طلب}",
 
   // Top products
   topProducts: "الأكثر مبيعاً",
   topProductsDescription: "حسب قيمة مبيعاتك في الفترة",
   topProductsEmpty: "لا توجد مبيعات بعد في هذه الفترة",
-  unitsSold: "{count} قطعة",
+  unitsSold: "{count#قطعة}",
 
   // Low stock
   lowStockTitle: "مخزون يحتاج إلى تعزيز",
