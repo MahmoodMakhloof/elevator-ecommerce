@@ -4,6 +4,11 @@ export const listings = {
   myListings: "منتجاتي",
   description: "سعرك ومخزونك على أصناف الكتالوج. المنتج الظاهر للعملاء يستقبل طلبات.",
   addNew: "إضافة منتج",
+  addShort: "منتج",
+  more: "المزيد",
+  remaining: "باقي {n}",
+  stockShort: "المخزون {n}",
+  editPriceAria: "تعديل سعر {name}",
 
   // Stats
   statTotal: "كل المنتجات",

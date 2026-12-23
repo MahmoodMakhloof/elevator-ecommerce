@@ -6,6 +6,11 @@ export const listings: typeof Ar = {
   myListings: "My listings",
   description: "Your price and stock on catalog items. Live listings receive orders.",
   addNew: "Add listing",
+  addShort: "Product",
+  more: "More",
+  remaining: "{n} left",
+  stockShort: "Stock {n}",
+  editPriceAria: "Edit the price of {name}",
 
   // Stats
   statTotal: "All listings",

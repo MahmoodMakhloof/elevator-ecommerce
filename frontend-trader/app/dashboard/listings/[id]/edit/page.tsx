@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
-import { AlertTriangle, Clock, History, SearchX } from "lucide-react";
+import { AlertTriangle, Clock, History, SearchX, Trash2 } from "lucide-react";
 
 import { RoleGate } from "@/components/RoleGate";
 import { ItemThumb } from "@/components/listings/item-thumb";
@@ -25,6 +25,7 @@ import {
   PageHeader,
   Section,
   StatusBadge,
+  useConfirm,
 } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -71,6 +72,7 @@ function EditListingContent() {
   const params = useParams();
   const listingId = params.id as string;
   const { t, locale } = useI18n();
+  const { confirm, confirmDialog } = useConfirm();
 
   const [listing, setListing] = React.useState<Listing | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -184,9 +186,29 @@ function EditListingContent() {
     }
   };
 
-  const header = (meta?: React.ReactNode) => (
+  const handleDelete = async () => {
+    const { confirmed } = await confirm({
+      title: t.listings.deleteListing,
+      description: t.listings.confirmDelete,
+      confirmLabel: t.listings.deleteConfirm,
+      tone: "destructive",
+    });
+    if (!confirmed) return;
+    setSaving(true);
+    try {
+      await apiClient.deleteListing(listingId);
+      toast.success(t.listings.listingDeleted);
+      router.push("/dashboard/listings");
+    } catch (error) {
+      toast.error(getErrorMessage(error, t, t.listings.deleteFailed));
+      setSaving(false);
+    }
+  };
+
+  // The product's own name once it is loaded: on phones the price comes right under it.
+  const header = (meta?: React.ReactNode, name?: string) => (
     <PageHeader
-      title={t.listings.editListing}
+      title={name || t.listings.editListing}
       description={t.listings.updatePricingDescription}
       backHref="/dashboard/listings"
       backLabel={t.listings.backToListings}
@@ -227,10 +249,11 @@ function EditListingContent() {
 
   return (
     <div>
-      {header(<StatusBadge kind="listing" status={listing.status} />)}
+      {confirmDialog}
+      {header(<StatusBadge kind="listing" status={listing.status} />, itemName)}
 
       <div className="grid gap-5 lg:grid-cols-3">
-        <div className="order-2 flex flex-col gap-5 lg:order-1 lg:col-span-2">
+        <div className="flex flex-col gap-5 lg:col-span-2">
           {underReview ? (
             <div
               role="status"
@@ -294,6 +317,16 @@ function EditListingContent() {
             </Section>
 
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button
+                variant="ghost"
+                type="button"
+                onClick={handleDelete}
+                disabled={saving}
+                className="text-destructive hover:bg-destructive-soft hover:text-destructive sm:me-auto"
+              >
+                <Trash2 aria-hidden="true" />
+                {t.listings.deleteConfirm}
+              </Button>
               <Button variant="outline" type="button" asChild>
                 <Link href="/dashboard/listings">{t.common.cancel}</Link>
               </Button>
@@ -305,7 +338,7 @@ function EditListingContent() {
           </form>
         </div>
 
-        <div className="order-1 flex h-fit flex-col gap-5 lg:order-2">
+        <div className="flex h-fit flex-col gap-5">
         <Section title={t.listings.itemInformation} className="h-fit">
           <div className="flex flex-col gap-4">
             <div className="flex items-center gap-3">
