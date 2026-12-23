@@ -126,9 +126,10 @@ export function useFontStyle(): (weight: '400' | '500' | '600' | '700' | '800') 
 }
 
 /** Navigation header titles: 17/700 (doc: screen header 17). */
-export function useHeaderTitleStyle(): { fontFamily?: string; fontWeight?: '700'; fontSize: number } {
+export function useHeaderTitleStyle(): { fontFamily?: string; fontWeight?: '700'; fontSize: number; lineHeight: number } {
   const family = useFontFamily()('700');
-  return family ? { fontFamily: family, fontSize: 17 } : { fontWeight: '700', fontSize: 17 };
+  // The line height gives the hamza over «أ» its room in the tabs' header (Tajawal's own line box cuts it on iOS).
+  return family ? { fontFamily: family, fontSize: 17, lineHeight: 26 } : { fontWeight: '700', fontSize: 17, lineHeight: 26 };
 }
 
 /**

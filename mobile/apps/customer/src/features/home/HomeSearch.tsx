@@ -1,29 +1,33 @@
 /**
- * The customer Home's one field: the catalogue search on the start side, «المساعد» on the
- * end side. It replaces three ways in (the ask field, the search link under it and the
- * floating button). Both open their own screen, where the typing happens.
+ * The one field of every Home: the search on the start side (parts, and fault codes for a
+ * technician: the same screen finds both), «المساعد» on the end side. It replaces three ways
+ * in (the ask field, the search link under it and the floating button). Both open their own
+ * screen, where the typing happens.
  */
 
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { Icon, Text, useI18n, useTheme } from '@montra/core';
+import { useNarrow } from './HomeParts';
 
-export function HomeSearch() {
+export function HomeSearch({ placeholder }: { placeholder?: string }) {
   const { t } = useI18n();
   const theme = useTheme();
   const c = theme.colors;
+  const narrow = useNarrow();
+  const hint = placeholder ?? t('roleHome.customer.search');
   return (
     <View style={[styles.field, { backgroundColor: c.card, borderColor: c.borderStrong, borderRadius: theme.radius.md }]}>
       <Pressable
         onPress={() => router.push('/shop/search')}
         accessibilityRole="search"
-        accessibilityLabel={t('roleHome.customer.search')}
+        accessibilityLabel={hint}
         style={({ pressed }) => [styles.search, pressed && { backgroundColor: c.background }]}
         testID="home-search"
       >
         <Icon name="search-outline" size={20} color={c.tabInactive} />
-        <Text tone="muted" numberOfLines={1} style={styles.flex}>
-          {t('roleHome.customer.search')}
+        <Text tone="muted" numberOfLines={1} style={[styles.flex, { fontSize: narrow ? 14 : 15 }]}>
+          {hint}
         </Text>
       </Pressable>
       <View style={[styles.rule, { backgroundColor: c.border }]} />

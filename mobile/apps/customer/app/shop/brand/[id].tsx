@@ -28,7 +28,7 @@ export default function ShopBrandIdScreen() {
   const paged = usePagedItems(query, !!slug);
 
   const b = brand.data;
-  const name = b ? productName(b, locale) : t('store.screens.brand');
+  const name = (b && productName(b, locale)) || t('store.screens.brand');
   const about = b ? productDescription(b, locale) : '';
 
   const header = (
@@ -50,7 +50,7 @@ export default function ShopBrandIdScreen() {
           {about}
         </Text>
       ) : null}
-      <CatalogFilters value={filters} onChange={setFilters} showSort={false} />
+      <CatalogFilters value={filters} onChange={setFilters} showSort={false} showBrand={false} />
     </View>
   );
 

@@ -11,7 +11,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { Chip, EmptyState, localizedName, Screen, storeApi, useApi, useI18n } from '@montra/core';
 import { CartButton } from '../../../src/features/store/components/CartButton';
-import { CatalogFilters, DEFAULT_FILTERS, type CatalogFilterValue } from '../../../src/features/store/components/CatalogFilters';
+import { CatalogFilters, DEFAULT_FILTERS, filterQuery, type CatalogFilterValue } from '../../../src/features/store/components/CatalogFilters';
 import { ItemGrid } from '../../../src/features/store/components/ItemGrid';
 import { RequestPartCta } from '../../../src/features/store/components/RequestPartCta';
 import { usePagedItems } from '../../../src/features/store/hooks/usePagedItems';
@@ -24,10 +24,7 @@ export default function ShopCategoryIdScreen() {
   const [childId, setChildId] = useState<string | null>(null);
   const [filters, setFilters] = useState<CatalogFilterValue>(DEFAULT_FILTERS);
 
-  const query = useMemo(
-    () => ({ categoryId: childId ?? categoryId, inStock: filters.inStock, sort: filters.sort }),
-    [childId, categoryId, filters],
-  );
+  const query = useMemo(() => ({ categoryId: childId ?? categoryId, ...filterQuery(filters) }), [childId, categoryId, filters]);
   const paged = usePagedItems(query, !!categoryId);
   const children = (category.data?.children ?? []).filter((c) => c.isActive !== false);
   const title = category.data ? localizedName(category.data, locale) : t('store.screens.category');
@@ -64,6 +61,6 @@ export default function ShopCategoryIdScreen() {
 }
 
 const styles = StyleSheet.create({
-  chips: { gap: 8, paddingHorizontal: 12, paddingTop: 12 },
+  chips: { gap: 8, paddingHorizontal: 16, paddingTop: 12 },
   empty: { flex: 1, padding: 16, gap: 16 },
 });

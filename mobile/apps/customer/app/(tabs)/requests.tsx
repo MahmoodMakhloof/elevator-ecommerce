@@ -1,25 +1,39 @@
 /**
- * OWNER: foundation — «طلباتي» tab (docs/UX_IA.md §1): everything the user asked
- * for in one list, newest activity first, with type filter chips. Merged
- * client-side from the list endpoints of the dedicated screens (see
- * src/features/orders/activity.ts); every row opens the existing `[id]` screen.
- * A type filter ends with «عرض الكل» to the full list screen of that type.
+ * OWNER: foundation — «طلباتي» tab (docs/UX_IA.md §1): everything the user asked for in one
+ * list, in the order it needs them:
+ *   «جارية»    «يحتاج ردك» first (offers to compare, a transfer to finish, a contract to
+ *              accept), as cards with one button each, then «قيد المتابعة» as rows
+ *   «منتهية»   delivered, closed, cancelled or expired
+ * A picker beside the two narrows the list to one type, which ends with «عرض الكل» to that
+ * type's full list screen. Merged client-side from the list endpoints of the dedicated screens
+ * (src/features/orders/activity.ts); each entry's words come from ./describe.ts there, and it
+ * opens the existing `[id]` screen.
  * The route stays `/requests` (app links map /market/requests here).
  */
 
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router, Tabs, useFocusEffect, type Href } from 'expo-router';
-import { Button, Chip, EmptyState, ErrorState, Icon, ListSkeleton, Screen, Text, useI18n, useSession, useTheme } from '@montra/core';
+import { Button, EmptyState, ErrorState, ListSkeleton, Screen, SegmentedTabs, Text, useI18n, useMarketCopy, useSession, useTheme } from '@montra/core';
 import { SignInPrompt } from '../../src/components/SignInPrompt';
-import { ActivityRow } from '../../src/features/orders/ActivityRow';
-import { ACTIVITY_FILTERS, useMyActivity, type ActivityFilterId, type ActivityItem, type ActivityKind } from '../../src/features/orders/activity';
+import { ActivityRows, ReplyCard } from '../../src/features/orders/ActivityList';
+import { TypePicker } from '../../src/features/orders/TypePicker';
+import { ACTIVITY_FILTERS, useMyActivity, type ActivityFilterId, type ActivityKind } from '../../src/features/orders/activity';
+import { describeActivity } from '../../src/features/orders/describe';
+
+type Tab = 'running' | 'done';
+
+/** Rows drawn at first and by each «عرض المزيد»: store orders come as one whole list. */
+const STEP = 30;
 
 export default function MyOrdersScreen() {
   const theme = useTheme();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const { t: mt } = useMarketCopy();
   const signedIn = useSession((st) => st.status === 'signedIn');
   const [filterId, setFilterId] = useState<ActivityFilterId>('all');
+  const [tab, setTab] = useState<Tab>('running');
+  const [limit, setLimit] = useState(STEP);
   const filter = ACTIVITY_FILTERS.find((f) => f.id === filterId) ?? ACTIVITY_FILTERS[0];
   const kinds: readonly ActivityKind[] = filter.kinds;
   const activity = useMyActivity(kinds, signedIn);
@@ -37,19 +51,30 @@ export default function MyOrdersScreen() {
     }, []),
   );
 
-  // While switching filters the previous rows stay in `data`: show only this filter's types.
-  const items = useMemo(() => (activity.data?.items ?? []).filter((i) => kinds.includes(i.kind)), [activity.data, kinds]);
+  // While switching types the previous entries stay in `data`: show only this type's.
+  const views = useMemo(
+    () => (activity.data?.items ?? []).filter((i) => kinds.includes(i.kind)).map((i) => ({ key: i.key, view: describeActivity(i, { t, mt, locale }) })),
+    [activity.data, kinds, t, mt, locale],
+  );
+  const reply = views.filter((v) => v.view.group === 'reply');
+  const running = views.filter((v) => v.view.group === 'running');
+  const done = views.filter((v) => v.view.group === 'done');
   const seeAll = 'seeAll' in filter ? filter.seeAll : null;
 
   const newRequest = () => router.push('/need');
+  const pickTab = (next: Tab) => {
+    setTab(next);
+    setLimit(STEP);
+  };
+  const pickType = (next: ActivityFilterId) => {
+    setFilterId(next);
+    setLimit(STEP);
+  };
+
   const headerAction = (
     <Tabs.Screen
       options={{
-        headerRight: () => (
-          <Pressable onPress={newRequest} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('nav.orders.new')} style={styles.headerBtn}>
-            <Icon name="add-circle" size={28} color={theme.colors.electric} />
-          </Pressable>
-        ),
+        headerRight: () => <Button label={t('nav.orders.new')} icon="add" variant="soft" size="sm" onPress={newRequest} style={styles.headerBtn} />,
       }}
     />
   );
@@ -62,66 +87,105 @@ export default function MyOrdersScreen() {
     );
   }
 
-  const chips = (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.chips, { paddingHorizontal: theme.spacing.lg }]}>
-      {ACTIVITY_FILTERS.map((f) => (
-        <Chip key={f.id} label={t(`nav.orders.filter.${f.id}`)} selected={f.id === filterId} onPress={() => setFilterId(f.id)} />
-      ))}
-    </ScrollView>
-  );
-
-  const switching = activity.fetching && items.length === 0;
+  const loaded = !!activity.data && !(activity.fetching && views.length === 0);
+  // Totals only when every entry is loaded, so a number is never short.
+  const label = (id: Tab, count: number) => {
+    const text = t(`nav.orders.${id}`);
+    return loaded && !activity.data?.more ? t('nav.orders.withCount', { label: text, count }) : text;
+  };
+  const rows = tab === 'running' ? running : done;
+  const nothing = tab === 'running' ? !reply.length && !running.length : !done.length;
 
   return (
-    <Screen padded={false}>
+    <Screen scroll refreshing={activity.refreshing} onRefresh={() => void activity.refresh()} contentStyle={styles.content}>
       {headerAction}
-      <View style={[styles.chipsBar, { paddingVertical: theme.spacing.sm }]}>{chips}</View>
-      {activity.loading || switching ? (
-        <ListSkeleton />
-      ) : activity.error && !activity.data ? (
-        <ErrorState error={activity.error} onRetry={() => void activity.reload()} />
-      ) : (
-        <FlatList
-          data={items}
-          keyExtractor={(i: ActivityItem) => i.key}
-          contentContainerStyle={[{ padding: theme.spacing.lg }, items.length === 0 && styles.grow]}
-          ItemSeparatorComponent={() => <View style={{ height: theme.spacing.md }} />}
-          renderItem={({ item }: { item: ActivityItem }) => <ActivityRow item={item} showKind={filterId === 'all' || kinds.length > 1} />}
-          refreshing={activity.refreshing}
-          onRefresh={() => void activity.refresh()}
-          ListHeaderComponent={
-            activity.data?.partial ? (
-              <Text variant="caption" tone="warning" style={styles.partial}>
-                {t('nav.orders.partial')}
-              </Text>
-            ) : undefined
-          }
-          ListEmptyComponent={
-            <EmptyState
-              icon="receipt-outline"
-              title={t('nav.orders.emptyTitle')}
-              message={t('nav.orders.emptyMessage')}
-              action={{ label: t('nav.orders.emptyAction'), onPress: newRequest, icon: 'add' }}
-            />
-          }
-          ListFooterComponent={
-            seeAll && items.length > 0 ? (
-              <View style={styles.footer}>
-                <Button label={t('nav.orders.seeAll')} variant="outline" size="sm" onPress={() => router.push(seeAll as Href)} />
-              </View>
-            ) : undefined
-          }
+      <View style={styles.filters}>
+        <SegmentedTabs<Tab>
+          value={tab}
+          onChange={pickTab}
+          style={styles.flex}
+          options={[
+            { key: 'running', label: label('running', reply.length + running.length) },
+            { key: 'done', label: label('done', done.length) },
+          ]}
         />
+        <TypePicker value={filterId} onChange={pickType} />
+      </View>
+
+      {activity.data?.partial ? (
+        <Text variant="caption" tone="warning">
+          {t('nav.orders.partial')}
+        </Text>
+      ) : null}
+
+      {activity.error && !activity.data ? (
+        <ErrorState error={activity.error} onRetry={() => void activity.reload()} />
+      ) : !loaded ? (
+        <View style={styles.skeleton}>
+          <ListSkeleton rows={4} height={120} />
+        </View>
+      ) : views.length === 0 ? (
+        <EmptyState
+          icon="receipt-outline"
+          title={t('nav.orders.emptyTitle')}
+          message={t('nav.orders.emptyMessage')}
+          action={{ label: t('nav.orders.emptyAction'), onPress: newRequest, icon: 'add' }}
+        />
+      ) : nothing ? (
+        <EmptyState icon="receipt-outline" title={t(tab === 'running' ? 'nav.orders.noRunning' : 'nav.orders.noDone')} message={t(tab === 'running' ? 'nav.orders.noRunningHint' : 'nav.orders.noDoneHint')} />
+      ) : (
+        <>
+          {tab === 'running' && reply.length ? (
+            <View style={styles.section}>
+              <View style={styles.titleRow}>
+                <Text variant="subheading" accessibilityRole="header">
+                  {t('roleHome.needsReply')}
+                </Text>
+                <View style={[styles.count, { backgroundColor: theme.colors.signal }]}>
+                  <Text variant="small" tabular style={[styles.countText, { color: theme.colors.onSignal }]}>
+                    {String(reply.length)}
+                  </Text>
+                </View>
+              </View>
+              {reply.map((v, i) => (
+                <ReplyCard key={v.key} view={v.view} primary={i === 0} />
+              ))}
+            </View>
+          ) : null}
+          {rows.length ? (
+            <View style={styles.section}>
+              {tab === 'running' && reply.length ? (
+                <Text variant="subheading" accessibilityRole="header">
+                  {t('nav.orders.follow')}
+                </Text>
+              ) : null}
+              <ActivityRows views={rows.slice(0, limit)} />
+              {rows.length > limit ? <Button label={t('nav.orders.more')} variant="outline" onPress={() => setLimit((n) => n + STEP)} /> : null}
+            </View>
+          ) : null}
+        </>
       )}
+
+      {loaded && views.length > 0 && seeAll ? (
+        <Button label={t('nav.orders.seeAll')} variant="ghost" onPress={() => router.push(seeAll as Href)} />
+      ) : loaded && activity.data?.more ? (
+        <Text variant="small" center>
+          {t('nav.orders.newest')}
+        </Text>
+      ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  grow: { flexGrow: 1 },
-  chipsBar: {},
-  chips: { gap: 8 },
-  partial: { marginBottom: 12 },
-  footer: { alignItems: 'center', paddingTop: 16 },
-  headerBtn: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  flex: { flex: 1 },
+  content: { paddingTop: 12, gap: 20, paddingBottom: 28 },
+  filters: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  section: { gap: 12 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  count: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
+  countText: { fontWeight: '700', lineHeight: 20 },
+  // ListSkeleton brings its own page padding.
+  skeleton: { margin: -16 },
+  headerBtn: { marginHorizontal: 16, borderRadius: 12 },
 });

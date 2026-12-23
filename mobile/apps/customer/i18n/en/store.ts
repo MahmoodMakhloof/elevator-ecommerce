@@ -21,11 +21,9 @@ export const store = {
     invoice: 'Invoice',
   },
   home: {
-    categories: 'Categories',
-    featured: 'Featured products',
+    showAll: 'Show all products',
     brands: 'Brands',
     myStore: 'My purchases',
-    noCategories: 'No categories yet.',
     productCount: {
       zero: 'No products',
       one: '1 product',
@@ -65,7 +63,10 @@ export const store = {
     noResultsHint: 'Try another word, or request the part from traders directly.',
   },
   filters: {
-    inStock: 'In stock only',
+    inStock: 'In stock now',
+    brand: 'Brand',
+    allBrands: 'All brands',
+    sort: 'Sort',
     recommended: 'Recommended',
     newest: 'Newest',
   },

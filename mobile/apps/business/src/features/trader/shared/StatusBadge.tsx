@@ -37,7 +37,7 @@ export function statusLabel(t: (k: string) => string, kind: StatusKind, status: 
   return text === key ? t('trader.status.unknown') : text;
 }
 
-export function StatusBadge({ kind, status }: { kind: StatusKind; status: string }) {
+export function StatusBadge({ kind, status, size }: { kind: StatusKind; status: string; size?: 'sm' | 'md' }) {
   const { t } = useI18n();
-  return <Badge label={statusLabel(t, kind, status)} tone={TONES[kind][status] ?? 'neutral'} />;
+  return <Badge label={statusLabel(t, kind, status)} tone={TONES[kind][status] ?? 'neutral'} size={size} />;
 }

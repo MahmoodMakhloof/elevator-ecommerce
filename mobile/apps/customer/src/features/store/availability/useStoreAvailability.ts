@@ -22,21 +22,32 @@ export interface StoreAvailability {
   ready: boolean;
 }
 
+async function resolve(accountCountry: string | null): Promise<StoreAvailability> {
+  // Same order as the web storefront: account country, then the last
+  // open-market delivery country, then the detected one.
+  let code: string | null = accountCountry;
+  if (!code) code = await getLastCountry().catch(() => null);
+  if (!code) code = (await detectCountry().catch(() => null))?.detected ?? null;
+  const list = await getCountries(true).catch(() => []);
+  return { available: storeApi.storeAvailableIn(code, list), countryCode: code, ready: true };
+}
+
+/** Every product card asks: one answer serves the whole screen, then expires (the country can change in Settings). */
+const SHARE_MS = 10_000;
+let shared: { country: string | null; at: number; answer: Promise<StoreAvailability> } | null = null;
+
 export function useStoreAvailability(): StoreAvailability {
   const accountCountry = useSession((s) => s.user?.countryCode ?? null);
   const [state, setState] = useState<StoreAvailability>({ available: true, countryCode: null, ready: false });
 
   useEffect(() => {
     let off = false;
-    (async () => {
-      // Same order as the web storefront: account country, then the last
-      // open-market delivery country, then the detected one.
-      let code: string | null = accountCountry;
-      if (!code) code = await getLastCountry().catch(() => null);
-      if (!code) code = (await detectCountry().catch(() => null))?.detected ?? null;
-      const list = await getCountries(true).catch(() => []);
-      if (!off) setState({ available: storeApi.storeAvailableIn(code, list), countryCode: code, ready: true });
-    })();
+    if (!shared || shared.country !== accountCountry || Date.now() - shared.at > SHARE_MS) {
+      shared = { country: accountCountry, at: Date.now(), answer: resolve(accountCountry) };
+    }
+    void shared.answer.then((value) => {
+      if (!off) setState(value);
+    });
     return () => {
       off = true;
     };

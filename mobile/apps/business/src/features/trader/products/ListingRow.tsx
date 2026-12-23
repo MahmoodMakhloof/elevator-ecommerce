@@ -1,5 +1,5 @@
 import { memo, useEffect, useState } from 'react';
-import { Pressable, Switch, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Image } from 'expo-image';
 import {
   Badge,
@@ -10,13 +10,12 @@ import {
   Text,
   assetUrl,
   currencyLabel,
-  localizedName,
   toast,
   traderApi,
   useI18n,
   useTheme,
 } from '@montra/core';
-import { radii, shadow } from '../../business/dense/tokens';
+import { radii } from '../../business/dense/tokens';
 import { StatusBadge } from '../shared/StatusBadge';
 import { actionErrorMessage } from '../shared/errors';
 import { firstImage, itemName, parseDecimal, parseWhole, sanitizeDecimalInput, sanitizeWholeInput, toAmount } from '../shared/format';
@@ -31,14 +30,20 @@ export interface ListingRowProps {
   onSaved: (listing: traderApi.Listing) => void;
   /** 409: someone else changed it — the list reloads. */
   onConflict: () => void;
+  first: boolean;
+  last: boolean;
 }
 
 /**
- * Product row with an inline quick editor (price + stock) and a live switch.
+ * One product in the list card: photo, name, the price (tap it to edit price and stock in
+ * place) with the stock beside it, and the «ظاهر للعملاء» switch. The rest of the row opens
+ * the product. Only what is out of the ordinary gets a badge: paused, under review, none
+ * left, few left. `first` / `last` round the card's corners.
+ *
  * Saves send `expectedStock` so an order reserving stock meanwhile turns into
  * a 409 instead of silently overwriting the count.
  */
-export const ListingRow = memo(function ListingRow({ listing, expanded, onToggleExpand, onOpen, onSaved, onConflict }: ListingRowProps) {
+export const ListingRow = memo(function ListingRow({ listing, expanded, onToggleExpand, onOpen, onSaved, onConflict, first, last }: ListingRowProps) {
   const { t, locale } = useI18n();
   const theme = useTheme();
   const c = theme.colors;
@@ -103,73 +108,83 @@ export const ListingRow = memo(function ListingRow({ listing, expanded, onToggle
 
   const lowStock = listing.stock <= LOW_STOCK;
   const underReview = listing.status === 'PENDING_REVIEW';
+  const live = listing.status === 'ACTIVE';
 
   return (
     <View
       style={[
-        { borderRadius: radii.card, backgroundColor: c.card },
-        // v2: a shadow, or (while quick-editing) the action border — never both.
-        expanded ? { borderWidth: 1.5, borderColor: c.action } : shadow(1, c.ink),
+        { backgroundColor: c.card, overflow: 'hidden' },
+        first && { borderTopStartRadius: radii.card, borderTopEndRadius: radii.card },
+        last && { borderBottomStartRadius: radii.card, borderBottomEndRadius: radii.card },
       ]}
     >
-      {/* Clip the pressed fill and the editor to the card's corners; the shadow stays on the outer view (iOS). */}
-      <View style={{ borderRadius: radii.card, overflow: 'hidden' }}>
-      <Pressable
-        onPress={() => onOpen(listing.id)}
-        accessibilityRole="button"
-        accessibilityLabel={name}
-        style={({ pressed }) => ({ flexDirection: 'row', gap: theme.spacing.md, padding: theme.spacing.md, backgroundColor: pressed ? c.background : 'transparent', borderTopStartRadius: radii.card, borderTopEndRadius: radii.card })}
-      >
-        {image ? (
-          <Image source={{ uri: assetUrl(image) ?? image }} style={{ width: 56, height: 56, borderRadius: radii.thumb, backgroundColor: c.muted }} contentFit="cover" recyclingKey={image} />
-        ) : (
-          <View style={{ width: 56, height: 56, borderRadius: radii.thumb, backgroundColor: c.muted, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="cube-outline" size={22} color={c.textMuted} />
-          </View>
-        )}
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text variant="bodyStrong" numberOfLines={2}>
+      <View style={[styles.row, !first && { borderTopWidth: 1, borderTopColor: c.divider }]}>
+        {/* The whole row opens the product; the price and the switch sit above it as controls of their own. */}
+        <Pressable
+          onPress={() => onOpen(listing.id)}
+          accessibilityRole="button"
+          accessibilityLabel={name}
+          style={({ pressed }) => [StyleSheet.absoluteFill, pressed && { backgroundColor: c.background }]}
+        />
+        <View pointerEvents="none" style={!live && !underReview ? styles.off : undefined}>
+          {image ? (
+            <Image
+              source={{ uri: assetUrl(image) ?? image }}
+              style={[styles.photo, { backgroundColor: c.photo, borderColor: c.border }]}
+              contentFit="contain"
+              recyclingKey={image}
+            />
+          ) : (
+            <View style={[styles.photo, styles.center, { backgroundColor: c.muted, borderColor: c.muted }]}>
+              <Icon name="cube-outline" size={22} color={c.textMuted} />
+            </View>
+          )}
+        </View>
+        <View style={styles.main} pointerEvents="box-none">
+          <Text variant="bodyStrong" numberOfLines={1} style={styles.name} importantForAccessibility="no" accessibilityElementsHidden>
             {name}
           </Text>
-          <Text variant="small" numberOfLines={1}>
-            {[localizedName(listing.item?.category, locale), listing.item?.brand].filter(Boolean).join(' · ')}
-          </Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: theme.spacing.sm }}>
-            <Price amount={listing.supplierPrice} currency={traderApi.STORE_CURRENCY} variant="label" style={{ fontWeight: '700' }} currencyStyle={{ fontSize: 12 }} />
-            <Text variant="small" tone={lowStock ? 'warning' : 'muted'}>
-              {t('trader.products.stockValue', { count: listing.stock })}
-            </Text>
-            {listing.stock === 0 ? <Badge label={t('trader.products.outOfStock')} tone="danger" /> : lowStock ? <Badge label={t('trader.products.lowStock')} tone="warning" /> : null}
+          <View style={styles.meta} pointerEvents="box-none">
+            <Pressable
+              onPress={() => onToggleExpand(listing.id)}
+              accessibilityRole="button"
+              accessibilityLabel={t('trader.products.quickEditA11y', { name })}
+              accessibilityState={{ expanded }}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              style={({ pressed }) => [styles.price, { borderBottomColor: c.tabInactive }, pressed && styles.pressed]}
+            >
+              <Price amount={listing.supplierPrice} currency={traderApi.STORE_CURRENCY} variant="label" style={styles.amount} currencyStyle={styles.currency} />
+              <Icon name="create-outline" size={14} color={c.actionText} />
+            </Pressable>
+            {!live ? (
+              <StatusBadge kind="listing" status={listing.status} size="sm" />
+            ) : listing.stock === 0 ? (
+              <Badge label={t('trader.products.outOfStock')} tone="danger" size="sm" />
+            ) : lowStock ? (
+              <Badge label={t('trader.products.remaining', { count: listing.stock })} tone="warning" size="sm" />
+            ) : (
+              <Text variant="small" numberOfLines={1} style={styles.flex}>
+                {t('trader.products.stockShort', { count: listing.stock })}
+              </Text>
+            )}
           </View>
-          <StatusBadge kind="listing" status={listing.status} />
         </View>
-      </Pressable>
-
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, paddingHorizontal: theme.spacing.md, paddingBottom: theme.spacing.sm }}>
-        <Button
-          label={t('trader.products.quickEdit')}
-          icon={expanded ? 'chevron-up' : 'create-outline'}
-          variant="ghost"
-          size="sm"
-          accessibilityLabel={t('trader.products.quickEditA11y', { name })}
-          onPress={() => onToggleExpand(listing.id)}
-        />
-        <View style={{ flex: 1 }} />
         {!underReview ? (
           <Switch
-            value={listing.status === 'ACTIVE'}
+            value={live}
             disabled={toggling}
             onValueChange={(v: boolean) => void toggleLive(v)}
-            trackColor={{ true: c.success, false: c.borderStrong }}
+            trackColor={{ true: c.success, false: c.tabInactive }}
+            thumbColor={c.onAction}
             accessibilityRole="switch"
             accessibilityLabel={t('trader.products.toggleA11y', { name })}
-            accessibilityState={{ checked: listing.status === 'ACTIVE', disabled: toggling }}
+            accessibilityState={{ checked: live, disabled: toggling }}
           />
         ) : null}
       </View>
 
       {expanded ? (
-        <View style={{ gap: theme.spacing.md, padding: theme.spacing.md, borderTopWidth: 1, borderTopColor: c.divider, backgroundColor: c.background, borderBottomStartRadius: radii.card, borderBottomEndRadius: radii.card }}>
+        <View style={styles.editor}>
           {underReview ? <Text variant="caption" tone="warning">{t('trader.products.reviewLocked')}</Text> : null}
           <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
             <Input
@@ -178,10 +193,12 @@ export const ListingRow = memo(function ListingRow({ listing, expanded, onToggle
               accessibilityLabel={t('trader.products.priceA11y', { name })}
               value={price}
               ltr
+              autoFocus
               keyboardType="decimal-pad"
               selectTextOnFocus
               error={errors.price}
               onChangeText={(v: string) => setPrice(sanitizeDecimalInput(v, 2))}
+              onSubmitEditing={() => void save()}
             />
             <Input
               containerStyle={{ flex: 1 }}
@@ -196,10 +213,29 @@ export const ListingRow = memo(function ListingRow({ listing, expanded, onToggle
               onSubmitEditing={() => void save()}
             />
           </View>
-          <Button label={t('trader.products.save')} icon="checkmark" variant="electric" loading={saving} onPress={() => void save()} />
+          <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
+            <Button label={t('trader.products.save')} variant="electric" loading={saving} onPress={() => void save()} style={styles.flex} />
+            <Button label={t('common.cancel')} variant="ghost" disabled={saving} onPress={() => onToggleExpand(listing.id)} />
+          </View>
         </View>
       ) : null}
-      </View>
     </View>
   );
+});
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 76, paddingVertical: 10, paddingHorizontal: 12 },
+  photo: { width: 56, height: 56, borderRadius: radii.thumb, borderWidth: 1 },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  off: { opacity: 0.5 },
+  main: { flex: 1, minWidth: 0, gap: 4 },
+  name: { fontSize: 15, lineHeight: 24, fontWeight: '700' },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 28 },
+  // A dashed line under the price says it is edited right here.
+  price: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 26, borderBottomWidth: 1, borderStyle: 'dashed' },
+  amount: { fontSize: 15, fontWeight: '700' },
+  currency: { fontSize: 12 },
+  pressed: { opacity: 0.6 },
+  editor: { gap: 12, paddingHorizontal: 12, paddingTop: 4, paddingBottom: 16 },
 });

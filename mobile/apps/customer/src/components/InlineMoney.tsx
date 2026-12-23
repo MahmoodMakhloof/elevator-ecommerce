@@ -1,6 +1,6 @@
 /**
  * A price inside a sentence («3 عروض، تبدأ من 4,150 ج.م»): the number bold, the currency
- * light after it, in the sentence's own reading order. Use inside a <Text>. A price that
+ * light after it (never on a line of its own), in the sentence's own reading order. Use inside a <Text>. A price that
  * stands alone is <Price>, which is always laid out left-to-right.
  */
 
@@ -28,11 +28,13 @@ export function InlineMoney({
   );
   return locale === 'ar' ? (
     <>
-      {number} {parts.currency}
+      {number}
+      {`\u00A0${parts.currency}`}
     </>
   ) : (
     <>
-      {parts.currency} {number}
+      {`${parts.currency}\u00A0`}
+      {number}
     </>
   );
 }

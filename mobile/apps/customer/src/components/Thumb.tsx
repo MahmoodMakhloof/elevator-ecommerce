@@ -18,7 +18,7 @@ export function Thumb({ uri, size, icon = 'cube-outline' }: { uri: string | null
         borderRadius: theme.radius.sm,
         borderWidth: uri ? 1 : 0,
         borderColor: c.border,
-        backgroundColor: uri ? c.muted : c.actionSoft,
+        backgroundColor: uri ? c.photo : c.actionSoft,
         overflow: 'hidden',
         alignItems: 'center',
         justifyContent: 'center',

@@ -21,11 +21,9 @@ export const store = {
     invoice: 'الفاتورة',
   },
   home: {
-    categories: 'الأقسام',
-    featured: 'منتجات مختارة',
+    showAll: 'عرض كل المنتجات',
     brands: 'الماركات',
     myStore: 'مشترياتي',
-    noCategories: 'لا توجد أقسام الآن.',
     productCount: {
       zero: 'لا توجد منتجات',
       one: 'منتج واحد',
@@ -65,7 +63,10 @@ export const store = {
     noResultsHint: 'جرّب كلمة أخرى، أو اطلب القطعة من التجار مباشرة.',
   },
   filters: {
-    inStock: 'المتوفر فقط',
+    inStock: 'متوفر الآن',
+    brand: 'الماركة',
+    allBrands: 'كل الماركات',
+    sort: 'الترتيب',
     recommended: 'الأنسب',
     newest: 'الأحدث',
   },

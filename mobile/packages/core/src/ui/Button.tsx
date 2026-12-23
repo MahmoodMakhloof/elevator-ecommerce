@@ -9,9 +9,10 @@ import { useTheme, type Theme } from './theme';
  * v2: `primary` / `electric` = action blue (one primary per screen), `outline` =
  * white with a 1.5 px #C9D1DE border and ink text, `ink` = navy, `signal` = amber
  * (ink text) for the rare "needs you now" action, `whatsapp` = white tile with the
- * green WhatsApp glyph (white-on-#25D366 fails contrast).
+ * green WhatsApp glyph (white-on-#25D366 fails contrast), `soft` = light blue tint with
+ * blue text for a secondary action in a header or a dense card («طلب جديد», «+»).
  */
-export type ButtonVariant = 'primary' | 'electric' | 'outline' | 'ghost' | 'destructive' | 'whatsapp' | 'ink' | 'signal' | 'actionOutline';
+export type ButtonVariant = 'primary' | 'electric' | 'outline' | 'ghost' | 'destructive' | 'whatsapp' | 'ink' | 'signal' | 'actionOutline' | 'soft';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 export interface ButtonProps {
@@ -40,6 +41,8 @@ function palette(theme: Theme, variant: ButtonVariant): { bg: string; fg: string
       return { bg: c.card, fg: c.text, border: c.borderStrong, borderWidth: 1.5 };
     case 'actionOutline':
       return { bg: c.card, fg: c.actionText, border: c.action, borderWidth: 1.5 };
+    case 'soft':
+      return { bg: c.actionSoft, fg: c.actionText, border: c.actionSoft, borderWidth: 0 };
     case 'ghost':
       return { bg: 'transparent', fg: c.actionText, border: 'transparent', borderWidth: 0 };
     case 'destructive':

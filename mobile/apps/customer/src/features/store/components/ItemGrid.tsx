@@ -17,12 +17,17 @@ export interface ItemGridProps {
   header?: ReactElement | null;
   /** Shown when the first page is empty. */
   empty: ReactElement;
+  /** Show only the first `limit` products, then `footer` (the store's home); without it the list is endless. */
+  limit?: number;
+  footer?: ReactElement;
+  /** Something else on the screen to reload with the list. */
+  onRefresh?: () => void;
 }
 
 const keyExtractor = (item: storeApi.StoreItem) => item.id;
 const renderItem = ({ item }: { item: storeApi.StoreItem }) => <ItemCard item={item} />;
 
-export function ItemGrid({ paged, header, empty }: ItemGridProps) {
+export function ItemGrid({ paged, header, empty, limit, footer: after, onRefresh }: ItemGridProps) {
   const { t } = useI18n();
   const theme = useTheme();
 
@@ -43,7 +48,9 @@ export function ItemGrid({ paged, header, empty }: ItemGridProps) {
     );
   }
 
-  const footer = paged.loadingMore ? (
+  const footer = limit ? (
+    after
+  ) : paged.loadingMore ? (
     <Loading inline />
   ) : paged.moreError ? (
     <View style={styles.footer}>
@@ -56,7 +63,7 @@ export function ItemGrid({ paged, header, empty }: ItemGridProps) {
 
   return (
     <FlatList
-      data={paged.items}
+      data={limit ? paged.items.slice(0, limit) : paged.items}
       keyExtractor={keyExtractor}
       renderItem={renderItem}
       numColumns={2}
@@ -65,7 +72,7 @@ export function ItemGrid({ paged, header, empty }: ItemGridProps) {
       ListHeaderComponent={header}
       ListEmptyComponent={empty}
       ListFooterComponent={footer}
-      onEndReached={paged.loadMore}
+      onEndReached={limit ? undefined : paged.loadMore}
       onEndReachedThreshold={0.6}
       // Cheap phones: render a little at a time and drop off-screen cells.
       initialNumToRender={8}
@@ -76,7 +83,10 @@ export function ItemGrid({ paged, header, empty }: ItemGridProps) {
       refreshControl={
         <RefreshControl
           refreshing={paged.refreshing}
-          onRefresh={paged.refresh}
+          onRefresh={() => {
+            paged.refresh();
+            onRefresh?.();
+          }}
           tintColor={theme.colors.electric}
           colors={[theme.colors.electric]}
         />
@@ -88,6 +98,6 @@ export function ItemGrid({ paged, header, empty }: ItemGridProps) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { paddingBottom: 24, flexGrow: 1 },
-  row: { gap: 12, paddingHorizontal: 12, marginBottom: 12 },
+  row: { gap: 12, paddingHorizontal: 16, marginBottom: 12 },
   footer: { alignItems: 'center', gap: 8, padding: 16 },
 });

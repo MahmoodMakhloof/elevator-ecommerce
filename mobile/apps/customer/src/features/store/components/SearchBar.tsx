@@ -1,34 +1,12 @@
 /**
  * OWNER: agent "customer-store".
- * Catalogue search field. On the Store tab it is a button that opens the
- * search screen (keyboard only when the user asks); on the search screen it
- * is the live input.
+ * The live search field of the search screen. Elsewhere the search is a button
+ * that opens that screen (HomeSearch), so the keyboard shows only when asked for.
  */
 
 import { forwardRef } from 'react';
 import { I18nManager, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { Icon, Text, useI18n, useTheme, useFontStyle } from '@montra/core';
-
-export function SearchLauncher({ onPress }: { onPress: () => void }) {
-  const { t } = useI18n();
-  const theme = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="search"
-      accessibilityLabel={t('store.search.placeholder')}
-      style={({ pressed }) => [
-        styles.box,
-        { backgroundColor: theme.colors.card, borderColor: theme.colors.border, borderRadius: theme.radius.md, opacity: pressed ? 0.85 : 1 },
-      ]}
-    >
-      <Icon name="search" size={20} color={theme.colors.textMuted} />
-      <Text variant="body" tone="muted" numberOfLines={1} style={styles.flex}>
-        {t('store.search.placeholder')}
-      </Text>
-    </Pressable>
-  );
-}
+import { Icon, useI18n, useTheme, useFontStyle } from '@montra/core';
 
 export interface SearchInputProps {
   value: string;

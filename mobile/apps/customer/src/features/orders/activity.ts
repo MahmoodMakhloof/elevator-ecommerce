@@ -37,7 +37,7 @@ export type ActivityItem =
   | { kind: 'used'; key: string; at: string; data: usedApi.Listing }
   | { kind: 'return'; key: string; at: string; data: storeApi.StoreReturn };
 
-/** The filter chips, in display order. `kinds` are the sources each one merges. */
+/** The types to pick from, in display order. `kinds` are the sources each one merges. */
 export const ACTIVITY_FILTERS = [
   { id: 'all', kinds: ['request', 'order', 'job', 'tender', 'cabin', 'contract', 'service', 'maintenance'] },
   { id: 'parts', kinds: ['request'], seeAll: '/request' },
@@ -105,7 +105,12 @@ export interface ActivityData {
   items: ActivityItem[];
   /** Some sources failed (the rest are shown). */
   partial: boolean;
+  /** A source filled its first page, so older entries may exist: no totals, and a word on where the rest is. */
+  more: boolean;
 }
+
+/** The sources that load one page (the others answer with their whole list). */
+const PAGED: readonly ActivityKind[] = ['request', 'job', 'tender', 'contract', 'used'];
 
 /** Merged, newest-activity-first rows for the given sources. */
 export function useMyActivity(kinds: readonly ActivityKind[], enabled: boolean) {
@@ -118,7 +123,13 @@ export function useMyActivity(kinds: readonly ActivityKind[], enabled: boolean) 
       const items = results
         .flatMap((r) => (r.status === 'fulfilled' ? r.value : []))
         .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
-      return { items, partial: rejected.length > 0 };
+      const more = kinds.some((k) => {
+        if (!PAGED.includes(k)) return false;
+        const own = items.filter((i) => i.kind === k);
+        // A batch is one row for several loaded requests.
+        return own.reduce((n, i) => n + (i.kind === 'request' ? (i.batch?.requests.length ?? 1) : 1), 0) >= PAGE;
+      });
+      return { items, partial: rejected.length > 0, more };
     },
     [signature],
     { enabled },

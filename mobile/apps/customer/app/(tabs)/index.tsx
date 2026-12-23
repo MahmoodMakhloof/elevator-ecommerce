@@ -5,10 +5,9 @@
  * Signed in, the role is the server's declaredRole (Settings › Profile «ما الذي يصفك؟»;
  * OWNER or none → S-Customer); a guest's is the A-Welcome answer kept on the device
  * (src/features/onboarding/role.ts, v11 roles).
- * Every Home shows each platform tool once (HomeFeatures, v11 dedupe) and keeps the
- * unsent draft banner. The floating assistant stays on the technician and company Homes;
- * the customer Home has «المساعد» in its search field. First launch (guest, never asked)
- * opens A-Welcome once.
+ * Every Home shows each platform tool once (HomeFeatures, v11 dedupe), keeps the unsent
+ * draft banner and has «المساعد» in its search field: nothing floats over the content.
+ * First launch (guest, never asked) opens A-Welcome once.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -25,7 +24,6 @@ import { FocusedStatusBar } from '../../src/features/market/useScreenFocused';
 import { useAppRole } from '../../src/features/onboarding/role';
 import { launchedFromLink } from '../../src/features/onboarding/coldStart';
 import { cartCount, useCart } from '../../src/features/store/cart/cartStore';
-import { AssistantFab } from '../../src/components/AssistantFab';
 
 export default function HomeScreen() {
   const home = useRoleHome();
@@ -86,7 +84,6 @@ export default function HomeScreen() {
       )}
       {/* Solid status-bar backdrop: scrolled content no longer slides under the clock and icons. */}
       <View pointerEvents="none" style={[styles.statusBackdrop, { height: insets.top, backgroundColor: inkHeader ? c.ink : c.background }]} />
-      {inkHeader ? <AssistantFab /> : null}
     </View>
   );
 }

@@ -1,134 +1,120 @@
 /**
- * OWNER: agent "customer-store" — Store home (was the Store tab; now the «المتجر» section
- * opened from Home, docs/UX_IA.md §1): search entry, categories, featured
- * items, brands, the buyer's store pages, and "request a part instead".
+ * OWNER: agent "customer-store" — Store home («المتجر», docs/UX_IA.md §1). Products first:
+ * the search (with the assistant beside it) stays under the title, then the categories in one
+ * row, the filters, and the catalogue in the recommended order. Until the customer asks for
+ * more («عرض كل المنتجات» or any filter) the grid stops at ten, and under it come the brands,
+ * "request a part instead", the buyer's store pages and the trader invite.
  *
- * Three independent loads (categories, featured, brands) so one slow or
- * failing call never blanks the whole tab; only categories gate the screen.
+ * Independent loads (categories, products, brands), so one slow or failing call never blanks
+ * the screen.
  */
 
-import { FlatList, StyleSheet, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { router, Stack } from 'expo-router';
-import { ErrorState, Screen, SectionHeader, storeApi, Text, useApi, useI18n } from '@montra/core';
+import { Button, EmptyState, Screen, SectionHeader, storeApi, useApi, useI18n, useTheme } from '@montra/core';
+import { HomeSearch } from '../../src/features/home/HomeSearch';
 import { BrandChip } from '../../src/features/store/components/BrandChip';
 import { CartButton } from '../../src/features/store/components/CartButton';
-import { CategoryTile } from '../../src/features/store/components/CategoryTile';
-import { ItemCard, ITEM_CARD_HEIGHT } from '../../src/features/store/components/ItemCard';
-import { usePriceScope } from '../../src/features/store/hooks/usePriceScope';
+import { CatalogFilters, DEFAULT_FILTERS, filterQuery, isFiltered, type CatalogFilterValue } from '../../src/features/store/components/CatalogFilters';
+import { CategoryStrip } from '../../src/features/store/components/CategoryStrip';
+import { ItemGrid } from '../../src/features/store/components/ItemGrid';
 import { RequestPartCta } from '../../src/features/store/components/RequestPartCta';
-import { SearchLauncher } from '../../src/features/store/components/SearchBar';
 import { ShopLinks } from '../../src/features/store/components/ShopLinks';
-import { ItemGridSkeleton, SkeletonBox } from '../../src/features/store/components/Skeleton';
+import { usePagedItems } from '../../src/features/store/hooks/usePagedItems';
 import { useStoreAvailability } from '../../src/features/store/availability/useStoreAvailability';
 import { StoreUnavailableBanner } from '../../src/features/store/availability/StoreUnavailableBanner';
 import { InviteTraderCard } from '../../src/features/growth/InviteTraderCard';
-import { AssistantFab, FAB_CLEARANCE } from '../../src/components/AssistantFab';
 
-const FEATURED_WIDTH = 168;
+/** Products on the store's home before «عرض كل المنتجات». */
+const FIRST = 10;
 
 export default function StoreHomeScreen() {
   const { t } = useI18n();
+  const theme = useTheme();
   const categories = useApi((signal) => storeApi.listCategories(signal), []);
-  // Reloaded when the price scope changes (sign-in / verified pro prices).
-  const priceScope = usePriceScope();
-  const featured = useApi((signal) => storeApi.listItems({ featured: true, limit: 10 }, signal), [priceScope]);
   const brands = useApi((signal) => storeApi.listBrands(signal), []);
+  const [filters, setFilters] = useState<CatalogFilterValue>(DEFAULT_FILTERS);
+  const [all, setAll] = useState(false);
+  const query = useMemo(() => filterQuery(filters), [filters]);
+  const paged = usePagedItems(query);
   // Outside store countries the catalogue stays browsable, purchases go to the open market.
   const store = useStoreAvailability();
 
-  const refreshing = categories.refreshing || featured.refreshing || brands.refreshing;
-  const refresh = () => {
-    void categories.refresh();
-    void featured.refresh();
-    void brands.refresh();
-  };
+  const top = (categories.data ?? []).filter((c) => !c.parentId && c.isActive !== false);
+  const topBrands = (brands.data ?? []).slice(0, 12);
 
-  const featuredItems = featured.data?.items ?? [];
+  const header = (
+    <View>
+      {!store.available ? (
+        <View style={styles.banner}>
+          <StoreUnavailableBanner />
+        </View>
+      ) : null}
+      <CategoryStrip categories={top} loading={categories.loading} />
+      <CatalogFilters value={filters} onChange={setFilters} />
+    </View>
+  );
 
-  return (
-    <View style={styles.flex}>
-      <Screen scroll refreshing={refreshing} onRefresh={refresh} contentStyle={{ paddingBottom: FAB_CLEARANCE }}>
-        <Stack.Screen options={{ title: t('nav.sections.store.title'), headerRight: () => <CartButton /> }} />
+  const footer = (
+    <View style={styles.sections}>
+      {paged.total > FIRST ? <Button label={t('store.home.showAll')} variant="outline" onPress={() => setAll(true)} fullWidth /> : null}
 
-        {!store.available ? <StoreUnavailableBanner /> : null}
-
-        <SearchLauncher onPress={() => router.push('/shop/search')} />
-
-        <SectionHeader title={t('store.home.categories')} />
-        {categories.loading ? (
-          <View style={styles.grid}>
-            {Array.from({ length: 6 }).map((_, i) => (
-              <SkeletonBox key={i} height={132} width="30%" style={styles.tileSkeleton} />
+      {topBrands.length > 0 ? (
+        <View style={styles.section}>
+          <SectionHeader title={t('store.home.brands')} action={{ label: t('common.seeAll'), onPress: () => router.push('/shop/brands') }} />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.brands}>
+            {topBrands.map((b) => (
+              <BrandChip key={b.id} brand={b} />
             ))}
-          </View>
-        ) : categories.error ? (
-          <ErrorState error={categories.error} onRetry={categories.reload} />
-        ) : (categories.data ?? []).length === 0 ? (
-          <Text variant="caption">{t('store.home.noCategories')}</Text>
-        ) : (
-          <View style={styles.grid}>
-            {(categories.data ?? []).map((c) => (
-              <CategoryTile key={c.id} category={c} />
-            ))}
-          </View>
-        )}
+          </ScrollView>
+        </View>
+      ) : null}
 
-        {featured.loading ? (
-          <ItemGridSkeleton rows={1} />
-        ) : featuredItems.length > 0 ? (
-          <View style={styles.section}>
-            <SectionHeader title={t('store.home.featured')} action={{ label: t('common.seeAll'), onPress: () => router.push('/shop/search') }} />
-            <FlatList
-              horizontal
-              data={featuredItems}
-              keyExtractor={(i: storeApi.StoreItem) => i.id}
-              renderItem={({ item }: { item: storeApi.StoreItem }) => (
-                <View style={styles.featuredCell}>
-                  <ItemCard item={item} />
-                </View>
-              )}
-              getItemLayout={(_: unknown, index: number) => ({ length: FEATURED_WIDTH + 12, offset: (FEATURED_WIDTH + 12) * index, index })}
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.hList}
-            />
-          </View>
-        ) : null}
+      <RequestPartCta />
 
-        {(brands.data ?? []).length > 0 ? (
-          <View style={styles.section}>
-            <SectionHeader title={t('store.home.brands')} action={{ label: t('common.seeAll'), onPress: () => router.push('/shop/brands') }} />
-            <FlatList
-              horizontal
-              data={(brands.data ?? []).slice(0, 12)}
-              keyExtractor={(b: storeApi.StoreBrand) => b.id}
-              renderItem={({ item }: { item: storeApi.StoreBrand }) => <BrandChip brand={item} />}
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.hList}
-            />
-          </View>
-        ) : null}
-
-        <RequestPartCta />
-
+      <View style={styles.section}>
         <SectionHeader title={t('store.home.myStore')} />
         <ShopLinks />
+      </View>
 
-        <InviteTraderCard />
-        {/* Room for the floating assistant button. */}
-        <View style={styles.fabSpace} />
-      </Screen>
-      <AssistantFab />
+      <InviteTraderCard />
     </View>
+  );
+
+  return (
+    <Screen padded={false}>
+      <Stack.Screen options={{ title: t('nav.sections.store.title'), headerRight: () => <CartButton /> }} />
+      <View style={[styles.search, { backgroundColor: theme.colors.card, borderBottomColor: theme.colors.divider }]}>
+        <HomeSearch />
+      </View>
+      <ItemGrid
+        paged={paged}
+        header={header}
+        limit={all || isFiltered(filters) ? undefined : FIRST}
+        footer={footer}
+        onRefresh={() => {
+          void categories.refresh();
+          void brands.refresh();
+        }}
+        empty={
+          <View style={styles.empty}>
+            <EmptyState icon="cube-outline" title={t('store.category.empty')} message={filters.inStock ? t('store.category.emptyInStock') : undefined} />
+            {isFiltered(filters) ? <RequestPartCta compact /> : null}
+          </View>
+        }
+      />
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  fabSpace: { height: 56 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  tileSkeleton: { flexGrow: 1 },
+  search: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 1 },
+  banner: { paddingHorizontal: 16, paddingTop: 16 },
+  sections: { paddingHorizontal: 16, paddingTop: 4, gap: 24 },
   section: { gap: 12 },
-  // Room for the cards' shadow-1 at the strip's edges.
-  hList: { gap: 12, paddingVertical: 4 },
-  featuredCell: { width: FEATURED_WIDTH, height: ITEM_CARD_HEIGHT },
+  // The strip runs edge to edge, with room for the cards' shadow.
+  bleed: { marginHorizontal: -16 },
+  brands: { gap: 12, paddingHorizontal: 16, paddingVertical: 4 },
+  empty: { padding: 16, gap: 16 },
 });
